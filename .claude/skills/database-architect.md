@@ -672,6 +672,38 @@ streamr_api_requests                     ← request log for Link status: direct
 
 ---
 
+### 2.5d LinkedIn Module (`linkedin_*`, 2026-11-28)
+
+The admin's own LinkedIn marketing (see codebase-architect §10.7). One migration, `2026_11_28_100000_create_linkedin_module_tables.php`, every create behind `hasTable`. Per admin: every table has `usersId`; camelCase columns; `delete_status` enum. Times are Asia/Manila wall-clock.
+
+```
+linkedin_settings      ← one row per admin (usersId unique): agentTokenHash (sha256 of the extension key) + agentTokenHint,
+                         agentLastSeenAt/Version/State/Message, me* (own profile as the extension read it), outreachEnabled,
+                         commentsEnabled(+At), limits (daily/weekly invites, messages, replies, searches, withdraws, min/maxDelaySeconds),
+                         activeDays "1,2,3,4,5" + activeFrom/To "HH:MM", withdrawAfterDays, check intervals, nextActionAt, pausedUntil +
+                         pauseReason, invitesPausedUntil, notesBlockedUntil, engage* (engageEnabled, dailyCommentMin/Max, dailyPostChecks,
+                         engageMaxPostAgeDays, engageApproval auto|review, engageLike, engageInstructions), dayOffChance, dailyPlan JSON, last*CheckAt, li* (official API: liClientId, liClientSecret
+                         ENCRYPTED, liAccessToken ENCRYPTED, liTokenExpiresAt, liMemberId, liApiVersion "YYYYMM"), ai* (aiApiKey ENCRYPTED)
+linkedin_templates     ← kind invite_note | message | comment_reply; body with merge fields
+linkedin_campaigns     ← status draft|active|paused|done; searchUrl (LinkedIn people / Sales Navigator search), searchKeywords/Title/
+                         Network, excludeKeywords, maxProspects, nextSearchPage, searchExhausted, invite/message/followupTemplateId,
+                         sendWithoutNote, messageDelayHours, followupDelayDays, engageMode off|before|after|both, lastInviteAt
+linkedin_prospects     ← unique (usersId, profileId "ACoAA…"); status new|invited|connected|messaged|followed_up|replied|skipped|
+                         failed|withdrawn; invitedAt, connectedAt, messagedAt, followedUpAt, repliedAt, conversationUrn, attempts,
+                         lastError, lockedUntil (held by a leased step), postsCheckedAt / lastEngagedAt (Engage)
+linkedin_posts         ← source axis|linkedin; status draft|scheduled|publishing|published|failed; media JSON [{path,name,mime,size}]
+                         on the public disk; postUrn (official API), activityUrn (feed), socialDetailUrn (where comments are read);
+                         stats; commentsSeenCount/commentsDirty; autoReply
+linkedin_reply_rules   ← priority (lowest first), matchType any|keywords, replyMode template|ai, approval review|auto, likeComment, dmBody
+linkedin_comments      ← unique (usersId, commentUrn); status new|held|queued|replied|skipped|failed; ruleId, replyText, replyUrn,
+                         likeIt, dmText/dmStatus (queued|sent|skipped|failed)
+linkedin_engagements   ← Engage: unique (usersId, activityUrn); a target customer's post (postText, postedAt, authorName) and the
+                         comment made on it; status held|queued|commented|skipped|failed, commentText, commentUrn, likeIt/liked
+linkedin_activity      ← one row per thing done/seen (type, summary, meta JSON, occurredAt): the reports and the limit counters
+linkedin_agent_tasks   ← each step handed to the extension: type, subjectType/Id, payload, status leased|done|failed|expired,
+                         result (lists summarised as counts), errorCode/error
+```
+
 ### 2.6 System/Legacy Tables
 
 ```

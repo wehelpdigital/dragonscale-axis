@@ -54,6 +54,10 @@ class Kernel extends ConsoleKernel
         $schedule->command('outreach:enrich-leads --limit=5')->everyThreeMinutes()->withoutOverlapping();
         $schedule->command('outreach:categorize-leads --limit=100')->everyFiveMinutes()->withoutOverlapping();
         $schedule->command('outreach:verify-emails --limit=50')->everyFiveMinutes()->withoutOverlapping();
+        // LinkedIn: scheduled posts that are due go out (official API), and the
+        // AI comment replies the reply rules asked for get written. The rest of
+        // the module's work is done by the Chrome extension.
+        $schedule->command('linkedin:run')->everyMinute()->withoutOverlapping(10);
     }
 
     /**

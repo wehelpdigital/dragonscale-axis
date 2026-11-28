@@ -1,0 +1,180 @@
+<?php
+
+namespace App\Services\Linkedin;
+
+use App\Models\LinkedinActivity;
+use App\Models\LinkedinSetting;
+use Carbon\Carbon;
+
+/**
+ * Today's random plan, so the outreach never runs like clockwork.
+ *
+ * Made at the first look of each Philippine day (and again the same day if
+ * the limits or hours change):
+ *   - a random day off now and then (dayOffChance % of active days);
+ *   - the window: the active hours with a random later start (up to 45 min)
+ *     and earlier stop (up to 30 min);
+ *   - how many connect requests today: a random number between 60% and 100%
+ *     of what the daily and weekly limits allow;
+ *   - how many comments on target customers' posts: between the admin's
+ *     minimum and maximum;
+ *   - a random time for each, spread over the window.
+ *
+ * A connect request or comment goes out only once its time has come
+ * (LinkedinPlanner asks dueCount()); replies and messages to new connections
+ * are not planned, they follow events. Stored in linkedin_settings.dailyPlan:
+ * {date, basis, rest, start, end, invites: ["09:41", ...], comments: [...]}.
+ */
+final class LinkedinDailyPlan
+{
+    /** The plan for today, made (and saved) when there is none yet. */
+    public static function today(LinkedinSetting $s, ?Carbon $now = null): array
+    {
+        $now = ($now ?? LinkedinSetting::now())->copy()->timezone(LinkedinSetting::TZ);
+        $date = $now->toDateString();
+        $basis = self::basis($s);
+        $old = is_array($s->dailyPlan) ? $s->dailyPlan : null;
+        if ($old && ($old['date'] ?? null) === $date && ($old['basis'] ?? null) === $basis) {
+            return $old;
+        }
+        $sameDay = $old && ($old['date'] ?? null) === $date;
+        $plan = self::make($s, $now, $sameDay ? (bool) ($old['rest'] ?? false) : null, $sameDay);
+        $s->forceFill(['dailyPlan' => $plan])->save();
+
+        return $plan;
+    }
+
+    /** How many of these planned times have come. */
+    public static function dueCount(array $times, Carbon $now, ?string $date = null): int
+    {
+        $now = $now->copy()->timezone(LinkedinSetting::TZ);
+        $date = $date ?? $now->toDateString();
+        $n = 0;
+        foreach ($times as $time) {
+            if (Carbon::parse($date . ' ' . $time, LinkedinSetting::TZ)->lte($now)) {
+                $n++;
+            }
+        }
+
+        return $n;
+    }
+
+    /** The settings a plan depends on: any change makes a new plan. */
+    public static function basis(LinkedinSetting $s): string
+    {
+        return md5(json_encode([
+            (string) $s->activeDays, (string) $s->activeFrom, (string) $s->activeTo,
+            (int) $s->dailyInviteLimit, (int) $s->weeklyInviteLimit, (int) $s->dailyCommentMin, (int) $s->dailyCommentMax,
+            (int) $s->dayOffChance, (bool) $s->outreachEnabled, (bool) $s->engageEnabled,
+        ]));
+    }
+
+    private static function make(LinkedinSetting $s, Carbon $now, ?bool $rest, bool $midDay): array
+    {
+        $date = $now->toDateString();
+        $plan = ['date' => $date, 'basis' => self::basis($s), 'rest' => false, 'reason' => null, 'start' => null, 'end' => null,
+            'invites' => [], 'comments' => [], 'made' => $now->format('H:i')];
+
+        if (! in_array((int) $now->isoWeekday(), $s->activeDayList(), true)) {
+            return array_merge($plan, ['rest' => true, 'reason' => 'Not one of your active days']);
+        }
+        $rest = $rest ?? ((int) $s->dayOffChance > 0 && random_int(1, 100) <= (int) $s->dayOffChance);
+        if ($rest) {
+            return array_merge($plan, ['rest' => true, 'reason' => 'A random day off']);
+        }
+
+        // The window: the active hours, starting a little late and ending a little early, at random.
+        $from = Carbon::parse($date . ' ' . self::hhmm($s->activeFrom, '08:30'), LinkedinSetting::TZ);
+        $to = Carbon::parse($date . ' ' . self::hhmm($s->activeTo, '18:00'), LinkedinSetting::TZ);
+        if ($to->lte($from)) {
+            $to->addDay();
+        }
+        $span = (int) floor($from->diffInMinutes($to));
+        $start = $from->copy()->addMinutes(random_int(0, (int) min(45, intdiv($span, 6))));
+        $end = $to->copy()->subMinutes(random_int(0, (int) min(30, intdiv($span, 8))));
+        if ($midDay && $start->lt($now)) {
+            // Re-planned during the day: what is left of it.
+            $start = $now->copy()->addMinutes(2);
+        }
+        if ($end->lte($start)) {
+            $end = $start->copy()->addMinute();
+        }
+
+        $id = $s->usersId;
+        $today = $now->copy()->startOfDay();
+        $invitesToday = LinkedinActivity::countSince($id, ['invite_sent'], $today);
+        $commentsToday = LinkedinActivity::countSince($id, ['post_commented'], $today);
+
+        $invites = 0;
+        if ($s->outreachEnabled) {
+            $weekBefore = LinkedinActivity::countSince($id, ['invite_sent'], $now->copy()->subDays(7)) - $invitesToday;
+            $allowed = max(0, min((int) $s->dailyInviteLimit, (int) $s->weeklyInviteLimit - $weekBefore));
+            $invites = $allowed > 0 ? random_int(max(1, (int) ceil($allowed * 0.6)), $allowed) : 0;
+        }
+        $comments = 0;
+        if ($s->engageEnabled) {
+            $min = min((int) $s->dailyCommentMin, (int) $s->dailyCommentMax);
+            $max = max((int) $s->dailyCommentMin, (int) $s->dailyCommentMax);
+            $comments = $max > 0 ? random_int($min, $max) : 0;
+        }
+
+        return array_merge($plan, [
+            'start' => $start->format('H:i'),
+            'end' => $end->format('H:i'),
+            'invites' => self::times($start, $end, $invites, $midDay ? $invitesToday : 0),
+            'comments' => self::times($start, $end, $comments, $midDay ? $commentsToday : 0),
+        ]);
+    }
+
+    /**
+     * $count random times between $start and $end ("H:i", sorted). When the
+     * day is re-planned, the $done already made count as times at 00:00.
+     */
+    private static function times(Carbon $start, Carbon $end, int $count, int $done): array
+    {
+        $done = min($done, $count);
+        $seconds = max(60, (int) $start->diffInSeconds($end));
+        $times = array_fill(0, $done, '00:00');
+        $picked = [];
+        for ($i = $done; $i < $count; $i++) {
+            $picked[] = $start->copy()->addSeconds(random_int(0, $seconds))->format('H:i');
+        }
+        sort($picked);
+
+        return array_merge($times, $picked);
+    }
+
+    private static function hhmm($value, string $fallback): string
+    {
+        return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string) $value) ? (string) $value : $fallback;
+    }
+
+    /** For the screens: today's plan in words and numbers. */
+    public static function summary(LinkedinSetting $s): array
+    {
+        $now = LinkedinSetting::now();
+        $plan = self::today($s, $now);
+        $nextOf = function (array $times) use ($now, $plan) {
+            foreach ($times as $time) {
+                $at = Carbon::parse($plan['date'] . ' ' . $time, LinkedinSetting::TZ);
+                if ($at->gt($now)) {
+                    return $at->format('g:i A');
+                }
+            }
+
+            return null;
+        };
+        $label = fn ($hhmm) => $hhmm ? Carbon::parse($plan['date'] . ' ' . $hhmm, LinkedinSetting::TZ)->format('g:i A') : null;
+
+        return [
+            'rest' => (bool) $plan['rest'],
+            'reason' => $plan['reason'] ?? null,
+            'start' => $label($plan['start'] ?? null),
+            'end' => $label($plan['end'] ?? null),
+            'invites' => count($plan['invites'] ?? []),
+            'comments' => count($plan['comments'] ?? []),
+            'nextInvite' => $nextOf($plan['invites'] ?? []),
+            'nextComment' => $nextOf($plan['comments'] ?? []),
+        ];
+    }
+}

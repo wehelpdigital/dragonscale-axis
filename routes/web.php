@@ -1378,5 +1378,52 @@ Route::get('/streamr-health', [App\Http\Controllers\Streamr\StreamrHealthControl
 Route::post('/streamr-health-ping', [App\Http\Controllers\Streamr\StreamrHealthController::class, 'ping'])->name('streamr-health.ping')->middleware('auth');
 Route::post('/streamr-health-retry', [App\Http\Controllers\Streamr\StreamrHealthController::class, 'retryAction'])->name('streamr-health.retry')->middleware('auth');
 
+// ==================== LINKEDIN MODULE ====================
+// The admin's own LinkedIn marketing: outreach campaigns (search, connect,
+// message once they accept), saved messages with merge fields, posts (written
+// and scheduled here, published by the official API), comment auto-replies,
+// reports and settings. The Chrome extension does the LinkedIn steps and
+// calls /api/linkedin/v1 (routes/api.php). Single-level URLs, ids after "?".
+Route::get('/linkedin', [App\Http\Controllers\Linkedin\LinkedinDashboardController::class, 'index'])->name('linkedin.index')->middleware('auth');
+Route::get('/linkedin-data', [App\Http\Controllers\Linkedin\LinkedinDashboardController::class, 'data'])->name('linkedin.data')->middleware('auth');
+Route::get('/linkedin-campaigns', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'index'])->name('linkedin-campaigns.index')->middleware('auth');
+Route::get('/linkedin-campaigns-data', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'data'])->name('linkedin-campaigns.data')->middleware('auth');
+Route::post('/linkedin-campaigns-save', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'save'])->name('linkedin-campaigns.save')->middleware('auth');
+Route::post('/linkedin-campaigns-status', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'status'])->name('linkedin-campaigns.status')->middleware('auth');
+Route::post('/linkedin-campaigns-delete', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'delete'])->name('linkedin-campaigns.delete')->middleware('auth');
+Route::get('/linkedin-prospects', [App\Http\Controllers\Linkedin\LinkedinProspectsController::class, 'index'])->name('linkedin-prospects.index')->middleware('auth');
+Route::get('/linkedin-prospects-data', [App\Http\Controllers\Linkedin\LinkedinProspectsController::class, 'data'])->name('linkedin-prospects.data')->middleware('auth');
+Route::get('/linkedin-prospects-show', [App\Http\Controllers\Linkedin\LinkedinProspectsController::class, 'show'])->name('linkedin-prospects.show')->middleware('auth');
+Route::post('/linkedin-prospects-action', [App\Http\Controllers\Linkedin\LinkedinProspectsController::class, 'action'])->name('linkedin-prospects.action')->middleware('auth');
+Route::get('/linkedin-prospects-export', [App\Http\Controllers\Linkedin\LinkedinProspectsController::class, 'export'])->name('linkedin-prospects.export')->middleware('auth');
+Route::get('/linkedin-messages', [App\Http\Controllers\Linkedin\LinkedinTemplatesController::class, 'index'])->name('linkedin-messages.index')->middleware('auth');
+Route::post('/linkedin-messages-save', [App\Http\Controllers\Linkedin\LinkedinTemplatesController::class, 'save'])->name('linkedin-messages.save')->middleware('auth');
+Route::post('/linkedin-messages-delete', [App\Http\Controllers\Linkedin\LinkedinTemplatesController::class, 'delete'])->name('linkedin-messages.delete')->middleware('auth');
+Route::post('/linkedin-messages-preview', [App\Http\Controllers\Linkedin\LinkedinTemplatesController::class, 'preview'])->name('linkedin-messages.preview')->middleware('auth');
+Route::get('/linkedin-posts', [App\Http\Controllers\Linkedin\LinkedinPostsController::class, 'index'])->name('linkedin-posts.index')->middleware('auth');
+Route::get('/linkedin-posts-data', [App\Http\Controllers\Linkedin\LinkedinPostsController::class, 'data'])->name('linkedin-posts.data')->middleware('auth');
+Route::post('/linkedin-posts-save', [App\Http\Controllers\Linkedin\LinkedinPostsController::class, 'save'])->name('linkedin-posts.save')->middleware('auth');
+Route::post('/linkedin-posts-delete', [App\Http\Controllers\Linkedin\LinkedinPostsController::class, 'delete'])->name('linkedin-posts.delete')->middleware('auth');
+Route::post('/linkedin-posts-autoreply', [App\Http\Controllers\Linkedin\LinkedinPostsController::class, 'autoReply'])->name('linkedin-posts.autoreply')->middleware('auth');
+Route::post('/linkedin-posts-ai', [App\Http\Controllers\Linkedin\LinkedinPostsController::class, 'ai'])->name('linkedin-posts.ai')->middleware('auth');
+Route::get('/linkedin-comments', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'index'])->name('linkedin-comments.index')->middleware('auth');
+Route::get('/linkedin-comments-data', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'data'])->name('linkedin-comments.data')->middleware('auth');
+Route::post('/linkedin-comments-action', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'action'])->name('linkedin-comments.action')->middleware('auth');
+Route::get('/linkedin-comments-rules', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'rules'])->name('linkedin-comments.rules')->middleware('auth');
+Route::post('/linkedin-comments-rule-save', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'saveRule'])->name('linkedin-comments.rule-save')->middleware('auth');
+Route::post('/linkedin-comments-rule-delete', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'deleteRule'])->name('linkedin-comments.rule-delete')->middleware('auth');
+Route::get('/linkedin-engage', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'index'])->name('linkedin-engage.index')->middleware('auth');
+Route::get('/linkedin-engage-data', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'data'])->name('linkedin-engage.data')->middleware('auth');
+Route::post('/linkedin-engage-action', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'action'])->name('linkedin-engage.action')->middleware('auth');
+Route::get('/linkedin-settings', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'index'])->name('linkedin-settings.index')->middleware('auth');
+Route::post('/linkedin-settings-save', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'save'])->name('linkedin-settings.save')->middleware('auth');
+Route::post('/linkedin-settings-token', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'token'])->name('linkedin-settings.token')->middleware('auth');
+Route::post('/linkedin-settings-resume', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'resume'])->name('linkedin-settings.resume')->middleware('auth');
+Route::post('/linkedin-settings-test-ai', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'testAi'])->name('linkedin-settings.test-ai')->middleware('auth');
+Route::post('/linkedin-settings-disconnect', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'disconnect'])->name('linkedin-settings.disconnect')->middleware('auth');
+Route::get('/linkedin-settings-download', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'download'])->name('linkedin-settings.download')->middleware('auth');
+Route::get('/linkedin-oauth-start', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'oauthStart'])->name('linkedin-oauth.start')->middleware('auth');
+Route::get('/linkedin-oauth-callback', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'oauthCallback'])->name('linkedin-oauth.callback')->middleware('auth');
+
 // Catch-all route - must be last
 Route::get('{any}', [App\Http\Controllers\HomeController::class, 'index'])->name('index');

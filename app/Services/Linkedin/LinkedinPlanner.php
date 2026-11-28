@@ -1,0 +1,573 @@
+<?php
+
+namespace App\Services\Linkedin;
+
+use App\Models\LinkedinActivity;
+use App\Models\LinkedinAgentTask;
+use App\Models\LinkedinCampaign;
+use App\Models\LinkedinComment;
+use App\Models\LinkedinEngagement;
+use App\Models\LinkedinPost;
+use App\Models\LinkedinProspect;
+use App\Models\LinkedinSetting;
+use App\Models\LinkedinTemplate;
+use Carbon\Carbon;
+
+/**
+ * Decides the extension's next step. Called each time the extension asks
+ * (POST /api/linkedin/v1/next); answers either one task or how long to wait.
+ *
+ * One step at a time, inside the admin's active hours, with a random pause
+ * after every step that changes something on LinkedIn, and never past the
+ * daily and weekly limits. Order: replies to comments and messages to people
+ * who just connected first (they are time-sensitive), then the read-only
+ * checks, then follow-ups, new connect requests, more searching, and last,
+ * withdrawing old requests nobody answered.
+ */
+class LinkedinPlanner
+{
+    /** A campaign searches again once fewer than this many people are waiting. */
+    private const QUEUE_LOW = 10;
+
+    private LinkedinSetting $s;
+
+    private Carbon $now;
+
+    /** @return array{task: ?array, wait: int, message: string} */
+    public function next(LinkedinSetting $settings): array
+    {
+        $this->s = $settings;
+        $this->now = LinkedinSetting::now();
+        $this->expireLeases();
+
+        if (LinkedinAgentTask::active()->forUser($this->s->usersId)->where('status', 'leased')->exists()) {
+            return $this->wait(45, 'The extension is still doing the last step.');
+        }
+        if ($this->s->pausedUntil && $this->s->pausedUntil->gt($this->now)) {
+            return $this->wait(min(900, max(60, $this->now->diffInSeconds($this->s->pausedUntil))),
+                'Paused until ' . $this->s->pausedUntil->format('M j, g:i A') . ($this->s->pauseReason ? ': ' . $this->s->pauseReason : '.'));
+        }
+        if (! $this->s->outreachEnabled && ! $this->s->commentsEnabled && ! $this->s->engageEnabled) {
+            return $this->needsWhoami() ? $this->lease('whoami', []) : $this->wait(600, 'Outreach, comment replies and Engage are all switched off.');
+        }
+        if (! $this->s->withinActiveHours($this->now)) {
+            return $this->wait(min(1800, $this->s->secondsUntilActive($this->now)), 'Outside your active hours.');
+        }
+        if ($this->needsWhoami()) {
+            return $this->lease('whoami', []);
+        }
+        if ($this->s->nextActionAt && $this->s->nextActionAt->gt($this->now)) {
+            return $this->wait(max(30, $this->now->diffInSeconds($this->s->nextActionAt)), 'Pausing between steps.');
+        }
+
+        $steps = [];
+        if ($this->s->commentsEnabled) {
+            $steps[] = fn () => $this->replyToComment();
+            $steps[] = fn () => $this->messageCommenter();
+        }
+        if ($this->s->outreachEnabled) {
+            $steps[] = fn () => $this->welcomeMessage();
+            $steps[] = fn () => $this->checkConnections();
+            $steps[] = fn () => $this->checkReplies();
+        }
+        if ($this->s->commentsEnabled) {
+            $steps[] = fn () => $this->syncPosts();
+            $steps[] = fn () => $this->fetchComments();
+        }
+        if ($this->s->engageEnabled) {
+            $steps[] = fn () => $this->commentOnPost();
+            $steps[] = fn () => $this->findPostToComment();
+        }
+        if ($this->s->outreachEnabled) {
+            $steps[] = fn () => $this->followUp();
+            $steps[] = fn () => $this->invite();
+            $steps[] = fn () => $this->search();
+            $steps[] = fn () => $this->withdraw();
+        }
+        foreach ($steps as $step) {
+            if ($task = $step()) {
+                return $task;
+            }
+        }
+
+        return $this->wait(random_int(180, 360), 'Nothing to do right now.');
+    }
+
+    /** What is left of today's (and this week's) limits, for the dashboard. */
+    public static function usage(LinkedinSetting $s): array
+    {
+        $now = LinkedinSetting::now();
+        $today = $now->copy()->startOfDay();
+        $id = $s->usersId;
+
+        return [
+            'invitesToday' => LinkedinActivity::countSince($id, ['invite_sent'], $today),
+            'invitesWeek' => LinkedinActivity::countSince($id, ['invite_sent'], $now->copy()->subDays(7)),
+            'messagesToday' => LinkedinActivity::countSince($id, ['message_sent', 'followup_sent', 'comment_dm_sent'], $today),
+            'repliesToday' => LinkedinActivity::countSince($id, ['comment_replied'], $today),
+            'searchesToday' => LinkedinActivity::countSince($id, ['search'], $today),
+            'withdrawsToday' => LinkedinActivity::countSince($id, ['invite_withdrawn'], $today),
+            'commentsToday' => LinkedinActivity::countSince($id, ['post_commented'], $today),
+            'postChecksToday' => LinkedinAgentTask::active()->forUser($id)->where('type', 'fetch_profile_posts')->where('leasedAt', '>=', $today)->count(),
+        ];
+    }
+
+    // ------------------------------------------------------------------
+
+    private function expireLeases(): void
+    {
+        $stale = LinkedinAgentTask::active()->forUser($this->s->usersId)->where('status', 'leased')
+            ->where('leasedAt', '<', $this->now->copy()->subMinutes(LinkedinAgentTask::LEASE_MINUTES))->get();
+        foreach ($stale as $task) {
+            $task->update(['status' => 'expired', 'finishedAt' => $this->now, 'errorCode' => 'no_report', 'error' => 'The extension did not report back in time.']);
+            $this->release($task);
+        }
+    }
+
+    private function release(LinkedinAgentTask $task): void
+    {
+        if ($task->subjectType === 'prospect' && $task->subjectId) {
+            LinkedinProspect::where('id', $task->subjectId)->update(['lockedUntil' => null]);
+        } elseif ($task->subjectType === 'comment' && $task->subjectId) {
+            LinkedinComment::where('id', $task->subjectId)->update(['lockedUntil' => null]);
+        } elseif ($task->subjectType === 'engagement' && $task->subjectId) {
+            LinkedinEngagement::where('id', $task->subjectId)->update(['lockedUntil' => null]);
+        }
+    }
+
+    private function needsWhoami(): bool
+    {
+        return ! $this->s->meProfileId || ! $this->s->meSyncedAt || $this->s->meSyncedAt->lt($this->now->copy()->subDay());
+    }
+
+    private function usageNow(): array
+    {
+        return self::usage($this->s);
+    }
+
+    private function due(?Carbon $last, int $minutes): bool
+    {
+        if ($last === null) {
+            return true;
+        }
+        // A little jitter, so the checks never land on the same minutes every day.
+        $minutes = (int) round($minutes * (random_int(85, 115) / 100));
+
+        return $last->lt($this->now->copy()->subMinutes(max(5, $minutes)));
+    }
+
+    private function lockMinutes(): Carbon
+    {
+        return $this->now->copy()->addMinutes(LinkedinAgentTask::LEASE_MINUTES + 2);
+    }
+
+    // ------------------------------------------------------------------
+    // Comments
+    // ------------------------------------------------------------------
+
+    private function replyToComment(): ?array
+    {
+        if ($this->usageNow()['repliesToday'] >= (int) $this->s->dailyReplyLimit) {
+            return null;
+        }
+        $comment = LinkedinComment::active()->forUser($this->s->usersId)->where('status', 'queued')
+            ->whereNotNull('replyText')->where('replyText', '!=', '')->unlocked()->orderBy('commentedAt')->orderBy('id')->first();
+        if (! $comment) {
+            return null;
+        }
+        $post = LinkedinPost::find($comment->postId);
+        if (! $post || ! $post->activityUrn) {
+            $comment->update(['status' => 'failed', 'lastError' => 'The post could not be found on LinkedIn.']);
+
+            return null;
+        }
+        $comment->update(['lockedUntil' => $this->lockMinutes()]);
+
+        return $this->lease('reply_comment', [
+            'commentId' => $comment->id,
+            'activityUrn' => $post->activityUrn,
+            'commentUrn' => $comment->commentUrn,
+            'parentUrn' => $comment->parentUrn,
+            'text' => $comment->replyText,
+            'like' => (bool) $comment->likeIt,
+            'authorName' => $comment->authorName,
+        ], 'comment', $comment->id);
+    }
+
+    private function messageCommenter(): ?array
+    {
+        if ($this->usageNow()['messagesToday'] >= (int) $this->s->dailyMessageLimit) {
+            return null;
+        }
+        $comment = LinkedinComment::active()->forUser($this->s->usersId)->where('dmStatus', 'queued')
+            ->whereNotNull('authorProfileId')->unlocked()->orderBy('repliedAt')->first();
+        if (! $comment) {
+            return null;
+        }
+        $comment->update(['lockedUntil' => $this->lockMinutes()]);
+
+        return $this->lease('message', [
+            'kind' => 'comment',
+            'commentId' => $comment->id,
+            'profileId' => $comment->authorProfileId,
+            'publicId' => $comment->authorPublicId,
+            'name' => $comment->authorName,
+            'conversationUrn' => null,
+            'text' => $comment->dmText,
+            'step' => 'comment_dm',
+        ], 'comment', $comment->id);
+    }
+
+    private function syncPosts(): ?array
+    {
+        if (! $this->due($this->s->lastPostsSyncAt, (int) $this->s->postsCheckMinutes)) {
+            return null;
+        }
+        $this->s->update(['lastPostsSyncAt' => $this->now]);
+
+        return $this->lease('sync_posts', ['count' => 20, 'lookbackDays' => (int) $this->s->commentLookbackDays]);
+    }
+
+    private function fetchComments(): ?array
+    {
+        $post = LinkedinPost::active()->forUser($this->s->usersId)->where('commentsDirty', true)->where('autoReply', true)
+            ->whereNotNull('activityUrn')->where('publishedAt', '>=', $this->now->copy()->subDays((int) $this->s->commentLookbackDays))
+            ->orderByDesc('publishedAt')->first();
+        if (! $post) {
+            return null;
+        }
+
+        return $this->lease('fetch_comments', ['postId' => $post->id, 'activityUrn' => $post->activityUrn, 'socialDetailUrn' => $post->socialDetailUrn, 'count' => 50], 'post', $post->id);
+    }
+
+    // ------------------------------------------------------------------
+    // Engage: comments on target customers' posts
+    // ------------------------------------------------------------------
+
+    /** A comment that is ready, once the next of today's planned comment times has come. */
+    private function commentOnPost(): ?array
+    {
+        $plan = LinkedinDailyPlan::today($this->s, $this->now);
+        if (LinkedinDailyPlan::dueCount($plan['comments'] ?? [], $this->now, $plan['date']) <= $this->usageNow()['commentsToday']) {
+            return null;
+        }
+        $stale = $this->now->copy()->subDays((int) $this->s->engageMaxPostAgeDays + 2);
+        LinkedinEngagement::active()->forUser($this->s->usersId)->whereIn('status', ['queued', 'held'])->where('postedAt', '<', $stale)
+            ->update(['status' => 'skipped', 'statusNote' => 'The post got too old before the comment went out']);
+        $e = LinkedinEngagement::active()->forUser($this->s->usersId)->where('status', 'queued')
+            ->whereNotNull('commentText')->where('commentText', '!=', '')->unlocked()->orderByDesc('postedAt')->first();
+        if (! $e) {
+            return null;
+        }
+        $e->update(['lockedUntil' => $this->lockMinutes()]);
+
+        return $this->lease('comment_post', [
+            'engagementId' => $e->id,
+            'activityUrn' => $e->activityUrn,
+            'text' => $e->commentText,
+            'like' => (bool) $e->likeIt,
+            'authorName' => $e->authorName,
+        ], 'engagement', $e->id);
+    }
+
+    /** Looks at a random target customer's recent posts, when more comments are planned today than are ready. */
+    private function findPostToComment(): ?array
+    {
+        $plan = LinkedinDailyPlan::today($this->s, $this->now);
+        $usage = $this->usageNow();
+        $left = count($plan['comments'] ?? []) - $usage['commentsToday'];
+        if ($left <= 0 || $usage['postChecksToday'] >= (int) $this->s->dailyPostChecks) {
+            return null;
+        }
+        $ready = LinkedinEngagement::active()->forUser($this->s->usersId)->whereIn('status', ['queued', 'held'])->count();
+        if ($ready >= $left) {
+            return null;
+        }
+        $campaigns = LinkedinCampaign::active()->forUser($this->s->usersId)->running()->where('engageMode', '!=', 'off')->get(['id', 'engageMode']);
+        if ($campaigns->isEmpty()) {
+            return null;
+        }
+        $p = LinkedinProspect::active()->forUser($this->s->usersId)->unlocked()
+            ->where(function ($q) use ($campaigns) {
+                foreach ($campaigns as $c) {
+                    $q->orWhere(fn ($w) => $w->where('campaignId', $c->id)->whereIn('status', LinkedinCampaign::ENGAGE_STATUSES[$c->engageMode] ?? []));
+                }
+            })
+            // Someone looked at in the last five days, or commented on in the last ten, waits.
+            ->where(fn ($q) => $q->whereNull('postsCheckedAt')->orWhere('postsCheckedAt', '<', $this->now->copy()->subDays(5)))
+            ->where(fn ($q) => $q->whereNull('lastEngagedAt')->orWhere('lastEngagedAt', '<', $this->now->copy()->subDays(10)))
+            ->inRandomOrder()->first();
+        if (! $p) {
+            return null;
+        }
+        $p->update(['lockedUntil' => $this->lockMinutes()]);
+
+        return $this->lease('fetch_profile_posts', [
+            'prospectId' => $p->id,
+            'profileId' => $p->profileId,
+            'publicId' => $p->publicId,
+            'name' => $p->displayName(),
+            'count' => 10,
+            'lookbackDays' => (int) $this->s->engageMaxPostAgeDays,
+        ], 'prospect', $p->id);
+    }
+
+    // ------------------------------------------------------------------
+    // Outreach
+    // ------------------------------------------------------------------
+
+    /** @return int[] ids of running campaigns that have a template of this column */
+    private function campaignsWith(string $column): array
+    {
+        return LinkedinCampaign::active()->forUser($this->s->usersId)->running()->whereNotNull($column)->pluck('id')->all();
+    }
+
+    private function welcomeMessage(): ?array
+    {
+        if ($this->usageNow()['messagesToday'] >= (int) $this->s->dailyMessageLimit) {
+            return null;
+        }
+        $campaignIds = $this->campaignsWith('messageTemplateId');
+        if ($campaignIds === []) {
+            return null;
+        }
+        $candidates = LinkedinProspect::active()->forUser($this->s->usersId)->where('status', 'connected')
+            ->whereIn('campaignId', $campaignIds)->whereNotNull('connectedAt')->unlocked()->orderBy('connectedAt')->limit(25)->get();
+        foreach ($candidates as $p) {
+            $campaign = LinkedinCampaign::find($p->campaignId);
+            if (! $campaign || $p->connectedAt->gt($this->now->copy()->subHours(max(0, (int) $campaign->messageDelayHours)))) {
+                continue;
+            }
+            $template = $this->template($campaign->messageTemplateId);
+            if ($template === null) {
+                continue;
+            }
+            $text = LinkedinMerge::fit(LinkedinMerge::render($template, LinkedinMerge::forProspect($p, $this->s)), 8000);
+            $p->update(['lockedUntil' => $this->lockMinutes()]);
+
+            return $this->lease('message', [
+                'kind' => 'prospect',
+                'prospectId' => $p->id,
+                'profileId' => $p->profileId,
+                'publicId' => $p->publicId,
+                'name' => $p->displayName(),
+                'conversationUrn' => $p->conversationUrn,
+                'text' => $text,
+                'step' => 'welcome',
+            ], 'prospect', $p->id);
+        }
+
+        return null;
+    }
+
+    private function followUp(): ?array
+    {
+        if ($this->usageNow()['messagesToday'] >= (int) $this->s->dailyMessageLimit) {
+            return null;
+        }
+        $campaignIds = $this->campaignsWith('followupTemplateId');
+        if ($campaignIds === []) {
+            return null;
+        }
+        // followedUpAt is also set when a follow-up was given up on, so nobody is tried for ever.
+        $candidates = LinkedinProspect::active()->forUser($this->s->usersId)->where('status', 'messaged')->whereNull('followedUpAt')
+            ->whereIn('campaignId', $campaignIds)->whereNotNull('messagedAt')->unlocked()->orderBy('messagedAt')->limit(25)->get();
+        foreach ($candidates as $p) {
+            $campaign = LinkedinCampaign::find($p->campaignId);
+            if (! $campaign || $p->messagedAt->gt($this->now->copy()->subDays(max(1, (int) $campaign->followupDelayDays)))) {
+                continue;
+            }
+            $template = $this->template($campaign->followupTemplateId);
+            if ($template === null) {
+                continue;
+            }
+            $p->update(['lockedUntil' => $this->lockMinutes()]);
+
+            return $this->lease('message', [
+                'kind' => 'prospect',
+                'prospectId' => $p->id,
+                'profileId' => $p->profileId,
+                'publicId' => $p->publicId,
+                'name' => $p->displayName(),
+                'conversationUrn' => $p->conversationUrn,
+                'text' => LinkedinMerge::fit(LinkedinMerge::render($template, LinkedinMerge::forProspect($p, $this->s)), 8000),
+                'step' => 'followup',
+                // The extension looks at the conversation first and sends nothing if they answered.
+                'onlyIfNoReplySince' => $p->messagedAt->toIso8601String(),
+            ], 'prospect', $p->id);
+        }
+
+        return null;
+    }
+
+    private function checkConnections(): ?array
+    {
+        if (! $this->due($this->s->lastConnectionsCheckAt, (int) $this->s->connectionsCheckMinutes)) {
+            return null;
+        }
+        $waiting = LinkedinProspect::active()->forUser($this->s->usersId)->whereIn('status', ['invited', 'withdrawn'])
+            ->where('invitedAt', '>=', $this->now->copy()->subDays(60))->exists();
+        if (! $waiting) {
+            return null;
+        }
+        $this->s->update(['lastConnectionsCheckAt' => $this->now]);
+
+        return $this->lease('check_connections', ['count' => 40]);
+    }
+
+    private function checkReplies(): ?array
+    {
+        if (! $this->due($this->s->lastRepliesCheckAt, (int) $this->s->repliesCheckMinutes)) {
+            return null;
+        }
+        $people = LinkedinProspect::active()->forUser($this->s->usersId)->whereIn('status', ['messaged', 'followed_up'])
+            ->where('messagedAt', '>=', $this->now->copy()->subDays(30))->orderByDesc('messagedAt')->limit(40)->get();
+        if ($people->isEmpty()) {
+            return null;
+        }
+        $this->s->update(['lastRepliesCheckAt' => $this->now]);
+
+        return $this->lease('check_replies', ['people' => $people->map(fn (LinkedinProspect $p) => [
+            'prospectId' => $p->id,
+            'profileId' => $p->profileId,
+            'conversationUrn' => $p->conversationUrn,
+            'since' => $p->messagedAt->toIso8601String(),
+        ])->values()->all()]);
+    }
+
+    private function invite(): ?array
+    {
+        if ($this->s->invitesPausedUntil && $this->s->invitesPausedUntil->gt($this->now)) {
+            return null;
+        }
+        $usage = $this->usageNow();
+        if ($usage['invitesToday'] >= (int) $this->s->dailyInviteLimit || $usage['invitesWeek'] >= (int) $this->s->weeklyInviteLimit) {
+            return null;
+        }
+        // Only once the next of today's randomly planned times has come.
+        $plan = LinkedinDailyPlan::today($this->s, $this->now);
+        if (LinkedinDailyPlan::dueCount($plan['invites'] ?? [], $this->now, $plan['date']) <= $usage['invitesToday']) {
+            return null;
+        }
+        $notesBlocked = $this->s->notesBlockedUntil && $this->s->notesBlockedUntil->gt($this->now);
+        $campaigns = LinkedinCampaign::active()->forUser($this->s->usersId)->running()
+            ->orderByRaw('CASE WHEN lastInviteAt IS NULL THEN 0 ELSE 1 END')->orderBy('lastInviteAt')->get();
+        foreach ($campaigns as $campaign) {
+            $template = $campaign->inviteTemplateId ? $this->template($campaign->inviteTemplateId) : null;
+            if ($template !== null && $notesBlocked && ! $campaign->sendWithoutNote) {
+                continue;
+            }
+            $p = LinkedinProspect::active()->forUser($this->s->usersId)->where('campaignId', $campaign->id)
+                ->where('status', 'new')->unlocked()->orderBy('id')->first();
+            if (! $p) {
+                continue;
+            }
+            $withoutNote = $template === null || $notesBlocked || str_starts_with((string) $p->lastError, 'note_not_allowed');
+            $note = $withoutNote ? '' : LinkedinMerge::fit(LinkedinMerge::render($template, LinkedinMerge::forProspect($p, $this->s)), 300);
+            $p->update(['lockedUntil' => $this->lockMinutes()]);
+            $campaign->update(['lastInviteAt' => $this->now]);
+
+            return $this->lease('invite', [
+                'prospectId' => $p->id,
+                'profileId' => $p->profileId,
+                'publicId' => $p->publicId,
+                'profileUrl' => $p->linkedinUrl(),
+                'name' => $p->displayName(),
+                'note' => $note,
+            ], 'prospect', $p->id);
+        }
+
+        return null;
+    }
+
+    private function search(): ?array
+    {
+        if ($this->usageNow()['searchesToday'] >= (int) $this->s->dailySearchLimit) {
+            return null;
+        }
+        // At least ten minutes between two search pages of one campaign (and after a failed one).
+        $campaigns = LinkedinCampaign::active()->forUser($this->s->usersId)->running()->where('searchExhausted', false)
+            ->where(fn ($q) => $q->whereNull('lastSearchedAt')->orWhere('lastSearchedAt', '<', $this->now->copy()->subMinutes(10)))
+            ->orderByRaw('CASE WHEN lastSearchedAt IS NULL THEN 0 ELSE 1 END')->orderBy('lastSearchedAt')->get();
+        foreach ($campaigns as $campaign) {
+            $base = LinkedinProspect::active()->forUser($this->s->usersId)->where('campaignId', $campaign->id);
+            if ((clone $base)->count() >= (int) $campaign->maxProspects) {
+                $campaign->update(['searchExhausted' => true]);
+                continue;
+            }
+            if ((clone $base)->where('status', 'new')->count() >= self::QUEUE_LOW) {
+                continue;
+            }
+            $campaign->update(['lastSearchedAt' => $this->now]);
+
+            return $this->lease('search', [
+                'campaignId' => $campaign->id,
+                'url' => $campaign->searchUrl,
+                'page' => max(1, (int) $campaign->nextSearchPage),
+            ], 'campaign', $campaign->id);
+        }
+
+        return null;
+    }
+
+    private function withdraw(): ?array
+    {
+        if ((int) $this->s->withdrawAfterDays < 1 || $this->usageNow()['withdrawsToday'] >= (int) $this->s->dailyWithdrawLimit) {
+            return null;
+        }
+        $p = LinkedinProspect::active()->forUser($this->s->usersId)->where('status', 'invited')->where('attempts', '<', LinkedinResults::MAX_ATTEMPTS)
+            ->where('invitedAt', '<', $this->now->copy()->subDays((int) $this->s->withdrawAfterDays))->unlocked()->orderBy('invitedAt')->first();
+        if (! $p) {
+            return null;
+        }
+        $p->update(['lockedUntil' => $this->lockMinutes()]);
+
+        return $this->lease('withdraw', [
+            'prospectId' => $p->id,
+            'profileId' => $p->profileId,
+            'publicId' => $p->publicId,
+            'invitationId' => $p->invitationId,
+            'name' => $p->displayName(),
+        ], 'prospect', $p->id);
+    }
+
+    private function template(?int $id): ?string
+    {
+        if (! $id) {
+            return null;
+        }
+        $body = LinkedinTemplate::active()->forUser($this->s->usersId)->where('id', $id)->value('body');
+
+        return trim((string) $body) !== '' ? (string) $body : null;
+    }
+
+    // ------------------------------------------------------------------
+
+    private function lease(string $type, array $payload, ?string $subjectType = null, ?int $subjectId = null): array
+    {
+        // Every step knows whose account it runs in (the extension compares senders and commenters with it).
+        $payload['me'] = $this->s->meProfileId;
+        $payload['mePublicId'] = $this->s->mePublicId;
+        $task = LinkedinAgentTask::create([
+            'usersId' => $this->s->usersId,
+            'type' => $type,
+            'subjectType' => $subjectType,
+            'subjectId' => $subjectId,
+            'payload' => $payload,
+            'status' => 'leased',
+            'leasedAt' => $this->now,
+            'delete_status' => 'active',
+        ]);
+
+        return [
+            'task' => ['id' => $task->id, 'type' => $type, 'payload' => $payload],
+            'wait' => 0,
+            'message' => LinkedinAgentTask::TYPES[$type] ?? $type,
+        ];
+    }
+
+    private function wait(int $seconds, string $message): array
+    {
+        return ['task' => null, 'wait' => max(30, min(1800, $seconds)), 'message' => $message];
+    }
+}

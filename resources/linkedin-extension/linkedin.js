@@ -1,0 +1,764 @@
+/*
+ * DS AXIS LinkedIn Assistant — every LinkedIn-specific detail lives in this file.
+ *
+ * Injected by background.js into a signed-in https://www.linkedin.com tab, in the
+ * extension's isolated world (nothing is added to LinkedIn's own page), and run
+ * as globalThis.__axisLinkedin.run(task). Calls go to LinkedIn's own web API
+ * (/voyager/api) from that tab, with the tab's session, like LinkedIn's page does.
+ *
+ * LinkedIn changes these calls from time to time. The query ids below are tried
+ * in order; when LinkedIn rotates them, update the lists (they are the only
+ * thing that usually changes) and re-download the extension from DS AXIS.
+ * Sources (checked 2026-11-28): open-source projects that verified each call
+ * against live LinkedIn in 2026 (mautrix/linkedin, linkedin-relay, linkedin-go,
+ * crouton-labs capture, devag7/linkedin-mcp, jay-reach, Bridgly).
+ *
+ * Every step answers {ok: true, result, summary} or {ok: false, error: {code, message}}.
+ * Error codes DS AXIS understands: logged_out, challenge, rate_limited,
+ * invite_limit, note_not_allowed, already_invited, already_connected, not_found,
+ * cannot_invite, not_connected, cannot_comment, unsupported_search, reply_check_failed,
+ * write_unknown (a write whose outcome LinkedIn left unclear: never repeated).
+ */
+(() => {
+  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 4) return;
+
+  const API = 'https://www.linkedin.com/voyager/api';
+  const NORMALIZED = 'application/vnd.linkedin.normalized+json+2.1';
+
+  const IDS = {
+    search: ['voyagerSearchDashClusters.b0928897b71bd00a5a7291755dcd64f0', 'voyagerSearchDashClusters.9a78a658089851e133c5b7bb2b4baee5', 'voyagerSearchDashClusters.7cdf88d3366ad02cc5a3862fb9a24085'],
+    searchRestDecorations: ['com.linkedin.voyager.dash.deco.search.SearchClusterCollection-175', 'com.linkedin.voyager.dash.deco.search.SearchClusterCollection-185'],
+    connectionsDecorations: ['com.linkedin.voyager.dash.deco.web.mynetwork.ConnectionListWithProfile-16', 'com.linkedin.voyager.dash.deco.web.mynetwork.ConnectionListWithProfile-15'],
+    profileUpdates: ['voyagerFeedDashProfileUpdates.20c70fe0314184158516a7ec004c0408'],
+    comments: ['voyagerSocialDashComments.afec6d88d7810d45548797a8dac4fb87'],
+    reactionCreate: ['voyagerSocialDashReactions.b731222600772fd42464c0fe19bd722b'],
+    conversations: [
+      { id: 'messengerConversations.9501074288a12f3ae9e3c7ea243bccbf', vars: (mailbox) => `(query:(predicateUnions:List((conversationCategoryPredicate:(category:PRIMARY_INBOX)))),count:40,mailboxUrn:${enc(mailbox)})` },
+      { id: 'messengerConversations.b7affb08320b28f0d8bf883fe8590337', vars: (mailbox) => `(mailboxUrn:${enc(mailbox)},count:20)` },
+      { id: 'messengerConversations.0d5e6781bbee71c3e51c8843c6519f48', vars: (mailbox) => `(mailboxUrn:${enc(mailbox)})` },
+    ],
+    messages: [
+      { id: 'messengerMessages.5846eeb71c981f11e0134cb6626cc314', vars: (conv) => `(conversationUrn:${enc(conv)})` },
+      { id: 'messengerMessages.34c9888be71c8010fecfb575cb38308f', vars: (conv) => `(conversationUrn:${enc(conv)},count:20)` },
+    ],
+  };
+  const INVITE_PATH = '/voyagerRelationshipsDashMemberRelationships?action=verifyQuotaAndCreateV2&decorationId=com.linkedin.voyager.dash.deco.relationships.InvitationCreationResultWithInvitee-2';
+  const COMMENT_PATH = '/voyagerSocialDashNormComments?decorationId=com.linkedin.voyager.dash.deco.social.NormComment-43';
+  const MESSAGE_PATH = '/voyagerMessagingDashMessengerMessages?action=createMessage';
+  const STOPPERS = ['logged_out', 'challenge', 'rate_limited'];
+
+  // -------------------------------------------------------------------------
+  // Helpers
+  // -------------------------------------------------------------------------
+
+  class LiError extends Error {
+    constructor(code, message, status, body) { super(message); this.code = code; this.status = status || 0; this.body = body || null; }
+  }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  /** A short human pause between two calls of one step. */
+  const pause = (min = 1200, max = 3500) => sleep(min + Math.random() * (max - min));
+
+  /** A value inside LinkedIn's (k:v,...) query syntax: reserved characters encoded, "=" kept (conversation ids end in ==). */
+  function enc(v) {
+    return encodeURIComponent(String(v)).replace(/[()!*']/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase()).replace(/%3D/g, '=');
+  }
+  const idOf = (urn) => { const m = String(urn || '').match(/(?:fsd_profile|fs_miniProfile|fs_profile|member):([A-Za-z0-9_-]{10,})/); return m ? m[1] : null; };
+  function textOf(v) {
+    if (v == null) return '';
+    if (typeof v === 'string') return v;
+    if (typeof v.text === 'string') return v.text;
+    if (v.text && typeof v.text.text === 'string') return v.text.text;
+    if (typeof v.accessibilityText === 'string') return v.accessibilityText;
+    return '';
+  }
+  /** Calls fn(key, value) for every key (and array item, with its index) in a JSON tree. */
+  function walk(node, fn, depth = 0) {
+    if (!node || typeof node !== 'object' || depth > 40) return;
+    if (Array.isArray(node)) { node.forEach((x, i) => { fn(i, x, node); walk(x, fn, depth + 1); }); return; }
+    for (const [k, v] of Object.entries(node)) { fn(k, v, node); walk(v, fn, depth + 1); }
+  }
+  function findFirst(node, key) { let found; walk(node, (k, v) => { if (found === undefined && k === key) found = v; }); return found; }
+  function index(json) { const map = new Map(); for (const e of (json && json.included) || []) { if (e && e.entityUrn) map.set(e.entityUrn, e); } return map; }
+  function randomTrackingId() { const a = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'; let s = ''; for (const b of crypto.getRandomValues(new Uint8Array(16))) s += a[b % a.length]; return s; }
+  function csrf() { const m = document.cookie.match(/(?:^|;\s*)JSESSIONID="?([^";]+)"?/); return m ? m[1] : ''; }
+  /** Epoch ms of a post, from its activity id. */
+  function activityTime(urn) { const m = String(urn || '').match(/activity:(\d+)/); try { return m ? Number(BigInt(m[1]) >> 22n) : null; } catch (e) { return null; } }
+  function vanityOf(url) { const m = String(url || '').match(/\/in\/([^/?#]+)/); return m ? decodeURIComponent(m[1]) : null; }
+  /** "urn:li:comment:(urn:li:activity:1,2)" or "urn:li:fsd_comment:(2,urn:li:activity:1)" -> "urn:li:comment:(activity:1,2)". */
+  function shortComment(urn) {
+    const s = String(urn || '');
+    let m = s.match(/fsd_comment:\((\d+),urn:li:(activity|ugcPost|share):(\d+)\)/);
+    if (m) return `urn:li:comment:(${m[2]}:${m[3]},${m[1]})`;
+    m = s.match(/comment:\((?:urn:li:)?(activity|ugcPost|share):(\d+),(\d+)\)/);
+    return m ? `urn:li:comment:(${m[1]}:${m[2]},${m[3]})` : s;
+  }
+  function pictureOf(img) {
+    try {
+      const v = findFirst(img, 'vectorImage') || findFirst(img, 'com.linkedin.common.VectorImage');
+      if (!v || !v.rootUrl || !v.artifacts || !v.artifacts.length) return null;
+      const art = v.artifacts[v.artifacts.length - 1];
+      return v.rootUrl + art.fileIdentifyingUrlPathSegment;
+    } catch (e) { return null; }
+  }
+
+  // -------------------------------------------------------------------------
+  // Talking to LinkedIn
+  // -------------------------------------------------------------------------
+
+  async function call(method, path, opts = {}) {
+    const headers = { 'csrf-token': csrf(), 'x-restli-protocol-version': '2.0.0', 'accept': opts.accept || NORMALIZED, 'x-li-lang': 'en_US' };
+    if (opts.body !== undefined) headers['content-type'] = 'application/json; charset=UTF-8';
+    let res;
+    try {
+      res = await fetch(API + path, { method, headers, credentials: 'include', body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
+    } catch (e) {
+      throw new LiError(opts.write ? 'write_unknown' : 'network', 'LinkedIn could not be reached: ' + (e && e.message));
+    }
+    if (res.redirected && /\/(checkpoint|challenge)/i.test(res.url)) throw new LiError('challenge', 'LinkedIn asked for a security check.');
+    if (res.redirected && /\/(login|uas\/login|authwall|signup)/i.test(res.url)) throw new LiError('logged_out', 'LinkedIn is signed out in this browser.');
+    if (res.status === 999) throw new LiError('rate_limited', 'LinkedIn refused the request (999).', 999);
+    if (res.status === 401) throw new LiError('logged_out', 'LinkedIn is signed out in this browser.', 401);
+    const text = await res.text();
+    let json = null;
+    try { json = text ? JSON.parse(text) : {}; } catch (e) { json = null; }
+    if (json === null && /checkpoint|challenge|captcha|security verification/i.test(text)) throw new LiError('challenge', 'LinkedIn asked for a security check.');
+    if (res.status === 429) throw new LiError('rate_limited', 'LinkedIn says: too many requests.', 429, json);
+    if (!res.ok) {
+      const message = (json && (json.message || (json.data && json.data.message))) || ('LinkedIn answered ' + res.status);
+      const code = res.status === 404 ? 'not_found' : (res.status >= 500 && opts.write ? 'write_unknown' : 'http_' + res.status);
+      throw new LiError(code, String(message).slice(0, 300), res.status, json);
+    }
+    if (json === null) {
+      if (opts.write) throw new LiError('write_unknown', 'LinkedIn answered something unreadable.', res.status);
+      throw new LiError('bad_answer', 'LinkedIn answered something unreadable.', res.status);
+    }
+    return { status: res.status, json, headers: res.headers };
+  }
+
+  function graphqlErrors(json) {
+    const errs = (json && (json.errors || (json.data && json.data.errors))) || null;
+    return Array.isArray(errs) && errs.length ? errs : null;
+  }
+
+  /** A GraphQL read, trying each known query id in turn. */
+  async function graphql(path, candidates, opts = {}) {
+    let last = null;
+    for (const c of candidates) {
+      const id = typeof c === 'string' ? c : c.id;
+      const variables = typeof c === 'string' ? opts.variables : c.vars(opts.arg);
+      try {
+        const r = await call('GET', `${path}?${opts.webMetadata ? 'includeWebMetadata=true&' : ''}variables=${variables}&queryId=${id}`, { accept: opts.accept });
+        if (!graphqlErrors(r.json)) return r.json;
+        last = new LiError('bad_query', 'LinkedIn did not accept query ' + id);
+      } catch (e) {
+        if (STOPPERS.includes(e.code)) throw e;
+        last = e;
+      }
+      await pause(600, 1500);
+    }
+    throw last || new LiError('bad_query', 'No query worked.');
+  }
+
+  async function me(task) {
+    if (task && task.payload && task.payload.me) return task.payload.me;
+    const who = await whoami();
+    return who.profileId;
+  }
+
+  // -------------------------------------------------------------------------
+  // Steps
+  // -------------------------------------------------------------------------
+
+  async function whoami() {
+    const r = await call('GET', '/me');
+    const idx = index(r.json);
+    const ref = r.json.data && r.json.data['*miniProfile'];
+    let mini = ref ? idx.get(ref) : null;
+    if (!mini) mini = (r.json.included || []).find((e) => /MiniProfile/.test(e.$type || '')) || r.json.miniProfile || null;
+    const profileId = idOf(mini && (mini.dashEntityUrn || mini.entityUrn)) || idOf(ref);
+    if (!profileId) throw new LiError('logged_out', 'LinkedIn did not say who is signed in.');
+    return { profileId, publicId: mini.publicIdentifier || null, firstName: mini.firstName || '', lastName: mini.lastName || '', headline: mini.occupation || '', pictureUrl: pictureOf(mini.picture) };
+  }
+
+  /** The campaign's search address, as GraphQL search parameters. */
+  function parseSearchUrl(url) {
+    const u = new URL(url);
+    if (u.pathname.startsWith('/sales/')) throw new LiError('unsupported_search', 'Sales Navigator searches are not supported. Use a regular LinkedIn people search.');
+    if (!u.pathname.startsWith('/search/results/people')) throw new LiError('unsupported_search', 'This is not a LinkedIn people search.');
+    const p = u.searchParams;
+    const out = { keywords: (p.get('keywords') || '').trim(), params: [] };
+    const lists = ['network', 'geoUrn', 'currentCompany', 'pastCompany', 'industry', 'profileLanguage', 'serviceCategory', 'schoolFilter', 'connectionOf', 'followerOf'];
+    for (const key of lists) {
+      const raw = p.get(key);
+      if (!raw) continue;
+      let values;
+      try { values = JSON.parse(raw); } catch (e) { values = raw.split(','); }
+      values = [].concat(values).map((v) => String(v).trim()).filter(Boolean);
+      if (values.length) out.params.push([key, values]);
+    }
+    const texts = { titleFreeText: 'title', firstName: 'firstName', lastName: 'lastName', company: 'company', schoolFreetext: 'schoolFreetext' };
+    for (const [param, key] of Object.entries(texts)) {
+      const v = (p.get(param) || '').trim();
+      if (v) out.params.push([key, [v]]);
+    }
+    return out;
+  }
+
+  function personFromResult(e) {
+    const profileId = idOf(e && e.entityUrn);
+    const name = textOf(e && e.title).trim();
+    if (!profileId || !name || /^LinkedIn Member$/i.test(name)) return null;
+    const vanity = vanityOf(e.navigationUrl);
+    return {
+      profileId,
+      publicId: vanity,
+      profileUrl: vanity ? 'https://www.linkedin.com/in/' + encodeURIComponent(vanity) + '/' : null,
+      name,
+      headline: textOf(e.primarySubtitle),
+      location: textOf(e.secondarySubtitle),
+      distance: (e.entityCustomTrackingInfo && e.entityCustomTrackingInfo.memberDistance) || ((textOf(e.badgeText).match(/1st|2nd|3rd/) || [])[0]) || null,
+      pictureUrl: pictureOf(e.image),
+    };
+  }
+
+  function resultsOf(json) {
+    const idx = index(json);
+    const refs = [];
+    walk(json.data, (k, v) => { if (k === '*entityResult' && typeof v === 'string') refs.push(v); });
+    let entities = refs.map((r) => idx.get(r)).filter(Boolean);
+    if (!entities.length) {
+      walk(json.data, (k, v) => { if (k === 'entityResult' && v && typeof v === 'object') entities.push(v); });
+    }
+    if (!entities.length) entities = (json.included || []).filter((e) => /EntityResultViewModel/.test(e.$type || ''));
+    const seen = new Set();
+    const people = [];
+    for (const e of entities) {
+      const person = personFromResult(e);
+      if (person && !seen.has(person.profileId)) { seen.add(person.profileId); people.push(person); }
+    }
+    let total = findFirst(json.data, 'totalResultCount');
+    total = typeof total === 'number' ? total : null;
+    return { people, total };
+  }
+
+  async function searchApi(q, start, count) {
+    const params = q.params.map(([k, vals]) => `(key:${k},value:List(${vals.map(enc).join(',')}))`).concat(['(key:resultType,value:List(PEOPLE))']);
+    const keywords = q.keywords ? `keywords:${enc(q.keywords)},` : '';
+    const variables = `(start:${start},count:${count},origin:FACETED_SEARCH,query:(${keywords}flagshipSearchIntent:SEARCH_SRP,queryParameters:List(${params.join(',')}),includeFiltersInResponse:false))`;
+    try {
+      return resultsOf(await graphql('/graphql', IDS.search, { variables }));
+    } catch (e) {
+      if (STOPPERS.includes(e.code)) throw e;
+    }
+    // The REST form of the same search (no query id).
+    const restParams = q.params.map(([k, vals]) => `${k}:List(${vals.map(enc).join(',')})`).concat(['resultType:List(PEOPLE)']);
+    const query = `(${keywords}flagshipSearchIntent:SEARCH_SRP,queryParameters:(${restParams.join(',')}))`;
+    let last = null;
+    for (const deco of IDS.searchRestDecorations) {
+      try {
+        const r = await call('GET', `/search/dash/clusters?decorationId=${deco}&origin=FACETED_SEARCH&q=all&query=${query}&start=${start}&count=${count}`);
+        return resultsOf(r.json);
+      } catch (e) {
+        if (STOPPERS.includes(e.code)) throw e;
+        last = e;
+      }
+    }
+    throw last || new LiError('bad_query', 'The search could not be read.');
+  }
+
+  /** The search page itself (opened by background.js in its own tab): the last resort when the API calls changed. */
+  async function searchFromPage() {
+    if (!/\/search\/results\/people/.test(location.pathname)) return null;
+    for (let i = 0; i < 24 && !document.querySelector('main a[href*="/in/"]'); i++) await sleep(500);
+    const blocks = Array.from(document.querySelectorAll('main [role="listitem"], main li')).filter((li) => li.querySelector('a[href*="/in/"]'));
+    const found = [];
+    const seen = new Set();
+    for (const li of blocks) {
+      const link = li.querySelector('a[href*="/in/"]');
+      const vanity = vanityOf(link && link.getAttribute('href'));
+      if (!vanity || vanity.length < 2 || seen.has(vanity)) continue;
+      seen.add(vanity);
+      const nameEl = li.querySelector('a[href*="/in/"] span[aria-hidden="true"]');
+      const lines = (li.innerText || '').split('\n').map((s) => s.trim()).filter(Boolean);
+      const name = (nameEl ? nameEl.textContent : lines[0] || '').trim();
+      if (!name || /^LinkedIn Member$/i.test(name)) continue;
+      const degree = (lines.find((s) => /^[•·\s]*(1st|2nd|3rd\+?)\s*$/.test(s)) || '').replace(/[^0-9a-z+]/gi, '') || null;
+      const rest = lines.filter((s) => s !== name && !/^[•·\s]*(1st|2nd|3rd\+?)\s*$/.test(s) && !/^(View .+ profile|Connect|Message|Follow|Pending|Status is|Current:|Past:|Summary:)/i.test(s) && !s.startsWith(name));
+      found.push({ vanity, name, distance: degree, headline: rest[0] || '', location: rest[1] || '' });
+    }
+    const people = [];
+    for (const f of found.slice(0, 10)) {
+      if (/^ACoAA[A-Za-z0-9_-]{10,}$/.test(f.vanity)) {
+        // Out-of-network people are linked by their member id itself.
+        people.push({ profileId: f.vanity, publicId: null, profileUrl: 'https://www.linkedin.com/in/' + f.vanity + '/', name: f.name, headline: f.headline, location: f.location, distance: f.distance });
+        continue;
+      }
+      try {
+        const profile = await profileByVanity(f.vanity);
+        if (profile) people.push({ profileId: profile.profileId, publicId: f.vanity, profileUrl: 'https://www.linkedin.com/in/' + encodeURIComponent(f.vanity) + '/', name: f.name, headline: f.headline || profile.headline, location: f.location, distance: f.distance });
+      } catch (e) {
+        if (STOPPERS.includes(e.code)) throw e;
+      }
+      await pause(1500, 4000);
+    }
+    const next = document.querySelector('button[aria-label="Next"]:not([disabled]), button.artdeco-pagination__button--next:not([disabled])');
+    return { people, hasMore: !!next || found.length >= 10 };
+  }
+
+  async function profileByVanity(vanity) {
+    const tries = [`&decorationId=com.linkedin.voyager.dash.deco.identity.profile.WebTopCardCore-16`, ''];
+    for (const deco of tries) {
+      try {
+        const r = await call('GET', `/identity/dash/profiles?q=memberIdentity&memberIdentity=${encodeURIComponent(vanity)}${deco}`);
+        const profile = (r.json.included || []).find((e) => /identity\.profile\.Profile$/.test(e.$type || '') && String(e.publicIdentifier || '').toLowerCase() === vanity.toLowerCase());
+        if (profile) return { profileId: idOf(profile.entityUrn), headline: profile.headline || '' };
+        return null;
+      } catch (e) {
+        if (STOPPERS.includes(e.code)) throw e;
+      }
+    }
+    return null;
+  }
+
+  async function search(task) {
+    const { url, page } = task.payload;
+    const q = parseSearchUrl(url);
+    const count = 10;
+    const start = (Math.max(1, page || 1) - 1) * count;
+    try {
+      const { people, total } = await searchApi(q, start, count);
+      const hasMore = people.length > 0 && (total === null ? people.length >= count : start + count < Math.min(total, 1000));
+      return { ok: true, result: { items: people, hasMore, total }, summary: people.length + ' people on page ' + (page || 1) };
+    } catch (e) {
+      if (STOPPERS.includes(e.code)) throw e;
+      const fromPage = await searchFromPage();
+      if (fromPage) return { ok: true, result: { items: fromPage.people, hasMore: fromPage.hasMore }, summary: fromPage.people.length + ' people (read from the page)' };
+      throw e;
+    }
+  }
+
+  /** Where I stand with a person: connected, pending (sent or received), none, or self. */
+  async function relationship(profileId) {
+    let r;
+    try {
+      r = await call('GET', `/voyagerRelationshipsDashMemberRelationships/${encodeURIComponent('urn:li:fsd_memberRelationship:' + profileId)}`);
+    } catch (e) {
+      if (STOPPERS.includes(e.code)) throw e;
+      return null;
+    }
+    const idx = index(r.json);
+    let union = findFirst(r.json.data, 'memberRelationshipUnion');
+    if (!union) for (const e of r.json.included || []) { if (e.memberRelationshipUnion) { union = e.memberRelationshipUnion; break; } }
+    if (!union) return null;
+    if (union['*connection'] || union.connection) return { state: 'connected' };
+    if (union.self || union['*self']) return { state: 'self' };
+    const none = union.noConnection || {};
+    const invUnion = none.invitationUnion || {};
+    const invRef = invUnion['*invitation'];
+    const inv = invRef ? (idx.get(invRef) || { entityUrn: invRef }) : (invUnion.invitation || null);
+    if (inv && (inv.invitationState || 'PENDING') === 'PENDING') {
+      return { state: inv.invitationType === 'RECEIVED' ? 'pending_received' : 'pending_sent', invitation: inv, distance: none.memberDistance || null };
+    }
+    return { state: 'none', distance: none.memberDistance || null };
+  }
+
+  function inviteError(e, withNote) {
+    // LinkedIn's own code first: the weekly limit can come as a 429, which must not pause everything.
+    const s = JSON.stringify(e.body || {}) + ' ' + e.message;
+    if (/PERSONALIZED_INVITATION_LIMIT_REACHED/i.test(s)) return new LiError('note_not_allowed', 'LinkedIn did not accept a note (the free-account allowance is used up).');
+    if (/CANT_INVITE_CONNECTION_LIMIT_REACHED|WEEKLY_CONNECTIONS_LIMIT_REACHED|MAX_INVITATION_SENT|weekly invitation limit/i.test(s)) return new LiError('invite_limit', 'LinkedIn\'s connect-request limit is reached.');
+    if (/CANT_RESEND_YET|CANNOT_RESEND_YET/i.test(s)) return new LiError('already_invited', 'A connect request is already pending (or was withdrawn recently).');
+    if (STOPPERS.includes(e.code) || e.code === 'write_unknown') return e;
+    if (e.status === 409) return new LiError('already_invited', 'A connect request is already pending (or was withdrawn recently).');
+    if (e.status === 422) return /quota|limit|restrict/i.test(s) ? new LiError('invite_limit', 'LinkedIn is limiting connect requests: ' + e.message) : new LiError('cannot_invite', e.message);
+    if (e.status === 400 && withNote && /note|message|custom/i.test(s)) return new LiError('note_not_allowed', 'LinkedIn did not accept the note.');
+    return e;
+  }
+
+  async function invite(task) {
+    const p = task.payload;
+    const rel = await relationship(p.profileId);
+    if (rel && rel.state === 'connected') throw new LiError('already_connected', 'Already a connection.');
+    if (rel && rel.state === 'pending_sent') throw new LiError('already_invited', 'A connect request is already pending.');
+    if (rel && rel.state === 'pending_received') throw new LiError('cannot_invite', 'They already sent you a connect request; accept it on LinkedIn.');
+    if (rel && rel.state === 'self') throw new LiError('cannot_invite', 'That is your own profile.');
+    await pause(1500, 4000);
+    const body = { invitee: { inviteeUnion: { memberProfile: 'urn:li:fsd_profile:' + p.profileId } } };
+    if (p.note) body.customMessage = String(p.note).slice(0, 300);
+    let r;
+    try {
+      r = await call('POST', INVITE_PATH, { body, write: true });
+    } catch (e) {
+      throw inviteError(e, !!p.note);
+    }
+    const urn = findFirst(r.json, 'invitationUrn') || findFirst(r.json, '*invitation') || '';
+    return { ok: true, result: { invitationId: String(urn).split(':').pop() || null }, summary: 'request sent to ' + (p.name || p.profileId) };
+  }
+
+  async function checkConnections(task) {
+    const count = Math.min(49, task.payload.count || 40);
+    let r = null;
+    let last = null;
+    for (const deco of IDS.connectionsDecorations) {
+      try { r = await call('GET', `/relationships/dash/connections?decorationId=${deco}&count=${count}&q=search&sortType=RECENTLY_ADDED&start=0`); break; } catch (e) { if (STOPPERS.includes(e.code)) throw e; last = e; }
+    }
+    if (!r) throw last || new LiError('bad_query', 'Connections could not be read.');
+    const idx = index(r.json);
+    const items = [];
+    for (const c of (r.json.included || []).filter((e) => /Connection$/.test(e.$type || '') || /fsd_connection/.test(e.entityUrn || ''))) {
+      const ref = c.connectedMember || c['*connectedMember'] || c['*connectedMemberResolutionResult'] || '';
+      const profile = idx.get(ref) || {};
+      const profileId = idOf(ref) || idOf(profile.entityUrn);
+      if (!profileId) continue;
+      items.push({ profileId, publicId: profile.publicIdentifier || null, firstName: profile.firstName || '', lastName: profile.lastName || '', headline: profile.headline || '', connectedAt: c.createdAt || null });
+    }
+    return { ok: true, result: { items }, summary: items.length + ' recent connections read' };
+  }
+
+  // ---- Messaging ----------------------------------------------------------
+
+  function senderOf(m) {
+    const s = m && (m.sender || m['*sender']);
+    return idOf(typeof s === 'string' ? s : (s && (s.hostIdentityUrn || s.entityUrn || JSON.stringify(s))));
+  }
+
+  /** The newest conversations: [{urn, group, participants[], last: {sender, text, at}}]. */
+  async function listConversations(mailbox) {
+    const json = await graphql('/voyagerMessagingGraphQL/graphql', IDS.conversations, { arg: 'urn:li:fsd_profile:' + mailbox, accept: 'application/graphql' });
+    const out = [];
+    walk(json, (k, v) => {
+      if (v && typeof v === 'object' && !Array.isArray(v) && typeof v.entityUrn === 'string' && v.entityUrn.startsWith('urn:li:msg_conversation:') && !out.some((c) => c.urn === v.entityUrn)) {
+        const participants = new Set();
+        walk(v.conversationParticipants || v['*conversationParticipants'] || [], (kk, vv) => { if (kk === 'hostIdentityUrn' && idOf(vv)) participants.add(idOf(vv)); });
+        if (!participants.size) { for (const m of JSON.stringify(v.conversationParticipants || '').matchAll(/fsd_profile:([A-Za-z0-9_-]{10,})/g)) participants.add(m[1]); }
+        participants.delete(mailbox);
+        const last = (v.messages && v.messages.elements && v.messages.elements[0]) || null;
+        out.push({
+          urn: v.entityUrn,
+          group: !!v.groupChat,
+          participants: Array.from(participants),
+          lastAt: v.lastActivityAt || (last && last.deliveredAt) || 0,
+          last: last ? { sender: senderOf(last), text: textOf(last.body), at: last.deliveredAt || 0 } : null,
+        });
+      }
+    });
+    return out;
+  }
+
+  /** The messages of one conversation, newest first: [{sender, text, at}]. */
+  async function conversationMessages(conversationUrn) {
+    const json = await graphql('/voyagerMessagingGraphQL/graphql', IDS.messages, { arg: conversationUrn, accept: 'application/graphql' });
+    const out = [];
+    walk(json, (k, v) => {
+      if (v && typeof v === 'object' && !Array.isArray(v) && v.body !== undefined && v.deliveredAt && (v.sender || v['*sender'])) {
+        out.push({ sender: senderOf(v), text: textOf(v.body), at: v.deliveredAt });
+      }
+    });
+    return out.sort((a, b) => b.at - a.at);
+  }
+
+  /** Their newest message after a moment, null when there is none, undefined when it could not be told. */
+  async function replySince(mailbox, conversationUrn, profileId, sinceMs) {
+    try {
+      if (conversationUrn) {
+        const msgs = await conversationMessages(conversationUrn);
+        const theirs = msgs.find((m) => m.sender && m.sender !== mailbox && m.at > sinceMs);
+        return theirs || null;
+      }
+      const conv = (await listConversations(mailbox)).find((c) => !c.group && c.participants.includes(profileId));
+      if (!conv) return null;
+      await pause(800, 2000);
+      const msgs = await conversationMessages(conv.urn);
+      return msgs.find((m) => m.sender && m.sender !== mailbox && m.at > sinceMs) || null;
+    } catch (e) {
+      if (STOPPERS.includes(e.code)) throw e;
+      return undefined;
+    }
+  }
+
+  async function message(task) {
+    const p = task.payload;
+    const mailbox = await me(task);
+    if (p.onlyIfNoReplySince) {
+      const since = Date.parse(p.onlyIfNoReplySince) || 0;
+      const reply = await replySince(mailbox, p.conversationUrn, p.profileId, since);
+      if (reply === undefined) throw new LiError('reply_check_failed', 'Could not check the conversation for a reply, so the follow-up was not sent.');
+      if (reply) return { ok: true, result: { skipped: 'replied', replyText: reply.text, replyAt: reply.at, conversationUrn: p.conversationUrn }, summary: 'they had replied; no follow-up' };
+      await pause(1000, 2500);
+    }
+    if (p.kind === 'comment') {
+      // Comment messages go only to 1st-degree connections.
+      const rel = await relationship(p.profileId);
+      if (!rel || rel.state !== 'connected') throw new LiError('not_connected', 'Not a 1st-degree connection, so no message was sent.');
+      await pause(1000, 2500);
+    }
+    const msg = { body: { attributes: [], text: String(p.text || '') }, renderContentUnions: [], originToken: crypto.randomUUID() };
+    const body = { message: msg, mailboxUrn: 'urn:li:fsd_profile:' + mailbox, trackingId: randomTrackingId(), dedupeByClientGeneratedToken: false };
+    if (p.conversationUrn) msg.conversationUrn = p.conversationUrn; else body.hostRecipientUrns = ['urn:li:fsd_profile:' + p.profileId];
+    let r;
+    try {
+      r = await call('POST', MESSAGE_PATH, { body, accept: 'application/json', write: true });
+    } catch (e) {
+      if ((e.status === 403 || e.status === 422) && !STOPPERS.includes(e.code)) throw new LiError('not_connected', 'LinkedIn would not deliver the message (not a 1st-degree connection?).', e.status);
+      throw e;
+    }
+    const conversationUrn = (r.json.value && r.json.value.conversationUrn) || findFirst(r.json, 'conversationUrn') || p.conversationUrn || null;
+    return { ok: true, result: { conversationUrn }, summary: 'message sent to ' + (p.name || p.profileId) };
+  }
+
+  async function checkReplies(task) {
+    const mailbox = await me(task);
+    const people = task.payload.people || [];
+    const convs = await listConversations(mailbox);
+    const items = [];
+    let deep = 0;
+    for (const person of people) {
+      const since = Date.parse(person.since) || 0;
+      const conv = convs.find((c) => c.urn === person.conversationUrn) || convs.find((c) => !c.group && c.participants.includes(person.profileId));
+      let reply = null;
+      if (conv && conv.last && conv.last.sender && conv.last.sender !== mailbox && conv.last.at > since) {
+        reply = conv.last;
+      } else if ((conv && conv.lastAt > since) || (!conv && person.conversationUrn)) {
+        // Something happened (or the conversation is older than the list): look inside, a few per check.
+        if (deep < 8) {
+          deep++;
+          await pause(900, 2200);
+          reply = await replySince(mailbox, (conv && conv.urn) || person.conversationUrn, person.profileId, since) || null;
+        }
+      }
+      items.push({ prospectId: person.prospectId, conversationUrn: (conv && conv.urn) || person.conversationUrn || null, replied: !!reply, text: reply ? reply.text : null, at: reply ? reply.at : null });
+    }
+    return { ok: true, result: { items }, summary: items.filter((i) => i.replied).length + ' replies found' };
+  }
+
+  async function withdraw(task) {
+    const p = task.payload;
+    const rel = await relationship(p.profileId);
+    if (!rel) throw new LiError('withdraw_failed', 'Could not read the connect request.');
+    if (rel.state === 'connected') throw new LiError('already_connected', 'They accepted.');
+    if (rel.state !== 'pending_sent') throw new LiError('not_found', 'No pending connect request.');
+    const inv = rel.invitation || {};
+    const id = inv.invitationId || String(inv.entityUrn || '').split(':').pop();
+    await pause(1500, 3500);
+    await call('POST', '/relationships/invitations?action=closeInvitations', {
+      body: { inviteActionType: 'ACTOR_WITHDRAW', inviteActionData: [{ entityUrn: 'urn:li:fs_relInvitation:' + id, genericInvitation: false, genericInvitationType: 'CONNECTION' }] },
+      write: true,
+    });
+    await pause(2000, 4000);
+    const after = await relationship(p.profileId);
+    if (after && after.state === 'pending_sent') throw new LiError('withdraw_failed', 'LinkedIn kept the request pending.');
+    return { ok: true, result: {}, summary: 'request to ' + (p.name || p.profileId) + ' withdrawn' };
+  }
+
+  // ---- Posts and comments -------------------------------------------------
+
+  function postsFrom(json, sinceMs) {
+    const idx = index(json);
+    const out = [];
+    const seen = new Set();
+    for (const e of json.included || []) {
+      if (!/feed\.(render\.)?Update(V2)?$/.test(e.$type || '') && !/feed\.Update$/.test(e.$type || '')) continue;
+      const activity = (String((e.updateMetadata && e.updateMetadata.urn) || e.entityUrn || '').match(/urn:li:activity:\d+/) || [])[0];
+      if (!activity || seen.has(activity)) continue;
+      const text = textOf(e.commentary && e.commentary.text) || textOf(e.commentary);
+      if (!text && (e.resharedUpdate || e['*resharedUpdate'])) continue; // a plain repost of someone else's post
+      const postedAt = activityTime(activity);
+      if (sinceMs && postedAt && postedAt < sinceMs) continue;
+      seen.add(activity);
+      const sdRef = e['*socialDetail'] || '';
+      const sd = idx.get(sdRef) || {};
+      const counts = idx.get(sd['*totalSocialActivityCounts']) || sd.totalSocialActivityCounts || {};
+      const thread = String(sd.urn || (e.metadata && e.metadata.shareUrn) || (e.updateMetadata && e.updateMetadata.shareUrn) || '');
+      out.push({
+        activityUrn: activity,
+        shareUrn: /urn:li:share:/.test(thread) ? thread : ((e.metadata && e.metadata.shareUrn) || null),
+        ugcPostUrn: /urn:li:ugcPost:/.test(thread) ? thread : null,
+        socialDetailUrn: /fsd_socialDetail/.test(sdRef) ? sdRef : null,
+        text,
+        postedAt,
+        url: 'https://www.linkedin.com/feed/update/' + activity + '/',
+        reactions: counts.numLikes || 0,
+        comments: counts.numComments || 0,
+        reposts: counts.numShares || 0,
+      });
+    }
+    return out;
+  }
+
+  /** A member's recent posts (mine, or a target customer's). */
+  async function profilePosts(profileId, vanity, count, sinceMs) {
+    try {
+      const json = await graphql('/graphql', IDS.profileUpdates, { webMetadata: true, variables: `(count:${count},start:0,profileUrn:${enc('urn:li:fsd_profile:' + profileId)})` });
+      return postsFrom(json, sinceMs);
+    } catch (e) {
+      if (STOPPERS.includes(e.code) || !vanity) throw e;
+      const r = await call('GET', `/feed/updates?q=memberShareFeed&profileId=${encodeURIComponent(vanity)}&moduleKey=member-share&start=0&count=${count}`);
+      return postsFrom(r.json, sinceMs);
+    }
+  }
+
+  async function syncPosts(task) {
+    const mailbox = await me(task);
+    const since = Date.now() - (task.payload.lookbackDays || 14) * 86400000;
+    const items = await profilePosts(mailbox, task.payload.mePublicId, Math.min(50, task.payload.count || 20), since);
+    return { ok: true, result: { items }, summary: items.length + ' recent posts read' };
+  }
+
+  async function fetchProfilePosts(task) {
+    const p = task.payload;
+    const since = Date.now() - (p.lookbackDays || 7) * 86400000;
+    const items = await profilePosts(p.profileId, p.publicId, Math.min(20, p.count || 10), since);
+    return { ok: true, result: { items }, summary: items.length + ' recent posts by ' + (p.name || 'a prospect') };
+  }
+
+  /** A comment on a target customer's post (and a like first, when asked). */
+  async function commentPost(task) {
+    const p = task.payload;
+    if (!/^urn:li:activity:\d+$/.test(String(p.activityUrn || ''))) throw new LiError('not_found', 'The post id is not usable.');
+    let liked = false;
+    if (p.like) {
+      liked = await react(p.activityUrn);
+      await pause(3000, 8000);
+    }
+    const body = { commentary: { text: String(p.text || ''), attributesV2: [], $type: 'com.linkedin.voyager.dash.common.text.TextViewModel' }, threadUrn: p.activityUrn };
+    let r;
+    try {
+      r = await call('POST', COMMENT_PATH, { body, write: true });
+    } catch (e) {
+      if ((e.status === 403 || e.status === 422) && !STOPPERS.includes(e.code)) throw new LiError('cannot_comment', 'LinkedIn does not allow a comment on this post (' + e.message + ').', e.status);
+      throw e;
+    }
+    const raw = String((r.json.data && r.json.data.entityUrn) || findFirst(r.json, 'entityUrn') || r.headers.get('x-restli-id') || '');
+    const found = raw.match(/urn:li:comment:\((?:urn:li:)?(?:activity|ugcPost|share):\d+,\d+\)/);
+    return { ok: true, result: { commentUrn: found ? shortComment(found[0]) : (raw || null), liked }, summary: 'commented on ' + (p.authorName || 'a prospect') + '\'s post' };
+  }
+
+  function commentFrom(e, idx) {
+    const urn = shortComment(e.urn || e.entityUrn);
+    if (!/^urn:li:comment:\(/.test(urn)) return null;
+    const commenter = e.commenter || e.commenterForDashConversion || {};
+    const ref = (commenter.actor && commenter.actor['*profileUrn']) || commenter['*profileUrn'] || commenter.commenterProfileId || commenter.urn || '';
+    let profileId = idOf(ref) || (/^ACoAA/.test(String(ref)) ? String(ref) : null);
+    if (!profileId) { const m = JSON.stringify(commenter).match(/fsd_profile:([A-Za-z0-9_-]{10,})/); profileId = m ? m[1] : null; }
+    const degree = (JSON.stringify(commenter.supplementaryActorInfo || commenter.subtitle || '').match(/\b(1st|2nd|3rd)\b/) || [])[1] || null;
+    return {
+      commentUrn: urn,
+      parentUrn: e.parentCommentUrn ? shortComment(e.parentCommentUrn) : null,
+      authorProfileId: profileId,
+      authorPublicId: vanityOf(commenter.navigationUrl),
+      authorName: textOf(commenter.title) || textOf(commenter.name),
+      authorHeadline: textOf(commenter.subtitle) || textOf(commenter.description),
+      authorDistance: degree,
+      text: textOf(e.commentary) || textOf(e.commentV2) || textOf(e.comment && e.comment.values && e.comment.values[0]),
+      createdAt: e.createdAt || e.createdTime || null,
+      socialDetail: idx.get(e['*socialDetail']) || null,
+    };
+  }
+
+  async function fetchComments(task) {
+    const p = task.payload;
+    const mailbox = await me(task);
+    const count = Math.min(50, p.count || 50);
+    const sd = p.socialDetailUrn || `urn:li:fsd_socialDetail:(${p.activityUrn},${p.activityUrn},urn:li:highlightedReply:-)`;
+    let json = null;
+    let items = [];
+    try {
+      json = await graphql('/graphql', IDS.comments, { webMetadata: true, variables: `(count:${count},numReplies:1,socialDetailUrn:${enc(sd)},sortOrder:REVERSE_CHRONOLOGICAL,start:0)` });
+    } catch (e) {
+      if (STOPPERS.includes(e.code)) throw e;
+    }
+    if (json) {
+      const idx = index(json);
+      const tops = [];
+      walk(json.data, (k, v) => { if (k === '*elements' && Array.isArray(v) && v.some((x) => /fsd_comment/.test(String(x)))) tops.push(...v); });
+      const top = (tops.length ? tops.map((r) => idx.get(r)) : (json.included || []).filter((e) => /social\.Comment$/.test(e.$type || ''))).filter(Boolean);
+      const seen = new Set();
+      for (const e of top) {
+        const c = commentFrom(e, idx);
+        if (!c || seen.has(c.commentUrn)) continue;
+        seen.add(c.commentUrn);
+        // Its replies (as many as LinkedIn sent with it): mark whether I answered, and keep the others' replies too.
+        const replyRefs = (c.socialDetail && c.socialDetail.comments && (c.socialDetail.comments['*elements'] || c.socialDetail.comments.elements)) || [];
+        let repliedByMe = false;
+        for (const rr of replyRefs) {
+          const re = typeof rr === 'string' ? idx.get(rr) : rr;
+          const r = re && commentFrom(re, idx);
+          if (!r || seen.has(r.commentUrn)) continue;
+          seen.add(r.commentUrn);
+          if (r.authorProfileId === mailbox) { repliedByMe = true; continue; }
+          items.push(Object.assign(r, { parentUrn: c.commentUrn, isMine: false, socialDetail: undefined }));
+        }
+        items.push(Object.assign(c, { isMine: c.authorProfileId === mailbox, repliedByMe, socialDetail: undefined }));
+      }
+    } else {
+      // The older REST list: replies come in the same list with their parent's urn.
+      const r = await call('GET', `/feed/comments?count=${count}&q=comments&sortOrder=REVERSE_CHRONOLOGICAL&start=0&updateId=${encodeURIComponent(p.activityUrn)}`);
+      const idx = index(r.json);
+      const all = (r.json.included || []).filter((e) => /feed\.Comment$/.test(e.$type || '')).map((e) => commentFrom(e, idx)).filter(Boolean);
+      const mine = new Set(all.filter((c) => c.authorProfileId === mailbox && c.parentUrn).map((c) => c.parentUrn));
+      items = all.filter((c) => c.authorProfileId !== mailbox).map((c) => Object.assign(c, { isMine: false, repliedByMe: mine.has(c.commentUrn), socialDetail: undefined }));
+    }
+    return { ok: true, result: { items }, summary: items.length + ' comments read' };
+  }
+
+  async function react(threadUrn) {
+    for (const id of IDS.reactionCreate) {
+      try {
+        await call('POST', `/graphql?action=execute&queryId=${id}`, { body: { variables: { entity: { reactionType: 'LIKE' }, threadUrn }, queryId: id, includeWebMetadata: true }, write: true });
+        return true;
+      } catch (e) {
+        if (STOPPERS.includes(e.code)) throw e;
+      }
+    }
+    return false;
+  }
+
+  async function replyComment(task) {
+    const p = task.payload;
+    let liked = false;
+    if (p.like) {
+      liked = await react(shortComment(p.commentUrn));
+      await pause(2000, 5000);
+    }
+    const body = {
+      commentary: { text: String(p.text || ''), attributesV2: [], $type: 'com.linkedin.voyager.dash.common.text.TextViewModel' },
+      // A reply to a reply goes under the same top-level comment (LinkedIn threads one level deep).
+      threadUrn: shortComment(p.parentUrn || p.commentUrn),
+    };
+    const r = await call('POST', COMMENT_PATH, { body, write: true });
+    const raw = String((r.json.data && r.json.data.entityUrn) || findFirst(r.json, 'entityUrn') || r.headers.get('x-restli-id') || '');
+    const found = raw.match(/urn:li:comment:\((?:urn:li:)?(?:activity|ugcPost|share):\d+,\d+\)/);
+    const replyUrn = found ? shortComment(found[0]) : (raw || null);
+    return { ok: true, result: { replyUrn, liked }, summary: 'replied to ' + (p.authorName || 'a comment') };
+  }
+
+  // -------------------------------------------------------------------------
+
+  const STEPS = {
+    whoami: async () => { const who = await whoami(); return { ok: true, result: who, summary: [who.firstName, who.lastName].join(' ') }; },
+    search,
+    invite,
+    check_connections: checkConnections,
+    message,
+    check_replies: checkReplies,
+    withdraw,
+    sync_posts: syncPosts,
+    fetch_comments: fetchComments,
+    reply_comment: replyComment,
+    fetch_profile_posts: fetchProfilePosts,
+    comment_post: commentPost,
+  };
+
+  async function run(task) {
+    const step = STEPS[task && task.type];
+    if (!step) return { ok: false, error: { code: 'unknown_step', message: 'This version of the extension does not know "' + (task && task.type) + '". Download the latest from DS AXIS.' } };
+    if (!csrf()) return { ok: false, error: { code: 'logged_out', message: 'LinkedIn is signed out in this browser.' } };
+    try {
+      return await step(task);
+    } catch (e) {
+      return { ok: false, error: { code: (e && e.code) || 'error', message: String((e && e.message) || e).slice(0, 400) } };
+    }
+  }
+
+  globalThis.__axisLinkedin = { version: 4, run };
+})();

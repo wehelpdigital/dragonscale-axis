@@ -140,3 +140,17 @@ Route::middleware([App\Http\Middleware\StreamrApiToken::class, 'throttle:120,1,s
             ->where('uuid', '[0-9a-fA-F-]{36}');
         Route::get('/support/updates', [App\Http\Controllers\Api\StreamrApiController::class, 'supportUpdates'])->name('support.updates');
     });
+
+/*
+ * LinkedIn module — the "DS AXIS LinkedIn Assistant" Chrome extension asks for
+ * its next step and reports how it went. Authorization: Bearer lia_... (the key
+ * from LinkedIn > Settings; LinkedinAgentToken). Its own counter ("linkedin").
+ */
+Route::middleware([App\Http\Middleware\LinkedinAgentToken::class, 'throttle:60,1,linkedin'])
+    ->withoutMiddleware('throttle:api')
+    ->prefix('linkedin/v1')->name('linkedin-api.')->group(function () {
+        Route::get('/ping', [App\Http\Controllers\Api\LinkedinAgentController::class, 'ping'])->name('ping');
+        Route::post('/next', [App\Http\Controllers\Api\LinkedinAgentController::class, 'next'])->name('next');
+        Route::post('/report', [App\Http\Controllers\Api\LinkedinAgentController::class, 'report'])->name('report');
+        Route::post('/state', [App\Http\Controllers\Api\LinkedinAgentController::class, 'state'])->name('state');
+    });

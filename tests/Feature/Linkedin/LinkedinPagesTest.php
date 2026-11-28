@@ -1,0 +1,127 @@
+<?php
+
+namespace Tests\Feature\Linkedin;
+
+use App\Models\LinkedinActivity;
+use App\Models\LinkedinCampaign;
+use App\Models\LinkedinComment;
+use App\Models\LinkedinPost;
+use App\Models\LinkedinProspect;
+use App\Models\LinkedinSetting;
+use App\Services\Linkedin\LinkedinExtension;
+
+class LinkedinPagesTest extends LinkedinTestCase
+{
+    public const PAGES = ['linkedin.index', 'linkedin-campaigns.index', 'linkedin-prospects.index', 'linkedin-messages.index', 'linkedin-engage.index',
+        'linkedin-posts.index', 'linkedin-comments.index', 'linkedin-settings.index'];
+
+    private function someData(): void
+    {
+        $id = $this->admin()->id;
+        $note = $this->template('invite_note', 'Hi {first_name}!', 'Short note');
+        $campaign = $this->campaign(['inviteTemplateId' => $note->id]);
+        LinkedinProspect::create(['usersId' => $id, 'campaignId' => $campaign->id, 'profileId' => 'ACoAAAaaaaaaaaa1', 'fullName' => 'Maria <b>Santos</b>',
+            'headline' => 'Owner', 'status' => 'invited', 'invitedAt' => LinkedinSetting::now(), 'delete_status' => 'active']);
+        $post = LinkedinPost::create(['usersId' => $id, 'source' => 'axis', 'body' => "Hello\nworld", 'status' => 'published', 'publishedAt' => LinkedinSetting::now(),
+            'activityUrn' => 'urn:li:activity:1', 'reactionsCount' => 5, 'commentsCount' => 1, 'autoReply' => true, 'delete_status' => 'active']);
+        LinkedinComment::create(['usersId' => $id, 'postId' => $post->id, 'commentUrn' => 'urn:li:comment:(urn:li:activity:1,1)', 'authorName' => 'Ana',
+            'body' => 'Nice', 'status' => 'held', 'replyText' => 'Thanks Ana!', 'delete_status' => 'active']);
+        LinkedinActivity::log($id, 'invite_sent', 'Connect request sent to Maria Santos', ['campaignId' => $campaign->id]);
+    }
+
+    public function test_every_page_renders_for_the_admin(): void
+    {
+        $this->settings();
+        $this->someData();
+        foreach (self::PAGES as $route) {
+            $this->actingAs($this->admin())->get(route($route))->assertOk()->assertSee('id="li"', false);
+        }
+        // The sidebar shows the module and the comment waiting for approval.
+        $this->actingAs($this->admin())->get(route('linkedin.index'))->assertSee(route('linkedin-campaigns.index'), false);
+    }
+
+    public function test_pages_render_before_anything_is_set_up(): void
+    {
+        foreach (self::PAGES as $route) {
+            $this->actingAs($this->admin())->get(route($route))->assertOk();
+        }
+        $this->assertSame(1, LinkedinSetting::count(), 'the settings row is made on first visit');
+    }
+
+    public function test_the_pages_need_a_signed_in_admin(): void
+    {
+        foreach (array_merge(self::PAGES, ['linkedin.data', 'linkedin-campaigns.data', 'linkedin-prospects.data', 'linkedin-posts.data', 'linkedin-comments.data']) as $route) {
+            $this->get(route($route))->assertRedirect(route('login'));
+        }
+        $this->post(route('linkedin-settings.token'))->assertRedirect(route('login'));
+    }
+
+    public function test_data_endpoints_answer_with_the_admins_own_rows(): void
+    {
+        $this->settings();
+        $this->someData();
+        $other = $this->admin('other@example.test');
+        LinkedinCampaign::create(['usersId' => $other->id, 'name' => 'Not mine', 'status' => 'active', 'searchUrl' => 'https://www.linkedin.com/search/results/people/', 'delete_status' => 'active']);
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->getJson(route('linkedin.data'))->assertOk()
+            ->assertJsonPath('data.kpis.invites', 1)->assertJsonPath('data.kpis.pending', 1)
+            ->assertJsonPath('data.funnel.0.invited', 1)->assertJsonCount(7, 'data.trend.series');
+        $campaigns = $this->actingAs($admin)->getJson(route('linkedin-campaigns.data'))->assertOk()->json('data');
+        $this->assertCount(1, $campaigns);
+        $this->assertSame(1, $campaigns[0]['counts']['invited']);
+        $this->actingAs($admin)->getJson(route('linkedin-prospects.data', ['draw' => 1, 'start' => 0, 'length' => 25]))->assertOk()
+            ->assertJsonPath('recordsTotal', 1)->assertJsonPath('data.0.statusLabel', 'Invited');
+        $this->actingAs($admin)->getJson(route('linkedin-posts.data', ['tab' => 'published']))->assertOk()->assertJsonPath('data.counts.published', 1);
+        $this->actingAs($admin)->getJson(route('linkedin-comments.data'))->assertOk()->assertJsonPath('data.counts.review', 1)
+            ->assertJsonPath('data.comments.0.replyText', 'Thanks Ana!');
+    }
+
+    public function test_campaign_search_must_be_a_linkedin_people_search(): void
+    {
+        $this->settings();
+        $admin = $this->admin();
+        $base = ['name' => 'Bakeries', 'maxProspects' => 100, 'messageDelayHours' => 4, 'followupDelayDays' => 5];
+
+        $this->actingAs($admin)->postJson(route('linkedin-campaigns.save'), $base + ['searchMode' => 'url', 'searchUrl' => 'https://evil.example/search/results/people/'])
+            ->assertStatus(422);
+        $this->actingAs($admin)->postJson(route('linkedin-campaigns.save'), $base + ['searchMode' => 'url',
+            'searchUrl' => 'https://www.linkedin.com/search/results/people/?geoUrn=%5B%22103121230%22%5D&keywords=bakery%20owner'])->assertOk();
+        $this->actingAs($admin)->postJson(route('linkedin-campaigns.save'), array_merge($base, ['name' => 'Built', 'searchMode' => 'builder', 'searchKeywords' => 'bakery',
+            'searchTitle' => 'Owner OR Founder', 'searchNetwork' => ['S', 'O']]))->assertOk();
+
+        $built = LinkedinCampaign::where('name', 'Built')->first();
+        $this->assertStringStartsWith('https://www.linkedin.com/search/results/people/?keywords=bakery&titleFreeText=Owner%20OR%20Founder', $built->searchUrl);
+        $this->assertStringContainsString('network=' . rawurlencode('["S","O"]'), $built->searchUrl);
+        $this->assertSame('draft', $built->status);
+    }
+
+    public function test_a_new_extension_key_replaces_the_old_one(): void
+    {
+        $this->settings();
+        $old = $this->agentKey;
+        $new = $this->actingAs($this->admin())->postJson(route('linkedin-settings.token'))->assertOk()->json('data.token');
+
+        $this->assertStringStartsWith('lia_', $new);
+        $this->postJson('/api/linkedin/v1/next', [], ['Authorization' => 'Bearer ' . $old, 'Accept' => 'application/json'])->assertStatus(401);
+        $this->postJson('/api/linkedin/v1/next', [], ['Authorization' => 'Bearer ' . $new, 'Accept' => 'application/json'])->assertOk();
+        $this->assertNotSame($new, LinkedinSetting::first()->agentTokenHash);
+    }
+
+    public function test_the_extension_download_carries_this_servers_address(): void
+    {
+        $this->assertSame("// Written by DS AXIS when this copy was downloaded.\nself.AXIS_DEFAULTS = {\"serverUrl\":\"https://axis.example.com\"};\n",
+            LinkedinExtension::config('https://axis.example.com/'));
+        if (! class_exists(\ZipArchive::class)) {
+            $this->markTestSkipped('No zip extension here.');
+        }
+        $path = LinkedinExtension::zip('https://axis.example.com');
+        $zip = new \ZipArchive();
+        $zip->open($path);
+        $this->assertNotFalse($zip->locateName('ds-axis-linkedin-assistant/manifest.json'));
+        $this->assertNotFalse($zip->locateName('ds-axis-linkedin-assistant/linkedin.js'));
+        $this->assertStringContainsString('https://axis.example.com', (string) $zip->getFromName('ds-axis-linkedin-assistant/config.js'));
+        $zip->close();
+        @unlink($path);
+    }
+}

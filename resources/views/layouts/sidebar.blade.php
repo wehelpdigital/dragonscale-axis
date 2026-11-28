@@ -606,6 +606,73 @@
                 <!-- Divider -->
                 <li class="menu-title">─</li>
 
+                <!-- LinkedIn Navigation: the admin's own LinkedIn marketing (outreach, posts, comment replies, reports) -->
+                @php
+                    $linkedinBadges = \App\Services\Linkedin\LinkedinBadges::counts();
+                @endphp
+                <li class="{{ request()->is('linkedin*') ? 'mm-active' : '' }}">
+                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('linkedin*') ? 'mm-active' : '' }}">
+                        <i class="bx bxl-linkedin-square"></i>
+                        <span key="t-linkedin">LinkedIn</span>
+                        @if ($linkedinBadges['review'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto me-2">{{ $linkedinBadges['review'] }}</span>@endif
+                    </a>
+                    <ul class="sub-menu {{ request()->is('linkedin*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('linkedin*') ? 'true' : 'false' }}">
+                        <li class="{{ request()->is('linkedin', 'linkedin-data') ? 'mm-active' : '' }}">
+                            <a href="{{ route('linkedin.index') }}" class="waves-effect {{ request()->is('linkedin', 'linkedin-data') ? 'active' : '' }}">
+                                <i class="bx bx-line-chart"></i>
+                                <span key="t-linkedin-dashboard">Dashboard</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('linkedin-campaigns*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('linkedin-campaigns.index') }}" class="waves-effect {{ request()->is('linkedin-campaigns*') ? 'active' : '' }}">
+                                <i class="bx bx-target-lock"></i>
+                                <span key="t-linkedin-campaigns">Campaigns</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('linkedin-prospects*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('linkedin-prospects.index') }}" class="waves-effect {{ request()->is('linkedin-prospects*') ? 'active' : '' }}">
+                                <i class="bx bx-group"></i>
+                                <span key="t-linkedin-prospects">Prospects</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('linkedin-messages*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('linkedin-messages.index') }}" class="waves-effect {{ request()->is('linkedin-messages*') ? 'active' : '' }}">
+                                <i class="bx bx-message-square-detail"></i>
+                                <span key="t-linkedin-messages">Messages</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('linkedin-posts*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('linkedin-posts.index') }}" class="waves-effect {{ request()->is('linkedin-posts*') ? 'active' : '' }}">
+                                <i class="bx bx-calendar-edit"></i>
+                                <span key="t-linkedin-posts">Posts</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('linkedin-comments*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('linkedin-comments.index') }}" class="waves-effect {{ request()->is('linkedin-comments*') ? 'active' : '' }}">
+                                <i class="bx bx-comment-dots"></i>
+                                <span key="t-linkedin-comments">Comments</span>
+                                @if ($linkedinBadges['replies'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $linkedinBadges['replies'] }}</span>@endif
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('linkedin-engage*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('linkedin-engage.index') }}" class="waves-effect {{ request()->is('linkedin-engage*') ? 'active' : '' }}">
+                                <i class="bx bx-conversation"></i>
+                                <span key="t-linkedin-engage">Engage</span>
+                                @if ($linkedinBadges['engage'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $linkedinBadges['engage'] }}</span>@endif
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('linkedin-settings*', 'linkedin-oauth*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('linkedin-settings.index') }}" class="waves-effect {{ request()->is('linkedin-settings*', 'linkedin-oauth*') ? 'active' : '' }}">
+                                <i class="bx bx-cog"></i>
+                                <span key="t-linkedin-settings">Settings</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+
+                <!-- Divider -->
+                <li class="menu-title">─</li>
+
                 <!-- E-commerce Navigation -->
                 <li class="{{ request()->is('ecom-*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('ecom-*') ? 'mm-active' : '' }}">

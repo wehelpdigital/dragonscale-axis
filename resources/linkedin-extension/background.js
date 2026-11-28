@@ -1,0 +1,293 @@
+/*
+ * DS AXIS LinkedIn Assistant — the worker.
+ *
+ * Every minute (chrome.alarms) it asks DS AXIS for the next step
+ * (POST {server}/api/linkedin/v1/next). DS AXIS decides everything: what to do,
+ * when, and how long to wait between steps (your limits and active hours are
+ * kept there). When there is a step, this worker runs it inside a signed-in
+ * linkedin.com tab (linkedin.js, injected into the page's isolated world, calls
+ * LinkedIn's own web API with your session) and reports how it went
+ * (POST /report). A report that cannot be delivered is kept in an outbox and
+ * sent again first next time, so a step is never done twice for want of a report.
+ */
+importScripts('config.js');
+
+const VERSION = chrome.runtime.getManifest().version;
+const TICK = 'axis-tick';
+const SOON = 'axis-soon';
+const TASK_TIMEOUT_MS = 4 * 60 * 1000;
+const LOG_SIZE = 40;
+
+// ---------------------------------------------------------------------------
+// Settings and log (chrome.storage.local)
+// ---------------------------------------------------------------------------
+
+async function getState() {
+  const s = await chrome.storage.local.get(['serverUrl', 'token', 'enabled', 'log', 'outbox', 'workerTabId', 'running', 'last']);
+  return {
+    serverUrl: (s.serverUrl || (self.AXIS_DEFAULTS && self.AXIS_DEFAULTS.serverUrl) || '').replace(/\/+$/, ''),
+    token: s.token || '',
+    enabled: s.enabled !== false && !!s.token,
+    log: Array.isArray(s.log) ? s.log : [],
+    outbox: Array.isArray(s.outbox) ? s.outbox : [],
+    workerTabId: s.workerTabId || null,
+    running: s.running || 0,
+    last: s.last || null,
+  };
+}
+
+async function addLog(kind, text) {
+  const { log } = await getState();
+  log.unshift({ at: Date.now(), kind, text: String(text).slice(0, 300) });
+  await chrome.storage.local.set({ log: log.slice(0, LOG_SIZE), last: { at: Date.now(), kind, text: String(text).slice(0, 300) } });
+}
+
+// ---------------------------------------------------------------------------
+// DS AXIS
+// ---------------------------------------------------------------------------
+
+async function axis(state, method, path, body) {
+  if (!state.serverUrl || !state.token) {
+    throw new Error('Not connected to DS AXIS yet. Open the extension and press Connect.');
+  }
+  const res = await fetch(state.serverUrl + '/api/linkedin/v1' + path, {
+    method,
+    headers: { 'Authorization': 'Bearer ' + state.token, 'Accept': 'application/json', 'Content-Type': 'application/json', 'X-Agent-Version': VERSION },
+    body: body ? JSON.stringify(body) : undefined,
+    cache: 'no-store',
+  });
+  let json = null;
+  try { json = await res.json(); } catch (e) { json = null; }
+  if (!res.ok || !json || json.success === false) {
+    const message = (json && json.error && json.error.message) || ('DS AXIS answered ' + res.status);
+    const err = new Error(message);
+    err.status = res.status;
+    err.code = json && json.error && json.error.code;
+    throw err;
+  }
+  return json.data;
+}
+
+async function flushOutbox(state) {
+  const pending = state.outbox.slice();
+  const left = [];
+  let wait = null;
+  for (const report of pending) {
+    try {
+      const data = await axis(state, 'POST', '/report', report);
+      wait = data && typeof data.wait === 'number' ? data.wait : wait;
+    } catch (e) {
+      // 404: DS AXIS no longer knows the step (deleted); anything else is kept for later.
+      if (e.status !== 404 && (report.tries || 0) < 50) {
+        left.push(Object.assign({}, report, { tries: (report.tries || 0) + 1 }));
+      }
+    }
+  }
+  await chrome.storage.local.set({ outbox: left });
+  return { wait, left: left.length };
+}
+
+// ---------------------------------------------------------------------------
+// The LinkedIn tab
+// ---------------------------------------------------------------------------
+
+async function tabAlive(id) {
+  if (!id) return null;
+  try {
+    const tab = await chrome.tabs.get(id);
+    return tab && tab.url && tab.url.startsWith('https://www.linkedin.com/') ? tab : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/** A signed-in linkedin.com tab to work in: ours if it is still open, else any LinkedIn tab, else a new pinned one in the background. */
+async function linkedinTab(state, needOwnTab) {
+  let tab = await tabAlive(state.workerTabId);
+  if (!tab && !needOwnTab) {
+    const tabs = await chrome.tabs.query({ url: 'https://www.linkedin.com/*' });
+    tab = tabs.find((t) => t.status === 'complete' && !t.discarded) || null;
+  }
+  if (!tab) {
+    tab = await chrome.tabs.create({ url: 'https://www.linkedin.com/feed/', active: false, pinned: true });
+    await chrome.storage.local.set({ workerTabId: tab.id });
+    await waitForLoad(tab.id);
+  }
+  if (tab.discarded) {
+    await chrome.tabs.reload(tab.id);
+    await waitForLoad(tab.id);
+  }
+  return tab;
+}
+
+function waitForLoad(tabId, timeoutMs = 45000) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; chrome.tabs.onUpdated.removeListener(listener); resolve(); } };
+    const listener = (id, info) => { if (id === tabId && info.status === 'complete') finish(); };
+    chrome.tabs.onUpdated.addListener(listener);
+    chrome.tabs.get(tabId).then((t) => { if (t && t.status === 'complete') finish(); }).catch(finish);
+    setTimeout(finish, timeoutMs);
+  });
+}
+
+/** Opens an address in our own LinkedIn tab (for steps that read a page) and waits for it. */
+async function openInWorker(state, url) {
+  const tab = await linkedinTab(state, true);
+  await chrome.storage.local.set({ workerTabId: tab.id });
+  await chrome.tabs.update(tab.id, { url });
+  await new Promise((r) => setTimeout(r, 800));
+  await waitForLoad(tab.id);
+  // LinkedIn draws its pages after "load"; give it a moment, like a person would.
+  await new Promise((r) => setTimeout(r, 2500 + Math.random() * 2500));
+  return tab;
+}
+
+async function runInTab(tabId, task) {
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['linkedin.js'] });
+  const [injection] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: (t) => globalThis.__axisLinkedin.run(t),
+    args: [task],
+  });
+  return injection ? injection.result : null;
+}
+
+/** Runs one step from DS AXIS; always answers {ok, result, error}. */
+async function runTask(state, task) {
+  const timeout = new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: { code: 'timeout', message: 'The step took too long.' } }), TASK_TIMEOUT_MS));
+  const work = (async () => {
+    try {
+      let tab;
+      if (task.type === 'search') {
+        // Read the search page itself (LinkedIn's own page, in our pinned tab).
+        tab = await openInWorker(state, searchPageUrl(task.payload.url, task.payload.page));
+      } else {
+        tab = await linkedinTab(state, false);
+      }
+      const answer = await runInTab(tab.id, task);
+      if (!answer || typeof answer !== 'object') {
+        return { ok: false, error: { code: 'no_answer', message: 'The LinkedIn tab did not answer.' } };
+      }
+      return answer;
+    } catch (e) {
+      const message = String((e && e.message) || e);
+      const code = /Cannot access|cannot be scripted|No tab/i.test(message) ? 'no_tab' : 'extension_error';
+      return { ok: false, error: { code, message } };
+    }
+  })();
+  return Promise.race([work, timeout]);
+}
+
+function searchPageUrl(url, page) {
+  try {
+    const u = new URL(url);
+    if (page && page > 1) u.searchParams.set('page', String(page)); else u.searchParams.delete('page');
+    return u.toString();
+  } catch (e) {
+    return url;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The loop
+// ---------------------------------------------------------------------------
+
+async function tick(reason) {
+  let state = await getState();
+  if (!state.enabled) return { skipped: 'paused' };
+  // One run at a time (a run older than 6 minutes is treated as dead).
+  if (state.running && Date.now() - state.running < 6 * 60 * 1000) return { skipped: 'busy' };
+  await chrome.storage.local.set({ running: Date.now() });
+
+  try {
+    const flushed = await flushOutbox(state);
+    if (flushed.left > 0) {
+      await addLog('warn', 'Could not reach DS AXIS; will try again.');
+      return { skipped: 'offline' };
+    }
+    state = await getState();
+
+    const next = await axis(state, 'POST', '/next', { version: VERSION, reason });
+    if (!next || !next.task) {
+      await chrome.storage.local.set({ last: { at: Date.now(), kind: 'wait', text: (next && next.message) || 'Waiting.' } });
+      scheduleSoon(next && next.wait);
+      return { waited: next && next.wait };
+    }
+
+    const task = next.task;
+    await addLog('run', next.message || task.type);
+    const outcome = await runTask(state, task);
+    const report = { taskId: task.id, ok: !!outcome.ok, result: outcome.result || {}, error: outcome.ok ? undefined : (outcome.error || { code: 'error', message: 'Failed.' }) };
+    await chrome.storage.local.set({ outbox: (await getState()).outbox.concat([report]) });
+    const sent = await flushOutbox(await getState());
+
+    if (outcome.ok) {
+      await addLog('ok', (next.message || task.type) + (outcome.summary ? ' — ' + outcome.summary : ''));
+    } else {
+      await addLog('error', (next.message || task.type) + ': ' + ((outcome.error && outcome.error.message) || 'failed'));
+      if (outcome.error && ['logged_out', 'challenge'].includes(outcome.error.code)) {
+        try { await axis(await getState(), 'POST', '/state', { state: outcome.error.code, message: outcome.error.message }); } catch (e) { /* reported with the step anyway */ }
+      }
+    }
+    scheduleSoon(sent.wait);
+    return { ran: task.type, ok: outcome.ok };
+  } catch (e) {
+    await addLog('error', (e && e.message) || String(e));
+    if (e && e.status === 401) {
+      await chrome.storage.local.set({ enabled: false });
+      await addLog('error', 'The key was refused. Make a new key in DS AXIS > LinkedIn > Settings and paste it here.');
+    }
+    return { error: (e && e.message) || String(e) };
+  } finally {
+    await chrome.storage.local.set({ running: 0 });
+  }
+}
+
+/** A short wait gets its own alarm (Chrome allows 30 seconds and up); longer ones ride the every-minute tick. */
+function scheduleSoon(wait) {
+  if (typeof wait === 'number' && wait >= 30 && wait < 60) {
+    chrome.alarms.create(SOON, { when: Date.now() + wait * 1000 });
+  }
+}
+
+function ensureAlarm() {
+  chrome.alarms.get(TICK, (alarm) => {
+    if (!alarm) chrome.alarms.create(TICK, { periodInMinutes: 1, delayInMinutes: 0.5 });
+  });
+}
+
+chrome.runtime.onInstalled.addListener(() => { ensureAlarm(); chrome.storage.local.set({ running: 0 }); });
+chrome.runtime.onStartup.addListener(() => { ensureAlarm(); chrome.storage.local.set({ running: 0 }); });
+chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === TICK || alarm.name === SOON) tick('alarm'); });
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  const { workerTabId } = await getState();
+  if (workerTabId === tabId) await chrome.storage.local.remove('workerTabId');
+});
+
+// The popup's buttons.
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  (async () => {
+    if (msg.cmd === 'tick') {
+      await chrome.storage.local.set({ running: 0 });
+      reply(await tick('button'));
+    } else if (msg.cmd === 'ping') {
+      const state = await getState();
+      try { reply({ ok: true, data: await axis(state, 'GET', '/ping') }); } catch (e) { reply({ ok: false, error: e.message }); }
+    } else if (msg.cmd === 'test-linkedin') {
+      // A read-only check that LinkedIn answers in this browser (no DS AXIS step involved).
+      const state = await getState();
+      try {
+        const tab = await linkedinTab(state, false);
+        reply(await runInTab(tab.id, { id: 0, type: 'whoami', payload: {} }));
+      } catch (e) {
+        reply({ ok: false, error: { message: e.message } });
+      }
+    } else {
+      reply(null);
+    }
+  })();
+  return true;
+});
+
+ensureAlarm();

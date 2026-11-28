@@ -1,0 +1,57 @@
+<?php
+
+namespace App\Models;
+
+/**
+ * One step handed to the Chrome extension. It is "leased" until the
+ * extension reports back; a lease nobody reports within LEASE_MINUTES
+ * expires and its prospect or comment is free again.
+ */
+class LinkedinAgentTask extends BaseModel
+{
+    protected $table = 'linkedin_agent_tasks';
+
+    public const LEASE_MINUTES = 8;
+
+    /** Steps that change something on LinkedIn (paced with the admin's delay). */
+    public const WRITE_TYPES = ['invite', 'message', 'reply_comment', 'withdraw', 'comment_post'];
+
+    public const TYPES = [
+        'whoami' => 'Read my profile',
+        'search' => 'Read a search page',
+        'invite' => 'Send a connect request',
+        'check_connections' => 'Check new connections',
+        'message' => 'Send a message',
+        'check_replies' => 'Check for replies',
+        'withdraw' => 'Withdraw a connect request',
+        'sync_posts' => 'Read my recent posts',
+        'fetch_comments' => 'Read a post\'s comments',
+        'reply_comment' => 'Reply to a comment',
+        'fetch_profile_posts' => 'Read a prospect\'s recent posts',
+        'comment_post' => 'Comment on a prospect\'s post',
+    ];
+
+    protected $fillable = ['usersId', 'type', 'subjectType', 'subjectId', 'payload', 'status', 'leasedAt', 'finishedAt', 'result', 'errorCode', 'error', 'delete_status'];
+
+    protected $casts = [
+        'payload' => 'array',
+        'result' => 'array',
+        'leasedAt' => 'datetime',
+        'finishedAt' => 'datetime',
+    ];
+
+    public function scopeActive($query)
+    {
+        return $query->where('delete_status', 'active');
+    }
+
+    public function scopeForUser($query, $userId)
+    {
+        return $query->where('usersId', $userId);
+    }
+
+    public function isWrite(): bool
+    {
+        return in_array($this->type, self::WRITE_TYPES, true);
+    }
+}

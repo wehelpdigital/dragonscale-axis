@@ -1,0 +1,192 @@
+<?php
+
+namespace App\Http\Controllers\Linkedin;
+
+use App\Models\LinkedinCampaign;
+use App\Models\LinkedinProspect;
+use App\Models\LinkedinTemplate;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
+
+/**
+ * LinkedIn > Campaigns: who to find (a LinkedIn people search), the connect
+ * note, and the messages after they accept.
+ */
+class LinkedinCampaignsController extends LinkedinController
+{
+    public function index()
+    {
+        if (! $this->installed()) {
+            return $this->notInstalled('Campaigns');
+        }
+        $templates = LinkedinTemplate::active()->forUser($this->userId())->orderBy('name')->get(['id', 'name', 'kind', 'body']);
+
+        return view('linkedin.campaigns', [
+            'settings' => $this->settings(),
+            'templates' => $templates,
+            'engageModes' => LinkedinCampaign::ENGAGE_MODES,
+        ]);
+    }
+
+    /** Every campaign with its numbers. */
+    public function data()
+    {
+        if (! $this->installed()) {
+            return $this->fail('The LinkedIn tables are not installed yet.', 503);
+        }
+        $campaigns = LinkedinCampaign::active()->forUser($this->userId())->orderByDesc('id')->get();
+        $stats = LinkedinProspect::active()->forUser($this->userId())->whereIn('campaignId', $campaigns->pluck('id'))
+            ->select('campaignId', 'status', DB::raw('COUNT(*) as n'))->groupBy('campaignId', 'status')->get()
+            ->groupBy('campaignId');
+        $names = LinkedinTemplate::active()->forUser($this->userId())->pluck('name', 'id');
+
+        return $this->json($campaigns->map(function (LinkedinCampaign $c) use ($stats, $names) {
+            $counts = collect($stats[$c->id] ?? [])->pluck('n', 'status')->map(fn ($n) => (int) $n);
+            $total = (int) $counts->sum();
+
+            return array_merge($c->only(['id', 'name', 'status', 'searchUrl', 'searchKeywords', 'searchTitle', 'searchNetwork', 'excludeKeywords',
+                'maxProspects', 'nextSearchPage', 'searchExhausted', 'inviteTemplateId', 'sendWithoutNote', 'messageTemplateId', 'messageDelayHours',
+                'followupTemplateId', 'followupDelayDays', 'engageMode', 'notes']), [
+                'engageLabel' => LinkedinCampaign::ENGAGE_MODES[$c->engageMode] ?? $c->engageMode,
+                'statusLabel' => LinkedinCampaign::STATUSES[$c->status] ?? $c->status,
+                'statusBadge' => LinkedinCampaign::STATUS_BADGES[$c->status] ?? 'bg-secondary',
+                'inviteTemplate' => $names[$c->inviteTemplateId] ?? null,
+                'messageTemplate' => $names[$c->messageTemplateId] ?? null,
+                'followupTemplate' => $names[$c->followupTemplateId] ?? null,
+                'lastSearched' => $c->lastSearchedAt ? $c->lastSearchedAt->format('M j, g:i A') : null,
+                'counts' => [
+                    'total' => $total,
+                    'new' => (int) ($counts['new'] ?? 0),
+                    'invited' => (int) ($counts['invited'] ?? 0),
+                    'connected' => (int) (($counts['connected'] ?? 0) + ($counts['messaged'] ?? 0) + ($counts['followed_up'] ?? 0) + ($counts['replied'] ?? 0)),
+                    'messaged' => (int) (($counts['messaged'] ?? 0) + ($counts['followed_up'] ?? 0) + ($counts['replied'] ?? 0)),
+                    'replied' => (int) ($counts['replied'] ?? 0),
+                    'skipped' => (int) (($counts['skipped'] ?? 0) + ($counts['failed'] ?? 0) + ($counts['withdrawn'] ?? 0)),
+                ],
+            ]);
+        })->values());
+    }
+
+    public function save(Request $request)
+    {
+        if (! $this->installed()) {
+            return $this->fail('The LinkedIn tables are not installed yet.', 503);
+        }
+        $validator = Validator::make($request->all(), [
+            'id' => 'nullable|integer',
+            'name' => 'required|string|max:150',
+            'searchMode' => 'required|in:builder,url',
+            'searchUrl' => 'nullable|required_if:searchMode,url|string|max:4000',
+            'searchKeywords' => 'nullable|string|max:255',
+            'searchTitle' => 'nullable|string|max:255',
+            'searchNetwork' => 'nullable|array',
+            'searchNetwork.*' => 'in:F,S,O',
+            'excludeKeywords' => 'nullable|string|max:2000',
+            'maxProspects' => 'required|integer|min:1|max:5000',
+            'inviteTemplateId' => 'nullable|integer',
+            'sendWithoutNote' => 'nullable|boolean',
+            'messageTemplateId' => 'nullable|integer',
+            'messageDelayHours' => 'required|integer|min:0|max:336',
+            'followupTemplateId' => 'nullable|integer',
+            'followupDelayDays' => 'required|integer|min:1|max:60',
+            'engageMode' => 'nullable|in:' . implode(',', array_keys(LinkedinCampaign::ENGAGE_MODES)),
+            'notes' => 'nullable|string|max:2000',
+        ], [
+            'name.required' => 'Give the campaign a name.',
+            'searchUrl.required_if' => 'Paste the address of a LinkedIn people search.',
+            'maxProspects.max' => 'A campaign can hold up to 5,000 people.',
+        ]);
+        if ($validator->fails()) {
+            return $this->invalid($validator);
+        }
+
+        $network = array_values(array_intersect(['F', 'S', 'O'], (array) $request->input('searchNetwork', ['S', 'O'])));
+        if ($request->input('searchMode') === 'builder') {
+            if (trim((string) $request->input('searchKeywords')) === '' && trim((string) $request->input('searchTitle')) === '') {
+                return $this->fail('Type some keywords or a job title to search for.');
+            }
+            $url = LinkedinCampaign::buildSearchUrl($request->input('searchKeywords'), $request->input('searchTitle'), $network ?: ['S', 'O']);
+        } else {
+            $url = trim((string) $request->input('searchUrl'));
+            if (! LinkedinCampaign::isSearchUrl($url)) {
+                return $this->fail(str_contains($url, '/sales/')
+                    ? 'Sales Navigator searches are not supported. Make the same search on regular LinkedIn (People results) and paste that address.'
+                    : 'That is not a LinkedIn people search. On LinkedIn, search for people, set the filters, then copy the address from the browser bar.');
+            }
+        }
+
+        foreach (['inviteTemplateId' => 'invite_note', 'messageTemplateId' => 'message', 'followupTemplateId' => 'message'] as $field => $kind) {
+            $id = $request->input($field);
+            if ($id && ! LinkedinTemplate::active()->forUser($this->userId())->where('id', $id)->exists()) {
+                return $this->fail('One of the chosen messages no longer exists.');
+            }
+        }
+
+        $campaign = $request->filled('id')
+            ? LinkedinCampaign::active()->forUser($this->userId())->find((int) $request->input('id'))
+            : new LinkedinCampaign(['usersId' => $this->userId(), 'status' => 'draft', 'delete_status' => 'active']);
+        if (! $campaign) {
+            return $this->fail('Campaign not found.', 404);
+        }
+        $searchChanged = $campaign->exists && $campaign->searchUrl !== $url;
+
+        $campaign->fill([
+            'name' => trim((string) $request->input('name')),
+            'searchUrl' => $url,
+            'searchKeywords' => $request->input('searchMode') === 'builder' ? (trim((string) $request->input('searchKeywords')) ?: null) : null,
+            'searchTitle' => $request->input('searchMode') === 'builder' ? (trim((string) $request->input('searchTitle')) ?: null) : null,
+            'searchNetwork' => implode(',', $network ?: ['S', 'O']),
+            'excludeKeywords' => trim((string) $request->input('excludeKeywords')) ?: null,
+            'maxProspects' => (int) $request->input('maxProspects'),
+            'inviteTemplateId' => $request->input('inviteTemplateId') ?: null,
+            'sendWithoutNote' => $request->boolean('sendWithoutNote', true),
+            'messageTemplateId' => $request->input('messageTemplateId') ?: null,
+            'messageDelayHours' => (int) $request->input('messageDelayHours'),
+            'followupTemplateId' => $request->input('followupTemplateId') ?: null,
+            'followupDelayDays' => (int) $request->input('followupDelayDays'),
+            'engageMode' => (string) $request->input('engageMode', $campaign->engageMode ?: 'off'),
+            'notes' => trim((string) $request->input('notes')) ?: null,
+        ]);
+        if (! $campaign->exists || $searchChanged) {
+            // A new search starts from its first page.
+            $campaign->fill(['nextSearchPage' => 1, 'searchExhausted' => false]);
+        }
+        $campaign->save();
+
+        return $this->json(['id' => $campaign->id], $searchChanged ? 'Saved. The new search starts from its first page.' : 'Campaign saved.');
+    }
+
+    public function status(Request $request)
+    {
+        $campaign = LinkedinCampaign::active()->forUser($this->userId())->find((int) $request->input('id'));
+        if (! $campaign) {
+            return $this->fail('Campaign not found.', 404);
+        }
+        $status = (string) $request->input('status');
+        if (! in_array($status, ['active', 'paused', 'done'], true)) {
+            return $this->fail('Unknown status.');
+        }
+        if ($status === 'active' && $campaign->searchExhausted && ! $campaign->prospects()->where('status', 'new')->exists()) {
+            $campaign->update(['searchExhausted' => false]);
+        }
+        $campaign->update(['status' => $status]);
+        $settings = $this->settings();
+        $hint = $status === 'active' && ! $settings->outreachEnabled ? ' Outreach is switched off in Settings, so nothing is sent until you switch it on.' : '';
+
+        return $this->json(['status' => $status], 'Campaign ' . strtolower(LinkedinCampaign::STATUSES[$status]) . '.' . $hint);
+    }
+
+    public function delete(Request $request)
+    {
+        $campaign = LinkedinCampaign::active()->forUser($this->userId())->find((int) $request->input('id'));
+        if (! $campaign) {
+            return $this->fail('Campaign not found.', 404);
+        }
+        $campaign->update(['delete_status' => 'deleted', 'status' => 'done']);
+        // People not yet invited go with it; anyone already contacted stays in Prospects (and is never invited twice).
+        LinkedinProspect::active()->forUser($this->userId())->where('campaignId', $campaign->id)->where('status', 'new')->update(['delete_status' => 'deleted']);
+
+        return $this->json(null, 'Campaign deleted.');
+    }
+}

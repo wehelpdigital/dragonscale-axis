@@ -1,0 +1,266 @@
+<?php
+
+namespace Tests\Feature\Linkedin;
+
+use App\Models\LinkedinActivity;
+use App\Models\LinkedinEngagement;
+use App\Models\LinkedinPost;
+use App\Models\LinkedinProspect;
+use App\Models\LinkedinSetting;
+use App\Services\Linkedin\LinkedinDailyPlan;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Http;
+
+class LinkedinEngageAndPlanTest extends LinkedinTestCase
+{
+    // ------------------------------------------------------------------
+    // The random daily plan
+    // ------------------------------------------------------------------
+
+    public function test_the_daily_plan_is_random_but_inside_the_limits_and_hours(): void
+    {
+        $s = $this->settings(['dailyInviteLimit' => 20, 'engageEnabled' => true, 'dailyCommentMin' => 2, 'dailyCommentMax' => 6]);
+        $s->forceFill(['dailyPlan' => null])->save();
+        $this->travelTo(Carbon::parse('2026-11-25 06:00:00', 'Asia/Manila'));
+
+        $seenCounts = [];
+        for ($i = 0; $i < 25; $i++) {
+            LinkedinSetting::query()->update(['dailyPlan' => null]);
+            $plan = LinkedinDailyPlan::today($s->fresh());
+            $this->assertFalse($plan['rest']);
+            $this->assertGreaterThanOrEqual('08:30', $plan['start']);
+            $this->assertLessThanOrEqual('09:15', $plan['start'], 'starts at most 45 minutes late');
+            $this->assertLessThanOrEqual('18:00', $plan['end']);
+            $this->assertGreaterThanOrEqual('17:30', $plan['end'], 'stops at most 30 minutes early');
+            $this->assertGreaterThanOrEqual(12, count($plan['invites']), '60% of 20 at least');
+            $this->assertLessThanOrEqual(20, count($plan['invites']));
+            $this->assertGreaterThanOrEqual(2, count($plan['comments']));
+            $this->assertLessThanOrEqual(6, count($plan['comments']));
+            $sorted = $plan['invites'];
+            sort($sorted);
+            $this->assertSame($sorted, $plan['invites']);
+            foreach ($plan['invites'] as $time) {
+                $this->assertTrue($time >= $plan['start'] && $time <= $plan['end'], $time . ' inside ' . $plan['start'] . '-' . $plan['end']);
+            }
+            $seenCounts[count($plan['invites'])] = true;
+        }
+        $this->assertGreaterThan(1, count($seenCounts), 'the amount changes from day to day');
+
+        // The same day keeps its plan.
+        $first = LinkedinDailyPlan::today($s->fresh());
+        $this->assertSame($first, LinkedinDailyPlan::today($s->fresh()));
+    }
+
+    public function test_days_off_and_inactive_days_plan_nothing(): void
+    {
+        $s = $this->settings();
+        $s->forceFill(['dailyPlan' => null, 'dayOffChance' => 100])->save();
+        $plan = LinkedinDailyPlan::today($s->fresh());
+        $this->assertTrue($plan['rest']);
+        $this->assertSame('A random day off', $plan['reason']);
+        $this->assertSame([], $plan['invites']);
+
+        $this->travelTo(Carbon::parse('2026-11-29 10:00:00', 'Asia/Manila')); // a Sunday
+        $plan = LinkedinDailyPlan::today($s->fresh());
+        $this->assertTrue($plan['rest']);
+        $this->assertSame('Not one of your active days', $plan['reason']);
+    }
+
+    public function test_connect_requests_wait_for_their_planned_time(): void
+    {
+        $s = $this->settings(['commentsEnabled' => false]);
+        $campaign = $this->campaign(['searchExhausted' => true]);
+        LinkedinProspect::create(['usersId' => $this->admin()->id, 'campaignId' => $campaign->id, 'profileId' => 'ACoAAAaaaaaaaaa1', 'status' => 'new', 'delete_status' => 'active']);
+        $plan = $s->fresh()->dailyPlan;
+        $plan['invites'] = ['10:20', '14:05'];
+        $s->forceFill(['dailyPlan' => $plan])->save();
+
+        $this->assertNull($this->nextTask(), 'not before 10:20');
+        $this->travelTo(Carbon::parse('2026-11-25 10:21:00', 'Asia/Manila'));
+        $this->assertSame('invite', $this->nextTask()['type']);
+    }
+
+    public function test_changing_the_limits_replans_the_rest_of_the_day(): void
+    {
+        $s = $this->settings(['dailyInviteLimit' => 10]);
+        $s->forceFill(['dailyPlan' => null])->save();
+        $this->travelTo(Carbon::parse('2026-11-25 13:00:00', 'Asia/Manila'));
+        LinkedinActivity::log($this->admin()->id, 'invite_sent', 'earlier');
+        LinkedinActivity::log($this->admin()->id, 'invite_sent', 'earlier');
+        LinkedinDailyPlan::today($s->fresh());
+
+        $s->fresh()->forceFill(['dailyInviteLimit' => 30])->save();
+        $plan = LinkedinDailyPlan::today($s->fresh());
+        $this->assertSame(['00:00', '00:00'], array_slice($plan['invites'], 0, 2), 'the two already sent stay counted');
+        foreach (array_slice($plan['invites'], 2) as $time) {
+            $this->assertGreaterThan('13:00', $time, 'the rest are later today');
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Engage: comments on target customers' posts
+    // ------------------------------------------------------------------
+
+    private function engageSetup(array $settings = []): LinkedinProspect
+    {
+        $this->settings(array_merge(['outreachEnabled' => false, 'commentsEnabled' => false, 'engageEnabled' => true,
+            'aiProvider' => 'claude', 'aiApiKey' => 'sk-ant-test', 'engageApproval' => 'auto'], $settings));
+        $campaign = $this->campaign(['engageMode' => 'after']);
+
+        return LinkedinProspect::create(['usersId' => $this->admin()->id, 'campaignId' => $campaign->id, 'profileId' => 'ACoAAAaaaaaaaaa1', 'firstName' => 'Maria',
+            'lastName' => 'Santos', 'headline' => 'Owner at Santos Grill', 'status' => 'connected', 'connectedAt' => LinkedinSetting::now()->subDays(3), 'delete_status' => 'active']);
+    }
+
+    private function theirPosts(): array
+    {
+        $now = LinkedinSetting::now();
+
+        return [
+            ['activityUrn' => 'urn:li:activity:111', 'text' => 'We just opened our second branch in Cebu after three years of saving up. Thank you to everyone!', 'postedAt' => $now->copy()->subDay()->getTimestampMs()],
+            ['activityUrn' => 'urn:li:activity:222', 'text' => 'Short one.', 'postedAt' => $now->copy()->subHours(3)->getTimestampMs()],
+            ['activityUrn' => 'urn:li:activity:333', 'text' => 'An older post about our menu, long enough to be worth a comment but too old now.', 'postedAt' => $now->copy()->subDays(30)->getTimestampMs()],
+        ];
+    }
+
+    public function test_a_prospects_fresh_post_gets_an_ai_comment_at_a_planned_time(): void
+    {
+        $p = $this->engageSetup();
+
+        $task = $this->nextTask();
+        $this->assertSame('fetch_profile_posts', $task['type']);
+        $this->assertSame('ACoAAAaaaaaaaaa1', $task['payload']['profileId']);
+        $this->report($task['id'], true, ['items' => $this->theirPosts()]);
+
+        $this->assertSame(1, LinkedinEngagement::count(), 'only the fresh post with enough text');
+        $e = LinkedinEngagement::first();
+        $this->assertSame(['urn:li:activity:111', 'queued', null], [$e->activityUrn, $e->status, $e->commentText]);
+        $this->assertNotNull($p->fresh()->postsCheckedAt);
+
+        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => 'Congratulations on the Cebu branch, Maria! Three years of saving shows real discipline.']]])]);
+        $this->artisan('linkedin:run')->assertSuccessful();
+        Http::assertSent(fn ($r) => str_contains($r['messages'][0]['content'], 'second branch in Cebu'));
+        $this->assertStringStartsWith('Congratulations on the Cebu branch', $e->fresh()->commentText);
+
+        $this->skipPause();
+        $task = $this->nextTask();
+        $this->assertSame('comment_post', $task['type']);
+        $this->assertSame('urn:li:activity:111', $task['payload']['activityUrn']);
+        $this->assertTrue($task['payload']['like']);
+        $this->report($task['id'], true, ['commentUrn' => 'urn:li:comment:(activity:111,9)', 'liked' => true]);
+
+        $e->refresh();
+        $this->assertSame('commented', $e->status);
+        $this->assertTrue($e->liked);
+        $this->assertNotNull($p->fresh()->lastEngagedAt);
+        $this->assertSame(1, LinkedinActivity::where('type', 'post_commented')->count());
+
+        // Commented on in the last ten days: not looked at again.
+        $this->skipPause();
+        $this->assertNull($this->nextTask());
+    }
+
+    public function test_comments_stop_at_the_number_planned_for_today(): void
+    {
+        $this->engageSetup();
+        $this->openPlan(40, 1);
+        LinkedinActivity::log($this->admin()->id, 'post_commented', 'one already today');
+        $this->assertNull($this->nextTask(), 'today\'s one comment is done, so nobody is looked at');
+    }
+
+    public function test_the_ai_can_decline_a_post(): void
+    {
+        $p = $this->engageSetup();
+        LinkedinEngagement::create(['usersId' => $this->admin()->id, 'prospectId' => $p->id, 'activityUrn' => 'urn:li:activity:444', 'postText' => 'Rest in peace, dad.',
+            'postedAt' => LinkedinSetting::now()->subHour(), 'status' => 'queued', 'delete_status' => 'active']);
+        Http::fake(['api.anthropic.com/*' => Http::response(['content' => [['type' => 'text', 'text' => 'SKIP']]])]);
+        $this->artisan('linkedin:run');
+        $this->assertSame('skipped', LinkedinEngagement::first()->status);
+    }
+
+    public function test_without_ai_a_saved_comment_waits_for_approval(): void
+    {
+        $p = $this->engageSetup(['aiProvider' => null]);
+        $this->template('post_comment', '{Love this|Great news}, {first_name}!');
+        $task = $this->nextTask();
+        $this->report($task['id'], true, ['items' => $this->theirPosts()]);
+
+        $e = LinkedinEngagement::first();
+        $this->assertSame('held', $e->status, 'never sent unseen');
+        $this->assertContains($e->commentText, ['Love this, Maria!', 'Great news, Maria!']);
+
+        $this->skipPause();
+        $this->assertNull($this->nextTask(), 'held comments do not go out');
+        $this->actingAs($this->admin())->postJson(route('linkedin-engage.action'), ['id' => $e->id, 'action' => 'approve', 'commentText' => 'Congrats on the new branch, Maria!'])
+            ->assertOk();
+        $this->skipPause();
+        $task = $this->nextTask();
+        $this->assertSame('comment_post', $task['type']);
+        $this->assertSame('Congrats on the new branch, Maria!', $task['payload']['text']);
+    }
+
+    public function test_an_unclear_comment_counts_as_made_and_a_closed_post_is_skipped(): void
+    {
+        $p = $this->engageSetup();
+        $make = fn ($urn) => LinkedinEngagement::create(['usersId' => $this->admin()->id, 'prospectId' => $p->id, 'activityUrn' => $urn, 'postText' => str_repeat('text ', 20),
+            'postedAt' => LinkedinSetting::now()->subHour(), 'status' => 'queued', 'commentText' => 'Nice!', 'delete_status' => 'active']);
+        $a = $make('urn:li:activity:501');
+        $task = $this->nextTask();
+        $this->report($task['id'], false, [], ['code' => 'write_unknown', 'message' => 'LinkedIn answered 503']);
+        $this->assertSame('commented', $a->fresh()->status);
+
+        $b = $make('urn:li:activity:502');
+        $this->skipPause();
+        $task = $this->nextTask();
+        $this->assertSame($b->id, $task['payload']['engagementId']);
+        $this->report($task['id'], false, [], ['code' => 'cannot_comment', 'message' => 'Comments are turned off']);
+        $this->assertSame('skipped', $b->fresh()->status);
+    }
+
+    public function test_engage_settings_and_page(): void
+    {
+        $this->settings();
+        $admin = $this->admin();
+        $this->actingAs($admin)->postJson(route('linkedin-settings.save'), ['section' => 'engage', 'dailyCommentMin' => 6, 'dailyCommentMax' => 3])->assertStatus(422);
+        $this->actingAs($admin)->postJson(route('linkedin-settings.save'), ['section' => 'engage', 'engageEnabled' => 1, 'dailyCommentMin' => 1, 'dailyCommentMax' => 4,
+            'engageApproval' => 'review', 'engageLike' => 0, 'engageInstructions' => 'Share a farming tip.'])->assertOk();
+        $s = LinkedinSetting::first();
+        $this->assertSame([true, 1, 4, 'review', false], [$s->engageEnabled, (int) $s->dailyCommentMin, (int) $s->dailyCommentMax, $s->engageApproval, $s->engageLike]);
+        // The limits form may send only some of the limits.
+        $this->actingAs($admin)->postJson(route('linkedin-settings.save'), ['section' => 'limits', 'dailyInviteLimit' => 12])->assertOk();
+        $this->assertSame(12, (int) LinkedinSetting::first()->dailyInviteLimit);
+        $this->actingAs($admin)->postJson(route('linkedin-settings.save'), ['section' => 'hours', 'activeDays' => [1, 2, 3, 4, 5], 'activeFrom' => '09:00', 'activeTo' => '17:00', 'dayOffChance' => 15])->assertOk();
+        $this->assertSame(15, (int) LinkedinSetting::first()->dayOffChance);
+
+        $this->actingAs($admin)->getJson(route('linkedin-engage.data'))->assertOk()->assertJsonPath('data.counts.review', 0);
+    }
+
+    // ------------------------------------------------------------------
+    // Posts at a random time
+    // ------------------------------------------------------------------
+
+    public function test_a_post_can_be_scheduled_at_a_random_time_in_a_window(): void
+    {
+        $s = $this->settings(['liMemberId' => 'abc', 'liTokenExpiresAt' => LinkedinSetting::now()->addDays(30)]);
+        $s->liAccessToken = 'token';
+        $s->save();
+        $admin = $this->admin();
+
+        $times = [];
+        for ($i = 0; $i < 8; $i++) {
+            $res = $this->actingAs($admin)->postJson(route('linkedin-posts.save'), ['body' => 'Hello ' . $i, 'action' => 'schedule', 'randomTime' => 1,
+                'randomDate' => '2026-11-26', 'windowFrom' => '09:00', 'windowTo' => '17:00'])->assertOk();
+            $this->assertStringContainsString('random time', $res->json('message'));
+            $at = LinkedinPost::find($res->json('data.id'))->scheduledAt;
+            $this->assertTrue($at->between(Carbon::parse('2026-11-26 09:00', 'Asia/Manila'), Carbon::parse('2026-11-26 17:00', 'Asia/Manila')));
+            $times[$at->format('H:i')] = true;
+        }
+        $this->assertGreaterThan(1, count($times));
+
+        // Today's window, already half gone: only the rest of it.
+        $res = $this->actingAs($admin)->postJson(route('linkedin-posts.save'), ['body' => 'Later today', 'action' => 'schedule', 'randomTime' => 1,
+            'randomDate' => '2026-11-25', 'windowFrom' => '08:00', 'windowTo' => '12:00'])->assertOk();
+        $this->assertTrue(LinkedinPost::find($res->json('data.id'))->scheduledAt->gte(LinkedinSetting::now()->addMinutes(4)));
+        $this->actingAs($admin)->postJson(route('linkedin-posts.save'), ['body' => 'Too late', 'action' => 'schedule', 'randomTime' => 1,
+            'randomDate' => '2026-11-25', 'windowFrom' => '07:00', 'windowTo' => '09:00'])->assertStatus(422);
+    }
+}

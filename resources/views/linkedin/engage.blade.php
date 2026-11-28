@@ -1,0 +1,359 @@
+@extends('layouts.master')
+
+@section('title') LinkedIn Engage @endsection
+
+@section('css')
+@include('linkedin._styles', ['tables' => false])
+<style>
+    #li .quote.clamp { max-height: 9.2rem; overflow: hidden; }
+</style>
+@endsection
+
+@php
+    $ranges = \App\Models\LinkedinSetting::LIMIT_RANGES;
+    $engagingCampaigns = $campaigns->filter(fn ($c) => ($c->engageMode ?: 'off') !== 'off');
+    $statusBadges = \App\Models\LinkedinCampaign::STATUS_BADGES;
+    $statusLabels = \App\Models\LinkedinCampaign::STATUSES;
+@endphp
+
+@section('content')
+    @component('components.breadcrumb')
+        @slot('li_1') LinkedIn @endslot
+        @slot('title') Engage @endslot
+    @endcomponent
+
+    <div id="li">
+        @unless ($settings->engageEnabled)
+            <div class="alert alert-info d-flex align-items-start gap-2" role="alert">
+                <i class="bx bx-info-circle fs-4"></i>
+                <div class="text-dark">
+                    <strong>Engage is switched off.</strong> Nothing is read or commented on until you switch it on below. You can set it up first.
+                </div>
+            </div>
+        @endunless
+        @unless ($hasAi)
+            <div class="alert alert-warning d-flex align-items-start gap-2" role="alert">
+                <i class="bx bx-bot fs-4"></i>
+                <div class="text-dark">
+                    <strong>No AI is set up.</strong> Without it, every comment waits for your approval and starts from one of your saved
+                    "Comment on their post" messages ({{ $commentTemplates }} saved{{ $commentTemplates < 1 ? ', so you write each comment yourself' : '' }}).
+                    Set up the AI in <a href="{{ route('linkedin-settings.index') }}" class="fw-semibold">Settings</a> for comments written from each post,
+                    or add messages in <a href="{{ route('linkedin-messages.index') }}" class="fw-semibold">Messages</a>.
+                </div>
+            </div>
+        @endunless
+        @if ($engagingCampaigns->isEmpty())
+            <div class="alert alert-info d-flex align-items-start gap-2" role="alert">
+                <i class="bx bx-target-lock fs-4"></i>
+                <div class="text-dark">
+                    <strong>No campaign is set to comment on its people's posts yet.</strong> Open a campaign in
+                    <a href="{{ route('linkedin-campaigns.index') }}" class="fw-semibold">Campaigns</a>, choose "Comment on their posts", and save.
+                </div>
+            </div>
+        @endif
+
+        <div class="card">
+            <div class="card-body">
+                <h4 class="card-title mb-1 text-dark">Comment on your target customers' posts</h4>
+                <p class="text-dark mb-2">The extension looks at the recent posts of people in your campaigns (you choose which campaigns, and before or after connecting),
+                    the AI writes a comment specific to each post in your voice, and the comments go out at random times through the day.</p>
+                <p class="text-secondary small mb-0"><i class="bx bx-error-circle me-1"></i>Comments are public and carry your name. LinkedIn treats automated engagement as against its rules,
+                    so keep the numbers low, and use "Hold each comment for my approval" until you trust what the AI writes.</p>
+            </div>
+        </div>
+
+        <div class="row">
+            {{-- Today --}}
+            <div class="col-xl-4">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title text-dark mb-3"><i class="bx bx-shuffle me-1"></i>Today</h5>
+                        @if ($plan['rest'])
+                            <p class="text-dark mb-1"><b>Day off today.</b></p>
+                            <p class="text-secondary mb-0">{{ $plan['reason'] }}. No comments go out today.</p>
+                        @else
+                            <div class="row g-2 mb-3">
+                                <div class="col-6"><div class="stat"><div><b>{{ number_format($usage['commentsToday']) }} <small class="d-inline">/ {{ number_format($plan['comments']) }}</small></b><span>comments today / planned</span></div></div></div>
+                                <div class="col-6"><div class="stat"><div><b>{{ number_format($usage['postChecksToday']) }} <small class="d-inline">/ {{ number_format((int) $settings->dailyPostChecks) }}</small></b><span>profiles looked at</span></div></div></div>
+                            </div>
+                            <ul class="small text-dark mb-0 ps-3">
+                                @if ($plan['comments'] > 0)
+                                    <li>{{ $plan['nextComment'] ? 'Next comment after ' . $plan['nextComment'] . '.' : 'All of today\'s planned times have come; ready comments go out at the next free moment.' }}</li>
+                                @else
+                                    <li>No comments planned today{{ $settings->engageEnabled ? '' : ' (Engage is off)' }}.</li>
+                                @endif
+                                @if ($plan['start'] && $plan['end'])
+                                    <li>Today's window: {{ $plan['start'] }} – {{ $plan['end'] }} (Philippine time).</li>
+                                @endif
+                            </ul>
+                        @endif
+                        <p class="sub mt-3 mb-0">A new random plan is made each morning: a random number of comments between your minimum and maximum, each at a random time.</p>
+                    </div>
+                </div>
+
+                {{-- Campaigns --}}
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h5 class="card-title text-dark mb-0"><i class="bx bx-target-lock me-1"></i>Campaigns</h5>
+                            <a href="{{ route('linkedin-campaigns.index') }}" class="btn btn-sm btn-outline-primary">Change</a>
+                        </div>
+                        @forelse ($campaigns as $c)
+                            @php $mode = $c->engageMode ?: 'off'; @endphp
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 border-bottom">
+                                <div class="min-w-0">
+                                    <span class="text-dark fw-semibold">{{ $c->name }}</span>
+                                    <span class="badge {{ $statusBadges[$c->status] ?? 'bg-secondary' }}">{{ $statusLabels[$c->status] ?? $c->status }}</span>
+                                </div>
+                                <span class="badge {{ $mode === 'off' ? 'bg-light text-dark' : 'bg-primary' }}"><i class="bx bx-conversation me-1"></i>{{ $engageModes[$mode] ?? $mode }}</span>
+                            </div>
+                        @empty
+                            <p class="text-secondary mb-0">No campaigns yet. Make one in <a href="{{ route('linkedin-campaigns.index') }}">Campaigns</a>.</p>
+                        @endforelse
+                        <p class="sub mt-2 mb-0">Only running campaigns are used.</p>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Settings --}}
+            <div class="col-xl-8">
+                <div class="card">
+                    <div class="card-body">
+                        <h5 class="card-title text-dark mb-3"><i class="bx bx-cog me-1"></i>How it comments</h5>
+                        <div class="form-check form-switch mb-3">
+                            <input class="form-check-input" type="checkbox" id="engageEnabled" {{ $settings->engageEnabled ? 'checked' : '' }}>
+                            <label class="form-check-label text-dark fw-semibold" for="engageEnabled">Comment on target customers' posts</label>
+                        </div>
+                        <form id="fEngage" novalidate>
+                            <div class="row g-3">
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label text-dark" for="dailyCommentMin">Fewest a day</label>
+                                    <input type="number" class="form-control" id="dailyCommentMin" name="dailyCommentMin" value="{{ (int) $settings->dailyCommentMin }}" min="{{ $ranges['dailyCommentMin'][0] }}" max="{{ $ranges['dailyCommentMin'][1] }}" required>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label text-dark" for="dailyCommentMax">Most a day</label>
+                                    <input type="number" class="form-control" id="dailyCommentMax" name="dailyCommentMax" value="{{ (int) $settings->dailyCommentMax }}" min="{{ $ranges['dailyCommentMax'][0] }}" max="{{ $ranges['dailyCommentMax'][1] }}" required>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label text-dark" for="dailyPostChecks">Profiles looked at a day</label>
+                                    <input type="number" class="form-control" id="dailyPostChecks" name="dailyPostChecks" value="{{ (int) $settings->dailyPostChecks }}" min="{{ $ranges['dailyPostChecks'][0] }}" max="{{ $ranges['dailyPostChecks'][1] }}" required>
+                                </div>
+                                <div class="col-6 col-md-3">
+                                    <label class="form-label text-dark" for="engageMaxPostAgeDays">Posts from the last (days)</label>
+                                    <input type="number" class="form-control" id="engageMaxPostAgeDays" name="engageMaxPostAgeDays" value="{{ (int) $settings->engageMaxPostAgeDays }}" min="{{ $ranges['engageMaxPostAgeDays'][0] }}" max="{{ $ranges['engageMaxPostAgeDays'][1] }}" required>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-text mt-0">Each day takes a random number of comments between the fewest and the most. Many people rarely post, so more profiles are looked at than comments made. Older posts are left alone.</div>
+                                </div>
+                                <div class="col-md-7">
+                                    <label class="form-label text-dark" for="engageApproval">Before a comment goes out</label>
+                                    <select class="form-select" id="engageApproval" name="engageApproval">
+                                        <option value="review" {{ $settings->engageApproval === 'review' ? 'selected' : '' }}>Hold each comment for my approval</option>
+                                        <option value="auto" {{ $settings->engageApproval === 'auto' ? 'selected' : '' }}>Send AI comments by themselves</option>
+                                    </select>
+                                    <div class="form-text">{{ $hasAi ? 'Without AI, comments are always held, whatever this says.' : 'No AI is set up, so every comment is held for now.' }}</div>
+                                </div>
+                                <div class="col-md-5 d-flex align-items-center">
+                                    <div class="form-check mt-md-3">
+                                        <input class="form-check-input" type="checkbox" id="engageLike" {{ $settings->engageLike ? 'checked' : '' }}>
+                                        <label class="form-check-label text-dark" for="engageLike">Like the post too</label>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label text-dark" for="engageInstructions">How you like to comment</label>
+                                    <textarea class="form-control" id="engageInstructions" name="engageInstructions" rows="3" maxlength="2000"
+                                              placeholder="e.g. Share a quick tip from your rice-farming experience, or ask a question about what they wrote. Never mention my services.">{{ $settings->engageInstructions }}</textarea>
+                                    <div class="form-text">The AI also uses "About you and how you write" from Settings. It skips posts about sensitive news, job ads and posts with nothing to add.</div>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-primary mt-3" id="engageSave"><i class="bx bx-save me-1"></i>Save</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- The comments --}}
+        <div class="card">
+            <div class="card-body">
+                <div class="bar">
+                    <div class="chips" id="liTabs"></div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary push" id="liRefresh"><i class="bx bx-refresh me-1"></i>Refresh</button>
+                </div>
+                <div id="liList"><div class="skel"></div><div class="skel"></div></div>
+            </div>
+        </div>
+    </div>
+@endsection
+
+@section('script')
+<script src="{{ URL::asset('build/libs/toastr/build/toastr.min.js') }}"></script>
+<script>
+$(document).ready(function () {
+@include('linkedin._script-helpers')
+
+    const U = {
+        data: @json(route('linkedin-engage.data')),
+        action: @json(route('linkedin-engage.action')),
+        save: @json(route('linkedin-settings.save')),
+    };
+    const HAS_AI = @json($hasAi);
+    const MAX = 1250;
+    const TABS = [['review', 'Needs your OK'], ['queued', 'Queued'], ['commented', 'Commented'], ['other', 'Skipped / failed']];
+    let tab = 'review';
+    let rows = [];
+
+    // ------------------------------------------------------------------
+    // Settings
+    // ------------------------------------------------------------------
+
+    $('#engageEnabled').on('change', function () {
+        const $sw = $(this), on = $sw.is(':checked');
+        post(U.save, { section: 'engage', engageEnabled: on ? 1 : 0 })
+            .done((r) => toastr.success(on ? 'Engage switched on.' : 'Engage switched off.'))
+            .fail((xhr) => { $sw.prop('checked', !on); fail(xhr, 'Could not save.'); });
+    });
+
+    $('#fEngage').on('submit', function (e) {
+        e.preventDefault();
+        const $btn = $('#engageSave');
+        busy($btn, true, 'Saving');
+        post(U.save, {
+            section: 'engage',
+            dailyCommentMin: $('#dailyCommentMin').val(),
+            dailyCommentMax: $('#dailyCommentMax').val(),
+            dailyPostChecks: $('#dailyPostChecks').val(),
+            engageMaxPostAgeDays: $('#engageMaxPostAgeDays').val(),
+            engageApproval: $('#engageApproval').val(),
+            engageLike: $('#engageLike').is(':checked') ? 1 : 0,
+            engageInstructions: $('#engageInstructions').val(),
+        })
+            .done((r) => toastr.success(r.message || 'Saved.', '', { timeOut: 7000 }))
+            .fail((xhr) => fail(xhr, 'Could not save.'))
+            .always(() => busy($btn, false));
+    });
+
+    // ------------------------------------------------------------------
+    // The comments
+    // ------------------------------------------------------------------
+
+    function tabChips(counts) {
+        counts = counts || {};
+        $('#liTabs').html(TABS.map(([key, label]) => {
+            const n = counts[key] || 0;
+            const hot = key === 'review' && n > 0;
+            return '<button type="button" class="chip' + (tab === key ? ' is-on' : '') + (hot ? ' is-hot' : '') + '" data-tab="' + esc(key) + '">' + esc(label) + ' <span class="n">' + esc(num(n)) + '</span></button>';
+        }).join(''));
+    }
+
+    function card(e) {
+        const head = '<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">'
+            + '<div class="min-w-0">'
+            +   '<h6>' + esc(e.authorName) + '</h6>'
+            +   (e.authorHeadline ? '<div class="meta text-truncate" style="max-width: 36rem;">' + esc(e.authorHeadline) + '</div>' : '')
+            +   '<div class="meta">' + (e.campaign ? 'Campaign: ' + esc(e.campaign) + ' · ' : '') + (e.posted ? 'Posted ' + esc(e.posted) : 'Post date unknown')
+            +     (e.postUrl ? ' · <a href="' + esc(e.postUrl) + '" target="_blank" rel="noopener">Open post <i class="bx bx-link-external"></i></a>' : '') + '</div>'
+            + '</div>'
+            + '<div class="text-end">' + badge(e.statusBadge, e.statusLabel) + '</div>'
+            + '</div>';
+        const long = String(e.postText || '').length > 420 || String(e.postText || '').split('\n').length > 6;
+        const quote = '<div class="quote' + (long ? ' clamp' : '') + '" data-quote="' + esc(e.id) + '">' + esc(e.postText || '') + '</div>'
+            + (long ? '<a href="#" class="small" data-more="' + esc(e.id) + '">Show more</a>' : '');
+        const notes = (e.statusNote ? '<div class="meta mt-2"><i class="bx bx-info-circle me-1"></i>' + esc(e.statusNote) + '</div>' : '')
+            + (e.lastError ? '<div class="small text-danger mt-1"><i class="bx bx-error-circle me-1"></i>' + esc(e.lastError) + '</div>' : '');
+
+        let body = '';
+        if (e.status === 'commented') {
+            body = '<div class="meta mt-2 mb-1">Commented' + (e.commented ? ' ' + esc(e.commented) : '') + (e.liked ? ' ' + badge('bg-info text-white', 'Liked') : '') + '</div>'
+                + '<div class="reply">' + esc(e.commentText || '') + '</div>';
+        } else if (e.editable) {
+            body = '<div class="d-flex justify-content-between align-items-end mt-3">'
+                +   '<label class="form-label text-dark small mb-1" for="c' + esc(e.id) + '">Your comment</label>'
+                +   '<span class="counter" data-counter="' + esc(e.id) + '"></span>'
+                + '</div>'
+                + '<textarea class="form-control mb-2" id="c' + esc(e.id) + '" rows="3" maxlength="' + MAX + '" data-text="' + esc(e.id) + '" placeholder="'
+                +   (e.commentText ? '' : (HAS_AI && e.status === 'queued' ? 'The AI is writing this one; refresh in a minute, or write your own.' : 'Write a comment about what they posted…')) + '">' + esc(e.commentText || '') + '</textarea>'
+                + '<div class="d-flex flex-wrap align-items-center gap-2">'
+                +   '<button type="button" class="btn btn-sm btn-success" data-approve="' + esc(e.id) + '"><i class="bx bx-check me-1"></i>' + (e.status === 'queued' ? 'Save' : 'Approve') + '</button>'
+                +   '<button type="button" class="btn btn-sm btn-outline-primary" data-draft="' + esc(e.id) + '"' + (HAS_AI ? '' : ' disabled title="Set up the AI in Settings first"') + '><i class="bx bx-bot me-1"></i>Write with AI</button>'
+                +   (e.status !== 'skipped' ? '<button type="button" class="btn btn-sm btn-outline-secondary" data-skip="' + esc(e.id) + '">Skip</button>' : '')
+                +   '<div class="form-check ms-sm-2 mb-0"><input class="form-check-input" type="checkbox" id="l' + esc(e.id) + '" data-like="' + esc(e.id) + '"' + (e.likeIt ? ' checked' : '') + '>'
+                +     '<label class="form-check-label small text-dark" for="l' + esc(e.id) + '">Like the post too</label></div>'
+                + '</div>'
+                + (e.status === 'queued' ? '<div class="meta mt-2"><i class="bx bx-time-five me-1"></i>Goes out at one of today\'s planned times.</div>' : '');
+        }
+        return '<div class="item" data-engagement="' + esc(e.id) + '">' + head + quote + notes + body + '</div>';
+    }
+
+    const EMPTY = {
+        review: ['bx-check-circle', 'Nothing waiting for your OK.', 'Comments held for approval show up here.'],
+        queued: ['bx-time-five', 'No comments waiting to go out.', 'Approved comments wait here for one of today\'s planned times.'],
+        commented: ['bx-conversation', 'No comments made yet.', 'Comments on your target customers\' posts show up here once they are posted.'],
+        other: ['bx-comment-x', 'Nothing here.', 'Posts you or the AI skipped, and comments that failed, show up here.'],
+    };
+
+    function refreshCounters() {
+        $('[data-text]').each(function () {
+            const id = $(this).data('text');
+            const n = (this.value || '').length;
+            $('[data-counter="' + id + '"]').text(num(n) + ' / ' + num(MAX)).toggleClass('over', n > MAX);
+        });
+    }
+
+    function load() {
+        return $.get(U.data, { tab: tab }).done((r) => {
+            const d = r.data || {};
+            rows = d.engagements || [];
+            tabChips(d.counts);
+            $('#liList').html(rows.length ? rows.map(card).join('') : emptyBox(...EMPTY[tab]));
+            refreshCounters();
+        }).fail((x) => { $('#liList').html(emptyBox('bx-error', 'The comments could not be loaded.', 'Press Refresh to try again.')); fail(x, 'The comments could not be loaded.'); });
+    }
+
+    $('#liTabs').on('click', '[data-tab]', function () {
+        tab = String($(this).data('tab'));
+        $('#liList').html('<div class="skel"></div><div class="skel"></div>');
+        load();
+    });
+    $('#liRefresh').on('click', function () { const $b = $(this); busy($b, true, 'Loading'); load().always(() => busy($b, false)); });
+
+    $('#liList').on('input', '[data-text]', refreshCounters);
+    $('#liList').on('click', '[data-more]', function (ev) {
+        ev.preventDefault();
+        const $q = $('[data-quote="' + $(this).data('more') + '"]');
+        $q.toggleClass('clamp');
+        $(this).text($q.hasClass('clamp') ? 'Show more' : 'Show less');
+    });
+
+    $('#liList').on('click', '[data-approve]', function () {
+        const id = $(this).data('approve');
+        const $btn = $(this);
+        const text = ($('[data-text="' + id + '"]').val() || '').trim();
+        if (!text) { toastr.warning('Write the comment first.', 'Almost'); return; }
+        if (text.length > MAX) { toastr.warning('A comment can be up to 1,250 characters.', 'Too long'); return; }
+        busy($btn, true, 'Saving');
+        post(U.action, { id: id, action: 'approve', commentText: text, like: $('[data-like="' + id + '"]').is(':checked') ? 1 : 0 })
+            .done((r) => { toastr.success(r.message || 'Comment queued.', 'Approved'); load(); })
+            .fail((x) => { fail(x, 'The comment could not be queued.'); busy($btn, false); });
+    });
+    $('#liList').on('click', '[data-draft]', function () {
+        const id = $(this).data('draft');
+        const $btn = $(this);
+        busy($btn, true, 'Writing');
+        post(U.action, { id: id, action: 'draft' })
+            .done((r) => { $('[data-text="' + id + '"]').val((r.data && r.data.text) || '').trigger('focus'); refreshCounters(); toastr.info(r.message || 'Draft written.', 'AI'); })
+            .fail((x) => fail(x, 'The AI could not write a comment.'))
+            .always(() => busy($btn, false));
+    });
+    $('#liList').on('click', '[data-skip]', function () {
+        const $btn = $(this);
+        busy($btn, true, '');
+        post(U.action, { id: $btn.data('skip'), action: 'skip' })
+            .done((r) => { toastr.success(r.message || 'Skipped.', 'Done'); load(); })
+            .fail((x) => { fail(x, 'That could not be skipped.'); busy($btn, false); });
+    });
+
+    load();
+});
+</script>
+@endsection

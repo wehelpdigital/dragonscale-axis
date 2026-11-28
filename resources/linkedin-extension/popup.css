@@ -1,0 +1,37 @@
+:root {
+  --bg: #f8f8fb; --card: #ffffff; --text: #1f2430; --sub: #5b6275; --line: #e3e5ec;
+  --primary: #556ee6; --ok: #2f9e72; --warn: #c98a12; --bad: #d6455a;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1d2130; --card: #262b3c; --text: #e8eaf2; --sub: #a4aac0; --line: #363c52; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; width: 360px; padding: 12px; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+header { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+h1 { font-size: 14px; margin: 0; }
+h2 { font-size: 12px; margin: 0 0 8px; text-transform: uppercase; letter-spacing: .05em; color: var(--sub); }
+.sub { color: var(--sub); font-size: 12px; margin: 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.row { display: flex; gap: 8px; align-items: center; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: var(--sub); flex: none; }
+.dot.on { background: var(--ok); }
+.dot.warn { background: var(--warn); }
+.dot.bad { background: var(--bad); }
+label { display: block; font-weight: 600; margin: 8px 0 4px; }
+input { width: 100%; padding: 7px 9px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+input:focus { outline: 2px solid var(--primary); outline-offset: 0; }
+.buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+button { border: 1px solid var(--primary); background: var(--primary); color: #fff; padding: 6px 11px; border-radius: 7px; font: inherit; font-weight: 600; cursor: pointer; }
+button.ghost { background: transparent; color: var(--primary); }
+button:disabled { opacity: .6; cursor: default; }
+.note { margin: 8px 0 0; padding: 7px 9px; border-radius: 7px; background: var(--bg); white-space: pre-wrap; word-break: break-word; }
+.note.ok { color: var(--ok); }
+.note.bad { color: var(--bad); }
+.log { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; }
+.log li { padding: 5px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 46px 1fr; gap: 6px; }
+.log li:last-child { border-bottom: 0; }
+.log time { color: var(--sub); font-size: 11px; }
+.log .error { color: var(--bad); }
+.log .ok { color: var(--ok); }
+.log .warn { color: var(--warn); }
+.foot { color: var(--sub); font-size: 11px; margin: 4px 2px 0; }
