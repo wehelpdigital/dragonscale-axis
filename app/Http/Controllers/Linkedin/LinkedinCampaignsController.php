@@ -22,10 +22,13 @@ class LinkedinCampaignsController extends LinkedinController
         }
         $templates = LinkedinTemplate::active()->forUser($this->userId())->orderBy('name')->get(['id', 'name', 'kind', 'body']);
 
+        $settings = $this->settings();
+
         return view('linkedin.campaigns', [
-            'settings' => $this->settings(),
+            'settings' => $settings,
             'templates' => $templates,
             'engageModes' => LinkedinCampaign::ENGAGE_MODES,
+            'status' => \App\Services\Linkedin\LinkedinPlanner::status($settings),
         ]);
     }
 
@@ -175,6 +178,35 @@ class LinkedinCampaignsController extends LinkedinController
         $hint = $status === 'active' && ! $settings->outreachEnabled ? ' Outreach is switched off in Settings, so nothing is sent until you switch it on.' : '';
 
         return $this->json(['status' => $status], 'Campaign ' . strtolower(LinkedinCampaign::STATUSES[$status]) . '.' . $hint);
+    }
+
+    /**
+     * "Search now": the extension reads one search page of this campaign at
+     * its next check, whatever the hours and switches (it only reads), so a
+     * new search can be tried at once.
+     */
+    public function searchNow(Request $request)
+    {
+        $campaign = LinkedinCampaign::active()->forUser($this->userId())->find((int) $request->input('id'));
+        if (! $campaign) {
+            return $this->fail('Campaign not found.', 404);
+        }
+        $s = $this->settings();
+        if (! $s->agentTokenHash) {
+            return $this->fail('Connect the Chrome extension first (Settings > Chrome extension): it is what reads LinkedIn.');
+        }
+        if ($campaign->searchExhausted && $campaign->prospects()->exists()) {
+            return $this->fail('This search is finished: every page has been read. Edit the campaign to search for someone else.');
+        }
+        $usage = \App\Services\Linkedin\LinkedinPlanner::usage($s);
+        if ($usage['searchesToday'] >= (int) $s->dailySearchLimit) {
+            return $this->fail('Today\'s search limit (' . (int) $s->dailySearchLimit . ' pages) is used up. Raise it in Settings > Safety limits, or try again tomorrow.');
+        }
+        \Illuminate\Support\Facades\Cache::put(\App\Services\Linkedin\LinkedinPlanner::searchNowKey($this->userId()), $campaign->id, now()->addMinutes(30));
+
+        return $this->json(['online' => $s->agentOnline()], $s->agentOnline()
+            ? 'Asked. The extension searches within about a minute; this page refreshes by itself.'
+            : 'Asked, but the extension has not checked in recently. It searches as soon as Chrome is open with the extension on.');
     }
 
     public function delete(Request $request)

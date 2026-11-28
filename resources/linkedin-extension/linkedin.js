@@ -16,7 +16,7 @@
  * Every step answers {ok: true, result, summary} or {ok: false, error: {code, message}}.
  * Error codes DS AXIS understands: logged_out, challenge, rate_limited,
  * invite_limit, note_not_allowed, already_invited, already_connected, not_found,
- * cannot_invite, not_connected, cannot_comment, unsupported_search, reply_check_failed,
+ * cannot_invite, not_connected, cannot_comment, unsupported_search, search_unreadable, reply_check_failed,
  * write_unknown (a write whose outcome LinkedIn left unclear: never repeated).
  */
 (() => {
@@ -325,16 +325,26 @@
     const q = parseSearchUrl(url);
     const count = 10;
     const start = (Math.max(1, page || 1) - 1) * count;
+    let problem = null;
     try {
       const { people, total } = await searchApi(q, start, count);
-      const hasMore = people.length > 0 && (total === null ? people.length >= count : start + count < Math.min(total, 1000));
-      return { ok: true, result: { items: people, hasMore, total }, summary: people.length + ' people on page ' + (page || 1) };
+      if (people.length > 0 || total === 0) {
+        // Results, or LinkedIn itself saying there are none: both are real answers.
+        const hasMore = people.length > 0 && (total === null ? people.length >= count : start + count < Math.min(total, 1000));
+        return { ok: true, result: { items: people, hasMore, total }, summary: people.length + ' people on page ' + (page || 1) };
+      }
+      problem = 'LinkedIn answered but no people could be read from it' + (total ? ' (it says ' + total + ' results)' : '');
     } catch (e) {
       if (STOPPERS.includes(e.code)) throw e;
-      const fromPage = await searchFromPage();
-      if (fromPage) return { ok: true, result: { items: fromPage.people, hasMore: fromPage.hasMore }, summary: fromPage.people.length + ' people (read from the page)' };
-      throw e;
+      problem = e.message;
     }
+    // The API did not give a usable answer: read the search page itself.
+    const fromPage = await searchFromPage();
+    if (fromPage && fromPage.people.length) {
+      return { ok: true, result: { items: fromPage.people, hasMore: fromPage.hasMore }, summary: fromPage.people.length + ' people (read from the page)' };
+    }
+    // Never "no results" for a search that could not be read: that would end the campaign with nobody found.
+    throw new LiError('search_unreadable', 'LinkedIn\'s search could not be read (' + String(problem || 'no people on the page').slice(0, 200) + '). The extension may need an update.');
   }
 
   /** Where I stand with a person: connected, pending (sent or received), none, or self. */

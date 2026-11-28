@@ -238,6 +238,44 @@ class LinkedinSetting extends BaseModel
         return $from <= $to ? ($minute >= $from && $minute < $to) : ($minute >= $from || $minute < $to);
     }
 
+    /** When the next active window opens (null when no day is active). */
+    public function nextActiveStart(?Carbon $at = null): ?Carbon
+    {
+        $at = ($at ?? self::now())->copy()->timezone(self::TZ);
+        $days = $this->activeDayList();
+        if ($days === []) {
+            return null;
+        }
+        $from = $this->minutesOf((string) $this->activeFrom, 510);
+        for ($d = 0; $d <= 7; $d++) {
+            $day = $at->copy()->startOfDay()->addDays($d);
+            if (! in_array((int) $day->isoWeekday(), $days, true)) {
+                continue;
+            }
+            $start = $day->copy()->addMinutes($from);
+            if ($start->gt($at)) {
+                return $start;
+            }
+        }
+
+        return null;
+    }
+
+    /** "Mon–Fri", "Mon, Wed, Sat" ... */
+    public function activeDaysLabel(): string
+    {
+        $names = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'];
+        $days = $this->activeDayList();
+        if ($days === [1, 2, 3, 4, 5, 6, 7]) {
+            return 'every day';
+        }
+        if (count($days) > 2 && $days === range($days[0], end($days))) {
+            return $names[$days[0]] . '–' . $names[end($days)];
+        }
+
+        return implode(', ', array_map(fn ($d) => $names[$d], $days));
+    }
+
     /** Seconds until the next active window opens (0 when inside one). */
     public function secondsUntilActive(?Carbon $at = null): int
     {

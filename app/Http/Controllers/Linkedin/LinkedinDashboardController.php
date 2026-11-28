@@ -20,6 +20,7 @@ class LinkedinDashboardController extends LinkedinController
             'settings' => $settings,
             'usage' => LinkedinPlanner::usage($settings),
             'plan' => \App\Services\Linkedin\LinkedinDailyPlan::summary($settings),
+            'status' => LinkedinPlanner::status($settings),
         ]);
     }
 

@@ -19,15 +19,7 @@
     @endphp
 
     <div id="li">
-        @unless ($settings->outreachEnabled)
-            <div class="alert alert-info d-flex align-items-start gap-2" role="alert">
-                <i class="bx bx-info-circle fs-4"></i>
-                <div class="text-dark">
-                    <strong>Outreach is switched off.</strong> You can set up campaigns now; nothing is sent on LinkedIn until you switch outreach on in
-                    <a href="{{ route('linkedin-settings.index') }}" class="fw-semibold">LinkedIn &rsaquo; Settings</a>.
-                </div>
-            </div>
-        @endunless
+        @include('linkedin._status', ['status' => $status])
 
         @if ($inviteTemplates->isEmpty() || $messageTemplates->isEmpty())
             <div class="alert alert-warning d-flex align-items-start gap-2" role="alert">
@@ -253,6 +245,7 @@ $(document).ready(function () {
         save: @json(route('linkedin-campaigns.save')),
         status: @json(route('linkedin-campaigns.status')),
         del: @json(route('linkedin-campaigns.delete')),
+        searchNow: @json(route('linkedin-campaigns.search-now')),
     };
     const BODIES = @json($templateBodies);
     const modal = new bootstrap.Modal(document.getElementById('liCampaign'));
@@ -282,6 +275,7 @@ $(document).ready(function () {
         if (c.status !== 'active') { buttons.push('<button type="button" class="btn btn-sm btn-success" data-status="active" data-id="' + esc(c.id) + '"><i class="bx bx-play me-1"></i>' + (c.status === 'paused' ? 'Resume' : 'Start') + '</button>'); }
         if (c.status === 'active') { buttons.push('<button type="button" class="btn btn-sm btn-warning" data-status="paused" data-id="' + esc(c.id) + '"><i class="bx bx-pause me-1"></i>Pause</button>'); }
         if (c.status !== 'done') { buttons.push('<button type="button" class="btn btn-sm btn-outline-secondary" data-status="done" data-id="' + esc(c.id) + '"><i class="bx bx-flag me-1"></i>Finish</button>'); }
+        if (!c.searchExhausted || !k.total) { buttons.push('<button type="button" class="btn btn-sm btn-outline-info" data-search-now="' + esc(c.id) + '" title="Read one search page now, whatever the hours"><i class="bx bx-search-alt me-1"></i>Search now</button>'); }
         buttons.push('<button type="button" class="btn btn-sm btn-outline-primary" data-edit="' + esc(c.id) + '"><i class="bx bx-edit-alt me-1"></i>Edit</button>');
         buttons.push('<button type="button" class="btn btn-sm btn-outline-danger" data-delete="' + esc(c.id) + '"><i class="bx bx-trash"></i></button>');
 
@@ -293,7 +287,11 @@ $(document).ready(function () {
 
         const facts = [];
         facts.push(c.lastSearched ? 'Last searched ' + esc(c.lastSearched) : 'Not searched yet');
-        if (c.searchExhausted) { facts.push('<span class="text-dark"><i class="bx bx-check-double me-1"></i>Search finished: no more new people to find</span>'); }
+        if (c.searchExhausted && !k.total) {
+            facts.push('<span class="text-danger"><i class="bx bx-error-circle me-1"></i>LinkedIn showed nobody for this search. Open it on LinkedIn to check it lists people, then press Search now or edit the search.</span>');
+        } else if (c.searchExhausted) {
+            facts.push('<span class="text-dark"><i class="bx bx-check-double me-1"></i>Search finished: no more new people to find</span>');
+        }
         if (k.skipped) { facts.push(esc(num(k.skipped)) + ' skipped'); }
         facts.push('up to ' + esc(num(c.maxProspects)) + ' people');
 
@@ -425,6 +423,22 @@ $(document).ready(function () {
         post(U.status, { id: $btn.data('id'), status: $btn.data('status') })
             .done((r) => { toastr.success(r.message || 'Updated.', 'Done'); load(); })
             .fail((x) => { fail(x, 'The campaign could not be changed.'); busy($btn, false); });
+    });
+
+    // ---- search now (one page, at the extension's next check), then refresh the list for a few minutes
+    let refresher = null;
+    $('#liList').on('click', '[data-search-now]', function () {
+        const $btn = $(this);
+        busy($btn, true, 'Asking');
+        post(U.searchNow, { id: $btn.data('search-now') })
+            .done((r) => {
+                toastr.success(r.message || 'Asked.', 'Search now');
+                let rounds = 0;
+                clearInterval(refresher);
+                refresher = setInterval(() => { rounds++; load(); if (rounds >= 12) { clearInterval(refresher); } }, 15000);
+            })
+            .fail((x) => fail(x, 'The search could not be asked for.'))
+            .always(() => busy($btn, false));
     });
 
     // ---- delete

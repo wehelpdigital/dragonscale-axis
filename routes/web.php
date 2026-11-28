@@ -1391,6 +1391,7 @@ Route::get('/linkedin-campaigns-data', [App\Http\Controllers\Linkedin\LinkedinCa
 Route::post('/linkedin-campaigns-save', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'save'])->name('linkedin-campaigns.save')->middleware('auth');
 Route::post('/linkedin-campaigns-status', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'status'])->name('linkedin-campaigns.status')->middleware('auth');
 Route::post('/linkedin-campaigns-delete', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'delete'])->name('linkedin-campaigns.delete')->middleware('auth');
+Route::post('/linkedin-campaigns-search-now', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'searchNow'])->name('linkedin-campaigns.search-now')->middleware('auth');
 Route::get('/linkedin-prospects', [App\Http\Controllers\Linkedin\LinkedinProspectsController::class, 'index'])->name('linkedin-prospects.index')->middleware('auth');
 Route::get('/linkedin-prospects-data', [App\Http\Controllers\Linkedin\LinkedinProspectsController::class, 'data'])->name('linkedin-prospects.data')->middleware('auth');
 Route::get('/linkedin-prospects-show', [App\Http\Controllers\Linkedin\LinkedinProspectsController::class, 'show'])->name('linkedin-prospects.show')->middleware('auth');

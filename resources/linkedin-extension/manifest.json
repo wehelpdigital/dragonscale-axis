@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DS AXIS LinkedIn Assistant",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Carries out the LinkedIn steps your DS AXIS LinkedIn module plans, inside your own signed-in LinkedIn tab.",
   "minimum_chrome_version": "116",
   "permissions": ["alarms", "storage", "scripting", "tabs"],

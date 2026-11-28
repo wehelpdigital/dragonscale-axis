@@ -12,6 +12,7 @@ use App\Models\LinkedinProspect;
 use App\Models\LinkedinSetting;
 use App\Models\LinkedinTemplate;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * Decides the extension's next step. Called each time the extension asks
@@ -46,6 +47,16 @@ class LinkedinPlanner
         if ($this->s->pausedUntil && $this->s->pausedUntil->gt($this->now)) {
             return $this->wait(min(900, max(60, $this->now->diffInSeconds($this->s->pausedUntil))),
                 'Paused until ' . $this->s->pausedUntil->format('M j, g:i A') . ($this->s->pauseReason ? ': ' . $this->s->pauseReason : '.'));
+        }
+        // "Search now" on a campaign: one search page at once, whatever the hours and switches (it only reads).
+        if (Cache::has(self::searchNowKey($this->s->usersId))) {
+            if ($this->needsWhoami()) {
+                return $this->lease('whoami', []);
+            }
+            $campaignId = (int) Cache::pull(self::searchNowKey($this->s->usersId));
+            if ($task = $this->searchNow($campaignId)) {
+                return $task;
+            }
         }
         if (! $this->s->outreachEnabled && ! $this->s->commentsEnabled && ! $this->s->engageEnabled) {
             return $this->needsWhoami() ? $this->lease('whoami', []) : $this->wait(600, 'Outreach, comment replies and Engage are all switched off.');
@@ -105,7 +116,8 @@ class LinkedinPlanner
             'invitesWeek' => LinkedinActivity::countSince($id, ['invite_sent'], $now->copy()->subDays(7)),
             'messagesToday' => LinkedinActivity::countSince($id, ['message_sent', 'followup_sent', 'comment_dm_sent'], $today),
             'repliesToday' => LinkedinActivity::countSince($id, ['comment_replied'], $today),
-            'searchesToday' => LinkedinActivity::countSince($id, ['search'], $today),
+            // Every search page asked for today, read or not, so a search that keeps failing cannot run all day.
+            'searchesToday' => LinkedinAgentTask::active()->forUser($id)->where('type', 'search')->where('leasedAt', '>=', $today)->count(),
             'withdrawsToday' => LinkedinActivity::countSince($id, ['invite_withdrawn'], $today),
             'commentsToday' => LinkedinActivity::countSince($id, ['post_commented'], $today),
             'postChecksToday' => LinkedinAgentTask::active()->forUser($id)->where('type', 'fetch_profile_posts')->where('leasedAt', '>=', $today)->count(),
@@ -508,6 +520,87 @@ class LinkedinPlanner
         }
 
         return null;
+    }
+
+    public static function searchNowKey(int $userId): string
+    {
+        return 'linkedin-search-now-' . $userId;
+    }
+
+    /** One search page of this campaign, at once (asked for with "Search now"). */
+    private function searchNow(int $campaignId): ?array
+    {
+        $campaign = LinkedinCampaign::active()->forUser($this->s->usersId)->find($campaignId);
+        if (! $campaign) {
+            return null;
+        }
+        if ($campaign->searchExhausted) {
+            if ($campaign->prospects()->exists()) {
+                return null;
+            }
+            // Finished with nobody found: most likely the search could not be read. Start it over.
+            $campaign->update(['searchExhausted' => false, 'nextSearchPage' => 1]);
+        }
+        $campaign->update(['lastSearchedAt' => $this->now]);
+
+        return $this->lease('search', [
+            'campaignId' => $campaign->id,
+            'url' => $campaign->searchUrl,
+            'page' => max(1, (int) $campaign->nextSearchPage),
+            'test' => true,
+        ], 'campaign', $campaign->id);
+    }
+
+    /**
+     * Why the outreach is (or is not) moving right now, in plain words, for the
+     * banner on Campaigns and the Dashboard. Reads only.
+     *
+     * @return array{level: string, title: string, detail: ?string, link: ?string}
+     */
+    public static function status(LinkedinSetting $s): array
+    {
+        $now = LinkedinSetting::now();
+        $say = fn (string $level, string $title, ?string $detail = null, ?string $link = null) => compact('level', 'title', 'detail', 'link');
+
+        if (! $s->agentTokenHash) {
+            return $say('bad', 'The Chrome extension is not connected yet', 'Nothing can happen on LinkedIn until it is. In Settings > Chrome extension: download it, load it in Chrome, make a key and press Connect in the extension.', 'settings');
+        }
+        if (! $s->agentLastSeenAt) {
+            return $say('bad', 'The Chrome extension has not checked in yet', 'Open Chrome and check the extension is switched on and connected: its popup should say "Running".', 'settings');
+        }
+        if (in_array($s->agentState, ['logged_out', 'challenge'], true)) {
+            return $say('bad', LinkedinSetting::AGENT_STATES[$s->agentState], $s->agentMessage ?: 'Open LinkedIn in Chrome and sign in again.', 'settings');
+        }
+        if ($s->pausedUntil && $s->pausedUntil->gt($now)) {
+            return $say('warn', 'Paused until ' . $s->pausedUntil->format('D, M j g:i A'), $s->pauseReason, 'settings');
+        }
+        if (! $s->agentOnline()) {
+            return $say('warn', 'The extension last checked in ' . $s->agentLastSeenAt->diffForHumans($now), 'Steps only run while Chrome is open with the extension on. Is Chrome open?', 'settings');
+        }
+        if (! $s->outreachEnabled) {
+            return $say('warn', 'Outreach is switched off', 'Campaigns find and contact nobody until you switch Outreach on in Settings > What runs. (Search now still works, to test a search.)', 'settings');
+        }
+        if (! LinkedinCampaign::active()->forUser($s->usersId)->running()->exists()) {
+            return $say('warn', 'No campaign is running', 'Press Start on a campaign.');
+        }
+        if (! $s->withinActiveHours($now)) {
+            $next = $s->nextActiveStart($now);
+
+            return $say('warn', 'Outside your active hours', 'Your hours are ' . $s->activeDaysLabel() . ', ' . $s->activeFrom . '–' . $s->activeTo
+                . ' (Philippine time), so nothing runs now' . ($next ? '; it starts again ' . $next->format('l, M j \a\t g:i A') : '')
+                . '. Press Search now on a campaign to test it right away, or change your hours in Settings.', 'settings');
+        }
+        if ($s->agentState === 'error' && $s->agentMessage) {
+            return $say('warn', 'The last step failed', $s->agentMessage);
+        }
+        $plan = LinkedinDailyPlan::summary($s);
+        if ($plan['rest']) {
+            return $say('warn', 'Day off today', ($plan['reason'] ?: 'No new connect requests today') . '. Replies and messages to new connections still go out.');
+        }
+
+        return $say('ok', 'Running', $plan['nextInvite']
+            ? 'Next connect request around ' . $plan['nextInvite'] . ' (today: about ' . $plan['invites'] . ', between ' . $plan['start'] . ' and ' . $plan['end'] . ').'
+            : 'Finding people and working through today\'s plan.');
     }
 
     private function withdraw(): ?array

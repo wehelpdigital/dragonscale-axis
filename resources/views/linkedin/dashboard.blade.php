@@ -30,6 +30,7 @@
     @endcomponent
 
     <div id="li">
+        @include('linkedin._status', ['status' => $status])
         @if (session('success'))
             <div class="alert alert-success alert-dismissible fade show" role="alert">
                 <i class="bx bx-check-circle me-2"></i>{{ session('success') }}
