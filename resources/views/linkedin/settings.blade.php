@@ -267,9 +267,12 @@
                 <div class="card">
                     <div class="card-body">
                         <h5 class="card-title text-dark mb-2"><i class="bx bx-news me-1"></i>Posting to LinkedIn</h5>
-                        <p class="text-secondary">Posts are published from this server through LinkedIn's official API, so they go out on time even when your computer is off. It needs a free LinkedIn developer app:</p>
+                        <p class="text-secondary">Posts go out on <b class="text-dark">your own personal profile</b> (the account you sign in with when you press Connect LinkedIn), published from this server through LinkedIn's official API, so they go out on time even when your computer is off. It needs a free LinkedIn developer app:</p>
                         <ol class="steps">
-                            <li><span class="text-dark">Go to <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener">linkedin.com/developers/apps</a> and press <b>Create app</b>. Link it to your company Page.</span></li>
+                            <li>
+                                <span class="text-dark">Go to <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener">linkedin.com/developers/apps</a> and press <b>Create app</b>.</span>
+                                <div class="form-text">LinkedIn asks every app to be linked to a LinkedIn Page. Pick any Page you manage, or <a href="https://www.linkedin.com/company/setup/new/" target="_blank" rel="noopener">make a free one</a> in a minute. It is only for the app's paperwork: nothing is posted on that Page. If LinkedIn asks you to verify the app, use the <b>Verify</b> link on the app's Settings tab; as the Page's admin you approve it yourself.</div>
+                            </li>
                             <li><span class="text-dark">Under <b>Products</b>, add <b>Share on LinkedIn</b> and <b>Sign In with LinkedIn using OpenID Connect</b>.</span></li>
                             <li>
                                 <span class="text-dark">Under <b>Auth</b>, add this address to <b>Authorized redirect URLs</b>:</span>
