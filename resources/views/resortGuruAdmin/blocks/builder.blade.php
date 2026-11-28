@@ -68,7 +68,7 @@
         // Newer homepage blocks added after the initial build.
         'home_press_logos','home_category_accordion','home_alt_features',
         'home_badge_explainer','home_partner_perks','home_keyword_hashtags',
-        'home_how_it_works',
+        'home_how_it_works','home_trust_strip','home_top_destinations',
         // Hub-page blocks (foods/activities/buys/cultures).
         'hub_hero','hub_category_nav','hub_category_grid','hub_footer_rail',
         // Partner-program blocks (the /become-a-partner page).
@@ -128,6 +128,8 @@
         'home_press_logos'=>'Home Press Logos ("As Seen On")',
         'home_category_accordion'=>'Home Category Accordion (Find Your Kind of Trip)',
         'home_alt_features'=>'Home Alt Features (alternating image rows)',
+        'home_trust_strip'=>'Home Trust Strip (live stats card under the hero)',
+        'home_top_destinations'=>'Home Top Destinations (region photo cards)',
         'home_badge_explainer'=>'Home Badge Explainer (Recommended Badge)',
         'home_partner_perks'=>'Home Partner Perks (Become a Partner)',
         'home_keyword_hashtags'=>'Keyword Hashtags (tag cloud)',
@@ -195,6 +197,8 @@
         'home_press_logos'=>'bx-bookmark-star',
         'home_category_accordion'=>'bx-collapse',
         'home_alt_features'=>'bx-layout',
+        'home_trust_strip'=>'bx-bar-chart-alt-2',
+        'home_top_destinations'=>'bx-map-alt',
         'home_badge_explainer'=>'bx-badge-check',
         'home_partner_perks'=>'bx-handshake',
         'home_keyword_hashtags'=>'bx-hash',
@@ -233,7 +237,7 @@
         'home_faq','home_values_grid',
         'home_press_logos','home_category_accordion','home_alt_features',
         'home_badge_explainer','home_partner_perks','home_keyword_hashtags',
-        'home_how_it_works',
+        'home_how_it_works','home_trust_strip','home_top_destinations',
         'hub_hero','hub_category_nav','hub_category_grid','hub_footer_rail',
         'partner_hero','partner_audience','partner_steps','partner_badge','partner_perks',
     ];
