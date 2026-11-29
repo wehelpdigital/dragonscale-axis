@@ -321,9 +321,13 @@ html:has(body.studio-editor), body.studio-editor { overflow: hidden; height: 100
 }
 
 /* ===================== the recorder (#sr) ===================== */
-/* The page fits the window: under the topbar + page padding + title (~134px) and above the footer (60px). */
-#sr { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 1rem; height: calc(100vh - 210px); min-height: 440px; }
-#sr.has-note { height: calc(100vh - 266px); }
+/* The page fits the window. studio-recorder.js sets the exact height from where
+   #sr starts (fitHeight); these values only hold until it runs. The footer is
+   hidden on this page so the camera gets the room. */
+body.studio-record .footer { display: none; }
+body.studio-record .page-content { padding-bottom: 16px; }
+#sr { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 1rem; height: calc(100vh - 150px); min-height: 300px; }
+#sr.has-note { height: calc(100vh - 206px); }
 #sr .sr-side { height: 100%; min-height: 0; overflow-y: auto; }
 #sr .sr-setup { display: flex; flex-direction: column; gap: .2rem; }
 #sr .sr-sec { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--bs-secondary-color); margin: .8rem 0 .35rem; }
@@ -360,8 +364,17 @@ html:has(body.studio-editor), body.studio-editor { overflow: hidden; height: 100
 #sr .sr-prog i { display: block; height: 100%; background: #e11d48; width: 0; }
 #sr .sr-level { height: .35rem; background: var(--bs-tertiary-bg); border-radius: 99px; overflow: hidden; }
 #sr .sr-level i { display: block; height: 100%; background: var(--bs-success); width: 0; transition: width .08s; }
+/* Short windows (a laptop with tabs, bookmarks and display scaling): tighter title, bar and status. */
+@media (max-height: 720px) and (min-width: 992px) {
+    body.studio-record .page-title-box { padding-bottom: 10px; }
+    #sr { gap: .75rem; }
+    #sr .sr-bar { padding: .4rem .8rem; gap: .7rem; }
+    #sr .sr-rec { width: 2.7rem; height: 2.7rem; font-size: 1.1rem; border-width: 3px; }
+    #sr .sr-status { padding: .3rem .8rem; min-height: 1.7rem; font-size: .8rem; }
+    #sr .sr-setup .sr-sec { margin: .55rem 0 .3rem; }
+}
 @media (max-width: 991.98px) {
-    #sr, #sr.has-note { grid-template-columns: 1fr; height: auto; }
+    #sr, #sr.has-note { grid-template-columns: 1fr; height: auto !important; }
     #sr .sr-side { height: auto; }
     #sr .sr-main { height: 75vh; min-height: 420px; order: -1; }
 }

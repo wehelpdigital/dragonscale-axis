@@ -2,6 +2,10 @@
 
 @section('title') Record · Studio @endsection
 
+@section('body')
+    <body data-sidebar="dark" data-layout-mode="light" class="studio-record">
+@endsection
+
 @section('css')
 @include('studio._styles')
 @endsection

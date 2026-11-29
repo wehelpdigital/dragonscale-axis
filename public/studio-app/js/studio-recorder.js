@@ -245,6 +245,23 @@
     ticker.onmessage = draw;
     ticker.postMessage(1000 / 30);
 
+    /**
+     * The page never scrolls on a desktop: #sr takes exactly the window's height
+     * below where it starts (whatever the topbar, title or a notice above it
+     * take), less any visible footer.
+     */
+    function fitHeight() {
+        const sr = $('sr');
+        if (window.innerWidth < 992) {
+            sr.style.height = '';
+            return;
+        }
+        const top = sr.getBoundingClientRect().top + window.scrollY;
+        const footer = document.querySelector('.footer');
+        const below = footer && footer.offsetParent !== null ? footer.offsetHeight : 0;
+        sr.style.height = Math.max(300, Math.floor(window.innerHeight - top - below - 14)) + 'px';
+    }
+
     /** The preview box: as big as the work area allows, in the preset's shape. */
     function fitPreview() {
         const wrap = $('srStage');
@@ -254,7 +271,10 @@
         box.style.width = Math.round(p.width * s) + 'px';
         box.style.height = Math.round(p.height * s) + 'px';
     }
-    window.addEventListener('resize', fitPreview);
+    window.addEventListener('resize', () => {
+        fitHeight();
+        fitPreview();
+    });
     if (window.ResizeObserver) new ResizeObserver(fitPreview).observe($('srStage'));
 
     // ------------------------------------------------------------------
@@ -541,7 +561,13 @@
         renderPresets();
         renderMode();
         wire();
+        fitHeight();
         fitPreview();
+        // fonts and the sidebar can shift things once loaded
+        window.addEventListener('load', () => {
+            fitHeight();
+            fitPreview();
+        });
         ui('idle');
         setup();
         navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', listDevices);
