@@ -23,8 +23,8 @@
     // [label, help, today's usage key]
     $limitFields = [
         'Outreach' => [
-            'dailyInviteLimit' => ['Connect requests a day', 'Start around 10–15 on a quiet account.', 'invitesToday'],
-            'weeklyInviteLimit' => ['Connect requests a week', 'LinkedIn\'s own cap is about 100–200 a week; stay well under it.', 'invitesWeek'],
+            'dailyInviteLimit' => ['Connect requests a day', 'About 20–25 a day is a common safe pace once the account is active; a new or quiet account should start nearer 10–15.', 'invitesToday'],
+            'weeklyInviteLimit' => ['Connect requests a week', 'LinkedIn\'s own cap is about 100–200 a week; 100–120 keeps a safe margin. Keep an eye on how many people accept: many ignored requests are what gets accounts limited.', 'invitesWeek'],
             'dailyMessageLimit' => ['Messages a day', 'Welcome messages, follow-ups and messages to commenters.', 'messagesToday'],
             'dailySearchLimit' => ['Search pages a day', 'Each page brings about 10 people.', 'searchesToday'],
             'dailyWithdrawLimit' => ['Withdrawn requests a day', 'Old requests nobody answered.', 'withdrawsToday'],

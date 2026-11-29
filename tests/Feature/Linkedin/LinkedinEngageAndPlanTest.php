@@ -33,7 +33,7 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
             $this->assertLessThanOrEqual('09:15', $plan['start'], 'starts at most 45 minutes late');
             $this->assertLessThanOrEqual('18:00', $plan['end']);
             $this->assertGreaterThanOrEqual('17:30', $plan['end'], 'stops at most 30 minutes early');
-            $this->assertGreaterThanOrEqual(12, count($plan['invites']), '60% of 20 at least');
+            $this->assertGreaterThanOrEqual(16, count($plan['invites']), '80% of 20 at least');
             $this->assertLessThanOrEqual(20, count($plan['invites']));
             $this->assertGreaterThanOrEqual(2, count($plan['comments']));
             $this->assertLessThanOrEqual(6, count($plan['comments']));

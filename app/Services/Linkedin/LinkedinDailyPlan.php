@@ -14,7 +14,7 @@ use Carbon\Carbon;
  *   - a random day off now and then (dayOffChance % of active days);
  *   - the window: the active hours with a random later start (up to 45 min)
  *     and earlier stop (up to 30 min);
- *   - how many connect requests today: a random number between 60% and 100%
+ *   - how many connect requests today: a random number between 80% and 100% (60% before 2026-11-29)
  *     of what the daily and weekly limits allow;
  *   - how many comments on target customers' posts: between the admin's
  *     minimum and maximum;
@@ -166,7 +166,8 @@ final class LinkedinDailyPlan
         if ($s->outreachEnabled) {
             $weekBefore = LinkedinActivity::countSince($id, ['invite_sent'], $now->copy()->subDays(7)) - $invitesToday;
             $allowed = max(0, min((int) $s->dailyInviteLimit, (int) $s->weeklyInviteLimit - $weekBefore));
-            $invites = $allowed > 0 ? random_int(max(1, (int) ceil($allowed * 0.6)), $allowed) : 0;
+            // 80% to 100% (was 60%): more of what the limits allow, still a different number each day.
+            $invites = $allowed > 0 ? random_int(max(1, (int) ceil($allowed * 0.8)), $allowed) : 0;
         }
         $comments = 0;
         if ($s->engageEnabled) {
