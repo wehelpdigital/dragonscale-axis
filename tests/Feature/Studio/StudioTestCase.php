@@ -1,0 +1,183 @@
+<?php
+
+namespace Tests\Feature\Studio;
+
+use App\Models\StudioAccount;
+use App\Models\StudioBrand;
+use App\Models\StudioMedia;
+use App\Models\StudioSetting;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
+use Tests\TestCase;
+
+/**
+ * Base for the Studio module's tests (the LinkedIn harness, copied).
+ *
+ * .env points at the PRODUCTION database. These tests make sure they can never
+ * reach it: the database settings are replaced with an in-memory SQLite one
+ * before anything connects, the MySQL connection is aimed at an address that
+ * does not exist, and setUp refuses to go on unless the connection really is
+ * SQLite in memory. Every platform and AI provider is faked with Http::fake;
+ * a request to anything else fails the test. Files go to a throwaway local disk.
+ *
+ * Run with: vendor/bin/phpunit -c phpunit.studio.xml
+ */
+abstract class StudioTestCase extends TestCase
+{
+    public const NOW = '2026-11-25 10:00:00';
+
+    public function createApplication()
+    {
+        $app = parent::createApplication();
+
+        $config = $app['config'];
+        $config->set('database.default', 'sqlite');
+        $config->set('database.connections.sqlite', [
+            'driver' => 'sqlite',
+            'url' => null,
+            'database' => ':memory:',
+            'prefix' => '',
+            'foreign_key_constraints' => true,
+        ]);
+        foreach (['mysql', 'mariadb', 'pgsql', 'sqlsrv'] as $connection) {
+            if ($config->has('database.connections.' . $connection)) {
+                $config->set('database.connections.' . $connection . '.url', null);
+                $config->set('database.connections.' . $connection . '.host', 'no-database.invalid');
+                $config->set('database.connections.' . $connection . '.port', '1');
+                $config->set('database.connections.' . $connection . '.username', 'nobody');
+                $config->set('database.connections.' . $connection . '.password', 'none');
+            }
+        }
+        $config->set('session.driver', 'array');
+        $config->set('cache.default', 'array');
+        $config->set('queue.default', 'sync');
+        $config->set('mail.default', 'array');
+        $config->set('filesystems.disks.public', [
+            'driver' => 'local',
+            'root' => storage_path('framework/testing/disks/studio-public'),
+            'url' => 'http://localhost/storage',
+            'visibility' => 'public',
+            'throw' => false,
+        ]);
+
+        $app['db']->purge();
+
+        return $app;
+    }
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $connection = DB::connection();
+        if ($connection->getDriverName() !== 'sqlite' || $connection->getDatabaseName() !== ':memory:') {
+            throw new RuntimeException('Studio tests only run on an in-memory SQLite database. Refusing to touch '
+                . $connection->getDriverName() . ':' . $connection->getDatabaseName() . '.');
+        }
+
+        Http::preventStrayRequests();
+        Storage::fake('public');
+        StudioSetting::forget();
+        $this->travelTo(Carbon::parse(self::NOW, 'Asia/Manila'));
+        $this->createTables();
+    }
+
+    protected function admin(string $email = 'admin@example.test'): User
+    {
+        $existing = User::where('email', $email)->first();
+        if ($existing) {
+            return $existing;
+        }
+        $user = new User();
+        $user->forceFill([
+            'name' => 'Test Admin',
+            'email' => $email,
+            'password' => bcrypt('secret-password'),
+            'delete_status' => 'active',
+            'allow_multiple_logins' => true,
+        ])->save();
+
+        return $user;
+    }
+
+    protected function brand(string $key = 'aneeio'): StudioBrand
+    {
+        return StudioBrand::where('brandKey', $key)->firstOrFail();
+    }
+
+    /** A developer app's credentials saved on the Settings page. */
+    protected function app(string $app, string $id = 'client-id', string $secret = 'client-secret'): void
+    {
+        StudioSetting::put('app.' . $app . '.id', $id);
+        StudioSetting::put('app.' . $app . '.secret', $secret, true);
+    }
+
+    protected function account(string $platform, array $over = []): StudioAccount
+    {
+        return StudioAccount::create(array_merge([
+            'usersId' => $this->admin()->id,
+            'brandId' => $this->brand()->id,
+            'platform' => $platform,
+            'externalId' => $platform . '-123',
+            'name' => ucfirst($platform) . ' Account',
+            'accessToken' => $platform . '-token',
+            'status' => 'connected',
+            'connectedAt' => now('Asia/Manila'),
+            'delete_status' => 'active',
+        ], $over));
+    }
+
+    /** A ready video (or image) in the admin's library, with real bytes on the fake disk. */
+    protected function media(string $kind = 'video', int $bytes = 1500, array $over = []): StudioMedia
+    {
+        $ext = $kind === 'video' ? 'mp4' : ($kind === 'image' ? 'jpg' : 'mp3');
+        $path = 'studio/' . $this->admin()->id . '/test/' . uniqid() . '.' . $ext;
+        Storage::disk('public')->put($path, str_repeat('v', $bytes));
+
+        return StudioMedia::create(array_merge([
+            'usersId' => $this->admin()->id,
+            'kind' => $kind,
+            'source' => 'export',
+            'name' => 'clip.' . $ext,
+            'path' => $path,
+            'mime' => $kind === 'video' ? 'video/mp4' : ($kind === 'image' ? 'image/jpeg' : 'audio/mpeg'),
+            'sizeBytes' => $bytes,
+            'width' => 1080,
+            'height' => 1920,
+            'durationMs' => $kind === 'video' ? 12000 : null,
+            'status' => 'ready',
+            'delete_status' => 'active',
+        ], $over));
+    }
+
+    // ------------------------------------------------------------------
+
+    private function createTables(): void
+    {
+        (require base_path('database/migrations/2026_11_29_100000_create_studio_module_tables.php'))->up();
+
+        Schema::create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('name')->nullable();
+            $table->string('email')->unique();
+            $table->timestamp('email_verified_at')->nullable();
+            $table->string('password');
+            $table->date('dob')->nullable();
+            $table->text('avatar')->nullable();
+            $table->text('delete_status')->nullable();
+            $table->string('api_key')->nullable();
+            $table->string('session_id')->nullable();
+            $table->timestamp('last_login_at')->nullable();
+            $table->string('last_login_ip')->nullable();
+            $table->boolean('allow_multiple_logins')->default(false);
+            $table->rememberToken();
+            $table->timestamps();
+        });
+    }
+}

@@ -1426,5 +1426,47 @@ Route::get('/linkedin-settings-download', [App\Http\Controllers\Linkedin\Linkedi
 Route::get('/linkedin-oauth-start', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'oauthStart'])->name('linkedin-oauth.start')->middleware('auth');
 Route::get('/linkedin-oauth-callback', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'oauthCallback'])->name('linkedin-oauth.callback')->middleware('auth');
 
+// ==================== STUDIO MODULE ====================
+// Record, upload or make with AI; edit (sizes per platform, cuts, layers,
+// sound, trivia texts in each brand's theme); export; and schedule to every
+// connected account of anee.io, John Tugare and Dragon Scale Games.
+// Single-level URLs, ids after "?". The only page without a login is the
+// signed media link the platforms pull a video from.
+Route::get('/studio', [App\Http\Controllers\Studio\StudioController::class, 'index'])->name('studio.index')->middleware('auth');
+Route::get('/studio-library-data', [App\Http\Controllers\Studio\StudioController::class, 'library'])->name('studio.library')->middleware('auth');
+Route::post('/studio-project-create', [App\Http\Controllers\Studio\StudioController::class, 'createProject'])->name('studio-project.create')->middleware('auth');
+Route::post('/studio-project-action', [App\Http\Controllers\Studio\StudioController::class, 'projectAction'])->name('studio-project.action')->middleware('auth');
+Route::get('/studio-record', [App\Http\Controllers\Studio\StudioController::class, 'record'])->name('studio-record.index')->middleware('auth');
+Route::get('/studio-editor', [App\Http\Controllers\Studio\StudioEditorController::class, 'index'])->name('studio-editor.index')->middleware('auth');
+Route::post('/studio-editor-save', [App\Http\Controllers\Studio\StudioEditorController::class, 'save'])->name('studio-editor.save')->middleware('auth');
+Route::post('/studio-upload-start', [App\Http\Controllers\Studio\StudioMediaController::class, 'start'])->name('studio-upload.start')->middleware('auth');
+Route::post('/studio-upload-chunk', [App\Http\Controllers\Studio\StudioMediaController::class, 'chunk'])->name('studio-upload.chunk')->middleware('auth');
+Route::post('/studio-upload-finish', [App\Http\Controllers\Studio\StudioMediaController::class, 'finish'])->name('studio-upload.finish')->middleware('auth');
+Route::post('/studio-upload-abort', [App\Http\Controllers\Studio\StudioMediaController::class, 'abort'])->name('studio-upload.abort')->middleware('auth');
+Route::get('/studio-media-file', [App\Http\Controllers\Studio\StudioMediaController::class, 'file'])->name('studio-media.file')->middleware('auth');
+Route::post('/studio-media-action', [App\Http\Controllers\Studio\StudioMediaController::class, 'action'])->name('studio-media.action')->middleware('auth');
+Route::get('/studio-asset', [App\Http\Controllers\Studio\StudioMediaController::class, 'asset'])->name('studio-asset')->middleware('auth');
+Route::get('/studio-public/{id}/{name}', [App\Http\Controllers\Studio\StudioMediaController::class, 'publicFile'])->name('studio-public-media')->middleware('signed')->where(['id' => '[0-9]+', 'name' => '[A-Za-z0-9._-]+']);
+Route::post('/studio-ai-start', [App\Http\Controllers\Studio\StudioAiController::class, 'start'])->name('studio-ai.start')->middleware('auth');
+Route::post('/studio-ai-run', [App\Http\Controllers\Studio\StudioAiController::class, 'run'])->name('studio-ai.run')->middleware('auth');
+Route::get('/studio-ai-status', [App\Http\Controllers\Studio\StudioAiController::class, 'status'])->name('studio-ai.status')->middleware('auth');
+Route::post('/studio-ai-text', [App\Http\Controllers\Studio\StudioAiController::class, 'text'])->name('studio-ai.text')->middleware('auth');
+Route::get('/studio-music-search', [App\Http\Controllers\Studio\StudioMusicController::class, 'search'])->name('studio-music.search')->middleware('auth');
+Route::post('/studio-music-import', [App\Http\Controllers\Studio\StudioMusicController::class, 'import'])->name('studio-music.import')->middleware('auth');
+Route::get('/studio-scheduler', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'index'])->name('studio-scheduler.index')->middleware('auth');
+Route::get('/studio-scheduler-data', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'data'])->name('studio-scheduler.data')->middleware('auth');
+Route::get('/studio-scheduler-post', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'show'])->name('studio-scheduler.show')->middleware('auth');
+Route::post('/studio-scheduler-save', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'save'])->name('studio-scheduler.save')->middleware('auth');
+Route::post('/studio-scheduler-action', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'action'])->name('studio-scheduler.action')->middleware('auth');
+Route::get('/studio-scheduler-tiktok', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'tiktok'])->name('studio-scheduler.tiktok')->middleware('auth');
+Route::get('/studio-settings', [App\Http\Controllers\Studio\StudioSettingsController::class, 'index'])->name('studio-settings.index')->middleware('auth');
+Route::post('/studio-settings-save', [App\Http\Controllers\Studio\StudioSettingsController::class, 'save'])->name('studio-settings.save')->middleware('auth');
+Route::post('/studio-settings-brand', [App\Http\Controllers\Studio\StudioSettingsController::class, 'brand'])->name('studio-settings.brand')->middleware('auth');
+Route::post('/studio-settings-theme', [App\Http\Controllers\Studio\StudioSettingsController::class, 'theme'])->name('studio-settings.theme')->middleware('auth');
+Route::post('/studio-settings-account', [App\Http\Controllers\Studio\StudioSettingsController::class, 'account'])->name('studio-settings.account')->middleware('auth');
+Route::get('/studio-oauth-start', [App\Http\Controllers\Studio\StudioSettingsController::class, 'oauthStart'])->name('studio-oauth.start')->middleware('auth');
+Route::get('/studio-oauth-callback', [App\Http\Controllers\Studio\StudioSettingsController::class, 'oauthCallback'])->name('studio-oauth.callback')->middleware('auth');
+Route::post('/studio-oauth-pick', [App\Http\Controllers\Studio\StudioSettingsController::class, 'oauthPick'])->name('studio-oauth.pick')->middleware('auth');
+
 // Catch-all route - must be last
 Route::get('{any}', [App\Http\Controllers\HomeController::class, 'index'])->name('index');

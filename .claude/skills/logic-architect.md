@@ -1074,6 +1074,56 @@ Streamr is a separate app with its own database. Every call between it and AXIS 
 
 ---
 
+## 8d. Studio Module Flow (2026-11-29)
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│ In: record (/studio-record: camera / screen / screen+camera drawn onto a │
+│ canvas of the preset size, MediaRecorder, then Mediabunny Conversion →  │
+│ MP4), upload, AI (StudioAi), free music (StudioMusic → Openverse)       │
+│  Every file: POST /studio-upload-start → chunks (5 MiB raw bodies, index │
+│  in the query; S3 multipart part per chunk on the bucket, appended file │
+│  locally; a repeated index is acknowledged, out of order refused) →     │
+│  /studio-upload-finish (size, duration, thumbnail data URL) → ready.    │
+├─────────────────────────────────────────────────────────────────────────┤
+│ Edit: everything in the browser (public/studio/js). The timeline JSON is │
+│ autosaved (2.5 s debounce) to /studio-editor-save. Preview = one        │
+│ <video>/<audio> per clip, sound through WebAudio gains; frames drawn by │
+│ Studio.R.renderFrame. Export = the SAME renderFrame per frame, clips    │
+│ decoded by Mediabunny CanvasSink at exact source times, sound mixed in  │
+│ an OfflineAudioContext, H.264 + AAC MP4 (WebCodecs; AAC falls back to   │
+│ the vendored WASM encoder) → uploaded as source=export (+ music credits)│
+├─────────────────────────────────────────────────────────────────────────┤
+│ AI: /studio-ai-start makes a queued job + a "generating" media row; the │
+│ page fires /studio-ai-run (runs it in that request) and polls           │
+│ /studio-ai-status. studio:run --ai picks up jobs the page never ran     │
+│ (queued > 90 s) and re-queues runs that died (running > 20 min, once).  │
+│ Pictures: OpenAI GPT Image 2.x (size = frame shape, long side 2048,     │
+│ multiples of 16) or Gemini image models (aspectRatio, imageSize 2K).    │
+│ Video: Gemini Omni Flash, POST /v1beta/interactions (synchronous, up to │
+│ minutes), video inline or files/<id> → download. Sora + Veo are gone.   │
+├─────────────────────────────────────────────────────────────────────────┤
+│ Schedule: /studio-scheduler-save validates each account (media kind,    │
+│ caption length, duration, IG JPEG only, TikTok privacy + music consent, │
+│ YouTube title) → post + one target per account (scheduledAt copied).    │
+│ studio:run (every minute, background): StudioPublisher::recoverStuck,   │
+│ publishDue (claim scheduled→publishing with one conditional update →    │
+│ platform publish → published, or processing + nextCheckAt), and         │
+│ checkProcessing (IG container, FB reel, TikTok status, LinkedIn video,  │
+│ X media). Errors: RuntimeException code 1 = retry (≤ 3, backoff),       │
+│ code 2 = token refused → account expired. "Post now" also runs          │
+│ publishDue in app()->terminating() after the answer is sent.            │
+├─────────────────────────────────────────────────────────────────────────┤
+│ Connect: /studio-oauth-start?app=&brand= (state + PKCE verifier for X   │
+│ in session 'studio_oauth') → the platform → /studio-oauth-callback (one │
+│ redirect URI for every platform) → connect() candidates → saveAccount.  │
+│ Meta returns every Page + its IG account: the list is put ENCRYPTED in  │
+│ session 'studio_meta_pick' and the admin ticks the brand's own (#pick). │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+**Platform rules worth remembering** (verified 2026-11-29): Meta Graph v27.0, IG Reels and FB Reels uploaded to rupload.facebook.com (no public URL needed; FB regular video / photos and IG photos pull `StudioMedia::publicUrl()`, a 6-hour signed `/studio-public/{id}/{name}`), FB Reels 3–90 s and 30 a day; TikTok access tokens 2 h, refresh tokens rotate, unaudited apps post SELF_ONLY only, creator_info must be shown before posting (`/studio-scheduler-tiktok`); YouTube refresh tokens of a "Testing" consent screen die after 7 days, 100 uploads/day, privacyStatus always sent; LinkedIn member tokens 60 days, no refresh; X is pay-per-use (~$0.015 a post), PKCE.
+
 ## 9. Data Flow Diagrams
 
 ### 9.1 Crypto Module Data Flow

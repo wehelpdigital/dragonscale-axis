@@ -1,0 +1,429 @@
+<?php
+
+namespace App\Services\Studio;
+
+use App\Models\StudioAccount;
+use App\Models\StudioMedia;
+use App\Models\StudioPost;
+use App\Models\StudioPostTarget;
+use App\Services\Studio\Platforms\PublishResult;
+use App\Services\Studio\Platforms\StudioPlatform;
+use App\Services\Studio\Platforms\StudioPlatforms;
+use Carbon\Carbon;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Sends Studio posts out, one target (account) at a time, from studio:run
+ * every minute:
+ *
+ *   publishDue()       targets whose time has come: upload and publish
+ *   checkProcessing()  targets a platform is still working on (an Instagram
+ *                      container, a TikTok upload, a LinkedIn or X video)
+ *
+ * A target is claimed with one conditional update (scheduled -> publishing),
+ * so two runs can never send it twice. A platform that is down or busy is
+ * tried again after 5, then 10 minutes; a refusal fails at once with the
+ * platform's own words. A run that dies half-way leaves the target
+ * "publishing"; after 20 minutes it is failed, because nobody knows whether
+ * it went out. Processing that has not finished after 2 hours is given up.
+ */
+class StudioPublisher
+{
+    public const MAX_ATTEMPTS = 3;
+
+    public const STUCK_MINUTES = 20;
+
+    public const PROCESSING_MINUTES = 120;
+
+    /** A processing check holds the target this long, so two runs do not check it together. */
+    public const LEASE_MINUTES = 5;
+
+    /** Publishes due targets; returns how many went out (published, or handed to the platform to process). */
+    public static function publishDue(int $limit = 10): int
+    {
+        self::recoverStuck();
+
+        $now = self::now();
+        $due = StudioPostTarget::active()
+            ->where('status', 'scheduled')
+            ->whereNotNull('scheduledAt')
+            ->where('scheduledAt', '<=', $now)
+            ->whereHas('post', fn ($q) => $q->where('delete_status', 'active')->whereNotIn('status', ['draft', 'canceled']))
+            ->orderBy('scheduledAt')
+            ->orderBy('id')
+            ->limit($limit)
+            ->get();
+
+        $sent = 0;
+        foreach ($due as $target) {
+            $claimed = StudioPostTarget::whereKey($target->id)->where('status', 'scheduled')->update(['status' => 'publishing', 'updated_at' => self::now()]);
+            if ($claimed !== 1) {
+                continue;
+            }
+            $target->refresh();
+            if (self::publishTarget($target)) {
+                $sent++;
+            }
+        }
+
+        return $sent;
+    }
+
+    /** Asks the platforms about targets still processing; returns how many are now published. */
+    public static function checkProcessing(int $limit = 20): int
+    {
+        $now = self::now();
+        $due = StudioPostTarget::active()
+            ->where('status', 'processing')
+            ->where(fn ($q) => $q->whereNull('nextCheckAt')->orWhere('nextCheckAt', '<=', $now))
+            ->orderBy('nextCheckAt')
+            ->limit($limit)
+            ->get();
+
+        $done = 0;
+        foreach ($due as $target) {
+            $claimed = StudioPostTarget::whereKey($target->id)
+                ->where('status', 'processing')
+                ->where(fn ($q) => $q->whereNull('nextCheckAt')->orWhere('nextCheckAt', '<=', $now))
+                ->update(['nextCheckAt' => $now->copy()->addMinutes(self::LEASE_MINUTES)]);
+            if ($claimed !== 1) {
+                continue;
+            }
+            $target->refresh();
+            if (self::checkTarget($target)) {
+                $done++;
+            }
+        }
+
+        return $done;
+    }
+
+    /**
+     * Publishes one target now. It must be claimed ("publishing"); a
+     * "scheduled" one is claimed here. True when it went out (published, or
+     * the platform has it and is processing it).
+     */
+    public static function publishTarget(StudioPostTarget $t): bool
+    {
+        if ($t->status === 'scheduled') {
+            $claimed = StudioPostTarget::whereKey($t->id)->where('status', 'scheduled')->update(['status' => 'publishing', 'updated_at' => self::now()]);
+            if ($claimed !== 1) {
+                return false;
+            }
+            $t->refresh();
+        } elseif ($t->status !== 'publishing') {
+            return false;
+        }
+
+        $account = null;
+        $reached = false;
+        try {
+            $post = $t->post;
+            if (! $post || $post->delete_status !== 'active') {
+                throw new RuntimeException('This post was deleted.');
+            }
+            $account = $t->account;
+            if (! $account || $account->delete_status !== 'active') {
+                throw new RuntimeException('The account this was going to was removed. Connect it again and add it to the post.');
+            }
+            $media = $post->media;
+            self::validate($t, $media);
+
+            $platform = StudioPlatforms::forPlatform($t->platform);
+            $reached = true;
+            $platform->refreshIfNeeded($account);
+            $result = $platform->publish($t, $media);
+
+            self::store($t, $result, true);
+            self::accountWorked($account);
+
+            return true;
+        } catch (Throwable $e) {
+            self::publishFailed($t, $e, $reached ? $account : null);
+
+            return false;
+        } finally {
+            self::rollUp($t);
+        }
+    }
+
+    /** Asks the platform once how a processing target is doing; true when it is now published. */
+    public static function checkTarget(StudioPostTarget $t): bool
+    {
+        if ($t->status !== 'processing') {
+            return false;
+        }
+        $now = self::now();
+        $overdue = self::since($t)->lte($now->copy()->subMinutes(self::PROCESSING_MINUTES));
+        $account = $t->account;
+        $label = self::label($t->platform);
+
+        try {
+            if (! $account || $account->delete_status !== 'active') {
+                throw new RuntimeException('The account was removed while ' . $label . ' was still processing the post. Check ' . $label . ' to see whether it went out.');
+            }
+            $platform = StudioPlatforms::forPlatform($t->platform);
+            $platform->refreshIfNeeded($account);
+            $result = $platform->check($t);
+
+            if ($result->isDone()) {
+                self::store($t, $result, false);
+                self::accountWorked($account);
+
+                return true;
+            }
+            if ($overdue) {
+                throw new RuntimeException($label . ' was still processing the video after ' . (self::PROCESSING_MINUTES / 60)
+                    . ' hours, so the Studio stopped waiting. Check ' . $label . ' (it may still appear) before retrying.');
+            }
+            $t->forceFill([
+                'processing' => array_merge((array) $t->processing, $result->state),
+                'nextCheckAt' => $now->copy()->addSeconds($result->checkInSeconds),
+                'lastError' => null,
+            ])->save();
+
+            return false;
+        } catch (Throwable $e) {
+            $message = self::message($e, $label);
+            if (self::transient($e) && ! $overdue) {
+                // Still waiting: look again in a couple of minutes.
+                $t->forceFill(['nextCheckAt' => $now->copy()->addMinutes(2), 'lastError' => self::cut('Still waiting: ' . $message)])->save();
+            } else {
+                $t->forceFill(['status' => 'failed', 'nextCheckAt' => null, 'lastError' => self::cut($message)])->save();
+                if ($account) {
+                    self::accountFailed($account, $e, $message);
+                }
+                self::logUnexpected($e, $t);
+            }
+
+            return false;
+        } finally {
+            self::rollUp($t);
+        }
+    }
+
+    /** Puts a failed target back in the queue, due now. */
+    public static function retry(StudioPostTarget $t): bool
+    {
+        $now = self::now();
+        $n = StudioPostTarget::whereKey($t->id)->where('status', 'failed')->update([
+            'status' => 'scheduled',
+            'scheduledAt' => $now,
+            'attempts' => 0,
+            'lastError' => null,
+            'processing' => null,
+            'nextCheckAt' => null,
+            'externalId' => null,
+            'externalUrl' => null,
+            'publishedAt' => null,
+            'updated_at' => $now,
+        ]);
+        if ($n !== 1) {
+            return false;
+        }
+        $t->refresh();
+        self::rollUp($t);
+
+        return true;
+    }
+
+    /** Fails targets left "publishing" by a run that died; returns how many. */
+    public static function recoverStuck(): int
+    {
+        $cutoff = self::now()->subMinutes(self::STUCK_MINUTES);
+        $count = 0;
+        foreach (StudioPostTarget::active()->where('status', 'publishing')->where('updated_at', '<', $cutoff)->get() as $t) {
+            $label = self::label($t->platform);
+            $n = StudioPostTarget::whereKey($t->id)->where('status', 'publishing')->where('updated_at', '<', $cutoff)->update([
+                'status' => 'failed',
+                'lastError' => 'Publishing stopped half-way (the server was interrupted). Check ' . $label . ' before retrying, so it does not go out twice.',
+            ]);
+            if ($n === 1) {
+                $count++;
+                self::rollUp($t);
+            }
+        }
+
+        return $count;
+    }
+
+    // ------------------------------------------------------------------
+
+    /** What can be known before calling the platform: the file, the kind, the caption, the length. */
+    private static function validate(StudioPostTarget $t, ?StudioMedia $m): void
+    {
+        $info = (array) config('studio.platforms.' . $t->platform, []);
+        if ($info === []) {
+            throw new RuntimeException('The Studio cannot post to "' . $t->platform . '".');
+        }
+        $label = (string) ($info['label'] ?? $t->platform);
+
+        if (! $m || $m->delete_status !== 'active' || $m->status !== 'ready' || ! $m->path) {
+            throw new RuntimeException('The video or photo of this post is no longer in the library. Pick another one and retry.');
+        }
+        if (! in_array($m->kind, ['video', 'image'], true)) {
+            throw new RuntimeException('Only a video or a photo can be posted (this file is ' . $m->kind . ').');
+        }
+        if (empty($info[$m->kind])) {
+            throw new RuntimeException($label . ' does not take ' . ($m->kind === 'image' ? 'photos' : 'videos') . ' from the Studio. Take ' . $label . ' off this post, or post a ' . ($m->kind === 'image' ? 'video' : 'photo') . ' to it.');
+        }
+
+        $caption = $t->captionText();
+        $max = (int) ($info['captionMax'] ?? 0);
+        $length = mb_strlen($caption);
+        if ($max > 0 && $length > $max) {
+            throw new RuntimeException('The caption is ' . $length . ' characters; ' . $label . ' takes at most ' . $max . '. Shorten it (or give ' . $label . ' its own caption) and retry.');
+        }
+
+        $maxSeconds = (int) ($info['maxSeconds'] ?? 0);
+        if ($m->kind === 'video' && $maxSeconds > 0 && $m->durationMs && $m->durationMs > $maxSeconds * 1000) {
+            throw new RuntimeException('The video is ' . round($m->durationMs / 1000) . ' s long; ' . $label . ' takes at most ' . $maxSeconds . ' s. Trim it in the editor and retry.');
+        }
+    }
+
+    /** Saves what the platform said: published (with its link), or processing until nextCheckAt. */
+    private static function store(StudioPostTarget $t, PublishResult $result, bool $countAttempt): void
+    {
+        $now = self::now();
+        $attempts = (int) $t->attempts + ($countAttempt ? 1 : 0);
+
+        if ($result->isDone()) {
+            $t->forceFill([
+                'status' => 'published',
+                'externalId' => self::cut($result->externalId, 190),
+                'externalUrl' => self::cut($result->url, 500),
+                'publishedAt' => $now,
+                'processing' => null,
+                'nextCheckAt' => null,
+                'lastError' => null,
+                'attempts' => $attempts,
+            ])->save();
+
+            return;
+        }
+
+        $state = $countAttempt ? $result->state : array_merge((array) $t->processing, $result->state);
+        $state['since'] = $countAttempt ? $now->format('Y-m-d H:i:s') : ($state['since'] ?? $now->format('Y-m-d H:i:s'));
+        $t->forceFill([
+            'status' => 'processing',
+            'processing' => $state,
+            'nextCheckAt' => $now->copy()->addSeconds($result->checkInSeconds),
+            'lastError' => null,
+            'attempts' => $attempts,
+        ])->save();
+    }
+
+    private static function publishFailed(StudioPostTarget $t, Throwable $e, ?StudioAccount $account): void
+    {
+        $now = self::now();
+        $attempts = (int) $t->attempts + 1;
+        $label = self::label($t->platform);
+        $message = self::message($e, $label);
+
+        if (self::transient($e) && $attempts < self::MAX_ATTEMPTS) {
+            $at = $now->copy()->addMinutes(5 * $attempts);
+            $t->forceFill([
+                'status' => 'scheduled',
+                'scheduledAt' => $at,
+                'attempts' => $attempts,
+                'processing' => null,
+                'nextCheckAt' => null,
+                'lastError' => self::cut($message . ' Trying again at ' . $at->format('g:i A') . '.'),
+            ])->save();
+
+            return;
+        }
+
+        $t->forceFill([
+            'status' => 'failed',
+            'attempts' => $attempts,
+            'processing' => null,
+            'nextCheckAt' => null,
+            'lastError' => self::cut($message),
+        ])->save();
+        if ($account) {
+            self::accountFailed($account, $e, $message);
+        }
+        self::logUnexpected($e, $t);
+    }
+
+    private static function accountWorked(StudioAccount $account): void
+    {
+        $account->forceFill(['lastUsedAt' => self::now(), 'lastError' => null, 'status' => 'connected'])->save();
+    }
+
+    private static function accountFailed(StudioAccount $account, Throwable $e, string $message): void
+    {
+        $fields = ['lastError' => self::cut($message)];
+        if ($e->getCode() === StudioPlatform::SIGNED_OUT) {
+            $fields['status'] = 'expired';
+        }
+        $account->forceFill($fields)->save();
+    }
+
+    private static function transient(Throwable $e): bool
+    {
+        return $e instanceof ConnectionException || ($e instanceof RuntimeException && $e->getCode() === StudioPlatform::RETRY);
+    }
+
+    private static function message(Throwable $e, string $label): string
+    {
+        if ($e instanceof ConnectionException) {
+            return 'Could not reach ' . $label . ' (' . self::cut($e->getMessage(), 200) . ').';
+        }
+        if (! $e instanceof RuntimeException) {
+            return 'Something went wrong on this server while posting to ' . $label . ' (' . class_basename($e) . ': ' . self::cut($e->getMessage(), 200) . ').';
+        }
+
+        return $e->getMessage();
+    }
+
+    private static function logUnexpected(Throwable $e, StudioPostTarget $t): void
+    {
+        if (! $e instanceof RuntimeException && ! $e instanceof ConnectionException) {
+            Log::error('Studio publish failed unexpectedly', ['targetId' => $t->id, 'platform' => $t->platform, 'error' => $e->getMessage(), 'at' => $e->getFile() . ':' . $e->getLine()]);
+        }
+    }
+
+    /** The post's status from its targets'. */
+    private static function rollUp(StudioPostTarget $t): void
+    {
+        $post = StudioPost::find($t->postId);
+        if ($post) {
+            $post->refreshStatus();
+        }
+    }
+
+    /** When the target started processing (the deadline counts from there). */
+    private static function since(StudioPostTarget $t): Carbon
+    {
+        $since = ((array) $t->processing)['since'] ?? null;
+        try {
+            return $since ? Carbon::parse($since, 'Asia/Manila') : ($t->updated_at ?: self::now());
+        } catch (Throwable $e) {
+            return self::now();
+        }
+    }
+
+    private static function label(string $platform): string
+    {
+        return (string) config('studio.platforms.' . $platform . '.label', ucfirst($platform));
+    }
+
+    private static function cut(?string $text, int $length = 480): ?string
+    {
+        if ($text === null || $text === '') {
+            return null;
+        }
+
+        return mb_substr($text, 0, $length);
+    }
+
+    private static function now(): Carbon
+    {
+        return Carbon::now('Asia/Manila');
+    }
+}

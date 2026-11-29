@@ -1,0 +1,431 @@
+/*
+ * DS AXIS Studio: shared client code (window.Studio).
+ *
+ *   Studio.api(method, url, body)       JSON request with the CSRF token (retried once on 419)
+ *   Studio.upload(blob, info, progress) chunked upload into the Studio library
+ *   Studio.probe(blob)                  kind, size, duration and a thumbnail of a file
+ *   Studio.fetchBlob(url, progress)     a file as a Blob, with download progress
+ *   Studio.sfx(name, sampleRate)        a built-in sound effect as samples
+ *   Studio.mediabunny()                 the video encoder/decoder library, loaded once
+ *
+ * Classic script (no build step): every Studio page loads it first.
+ */
+(function () {
+    'use strict';
+
+    const Studio = window.Studio = window.Studio || {};
+
+    // ------------------------------------------------------------------
+    // Small helpers
+    // ------------------------------------------------------------------
+
+    Studio.esc = function (value) {
+        return String(value === null || value === undefined ? '' : value)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    };
+
+    Studio.clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+    Studio.uid = function (prefix) {
+        return (prefix || 'i') + Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+    };
+
+    /** 75.4 → "1:15.4" (tenths when asked), 3725 → "1:02:05". */
+    Studio.time = function (seconds, tenths) {
+        seconds = Math.max(0, Number(seconds) || 0);
+        const h = Math.floor(seconds / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
+        const s = Math.floor(seconds % 60);
+        let out = (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(s).padStart(2, '0');
+        if (tenths) {
+            out += '.' + Math.floor((seconds * 10) % 10);
+        }
+        return out;
+    };
+
+    Studio.bytes = function (n) {
+        n = Number(n) || 0;
+        const units = ['B', 'KB', 'MB', 'GB'];
+        let i = 0;
+        while (n >= 1024 && i < units.length - 1) {
+            n /= 1024;
+            i++;
+        }
+        return (i === 0 ? n : n.toFixed(n < 10 ? 1 : 0)) + ' ' + units[i];
+    };
+
+    Studio.sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    Studio.toast = function (type, message, title) {
+        if (window.toastr) {
+            window.toastr[type](message, title || '');
+        } else {
+            console[type === 'error' ? 'error' : 'log'](message);
+        }
+    };
+
+    // ------------------------------------------------------------------
+    // Requests
+    // ------------------------------------------------------------------
+
+    function csrf() {
+        const meta = document.querySelector('meta[name="csrf-token"]');
+        return meta ? meta.getAttribute('content') : '';
+    }
+
+    async function refreshCsrf() {
+        try {
+            const res = await fetch('/csrf-token', { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+            const data = await res.json();
+            if (data && data.token) {
+                document.querySelector('meta[name="csrf-token"]').setAttribute('content', data.token);
+                return true;
+            }
+        } catch (e) { /* the retry below fails on its own */ }
+        return false;
+    }
+
+    /** A JSON request; resolves with the JSON, rejects with an Error whose message is fit for the screen. */
+    Studio.api = async function (method, url, body, options) {
+        options = options || {};
+        const send = () => {
+            const headers = { Accept: 'application/json', 'X-CSRF-TOKEN': csrf(), 'X-Requested-With': 'XMLHttpRequest' };
+            let payload;
+            if (body instanceof Blob || body instanceof ArrayBuffer) {
+                headers['Content-Type'] = 'application/octet-stream';
+                payload = body;
+            } else if (body !== undefined && body !== null && method !== 'GET') {
+                headers['Content-Type'] = 'application/json';
+                payload = JSON.stringify(body);
+            }
+            return fetch(url, { method, headers, body: payload, credentials: 'same-origin', signal: options.signal });
+        };
+        let res = await send();
+        if (res.status === 419 && await refreshCsrf()) {
+            res = await send();
+        }
+        let data = null;
+        try {
+            data = await res.json();
+        } catch (e) {
+            data = null;
+        }
+        if (!res.ok || (data && data.success === false)) {
+            let message = (data && (data.message || (data.errors && Object.values(data.errors)[0]))) || ('The server answered ' + res.status + '.');
+            if (Array.isArray(message)) {
+                message = message[0];
+            }
+            const err = new Error(message);
+            err.status = res.status;
+            err.data = data;
+            throw err;
+        }
+        return data;
+    };
+
+    Studio.get = (url, params) => {
+        const q = params ? '?' + new URLSearchParams(params).toString() : '';
+        return Studio.api('GET', url + q);
+    };
+
+    // ------------------------------------------------------------------
+    // Media: probing, thumbnails, downloads
+    // ------------------------------------------------------------------
+
+    Studio.kindOf = function (mime, name) {
+        mime = String(mime || '');
+        if (mime.startsWith('video/')) return 'video';
+        if (mime.startsWith('image/')) return 'image';
+        if (mime.startsWith('audio/')) return 'audio';
+        const ext = String(name || '').split('.').pop().toLowerCase();
+        if (['mp4', 'mov', 'webm', 'mkv', 'm4v'].includes(ext)) return 'video';
+        if (['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) return 'image';
+        if (['mp3', 'wav', 'ogg', 'm4a', 'aac', 'flac', 'opus'].includes(ext)) return 'audio';
+        return null;
+    };
+
+    function once(target, event, timeout) {
+        return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+                target.removeEventListener(event, ok);
+                reject(new Error('Timed out waiting for ' + event));
+            }, timeout || 15000);
+            function ok(e) {
+                clearTimeout(timer);
+                target.removeEventListener(event, ok);
+                resolve(e);
+            }
+            target.addEventListener(event, ok);
+        });
+    }
+    Studio.once = once;
+
+    /** A frame of a video/image as a small JPEG data URL. */
+    Studio.snapshot = function (source, sw, sh, maxSide) {
+        maxSide = maxSide || 480;
+        const scale = Math.min(1, maxSide / Math.max(sw, sh));
+        const c = document.createElement('canvas');
+        c.width = Math.max(2, Math.round(sw * scale));
+        c.height = Math.max(2, Math.round(sh * scale));
+        c.getContext('2d').drawImage(source, 0, 0, c.width, c.height);
+        try {
+            return c.toDataURL('image/jpeg', 0.72);
+        } catch (e) {
+            return null;
+        }
+    };
+
+    /**
+     * What a file is: {kind, width, height, duration, thumb}. A MediaRecorder
+     * WebM says its duration is Infinity until the end is sought once.
+     */
+    Studio.probe = async function (blob, name) {
+        const kind = Studio.kindOf(blob.type, name || blob.name);
+        const url = URL.createObjectURL(blob);
+        try {
+            if (kind === 'image') {
+                const img = new Image();
+                img.src = url;
+                await img.decode();
+                return { kind, width: img.naturalWidth, height: img.naturalHeight, duration: null, thumb: Studio.snapshot(img, img.naturalWidth, img.naturalHeight) };
+            }
+            if (kind === 'audio') {
+                const a = document.createElement('audio');
+                a.preload = 'metadata';
+                a.src = url;
+                await once(a, 'loadedmetadata');
+                return { kind, width: null, height: null, duration: isFinite(a.duration) ? a.duration : null, thumb: null };
+            }
+            if (kind === 'video') {
+                const v = document.createElement('video');
+                v.preload = 'auto';
+                v.muted = true;
+                v.playsInline = true;
+                v.src = url;
+                await once(v, 'loadedmetadata');
+                let duration = v.duration;
+                if (!isFinite(duration)) {
+                    v.currentTime = 1e7;
+                    await once(v, 'durationchange', 8000).catch(() => null);
+                    duration = isFinite(v.duration) ? v.duration : null;
+                }
+                const at = duration ? Math.min(0.8, duration / 3) : 0;
+                v.currentTime = at;
+                await once(v, 'seeked', 8000).catch(() => null);
+                const thumb = v.videoWidth ? Studio.snapshot(v, v.videoWidth, v.videoHeight) : null;
+                return { kind, width: v.videoWidth || null, height: v.videoHeight || null, duration, thumb };
+            }
+            return { kind: null };
+        } finally {
+            URL.revokeObjectURL(url);
+        }
+    };
+
+    /** Downloads a file into a Blob, reporting 0..1. */
+    Studio.fetchBlob = async function (url, onProgress, signal) {
+        const res = await fetch(url, { credentials: 'same-origin', signal });
+        if (!res.ok) {
+            throw new Error('Could not load the file (' + res.status + ').');
+        }
+        const total = Number(res.headers.get('Content-Length')) || 0;
+        if (!res.body || !total || !onProgress) {
+            const blob = await res.blob();
+            onProgress && onProgress(1);
+            return blob;
+        }
+        const reader = res.body.getReader();
+        const chunks = [];
+        let got = 0;
+        for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            got += value.length;
+            onProgress(Math.min(1, got / total));
+        }
+        return new Blob(chunks, { type: res.headers.get('Content-Type') || '' });
+    };
+
+    // ------------------------------------------------------------------
+    // Chunked upload into the library
+    // ------------------------------------------------------------------
+
+    /**
+     * info: {kind?, name, source, projectId?, meta?, width?, height?, duration?, thumb?}
+     * Resolves with the media row ({id, url, ...}).
+     */
+    Studio.upload = async function (blob, info, onProgress) {
+        info = info || {};
+        const routes = Studio.routes || {};
+        let probe = {};
+        if (info.width === undefined || info.duration === undefined || info.thumb === undefined) {
+            try {
+                probe = await Studio.probe(blob, info.name);
+            } catch (e) {
+                probe = {};
+            }
+        }
+        const kind = info.kind || probe.kind || Studio.kindOf(blob.type, info.name);
+        if (!kind) {
+            throw new Error('This kind of file cannot be used here: ' + (info.name || blob.type));
+        }
+        const start = await Studio.api('POST', routes.uploadStart, {
+            kind,
+            name: info.name || ('studio-' + kind),
+            mime: blob.type || 'application/octet-stream',
+            size: blob.size,
+            source: info.source || 'upload',
+            projectId: info.projectId || null,
+            meta: info.meta || null,
+        });
+        const key = start.data.uploadKey;
+        const size = start.data.chunkSize;
+        const parts = Math.max(1, Math.ceil(blob.size / size));
+        try {
+            for (let i = 0; i < parts; i++) {
+                const piece = blob.slice(i * size, Math.min(blob.size, (i + 1) * size));
+                let tries = 0;
+                for (;;) {
+                    try {
+                        await Studio.api('POST', routes.uploadChunk + '?key=' + encodeURIComponent(key) + '&index=' + i, piece);
+                        break;
+                    } catch (e) {
+                        tries++;
+                        if (tries >= 4 || (e.status && e.status < 500 && e.status !== 429 && e.status !== 419)) {
+                            throw e;
+                        }
+                        await Studio.sleep(800 * tries);
+                    }
+                }
+                onProgress && onProgress((i + 1) / parts);
+            }
+            const done = await Studio.api('POST', routes.uploadFinish, {
+                key,
+                width: info.width !== undefined ? info.width : (probe.width || null),
+                height: info.height !== undefined ? info.height : (probe.height || null),
+                duration: info.duration !== undefined ? info.duration : (probe.duration || null),
+                thumb: info.thumb !== undefined ? info.thumb : (probe.thumb || null),
+            });
+            return done.data;
+        } catch (e) {
+            Studio.api('POST', routes.uploadAbort, { key }).catch(() => null);
+            throw e;
+        }
+    };
+
+    Studio.download = function (blob, name) {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+            URL.revokeObjectURL(a.href);
+            a.remove();
+        }, 4000);
+    };
+
+    // ------------------------------------------------------------------
+    // Built-in sound effects (synthesised: no file, no licence)
+    // ------------------------------------------------------------------
+
+    Studio.SFX = {
+        pop: { label: 'Pop', seconds: 0.18 },
+        ding: { label: 'Ding', seconds: 1.3 },
+        chime: { label: 'Chime', seconds: 1.4 },
+        whoosh: { label: 'Whoosh', seconds: 0.7 },
+        click: { label: 'Click', seconds: 0.05 },
+        boom: { label: 'Boom', seconds: 1.0 },
+        tick: { label: 'Tick', seconds: 0.08 },
+    };
+
+    const sfxCache = new Map();
+
+    /** A sound effect as one Float32Array of mono samples at `rate`. */
+    Studio.sfx = function (name, rate) {
+        const key = name + '@' + rate;
+        if (sfxCache.has(key)) return sfxCache.get(key);
+        const def = Studio.SFX[name];
+        if (!def) return null;
+        const n = Math.ceil(def.seconds * rate);
+        const out = new Float32Array(n);
+        const tau = Math.PI * 2;
+        let seed = 12345;
+        const noise = () => {
+            seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+            return (seed / 0x3fffffff) - 1;
+        };
+        if (name === 'pop') {
+            let phase = 0;
+            for (let i = 0; i < n; i++) {
+                const t = i / rate;
+                const f = 220 + 900 * Math.exp(-t * 40);
+                phase += tau * f / rate;
+                out[i] = Math.sin(phase) * Math.exp(-t * 28) * 0.9;
+            }
+        } else if (name === 'ding' || name === 'chime') {
+            const notes = name === 'ding' ? [[1318.5, 0]] : [[987.8, 0], [1318.5, 0.16]];
+            for (const [f, at] of notes) {
+                for (let i = Math.floor(at * rate); i < n; i++) {
+                    const t = i / rate - at;
+                    const env = Math.exp(-t * 3.2) * Math.min(1, t * 400);
+                    out[i] += (Math.sin(tau * f * t) * 0.55 + Math.sin(tau * f * 2.01 * t) * 0.2 + Math.sin(tau * f * 3.02 * t) * 0.08) * env * 0.7;
+                }
+            }
+        } else if (name === 'whoosh') {
+            // band-passed noise sweeping up then fading (state-variable filter)
+            let low = 0, band = 0;
+            for (let i = 0; i < n; i++) {
+                const t = i / n;
+                const fc = 300 + 3200 * Math.sin(Math.PI * t * 0.9);
+                const f = 2 * Math.sin(Math.PI * fc / rate);
+                const high = noise() - low - 0.7 * band;
+                band += f * high;
+                low += f * band;
+                out[i] = band * Math.sin(Math.PI * t) * 0.6;
+            }
+        } else if (name === 'click' || name === 'tick') {
+            for (let i = 0; i < n; i++) {
+                const t = i / rate;
+                out[i] = (name === 'tick' ? Math.sin(tau * 2400 * t) : noise()) * Math.exp(-t * (name === 'tick' ? 90 : 160)) * 0.7;
+            }
+        } else if (name === 'boom') {
+            let phase = 0, low = 0;
+            for (let i = 0; i < n; i++) {
+                const t = i / rate;
+                const f = 40 + 110 * Math.exp(-t * 9);
+                phase += tau * f / rate;
+                low += 0.05 * (noise() - low);
+                out[i] = (Math.sin(phase) * 0.9 + low * 1.6) * Math.exp(-t * 4.2) * 0.85;
+            }
+        }
+        sfxCache.set(key, out);
+        return out;
+    };
+
+    /** The effect as an AudioBuffer of `ctx` (an AudioContext or OfflineAudioContext). */
+    Studio.sfxBuffer = function (ctx, name) {
+        const samples = Studio.sfx(name, ctx.sampleRate);
+        if (!samples) return null;
+        const buf = ctx.createBuffer(1, samples.length, ctx.sampleRate);
+        buf.copyToChannel(samples, 0);
+        return buf;
+    };
+
+    // ------------------------------------------------------------------
+    // Mediabunny (MP4 encode/decode in the browser, WebCodecs)
+    // ------------------------------------------------------------------
+
+    let bunny = null;
+    Studio.mediabunny = function () {
+        if (!bunny) {
+            bunny = import(Studio.mediabunnyUrl || '/studio/vendor/mediabunny.min.js');
+        }
+        return bunny;
+    };
+
+    Studio.canExport = function () {
+        return typeof window.VideoEncoder === 'function' && typeof window.AudioEncoder === 'function' && typeof window.OfflineAudioContext === 'function';
+    };
+})();

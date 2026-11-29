@@ -1,0 +1,409 @@
+<?php
+
+namespace Tests\Feature\Studio;
+
+use App\Models\StudioAccount;
+use App\Models\StudioAiJob;
+use App\Models\StudioMedia;
+use App\Models\StudioPost;
+use App\Models\StudioPostTarget;
+use App\Models\StudioProject;
+use App\Models\StudioSetting;
+use App\Models\User;
+use App\Services\Studio\StudioAi;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+
+/**
+ * The Studio's pages and controllers: uploads in chunks, projects and
+ * autosave, file access, the scheduler's checks, signing in with the
+ * platforms, the free music library and the AI jobs.
+ */
+class StudioModuleTest extends StudioTestCase
+{
+    private function as(): self
+    {
+        return $this->actingAs($this->admin());
+    }
+
+    // ------------------------------------------------------------------
+    // Pages
+    // ------------------------------------------------------------------
+
+    public function test_every_studio_page_opens(): void
+    {
+        $media = $this->media('video');
+        $project = StudioProject::create(['usersId' => $this->admin()->id, 'name' => 'Rice trivia', 'presetKey' => 'tiktok', 'width' => 1080, 'height' => 1920, 'fps' => 30, 'delete_status' => 'active']);
+
+        $this->as()->get(route('studio.index'))->assertOk()->assertSee('Record')->assertSee('Rice trivia')->assertSee('anee.io');
+        $this->as()->get(route('studio-record.index'))->assertOk()->assertSee('STUDIO_RECORD', false);
+        $this->as()->get(route('studio-editor.index', ['id' => $project->id]))->assertOk()->assertSee('STUDIO_EDITOR', false)->assertSee('studio-editor-ui.js', false);
+        $this->as()->get(route('studio-scheduler.index', ['media' => $media->id]))->assertOk()->assertSee('STUDIO_SCHED', false);
+        $this->as()->get(route('studio-settings.index'))->assertOk()->assertSee('Platform apps')->assertSee(route('studio-oauth.callback'))->assertSee('Dragon Scale Games');
+    }
+
+    public function test_the_migration_seeds_three_companies_and_four_themes(): void
+    {
+        $this->assertSame(['aneeio', 'johntugare', 'dragonscalegames'], \App\Models\StudioBrand::ordered()->pluck('brandKey')->all());
+        $this->assertSame(['anee', 'dragonscale', 'salpakan', 'johntugare'], \App\Models\StudioTheme::ordered()->pluck('themeKey')->all());
+        $this->assertNotNull($this->brand('dragonscalegames')->theme);
+    }
+
+    public function test_someone_elses_project_does_not_open(): void
+    {
+        $other = $this->admin('other@example.test');
+        $project = StudioProject::create(['usersId' => $other->id, 'name' => 'Theirs', 'presetKey' => 'tiktok', 'width' => 1080, 'height' => 1920, 'fps' => 30, 'delete_status' => 'active']);
+
+        $this->as()->get(route('studio-editor.index', ['id' => $project->id]))->assertRedirect(route('studio.index'));
+        $this->as()->postJson(route('studio-editor.save'), ['id' => $project->id])->assertStatus(404);
+    }
+
+    // ------------------------------------------------------------------
+    // Uploads
+    // ------------------------------------------------------------------
+
+    private function chunk(string $key, int $index, string $bytes)
+    {
+        return $this->as()->call('POST', route('studio-upload.chunk') . '?key=' . $key . '&index=' . $index, [], [], [], ['CONTENT_TYPE' => 'application/octet-stream', 'HTTP_ACCEPT' => 'application/json'], $bytes);
+    }
+
+    public function test_a_file_arrives_in_chunks_and_a_repeated_chunk_is_not_stored_twice(): void
+    {
+        config(['studio.upload.chunk_bytes' => 10]);
+        $bytes = str_repeat('a', 10) . str_repeat('b', 10) . 'ccccc';
+
+        $start = $this->as()->postJson(route('studio-upload.start'), ['kind' => 'video', 'name' => 'clip.mp4', 'mime' => 'video/mp4', 'size' => strlen($bytes), 'source' => 'upload'])
+            ->assertOk()->json('data');
+        $key = $start['uploadKey'];
+        $this->assertSame(10, $start['chunkSize']);
+
+        $this->chunk($key, 1, str_repeat('b', 10))->assertStatus(422); // out of order
+        $this->chunk($key, 0, str_repeat('a', 10))->assertOk();
+        $this->chunk($key, 0, str_repeat('a', 10))->assertOk()->assertJsonPath('data.received', 10); // a retry
+        $this->chunk($key, 1, str_repeat('b', 10))->assertOk();
+        $this->chunk($key, 2, 'cccc')->assertStatus(422); // wrong size for the last one
+        $this->chunk($key, 2, 'ccccc')->assertOk()->assertJsonPath('data.received', 25);
+
+        $media = $this->as()->postJson(route('studio-upload.finish'), ['key' => $key, 'width' => 1080, 'height' => 1920, 'duration' => 12.5])->assertOk()->json('data');
+        $this->assertSame('ready', $media['status']);
+        $this->assertSame(12.5, $media['duration']);
+        $row = StudioMedia::find($media['id']);
+        $this->assertSame($bytes, Storage::disk('public')->get($row->path));
+        $this->assertStringStartsWith('studio/' . $this->admin()->id . '/', $row->path);
+
+        $this->as()->get(route('studio-media.file', ['id' => $row->id]))->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+    }
+
+    public function test_an_upload_refuses_the_wrong_kind_of_file_and_files_too_big(): void
+    {
+        $this->as()->postJson(route('studio-upload.start'), ['kind' => 'image', 'name' => 'x.svg', 'mime' => 'image/svg+xml', 'size' => 100, 'source' => 'upload'])->assertStatus(422);
+        $this->as()->postJson(route('studio-upload.start'), ['kind' => 'image', 'name' => 'x.html', 'mime' => 'text/html', 'size' => 100, 'source' => 'upload'])->assertStatus(422);
+        $this->as()->postJson(route('studio-upload.start'), ['kind' => 'image', 'name' => 'big.jpg', 'mime' => 'image/jpeg', 'size' => 500 * 1024 * 1024, 'source' => 'upload'])
+            ->assertStatus(422)->assertJsonPath('success', false);
+    }
+
+    public function test_files_are_private_to_their_admin_and_the_public_link_needs_its_signature(): void
+    {
+        $media = $this->media('video');
+        $other = $this->admin('other@example.test');
+
+        $this->actingAs($other)->get(route('studio-media.file', ['id' => $media->id]))->assertNotFound();
+        $this->get(route('studio-public-media', ['id' => $media->id, 'name' => 'clip.mp4']))->assertStatus(403);
+        $this->get($media->publicUrl())->assertOk();
+        $this->as()->get(route('studio-asset', ['p' => '../.env']))->assertNotFound();
+    }
+
+    // ------------------------------------------------------------------
+    // Projects
+    // ------------------------------------------------------------------
+
+    public function test_a_project_made_from_a_video_starts_with_it_and_autosave_keeps_the_timeline(): void
+    {
+        $media = $this->media('video');
+        $res = $this->as()->postJson(route('studio-project.create'), ['mediaId' => $media->id, 'presetKey' => 'reels', 'brandId' => $this->brand('johntugare')->id])->assertOk();
+        $project = StudioProject::findOrFail($res->json('data.id'));
+        $this->assertSame([1080, 1920, 180], [$project->width, $project->height, $project->maxSeconds]);
+        $this->assertSame($this->brand('johntugare')->themeId, $project->themeId);
+        $main = collect($project->timelineArray()['tracks'])->firstWhere('type', 'main');
+        $this->assertSame($media->id, $main['items'][0]['mediaId']);
+        $this->assertEquals(12, $main['items'][0]['out']);
+
+        $timeline = $project->timelineArray();
+        $timeline['tracks'][0]['items'][] = ['id' => 't1', 'type' => 'text', 'start' => 1, 'in' => 0, 'out' => 4, 'speed' => 1, 'text' => ['variant' => 'trivia', 'body' => 'Rice is a *grass*']];
+        $this->as()->postJson(route('studio-editor.save'), [
+            'id' => $project->id, 'name' => 'Renamed', 'presetKey' => 'youtube', 'width' => 1920, 'height' => 1080, 'fps' => 30,
+            'maxSeconds' => 3600, 'durationMs' => 12000, 'timeline' => json_encode($timeline),
+            'thumb' => 'data:image/jpeg;base64,' . base64_encode($this->tinyJpeg()),
+        ])->assertOk();
+        $project->refresh();
+        $this->assertSame(['Renamed', 'youtube', 1920], [$project->name, $project->presetKey, $project->width]);
+        $this->assertSame('Rice is a *grass*', $project->timelineArray()['tracks'][0]['items'][0]['text']['body']);
+        $this->assertTrue(Storage::disk('public')->exists($project->thumbPath));
+
+        $this->as()->postJson(route('studio-editor.save'), ['id' => $project->id, 'name' => 'x', 'width' => 1080, 'height' => 1920, 'fps' => 30, 'durationMs' => 0, 'timeline' => '{"no":"tracks"}'])
+            ->assertStatus(422);
+    }
+
+    public function test_a_recording_from_the_editor_lands_at_the_end_of_its_project(): void
+    {
+        $first = $this->media('video');
+        $project = StudioProject::findOrFail($this->as()->postJson(route('studio-project.create'), ['mediaId' => $first->id])->json('data.id'));
+        $second = $this->media('video', 900, ['durationMs' => 3000]);
+
+        $this->as()->postJson(route('studio-project.create'), ['mediaId' => $second->id, 'projectId' => $project->id])->assertOk()->assertJsonPath('data.id', $project->id);
+        $items = collect($project->fresh()->timelineArray()['tracks'])->firstWhere('type', 'main')['items'];
+        $this->assertCount(2, $items);
+        $this->assertEquals(12, $items[1]['start']);
+    }
+
+    // ------------------------------------------------------------------
+    // Scheduler
+    // ------------------------------------------------------------------
+
+    public function test_scheduling_checks_each_platform_then_creates_a_target_per_account(): void
+    {
+        $video = $this->media('video');
+        $x = $this->account('x');
+        $tiktok = $this->account('tiktok');
+        $youtube = $this->account('youtube');
+        $at = now('Asia/Manila')->addDay()->format('Y-m-d H:i');
+        $long = str_repeat('word ', 80);
+
+        $this->as()->postJson(route('studio-scheduler.save'), ['brandId' => $this->brand()->id, 'mediaId' => $video->id, 'caption' => $long, 'when' => 'later', 'scheduledAt' => $at,
+            'targets' => [['accountId' => $x->id], ['accountId' => $tiktok->id, 'options' => ['mode' => 'direct']]]])
+            ->assertStatus(422)->assertJsonFragment(['success' => false])
+            ->assertSee('the most it takes is 280')->assertSee('choose who can see the video')->assertSee('Music Usage Confirmation');
+
+        $res = $this->as()->postJson(route('studio-scheduler.save'), ['brandId' => $this->brand()->id, 'mediaId' => $video->id, 'caption' => 'Rice facts!', 'when' => 'later', 'scheduledAt' => $at,
+            'targets' => [
+                ['accountId' => $x->id],
+                ['accountId' => $tiktok->id, 'options' => ['mode' => 'direct', 'privacy' => 'SELF_ONLY', 'consent' => true, 'disableComment' => true, 'bogus' => 'x']],
+                ['accountId' => $youtube->id, 'caption' => "Rice facts\nmore", 'options' => ['privacy' => 'unlisted']],
+            ]])->assertOk();
+        $post = StudioPost::findOrFail($res->json('data.id'));
+        $this->assertSame('scheduled', $post->status);
+        $targets = $post->targets()->orderBy('id')->get();
+        $this->assertCount(3, $targets);
+        $this->assertTrue($targets->every(fn ($t) => $t->scheduledAt && $t->scheduledAt->format('Y-m-d H:i') === $at));
+        $this->assertSame(['mode' => 'direct', 'privacy' => 'SELF_ONLY', 'disableComment' => true, 'consent' => true], $targets[1]->options);
+        $this->assertSame('Rice facts', $targets[2]->options['title']);
+        $this->assertSame('unlisted', $targets[2]->options['privacy']);
+    }
+
+    public function test_photos_go_only_where_they_can_and_instagram_wants_a_jpeg(): void
+    {
+        $png = $this->media('image', 500, ['mime' => 'image/png', 'name' => 'frame.png']);
+        $ig = $this->account('instagram');
+        $yt = $this->account('youtube');
+
+        $this->as()->postJson(route('studio-scheduler.save'), ['brandId' => $this->brand()->id, 'mediaId' => $png->id, 'caption' => 'Hi', 'when' => 'now',
+            'targets' => [['accountId' => $ig->id], ['accountId' => $yt->id]]])
+            ->assertStatus(422)->assertSee('JPEG photos only')->assertSee('does not take photos');
+    }
+
+    public function test_a_post_can_be_canceled_copied_and_deleted(): void
+    {
+        $video = $this->media('video');
+        $acc = $this->account('linkedin');
+        $id = $this->as()->postJson(route('studio-scheduler.save'), ['brandId' => $this->brand()->id, 'mediaId' => $video->id, 'caption' => 'Hello', 'when' => 'later',
+            'scheduledAt' => now('Asia/Manila')->addHours(3)->format('Y-m-d H:i'), 'targets' => [['accountId' => $acc->id]]])->json('data.id');
+
+        $copy = $this->as()->postJson(route('studio-scheduler.action'), ['id' => $id, 'action' => 'duplicate'])->assertOk()->json('data.id');
+        $this->assertSame('draft', StudioPost::find($copy)->status);
+        $this->as()->postJson(route('studio-scheduler.action'), ['id' => $id, 'action' => 'cancel'])->assertOk();
+        $this->assertSame('canceled', StudioPost::find($id)->status);
+        $this->assertSame('canceled', StudioPostTarget::where('postId', $id)->value('status'));
+        $this->as()->postJson(route('studio-scheduler.action'), ['id' => $id, 'action' => 'delete'])->assertOk();
+        $this->assertSame('deleted', StudioPost::find($id)->delete_status);
+
+        $this->as()->getJson(route('studio-scheduler.data', ['start' => now()->subMonth()->toIso8601String(), 'end' => now()->addMonth()->toIso8601String()]))
+            ->assertOk()->assertJsonCount(0);
+    }
+
+    // ------------------------------------------------------------------
+    // Signing in with the platforms
+    // ------------------------------------------------------------------
+
+    public function test_connecting_youtube_signs_in_and_saves_the_channel_for_the_company(): void
+    {
+        $this->app('google', 'g-client', 'g-secret');
+        $brand = $this->brand('johntugare');
+
+        $start = $this->as()->get(route('studio-oauth.start', ['app' => 'google', 'brand' => $brand->id]));
+        $this->assertStringStartsWith('https://accounts.google.com/o/oauth2/v2/auth?', $start->headers->get('Location'));
+        $state = session('studio_oauth.state');
+        $this->assertNotEmpty($state);
+
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'ya29', 'expires_in' => 3599, 'refresh_token' => '1//r']),
+            'www.googleapis.com/youtube/v3/channels*' => Http::response(['items' => [['id' => 'UC1', 'snippet' => ['title' => 'John Tugare', 'customUrl' => '@johntugare']]]]),
+        ]);
+        $this->as()->get(route('studio-oauth.callback', ['state' => 'wrong', 'code' => 'c']))->assertRedirect(route('studio-settings.index'));
+        $this->assertSame(0, StudioAccount::count());
+
+        $this->as()->withSession(['studio_oauth' => ['state' => 's1', 'app' => 'google', 'brand' => $brand->id, 'verifier' => null, 'at' => time()]])
+            ->get(route('studio-oauth.callback', ['state' => 's1', 'code' => 'the-code']))
+            ->assertRedirect(route('studio-settings.index'))->assertSessionHas('success');
+        $acc = StudioAccount::firstOrFail();
+        $this->assertSame([$brand->id, 'youtube', 'UC1', 'ya29', '1//r'], [$acc->brandId, $acc->platform, $acc->externalId, $acc->accessToken, $acc->refreshToken]);
+    }
+
+    public function test_connecting_without_the_app_saved_explains_what_to_do(): void
+    {
+        $this->as()->get(route('studio-oauth.start', ['app' => 'tiktok', 'brand' => $this->brand()->id]))
+            ->assertRedirect()->assertSessionHas('error');
+    }
+
+    public function test_after_facebook_the_admin_picks_which_pages_and_instagram_are_the_companys(): void
+    {
+        $this->app('meta', 'm-app', 'm-secret');
+        $brand = $this->brand('dragonscalegames');
+        Http::fake([
+            'graph.facebook.com/v27.0/oauth/access_token*' => fn (Request $r) => Http::response(['access_token' => ($r['grant_type'] ?? null) === 'fb_exchange_token' ? 'long' : 'short', 'expires_in' => 5183944]),
+            'graph.facebook.com/v27.0/me/accounts*' => Http::response(['data' => [
+                ['id' => '111', 'name' => 'Dragon Scale Games', 'access_token' => 'pt-111', 'instagram_business_account' => ['id' => '1789', 'username' => 'dragonscalegames']],
+                ['id' => '222', 'name' => 'Someone else', 'access_token' => 'pt-222'],
+            ]]),
+        ]);
+        $this->as()->withSession(['studio_oauth' => ['state' => 's2', 'app' => 'meta', 'brand' => $brand->id, 'verifier' => null, 'at' => time()]])
+            ->get(route('studio-oauth.callback', ['state' => 's2', 'code' => 'c']))->assertRedirect(route('studio-settings.index') . '#pick');
+        $pick = Crypt::decrypt(session('studio_meta_pick'));
+        $this->assertCount(3, $pick['candidates']);
+        $this->as()->get(route('studio-settings.index'))->assertOk()->assertSee('Which of these belong to Dragon Scale Games?');
+
+        $this->as()->withSession(['studio_meta_pick' => session('studio_meta_pick')])
+            ->post(route('studio-oauth.pick'), ['picks' => [0, 1]])->assertRedirect(route('studio-settings.index'));
+        $this->assertSame(['facebook', 'instagram'], StudioAccount::where('brandId', $brand->id)->orderBy('id')->pluck('platform')->all());
+        $this->assertSame('pt-111', StudioAccount::where('platform', 'instagram')->first()->accessToken);
+    }
+
+    public function test_settings_keep_a_saved_secret_when_the_box_is_left_empty(): void
+    {
+        $this->as()->postJson(route('studio-settings.save'), ['section' => 'apps', 'app' => 'x', 'clientId' => 'xid', 'clientSecret' => 'xsecret'])->assertOk();
+        $this->as()->postJson(route('studio-settings.save'), ['section' => 'apps', 'app' => 'x', 'clientId' => 'xid2', 'clientSecret' => ''])->assertOk();
+        StudioSetting::forget();
+        $this->assertSame(['xid2', 'xsecret'], [StudioSetting::get('app.x.id'), StudioSetting::get('app.x.secret')]);
+        $this->assertNotSame('xsecret', StudioSetting::where('settingKey', 'app.x.secret')->first()->getRawOriginal('settingValue'));
+
+        $this->as()->postJson(route('studio-settings.save'), ['section' => 'ai', 'openaiKey' => 'sk-test-123456', 'textProvider' => 'openai'])->assertOk();
+        StudioSetting::forget();
+        $this->assertSame('sk-test-123456', StudioAi::key('openai'));
+        $this->assertSame('sk-t••••••••3456', StudioSetting::masked('ai.openai.key'));
+    }
+
+    public function test_a_theme_saves_its_colours_and_rejects_bad_ones(): void
+    {
+        $theme = \App\Models\StudioTheme::where('themeKey', 'salpakan')->first();
+        $colors = array_fill_keys(array_keys(\App\Models\StudioTheme::COLOR_KEYS), '#123456');
+        $this->as()->postJson(route('studio-settings.theme'), ['id' => $theme->id, 'action' => 'save', 'name' => 'Salpakan', 'colors' => $colors, 'headingFont' => 'Black Ops One', 'bodyFont' => 'Oswald', 'radius' => 12, 'shadow' => 1])
+            ->assertOk();
+        $this->assertSame('#123456', $theme->fresh()->colors['accent']);
+        $colors['accent'] = 'red;}';
+        $this->as()->postJson(route('studio-settings.theme'), ['id' => $theme->id, 'action' => 'save', 'name' => 'Salpakan', 'colors' => $colors, 'headingFont' => 'Black Ops One', 'bodyFont' => 'Oswald'])
+            ->assertStatus(422);
+    }
+
+    // ------------------------------------------------------------------
+    // Music and AI
+    // ------------------------------------------------------------------
+
+    public function test_free_music_search_keeps_only_tracks_a_business_may_use_and_a_track_comes_in_with_its_credit(): void
+    {
+        $id = '0a1b2c3d-4e5f-6789-abcd-ef0123456789';
+        $track = ['id' => $id, 'title' => 'Sunny Farm', 'creator' => 'Ana', 'url' => 'https://prod-1.storage.jamendo.com/x.mp3', 'license' => 'by', 'license_version' => '4.0',
+            'attribution' => '"Sunny Farm" by Ana is licensed under CC BY 4.0.', 'duration' => 125000, 'source' => 'jamendo'];
+        Http::fake([
+            'api.openverse.org/v1/audio/' . $id . '/' => Http::response($track),
+            'api.openverse.org/v1/audio/*' => Http::response(['results' => [$track, array_merge($track, ['id' => 'nc', 'license' => 'by-nc'])]]),
+            'prod-1.storage.jamendo.com/*' => Http::response('ID3fakeaudio', 200, ['Content-Type' => 'audio/mpeg']),
+        ]);
+
+        $results = $this->as()->getJson(route('studio-music.search', ['q' => 'farm']))->assertOk()->json('data.results');
+        $this->assertCount(1, $results);
+        $this->assertEquals([125, true], [$results[0]['duration'], $results[0]['needsCredit']]);
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'license_type=commercial%2Cmodification'));
+
+        $media = $this->as()->postJson(route('studio-music.import'), ['openverseId' => $id])->assertOk()->json('data');
+        $this->assertSame(['audio', 'library', '"Sunny Farm" by Ana is licensed under CC BY 4.0.'], [$media['kind'], $media['source'], $media['attribution']]);
+        $this->assertSame('ID3fakeaudio', Storage::disk('public')->get(StudioMedia::find($media['id'])->path));
+    }
+
+    public function test_an_openai_picture_is_made_once_and_lands_in_the_library(): void
+    {
+        StudioSetting::put('ai.openai.key', 'sk-test', true);
+        Http::fake(['api.openai.com/v1/images/generations' => Http::response(['data' => [['b64_json' => base64_encode($this->tinyJpeg())]]])]);
+
+        $job = $this->as()->postJson(route('studio-ai.start'), ['kind' => 'image', 'provider' => 'openai', 'model' => 'gpt-image-2.6-flare', 'prompt' => 'A rice field at dawn', 'width' => 1080, 'height' => 1920])
+            ->assertOk()->json('data');
+        $this->as()->postJson(route('studio-ai.run'), ['id' => $job['id']])->assertOk()->assertJsonPath('data.status', 'done');
+        $this->as()->postJson(route('studio-ai.run'), ['id' => $job['id']])->assertOk();
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $r) => $r['size'] === '1152x2048' && $r['output_format'] === 'jpeg');
+
+        $status = $this->as()->getJson(route('studio-ai.status', ['id' => $job['id']]))->assertOk()->json('data');
+        $this->assertSame('image', $status['media']['kind']);
+        $this->assertSame('ready', StudioMedia::find($status['media']['id'])->status);
+    }
+
+    public function test_a_gemini_omni_video_is_downloaded_from_its_file(): void
+    {
+        StudioSetting::put('ai.gemini.key', 'g-key', true);
+        Http::fake([
+            'generativelanguage.googleapis.com/v1beta/interactions' => Http::response(['id' => 'int-1', 'status' => 'completed',
+                'steps' => [['type' => 'model_output', 'content' => [['type' => 'video', 'uri' => 'https://generativelanguage.googleapis.com/v1beta/files/abc123', 'mime_type' => 'video/mp4']]]]]),
+            'generativelanguage.googleapis.com/v1beta/files/abc123:download*' => Http::response('MP4BYTES', 200, ['Content-Type' => 'video/mp4']),
+            'generativelanguage.googleapis.com/v1beta/files/abc123' => Http::response(['name' => 'files/abc123', 'state' => 'ACTIVE']),
+        ]);
+
+        $job = StudioAi::start($this->admin()->id, ['kind' => 'video', 'provider' => 'gemini', 'model' => 'gemini-omni-1.2-flash', 'prompt' => 'Farmer waving', 'width' => 1080, 'height' => 1920, 'seconds' => 6]);
+        $this->assertTrue(StudioAi::run($job));
+        $job->refresh();
+        $this->assertSame('done', $job->status, (string) $job->error);
+        $this->assertSame('MP4BYTES', Storage::disk('public')->get($job->media->path));
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/interactions') && $r['response_format']['aspect_ratio'] === '9:16' && $r['response_format']['duration'] === '6s');
+    }
+
+    public function test_a_failed_ai_job_says_why(): void
+    {
+        StudioSetting::put('ai.openai.key', 'sk-test', true);
+        Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'Billing hard limit reached']], 429)]);
+        $job = StudioAi::start($this->admin()->id, ['kind' => 'image', 'provider' => 'openai', 'model' => 'gpt-image-2', 'prompt' => 'Anything here']);
+        StudioAi::run($job);
+        $this->assertSame('failed', $job->fresh()->status);
+        $this->assertStringContainsString('Billing hard limit reached', $job->fresh()->error);
+        $this->assertSame('failed', $job->media->fresh()->status);
+    }
+
+    public function test_trivia_ideas_are_read_from_the_ai_answer(): void
+    {
+        StudioSetting::put('ai.claude.key', 'ak', true);
+        StudioSetting::put('ai.text.provider', 'claude');
+        Http::fake(['api.anthropic.com/v1/messages' => Http::response(['content' => [['type' => 'text', 'text' => "Here you go:\n```json\n[{\"body\": \"Rice is a *grass*.\", \"answer\": \"\"}, {\"body\": \"How many grains in a cup?\", \"answer\": \"About 7,000\"}]\n```"]]])]);
+
+        $items = $this->as()->postJson(route('studio-ai.text'), ['kind' => 'trivia', 'topic' => 'rice'])->assertOk()->json('data.items');
+        $this->assertSame('Rice is a *grass*.', $items[0]['body']);
+        $this->assertSame('About 7,000', $items[1]['answer']);
+    }
+
+    public function test_the_openai_size_follows_the_frame_shape(): void
+    {
+        $this->assertSame('1152x2048', StudioAi::openaiSize('gpt-image-2', 1080, 1920));
+        $this->assertSame('2048x1152', StudioAi::openaiSize('gpt-image-2.6-flare', 1920, 1080));
+        $this->assertSame('1536x1536', StudioAi::openaiSize('gpt-image-2', 1080, 1080));
+        $this->assertSame('1024x1536', StudioAi::openaiSize('gpt-image-1', 1080, 1920));
+        $this->assertSame('9:16', StudioAi::geminiRatio(1080, 1920));
+        $this->assertSame('4:5', StudioAi::geminiRatio(1080, 1350));
+    }
+
+    private function tinyJpeg(): string
+    {
+        $img = imagecreatetruecolor(4, 4);
+        ob_start();
+        imagejpeg($img);
+
+        return (string) ob_get_clean();
+    }
+}

@@ -1,0 +1,248 @@
+<?php
+
+namespace App\Services\Studio;
+
+use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Where Studio's files live: the public disk (the bucket in production,
+ * MEDIA_DISK=s3; a local folder on XAMPP), under studio/{usersId}/Y/m/.
+ *
+ * Everything the browser reads goes through this app (same origin), so the
+ * editor can draw videos onto its canvas and export them: a canvas that drew
+ * a cross-origin video without CORS can never be exported. Range requests
+ * are answered on both drivers, so <video> can seek and platforms that pull
+ * a file in pieces get them.
+ */
+class StudioStorage
+{
+    public static function disk(): Filesystem
+    {
+        return Storage::disk('public');
+    }
+
+    public static function onBucket(): bool
+    {
+        return config('filesystems.disks.public.driver') === 's3';
+    }
+
+    /** A new, unguessable path for a file of this admin's. */
+    public static function newPath(int $userId, string $ext, string $folder = ''): string
+    {
+        $ext = strtolower(preg_replace('/[^a-z0-9]/i', '', $ext) ?: 'bin');
+
+        return 'studio/' . $userId . '/' . ($folder !== '' ? trim($folder, '/') . '/' : '') . now('Asia/Manila')->format('Y/m') . '/' . Str::random(32) . '.' . $ext;
+    }
+
+    public static function putBytes(string $path, string $bytes, ?string $mime = null): void
+    {
+        $ok = self::disk()->put($path, $bytes, $mime ? ['ContentType' => $mime, 'mimetype' => $mime] : []);
+        if ($ok === false) {
+            throw new RuntimeException('The file could not be saved to storage.');
+        }
+    }
+
+    /** Stores a local file (a download, a temp file) at $path. */
+    public static function putLocalFile(string $path, string $localFile, ?string $mime = null): void
+    {
+        $stream = fopen($localFile, 'rb');
+        if ($stream === false) {
+            throw new RuntimeException('The downloaded file could not be read.');
+        }
+        try {
+            $ok = self::disk()->writeStream($path, $stream, $mime ? ['ContentType' => $mime, 'mimetype' => $mime] : []);
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+        if ($ok === false) {
+            throw new RuntimeException('The file could not be saved to storage.');
+        }
+    }
+
+    /** "data:image/jpeg;base64,..." from the browser, stored as a picture; returns its path or null. */
+    public static function putDataUrl(int $userId, ?string $dataUrl, string $folder = 'thumbs', int $maxBytes = 2_000_000): ?string
+    {
+        if (! is_string($dataUrl) || ! preg_match('#^data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/=\r\n]+)$#', $dataUrl, $m)) {
+            return null;
+        }
+        $bytes = base64_decode($m[2], true);
+        if ($bytes === false || $bytes === '' || strlen($bytes) > $maxBytes || @getimagesizefromstring($bytes) === false) {
+            return null;
+        }
+        $ext = $m[1] === 'jpeg' ? 'jpg' : $m[1];
+        $path = self::newPath($userId, $ext, $folder);
+        self::putBytes($path, $bytes, 'image/' . $m[1]);
+
+        return $path;
+    }
+
+    public static function delete(?string $path): void
+    {
+        if ($path) {
+            try {
+                self::disk()->delete($path);
+            } catch (\Throwable $e) {
+                // A file already gone is not worth an error.
+            }
+        }
+    }
+
+    public static function size(string $path): int
+    {
+        try {
+            return (int) self::disk()->size($path);
+        } catch (\Throwable $e) {
+            return 0;
+        }
+    }
+
+    /**
+     * Reads $length bytes from $offset of a stored file (uploads to the
+     * platforms go in pieces, so a 1 GB video never sits in memory).
+     */
+    public static function readRange(string $path, int $offset, int $length): string
+    {
+        if (self::onBucket()) {
+            $result = self::s3()->getObject([
+                'Bucket' => self::bucket(),
+                'Key' => self::key($path),
+                'Range' => 'bytes=' . $offset . '-' . ($offset + $length - 1),
+            ]);
+
+            return (string) $result['Body'];
+        }
+        $full = self::localPath($path);
+        $fh = fopen($full, 'rb');
+        if ($fh === false) {
+            throw new RuntimeException('The stored file could not be opened.');
+        }
+        try {
+            fseek($fh, $offset);
+            $out = '';
+            while (strlen($out) < $length && ! feof($fh)) {
+                $piece = fread($fh, min(1024 * 1024, $length - strlen($out)));
+                if ($piece === false || $piece === '') {
+                    break;
+                }
+                $out .= $piece;
+            }
+
+            return $out;
+        } finally {
+            fclose($fh);
+        }
+    }
+
+    /**
+     * The file as an HTTP answer: whole, or the byte range asked for.
+     * $download names it for "Save as" instead of showing it inline.
+     */
+    public static function serve(Request $request, string $path, string $mime, ?string $download = null, string $cache = 'private, max-age=3600'): Response
+    {
+        $disposition = $download !== null
+            ? 'attachment; filename="' . str_replace('"', '', Str::ascii($download)) . '"'
+            : 'inline';
+
+        if (! self::onBucket()) {
+            $full = self::localPath($path);
+            if (! is_file($full)) {
+                abort(404);
+            }
+            // BinaryFileResponse answers Range requests by itself.
+            return response()->file($full, ['Content-Type' => $mime, 'Cache-Control' => $cache, 'Content-Disposition' => $disposition, 'Accept-Ranges' => 'bytes']);
+        }
+
+        $size = self::size($path);
+        if ($size <= 0) {
+            abort(404);
+        }
+        [$start, $end, $partial] = self::range((string) $request->header('Range'), $size);
+        if ($start === null) {
+            return response('', 416, ['Content-Range' => 'bytes */' . $size]);
+        }
+        $args = ['Bucket' => self::bucket(), 'Key' => self::key($path), '@http' => ['stream' => true]];
+        if ($partial) {
+            $args['Range'] = 'bytes=' . $start . '-' . $end;
+        }
+        try {
+            $body = self::s3()->getObject($args)['Body'];
+        } catch (\Throwable $e) {
+            abort(404);
+        }
+        $headers = [
+            'Content-Type' => $mime,
+            'Content-Length' => (string) ($end - $start + 1),
+            'Accept-Ranges' => 'bytes',
+            'Cache-Control' => $cache,
+            'Content-Disposition' => $disposition,
+        ];
+        if ($partial) {
+            $headers['Content-Range'] = 'bytes ' . $start . '-' . $end . '/' . $size;
+        }
+
+        return response()->stream(function () use ($body) {
+            while (! $body->eof()) {
+                echo $body->read(1024 * 512);
+                if (ob_get_level() > 0) {
+                    ob_flush();
+                }
+                flush();
+            }
+        }, $partial ? 206 : 200, $headers);
+    }
+
+    /** [start, end, partial] for a Range header; [null, ...] when it cannot be met. */
+    public static function range(string $header, int $size): array
+    {
+        if (! preg_match('/^bytes=(\d*)-(\d*)$/', trim($header), $m) || ($m[1] === '' && $m[2] === '')) {
+            return [0, $size - 1, false];
+        }
+        if ($m[1] === '') {
+            $start = max(0, $size - (int) $m[2]);
+            $end = $size - 1;
+        } else {
+            $start = (int) $m[1];
+            $end = $m[2] === '' ? $size - 1 : min((int) $m[2], $size - 1);
+        }
+        if ($start > $end || $start >= $size) {
+            return [null, null, false];
+        }
+
+        return [$start, $end, true];
+    }
+
+    // ------------------------------------------------------------------
+
+    public static function s3()
+    {
+        $disk = self::disk();
+        if (! method_exists($disk, 'getClient')) {
+            throw new RuntimeException('The media disk is not an S3 bucket.');
+        }
+
+        return $disk->getClient();
+    }
+
+    public static function bucket(): string
+    {
+        return (string) config('filesystems.disks.public.bucket');
+    }
+
+    /** The object key for a disk path (with the disk's root prefix, if any). */
+    public static function key(string $path): string
+    {
+        return ltrim(self::disk()->path($path), '/');
+    }
+
+    public static function localPath(string $path): string
+    {
+        return self::disk()->path($path);
+    }
+}

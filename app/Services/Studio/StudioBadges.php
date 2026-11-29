@@ -1,0 +1,40 @@
+<?php
+
+namespace App\Services\Studio;
+
+use App\Models\StudioAccount;
+use App\Models\StudioPost;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * The sidebar's counts (cached a minute, zero on any error): the admin's
+ * posts that failed or only partly went out in the last two weeks, and the
+ * company accounts that need signing in again.
+ */
+final class StudioBadges
+{
+    public static function counts(): array
+    {
+        $none = ['failed' => 0, 'reconnect' => 0, 'total' => 0];
+        $userId = (int) Auth::id();
+        if ($userId < 1) {
+            return $none;
+        }
+        try {
+            return Cache::remember('studio-badges-' . $userId, 60, function () use ($userId, $none) {
+                if (! Schema::hasTable('studio_posts')) {
+                    return $none;
+                }
+                $failed = StudioPost::active()->forUser($userId)->whereIn('status', ['failed', 'partial'])
+                    ->where('updated_at', '>=', now('Asia/Manila')->subDays(14))->count();
+                $reconnect = StudioAccount::active()->where('status', '!=', 'connected')->count();
+
+                return ['failed' => $failed, 'reconnect' => $reconnect, 'total' => $failed + $reconnect];
+            });
+        } catch (\Throwable $e) {
+            return $none;
+        }
+    }
+}

@@ -1,0 +1,90 @@
+<?php
+
+/*
+ * Studio module: make, edit and schedule social videos and photos.
+ * Credentials (platform apps, AI keys) are saved on Studio > Settings, in
+ * studio_settings (encrypted); nothing here is secret.
+ */
+return [
+
+    // Every size the recorder and the editor offer. maxSeconds is the
+    // platform's own upper limit; ideal is what usually performs best.
+    'presets' => [
+        'tiktok' => ['label' => 'TikTok', 'icon' => 'bxl-tiktok', 'width' => 1080, 'height' => 1920, 'ratio' => '9:16', 'maxSeconds' => 600, 'ideal' => '21–60 s'],
+        'reels' => ['label' => 'Instagram Reels', 'icon' => 'bxl-instagram', 'width' => 1080, 'height' => 1920, 'ratio' => '9:16', 'maxSeconds' => 180, 'ideal' => '15–90 s'],
+        'shorts' => ['label' => 'YouTube Shorts', 'icon' => 'bxl-youtube', 'width' => 1080, 'height' => 1920, 'ratio' => '9:16', 'maxSeconds' => 180, 'ideal' => '15–60 s'],
+        'fb_reels' => ['label' => 'Facebook Reels', 'icon' => 'bxl-facebook-circle', 'width' => 1080, 'height' => 1920, 'ratio' => '9:16', 'maxSeconds' => 90, 'ideal' => '15–60 s'],
+        'story' => ['label' => 'Stories (IG / FB)', 'icon' => 'bx-mobile', 'width' => 1080, 'height' => 1920, 'ratio' => '9:16', 'maxSeconds' => 60, 'ideal' => '5–15 s'],
+        'ig_feed' => ['label' => 'Instagram / Facebook Feed', 'icon' => 'bx-photo-album', 'width' => 1080, 'height' => 1350, 'ratio' => '4:5', 'maxSeconds' => 60, 'ideal' => '15–60 s'],
+        'square' => ['label' => 'Square post', 'icon' => 'bx-square', 'width' => 1080, 'height' => 1080, 'ratio' => '1:1', 'maxSeconds' => 60, 'ideal' => '15–60 s'],
+        'linkedin' => ['label' => 'LinkedIn', 'icon' => 'bxl-linkedin-square', 'width' => 1080, 'height' => 1350, 'ratio' => '4:5', 'maxSeconds' => 600, 'ideal' => '30–90 s'],
+        'youtube' => ['label' => 'YouTube (landscape)', 'icon' => 'bx-tv', 'width' => 1920, 'height' => 1080, 'ratio' => '16:9', 'maxSeconds' => 3600, 'ideal' => '3–12 min'],
+        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-hash', 'width' => 1280, 'height' => 720, 'ratio' => '16:9', 'maxSeconds' => 140, 'ideal' => '15–45 s'],
+    ],
+
+    // The social platforms a brand can connect, and what each one takes.
+    // app: which developer app (Studio > Settings > Platform apps) signs it in.
+    'platforms' => [
+        'facebook' => ['label' => 'Facebook Page', 'icon' => 'bxl-facebook-circle', 'color' => '#1877f2', 'app' => 'meta', 'video' => true, 'image' => true, 'captionMax' => 5000, 'maxSeconds' => 900],
+        'instagram' => ['label' => 'Instagram', 'icon' => 'bxl-instagram', 'color' => '#e1306c', 'app' => 'meta', 'video' => true, 'image' => true, 'captionMax' => 2200, 'maxSeconds' => 900],
+        'youtube' => ['label' => 'YouTube', 'icon' => 'bxl-youtube', 'color' => '#ff0000', 'app' => 'google', 'video' => true, 'image' => false, 'captionMax' => 5000, 'titleMax' => 100, 'maxSeconds' => 43200],
+        'tiktok' => ['label' => 'TikTok', 'icon' => 'bxl-tiktok', 'color' => '#111111', 'app' => 'tiktok', 'video' => true, 'image' => false, 'captionMax' => 2200, 'maxSeconds' => 600],
+        'linkedin' => ['label' => 'LinkedIn', 'icon' => 'bxl-linkedin-square', 'color' => '#0a66c2', 'app' => 'linkedin', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800],
+        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-hash', 'color' => '#000000', 'app' => 'x', 'video' => true, 'image' => true, 'captionMax' => 280, 'maxSeconds' => 140],
+    ],
+
+    // The developer apps the Settings page asks for, with where to make them.
+    'apps' => [
+        'meta' => ['label' => 'Meta (Facebook + Instagram)', 'icon' => 'bxl-meta', 'idLabel' => 'App ID', 'secretLabel' => 'App Secret', 'console' => 'https://developers.facebook.com/apps'],
+        'google' => ['label' => 'Google (YouTube)', 'icon' => 'bxl-google', 'idLabel' => 'OAuth Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://console.cloud.google.com/apis/credentials'],
+        'tiktok' => ['label' => 'TikTok', 'icon' => 'bxl-tiktok', 'idLabel' => 'Client Key', 'secretLabel' => 'Client Secret', 'console' => 'https://developers.tiktok.com/apps'],
+        'linkedin' => ['label' => 'LinkedIn', 'icon' => 'bxl-linkedin-square', 'idLabel' => 'Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://www.linkedin.com/developers/apps'],
+        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-hash', 'idLabel' => 'OAuth 2.0 Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://developer.x.com/en/portal/dashboard'],
+    ],
+
+    // Google Fonts the editor loads (canvas text needs them loaded first).
+    'fonts' => [
+        'Poppins', 'Inter', 'Montserrat', 'Oswald', 'Bebas Neue', 'Anton', 'Russo One', 'Black Ops One',
+        'Bangers', 'Playfair Display', 'Nunito', 'Lato', 'Merriweather', 'Permanent Marker',
+    ],
+
+    'upload' => [
+        // S3 multipart parts must be at least 5 MiB (all but the last, and
+        // R2 wants them all the same size), and a chunk has to fit under
+        // PHP's post_max_size. 5 MiB does both.
+        'chunk_bytes' => 5 * 1024 * 1024,
+        'max_bytes' => [
+            'video' => 2 * 1024 * 1024 * 1024,
+            'image' => 40 * 1024 * 1024,
+            'audio' => 200 * 1024 * 1024,
+        ],
+        // An upload nobody finished is thrown away after this many hours.
+        'expire_hours' => 24,
+    ],
+
+    // Checked 2026-11-29. OpenAI's Sora (Videos API) shut down 2026-09-24 and
+    // Google's Veo models on the Gemini API by 2026-10-22; Gemini Omni Flash
+    // (Interactions API) is the video model an API key can still reach.
+    // The model box on the AI form is free text, so a newer id can be typed.
+    'ai' => [
+        'image_models' => [
+            'openai' => ['gpt-image-2.6-flare' => 'GPT Image 2.6 Flare (fast)', 'gpt-image-2.6-sunburst' => 'GPT Image 2.6 Sunburst (precise)', 'gpt-image-2' => 'GPT Image 2'],
+            'gemini' => ['gemini-nano-banana-2.1' => 'Nano Banana 2.1', 'gemini-3.1-flash-image' => 'Gemini 3.1 Flash Image', 'gemini-3-pro-image' => 'Gemini 3 Pro Image'],
+        ],
+        'video_models' => [
+            'gemini' => ['gemini-omni-1.2-flash' => 'Gemini Omni 1.2 Flash'],
+        ],
+        // seconds a generated video may be, and the resolutions offered
+        'video_seconds' => [3, 15],
+        'video_resolutions' => ['720p' => '720p (about $0.07 a second)', '1080p' => '1080p (about $0.10 a second)', '360p' => '360p (draft, about $0.02 a second)'],
+        'text_default_models' => ['claude' => 'claude-sonnet-5-5', 'openai' => 'gpt-4o-mini', 'gemini' => 'gemini-2.5-flash'],
+    ],
+
+    // Free music search (Openverse: Creative Commons audio from Jamendo,
+    // Freesound, ccMixter, Wikimedia...). Only licences that allow
+    // commercial use are asked for.
+    'music' => [
+        'openverse_url' => 'https://api.openverse.org/v1/audio/',
+        'user_agent' => 'DS-AXIS-Studio/1.0 (social video editor)',
+    ],
+];

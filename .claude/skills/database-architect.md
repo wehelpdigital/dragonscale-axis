@@ -704,6 +704,43 @@ linkedin_agent_tasks   ← each step handed to the extension: type, subjectType/
                          result (lists summarised as counts), errorCode/error
 ```
 
+### 2.5e Studio Module (`studio_*`, 2026-11-29)
+
+Record / upload / AI-make, edit and schedule social videos and photos (see codebase-architect §10.8). One migration, `2026_11_29_100000_create_studio_module_tables.php`, every create behind `hasTable`; it seeds the 3 brands and 4 themes the first time. camelCase columns, `delete_status` enum, Asia/Manila wall-clock times. **Shared** (company infrastructure, `usersId` = who added): settings, themes, brands, accounts. **Per admin** (`usersId`, `forUser`): media, uploads, projects, AI jobs, posts (targets scope through their post).
+
+```
+studio_settings      ← key/value: settingKey unique, settingValue (ENCRYPTED when isSecret). Keys: app.{meta|google|tiktok|linkedin|x}.id
+                       / .secret, app.meta.version (v27.0), app.linkedin.version (YYYYMM), ai.{openai|gemini|claude}.key,
+                       ai.text.provider / ai.text.model, ai.openai.imageModel, ai.gemini.imageModel, ai.gemini.videoModel
+studio_themes        ← themeKey unique (anee, dragonscale, salpakan, johntugare), colors JSON (primary, accent, text, card, cardText,
+                       label, labelText, stroke), headingFont/bodyFont (config studio.fonts), triviaLabel, radius, logoPath,
+                       style JSON (emoji, shadow, glow, showLogo, cardOpacity), sortOrder
+studio_brands        ← brandKey unique (aneeio, johntugare, dragonscalegames), name, website, themeId, logoPath, description (for
+                       the AI), defaultHashtags, sortOrder
+studio_accounts      ← brandId + platform facebook|instagram|youtube|tiktok|linkedin|x, externalId (Page id, IG user id, channel id,
+                       open_id, member sub, X user id), name/username/avatarUrl/profileUrl, accessToken + refreshToken ENCRYPTED,
+                       tokenExpiresAt / refreshExpiresAt, scopes, meta JSON (IG/FB: pageId, pageName), status connected|expired|error,
+                       lastError, lastUsedAt, connectedAt
+studio_media         ← kind video|image|audio, source record|upload|ai|export|library|voiceover, name, path (public disk,
+                       studio/{usersId}/Y/m/<random>.<ext>), mime, sizeBytes, width/height/durationMs, thumbPath, status
+                       uploading|ready|generating|failed, projectId (exports/voiceovers), meta JSON (prompt, provider, model,
+                       license, attribution (CC BY credit line), openverseId, attributions[] on exports, presetKey, originalName)
+studio_uploads       ← a chunked upload: uploadKey unique, driver s3|local, path, s3UploadId, parts JSON [{PartNumber, ETag}],
+                       chunkSize (5 MiB), totalBytes, receivedBytes, nextPart, status open|done|aborted, expiresAt (24 h)
+studio_projects      ← name, presetKey (config studio.presets or custom), width/height/fps/maxSeconds, timeline LONGTEXT JSON
+                       (≤ 2 MB; the editor's tracks/items, see codebase-architect §10.8), durationMs, thumbPath, brandId, themeId,
+                       lastExportId, lastOpenedAt
+studio_ai_jobs       ← kind image|video, provider openai|gemini, model, prompt, params JSON (width, height, seconds, resolution),
+                       externalId, status queued|running|done|failed (claimed queued→running by one conditional update),
+                       progress, error, attempts, startedAt/finishedAt, mediaId (the "generating" media row)
+studio_posts         ← brandId, mediaId, title (internal), caption, scheduledAt, status draft|scheduled|publishing|published|partial|
+                       failed|canceled (StudioPost::refreshStatus() sums the targets), publishedAt
+studio_post_targets  ← postId + accountId + platform, status draft|scheduled|publishing|processing|published|failed|canceled,
+                       caption (own, else the post's), options JSON (per platform: see StudioSchedulerController::OPTIONS),
+                       scheduledAt (COPIED from the post: the publisher reads only this), externalId/externalUrl, processing JSON
+                       (what an unfinished publish waits on), attempts, lastError, nextCheckAt, publishedAt
+```
+
 ### 2.6 System/Legacy Tables
 
 ```

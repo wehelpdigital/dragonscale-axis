@@ -58,6 +58,13 @@ class Kernel extends ConsoleKernel
         // AI comment replies the reply rules asked for get written. The rest of
         // the module's work is done by the Chrome extension.
         $schedule->command('linkedin:run')->everyMinute()->withoutOverlapping(10);
+        // Studio: scheduled posts go out to Facebook, Instagram, YouTube,
+        // TikTok, LinkedIn and X, and uploads still processing are followed
+        // up. AI videos run on their own (they can take minutes) so they
+        // never hold up a post. Both in the background: a long upload must
+        // not delay the rest of the minute's commands.
+        $schedule->command('studio:run')->everyMinute()->withoutOverlapping(30)->runInBackground();
+        $schedule->command('studio:run --ai')->everyMinute()->withoutOverlapping(30)->runInBackground();
     }
 
     /**

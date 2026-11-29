@@ -670,6 +670,46 @@
                     </ul>
                 </li>
 
+                <!-- Studio Navigation: record / upload / AI, the video editor, and the multi-platform scheduler for every company -->
+                @php
+                    $studioBadges = \App\Services\Studio\StudioBadges::counts();
+                @endphp
+                <li class="{{ request()->is('studio*') ? 'mm-active' : '' }}">
+                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('studio*') ? 'mm-active' : '' }}">
+                        <i class="bx bx-movie-play"></i>
+                        <span key="t-studio">Studio</span>
+                        @if ($studioBadges['total'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto me-2">{{ $studioBadges['total'] }}</span>@endif
+                    </a>
+                    <ul class="sub-menu {{ request()->is('studio*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('studio*') ? 'true' : 'false' }}">
+                        <li class="{{ request()->is('studio', 'studio-editor*', 'studio-library*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio.index') }}" class="waves-effect {{ request()->is('studio', 'studio-editor*') ? 'active' : '' }}">
+                                <i class="bx bx-film"></i>
+                                <span key="t-studio-create">Create & edit</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('studio-record*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-record.index') }}" class="waves-effect {{ request()->is('studio-record*') ? 'active' : '' }}">
+                                <i class="bx bx-video-recording"></i>
+                                <span key="t-studio-record">Record</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('studio-scheduler*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-scheduler.index') }}" class="waves-effect {{ request()->is('studio-scheduler*') ? 'active' : '' }}">
+                                <i class="bx bx-calendar-event"></i>
+                                <span key="t-studio-scheduler">Scheduler</span>
+                                @if ($studioBadges['failed'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $studioBadges['failed'] }}</span>@endif
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('studio-settings*', 'studio-oauth*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-settings.index') }}" class="waves-effect {{ request()->is('studio-settings*', 'studio-oauth*') ? 'active' : '' }}">
+                                <i class="bx bx-cog"></i>
+                                <span key="t-studio-settings">Settings</span>
+                                @if ($studioBadges['reconnect'] > 0)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto">{{ $studioBadges['reconnect'] }}</span>@endif
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+
                 <!-- Divider -->
                 <li class="menu-title">─</li>
 

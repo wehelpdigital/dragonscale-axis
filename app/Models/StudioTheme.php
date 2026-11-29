@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Models;
+
+/**
+ * A look for the editor's texts (trivia cards, titles, lower thirds): colours,
+ * fonts, the trivia label and corner radius. Shared by every admin.
+ */
+class StudioTheme extends BaseModel
+{
+    protected $table = 'studio_themes';
+
+    public const COLOR_KEYS = [
+        'primary' => 'Main colour', 'accent' => 'Accent', 'text' => 'Text on video', 'card' => 'Card',
+        'cardText' => 'Text on card', 'label' => 'Label', 'labelText' => 'Label text', 'stroke' => 'Outline / shadow',
+    ];
+
+    protected $fillable = ['usersId', 'themeKey', 'name', 'colors', 'headingFont', 'bodyFont', 'triviaLabel', 'radius', 'logoPath', 'style', 'sortOrder', 'delete_status'];
+
+    protected $casts = ['colors' => 'array', 'style' => 'array', 'radius' => 'integer', 'sortOrder' => 'integer'];
+
+    public function scopeActive($query)
+    {
+        return $query->where('delete_status', 'active');
+    }
+
+    public function scopeForUser($query, $userId)
+    {
+        return $query->where('usersId', $userId);
+    }
+
+    public function scopeOrdered($query)
+    {
+        return $query->orderBy('sortOrder')->orderBy('id');
+    }
+
+    /** What the editor's JavaScript draws with. */
+    public function toEditor(): array
+    {
+        $colors = array_merge(array_fill_keys(array_keys(self::COLOR_KEYS), '#ffffff'), (array) $this->colors);
+
+        return [
+            'id' => $this->id,
+            'key' => $this->themeKey,
+            'name' => $this->name,
+            'colors' => $colors,
+            'headingFont' => $this->headingFont,
+            'bodyFont' => $this->bodyFont,
+            'triviaLabel' => $this->triviaLabel,
+            'radius' => (int) $this->radius,
+            'style' => (array) $this->style,
+            'logoUrl' => $this->logoPath ? route('studio-asset', ['p' => $this->logoPath]) : null,
+        ];
+    }
+}
