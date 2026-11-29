@@ -57,6 +57,44 @@ class StudioText
         return array_slice($out, 0, 8);
     }
 
+    /** The words an image post's template can take. */
+    public const POST_KEYS = ['label', 'headline', 'sub', 'body', 'cta', 'hashtags', 'points', 'number', 'quote', 'name', 'role', 'date', 'details'];
+
+    /**
+     * Words for an image post (the Post designer): every key of POST_KEYS, short
+     * enough to sit on a picture. $template says which kind of post it is.
+     */
+    public static function post(string $topic, ?StudioBrand $brand, string $template = ''): array
+    {
+        $system = 'You write the words that go ON a social media image post (Instagram, Facebook, LinkedIn).'
+            . ($brand ? "\nThe brand: " . $brand->name . '. ' . trim((string) $brand->description) . ($brand->defaultHashtags ? "\nIts usual hashtags: " . $brand->defaultHashtags : '') : '')
+            . "\nPost style: " . ($template !== '' ? $template : 'general') . '.'
+            . "\nRules: very short, punchy words that read at a glance. Wrap the one key word of the headline in *stars* (it is highlighted). Never invent facts, prices, dates or statistics the brief does not give: leave those keys empty instead. Write in the language of the brief."
+            . "\nAnswer ONLY with JSON: {\"label\": \"2-3 words, e.g. NEW or TIP\", \"headline\": \"max 60 chars\", \"sub\": \"max 90 chars\", \"body\": \"max 160 chars\", \"cta\": \"max 22 chars, e.g. Learn more\", \"hashtags\": \"3-5 hashtags\", \"points\": [\"3 short tips, max 55 chars each\"], \"number\": \"a figure only if the brief gives one\", \"quote\": \"max 140 chars, only if the brief has one\", \"name\": \"\", \"role\": \"\", \"date\": \"only if given\", \"details\": \"only if given\"}";
+        $text = self::complete($system, 'Brief: ' . trim($topic), 700, 0.7);
+        $raw = trim($text);
+        if (preg_match('/```(?:json)?\s*(.+?)```/s', $raw, $m)) {
+            $raw = trim($m[1]);
+        }
+        $start = strpos($raw, '{');
+        $end = strrpos($raw, '}');
+        $json = ($start !== false && $end !== false) ? json_decode(substr($raw, $start, $end - $start + 1), true) : null;
+        if (! is_array($json)) {
+            throw new RuntimeException('The AI did not give usable words. Try a clearer brief.');
+        }
+        $out = [];
+        foreach (self::POST_KEYS as $key) {
+            $value = $json[$key] ?? '';
+            if ($key === 'points') {
+                $out[$key] = array_values(array_slice(array_filter(array_map(fn ($p) => mb_substr(trim((string) $p), 0, 90), (array) $value)), 0, 5));
+            } else {
+                $out[$key] = mb_substr(trim(is_array($value) ? implode(' ', $value) : (string) $value), 0, 240);
+            }
+        }
+
+        return $out;
+    }
+
     /** A caption for a post on $platforms, in the brand's voice, with a few hashtags. */
     public static function caption(string $about, ?StudioBrand $brand, array $platforms): string
     {

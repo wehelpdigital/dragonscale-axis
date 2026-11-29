@@ -25,6 +25,9 @@ class StudioEditorController extends StudioBaseController
         if (! $project) {
             return redirect()->route('studio.index')->with('error', 'That project was not found.');
         }
+        if ($project->isDesign()) {
+            return redirect()->to($project->openUrl());
+        }
         $project->forceFill(['lastOpenedAt' => now('Asia/Manila')])->saveQuietly();
 
         $timeline = $project->timelineArray();

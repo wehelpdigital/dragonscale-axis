@@ -22,6 +22,19 @@ return [
         'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-hash', 'width' => 1280, 'height' => 720, 'ratio' => '16:9', 'maxSeconds' => 140, 'ideal' => '15–45 s'],
     ],
 
+    // The Post designer's sizes (still images). Instagram feed photos must be
+    // 4:5 to 1.91:1 and at most 1440 px wide; a story size is for stories.
+    'design_sizes' => [
+        'ig_square' => ['label' => 'Instagram / Facebook post', 'icon' => 'bxl-instagram', 'width' => 1080, 'height' => 1080, 'ratio' => '1:1'],
+        'ig_portrait' => ['label' => 'Instagram portrait', 'icon' => 'bx-photo-album', 'width' => 1080, 'height' => 1350, 'ratio' => '4:5'],
+        'story' => ['label' => 'Story (IG / FB / TikTok)', 'icon' => 'bx-mobile', 'width' => 1080, 'height' => 1920, 'ratio' => '9:16'],
+        'link' => ['label' => 'Facebook / LinkedIn link image', 'icon' => 'bxl-facebook-circle', 'width' => 1200, 'height' => 628, 'ratio' => '1.91:1'],
+        'li_square' => ['label' => 'LinkedIn post', 'icon' => 'bxl-linkedin-square', 'width' => 1200, 'height' => 1200, 'ratio' => '1:1'],
+        'x' => ['label' => 'X (Twitter) post', 'icon' => 'bx-hash', 'width' => 1600, 'height' => 900, 'ratio' => '16:9'],
+        'yt_thumb' => ['label' => 'YouTube thumbnail', 'icon' => 'bxl-youtube', 'width' => 1280, 'height' => 720, 'ratio' => '16:9'],
+        'pin' => ['label' => 'Pinterest pin', 'icon' => 'bxl-pinterest', 'width' => 1000, 'height' => 1500, 'ratio' => '2:3'],
+    ],
+
     // The social platforms a brand can connect, and what each one takes.
     // app: which developer app (Studio > Settings > Platform apps) signs it in.
     'platforms' => [

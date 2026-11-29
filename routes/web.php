@@ -1444,6 +1444,9 @@ Route::post('/studio-project-action', [App\Http\Controllers\Studio\StudioControl
 Route::get('/studio-record', [App\Http\Controllers\Studio\StudioController::class, 'record'])->name('studio-record.index')->middleware('auth');
 Route::get('/studio-editor', [App\Http\Controllers\Studio\StudioEditorController::class, 'index'])->name('studio-editor.index')->middleware('auth');
 Route::post('/studio-editor-save', [App\Http\Controllers\Studio\StudioEditorController::class, 'save'])->name('studio-editor.save')->middleware('auth');
+Route::get('/studio-design', [App\Http\Controllers\Studio\StudioDesignController::class, 'index'])->name('studio-design.index')->middleware('auth');
+Route::post('/studio-design-create', [App\Http\Controllers\Studio\StudioDesignController::class, 'create'])->name('studio-design.create')->middleware('auth');
+Route::post('/studio-design-save', [App\Http\Controllers\Studio\StudioDesignController::class, 'save'])->name('studio-design.save')->middleware('auth');
 Route::post('/studio-upload-start', [App\Http\Controllers\Studio\StudioMediaController::class, 'start'])->name('studio-upload.start')->middleware('auth');
 Route::post('/studio-upload-chunk', [App\Http\Controllers\Studio\StudioMediaController::class, 'chunk'])->name('studio-upload.chunk')->middleware('auth');
 Route::post('/studio-upload-finish', [App\Http\Controllers\Studio\StudioMediaController::class, 'finish'])->name('studio-upload.finish')->middleware('auth');

@@ -729,7 +729,7 @@ studio_uploads       ← a chunked upload: uploadKey unique, driver s3|local, pa
                        chunkSize (5 MiB), totalBytes, receivedBytes, nextPart, status open|done|aborted, expiresAt (24 h)
 studio_projects      ← name, presetKey (config studio.presets or custom), width/height/fps/maxSeconds, timeline LONGTEXT JSON
                        (≤ 2 MB; the editor's tracks/items, see codebase-architect §10.8), durationMs, thumbPath, brandId, themeId,
-                       lastExportId, lastOpenedAt
+                       lastExportId, lastOpenedAt, kind video|design (migration 2026_11_29_200000; a design keeps its layers in timeline)
 studio_ai_jobs       ← kind image|video, provider openai|gemini, model, prompt, params JSON (width, height, seconds, resolution),
                        externalId, status queued|running|done|failed (claimed queued→running by one conditional update),
                        progress, error, attempts, startedAt/finishedAt, mediaId (the "generating" media row)

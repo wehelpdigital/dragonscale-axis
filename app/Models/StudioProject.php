@@ -15,7 +15,7 @@ class StudioProject extends BaseModel
     public const MAX_TIMELINE_BYTES = 2 * 1024 * 1024;
 
     protected $fillable = [
-        'usersId', 'brandId', 'themeId', 'name', 'presetKey', 'width', 'height', 'fps', 'maxSeconds',
+        'usersId', 'kind', 'brandId', 'themeId', 'name', 'presetKey', 'width', 'height', 'fps', 'maxSeconds',
         'timeline', 'durationMs', 'thumbPath', 'lastExportId', 'lastOpenedAt', 'delete_status',
     ];
 
@@ -51,9 +51,23 @@ class StudioProject extends BaseModel
         return $this->belongsTo(StudioMedia::class, 'lastExportId');
     }
 
+    public function isDesign(): bool
+    {
+        return $this->kind === 'design';
+    }
+
+    /** The size preset: a video preset, or a design size for designs. */
     public function preset(): array
     {
-        return (array) config('studio.presets.' . $this->presetKey, ['label' => 'Custom', 'icon' => 'bx-crop']);
+        $group = $this->isDesign() ? 'studio.design_sizes.' : 'studio.presets.';
+
+        return (array) config($group . $this->presetKey, ['label' => 'Custom', 'icon' => 'bx-crop']);
+    }
+
+    /** Where the project opens: the editor, or the Post designer. */
+    public function openUrl(): string
+    {
+        return $this->isDesign() ? route('studio-design.index', ['id' => $this->id]) : route('studio-editor.index', ['id' => $this->id]);
     }
 
     public function timelineArray(): array

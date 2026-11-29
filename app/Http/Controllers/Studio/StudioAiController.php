@@ -77,7 +77,8 @@ class StudioAiController extends StudioBaseController
     public function text(Request $request)
     {
         $v = Validator::make($request->all(), [
-            'kind' => 'required|in:trivia,caption',
+            'kind' => 'required|in:trivia,caption,post',
+            'template' => 'nullable|string|max:60',
             'topic' => 'nullable|string|max:300',
             'about' => 'nullable|string|max:1500',
             'mediaId' => 'nullable|integer',
@@ -97,6 +98,14 @@ class StudioAiController extends StudioBaseController
                 }
 
                 return $this->ok(['items' => StudioText::trivia($topic, $brand)]);
+            }
+            if ($request->input('kind') === 'post') {
+                $topic = trim((string) $request->input('topic'));
+                if (mb_strlen($topic) < 3) {
+                    return $this->fail('Say in a few words what the post is about.');
+                }
+
+                return $this->ok(['words' => StudioText::post($topic, $brand, (string) $request->input('template'))]);
             }
             $about = trim((string) $request->input('about'));
             if ($about === '' && ($m = $this->ownMedia($request->input('mediaId')))) {

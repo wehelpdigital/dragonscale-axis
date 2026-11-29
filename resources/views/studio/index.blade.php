@@ -50,6 +50,10 @@
                 <i class="bx bx-magic-wand big"></i><b>Create with AI</b>
                 <span>{{ $aiOn ? 'Describe a picture or a short video and let AI make it.' : 'Add an OpenAI or Gemini key in Settings to start.' }}</span>
             </button>
+            <a class="st-action design" href="{{ route('studio-design.index') }}">
+                <i class="bx bx-palette big"></i><b>Design a post</b>
+                <span>Branded image posts from templates: anee.io, John Tugare, Dragon Scale Games.</span>
+            </a>
         </div>
 
         <div class="row">
@@ -59,23 +63,24 @@
                         <div class="st-bar">
                             <h5 class="card-title text-dark mb-0"><i class="bx bx-film me-1"></i>Projects</h5>
                             <div class="push d-flex gap-2">
-                                <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#stNewModal"><i class="bx bx-plus me-1"></i>New project</button>
+                                <a class="btn btn-sm btn-light" href="{{ route('studio-design.index') }}"><i class="bx bx-palette me-1"></i>New design</a>
+                                <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#stNewModal"><i class="bx bx-plus me-1"></i>New video</button>
                             </div>
                         </div>
                         <div class="st-grid">
                             @forelse ($projects as $p)
                                 @php $pr = $p->preset(); @endphp
                                 <div class="st-card" data-project="{{ $p->id }}">
-                                    <a class="pic" href="{{ route('studio-editor.index', ['id' => $p->id]) }}">
-                                        @if ($p->thumbUrl())<img src="{{ $p->thumbUrl() }}" alt="" loading="lazy">@else<i class="bx bx-movie"></i>@endif
-                                        <span class="tag"><i class="bx {{ $pr['icon'] ?? 'bx-crop' }}"></i> {{ $pr['label'] ?? 'Custom' }}</span>
-                                        <span class="dur">{{ $p->durationLabel() }}</span>
+                                    <a class="pic" href="{{ $p->openUrl() }}">
+                                        @if ($p->thumbUrl())<img src="{{ $p->thumbUrl() }}" alt="" loading="lazy">@else<i class="bx {{ $p->isDesign() ? 'bx-palette' : 'bx-movie' }}"></i>@endif
+                                        <span class="tag"><i class="bx {{ $p->isDesign() ? 'bx-palette' : ($pr['icon'] ?? 'bx-crop') }}"></i> {{ $p->isDesign() ? 'Design · ' : '' }}{{ $pr['label'] ?? 'Custom' }}</span>
+                                        @unless ($p->isDesign())<span class="dur">{{ $p->durationLabel() }}</span>@endunless
                                     </a>
                                     <div class="body">
                                         <b title="{{ $p->name }}">{{ $p->name }}</b>
                                         <small>{{ $p->width }}×{{ $p->height }} · edited {{ $p->updated_at->diffForHumans() }}</small>
                                         <div class="acts">
-                                            <a class="btn btn-sm btn-primary" href="{{ route('studio-editor.index', ['id' => $p->id]) }}"><i class="bx bx-edit"></i> Edit</a>
+                                            <a class="btn btn-sm btn-primary" href="{{ $p->openUrl() }}"><i class="bx bx-edit"></i> Edit</a>
                                             <div class="dropdown">
                                                 <button type="button" class="btn btn-sm btn-light" data-bs-toggle="dropdown"><i class="bx bx-dots-horizontal-rounded"></i></button>
                                                 <ul class="dropdown-menu">

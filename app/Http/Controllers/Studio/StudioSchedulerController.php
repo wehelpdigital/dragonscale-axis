@@ -218,6 +218,12 @@ class StudioSchedulerController extends StudioBaseController
             if ($account->platform === 'instagram' && $media->kind === 'image' && $media->mime !== 'image/jpeg') {
                 $errors[] = $label . ' takes JPEG photos only. Export the frame as JPG.';
             }
+            if ($account->platform === 'instagram' && $media->kind === 'image' && $media->width && $media->height) {
+                $ratio = $media->width / $media->height;
+                if ($ratio < 0.79 || $ratio > 1.92) {
+                    $errors[] = $label . ' feed photos must be between 4:5 (portrait) and 1.91:1 (landscape); this one is ' . $media->width . '×' . $media->height . '. Use the Instagram square or portrait size.';
+                }
+            }
             if ($account->platform === 'youtube') {
                 $title = trim((string) ($options['title'] ?? ''));
                 if ($title === '') {

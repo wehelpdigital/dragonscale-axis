@@ -1,0 +1,28 @@
+@extends('layouts.master')
+
+@section('title') {{ $project ? $project->name : 'Design a post' }} · Studio @endsection
+
+@section('body')
+    <body data-sidebar="dark" data-layout-mode="light" class="vertical-collpsed studio-editor studio-design">
+@endsection
+
+@section('css')
+@include('studio._styles', ['fonts' => true])
+@endsection
+
+@section('content')
+    {{-- The Post designer is built by public/studio-app/js/studio-design-ui.js inside #se (drawing: studio-design.js). --}}
+    <div id="se" class="se-design">
+        <div class="d-flex align-items-center justify-content-center h-100 text-white-50">
+            <i class="bx bx-loader-alt bx-spin fs-3 me-2"></i> Opening the designer…
+        </div>
+    </div>
+    <noscript><div class="alert alert-warning m-3">The Post designer needs JavaScript.</div></noscript>
+@endsection
+
+@section('script')
+<script>
+    window.STUDIO_DESIGN = @json($config);
+</script>
+@include('studio._scripts', ['files' => ['studio-render', 'studio-design', 'studio-design-ui']])
+@endsection
