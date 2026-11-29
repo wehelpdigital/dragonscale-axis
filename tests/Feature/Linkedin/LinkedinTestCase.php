@@ -132,12 +132,14 @@ abstract class LinkedinTestCase extends TestCase
     protected function openPlan(int $invites = 40, int $comments = 20): void
     {
         $s = LinkedinSetting::forAdmin($this->admin()->id);
+        // Due a minute ago: come, but not yet "missed" (LinkedinDailyPlan::MISSED_AFTER_MINUTES).
+        $due = LinkedinSetting::now()->subMinute()->format('H:i');
         $s->forceFill(['dailyPlan' => [
             'date' => LinkedinSetting::now()->toDateString(),
             'basis' => \App\Services\Linkedin\LinkedinDailyPlan::basis($s),
             'rest' => false, 'reason' => null, 'start' => '00:00', 'end' => '23:59', 'made' => '00:00',
-            'invites' => array_fill(0, $invites, '00:00'),
-            'comments' => array_fill(0, $comments, '00:00'),
+            'invites' => array_fill(0, $invites, $due),
+            'comments' => array_fill(0, $comments, $due),
         ]])->save();
     }
 

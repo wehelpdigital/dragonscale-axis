@@ -259,7 +259,7 @@ class LinkedinPlanner
     /** A comment that is ready, once the next of today's planned comment times has come. */
     private function commentOnPost(): ?array
     {
-        $plan = LinkedinDailyPlan::today($this->s, $this->now);
+        $plan = LinkedinDailyPlan::current($this->s, $this->now);
         if (LinkedinDailyPlan::dueCount($plan['comments'] ?? [], $this->now, $plan['date']) <= $this->usageNow()['commentsToday']) {
             return null;
         }
@@ -285,7 +285,7 @@ class LinkedinPlanner
     /** Looks at a random target customer's recent posts, when more comments are planned today than are ready. */
     private function findPostToComment(): ?array
     {
-        $plan = LinkedinDailyPlan::today($this->s, $this->now);
+        $plan = LinkedinDailyPlan::current($this->s, $this->now);
         $usage = $this->usageNow();
         $left = count($plan['comments'] ?? []) - $usage['commentsToday'];
         if ($left <= 0 || $usage['postChecksToday'] >= (int) $this->s->dailyPostChecks) {
@@ -457,7 +457,7 @@ class LinkedinPlanner
             return null;
         }
         // Only once the next of today's randomly planned times has come.
-        $plan = LinkedinDailyPlan::today($this->s, $this->now);
+        $plan = LinkedinDailyPlan::current($this->s, $this->now);
         if (LinkedinDailyPlan::dueCount($plan['invites'] ?? [], $this->now, $plan['date']) <= $usage['invitesToday']) {
             return null;
         }
@@ -598,9 +598,13 @@ class LinkedinPlanner
             return $say('warn', 'Day off today', ($plan['reason'] ?: 'No new connect requests today') . '. Replies and messages to new connections still go out.');
         }
 
-        return $say('ok', 'Running', $plan['nextInvite']
+        $missed = $plan['missedInvites'] > 0
+            ? ' ' . $plan['missedInvites'] . ' planned earlier today were left out while Chrome was off, so the rest of the day keeps its normal pace.'
+            : '';
+
+        return $say('ok', 'Running', ($plan['nextInvite']
             ? 'Next connect request around ' . $plan['nextInvite'] . ' (today: about ' . $plan['invites'] . ', between ' . $plan['start'] . ' and ' . $plan['end'] . ').'
-            : 'Finding people and working through today\'s plan.');
+            : 'Finding people and working through today\'s plan.') . $missed);
     }
 
     private function withdraw(): ?array

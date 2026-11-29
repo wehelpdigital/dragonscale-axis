@@ -27,6 +27,67 @@ use Carbon\Carbon;
  */
 final class LinkedinDailyPlan
 {
+    /**
+     * A planned time this late was missed (the computer or Chrome was off),
+     * not just held up by the pause between steps: it is dropped instead of
+     * caught up, so a late start does fewer, not all of the day's, at once.
+     */
+    public const MISSED_AFTER_MINUTES = 30;
+
+    /** Today's plan with the times missed while the extension was away taken out. */
+    public static function current(LinkedinSetting $s, ?Carbon $now = null): array
+    {
+        $now = ($now ?? LinkedinSetting::now())->copy()->timezone(LinkedinSetting::TZ);
+        $plan = self::today($s, $now);
+        $today = $now->copy()->startOfDay();
+        $done = [
+            'invites' => LinkedinActivity::countSince($s->usersId, ['invite_sent'], $today),
+            'comments' => LinkedinActivity::countSince($s->usersId, ['post_commented'], $today),
+        ];
+        $changed = false;
+        foreach ($done as $key => $count) {
+            [$kept, $dropped] = self::withoutMissed($plan[$key] ?? [], $count, $now, $plan['date']);
+            if ($dropped > 0) {
+                $plan[$key] = $kept;
+                $plan['missed'][$key] = (int) ($plan['missed'][$key] ?? 0) + $dropped;
+                $changed = true;
+            }
+        }
+        if ($changed) {
+            $s->forceFill(['dailyPlan' => $plan])->save();
+        }
+
+        return $plan;
+    }
+
+    /**
+     * The planned times minus those missed: the first $done times that have
+     * come stand for what was already sent; any other time more than
+     * MISSED_AFTER_MINUTES past is dropped.
+     *
+     * @return array{0: string[], 1: int} the times kept and how many were dropped
+     */
+    public static function withoutMissed(array $times, int $done, Carbon $now, string $date): array
+    {
+        $cut = $now->copy()->subMinutes(self::MISSED_AFTER_MINUTES);
+        $kept = [];
+        $used = 0;
+        $dropped = 0;
+        foreach ($times as $time) {
+            $at = Carbon::parse($date . ' ' . $time, LinkedinSetting::TZ);
+            if ($at->lte($now) && $used < $done) {
+                $kept[] = $time;
+                $used++;
+            } elseif ($at->lt($cut)) {
+                $dropped++;
+            } else {
+                $kept[] = $time;
+            }
+        }
+
+        return [$kept, $dropped];
+    }
+
     /** The plan for today, made (and saved) when there is none yet. */
     public static function today(LinkedinSetting $s, ?Carbon $now = null): array
     {
@@ -92,10 +153,6 @@ final class LinkedinDailyPlan
         $span = (int) floor($from->diffInMinutes($to));
         $start = $from->copy()->addMinutes(random_int(0, (int) min(45, intdiv($span, 6))));
         $end = $to->copy()->subMinutes(random_int(0, (int) min(30, intdiv($span, 8))));
-        if ($midDay && $start->lt($now)) {
-            // Re-planned during the day: what is left of it.
-            $start = $now->copy()->addMinutes(2);
-        }
         if ($end->lte($start)) {
             $end = $start->copy()->addMinute();
         }
@@ -121,23 +178,28 @@ final class LinkedinDailyPlan
         return array_merge($plan, [
             'start' => $start->format('H:i'),
             'end' => $end->format('H:i'),
-            'invites' => self::times($start, $end, $invites, $midDay ? $invitesToday : 0),
-            'comments' => self::times($start, $end, $comments, $midDay ? $commentsToday : 0),
+            'invites' => self::times($start, $end, $invites, $midDay ? $invitesToday : 0, $midDay ? $now : null),
+            'comments' => self::times($start, $end, $comments, $midDay ? $commentsToday : 0, $midDay ? $now : null),
         ]);
     }
 
     /**
      * $count random times between $start and $end ("H:i", sorted). When the
-     * day is re-planned, the $done already made count as times at 00:00.
+     * day is re-planned ($after = now), the $done already made count as times
+     * at 00:00 and the rest are spread over the whole day as usual, keeping
+     * only those still ahead, so the rest of the day gets its share, not all.
      */
-    private static function times(Carbon $start, Carbon $end, int $count, int $done): array
+    private static function times(Carbon $start, Carbon $end, int $count, int $done, ?Carbon $after = null): array
     {
         $done = min($done, $count);
         $seconds = max(60, (int) $start->diffInSeconds($end));
         $times = array_fill(0, $done, '00:00');
         $picked = [];
         for ($i = $done; $i < $count; $i++) {
-            $picked[] = $start->copy()->addSeconds(random_int(0, $seconds))->format('H:i');
+            $at = $start->copy()->addSeconds(random_int(0, $seconds));
+            if ($after === null || $at->gt($after)) {
+                $picked[] = $at->format('H:i');
+            }
         }
         sort($picked);
 
@@ -153,7 +215,7 @@ final class LinkedinDailyPlan
     public static function summary(LinkedinSetting $s): array
     {
         $now = LinkedinSetting::now();
-        $plan = self::today($s, $now);
+        $plan = self::current($s, $now);
         $nextOf = function (array $times) use ($now, $plan) {
             foreach ($times as $time) {
                 $at = Carbon::parse($plan['date'] . ' ' . $time, LinkedinSetting::TZ);
@@ -175,6 +237,8 @@ final class LinkedinDailyPlan
             'comments' => count($plan['comments'] ?? []),
             'nextInvite' => $nextOf($plan['invites'] ?? []),
             'nextComment' => $nextOf($plan['comments'] ?? []),
+            'missedInvites' => (int) ($plan['missed']['invites'] ?? 0),
+            'missedComments' => (int) ($plan['missed']['comments'] ?? 0),
         ];
     }
 }

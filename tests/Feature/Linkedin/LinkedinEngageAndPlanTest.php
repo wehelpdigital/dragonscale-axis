@@ -8,6 +8,7 @@ use App\Models\LinkedinPost;
 use App\Models\LinkedinProspect;
 use App\Models\LinkedinSetting;
 use App\Services\Linkedin\LinkedinDailyPlan;
+use App\Services\Linkedin\LinkedinPlanner;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Http;
 
@@ -78,6 +79,43 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
         $this->assertNull($this->nextTask(), 'not before 10:20');
         $this->travelTo(Carbon::parse('2026-11-25 10:21:00', 'Asia/Manila'));
         $this->assertSame('invite', $this->nextTask()['type']);
+    }
+
+    public function test_a_late_start_drops_the_missed_requests_instead_of_bunching_them(): void
+    {
+        $s = $this->settings(['commentsEnabled' => false]);
+        $campaign = $this->campaign(['searchExhausted' => true]);
+        for ($i = 1; $i <= 12; $i++) {
+            LinkedinProspect::create(['usersId' => $this->admin()->id, 'campaignId' => $campaign->id, 'profileId' => 'ACoAAAzzzzzzzz' . str_pad((string) $i, 2, '0', STR_PAD_LEFT),
+                'status' => 'new', 'delete_status' => 'active']);
+        }
+        // Nine requests planned through the day; the computer comes on at 15:10.
+        $plan = $s->fresh()->dailyPlan;
+        $plan['invites'] = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
+        $s->forceFill(['dailyPlan' => $plan])->save();
+        $this->travelTo(Carbon::parse('2026-11-25 15:10:00', 'Asia/Manila'));
+
+        $task = $this->nextTask();
+        $this->assertSame('invite', $task['type'], 'the 15:00 one, ten minutes late, still goes');
+        $this->report($task['id'], true);
+        $plan = LinkedinSetting::first()->dailyPlan;
+        $this->assertSame(['15:00', '16:00', '17:00'], $plan['invites'], 'the six missed this morning are dropped');
+        $this->assertSame(6, $plan['missed']['invites']);
+
+        LinkedinSetting::query()->update(['lastConnectionsCheckAt' => LinkedinSetting::now()->addHours(2)]);
+        $this->skipPause();
+        $this->assertNull($this->nextTask(), 'nothing more until 16:00');
+        $this->travelTo(Carbon::parse('2026-11-25 16:02:00', 'Asia/Manila'));
+        $this->skipPause();
+        $this->assertSame('invite', $this->nextTask()['type']);
+        $this->assertStringContainsString('6 planned earlier today were left out', LinkedinPlanner::status(LinkedinSetting::first()->fresh())['detail'] ?? '');
+    }
+
+    public function test_a_short_hold_up_while_online_loses_nothing(): void
+    {
+        [$kept, $dropped] = LinkedinDailyPlan::withoutMissed(['10:00', '10:01', '10:20'], 1, Carbon::parse('2026-11-25 10:07', 'Asia/Manila'), '2026-11-25');
+        $this->assertSame(['10:00', '10:01', '10:20'], $kept);
+        $this->assertSame(0, $dropped);
     }
 
     public function test_changing_the_limits_replans_the_rest_of_the_day(): void
