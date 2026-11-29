@@ -11,7 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * The editor page (everything happens in the browser: public/studio/js) and
+ * The editor page (everything happens in the browser: public/studio-app/js) and
  * its autosave.
  */
 class StudioEditorController extends StudioBaseController

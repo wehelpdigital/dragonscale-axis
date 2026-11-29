@@ -11,7 +11,7 @@
 @endsection
 
 @section('content')
-    {{-- The whole editor is built by public/studio/js/studio-editor-ui.js inside #se. --}}
+    {{-- The whole editor is built by public/studio-app/js/studio-editor-ui.js inside #se. --}}
     <div id="se">
         <div class="d-flex align-items-center justify-content-center h-100 text-white-50">
             <i class="bx bx-loader-alt bx-spin fs-3 me-2"></i> Opening the editor…

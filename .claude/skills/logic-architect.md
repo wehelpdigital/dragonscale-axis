@@ -1086,7 +1086,7 @@ Streamr is a separate app with its own database. Every call between it and AXIS 
 │  locally; a repeated index is acknowledged, out of order refused) →     │
 │  /studio-upload-finish (size, duration, thumbnail data URL) → ready.    │
 ├─────────────────────────────────────────────────────────────────────────┤
-│ Edit: everything in the browser (public/studio/js). The timeline JSON is │
+│ Edit: everything in the browser (public/studio-app/js). The timeline JSON is │
 │ autosaved (2.5 s debounce) to /studio-editor-save. Preview = one        │
 │ <video>/<audio> per clip, sound through WebAudio gains; frames drawn by │
 │ Studio.R.renderFrame. Export = the SAME renderFrame per frame, clips    │

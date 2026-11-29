@@ -420,7 +420,7 @@
     let bunny = null;
     Studio.mediabunny = function () {
         if (!bunny) {
-            bunny = import(Studio.mediabunnyUrl || '/studio/vendor/mediabunny.min.js');
+            bunny = import(Studio.mediabunnyUrl || '/studio-app/vendor/mediabunny.min.js');
         }
         return bunny;
     };

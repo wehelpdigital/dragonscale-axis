@@ -85,8 +85,8 @@ abstract class StudioBaseController extends Controller
     protected function vendor(): array
     {
         return [
-            'mediabunnyUrl' => asset('studio/vendor/mediabunny.min.js'),
-            'aacEncoderUrl' => asset('studio/vendor/mediabunny-aac-encoder.min.js'),
+            'mediabunnyUrl' => asset('studio-app/vendor/mediabunny.min.js'),
+            'aacEncoderUrl' => asset('studio-app/vendor/mediabunny-aac-encoder.min.js'),
         ];
     }
 }

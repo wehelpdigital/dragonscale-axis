@@ -176,7 +176,7 @@
             }
             if (!(await MB.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: RATE, quality }))) {
                 progress(0, 'Loading the AAC audio encoder…');
-                const aac = await import(Studio.aacEncoderUrl || '/studio/vendor/mediabunny-aac-encoder.min.js');
+                const aac = await import(Studio.aacEncoderUrl || '/studio-app/vendor/mediabunny-aac-encoder.min.js');
                 aac.registerAacEncoder();
             }
 
@@ -287,7 +287,7 @@
             const input = new MB.Input({ source: new MB.BlobSource(blob), formats: MB.ALL_FORMATS });
             const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new MB.BufferTarget() });
             if (!(await MB.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: RATE }))) {
-                const aac = await import(Studio.aacEncoderUrl || '/studio/vendor/mediabunny-aac-encoder.min.js');
+                const aac = await import(Studio.aacEncoderUrl || '/studio-app/vendor/mediabunny-aac-encoder.min.js');
                 aac.registerAacEncoder();
             }
             const conversion = await MB.Conversion.init({

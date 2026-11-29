@@ -40,9 +40,27 @@ class StudioModuleTest extends StudioTestCase
 
         $this->as()->get(route('studio.index'))->assertOk()->assertSee('Record')->assertSee('Rice trivia')->assertSee('anee.io');
         $this->as()->get(route('studio-record.index'))->assertOk()->assertSee('STUDIO_RECORD', false);
-        $this->as()->get(route('studio-editor.index', ['id' => $project->id]))->assertOk()->assertSee('STUDIO_EDITOR', false)->assertSee('studio-editor-ui.js', false);
+        $this->as()->get(route('studio-editor.index', ['id' => $project->id]))->assertOk()->assertSee('STUDIO_EDITOR', false)->assertSee('studio-app/js/studio-editor-ui.js', false);
         $this->as()->get(route('studio-scheduler.index', ['media' => $media->id]))->assertOk()->assertSee('STUDIO_SCHED', false);
         $this->as()->get(route('studio-settings.index'))->assertOk()->assertSee('Platform apps')->assertSee(route('studio-oauth.callback'))->assertSee('Dragon Scale Games');
+    }
+
+    /**
+     * A folder in public/ named like a route's first segment is answered by
+     * the web server itself (/studio became a 301 to /studio/ and a 403 in
+     * production on 2026-11-29), so Laravel never sees the request.
+     */
+    public function test_no_studio_route_is_shadowed_by_a_public_folder(): void
+    {
+        $segments = collect(app('router')->getRoutes()->getRoutes())
+            ->map(fn ($r) => explode('/', ltrim($r->uri(), '/'))[0])
+            ->filter(fn ($s) => str_starts_with($s, 'studio'))->unique();
+        $this->assertContains('studio', $segments->all());
+        foreach ($segments as $segment) {
+            $this->assertDirectoryDoesNotExist(public_path($segment), 'public/' . $segment . ' would hide the /' . $segment . ' route.');
+        }
+        $this->assertFileExists(public_path('studio-app/js/studio-editor.js'));
+        $this->assertFileExists(public_path('studio-app/vendor/mediabunny.min.js'));
     }
 
     public function test_the_migration_seeds_three_companies_and_four_themes(): void
