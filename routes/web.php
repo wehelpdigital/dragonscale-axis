@@ -1432,7 +1432,12 @@ Route::get('/linkedin-oauth-callback', [App\Http\Controllers\Linkedin\LinkedinSe
 // connected account of anee.io, John Tugare and Dragon Scale Games.
 // Single-level URLs, ids after "?". The only page without a login is the
 // signed media link the platforms pull a video from.
-Route::get('/studio', [App\Http\Controllers\Studio\StudioController::class, 'index'])->name('studio.index')->middleware('auth');
+// The hub is /studio-create. /studio (and /studio/) only hand off to it with a
+// 302: the first deploy answered /studio with a permanent 301 to /studio/,
+// which browsers remember, so /studio must never be a page that /studio/
+// redirects back to (that would loop in those browsers).
+Route::redirect('/studio', '/studio-create'); // 302
+Route::get('/studio-create', [App\Http\Controllers\Studio\StudioController::class, 'index'])->name('studio.index')->middleware('auth');
 Route::get('/studio-library-data', [App\Http\Controllers\Studio\StudioController::class, 'library'])->name('studio.library')->middleware('auth');
 Route::post('/studio-project-create', [App\Http\Controllers\Studio\StudioController::class, 'createProject'])->name('studio-project.create')->middleware('auth');
 Route::post('/studio-project-action', [App\Http\Controllers\Studio\StudioController::class, 'projectAction'])->name('studio-project.action')->middleware('auth');

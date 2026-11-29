@@ -63,6 +63,22 @@ class StudioModuleTest extends StudioTestCase
         $this->assertFileExists(public_path('studio-app/vendor/mediabunny.min.js'));
     }
 
+    /**
+     * The hub is /studio-create. /studio and /studio/ hand off with a 302 (never
+     * a 301 browsers remember), because browsers that saw the first deploy
+     * remember /studio -> /studio/; /studio/ must not send them back to /studio.
+     */
+    public function test_studio_and_studio_slash_hand_off_to_the_hub_without_a_lasting_redirect(): void
+    {
+        $this->assertSame(url('/studio-create'), route('studio.index'));
+        foreach (['/studio', '/studio/'] as $uri) {
+            $res = $this->as()->get($uri);
+            $res->assertStatus(302);
+            $this->assertSame('/studio-create', parse_url((string) $res->headers->get('Location'), PHP_URL_PATH));
+        }
+        $this->as()->get('/studio-create')->assertOk()->assertSee('Projects');
+    }
+
     public function test_the_migration_seeds_three_companies_and_four_themes(): void
     {
         $this->assertSame(['aneeio', 'johntugare', 'dragonscalegames'], \App\Models\StudioBrand::ordered()->pluck('brandKey')->all());

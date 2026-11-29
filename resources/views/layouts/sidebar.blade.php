@@ -681,8 +681,8 @@
                         @if ($studioBadges['total'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto me-2">{{ $studioBadges['total'] }}</span>@endif
                     </a>
                     <ul class="sub-menu {{ request()->is('studio*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('studio*') ? 'true' : 'false' }}">
-                        <li class="{{ request()->is('studio', 'studio-editor*', 'studio-library*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio.index') }}" class="waves-effect {{ request()->is('studio', 'studio-editor*') ? 'active' : '' }}">
+                        <li class="{{ request()->is('studio', 'studio-create', 'studio-editor*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio.index') }}" class="waves-effect {{ request()->is('studio', 'studio-create', 'studio-editor*') ? 'active' : '' }}">
                                 <i class="bx bx-film"></i>
                                 <span key="t-studio-create">Create & edit</span>
                             </a>
