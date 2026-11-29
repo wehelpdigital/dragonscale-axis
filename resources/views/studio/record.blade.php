@@ -16,9 +16,10 @@
         <div class="alert alert-info text-dark py-2"><i class="bx bx-info-circle me-1"></i>The recording will be added to the end of <b>{{ $project->name }}</b>.</div>
     @endif
 
-    <div id="sr">
+    {{-- Sized to the window (studio.css): the settings scroll on their own, the camera fits the work area. --}}
+    <div id="sr" class="{{ $project ? 'has-note' : '' }}">
         {{-- Setup --}}
-        <div class="card mb-0">
+        <div class="card mb-0 sr-side">
             <div class="card-body sr-setup">
                 <div class="sr-sec mt-0">What to record</div>
                 <div class="sr-seg">
@@ -118,6 +119,7 @@
                 </div>
                 <video class="sr-review" id="srReview" controls playsinline hidden></video>
             </div>
+            <div class="sr-status" id="srStatus"></div>
             <div>
                 <div class="sr-bar" id="srRecBar">
                     <button type="button" class="sr-rec" id="srRec" title="Record (Space)"><i class="bx bxs-circle"></i></button>
@@ -136,7 +138,6 @@
             </div>
         </div>
     </div>
-    <div class="sr-status mt-3" id="srStatus"></div>
 @endsection
 
 @section('script')

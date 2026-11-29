@@ -63,6 +63,7 @@
             + '<aside class="se-right" id="seInspector"></aside>'
             + '</div>'
             + '<div class="se-tlbar">'
+            + '<div class="se-grip" id="seGrip" title="Drag to make the timeline taller or shorter"></div>'
             + '<button type="button" class="se-btn" id="seSplit" title="Cut at the playhead (S)"><i class="bx bx-cut"></i><span>Cut</span></button>'
             + '<button type="button" class="se-btn" id="seDelete" title="Delete (Del)"><i class="bx bx-trash"></i><span>Delete</span></button>'
             + '<button type="button" class="se-btn" id="seDup" title="Duplicate (Ctrl+D)"><i class="bx bx-duplicate"></i><span>Duplicate</span></button>'
@@ -115,6 +116,7 @@
             st.p.masterVolume = Number(master.value);
         };
         master.onchange = () => E.commit({ timeline: false, inspector: false });
+        wireGrip();
         document.getElementById('seFull').onclick = () => {
             const box = document.getElementById('seStage');
             if (document.fullscreenElement) document.exitFullscreen();
@@ -126,6 +128,46 @@
             if (kind === 'video') openExport();
             else exportFrame(kind);
         }));
+    }
+
+    /** The timeline's height: dragged on the bar's top edge, remembered in this browser. */
+    function wireGrip() {
+        const root = document.getElementById('se');
+        const grip = document.getElementById('seGrip');
+        const KEY = 'studio.timelineHeight';
+        const apply = (h) => {
+            h = clamp(Math.round(h), 120, Math.round(window.innerHeight * 0.65));
+            root.style.setProperty('--se-tl-h', h + 'px');
+            return h;
+        };
+        try {
+            const saved = Number(window.localStorage.getItem(KEY));
+            if (saved > 0) apply(saved);
+        } catch (e) { /* storage blocked: keep the default */ }
+        grip.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            grip.setPointerCapture(e.pointerId);
+            grip.classList.add('is-drag');
+            let h = null;
+            const move = (ev) => {
+                // the timeline starts under the 40px bar that holds the grip
+                h = apply(window.innerHeight - ev.clientY - 40);
+                E.fitStage();
+            };
+            const up = () => {
+                grip.removeEventListener('pointermove', move);
+                grip.removeEventListener('pointerup', up);
+                grip.classList.remove('is-drag');
+                E.renderTimeline();
+                if (h) {
+                    try {
+                        window.localStorage.setItem(KEY, String(h));
+                    } catch (x) { /* fine */ }
+                }
+            };
+            grip.addEventListener('pointermove', move);
+            grip.addEventListener('pointerup', up);
+        });
     }
 
     // ------------------------------------------------------------------

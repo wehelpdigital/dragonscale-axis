@@ -129,7 +129,7 @@
                                 <div class="txt">
                                     <b>{{ $post->excerpt(60) }}</b>
                                     <small class="text-secondary">{{ optional($post->brand)->name }} · {{ optional($post->scheduledAt)->format('M j, g:i A') }}</small>
-                                    <div>@foreach ($post->targets as $t)<span class="tg"><i class="bx {{ config('studio.platforms.' . $t->platform . '.icon') }}"></i>{{ config('studio.platforms.' . $t->platform . '.label') }}</span>@endforeach</div>
+                                    <div>@foreach ($post->targets as $t)<span class="tg" title="{{ config('studio.platforms.' . $t->platform . '.label') }}"><i class="bx {{ config('studio.platforms.' . $t->platform . '.icon') }}"></i></span>@endforeach</div>
                                 </div>
                             </div>
                         @empty
@@ -142,7 +142,7 @@
                         <h5 class="card-title text-dark mb-2"><i class="bx bx-buildings me-1"></i>Companies</h5>
                         @foreach ($brands as $b)
                             <div class="st-brand mb-2">
-                                <div class="logo" style="background: {{ optional($b->theme)->colors['primary'] ?? '#556ee6' }}">@if ($b->logoUrl())<img src="{{ $b->logoUrl() }}" alt="">@else{{ $b->initials() }}@endif</div>
+                                <div class="st-logo" style="background: {{ optional($b->theme)->colors['primary'] ?? '#556ee6' }}">@if ($b->logoUrl())<img src="{{ $b->logoUrl() }}" alt="">@else{{ $b->initials() }}@endif</div>
                                 <div><b class="text-dark d-block">{{ $b->name }}</b><small class="text-secondary">{{ $b->accounts()->count() }} account(s) connected</small></div>
                             </div>
                         @endforeach

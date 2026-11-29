@@ -111,7 +111,7 @@
                     <div class="card">
                         <div class="card-body">
                             <div class="st-brand mb-3">
-                                <div class="logo" style="background: {{ optional($b->theme)->colors['primary'] ?? '#556ee6' }}">@if ($b->logoUrl())<img src="{{ $b->logoUrl() }}" alt="">@else{{ $b->initials() }}@endif</div>
+                                <div class="st-logo" style="background: {{ optional($b->theme)->colors['primary'] ?? '#556ee6' }}">@if ($b->logoUrl())<img src="{{ $b->logoUrl() }}" alt="">@else{{ $b->initials() }}@endif</div>
                                 <div class="flex-fill" style="min-width:0">
                                     <b class="text-dark d-block">{{ $b->name }}</b>
                                     <small class="text-secondary">{{ $b->website ?: 'No website' }} · theme {{ optional($b->theme)->name ?: 'none' }}</small>

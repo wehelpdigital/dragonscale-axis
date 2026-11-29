@@ -128,6 +128,15 @@
         return st.audioCtx;
     }
 
+    /** What went wrong with the camera or microphone, in plain words. */
+    function mediaError(e) {
+        const name = e && e.name;
+        if (name === 'NotAllowedError' || name === 'SecurityError') return 'The browser was not allowed to use the camera or microphone. Allow it with the camera icon in the address bar, then reload the page.';
+        if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No camera or microphone was found. Plug one in or pick another one in the lists, then try again. Screen recording still works.';
+        if (name === 'NotReadableError' || name === 'AbortError') return 'The camera or microphone is busy in another app (Zoom, Teams, Meet…). Close it there, then reload the page.';
+        return (e && e.message) || 'The camera or microphone could not be opened.';
+    }
+
     async function setup() {
         setStatus('<i class="bx bx-loader-alt bx-spin"></i> Opening the camera and microphone…');
         try {
@@ -141,7 +150,7 @@
             await listDevices();
             setStatus(st.mode !== 'camera' && !st.screen ? 'Press <b>Choose screen</b> to pick what to record.' : 'Ready. Press the red button to record.');
         } catch (e) {
-            setStatus('<span class="text-danger">' + esc(e.name === 'NotAllowedError' ? 'The browser was not allowed to use the camera or microphone. Allow it in the address bar, then reload.' : e.message) + '</span>');
+            setStatus('<span class="text-danger">' + esc(mediaError(e)) + '</span>');
         }
     }
 
@@ -236,15 +245,17 @@
     ticker.onmessage = draw;
     ticker.postMessage(1000 / 30);
 
+    /** The preview box: as big as the work area allows, in the preset's shape. */
     function fitPreview() {
         const wrap = $('srStage');
         const box = $('srBox');
         const p = preset();
-        const s = Math.min((wrap.clientWidth - 20) / p.width, (wrap.clientHeight - 20) / p.height);
+        const s = Math.max(0.05, Math.min((wrap.clientWidth - 24) / p.width, (wrap.clientHeight - 24) / p.height));
         box.style.width = Math.round(p.width * s) + 'px';
         box.style.height = Math.round(p.height * s) + 'px';
     }
     window.addEventListener('resize', fitPreview);
+    if (window.ResizeObserver) new ResizeObserver(fitPreview).observe($('srStage'));
 
     // ------------------------------------------------------------------
     // Recording
@@ -486,9 +497,10 @@
             document.querySelectorAll('[data-bubble]').forEach((x) => x.classList.toggle('is-on', x === b));
         }));
         $('srBubbleSize').oninput = (e) => (st.bubbleSize = Number(e.target.value));
-        $('srCam').onchange = () => openCamera().catch((e) => setStatus(esc(e.message)));
-        $('srMic').onchange = () => openMic().catch((e) => setStatus(esc(e.message)));
-        $('srUseMic').onchange = () => openMic().catch((e) => setStatus(esc(e.message)));
+        const fail = (e) => setStatus('<span class="text-danger">' + esc(mediaError(e)) + '</span>');
+        $('srCam').onchange = () => openCamera().then(() => setStatus('Ready. Press the red button to record.')).catch(fail);
+        $('srMic').onchange = () => openMic().then(() => setStatus('Ready. Press the red button to record.')).catch(fail);
+        $('srUseMic').onchange = () => openMic().catch(fail);
         $('srMirror').onchange = (e) => (st.mirror = e.target.checked);
         $('srCountdown').onchange = (e) => (st.countdown = e.target.checked);
         $('srAutoStop').onchange = (e) => (st.autoStop = e.target.checked);
