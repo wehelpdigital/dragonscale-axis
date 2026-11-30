@@ -6,6 +6,7 @@ use App\Models\StudioAiJob;
 use App\Models\StudioBrand;
 use App\Models\StudioMedia;
 use App\Services\Studio\StudioAi;
+use App\Services\Studio\StudioErrors;
 use App\Services\Studio\StudioText;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -40,8 +41,8 @@ class StudioAiController extends StudioBaseController
         $in['projectId'] = $this->ownProject($request->input('projectId'))?->id;
         try {
             $job = StudioAi::start($this->uid(), $in);
-        } catch (\RuntimeException $e) {
-            return $this->fail($e->getMessage());
+        } catch (\Throwable $e) {
+            return $this->fail(StudioErrors::say($e, 'The AI job could not be started (the error is in the server log). Try again.'), 500);
         }
 
         return $this->ok($job->toStatus(), 'Started');
@@ -117,8 +118,8 @@ class StudioAiController extends StudioBaseController
             $platforms = array_values(array_intersect((array) $request->input('platforms', []), array_keys((array) config('studio.platforms'))));
 
             return $this->ok(['caption' => StudioText::caption($about, $brand, $platforms ?: ['instagram'])]);
-        } catch (\RuntimeException $e) {
-            return $this->fail($e->getMessage());
+        } catch (\Throwable $e) {
+            return $this->fail(StudioErrors::say($e, 'The AI could not be reached (the error is in the server log). Try again.'), 502);
         }
     }
 

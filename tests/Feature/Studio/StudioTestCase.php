@@ -162,6 +162,7 @@ abstract class StudioTestCase extends TestCase
     {
         (require base_path('database/migrations/2026_11_29_100000_create_studio_module_tables.php'))->up();
         (require base_path('database/migrations/2026_11_29_200000_add_kind_to_studio_projects.php'))->up();
+        (require base_path('database/migrations/2026_11_30_100000_widen_studio_upload_id.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

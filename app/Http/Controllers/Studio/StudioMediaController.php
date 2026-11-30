@@ -6,6 +6,7 @@ use App\Models\StudioMedia;
 use App\Models\StudioPost;
 use App\Models\StudioProject;
 use App\Models\StudioUpload;
+use App\Services\Studio\StudioErrors;
 use App\Services\Studio\StudioStorage;
 use App\Services\Studio\StudioUploads;
 use Illuminate\Http\Request;
@@ -75,10 +76,10 @@ class StudioMediaController extends StudioBaseController
         try {
             $upload = StudioUploads::begin($media, (int) $request->input('size'), self::EXTS[$mime] ?? 'bin');
         } catch (\Throwable $e) {
+            // Database and storage errors carry hosts and SQL: logged, never shown (StudioErrors).
             $media->update(['status' => 'failed', 'delete_status' => 'deleted']);
-            report($e);
 
-            return $this->fail('The upload could not be started: ' . $e->getMessage(), 500);
+            return $this->fail(StudioErrors::say($e, 'The upload could not be started (a storage or database error, now in the server log). Try again in a moment.'), 500);
         }
 
         return $this->ok(['uploadKey' => $upload->uploadKey, 'chunkSize' => $upload->chunkSize, 'media' => ['id' => $media->id]]);
@@ -97,12 +98,10 @@ class StudioMediaController extends StudioBaseController
         }
         try {
             $received = StudioUploads::chunk($upload, $index, (string) $request->getContent());
-        } catch (\RuntimeException $e) {
-            return $this->fail($e->getMessage());
         } catch (\Throwable $e) {
-            report($e);
-
-            return $this->fail('The chunk could not be stored. Trying again usually works.', 503);
+            return StudioErrors::isOwn($e)
+                ? $this->fail($e->getMessage())
+                : $this->fail(StudioErrors::say($e, 'The chunk could not be stored. Trying again usually works.'), 503);
         }
 
         return $this->ok(['received' => $received]);
@@ -127,12 +126,10 @@ class StudioMediaController extends StudioBaseController
         }
         try {
             $media = StudioUploads::finish($upload, $fields);
-        } catch (\RuntimeException $e) {
-            return $this->fail($e->getMessage());
         } catch (\Throwable $e) {
-            report($e);
-
-            return $this->fail('The file could not be completed in storage. Try the upload again.', 503);
+            return StudioErrors::isOwn($e)
+                ? $this->fail($e->getMessage())
+                : $this->fail(StudioErrors::say($e, 'The file could not be completed in storage. Try the upload again.'), 503);
         }
         if ($thumb = StudioStorage::putDataUrl($this->uid(), $request->input('thumb'))) {
             $media->forceFill(['thumbPath' => $thumb])->save();

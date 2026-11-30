@@ -374,8 +374,10 @@ class StudioPublisher
         if ($e instanceof ConnectionException) {
             return 'Could not reach ' . $label . ' (' . self::cut($e->getMessage(), 200) . ').';
         }
-        if (! $e instanceof RuntimeException) {
-            return 'Something went wrong on this server while posting to ' . $label . ' (' . class_basename($e) . ': ' . self::cut($e->getMessage(), 200) . ').';
+        // Only the platforms' own (plain RuntimeException) messages are shown: a
+        // database or bucket error is a RuntimeException too, but carries SQL and hosts.
+        if (! StudioErrors::isOwn($e)) {
+            return 'Something went wrong on this server while posting to ' . $label . ' (the details are in the server log).';
         }
 
         return $e->getMessage();
@@ -383,7 +385,7 @@ class StudioPublisher
 
     private static function logUnexpected(Throwable $e, StudioPostTarget $t): void
     {
-        if (! $e instanceof RuntimeException && ! $e instanceof ConnectionException) {
+        if (! StudioErrors::isOwn($e) && ! $e instanceof ConnectionException) {
             Log::error('Studio publish failed unexpectedly', ['targetId' => $t->id, 'platform' => $t->platform, 'error' => $e->getMessage(), 'at' => $e->getFile() . ':' . $e->getLine()]);
         }
     }

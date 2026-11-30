@@ -131,6 +131,26 @@ class StudioModuleTest extends StudioTestCase
         $this->as()->get(route('studio-media.file', ['id' => $row->id]))->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
     }
 
+    /** 2026-11-30: Cloudflare R2's multipart ids are ~400 characters; 255 broke the first upload in production. */
+    public function test_the_bucket_upload_id_column_takes_long_ids(): void
+    {
+        $this->assertSame('text', \Illuminate\Support\Facades\Schema::getColumnType('studio_uploads', 's3UploadId'));
+        $media = $this->media('video');
+        $u = \App\Models\StudioUpload::create(['usersId' => $this->admin()->id, 'mediaId' => $media->id, 'uploadKey' => 'k-long', 'driver' => 's3', 'path' => 'studio/x.mp4',
+            's3UploadId' => str_repeat('A', 600), 'parts' => [], 'chunkSize' => 5242880, 'totalBytes' => 10, 'status' => 'open', 'delete_status' => 'active']);
+        $this->assertSame(600, strlen($u->fresh()->s3UploadId));
+    }
+
+    public function test_a_storage_or_database_failure_is_logged_not_shown(): void
+    {
+        \Illuminate\Support\Facades\Schema::drop('studio_uploads');
+        $res = $this->as()->postJson(route('studio-upload.start'), ['kind' => 'video', 'name' => 'clip.mp4', 'mime' => 'video/mp4', 'size' => 1000, 'source' => 'upload']);
+        $res->assertStatus(500)->assertJsonPath('success', false);
+        $this->assertStringNotContainsString('SQL', (string) $res->json('message'));
+        $this->assertStringNotContainsString('studio_uploads', (string) $res->json('message'));
+        $this->assertSame('deleted', StudioMedia::latest('id')->first()->delete_status);
+    }
+
     public function test_an_upload_refuses_the_wrong_kind_of_file_and_files_too_big(): void
     {
         $this->as()->postJson(route('studio-upload.start'), ['kind' => 'image', 'name' => 'x.svg', 'mime' => 'image/svg+xml', 'size' => 100, 'source' => 'upload'])->assertStatus(422);

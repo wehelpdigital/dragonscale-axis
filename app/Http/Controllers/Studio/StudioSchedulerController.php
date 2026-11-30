@@ -370,8 +370,8 @@ class StudioSchedulerController extends StudioBaseController
         }
         try {
             return $this->ok((new \App\Services\Studio\Platforms\TiktokPlatform())->creatorInfo($account));
-        } catch (\RuntimeException $e) {
-            return $this->fail($e->getMessage(), 502);
+        } catch (\Throwable $e) {
+            return $this->fail(\App\Services\Studio\StudioErrors::say($e, 'TikTok could not be asked right now (the error is in the server log). Try again.'), 502);
         }
     }
 

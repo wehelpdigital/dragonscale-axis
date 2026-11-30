@@ -307,12 +307,8 @@ class StudioSettingsController extends StudioBaseController
         }
         try {
             $candidates = StudioPlatforms::forApp($saved['app'])->connect((string) $request->input('code'), route('studio-oauth.callback'), $saved['verifier'] ?? null);
-        } catch (\RuntimeException $e) {
-            return $back->with('error', $e->getMessage());
         } catch (\Throwable $e) {
-            report($e);
-
-            return $back->with('error', 'The sign-in could not be finished: ' . Str::limit($e->getMessage(), 200));
+            return $back->with('error', \App\Services\Studio\StudioErrors::say($e, 'The sign-in could not be finished (the error is in the server log). Press Connect again.'));
         }
         if (! $candidates) {
             return $back->with('error', $saved['app'] === 'meta'

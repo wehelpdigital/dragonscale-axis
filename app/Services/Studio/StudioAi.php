@@ -157,7 +157,7 @@ class StudioAi
             $media->forceFill($fields)->save();
             $job->forceFill(['status' => 'done', 'progress' => 100, 'finishedAt' => now('Asia/Manila'), 'error' => null])->save();
         } catch (\Throwable $e) {
-            $message = $e instanceof RuntimeException ? $e->getMessage() : 'The AI could not be reached: ' . $e->getMessage();
+            $message = StudioErrors::say($e, 'The AI could not be reached, or the result could not be saved (the error is in the server log). Try again.');
             $job->forceFill(['status' => 'failed', 'error' => mb_substr($message, 0, 480), 'finishedAt' => now('Asia/Manila')])->save();
             if ($job->media) {
                 $job->media->forceFill(['status' => 'failed', 'meta' => array_merge((array) $job->media->meta, ['error' => mb_substr($message, 0, 300)])])->save();
