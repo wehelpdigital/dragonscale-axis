@@ -211,6 +211,7 @@ class StudioSettingsController extends StudioBaseController
             'radius' => 'nullable|integer|min:0|max:80',
             'emoji' => 'nullable|string|max:16',
             'cardOpacity' => 'nullable|numeric|min:0.3|max:1',
+            'card' => 'nullable|in:classic,glass',
             'logo' => 'nullable|image|mimes:jpeg,png,webp|max:2048',
         ], ['colors.*.regex' => 'Colours are written like #15803d.']);
         if ($v->fails()) {
@@ -228,6 +229,8 @@ class StudioSettingsController extends StudioBaseController
             'triviaLabel' => (string) $request->input('triviaLabel', ''),
             'radius' => (int) $request->input('radius', 24),
             'style' => [
+                // the trivia card: 'classic' (light card, label pill) or 'glass' (dark tinted, as on anee.io)
+                'card' => $request->input('card') === 'glass' ? 'glass' : 'classic',
                 'emoji' => (string) $request->input('emoji', ''),
                 'shadow' => $request->boolean('shadow'),
                 'glow' => $request->boolean('glow'),

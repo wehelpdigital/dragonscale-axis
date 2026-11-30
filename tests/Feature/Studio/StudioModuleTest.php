@@ -141,6 +141,63 @@ class StudioModuleTest extends StudioTestCase
         $this->assertSame(600, strlen($u->fresh()->s3UploadId));
     }
 
+    public function test_an_open_ended_range_from_the_bucket_comes_one_piece_at_a_time(): void
+    {
+        $range = [\App\Services\Studio\StudioStorage::class, 'range'];
+        $mb = 1024 * 1024;
+        $size = 50 * $mb;
+        // what video players send: capped to one piece
+        $this->assertSame([0, 8 * $mb - 1, true], $range('bytes=0-', $size, 8 * $mb));
+        $this->assertSame([48 * $mb, $size - 1, true], $range('bytes=' . (48 * $mb) . '-', $size, 8 * $mb));
+        // a closed range is answered as asked; the last bytes too
+        $this->assertSame([100, 199, true], $range('bytes=100-199', $size, 8 * $mb));
+        $this->assertSame([$size - 500, $size - 1, true], $range('bytes=-500', $size, 8 * $mb));
+        // no cap (local disk): to the end, as before
+        $this->assertSame([0, $size - 1, true], $range('bytes=0-', $size));
+        $this->assertSame([0, $size - 1, false], $range('', $size, 8 * $mb));
+        $this->assertSame([null, null, false], $range('bytes=' . $size . '-', $size, 8 * $mb));
+    }
+
+    public function test_the_anee_theme_has_the_sites_look_and_a_changed_theme_is_left_alone(): void
+    {
+        $anee = \App\Models\StudioTheme::where('themeKey', 'anee')->first();
+        $this->assertSame('glass', $anee->style['card']);
+        $this->assertSame(['Instrument Sans', 'Nunito Sans'], [$anee->headingFont, $anee->bodyFont]);
+        $this->assertSame('#f5c518', $anee->colors['accent']);
+        $this->assertContains('Instrument Sans', config('studio.fonts'));
+
+        // an install from before: the seeded look moves over, once
+        \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $anee->id)->update([
+            'colors' => json_encode(['primary' => '#15803d', 'accent' => '#facc15', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#14281d', 'label' => '#15803d', 'labelText' => '#ffffff', 'stroke' => '#0b3d1f']),
+            'headingFont' => 'Poppins', 'bodyFont' => 'Poppins', 'style' => json_encode(['emoji' => '🌱', 'shadow' => true, 'cardOpacity' => 0.96]),
+        ]);
+        (require base_path('database/migrations/2026_11_30_200000_anee_glass_theme.php'))->up();
+        $anee = $anee->fresh();
+        $this->assertSame(['glass', '🌱'], [$anee->style['card'], $anee->style['emoji']]);
+        $this->assertSame('#1a2812', $anee->colors['stroke']);
+        $this->assertSame('Instrument Sans', $anee->headingFont);
+
+        // colours and fonts someone chose stay theirs
+        \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $anee->id)->update([
+            'colors' => json_encode(array_merge($anee->colors, ['accent' => '#ff0000'])), 'headingFont' => 'Poppins', 'bodyFont' => 'Inter', 'style' => json_encode(['emoji' => '🌾']),
+        ]);
+        (require base_path('database/migrations/2026_11_30_200000_anee_glass_theme.php'))->up();
+        $anee = $anee->fresh();
+        $this->assertSame(['#ff0000', 'Poppins', 'Inter'], [$anee->colors['accent'], $anee->headingFont, $anee->bodyFont]);
+    }
+
+    public function test_a_theme_keeps_its_trivia_card_look(): void
+    {
+        $theme = \App\Models\StudioTheme::where('themeKey', 'johntugare')->first();
+        $colors = $theme->colors;
+        $save = fn (array $extra) => $this->as()->postJson(route('studio-settings.theme'), ['id' => $theme->id, 'action' => 'save', 'name' => 'John Tugare', 'colors' => $colors, 'headingFont' => 'Montserrat', 'bodyFont' => 'Inter'] + $extra);
+        $save(['card' => 'glass'])->assertOk();
+        $this->assertSame('glass', $theme->fresh()->style['card']);
+        $save([])->assertOk();
+        $this->assertSame('classic', $theme->fresh()->style['card']);
+        $save(['card' => 'neon'])->assertStatus(422);
+    }
+
     public function test_a_storage_or_database_failure_is_logged_not_shown(): void
     {
         \Illuminate\Support\Facades\Schema::drop('studio_uploads');

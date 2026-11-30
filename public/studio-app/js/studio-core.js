@@ -222,29 +222,55 @@
         }
     };
 
-    /** Downloads a file into a Blob, reporting 0..1. */
+    /** Bytes per piece when downloading a file (Studio.fetchBlob). */
+    Studio.fetchPiece = 8 * 1024 * 1024;
+
+    /**
+     * Downloads a file into a Blob, reporting 0..1. In pieces (HTTP Range
+     * requests): on the production bucket every byte passes through PHP, and
+     * one long request for a whole video can be cut off half-way (Chrome then
+     * says only "network error"). Each piece is a short request, retried when
+     * the connection drops. A server that ignores Range (200) is read whole.
+     */
     Studio.fetchBlob = async function (url, onProgress, signal) {
-        const res = await fetch(url, { credentials: 'same-origin', signal });
-        if (!res.ok) {
-            throw new Error('Could not load the file (' + res.status + ').');
-        }
-        const total = Number(res.headers.get('Content-Length')) || 0;
-        if (!res.body || !total || !onProgress) {
-            const blob = await res.blob();
+        const piece = Studio.fetchPiece;
+        const get = async (from, to) => {
+            for (let tries = 0; ; tries++) {
+                try {
+                    const res = await fetch(url, { credentials: 'same-origin', signal, headers: { Range: 'bytes=' + from + '-' + to } });
+                    if (res.status !== 206 && res.status !== 200) {
+                        const err = new Error('the server answered ' + res.status);
+                        err.status = res.status;
+                        throw err;
+                    }
+                    return { res, buf: await res.arrayBuffer() };
+                } catch (e) {
+                    const fatal = (signal && signal.aborted) || (e.status && e.status < 500 && e.status !== 429);
+                    if (fatal || tries >= 3) {
+                        throw new Error(e.status ? 'Could not load the file (' + e.message + ').' : 'The connection dropped while loading the file. Check the internet connection and try again.');
+                    }
+                    await Studio.sleep(800 * (tries + 1));
+                }
+            }
+        };
+        const first = await get(0, piece - 1);
+        const type = first.res.headers.get('Content-Type') || '';
+        if (first.res.status === 200) {
             onProgress && onProgress(1);
-            return blob;
+            return new Blob([first.buf], { type });
         }
-        const reader = res.body.getReader();
-        const chunks = [];
-        let got = 0;
-        for (;;) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            chunks.push(value);
-            got += value.length;
-            onProgress(Math.min(1, got / total));
+        const total = Number(String(first.res.headers.get('Content-Range') || '').split('/')[1]) || first.buf.byteLength;
+        const parts = [first.buf];
+        let got = first.buf.byteLength;
+        onProgress && onProgress(Math.min(1, got / total));
+        while (got < total) {
+            const next = await get(got, Math.min(total, got + piece) - 1);
+            if (!next.buf.byteLength) throw new Error('Could not load the file (an empty piece came back).');
+            parts.push(next.buf);
+            got += next.buf.byteLength;
+            onProgress && onProgress(Math.min(1, got / total));
         }
-        return new Blob(chunks, { type: res.headers.get('Content-Type') || '' });
+        return new Blob(parts, { type });
     };
 
     // ------------------------------------------------------------------
@@ -332,6 +358,7 @@
 
     Studio.SFX = {
         pop: { label: 'Pop', seconds: 0.18 },
+        swell: { label: 'Soft swell', seconds: 0.75 },
         ding: { label: 'Ding', seconds: 1.3 },
         chime: { label: 'Chime', seconds: 1.4 },
         whoosh: { label: 'Whoosh', seconds: 0.7 },
@@ -384,6 +411,22 @@
                 band += f * high;
                 low += f * band;
                 out[i] = band * Math.sin(Math.PI * t) * 0.6;
+            }
+        } else if (name === 'swell') {
+            // a soft airy lift (wide band of noise rising) that lands on a faint, high bell
+            let low = 0, band = 0;
+            const at = 0.42, bell = 1568;
+            for (let i = 0; i < n; i++) {
+                const t = i / n;
+                const fc = 450 + 2300 * t;
+                const f = 2 * Math.sin(Math.PI * fc / rate);
+                const high = noise() - low - 0.95 * band;
+                band += f * high;
+                low += f * band;
+                const s = i / rate;
+                const air = band * Math.pow(Math.sin(Math.PI * Math.min(1, s / (at + 0.12))), 2) * 0.3;
+                const ring = s >= at ? (Math.sin(tau * bell * (s - at)) * 0.7 + Math.sin(tau * bell * 2 * (s - at)) * 0.15) * Math.exp(-(s - at) * 9) * Math.min(1, (s - at) * 300) * 0.16 : 0;
+                out[i] = air + ring;
             }
         } else if (name === 'click' || name === 'tick') {
             for (let i = 0; i < n; i++) {

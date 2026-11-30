@@ -714,7 +714,8 @@ studio_settings      ← key/value: settingKey unique, settingValue (ENCRYPTED w
                        ai.text.provider / ai.text.model, ai.openai.imageModel, ai.gemini.imageModel, ai.gemini.videoModel
 studio_themes        ← themeKey unique (anee, dragonscale, salpakan, johntugare), colors JSON (primary, accent, text, card, cardText,
                        label, labelText, stroke), headingFont/bodyFont (config studio.fonts), triviaLabel, radius, logoPath,
-                       style JSON (emoji, shadow, glow, showLogo, cardOpacity), sortOrder
+                       style JSON (card classic|glass, emoji, shadow, glow, showLogo, cardOpacity), sortOrder
+                       (anee = glass, Instrument Sans/Nunito Sans: migration 2026_11_30_200000_anee_glass_theme)
 studio_brands        ← brandKey unique (aneeio, johntugare, dragonscalegames), name, website, themeId, logoPath, description (for
                        the AI), defaultHashtags, sortOrder
 studio_accounts      ← brandId + platform facebook|instagram|youtube|tiktok|linkedin|x, externalId (Page id, IG user id, channel id,

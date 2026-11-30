@@ -276,8 +276,9 @@ return new class extends Migration
 
         if (DB::table('studio_themes')->count() === 0) {
             $themes = [
-                ['anee', 'anee.io', ['primary' => '#15803d', 'accent' => '#facc15', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#14281d', 'label' => '#15803d', 'labelText' => '#ffffff', 'stroke' => '#0b3d1f'],
-                    'Poppins', 'Poppins', 'DID YOU KNOW?', 30, ['emoji' => '🌱', 'shadow' => true, 'cardOpacity' => 0.96]],
+                // anee.io's own look (see 2026_11_30_200000_anee_glass_theme)
+                ['anee', 'anee.io', ['primary' => '#4a7c2a', 'accent' => '#f5c518', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#14281d', 'label' => '#4a7c2a', 'labelText' => '#ffffff', 'stroke' => '#1a2812'],
+                    'Instrument Sans', 'Nunito Sans', 'DID YOU KNOW?', 30, ['card' => 'glass', 'emoji' => '🌱', 'shadow' => true, 'cardOpacity' => 0.96]],
                 ['dragonscale', 'Dragon Scale Games', ['primary' => '#7c3aed', 'accent' => '#f97316', 'text' => '#ffffff', 'card' => '#0f0a1e', 'cardText' => '#f5f3ff', 'label' => '#f97316', 'labelText' => '#140a00', 'stroke' => '#000000'],
                     'Russo One', 'Poppins', 'GAME FACT', 18, ['emoji' => '🎮', 'shadow' => true, 'glow' => true, 'cardOpacity' => 0.94]],
                 ['salpakan', 'Salpakan Tactics!', ['primary' => '#4d5d2a', 'accent' => '#d4a017', 'text' => '#fff8e1', 'card' => '#f4ecd2', 'cardText' => '#232b10', 'label' => '#4d5d2a', 'labelText' => '#f7d774', 'stroke' => '#1c230b'],

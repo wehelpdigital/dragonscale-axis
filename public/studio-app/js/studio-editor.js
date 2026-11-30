@@ -72,9 +72,24 @@
                 it.in = Number(it.in) || 0;
                 it.out = Number(it.out) || (it.in + 3);
                 it.speed = Number(it.speed) || 1;
+                if (p.version < 2) upgradeTrivia(it);
             }
         }
+        p.version = Math.max(2, Number(p.version) || 1);
         return p;
+    }
+
+    /**
+     * Projects from before version 2: a trivia card still on the old default
+     * motion (pop in, fade out, pop sound) moves to the smooth "rise" one.
+     * A motion someone picked on purpose is left alone.
+     */
+    function upgradeTrivia(it) {
+        if (it.type !== 'text' || !it.text || (it.text.variant || 'trivia') !== 'trivia') return;
+        const en = it.enter || {}, ex = it.exit || {};
+        if (en.type === 'pop' && Number(en.dur) === 0.5) it.enter = { type: 'rise', dur: 0.9 };
+        if (ex.type === 'fade' && Number(ex.dur) === 0.35) it.exit = { type: 'rise', dur: 0.35 };
+        if (it.sound === 'pop') it.sound = 'swell';
     }
 
     E.loadProject = function () {
@@ -221,7 +236,8 @@
                 MC.progress.delete(id);
                 MC.blobs.delete(id);
                 E.renderLoading();
-                throw e;
+                // name the file: a project can load several at once
+                throw new Error('"' + (m.name || 'A file') + '": ' + e.message);
             });
             MC.blobs.set(id, p);
         }
@@ -824,7 +840,7 @@
         const theme = E.theme(st.p.themeId);
         const portrait = st.p.height > st.p.width;
         const defaults = {
-            trivia: { box: { x: 0.5, y: portrait ? 0.3 : 0.35, w: portrait ? 0.86 : 0.6 }, len: 6, enter: 'pop', exit: 'fade', sound: 'pop' },
+            trivia: { box: { x: 0.5, y: portrait ? 0.3 : 0.35, w: portrait ? 0.86 : 0.6 }, len: 6, enter: 'rise', enterDur: 0.9, exit: 'rise', exitDur: 0.35, sound: 'swell' },
             title: { box: { x: 0.5, y: portrait ? 0.2 : 0.25, w: 0.88 }, len: 3, enter: 'zoom', exit: 'fade', sound: 'whoosh' },
             lower: { box: { x: portrait ? 0.45 : 0.32, y: portrait ? 0.78 : 0.82, w: portrait ? 0.78 : 0.5 }, len: 5, enter: 'slide-right', exit: 'slide-left', sound: 'none' },
             bubble: { box: { x: 0.5, y: 0.35, w: 0.7 }, len: 4, enter: 'pop', exit: 'pop', sound: 'pop' },
@@ -834,8 +850,8 @@
         const item = {
             id: Studio.uid(), type: 'text', start: st.time, in: 0, out: defaults.len || 4, speed: 1,
             box: Object.assign({ rot: 0 }, defaults.box),
-            enter: { type: defaults.enter || 'fade', dur: 0.5 },
-            exit: { type: defaults.exit || 'fade', dur: 0.35 },
+            enter: { type: defaults.enter || 'fade', dur: defaults.enterDur || 0.5 },
+            exit: { type: defaults.exit || 'fade', dur: defaults.exitDur || 0.35 },
             sound: defaults.sound || 'none',
             text: {
                 variant, themeId: theme.id, size: 1,

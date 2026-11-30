@@ -21,6 +21,9 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class StudioStorage
 {
+    /** The most bytes one open-ended range answer from the bucket carries (serve()). */
+    public const PIECE = 8 * 1024 * 1024;
+
     public static function disk(): Filesystem
     {
         return Storage::disk('public');
@@ -163,10 +166,15 @@ class StudioStorage
         if ($size <= 0) {
             abort(404);
         }
-        [$start, $end, $partial] = self::range((string) $request->header('Range'), $size);
+        // An open-ended range ("bytes=0-", what video players send) gets at
+        // most one piece: every byte passes through PHP here, and one long
+        // answer for a whole video can be cut off half-way. Players and the
+        // editor simply ask for the next piece.
+        [$start, $end, $partial] = self::range((string) $request->header('Range'), $size, self::PIECE);
         if ($start === null) {
             return response('', 416, ['Content-Range' => 'bytes */' . $size]);
         }
+        @set_time_limit(0);
         $args = ['Bucket' => self::bucket(), 'Key' => self::key($path), '@http' => ['stream' => true]];
         if ($partial) {
             $args['Range'] = 'bytes=' . $start . '-' . $end;
@@ -182,6 +190,8 @@ class StudioStorage
             'Accept-Ranges' => 'bytes',
             'Cache-Control' => $cache,
             'Content-Disposition' => $disposition,
+            // stream it on as it comes, not after a proxy has buffered it all
+            'X-Accel-Buffering' => 'no',
         ];
         if ($partial) {
             $headers['Content-Range'] = 'bytes ' . $start . '-' . $end . '/' . $size;
@@ -198,8 +208,11 @@ class StudioStorage
         }, $partial ? 206 : 200, $headers);
     }
 
-    /** [start, end, partial] for a Range header; [null, ...] when it cannot be met. */
-    public static function range(string $header, int $size): array
+    /**
+     * [start, end, partial] for a Range header; [null, ...] when it cannot be
+     * met. $cap limits an open-ended range ("bytes=100-") to that many bytes.
+     */
+    public static function range(string $header, int $size, ?int $cap = null): array
     {
         if (! preg_match('/^bytes=(\d*)-(\d*)$/', trim($header), $m) || ($m[1] === '' && $m[2] === '')) {
             return [0, $size - 1, false];
@@ -210,6 +223,9 @@ class StudioStorage
         } else {
             $start = (int) $m[1];
             $end = $m[2] === '' ? $size - 1 : min((int) $m[2], $size - 1);
+            if ($m[2] === '' && $cap !== null && $cap > 0) {
+                $end = min($end, $start + $cap - 1);
+            }
         }
         if ($start > $end || $start >= $size) {
             return [null, null, false];

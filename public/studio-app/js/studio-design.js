@@ -227,12 +227,13 @@
         t.lines.forEach((line, i) => {
             let lx = t.x + t.padX + (L.align === 'center' ? (inner - line.width) / 2 : L.align === 'right' ? inner - line.width : 0);
             const ly = t.y + t.padY + i * t.lh;
-            for (const word of line.words) {
+            line.words.forEach((word, wi) => {
+                if (wi > 0 && !word.glue) lx += space; // "*grass*," keeps its comma close
                 if (stroke) ctx.strokeText(word.w, lx, ly);
                 ctx.fillStyle = word.hl ? hl : base;
                 ctx.fillText(word.w, lx, ly);
-                lx += word.width + space;
-            }
+                lx += word.width;
+            });
         });
         ctx.letterSpacing = '0px';
     }
@@ -381,7 +382,7 @@
         const item = {
             id: L.id, type: 'text', start: 0, in: 0, out: 1000, speed: 1, opacity: 0,
             box: { x: L.x + L.w / 2, y: L.y, w: L.w, rot: L.rot || 0 },
-            text: { variant: L.variant || 'trivia', label: fillIn(doc, L.label), body: fillIn(doc, L.body), answer: L.answer || '', revealAt: 0, size: Number(L.size) || 1, align: L.align, themeId: themeOf(doc).id },
+            text: { variant: L.variant || 'trivia', label: fillIn(doc, L.label), body: fillIn(doc, L.body), answer: L.answer || '', revealAt: 0, size: Number(L.size) || 1, align: L.align, themeId: themeOf(doc).id, bar: false },
         };
         R.drawText(ctx, item, 100, project, env); // measures only (opacity 0)
         const b = env.bounds.get(L.id);
