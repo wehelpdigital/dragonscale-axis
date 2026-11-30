@@ -31,8 +31,10 @@
     const bounds = new Map();
     let canvas, ctx, needRender = true;
 
-    const TOKENS = [['primary', 'Main'], ['accent', 'Accent'], ['stroke', 'Dark'], ['card', 'Card'], ['cardText', 'Card text'], ['label', 'Label'], ['labelText', 'Label text'], ['text', 'Text'], ['white', 'White'], ['black', 'Black']];
+    // the brand kit's colours first (they follow the company's look), then the theme's
+    const TOKENS = D.KIT_TOKENS.concat([['primary', 'Main'], ['accent', 'Accent'], ['stroke', 'Dark'], ['card', 'Card'], ['cardText', 'Card text'], ['label', 'Label'], ['labelText', 'Label text'], ['text', 'Text'], ['white', 'White'], ['black', 'Black']]);
     const brandList = C.brands;
+    const TEXT_KINDS = [['', 'Plain text'], ['label', 'Brand label'], ['button', 'Brand button'], ['badge', 'Badge (number or icon)']];
     const sizeOf = (k) => C.sizes[k] || C.sizes.ig_square;
 
     // ------------------------------------------------------------------
@@ -69,7 +71,7 @@
                     pick.template = k;
                     box.querySelectorAll('[data-tpl]').forEach((x) => x.classList.toggle('is-on', x === b));
                 };
-                const doc = D.fromTemplate(k, size.width, size.height, null);
+                const doc = D.fromTemplate(k, size.width, size.height, null, pick.brandId);
                 doc.brandId = pick.brandId;
                 doc.themeId = theme;
                 thumb(b.querySelector('canvas'), doc, 220);
@@ -78,7 +80,7 @@
                 const btn = e.currentTarget;
                 btn.disabled = true;
                 btn.innerHTML = '<i class="bx bx-loader-alt bx-spin me-1"></i>Opening…';
-                const doc = D.fromTemplate(pick.template, size.width, size.height, null);
+                const doc = D.fromTemplate(pick.template, size.width, size.height, null, pick.brandId);
                 doc.brandId = pick.brandId;
                 doc.themeId = brand ? brand.themeId : null;
                 doc.sizeKey = pick.sizeKey;
@@ -115,7 +117,7 @@
     function loadDoc() {
         const p = st.project;
         const size = sizeOf(p.sizeKey);
-        let doc = p.doc && Array.isArray(p.doc.layers) ? p.doc : D.fromTemplate('statement', size.width, size.height, null);
+        let doc = p.doc && Array.isArray(p.doc.layers) ? p.doc : D.fromTemplate('statement', size.width, size.height, null, p.brandId);
         doc.width = size.width;
         doc.height = size.height;
         doc.sizeKey = p.sizeKey;
@@ -406,12 +408,13 @@
     function panelText(panel) {
         const presets = [
             ['Headline', { text: 'Your *headline* here', size: 96, weight: 900, font: 'heading', lh: 1.06, role: 'headline' }],
-            ['Sub-line', { text: 'A short line that says more', size: 40, weight: 500, font: 'body', color: 'white@0.9', lh: 1.3 }],
+            ['Sub-line', { text: 'A short line that says more', size: 40, weight: 500, font: 'body', color: 'k.muted', lh: 1.3 }],
             ['Body text', { text: 'A few sentences of text. Keep it short: people read posts at a glance.', size: 34, weight: 400, font: 'body', lh: 1.4 }],
-            ['Label pill', { text: 'NEW', size: 30, weight: 800, font: 'heading', color: 'stroke', bg: 'accent', pill: true, fitW: true, upper: true, ls: 0.06, w: 0.5 }],
-            ['Button', { text: 'Learn more →', size: 36, weight: 700, font: 'body', color: 'white', bg: 'primary', pill: true, fitW: true, w: 0.6, bgShadow: true }],
-            ['Website', { text: '{website}', size: 28, weight: 600, font: 'body', color: 'white@0.85' }],
-            ['Hashtags', { text: '{hashtags}', size: 28, weight: 600, font: 'body', color: 'accent' }],
+            ['Brand label', { kind: 'label', text: 'NEW', size: 27, w: 0.6 }],
+            ['Brand button', { kind: 'button', text: 'Learn more →', size: 34, w: 0.6 }],
+            ['Number badge', { kind: 'badge', text: '1', size: 30, w: 0.1 }],
+            ['Website', { text: '{website}', size: 28, weight: 600, font: 'body', color: 'k.muted', hl: '' }],
+            ['Hashtags', { text: '{hashtags}', size: 28, weight: 600, font: 'body', color: 'k.hl', hl: '' }],
             ['Outlined title', { text: 'BIG NEWS', size: 120, weight: 900, font: 'heading', color: 'white', stroke: { w: 14, color: 'stroke' }, upper: true }],
         ];
         const cards = [['trivia', 'Trivia card'], ['title', 'Theme title'], ['lower', 'Lower third'], ['bubble', 'Speech bubble'], ['caption', 'Caption']];
@@ -421,8 +424,7 @@
             + '<p class="se-hint mt-2"><b>{brand}</b>, <b>{website}</b> and <b>{hashtags}</b> fill in from the company. Put <b>*stars*</b> around a word to highlight it.</p>';
         panel.querySelectorAll('[data-tp]').forEach((b) => (b.onclick = () => {
             const p = presets[Number(b.getAttribute('data-tp'))][1];
-            const dark = ['card'].includes(String(st.doc.bg && st.doc.bg.fill));
-            add(Object.assign({ id: Studio.uid('l'), type: 'text', name: presets[Number(b.getAttribute('data-tp'))][0], x: 0.08, y: 0.4, w: 0.84, color: dark ? 'cardText' : 'white', hl: dark ? 'primary' : 'accent', align: 'left' }, p, dark && !p.bg && p.color && p.color.indexOf('white') === 0 ? { color: 'cardText' } : {}));
+            add(Object.assign({ id: Studio.uid('l'), type: 'text', name: presets[Number(b.getAttribute('data-tp'))][0], x: 0.08, y: 0.4, w: 0.84, color: 'k.ink', hl: 'k.hl', align: 'left' }, p));
         }));
         panel.querySelectorAll('[data-card]').forEach((b) => (b.onclick = () => {
             const v = b.getAttribute('data-card');
@@ -434,27 +436,33 @@
         const W = st.doc.width, H = st.doc.height;
         const sq = (w) => w * W / H;
         const items = [
-            ['Rectangle', 'bx-square', { shape: 'rect', w: 0.5, h: 0.25, fill: 'primary' }],
-            ['Rounded box', 'bx-checkbox', { shape: 'rect', w: 0.5, h: 0.25, fill: 'card', radius: 36, shadow: true }],
-            ['Circle', 'bx-circle', { shape: 'ellipse', w: 0.3, h: sq(0.3), fill: 'accent' }],
-            ['Ring', 'bx-radio-circle', { shape: 'ring', w: 0.3, h: sq(0.3), fill: 'accent', stroke: { w: 16 } }],
-            ['Pill', 'bx-minus', { shape: 'pill', w: 0.5, h: 0.08, fill: 'accent' }],
-            ['Line', 'bx-minus', { shape: 'line', w: 0.4, h: 0.008, fill: 'accent' }],
-            ['Triangle', 'bx-up-arrow', { shape: 'triangle', w: 0.25, h: sq(0.22), fill: 'accent' }],
-            ['Star', 'bx-star', { shape: 'star', w: 0.22, h: sq(0.22), fill: 'accent' }],
-            ['Burst', 'bx-sun', { shape: 'burst', w: 0.4, h: sq(0.4), fill: 'accent' }],
+            ['Brand card', 'bx-card', { shape: 'panel', w: 0.6, h: 0.3 }],
+            ['Rectangle', 'bx-square', { shape: 'rect', w: 0.5, h: 0.25, fill: 'k.btn' }],
+            ['Circle', 'bx-circle', { shape: 'ellipse', w: 0.3, h: sq(0.3), fill: 'k.hl' }],
+            ['Ring', 'bx-radio-circle', { shape: 'ring', w: 0.3, h: sq(0.3), fill: 'k.hl', stroke: { w: 16 } }],
+            ['Pill', 'bx-minus', { shape: 'pill', w: 0.5, h: 0.08, fill: 'k.hl' }],
+            ['Line', 'bx-minus', { shape: 'line', w: 0.4, h: 0.008, fill: 'k.hl' }],
+            ['Triangle', 'bx-up-arrow', { shape: 'triangle', w: 0.25, h: sq(0.22), fill: 'k.hl' }],
+            ['Star', 'bx-star', { shape: 'star', w: 0.22, h: sq(0.22), fill: 'k.hl' }],
+            ['Sparkle', 'bx-star', { shape: 'sparkle', w: 0.12, h: sq(0.12), fill: 'k.hl' }],
+            ['Burst', 'bx-sun', { shape: 'burst', w: 0.4, h: sq(0.4), fill: 'k.btn', kitOutline: true }],
             ['Gradient band', 'bx-carousel', { shape: 'rect', w: 1, h: 0.3, fill: 'black@0', fill2: 'black@0.75', angle: 90, x: 0, y: 0.7 }],
         ];
         const stickers = ['🌱', '🌾', '🍚', '🔥', '⭐', '✅', '💡', '🎮', '🏆', '🎖️', '📈', '🚀', '👉', '❤️', '🎉', '📌'];
         panel.innerHTML = '<div class="se-ph"><h6>Elements</h6></div>'
             + '<div class="sd-el-grid">' + items.map(([l, i], n) => '<button type="button" data-el="' + n + '"><i class="bx ' + i + '"></i><span>' + l + '</span></button>').join('') + '</div>'
-            + '<label class="se-lab mt-3">Logo</label><div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-logo="0">Colour logo</button><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-logo="1">White logo</button></div>'
+            + '<label class="se-lab mt-3">Brand decoration</label><button type="button" class="btn btn-sm btn-outline-light w-100" data-deco="1"><i class="bx bx-star me-1"></i>Glows, sparkles or a trail, in the brand look</button>'
+            + '<label class="se-lab mt-3">Logo</label><div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-logo="auto">Logo + name</button><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-logo="0">Colour</button><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-logo="1">White</button></div>'
             + '<label class="se-lab mt-3">Stickers</label><div class="se-emojis">' + stickers.map((e) => '<button type="button" data-st="' + e + '">' + e + '</button>').join('') + '</div>';
         panel.querySelectorAll('[data-el]').forEach((b) => (b.onclick = () => {
             const [name, , p] = items[Number(b.getAttribute('data-el'))];
             add(Object.assign({ id: Studio.uid('l'), type: 'shape', name, x: 0.25, y: 0.35 }, p));
         }));
-        panel.querySelectorAll('[data-logo]').forEach((b) => (b.onclick = () => add({ id: Studio.uid('l'), type: 'logo', name: 'Logo', x: 0.4, y: 0.08, w: 0.2, white: b.getAttribute('data-logo') === '1' })));
+        panel.querySelectorAll('[data-logo]').forEach((b) => (b.onclick = () => {
+            const v = b.getAttribute('data-logo');
+            add(v === 'auto' ? { id: Studio.uid('l'), type: 'logo', name: 'Logo', x: 0.35, y: 0.08, w: 0.3, white: 'auto', lockup: true } : { id: Studio.uid('l'), type: 'logo', name: 'Logo', x: 0.4, y: 0.08, w: 0.2, white: v === '1' });
+        }));
+        panel.querySelector('[data-deco]').onclick = () => add({ id: Studio.uid('l'), type: 'deco', name: 'Brand decoration', deco: 'auto', x: 0.55, y: 0.05, w: 0.4, h: sq(0.4) });
         panel.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => add({ id: Studio.uid('l'), type: 'text', name: 'Sticker', text: b.getAttribute('data-st'), x: 0.42, y: 0.42, w: 0.2, size: 140, align: 'center', font: 'body', color: 'white' })));
     }
 
@@ -651,6 +659,7 @@
         if (!L) {
             const bg = st.doc.bg;
             html = '<div class="se-ins-head"><i class="bx bx-landscape"></i><b>Background</b></div><div class="se-sec-b pt-2">'
+                + '<label class="se-check"><input type="checkbox" data-bool="bg.kit"' + (bg.kit ? ' checked' : '') + '> Brand page</label><p class="se-hint mt-0">The background of the company\'s own website.</p>'
                 + '<div class="se-field"><label>Colour</label>' + swatchRow('bg.fill', bg.fill) + '</div>'
                 + '<label class="se-check"><input type="checkbox" data-bool="bg.grad"' + (bg.fill2 ? ' checked' : '') + '> Gradient</label>'
                 + (bg.fill2 ? '<div class="se-field"><label>Second colour</label>' + swatchRow('bg.fill2', bg.fill2) + '</div>' + rng('Direction', 'bg.angle', 0, 360, 5, bg.angle === undefined ? 135 : bg.angle, (v) => v + '°') : '')
@@ -658,13 +667,21 @@
                 + (bg.mediaId ? rng('Darken', 'bg.tintAlpha', 0, 0.9, 0.05, bg.tintAlpha || 0, pct) + rng('Blur', 'bg.blur', 0, 40, 1, bg.blur || 0) : '')
                 + '</div><div class="se-tips"><b>Tips</b><ul><li>Click any text or shape on the picture to change it.</li><li>Switch company at the top: colours, fonts and logo follow.</li><li>Export as JPG for Instagram.</li></ul></div>';
         } else {
-            const icon = { text: 'bx-text', shape: 'bx-shape-square', image: 'bx-image', logo: 'bx-buildings', card: 'bx-card' }[L.type];
+            const icon = { text: 'bx-text', shape: 'bx-shape-square', image: 'bx-image', logo: 'bx-buildings', card: 'bx-card', deco: 'bx-star' }[L.type];
             html = '<div class="se-ins-head"><i class="bx ' + icon + '"></i><b>' + esc(L.name || L.type) + '</b>'
                 + '<button type="button" class="se-icon" data-act="dup" title="Duplicate (Ctrl+D)"><i class="bx bx-duplicate"></i></button>'
                 + '<button type="button" class="se-icon danger" data-act="del" title="Delete"><i class="bx bx-trash"></i></button></div><div class="se-sec-b pt-2">';
-            if (L.type === 'text') {
+            if (L.type === 'text' && L.kind) {
+                html += '<div class="se-field"><label>Style</label><select class="form-select form-select-sm" data-path="kind">' + TEXT_KINDS.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('') + '</select></div>'
+                    + '<div class="se-field"><label>Text</label><textarea class="form-control form-control-sm" rows="2" data-path="text">' + esc(L.text || '') + '</textarea></div>'
+                    + (L.kind === 'badge' ? '<div class="se-field"><label>Colour</label><select class="form-select form-select-sm" data-path="tone"><option value="">Brand</option><option value="ok">Yes / done (green)</option><option value="no">No / wrong (red)</option></select></div>' : '')
+                    + rng('Size', 'size', 12, 120, 1, L.size || 30)
+                    + '<div class="se-field"><label>Align in its box</label><div class="se-seg" data-seg="align">' + [['left', 'bx-align-left'], ['center', 'bx-align-middle'], ['right', 'bx-align-right']].map(([v, i]) => '<button type="button" data-v="' + v + '" class="' + ((L.align || 'left') === v ? 'is-on' : '') + '"><i class="bx ' + i + '"></i></button>').join('') + '</div></div>'
+                    + '<p class="se-hint">Drawn the way the company\'s website does it: switch the company and it follows.</p>';
+            } else if (L.type === 'text') {
                 const fonts = '<option value="heading">Brand heading font</option><option value="body">Brand text font</option>' + C.fonts.map((f) => '<option value="' + esc(f) + '">' + esc(f) + '</option>').join('');
-                html += '<div class="se-field"><label>Text <small>*word* = highlight</small></label><textarea class="form-control form-control-sm" rows="3" data-path="text">' + esc(L.text || '') + '</textarea></div>'
+                html += '<div class="se-field"><label>Style</label><select class="form-select form-select-sm" data-path="kind">' + TEXT_KINDS.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('') + '</select></div>'
+                    + '<div class="se-field"><label>Text <small>*word* = highlight</small></label><textarea class="form-control form-control-sm" rows="3" data-path="text">' + esc(L.text || '') + '</textarea></div>'
                     + '<div class="se-field"><label>Font</label><select class="form-select form-select-sm" data-path="font">' + fonts + '</select></div>'
                     + rng('Size', 'size', 12, 320, 1, L.size || 60)
                     + '<div class="se-field"><label>Weight</label><div class="se-seg" data-seg="weight">' + [[400, 'Regular'], [600, 'Semi'], [800, 'Bold'], [900, 'Black']].map(([v, l]) => '<button type="button" data-v="' + v + '" class="' + (Number(L.weight || 700) === v ? 'is-on' : '') + '">' + l + '</button>').join('') + '</div></div>'
@@ -677,8 +694,15 @@
                     + '<div class="se-field"><label>Background (box / pill)</label>' + swatchRow('bg', L.bg, true) + '</div>'
                     + (L.bg ? '<div class="d-flex flex-wrap gap-3"><label class="se-check"><input type="checkbox" data-bool="pill"' + (L.pill ? ' checked' : '') + '> Round ends</label><label class="se-check"><input type="checkbox" data-bool="fitW"' + (L.fitW ? ' checked' : '') + '> As wide as the words</label><label class="se-check"><input type="checkbox" data-bool="bgShadow"' + (L.bgShadow ? ' checked' : '') + '> Shadow</label></div>' : '');
             } else if (L.type === 'shape') {
-                html += '<div class="se-field"><label>Shape</label><select class="form-select form-select-sm" data-path="shape">' + [['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['ring', 'Ring'], ['pill', 'Pill'], ['line', 'Line'], ['triangle', 'Triangle'], ['star', 'Star'], ['burst', 'Burst']].map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('') + '</select></div>'
-                    + '<div class="se-field"><label>Colour</label>' + swatchRow('fill', L.fill) + '</div>'
+                const shapes = [['panel', 'Brand card'], ['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['ring', 'Ring'], ['pill', 'Pill'], ['line', 'Line'], ['triangle', 'Triangle'], ['star', 'Star'], ['sparkle', 'Sparkle'], ['burst', 'Burst']];
+                html += '<div class="se-field"><label>Shape</label><select class="form-select form-select-sm" data-path="shape">' + shapes.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('') + '</select></div>';
+            }
+            if (L.type === 'shape' && L.shape === 'panel') {
+                html += '<div class="se-field"><label>Tone</label><select class="form-select form-select-sm" data-path="tone"><option value="">Plain card</option><option value="hl">Highlighted card</option></select></div>'
+                    + (Array.isArray(L.wrap) ? '<p class="se-hint">It fits around its words. Moving or resizing it fixes its size.</p>' : '')
+                    + '<p class="se-hint">A card the way the company\'s website draws them.</p>';
+            } else if (L.type === 'shape') {
+                html += '<div class="se-field"><label>Colour</label>' + swatchRow('fill', L.fill) + '</div>'
                     + rng('See-through', 'alpha', 0, 1, 0.05, alphaOf(L.fill), pct)
                     + '<label class="se-check"><input type="checkbox" data-bool="grad"' + (L.fill2 ? ' checked' : '') + '> Gradient</label>'
                     + (L.fill2 ? '<div class="se-field"><label>Second colour</label>' + swatchRow('fill2', L.fill2) + '</div>' + rng('Direction', 'angle', 0, 360, 5, L.angle === undefined ? 135 : L.angle, (v) => v + '°') : '')
@@ -686,13 +710,18 @@
                     + '<label class="se-check"><input type="checkbox" data-bool="shadow"' + (L.shadow ? ' checked' : '') + '> Shadow</label>';
             } else if (L.type === 'image') {
                 html += '<button type="button" class="btn btn-sm btn-outline-light w-100 mb-2" data-act="replace"><i class="bx bx-image me-1"></i>' + (L.mediaId ? 'Change photo' : 'Choose a photo') + '</button>'
+                    + '<label class="se-check mb-2"><input type="checkbox" data-bool="frame"' + (L.frame ? ' checked' : '') + '> Brand frame</label>'
                     + '<div class="se-field"><label>Fit</label><div class="se-seg" data-seg="fit"><button type="button" data-v="cover" class="' + ((L.fit || 'cover') === 'cover' ? 'is-on' : '') + '">Fill</button><button type="button" data-v="contain" class="' + (L.fit === 'contain' ? 'is-on' : '') + '">Whole</button></div></div>'
                     + rng('Round corners', 'radius', 0, 300, 1, L.radius || 0)
                     + '<div class="d-flex flex-wrap gap-3"><label class="se-check"><input type="checkbox" data-bool="circle"' + (L.circle ? ' checked' : '') + '> Circle</label><label class="se-check"><input type="checkbox" data-bool="shadow"' + (L.shadow ? ' checked' : '') + '> Shadow</label></div>'
                     + rng('Border', 'border.w', 0, 40, 1, (L.border && L.border.w) || 0) + ((L.border && L.border.w) ? '<div class="se-field"><label>Border colour</label>' + swatchRow('border.color', L.border.color || 'white') + '</div>' : '');
             } else if (L.type === 'logo') {
-                html += '<label class="se-check"><input type="checkbox" data-bool="white"' + (L.white ? ' checked' : '') + '> White (for dark backgrounds)</label>'
-                    + '<p class="se-hint">The logo of the company picked at the top. Upload it in Settings &gt; Companies; without one, the name is written instead.</p>';
+                html += '<div class="se-field"><label>Colour</label><select class="form-select form-select-sm" data-path="white"><option value="auto">Auto (white on dark brand pages)</option><option value="">Colour</option><option value="light">White name (on photos)</option><option value="true">White</option></select></div>'
+                    + '<label class="se-check"><input type="checkbox" data-bool="lockup"' + (L.lockup ? ' checked' : '') + '> With the brand mark, beside the name</label>'
+                    + '<p class="se-hint">The logo of the company picked at the top. Upload it in Settings &gt; Companies; without one, the brand mark and the name are drawn instead.</p>';
+            } else if (L.type === 'deco') {
+                html += '<div class="se-field"><label>Kind</label><select class="form-select form-select-sm" data-path="deco"><option value="auto">The brand\'s own</option><option value="glow">Glows</option><option value="sparkles">Sparkles</option><option value="trail">Dashed trail</option><option value="dots">Dots</option><option value="rings">Rings</option></select></div>'
+                    + '<p class="se-hint">Decorations in the company\'s look: glows for anee.io, sparkles for the games, the paper plane trail for John Tugare.</p>';
             } else if (L.type === 'card') {
                 html += '<div class="se-field"><label>Style</label><select class="form-select form-select-sm" data-path="variant">' + [['trivia', 'Trivia card'], ['title', 'Theme title'], ['lower', 'Lower third'], ['bubble', 'Speech bubble'], ['caption', 'Caption']].map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('') + '</select></div>'
                     + (L.variant === 'trivia' || L.variant === 'title' || L.variant === 'lower' ? '<div class="se-field"><label>' + (L.variant === 'lower' ? 'Name' : 'Label') + ' <small>(empty = theme label)</small></label><input class="form-control form-control-sm" data-path="label" value="' + esc(L.label || '') + '"></div>' : '')
@@ -702,7 +731,7 @@
             }
             html += '</div><details class="se-sec" open><summary>Position</summary><div class="se-sec-b">'
                 + rng('Across', 'x', -0.5, 1.2, 0.005, L.x, pct) + rng('Down', 'y', -0.5, 1.2, 0.005, L.y, pct) + rng('Width', 'w', 0.02, 1.6, 0.005, L.w, pct)
-                + ((L.type === 'shape' || L.type === 'image') ? rng('Height', 'h', 0.005, 1.6, 0.005, L.h, pct) : '')
+                + ((L.type === 'shape' || L.type === 'image' || L.type === 'deco') ? rng('Height', 'h', 0.005, 1.6, 0.005, L.h, pct) : '')
                 + rng('Turn', 'rot', -180, 180, 1, L.rot || 0, (v) => v + '°') + rng('Opacity', 'opacity', 0, 1, 0.01, L.opacity === undefined ? 1 : L.opacity, pct)
                 + '<div class="se-field"><label>Order</label><div class="se-seg"><button type="button" data-act="front" title="To the front"><i class="bx bx-chevrons-up"></i></button><button type="button" data-act="up" title="Forward"><i class="bx bx-chevron-up"></i></button><button type="button" data-act="down" title="Backward"><i class="bx bx-chevron-down"></i></button><button type="button" data-act="back" title="To the back"><i class="bx bx-chevrons-down"></i></button></div></div>'
                 + '<div class="se-field"><label>Place</label><div class="se-seg"><button type="button" data-act="cx" title="Centre across">↔ centre</button><button type="button" data-act="cy" title="Centre down">↕ centre</button></div></div>'
@@ -728,12 +757,21 @@
         const target = () => (L ? L : st.doc);
         box.querySelectorAll('[data-path]').forEach((input) => {
             const path = input.getAttribute('data-path');
-            if (input.tagName === 'SELECT') input.value = get(L || st.doc, path) || (path === 'font' ? 'heading' : input.value);
+            if (input.tagName === 'SELECT') {
+                const cur = get(L || st.doc, path);
+                input.value = path === 'white' ? (cur === true ? 'true' : cur === 'auto' || cur === 'light' ? cur : '') : (cur || (path === 'font' ? 'heading' : path === 'kind' || path === 'tone' ? '' : input.value));
+            }
             const apply = () => {
                 begin();
+                if (L && ['x', 'y', 'w', 'h'].indexOf(path) !== -1) D.pin(st.doc, L, bounds.get(L.id), bounds);
                 let v = input.type === 'range' ? Number(input.value) : input.value;
                 if (L && path === 'alpha') {
                     L.fill = withAlpha(L.fill, v);
+                } else if (L && path === 'kind') {
+                    if (v) L.kind = v;
+                    else delete L.kind;
+                } else if (L && path === 'white') {
+                    L.white = v === 'true' ? true : v === '' ? false : v;
                 } else {
                     set(L ? L : st.doc, path.replace(/^bg\./, L ? 'bg.' : ''), v);
                     if (!L && path.indexOf('bg.') === 0) set(st.doc, path, v);
@@ -746,7 +784,7 @@
             input.addEventListener('input', apply);
             input.addEventListener('change', () => {
                 apply();
-                const rebuild = ['variant', 'shape', 'text'].indexOf(path) !== -1 && input.tagName === 'SELECT';
+                const rebuild = ['variant', 'shape', 'text', 'kind', 'tone', 'deco', 'white'].indexOf(path) !== -1 && input.tagName === 'SELECT';
                 commit({ inspector: rebuild });
             });
         });
@@ -758,6 +796,11 @@
                         L.fill2 = 'stroke';
                         L.angle = L.angle === undefined ? 135 : L.angle;
                     } else delete L.fill2;
+                } else if (k === 'bg.kit') {
+                    st.doc.bg.kit = cb.checked;
+                } else if (k === 'frame') {
+                    if (cb.checked) L.frame = 'kit';
+                    else delete L.frame;
                 } else if (k === 'bg.grad') {
                     if (cb.checked) {
                         st.doc.bg.fill2 = 'stroke';
@@ -823,6 +866,7 @@
             if (act === 'up' && i < layers.length - 1) [layers[i], layers[i + 1]] = [layers[i + 1], layers[i]];
             if (act === 'down' && i > 0) [layers[i], layers[i - 1]] = [layers[i - 1], layers[i]];
             const b = bounds.get(L.id);
+            if ((act === 'cx' || act === 'cy') && b) D.pin(st.doc, L, b, bounds);
             if (act === 'cx' && b) L.x = (st.doc.width - b.w) / 2 / st.doc.width;
             if (act === 'cy' && b) L.y = (st.doc.height - b.h) / 2 / st.doc.height;
         });
@@ -831,7 +875,14 @@
     function removeSel() {
         const L = selected();
         if (!L) return;
-        change(() => st.doc.layers.splice(st.doc.layers.indexOf(L), 1));
+        change(() => {
+            D.pin(st.doc, L, bounds.get(L.id), bounds); // the rest of its group stays put
+            for (const o of st.doc.layers) {
+                if (o.after === L.id || o.with === L.id) D.pin(st.doc, o, bounds.get(o.id));
+                if (Array.isArray(o.wrap)) o.wrap = o.wrap.filter((id) => id !== L.id);
+            }
+            st.doc.layers.splice(st.doc.layers.indexOf(L), 1);
+        });
         select(null);
     }
     function duplicate() {
@@ -839,6 +890,7 @@
         if (!L) return;
         const copy = JSON.parse(JSON.stringify(L));
         copy.id = Studio.uid('l');
+        D.pin(st.doc, copy, bounds.get(L.id));
         copy.x += 0.03;
         copy.y += 0.03;
         delete copy.role;
@@ -849,7 +901,7 @@
         const box = document.getElementById('sdLayers');
         if (!box) return;
         const list = st.doc.layers.slice().reverse();
-        const icon = { text: 'bx-text', shape: 'bx-shape-square', image: 'bx-image', logo: 'bx-buildings', card: 'bx-card' };
+        const icon = { text: 'bx-text', shape: 'bx-shape-square', image: 'bx-image', logo: 'bx-buildings', card: 'bx-card', deco: 'bx-star' };
         box.innerHTML = list.map((L) => '<div class="sd-layer' + (L.id === st.sel ? ' is-on' : '') + (L.hidden ? ' is-hidden' : '') + '" data-ly="' + L.id + '">'
             + '<i class="bx ' + icon[L.type] + '"></i><span>' + esc(L.type === 'text' ? (L.text || '').replace(/\*/g, '').slice(0, 28) || L.name : L.name || L.type) + '</span>'
             + '<button type="button" data-hide="' + L.id + '" title="' + (L.hidden ? 'Show' : 'Hide') + '"><i class="bx ' + (L.hidden ? 'bx-hide' : 'bx-show') + '"></i></button>'
@@ -948,10 +1000,17 @@
             e.preventDefault();
             boxEl.setPointerCapture(e.pointerId);
             const W = st.doc.width, H = st.doc.height;
-            const L0 = JSON.parse(JSON.stringify(L));
+            let L0 = JSON.parse(JSON.stringify(L));
             const mode = handle ? (handle.classList.contains('rot') ? 'rot' : handle.className) : 'move';
             begin();
+            let pinned = false;
             const move = (ev) => {
+                if (!pinned) {
+                    // a layer that flowed below another stays where it is drawn now
+                    D.pin(st.doc, L, b0, bounds);
+                    L0 = JSON.parse(JSON.stringify(L));
+                    pinned = true;
+                }
                 const q = point(ev);
                 const dx = q.x - p.x, dy = q.y - p.y;
                 if (mode === 'move') {
@@ -1038,6 +1097,7 @@
                 e.preventDefault();
                 const step = (e.shiftKey ? 10 : 1);
                 change(() => {
+                    D.pin(st.doc, L, bounds.get(L.id), bounds);
                     if (e.key === 'ArrowLeft') L.x -= step / st.doc.width;
                     if (e.key === 'ArrowRight') L.x += step / st.doc.width;
                     if (e.key === 'ArrowUp') L.y -= step / st.doc.height;

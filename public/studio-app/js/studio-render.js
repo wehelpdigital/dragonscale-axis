@@ -473,6 +473,9 @@
         ctx.fill();
     }
 
+    R.mix = mix;
+    R.shade = shade;
+
     const EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
 
     function charCount(lines) {
@@ -487,6 +490,8 @@
     function font(weight, px, family) {
         return (ONE_WEIGHT.has(family) ? 400 : weight) + ' ' + Math.max(1, Math.round(px)) + 'px "' + family + '", "Poppins", sans-serif';
     }
+    /** The weight a font is really drawn at (one-weight display fonts: 400). */
+    R.weightFor = (family, weight) => (ONE_WEIGHT.has(family) ? 400 : weight);
 
     R.fontsFor = function (theme) {
         return [font(800, 40, theme.headingFont), font(700, 40, theme.bodyFont), font(600, 40, theme.bodyFont)];
