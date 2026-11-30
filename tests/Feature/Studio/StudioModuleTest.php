@@ -293,6 +293,36 @@ class StudioModuleTest extends StudioTestCase
         $this->assertSame(['#123456', 'Montserrat', 'studio/1/themes/mine.png', 'classic'], [$jt->colors['primary'], $jt->headingFont, $jt->logoPath, $jt->style['card']]);
     }
 
+    public function test_salpakan_tactics_has_the_games_look_and_a_changed_theme_is_left_alone(): void
+    {
+        $sal = \App\Models\StudioTheme::where('themeKey', 'salpakan')->first();
+        $this->assertSame(['arcade', true], [$sal->style['card'], $sal->style['showLogo']]);
+        $this->assertSame(['Lilita One', 'Fredoka'], [$sal->headingFont, $sal->bodyFont]);
+        $this->assertSame(['#1c1832', '#ffbe1a', '#fe5a94', '#3c77e5'], [$sal->colors['stroke'], $sal->colors['accent'], $sal->colors['label'], $sal->colors['primary']]);
+        $this->assertSame('studio-app/brands/sal-emblem.png', $sal->logoPath);
+        $this->assertFileExists(public_path($sal->logoPath));
+
+        // an install from before: the olive seed moves to the game's look, once
+        \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $sal->id)->update([
+            'colors' => json_encode(['primary' => '#4d5d2a', 'accent' => '#d4a017', 'text' => '#fff8e1', 'card' => '#f4ecd2', 'cardText' => '#232b10', 'label' => '#4d5d2a', 'labelText' => '#f7d774', 'stroke' => '#1c230b']),
+            'headingFont' => 'Black Ops One', 'bodyFont' => 'Oswald', 'radius' => 10, 'logoPath' => null,
+            'style' => json_encode(['emoji' => '🎖️', 'shadow' => true, 'cardOpacity' => 0.97]),
+        ]);
+        (require base_path('database/migrations/2026_12_01_100000_salpakan_game_theme.php'))->up();
+        $sal = $sal->fresh();
+        $this->assertSame(['arcade', 1, '🎖️'], [$sal->style['card'], $sal->style['cardOpacity'], $sal->style['emoji']]);
+        $this->assertSame(['#fe5a94', 'Lilita One', 18, 'studio-app/brands/sal-emblem.png'], [$sal->colors['label'], $sal->headingFont, $sal->radius, $sal->logoPath]);
+
+        // colours, fonts and a logo someone chose stay theirs
+        \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $sal->id)->update([
+            'colors' => json_encode(array_merge($sal->colors, ['label' => '#00aa00'])), 'headingFont' => 'Bangers', 'bodyFont' => 'Lato',
+            'logoPath' => 'studio/1/themes/mine.png', 'style' => json_encode(['card' => 'pop']),
+        ]);
+        (require base_path('database/migrations/2026_12_01_100000_salpakan_game_theme.php'))->up();
+        $sal = $sal->fresh();
+        $this->assertSame(['#00aa00', 'Bangers', 'studio/1/themes/mine.png', 'pop'], [$sal->colors['label'], $sal->headingFont, $sal->logoPath, $sal->style['card']]);
+    }
+
     public function test_a_theme_keeps_its_trivia_card_look(): void
     {
         $theme = \App\Models\StudioTheme::where('themeKey', 'johntugare')->first();
@@ -304,6 +334,8 @@ class StudioModuleTest extends StudioTestCase
         $this->assertSame('pop', $theme->fresh()->style['card']);
         $save(['card' => 'pro'])->assertOk();
         $this->assertSame('pro', $theme->fresh()->style['card']);
+        $save(['card' => 'arcade'])->assertOk();
+        $this->assertSame('arcade', $theme->fresh()->style['card']);
         $save([])->assertOk();
         $this->assertSame('classic', $theme->fresh()->style['card']);
         $save(['card' => 'neon'])->assertStatus(422);

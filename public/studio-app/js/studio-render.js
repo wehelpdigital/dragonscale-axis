@@ -367,10 +367,11 @@
     /**
      * fx(lineIndex) -> null (as is) or { a: alpha 0..1, dx, dy, clip: [x, y, w, h] }
      * for lines moving in one by one (clip: the line shows only inside it, a mask).
-     * hlColor may be a function (fromX, toX) -> fill: one fill (e.g. a gradient)
-     * across each run of highlighted words on a line, as a CSS gradient on a span.
+     * hlColor may be a function (fromX, toX, baselineY) -> fill: one fill (e.g. a
+     * gradient) across each run of highlighted words on a line, as a CSS gradient
+     * on a span. hlStroke { c, w }: highlighted words get an outline under them.
      */
-    function drawLines(ctx, lines, x, y, maxW, lineH, align, color, hlColor, budget, stroke, fx) {
+    function drawLines(ctx, lines, x, y, maxW, lineH, align, color, hlColor, budget, stroke, fx, hlStroke) {
         const space = ctx.measureText(' ').width;
         let used = 0;
         for (let li = 0; li < lines.length; li++) {
@@ -405,11 +406,19 @@
                 if (stroke) {
                     ctx.strokeText(text, lx, ly);
                 }
+                if (word.hl && hlStroke) {
+                    ctx.save();
+                    ctx.lineWidth = hlStroke.w;
+                    ctx.strokeStyle = hlStroke.c;
+                    ctx.lineJoin = 'round';
+                    ctx.strokeText(text, lx, ly);
+                    ctx.restore();
+                }
                 if (word.hl && typeof hlColor === 'function') {
                     if (!runFill) {
                         let end = lx + word.width;
                         for (let k = wi + 1; k < line.words.length && line.words[k].hl; k++) end += (line.words[k].glue ? 0 : space) + line.words[k].width;
-                        runFill = hlColor(lx, end);
+                        runFill = hlColor(lx, end, ly);
                     }
                     ctx.fillStyle = runFill;
                 } else {
@@ -658,6 +667,7 @@
         if (theme.style && theme.style.card === 'glass') return layoutTriviaGlass(ctx, tx, theme, u, w, local, logo);
         if (theme.style && theme.style.card === 'pop') return layoutTriviaPop(ctx, tx, theme, u, w, local, logo);
         if (theme.style && theme.style.card === 'pro') return layoutTriviaPro(ctx, tx, theme, u, w, local, logo);
+        if (theme.style && theme.style.card === 'arcade') return layoutTriviaArcade(ctx, tx, theme, u, w, local, logo);
         const P = 46 * u;               // room on every side, from the ink
         const stripe = 14 * u;          // the accent stripe down the left
         const bodyPx = 54 * u, lineH = bodyPx * 1.26;
@@ -1557,6 +1567,358 @@
                         drawLines(ctx, answerLines, ax, y + first, innerW - tile - tileGap, answerLineH, 'left', inkC, grad, null, false);
                         ctx.restore();
                     }
+                }
+            },
+        };
+    }
+
+    /**
+     * The game card (theme style card: 'arcade'), after Salpakan Tactics!'s
+     * own look (its logo and in-game screens): a white sticker card with a
+     * thick navy outline, a navy block shadow under it like the game's 3D
+     * buttons and a cream sticker edge; the theme's logo (the shield and star)
+     * stamping in, then a pink ribbon label with folded tails like the logo's
+     * "TACTICS!"; outlined sparkles; the text in the display font with
+     * *highlights* in gold letters outlined in navy like the logo's letters;
+     * the answer on a yellow clash banner with a teal check badge; and a
+     * chunky game progress bar. Everything pops with a cartoon bounce.
+     * Colours: stroke (the navy outlines), card, cardText, label/labelText
+     * (the ribbon), accent (the gold), primary (the blue).
+     */
+    function layoutTriviaArcade(ctx, tx, theme, u, w, local, logo) {
+        const style = theme.style || {};
+        const P = 52 * u;              // room on every side
+        const G = 34 * u;
+        const edge = 8 * u;            // the cream sticker edge
+        const drop = 10 * u;           // the navy block under the card
+        const outline = 6 * u;
+        const label = String(tx.label === undefined ? (theme.triviaLabel || '') : (tx.label || '')).trim().toUpperCase();
+        const ribbonPx = 34 * u;
+        const ribbonFont = font(400, ribbonPx, theme.headingFont);
+        const ri = ink(ctx, ribbonFont);
+        const bandH = 68 * u;
+        const innerW = w - P * 2;
+        const emoji = String(style.emoji || '').trim();
+        const mark = logo && logo.naturalWidth ? logo : null;
+        let markH = 0, markW = 0;
+        if (mark) {
+            markH = 122 * u;
+            markW = markH * mark.naturalWidth / mark.naturalHeight;
+            if (markW > innerW * 0.3) {
+                markH *= innerW * 0.3 / markW;
+                markW = innerW * 0.3;
+            }
+        }
+        const tile = 100 * u;
+        const iconW = mark ? markW : emoji ? tile : 0;
+        const iconH = mark ? markH : emoji ? tile : 0;
+        const headH = Math.max(iconH, label ? bandH + 16 * u : 0);
+        const bodyPx = 62 * u, lineH = bodyPx * 1.14;
+        const bodyFont = font(400, bodyPx, theme.headingFont);
+        const bi = ink(ctx, bodyFont);
+        ctx.font = bodyFont;
+        const lines = R.wrap(ctx, tx.body || 'Your trivia here', innerW);
+        const answer = String(tx.answer || '').trim();
+        const answerPx = 52 * u, answerLineH = answerPx * 1.12, badge = 58 * u, badgeGap = 22 * u, bandPadX = 30 * u, bandPadY = 22 * u;
+        const answerFont = font(400, answerPx, theme.headingFont);
+        const ai = ink(ctx, answerFont);
+        let answerLines = [];
+        if (answer) {
+            ctx.font = answerFont;
+            answerLines = R.wrap(ctx, answer, innerW - bandPadX * 2 - badge - badgeGap);
+        }
+        const firstBase = P + (headH ? headH + G : 0) + bi.cap;
+        const lastBase = firstBase + (lines.length - 1) * lineH;
+        const track = tx.bar === false ? 0 : 20 * u;
+        const textEnd = lastBase + bi.desc * 0.35;
+        // under the text: the progress bar (if any), then the same room as at the top
+        const tail = track ? G * 0.9 + track + P * 0.72 : P + 4 * u;
+        const baseH = textEnd + tail;
+        const ansInkH = answer ? ai.cap + (answerLines.length - 1) * answerLineH : 0;
+        const bannerH = Math.max(badge, ansInkH) + bandPadY * 2;
+        const bannerTop = lastBase + bi.desc + G * 0.8;
+        const fullH = answer ? bannerTop + bannerH + tail - 4 * u : baseH;
+        return {
+            w, h: fullH + drop, chars: charCount(lines),
+            draw(ctx, x, y, c, style2, align, budget, logo2, life) {
+                const navy = c.stroke || '#1c1832';
+                const inkC = c.cardText || navy;
+                const gold = c.accent || '#ffbe1a';
+                const pink = c.label || '#fe5a94';
+                const blue = c.primary || '#3c77e5';
+                const teal = style.ok || '#27c890';
+                const cream = mix(gold, '#ffffff', 0.86);
+                const r = Math.min((theme.radius || 18) * 2.2 * u, 64 * u);
+                const grow = R.ease.quint(answerIn(tx, local, 0.5));
+                const cardH = baseH + (fullH - baseH) * grow;
+                const al = tx.align || 'left';
+                const t = life ? life.local : 0;
+                const back = R.ease.back;
+                ctx.textBaseline = 'alphabetic';
+                ctx.lineJoin = 'round';
+
+                // the sticker: cream edge, navy block underneath, the card with its outline
+                ctx.save();
+                if (style.shadow !== false) {
+                    ctx.shadowColor = 'rgba(28,24,50,.35)';
+                    ctx.shadowBlur = 40 * u;
+                    ctx.shadowOffsetY = 20 * u;
+                }
+                ctx.fillStyle = cream;
+                roundRect(ctx, x - edge, y - edge, w + edge * 2, cardH + drop + edge * 2, r + edge);
+                ctx.fill();
+                ctx.restore();
+                ctx.fillStyle = navy;
+                roundRect(ctx, x, y + drop, w, cardH, r);
+                ctx.fill();
+                ctx.fillStyle = c.card || '#ffffff';
+                roundRect(ctx, x, y, w, cardH, r);
+                ctx.fill();
+                ctx.lineWidth = outline;
+                ctx.strokeStyle = navy;
+                roundRect(ctx, x + outline / 2, y + outline / 2, w - outline, cardH - outline, Math.max(0, r - outline / 2));
+                ctx.stroke();
+
+                // the header: the shield stamps in, then the ribbon unfurls
+                const hy = y + P, hc = hy + headH / 2;
+                let ex = x + P;
+                if (mark || emoji) {
+                    const pe = stagger(life, 0.14, 0.6);
+                    const l = R.ease.inCubic(leaving(life, 0, 0.32));
+                    const a = clamp(pe * 3, 0, 1) * (1 - l);
+                    if (a > 0.002) {
+                        // a stamp: from big and tilted, landing with a little bounce
+                        const s = (1 + 0.8 * (1 - back(pe))) * (1 - 0.6 * l);
+                        ctx.save();
+                        ctx.globalAlpha *= a;
+                        ctx.translate(x + P + iconW / 2, hc);
+                        ctx.rotate(((-14 * (1 - back(pe))) + 25 * l) * Math.PI / 180);
+                        ctx.scale(Math.max(0.01, s), Math.max(0.01, s));
+                        if (mark) {
+                            ctx.drawImage(mark, -markW / 2, -markH / 2, markW, markH);
+                        } else {
+                            ctx.fillStyle = navy;
+                            roundRect(ctx, -tile / 2, -tile / 2 + 6 * u, tile, tile, 26 * u);
+                            ctx.fill();
+                            ctx.fillStyle = blue;
+                            roundRect(ctx, -tile / 2, -tile / 2, tile, tile, 26 * u);
+                            ctx.fill();
+                            ctx.lineWidth = 5 * u;
+                            ctx.strokeStyle = navy;
+                            ctx.stroke();
+                            ctx.font = Math.round(tile * 0.5) + 'px ' + EMOJI_FONT;
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillText(emoji, 0, 3 * u);
+                        }
+                        ctx.restore();
+                    }
+                    ex += iconW + 30 * u;
+                }
+                let ribbonRight = ex;
+                if (label) {
+                    ctx.font = ribbonFont;
+                    if ('letterSpacing' in ctx) ctx.letterSpacing = (ribbonPx * 0.04).toFixed(1) + 'px';
+                    const tw = ctx.measureText(label).width;
+                    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+                    const tailW = 30 * u, tailH = bandH * 0.78, tailDrop = 14 * u;
+                    const bx = ex + tailW * 0.7, bw = tw + 2 * 30 * u, by = hc - bandH / 2;
+                    ribbonRight = bx + bw + tailW * 0.7;
+                    const pr = stagger(life, 0.28, 0.6);
+                    const l = R.ease.inCubic(leaving(life, 0.03, 0.3));
+                    const sx = Math.max(0.001, back(pr) * (1 - l));
+                    if (pr > 0 && l < 1) {
+                        ctx.save();
+                        ctx.globalAlpha *= clamp(pr * 3, 0, 1) * (1 - l);
+                        // unfurls from its left end
+                        ctx.translate(ex, hc);
+                        ctx.scale(sx, 1);
+                        ctx.translate(-ex, -hc);
+                        const darkPink = shade(pink, 0.72);
+                        ctx.lineWidth = 5 * u;
+                        ctx.strokeStyle = navy;
+                        // the folded tails behind the band, notched at their ends
+                        const tailY = by + tailDrop;
+                        [[bx - tailW * 0.7, 1], [bx + bw + tailW * 0.7, -1]].forEach(([tx0, dir]) => {
+                            ctx.beginPath();
+                            ctx.moveTo(tx0, tailY);
+                            ctx.lineTo(tx0 + dir * tailW * 1.3, tailY);
+                            ctx.lineTo(tx0 + dir * tailW * 1.3, tailY + tailH);
+                            ctx.lineTo(tx0, tailY + tailH);
+                            ctx.lineTo(tx0 + dir * tailW * 0.45, tailY + tailH / 2);
+                            ctx.closePath();
+                            ctx.fillStyle = darkPink;
+                            ctx.fill();
+                            ctx.stroke();
+                        });
+                        // the band
+                        const gb = ctx.createLinearGradient(0, by, 0, by + bandH);
+                        gb.addColorStop(0, mix(pink, '#ffffff', 0.18));
+                        gb.addColorStop(1, shade(pink, 0.9));
+                        ctx.fillStyle = gb;
+                        roundRect(ctx, bx, by, bw, bandH, 10 * u);
+                        ctx.fill();
+                        ctx.stroke();
+                        // a glossy line along its top
+                        ctx.fillStyle = 'rgba(255,255,255,.35)';
+                        roundRect(ctx, bx + 12 * u, by + 8 * u, bw - 24 * u, 5 * u, 2.5 * u);
+                        ctx.fill();
+                        // white letters outlined in navy
+                        ctx.font = ribbonFont;
+                        if ('letterSpacing' in ctx) ctx.letterSpacing = (ribbonPx * 0.04).toFixed(1) + 'px';
+                        const tyb = hc + ri.cap / 2;
+                        ctx.lineWidth = 6 * u;
+                        ctx.strokeText(label, bx + 30 * u, tyb);
+                        ctx.fillStyle = c.labelText || '#ffffff';
+                        ctx.fillText(label, bx + 30 * u, tyb);
+                        if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+                        ctx.restore();
+                    }
+                }
+                // outlined sparkles, like the logo's
+                if (headH) {
+                    const spots = [[x + P + iconW + 6 * u, hy - 4 * u, 13, teal], [x + P - 14 * u, hy + headH * 0.62, 10, pink]];
+                    if (ribbonRight < x + w - P - 70 * u) spots.push([x + w - P - 26 * u, hy + 10 * u, 18, gold], [x + w - P - 64 * u, hy + 52 * u, 11, teal]);
+                    spots.forEach(([sx, sy, size, col], i) => {
+                        const fx = popFx(life, 0.34 + i * 0.07, 0.02 + i * 0.03);
+                        if (fx.a <= 0.002) return;
+                        const tw = 0.82 + 0.18 * Math.sin(t * 3 + i * 1.9);
+                        const rr = size * u * fx.s * tw;
+                        ctx.save();
+                        ctx.globalAlpha *= fx.a;
+                        ctx.fillStyle = navy;
+                        sparkle(ctx, sx, sy, rr + 4 * u);
+                        ctx.fillStyle = col;
+                        sparkle(ctx, sx, sy, rr);
+                        ctx.restore();
+                    });
+                }
+
+                // the words: each line pops up, highlights in gold outlined in navy
+                const goldFill = (from, to, base) => {
+                    const gr = ctx.createLinearGradient(0, base - bi.cap, 0, base);
+                    gr.addColorStop(0, mix(gold, '#fff3a0', 0.45));
+                    gr.addColorStop(0.55, gold);
+                    gr.addColorStop(1, mix(gold, '#f08c00', 0.5));
+                    return gr;
+                };
+                const step = Math.min(0.05, 0.25 / Math.max(1, lines.length));
+                const popLines = (li2) => {
+                    if (!life || (!life.k && !life.kOut)) return null;
+                    const e = stagger(life, 0.32 + 0.08 * li2, 0.55);
+                    const l = R.ease.inCubic(leaving(life, 0.08 + step * li2, 0.28));
+                    if (e >= 1 && l <= 0) return null;
+                    const b = back(e);
+                    return { a: clamp(e * 2.5, 0, 1) * (1 - l), dy: 30 * u * (1 - b) + 34 * u * l };
+                };
+                ctx.font = bodyFont;
+                drawLines(ctx, lines, x + P, y + firstBase, innerW, lineH, al, inkC, goldFill, budget, false, popLines, { c: navy, w: 7 * u });
+
+                // the answer: a yellow clash banner slams in, a teal check badge pops
+                if (answer && grow > 0) {
+                    const since = local - (Number(tx.revealAt) || 0);
+                    const outAt = 0.1 + Math.min(0.3, step * lines.length);
+                    const l = R.ease.inCubic(leaving(life, outAt, 0.32));
+                    const ps = clamp(since / 0.5, 0, 1);
+                    const by = y + bannerTop, bx = x + P - 10 * u, bw = innerW + 20 * u;
+                    const skew = 14 * u;
+                    if (ps > 0 && l < 1) {
+                        ctx.save();
+                        ctx.globalAlpha *= clamp(ps * 3, 0, 1) * (1 - l);
+                        ctx.translate(bx, by + bannerH / 2);
+                        ctx.scale(Math.max(0.001, back(ps)) * (1 - 0.4 * l), 1);
+                        ctx.translate(-bx, -(by + bannerH / 2));
+                        const band = (dy) => {
+                            ctx.beginPath();
+                            ctx.moveTo(bx + skew, by + dy);
+                            ctx.lineTo(bx + bw, by + dy);
+                            ctx.lineTo(bx + bw - skew, by + bannerH + dy);
+                            ctx.lineTo(bx, by + bannerH + dy);
+                            ctx.closePath();
+                        };
+                        ctx.fillStyle = navy;
+                        band(7 * u);
+                        ctx.fill();
+                        const gy = ctx.createLinearGradient(0, by, 0, by + bannerH);
+                        gy.addColorStop(0, mix(gold, '#fff3a0', 0.4));
+                        gy.addColorStop(1, mix(gold, '#f5a000', 0.35));
+                        ctx.fillStyle = gy;
+                        band(0);
+                        ctx.fill();
+                        ctx.lineWidth = 5 * u;
+                        ctx.strokeStyle = navy;
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                    const rowC = by + bannerH / 2;
+                    const pc = clamp((since - 0.18) / 0.55, 0, 1);
+                    if (pc > 0 && l < 1) {
+                        const s = Math.max(0.01, (0.3 + 0.7 * back(pc)) * (1 - 0.5 * l));
+                        const cx0 = x + P + bandPadX - 10 * u + badge / 2;
+                        ctx.save();
+                        ctx.globalAlpha *= clamp(pc * 3, 0, 1) * (1 - l);
+                        ctx.translate(cx0, rowC);
+                        ctx.scale(s, s);
+                        ctx.fillStyle = navy;
+                        ctx.beginPath();
+                        ctx.arc(0, 4 * u, badge / 2 + 2 * u, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.fillStyle = teal;
+                        ctx.beginPath();
+                        ctx.arc(0, 0, badge / 2 - 1 * u, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.lineWidth = 4.5 * u;
+                        ctx.strokeStyle = navy;
+                        ctx.stroke();
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = 6.5 * u;
+                        ctx.lineCap = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(-badge * 0.2, 0);
+                        ctx.lineTo(-badge * 0.05, badge * 0.15);
+                        ctx.lineTo(badge * 0.22, -badge * 0.14);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                    const pt = clamp((since - 0.26) / 0.5, 0, 1);
+                    if (pt > 0 && l < 1) {
+                        const ax = x + P + bandPadX - 10 * u + badge + badgeGap;
+                        ctx.save();
+                        ctx.globalAlpha *= clamp(pt * 2.5, 0, 1) * (1 - l);
+                        ctx.translate(0, 20 * u * (1 - back(pt)));
+                        ctx.font = answerFont;
+                        drawLines(ctx, answerLines, ax, rowC - ansInkH / 2 + ai.cap, innerW - bandPadX * 2 - badge - badgeGap, answerLineH, 'left', inkC, '#ffffff', null, false, null, { c: navy, w: 6 * u });
+                        ctx.restore();
+                    }
+                }
+
+                // the game progress bar: a chunky outlined track filling with gold
+                if (track && life && life.len > 0) {
+                    const prog = clamp(life.local / life.len, 0, 1);
+                    const tyy = y + cardH - P * 0.72 - track;
+                    const tx0 = x + P, tw0 = innerW;
+                    ctx.save();
+                    ctx.fillStyle = mix(navy, '#ffffff', 0.9);
+                    roundRect(ctx, tx0, tyy, tw0, track, track / 2);
+                    ctx.fill();
+                    if (prog > 0) {
+                        const fw = Math.max(track, tw0 * prog);
+                        const gf = ctx.createLinearGradient(0, tyy, 0, tyy + track);
+                        gf.addColorStop(0, mix(gold, '#fff3a0', 0.45));
+                        gf.addColorStop(1, mix(gold, '#f5a000', 0.4));
+                        ctx.fillStyle = gf;
+                        roundRect(ctx, tx0, tyy, fw, track, track / 2);
+                        ctx.fill();
+                        ctx.fillStyle = 'rgba(255,255,255,.5)';
+                        roundRect(ctx, tx0 + 6 * u, tyy + 4 * u, Math.max(0, fw - 12 * u), 4 * u, 2 * u);
+                        ctx.fill();
+                    }
+                    ctx.lineWidth = 4 * u;
+                    ctx.strokeStyle = navy;
+                    roundRect(ctx, tx0, tyy, tw0, track, track / 2);
+                    ctx.stroke();
+                    ctx.restore();
                 }
             },
         };

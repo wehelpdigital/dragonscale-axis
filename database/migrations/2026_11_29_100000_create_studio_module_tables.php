@@ -282,8 +282,9 @@ return new class extends Migration
                 // dragonscalegames.digital's own look (see 2026_11_30_500000_dragonscale_playful_theme)
                 ['dragonscale', 'Dragon Scale Games', ['primary' => '#6f4dff', 'accent' => '#ff4f86', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#1d1640', 'label' => '#ff4f86', 'labelText' => '#ffffff', 'stroke' => '#1d1640'],
                     'Lilita One', 'Fredoka', 'GAME FACT', 22, ['card' => 'pop', 'emoji' => '🎮', 'shadow' => true, 'glow' => false, 'cardOpacity' => 1]],
-                ['salpakan', 'Salpakan Tactics!', ['primary' => '#4d5d2a', 'accent' => '#d4a017', 'text' => '#fff8e1', 'card' => '#f4ecd2', 'cardText' => '#232b10', 'label' => '#4d5d2a', 'labelText' => '#f7d774', 'stroke' => '#1c230b'],
-                    'Black Ops One', 'Oswald', 'TACTICAL TRIVIA', 10, ['emoji' => '🎖️', 'shadow' => true, 'cardOpacity' => 0.97]],
+                // the game's own look (see 2026_12_01_100000_salpakan_game_theme)
+                ['salpakan', 'Salpakan Tactics!', ['primary' => '#3c77e5', 'accent' => '#ffbe1a', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#1c1832', 'label' => '#fe5a94', 'labelText' => '#ffffff', 'stroke' => '#1c1832'],
+                    'Lilita One', 'Fredoka', 'TACTICAL TRIVIA', 18, ['card' => 'arcade', 'emoji' => '🎖️', 'shadow' => true, 'cardOpacity' => 1]],
                 // John Tugare's site's own look (see 2026_11_30_600000_johntugare_clean_theme)
                 ['johntugare', 'John Tugare', ['primary' => '#f1c40f', 'accent' => '#f7871d', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#141629', 'label' => '#f1c40f', 'labelText' => '#141629', 'stroke' => '#0b0d1a'],
                     'Raleway', 'Raleway', 'QUICK INSIGHT', 16, ['card' => 'pro', 'emoji' => '💡', 'shadow' => true, 'cardOpacity' => 1]],

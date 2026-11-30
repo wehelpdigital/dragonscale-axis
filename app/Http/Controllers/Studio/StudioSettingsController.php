@@ -211,7 +211,7 @@ class StudioSettingsController extends StudioBaseController
             'radius' => 'nullable|integer|min:0|max:80',
             'emoji' => 'nullable|string|max:16',
             'cardOpacity' => 'nullable|numeric|min:0.3|max:1',
-            'card' => 'nullable|in:classic,glass,pop,pro',
+            'card' => 'nullable|in:classic,glass,pop,pro,arcade',
             'logo' => 'nullable|image|mimes:jpeg,png,webp|max:2048',
         ], ['colors.*.regex' => 'Colours are written like #15803d.']);
         if ($v->fails()) {
@@ -230,9 +230,10 @@ class StudioSettingsController extends StudioBaseController
             'radius' => (int) $request->input('radius', 24),
             'style' => [
                 // the trivia card: 'classic' (light card, label pill), 'glass' (dark tinted, as on
-                // anee.io), 'pop' (white card on a ledge, as on dragonscalegames.digital) or
-                // 'pro' (clean white card with a progress line, as on John Tugare's site)
-                'card' => in_array($request->input('card'), ['glass', 'pop', 'pro'], true) ? $request->input('card') : 'classic',
+                // anee.io), 'pop' (white card on a ledge, as on dragonscalegames.digital), 'pro'
+                // (clean white card with a progress line, as on John Tugare's site) or 'arcade'
+                // (bold outlined sticker with a ribbon label, as in Salpakan Tactics!)
+                'card' => in_array($request->input('card'), ['glass', 'pop', 'pro', 'arcade'], true) ? $request->input('card') : 'classic',
                 'emoji' => (string) $request->input('emoji', ''),
                 'shadow' => $request->boolean('shadow'),
                 'glow' => $request->boolean('glow'),
