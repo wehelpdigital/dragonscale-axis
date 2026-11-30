@@ -72,10 +72,10 @@
                 it.in = Number(it.in) || 0;
                 it.out = Number(it.out) || (it.in + 3);
                 it.speed = Number(it.speed) || 1;
-                if (p.version < 4) upgradeTrivia(it, Number(p.version) || 1);
+                if (p.version < 5) upgradeTrivia(it, Number(p.version) || 1);
             }
         }
-        p.version = Math.max(4, Number(p.version) || 1);
+        p.version = Math.max(5, Number(p.version) || 1);
         return p;
     }
 
@@ -83,8 +83,9 @@
      * A trivia card still on an old default moves to today's: from before
      * version 2 pop in / fade out / pop sound; from version 2 the short
      * 0.35 s sink (now its parts leave one by one, then the card, over
-     * 0.7 s); before version 4 the "soft swell" sound (now a bubble pop).
-     * A motion or sound someone picked on purpose is left alone.
+     * 0.7 s); before version 4 the "soft swell" sound (now a bubble pop);
+     * before version 5 the sound played only as it appeared (now again as
+     * it goes). A motion or sound someone picked on purpose is left alone.
      */
     function upgradeTrivia(it, from) {
         if (!R.isTrivia(it)) return;
@@ -96,6 +97,7 @@
         }
         if (ex.type === 'rise' && Number(ex.dur) === 0.35) it.exit = { type: 'rise', dur: 0.7 };
         if (it.sound === 'swell') it.sound = 'bubble';
+        if (it.soundOut === undefined) it.soundOut = true;
     }
 
     E.loadProject = function () {
@@ -522,11 +524,18 @@
     E.playSfx = playSfx;
 
     function fireSfx(from, to) {
+        const now = (at) => at >= from && at < to;
         for (const track of st.p.tracks) {
             for (const item of track.items) {
-                if (item.start < from || item.start >= to) continue;
-                if (item.type === 'sfx' && !item.muted && !track.muted) playSfx(item.sfx, Number(item.volume === undefined ? 1 : item.volume));
-                else if (item.sound && item.sound !== 'none' && R.isVisual(item) && !track.hidden) playSfx(item.sound, Number(item.soundVolume || 0.8));
+                if (item.type === 'sfx') {
+                    if (now(item.start) && !item.muted && !track.muted) playSfx(item.sfx, Number(item.volume === undefined ? 1 : item.volume));
+                    continue;
+                }
+                if (!item.sound || item.sound === 'none' || !R.isVisual(item) || track.hidden) continue;
+                const vol = Number(item.soundVolume || 0.8);
+                if (now(item.start)) playSfx(item.sound, vol);
+                // the same sound again as it goes
+                if (item.soundOut && now(R.soundOutAt(item))) playSfx(item.sound, vol);
             }
         }
     }
@@ -545,8 +554,9 @@
         st.playing = true;
         playFromNow = performance.now();
         playFromTime = st.time;
-        lastTick = st.time;
+        // sounds at this very instant play now; the first frame starts after it (not twice)
         fireSfx(st.time - 0.001, st.time + 0.001);
+        lastTick = st.time + 0.001;
         E.syncPlayers(true);
         E.renderTransport();
     };
@@ -614,15 +624,19 @@
 
     function loop(now) {
         if (st.playing) {
-            const t = playFromTime + (now - playFromNow) / 1000;
+            // A frame's timestamp can be a little older than the moment Play
+            // was pressed: never step back (a sound at the start played twice).
+            const t = Math.max(playFromTime, playFromTime + (now - playFromNow) / 1000);
             const end = E.duration();
             if (t >= end) {
                 st.time = end;
                 E.pause();
             } else {
                 st.time = t;
-                fireSfx(lastTick, t);
-                lastTick = t;
+                if (t > lastTick) {
+                    fireSfx(lastTick, t);
+                    lastTick = t;
+                }
                 E.syncPlayers(true);
             }
             E.renderPlayhead();
@@ -862,7 +876,7 @@
         const theme = E.theme(st.p.themeId);
         const portrait = st.p.height > st.p.width;
         const defaults = {
-            trivia: { box: { x: 0.5, y: portrait ? 0.3 : 0.35, w: portrait ? 0.86 : 0.6 }, len: 6, enter: 'rise', enterDur: 0.9, exit: 'rise', exitDur: 0.7, sound: 'bubble' },
+            trivia: { box: { x: 0.5, y: portrait ? 0.3 : 0.35, w: portrait ? 0.86 : 0.6 }, len: 6, enter: 'rise', enterDur: 0.9, exit: 'rise', exitDur: 0.7, sound: 'bubble', soundOut: true },
             title: { box: { x: 0.5, y: portrait ? 0.2 : 0.25, w: 0.88 }, len: 3, enter: 'zoom', exit: 'fade', sound: 'whoosh' },
             lower: { box: { x: portrait ? 0.45 : 0.32, y: portrait ? 0.78 : 0.82, w: portrait ? 0.78 : 0.5 }, len: 5, enter: 'slide-right', exit: 'slide-left', sound: 'none' },
             bubble: { box: { x: 0.5, y: 0.35, w: 0.7 }, len: 4, enter: 'pop', exit: 'pop', sound: 'pop' },
@@ -875,6 +889,7 @@
             enter: { type: defaults.enter || 'fade', dur: defaults.enterDur || 0.5 },
             exit: { type: defaults.exit || 'fade', dur: defaults.exitDur || 0.35 },
             sound: defaults.sound || 'none',
+            soundOut: !!defaults.soundOut,
             text: {
                 variant, themeId: theme.id, size: 1,
                 label: variant === 'trivia' ? theme.triviaLabel : variant === 'lower' ? (C.brandName || 'Your Name') : '',

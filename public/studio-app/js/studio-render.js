@@ -79,6 +79,12 @@
     R.isActive = (item, t) => t >= item.start - 1e-6 && t < R.end(item) - 1e-6;
     R.isTrivia = (item) => item.type === 'text' && !!item.text && (item.text.variant || 'trivia') === 'trivia';
     R.isVisual = (item) => item.type === 'video' || item.type === 'image' || item.type === 'text';
+    /** When an item's sound plays again as it goes (soundOut): as its exit effect starts, or at its end. */
+    R.soundOutAt = function (item) {
+        const exit = item.exit || {};
+        const dur = exit.type && exit.type !== 'none' && exit.dur > 0 ? Math.min(Number(exit.dur), R.len(item)) : 0;
+        return R.end(item) - dur;
+    };
 
     R.duration = function (project) {
         let d = 0;
@@ -619,13 +625,15 @@
         const capTop = cardTop + (label ? pillH / 2 + 28 * u : P);
         const firstBase = capTop + bi.cap;
         const lastBase = firstBase + (lines.length - 1) * lineH;
-        const baseH = lastBase + P;
+        // the room under the text (from the lowest letters) matches the room above it
+        const topGap = capTop - cardTop;
+        const baseH = lastBase + bi.desc * 0.35 + topGap;
         // the answer sits in a tinted box under the text
         const ansInkH = answer ? ai.cap + (answerLines.length - 1) * answerLineH : 0;
         const boxPad = 22 * u;
         const boxTop = lastBase + bi.desc + 24 * u;
         const boxH = Math.max(tick, ansInkH) + boxPad * 2;
-        const fullH = answer ? boxTop + boxH + P * 0.8 : baseH;
+        const fullH = answer ? boxTop + boxH + topGap : baseH;
         const h = fullH;
         return {
             w, h, chars: charCount(lines),
@@ -785,12 +793,18 @@
         }
         const firstBase = P + (headH ? headH + G : 0) + bi.cap;
         const lastBase = firstBase + (lines.length - 1) * lineH;
-        const baseH = lastBase + P + 6 * u;       // the bar takes a little of the bottom room
+        // The bottom room matches the top: measured on a rendered card, the
+        // leaves sit 56u below the top edge (P plus the logo's own margin).
+        // Under the last line the room counts a third of the hanging letters
+        // (g, p, y), so it looks the same whether the line has them or not
+        // (about 60u without, 49u with), then the bar.
+        const barH = tx.bar === false ? 0 : 7 * u;
+        const baseH = lastBase + bi.desc * 0.35 + P + 4 * u + barH;
         const dividerY = lastBase + bi.desc + G * 0.75;
         const ansInkH = answer ? ai.cap + (answerLines.length - 1) * answerLineH : 0;
         const rowTop = dividerY + 2 * u + G * 0.75;
         const rowH = Math.max(check, ansInkH);
-        const fullH = answer ? rowTop + rowH + P + 6 * u : baseH;
+        const fullH = answer ? rowTop + rowH + P + 4 * u + barH : baseH;
         return {
             w, h: fullH, chars: charCount(lines),
             draw(ctx, x, y, c, style2, align, budget, logo2, life) {
@@ -846,7 +860,7 @@
                         bar.addColorStop(0, acc);
                         bar.addColorStop(1, 'rgba(255,255,255,.85)');
                         ctx.fillStyle = bar;
-                        ctx.fillRect(x, y + cardH - 7 * u, w * prog, 7 * u);
+                        ctx.fillRect(x, y + cardH - barH, w * prog, barH);
                     }
                 }
                 ctx.restore();

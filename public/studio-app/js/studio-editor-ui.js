@@ -906,7 +906,7 @@
             html += section('Effects',
                 select('Comes in with', 'enter.type', R.ENTER, 'none') + slider('In over', 'enter.dur', 0.1, 3, 0.05, 0.5, 's')
                 + select('Goes out with', 'exit.type', R.EXIT, 'none') + slider('Out over', 'exit.dur', 0.1, 3, 0.05, 0.4, 's')
-                + (isMain ? '' : select('Sound when it appears', 'sound', sounds, 'none') + slider('Sound volume', 'soundVolume', 0, 1.5, 0.05, 0.8, 'pct'))
+                + (isMain ? '' : select('Sound when it appears', 'sound', sounds, 'none') + toggle('Play it again when it goes', 'soundOut') + slider('Sound volume', 'soundVolume', 0, 1.5, 0.05, 0.8, 'pct'))
                 + '<button type="button" class="btn btn-sm btn-outline-light w-100" data-act="preview"><i class="bx bx-play-circle me-1"></i>Preview the effect</button>');
         }
         if (item.type === 'video' || item.type === 'image') {

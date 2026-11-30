@@ -121,8 +121,11 @@
         for (const track of project.tracks) {
             for (const item of track.items) {
                 const trackOff = track.muted || (track.hidden && track.type !== 'audio');
-                if (item.sound && item.sound !== 'none' && R.isVisual(item) && !track.hidden) {
-                    place(Studio.sfxBuffer(ctx, item.sound), item, Number(item.soundVolume || 0.8), 0, Studio.SFX[item.sound].seconds, 1);
+                if (item.sound && item.sound !== 'none' && R.isVisual(item) && !track.hidden && Studio.SFX[item.sound]) {
+                    const sv = Number(item.soundVolume || 0.8), secs = Studio.SFX[item.sound].seconds;
+                    place(Studio.sfxBuffer(ctx, item.sound), item, sv, 0, secs, 1);
+                    // the same sound again as it goes
+                    if (item.soundOut) place(Studio.sfxBuffer(ctx, item.sound), { start: R.soundOutAt(item) }, sv, 0, secs, 1);
                 }
                 if (trackOff || item.muted) continue;
                 const vol = item.volume === undefined ? 1 : Number(item.volume);
