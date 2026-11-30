@@ -230,6 +230,38 @@ class StudioModuleTest extends StudioTestCase
         $this->assertSame('studio/1/themes/mine.png', $anee->fresh()->logoPath);
     }
 
+    public function test_dragon_scale_games_has_its_sites_playful_look_and_a_changed_theme_is_left_alone(): void
+    {
+        $ds = \App\Models\StudioTheme::where('themeKey', 'dragonscale')->first();
+        $this->assertSame(['pop', false, true], [$ds->style['card'], $ds->style['glow'], $ds->style['showLogo']]);
+        $this->assertSame(['Lilita One', 'Fredoka'], [$ds->headingFont, $ds->bodyFont]);
+        $this->assertSame(['#ff4f86', '#6f4dff', '#1d1640'], [$ds->colors['accent'], $ds->colors['primary'], $ds->colors['cardText']]);
+        $this->assertSame('studio-app/brands/dsg-mark.png', $ds->logoPath);
+        $this->assertFileExists(public_path($ds->logoPath));
+        $this->assertContains('Lilita One', config('studio.fonts'));
+        $this->assertContains('Fredoka', config('studio.fonts'));
+
+        // an install from before: the dark neon seed moves to the site's look, once
+        \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $ds->id)->update([
+            'colors' => json_encode(['primary' => '#7c3aed', 'accent' => '#f97316', 'text' => '#ffffff', 'card' => '#0f0a1e', 'cardText' => '#f5f3ff', 'label' => '#f97316', 'labelText' => '#140a00', 'stroke' => '#000000']),
+            'headingFont' => 'Russo One', 'bodyFont' => 'Poppins', 'radius' => 18, 'logoPath' => null,
+            'style' => json_encode(['emoji' => '🎮', 'shadow' => true, 'glow' => true, 'cardOpacity' => 0.94]),
+        ]);
+        (require base_path('database/migrations/2026_11_30_500000_dragonscale_playful_theme.php'))->up();
+        $ds = $ds->fresh();
+        $this->assertSame(['pop', false, 1, '🎮'], [$ds->style['card'], $ds->style['glow'], $ds->style['cardOpacity'], $ds->style['emoji']]);
+        $this->assertSame(['#ffffff', 'Lilita One', 22, 'studio-app/brands/dsg-mark.png'], [$ds->colors['card'], $ds->headingFont, $ds->radius, $ds->logoPath]);
+
+        // colours, fonts and a logo someone chose stay theirs
+        \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $ds->id)->update([
+            'colors' => json_encode(array_merge($ds->colors, ['accent' => '#00ff00'])), 'headingFont' => 'Bangers', 'bodyFont' => 'Inter',
+            'logoPath' => 'studio/1/themes/mine.png', 'style' => json_encode(['card' => 'glass']),
+        ]);
+        (require base_path('database/migrations/2026_11_30_500000_dragonscale_playful_theme.php'))->up();
+        $ds = $ds->fresh();
+        $this->assertSame(['#00ff00', 'Bangers', 'studio/1/themes/mine.png', 'glass'], [$ds->colors['accent'], $ds->headingFont, $ds->logoPath, $ds->style['card']]);
+    }
+
     public function test_a_theme_keeps_its_trivia_card_look(): void
     {
         $theme = \App\Models\StudioTheme::where('themeKey', 'johntugare')->first();
@@ -237,6 +269,8 @@ class StudioModuleTest extends StudioTestCase
         $save = fn (array $extra) => $this->as()->postJson(route('studio-settings.theme'), ['id' => $theme->id, 'action' => 'save', 'name' => 'John Tugare', 'colors' => $colors, 'headingFont' => 'Montserrat', 'bodyFont' => 'Inter'] + $extra);
         $save(['card' => 'glass'])->assertOk();
         $this->assertSame('glass', $theme->fresh()->style['card']);
+        $save(['card' => 'pop'])->assertOk();
+        $this->assertSame('pop', $theme->fresh()->style['card']);
         $save([])->assertOk();
         $this->assertSame('classic', $theme->fresh()->style['card']);
         $save(['card' => 'neon'])->assertStatus(422);

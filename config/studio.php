@@ -61,6 +61,8 @@ return [
         'Bangers', 'Playfair Display', 'Nunito', 'Lato', 'Merriweather', 'Permanent Marker',
         // anee.io's own: headings and body text on the site
         'Instrument Sans', 'Nunito Sans',
+        // dragonscalegames.digital's own: display and body text
+        'Lilita One', 'Fredoka',
     ],
 
     'upload' => [

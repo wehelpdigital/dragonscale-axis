@@ -279,8 +279,9 @@ return new class extends Migration
                 // anee.io's own look (see 2026_11_30_200000_anee_glass_theme)
                 ['anee', 'anee.io', ['primary' => '#4a7c2a', 'accent' => '#f5c518', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#14281d', 'label' => '#4a7c2a', 'labelText' => '#ffffff', 'stroke' => '#1a2812'],
                     'Instrument Sans', 'Nunito Sans', 'DID YOU KNOW?', 30, ['card' => 'glass', 'emoji' => '🌱', 'shadow' => true, 'cardOpacity' => 0.96]],
-                ['dragonscale', 'Dragon Scale Games', ['primary' => '#7c3aed', 'accent' => '#f97316', 'text' => '#ffffff', 'card' => '#0f0a1e', 'cardText' => '#f5f3ff', 'label' => '#f97316', 'labelText' => '#140a00', 'stroke' => '#000000'],
-                    'Russo One', 'Poppins', 'GAME FACT', 18, ['emoji' => '🎮', 'shadow' => true, 'glow' => true, 'cardOpacity' => 0.94]],
+                // dragonscalegames.digital's own look (see 2026_11_30_500000_dragonscale_playful_theme)
+                ['dragonscale', 'Dragon Scale Games', ['primary' => '#6f4dff', 'accent' => '#ff4f86', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#1d1640', 'label' => '#ff4f86', 'labelText' => '#ffffff', 'stroke' => '#1d1640'],
+                    'Lilita One', 'Fredoka', 'GAME FACT', 22, ['card' => 'pop', 'emoji' => '🎮', 'shadow' => true, 'glow' => false, 'cardOpacity' => 1]],
                 ['salpakan', 'Salpakan Tactics!', ['primary' => '#4d5d2a', 'accent' => '#d4a017', 'text' => '#fff8e1', 'card' => '#f4ecd2', 'cardText' => '#232b10', 'label' => '#4d5d2a', 'labelText' => '#f7d774', 'stroke' => '#1c230b'],
                     'Black Ops One', 'Oswald', 'TACTICAL TRIVIA', 10, ['emoji' => '🎖️', 'shadow' => true, 'cardOpacity' => 0.97]],
                 ['johntugare', 'John Tugare', ['primary' => '#0f2a4a', 'accent' => '#c9a227', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#0f2a4a', 'label' => '#0f2a4a', 'labelText' => '#ffffff', 'stroke' => '#081a30'],
