@@ -47,6 +47,8 @@
         // fast start, long soft landing: CSS cubic-bezier(.22,1,.36,1)
         quint: (t) => 1 - Math.pow(1 - t, 5),
         inCubic: (t) => t * t * t,
+        // CSS cubic-bezier(.16,1,.3,1), "ease-out-expo"
+        expo: (t) => (t >= 1 ? 1 : 1 - Math.pow(2, -10 * t)),
     };
 
     R.ENTER = {
@@ -362,7 +364,12 @@
         return lines;
     };
 
-    /** fx(lineIndex) -> null (as is) or { a: alpha 0..1, dx } for lines moving in one by one. */
+    /**
+     * fx(lineIndex) -> null (as is) or { a: alpha 0..1, dx, dy, clip: [x, y, w, h] }
+     * for lines moving in one by one (clip: the line shows only inside it, a mask).
+     * hlColor may be a function (fromX, toX) -> fill: one fill (e.g. a gradient)
+     * across each run of highlighted words on a line, as a CSS gradient on a span.
+     */
     function drawLines(ctx, lines, x, y, maxW, lineH, align, color, hlColor, budget, stroke, fx) {
         const space = ctx.measureText(' ').width;
         let used = 0;
@@ -374,9 +381,15 @@
             if (f) {
                 ctx.save();
                 ctx.globalAlpha *= clamp(f.a, 0, 1);
+                if (f.clip) {
+                    ctx.beginPath();
+                    ctx.rect(f.clip[0], f.clip[1], f.clip[2], f.clip[3]);
+                    ctx.clip();
+                }
                 ctx.translate(f.dx || 0, f.dy || 0);
             }
             let out = false;
+            let runFill = null;
             for (let wi = 0; wi < line.words.length; wi++) {
                 const word = line.words[wi];
                 if (wi > 0 && !word.glue) lx += space;
@@ -392,7 +405,17 @@
                 if (stroke) {
                     ctx.strokeText(text, lx, ly);
                 }
-                ctx.fillStyle = word.hl ? hlColor : color;
+                if (word.hl && typeof hlColor === 'function') {
+                    if (!runFill) {
+                        let end = lx + word.width;
+                        for (let k = wi + 1; k < line.words.length && line.words[k].hl; k++) end += (line.words[k].glue ? 0 : space) + line.words[k].width;
+                        runFill = hlColor(lx, end);
+                    }
+                    ctx.fillStyle = runFill;
+                } else {
+                    runFill = null;
+                    ctx.fillStyle = word.hl ? hlColor : color;
+                }
                 ctx.fillText(text, lx, ly);
                 lx += word.width;
             }
@@ -634,6 +657,7 @@
     function layoutTrivia(ctx, tx, theme, u, w, local, item, logo) {
         if (theme.style && theme.style.card === 'glass') return layoutTriviaGlass(ctx, tx, theme, u, w, local, logo);
         if (theme.style && theme.style.card === 'pop') return layoutTriviaPop(ctx, tx, theme, u, w, local, logo);
+        if (theme.style && theme.style.card === 'pro') return layoutTriviaPro(ctx, tx, theme, u, w, local, logo);
         const P = 46 * u;               // room on every side, from the ink
         const stripe = 14 * u;          // the accent stripe down the left
         const bodyPx = 54 * u, lineH = bodyPx * 1.26;
@@ -1281,6 +1305,256 @@
                         ctx.translate(0, 26 * u * (1 - pt) - 22 * u * l);
                         ctx.font = answerFont;
                         drawLines(ctx, answerLines, x0 + check + checkGap, rowC - checkLedge / 2 - ansInkH / 2 + ai.cap, innerW - check - checkGap, answerLineH, 'left', violet, hl, null, false);
+                        ctx.restore();
+                    }
+                }
+            },
+        };
+    }
+
+    /**
+     * The clean card (theme style card: 'pro'), after John Tugare's site: a
+     * white card with a thin line and a soft shadow, the site's thin yellow
+     * progress line along its top (filling while the card is on screen), the
+     * theme's logo (the paper plane) flying in with a short dashed trail and
+     * then floating, an eyebrow with a short dash in dark gold, the text in
+     * the heading font with *highlights* in the site's yellow-to-orange
+     * gradient, lines sliding up from behind a mask, and the answer beside a
+     * pale yellow tile with a gold check. Motion eases like the site's
+     * (ease-out-expo). Colours: primary (the yellow), accent (the orange),
+     * card, cardText (the ink).
+     */
+    function layoutTriviaPro(ctx, tx, theme, u, w, local, logo) {
+        const style = theme.style || {};
+        const P = 52 * u;              // room on every side
+        const G = 34 * u;              // between the header, the text and the answer
+        const topBar = 6 * u;          // the progress line along the top
+        const label = String(tx.label === undefined ? (theme.triviaLabel || '') : (tx.label || '')).trim().toUpperCase();
+        const labelPx = 25 * u;
+        const labelFont = font(800, labelPx, theme.bodyFont);
+        const li = ink(ctx, labelFont);
+        const innerW = w - P * 2;
+        const mark = logo && logo.naturalWidth ? logo : null;
+        let markH = 0, markW = 0;
+        if (mark) {
+            markH = 74 * u;
+            markW = markH * mark.naturalWidth / mark.naturalHeight;
+            if (markW > innerW * 0.3) {
+                markH *= innerW * 0.3 / markW;
+                markW = innerW * 0.3;
+            }
+        }
+        const headH = mark ? markH : (label ? li.cap : 0);
+        const bodyPx = 58 * u, lineH = bodyPx * 1.18;
+        const bodyFont = font(800, bodyPx, theme.headingFont);
+        const bi = ink(ctx, bodyFont);
+        ctx.font = bodyFont;
+        const lines = R.wrap(ctx, tx.body || 'Your trivia here', innerW);
+        const answer = String(tx.answer || '').trim();
+        const answerPx = 50 * u, answerLineH = answerPx * 1.18, tile = 64 * u, tileGap = 24 * u;
+        const answerFont = font(800, answerPx, theme.headingFont);
+        const ai = ink(ctx, answerFont);
+        let answerLines = [];
+        if (answer) {
+            ctx.font = answerFont;
+            answerLines = R.wrap(ctx, answer, innerW - tile - tileGap);
+        }
+        const firstBase = P + (headH ? headH + G : 0) + bi.cap;
+        const lastBase = firstBase + (lines.length - 1) * lineH;
+        // the same room under the text as above the header (see the glass card)
+        const baseH = lastBase + bi.desc * 0.35 + P + 4 * u;
+        const dividerY = lastBase + bi.desc + G * 0.75;
+        const ansInkH = answer ? ai.cap + (answerLines.length - 1) * answerLineH : 0;
+        const rowTop = dividerY + 2 * u + G * 0.75;
+        const rowH = Math.max(tile, ansInkH);
+        const fullH = answer ? rowTop + rowH + P : baseH;
+        return {
+            w, h: fullH, chars: charCount(lines),
+            draw(ctx, x, y, c, style2, align, budget, logo2, life) {
+                const inkC = c.cardText || '#141629';
+                const sun = c.primary || '#f1c40f';
+                const orange = c.accent || '#f7871d';
+                const gold = shade(sun, 0.56);                 // the eyebrow's dark gold
+                const lineC = mix(inkC, '#ffffff', 0.88);
+                const g0 = mix(sun, orange, 0.45), g1 = orange, g2 = mix(orange, '#d9381e', 0.5);
+                const r = Math.min((theme.radius || 16) * 2.2 * u, 60 * u);
+                const grow = R.ease.quint(answerIn(tx, local, 0.5));
+                const cardH = baseH + (fullH - baseH) * grow;
+                const opacity = style.cardOpacity === undefined ? 1 : clamp(Number(style.cardOpacity), 0.3, 1);
+                const al = tx.align || 'left';
+                const t = life ? life.local : 0;
+                const ease = R.ease.expo;
+                ctx.textBaseline = 'alphabetic';
+
+                // the card, its soft shadow and thin line
+                ctx.save();
+                if (style.shadow !== false) {
+                    ctx.shadowColor = 'rgba(20,22,41,.26)';
+                    ctx.shadowBlur = 60 * u;
+                    ctx.shadowOffsetY = 26 * u;
+                }
+                ctx.globalAlpha *= opacity;
+                ctx.fillStyle = c.card || '#ffffff';
+                roundRect(ctx, x, y, w, cardH, r);
+                ctx.fill();
+                ctx.restore();
+                ctx.save();
+                ctx.lineWidth = 2.5 * u;
+                ctx.strokeStyle = lineC;
+                roundRect(ctx, x + 1.25 * u, y + 1.25 * u, w - 2.5 * u, cardH - 2.5 * u, Math.max(0, r - 1.25 * u));
+                ctx.stroke();
+                // the progress line along the top fills while the card is on screen
+                if (tx.bar !== false && life && life.len > 0) {
+                    const prog = clamp(life.local / life.len, 0, 1);
+                    if (prog > 0) {
+                        roundRect(ctx, x, y, w, cardH, r);
+                        ctx.clip();
+                        ctx.fillStyle = sun;
+                        ctx.fillRect(x, y, w * prog, topBar);
+                    }
+                }
+                ctx.restore();
+
+                // the header: the paper plane flies in (with its dashed trail), then the eyebrow
+                const hy = y + P, hc = hy + headH / 2;
+                let ex = x + P;
+                if (mark) {
+                    const pin = ease(stagger(life, 0.12, 0.8));
+                    const pout = R.ease.inCubic(leaving(life, 0, 0.4));
+                    // a gentle float once it has landed (the site's plane-float)
+                    const fl = (1 - Math.cos((t / 4) * Math.PI * 2)) / 2 * (1 - pout);
+                    const mx = x + P + markW / 2, my = hc;
+                    // the trail: three dashes behind it, drawn in after it lands
+                    const trail = clamp(stagger(life, 0.45, 0.6) * (1 - pout * 1.6), 0, 1);
+                    if (trail > 0) {
+                        ctx.save();
+                        ctx.globalAlpha *= trail;
+                        ctx.strokeStyle = mix(sun, '#7cc04a', 0.55);
+                        ctx.lineWidth = 3.5 * u;
+                        ctx.lineCap = 'round';
+                        ctx.setLineDash([9 * u, 9 * u]);
+                        ctx.lineDashOffset = (1 - trail) * 60 * u;
+                        ctx.beginPath();
+                        const sx = x + P + markW * 0.12, sy = hc + markH * 0.42;
+                        ctx.moveTo(sx, sy);
+                        ctx.quadraticCurveTo(sx - 14 * u, sy + 8 * u, sx - 26 * u, sy + 28 * u);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                    const a = pin * (1 - pout);
+                    if (a > 0.002) {
+                        ctx.save();
+                        ctx.globalAlpha *= a;
+                        ctx.translate(mx + (-0.45 * (1 - pin) + 0.6 * pout + 0.03 * fl) * markW, my + (0.45 * (1 - pin) - 0.6 * pout - 0.06 * fl) * markH);
+                        ctx.rotate(((-12 * (1 - pin)) + 14 * pout - 3 * fl) * Math.PI / 180);
+                        const sc = (0.7 + 0.3 * pin) * (1 - 0.3 * pout);
+                        ctx.scale(sc, sc);
+                        ctx.drawImage(mark, -markW / 2, -markH / 2, markW, markH);
+                        ctx.restore();
+                    }
+                    ex += markW + 26 * u;
+                }
+                if (label) {
+                    const by = headH > li.cap ? hc + li.cap / 2 : hy + li.cap;
+                    // the dash grows in, then the words rise in
+                    const dIn = ease(stagger(life, 0.22, 0.6));
+                    const dOut = R.ease.inCubic(leaving(life, 0.04, 0.3));
+                    const dash = 24 * u * dIn * (1 - dOut);
+                    if (dash > 0.5) {
+                        ctx.save();
+                        ctx.fillStyle = gold;
+                        roundRect(ctx, ex, by - li.cap / 2 - 1.5 * u, dash, 3 * u, 1.5 * u);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                    const fx = (() => {
+                        const e = ease(stagger(life, 0.3, 0.7));
+                        const l = R.ease.inCubic(leaving(life, 0.06, 0.3));
+                        return e >= 1 && l <= 0 ? null : { a: e * (1 - l), dy: 14 * u * (1 - e) + 10 * u * l };
+                    })();
+                    withPart(ctx, fx, () => {
+                        ctx.font = labelFont;
+                        if ('letterSpacing' in ctx) ctx.letterSpacing = (labelPx * 0.16).toFixed(1) + 'px';
+                        ctx.fillStyle = gold;
+                        ctx.fillText(label, ex + 24 * u + 14 * u, by);
+                        if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+                    });
+                }
+
+                // the words: each line slides up from behind its own mask (the site's headline reveal)
+                const grad = (from, to) => {
+                    const gr = ctx.createLinearGradient(from, 0, Math.max(from + 1, to), 0);
+                    gr.addColorStop(0, g0);
+                    gr.addColorStop(0.55, g1);
+                    gr.addColorStop(1, g2);
+                    return gr;
+                };
+                const x0 = x + P;
+                const step = Math.min(0.06, 0.28 / Math.max(1, lines.length));
+                const masked = (first, h, cap, desc, inFrom, outFrom) => (li2) => {
+                    if (!life || (!life.k && !life.kOut)) return null;
+                    const e = ease(stagger(life, inFrom + 0.08 * li2, 0.7));
+                    const l = R.ease.inCubic(leaving(life, outFrom + step * li2, 0.3));
+                    if (e >= 1 && l <= 0) return null;
+                    const base = y + first + li2 * h;
+                    const top = base - cap - (h - cap - desc) / 2 - 2 * u;
+                    return { a: Math.min(1, e * 1.4) * (1 - l), dy: (1 - e) * h * 0.9 + l * h * 0.9, clip: [x0 - 8 * u, top, innerW + 16 * u, h + 4 * u] };
+                };
+                ctx.font = bodyFont;
+                drawLines(ctx, lines, x0, y + firstBase, innerW, lineH, al, inkC, grad, budget, false, masked(firstBase, lineH, bi.cap, bi.desc, 0.3, 0.1));
+
+                // the answer: a thin line, a pale yellow tile with a gold check, the words sliding up
+                if (answer && grow > 0) {
+                    const since = local - (Number(tx.revealAt) || 0);
+                    const outAt = 0.12 + Math.min(0.3, step * lines.length);
+                    withPart(ctx, partFx(life, 0, 0.01, outAt, 0.32, u), () => {
+                        ctx.save();
+                        ctx.globalAlpha *= grow;
+                        ctx.fillStyle = lineC;
+                        ctx.fillRect(x0, y + dividerY, innerW, 2 * u);
+                        ctx.restore();
+                    });
+                    const rowC = y + rowTop + rowH / 2;
+                    const pc = ease(clamp((since - 0.1) / 0.7, 0, 1));
+                    const l = R.ease.inCubic(leaving(life, outAt, 0.32));
+                    if (pc > 0 && l < 1) {
+                        // the site's chip-in: up 14 and from 85% size
+                        ctx.save();
+                        ctx.globalAlpha *= pc * (1 - l);
+                        ctx.translate(x0 + tile / 2, rowC + 14 * u * (1 - pc) + 10 * u * l);
+                        const sc = 0.85 + 0.15 * pc;
+                        ctx.scale(sc, sc);
+                        ctx.fillStyle = mix(sun, '#ffffff', 0.84);
+                        roundRect(ctx, -tile / 2, -tile / 2, tile, tile, 16 * u);
+                        ctx.fill();
+                        ctx.lineWidth = 2.5 * u;
+                        ctx.strokeStyle = mix(sun, '#ffffff', 0.5);
+                        roundRect(ctx, -tile / 2 + 1.25 * u, -tile / 2 + 1.25 * u, tile - 2.5 * u, tile - 2.5 * u, 15 * u);
+                        ctx.stroke();
+                        ctx.strokeStyle = gold;
+                        ctx.lineWidth = 5.5 * u;
+                        ctx.lineCap = 'round';
+                        ctx.lineJoin = 'round';
+                        ctx.beginPath();
+                        ctx.moveTo(-tile * 0.17, 0);
+                        ctx.lineTo(-tile * 0.04, tile * 0.13);
+                        ctx.lineTo(tile * 0.19, -tile * 0.12);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                    const pt = ease(clamp((since - 0.2) / 0.7, 0, 1));
+                    if (pt > 0) {
+                        const lt = R.ease.inCubic(leaving(life, outAt + 0.04, 0.32));
+                        const ax = x0 + tile + tileGap;
+                        const first = rowC - ansInkH / 2 + ai.cap - y;
+                        ctx.save();
+                        ctx.globalAlpha *= (1 - lt);
+                        ctx.beginPath();
+                        ctx.rect(ax - 8 * u, y + rowTop - 10 * u, innerW, rowH + 20 * u);
+                        ctx.clip();
+                        ctx.translate(0, (1 - pt) * answerLineH + lt * 12 * u);
+                        ctx.font = answerFont;
+                        drawLines(ctx, answerLines, ax, y + first, innerW - tile - tileGap, answerLineH, 'left', inkC, grad, null, false);
                         ctx.restore();
                     }
                 }

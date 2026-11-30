@@ -284,8 +284,9 @@ return new class extends Migration
                     'Lilita One', 'Fredoka', 'GAME FACT', 22, ['card' => 'pop', 'emoji' => '🎮', 'shadow' => true, 'glow' => false, 'cardOpacity' => 1]],
                 ['salpakan', 'Salpakan Tactics!', ['primary' => '#4d5d2a', 'accent' => '#d4a017', 'text' => '#fff8e1', 'card' => '#f4ecd2', 'cardText' => '#232b10', 'label' => '#4d5d2a', 'labelText' => '#f7d774', 'stroke' => '#1c230b'],
                     'Black Ops One', 'Oswald', 'TACTICAL TRIVIA', 10, ['emoji' => '🎖️', 'shadow' => true, 'cardOpacity' => 0.97]],
-                ['johntugare', 'John Tugare', ['primary' => '#0f2a4a', 'accent' => '#c9a227', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#0f2a4a', 'label' => '#0f2a4a', 'labelText' => '#ffffff', 'stroke' => '#081a30'],
-                    'Montserrat', 'Inter', 'QUICK INSIGHT', 14, ['emoji' => '💡', 'shadow' => true, 'cardOpacity' => 0.97]],
+                // John Tugare's site's own look (see 2026_11_30_600000_johntugare_clean_theme)
+                ['johntugare', 'John Tugare', ['primary' => '#f1c40f', 'accent' => '#f7871d', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#141629', 'label' => '#f1c40f', 'labelText' => '#141629', 'stroke' => '#0b0d1a'],
+                    'Raleway', 'Raleway', 'QUICK INSIGHT', 16, ['card' => 'pro', 'emoji' => '💡', 'shadow' => true, 'cardOpacity' => 1]],
             ];
             foreach ($themes as $i => [$key, $name, $colors, $heading, $body, $label, $radius, $style]) {
                 DB::table('studio_themes')->insert([

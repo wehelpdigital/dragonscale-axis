@@ -262,6 +262,37 @@ class StudioModuleTest extends StudioTestCase
         $this->assertSame(['#00ff00', 'Bangers', 'studio/1/themes/mine.png', 'glass'], [$ds->colors['accent'], $ds->headingFont, $ds->logoPath, $ds->style['card']]);
     }
 
+    public function test_john_tugare_has_his_sites_clean_look_and_a_changed_theme_is_left_alone(): void
+    {
+        $jt = \App\Models\StudioTheme::where('themeKey', 'johntugare')->first();
+        $this->assertSame(['pro', true], [$jt->style['card'], $jt->style['showLogo']]);
+        $this->assertSame(['Raleway', 'Raleway'], [$jt->headingFont, $jt->bodyFont]);
+        $this->assertSame(['#f1c40f', '#f7871d', '#141629'], [$jt->colors['primary'], $jt->colors['accent'], $jt->colors['cardText']]);
+        $this->assertSame('studio-app/brands/jt-plane.png', $jt->logoPath);
+        $this->assertFileExists(public_path($jt->logoPath));
+        $this->assertContains('Raleway', config('studio.fonts'));
+
+        // an install from before: the navy seed moves to the site's look, once
+        \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $jt->id)->update([
+            'colors' => json_encode(['primary' => '#0f2a4a', 'accent' => '#c9a227', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#0f2a4a', 'label' => '#0f2a4a', 'labelText' => '#ffffff', 'stroke' => '#081a30']),
+            'headingFont' => 'Montserrat', 'bodyFont' => 'Inter', 'radius' => 14, 'logoPath' => null,
+            'style' => json_encode(['emoji' => '💡', 'shadow' => true, 'cardOpacity' => 0.97]),
+        ]);
+        (require base_path('database/migrations/2026_11_30_600000_johntugare_clean_theme.php'))->up();
+        $jt = $jt->fresh();
+        $this->assertSame(['pro', 1, '💡'], [$jt->style['card'], $jt->style['cardOpacity'], $jt->style['emoji']]);
+        $this->assertSame(['#f1c40f', 'Raleway', 16, 'studio-app/brands/jt-plane.png'], [$jt->colors['primary'], $jt->headingFont, $jt->radius, $jt->logoPath]);
+
+        // colours, fonts and a logo someone chose stay theirs
+        \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $jt->id)->update([
+            'colors' => json_encode(array_merge($jt->colors, ['primary' => '#123456'])), 'headingFont' => 'Montserrat', 'bodyFont' => 'Lato',
+            'logoPath' => 'studio/1/themes/mine.png', 'style' => json_encode(['card' => 'classic']),
+        ]);
+        (require base_path('database/migrations/2026_11_30_600000_johntugare_clean_theme.php'))->up();
+        $jt = $jt->fresh();
+        $this->assertSame(['#123456', 'Montserrat', 'studio/1/themes/mine.png', 'classic'], [$jt->colors['primary'], $jt->headingFont, $jt->logoPath, $jt->style['card']]);
+    }
+
     public function test_a_theme_keeps_its_trivia_card_look(): void
     {
         $theme = \App\Models\StudioTheme::where('themeKey', 'johntugare')->first();
@@ -271,6 +302,8 @@ class StudioModuleTest extends StudioTestCase
         $this->assertSame('glass', $theme->fresh()->style['card']);
         $save(['card' => 'pop'])->assertOk();
         $this->assertSame('pop', $theme->fresh()->style['card']);
+        $save(['card' => 'pro'])->assertOk();
+        $this->assertSame('pro', $theme->fresh()->style['card']);
         $save([])->assertOk();
         $this->assertSame('classic', $theme->fresh()->style['card']);
         $save(['card' => 'neon'])->assertStatus(422);

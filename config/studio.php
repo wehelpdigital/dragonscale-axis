@@ -63,6 +63,8 @@ return [
         'Instrument Sans', 'Nunito Sans',
         // dragonscalegames.digital's own: display and body text
         'Lilita One', 'Fredoka',
+        // John Tugare's site: headings and text
+        'Raleway',
     ],
 
     'upload' => [

@@ -714,7 +714,8 @@ studio_settings      ← key/value: settingKey unique, settingValue (ENCRYPTED w
                        ai.text.provider / ai.text.model, ai.openai.imageModel, ai.gemini.imageModel, ai.gemini.videoModel
 studio_themes        ← themeKey unique (anee, dragonscale, salpakan, johntugare), colors JSON (primary, accent, text, card, cardText,
                        label, labelText, stroke), headingFont/bodyFont (config studio.fonts), triviaLabel, radius, logoPath,
-                       style JSON (card classic|glass|pop, emoji, shadow, glow, showLogo, cardOpacity), sortOrder
+                       style JSON (card classic|glass|pop|pro, emoji, shadow, glow, showLogo, cardOpacity), sortOrder
+                       (johntugare = pro, Raleway, logo studio-app/brands/jt-plane.png: 2026_11_30_600000)
                        (dragonscale = pop, Lilita One/Fredoka, logo studio-app/brands/dsg-mark.png: 2026_11_30_500000)
                        (anee = glass, Instrument Sans/Nunito Sans: migration 2026_11_30_200000_anee_glass_theme;
                        logoPath may name a file shipped in public/, "studio-app/brands/anee-mark.png": 2026_11_30_300000/400000)

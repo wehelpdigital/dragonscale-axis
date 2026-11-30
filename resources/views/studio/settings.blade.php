@@ -321,7 +321,7 @@
                                 <div class="col-6"><label class="form-label text-dark small mb-1">Trivia label</label><input type="text" class="form-control form-control-sm" name="triviaLabel" maxlength="40"></div>
                                 <div class="col-3"><label class="form-label text-dark small mb-1">Emoji</label><input type="text" class="form-control form-control-sm" name="emoji" maxlength="16"></div>
                                 <div class="col-3"><label class="form-label text-dark small mb-1">Corners</label><input type="number" class="form-control form-control-sm" name="radius" min="0" max="80"></div>
-                                <div class="col-6"><label class="form-label text-dark small mb-1">Trivia card look</label><select class="form-select form-select-sm" name="card"><option value="classic">Classic: light card, label tag</option><option value="glass">Glass: dark tinted, timer bar</option><option value="pop">Playful: white card on a ledge</option></select><div class="form-text text-body-secondary">Glass is tinted with the "Outline / shadow" colour; Accent colours the label, glow and bar. Playful uses Accent and Main colour for the label, highlights and bar.</div></div>
+                                <div class="col-6"><label class="form-label text-dark small mb-1">Trivia card look</label><select class="form-select form-select-sm" name="card"><option value="classic">Classic: light card, label tag</option><option value="glass">Glass: dark tinted, timer bar</option><option value="pop">Playful: white card on a ledge</option><option value="pro">Clean: white card, progress line</option></select><div class="form-text text-body-secondary">Glass is tinted with the "Outline / shadow" colour; Accent colours the label, glow and bar. Playful uses Accent and Main colour for the label, highlights and bar; Clean uses Main colour for the line and label, Main to Accent for highlights.</div></div>
                                 <div class="col-6"><label class="form-label text-dark small mb-1">Card opacity</label><input type="range" class="form-range" name="cardOpacity" min="0.3" max="1" step="0.01"></div>
                                 <div class="col-6"><label class="form-label text-dark small mb-1">Logo on trivia cards</label><input type="file" class="form-control form-control-sm" name="logo" accept="image/png,image/jpeg,image/webp"></div>
                             </div>
@@ -472,7 +472,7 @@ $(function () {
         f.elements.triviaLabel.value = t.triviaLabel || '';
         f.elements.radius.value = t.radius;
         f.elements.emoji.value = (t.style && t.style.emoji) || '';
-        f.elements.card.value = (t.style && (t.style.card === 'glass' || t.style.card === 'pop')) ? t.style.card : 'classic';
+        f.elements.card.value = (t.style && ['glass', 'pop', 'pro'].indexOf(t.style.card) !== -1) ? t.style.card : 'classic';
         f.elements.cardOpacity.value = (t.style && t.style.cardOpacity) || 0.96;
         f.elements.shadow.checked = !t.style || t.style.shadow !== false;
         f.elements.glow.checked = !!(t.style && t.style.glow);
