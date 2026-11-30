@@ -113,7 +113,7 @@ class LinkedinPlanner
 
         return [
             'invitesToday' => LinkedinActivity::countSince($id, ['invite_sent'], $today),
-            'invitesWeek' => LinkedinActivity::countSince($id, ['invite_sent'], $now->copy()->subDays(7)),
+            'invitesWeek' => LinkedinActivity::countSince($id, ['invite_sent'], LinkedinDailyPlan::weekStart($now)),
             'messagesToday' => LinkedinActivity::countSince($id, ['message_sent', 'followup_sent', 'comment_dm_sent'], $today),
             'repliesToday' => LinkedinActivity::countSince($id, ['comment_replied'], $today),
             // Every search page asked for today, read or not, so a search that keeps failing cannot run all day.

@@ -111,6 +111,33 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
         $this->assertStringContainsString('6 planned earlier today were left out', LinkedinPlanner::status(LinkedinSetting::first()->fresh())['detail'] ?? '');
     }
 
+    public function test_three_busy_days_a_week_fill_the_weekly_limit_every_week(): void
+    {
+        $s = $this->settings(['activeDays' => '2,3,4', 'dailyInviteLimit' => 40, 'weeklyInviteLimit' => 120, 'commentsEnabled' => false]);
+        $sendDay = function (string $date) use ($s): int {
+            // The plan is made in the morning; the day's requests then go out between 09:00 and 17:00.
+            $this->travelTo(Carbon::parse($date . ' 07:30:00', 'Asia/Manila'));
+            LinkedinSetting::query()->update(['dailyPlan' => null]);
+            $count = count(LinkedinDailyPlan::today($s->fresh())['invites']);
+            for ($i = 0; $i < $count; $i++) {
+                \App\Models\LinkedinActivity::create(['usersId' => $s->usersId, 'type' => 'invite_sent', 'summary' => 'sent', 'delete_status' => 'active',
+                    'occurredAt' => Carbon::parse($date . ' 09:00:00', 'Asia/Manila')->addMinutes(intdiv(480 * ($i + 1), $count + 1))]);
+            }
+
+            return $count;
+        };
+
+        foreach ([['2026-12-01', '2026-12-02', '2026-12-03'], ['2026-12-08', '2026-12-09', '2026-12-10'], ['2026-12-15', '2026-12-16', '2026-12-17']] as $week) {
+            $tue = $sendDay($week[0]);
+            $wed = $sendDay($week[1]);
+            $thu = $sendDay($week[2]);
+            $this->assertGreaterThanOrEqual(32, $tue, 'Tuesday ' . $week[0] . ' is not starved by last Tuesday');
+            $this->assertGreaterThanOrEqual(32, $wed);
+            $this->assertSame(min(40, 120 - $tue - $wed), $thu, 'Thursday takes what is left of the week');
+            $this->assertLessThanOrEqual(120, $tue + $wed + $thu);
+        }
+    }
+
     public function test_a_short_hold_up_while_online_loses_nothing(): void
     {
         [$kept, $dropped] = LinkedinDailyPlan::withoutMissed(['10:00', '10:01', '10:20'], 1, Carbon::parse('2026-11-25 10:07', 'Asia/Manila'), '2026-11-25');

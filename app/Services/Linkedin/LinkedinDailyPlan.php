@@ -105,6 +105,26 @@ final class LinkedinDailyPlan
         return $plan;
     }
 
+    /**
+     * The start of "this week" for the weekly limit: today and the six days
+     * before, by Philippine calendar day. Not the last 7 x 24 hours: with a
+     * few active days a week, those would still hold last week's same day
+     * (sent later in its day) when today's plan is made, and that day would
+     * get nothing.
+     */
+    public static function weekStart(Carbon $now): Carbon
+    {
+        return $now->copy()->timezone(LinkedinSetting::TZ)->startOfDay()->subDays(6);
+    }
+
+    /** Whether no other active day comes after today in this Monday-to-Sunday week. */
+    public static function lastActiveDayOfWeek(LinkedinSetting $s, Carbon $now): bool
+    {
+        $days = $s->activeDayList();
+
+        return count($days) > 1 && (int) $now->copy()->timezone(LinkedinSetting::TZ)->isoWeekday() === max($days);
+    }
+
     /** How many of these planned times have come. */
     public static function dueCount(array $times, Carbon $now, ?string $date = null): int
     {
@@ -164,10 +184,13 @@ final class LinkedinDailyPlan
 
         $invites = 0;
         if ($s->outreachEnabled) {
-            $weekBefore = LinkedinActivity::countSince($id, ['invite_sent'], $now->copy()->subDays(7)) - $invitesToday;
+            $weekBefore = LinkedinActivity::countSince($id, ['invite_sent'], self::weekStart($now)) - $invitesToday;
             $allowed = max(0, min((int) $s->dailyInviteLimit, (int) $s->weeklyInviteLimit - $weekBefore));
             // 80% to 100% (was 60%): more of what the limits allow, still a different number each day.
-            $invites = $allowed > 0 ? random_int(max(1, (int) ceil($allowed * 0.8)), $allowed) : 0;
+            // The week's last active day takes all that is left, so a few busy days a week fill the weekly limit.
+            $invites = $allowed > 0
+                ? (self::lastActiveDayOfWeek($s, $now) ? $allowed : random_int(max(1, (int) ceil($allowed * 0.8)), $allowed))
+                : 0;
         }
         $comments = 0;
         if ($s->engageEnabled) {
