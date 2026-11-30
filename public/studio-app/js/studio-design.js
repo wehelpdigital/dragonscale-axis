@@ -95,10 +95,20 @@
         const m = photos.get(Number(id));
         return m ? m.url : null;
     }
-    function logoUrl(doc) {
+    /**
+     * The company's logo. Without one, the theme's (made for the dark trivia
+     * cards, so often white) only where the layer draws it white anyway;
+     * elsewhere the name is written as a wordmark.
+     */
+    function logoUrl(doc, L) {
         const b = brandOf(doc);
         if (b && b.logoUrl) return b.logoUrl;
-        return themeOf(doc).logoUrl || null;
+        return (L && L.white && themeOf(doc).logoUrl) || null;
+    }
+    /** The theme's logo for its trivia cards, when the theme shows one. */
+    function cardLogo(doc) {
+        const t = themeOf(doc);
+        return t.logoUrl && t.style && t.style.showLogo ? picture(t.logoUrl) : null;
     }
     D.addPhoto = (m) => photos.set(Number(m.id), m);
     D.photos = photos;
@@ -109,7 +119,8 @@
         if (doc.bg && doc.bg.mediaId) urls.push(photoUrl(doc.bg.mediaId));
         for (const L of doc.layers) {
             if (L.type === 'image' && L.mediaId) urls.push(photoUrl(L.mediaId));
-            if (L.type === 'logo') urls.push(logoUrl(doc));
+            if (L.type === 'logo') urls.push(logoUrl(doc, L));
+            if (L.type === 'card' && themeOf(doc).style && themeOf(doc).style.showLogo) urls.push(themeOf(doc).logoUrl);
         }
         return Promise.all(urls.filter(Boolean).map((url) => {
             picture(url);
@@ -348,7 +359,7 @@
 
     function drawLogo(ctx, doc, L, W, H, u, bounds) {
         const x = L.x * W, y = L.y * H, w = L.w * W;
-        const im = picture(logoUrl(doc));
+        const im = picture(logoUrl(doc, L));
         if (im) {
             const h = w * im.naturalHeight / im.naturalWidth;
             if (bounds) bounds.set(L.id, { x, y, w, h, rot: L.rot || 0 });
@@ -391,7 +402,7 @@
         item.opacity = L.opacity === undefined ? 1 : L.opacity;
         if (bounds && b) bounds.set(L.id, { x: L.x * W, y: L.y * H, w: b.w, h, rot: L.rot || 0 });
         ctx.globalAlpha = 1;
-        R.drawText(ctx, item, 100, project, { theme: env.theme, logo: () => null, bounds: null });
+        R.drawText(ctx, item, 100, project, { theme: env.theme, logo: () => cardLogo(doc), bounds: null });
     }
 
     /** Draws the whole design. opts: { bounds: Map | null, editing: bool } */

@@ -182,6 +182,7 @@
 
             progress(0, 'Loading fonts and pictures…');
             await env.fontsReady();
+            if (env.logosReady) await env.logosReady();
             const images = new Map();
             for (const track of project.tracks) {
                 for (const item of track.items) {

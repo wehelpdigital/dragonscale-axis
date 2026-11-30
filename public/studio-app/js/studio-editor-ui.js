@@ -1092,7 +1092,7 @@
         };
         try {
             const blob = await Studio.Export.video(st.p, {
-                blob: E.blob, image: E.image, audioBuffer: E.audioBuffer, theme: E.theme, logo: E.logo, fontsReady: E.fontsReady,
+                blob: E.blob, image: E.image, audioBuffer: E.audioBuffer, theme: E.theme, logo: E.logo, fontsReady: E.fontsReady, logosReady: E.logosReady,
             }, Object.assign({}, opts, { onProgress: show, signal }));
             await finishExport(body, blob, 'video', opts.until ? Math.min(E.duration(), opts.until) : E.duration());
         } catch (e) {

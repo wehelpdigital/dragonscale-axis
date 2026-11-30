@@ -72,24 +72,28 @@
                 it.in = Number(it.in) || 0;
                 it.out = Number(it.out) || (it.in + 3);
                 it.speed = Number(it.speed) || 1;
-                if (p.version < 2) upgradeTrivia(it);
+                if (p.version < 3) upgradeTrivia(it, Number(p.version) || 1);
             }
         }
-        p.version = Math.max(2, Number(p.version) || 1);
+        p.version = Math.max(3, Number(p.version) || 1);
         return p;
     }
 
     /**
-     * Projects from before version 2: a trivia card still on the old default
-     * motion (pop in, fade out, pop sound) moves to the smooth "rise" one.
-     * A motion someone picked on purpose is left alone.
+     * A trivia card still on an old default motion moves to today's: from
+     * before version 2 pop in / fade out / pop sound, from version 2 the
+     * short 0.35 s sink (now its parts leave one by one, then the card,
+     * over 0.7 s). A motion someone picked on purpose is left alone.
      */
-    function upgradeTrivia(it) {
-        if (it.type !== 'text' || !it.text || (it.text.variant || 'trivia') !== 'trivia') return;
+    function upgradeTrivia(it, from) {
+        if (!R.isTrivia(it)) return;
         const en = it.enter || {}, ex = it.exit || {};
-        if (en.type === 'pop' && Number(en.dur) === 0.5) it.enter = { type: 'rise', dur: 0.9 };
-        if (ex.type === 'fade' && Number(ex.dur) === 0.35) it.exit = { type: 'rise', dur: 0.35 };
-        if (it.sound === 'pop') it.sound = 'swell';
+        if (from < 2) {
+            if (en.type === 'pop' && Number(en.dur) === 0.5) it.enter = { type: 'rise', dur: 0.9 };
+            if (ex.type === 'fade' && Number(ex.dur) === 0.35) it.exit = { type: 'rise', dur: 0.7 };
+            if (it.sound === 'pop') it.sound = 'swell';
+        }
+        if (ex.type === 'rise' && Number(ex.dur) === 0.35) it.exit = { type: 'rise', dur: 0.7 };
     }
 
     E.loadProject = function () {
@@ -339,6 +343,22 @@
         }
         const img = logos.get(theme.id);
         return img.complete && img.naturalWidth ? img : null;
+    };
+
+    /** Every theme logo the project's texts show, loaded (the export waits for them). */
+    E.logosReady = function () {
+        const waits = [];
+        for (const track of st.p.tracks) {
+            for (const item of track.items) {
+                if (item.type !== 'text') continue;
+                const theme = E.theme((item.text && item.text.themeId) || st.p.themeId);
+                if (!E.logo(theme) && logos.has(theme.id)) {
+                    const img = logos.get(theme.id);
+                    waits.push(img.decode ? img.decode().catch(() => null) : null);
+                }
+            }
+        }
+        return Promise.all(waits);
     };
 
     let fontsPromise = null;
@@ -840,7 +860,7 @@
         const theme = E.theme(st.p.themeId);
         const portrait = st.p.height > st.p.width;
         const defaults = {
-            trivia: { box: { x: 0.5, y: portrait ? 0.3 : 0.35, w: portrait ? 0.86 : 0.6 }, len: 6, enter: 'rise', enterDur: 0.9, exit: 'rise', exitDur: 0.35, sound: 'swell' },
+            trivia: { box: { x: 0.5, y: portrait ? 0.3 : 0.35, w: portrait ? 0.86 : 0.6 }, len: 6, enter: 'rise', enterDur: 0.9, exit: 'rise', exitDur: 0.7, sound: 'swell' },
             title: { box: { x: 0.5, y: portrait ? 0.2 : 0.25, w: 0.88 }, len: 3, enter: 'zoom', exit: 'fade', sound: 'whoosh' },
             lower: { box: { x: portrait ? 0.45 : 0.32, y: portrait ? 0.78 : 0.82, w: portrait ? 0.78 : 0.5 }, len: 5, enter: 'slide-right', exit: 'slide-left', sound: 'none' },
             bubble: { box: { x: 0.5, y: 0.35, w: 0.7 }, len: 4, enter: 'pop', exit: 'pop', sound: 'pop' },
@@ -1403,8 +1423,18 @@
     };
 
     E.renderTransport = function () {
+        // Runs every frame while playing: change the icon only when it
+        // changes. Rewriting the button each frame swapped the icon between
+        // mouse down and up, so a click (on Pause) never landed.
         const b = document.getElementById('sePlay');
-        if (b) b.innerHTML = '<i class="bx ' + (st.playing ? 'bx-pause' : 'bx-play') + '"></i>';
+        if (b) {
+            const want = st.playing ? 'bx-pause' : 'bx-play';
+            const icon = b.querySelector('i');
+            if (!icon) b.innerHTML = '<i class="bx ' + want + '"></i>';
+            else if (!icon.classList.contains(want)) icon.className = 'bx ' + want;
+            const title = st.playing ? 'Pause (Space)' : 'Play (Space)';
+            if (b.title !== title) b.title = title;
+        }
         const tc = document.getElementById('seTimecode');
         if (tc) tc.textContent = Studio.time(st.time, true) + ' / ' + Studio.time(E.duration(), true);
     };

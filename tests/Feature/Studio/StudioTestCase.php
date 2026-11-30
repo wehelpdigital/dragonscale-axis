@@ -164,6 +164,7 @@ abstract class StudioTestCase extends TestCase
         (require base_path('database/migrations/2026_11_29_200000_add_kind_to_studio_projects.php'))->up();
         (require base_path('database/migrations/2026_11_30_100000_widen_studio_upload_id.php'))->up();
         (require base_path('database/migrations/2026_11_30_200000_anee_glass_theme.php'))->up();
+        (require base_path('database/migrations/2026_11_30_300000_anee_theme_logo.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

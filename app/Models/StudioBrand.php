@@ -49,6 +49,6 @@ class StudioBrand extends BaseModel
 
     public function logoUrl(): ?string
     {
-        return $this->logoPath ? route('studio-asset', ['p' => $this->logoPath]) : null;
+        return \App\Services\Studio\StudioStorage::assetUrl($this->logoPath);
     }
 }

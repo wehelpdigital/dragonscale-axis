@@ -42,6 +42,24 @@ class StudioStorage
         return 'studio/' . $userId . '/' . ($folder !== '' ? trim($folder, '/') . '/' : '') . now('Asia/Manila')->format('Y/m') . '/' . Str::random(32) . '.' . $ext;
     }
 
+    /**
+     * The address of a logo/picture path: one shipped with the app
+     * ("studio-app/brands/...", in public/) is a plain file, anything else
+     * comes from storage through /studio-asset. Both are same-origin, so a
+     * canvas that draws them can still be exported.
+     */
+    public static function assetUrl(?string $path): ?string
+    {
+        if ($path === null || $path === '') {
+            return null;
+        }
+        if (str_starts_with($path, 'studio-app/') && ! str_contains($path, '..')) {
+            return asset($path);
+        }
+
+        return route('studio-asset', ['p' => $path]);
+    }
+
     public static function putBytes(string $path, string $bytes, ?string $mime = null): void
     {
         $ok = self::disk()->put($path, $bytes, $mime ? ['ContentType' => $mime, 'mimetype' => $mime] : []);

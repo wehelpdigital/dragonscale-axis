@@ -49,7 +49,7 @@ class StudioTheme extends BaseModel
             'triviaLabel' => $this->triviaLabel,
             'radius' => (int) $this->radius,
             'style' => (array) $this->style,
-            'logoUrl' => $this->logoPath ? route('studio-asset', ['p' => $this->logoPath]) : null,
+            'logoUrl' => \App\Services\Studio\StudioStorage::assetUrl($this->logoPath),
         ];
     }
 }

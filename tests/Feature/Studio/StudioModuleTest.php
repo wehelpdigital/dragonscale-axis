@@ -186,6 +186,23 @@ class StudioModuleTest extends StudioTestCase
         $this->assertSame(['#ff0000', 'Poppins', 'Inter'], [$anee->colors['accent'], $anee->headingFont, $anee->bodyFont]);
     }
 
+    public function test_anee_trivia_cards_show_anees_own_logo_shipped_with_the_app(): void
+    {
+        $anee = \App\Models\StudioTheme::where('themeKey', 'anee')->first();
+        $this->assertSame('studio-app/brands/anee-logo-white.webp', $anee->logoPath);
+        $this->assertTrue($anee->style['showLogo']);
+        $this->assertFileExists(public_path($anee->logoPath));
+        // a plain file of the app, not a storage read
+        $this->assertSame(asset('studio-app/brands/anee-logo-white.webp'), $anee->toEditor()['logoUrl']);
+        $this->assertStringContainsString('studio-asset', (string) \App\Services\Studio\StudioStorage::assetUrl('studio/1/themes/x.png'));
+        $this->assertStringContainsString('studio-asset', (string) \App\Services\Studio\StudioStorage::assetUrl('studio-app/../.env'));
+
+        // a logo uploaded in settings is not replaced
+        \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $anee->id)->update(['logoPath' => 'studio/1/themes/mine.png']);
+        (require base_path('database/migrations/2026_11_30_300000_anee_theme_logo.php'))->up();
+        $this->assertSame('studio/1/themes/mine.png', $anee->fresh()->logoPath);
+    }
+
     public function test_a_theme_keeps_its_trivia_card_look(): void
     {
         $theme = \App\Models\StudioTheme::where('themeKey', 'johntugare')->first();
