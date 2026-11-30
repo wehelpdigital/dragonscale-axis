@@ -38,6 +38,9 @@
     Studio.routes = C.routes;
     const D = Studio.D = {};
     const mix = R.mix, shade = R.shade;
+    /** More layer types (chart, table, list, calendar: { measure, draw }) and decoration kinds, from studio-design-blocks.js. */
+    D.blocks = {};
+    D.motifs = {};
 
     const themes = new Map(C.themes.map((t) => [Number(t.id), t]));
     const brands = new Map(C.brands.map((b) => [Number(b.id), b]));
@@ -76,6 +79,8 @@
                 panel: tint, panelInk: '#ffffff', panelMuted: mix('#ffffff', tint, 0.3), line: mix(tint, '#ffffff', 0.16),
                 btn: acc, btnInk: '#1a1a1a', labelBg: mix(tint, '#ffffff', 0.1), labelInk: acc, labelLine: mix(tint, '#ffffff', 0.24),
                 ok: '#34d399', no: '#f87171', deco: [acc, mix(c.primary || '#4a7c2a', '#ffffff', 0.25), '#ffffff'],
+                series: [acc, mix(c.primary || '#4a7c2a', '#ffffff', 0.35), '#e8efe4', mix(acc, '#ff7a3d', 0.6), mix(c.primary || '#4a7c2a', '#7fd6ff', 0.6)],
+                bar: mix(tint, '#ffffff', 0.34), track: mix(tint, '#ffffff', 0.12),
             };
         }
         if (look === 'pop') {
@@ -86,6 +91,7 @@
                 panel: c.card || '#ffffff', panelInk: inkC, panelMuted: mix(inkC, '#ffffff', 0.2), line: mix(violet, '#ffffff', 0.86), ledge: mix(violet, '#ffffff', 0.8),
                 btn: pink, btnInk: '#ffffff', btnLedge: shade(pink, 0.84), labelBg: mix(pink, '#ffffff', 0.92), labelInk: shade(pink, 0.84), labelLine: mix(pink, '#ffffff', 0.78),
                 ok: '#16c9a8', no: '#ff6b6b', deco: [pink, violet, '#ffbf2f', '#16c9a8'], dots: mix(violet, '#ffffff', 0.84), violet,
+                series: [pink, violet, '#ffbf2f', '#16c9a8', '#ff8a1f'], bar: mix(violet, '#ffffff', 0.62), track: mix(violet, '#ffffff', 0.9),
             };
         }
         if (look === 'pro') {
@@ -96,6 +102,7 @@
                 panel: '#ffffff', panelInk: inkC, panelMuted: mix(inkC, '#ffffff', 0.36), line: mix(inkC, '#ffffff', 0.88),
                 btn: sun, btnInk: inkC, labelBg: mix(sun, '#ffffff', 0.85), labelInk: shade(sun, 0.56), labelLine: mix(sun, '#ffffff', 0.55),
                 ok: '#6b9f3d', no: '#d9480f', deco: [sun, orange, mix(sun, '#7cc04a', 0.55)], sun,
+                series: [orange, sun, inkC, mix(inkC, '#ffffff', 0.55), '#6b9f3d'], bar: mix(inkC, '#ffffff', 0.84), track: '#eef0f5',
             };
         }
         if (look === 'arcade') {
@@ -106,6 +113,7 @@
                 panel: c.card || '#ffffff', panelInk: c.cardText || navy, panelMuted: mix(navy, '#ffffff', 0.3), line: navy,
                 btn: gold, btnInk: navy, labelBg: pink, labelInk: c.labelText || '#ffffff', labelLine: navy,
                 ok: '#27c890', no: '#ff5d5d', deco: [gold, '#27c890', pink, '#ffffff'], navy, cream: mix(gold, '#ffffff', 0.86), rays: mix(blue, '#ffffff', 0.3),
+                series: [gold, pink, '#27c890', blue, navy], bar: mix(blue, '#ffffff', 0.2), track: mix(navy, '#ffffff', 0.88), blue,
             };
         }
         const prim = c.primary || '#556ee6';
@@ -118,6 +126,8 @@
             line: mix(c.card || '#ffffff', c.cardText || '#1f2937', 0.14), btn: c.accent || '#f1b44c', btnInk: c.stroke || '#111111',
             labelBg: c.accent || '#f1b44c', labelInk: c.stroke || '#111111', labelLine: c.accent || '#f1b44c',
             ok: '#16a34a', no: '#dc2626', deco: [c.accent || '#f1b44c', '#ffffff'],
+            series: [c.accent || '#f1b44c', prim, c.stroke || shade(prim, 0.5), mix(prim, '#ffffff', 0.5), '#16a34a'],
+            bar: mix(prim, c.card || '#ffffff', 0.55), track: mix(c.cardText || '#1f2937', c.card || '#ffffff', 0.9),
         };
     }
     const kits = new Map();
@@ -691,6 +701,58 @@
             ctx.closePath();
         } else if (s === 'sparkle') {
             sparklePath(ctx, x + w / 2, y + h / 2, Math.min(w, h) / 2);
+        } else if (s === 'arrow') {
+            const sh = h * 0.42, head = Math.min(w * 0.45, h * 0.95);
+            ctx.moveTo(x, y + (h - sh) / 2);
+            ctx.lineTo(x + w - head, y + (h - sh) / 2);
+            ctx.lineTo(x + w - head, y);
+            ctx.lineTo(x + w, y + h / 2);
+            ctx.lineTo(x + w - head, y + h);
+            ctx.lineTo(x + w - head, y + (h + sh) / 2);
+            ctx.lineTo(x, y + (h + sh) / 2);
+            ctx.closePath();
+        } else if (s === 'heart') {
+            ctx.moveTo(x + w / 2, y + h * 0.28);
+            ctx.bezierCurveTo(x + w * 0.5, y, x, y, x, y + h * 0.32);
+            ctx.bezierCurveTo(x, y + h * 0.6, x + w * 0.3, y + h * 0.78, x + w / 2, y + h);
+            ctx.bezierCurveTo(x + w * 0.7, y + h * 0.78, x + w, y + h * 0.6, x + w, y + h * 0.32);
+            ctx.bezierCurveTo(x + w, y, x + w * 0.5, y, x + w / 2, y + h * 0.28);
+            ctx.closePath();
+        } else if (s === 'ticket') {
+            // a ticket or voucher: round corners, a notch in each side
+            const r = Math.min(Number(L.radius) * u || h * 0.12, h / 2), n = h * 0.13;
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.arcTo(x + w, y, x + w, y + r, r);
+            ctx.lineTo(x + w, y + h / 2 - n);
+            ctx.arc(x + w, y + h / 2, n, -Math.PI / 2, Math.PI / 2, true);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+            ctx.lineTo(x + r, y + h);
+            ctx.arcTo(x, y + h, x, y + h - r, r);
+            ctx.lineTo(x, y + h / 2 + n);
+            ctx.arc(x, y + h / 2, n, Math.PI / 2, -Math.PI / 2, true);
+            ctx.lineTo(x, y + r);
+            ctx.arcTo(x, y, x + r, y, r);
+            ctx.closePath();
+        } else if (s === 'blob') {
+            // a soft, hand-made blob (the same one every time for this layer)
+            let seed = 0;
+            for (const ch of String(L.id || 'blob')) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+            const pts = [];
+            for (let i = 0; i < 8; i++) {
+                seed = (seed * 1664525 + 1013904223) >>> 0;
+                const r = 0.82 + (seed / 4294967296) * 0.18, a = (i / 8) * Math.PI * 2;
+                pts.push([x + w / 2 + Math.cos(a) * w / 2 * r, y + h / 2 + Math.sin(a) * h / 2 * r]);
+            }
+            const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+            const m0 = mid(pts[7], pts[0]);
+            ctx.moveTo(m0[0], m0[1]);
+            pts.forEach((p, i) => {
+                const m = mid(p, pts[(i + 1) % 8]);
+                ctx.quadraticCurveTo(p[0], p[1], m[0], m[1]);
+            });
+            ctx.closePath();
         } else if (s === 'star' || s === 'burst') {
             const n = s === 'star' ? 5 : 14;
             const inner = s === 'star' ? 0.45 : 0.78;
@@ -857,11 +919,143 @@
         }
     }
 
+    /** The photo (or its empty place) inside a rounded box. */
+    function photoIn(ctx, doc, L, im, x, y, w, h, r, editing, k, path) {
+        ctx.save();
+        ctx.beginPath();
+        if (path) path();
+        else rr(ctx, x, y, w, h, r);
+        ctx.clip();
+        if (im) cover(ctx, im, x, y, w, h, L.fit);
+        else {
+            ctx.fillStyle = k.dark ? mix(k.page, '#ffffff', 0.1) : mix(k.page, '#000000', 0.07);
+            ctx.fillRect(x, y, w, h);
+            if (editing) {
+                ctx.fillStyle = k.dark ? 'rgba(255,255,255,.85)' : R.hexA(k.ink, 0.5);
+                ctx.font = '600 ' + Math.round(Math.max(14, Math.min(w, h) * 0.07)) + 'px Poppins, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(L.mediaId ? 'Loading…' : '＋ Photo', x + w / 2, y + h / 2);
+            }
+        }
+        ctx.restore();
+    }
+
+    /** A photo in a phone, a browser window or a polaroid (the box is the whole frame). */
+    function drawDevice(ctx, doc, L, b, u, editing, im, k) {
+        const { x, y, w, h } = b;
+        const arcade = k.look === 'arcade';
+        const lift = () => {
+            if (arcade) return;
+            ctx.shadowColor = k.dark ? 'rgba(0,0,0,.55)' : 'rgba(20,22,41,.22)';
+            ctx.shadowBlur = 50 * u;
+            ctx.shadowOffsetY = 22 * u;
+        };
+        ctx.save();
+        if (L.frame === 'phone') {
+            const t = Math.max(8 * u, Math.min(w, h) * 0.045), r0 = Math.min(w * 0.17, h * 0.09);
+            ctx.save();
+            if (arcade) {
+                ctx.fillStyle = k.navy;
+                rr(ctx, x, y + 12 * u, w, h, r0);
+                ctx.fill();
+            }
+            lift();
+            ctx.fillStyle = '#101216';
+            rr(ctx, x, y, w, h, r0);
+            ctx.fill();
+            ctx.restore();
+            ctx.lineWidth = (arcade ? 6 : 3) * u;
+            ctx.strokeStyle = arcade ? k.navy : 'rgba(255,255,255,.18)';
+            rr(ctx, x + ctx.lineWidth / 2, y + ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth, r0);
+            ctx.stroke();
+            photoIn(ctx, doc, L, im, x + t, y + t, w - t * 2, h - t * 2, Math.max(0, r0 - t), editing, k);
+            ctx.fillStyle = '#101216';
+            rr(ctx, x + w / 2 - w * 0.13, y + t * 1.45, w * 0.26, t * 1.15, t * 0.58);
+            ctx.fill();
+        } else if (L.frame === 'browser') {
+            const bar = Math.max(40 * u, Math.min(w, h) * 0.085), r = Math.min(k.radius * u, 26 * u);
+            ctx.save();
+            if (arcade) {
+                ctx.fillStyle = k.navy;
+                rr(ctx, x, y + 12 * u, w, h, r);
+                ctx.fill();
+            }
+            lift();
+            ctx.fillStyle = k.dark ? mix(k.panel, '#ffffff', 0.1) : '#f2f3f7';
+            rr(ctx, x, y, w, h, r);
+            ctx.fill();
+            ctx.restore();
+            ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => {
+                ctx.fillStyle = c;
+                ctx.beginPath();
+                ctx.arc(x + bar * 0.55 + i * bar * 0.42, y + bar / 2, bar * 0.12, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            const px = x + bar * 1.85, pw = w - bar * 1.85 - bar * 0.45, ph = bar * 0.54, py = y + (bar - ph) / 2;
+            ctx.fillStyle = k.dark ? shade(k.panel, 0.55) : '#ffffff';
+            rr(ctx, px, py, pw, ph, ph / 2);
+            ctx.fill();
+            ctx.fillStyle = k.dark ? 'rgba(255,255,255,.7)' : mix(k.panelInk, '#ffffff', 0.4);
+            ctx.font = '600 ' + Math.round(bar * 0.3) + 'px "' + family(doc, 'body') + '", Poppins, sans-serif';
+            ctx.textBaseline = 'middle';
+            ctx.textAlign = 'left';
+            ctx.fillText(fillIn(doc, L.url || '{website}') || 'www', px + ph * 0.6, py + ph / 2 + bar * 0.01);
+            photoIn(ctx, doc, L, im, x, y + bar, w, h - bar, 0, editing, k, () => {
+                ctx.moveTo(x, y + bar);
+                ctx.lineTo(x + w, y + bar);
+                ctx.lineTo(x + w, y + h - r);
+                ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+                ctx.lineTo(x + r, y + h);
+                ctx.arcTo(x, y + h, x, y + h - r, r);
+                ctx.closePath();
+            });
+            ctx.lineWidth = (arcade ? 6 : 2) * u;
+            ctx.strokeStyle = arcade ? k.navy : k.dark ? 'rgba(255,255,255,.14)' : k.line;
+            rr(ctx, x + ctx.lineWidth / 2, y + ctx.lineWidth / 2, w - ctx.lineWidth, h - ctx.lineWidth, r);
+            ctx.stroke();
+        } else {
+            // polaroid: a white print with a wide bottom and a hand-written caption
+            const p = Math.min(w, h) * 0.055, pb = p * 3.6;
+            ctx.save();
+            if (arcade) {
+                ctx.fillStyle = k.navy;
+                rr(ctx, x, y + 10 * u, w, h, 6 * u);
+                ctx.fill();
+            }
+            lift();
+            ctx.fillStyle = '#fdfcf8';
+            rr(ctx, x, y, w, h, 6 * u);
+            ctx.fill();
+            ctx.restore();
+            if (arcade) {
+                ctx.lineWidth = 5 * u;
+                ctx.strokeStyle = k.navy;
+                rr(ctx, x, y, w, h, 6 * u);
+                ctx.stroke();
+            }
+            photoIn(ctx, doc, L, im, x + p, y + p, w - p * 2, h - p - pb, 2 * u, editing, k);
+            const cap = fillIn(doc, L.caption || '');
+            if (cap) {
+                ctx.fillStyle = '#2b2b33';
+                ctx.font = 'italic 600 ' + Math.round(pb * 0.3) + 'px "' + family(doc, 'body') + '", Poppins, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(cap, x + w / 2, y + h - pb / 2, w - p * 2);
+            }
+        }
+        ctx.restore();
+    }
+
     function drawImage(ctx, doc, L, b, u, editing) {
         const { x, y, w, h } = b;
         const k = kitOf(doc);
         rotateAbout(ctx, L, x, y, w, h);
         const im = picture(photoUrl(L.mediaId));
+        if (L.frame === 'phone' || L.frame === 'browser' || L.frame === 'polaroid') {
+            drawDevice(ctx, doc, L, b, u, editing, im, k);
+            return;
+        }
         const kitFrame = L.frame === 'kit';
         const radius = L.circle ? Math.min(w, h) / 2 : kitFrame ? Math.min(k.radius * u, Math.min(w, h) / 2) : (Number(L.radius) || 0) * u;
         const clipPath = () => {
@@ -1032,6 +1226,13 @@
         const kind = L.deco && L.deco !== 'auto' ? L.deco : ({ glass: 'glow', pop: 'sparkles', pro: 'trail', arcade: 'sparkles' })[k.look] || 'rings';
         const cx = x + w / 2, cy = y + h / 2, m = Math.min(w, h);
         ctx.save();
+        if (D.motifs[kind]) {
+            // celebration art (studio-design-blocks.js)
+            rotateAbout(ctx, L, x, y, w, h);
+            D.motifs[kind](ctx, doc, L, b, u);
+            ctx.restore();
+            return;
+        }
         if (kind === 'glow') {
             [[0.62, 0.38, 0.5, k.deco[0], 0.34], [0.3, 0.7, 0.42, k.deco[1], 0.32]].forEach(([fx, fy, fr, col, a]) => {
                 const gx = x + w * fx, gy = y + h * fy, r = m * fr;
@@ -1214,6 +1415,13 @@
             }
             if (L.type === 'logo') return logoMeasure(ctx, doc, L, W, H, u, y);
             if (L.type === 'card') return cardMeasure(ctx, doc, L, W, H, u, y);
+            const block = D.blocks[L.type];
+            if (block && block.measure) {
+                const bb = block.measure(ctx, doc, L, W, H, u, y);
+                bb.x0 = bb.x;
+                bb.y0 = bb.y;
+                return grow(L, bb, free);
+            }
             if (L.type === 'shape' && !free && Array.isArray(L.wrap) && L.wrap.length) {
                 const inner = L.wrap.map((id) => boxes.get(id)).filter(Boolean);
                 if (inner.length) {
@@ -1223,7 +1431,17 @@
                     return { x: L.x * W, y: top - pt, w: L.w * W, h: bot - top + pt + pb };
                 }
             }
-            return { x: L.x * W, y, w: L.w * W, h: (L.h || 0) * H };
+            return grow(L, { x: L.x * W, y, w: L.w * W, h: (L.h || 0) * H }, free);
+        };
+        // fillTo: a chart or photo takes the room left down to that line (then the
+        // words above it can be long or short and the design still fits)
+        const grow = (L, bb, free) => {
+            if (L.fillTo !== undefined && !free) {
+                const lo = (L.minH === undefined ? 0.14 : Number(L.minH)) * H, hi = (L.maxH === undefined ? 1 : Number(L.maxH)) * H;
+                bb.h = clamp(Number(L.fillTo) * H - bb.y, lo, hi);
+                if (bb.natural) bb.h = Math.max(Math.min(bb.h, bb.natural), Math.min(lo, bb.natural)); // no taller than it needs
+            }
+            return bb;
         };
         const todo = doc.layers.slice();
         for (let pass = 0; pass < 8 && todo.length; pass++) {
@@ -1294,6 +1512,11 @@
                 else if (L.type === 'logo') drawLogo(ctx, doc, L, b, u);
                 else if (L.type === 'card') drawCard(ctx, doc, L, b);
                 else if (L.type === 'deco') drawDeco(ctx, doc, L, b, u);
+                else if (D.blocks[L.type]) {
+                    // blocks lay out their parts when measured: shift them with the box
+                    ctx.translate(b.x - (b.x0 === undefined ? b.x : b.x0), b.y - (b.y0 === undefined ? b.y : b.y0));
+                    D.blocks[L.type].draw(ctx, doc, L, b.x0 === undefined ? b : Object.assign({}, b, { x: b.x0, y: b.y0 }), u, opts.editing);
+                }
             } catch (e) {
                 if (window.console) console.warn('Design: could not draw', L, e);
             }
@@ -1320,9 +1543,10 @@
                 }
             }
         }
-        if (!L.after && !L.wrap && !L.vcenter && !L.with) return;
+        if (!L.after && !L.wrap && !L.vcenter && !L.with && L.fillTo === undefined) return;
         L.y = b.y / doc.height;
-        if (L.wrap && b.h) L.h = b.h / doc.height;
+        if ((L.wrap || L.fillTo !== undefined) && b.h) L.h = b.h / doc.height;
+        delete L.fillTo;
         delete L.after;
         delete L.gap;
         delete L.wrap;
@@ -1422,7 +1646,7 @@
         trivia: 'Your *fun fact* goes here.', photoHead: 'A headline on your *photo*', splitHead: 'A headline next to your *photo*', splitSub: 'One more line about it.',
     });
     function samplesFor(themeKey) {
-        return SAMPLES[themeKey] || GENERIC;
+        return Object.assign({}, GENERIC, SAMPLES[themeKey] || {}, { themeKey: SAMPLES[themeKey] ? themeKey : '' });
     }
 
     // ------------------------------------------------------------------
@@ -1468,6 +1692,111 @@
         const text = T(Object.assign({ name: opts.name || 'Point', role: opts.role, text: words, x: tx, w: x + w - tx - g.fx(pad), size: opts.size || 38, weight: 600, font: 'body', color: 'k.panelInk', lh: 1.28, after, gap: gap + pad + Math.max(0, (bs * 2 - (opts.size || 38) * 1.28) / 2) }, opts.text || {}));
         const card = PANEL({ name: opts.cardName || 'Card', x, w, wrap: [badge.id, text.id], pad, tone: opts.cardTone });
         return [card, badge, text];
+    }
+
+    // the blocks (drawn by studio-design-blocks.js)
+    const CHART = (p) => Object.assign({ id: uid(), type: 'chart', name: 'Chart', role: 'chart', chart: 'bar', data: [], x: 0.08, y: 0.3, w: 0.84, h: 0.4, size: 30, card: true }, p);
+    const TABLE = (p) => Object.assign({ id: uid(), type: 'table', name: 'Table', role: 'table', rows: [], header: true, x: 0.08, y: 0.3, w: 0.84, size: 30, card: true }, p);
+    const LIST = (p) => Object.assign({ id: uid(), type: 'list', name: 'List', role: 'points', items: [], marker: 'number', style: 'plain', x: 0.08, y: 0.3, w: 0.84, size: 38 }, p);
+    const CAL = (p) => Object.assign({ id: uid(), type: 'calendar', name: 'Calendar', x: 0.08, y: 0.3, w: 0.84, size: 30, card: true }, p);
+
+    /**
+     * The common layout, so most templates are a few lines. `top` layers (a
+     * label, a headline, a sub-line...) stack down the column; `body` layers
+     * (a list, a chart, a photo...) follow below, or fill the right-hand column
+     * on a wide canvas; `end` layers (a button...) close the words. The whole
+     * block sits in the middle of the room between the logo and the bottom.
+     * A layer may carry `gap` (px on 1080 above it), `wf` (its share of the
+     * column's width) and `fill: true` (a chart or photo takes the room left).
+     * o: { align: 'left'|'center', logo: 'top'|'bottom'|'none', web: bool,
+     *      deco: 'tr'|'none'|a decoration kind|a layer, split: left column share (wide) }
+     */
+    const isChip = (L) => L.type === 'text' && !!L.kind;
+    /** The space above L when it follows prev (px on 1080), unless L says. */
+    function gapFor(prev, L) {
+        if (L.gap !== undefined) return L.gap;
+        if (isChip(prev) && prev.kind === 'label') return 30;
+        if (L.kind === 'button') return 46;
+        if (L.role === 'sub' && prev.role === 'headline') return 24;
+        if (L.type !== 'text') return prev.type === 'text' ? 48 : 30;
+        if (prev.type !== 'text') return 40;
+        return 28;
+    }
+    /**
+     * Lays layers down a column (x, w: fractions): each after the one before;
+     * the first starts at range[0] and the whole run is centred in range (or
+     * starts `o.after` an existing layer). `fill: true` on a layer: it takes
+     * the room left, down to range[1] less o.room px. Returns the last layer.
+     */
+    function column(list, x, w, range, o) {
+        o = o || {};
+        let prev = o.after || null;
+        const g = o.g;
+        list.filter(Boolean).forEach((L) => {
+            const share = L.wf || 1;
+            delete L.wf;
+            if (isChip(L)) {
+                L.x = x;
+                L.w = w;
+                if (o.center) L.align = 'center';
+            } else {
+                L.w = w * share;
+                L.x = x + (o.center ? (w - L.w) / 2 : 0);
+                if (o.center && (L.type === 'text' || L.type === 'list')) L.align = 'center';
+            }
+            if (L.fill) {
+                delete L.fill;
+                L.fillTo = range[1] - (g ? g.fy(o.room || 0) : 0);
+            }
+            if (prev) {
+                L.after = prev.id;
+                L.gap = gapFor(prev, L);
+            } else if (range) {
+                L.y = range[0];
+                L.vcenter = range;
+            }
+            prev = L;
+        });
+        return prev;
+    }
+
+    function stack(W, H, parts, o) {
+        o = o || {};
+        const g = geo(W, H);
+        const center = o.align === 'center';
+        const top = (parts.top || []).filter(Boolean), body = (parts.body || []).filter(Boolean), end = (parts.end || []).filter(Boolean);
+        const two = g.land && body.length && !o.oneCol;
+        const split = o.split || 0.42;
+        const A = { x: g.M, w: two ? split : g.CW };
+        const B = two ? { x: g.M + split + 0.045, w: 1 - g.M * 2 - split - 0.045 } : A;
+        const logoAt = o.logo || (center ? 'bottom' : 'top');
+        const both = logoAt === 'bottom' && center && o.web; // the logo, then the website under it
+        const lo = o.vc ? o.vc[0] : logoAt === 'top' ? (g.tall ? 0.15 : g.land ? 0.21 : 0.17) : (g.tall ? 0.12 : 0.1);
+        const hi = o.vc ? o.vc[1] : both ? (g.tall ? 0.83 : g.land ? 0.77 : 0.8) : (logoAt === 'bottom' || o.web) ? (g.tall ? 0.86 : g.land ? 0.82 : 0.845) : (g.tall ? 0.9 : 0.89);
+        const endRoom = end.reduce((s, L) => s + (L.kind === 'button' ? 46 + (L.size || 34) * 2.4 : 30 + (L.size || 40) * 1.4), 0);
+        const range = [lo, hi];
+        let last = column(top, A.x, A.w, range, { center, g });
+        if (two) {
+            column(end, A.x, A.w, range, { center, g, after: last });
+            column(body, B.x, B.w, range, { center: center || o.centerBody, g });
+        } else {
+            last = column(body, A.x, A.w, range, { center, g, after: last, room: endRoom });
+            column(end, A.x, A.w, range, { center, g, after: last });
+        }
+        const layers = [];
+        const deco = o.deco === undefined ? 'tr' : o.deco;
+        if (deco && typeof deco === 'object') layers.push(deco);
+        else if (deco === 'tr') layers.push(DECO_TR(g));
+        else if (deco !== 'none') layers.push(DECO_TR(g, { deco }));
+        const logoY = logoAt === 'top' ? (g.tall ? 0.065 : 0.07) : both ? (g.tall ? 0.865 : g.land ? 0.81 : 0.845) : (g.tall ? 0.91 : 0.895);
+        if (logoAt !== 'none') layers.push(center ? LOGOC(g, { y: logoY }) : LOGO({ x: g.M, y: logoY, w: g.land ? 0.36 : 0.44 }));
+        layers.push(...top, ...body, ...end);
+        if (o.web) {
+            if (both) layers.push(WEB({ x: g.M, y: g.tall ? 0.935 : g.land ? 0.92 : 0.93, w: g.CW, align: 'center' }));
+            else if (logoAt === 'bottom') layers.push(WEB({ x: 0.5, y: logoY + g.fy(14), w: 0.5 - g.M, align: 'right' }));
+            else layers.push(WEB({ x: g.M, y: g.tall ? 0.925 : 0.905, w: g.CW, align: center ? 'center' : 'left' }));
+        }
+        return { bg: PAGE, layers };
     }
 
     D.TEMPLATES = {
@@ -1884,6 +2213,34 @@
         },
     };
 
+    /** The gallery's groups (key, label, icon), in order. */
+    D.GROUPS = [
+        ['announce', 'Announce & sell', 'bx-rocket'], ['teach', 'Tips & how-to', 'bx-bulb'], ['data', 'Charts & numbers', 'bx-bar-chart-alt-2'],
+        ['engage', 'Questions & fun', 'bx-conversation'], ['people', 'People & reviews', 'bx-star'], ['photo', 'Photos', 'bx-image'],
+        ['plan', 'Dates & schedules', 'bx-calendar'], ['ph', 'PH celebrations', 'bx-party'],
+    ];
+    const BASE_GROUPS = { statement: 'announce', blank: 'announce', announce: 'announce', promo: 'announce', trivia: 'teach', tips: 'teach', myth: 'teach', steps: 'teach', checklist: 'teach', carousel: 'teach', tipday: 'teach', stat: 'data', question: 'engage', milestone: 'engage', quote: 'people', photo: 'photo', compare: 'photo', split: 'photo', event: 'plan', countdown: 'plan' };
+    Object.keys(BASE_GROUPS).forEach((key) => (D.TEMPLATES[key].group = BASE_GROUPS[key]));
+
+    /** Template packs (studio-design-*.js) add theirs: { key: { label, hint, make(W, H, s, look), ai? } }. */
+    D.addTemplates = function (group, defs) {
+        Object.keys(defs).forEach((key) => {
+            defs[key].group = defs[key].group || group;
+            D.TEMPLATES[key] = defs[key];
+        });
+    };
+    /** ...and their sample words, by theme key (anee, dragonscale, johntugare, salpakan) or 'generic'. */
+    D.addSamples = function (map) {
+        Object.keys(map).forEach((key) => {
+            if (key === 'generic') Object.assign(GENERIC, map[key]);
+            else SAMPLES[key] = Object.assign(SAMPLES[key] || {}, map[key]);
+        });
+    };
+    /** The pieces a template pack builds with. */
+    D.B = { uid, T, HEAD, SUB, LABEL, BUTTON, BADGE, S, PANEL, P, LOGO, LOGOC, DECO, DECO_TR, WEB, PAGE, geo, badgeRow, stack, column, CHART, TABLE, LIST, CAL };
+    /** The drawing helpers a block pack draws with. */
+    D._ = { kitOf, themeOf, brandOf, color, family, fontString, fillIn, layoutText, drawText, drawChip, chipSpec, drawPanel, sparkle, sparklePath, rr, softShadow, paint, mix, shade, luminance, picture };
+
     /** A new design document from a template. Keeps old texts and photos by role. */
     D.fromTemplate = function (key, W, H, old, brandId) {
         const tpl = D.TEMPLATES[key] || D.TEMPLATES.statement;
@@ -1892,12 +2249,17 @@
         // sizes follow the short side: a wide link image needs bigger words, a story a little
         const grow = W / H > 1.3 ? 1.2 : H / W > 1.5 ? 1.08 : 1;
         if (grow !== 1) {
+            // (blocks on a story grow 16%: below)
             for (const L of made.layers) {
                 if (L.type === 'text') L.size = Math.round((L.size || 60) * grow);
                 else if (L.type === 'card') L.size = Math.round((L.size || 1) * (1 + (grow - 1) * 0.8) * 100) / 100;
                 else if (L.type === 'logo') L.size = Math.round((L.size || 50) * (1 + (grow - 1) * 0.8));
+                else if (D.blocks[L.type]) L.size = Math.round((L.size || 30) * (grow > 1.1 ? 1.3 : 1.16)); // lists and charts need more on wide and story canvases
             }
         }
+        // a celebration's words are its own: they never carry over to or from another template
+        const oldTpl = old && D.TEMPLATES[old.template];
+        const keepWords = !!old && (old.template === key || (tpl.group !== 'ph' && !(oldTpl && oldTpl.group === 'ph')));
         const doc = Object.assign({ version: 2 }, old ? { brandId: old.brandId, themeId: old.themeId, sizeKey: old.sizeKey } : (brandId ? { brandId } : {}), { width: W, height: H, template: key, bg: made.bg, layers: made.layers });
         const newest = Array.from(photos.values()).sort((a, b) => b.id - a.id)[0];
         if (old) {
@@ -1906,13 +2268,17 @@
             for (const L of doc.layers) {
                 const was = L.role && byRole[L.role];
                 if (!was) continue;
-                if (L.type === 'text' && was.type === 'text') L.text = was.text;
-                if (L.type === 'card' && was.type === 'card') {
+                if (L.type === 'image' && was.mediaId) L.mediaId = was.mediaId;
+                if (!keepWords || L.type !== was.type) continue;
+                if (L.type === 'text') L.text = was.text;
+                if (L.type === 'list') L.items = (was.items || []).slice();
+                if (L.type === 'chart') L.data = JSON.parse(JSON.stringify(was.data || []));
+                if (L.type === 'table') L.rows = JSON.parse(JSON.stringify(was.rows || []));
+                if (L.type === 'card') {
                     L.body = was.body;
                     L.label = was.label;
                     L.answer = was.answer;
                 }
-                if (L.type === 'image' && was.mediaId) L.mediaId = was.mediaId;
             }
             if (old.bg && old.bg.mediaId && !doc.layers.some((L) => L.type === 'image')) doc.bg.mediaId = old.bg.mediaId;
         }
@@ -1935,6 +2301,8 @@
                 L.text = L.role === 'number' && /^\*.*\*$/.test(String(L.text || '')) ? '*' + String(map[L.role]).replace(/\*/g, '') + '*' : map[L.role];
             }
             if (L.type === 'card' && (w.headline || w.body)) L.body = w.headline || w.body;
+            // a list of points takes the AI's points (a marker or "Title — words" stays the template's)
+            if (L.type === 'list' && L.role === 'points' && Array.isArray(w.points) && w.points.filter(Boolean).length) L.items = w.points.filter(Boolean).slice(0, 6);
         }
     };
 })();

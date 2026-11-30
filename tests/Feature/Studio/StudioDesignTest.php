@@ -72,6 +72,30 @@ class StudioDesignTest extends StudioTestCase
         Http::assertSent(fn ($r) => str_contains(json_encode($r->data()), 'Announcement') && str_contains(json_encode($r->data()), 'anee.io'));
     }
 
+    public function test_the_designer_loads_its_blocks_and_template_packs_in_order(): void
+    {
+        // the engine first, then the blocks (charts, tables, lists, calendars, celebration art),
+        // the template packs and the PH celebrations, then the screens that use them all
+        $this->actingAs($this->admin())->get(route('studio-design.index'))->assertOk()->assertSeeInOrder([
+            'studio-design.js?v=', 'studio-design-blocks.js?v=', 'studio-design-pack1.js?v=', 'studio-design-pack2.js?v=',
+            'studio-design-pack3.js?v=', 'studio-design-ph.js?v=', 'studio-design-ui.js?v=',
+        ], false);
+    }
+
+    public function test_a_celebration_tells_the_ai_what_the_day_is(): void
+    {
+        StudioSetting::put('ai.claude.key', 'ak', true);
+        Http::fake(['api.anthropic.com/v1/messages' => Http::response(['content' => [['type' => 'text', 'text' => '{"label":"DECEMBER 25","headline":"Maligayang *Pasko*!","sub":"Salamat sa bawat ani.","points":[]}']]])]);
+        $about = "Undas (All Saints' and All Souls' Day), quiet remembrance, no selling. A long description from a PH celebration template";
+
+        $words = $this->actingAs($this->admin())->postJson(route('studio-ai.text'), ['kind' => 'post', 'topic' => 'our greeting', 'brandId' => $this->brand()->id, 'template' => $about])
+            ->assertOk()->json('data.words');
+        $this->assertSame('Maligayang *Pasko*!', $words['headline']);
+        Http::assertSent(fn ($r) => str_contains(json_encode($r->data()), 'quiet remembrance, no selling'));
+        // still bounded
+        $this->actingAs($this->admin())->postJson(route('studio-ai.text'), ['kind' => 'post', 'topic' => 'x', 'template' => str_repeat('a', 201)])->assertStatus(422);
+    }
+
     public function test_instagram_refuses_a_story_shaped_photo_for_the_feed(): void
     {
         $story = $this->media('image', 400, ['width' => 1080, 'height' => 1920, 'name' => 'story.jpg']);

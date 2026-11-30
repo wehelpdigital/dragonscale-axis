@@ -79,7 +79,7 @@ class StudioAiController extends StudioBaseController
     {
         $v = Validator::make($request->all(), [
             'kind' => 'required|in:trivia,caption,post',
-            'template' => 'nullable|string|max:60',
+            'template' => 'nullable|string|max:200',
             'topic' => 'nullable|string|max:300',
             'about' => 'nullable|string|max:1500',
             'mediaId' => 'nullable|integer',

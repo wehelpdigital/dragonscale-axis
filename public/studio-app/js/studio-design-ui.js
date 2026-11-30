@@ -35,6 +35,23 @@
     const TOKENS = D.KIT_TOKENS.concat([['primary', 'Main'], ['accent', 'Accent'], ['stroke', 'Dark'], ['card', 'Card'], ['cardText', 'Card text'], ['label', 'Label'], ['labelText', 'Label text'], ['text', 'Text'], ['white', 'White'], ['black', 'Black']]);
     const brandList = C.brands;
     const TEXT_KINDS = [['', 'Plain text'], ['label', 'Brand label'], ['button', 'Brand button'], ['badge', 'Badge (number or icon)']];
+    const ICON = { text: 'bx-text', shape: 'bx-shape-square', image: 'bx-image', logo: 'bx-buildings', card: 'bx-card', deco: 'bx-star', chart: 'bx-bar-chart-alt-2', table: 'bx-table', list: 'bx-list-ul', calendar: 'bx-calendar' };
+    const BLOCKS = { chart: 1, table: 1, list: 1, calendar: 1 };
+    /** A select of [value, label] pairs. */
+    const pickList = (path, opts) => '<select class="form-select form-select-sm" data-path="' + path + '">' + opts.map(([v, l]) => '<option value="' + esc(String(v)) + '">' + esc(l) + '</option>').join('') + '</select>';
+    const fieldOf = (label, inner) => '<div class="se-field"><label>' + label + '</label>' + inner + '</div>';
+    /** Text boxes that hold data: numbers, table rows, list lines. */
+    function parseVal(kind, raw) {
+        const lines = String(raw || '').split('\n').map((l) => l.trim()).filter(Boolean);
+        if (kind === 'pairs') return lines.map((l) => {
+            const i = l.lastIndexOf(',');
+            return i > 0 ? [l.slice(0, i).trim(), Number(l.slice(i + 1).replace(/[^0-9.\-]/g, '')) || 0] : [l, 0];
+        });
+        if (kind === 'rows') return lines.map((l) => l.split('|').map((c) => c.trim()));
+        if (kind === 'lines') return lines;
+        if (kind === 'num' || kind === 'idx') return String(raw).trim() === '' ? undefined : Number(raw);
+        return raw;
+    }
     const sizeOf = (k) => C.sizes[k] || C.sizes.ig_square;
 
     // ------------------------------------------------------------------
@@ -42,7 +59,7 @@
     // ------------------------------------------------------------------
 
     function startScreen() {
-        const pick = { brandId: C.preBrand || (brandList[0] && brandList[0].id), sizeKey: 'ig_square', template: 'statement' };
+        const pick = { brandId: C.preBrand || (brandList[0] && brandList[0].id), sizeKey: 'ig_square', template: 'statement', group: 'announce' };
         root.classList.add('sd-start-mode');
         const draw = () => {
             const size = sizeOf(pick.sizeKey);
@@ -57,24 +74,22 @@
                 }).join('') + '</div></div>'
                 + '<div class="sd-step"><b>2. Size</b><div class="sd-sizes">' + Object.entries(C.sizes).map(([k, s]) => '<button type="button" data-size="' + k + '" class="' + (k === pick.sizeKey ? 'is-on' : '') + '">'
                     + '<span class="shape" style="aspect-ratio:' + s.width + '/' + s.height + '"></span><b><i class="bx ' + esc(s.icon) + '"></i> ' + esc(s.label) + '</b><small>' + s.width + '×' + s.height + ' · ' + esc(s.ratio) + '</small></button>').join('') + '</div></div>'
-                + '<div class="sd-step"><b>3. Template</b> <small class="text-white-50">in ' + esc(brand ? brand.name : '') + '\'s colours, fonts and logo</small><div class="sd-tpls" id="sdStartTpls"></div></div>'
+                + '<div class="sd-step"><b>3. Template</b> <small class="text-white-50">in ' + esc(brand ? brand.name : '') + '\'s colours, fonts and logo</small><div id="sdStartTpls"></div></div>'
                 + '<div class="sd-start-go"><button type="button" class="btn btn-primary btn-lg" id="sdCreate"><i class="bx bx-right-arrow-alt me-1"></i>Start designing</button></div>'
                 + '</div>';
             root.querySelectorAll('[data-brand]').forEach((b) => (b.onclick = () => { pick.brandId = Number(b.getAttribute('data-brand')); draw(); }));
             root.querySelectorAll('[data-size]').forEach((b) => (b.onclick = () => { pick.sizeKey = b.getAttribute('data-size'); draw(); }));
-            const box = root.querySelector('#sdStartTpls');
-            box.innerHTML = Object.entries(D.TEMPLATES).map(([k, t]) => '<button type="button" data-tpl="' + k + '" class="' + (k === pick.template ? 'is-on' : '') + '"><canvas></canvas><b>' + esc(t.label) + '</b><small>' + esc(t.hint) + '</small></button>').join('');
             const theme = brand ? brand.themeId : null;
-            box.querySelectorAll('[data-tpl]').forEach((b) => {
-                const k = b.getAttribute('data-tpl');
-                b.onclick = () => {
-                    pick.template = k;
-                    box.querySelectorAll('[data-tpl]').forEach((x) => x.classList.toggle('is-on', x === b));
-                };
-                const doc = D.fromTemplate(k, size.width, size.height, null, pick.brandId);
-                doc.brandId = pick.brandId;
-                doc.themeId = theme;
-                thumb(b.querySelector('canvas'), doc, 220);
+            gallery(root.querySelector('#sdStartTpls'), {
+                selected: pick.template, group: pick.group, size, width: 220, hints: true,
+                onGroup: (g) => (pick.group = g),
+                onPick: (k) => (pick.template = k),
+                docFor: (k) => {
+                    const doc = D.fromTemplate(k, size.width, size.height, null, pick.brandId);
+                    doc.brandId = pick.brandId;
+                    doc.themeId = theme;
+                    return doc;
+                },
             });
             root.querySelector('#sdCreate').onclick = async (e) => {
                 const btn = e.currentTarget;
@@ -97,6 +112,82 @@
         draw();
         const refonts = () => document.fonts.ready.then(() => setTimeout(draw, 50));
         Promise.all(C.themes.map((t) => document.fonts.load('900 40px "' + t.headingFont + '"').catch(() => null))).then(refonts);
+    }
+
+    /**
+     * The template gallery: a search box, the groups (Announce & sell, ...,
+     * PH celebrations: what is coming up first, with its date) and the
+     * templates, drawn as they scroll into view.
+     * o: { selected, group, size, width, small, hints, onGroup, onPick, docFor(key) }
+     */
+    function gallery(host, o) {
+        const all = Object.keys(D.TEMPLATES);
+        const count = (g) => all.filter((k) => (D.TEMPLATES[k].group || 'announce') === g).length;
+        let group = o.group || (D.TEMPLATES[o.selected] || {}).group || 'announce';
+        let chosen = o.selected;
+        host.innerHTML = '<div class="sd-gal-bar"><input type="search" class="form-control form-control-sm" placeholder="Search ' + all.length + ' templates, e.g. chart, quiz, Pasko" aria-label="Search templates">'
+            + (o.small
+                ? '<select class="form-select form-select-sm" aria-label="Template group">' + D.GROUPS.map(([g, label]) => '<option value="' + g + '"' + (g === group ? ' selected' : '') + '>' + esc(label) + ' (' + count(g) + ')</option>').join('') + '</select>'
+                : '<div class="sd-gal-groups">' + D.GROUPS.map(([g, label, icon]) => '<button type="button" data-grp="' + g + '"><i class="bx ' + icon + '"></i>' + esc(label) + ' <small>' + count(g) + '</small></button>').join('') + '</div>')
+            + '</div><div class="sd-tpls' + (o.small ? ' small' : '') + '"></div>';
+        const groupSelect = host.querySelector('.sd-gal-bar select');
+        if (groupSelect) groupSelect.onchange = () => {
+            group = groupSelect.value;
+            input.value = '';
+            if (o.onGroup) o.onGroup(group);
+            draw();
+        };
+        const input = host.querySelector('input'), grid = host.querySelector('.sd-tpls');
+        const tw = o.width, th = Math.round(o.width * o.size.height / o.size.width);
+        let watch = null;
+        const paint = (b) => {
+            try {
+                thumb(b.querySelector('canvas'), o.docFor(b.getAttribute('data-tpl')), tw);
+            } catch (e) {
+                if (window.console) console.warn('Template preview failed', b.getAttribute('data-tpl'), e);
+            }
+        };
+        const draw = () => {
+            const q = input.value.trim().toLowerCase();
+            host.querySelectorAll('[data-grp]').forEach((b) => b.classList.toggle('is-on', !q && b.getAttribute('data-grp') === group));
+            const keys = all.filter((k) => {
+                const t = D.TEMPLATES[k];
+                return q ? (t.label + ' ' + (t.hint || '') + ' ' + (t.ai || '')).toLowerCase().indexOf(q) !== -1 : (t.group || 'announce') === group;
+            });
+            const when = {};
+            keys.forEach((k) => (when[k] = D.whenOf ? D.whenOf(k) : null));
+            // celebrations: what is coming up first
+            if (keys.some((k) => when[k])) keys.sort((a, b) => ((when[a] && when[a].date) || 9e15) - ((when[b] && when[b].date) || 9e15));
+            grid.innerHTML = keys.map((k) => {
+                const t = D.TEMPLATES[k], w = when[k];
+                return '<button type="button" data-tpl="' + k + '" class="' + (k === chosen ? 'is-on' : '') + '"><canvas width="' + tw + '" height="' + th + '"></canvas><b>' + esc(t.label) + '</b>'
+                    + (w ? '<span class="sd-date' + (w.days < 15 ? ' is-soon' : '') + '">' + esc(w.text) + '</span>' : '')
+                    + (o.hints && t.hint && !w ? '<small>' + esc(t.hint) + '</small>' : '') + '</button>';
+            }).join('') || '<div class="sd-gal-empty">No template matches “' + esc(q) + '”.</div>';
+            if (watch) watch.disconnect();
+            watch = 'IntersectionObserver' in window ? new IntersectionObserver((entries) => entries.forEach((en) => {
+                if (!en.isIntersecting) return;
+                watch.unobserve(en.target);
+                paint(en.target);
+            }), { rootMargin: '500px' }) : null;
+            grid.querySelectorAll('[data-tpl]').forEach((b) => {
+                b.onclick = () => {
+                    chosen = b.getAttribute('data-tpl');
+                    grid.querySelectorAll('[data-tpl]').forEach((x) => x.classList.toggle('is-on', x === b));
+                    o.onPick(chosen);
+                };
+                if (watch) watch.observe(b);
+                else paint(b);
+            });
+        };
+        host.querySelectorAll('[data-grp]').forEach((b) => (b.onclick = () => {
+            group = b.getAttribute('data-grp');
+            input.value = '';
+            if (o.onGroup) o.onGroup(group);
+            draw();
+        }));
+        input.addEventListener('input', draw);
+        draw();
     }
 
     /** A small picture of a design (template gallery). */
@@ -387,19 +478,19 @@
     function panelTemplates(panel, focusSizes) {
         panel.innerHTML = '<div class="se-ph"><h6>Templates</h6></div>'
             + '<p class="se-hint mb-2">In this company\'s look. Picking one keeps the words and photos you already wrote.</p>'
-            + '<div class="sd-tpls small" id="sdTpls">' + Object.entries(D.TEMPLATES).map(([k, t]) => '<button type="button" data-tpl="' + k + '" class="' + (st.doc.template === k ? 'is-on' : '') + '"><canvas></canvas><b>' + esc(t.label) + '</b></button>').join('') + '</div>'
+            + '<div id="sdTpls"></div>'
             + '<div class="se-box mt-3" id="sdSizes"><label class="se-lab">Size</label><div class="sd-size-list">' + Object.entries(C.sizes).map(([k, s]) => '<button type="button" data-size="' + k + '" class="' + (k === st.doc.sizeKey ? 'is-on' : '') + '"><i class="bx ' + esc(s.icon) + '"></i> ' + esc(s.label) + ' <small>' + s.width + '×' + s.height + '</small></button>').join('') + '</div>'
             + '<p class="se-hint">After a size change, pick the template again to lay it out for the new shape.</p></div>';
-        panel.querySelectorAll('[data-tpl]').forEach((b) => {
-            const k = b.getAttribute('data-tpl');
-            const doc = D.fromTemplate(k, st.doc.width, st.doc.height, st.doc);
-            doc.brandId = st.doc.brandId;
-            doc.themeId = st.doc.themeId;
-            thumb(b.querySelector('canvas'), doc, 130);
-            b.onclick = () => {
-                applyTemplate(k);
-                panel.querySelectorAll('[data-tpl]').forEach((x) => x.classList.toggle('is-on', x === b));
-            };
+        gallery(panel.querySelector('#sdTpls'), {
+            selected: st.doc.template, group: st.galGroup, size: { width: st.doc.width, height: st.doc.height }, width: 130, small: true,
+            onGroup: (g) => (st.galGroup = g),
+            onPick: (k) => applyTemplate(k),
+            docFor: (k) => {
+                const doc = D.fromTemplate(k, st.doc.width, st.doc.height, st.doc);
+                doc.brandId = st.doc.brandId;
+                doc.themeId = st.doc.themeId;
+                return doc;
+            },
         });
         panel.querySelectorAll('[data-size]').forEach((b) => (b.onclick = () => setSize(b.getAttribute('data-size'))));
         if (focusSizes) document.getElementById('sdSizes').scrollIntoView({ block: 'nearest' });
@@ -446,12 +537,29 @@
             ['Star', 'bx-star', { shape: 'star', w: 0.22, h: sq(0.22), fill: 'k.hl' }],
             ['Sparkle', 'bx-star', { shape: 'sparkle', w: 0.12, h: sq(0.12), fill: 'k.hl' }],
             ['Burst', 'bx-sun', { shape: 'burst', w: 0.4, h: sq(0.4), fill: 'k.btn', kitOutline: true }],
+            ['Arrow', 'bx-right-arrow-alt', { shape: 'arrow', w: 0.3, h: sq(0.3) * 0.55, fill: 'k.hl', kitOutline: true }],
+            ['Heart', 'bx-heart', { shape: 'heart', w: 0.2, h: sq(0.2), fill: 'k.hl', kitOutline: true }],
+            ['Ticket', 'bx-purchase-tag', { shape: 'ticket', w: 0.6, h: sq(0.6) * 0.38, fill: 'k.btn', kitOutline: true, shadow: true }],
+            ['Blob', 'bx-shape-polygon', { shape: 'blob', w: 0.5, h: sq(0.5), fill: 'k.hl@0.25' }],
             ['Gradient band', 'bx-carousel', { shape: 'rect', w: 1, h: 0.3, fill: 'black@0', fill2: 'black@0.75', angle: 90, x: 0, y: 0.7 }],
+        ];
+        const now = new Date();
+        const blocks = [
+            ['Bar chart', 'bx-bar-chart-alt-2', { type: 'chart', name: 'Bar chart', chart: 'bar', data: [['First', 80], ['Second', 60], ['Third', 40]], w: 0.84, h: 0.36 }],
+            ['Line chart', 'bx-line-chart', { type: 'chart', name: 'Line chart', chart: 'line', data: [['Jan', 20], ['Feb', 35], ['Mar', 30], ['Apr', 55], ['May', 70]], w: 0.84, h: 0.4 }],
+            ['Donut', 'bx-doughnut-chart', { type: 'chart', name: 'Donut chart', chart: 'donut', suffix: '%', data: [['One', 50], ['Two', 30], ['Three', 20]], w: 0.84, h: 0.4 }],
+            ['Progress', 'bx-slider-alt', { type: 'chart', name: 'Progress bars', chart: 'progress', suffix: '%', data: [['Goal one', 80], ['Goal two', 55]], w: 0.84, h: 0.3 }],
+            ['Table', 'bx-table', { type: 'table', name: 'Table', rows: [['Item', 'Price'], ['First', '₱199'], ['Second', '₱299'], ['Third', '₱399']], header: true, w: 0.84 }],
+            ['List', 'bx-list-ol', { type: 'list', name: 'List', items: ['The first point', 'The second point', 'The third point'], marker: 'number', style: 'plain', w: 0.84 }],
+            ['Checklist', 'bx-list-check', { type: 'list', name: 'Checklist', items: ['Done one', 'Done two', 'Done three'], marker: 'check', style: 'card', w: 0.84 }],
+            ['Calendar', 'bx-calendar', { type: 'calendar', name: 'Calendar', year: now.getFullYear(), month: now.getMonth() + 1, marks: String(now.getDate()), w: 0.6 }],
         ];
         const stickers = ['🌱', '🌾', '🍚', '🔥', '⭐', '✅', '💡', '🎮', '🏆', '🎖️', '📈', '🚀', '👉', '❤️', '🎉', '📌'];
         panel.innerHTML = '<div class="se-ph"><h6>Elements</h6></div>'
             + '<div class="sd-el-grid">' + items.map(([l, i], n) => '<button type="button" data-el="' + n + '"><i class="bx ' + i + '"></i><span>' + l + '</span></button>').join('') + '</div>'
+            + '<label class="se-lab mt-3">Charts, tables and lists</label><div class="sd-el-grid">' + blocks.map(([l, i], n) => '<button type="button" data-blk="' + n + '"><i class="bx ' + i + '"></i><span>' + l + '</span></button>').join('') + '</div>'
             + '<label class="se-lab mt-3">Brand decoration</label><button type="button" class="btn btn-sm btn-outline-light w-100" data-deco="1"><i class="bx bx-star me-1"></i>Glows, sparkles or a trail, in the brand look</button>'
+            + '<label class="se-lab mt-3">Celebration art</label><div class="sd-el-grid">' + (D.MOTIFS || []).map(([v, l]) => '<button type="button" data-motif="' + v + '"><i class="bx bx-party"></i><span>' + esc(l.replace(/ \(.*\)$/, '')) + '</span></button>').join('') + '</div>'
             + '<label class="se-lab mt-3">Logo</label><div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-logo="auto">Logo + name</button><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-logo="0">Colour</button><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-logo="1">White</button></div>'
             + '<label class="se-lab mt-3">Stickers</label><div class="se-emojis">' + stickers.map((e) => '<button type="button" data-st="' + e + '">' + e + '</button>').join('') + '</div>';
         panel.querySelectorAll('[data-el]').forEach((b) => (b.onclick = () => {
@@ -463,6 +571,15 @@
             add(v === 'auto' ? { id: Studio.uid('l'), type: 'logo', name: 'Logo', x: 0.35, y: 0.08, w: 0.3, white: 'auto', lockup: true } : { id: Studio.uid('l'), type: 'logo', name: 'Logo', x: 0.4, y: 0.08, w: 0.2, white: v === '1' });
         }));
         panel.querySelector('[data-deco]').onclick = () => add({ id: Studio.uid('l'), type: 'deco', name: 'Brand decoration', deco: 'auto', x: 0.55, y: 0.05, w: 0.4, h: sq(0.4) });
+        panel.querySelectorAll('[data-blk]').forEach((b) => (b.onclick = () => {
+            const [, , p] = blocks[Number(b.getAttribute('data-blk'))];
+            add(Object.assign({ id: Studio.uid('l'), x: 0.08, y: 0.3, size: p.type === 'list' ? 38 : 30, card: p.type !== 'list' }, JSON.parse(JSON.stringify(p))));
+        }));
+        panel.querySelectorAll('[data-motif]').forEach((b) => (b.onclick = () => {
+            const kind = b.getAttribute('data-motif');
+            const wide = kind === 'banderitas' || kind === 'lights' || kind === 'confetti';
+            add({ id: Studio.uid('l'), type: 'deco', name: (D.MOTIFS.find((m) => m[0] === kind) || [0, kind])[1], deco: kind, x: wide ? 0 : 0.3, y: 0.02, w: wide ? 1 : 0.4, h: wide ? 0.22 : sq(0.4) });
+        }));
         panel.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => add({ id: Studio.uid('l'), type: 'text', name: 'Sticker', text: b.getAttribute('data-st'), x: 0.42, y: 0.42, w: 0.2, size: 140, align: 'center', font: 'body', color: 'white' })));
     }
 
@@ -579,7 +696,7 @@
             w.disabled = true;
             w.innerHTML = '<i class="bx bx-loader-alt bx-spin me-1"></i>Writing…';
             try {
-                const res = await Studio.api('POST', C.routes.aiText, { kind: 'post', topic, brandId: st.doc.brandId, template: (D.TEMPLATES[st.doc.template] || {}).label || '' });
+                const res = await Studio.api('POST', C.routes.aiText, { kind: 'post', topic, brandId: st.doc.brandId, template: ((D.TEMPLATES[st.doc.template] || {}).ai || (D.TEMPLATES[st.doc.template] || {}).label || '').slice(0, 200) });
                 change(() => D.applyWords(st.doc, res.data.words));
                 Studio.toast('success', 'The words are in. Change anything you like.');
             } catch (e) {
@@ -667,7 +784,7 @@
                 + (bg.mediaId ? rng('Darken', 'bg.tintAlpha', 0, 0.9, 0.05, bg.tintAlpha || 0, pct) + rng('Blur', 'bg.blur', 0, 40, 1, bg.blur || 0) : '')
                 + '</div><div class="se-tips"><b>Tips</b><ul><li>Click any text or shape on the picture to change it.</li><li>Switch company at the top: colours, fonts and logo follow.</li><li>Export as JPG for Instagram.</li></ul></div>';
         } else {
-            const icon = { text: 'bx-text', shape: 'bx-shape-square', image: 'bx-image', logo: 'bx-buildings', card: 'bx-card', deco: 'bx-star' }[L.type];
+            const icon = ICON[L.type] || 'bx-square';
             html = '<div class="se-ins-head"><i class="bx ' + icon + '"></i><b>' + esc(L.name || L.type) + '</b>'
                 + '<button type="button" class="se-icon" data-act="dup" title="Duplicate (Ctrl+D)"><i class="bx bx-duplicate"></i></button>'
                 + '<button type="button" class="se-icon danger" data-act="del" title="Delete"><i class="bx bx-trash"></i></button></div><div class="se-sec-b pt-2">';
@@ -694,7 +811,7 @@
                     + '<div class="se-field"><label>Background (box / pill)</label>' + swatchRow('bg', L.bg, true) + '</div>'
                     + (L.bg ? '<div class="d-flex flex-wrap gap-3"><label class="se-check"><input type="checkbox" data-bool="pill"' + (L.pill ? ' checked' : '') + '> Round ends</label><label class="se-check"><input type="checkbox" data-bool="fitW"' + (L.fitW ? ' checked' : '') + '> As wide as the words</label><label class="se-check"><input type="checkbox" data-bool="bgShadow"' + (L.bgShadow ? ' checked' : '') + '> Shadow</label></div>' : '');
             } else if (L.type === 'shape') {
-                const shapes = [['panel', 'Brand card'], ['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['ring', 'Ring'], ['pill', 'Pill'], ['line', 'Line'], ['triangle', 'Triangle'], ['star', 'Star'], ['sparkle', 'Sparkle'], ['burst', 'Burst']];
+                const shapes = [['panel', 'Brand card'], ['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['ring', 'Ring'], ['pill', 'Pill'], ['line', 'Line'], ['triangle', 'Triangle'], ['star', 'Star'], ['sparkle', 'Sparkle'], ['burst', 'Burst'], ['arrow', 'Arrow'], ['heart', 'Heart'], ['ticket', 'Ticket / voucher'], ['blob', 'Blob']];
                 html += '<div class="se-field"><label>Shape</label><select class="form-select form-select-sm" data-path="shape">' + shapes.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('') + '</select></div>';
             }
             if (L.type === 'shape' && L.shape === 'panel') {
@@ -710,7 +827,9 @@
                     + '<label class="se-check"><input type="checkbox" data-bool="shadow"' + (L.shadow ? ' checked' : '') + '> Shadow</label>';
             } else if (L.type === 'image') {
                 html += '<button type="button" class="btn btn-sm btn-outline-light w-100 mb-2" data-act="replace"><i class="bx bx-image me-1"></i>' + (L.mediaId ? 'Change photo' : 'Choose a photo') + '</button>'
-                    + '<label class="se-check mb-2"><input type="checkbox" data-bool="frame"' + (L.frame ? ' checked' : '') + '> Brand frame</label>'
+                    + fieldOf('Frame', pickList('frame', [['', 'None'], ['kit', 'Brand frame'], ['phone', 'Phone'], ['browser', 'Browser window'], ['polaroid', 'Polaroid']]))
+                    + (L.frame === 'polaroid' ? fieldOf('Caption', '<input class="form-control form-control-sm" data-path="caption" value="' + esc(L.caption || '') + '">') : '')
+                    + (L.frame === 'browser' ? fieldOf('Address bar', '<input class="form-control form-control-sm" data-path="url" value="' + esc(L.url || '') + '" placeholder="{website}">') : '')
                     + '<div class="se-field"><label>Fit</label><div class="se-seg" data-seg="fit"><button type="button" data-v="cover" class="' + ((L.fit || 'cover') === 'cover' ? 'is-on' : '') + '">Fill</button><button type="button" data-v="contain" class="' + (L.fit === 'contain' ? 'is-on' : '') + '">Whole</button></div></div>'
                     + rng('Round corners', 'radius', 0, 300, 1, L.radius || 0)
                     + '<div class="d-flex flex-wrap gap-3"><label class="se-check"><input type="checkbox" data-bool="circle"' + (L.circle ? ' checked' : '') + '> Circle</label><label class="se-check"><input type="checkbox" data-bool="shadow"' + (L.shadow ? ' checked' : '') + '> Shadow</label></div>'
@@ -720,8 +839,44 @@
                     + '<label class="se-check"><input type="checkbox" data-bool="lockup"' + (L.lockup ? ' checked' : '') + '> With the brand mark, beside the name</label>'
                     + '<p class="se-hint">The logo of the company picked at the top. Upload it in Settings &gt; Companies; without one, the brand mark and the name are drawn instead.</p>';
             } else if (L.type === 'deco') {
-                html += '<div class="se-field"><label>Kind</label><select class="form-select form-select-sm" data-path="deco"><option value="auto">The brand\'s own</option><option value="glow">Glows</option><option value="sparkles">Sparkles</option><option value="trail">Dashed trail</option><option value="dots">Dots</option><option value="rings">Rings</option></select></div>'
-                    + '<p class="se-hint">Decorations in the company\'s look: glows for anee.io, sparkles for the games, the paper plane trail for John Tugare.</p>';
+                html += '<div class="se-field"><label>Kind</label><select class="form-select form-select-sm" data-path="deco"><optgroup label="Brand"><option value="auto">The brand\'s own</option><option value="glow">Glows</option><option value="sparkles">Sparkles</option><option value="trail">Dashed trail</option><option value="dots">Dots</option><option value="rings">Rings</option></optgroup>'
+                    + '<optgroup label="Celebrations">' + (D.MOTIFS || []).map(([v, l]) => '<option value="' + v + '">' + esc(l) + '</option>').join('') + '</optgroup></select></div>'
+                    + (Array.isArray(L.colors) && L.colors.length ? '<label class="se-check"><input type="checkbox" data-bool="brandColors"' + (L.brandColors ? ' checked' : '') + '> Use the brand\'s colours</label>' : '')
+                    + '<p class="se-hint">Decorations in the company\'s look: glows for anee.io, sparkles for the games, the paper plane trail for John Tugare. For celebrations: a parol, banderitas, fireworks and more.</p>';
+            } else if (L.type === 'chart') {
+                const rows = (L.data || []).map((d) => (Array.isArray(d) ? d[0] + ', ' + d[1] : (d.label + ', ' + d.value))).join('\n');
+                html += fieldOf('Chart', pickList('chart', D.CHART_KINDS || [['bar', 'Bars']]))
+                    + fieldOf('Numbers <small>one per line: label, value</small>', '<textarea class="form-control form-control-sm" rows="5" data-path="data" data-parse="pairs">' + esc(rows) + '</textarea>')
+                    + '<div class="d-flex gap-2">' + fieldOf('Before', '<input class="form-control form-control-sm" data-path="prefix" value="' + esc(L.prefix || '') + '" placeholder="₱">') + fieldOf('After', '<input class="form-control form-control-sm" data-path="suffix" value="' + esc(L.suffix || '') + '" placeholder="%">') + fieldOf('Max', '<input class="form-control form-control-sm" data-path="max" data-parse="num" value="' + esc(L.max === undefined ? '' : L.max) + '" placeholder="auto">') + '</div>'
+                    + fieldOf('Highlight', pickList('hi', [['', 'Auto'], ['-1', 'None']].concat((L.data || []).map((d, i) => [i, (Array.isArray(d) ? d[0] : d.label) || ('Row ' + (i + 1))]))))
+                    + (L.chart === 'venn' ? fieldOf('Middle words', '<input class="form-control form-control-sm" data-path="centre" value="' + esc(L.centre || '') + '">') : '')
+                    + rng('Text size', 'size', 14, 70, 1, L.size || 30)
+                    + '<div class="d-flex flex-wrap gap-3"><label class="se-check"><input type="checkbox" data-bool="card"' + (L.card !== false ? ' checked' : '') + '> Brand card behind</label><label class="se-check"><input type="checkbox" data-bool="multi"' + (L.multi ? ' checked' : '') + '> A colour each</label></div>'
+                    + '<p class="se-hint">Bars, lines and slices draw in the company\'s colours. Before and after: a ₱ sign, %, k...</p>';
+            } else if (L.type === 'table') {
+                const rows = (L.rows || []).map((r) => (Array.isArray(r) ? r.join(' | ') : r)).join('\n');
+                const head = (L.rows && L.rows[0]) || [];
+                html += fieldOf('Rows <small>one per line, cells split by |</small>', '<textarea class="form-control form-control-sm" rows="6" data-path="rows" data-parse="rows">' + esc(rows) + '</textarea>')
+                    + '<label class="se-check"><input type="checkbox" data-bool="header"' + (L.header !== false ? ' checked' : '') + '> The first row is the header</label>'
+                    + fieldOf('Highlight a column', pickList('hiCol', [['', 'None']].concat(head.map((c, i) => [i, c || ('Column ' + (i + 1))]))))
+                    + fieldOf('Highlight a row', pickList('hiRow', [['', 'None']].concat((L.rows || []).slice(L.header !== false ? 1 : 0).map((r, i) => [i, (Array.isArray(r) ? r[0] : r) || ('Row ' + (i + 1))]))))
+                    + rng('Text size', 'size', 14, 60, 1, L.size || 30)
+                    + '<label class="se-check"><input type="checkbox" data-bool="card"' + (L.card !== false ? ' checked' : '') + '> Brand card behind</label>'
+                    + '<p class="se-hint">✓ and ✕ turn green and red. Wrap a cell in *stars* to highlight it.</p>';
+            } else if (L.type === 'list') {
+                html += fieldOf('Items <small>one per line</small>', '<textarea class="form-control form-control-sm" rows="5" data-path="items" data-parse="lines">' + esc((L.items || []).join('\n')) + '</textarea>')
+                    + '<div class="d-flex gap-2">' + fieldOf('Marker', pickList('marker', D.LIST_MARKERS || [['number', '1 2 3']])) + fieldOf('Style', pickList('style', D.LIST_STYLES || [['plain', 'On the page']])) + '</div>'
+                    + '<div class="se-field"><label>Columns</label><div class="se-seg" data-seg="cols">' + [1, 2, 3].map((n) => '<button type="button" data-v="' + n + '" class="' + (Number(L.cols || 1) === n ? 'is-on' : '') + '">' + n + '</button>').join('') + '</div></div>'
+                    + (L.style === 'cards' ? fieldOf('Highlight a card', pickList('hiItem', [['', 'None']].concat((L.items || []).map((t, i) => [i, String(t).slice(0, 30)])))) : '')
+                    + rng('Text size', 'size', 14, 100, 1, L.size || 38)
+                    + '<p class="se-hint">"Title — more words" puts the words under the title. For emoji markers, start each line with the emoji. *Stars* highlight.</p>';
+            } else if (L.type === 'calendar') {
+                const months = (D.MONTHS || []).map((m, i) => [i + 1, m]);
+                html += '<div class="d-flex gap-2">' + fieldOf('Month', pickList('month', months)) + fieldOf('Year', '<input class="form-control form-control-sm" data-path="year" data-parse="num" value="' + esc(L.year || new Date().getFullYear()) + '">') + '</div>'
+                    + fieldOf('Circled days <small>e.g. 8, 25, 30</small>', '<input class="form-control form-control-sm" data-path="marks" value="' + esc(L.marks || '') + '">')
+                    + '<div class="se-field"><label>Week starts</label><div class="se-seg" data-seg="start">' + [['0', 'Sunday'], ['1', 'Monday']].map(([v, l]) => '<button type="button" data-v="' + v + '" class="' + (String(L.start || 0) === v ? 'is-on' : '') + '">' + l + '</button>').join('') + '</div></div>'
+                    + rng('Text size', 'size', 14, 60, 1, L.size || 30)
+                    + '<div class="d-flex flex-wrap gap-3"><label class="se-check"><input type="checkbox" data-bool="title"' + (L.title !== false ? ' checked' : '') + '> Month name</label><label class="se-check"><input type="checkbox" data-bool="card"' + (L.card !== false ? ' checked' : '') + '> Brand card behind</label></div>';
             } else if (L.type === 'card') {
                 html += '<div class="se-field"><label>Style</label><select class="form-select form-select-sm" data-path="variant">' + [['trivia', 'Trivia card'], ['title', 'Theme title'], ['lower', 'Lower third'], ['bubble', 'Speech bubble'], ['caption', 'Caption']].map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('') + '</select></div>'
                     + (L.variant === 'trivia' || L.variant === 'title' || L.variant === 'lower' ? '<div class="se-field"><label>' + (L.variant === 'lower' ? 'Name' : 'Label') + ' <small>(empty = theme label)</small></label><input class="form-control form-control-sm" data-path="label" value="' + esc(L.label || '') + '"></div>' : '')
@@ -731,7 +886,7 @@
             }
             html += '</div><details class="se-sec" open><summary>Position</summary><div class="se-sec-b">'
                 + rng('Across', 'x', -0.5, 1.2, 0.005, L.x, pct) + rng('Down', 'y', -0.5, 1.2, 0.005, L.y, pct) + rng('Width', 'w', 0.02, 1.6, 0.005, L.w, pct)
-                + ((L.type === 'shape' || L.type === 'image' || L.type === 'deco') ? rng('Height', 'h', 0.005, 1.6, 0.005, L.h, pct) : '')
+                + ((L.type === 'shape' || L.type === 'image' || L.type === 'deco' || L.type === 'chart') ? rng('Height', 'h', 0.005, 1.6, 0.005, L.h, pct) : '')
                 + rng('Turn', 'rot', -180, 180, 1, L.rot || 0, (v) => v + '°') + rng('Opacity', 'opacity', 0, 1, 0.01, L.opacity === undefined ? 1 : L.opacity, pct)
                 + '<div class="se-field"><label>Order</label><div class="se-seg"><button type="button" data-act="front" title="To the front"><i class="bx bx-chevrons-up"></i></button><button type="button" data-act="up" title="Forward"><i class="bx bx-chevron-up"></i></button><button type="button" data-act="down" title="Backward"><i class="bx bx-chevron-down"></i></button><button type="button" data-act="back" title="To the back"><i class="bx bx-chevrons-down"></i></button></div></div>'
                 + '<div class="se-field"><label>Place</label><div class="se-seg"><button type="button" data-act="cx" title="Centre across">↔ centre</button><button type="button" data-act="cy" title="Centre down">↕ centre</button></div></div>'
@@ -759,13 +914,18 @@
             const path = input.getAttribute('data-path');
             if (input.tagName === 'SELECT') {
                 const cur = get(L || st.doc, path);
-                input.value = path === 'white' ? (cur === true ? 'true' : cur === 'auto' || cur === 'light' ? cur : '') : (cur || (path === 'font' ? 'heading' : path === 'kind' || path === 'tone' ? '' : input.value));
+                input.value = path === 'white' ? (cur === true ? 'true' : cur === 'auto' || cur === 'light' ? cur : '') : (cur || cur === 0 ? String(cur) : (path === 'font' ? 'heading' : path === 'kind' || path === 'tone' || path === 'frame' ? '' : path === 'month' ? String(new Date().getMonth() + 1) : input.value));
             }
             const apply = () => {
                 begin();
                 if (L && ['x', 'y', 'w', 'h'].indexOf(path) !== -1) D.pin(st.doc, L, bounds.get(L.id), bounds);
                 let v = input.type === 'range' ? Number(input.value) : input.value;
-                if (L && path === 'alpha') {
+                const parse = input.getAttribute('data-parse') || (['hi', 'hiCol', 'hiRow', 'hiItem'].indexOf(path) !== -1 ? 'idx' : path === 'month' ? 'num' : '');
+                if (L && parse) {
+                    v = parseVal(parse, input.value);
+                    if (v === undefined) delete L[path];
+                    else L[path] = v;
+                } else if (L && path === 'alpha') {
                     L.fill = withAlpha(L.fill, v);
                 } else if (L && path === 'kind') {
                     if (v) L.kind = v;
@@ -784,7 +944,8 @@
             input.addEventListener('input', apply);
             input.addEventListener('change', () => {
                 apply();
-                const rebuild = ['variant', 'shape', 'text', 'kind', 'tone', 'deco', 'white'].indexOf(path) !== -1 && input.tagName === 'SELECT';
+                const rebuild = (['variant', 'shape', 'text', 'kind', 'tone', 'deco', 'white', 'chart', 'marker', 'style', 'frame'].indexOf(path) !== -1 && input.tagName === 'SELECT')
+                    || ['data', 'rows', 'items'].indexOf(path) !== -1;
                 commit({ inspector: rebuild });
             });
         });
@@ -901,9 +1062,8 @@
         const box = document.getElementById('sdLayers');
         if (!box) return;
         const list = st.doc.layers.slice().reverse();
-        const icon = { text: 'bx-text', shape: 'bx-shape-square', image: 'bx-image', logo: 'bx-buildings', card: 'bx-card', deco: 'bx-star' };
         box.innerHTML = list.map((L) => '<div class="sd-layer' + (L.id === st.sel ? ' is-on' : '') + (L.hidden ? ' is-hidden' : '') + '" data-ly="' + L.id + '">'
-            + '<i class="bx ' + icon[L.type] + '"></i><span>' + esc(L.type === 'text' ? (L.text || '').replace(/\*/g, '').slice(0, 28) || L.name : L.name || L.type) + '</span>'
+            + '<i class="bx ' + (ICON[L.type] || 'bx-square') + '"></i><span>' + esc(L.type === 'text' ? (L.text || '').replace(/\*/g, '').slice(0, 28) || L.name : L.name || L.type) + '</span>'
             + '<button type="button" data-hide="' + L.id + '" title="' + (L.hidden ? 'Show' : 'Hide') + '"><i class="bx ' + (L.hidden ? 'bx-hide' : 'bx-show') + '"></i></button>'
             + '<button type="button" data-lock="' + L.id + '" title="' + (L.locked ? 'Unlock' : 'Lock') + '"><i class="bx ' + (L.locked ? 'bx-lock' : 'bx-lock-open') + '"></i></button></div>').join('')
             || '<div class="se-hint">No layers yet.</div>';
@@ -941,7 +1101,7 @@
             box = layerEl.querySelector('.se-sel');
         }
         box.classList.toggle('is-locked', !!L.locked);
-        box.classList.toggle('no-h', !(L.type === 'shape' || L.type === 'image'));
+        box.classList.toggle('no-h', !(L.type === 'shape' || L.type === 'image' || L.type === 'chart' || L.type === 'deco'));
         box.style.left = (b.x * s) + 'px';
         box.style.top = (b.y * s) + 'px';
         box.style.width = (b.w * s) + 'px';
@@ -1040,7 +1200,7 @@
                     const f = clamp(Math.hypot(q.x - cx, q.y - cy) / Math.max(1, Math.hypot(p.x - cx, p.y - cy)), 0.05, 20);
                     L.w = L0.w * f;
                     if (L0.h !== undefined) L.h = L0.h * f;
-                    if (L.type === 'text') L.size = Math.max(6, L0.size * f);
+                    if (L.type === 'text' || BLOCKS[L.type]) L.size = Math.max(6, (L0.size || 30) * f);
                     if (L.type === 'card') L.size = Math.max(0.2, (L0.size || 1) * f);
                     L.x = L0.x - (L.w - L0.w) / 2;
                     if (L0.h !== undefined) L.y = L0.y - (L.h - L0.h) / 2;

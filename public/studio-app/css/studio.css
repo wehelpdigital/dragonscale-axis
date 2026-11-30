@@ -416,6 +416,16 @@ body.studio-record .page-content { padding-bottom: 16px; }
 #se .sd-tpls canvas { width: 100%; height: auto; border-radius: 8px; display: block; background: #000; }
 #se .sd-tpls b { font-size: 12px; color: #fff; }
 #se .sd-tpls small { font-size: 11px; color: var(--se-muted); }
+#se .sd-tpls .sd-date { font-size: 11px; color: #ffd166; font-weight: 700; }
+#se .sd-tpls .sd-date.is-soon { color: #7ee2a8; }
+#se .sd-tpls canvas:not([width]) { aspect-ratio: var(--ar, 1); }
+#se .sd-gal-bar { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+#se .sd-gal-groups { display: flex; flex-wrap: wrap; gap: 6px; }
+#se .sd-gal-groups button { border: 1px solid var(--se-line); background: var(--se-panel2); color: var(--se-text); border-radius: 999px; padding: 4px 11px; font-size: 12px; display: inline-flex; align-items: center; gap: 5px; }
+#se .sd-gal-groups button:hover { border-color: var(--se-accent2); }
+#se .sd-gal-groups button.is-on { border-color: var(--se-accent); background: rgb(85 110 230 / .28); color: #fff; }
+#se .sd-gal-groups small { color: var(--se-muted); font-size: 11px; }
+#se .sd-gal-empty { color: var(--se-muted); font-size: 13px; padding: 18px 4px; }
 #se .sd-start-go { position: sticky; bottom: 0; padding: 18px 0 22px; background: linear-gradient(rgb(18 20 27 / 0), var(--se-bg) 45%); text-align: right; }
 #se .sd-size-list { display: grid; gap: 4px; }
 #se .sd-size-list button { border: 1px solid var(--se-line); background: var(--se-bg); color: var(--se-text); border-radius: 8px; padding: 6px 8px; text-align: left; font-size: 12px; display: flex; gap: 6px; align-items: center; }
