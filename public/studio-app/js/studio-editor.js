@@ -72,18 +72,19 @@
                 it.in = Number(it.in) || 0;
                 it.out = Number(it.out) || (it.in + 3);
                 it.speed = Number(it.speed) || 1;
-                if (p.version < 3) upgradeTrivia(it, Number(p.version) || 1);
+                if (p.version < 4) upgradeTrivia(it, Number(p.version) || 1);
             }
         }
-        p.version = Math.max(3, Number(p.version) || 1);
+        p.version = Math.max(4, Number(p.version) || 1);
         return p;
     }
 
     /**
-     * A trivia card still on an old default motion moves to today's: from
-     * before version 2 pop in / fade out / pop sound, from version 2 the
-     * short 0.35 s sink (now its parts leave one by one, then the card,
-     * over 0.7 s). A motion someone picked on purpose is left alone.
+     * A trivia card still on an old default moves to today's: from before
+     * version 2 pop in / fade out / pop sound; from version 2 the short
+     * 0.35 s sink (now its parts leave one by one, then the card, over
+     * 0.7 s); before version 4 the "soft swell" sound (now a bubble pop).
+     * A motion or sound someone picked on purpose is left alone.
      */
     function upgradeTrivia(it, from) {
         if (!R.isTrivia(it)) return;
@@ -91,9 +92,10 @@
         if (from < 2) {
             if (en.type === 'pop' && Number(en.dur) === 0.5) it.enter = { type: 'rise', dur: 0.9 };
             if (ex.type === 'fade' && Number(ex.dur) === 0.35) it.exit = { type: 'rise', dur: 0.7 };
-            if (it.sound === 'pop') it.sound = 'swell';
+            if (it.sound === 'pop') it.sound = 'bubble';
         }
         if (ex.type === 'rise' && Number(ex.dur) === 0.35) it.exit = { type: 'rise', dur: 0.7 };
+        if (it.sound === 'swell') it.sound = 'bubble';
     }
 
     E.loadProject = function () {
@@ -860,7 +862,7 @@
         const theme = E.theme(st.p.themeId);
         const portrait = st.p.height > st.p.width;
         const defaults = {
-            trivia: { box: { x: 0.5, y: portrait ? 0.3 : 0.35, w: portrait ? 0.86 : 0.6 }, len: 6, enter: 'rise', enterDur: 0.9, exit: 'rise', exitDur: 0.7, sound: 'swell' },
+            trivia: { box: { x: 0.5, y: portrait ? 0.3 : 0.35, w: portrait ? 0.86 : 0.6 }, len: 6, enter: 'rise', enterDur: 0.9, exit: 'rise', exitDur: 0.7, sound: 'bubble' },
             title: { box: { x: 0.5, y: portrait ? 0.2 : 0.25, w: 0.88 }, len: 3, enter: 'zoom', exit: 'fade', sound: 'whoosh' },
             lower: { box: { x: portrait ? 0.45 : 0.32, y: portrait ? 0.78 : 0.82, w: portrait ? 0.78 : 0.5 }, len: 5, enter: 'slide-right', exit: 'slide-left', sound: 'none' },
             bubble: { box: { x: 0.5, y: 0.35, w: 0.7 }, len: 4, enter: 'pop', exit: 'pop', sound: 'pop' },

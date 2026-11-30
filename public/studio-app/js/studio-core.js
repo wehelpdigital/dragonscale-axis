@@ -358,6 +358,7 @@
 
     Studio.SFX = {
         pop: { label: 'Pop', seconds: 0.18 },
+        bubble: { label: 'Bubble pop', seconds: 0.16 },
         swell: { label: 'Soft swell', seconds: 0.75 },
         ding: { label: 'Ding', seconds: 1.3 },
         chime: { label: 'Chime', seconds: 1.4 },
@@ -411,6 +412,20 @@
                 band += f * high;
                 low += f * band;
                 out[i] = band * Math.sin(Math.PI * t) * 0.6;
+            }
+        } else if (name === 'bubble') {
+            // A bubble popping: a round tone whose pitch jumps up as it
+            // bursts (about 420 Hz to 1.5 kHz in a few hundredths of a
+            // second), a tiny click at the burst, gone in a blink.
+            let phase = 0;
+            for (let i = 0; i < n; i++) {
+                const t = i / rate;
+                const f = 420 * (1 + 2.6 * (1 - Math.exp(-t * 30)));
+                phase += tau * f / rate;
+                const env = Math.min(1, t * 330) * Math.exp(-t * 28);
+                const tone = Math.sin(phase) * 0.8 + Math.sin(phase * 2) * 0.12 * Math.exp(-t * 60);
+                const tail = Math.min(1, (n - i) / (rate * 0.012)); // no click where it ends
+                out[i] = (tone * env + noise() * 0.22 * Math.exp(-t * 900)) * tail;
             }
         } else if (name === 'swell') {
             // a soft airy lift (wide band of noise rising) that lands on a faint, high bell
