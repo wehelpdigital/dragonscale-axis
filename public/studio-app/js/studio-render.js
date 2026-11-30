@@ -460,7 +460,8 @@
         // Lay out first (needed for the box even when the item is invisible this frame).
         let layout;
         ctx.save();
-        if (variant === 'trivia') layout = layoutTrivia(ctx, tx, theme, u, w, local, item);
+        const logo = env.logo ? env.logo(theme) : null;
+        if (variant === 'trivia') layout = layoutTrivia(ctx, tx, theme, u, w, local, item, logo);
         else if (variant === 'title') layout = layoutTitle(ctx, tx, theme, u, w);
         else if (variant === 'lower') layout = layoutLower(ctx, tx, theme, u, w);
         else if (variant === 'bubble') layout = layoutBubble(ctx, tx, theme, u, w);
@@ -490,7 +491,7 @@
             k: enter.type === 'rise' && enter.dur > 0 ? Number(enter.dur) : 0,
             kOut: exit.type === 'rise' && exit.dur > 0 ? Number(exit.dur) : 0,
         };
-        layout.draw(ctx, -layout.w / 2, -layout.h / 2, c, style, align, budget, env.logo ? env.logo(theme) : null, life);
+        layout.draw(ctx, -layout.w / 2, -layout.h / 2, c, style, align, budget, logo, life);
         ctx.restore();
     };
 
@@ -591,8 +592,8 @@
         return { a: clamp(b, 0, 1) * (1 - l), s: Math.max(0.01, (0.5 + 0.5 * b) * (1 - 0.5 * l)), rot: -20 * (1 - b) + 20 * l };
     }
 
-    function layoutTrivia(ctx, tx, theme, u, w, local, item) {
-        if (theme.style && theme.style.card === 'glass') return layoutTriviaGlass(ctx, tx, theme, u, w, local);
+    function layoutTrivia(ctx, tx, theme, u, w, local, item, logo) {
+        if (theme.style && theme.style.card === 'glass') return layoutTriviaGlass(ctx, tx, theme, u, w, local, logo);
         const P = 46 * u;               // room on every side, from the ink
         const stripe = 14 * u;          // the accent stripe down the left
         const bodyPx = 54 * u, lineH = bodyPx * 1.26;
@@ -743,7 +744,7 @@
      * and bar, text = the words. Every side has the same room (P), measured
      * from the letters' ink, not from the font's line box.
      */
-    function layoutTriviaGlass(ctx, tx, theme, u, w, local) {
+    function layoutTriviaGlass(ctx, tx, theme, u, w, local, logo) {
         const style = theme.style || {};
         const P = 52 * u;              // left, right, top and bottom room
         const G = 34 * u;              // between the header, the text and the answer
@@ -752,11 +753,25 @@
         const label = String(tx.label === undefined ? (theme.triviaLabel || '') : (tx.label || '')).trim().toUpperCase();
         const labelFont = font(900, 30 * u, theme.headingFont);
         const li = ink(ctx, labelFont);
-        const headH = emoji ? tile : (label ? li.cap : 0);
         const bodyPx = 58 * u, lineH = bodyPx * 1.2;
         const bodyFont = font(800, bodyPx, theme.headingFont);
         const bi = ink(ctx, bodyFont);
         const innerW = w - P * 2;
+        // The theme's logo (anee: its two leaves) leads the header, right
+        // before the label, in the emoji tile's place. A wide logo is made
+        // smaller so the label keeps its room.
+        const mark = logo && logo.naturalWidth ? logo : null;
+        let markH = 0, markW = 0;
+        if (mark) {
+            markH = 64 * u;
+            markW = markH * mark.naturalWidth / mark.naturalHeight;
+            if (markW > innerW * 0.4) {
+                markH *= innerW * 0.4 / markW;
+                markW = innerW * 0.4;
+            }
+        }
+        const headH = mark ? markH : emoji ? tile : (label ? li.cap : 0);
+        const iconW = mark ? markW : emoji ? tile : 0;
         ctx.font = bodyFont;
         const lines = R.wrap(ctx, tx.body || 'Your trivia here', innerW);
         const answer = String(tx.answer || '').trim();
@@ -778,7 +793,7 @@
         const fullH = answer ? rowTop + rowH + P + 6 * u : baseH;
         return {
             w, h: fullH, chars: charCount(lines),
-            draw(ctx, x, y, c, style2, align, budget, logo, life) {
+            draw(ctx, x, y, c, style2, align, budget, logo2, life) {
                 const acc = c.accent || '#f5c518';
                 const tint = c.stroke || '#1a2812';
                 const opacity = style.cardOpacity === undefined ? 0.96 : clamp(Number(style.cardOpacity), 0.3, 1);
@@ -810,7 +825,7 @@
                 roundRect(ctx, x, y, w, cardH, r);
                 ctx.clip();
                 // a soft accent glow in the top-left corner
-                const gx = x + P + tile / 2, gy = y + P + tile / 2;
+                const gx = x + P + (iconW || tile) / 2, gy = y + P + (headH || tile) / 2;
                 const rg = ctx.createRadialGradient(gx, gy, 0, gx, gy, 320 * u);
                 rg.addColorStop(0, hexA(acc, 0.22));
                 rg.addColorStop(1, hexA(acc, 0));
@@ -843,66 +858,50 @@
                 ctx.stroke();
                 ctx.restore();
 
-                // the header: emoji tile, eyebrow, logo on the right
+                // the header: the logo (or the emoji tile), then the eyebrow
                 const hy = y + P, hc = hy + headH / 2;
                 let ex = x + P;
-                if (emoji) {
+                if (mark || emoji) {
                     const fx = popFx(life, 0.18, 0);
                     if (fx.a > 0.002) {
-                        const tcx = x + P + tile / 2;
                         ctx.save();
                         ctx.globalAlpha *= fx.a;
-                        ctx.translate(tcx, hc);
+                        ctx.translate(x + P + iconW / 2, hc);
                         ctx.rotate(fx.rot * Math.PI / 180);
                         ctx.scale(fx.s, fx.s);
-                        const tg = ctx.createLinearGradient(-tile / 2, -tile / 2, tile / 2, tile / 2);
-                        tg.addColorStop(0, hexA(acc, 0.3));
-                        tg.addColorStop(1, 'rgba(255,255,255,.05)');
-                        ctx.fillStyle = tg;
-                        roundRect(ctx, -tile / 2, -tile / 2, tile, tile, 28 * u);
-                        ctx.fill();
-                        ctx.save();
-                        ctx.shadowColor = hexA(acc, 0.8);
-                        ctx.shadowBlur = 26 * u;
-                        ctx.lineWidth = 3.5 * u;
-                        ctx.strokeStyle = acc;
-                        roundRect(ctx, -tile / 2 + 1.75 * u, -tile / 2 + 1.75 * u, tile - 3.5 * u, tile - 3.5 * u, 26 * u);
-                        ctx.stroke();
-                        ctx.restore();
-                        ctx.font = Math.round(tile * 0.5) + 'px ' + EMOJI_FONT;
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'middle';
-                        ctx.fillStyle = '#ffffff';
-                        ctx.fillText(emoji, 0, 3 * u);
+                        if (mark) {
+                            ctx.drawImage(mark, -markW / 2, -markH / 2, markW, markH);
+                        } else {
+                            const tg = ctx.createLinearGradient(-tile / 2, -tile / 2, tile / 2, tile / 2);
+                            tg.addColorStop(0, hexA(acc, 0.3));
+                            tg.addColorStop(1, 'rgba(255,255,255,.05)');
+                            ctx.fillStyle = tg;
+                            roundRect(ctx, -tile / 2, -tile / 2, tile, tile, 28 * u);
+                            ctx.fill();
+                            ctx.save();
+                            ctx.shadowColor = hexA(acc, 0.8);
+                            ctx.shadowBlur = 26 * u;
+                            ctx.lineWidth = 3.5 * u;
+                            ctx.strokeStyle = acc;
+                            roundRect(ctx, -tile / 2 + 1.75 * u, -tile / 2 + 1.75 * u, tile - 3.5 * u, tile - 3.5 * u, 26 * u);
+                            ctx.stroke();
+                            ctx.restore();
+                            ctx.font = Math.round(tile * 0.5) + 'px ' + EMOJI_FONT;
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillText(emoji, 0, 3 * u);
+                        }
                         ctx.restore();
                     }
-                    ex += tile + 28 * u;
-                }
-                let logoW = 0;
-                if (logo && logo.naturalWidth && headH) {
-                    const lh = Math.min(42 * u, headH);
-                    logoW = lh * logo.naturalWidth / logo.naturalHeight;
-                    // never over the eyebrow: shrink, or leave it out when there is no room
-                    ctx.font = labelFont;
-                    const labelW = label ? ctx.measureText(label).width + label.length * 30 * u * 0.12 : 0;
-                    const room = x + w - P - (ex + labelW + 28 * u);
-                    const k = Math.min(1, room / logoW);
-                    if (k < 0.5) {
-                        logoW = 0;
-                    } else {
-                        logoW *= k;
-                        const dh = lh * k;
-                        withPart(ctx, partFx(life, 0.3, 0.5, 0.04, 0.3, u), () => {
-                            ctx.drawImage(logo, x + w - P - logoW, hc - dh / 2, logoW, dh);
-                        });
-                    }
+                    ex += iconW + (mark ? 26 : 28) * u;
                 }
                 if (label) {
-                    withPart(ctx, partFx(life, 0.18, 0.55, 0, 0.3, u), () => {
+                    withPart(ctx, partFx(life, 0.22, 0.55, 0.03, 0.3, u), () => {
                         ctx.font = labelFont;
                         if ('letterSpacing' in ctx) ctx.letterSpacing = (30 * u * 0.12).toFixed(1) + 'px';
                         ctx.fillStyle = acc;
-                        ctx.fillText(label, ex, emoji ? hc + li.cap / 2 : hy + li.cap);
+                        ctx.fillText(label, ex, headH > li.cap ? hc + li.cap / 2 : hy + li.cap);
                         if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
                     });
                 }

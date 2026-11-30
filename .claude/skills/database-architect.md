@@ -716,7 +716,7 @@ studio_themes        ← themeKey unique (anee, dragonscale, salpakan, johntugar
                        label, labelText, stroke), headingFont/bodyFont (config studio.fonts), triviaLabel, radius, logoPath,
                        style JSON (card classic|glass, emoji, shadow, glow, showLogo, cardOpacity), sortOrder
                        (anee = glass, Instrument Sans/Nunito Sans: migration 2026_11_30_200000_anee_glass_theme;
-                       logoPath may name a file shipped in public/, "studio-app/brands/anee-logo-white.webp": 2026_11_30_300000)
+                       logoPath may name a file shipped in public/, "studio-app/brands/anee-mark.png": 2026_11_30_300000/400000)
 studio_brands        ← brandKey unique (aneeio, johntugare, dragonscalegames), name, website, themeId, logoPath, description (for
                        the AI), defaultHashtags, sortOrder
 studio_accounts      ← brandId + platform facebook|instagram|youtube|tiktok|linkedin|x, externalId (Page id, IG user id, channel id,

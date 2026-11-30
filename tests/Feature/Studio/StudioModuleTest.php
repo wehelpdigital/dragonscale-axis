@@ -189,17 +189,23 @@ class StudioModuleTest extends StudioTestCase
     public function test_anee_trivia_cards_show_anees_own_logo_shipped_with_the_app(): void
     {
         $anee = \App\Models\StudioTheme::where('themeKey', 'anee')->first();
-        $this->assertSame('studio-app/brands/anee-logo-white.webp', $anee->logoPath);
+        $this->assertSame('studio-app/brands/anee-mark.png', $anee->logoPath);
         $this->assertTrue($anee->style['showLogo']);
         $this->assertFileExists(public_path($anee->logoPath));
         // a plain file of the app, not a storage read
-        $this->assertSame(asset('studio-app/brands/anee-logo-white.webp'), $anee->toEditor()['logoUrl']);
+        $this->assertSame(asset('studio-app/brands/anee-mark.png'), $anee->toEditor()['logoUrl']);
         $this->assertStringContainsString('studio-asset', (string) \App\Services\Studio\StudioStorage::assetUrl('studio/1/themes/x.png'));
         $this->assertStringContainsString('studio-asset', (string) \App\Services\Studio\StudioStorage::assetUrl('studio-app/../.env'));
+
+        // production already had the white wordmark: it moves to the mark, once
+        \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $anee->id)->update(['logoPath' => 'studio-app/brands/anee-logo-white.webp']);
+        (require base_path('database/migrations/2026_11_30_400000_anee_theme_mark.php'))->up();
+        $this->assertSame('studio-app/brands/anee-mark.png', $anee->fresh()->logoPath);
 
         // a logo uploaded in settings is not replaced
         \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $anee->id)->update(['logoPath' => 'studio/1/themes/mine.png']);
         (require base_path('database/migrations/2026_11_30_300000_anee_theme_logo.php'))->up();
+        (require base_path('database/migrations/2026_11_30_400000_anee_theme_mark.php'))->up();
         $this->assertSame('studio/1/themes/mine.png', $anee->fresh()->logoPath);
     }
 

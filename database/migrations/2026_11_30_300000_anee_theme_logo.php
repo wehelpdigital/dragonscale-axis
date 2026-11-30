@@ -5,8 +5,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Studio: anee.io's trivia cards show anee's own logo, the white one the
- * site uses on dark backgrounds (leaves + "anee.io"). The file ships with the
+ * Studio: anee.io's trivia cards show anee's own logo: its two leaves
+ * (the bare mark), right before the card's label. The file ships with the
  * app (public/studio-app/brands/), so nothing has to be uploaded to storage;
  * StudioStorage::assetUrl() serves such a path as a plain file.
  *
@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Schema;
  */
 return new class extends Migration
 {
-    public const LOGO = 'studio-app/brands/anee-logo-white.webp';
+    public const LOGO = 'studio-app/brands/anee-mark.png';
 
     public function up(): void
     {

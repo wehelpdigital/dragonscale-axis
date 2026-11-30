@@ -389,7 +389,7 @@
     /** The editor's theme cards (trivia, title, lower third, bubble, caption) at a top-left position. */
     function drawCard(ctx, doc, L, W, H, u, bounds) {
         const project = { width: W, height: H, themeId: themeOf(doc).id };
-        const env = { theme: () => themeOf(doc), logo: () => null, bounds: new Map() };
+        const env = { theme: () => themeOf(doc), logo: () => cardLogo(doc), bounds: new Map() };
         const item = {
             id: L.id, type: 'text', start: 0, in: 0, out: 1000, speed: 1, opacity: 0,
             box: { x: L.x + L.w / 2, y: L.y, w: L.w, rot: L.rot || 0 },
