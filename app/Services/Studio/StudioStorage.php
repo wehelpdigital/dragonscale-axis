@@ -60,6 +60,28 @@ class StudioStorage
         return route('studio-asset', ['p' => $path]);
     }
 
+    /** @var array<string, string> */
+    private static array $versions = [];
+
+    /**
+     * The address of one of the app's own files in public/ with a
+     * fingerprint of its content (?v=...), so a browser fetches it again
+     * exactly when it changed. Not the file's date: on Laravel Cloud every
+     * deployed file is dated 1 Jan 1980, so a date never changes and
+     * browsers kept running an old editor for hours (scripts are cached
+     * for 4 h).
+     */
+    public static function versioned(string $path): string
+    {
+        $path = ltrim($path, '/');
+        if (! array_key_exists($path, self::$versions)) {
+            $full = public_path($path);
+            self::$versions[$path] = is_file($full) ? substr((string) hash_file('xxh3', $full), 0, 12) : '';
+        }
+
+        return asset($path) . (self::$versions[$path] !== '' ? '?v=' . self::$versions[$path] : '');
+    }
+
     public static function putBytes(string $path, string $bytes, ?string $mime = null): void
     {
         $ok = self::disk()->put($path, $bytes, $mime ? ['ContentType' => $mime, 'mimetype' => $mime] : []);

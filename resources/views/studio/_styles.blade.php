@@ -5,5 +5,5 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?{{ collect(config('studio.fonts'))->map(fn ($f) => 'family=' . str_replace(' ', '+', $f) . ':wght@400;600;700;800;900')->implode('&') }}&display=swap" rel="stylesheet">
 @endif
-<link href="{{ asset('studio-app/css/studio.css') }}?v={{ @filemtime(public_path('studio-app/css/studio.css')) }}" rel="stylesheet" type="text/css" />
+<link href="{{ \App\Services\Studio\StudioStorage::versioned('studio-app/css/studio.css') }}" rel="stylesheet" type="text/css" />
 @include('aniSensoAdmin.partials.dark')

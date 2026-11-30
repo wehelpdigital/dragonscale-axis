@@ -46,6 +46,27 @@ class StudioModuleTest extends StudioTestCase
     }
 
     /**
+     * Production dates every deployed file 1 Jan 1980 and lets browsers keep
+     * scripts for 4 hours, so a date in the link never changed and an old
+     * editor kept running after a fix. The link carries the content's
+     * fingerprint: a changed file is a new address.
+     */
+    public function test_studio_scripts_are_linked_by_a_fingerprint_of_their_content(): void
+    {
+        $project = StudioProject::create(['usersId' => $this->admin()->id, 'name' => 'Rice trivia', 'presetKey' => 'tiktok', 'width' => 1080, 'height' => 1920, 'fps' => 30, 'delete_status' => 'active']);
+        $page = $this->as()->get(route('studio-editor.index', ['id' => $project->id]))->assertOk();
+        foreach (['js/studio-core.js', 'js/studio-editor.js', 'js/studio-render.js', 'css/studio.css'] as $file) {
+            $hash = substr(hash_file('xxh3', public_path('studio-app/' . $file)), 0, 12);
+            $page->assertSee('studio-app/' . $file . '?v=' . $hash, false);
+        }
+        $this->assertNotSame(
+            \App\Services\Studio\StudioStorage::versioned('studio-app/js/studio-core.js'),
+            \App\Services\Studio\StudioStorage::versioned('studio-app/js/studio-editor.js')
+        );
+        $this->assertStringEndsWith('/studio-app/js/missing.js', \App\Services\Studio\StudioStorage::versioned('studio-app/js/missing.js'));
+    }
+
+    /**
      * A folder in public/ named like a route's first segment is answered by
      * the web server itself (/studio became a 301 to /studio/ and a 403 in
      * production on 2026-11-29), so Laravel never sees the request.
