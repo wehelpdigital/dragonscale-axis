@@ -18,9 +18,9 @@ class LinkedinEngageFeedTest extends LinkedinTestCase
 {
     private function engageOn(array $over = []): void
     {
-        $this->agentVersion = '1.3.0';
+        $this->agentVersion = '1.3.1';
         $this->settings(array_merge(['outreachEnabled' => false, 'commentsEnabled' => false, 'engageEnabled' => true,
-            'aiProvider' => 'claude', 'aiApiKey' => 'sk-ant-test', 'engageApproval' => 'review', 'dailyPostChecks' => 25, 'agentVersion' => '1.3.0',
+            'aiProvider' => 'claude', 'aiApiKey' => 'sk-ant-test', 'engageApproval' => 'review', 'dailyPostChecks' => 25, 'agentVersion' => '1.3.1',
             // The connections list was read to the end yesterday: no read_contacts in the way.
             'contactsStart' => 0, 'contactsSyncedAt' => LinkedinSetting::now()->subDay()], $over));
     }

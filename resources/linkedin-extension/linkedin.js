@@ -20,7 +20,7 @@
  * write_unknown (a write whose outcome LinkedIn left unclear: never repeated).
  */
 (() => {
-  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 6) return;
+  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 7) return;
 
   const API = 'https://www.linkedin.com/voyager/api';
   const NORMALIZED = 'application/vnd.linkedin.normalized+json+2.1';
@@ -574,7 +574,9 @@
     const p = task.payload || {};
     const sinceMs = Date.now() - (p.lookbackDays || 7) * 86400000;
     const max = Math.min(10, p.max || 6);
-    if (!/^\/feed\/?$/.test(location.pathname)) throw new LiError('feed_unreadable', 'The feed page did not open.');
+    // The page may still be switching to the feed: give it a few seconds.
+    for (let i = 0; i < 20 && !/^\/feed(\/|$)/.test(location.pathname); i++) await sleep(500);
+    if (!/^\/feed(\/|$)/.test(location.pathname)) throw new LiError('feed_unreadable', 'The feed page did not open (the LinkedIn tab showed ' + location.pathname + ').');
     const updates = () => Array.from(document.querySelectorAll('[data-urn^="urn:li:activity:"], [data-id^="urn:li:activity:"]'));
     for (let i = 0; i < 30 && !updates().length; i++) await sleep(500);
     if (!updates().length) throw new LiError('feed_unreadable', 'No posts could be read from the feed. The extension may need an update.');
@@ -846,5 +848,5 @@
     }
   }
 
-  globalThis.__axisLinkedin = { version: 6, run };
+  globalThis.__axisLinkedin = { version: 7, run };
 })();

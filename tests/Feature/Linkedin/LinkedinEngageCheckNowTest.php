@@ -37,7 +37,7 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $this->travelTo(Carbon::parse('2026-11-25 22:30:00', 'Asia/Manila')); // outside the active hours
 
         $this->checkNow()->assertOk()->assertJsonPath('data.count', LinkedinPlanner::ENGAGE_NOW_PROFILES)->assertSee('Comments still go out at today');
-        $this->checkNow()->assertOk()->assertSee('Still on your last \"Check posts now\". Done 0 of 5 so far (looked at 0 people), found 0 posts to comment on.', false);
+        $this->checkNow()->assertOk()->assertSee('Still on your last \"Check posts now\". Done 0 of 5 so far (nothing read yet), found 0 posts to comment on.', false);
 
         $seen = [];
         for ($i = 0; $i < LinkedinPlanner::ENGAGE_NOW_PROFILES; $i++) {
@@ -94,6 +94,30 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $this->assertStringStartsWith('Nobody was looked at', $round()['text']);
     }
 
+    public function test_a_running_check_can_be_stopped(): void
+    {
+        // 2026-12-02: "can you have a button to stop or pause this process".
+        $this->settings(['outreachEnabled' => false, 'commentsEnabled' => false, 'engageEnabled' => false, 'dailyPostChecks' => 30]);
+        $this->people(4);
+        $stop = fn () => $this->actingAs($this->admin())->postJson(route('linkedin-engage.check-stop'));
+        $stop()->assertOk()->assertSee('Nothing is running.');
+
+        $this->checkNow()->assertOk()->assertJsonPath('data.count', 4);
+        $task = $this->nextTask();
+        $this->assertSame('fetch_profile_posts', $task['type']);
+        $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()->assertSee('liCheckStop', false);
+
+        $round = $stop()->assertOk()->assertSee('Stopped.')->json('data.round');
+        $this->assertSame([true, true, 0], [$round['done'], $round['stopped'], $round['left']]);
+        $this->assertStringStartsWith('Stopped by you at 10:00 AM (nothing read yet)', $round['text']);
+
+        // The step under way finishes; nothing more is asked for.
+        $this->report($task['id'], true, ['items' => []]);
+        $this->skipPause();
+        $this->assertNull($this->nextTask());
+        $this->assertStringStartsWith('Stopped by you at 10:00 AM (looked at 1 person)', $this->actingAs($this->admin())->getJson(route('linkedin-engage.data'))->json('data.round.text'));
+    }
+
     public function test_it_never_goes_past_the_profiles_a_day_or_the_people_there_are(): void
     {
         $this->settings(['engageEnabled' => false, 'dailyPostChecks' => 2]);
@@ -119,7 +143,7 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         LinkedinProspect::query()->update(['postsCheckedAt' => null]);
         LinkedinSetting::query()->update(['dailyPostChecks' => 0]);
         // The profile limit is information, with what finds more: the feed (extension 1.3.0).
-        $this->checkNow()->assertOk()->assertJsonPath('data.count', 0)->assertSee('profile checks are used up')->assertSee('update the Chrome extension to version 1.3.0');
+        $this->checkNow()->assertOk()->assertJsonPath('data.count', 0)->assertSee('profile checks are used up')->assertSee('update the Chrome extension to version 1.3.1');
 
         LinkedinSetting::query()->update(['agentTokenHash' => null]);
         $this->checkNow()->assertStatus(422)->assertSee('Connect the Chrome extension first');

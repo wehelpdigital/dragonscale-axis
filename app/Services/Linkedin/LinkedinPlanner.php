@@ -42,8 +42,8 @@ class LinkedinPlanner
 
     public const CONTACT_PAGES_A_DAY = 5;
 
-    /** The first extension version that can read the home feed (read_feed). */
-    public const FEED_VERSION = '1.3.0';
+    /** The first extension version that can read the home feed (read_feed); 1.3.0 could read the page before the feed had opened. */
+    public const FEED_VERSION = '1.3.1';
 
     /** Feed reads a day at most, minutes between two, and posts kept from one read. */
     public const FEED_READS_A_DAY = 8;
@@ -396,7 +396,7 @@ class LinkedinPlanner
     }
 
     /**
-     * Whether the home feed may be read now: the extension can (1.3.0+),
+     * Whether the home feed may be read now: the extension can (FEED_VERSION+),
      * today's feed reads are not used up, and the last one was a while ago so
      * there is something new (half an hour; five minutes when asked by hand).
      */

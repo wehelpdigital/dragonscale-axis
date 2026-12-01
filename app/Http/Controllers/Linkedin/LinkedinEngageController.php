@@ -195,7 +195,8 @@ class LinkedinEngageController extends LinkedinController
         $failed = (clone $checks)->whereIn('status', ['failed', 'expired'])->count();
         $running = (clone $checks)->where('status', 'leased')->exists();
         $found = LinkedinEngagement::active()->forUser($s->usersId)->where('created_at', '>=', $since)->count();
-        $done = $left === 0 && ! $running;
+        $stopped = ! empty($round['stopped']);
+        $done = $stopped || ($left === 0 && ! $running);
 
         $stuck = null;
         if (! $done) {
@@ -208,20 +209,22 @@ class LinkedinEngageController extends LinkedinController
         }
 
         $posts = number_format($found) . ' ' . ($found === 1 ? 'post' : 'posts') . ' to comment on';
-        if ($done && $looked === 0 && $feeds === 0 && $failed === 0) {
+        if ($done && ! $stopped && $looked === 0 && $feeds === 0 && $failed === 0) {
             return ['asked' => (int) $round['asked'], 'left' => 0, 'looked' => 0, 'failed' => 0, 'found' => $found, 'done' => true,
                 'stuck' => 'not picked up', 'at' => $since->format('g:i A'),
                 'text' => 'Nobody was looked at: the Chrome extension did not pick it up within the hour. Check Chrome is open and signed in to LinkedIn and the extension is on, then press it again.'];
         }
         $what = implode(' and ', array_filter([
-            $looked || ! $feeds ? 'looked at ' . number_format($looked) . ' ' . ($looked === 1 ? 'person' : 'people') : null,
+            $looked ? 'looked at ' . number_format($looked) . ' ' . ($looked === 1 ? 'person' : 'people') : null,
             $feeds ? 'read your feed' . ($feeds > 1 ? ' ' . $feeds . ' times' : '') : null,
-        ]));
-        $text = $done
+        ])) ?: 'nothing read yet';
+        $text = $stopped
+            ? 'Stopped by you at ' . Carbon::parse($round['stopped'], LinkedinSetting::TZ)->format('g:i A') . ' (' . $what . '), and found ' . $posts . '.'
+            : ($done
             ? ucfirst($what) . ', and found ' . $posts . '.'
                 . ($found === 0 ? ' Nothing new had been posted; most people post rarely.' : ' ' . ($found === 1 ? 'It is' : 'They are') . ' in the list below.')
             : 'Done ' . min((int) $round['asked'], $looked + $feeds + $failed) . ' of ' . number_format((int) $round['asked']) . ' so far (' . $what . '), found ' . $posts
-                . ($running ? '; on the next one now' : '') . '.';
+                . ($running ? '; on the next one now' : '') . '.');
         if ($failed > 0) {
             $text .= ' ' . $failed . ' could not be read.';
         }
@@ -229,8 +232,25 @@ class LinkedinEngageController extends LinkedinController
             $text .= ' ' . $stuck;
         }
 
-        return ['asked' => (int) $round['asked'], 'left' => $left, 'looked' => $looked, 'failed' => $failed, 'found' => $found,
-            'done' => $done, 'stuck' => $stuck, 'text' => $text, 'at' => $since->format('g:i A')];
+        return ['asked' => (int) $round['asked'], 'left' => $stopped ? 0 : $left, 'looked' => $looked, 'failed' => $failed, 'found' => $found,
+            'done' => $done, 'stopped' => $stopped, 'stuck' => $stuck, 'text' => $text, 'at' => $since->format('g:i A')];
+    }
+
+    /**
+     * Stops the running "Check posts now": nothing more is looked at. A step the
+     * extension is already doing finishes (it cannot be called back mid-way).
+     */
+    public function checkStop()
+    {
+        $key = LinkedinPlanner::engageNowKey($this->userId());
+        $round = Cache::get($key . '-round');
+        if ((int) Cache::get($key, 0) === 0 || ! is_array($round)) {
+            return $this->json(['round' => $this->round($this->settings())], 'Nothing is running.');
+        }
+        Cache::forget($key);
+        Cache::put($key . '-round', $round + ['stopped' => LinkedinSetting::now()->format('Y-m-d H:i:s')], now()->addDay());
+
+        return $this->json(['round' => $this->round($this->settings())], 'Stopped. Nothing more is looked at; a step already under way finishes by itself.');
     }
 
     /** Profile checks used up and the feed cannot be read now: why, and what gives more. */

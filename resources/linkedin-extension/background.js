@@ -131,15 +131,29 @@ function waitForLoad(tabId, timeoutMs = 45000) {
   });
 }
 
-/** Opens an address in our own LinkedIn tab (for steps that read a page) and waits for it. */
+/**
+ * Opens an address in our own LinkedIn tab (for steps that read a page) and
+ * waits until the tab really shows it: "complete" alone can still be the page
+ * it was on before, when the new one has not started loading yet.
+ */
 async function openInWorker(state, url) {
   const tab = await linkedinTab(state, true);
   await chrome.storage.local.set({ workerTabId: tab.id });
-  await chrome.tabs.update(tab.id, { url });
-  await new Promise((r) => setTimeout(r, 800));
+  const want = url.split(/[?#]/)[0];
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await chrome.tabs.update(tab.id, { url });
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 500));
+      const t = await chrome.tabs.get(tab.id).catch(() => null);
+      if (t && t.status === 'complete' && String(t.url || '').split(/[?#]/)[0].startsWith(want)) {
+        // LinkedIn draws its pages after "load"; give it a moment, like a person would.
+        await new Promise((r) => setTimeout(r, 2500 + Math.random() * 2500));
+        return tab;
+      }
+    }
+  }
   await waitForLoad(tab.id);
-  // LinkedIn draws its pages after "load"; give it a moment, like a person would.
-  await new Promise((r) => setTimeout(r, 2500 + Math.random() * 2500));
+  await new Promise((r) => setTimeout(r, 2500));
   return tab;
 }
 

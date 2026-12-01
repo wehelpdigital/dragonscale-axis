@@ -228,6 +228,7 @@ $(document).ready(function () {
         data: @json(route('linkedin-engage.data')),
         action: @json(route('linkedin-engage.action')),
         checkNow: @json(route('linkedin-engage.check-now')),
+        checkStop: @json(route('linkedin-engage.check-stop')),
         save: @json(route('linkedin-settings.save')),
     };
     const HAS_AI = @json($hasAi);
@@ -371,7 +372,9 @@ $(document).ready(function () {
         const cls = round.stuck ? 'alert-warning' : (round.done ? 'alert-success' : 'alert-info');
         const icon = round.stuck ? 'bx-error-circle' : (round.done ? 'bx-check-circle' : 'bx-loader-alt bx-spin');
         $box.removeClass('d-none alert-warning alert-success alert-info').addClass(cls)
-            .html('<i class="bx ' + icon + ' me-1"></i><span class="text-dark"><b>Check posts now' + (round.done ? ' (' + esc(round.at) + ')' : '') + ':</b> ' + esc(round.text) + '</span>');
+            .html('<div class="d-flex flex-wrap align-items-start gap-2"><div class="flex-grow-1"><i class="bx ' + icon + ' me-1"></i><span class="text-dark"><b>Check posts now'
+                + (round.done ? ' (' + esc(round.at) + ')' : '') + ':</b> ' + esc(round.text) + '</span></div>'
+                + (round.done ? '' : '<button type="button" class="btn btn-sm btn-outline-danger" id="liCheckStop"><i class="bx bx-stop-circle me-1"></i>Stop</button>') + '</div>');
         if (round.done && refresher) { clearInterval(refresher); refresher = null; }
         if (!round.done && !round.stuck && !refresher) { watch(); }
     }
@@ -463,6 +466,15 @@ $(document).ready(function () {
             })
             .fail((x) => fail(x, 'The check could not be asked for.'))
             .always(() => busy($btn, false));
+    });
+
+    // ---- stop the running check
+    $('#liRound').on('click', '#liCheckStop', function () {
+        const $btn = $(this);
+        busy($btn, true, 'Stopping');
+        post(U.checkStop, {})
+            .done((r) => { toastr.info(r.message || 'Stopped.'); showRound((r.data || {}).round); })
+            .fail((x) => { busy($btn, false); fail(x, 'Could not stop it.'); });
     });
 
     $('#liList').on('input', 'textarea', function () { $(this).attr('data-edited', '1'); });
