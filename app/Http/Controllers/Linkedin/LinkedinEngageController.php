@@ -97,7 +97,7 @@ class LinkedinEngageController extends LinkedinController
         ]);
     }
 
-    /** approve (with the text as edited) | skip | draft (ask the AI now) */
+    /** approve (with the text as edited) | now (approve and comment at once) | skip | draft (ask the AI now) */
     public function action(Request $request)
     {
         $e = LinkedinEngagement::active()->forUser($this->userId())->find((int) $request->input('id'));
@@ -122,6 +122,33 @@ class LinkedinEngageController extends LinkedinController
             $hint = $this->settings()->engageEnabled ? ' It goes out at one of today\'s planned times.' : ' Engage is switched off, so it waits until you switch it on.';
 
             return $this->json(null, 'Comment queued.' . $hint);
+        }
+        if ($action === 'now') {
+            // "Comment now": approved (with the text as edited) and sent at the extension's next step, whatever the hours and plan.
+            if ($e->status === 'commented') {
+                return $this->fail('This post was already commented on.');
+            }
+            $text = trim(str_replace("\r\n", "\n", (string) $request->input('commentText', $e->commentText)));
+            if ($text === '') {
+                return $this->fail('Write the comment first.');
+            }
+            if (mb_strlen($text) > LinkedinTemplate::MAX_LENGTH['post_comment']) {
+                return $this->fail('A comment can be up to 1,250 characters.');
+            }
+            $s = $this->settings();
+            if (! $s->agentTokenHash) {
+                return $this->fail('Connect the Chrome extension first (Settings > Chrome extension): it is what posts the comment.');
+            }
+            $e->update(['status' => 'queued', 'commentText' => $text, 'likeIt' => $request->has('like') ? $request->boolean('like') : $e->likeIt,
+                'attempts' => 0, 'lastError' => null, 'statusNote' => 'Commenting now, as you asked', 'lockedUntil' => null]);
+            Cache::put(LinkedinPlanner::commentNowKey($this->userId()), $e->id, now()->addMinutes(30));
+            $paused = $s->pausedUntil && $s->pausedUntil->gt(LinkedinSetting::now());
+
+            return $this->json(['online' => $s->agentOnline()], $paused
+                ? 'Asked, but LinkedIn steps are paused until ' . $s->pausedUntil->format('M j, g:i A') . '. Resume in Settings and it goes out right after.'
+                : ($s->agentOnline()
+                    ? 'Commenting at the extension\'s next step, within about a minute. It moves to "Commented" when done; this list refreshes by itself.'
+                    : 'Asked, but the extension has not checked in recently. It comments as soon as Chrome is open with the extension on.'));
         }
         if ($action === 'skip') {
             if ($e->status === 'commented') {

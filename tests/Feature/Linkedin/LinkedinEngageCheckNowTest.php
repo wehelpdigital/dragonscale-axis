@@ -118,6 +118,39 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $this->assertStringStartsWith('Stopped by you at 10:00 AM (looked at 1 person)', $this->actingAs($this->admin())->getJson(route('linkedin-engage.data'))->json('data.round.text'));
     }
 
+    public function test_comment_now_posts_one_comment_at_once_to_try_it(): void
+    {
+        // 2026-12-02: "for queued comment have a button to comment now to test it".
+        $this->settings(['outreachEnabled' => false, 'commentsEnabled' => false, 'engageEnabled' => true]);
+        $this->openPlan(0, 0); // no comment planned today
+        $this->travelTo(Carbon::parse('2026-11-25 22:30:00', 'Asia/Manila')); // outside the active hours
+        $make = fn (string $status, string $urn) => LinkedinEngagement::create(['usersId' => $this->admin()->id, 'activityUrn' => $urn, 'postText' => 'Our new branch is open!',
+            'authorName' => 'Maria Santos', 'postedAt' => LinkedinSetting::now()->subHours(3), 'status' => $status, 'commentText' => 'Congrats, Maria!', 'delete_status' => 'active']);
+        $queued = $make('queued', 'urn:li:activity:801');
+        $held = $make('held', 'urn:li:activity:802');
+        $this->assertNull($this->nextTask(), 'nothing goes out at night by itself');
+
+        $this->actingAs($this->admin())->postJson(route('linkedin-engage.action'), ['id' => $queued->id, 'action' => 'now', 'commentText' => 'Congrats on the new branch, Maria!', 'like' => 0])
+            ->assertOk()->assertSee('Commenting at the extension');
+        $task = $this->nextTask();
+        $this->assertSame(['comment_post', $queued->id, 'Congrats on the new branch, Maria!', false],
+            [$task['type'], $task['payload']['engagementId'], $task['payload']['text'], $task['payload']['like']]);
+        $this->report($task['id'], true, ['commentUrn' => 'urn:li:comment:(activity:801,1)']);
+        $this->assertSame('commented', $queued->fresh()->status);
+
+        // One waiting for approval: approved and sent the same way; only the one asked for goes.
+        $this->actingAs($this->admin())->postJson(route('linkedin-engage.action'), ['id' => $held->id, 'action' => 'now'])->assertOk();
+        $this->assertSame('queued', $held->fresh()->status);
+        $this->assertNull($this->nextTask(), 'the pause after a comment comes first');
+        $this->skipPause();
+        $this->assertSame($held->id, $this->nextTask()['payload']['engagementId']);
+        $this->skipPause();
+        $this->assertNull($this->nextTask());
+
+        $this->actingAs($this->admin())->postJson(route('linkedin-engage.action'), ['id' => $queued->id, 'action' => 'now'])->assertStatus(422)->assertSee('already commented');
+        $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()->assertSee('data-now', false);
+    }
+
     public function test_it_never_goes_past_the_profiles_a_day_or_the_people_there_are(): void
     {
         $this->settings(['engageEnabled' => false, 'dailyPostChecks' => 2]);

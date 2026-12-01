@@ -323,6 +323,7 @@ $(document).ready(function () {
                 + '<div class="small text-danger mb-2 d-none" data-autoerr="' + esc(e.id) + '"></div>'
                 + '<div class="d-flex flex-wrap align-items-center gap-2">'
                 +   '<button type="button" class="btn btn-sm btn-success" data-approve="' + esc(e.id) + '"><i class="bx bx-check me-1"></i>' + (e.status === 'queued' ? 'Save' : 'Approve') + '</button>'
+                +   '<button type="button" class="btn btn-sm btn-primary" data-now="' + esc(e.id) + '" title="Post this comment at the extension\'s next step, whatever the hours and today\'s plan"><i class="bx bx-send me-1"></i>Comment now</button>'
                 +   '<button type="button" class="btn btn-sm btn-outline-primary" data-draft="' + esc(e.id) + '"' + (HAS_AI ? '' : ' disabled title="Set up the AI in Settings first"') + '><i class="bx bx-bot me-1"></i>Write with AI</button>'
                 +   (e.status !== 'skipped' ? '<button type="button" class="btn btn-sm btn-outline-secondary" data-skip="' + esc(e.id) + '">Skip</button>' : '')
                 +   '<div class="form-check ms-sm-2 mb-0"><input class="form-check-input" type="checkbox" id="l' + esc(e.id) + '" data-like="' + esc(e.id) + '"' + (e.likeIt ? ' checked' : '') + '>'
@@ -499,6 +500,17 @@ $(document).ready(function () {
         post(U.action, { id: id, action: 'approve', commentText: text, like: $('[data-like="' + id + '"]').is(':checked') ? 1 : 0 })
             .done((r) => { toastr.success(r.message || 'Comment queued.', 'Approved'); load(); })
             .fail((x) => { fail(x, 'The comment could not be queued.'); busy($btn, false); });
+    });
+    $('#liList').on('click', '[data-now]', function () {
+        const id = $(this).data('now');
+        const $btn = $(this);
+        const text = ($('[data-text="' + id + '"]').val() || '').trim();
+        if (!text) { toastr.warning('Write the comment first.', 'Almost'); return; }
+        if (text.length > MAX) { toastr.warning('A comment can be up to 1,250 characters.', 'Too long'); return; }
+        busy($btn, true, 'Asking');
+        post(U.action, { id: id, action: 'now', commentText: text, like: $('[data-like="' + id + '"]').is(':checked') ? 1 : 0 })
+            .done((r) => { toastr.success(r.message || 'Commenting now.', 'Comment now', { timeOut: 9000 }); $('[data-text="' + id + '"]').removeAttr('data-edited'); watch(); load(); })
+            .fail((x) => { fail(x, 'The comment could not be sent now.'); busy($btn, false); });
     });
     $('#liList').on('click', '[data-draft]', function () {
         const id = $(this).data('draft');

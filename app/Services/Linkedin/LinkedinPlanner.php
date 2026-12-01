@@ -80,6 +80,20 @@ class LinkedinPlanner
                 return $task;
             }
         }
+        // "Comment now" on one comment (LinkedIn > Engage): at the next step, whatever the hours and today's plan.
+        $commentNowKey = self::commentNowKey($this->s->usersId);
+        if (Cache::has($commentNowKey)) {
+            if ($this->needsWhoami()) {
+                return $this->lease('whoami', []);
+            }
+            if ($this->s->nextActionAt && $this->s->nextActionAt->gt($this->now)) {
+                return $this->wait(max(30, (int) $this->now->diffInSeconds($this->s->nextActionAt)), 'Pausing between steps.');
+            }
+            $e = LinkedinEngagement::active()->forUser($this->s->usersId)->where('status', 'queued')->unlocked()->find((int) Cache::pull($commentNowKey));
+            if ($e && trim((string) $e->commentText) !== '') {
+                return $this->leaseComment($e);
+            }
+        }
         // "Check posts now" on Engage: a few target customers' recent posts, one per step at the
         // usual pause, whatever the hours and today's plan (it only reads; comments still wait for their times).
         $engageNowKey = self::engageNowKey($this->s->usersId);
@@ -313,9 +327,12 @@ class LinkedinPlanner
             ->update(['status' => 'skipped', 'statusNote' => 'The post got too old before the comment went out']);
         $e = LinkedinEngagement::active()->forUser($this->s->usersId)->where('status', 'queued')
             ->whereNotNull('commentText')->where('commentText', '!=', '')->unlocked()->orderByDesc('postedAt')->first();
-        if (! $e) {
-            return null;
-        }
+
+        return $e ? $this->leaseComment($e) : null;
+    }
+
+    private function leaseComment(LinkedinEngagement $e): array
+    {
         $e->update(['lockedUntil' => $this->lockMinutes()]);
 
         return $this->lease('comment_post', [
@@ -325,6 +342,11 @@ class LinkedinPlanner
             'like' => (bool) $e->likeIt,
             'authorName' => $e->authorName,
         ], 'engagement', $e->id);
+    }
+
+    public static function commentNowKey(int $userId): string
+    {
+        return 'linkedin-comment-now-' . $userId;
     }
 
     /**
