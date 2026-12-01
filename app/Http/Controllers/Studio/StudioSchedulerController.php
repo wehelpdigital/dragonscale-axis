@@ -7,6 +7,7 @@ use App\Models\StudioBrand;
 use App\Models\StudioMedia;
 use App\Models\StudioPost;
 use App\Models\StudioPostTarget;
+use App\Models\StudioProject;
 use App\Services\Studio\StudioPublisher;
 use App\Services\Studio\StudioText;
 use Carbon\Carbon;
@@ -44,6 +45,21 @@ class StudioSchedulerController extends StudioBaseController
         if ($pre && ! $media->contains('id', $pre->id)) {
             $media->prepend($pre);
         }
+        // Designs and videos made in the Studio that have no exported file yet: only a
+        // file can be posted, so the picker offers to export them and come back.
+        $ready = StudioMedia::active()->forUser($this->uid())->where('status', 'ready')->select('id');
+        $unexported = StudioProject::active()->forUser($this->uid())
+            ->where(fn ($q) => $q->whereNull('lastExportId')->orWhereNotIn('lastExportId', $ready))
+            ->orderByDesc('updated_at')->limit(40)->get()
+            ->map(fn (StudioProject $p) => [
+                'id' => $p->id,
+                'name' => $p->name,
+                'design' => $p->isDesign(),
+                'thumb' => $p->thumbUrl(),
+                'size' => $p->width . '×' . $p->height,
+                'brandId' => $p->brandId,
+                'url' => $p->openUrl() . '&export=' . ($p->isDesign() ? 'jpg' : 'video') . '&schedule=1',
+            ])->values();
         $list = StudioPost::active()->forUser($this->uid())->with(['brand', 'media', 'targets.account'])
             ->where(function ($q) {
                 $q->whereIn('status', ['draft', 'scheduled', 'publishing', 'failed', 'partial'])
@@ -54,6 +70,7 @@ class StudioSchedulerController extends StudioBaseController
         return view('studio.scheduler', [
             'brands' => $brands,
             'media' => $media,
+            'unexported' => $unexported,
             'posts' => $list,
             'preMedia' => $pre,
             'preBrand' => $request->filled('brand') ? (int) $request->query('brand') : null,

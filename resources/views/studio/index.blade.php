@@ -86,6 +86,8 @@
                                                 <ul class="dropdown-menu">
                                                     @if ($p->lastExportId)
                                                         <li><a class="dropdown-item" href="{{ route('studio-scheduler.index', ['media' => $p->lastExportId, 'brand' => $p->brandId]) }}"><i class="bx bx-calendar-plus me-2"></i>Schedule last export</a></li>
+                                                    @else
+                                                        <li><a class="dropdown-item" href="{{ $p->openUrl() }}&export={{ $p->isDesign() ? 'jpg' : 'video' }}&schedule=1"><i class="bx bx-calendar-plus me-2"></i>Export &amp; schedule</a></li>
                                                     @endif
                                                     <li><a class="dropdown-item st-pact" href="#" data-act="rename" data-name="{{ $p->name }}"><i class="bx bx-rename me-2"></i>Rename</a></li>
                                                     <li><a class="dropdown-item st-pact" href="#" data-act="duplicate"><i class="bx bx-duplicate me-2"></i>Duplicate</a></li>

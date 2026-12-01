@@ -21,6 +21,7 @@
     $pageData = [
         'brands' => $brandData,
         'media' => $mediaData,
+        'unexported' => $unexported,
         'platforms' => $platforms,
         'routes' => $routes,
         'textAi' => $textAi,
@@ -109,7 +110,7 @@
                             <label class="form-label text-dark fw-semibold">2. Video or photo</label>
                             <div class="st-prev mb-2" id="schPrev"><span class="text-white-50 small p-4">Pick one below.</span></div>
                             <div class="d-flex justify-content-between align-items-center mb-1">
-                                <small class="text-secondary">Your exports come first.</small>
+                                <small class="text-secondary">Exported videos and photos. A design not exported yet is further down.</small>
                                 <input type="search" class="form-control form-control-sm" id="schMediaQ" placeholder="Search" style="max-width: 10rem">
                             </div>
                             <div class="st-pick" id="schPick"></div>
@@ -258,11 +259,28 @@ $(function () {
     function renderPick() {
         const q = ($('#schMediaQ').val() || '').toLowerCase();
         const list = Array.from(media.values()).filter((m) => !q || m.name.toLowerCase().includes(q));
-        $('#schPick').html(list.length ? list.map((m) => '<button type="button" class="' + (m.id === st.mediaId ? 'is-on' : '') + '" data-m="' + m.id + '">'
+        // designs and videos saved in the Studio but never exported: only a file can be posted
+        const drafts = (C.unexported || []).filter((d) => !q || d.name.toLowerCase().includes(q));
+        let html = list.map((m) => '<button type="button" class="' + (m.id === st.mediaId ? 'is-on' : '') + '" data-m="' + m.id + '">'
             + '<div class="pic">' + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="">' : '<i class="bx ' + (m.kind === 'video' ? 'bx-video' : 'bx-image') + '"></i>') + '</div>'
-            + '<span>' + (m.source === 'export' ? '<i class="bx bx-export"></i> ' : '') + esc(m.name) + '</span></button>').join('')
-            : '<div class="text-secondary small">No videos or photos yet. Export one from the editor.</div>');
+            + '<span>' + (m.source === 'export' ? '<i class="bx bx-export"></i> ' : '') + esc(m.name) + '</span></button>').join('');
+        if (!list.length) {
+            html += '<div class="st-pick-sub text-dark">' + (drafts.length ? 'Nothing exported yet.' : 'No videos or photos yet. Make one with Design a post or Create &amp; edit, then Export it.') + '</div>';
+        }
+        if (drafts.length) {
+            html += '<div class="st-pick-sub">Not exported yet: press one to export it and come back here with it picked</div>'
+                + drafts.map((d) => '<a class="st-draft" href="' + esc(d.url) + '" data-draft="' + d.id + '" title="Open ' + esc(d.name) + ', export it, and come back">'
+                + '<div class="pic">' + (d.thumb ? '<img src="' + esc(d.thumb) + '" alt="">' : '<i class="bx ' + (d.design ? 'bx-palette' : 'bx-movie') + '"></i>')
+                + '<b class="go"><i class="bx bx-export"></i> Export &amp; schedule</b></div>'
+                + '<span>' + (d.design ? '<i class="bx bx-palette"></i> ' : '<i class="bx bx-movie"></i> ') + esc(d.name) + '</span></a>').join('');
+        }
+        $('#schPick').html(html);
     }
+    $('#schPick').on('click', '[data-draft]', function (e) {
+        if (($('#schCaption').val() || '').trim() !== '' && !window.confirm('Leave this post to export it first? The caption typed here is not kept.')) {
+            e.preventDefault();
+        }
+    });
     $('#schMediaQ').on('input', renderPick);
     $('#schPick').on('click', '[data-m]', function () {
         st.mediaId = Number($(this).data('m'));

@@ -1941,6 +1941,10 @@
             const sched = body.querySelector('#seExpSched');
             sched.classList.remove('disabled');
             sched.href = C.routes.scheduler + '?media=' + m.id + (C.project.brandId ? '&brand=' + C.project.brandId : '');
+            if (backToScheduler && isVideo) {
+                saveRow.innerHTML = '<i class="bx bx-check text-success"></i> Saved to your Studio library. Opening the Scheduler…';
+                setTimeout(() => (location.href = sched.href), 900);
+            }
         } catch (e) {
             saveRow.innerHTML = '<span class="text-danger"><i class="bx bx-error-circle"></i> Not saved to the library: ' + esc(e.message) + ' (Download still works.)</span>';
         }
@@ -1973,6 +1977,20 @@
         if (!Studio.canExport()) {
             Studio.toast('warning', 'Exporting needs Google Chrome or Microsoft Edge. Editing works here, exporting will not.');
         }
+        autoExport();
+    }
+
+    /** ?export=video[&schedule=1]: the Scheduler sent a video that has no exported file yet. */
+    let backToScheduler = false;
+    function autoExport() {
+        let q;
+        try { q = new URLSearchParams(location.search); } catch (e) { return; }
+        if (q.get('export') !== 'video') return;
+        backToScheduler = q.get('schedule') === '1';
+        q.delete('export');
+        q.delete('schedule');
+        try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q.toString() : '') + location.hash); } catch (e) { /* a reload would ask again */ }
+        setTimeout(openExport, 600);
     }
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

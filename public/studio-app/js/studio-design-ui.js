@@ -1307,7 +1307,8 @@
         return document.getElementById('sdExportModal');
     }
 
-    async function exportImage(kind) {
+    /** thenSchedule: opened from the Scheduler's "Export & schedule": go back there with the file picked. */
+    async function exportImage(kind, thenSchedule) {
         const m = modal();
         const body = m.querySelector('#sdExportBody');
         body.innerHTML = '<div class="text-center text-dark py-4"><i class="bx bx-loader-alt bx-spin fs-2"></i><p class="mb-0 mt-2">Making the image…</p></div>';
@@ -1342,6 +1343,10 @@
             const sched = body.querySelector('#sdExpSched');
             sched.classList.remove('disabled');
             sched.href = C.routes.scheduler + '?media=' + media.id + (st.doc.brandId ? '&brand=' + st.doc.brandId : '');
+            if (thenSchedule) {
+                saveRow.innerHTML = '<i class="bx bx-check text-success"></i> Saved to your Studio library. Opening the Scheduler…';
+                setTimeout(() => (location.href = sched.href), 700);
+            }
         } catch (e) {
             saveRow.innerHTML = '<span class="text-danger"><i class="bx bx-error-circle"></i> Not saved to the library: ' + esc(e.message) + ' (Download still works.)</span>';
         }
@@ -1363,6 +1368,20 @@
         renderInspector();
         renderUndo();
         fit();
+        autoExport();
+    }
+
+    /** ?export=jpg|png[&schedule=1]: the Scheduler sent a design that has no exported image yet. */
+    function autoExport() {
+        let q;
+        try { q = new URLSearchParams(location.search); } catch (e) { return; }
+        const kind = q.get('export');
+        if (kind !== 'jpg' && kind !== 'png') return;
+        const thenSchedule = q.get('schedule') === '1';
+        q.delete('export');
+        q.delete('schedule');
+        try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q.toString() : '') + location.hash); } catch (e) { /* a reload would export again */ }
+        setTimeout(() => exportImage(kind, thenSchedule), 400);
     }
 
     D.debug = { st, select, change, applyTemplate, setBrand, setSize, exportImage, bounds };
