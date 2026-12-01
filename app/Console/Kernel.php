@@ -51,7 +51,10 @@ class Kernel extends ConsoleKernel
         $schedule->command('outreach:process-queue')->everyMinute()->withoutOverlapping();
         $schedule->command('outreach:fetch-replies')->everyFiveMinutes()->withoutOverlapping();
         $schedule->command('outreach:scrape-grids --limit=3')->everyTwoMinutes()->withoutOverlapping();
-        $schedule->command('outreach:enrich-leads --limit=10')->everyThreeMinutes()->withoutOverlapping();
+        // The free website check for new leads. Leads with no website (most of them) are
+        // handed to the AI research in an instant, so it can take 30 a minute; in the
+        // background so a slow website never holds up the rest of the schedule.
+        $schedule->command('outreach:enrich-leads --limit=30')->everyMinute()->withoutOverlapping(15)->runInBackground();
         // Lead Finder: AI research of leads whose website showed no email. Two
         // workers side by side (each claims its leads atomically), in the background
         // so they run together; each stops starting new leads after 50 seconds.

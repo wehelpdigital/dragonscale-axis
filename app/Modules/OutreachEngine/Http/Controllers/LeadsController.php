@@ -809,6 +809,7 @@ class LeadsController extends Controller
                     'remainingPhp' => $perLeadPhp === null ? null : round($perLeadPhp * $remaining, 2),
                     'model' => $search->model(),
                     'autoResearch' => $search->isAvailable(),
+                    'switchOn' => (bool) $settings->aiWebSearchEnabled,
                     'unavailable' => $search->unavailableReason(),
                     'emailsFound' => OutreachLead::query()->active()->forUser($userId)
                         ->where('emailSource', OutreachLead::SOURCE_AI_SEARCH)->count(),
@@ -856,6 +857,70 @@ class LeadsController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Could not stop the AI search.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Pause or resume the AI research for the whole account (Settings > Spending >
+     * AI research). Pausing takes the waiting leads off the queue - the ones already
+     * running finish - and resuming lets the worker queue every lead the website
+     * check left without an email again. The free website check is not affected.
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function aiResearchSwitch(Request $request)
+    {
+        try {
+            $userId = (int) Auth::id();
+            $settings = (new SettingsResolver())->forUser($userId);
+
+            if (!$settings->exists) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Save your Lead Finder settings first (Lead Finder > Settings).',
+                ], 422);
+            }
+
+            $on = $request->boolean('enabled');
+            $settings->update(['aiWebSearchEnabled' => $on]);
+
+            $released = 0;
+            if (!$on) {
+                $released = OutreachLead::query()
+                    ->active()
+                    ->forUser($userId)
+                    ->where('aiSearchStatus', OutreachLead::AI_SEARCH_QUEUED)
+                    ->update(['aiSearchStatus' => null, 'aiSearchNote' => null]);
+            }
+
+            $search = new AiContactSearchService($settings->fresh());
+
+            if ($on) {
+                $message = $search->isAvailable()
+                    ? 'AI research resumed. Leads without an email are queued again within a minute.'
+                    : 'AI research is switched on, but cannot run yet: ' . $search->unavailableReason();
+            } else {
+                $message = 'AI research paused. ' . ($released > 0 ? $released . ' waiting lead(s) were taken off the queue; ' : '')
+                    . 'any running right now finish. The free website check carries on. Resume any time.';
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'data' => [
+                    'enabled' => $on,
+                    'released' => $released,
+                    'available' => $search->isAvailable(),
+                    'reason' => $search->unavailableReason(),
+                ],
+            ]);
+        } catch (\Exception $e) {
+            Log::error('[OutreachEngine] AI research switch failed: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not change the AI research setting.',
             ], 500);
         }
     }

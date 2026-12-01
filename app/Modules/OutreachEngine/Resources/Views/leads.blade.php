@@ -91,8 +91,8 @@
                 <h5 class="text-dark mb-1"><i class="bx bx-bot me-1"></i>AI research</h5>
                 <small class="text-secondary" id="aiSearchState">Loading&hellip;</small>
             </div>
-            <button type="button" class="btn btn-outline-danger btn-sm" id="aiSearchStopBtn">
-                <i class="bx bx-stop-circle me-1"></i>Stop the rest
+            <button type="button" class="btn btn-outline-warning btn-sm d-none" id="aiSearchStopBtn" data-enabled="0">
+                <i class="bx bx-pause me-1"></i>Pause AI research
             </button>
         </div>
         <div class="progress mb-2" style="height: 10px;">
@@ -626,7 +626,7 @@ $(document).ready(function() {
 
     var ENRICH_BATCH_URL = "{{ route('outreach.leads.enrichBatch') }}";
     var AI_PROGRESS_URL = "{{ route('outreach.leads.aiProgress') }}";
-    var AI_STOP_URL = "{{ route('outreach.leads.aiStop') }}";
+    var AI_SWITCH_URL = "{{ route('outreach.aiResearch.switch', [], false) }}";
     var aiPollTimer = null;
     var aiTableTick = 0;
 
@@ -839,7 +839,17 @@ $(document).ready(function() {
             stateText += ' ' + data.unavailable;
         }
         $('#aiSearchState').text(stateText);
-        $('#aiSearchStopBtn').toggleClass('d-none', queued === 0);
+        // Pause while it is on, Resume while it is switched off: one switch for the account.
+        var $toggle = $('#aiSearchStopBtn');
+        if (data.switchOn === false) {
+            $toggle.removeClass('d-none btn-outline-warning').addClass('btn-success').data('enabled', 1)
+                .html('<i class="bx bx-play me-1"></i>Resume AI research');
+        } else if (data.autoResearch) {
+            $toggle.removeClass('d-none btn-success').addClass('btn-outline-warning').data('enabled', 0)
+                .html('<i class="bx bx-pause me-1"></i>Pause AI research');
+        } else {
+            $toggle.addClass('d-none');
+        }
 
         $('#aiSearchChips').html(
             '<span class="badge bg-success">' + Number(c.found || 0).toLocaleString('en-PH') + ' found something</span>' +
@@ -901,17 +911,22 @@ $(document).ready(function() {
 
     $('#aiSearchStopBtn').on('click', function() {
         var $btn = $(this).prop('disabled', true);
+        var enabled = String($btn.data('enabled')) === '1';
         $.ajax({
-            url: AI_STOP_URL,
+            url: AI_SWITCH_URL,
             type: 'POST',
-            data: { _token: CSRF_TOKEN },
+            data: { _token: CSRF_TOKEN, enabled: enabled ? 1 : 0 },
             success: function(response) {
-                toastr.info(response.message || 'Stopped.', 'AI search');
+                if (!response || !response.success) {
+                    toastr.error((response && response.message) || 'Could not change the AI research.', 'Error!');
+                    return;
+                }
+                toastr.success(response.message, enabled ? 'AI research resumed' : 'AI research paused', { timeOut: 7000 });
                 loadAiProgress();
                 table.ajax.reload(null, false);
             },
             error: function(xhr) {
-                toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not stop the AI search.', 'Error!');
+                toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not change the AI research.', 'Error!');
             },
             complete: function() { $btn.prop('disabled', false); }
         });

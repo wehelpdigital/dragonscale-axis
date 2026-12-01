@@ -196,7 +196,7 @@
                                 @if($batch['pendingCells'] > 0)
                                     <span class="badge bg-warning text-dark">{{ $batch['pendingCells'] }} pending</span>
                                 @else
-                                    <span class="badge bg-success text-white">Done</span>
+                                    <span class="badge bg-success text-white">Search done</span>
                                 @endif
                             </div>
                         </div>
@@ -225,6 +225,9 @@
                         <div class="text-secondary outreach-batch-id mt-1 d-none" id="progressBatchId"></div>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-outline-warning btn-sm d-none" id="aiResearchToggleBtn" data-enabled="0">
+                            <i class="bx bx-pause me-1"></i>Pause AI research
+                        </button>
                         <button type="button" class="btn btn-warning btn-sm text-dark d-none" id="continueBatchBtn">
                             <i class="bx bx-play me-1"></i>Continue
                         </button>
@@ -653,7 +656,7 @@ $(document).ready(function () {
             $('#progressState').text(activity && activity.text ? activity.text : 'Stopped');
         } else if (finished) {
             $('#progressBar').addClass('bg-success');
-            $('#progressState').text(total > 0 ? 'Finished' : 'Nothing queued');
+            $('#progressState').text(total > 0 ? emailStageText(data) : 'Nothing queued');
         } else {
             $('#progressBar').addClass('progress-bar-animated bg-primary');
             $('#progressState').text('Working - ' + formatInt(pending + processing) + ' cell(s) left');
@@ -661,6 +664,7 @@ $(document).ready(function () {
 
         $('#progressActivity').text(lastSearchedText(activity));
         $('#continueBatchBtn').toggleClass('d-none', !(activity && activity.canContinue));
+        syncAiButton(data, finished);
 
         // A spending cap is a pause the operator chose, not a fault: amber, not red.
         var lastError = data.lastError ? String(data.lastError) : '';
@@ -688,11 +692,58 @@ $(document).ready(function () {
         $('#recentBatchList .outreach-batch-item').removeClass('is-selected');
         $('#recentBatchList .outreach-batch-item[data-batch-id="' + currentBatchId + '"]').addClass('is-selected');
 
-        // The whole point of the timer: it only lives while there is work left.
-        if (finished) {
+        // The whole point of the timer: it only lives while there is work left. Once the
+        // map is done, the email hunt can still be moving - check that every 30 seconds.
+        var emailsLeft = data.emails && Number(data.emails.remaining || 0) > 0;
+        if (finished && !emailsLeft) {
             stopPolling();
         } else {
-            startPolling();
+            startPolling(finished ? 30000 : undefined);
+        }
+    }
+
+    // After the map search: where the email hunt for this search's leads stands.
+    function emailStageText(data) {
+        var e = data.emails;
+        var ai = data.aiResearch || {};
+        if (!e || !e.leads) {
+            return 'Map search finished';
+        }
+        var text;
+        if (Number(e.remaining) > 0) {
+            text = 'Map search finished. Now finding emails: ' + formatInt(e.done) + ' of ' + formatInt(e.leads) +
+                ' leads checked, ' + formatInt(e.withEmail) + ' emails found';
+            if (ai.on && Number(e.aiToGo) > 0) {
+                text += ', ' + formatInt(e.aiToGo) + ' waiting for AI research';
+            }
+            if (Number(e.checking) > 0) {
+                text += ', ' + formatInt(e.checking) + ' waiting for the website check';
+            }
+        } else {
+            text = 'Finished: ' + formatInt(e.withEmail) + ' emails found in ' + formatInt(e.leads) + ' leads';
+        }
+        if (!ai.on && Number(e.notResearched) > 0) {
+            text += '. AI research ' + (ai.switchOn ? 'cannot run: ' + (ai.reason || '') : 'is paused') +
+                ' (' + formatInt(e.notResearched) + ' leads not researched)';
+        }
+        return text + '.';
+    }
+
+    // Pause / Resume AI research: shown once the map is done and the AI has leads
+    // to work, or is paused with leads it has not looked at.
+    function syncAiButton(data, finished) {
+        var e = data.emails;
+        var ai = data.aiResearch || {};
+        var $btn = $('#aiResearchToggleBtn');
+
+        if (finished && e && ai.on && Number(e.aiToGo) > 0) {
+            $btn.removeClass('d-none btn-success').addClass('btn-outline-warning').data('enabled', 0)
+                .html('<i class="bx bx-pause me-1"></i>Pause AI research');
+        } else if (finished && e && !ai.switchOn && Number(e.notResearched) > 0) {
+            $btn.removeClass('d-none btn-outline-warning').addClass('btn-success').data('enabled', 1)
+                .html('<i class="bx bx-play me-1"></i>Resume AI research');
+        } else {
+            $btn.addClass('d-none');
         }
     }
 
@@ -1014,6 +1065,33 @@ $(document).ready(function () {
 
     // Bring a stopped or stalled sweep back to work: cancelled cells return, failed
     // ones get fresh attempts, and the scheduler picks them up within two minutes.
+    $('#aiResearchToggleBtn').on('click', function () {
+        var $btn = $(this);
+        var enabled = String($btn.data('enabled')) === '1';
+        $btn.prop('disabled', true);
+        $.ajax({
+            url: '{{ route("outreach.aiResearch.switch", [], false) }}',
+            type: 'POST',
+            dataType: 'json',
+            data: { _token: '{{ csrf_token() }}', enabled: enabled ? 1 : 0 },
+            success: function (response) {
+                if (!response || !response.success) {
+                    toastr.error((response && response.message) || 'Could not change the AI research.', 'Error!');
+                    return;
+                }
+                toastr.success(response.message, enabled ? 'AI research resumed' : 'AI research paused', { timeOut: 7000 });
+            },
+            error: function (xhr) {
+                toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not change the AI research.', 'Error!');
+            },
+            complete: function () {
+                $btn.prop('disabled', false);
+                stopPolling();
+                fetchProgress(false);
+            }
+        });
+    });
+
     $('#continueBatchBtn').on('click', function () {
         if (!currentBatchId || busy) {
             return;

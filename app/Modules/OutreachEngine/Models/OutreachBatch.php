@@ -173,6 +173,19 @@ class OutreachBatch extends BaseModel
      */
     public function getProgressPercentAttribute(): int
     {
+        return $this->progressPercent();
+    }
+
+    /**
+     * The weighted bar: cells half, the email hunt 30%, verification 20%.
+     *
+     * $leadsHunted is how many leads the email hunt has finished with (found an
+     * address or ran out of places to look - BatchProgressService::emailStage()).
+     * Without it the hunt is measured by addresses found, which never reaches 100%
+     * for businesses that publish none.
+     */
+    public function progressPercent(?int $leadsHunted = null): int
+    {
         if ($this->status === self::STATUS_COMPLETE) {
             return 100;
         }
@@ -190,7 +203,7 @@ class OutreachBatch extends BaseModel
             return (int) round($scraped * 100);
         }
 
-        $enriched = min(1, (int) $this->leadsWithEmail / $leads);
+        $enriched = min(1, ($leadsHunted ?? (int) $this->leadsWithEmail) / $leads);
         $withEmail = max(1, (int) $this->leadsWithEmail);
         $verified = min(1, (int) $this->leadsVerified / $withEmail);
 

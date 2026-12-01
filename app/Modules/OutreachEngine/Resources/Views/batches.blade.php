@@ -95,8 +95,10 @@
                 <i class="bx bx-info-circle me-1 text-dark"></i>
                 <span class="text-dark">A search is <strong>Complete</strong> once every grid cell is worked,
                 every lead has been through the email hunt, and every address found has been checked by the
-                verifier. The line under the stage is read live from the map cells: a search that is working says when
-                it last searched, and one that stopped or stalled gets a <strong>Continue</strong> button. Click a name
+                verifier. The line under the stage is read live: while the map is being searched it says when a cell
+                was last searched, and a search that stopped or stalled gets a <strong>Continue</strong> button. Once the
+                map is done it shows the email hunt: the free website check, then the AI research, which you can
+                <strong>Pause</strong> and <strong>Resume</strong> here (it is one switch for all searches). Click a name
                 to rename it.</span>
             </div>
 
@@ -196,6 +198,7 @@ $(function () {
     var RENAME_URL = '{{ route('outreach.batches.rename') }}';
     var DELETE_URL = '{{ route('outreach.batches.destroy') }}';
     var RESUME_URL = '{{ route('outreach.batches.resume') }}';
+    var AI_SWITCH_URL = '{{ route('outreach.aiResearch.switch', [], false) }}';
 
     var page = 1, renameTarget = null, deleteTarget = null, pollTimer = null, searchTimer = null;
 
@@ -276,6 +279,7 @@ $(function () {
                       (r.activity && r.activity.canContinue
                         ? '<button class="btn btn-sm btn-success continue-btn" title="Continue this search"><i class="bx bx-play me-1"></i>Continue</button>'
                         : '') +
+                      aiSwitchButton(r) +
                       '<button class="btn btn-sm btn-outline-info view-btn" title="Details"><i class="bx bx-info-circle"></i></button>' +
                       '<a href="{{ route('outreach.leads') }}?batchId=' + encodeURIComponent(r.batchId) + '" class="btn btn-sm btn-outline-primary" title="Open leads"><i class="bx bx-list-ul"></i></a>' +
                       '<button class="btn btn-sm btn-outline-danger delete-btn" data-label="' + escapeHtml(r.displayName) + '" title="Remove"><i class="bx bx-trash"></i></button>' +
@@ -312,12 +316,68 @@ $(function () {
             icon = '<i class="bx bx-time-five text-warning me-1"></i>';
         }
 
-        // Once the cells are done the stage badge (Finding emails, Verifying) says
-        // the rest; "Every cell searched" under it would only repeat that.
-        var line = a.state === 'done' ? '' :
+        // Once the cells are done, the line says where the email hunt stands instead:
+        // "Every cell searched" next to "Finding emails" read as done and not done.
+        var line = a.state === 'done' ? emailLine(r) :
             '<div class="stat-mini text-dark mt-1" style="max-width:320px;">' + icon + escapeHtml(a.text) + '</div>';
 
         return badge + line;
+    }
+
+    function fmt(n) {
+        return Number(n || 0).toLocaleString('en-PH');
+    }
+
+    // After the map search: the website check and the AI research, read live from the leads.
+    function emailLine(r) {
+        var e = r.emails, ai = r.aiResearch || {};
+        if (!e || !e.leads || r.status === 'cancelled') {
+            return '';
+        }
+
+        var icon = '';
+        var text;
+
+        if (e.remaining > 0) {
+            text = 'Map search done. Finding emails: ' + fmt(e.done) + ' of ' + fmt(e.leads) + ' leads checked, ' +
+                fmt(e.withEmail) + ' emails found';
+            if (ai.on && e.aiToGo > 0) {
+                text += '. AI research: ' + fmt(e.aiToGo) + ' to go';
+            }
+            if (e.checking > 0) {
+                text += '. Website check: ' + fmt(e.checking) + ' to go';
+            }
+            icon = '<i class="bx bx-loader-alt bx-spin text-success me-1"></i>';
+        } else {
+            text = 'Map search done. ' + fmt(e.withEmail) + ' emails found in ' + fmt(e.leads) + ' leads';
+        }
+
+        if (!ai.on && e.notResearched > 0) {
+            text += '. AI research ' + (ai.switchOn ? 'cannot run: ' + (ai.reason || '') : 'paused') +
+                ' (' + fmt(e.notResearched) + ' leads not researched)';
+            icon = '<i class="bx bx-pause-circle text-warning me-1"></i>';
+        }
+
+        return '<div class="stat-mini text-dark mt-1" style="max-width:340px;">' + icon + escapeHtml(text) + '</div>';
+    }
+
+    // Pause / Resume the AI research: the paid part of finding emails. It is one
+    // switch for the account (Settings > Spending), so it covers every search.
+    function aiSwitchButton(r) {
+        var e = r.emails, ai = r.aiResearch || {};
+        if (!e || r.status === 'cancelled') {
+            return '';
+        }
+        if (ai.on && e.aiToGo > 0) {
+            return '<button class="btn btn-sm btn-outline-warning ai-switch-btn" data-enabled="0" ' +
+                'title="Pause the AI research (it covers every search; the free website check carries on)">' +
+                '<i class="bx bx-pause me-1"></i>Pause AI</button>';
+        }
+        if (!ai.switchOn && e.notResearched > 0) {
+            return '<button class="btn btn-sm btn-success ai-switch-btn" data-enabled="1" title="Resume the AI research">' +
+                '<i class="bx bx-play me-1"></i>Resume AI</button>';
+        }
+        return '';
     }
 
     function renderPager(p) {
@@ -433,6 +493,24 @@ $(function () {
                 toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not continue this search.');
                 $btn.prop('disabled', false).html('<i class="bx bx-play me-1"></i>Continue');
             }
+        });
+    });
+
+    // ---- pause / resume AI research ----
+    $('#batchRows').on('click', '.ai-switch-btn', function () {
+        var $btn = $(this);
+        var enabled = String($btn.data('enabled')) === '1';
+        $btn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin"></i>');
+        $.ajax({
+            url: AI_SWITCH_URL, type: 'POST', data: { _token: CSRF_TOKEN, enabled: enabled ? 1 : 0 },
+            success: function (res) {
+                if (!res || !res.success) { toastr.error((res && res.message) || 'Could not change the AI research.'); return; }
+                toastr.success(res.message, enabled ? 'AI research resumed' : 'AI research paused', { timeOut: 7000 });
+            },
+            error: function (xhr) {
+                toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not change the AI research.');
+            },
+            complete: function () { load(); }
         });
     });
 

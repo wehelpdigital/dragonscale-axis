@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\OutreachEngine\Models\OutreachBatch;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSearchGrid;
+use App\Modules\OutreachEngine\Services\AiContactSearchService;
 use App\Modules\OutreachEngine\Services\BatchProgressService;
 use App\Modules\OutreachEngine\Services\GeoGridService;
 use App\Modules\OutreachEngine\Services\GridScrapeService;
@@ -607,6 +608,14 @@ class ScraperController extends Controller
             ->orderByDesc('id')
             ->value('lastError');
 
+        $aiSettings = (new SettingsResolver())->forUser($userId);
+        $aiSearch = new AiContactSearchService($aiSettings);
+        $aiResearch = [
+            'on' => $aiSearch->isAvailable(),
+            'switchOn' => (bool) $aiSettings->aiWebSearchEnabled,
+            'reason' => $aiSearch->unavailableReason(),
+        ];
+
         // When the last cell was searched, and whether the sweep is working, stalled,
         // paused by a spending cap or stopped - the same reading Batch Search shows.
         $batchRow = OutreachBatch::query()->active()->forUser($userId)->where('batchId', $batchId)->first();
@@ -641,6 +650,9 @@ class ScraperController extends Controller
             'lastError' => $lastFailure !== null ? (string) $lastFailure : null,
             'lastActivityAt' => $activity['lastActivityAt'] ?? null,
             'activity' => $activity,
+            // After the map search: the email hunt for this batch's leads.
+            'emails' => (new BatchProgressService())->emailStage($userId, [$batchId], $aiResearch['on'])[$batchId] ?? null,
+            'aiResearch' => $aiResearch,
         ];
     }
 

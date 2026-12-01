@@ -55,6 +55,7 @@ Route::post('/outreach-leads-delete', [LeadsController::class, 'destroy'])->name
 Route::post('/outreach-leads-enrich', [LeadsController::class, 'enrichNow'])->name('outreach.leads.enrich')->middleware('auth');
 Route::post('/outreach-leads-enrich-batch', [LeadsController::class, 'enrichBatch'])->name('outreach.leads.enrichBatch')->middleware('auth');
 Route::get('/outreach-leads-ai-progress', [LeadsController::class, 'aiProgress'])->name('outreach.leads.aiProgress')->middleware('auth');
+Route::post('/outreach-ai-research-switch', [LeadsController::class, 'aiResearchSwitch'])->name('outreach.aiResearch.switch')->middleware('auth');
 Route::post('/outreach-leads-ai-stop', [LeadsController::class, 'aiStop'])->name('outreach.leads.aiStop')->middleware('auth');
 
 // Batch Search - every sweep this account has run

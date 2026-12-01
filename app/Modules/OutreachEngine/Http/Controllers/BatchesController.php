@@ -5,6 +5,7 @@ namespace App\Modules\OutreachEngine\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\OutreachEngine\Models\OutreachBatch;
 use App\Modules\OutreachEngine\Models\OutreachLead;
+use App\Modules\OutreachEngine\Services\AiContactSearchService;
 use App\Modules\OutreachEngine\Services\BatchProgressService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use Illuminate\Http\Request;
@@ -99,8 +100,24 @@ class BatchesController extends Controller
                 $batches->getCollection()->keyBy('batchId')->all()
             );
 
-            $batches->through(function (OutreachBatch $batch) use ($activity) {
+            // The email hunt after the map search, and whether the AI research is on.
+            $settings = (new SettingsResolver())->forUser($userId);
+            $search = new AiContactSearchService($settings);
+            $aiOn = $search->isAvailable();
+            $emails = (new BatchProgressService())->emailStage(
+                $userId,
+                $batches->getCollection()->pluck('batchId')->all(),
+                $aiOn
+            );
+            $aiResearch = [
+                'on' => $aiOn,
+                'switchOn' => (bool) $settings->aiWebSearchEnabled,
+                'reason' => $search->unavailableReason(),
+            ];
+
+            $batches->through(function (OutreachBatch $batch) use ($activity, $emails, $aiResearch) {
                 $live = $activity[(string) $batch->batchId] ?? null;
+                $hunt = $emails[(string) $batch->batchId] ?? null;
 
                 if ($live !== null && $batch->status !== OutreachBatch::STATUS_CANCELLED) {
                     // In memory only, so the bar and the cell count match the sentence under them.
@@ -118,16 +135,18 @@ class BatchesController extends Controller
                     'radiusKm' => (float) $batch->radiusKm,
                     'status' => (string) $batch->status,
                     'statusBadge' => $batch->status_badge,
-                    'progress' => $batch->progress_percent,
+                    'progress' => $batch->progressPercent($hunt['done'] ?? null),
                     'totalCells' => (int) $batch->totalCells,
                     'pendingCells' => (int) $batch->pendingCells,
                     'totalLeads' => (int) $batch->totalLeads,
-                    'leadsWithEmail' => (int) $batch->leadsWithEmail,
+                    'leadsWithEmail' => $hunt !== null ? $hunt['withEmail'] : (int) $batch->leadsWithEmail,
                     'leadsVerified' => (int) $batch->leadsVerified,
                     'leadsValid' => (int) $batch->leadsValid,
                     'startedAt' => $batch->startedAt ? $batch->startedAt->format('Y-m-d H:i') : null,
                     'completedAt' => $batch->completedAt ? $batch->completedAt->format('Y-m-d H:i') : null,
                     'activity' => $live,
+                    'emails' => $hunt,
+                    'aiResearch' => $aiResearch,
                 ];
             });
 
@@ -212,6 +231,11 @@ class BatchesController extends Controller
             }
 
             (new BatchProgressService())->refresh($batch);
+            $hunt = (new BatchProgressService())->emailStage(
+                (int) $batch->usersId,
+                [(string) $batch->batchId],
+                (new AiContactSearchService((new SettingsResolver())->forUser((int) $batch->usersId)))->isAvailable()
+            )[(string) $batch->batchId] ?? null;
 
             $leads = OutreachLead::query()
                 ->active()
@@ -235,7 +259,7 @@ class BatchesController extends Controller
                         'regionLabel' => (string) $batch->regionLabel,
                         'status' => (string) $batch->status,
                         'statusBadge' => $batch->status_badge,
-                        'progress' => $batch->progress_percent,
+                        'progress' => $batch->progressPercent($hunt['done'] ?? null),
                         'totalCells' => (int) $batch->totalCells,
                         'totalLeads' => (int) $batch->totalLeads,
                         'leadsWithEmail' => (int) $batch->leadsWithEmail,

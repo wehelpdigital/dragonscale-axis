@@ -43,6 +43,78 @@ class BatchProgressService
     const SPEND_CAP_TOKEN = 'SPEND_CAP';
 
     /**
+     * Where each sweep's email hunt stands, read live from its leads.
+     *
+     * After the map search, every lead goes through the free website check and then,
+     * with AI research on, the AI. A lead still counts as to-do while either has it:
+     * the website check pending, the AI queued or running, or (AI research on) its
+     * check came up empty and the AI has not been asked yet - it is queued within a
+     * minute. With AI research paused, a lead the website check finished is done.
+     *
+     * @param  string[]  $batchIds
+     * @param  bool      $aiOn      AI research can run for this account right now.
+     * @return array<string, array{leads:int, withEmail:int, emailsByAi:int, checking:int, aiWaiting:int,
+     *               aiRunning:int, aiToGo:int, notResearched:int, remaining:int, done:int, percent:int}>
+     */
+    public function emailStage(int $userId, array $batchIds, bool $aiOn): array
+    {
+        $batchIds = array_values(array_unique(array_filter(array_map('strval', $batchIds))));
+
+        if (empty($batchIds)) {
+            return [];
+        }
+
+        $maxAttempts = OutreachLead::MAX_ENRICHMENT_ATTEMPTS;
+
+        $rows = OutreachLead::query()
+            ->active()
+            ->forUser($userId)
+            ->whereIn('batchId', $batchIds)
+            ->selectRaw('batchId')
+            ->selectRaw('COUNT(*) as leads')
+            ->selectRaw("SUM(CASE WHEN email IS NOT NULL AND email != '' THEN 1 ELSE 0 END) as withEmail")
+            ->selectRaw("SUM(CASE WHEN emailSource = 'ai_search' AND email IS NOT NULL AND email != '' THEN 1 ELSE 0 END) as emailsByAi")
+            ->selectRaw("SUM(CASE WHEN aiSearchStatus = 'queued' THEN 1 ELSE 0 END) as aiWaiting")
+            ->selectRaw("SUM(CASE WHEN aiSearchStatus = 'processing' THEN 1 ELSE 0 END) as aiRunning")
+            ->selectRaw("SUM(CASE WHEN (enrichmentStatus = 'processing' OR (enrichmentStatus = 'pending' AND enrichmentAttempts < ?))"
+                . " AND (email IS NULL OR email = '')"
+                . " AND (aiSearchStatus IS NULL OR aiSearchStatus NOT IN ('queued', 'processing')) THEN 1 ELSE 0 END) as checking", [$maxAttempts])
+            ->selectRaw("SUM(CASE WHEN enrichmentStatus IN ('failed', 'skipped') AND aiSearchStatus IS NULL"
+                . " AND (email IS NULL OR email = '') THEN 1 ELSE 0 END) as notResearched")
+            ->groupBy('batchId')
+            ->get();
+
+        $out = [];
+
+        foreach ($rows as $row) {
+            $leads = (int) $row->leads;
+            $aiWaiting = (int) $row->aiWaiting;
+            $aiRunning = (int) $row->aiRunning;
+            $notResearched = (int) $row->notResearched;
+            $checking = (int) $row->checking;
+            $aiToGo = $aiWaiting + $aiRunning + ($aiOn ? $notResearched : 0);
+            $remaining = min($leads, $checking + $aiToGo);
+            $done = $leads - $remaining;
+
+            $out[(string) $row->batchId] = [
+                'leads' => $leads,
+                'withEmail' => (int) $row->withEmail,
+                'emailsByAi' => (int) $row->emailsByAi,
+                'checking' => $checking,
+                'aiWaiting' => $aiWaiting,
+                'aiRunning' => $aiRunning,
+                'aiToGo' => $aiToGo,
+                'notResearched' => $notResearched,
+                'remaining' => $remaining,
+                'done' => $done,
+                'percent' => $leads > 0 ? (int) floor($done / $leads * 100) : 100,
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
      * What each sweep is doing right now, read live from its grid cells.
      *
      * The cached counters only move when a refresh runs, and the weighted progress
@@ -363,7 +435,8 @@ class BatchProgressService
                 ->where('batchId', $batchId)
                 ->selectRaw('COUNT(*) as total')
                 ->selectRaw("SUM(CASE WHEN email IS NOT NULL AND email != '' THEN 1 ELSE 0 END) as withEmail")
-                ->selectRaw("SUM(CASE WHEN enrichmentStatus IN ('pending','processing') THEN 1 ELSE 0 END) as enrichPending")
+                // The website check still running, or the AI research holding the lead.
+                ->selectRaw("SUM(CASE WHEN enrichmentStatus IN ('pending','processing') OR aiSearchStatus IN ('queued','processing') THEN 1 ELSE 0 END) as enrichPending")
                 ->selectRaw("SUM(CASE WHEN email IS NOT NULL AND email != '' AND verificationStatus = 'verified' THEN 1 ELSE 0 END) as verified")
                 ->selectRaw('SUM(CASE WHEN isEmailValid = 1 THEN 1 ELSE 0 END) as valid')
                 ->selectRaw("SUM(CASE WHEN email IS NOT NULL AND email != '' AND verificationStatus IN ('pending','processing') AND verificationAttempts < " . OutreachLead::MAX_VERIFICATION_ATTEMPTS . " THEN 1 ELSE 0 END) as verifyPending")
