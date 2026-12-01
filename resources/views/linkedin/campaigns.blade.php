@@ -53,7 +53,10 @@
                             Daily limits and active hours come from Settings. Times are Philippine time.
                         </p>
                     </div>
-                    <button type="button" class="btn btn-primary" id="liNew"><i class="bx bx-plus me-1"></i>New campaign</button>
+                    <div class="d-flex align-items-start gap-2">
+                        @include('linkedin._check-accepted')
+                        <button type="button" class="btn btn-primary" id="liNew"><i class="bx bx-plus me-1"></i>New campaign</button>
+                    </div>
                 </div>
 
                 <div id="liList">
@@ -249,6 +252,10 @@
 <script>
 $(document).ready(function () {
 @include('linkedin._script-helpers')
+
+@include('linkedin._check-accepted-script')
+    // people who accepted show in the campaigns' counts at once
+    $(document).on('li:accepted', () => load());
 
     const U = {
         data: @json(route('linkedin-campaigns.data')),

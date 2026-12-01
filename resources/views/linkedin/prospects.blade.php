@@ -20,7 +20,10 @@
                         <h4 class="card-title mb-1 text-dark">Prospects</h4>
                         <p class="text-secondary mb-0 small">Everyone your campaigns found, and where each one is: waiting for a connect request, invited, connected, messaged or replied. Nobody is ever invited twice. Times are Philippine time.</p>
                     </div>
-                    <a href="{{ route('linkedin-prospects.export') }}" class="btn btn-outline-success" id="liExport"><i class="bx bx-download me-1"></i>Export CSV</a>
+                    <div class="d-flex align-items-start gap-2">
+                        @include('linkedin._check-accepted')
+                        <a href="{{ route('linkedin-prospects.export') }}" class="btn btn-outline-success" id="liExport"><i class="bx bx-download me-1"></i>Export CSV</a>
+                    </div>
                 </div>
 
                 <div class="filters row g-2 mb-3" id="liFilters">
@@ -138,6 +141,10 @@
 <script>
 $(document).ready(function () {
 @include('linkedin._script-helpers')
+
+@include('linkedin._check-accepted-script')
+    // people who accepted show as Connected at once
+    $(document).on('li:accepted', () => table.ajax.reload(null, false));
 
     const U = {
         data: @json(route('linkedin-prospects.data')),

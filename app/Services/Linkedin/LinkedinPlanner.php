@@ -31,6 +31,9 @@ class LinkedinPlanner
     /** A campaign searches again once fewer than this many people are waiting. */
     private const QUEUE_LOW = 10;
 
+    /** Pages of newest connections "Check who accepted" may read (40 each), newest first. */
+    public const ACCEPTED_NOW_PAGES = 5;
+
     /** How many target customers "Check posts now" (LinkedIn > Engage) looks at. */
     public const ENGAGE_NOW_PROFILES = 5;
 
@@ -79,6 +82,19 @@ class LinkedinPlanner
             if ($task = $this->searchNow($campaignId)) {
                 return $task;
             }
+        }
+        // "Check who accepted" (Campaigns, Prospects): the newest connections at once, page after page until
+        // they are older than the oldest invite still waiting, whatever the hours and switches (it only reads).
+        $acceptedKey = self::acceptedNowKey($this->s->usersId);
+        if (is_array($ask = Cache::get($acceptedKey))) {
+            if ($this->needsWhoami()) {
+                return $this->lease('whoami', []);
+            }
+            Cache::forget($acceptedKey);
+            $this->s->update(['lastConnectionsCheckAt' => $this->now]);
+
+            return $this->lease('check_connections', ['count' => 40, 'start' => max(0, (int) ($ask['start'] ?? 0)), 'manual' => true,
+                'pagesLeft' => max(1, (int) ($ask['pagesLeft'] ?? 1)), 'found' => (int) ($ask['found'] ?? 0), 'read' => (int) ($ask['read'] ?? 0)]);
         }
         // "Comment now" on one comment (LinkedIn > Engage): at the next step, whatever the hours and today's plan.
         $commentNowKey = self::commentNowKey($this->s->usersId);
@@ -509,6 +525,19 @@ class LinkedinPlanner
         return 'linkedin-engage-now-' . $userId;
     }
 
+    /** "Check who accepted": the next page to read (key), whether one is under way (-state) and the last result (-result). */
+    public static function acceptedNowKey(int $userId): string
+    {
+        return 'linkedin-accepted-now-' . $userId;
+    }
+
+    /** People invited in the last 60 days who have not accepted yet (the only ones an accepted check looks for). */
+    public static function waitingInvites(LinkedinSetting $s, Carbon $now): \Illuminate\Database\Eloquent\Builder
+    {
+        return LinkedinProspect::active()->forUser($s->usersId)->whereIn('status', ['invited', 'withdrawn'])
+            ->where('invitedAt', '>=', $now->copy()->subDays(60));
+    }
+
     // ------------------------------------------------------------------
     // Outreach
     // ------------------------------------------------------------------
@@ -602,8 +631,7 @@ class LinkedinPlanner
         if (! $this->due($this->s->lastConnectionsCheckAt, (int) $this->s->connectionsCheckMinutes)) {
             return null;
         }
-        $waiting = LinkedinProspect::active()->forUser($this->s->usersId)->whereIn('status', ['invited', 'withdrawn'])
-            ->where('invitedAt', '>=', $this->now->copy()->subDays(60))->exists();
+        $waiting = self::waitingInvites($this->s, $this->now)->exists();
         if (! $waiting) {
             return null;
         }

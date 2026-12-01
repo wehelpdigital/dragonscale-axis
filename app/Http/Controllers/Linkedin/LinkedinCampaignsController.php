@@ -241,6 +241,45 @@ class LinkedinCampaignsController extends LinkedinController
             : 'Asked, but the extension has not checked in recently. It searches as soon as Chrome is open with the extension on.');
     }
 
+    /**
+     * "Check who accepted" (Campaigns, Prospects): the extension reads the newest
+     * connections at its next check, whatever the hours and switches (it only
+     * reads), page after page until they are older than the oldest invite still
+     * waiting, and marks everyone who accepted.
+     */
+    public function checkAccepted()
+    {
+        $s = $this->settings();
+        if (! $s->agentTokenHash) {
+            return $this->fail('Connect the Chrome extension first (Settings > Chrome extension): it is what reads LinkedIn.');
+        }
+        $now = \App\Models\LinkedinSetting::now();
+        $waiting = \App\Services\Linkedin\LinkedinPlanner::waitingInvites($s, $now)->count();
+        if ($waiting === 0) {
+            return $this->fail('Nobody invited in the last 60 days is still waiting, so there is nobody to check.');
+        }
+        $key = \App\Services\Linkedin\LinkedinPlanner::acceptedNowKey($this->userId());
+        \Illuminate\Support\Facades\Cache::put($key, ['start' => 0, 'pagesLeft' => \App\Services\Linkedin\LinkedinPlanner::ACCEPTED_NOW_PAGES, 'found' => 0, 'read' => 0], now()->addMinutes(30));
+        \Illuminate\Support\Facades\Cache::put($key . '-state', ['askedAt' => $now->format('Y-m-d H:i:s')], now()->addMinutes(30));
+        \Illuminate\Support\Facades\Cache::forget($key . '-result');
+
+        return $this->json(['online' => $s->agentOnline(), 'waiting' => $waiting], $s->agentOnline()
+            ? 'Asked. The extension checks your newest connections within about a minute for the ' . $waiting . ' people still waiting.'
+            : 'Asked, but the extension has not checked in recently. It checks as soon as Chrome is open with the extension on.');
+    }
+
+    /** How "Check who accepted" is going: running, or its result. */
+    public function checkAcceptedStatus()
+    {
+        $key = \App\Services\Linkedin\LinkedinPlanner::acceptedNowKey($this->userId());
+
+        return $this->json([
+            'running' => \Illuminate\Support\Facades\Cache::has($key . '-state'),
+            'result' => \Illuminate\Support\Facades\Cache::get($key . '-result'),
+            'lastCheckedAt' => optional($this->settings()->lastConnectionsCheckAt)->format('M j, g:i A'),
+        ]);
+    }
+
     public function delete(Request $request)
     {
         $campaign = LinkedinCampaign::active()->forUser($this->userId())->find((int) $request->input('id'));

@@ -12,6 +12,7 @@ use App\Models\LinkedinPost;
 use App\Models\LinkedinProspect;
 use App\Models\LinkedinSetting;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -213,7 +214,13 @@ class LinkedinResults
     {
         // The newest connections are also contacts Engage may comment on.
         LinkedinContact::remember($this->s, (array) ($r['items'] ?? []));
+        $accepted = 0;
+        $oldest = null;
         foreach ((array) ($r['items'] ?? []) as $item) {
+            $when = self::time($item['connectedAt'] ?? null);
+            if ($when && (! $oldest || $when->lt($oldest))) {
+                $oldest = $when;
+            }
             $profileId = self::profileId($item['profileId'] ?? null);
             $publicId = self::str($item['publicId'] ?? null, 120);
             if ($profileId === null && $publicId === null) {
@@ -231,10 +238,38 @@ class LinkedinResults
                 $p->update(['status' => 'connected', 'connectedAt' => $at, 'statusNote' => null, 'lockedUntil' => null]);
                 LinkedinActivity::log($this->s->usersId, 'invite_accepted', $p->displayName() . ' accepted your connect request',
                     ['campaignId' => $p->campaignId, 'prospectId' => $p->id]);
+                $accepted++;
             } elseif ($p->status === 'new') {
                 $p->update(['status' => 'skipped', 'connectedAt' => $at, 'statusNote' => 'Connected outside the campaign']);
             }
         }
+        if (! empty($payload['manual'])) {
+            $this->acceptedCheckPage($payload, count((array) ($r['items'] ?? [])), $accepted, $oldest);
+        }
+    }
+
+    /**
+     * "Check who accepted": another page of connections while this one was full and
+     * still newer than the oldest invite waiting (nobody accepts before being
+     * invited); else the result, for the page that asked.
+     */
+    private function acceptedCheckPage(array $payload, int $read, int $accepted, ?Carbon $oldestRead): void
+    {
+        $key = LinkedinPlanner::acceptedNowKey($this->s->usersId);
+        $count = max(1, (int) ($payload['count'] ?? 40));
+        $found = (int) ($payload['found'] ?? 0) + $accepted;
+        $total = (int) ($payload['read'] ?? 0) + $read;
+        $left = (int) ($payload['pagesLeft'] ?? 1) - 1;
+        $oldestWaiting = LinkedinPlanner::waitingInvites($this->s, $this->now)->min('invitedAt');
+        $more = $read >= $count && $left > 0 && $oldestWaiting !== null && $oldestRead !== null && $oldestRead->gte(Carbon::parse($oldestWaiting, $this->now->getTimezone()));
+        if ($more) {
+            Cache::put($key, ['start' => (int) ($payload['start'] ?? 0) + $count, 'pagesLeft' => $left, 'found' => $found, 'read' => $total], now()->addMinutes(30));
+
+            return;
+        }
+        Cache::forget($key . '-state');
+        Cache::put($key . '-result', ['at' => $this->now->format('Y-m-d H:i:s'), 'found' => $found, 'read' => $total,
+            'waiting' => LinkedinPlanner::waitingInvites($this->s, $this->now)->count()], now()->addDay());
     }
 
     private function onCheckReplies(LinkedinAgentTask $task, array $payload, array $r): void
@@ -524,6 +559,13 @@ class LinkedinResults
 
     private function onError(LinkedinAgentTask $task, array $payload, string $code, string $message): void
     {
+        if ($task->type === 'check_connections' && ! empty($payload['manual'])) {
+            // "Check who accepted" ends here: the page that asked shows why.
+            $key = LinkedinPlanner::acceptedNowKey($this->s->usersId);
+            Cache::forget($key . '-state');
+            Cache::put($key . '-result', ['at' => $this->now->format('Y-m-d H:i:s'), 'error' => Str::limit($message, 250),
+                'found' => (int) ($payload['found'] ?? 0), 'read' => (int) ($payload['read'] ?? 0)], now()->addDay());
+        }
         $this->s->agentState = 'error';
         $this->s->agentMessage = Str::limit((LinkedinAgentTask::TYPES[$task->type] ?? $task->type) . ': ' . $message, 250);
 
