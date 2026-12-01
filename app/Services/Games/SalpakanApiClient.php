@@ -106,6 +106,90 @@ class SalpakanApiClient
         return $this->dataOf($this->request('PUT', '/settings', [], $values));
     }
 
+    /**
+     * Support requests players sent from the game, newest activity first.
+     * $filters: status (open, answered, closed, all), awaiting (true: the
+     * player wrote last), category, search. The list's usual data and meta,
+     * plus counts: open, answered, closed, awaiting_team, mail_configured.
+     */
+    public function supportTickets(array $filters, int $page, int $perPage): array
+    {
+        $query = [
+            'status' => $filters['status'] ?? null,
+            'awaiting' => ! empty($filters['awaiting']) ? 1 : null,
+            'category' => $filters['category'] ?? null,
+            'search' => $filters['search'] ?? null,
+            'page' => $page,
+            'per_page' => $perPage,
+        ];
+        $json = $this->request('GET', '/support', array_filter($query, fn ($v) => $v !== null && $v !== ''));
+
+        if (! array_key_exists('data', $json) || ! is_array($json['data'])) {
+            throw new SalpakanApiException('The game server answered /support without a "data" list.', 200);
+        }
+        $meta = is_array($json['meta'] ?? null) ? $json['meta'] : [];
+
+        return [
+            'data' => array_values($json['data']),
+            'meta' => [
+                'page' => (int) ($meta['page'] ?? $page),
+                'per_page' => (int) ($meta['per_page'] ?? $perPage),
+                'total' => isset($meta['total']) ? (int) $meta['total'] : count($json['data']),
+                'last_page' => max(1, (int) ($meta['last_page'] ?? 1)),
+            ],
+            'counts' => $this->supportCounts(is_array($json['counts'] ?? null) ? $json['counts'] : []),
+        ];
+    }
+
+    /** How many support requests are open, answered, closed and waiting for the team, and whether answers are emailed. */
+    public function supportSummary(): array
+    {
+        return $this->supportCounts($this->dataOf($this->request('GET', '/support/summary')));
+    }
+
+    /** One support request: its conversation (messages) and the player (null for a guest). 404 when there is none. */
+    public function supportTicket(int $id): array
+    {
+        return $this->dataOf($this->request('GET', '/support/' . $id));
+    }
+
+    /**
+     * Answer a support request. The game shows it to the player, rings their
+     * bell and emails it. ['data' => the request, 'emailed' => bool,
+     * 'notified_in_game' => bool (false for a guest)].
+     */
+    public function replySupport(int $id, string $message, ?string $teamName): array
+    {
+        $body = ['message' => $message];
+        if ($teamName !== null && trim($teamName) !== '') {
+            $body['team_name'] = trim($teamName);
+        }
+        $json = $this->request('POST', '/support/' . $id . '/reply', [], $body);
+
+        return [
+            'data' => $this->dataOf($json),
+            'emailed' => (bool) ($json['emailed'] ?? false),
+            'notified_in_game' => (bool) ($json['notified_in_game'] ?? false),
+        ];
+    }
+
+    /** Set a support request's status: open, answered or closed. Answers the request. */
+    public function setSupportStatus(int $id, string $status): array
+    {
+        return $this->dataOf($this->request('PUT', '/support/' . $id, [], ['status' => $status]));
+    }
+
+    private function supportCounts(array $counts): array
+    {
+        return [
+            'open' => (int) ($counts['open'] ?? 0),
+            'answered' => (int) ($counts['answered'] ?? 0),
+            'closed' => (int) ($counts['closed'] ?? 0),
+            'awaiting_team' => (int) ($counts['awaiting_team'] ?? 0),
+            'mail_configured' => (bool) ($counts['mail_configured'] ?? false),
+        ];
+    }
+
     private function list(string $path, array $query): array
     {
         $json = $this->request('GET', $path, array_filter($query, fn ($v) => $v !== null && $v !== ''));
