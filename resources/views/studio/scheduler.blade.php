@@ -12,6 +12,9 @@
         'name' => $b->name,
         'hashtags' => $b->defaultHashtags,
         'color' => optional($b->theme)->colors['primary'] ?? '#556ee6',
+        'icon' => $b->iconUrl(),
+        'initials' => $b->initials(),
+        'tile' => $b->tileColors(),
         'accounts' => $b->accounts->map(fn ($a) => [
             'id' => $a->id, 'platform' => $a->platform, 'name' => $a->displayName(), 'avatar' => $a->avatarUrl,
             'status' => $a->status, 'daysLeft' => $a->daysLeft(), 'error' => $a->lastError,
@@ -94,62 +97,75 @@
     </div>
 
     {{-- Composer --}}
-    <div class="modal fade st-modal" id="schModal" tabindex="-1" data-bs-backdrop="static">
+    <div class="modal fade st-modal sc-modal" id="schModal" tabindex="-1" data-bs-backdrop="static">
         <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title"><i class="bx bx-calendar-plus me-2"></i><span id="schModalTitle">New post</span></h5>
+                    <div class="sc-head">
+                        <span class="sc-head-ic"><i class="bx bx-calendar-plus"></i></span>
+                        <div>
+                            <h5 class="modal-title text-dark mb-0" id="schModalTitle">New post</h5>
+                            <small class="text-secondary">Pick what to post, where it goes, and when.</small>
+                        </div>
+                    </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
-                <div class="modal-body">
-                    <div class="row g-4">
-                        <div class="col-lg-5">
-                            <label class="form-label text-dark fw-semibold">1. Company</label>
-                            <select class="form-select mb-3" id="schBrand"></select>
+                <div class="modal-body p-0">
+                    <div class="row g-0">
+                        <div class="col-lg-5 sc-left">
+                            <div class="sc-step"><span class="n">1</span><b>Company</b></div>
+                            <div class="sc-cos" id="schBrandPick"></div>
 
-                            <label class="form-label text-dark fw-semibold">2. Video or photo</label>
-                            <div class="st-prev mb-2" id="schPrev"><span class="text-white-50 small p-4">Pick one below.</span></div>
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <small class="text-secondary">Exported videos and photos. A design not exported yet is further down.</small>
-                                <input type="search" class="form-control form-control-sm" id="schMediaQ" placeholder="Search" style="max-width: 10rem">
+                            <div class="sc-step mt-4"><span class="n">2</span><b>Video or photo</b></div>
+                            <div id="schPrev"></div>
+                            <div class="sc-libbar">
+                                <div class="sc-seg" id="schKind" role="group" aria-label="Show">
+                                    <button type="button" class="is-on" data-kind="">All</button>
+                                    <button type="button" data-kind="video"><i class="bx bx-video"></i> Videos</button>
+                                    <button type="button" data-kind="image"><i class="bx bx-image"></i> Photos</button>
+                                </div>
+                                <div class="sc-search"><i class="bx bx-search"></i><input type="search" class="form-control form-control-sm" id="schMediaQ" placeholder="Search"></div>
                             </div>
-                            <div class="st-pick" id="schPick"></div>
+                            <div class="sc-grid" id="schPick"></div>
                         </div>
-                        <div class="col-lg-7">
-                            <label class="form-label text-dark fw-semibold">3. Where to post</label>
-                            <div class="st-targets mb-3" id="schTargets"></div>
+                        <div class="col-lg-7 sc-right">
+                            <div class="sc-step"><span class="n">3</span><b>Where to post</b><small class="ms-auto text-secondary" id="schTargetsNote"></small></div>
+                            <div class="st-targets" id="schTargets"></div>
 
-                            <div class="d-flex justify-content-between align-items-end">
-                                <label class="form-label text-dark fw-semibold mb-1" for="schCaption">4. Caption</label>
-                                <div class="d-flex gap-1 mb-1">
+                            <div class="sc-step mt-4"><span class="n">4</span><b>Caption</b></div>
+                            <div class="sc-cap">
+                                <textarea class="form-control" id="schCaption" rows="6" placeholder="What do you want to say? Each platform above can have its own caption too."></textarea>
+                                <div class="sc-cap-bar">
                                     <button type="button" class="btn btn-sm btn-light" id="schTags" title="Add the company's usual hashtags"><i class="bx bx-hash"></i> Hashtags</button>
-                                    <button type="button" class="btn btn-sm btn-light" id="schCredits" hidden title="Music credits this video's tracks ask for"><i class="bx bx-copyright"></i> Music credit</button>
-                                    @if ($textAi)<button type="button" class="btn btn-sm btn-light" id="schAiCap"><i class="bx bx-bot"></i> Write with AI</button>@endif
+                                    <button type="button" class="btn btn-sm btn-light" id="schCredits" hidden title="Music credits this video's tracks ask for"><i class="bx bx-music"></i> Music credit</button>
+                                    @if ($textAi)<button type="button" class="btn btn-sm btn-outline-primary" id="schAiCap"><i class="bx bx-bot"></i> Write with AI</button>@endif
+                                    <span class="st-count ms-auto" id="schCount"></span>
                                 </div>
                             </div>
-                            <textarea class="form-control" id="schCaption" rows="6" placeholder="What do you want to say? Each platform below can have its own caption too."></textarea>
-                            <div class="st-count mt-1" id="schCount"></div>
-                            <input type="text" class="form-control form-control-sm mt-2" id="schTitle" maxlength="150" placeholder="Internal name (only you see it, optional)">
+                            <div class="sc-field mt-2"><i class="bx bx-purchase-tag-alt"></i><input type="text" class="form-control form-control-sm" id="schTitle" maxlength="150" placeholder="Internal name (only you see it, optional)"></div>
 
-                            <label class="form-label text-dark fw-semibold mt-3">5. When</label>
-                            <div class="btn-group w-100" role="group">
+                            <div class="sc-step mt-4"><span class="n">5</span><b>When</b></div>
+                            <div class="sc-when" role="group">
                                 <input type="radio" class="btn-check" name="schWhen" id="schWhenLater" value="later" checked>
-                                <label class="btn btn-outline-primary" for="schWhenLater"><i class="bx bx-time-five me-1"></i>Schedule</label>
+                                <label for="schWhenLater"><i class="bx bx-time-five"></i><b>Schedule</b><small>Pick a day and time</small></label>
                                 <input type="radio" class="btn-check" name="schWhen" id="schWhenNow" value="now">
-                                <label class="btn btn-outline-primary" for="schWhenNow"><i class="bx bx-send me-1"></i>Post now</label>
+                                <label for="schWhenNow"><i class="bx bx-send"></i><b>Post now</b><small>Goes out in a minute</small></label>
                                 <input type="radio" class="btn-check" name="schWhen" id="schWhenDraft" value="draft">
-                                <label class="btn btn-outline-primary" for="schWhenDraft"><i class="bx bx-save me-1"></i>Draft</label>
+                                <label for="schWhenDraft"><i class="bx bx-save"></i><b>Draft</b><small>Keep it for later</small></label>
                             </div>
                             <div class="mt-2" id="schAtRow">
-                                <input type="datetime-local" class="form-control" id="schAt">
+                                <div class="sc-field"><i class="bx bx-calendar"></i><input type="datetime-local" class="form-control" id="schAt"></div>
                                 <div class="form-text">Philippine time.</div>
                             </div>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <span class="text-danger small me-auto" id="schErr"></span>
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <div class="modal-footer sc-foot">
+                    <div class="sc-sum me-auto">
+                        <div id="schSum" class="text-dark"></div>
+                        <div class="text-danger small" id="schErr"></div>
+                    </div>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
                     <button type="button" class="btn btn-primary" id="schSave"><i class="bx bx-check me-1"></i>Save</button>
                 </div>
             </div>
@@ -235,7 +251,7 @@ $(function () {
         if (post) post.targets.forEach((t) => (st.targets[t.accountId] = { on: true, caption: t.caption || '', own: !!t.caption, options: t.options || {} }));
         if (post && post.media && !media.has(post.media.id)) media.set(post.media.id, post.media);
         $('#schModalTitle').text(post ? 'Edit post' : 'New post');
-        $('#schBrand').html(C.brands.map((b) => '<option value="' + b.id + '">' + esc(b.name) + ' (' + b.accounts.length + ' account' + (b.accounts.length === 1 ? '' : 's') + ')</option>').join('')).val(st.brandId);
+        renderBrands();
         $('#schCaption').val(post ? post.caption || '' : '');
         $('#schTitle').val(post ? post.title || '' : '');
         $('#schAt').val(post && post.scheduledAt ? post.scheduledAt : (pre.at || C.now));
@@ -246,33 +262,83 @@ $(function () {
         renderTargets();
         bootstrap.Modal.getOrCreateInstance(document.getElementById('schModal')).show();
     }
+
+    /** The companies as buttons with their logos (the uploaded logo, else the theme's mark, else initials). */
+    function renderBrands() {
+        $('#schBrandPick').html(C.brands.map((b) => {
+            const n = b.accounts.length;
+            const logo = b.icon
+                ? '<span class="lg has-img"><img src="' + esc(b.icon) + '" alt=""></span>'
+                : '<span class="lg" style="background:' + esc(b.tile.bg) + ';color:' + esc(b.tile.ink) + '">' + esc(b.initials) + '</span>';
+            return '<button type="button" class="sc-co' + (Number(b.id) === Number(st.brandId) ? ' is-on' : '') + '" data-brand="' + b.id + '">' + logo
+                + '<span class="t"><b>' + esc(b.name) + '</b><small>' + (n ? n + ' account' + (n === 1 ? '' : 's') : 'No accounts yet') + '</small></span></button>';
+        }).join(''));
+    }
     $('#schNew').on('click', () => openComposer(null));
     if (C.preMedia) openComposer(null, { media: C.preMedia, brand: C.preBrand });
 
-    $('#schBrand').on('change', function () {
-        st.brandId = Number(this.value);
+    $('#schBrandPick').on('click', '[data-brand]', function () {
+        const id = Number($(this).data('brand'));
+        if (id === Number(st.brandId)) return;
+        st.brandId = id;
         st.targets = {};
+        renderBrands();
         renderTargets();
     });
-    $('input[name="schWhen"]').on('change', function () { $('#schAtRow').toggle(this.value === 'later' && this.checked); });
+    $('input[name="schWhen"]').on('change', function () {
+        $('#schAtRow').toggle(this.value === 'later' && this.checked);
+        if (st) renderSummary();
+    });
+    $('#schAt').on('change input', () => st && renderSummary());
+
+    let kindFilter = '';
+    $('#schKind').on('click', '[data-kind]', function () {
+        kindFilter = String($(this).data('kind') || '');
+        $('#schKind [data-kind]').removeClass('is-on');
+        $(this).addClass('is-on');
+        renderPick();
+    });
+
+    /** "9:16" for the sizes the Studio makes, else width×height. */
+    function ratioOf(w, h) {
+        if (!w || !h) return '';
+        const r = w / h;
+        const known = [[9 / 16, '9:16'], [4 / 5, '4:5'], [1, '1:1'], [16 / 9, '16:9'], [1.91, '1.91:1'], [2 / 3, '2:3'], [3 / 4, '3:4'], [4 / 3, '4:3']];
+        const hit = known.find(([v]) => Math.abs(v - r) < 0.02);
+        return hit ? hit[1] : w + '×' + h;
+    }
+    const shortDate = (s) => String(s || '').replace(/, \d{4}.*$/, '');
+
+    /** A tile: the picture whole on a blurred copy of itself, so every size fits the grid. */
+    function frame(thumb, kind, inner) {
+        return '<div class="fr' + (thumb ? '' : ' none ' + (kind === 'video' ? 'is-video' : 'is-image')) + '">'
+            + (thumb ? '<img class="bg" src="' + esc(thumb) + '" alt="" loading="lazy"><img class="fg" src="' + esc(thumb) + '" alt="" loading="lazy">'
+                : '<i class="bx ' + (kind === 'video' ? 'bx-movie-play' : 'bx-image') + '"></i>')
+            + inner + '</div>';
+    }
 
     function renderPick() {
         const q = ($('#schMediaQ').val() || '').toLowerCase();
-        const list = Array.from(media.values()).filter((m) => !q || m.name.toLowerCase().includes(q));
+        const list = Array.from(media.values()).filter((m) => (!q || m.name.toLowerCase().includes(q)) && (!kindFilter || m.kind === kindFilter));
         // designs and videos saved in the Studio but never exported: only a file can be posted
-        const drafts = (C.unexported || []).filter((d) => !q || d.name.toLowerCase().includes(q));
-        let html = list.map((m) => '<button type="button" class="' + (m.id === st.mediaId ? 'is-on' : '') + '" data-m="' + m.id + '">'
-            + '<div class="pic">' + (m.thumb ? '<img src="' + esc(m.thumb) + '" alt="">' : '<i class="bx ' + (m.kind === 'video' ? 'bx-video' : 'bx-image') + '"></i>') + '</div>'
-            + '<span>' + (m.source === 'export' ? '<i class="bx bx-export"></i> ' : '') + esc(m.name) + '</span></button>').join('');
+        const drafts = (C.unexported || []).filter((d) => (!q || d.name.toLowerCase().includes(q)) && (!kindFilter || (d.design ? 'image' : 'video') === kindFilter));
+        let html = list.map((m) => {
+            const badge = m.kind === 'video'
+                ? '<span class="kind"><i class="bx bx-play"></i>' + (m.duration ? ' ' + esc(Studio.time(m.duration)) : '') + '</span>'
+                : '<span class="kind"><i class="bx bx-image"></i></span>';
+            const ratio = ratioOf(m.width, m.height);
+            return '<button type="button" class="sc-tile' + (m.id === st.mediaId ? ' is-on' : '') + '" data-m="' + m.id + '" title="' + esc(m.name) + '">'
+                + frame(m.thumb, m.kind, badge + (ratio ? '<span class="ar">' + esc(ratio) + '</span>' : '') + '<span class="tick"><i class="bx bx-check"></i></span>')
+                + '<span class="cap"><b>' + esc(m.name) + '</b><small>' + esc(m.sourceLabel || '') + (m.createdAt ? ' · ' + esc(shortDate(m.createdAt)) : '') + '</small></span></button>';
+        }).join('');
         if (!list.length) {
-            html += '<div class="st-pick-sub text-dark">' + (drafts.length ? 'Nothing exported yet.' : 'No videos or photos yet. Make one with Design a post or Create &amp; edit, then Export it.') + '</div>';
+            html += '<div class="sc-note">' + (q || kindFilter ? 'Nothing matches.' : drafts.length ? 'Nothing exported yet.' : '<i class="bx bx-info-circle"></i> No videos or photos yet. Make one with <b>Design a post</b> or <b>Create &amp; edit</b>, then Export it.') + '</div>';
         }
         if (drafts.length) {
-            html += '<div class="st-pick-sub">Not exported yet: press one to export it and come back here with it picked</div>'
-                + drafts.map((d) => '<a class="st-draft" href="' + esc(d.url) + '" data-draft="' + d.id + '" title="Open ' + esc(d.name) + ', export it, and come back">'
-                + '<div class="pic">' + (d.thumb ? '<img src="' + esc(d.thumb) + '" alt="">' : '<i class="bx ' + (d.design ? 'bx-palette' : 'bx-movie') + '"></i>')
-                + '<b class="go"><i class="bx bx-export"></i> Export &amp; schedule</b></div>'
-                + '<span>' + (d.design ? '<i class="bx bx-palette"></i> ' : '<i class="bx bx-movie"></i> ') + esc(d.name) + '</span></a>').join('');
+            html += '<div class="sc-note">Not exported yet: press one to export it and come back with it picked.</div>'
+                + drafts.map((d) => '<a class="sc-tile is-draft" href="' + esc(d.url) + '" data-draft="' + d.id + '" title="Open ' + esc(d.name) + ', export it, and come back">'
+                + frame(d.thumb, d.design ? 'image' : 'video', '<span class="kind"><i class="bx ' + (d.design ? 'bx-palette' : 'bx-movie') + '"></i></span><span class="go"><i class="bx bx-export"></i> Export &amp; schedule</span>')
+                + '<span class="cap"><b>' + esc(d.name) + '</b><small>' + (d.design ? 'Design' : 'Video') + ' · ' + esc(d.size) + '</small></span></a>').join('');
         }
         $('#schPick').html(html);
     }
@@ -292,11 +358,19 @@ $(function () {
     function renderPreview() {
         const m = media.get(st.mediaId);
         if (!m) {
-            $('#schPrev').html('<span class="text-white-50 small p-4">Pick one below.</span>');
+            $('#schPrev').html('<div class="sc-empty"><i class="bx bx-image-add"></i><b class="text-dark">Pick a video or photo</b><small class="text-secondary">from your library below</small></div>');
             $('#schCredits').prop('hidden', true);
+            if (st) renderSummary();
             return;
         }
-        $('#schPrev').html(m.kind === 'video' ? '<video src="' + esc(m.url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(m.url) + '" alt="">');
+        const back = m.thumb || (m.kind === 'image' ? m.url : null);
+        const facts = [m.kind === 'video' ? 'Video' : 'Photo'];
+        if (m.duration) facts.push(Studio.time(m.duration));
+        if (m.width && m.height) facts.push(m.width + '×' + m.height + (ratioOf(m.width, m.height).indexOf(':') !== -1 ? ' · ' + ratioOf(m.width, m.height) : ''));
+        if (m.sizeLabel) facts.push(m.sizeLabel);
+        $('#schPrev').html('<div class="sc-sel"><div class="stage">' + (back ? '<img class="bg" src="' + esc(back) + '" alt="">' : '')
+            + (m.kind === 'video' ? '<video class="fg" src="' + esc(m.url) + '"' + (m.thumb ? ' poster="' + esc(m.thumb) + '"' : '') + ' controls playsinline preload="metadata"></video>' : '<img class="fg" src="' + esc(m.url) + '" alt="">')
+            + '</div><div class="info"><b class="text-dark" title="' + esc(m.name) + '">' + esc(m.name) + '</b><div class="chips">' + facts.map((f) => '<span>' + esc(f) + '</span>').join('') + '</div></div></div>');
         $('#schCredits').prop('hidden', !(m.credits && m.credits.length));
     }
 
@@ -355,11 +429,13 @@ $(function () {
             const p = P[acc.platform] || {};
             const can = !m || p[m.kind];
             const warn = acc.status !== 'connected' ? '<span class="badge bg-warning text-dark ms-1">Reconnect</span>' : '';
-            return '<div class="st-target' + (t.on && can ? ' is-on' : '') + '" data-acc="' + acc.id + '">'
-                + '<div class="hd"><input class="form-check-input mt-0" type="checkbox" data-on' + (t.on && can ? ' checked' : '') + (can ? '' : ' disabled') + '>'
+            return '<div class="st-target' + (t.on && can ? ' is-on' : '') + (can ? '' : ' is-off') + '" data-acc="' + acc.id + '">'
+                + '<label class="hd" for="schOn' + acc.id + '">'
                 + '<span class="ic" style="background:' + esc(p.color || '#777') + '"><i class="bx ' + esc(p.icon || 'bx-globe') + '"></i></span>'
-                + '<div class="flex-fill"><b class="text-dark">' + esc(p.label || acc.platform) + '</b> <span class="text-secondary small">' + esc(acc.name) + '</span>' + warn
-                + (can ? '' : '<div class="small text-secondary">Does not take ' + (m.kind === 'image' ? 'photos' : 'videos') + ' from the Studio.</div>') + '</div></div>'
+                + (acc.avatar ? '<img class="ava" src="' + esc(acc.avatar) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '')
+                + '<span class="who"><b class="text-dark">' + esc(p.label || acc.platform) + warn + '</b><small class="text-secondary">' + esc(acc.name) + '</small>'
+                + (can ? '' : '<small class="text-secondary d-block">Does not take ' + (m.kind === 'image' ? 'photos' : 'videos') + ' from the Studio.</small>') + '</span>'
+                + '<span class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" role="switch" id="schOn' + acc.id + '" data-on' + (t.on && can ? ' checked' : '') + (can ? '' : ' disabled') + '></span></label>'
                 + '<div class="opts">' + optHtml(acc, t) + '</div></div>';
         }).join(''));
         b.accounts.filter((a) => a.platform === 'tiktok' && st.targets[a.id].on && !tiktokInfo[a.id]).forEach(loadTiktok);
@@ -421,6 +497,35 @@ $(function () {
         const limits = on.map((a) => ({ name: P[a.platform].label, max: P[a.platform].captionMax }));
         const tight = limits.sort((x, y) => x.max - y.max)[0];
         $('#schCount').text(n + ' characters' + (tight ? ' · ' + tight.name + ' takes up to ' + tight.max : '')).toggleClass('over', !!tight && n > tight.max);
+        renderSummary();
+    }
+
+    /** The footer: what will happen, and the button says it. */
+    function renderSummary() {
+        const b = brand();
+        const n = b ? b.accounts.filter((a) => st.targets[a.id] && st.targets[a.id].on).length : 0;
+        const when = $('input[name="schWhen"]:checked').val();
+        const m = media.get(st.mediaId);
+        let at = '';
+        if (when === 'later' && $('#schAt').val()) {
+            const d = new Date($('#schAt').val());
+            if (!isNaN(d)) at = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ' at ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+        }
+        const parts = [];
+        parts.push(m ? '<i class="bx ' + (m.kind === 'video' ? 'bx-video' : 'bx-image') + '"></i> ' + (m.kind === 'video' ? 'Video' : 'Photo') : '<span class="text-warning"><i class="bx bx-error-circle"></i> No video or photo yet</span>');
+        parts.push(n ? '<i class="bx bx-share-alt"></i> ' + n + ' account' + (n === 1 ? '' : 's') : '<span class="text-secondary">No account picked</span>');
+        if (when === 'later') parts.push('<i class="bx bx-time-five"></i> ' + (at || 'pick a time'));
+        else if (when === 'now') parts.push('<i class="bx bx-send"></i> right away');
+        else parts.push('<i class="bx bx-save"></i> kept as a draft');
+        $('#schSum').html(parts.join('<span class="dot">·</span>'));
+        $('#schTargetsNote').text(n ? n + ' picked' : '');
+        if (!$('#schSave').prop('disabled')) $('#schSave').html(saveLabel());
+    }
+    function saveLabel() {
+        const when = $('input[name="schWhen"]:checked').val();
+        if (when === 'now') return '<i class="bx bx-send me-1"></i>Post now';
+        if (when === 'draft') return '<i class="bx bx-save me-1"></i>Save draft';
+        return '<i class="bx bx-calendar-check me-1"></i>' + (st && st.id ? 'Save changes' : 'Schedule post');
     }
     $('#schCaption').on('input', renderCount);
 
@@ -475,7 +580,7 @@ $(function () {
         } catch (e) {
             $('#schErr').text(e.message);
         } finally {
-            $btn.prop('disabled', false).html('<i class="bx bx-check me-1"></i>Save');
+            $btn.prop('disabled', false).html(saveLabel());
         }
     });
 

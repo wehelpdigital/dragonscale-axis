@@ -50,6 +50,12 @@ class StudioSchedulerPickTest extends StudioTestCase
         $this->assertTrue($byName['Rice tips']['design']);
         $this->assertFalse($byName['Planting reel']['design']);
         $this->assertCount(1, $data['media'], 'the exported one is picked as a file, as before');
+
+        // the composer shows each company with its logo
+        $anee = collect($data['brands'])->firstWhere('name', 'anee.io');
+        $this->assertSame([asset('studio-app/brands/anee-mark.png'), 'A'], [$anee['icon'], $anee['initials']]);
+        $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk()
+            ->assertSee('id="schBrandPick"', false)->assertSee('function frame(thumb, kind, inner)', false)->assertSee('function renderSummary()', false);
     }
 
     public function test_the_designer_and_editor_export_by_themselves_when_sent_from_the_scheduler(): void
