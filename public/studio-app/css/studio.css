@@ -125,9 +125,10 @@ html:has(body.studio-editor), body.studio-editor { overflow: hidden; height: 100
 #se .se-save.is-saved i { color: #34c38f; }
 #se .se-loading { font-size: 12px; color: #ffcf5c; }
 #se .se-body { display: grid; grid-template-columns: 330px minmax(0, 1fr) 300px; min-height: 0; }
-#se .se-left { display: grid; grid-template-columns: 62px minmax(0, 1fr); background: var(--se-panel); border-right: 1px solid var(--se-line); min-height: 0; }
-#se .se-tabs { display: flex; flex-direction: column; gap: 2px; padding: 8px 6px; border-right: 1px solid var(--se-line); }
-#se .se-tabs button { border: 0; background: transparent; color: var(--se-muted); border-radius: 8px; padding: 8px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10.5px; }
+#se .se-left { display: grid; grid-template-columns: 68px minmax(0, 1fr); background: var(--se-panel); border-right: 1px solid var(--se-line); min-height: 0; }
+#se .se-tabs { display: flex; flex-direction: column; gap: 2px; padding: 8px 5px; border-right: 1px solid var(--se-line); min-width: 0; }
+#se .se-tabs button { border: 0; background: transparent; color: var(--se-muted); border-radius: 8px; padding: 8px 2px 6px; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; min-width: 0; width: 100%; }
+#se .se-tabs button span { display: block; max-width: 100%; text-align: center; line-height: 1.2; overflow-wrap: anywhere; }
 #se .se-tabs button i { font-size: 20px; }
 #se .se-tabs button:hover { color: #fff; background: var(--se-panel2); }
 #se .se-tabs button.is-on { color: #fff; background: var(--se-accent); }

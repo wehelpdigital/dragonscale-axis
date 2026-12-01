@@ -125,7 +125,7 @@
         const count = (g) => all.filter((k) => (D.TEMPLATES[k].group || 'announce') === g).length;
         let group = o.group || (D.TEMPLATES[o.selected] || {}).group || 'announce';
         let chosen = o.selected;
-        host.innerHTML = '<div class="sd-gal-bar"><input type="search" class="form-control form-control-sm" placeholder="Search ' + all.length + ' templates, e.g. chart, quiz, Pasko" aria-label="Search templates">'
+        host.innerHTML = '<div class="sd-gal-bar"><input type="search" class="form-control form-control-sm" placeholder="Search ' + all.length + ' templates' + (o.small ? '' : ', e.g. chart, quiz, Pasko') + '" aria-label="Search templates">'
             + (o.small
                 ? '<select class="form-select form-select-sm" aria-label="Template group">' + D.GROUPS.map(([g, label]) => '<option value="' + g + '"' + (g === group ? ' selected' : '') + '>' + esc(label) + ' (' + count(g) + ')</option>').join('') + '</select>'
                 : '<div class="sd-gal-groups">' + D.GROUPS.map(([g, label, icon]) => '<button type="button" data-grp="' + g + '"><i class="bx ' + icon + '"></i>' + esc(label) + ' <small>' + count(g) + '</small></button>').join('') + '</div>')
