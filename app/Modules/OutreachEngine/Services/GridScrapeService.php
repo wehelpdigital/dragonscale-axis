@@ -10,30 +10,42 @@ use App\Modules\OutreachEngine\Support\OutreachException;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Str;
 
 /**
  * Turns a region into grid cells, and a grid cell into leads.
  *
- * queueRegion() lays a batch of overlapping circles over a region's bounding box.
- * processGrid() then works one circle end to end: page Google Places up to three
- * times, insert the businesses we have never seen, and - when the cell comes back
- * saturated at Google's 60-result ceiling - split it into four half-radius
- * children so the hidden businesses underneath get their own sweep.
+ * queueRegion() lays a batch of overlapping cells over a region's bounding box.
+ * processGrid() then works one cell end to end: page a Google Places Text Search
+ * (restricted to the cell's square) up to three times, insert the businesses we
+ * have never seen - with phone, website, city and province straight from Google -
+ * and, when the cell comes back saturated at Google's 60-result ceiling, split it
+ * into four quadrants so the hidden businesses underneath get their own sweep.
  *
- * Two rules here are load bearing:
+ * Rules here that are load bearing:
  *   - the duplicate check is GLOBAL, never scoped to the user, because placeId is
  *     unique across the whole table;
- *   - a next_page_token is only spent after a two second pause, because Google
- *     keeps a fresh token invalid for about that long.
+ *   - a dead key (REQUEST_DENIED) does not use up the cell: it goes back to
+ *     pending untouched and the caller stops, so the sweep simply resumes the
+ *     moment Settings holds a working key;
+ *   - a passing failure (quota, timeout, Google 5xx) returns the cell to pending
+ *     until it has used OutreachSearchGrid::MAX_ATTEMPTS, then fails it.
  */
 class GridScrapeService
 {
     /** Google Places never pages past three (20 results each, 60 total). */
     const MAX_PAGES = 3;
 
-    /** Settling time Google needs before a next_page_token becomes valid. */
+    /**
+     * Pause before spending a nextPageToken. The legacy API needed it and Text
+     * Search does not document it, but two seconds is cheap insurance against an
+     * INVALID_REQUEST on page two.
+     */
     const PAGE_TOKEN_DELAY_SECONDS = 2;
+
+    /** Google's businessStatus for a listing that will never answer an email. */
+    const CLOSED_PERMANENTLY = 'CLOSED_PERMANENTLY';
 
     /** Below this a cell is "sparse" - reported to the caller, never subdivided. */
     const SPARSE_THRESHOLD = 5;
@@ -96,7 +108,10 @@ class GridScrapeService
     /**
      * Work one grid cell end to end.
      *
-     * @return array ['results'=>int,'new'=>int,'split'=>bool,'sparse'=>bool,'error'=>?string]
+     * 'fatal' is true when the key itself was refused: the cell has been put back
+     * untouched and the caller should stop working this account's cells.
+     *
+     * @return array ['results'=>int,'new'=>int,'split'=>bool,'sparse'=>bool,'error'=>?string,'fatal'=>bool]
      */
     public function processGrid(OutreachSearchGrid $grid): array
     {
@@ -106,18 +121,20 @@ class GridScrapeService
         $pageNote = null;
         $seenPlaceIds = [];
         $capReached = false;
+        $attemptsBefore = (int) $grid->attempts;
 
         try {
             // Claim the cell before the first network call, so a cron run and the
             // scraper screen's inline "run batch" cannot both work the same row.
             $grid->update([
                 'status' => OutreachSearchGrid::STATUS_PROCESSING,
-                'attempts' => (int) $grid->attempts + 1,
+                'attempts' => $attemptsBefore + 1,
                 'lastError' => null,
             ]);
 
             if (!$this->places->isConfigured()) {
-                throw new OutreachException('No Google Places API key is saved. Add one under Lead Finder > Settings.');
+                // NOT_CONFIGURED is a fatal token: the cell goes back to pending unspent.
+                throw new OutreachException('NOT_CONFIGURED: No Google Places API key is saved. Add one under Lead Finder > Settings.');
             }
 
             // Checked BEFORE the first request, not after: a cell that cannot
@@ -135,7 +152,7 @@ class GridScrapeService
                     'processedAt' => Carbon::now('Asia/Manila'),
                 ]);
 
-                return ['results' => 0, 'new' => 0, 'split' => false, 'sparse' => false, 'error' => null];
+                return ['results' => 0, 'new' => 0, 'split' => false, 'sparse' => false, 'error' => null, 'fatal' => false];
             }
 
             $radiusKm = (float) $grid->radiusKm;
@@ -144,13 +161,10 @@ class GridScrapeService
 
             for ($page = 1; $page <= self::MAX_PAGES; $page++) {
                 if ($pageToken !== null) {
-                    // Google keeps a freshly issued next_page_token invalid for a second
-                    // or two and answers INVALID_REQUEST if it is used any sooner. The
-                    // scraper runs from cron/CLI, so simply waiting it out is fine.
-                    sleep(self::PAGE_TOKEN_DELAY_SECONDS);
+                    Sleep::sleep(self::PAGE_TOKEN_DELAY_SECONDS);
                 }
 
-                $response = $this->places->nearbySearch(
+                $response = $this->places->searchArea(
                     (float) $grid->latitude,
                     (float) $grid->longitude,
                     $radiusKm * 1000,
@@ -177,7 +191,7 @@ class GridScrapeService
                         continue;
                     }
 
-                    $placeId = trim((string) ($place['place_id'] ?? ''));
+                    $placeId = trim((string) ($place['placeId'] ?? ''));
 
                     // Pages overlap now and then; count each business once per cell.
                     if ($placeId === '' || isset($seenPlaceIds[$placeId])) {
@@ -185,7 +199,14 @@ class GridScrapeService
                     }
 
                     $seenPlaceIds[$placeId] = true;
+
+                    // Counted toward saturation (Google did spend a slot on it) but
+                    // never saved: a shut business is not a lead.
                     $totalResults++;
+
+                    if (($place['businessStatus'] ?? null) === self::CLOSED_PERMANENTLY) {
+                        continue;
+                    }
 
                     // GLOBAL on purpose - placeId is unique across the whole table, not
                     // per user. Scoping this to the current user would let another
@@ -257,24 +278,43 @@ class GridScrapeService
                 'split' => $didSplit,
                 'sparse' => $totalResults < self::SPARSE_THRESHOLD,
                 'error' => $pageNote,
+                'fatal' => false,
             ];
         } catch (\Throwable $e) {
             $message = Str::limit(trim($e->getMessage()) !== '' ? $e->getMessage() : get_class($e), self::ERROR_LIMIT);
+            $fatal = GooglePlacesService::isFatalError($message);
 
             Log::error('[OutreachEngine] Grid ' . $grid->id . ' failed - ' . $message);
+
+            if ($fatal) {
+                // The key was refused before a single place came back. Nothing about
+                // this cell is wrong, so it goes back exactly as it was - no attempt
+                // spent - and the sweep picks up again once Settings is fixed.
+                $update = [
+                    'status' => OutreachSearchGrid::STATUS_PENDING,
+                    'attempts' => $attemptsBefore,
+                ];
+            } elseif (GooglePlacesService::isRetryableError($message)
+                && $attemptsBefore + 1 < OutreachSearchGrid::MAX_ATTEMPTS) {
+                // Quota, timeout or a Google hiccup: the next tick tries this cell again.
+                $update = ['status' => OutreachSearchGrid::STATUS_PENDING];
+            } else {
+                $update = [
+                    'status' => OutreachSearchGrid::STATUS_FAILED,
+                    'processedAt' => Carbon::now('Asia/Manila'),
+                ];
+            }
 
             // Whatever went wrong, the row must not be left stuck on 'processing' or the
             // cron will never look at it again. A second failure while writing that (a
             // dropped DB connection, say) is logged and swallowed - the caller still
             // gets a truthful result array.
             try {
-                $grid->update([
-                    'status' => OutreachSearchGrid::STATUS_FAILED,
+                $grid->update($update + [
                     'resultsCount' => $totalResults,
                     'newLeadsCount' => $newLeads,
                     'pageToken' => null,
                     'lastError' => $message,
-                    'processedAt' => Carbon::now('Asia/Manila'),
                 ]);
             } catch (\Throwable $inner) {
                 Log::error('[OutreachEngine] Could not mark grid ' . $grid->id . ' as failed - ' . $inner->getMessage());
@@ -286,6 +326,7 @@ class GridScrapeService
                 'split' => false,
                 'sparse' => false,
                 'error' => $message,
+                'fatal' => $fatal,
             ];
         }
     }
@@ -395,8 +436,9 @@ class GridScrapeService
     // ==================== INTERNALS ====================
 
     /**
-     * Insert one Places result as a lead. Returns false when the row was skipped
-     * or already existed - only a genuine insert counts as a new lead.
+     * Insert one Places result (GooglePlacesService's normalised shape) as a lead.
+     * Returns false when the row was skipped or already existed - only a genuine
+     * insert counts as a new lead.
      */
     protected function createLead(OutreachSearchGrid $grid, array $place, string $placeId): bool
     {
@@ -407,15 +449,16 @@ class GridScrapeService
             return false;
         }
 
-        // Nearby Search sends 'vicinity'; the text-search shaped payloads send
-        // 'formatted_address'. Either one is what we parse the locality out of.
-        $address = trim((string) ($place['vicinity'] ?? $place['formatted_address'] ?? ''));
-        $locality = $this->parseLocality($address);
+        // Google's own address components win; the address-string parser only
+        // fills what they left out (Metro Manila addresses carry no province
+        // component, for one).
+        $address = trim((string) ($place['address'] ?? ''));
+        $parsed = $this->parseLocality($address);
+        $city = $this->trimmedOrNull($place['city'] ?? null) ?? $parsed['city'];
+        $province = $this->canonicalProvince($place['province'] ?? null) ?? $parsed['province'];
 
-        $location = (isset($place['geometry']['location']) && is_array($place['geometry']['location']))
-            ? $place['geometry']['location']
-            : [];
-        $types = (isset($place['types']) && is_array($place['types'])) ? array_values($place['types']) : [];
+        $website = $this->trimmedOrNull($place['website'] ?? null);
+        $phone = $this->trimmedOrNull($place['phone'] ?? null);
 
         try {
             OutreachLead::create([
@@ -424,21 +467,24 @@ class GridScrapeService
                 'gridId' => $grid->id,
                 'placeId' => mb_substr($placeId, 0, 255),
                 'businessName' => mb_substr($name, 0, 255),
-                'category' => isset($types[0]) ? mb_substr((string) $types[0], 0, 190) : null,
+                'category' => !empty($place['category']) ? mb_substr((string) $place['category'], 0, 190) : null,
                 'address' => $address !== '' ? mb_substr($address, 0, 500) : null,
-                'city' => $locality['city'],
-                'province' => $locality['province'],
-                'latitude' => isset($location['lat']) && is_numeric($location['lat'])
-                    ? round((float) $location['lat'], 7)
+                'city' => $city !== null ? mb_substr($city, 0, 190) : null,
+                'province' => $province !== null ? mb_substr($province, 0, 190) : null,
+                'latitude' => isset($place['latitude']) && is_numeric($place['latitude'])
+                    ? round((float) $place['latitude'], 7)
                     : null,
-                'longitude' => isset($location['lng']) && is_numeric($location['lng'])
-                    ? round((float) $location['lng'], 7)
+                'longitude' => isset($place['longitude']) && is_numeric($place['longitude'])
+                    ? round((float) $place['longitude'], 7)
                     : null,
+                // A website longer than the column is a tracking URL, not a homepage.
+                'website' => ($website !== null && mb_strlen($website) <= 500) ? $website : null,
+                'phone' => $phone !== null ? mb_substr($phone, 0, 60) : null,
                 'rating' => isset($place['rating']) && is_numeric($place['rating'])
                     ? round((float) $place['rating'], 2)
                     : null,
-                'userRatingsTotal' => isset($place['user_ratings_total']) && is_numeric($place['user_ratings_total'])
-                    ? (int) $place['user_ratings_total']
+                'userRatingsTotal' => isset($place['ratingsTotal']) && is_numeric($place['ratingsTotal'])
+                    ? (int) $place['ratingsTotal']
                     : null,
                 'enrichmentStatus' => OutreachLead::ENRICHMENT_PENDING,
                 'outreachStatus' => OutreachLead::OUTREACH_UNCONTACTED,
@@ -458,7 +504,8 @@ class GridScrapeService
     }
 
     /**
-     * Spawn the four half-radius children of a saturated cell.
+     * Spawn the four quadrant children of a saturated cell. Each is a square of
+     * half the parent's size, so together they tile the parent exactly.
      * Returns how many were actually created.
      */
     protected function createChildren(OutreachSearchGrid $grid, float $childRadiusKm): int
@@ -583,6 +630,35 @@ class GridScrapeService
         }
 
         return $locality;
+    }
+
+    /**
+     * A province name from Google, in the spelling the province list stores
+     * ("Province of Cebu" -> "Cebu"). Unknown names pass through as Google wrote them.
+     */
+    protected function canonicalProvince($value): ?string
+    {
+        $value = $this->trimmedOrNull($value);
+
+        if ($value === null) {
+            return null;
+        }
+
+        return static::provinceLookup()[static::normalizeName($value)] ?? $value;
+    }
+
+    /**
+     * Trimmed string, or null for anything empty or not a string.
+     */
+    protected function trimmedOrNull($value): ?string
+    {
+        if (!is_string($value)) {
+            return null;
+        }
+
+        $value = trim($value);
+
+        return $value === '' ? null : $value;
     }
 
     /**

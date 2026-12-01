@@ -517,10 +517,9 @@ class GeoGridService
      * The four child centres a saturated cell splits into: NW, NE, SW, SE, each offset
      * half the parent radius from the parent centre and each carrying half its radius.
      *
-     * The children re-cover the dense core of the parent at twice the resolution, which is
-     * where the results Google truncated at 60 actually are. The parent's outer rim is
-     * already covered by its neighbours - buildGrid() spaced them to overlap for exactly
-     * this reason - so nothing is lost.
+     * GooglePlacesService searches a cell as the square centre +/- radiusKm, so the four
+     * children are that square's quadrants: they tile the parent exactly, with no seam
+     * and no overlap, and each gets its own 60-result allowance.
      *
      * radiusKm and depth ride along so the caller can insert the rows without redoing the
      * arithmetic. The caller still enforces maxSubdivisionDepth and minGridRadiusKm.

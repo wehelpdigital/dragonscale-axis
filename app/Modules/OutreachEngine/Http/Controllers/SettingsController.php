@@ -502,7 +502,9 @@ class SettingsController extends Controller
             $places = new GooglePlacesService($settings);
             $keyword = trim((string) $request->input('keyword', '')) ?: 'restaurant';
 
-            $result = $places->nearbySearch(
+            // The same call a sweep makes, over a 2 km square of Manila - so a pass
+            // here means the scraper will work, not just that the key exists.
+            $result = $places->searchArea(
                 self::PROBE_LATITUDE,
                 self::PROBE_LONGITUDE,
                 1000,

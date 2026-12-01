@@ -6,9 +6,11 @@ use App\Modules\OutreachEngine\Models\OutreachSearchGrid;
 use App\Modules\OutreachEngine\Services\GridScrapeService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use App\Modules\OutreachEngine\Support\OutreachException;
+use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Sleep;
 
 /**
  * Works pending search-grid cells - the scraping half of the Lead Finder.
@@ -41,6 +43,9 @@ class ScrapeGridsCommand extends Command
 
     /** Breather between cells so a burst does not read as a scraper to Google. */
     const CELL_PAUSE_SECONDS = 2;
+
+    /** A cell on 'processing' this long belongs to a run that died. */
+    const STUCK_AFTER_MINUTES = 15;
 
     /**
      * Execute the console command.
@@ -113,6 +118,8 @@ class ScrapeGridsCommand extends Command
             return $tally;
         }
 
+        $this->releaseStuckCells($userId);
+
         $claimedIds = $this->claimCells($userId, $limit, $batchId);
 
         if (empty($claimedIds)) {
@@ -126,7 +133,7 @@ class ScrapeGridsCommand extends Command
         $service = new GridScrapeService($settings);
         $first = true;
 
-        foreach ($claimedIds as $gridId) {
+        foreach ($claimedIds as $index => $gridId) {
             $grid = OutreachSearchGrid::query()->find($gridId);
 
             if (!$grid) {
@@ -135,7 +142,7 @@ class ScrapeGridsCommand extends Command
             }
 
             if (!$first) {
-                sleep(self::CELL_PAUSE_SECONDS);
+                Sleep::sleep(self::CELL_PAUSE_SECONDS);
             }
             $first = false;
 
@@ -146,6 +153,24 @@ class ScrapeGridsCommand extends Command
             $tally['cells']++;
             $tally['results'] += (int) $result['results'];
             $tally['new'] += (int) $result['new'];
+
+            if (!empty($result['fatal'])) {
+                // The key was refused. Every other cell would be refused the same way,
+                // so hand the rest of this tick's claim back untouched and stop.
+                $unworked = array_slice($claimedIds, $index + 1);
+
+                if (!empty($unworked)) {
+                    OutreachSearchGrid::query()
+                        ->whereIn('id', $unworked)
+                        ->where('status', OutreachSearchGrid::STATUS_PROCESSING)
+                        ->update(['status' => OutreachSearchGrid::STATUS_PENDING]);
+                }
+
+                $this->error('  Cell #' . $gridId . ': ' . $result['error']);
+                $this->warn('User #' . $userId . ': stopped - the Google key was refused. The sweep resumes once Settings has a working key.');
+
+                break;
+            }
 
             if (!empty($result['error'])) {
                 $tally['failed']++;
@@ -168,6 +193,42 @@ class ScrapeGridsCommand extends Command
         }
 
         return $tally;
+    }
+
+    /**
+     * Hand back cells a crashed or killed run left on 'processing'.
+     *
+     * A cell normally spends seconds there. One that has sat for STUCK_AFTER_MINUTES
+     * belongs to a process that died mid-cell (a deploy, a timeout), and without
+     * this it would hold its batch on "scraping" forever. processGrid() counted the
+     * attempt when it started, so a cell that keeps dying still retires after
+     * MAX_ATTEMPTS instead of looping.
+     */
+    protected function releaseStuckCells(int $userId): void
+    {
+        $cutoff = Carbon::now('Asia/Manila')->subMinutes(self::STUCK_AFTER_MINUTES);
+
+        $stuck = OutreachSearchGrid::query()
+            ->active()
+            ->forUser($userId)
+            ->where('status', OutreachSearchGrid::STATUS_PROCESSING)
+            ->where('updated_at', '<', $cutoff);
+
+        $retired = (clone $stuck)
+            ->where('attempts', '>=', OutreachSearchGrid::MAX_ATTEMPTS)
+            ->update([
+                'status' => OutreachSearchGrid::STATUS_FAILED,
+                'lastError' => 'The run working this cell stopped before it finished, ' . OutreachSearchGrid::MAX_ATTEMPTS . ' times.',
+                'processedAt' => Carbon::now('Asia/Manila'),
+            ]);
+
+        $released = (clone $stuck)
+            ->where('attempts', '<', OutreachSearchGrid::MAX_ATTEMPTS)
+            ->update(['status' => OutreachSearchGrid::STATUS_PENDING]);
+
+        if ($retired + $released > 0) {
+            $this->warn('User #' . $userId . ': released ' . $released . ' and retired ' . $retired . ' cell(s) left on processing by a run that died.');
+        }
     }
 
     /**

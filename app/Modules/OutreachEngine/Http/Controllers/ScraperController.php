@@ -328,6 +328,7 @@ class ScraperController extends Controller
             $processed = 0;
             $newLeads = 0;
             $lastError = null;
+            $triedIds = [];
 
             for ($i = 0; $i < self::MAX_INLINE_GRIDS; $i++) {
                 if (microtime(true) >= $deadline) {
@@ -340,6 +341,11 @@ class ScraperController extends Controller
                     ->forBatch($batchId)
                     ->where('status', OutreachSearchGrid::STATUS_PENDING)
                     ->where('attempts', '<', OutreachSearchGrid::MAX_ATTEMPTS)
+                    // A cell that failed retryably is pending again; retrying it in
+                    // the same second would only spend its attempts on the same error.
+                    ->when(!empty($triedIds), function ($query) use ($triedIds) {
+                        return $query->whereNotIn('id', $triedIds);
+                    })
                     ->orderBy('depth')
                     ->orderBy('id')
                     ->first();
@@ -360,6 +366,7 @@ class ScraperController extends Controller
                     continue;
                 }
 
+                $triedIds[] = (int) $grid->id;
                 $grid->refresh();
                 $result = $scraper->processGrid($grid);
                 $processed++;
@@ -367,6 +374,12 @@ class ScraperController extends Controller
 
                 if (!empty($result['error'])) {
                     $lastError = (string) $result['error'];
+                }
+
+                // A refused key fails every cell the same way; the cell was handed
+                // back untouched, so stop and let the screen show what to fix.
+                if (!empty($result['fatal'])) {
+                    break;
                 }
             }
 
@@ -566,12 +579,15 @@ class ScraperController extends Controller
             ->orderBy('id')
             ->first(['businessType', 'regionLabel', 'radiusKm', 'created_at']);
 
+        // Failed cells, and pending ones waiting on a retry or on a working key -
+        // the latter is exactly the "nothing is happening" a user needs explained.
         $lastFailure = OutreachSearchGrid::query()
             ->active()
             ->forUser($userId)
             ->forBatch($batchId)
-            ->where('status', OutreachSearchGrid::STATUS_FAILED)
+            ->whereIn('status', [OutreachSearchGrid::STATUS_FAILED, OutreachSearchGrid::STATUS_PENDING])
             ->whereNotNull('lastError')
+            ->orderByDesc('updated_at')
             ->orderByDesc('id')
             ->value('lastError');
 

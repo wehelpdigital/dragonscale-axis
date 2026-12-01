@@ -238,6 +238,12 @@
                                         Stored: <span class="secret-hint">{{ $maskedKeys['googlePlacesApiKey'] }}</span>.
                                         Leave blank to keep the saved value.
                                     </small>
+                                    <small class="text-body-secondary d-block mt-1">
+                                        Use a <strong class="text-dark">server key</strong>: in Google Cloud Console enable
+                                        <strong class="text-dark">Places API (New)</strong>, set Application restrictions to
+                                        <em>None</em> and API restrictions to Places API (New). A browser key restricted to
+                                        websites (like a Maps JavaScript key) is always refused here.
+                                    </small>
                                 </div>
 
                                 <div class="form-section-title mt-4"><i class="bx bx-search-alt"></i>Google Custom Search (email discovery)</div>

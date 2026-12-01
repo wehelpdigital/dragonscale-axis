@@ -3,36 +3,57 @@
 namespace App\Modules\OutreachEngine\Services;
 
 use App\Modules\OutreachEngine\Models\OutreachSetting;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Client for the legacy Google Places JSON web service (Nearby Search + Details).
+ * Client for Google Places API (New) - Text Search, restricted to one grid cell.
  *
- * Google answers HTTP 200 for nearly everything and hides the real outcome in the
- * body's `status` field, so every call here is judged on that field and never on
- * the HTTP code alone. Each failing status becomes its own ->['error'] string,
- * prefixed with the raw status token, because the scraper has to tell a quota
- * stall (OVER_QUERY_LIMIT - wait, then retry the same cell) apart from a dead key
- * (REQUEST_DENIED - stop, a human must fix Settings). Callers classify with
- * isRetryableError() / isFatalError() instead of matching on prose.
+ * Why the New API and not the legacy Nearby Search this module started on:
+ *   - Google stopped letting new Cloud projects enable the legacy Places API, so a
+ *     fresh key only ever works against places.googleapis.com.
+ *   - Nearby Search returned no phone and no website, so every lead had to be
+ *     looked up again before it was any use. Text Search hands both back in the
+ *     same response (the field mask below), along with the Maps link and the
+ *     address split into city and province.
+ *   - locationRestriction keeps every result INSIDE the cell. A legacy radius was
+ *     only a bias, so a cell's 60 results could be businesses from next door.
  *
- * next_page_token is handed back as-is: it is the CALLER that must wait ~2s before
- * spending it, because Google keeps a fresh token invalid for a moment.
+ * A cell is searched as a rectangle: the centre plus or minus radiusKm in each
+ * direction. Text Search accepts only a rectangle as a hard restriction, and it
+ * makes subdivision exact - the four half-size quadrants GeoGridService::subdivide()
+ * produces tile their parent square with no gap and no overlap.
+ *
+ * Every failure is returned (never thrown) as an ->['error'] string prefixed with a
+ * status token, because the scraper has to tell a quota stall (OVER_QUERY_LIMIT -
+ * wait, then retry the same cell) apart from a dead key (REQUEST_DENIED - stop, a
+ * human must fix Settings). Callers classify with isRetryableError() / isFatalError()
+ * instead of matching on prose.
  */
 class GooglePlacesService
 {
-    const NEARBY_ENDPOINT = 'https://maps.googleapis.com/maps/api/place/nearbysearch/json';
-    const DETAILS_ENDPOINT = 'https://maps.googleapis.com/maps/api/place/details/json';
+    const SEARCH_ENDPOINT = 'https://places.googleapis.com/v1/places:searchText';
 
-    /** Google rejects a Nearby Search radius above 50 km. */
+    /** Text Search pages are 20 places at most; three pages (60) is Google's ceiling. */
+    const PAGE_SIZE = 20;
+
+    /** Widest half-size a cell may ask for, matching the start form's top option. */
     const MAX_RADIUS_METERS = 50000;
 
     /** Places is normally sub-second; 20s only covers a bad network day. */
     const TIMEOUT_SECONDS = 20;
 
-    /** Fields Place Details is asked for - anything more is billed for nothing. */
-    const DETAIL_FIELDS = 'formatted_phone_number,website,url';
+    /**
+     * What each search asks Google for. The rating, phone and website fields put
+     * the request on the Text Search Enterprise SKU - still far cheaper than one
+     * search plus a Place Details call per business, which is the only other way
+     * to get a phone number and a website out of Google.
+     */
+    const FIELD_MASK = 'places.id,places.displayName,places.formattedAddress,places.addressComponents,'
+        . 'places.location,places.types,places.primaryType,places.businessStatus,places.googleMapsUri,'
+        . 'places.rating,places.userRatingCount,places.nationalPhoneNumber,places.internationalPhoneNumber,'
+        . 'places.websiteUri,nextPageToken';
 
     /** Worth another attempt later: the key and the request were both fine. */
     const RETRYABLE_STATUSES = [
@@ -48,11 +69,19 @@ class GooglePlacesService
         'NOT_CONFIGURED',
     ];
 
+    /** Plain advice that ends every "the key is wrong" message. */
+    const KEY_ADVICE = 'In Google Cloud Console, create a server key: enable "Places API (New)", '
+        . 'set Application restrictions to None (a website-restricted key never works from a server) '
+        . 'and API restrictions to Places API (New). Paste it under Lead Finder > Settings.';
+
     protected OutreachSetting $settings;
+
+    protected GeoGridService $geo;
 
     public function __construct(OutreachSetting $settings)
     {
         $this->settings = $settings;
+        $this->geo = new GeoGridService();
     }
 
     /**
@@ -64,111 +93,109 @@ class GooglePlacesService
     }
 
     /**
-     * Nearby Search around one point.
+     * Text Search for $query inside the square centred on ($lat, $lng).
+     *
+     * A follow-up page must repeat the exact same arguments plus the token -
+     * Google rejects a page request whose other parameters changed.
      *
      * @param  float       $lat
      * @param  float       $lng
-     * @param  float       $radiusMeters  Clamped to Google's 50 km ceiling.
-     * @param  string      $keyword       Business type, e.g. "resort".
-     * @param  string|null $pageToken     Continuation token from a previous call.
-     * @return array ['status'=>string,'results'=>array,'nextPageToken'=>?string,'error'=>?string]
+     * @param  float       $radiusMeters  Half the square's side, clamped to 50 km.
+     * @param  string      $query         Business type, e.g. "resort".
+     * @param  string|null $pageToken     nextPageToken from the previous page.
+     * @return array ['status'=>string,'results'=>array<int, array>,'nextPageToken'=>?string,'error'=>?string]
+     *               Each result is the normalised shape documented on normalizePlace().
      */
-    public function nearbySearch(float $lat, float $lng, float $radiusMeters, string $keyword, ?string $pageToken = null): array
+    public function searchArea(float $lat, float $lng, float $radiusMeters, string $query, ?string $pageToken = null): array
     {
         if (!$this->isConfigured()) {
-            return $this->nearbyFailure(
+            return $this->failure(
                 'NOT_CONFIGURED',
                 'No Google Places API key is saved. Add one under Lead Finder > Settings.'
             );
         }
 
-        $query = ['key' => $this->settings->googlePlacesApiKey];
+        $query = trim($query);
+
+        if ($query === '') {
+            return $this->failure('INVALID_REQUEST', 'There is no business type to search for.');
+        }
+
+        $radiusKm = max(0.01, min(self::MAX_RADIUS_METERS, $radiusMeters) / 1000);
+        $latDelta = $this->geo->kmToLatDegrees($radiusKm);
+        $lngDelta = $this->geo->kmToLngDegrees($radiusKm, $lat);
+
+        $body = [
+            'textQuery' => $query,
+            'pageSize' => self::PAGE_SIZE,
+            'regionCode' => 'PH',
+            'languageCode' => 'en',
+            'locationRestriction' => [
+                'rectangle' => [
+                    'low' => [
+                        'latitude' => round(max(-90.0, $lat - $latDelta), 7),
+                        'longitude' => round(max(-180.0, $lng - $lngDelta), 7),
+                    ],
+                    'high' => [
+                        'latitude' => round(min(90.0, $lat + $latDelta), 7),
+                        'longitude' => round(min(180.0, $lng + $lngDelta), 7),
+                    ],
+                ],
+            ],
+        ];
 
         if ($pageToken !== null && $pageToken !== '') {
-            // With a pagetoken Google ignores every other search parameter, so nothing
-            // else is sent - repeating them cannot change the page and only risks a
-            // parameter mismatch.
-            $query['pagetoken'] = $pageToken;
-        } else {
-            // sprintf keeps the coordinate out of PHP's float notation (1.0E-5 and the
-            // like), which Google's parser rejects.
-            $query['location'] = sprintf('%.7F,%.7F', $lat, $lng);
-            $query['radius'] = (int) max(1, min(self::MAX_RADIUS_METERS, round($radiusMeters)));
+            $body['pageToken'] = $pageToken;
+        }
 
-            $keyword = trim($keyword);
-            if ($keyword !== '') {
-                $query['keyword'] = $keyword;
+        try {
+            $response = Http::timeout(self::TIMEOUT_SECONDS)
+                ->acceptJson()
+                ->withHeaders([
+                    'X-Goog-Api-Key' => (string) $this->settings->googlePlacesApiKey,
+                    'X-Goog-FieldMask' => self::FIELD_MASK,
+                ])
+                ->post(self::SEARCH_ENDPOINT, $body);
+        } catch (\Throwable $e) {
+            return $this->failure(
+                'TRANSPORT_ERROR',
+                'Could not reach Google Places (' . $e->getMessage() . '). Try again shortly.'
+            );
+        }
+
+        if (!$response->successful()) {
+            [$status, $message] = $this->describeFailure($response);
+
+            return $this->failure($status, $message);
+        }
+
+        $json = $response->json();
+
+        if (!is_array($json)) {
+            return $this->failure('HTTP_ERROR', 'Google Places returned a response we could not read as JSON.');
+        }
+
+        $results = [];
+        foreach ((array) ($json['places'] ?? []) as $place) {
+            if (!is_array($place)) {
+                continue;
+            }
+
+            $normalised = $this->normalizePlace($place);
+
+            if ($normalised !== null) {
+                $results[] = $normalised;
             }
         }
 
-        $call = $this->call(self::NEARBY_ENDPOINT, $query);
-
-        if (!$call['ok']) {
-            return $this->nearbyFailure($call['status'], $call['message']);
-        }
-
-        $status = $call['status'];
-
-        // ZERO_RESULTS is a real answer, not a fault: an empty patch of map is exactly
-        // what a rural grid cell looks like. Treating it as an error would fail cells
-        // that worked perfectly, so it comes back as a success with no results.
-        if ($status !== 'OK' && $status !== 'ZERO_RESULTS') {
-            return $this->nearbyFailure($status, $this->describeStatus($status, $call['body']));
-        }
-
-        $results = $call['body']['results'] ?? null;
-        $token = $call['body']['next_page_token'] ?? null;
+        $token = $json['nextPageToken'] ?? null;
 
         return [
-            'status' => $status,
-            'results' => is_array($results) ? $results : [],
+            // Text Search has no status field of its own. ZERO_RESULTS is kept as the
+            // word for "an empty patch of map" - a success, not a fault.
+            'status' => empty($results) ? 'ZERO_RESULTS' : 'OK',
+            'results' => $results,
             'nextPageToken' => (is_string($token) && $token !== '') ? $token : null,
-            'error' => null,
-        ];
-    }
-
-    /**
-     * Place Details for one place id - phone and website for the enrichment pass.
-     *
-     * @return array ['status'=>string,'phone'=>?string,'website'=>?string,'mapsUrl'=>?string,'error'=>?string]
-     */
-    public function placeDetails(string $placeId): array
-    {
-        $placeId = trim($placeId);
-
-        if ($placeId === '') {
-            return $this->detailsFailure('INVALID_REQUEST', 'No place id was supplied.');
-        }
-
-        if (!$this->isConfigured()) {
-            return $this->detailsFailure(
-                'NOT_CONFIGURED',
-                'No Google Places API key is saved. Add one under Lead Finder > Settings.'
-            );
-        }
-
-        $call = $this->call(self::DETAILS_ENDPOINT, [
-            'key' => $this->settings->googlePlacesApiKey,
-            'place_id' => $placeId,
-            'fields' => self::DETAIL_FIELDS,
-        ]);
-
-        if (!$call['ok']) {
-            return $this->detailsFailure($call['status'], $call['message']);
-        }
-
-        if ($call['status'] !== 'OK') {
-            return $this->detailsFailure($call['status'], $this->describeStatus($call['status'], $call['body']));
-        }
-
-        $result = $call['body']['result'] ?? null;
-        $result = is_array($result) ? $result : [];
-
-        return [
-            'status' => 'OK',
-            'phone' => $this->stringOrNull($result['formatted_phone_number'] ?? null),
-            'website' => $this->stringOrNull($result['website'] ?? null),
-            'mapsUrl' => $this->stringOrNull($result['url'] ?? null),
             'error' => null,
         ];
     }
@@ -210,128 +237,141 @@ class GooglePlacesService
     // ==================== INTERNALS ====================
 
     /**
-     * One HTTP round trip, reduced to a decided outcome.
+     * One Text Search place, flattened into what a lead row needs.
      *
-     * @return array ['ok'=>bool,'status'=>string,'message'=>string,'body'=>array]
+     * @return array{placeId: string, name: string, address: ?string, city: ?string,
+     *               province: ?string, latitude: ?float, longitude: ?float,
+     *               category: ?string, rating: ?float, ratingsTotal: ?int,
+     *               phone: ?string, website: ?string, mapsUrl: ?string,
+     *               businessStatus: ?string}|null  Null when the place has no id.
      */
-    protected function call(string $endpoint, array $query): array
+    protected function normalizePlace(array $place): ?array
     {
-        try {
-            $response = Http::timeout(self::TIMEOUT_SECONDS)->acceptJson()->get($endpoint, $query);
-        } catch (\Throwable $e) {
-            Log::warning('[OutreachEngine] Places transport failure on ' . $endpoint . ': ' . $e->getMessage());
+        $placeId = $this->stringOrNull($place['id'] ?? null);
 
-            return [
-                'ok' => false,
-                'status' => 'TRANSPORT_ERROR',
-                'message' => 'Could not reach Google Places (' . $e->getMessage() . '). Try again shortly.',
-                'body' => [],
-            ];
+        if ($placeId === null) {
+            return null;
         }
 
-        if (!$response->successful()) {
-            Log::warning('[OutreachEngine] Places answered HTTP ' . $response->status() . ' on ' . $endpoint);
+        $types = array_values(array_filter((array) ($place['types'] ?? []), 'is_string'));
+        $location = is_array($place['location'] ?? null) ? $place['location'] : [];
 
-            return [
-                'ok' => false,
-                'status' => 'HTTP_ERROR',
-                'message' => 'Google Places answered HTTP ' . $response->status() . '. Try again shortly.',
-                'body' => [],
-            ];
-        }
+        $city = null;
+        $province = null;
+        foreach ((array) ($place['addressComponents'] ?? []) as $component) {
+            if (!is_array($component)) {
+                continue;
+            }
 
-        $body = $response->json();
+            $componentTypes = (array) ($component['types'] ?? []);
+            $text = $this->stringOrNull($component['longText'] ?? null);
 
-        if (!is_array($body)) {
-            Log::warning('[OutreachEngine] Places returned an unreadable body on ' . $endpoint);
-
-            return [
-                'ok' => false,
-                'status' => 'HTTP_ERROR',
-                'message' => 'Google Places returned a response we could not read as JSON.',
-                'body' => [],
-            ];
+            // In the Philippines Google files the city or municipality as 'locality'
+            // and the province as administrative_area_level_2 (level 1 is the region).
+            if ($city === null && in_array('locality', $componentTypes, true)) {
+                $city = $text;
+            }
+            if ($province === null && in_array('administrative_area_level_2', $componentTypes, true)) {
+                $province = $text;
+            }
         }
 
         return [
-            'ok' => true,
-            'status' => (string) ($body['status'] ?? 'UNKNOWN_ERROR'),
-            'message' => '',
-            'body' => $body,
+            'placeId' => $placeId,
+            'name' => (string) $this->stringOrNull($place['displayName']['text'] ?? null),
+            'address' => $this->stringOrNull($place['formattedAddress'] ?? null),
+            'city' => $city,
+            'province' => $province,
+            'latitude' => is_numeric($location['latitude'] ?? null) ? (float) $location['latitude'] : null,
+            'longitude' => is_numeric($location['longitude'] ?? null) ? (float) $location['longitude'] : null,
+            'category' => $this->stringOrNull($place['primaryType'] ?? null) ?? ($types[0] ?? null),
+            'rating' => is_numeric($place['rating'] ?? null) ? (float) $place['rating'] : null,
+            'ratingsTotal' => is_numeric($place['userRatingCount'] ?? null) ? (int) $place['userRatingCount'] : null,
+            'phone' => $this->stringOrNull($place['nationalPhoneNumber'] ?? null)
+                ?? $this->stringOrNull($place['internationalPhoneNumber'] ?? null),
+            'website' => $this->stringOrNull($place['websiteUri'] ?? null),
+            'mapsUrl' => $this->stringOrNull($place['googleMapsUri'] ?? null),
+            'businessStatus' => $this->stringOrNull($place['businessStatus'] ?? null),
         ];
     }
 
     /**
-     * A distinct, operator-readable sentence per Google status.
-     * Google's own error_message is appended when it sends one - it usually names
-     * the exact restriction that blocked the key.
+     * Turn a non-2xx answer into [status token, operator-readable sentence].
+     *
+     * Google's body is {"error": {"code", "message", "status", "details": [{"reason"}]}}.
+     * The reason is what tells a website-restricted key from a disabled API from a
+     * project without billing, and each of those needs a different fix.
+     *
+     * @return array{0: string, 1: string}
      */
-    protected function describeStatus(string $status, array $body): string
+    protected function describeFailure(Response $response): array
     {
-        switch ($status) {
-            case 'OVER_QUERY_LIMIT':
-                $message = 'Google is refusing calls for now - the daily quota or the per-second rate limit is exhausted. This cell can be retried later.';
-                break;
+        $code = $response->status();
+        $error = (array) data_get($response->json(), 'error', []);
+        $googleStatus = (string) ($error['status'] ?? '');
+        $googleMessage = trim((string) ($error['message'] ?? ''));
 
-            case 'REQUEST_DENIED':
-                $message = 'Google refused the API key. It is invalid, restricted to other referrers/IPs, or the Places API is not enabled on that project. Fix the key under Lead Finder > Settings.';
-                break;
-
-            case 'INVALID_REQUEST':
-                $message = 'Google rejected the request parameters. While paging, this usually means the next page token was spent too soon or has already expired.';
-                break;
-
-            case 'NOT_FOUND':
-                $message = 'Google no longer knows this place id - the listing was removed or merged.';
-                break;
-
-            case 'ZERO_RESULTS':
-                $message = 'Google found nothing for this lookup.';
-                break;
-
-            case 'UNKNOWN_ERROR':
-                $message = 'Google hit a server-side error. The very same request may succeed on a retry.';
-                break;
-
-            default:
-                $message = 'Google returned an unexpected status.';
-                break;
+        $reasons = [];
+        foreach ((array) ($error['details'] ?? []) as $detail) {
+            if (is_array($detail) && !empty($detail['reason'])) {
+                $reasons[] = (string) $detail['reason'];
+            }
         }
 
-        $detail = trim((string) ($body['error_message'] ?? ''));
+        $said = $googleMessage !== '' ? ' Google said: ' . $googleMessage : '';
 
-        return $detail !== '' ? $message . ' Google said: ' . $detail : $message;
+        if (in_array('API_KEY_HTTP_REFERRER_BLOCKED', $reasons, true)
+            || stripos($googleMessage, 'referer') !== false) {
+            return ['REQUEST_DENIED', 'This key only works on certain websites (HTTP referrer restriction), so Google refuses it from a server.' . $said . ' ' . self::KEY_ADVICE];
+        }
+
+        if (in_array('API_KEY_IP_ADDRESS_BLOCKED', $reasons, true)) {
+            return ['REQUEST_DENIED', 'This key is limited to certain IP addresses and this server is not one of them.' . $said . ' ' . self::KEY_ADVICE];
+        }
+
+        if (in_array('SERVICE_DISABLED', $reasons, true)) {
+            return ['REQUEST_DENIED', '"Places API (New)" is not enabled on the Google Cloud project this key belongs to.' . $said . ' ' . self::KEY_ADVICE];
+        }
+
+        if (in_array('BILLING_DISABLED', $reasons, true)) {
+            return ['REQUEST_DENIED', 'Billing is not enabled on the Google Cloud project this key belongs to. Places needs a billing account even inside the free tier.' . $said];
+        }
+
+        if (in_array('API_KEY_INVALID', $reasons, true)) {
+            return ['REQUEST_DENIED', 'Google does not recognise this API key - it was mistyped or deleted.' . $said . ' ' . self::KEY_ADVICE];
+        }
+
+        if ($code === 401 || $code === 403 || $googleStatus === 'PERMISSION_DENIED' || $googleStatus === 'UNAUTHENTICATED') {
+            return ['REQUEST_DENIED', 'Google refused this key for Places API (New) - its API restrictions leave Places out, or the API is not enabled on its project.' . $said . ' ' . self::KEY_ADVICE];
+        }
+
+        if ($code === 429 || $googleStatus === 'RESOURCE_EXHAUSTED') {
+            return ['OVER_QUERY_LIMIT', 'Google is refusing calls for now - the daily quota or the per-minute rate limit is used up. This cell will be retried later.' . $said];
+        }
+
+        if ($code === 400 || $googleStatus === 'INVALID_ARGUMENT') {
+            return ['INVALID_REQUEST', 'Google rejected the search parameters. While paging, this usually means the page token had expired.' . $said];
+        }
+
+        if ($code >= 500) {
+            return ['UNKNOWN_ERROR', 'Google Places had a server-side error (HTTP ' . $code . '). The same search usually works on a retry.' . $said];
+        }
+
+        return ['HTTP_ERROR', 'Google Places answered HTTP ' . $code . '.' . $said];
     }
 
     /**
-     * Failed Nearby Search, in the shape callers already destructure.
+     * Failed search, in the shape callers already destructure.
      */
-    protected function nearbyFailure(string $status, string $message): array
+    protected function failure(string $status, string $message): array
     {
         $error = $status . ': ' . $message;
-        Log::warning('[OutreachEngine] Places nearbySearch failed - ' . $error);
+        Log::warning('[OutreachEngine] Places search failed - ' . $error);
 
         return [
             'status' => $status,
             'results' => [],
             'nextPageToken' => null,
-            'error' => $error,
-        ];
-    }
-
-    /**
-     * Failed Place Details, in the shape callers already destructure.
-     */
-    protected function detailsFailure(string $status, string $message): array
-    {
-        $error = $status . ': ' . $message;
-        Log::warning('[OutreachEngine] Places placeDetails failed - ' . $error);
-
-        return [
-            'status' => $status,
-            'phone' => null,
-            'website' => null,
-            'mapsUrl' => null,
             'error' => $error,
         ];
     }

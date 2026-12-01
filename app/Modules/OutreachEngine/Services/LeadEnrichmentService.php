@@ -260,6 +260,19 @@ class LeadEnrichmentService
             }
 
             if ($website === null && $facebook === null) {
+                // A refused or broken search is the configuration's fault, not the
+                // lead's: 'skipped' with Google's reason, so it is not written off.
+                if ($links['error'] !== null) {
+                    return $this->finish(
+                        $lead,
+                        null,
+                        null,
+                        OutreachLead::ENRICHMENT_SKIPPED,
+                        $links['error'],
+                        $discovered
+                    );
+                }
+
                 return $this->finish(
                     $lead,
                     null,
@@ -401,11 +414,14 @@ class LeadEnrichmentService
      * Google Custom Search for the business's own site and Facebook page.
      * Looks at the top 3 results only - past that the answers are other businesses.
      *
-     * @return array ['website' => ?string, 'facebook' => ?string]
+     * 'error' is set only when the search itself could not be made - a refused key,
+     * a closed API, a network failure - never for an honest empty result.
+     *
+     * @return array ['website' => ?string, 'facebook' => ?string, 'error' => ?string]
      */
     protected function searchForLinks(OutreachLead $lead): array
     {
-        $found = ['website' => null, 'facebook' => null];
+        $found = ['website' => null, 'facebook' => null, 'error' => null];
 
         $key = (string) $this->settings->googleSearchApiKey;
         $engineId = trim((string) $this->settings->googleSearchEngineId);
@@ -433,6 +449,10 @@ class LeadEnrichmentService
                 Log::warning('[OutreachEngine] Custom Search failed: ' . $res->status() . ' ' . mb_substr($res->body(), 0, 300), [
                     'leadId' => $lead->id,
                 ]);
+                $said = trim((string) data_get($res->json(), 'error.message', ''));
+                $found['error'] = 'No website on this lead, and Google Custom Search refused the lookup (HTTP '
+                    . $res->status() . ')' . ($said !== '' ? ': ' . mb_substr($said, 0, 300) : '.');
+
                 return $found;
             }
 
@@ -441,6 +461,9 @@ class LeadEnrichmentService
             Log::warning('[OutreachEngine] Custom Search request failed: ' . $e->getMessage(), [
                 'leadId' => $lead->id,
             ]);
+            $found['error'] = 'No website on this lead, and Google Custom Search could not be reached: '
+                . mb_substr($e->getMessage(), 0, 300);
+
             return $found;
         }
 
