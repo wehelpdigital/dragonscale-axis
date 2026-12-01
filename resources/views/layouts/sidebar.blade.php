@@ -523,6 +523,12 @@
                                         <span key="t-games-salpakan-reports">Reports</span>
                                     </a>
                                 </li>
+                                <li class="{{ request()->is('games-salpakan-support*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('games-salpakan-support.index') }}" class="waves-effect {{ request()->is('games-salpakan-support*') ? 'active' : '' }}">
+                                        <i class="bx bx-support"></i>
+                                        <span key="t-games-salpakan-support">Support</span>
+                                    </a>
+                                </li>
                                 <li class="{{ request()->is('games-salpakan-settings*') ? 'mm-active' : '' }}">
                                     <a href="{{ route('games-salpakan-settings.index') }}" class="waves-effect {{ request()->is('games-salpakan-settings*') ? 'active' : '' }}">
                                         <i class="bx bx-cog"></i>
