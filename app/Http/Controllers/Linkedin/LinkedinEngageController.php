@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Linkedin;
 
 use App\Models\LinkedinAgentTask;
 use App\Models\LinkedinCampaign;
+use App\Models\LinkedinContact;
 use App\Models\LinkedinEngagement;
 use App\Models\LinkedinProspect;
 use App\Models\LinkedinSetting;
@@ -19,8 +20,9 @@ use Illuminate\Support\Str;
 
 /**
  * LinkedIn > Engage: comments on target customers' posts. The extension reads
- * campaign prospects' recent posts at random; the AI writes a comment specific
- * to the post; they go out at random times through the day (LinkedinDailyPlan).
+ * campaign prospects' recent posts at random, and when they have nothing, the
+ * admin's own connections' (LinkedinContact); the AI writes a comment specific
+ * to the post and the person; they go out at random times through the day (LinkedinDailyPlan).
  * Settings for it are saved through LinkedinSettingsController (section engage).
  */
 class LinkedinEngageController extends LinkedinController
@@ -40,6 +42,9 @@ class LinkedinEngageController extends LinkedinController
             'engageModes' => LinkedinCampaign::ENGAGE_MODES,
             'hasAi' => $settings->hasAi(),
             'commentTemplates' => LinkedinTemplate::active()->forUser($this->userId())->kind('post_comment')->count(),
+            'contactsKnown' => LinkedinContact::active()->forUser($this->userId())->count(),
+            'readsContacts' => LinkedinPlanner::extensionReadsContacts($settings),
+            'contactsVersion' => LinkedinPlanner::CONTACTS_VERSION,
         ]);
     }
 
@@ -70,6 +75,7 @@ class LinkedinEngageController extends LinkedinController
                 'authorName' => $e->authorName ?: 'LinkedIn member',
                 'authorHeadline' => $e->authorHeadline,
                 'campaign' => $campaigns[$e->campaignId] ?? null,
+                'contact' => $e->contactId !== null,
                 'postText' => $e->postText,
                 'postUrl' => $e->postUrl,
                 'posted' => $e->postedAt ? $e->postedAt->format('M j, g:i A') : null,
@@ -174,18 +180,36 @@ class LinkedinEngageController extends LinkedinController
     {
         $campaigns = LinkedinCampaign::active()->forUser($s->usersId)->running()->where('engageMode', '!=', 'off')->get(['id', 'engageMode']);
         $stage = LinkedinPlanner::engageStage($s);
-        $atStage = (clone $stage)->count();
-        if ($atStage === 0) {
+        $atStage = $stage ? (clone $stage)->count() : 0;
+        $contacts = $s->engageContacts
+            ? LinkedinContact::active()->forUser($s->usersId)->whereNotIn('profileId', LinkedinProspect::where('usersId', $s->usersId)->select('profileId'))
+            : null;
+        $known = $contacts ? (clone $contacts)->count() : 0;
+        $update = ! LinkedinPlanner::extensionReadsContacts($s)
+            ? 'update the Chrome extension to version ' . LinkedinPlanner::CONTACTS_VERSION . ' (download it again in Settings) so it can read all your connections, not just the newest'
+            : null;
+
+        if ($atStage === 0 && $known === 0) {
+            // First why the campaigns give nobody, then what the connections can do.
             $inCampaigns = LinkedinProspect::active()->forUser($s->usersId)->whereIn('campaignId', $campaigns->pluck('id'))->count();
-            $modes = $campaigns->pluck('engageMode')->unique()->values()->all();
-            if ($modes === ['after']) {
-                return ['Nobody in your Engage campaigns has accepted a connect request yet, and they are set to comment "' . LinkedinCampaign::ENGAGE_MODES['after'] . '"'
+            if ($campaigns->isEmpty()) {
+                $why = 'No running campaign is set to comment on its people\'s posts (open a campaign in Campaigns and choose "Comment on their posts").';
+            } elseif ($campaigns->pluck('engageMode')->unique()->values()->all() === ['after']) {
+                $why = 'Nobody in your Engage campaigns has accepted a connect request yet, and they are set to comment "' . LinkedinCampaign::ENGAGE_MODES['after'] . '"'
                     . ' (' . number_format($inCampaigns) . ' ' . ($inCampaigns === 1 ? 'person is' : 'people are') . ' still waiting or invited). To comment on their posts before they accept,'
-                    . ' edit the campaign in Campaigns and pick "' . LinkedinCampaign::ENGAGE_MODES['both'] . '".', true];
+                    . ' edit the campaign in Campaigns and pick "' . LinkedinCampaign::ENGAGE_MODES['both'] . '".';
+            } else {
+                $why = 'Nobody in your Engage campaigns is at the stage they comment at yet (' . number_format($inCampaigns) . ' ' . ($inCampaigns === 1 ? 'person' : 'people')
+                    . ' in them). Check "Comment on their posts" on each campaign in Campaigns, or let the campaigns find more people.';
+            }
+            if (! $s->engageContacts) {
+                return [$why . ' Or switch on "Comment on my connections\' posts" below.', true];
+            }
+            if ($update) {
+                return [$why . ' No connections of yours have been read yet either: to comment on their posts meanwhile, ' . $update . '.', true];
             }
 
-            return ['Nobody in your Engage campaigns is at the stage they comment at yet (' . number_format($inCampaigns) . ' ' . ($inCampaigns === 1 ? 'person' : 'people')
-                . ' in them). Check "Comment on their posts" on each campaign in Campaigns, or let the campaigns find more people.', true];
+            return [$why . ' Your connections are read in the next few minutes, so try again shortly.', false];
         }
 
         $since = $now->copy()->subDays(5);
@@ -199,8 +223,10 @@ class LinkedinEngageController extends LinkedinController
         }
 
         // When the first of them can be looked at again.
-        $free = (clone $stage)->limit(5000)->get(['postsCheckedAt', 'lastEngagedAt'])
-            ->map(fn ($p) => collect([$p->postsCheckedAt?->copy()->addDays(5), $p->lastEngagedAt?->copy()->addDays(10)])->filter()->max())
+        $restOf = fn ($p) => collect([$p->postsCheckedAt?->copy()->addDays(5), $p->lastEngagedAt?->copy()->addDays(10)])->filter()->max();
+        $free = collect()
+            ->merge($stage ? (clone $stage)->limit(5000)->get(['postsCheckedAt', 'lastEngagedAt'])->map($restOf) : [])
+            ->merge($contacts ? (clone $contacts)->limit(5000)->get(['postsCheckedAt', 'lastEngagedAt'])->map($restOf) : [])
             ->filter()->min();
         $found = LinkedinEngagement::active()->forUser($s->usersId)->where('created_at', '>=', $since)->count();
         $days = (int) $s->engageMaxPostAgeDays;
@@ -211,9 +237,15 @@ class LinkedinEngageController extends LinkedinController
         if ($campaigns->contains(fn ($c) => $c->engageMode !== 'both')) {
             $tips[] = 'set every campaign to "' . LinkedinCampaign::ENGAGE_MODES['both'] . '"';
         }
+        if ($update && $s->engageContacts) {
+            $tips[] = $update;
+        } elseif (! $s->engageContacts) {
+            $tips[] = 'switch on "Comment on my connections\' posts" below';
+        }
+        $looked = number_format($atStage) . ' ' . ($atStage === 1 ? 'person' : 'people') . ' your campaigns have found so far'
+            . ($s->engageContacts && $known > 0 ? ' and all ' . number_format($known) . ' of your connections it knows' : '');
 
-        return ['Nothing is wrong: Engage has already looked at all ' . number_format($atStage) . ' ' . ($atStage === 1 ? 'person' : 'people')
-            . ' your campaigns have found so far, and rests each one for 5 days (10 after a comment). In the last 5 days it found '
+        return ['Nothing is wrong: Engage has already looked at all ' . $looked . ', and rests each one for 5 days (10 after a comment). In the last 5 days it found '
             . number_format($found) . ' fresh ' . ($found === 1 ? 'post' : 'posts') . ' (from the last ' . $days . ' days) worth a comment: most people post rarely.'
             . ($free ? ' The next person can be looked at from ' . $free->format('M j, g:i A') . '.' : '')
             . ' New people are added as connect requests go out, so there are more each active day.'
@@ -239,12 +271,11 @@ class LinkedinEngageController extends LinkedinController
             return $this->json(['left' => $left], 'Already on it: ' . $left . ' more ' . ($left === 1 ? 'person' : 'people') . ' to look at.');
         }
         $now = LinkedinSetting::now();
+        // The campaigns' people first, then the admin's own connections, then reading more connections.
         $people = LinkedinPlanner::engageProspects($s, $now);
-        if ($people === null) {
-            return $this->fail('No running campaign is set to comment on its people\'s posts. Open a campaign in Campaigns, choose "Comment on their posts", and save.');
-        }
-        $waiting = $people->count();
-        if ($waiting === 0) {
+        $waiting = ($people ? $people->count() : 0) + ($s->engageContacts ? LinkedinPlanner::engageContactsFree($s, $now)->count() : 0);
+        $canRead = LinkedinPlanner::canReadContacts($s, $now);
+        if ($waiting === 0 && ! $canRead) {
             [$why, $problem] = $this->whyNobody($s, $now);
 
             // Everyone already looked at is how it is meant to work, not an error: said as information.
@@ -254,10 +285,10 @@ class LinkedinEngageController extends LinkedinController
         if ($checksLeft <= 0) {
             return $this->fail('Today\'s ' . (int) $s->dailyPostChecks . ' profile checks are used up. Raise "Profiles looked at a day" below, or try again tomorrow.');
         }
-        $n = min(LinkedinPlanner::ENGAGE_NOW_PROFILES, $checksLeft, $waiting);
+        $n = min(LinkedinPlanner::ENGAGE_NOW_PROFILES, $checksLeft, $canRead ? LinkedinPlanner::ENGAGE_NOW_PROFILES : $waiting);
         Cache::put($key, $n, now()->addHour());
 
-        $who = $n . ' target ' . ($n === 1 ? 'customer\'s' : 'customers\'') . ' recent posts';
+        $who = $n . ' ' . ($n === 1 ? 'person\'s' : 'people\'s') . ' recent posts (your prospects first, then your connections)';
         $then = $s->engageEnabled ? ' Comments still go out at today\'s planned times.' : ' Engage is switched off, so no comment goes out until you switch it on.';
 
         return $this->json(['online' => $s->agentOnline(), 'count' => $n], $s->agentOnline()

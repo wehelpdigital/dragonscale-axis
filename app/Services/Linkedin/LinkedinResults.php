@@ -6,6 +6,7 @@ use App\Models\LinkedinActivity;
 use App\Models\LinkedinAgentTask;
 use App\Models\LinkedinCampaign;
 use App\Models\LinkedinComment;
+use App\Models\LinkedinContact;
 use App\Models\LinkedinEngagement;
 use App\Models\LinkedinPost;
 use App\Models\LinkedinProspect;
@@ -210,6 +211,8 @@ class LinkedinResults
 
     private function onCheckConnections(LinkedinAgentTask $task, array $payload, array $r): void
     {
+        // The newest connections are also contacts Engage may comment on.
+        LinkedinContact::remember($this->s, (array) ($r['items'] ?? []));
         foreach ((array) ($r['items'] ?? []) as $item) {
             $profileId = self::profileId($item['profileId'] ?? null);
             $publicId = self::str($item['publicId'] ?? null, 120);
@@ -390,8 +393,36 @@ class LinkedinResults
         $post->update(['commentsDirty' => false, 'commentsSeenCount' => max((int) $post->commentsCount, count($items))]);
     }
 
+    /**
+     * A page of the admin's connections list (read_contacts): kept as contacts,
+     * and the next page is asked for next time; a short page is the end of
+     * the list, so the next pass starts from the top again.
+     */
+    private function onReadContacts(LinkedinAgentTask $task, array $payload, array $r): void
+    {
+        $items = (array) ($r['items'] ?? []);
+        LinkedinContact::remember($this->s, $items);
+        $start = max(0, (int) ($payload['start'] ?? 0));
+        $count = max(1, (int) ($payload['count'] ?? 40));
+        if (count($items) < $count) {
+            $this->s->contactsStart = 0;
+            $this->s->contactsSyncedAt = $this->now;
+        } else {
+            $this->s->contactsStart = $start + $count;
+        }
+    }
+
     private function onFetchProfilePosts(LinkedinAgentTask $task, array $payload, array $r): void
     {
+        if (! empty($payload['contactId'])) {
+            $c = LinkedinContact::active()->forUser($this->s->usersId)->find((int) $payload['contactId']);
+            if ($c) {
+                $c->update(['postsCheckedAt' => $this->now, 'lockedUntil' => null]);
+                LinkedinEngage::choose($this->s, $c, is_array($r['items'] ?? null) ? $r['items'] : []);
+            }
+
+            return;
+        }
         $p = $this->prospect($payload);
         if (! $p) {
             return;
@@ -417,6 +448,9 @@ class LinkedinResults
         ]);
         if ($e->prospectId) {
             LinkedinProspect::where('id', $e->prospectId)->update(['lastEngagedAt' => $this->now]);
+        }
+        if ($e->contactId) {
+            LinkedinContact::where('id', $e->contactId)->update(['lastEngagedAt' => $this->now]);
         }
         LinkedinActivity::log($this->s->usersId, 'post_commented', 'Commented on ' . ($e->authorName ?: 'a prospect') . '\'s post',
             ['campaignId' => $e->campaignId, 'prospectId' => $e->prospectId], ['liked' => ! empty($r['liked'])]);
@@ -485,6 +519,11 @@ class LinkedinResults
         if ($task->type === 'comment_post' && ($e = LinkedinEngagement::find((int) ($payload['engagementId'] ?? 0)))) {
             $gone = in_array($code, ['not_found', 'cannot_comment'], true);
             $this->countFailure($e, $gone ? 'skipped' : null, $gone ? 'The post is gone or closed to comments' : null, $message);
+
+            return;
+        }
+        if ($task->type === 'fetch_profile_posts' && ! empty($payload['contactId'])) {
+            LinkedinContact::where('id', (int) $payload['contactId'])->where('usersId', $this->s->usersId)->update(['postsCheckedAt' => $this->now, 'lockedUntil' => null]);
 
             return;
         }
@@ -619,6 +658,8 @@ class LinkedinResults
             LinkedinComment::where('id', $task->subjectId)->update(['lockedUntil' => null]);
         } elseif ($task->subjectType === 'engagement') {
             LinkedinEngagement::where('id', $task->subjectId)->update(['lockedUntil' => null]);
+        } elseif ($task->subjectType === 'contact') {
+            LinkedinContact::where('id', $task->subjectId)->update(['lockedUntil' => null]);
         }
     }
 

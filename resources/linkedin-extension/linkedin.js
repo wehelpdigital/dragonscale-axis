@@ -20,7 +20,7 @@
  * write_unknown (a write whose outcome LinkedIn left unclear: never repeated).
  */
 (() => {
-  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 4) return;
+  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 5) return;
 
   const API = 'https://www.linkedin.com/voyager/api';
   const NORMALIZED = 'application/vnd.linkedin.normalized+json+2.1';
@@ -405,12 +405,14 @@
     return { ok: true, result: { invitationId: String(urn).split(':').pop() || null }, summary: 'request sent to ' + (p.name || p.profileId) };
   }
 
+  /** A page of my connections, newest first (check_connections reads the first; read_contacts pages through all). */
   async function checkConnections(task) {
     const count = Math.min(49, task.payload.count || 40);
+    const start = Math.max(0, parseInt(task.payload.start, 10) || 0);
     let r = null;
     let last = null;
     for (const deco of IDS.connectionsDecorations) {
-      try { r = await call('GET', `/relationships/dash/connections?decorationId=${deco}&count=${count}&q=search&sortType=RECENTLY_ADDED&start=0`); break; } catch (e) { if (STOPPERS.includes(e.code)) throw e; last = e; }
+      try { r = await call('GET', `/relationships/dash/connections?decorationId=${deco}&count=${count}&q=search&sortType=RECENTLY_ADDED&start=${start}`); break; } catch (e) { if (STOPPERS.includes(e.code)) throw e; last = e; }
     }
     if (!r) throw last || new LiError('bad_query', 'Connections could not be read.');
     const idx = index(r.json);
@@ -422,7 +424,7 @@
       if (!profileId) continue;
       items.push({ profileId, publicId: profile.publicIdentifier || null, firstName: profile.firstName || '', lastName: profile.lastName || '', headline: profile.headline || '', connectedAt: c.createdAt || null });
     }
-    return { ok: true, result: { items }, summary: items.length + ' recent connections read' };
+    return { ok: true, result: { items, start }, summary: items.length + (start ? ' connections read from ' + start : ' recent connections read') };
   }
 
   // ---- Messaging ----------------------------------------------------------
@@ -749,6 +751,7 @@
     search,
     invite,
     check_connections: checkConnections,
+    read_contacts: checkConnections,
     message,
     check_replies: checkReplies,
     withdraw,
@@ -770,5 +773,5 @@
     }
   }
 
-  globalThis.__axisLinkedin = { version: 4, run };
+  globalThis.__axisLinkedin = { version: 5, run };
 })();

@@ -59,12 +59,14 @@ class LinkedinAi
     public function commentOnPost(\App\Models\LinkedinEngagement $e, ?string $instructions = null): string
     {
         $mode = $this->settings->engageMentionMode();
-        $system = $this->voice() . "\n\nYou write, as this person, a comment on someone else's LinkedIn post: a potential customer they want to get to know. "
+        [$about, $who] = $this->poster($e);
+        $system = $this->voice() . "\n\nYou write, as this person, a comment on someone else's LinkedIn post: " . $who . '. '
             . ($mode === 'off' ? 'One to three sentences, 15 to 60 words' : 'Two to four sentences, 20 to 70 words')
             . ", specific to what the post says: add a genuine thought, a short experience or a sincere question. Never generic praise (\"Great post!\", \"Thanks for sharing\"), never a sales pitch, no links, no hashtags, no @mentions, at most one emoji and only if it fits. Write in the post's language."
+            . "\n\nMake it personal to the poster: use their first name once where it reads naturally, respond to a specific detail of their post, and where it fits, connect it to their role, business or place from \"About the poster\". It must not read like a comment that could sit under anyone else's post. Use only what is given about them; never guess facts about them or their business."
             . $this->mentionRules($mode)
             . "\n\nIf the post is about something sensitive (death, illness, layoffs, tragedy, politics, religion), is a job posting or an ad, or there is nothing meaningful to add, answer exactly SKIP. Otherwise answer with the comment text only.";
-        $user = 'Post by ' . ($e->authorName ?: 'a LinkedIn member') . ($e->authorHeadline ? ' (' . $e->authorHeadline . ')' : '') . ":\n" . mb_substr(trim((string) $e->postText), 0, 2500);
+        $user = "About the poster:\n" . $about . "\n\nTheir post:\n" . mb_substr(trim((string) $e->postText), 0, 2500);
         if (trim((string) $instructions) !== '') {
             $user .= "\n\nHow I like to comment:\n" . trim((string) $instructions);
         }
@@ -85,6 +87,42 @@ class LinkedinAi
         }
 
         return LinkedinMerge::fit($text, 1250);
+    }
+
+    /**
+     * What is known about the post's author, for a personal comment: their
+     * first name, role, business and place, and how the admin knows them.
+     *
+     * @return array{0: string, 1: string} the "About the poster" lines, and who they are to the admin
+     */
+    private function poster(\App\Models\LinkedinEngagement $e): array
+    {
+        $prospect = $e->prospectId ? \App\Models\LinkedinProspect::find($e->prospectId) : null;
+        $contact = ! $prospect && $e->contactId ? \App\Models\LinkedinContact::find($e->contactId) : null;
+        if ($prospect) {
+            $f = LinkedinMerge::forProspect($prospect, $this->settings);
+        } else {
+            $f = LinkedinMerge::forProspect(new \App\Models\LinkedinProspect([
+                'firstName' => $contact?->firstName, 'lastName' => $contact?->lastName,
+                'fullName' => $contact ? null : $e->authorName, 'headline' => $contact?->headline ?? $e->authorHeadline,
+            ]), $this->settings);
+        }
+        $lines = array_filter([
+            'Name' => trim((string) ($f['full_name'] ?: $e->authorName)),
+            'First name' => (string) $f['first_name'],
+            'Headline' => (string) ($f['headline'] ?: $e->authorHeadline),
+            'Role' => (string) $f['job_title'],
+            'Business' => (string) $f['company'],
+            'Location' => (string) $f['location'],
+        ], fn ($v) => trim((string) $v) !== '');
+        $about = collect($lines)->map(fn ($v, $k) => '- ' . $k . ': ' . mb_substr(trim((string) $v), 0, 300))->implode("\n");
+
+        $connected = $contact || ($prospect && in_array($prospect->status, ['connected', 'messaged', 'followed_up', 'replied'], true));
+        $who = $contact
+            ? 'one of their own LinkedIn connections, someone they want to stay in touch with'
+            : ($connected ? 'a potential customer who recently connected with them' : 'a potential customer they want to get to know (not connected yet)');
+
+        return [$about !== '' ? $about : '- (nothing known beyond the post)', $who];
     }
 
     /** How the comment brings in the admin's work (engageMention), for commentOnPost's instructions. */

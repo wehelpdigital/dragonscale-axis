@@ -6,6 +6,7 @@ use App\Models\LinkedinActivity;
 use App\Models\LinkedinAgentTask;
 use App\Models\LinkedinCampaign;
 use App\Models\LinkedinComment;
+use App\Models\LinkedinContact;
 use App\Models\LinkedinEngagement;
 use App\Models\LinkedinPost;
 use App\Models\LinkedinProspect;
@@ -32,6 +33,14 @@ class LinkedinPlanner
 
     /** How many target customers "Check posts now" (LinkedIn > Engage) looks at. */
     public const ENGAGE_NOW_PROFILES = 5;
+
+    /** The first extension version that can page through the connections list (read_contacts). */
+    public const CONTACTS_VERSION = '1.2.0';
+
+    /** Connections read per page, and pages a day at most. */
+    public const CONTACTS_PAGE = 40;
+
+    public const CONTACT_PAGES_A_DAY = 5;
 
     private LinkedinSetting $s;
 
@@ -72,7 +81,12 @@ class LinkedinPlanner
                 return $this->wait(max(30, (int) $this->now->diffInSeconds($this->s->nextActionAt)), 'Pausing between steps.');
             }
             $task = $this->findPostToComment(true);
-            $task && $left > 1 ? Cache::put($engageNowKey, $left - 1, now()->addHour()) : Cache::forget($engageNowKey);
+            // Reading a page of connections first does not use up one of the people asked for.
+            if ($task && ($task['task']['type'] ?? '') === 'read_contacts') {
+                Cache::put($engageNowKey, $left, now()->addHour());
+            } else {
+                $task && $left > 1 ? Cache::put($engageNowKey, $left - 1, now()->addHour()) : Cache::forget($engageNowKey);
+            }
             if ($task) {
                 return $task;
             }
@@ -140,6 +154,7 @@ class LinkedinPlanner
             'withdrawsToday' => LinkedinActivity::countSince($id, ['invite_withdrawn'], $today),
             'commentsToday' => LinkedinActivity::countSince($id, ['post_commented'], $today),
             'postChecksToday' => LinkedinAgentTask::active()->forUser($id)->where('type', 'fetch_profile_posts')->where('leasedAt', '>=', $today)->count(),
+            'contactPagesToday' => LinkedinAgentTask::active()->forUser($id)->where('type', 'read_contacts')->where('leasedAt', '>=', $today)->count(),
         ];
     }
 
@@ -320,20 +335,81 @@ class LinkedinPlanner
                 return null;
             }
         }
+        // The campaigns' people first.
         $p = self::engageProspects($this->s, $this->now)?->inRandomOrder()->first();
-        if (! $p) {
+        if ($p) {
+            $p->update(['lockedUntil' => $this->lockMinutes()]);
+
+            return $this->lease('fetch_profile_posts', [
+                'prospectId' => $p->id,
+                'profileId' => $p->profileId,
+                'publicId' => $p->publicId,
+                'name' => $p->displayName(),
+                'count' => 10,
+                'lookbackDays' => (int) $this->s->engageMaxPostAgeDays,
+            ], 'prospect', $p->id);
+        }
+        if (! $this->s->engageContacts) {
             return null;
         }
-        $p->update(['lockedUntil' => $this->lockMinutes()]);
+        // Then, to keep up the engagement, the admin's own connections.
+        $c = self::engageContactsFree($this->s, $this->now)->inRandomOrder()->first();
+        if ($c) {
+            $c->update(['lockedUntil' => $this->lockMinutes()]);
 
-        return $this->lease('fetch_profile_posts', [
-            'prospectId' => $p->id,
-            'profileId' => $p->profileId,
-            'publicId' => $p->publicId,
-            'name' => $p->displayName(),
-            'count' => 10,
-            'lookbackDays' => (int) $this->s->engageMaxPostAgeDays,
-        ], 'prospect', $p->id);
+            return $this->lease('fetch_profile_posts', [
+                'contactId' => $c->id,
+                'profileId' => $c->profileId,
+                'publicId' => $c->publicId,
+                'name' => $c->displayName(),
+                'count' => 10,
+                'lookbackDays' => (int) $this->s->engageMaxPostAgeDays,
+            ], 'contact', $c->id);
+        }
+        // Nobody free: read the next page of the connections list.
+        if (self::canReadContacts($this->s, $this->now)) {
+            return $this->lease('read_contacts', ['start' => (int) $this->s->contactsStart, 'count' => self::CONTACTS_PAGE]);
+        }
+
+        return null;
+    }
+
+    /**
+     * The admin's connections whose posts may be looked at now: not in a
+     * campaign (those follow their campaign's setting), not looked at in the
+     * last five days, not commented on in the last ten.
+     */
+    public static function engageContactsFree(LinkedinSetting $s, Carbon $now): \Illuminate\Database\Eloquent\Builder
+    {
+        return LinkedinContact::active()->forUser($s->usersId)->unlocked()
+            ->whereNotIn('profileId', LinkedinProspect::where('usersId', $s->usersId)->select('profileId'))
+            ->where(fn ($q) => $q->whereNull('postsCheckedAt')->orWhere('postsCheckedAt', '<', $now->copy()->subDays(5)))
+            ->where(fn ($q) => $q->whereNull('lastEngagedAt')->orWhere('lastEngagedAt', '<', $now->copy()->subDays(10)));
+    }
+
+    /**
+     * Whether the next page of the connections list may be read now: the
+     * extension can page through it, the list was not read to the end in the
+     * last week (or a pass is under way), and today's pages are not used up.
+     */
+    public static function canReadContacts(LinkedinSetting $s, Carbon $now): bool
+    {
+        if (! $s->engageContacts || ! self::extensionReadsContacts($s)) {
+            return false;
+        }
+        $finished = (int) $s->contactsStart === 0 && $s->contactsSyncedAt && $s->contactsSyncedAt->gt($now->copy()->subDays(7));
+        if ($finished) {
+            return false;
+        }
+
+        return LinkedinAgentTask::active()->forUser($s->usersId)->where('type', 'read_contacts')
+            ->where('leasedAt', '>=', $now->copy()->startOfDay())->count() < self::CONTACT_PAGES_A_DAY;
+    }
+
+    /** Whether the connected extension can page through the connections list (1.2.0 and later). */
+    public static function extensionReadsContacts(LinkedinSetting $s): bool
+    {
+        return version_compare((string) ($s->agentVersion ?: '0'), self::CONTACTS_VERSION, '>=');
     }
 
     /**

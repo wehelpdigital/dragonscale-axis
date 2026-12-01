@@ -698,7 +698,11 @@ linkedin_reply_rules   ← priority (lowest first), matchType any|keywords, repl
 linkedin_comments      ← unique (usersId, commentUrn); status new|held|queued|replied|skipped|failed; ruleId, replyText, replyUrn,
                          likeIt, dmText/dmStatus (queued|sent|skipped|failed)
 linkedin_engagements   ← Engage: unique (usersId, activityUrn); a target customer's post (postText, postedAt, authorName) and the
-                         comment made on it; status held|queued|commented|skipped|failed, commentText, commentUrn, likeIt/liked
+                         comment made on it; status held|queued|commented|skipped|failed, commentText, commentUrn, likeIt/liked;
+                         prospectId (a campaign person) or contactId (one of the admin's connections, 2026-12-02)
+linkedin_contacts      ← 2026-12-02: the admin's own 1st-degree connections read by the extension; unique (usersId, profileId);
+                         publicId, firstName, lastName, headline, connectedAt, postsCheckedAt, lastEngagedAt, lockedUntil, delete_status.
+                         Settings: engageContacts (default on), contactsStart (next page offset), contactsSyncedAt
 linkedin_activity      ← one row per thing done/seen (type, summary, meta JSON, occurredAt): the reports and the limit counters
 linkedin_agent_tasks   ← each step handed to the extension: type, subjectType/Id, payload, status leased|done|failed|expired,
                          result (lists summarised as counts), errorCode/error

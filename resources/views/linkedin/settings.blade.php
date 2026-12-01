@@ -81,6 +81,9 @@
                                             Follow the steps below.
                                         @endif
                                         @if ($settings->agentVersion) · version {{ $settings->agentVersion }} @endif
+                                        @if ($settings->agentVersion && version_compare($settings->agentVersion, \App\Services\Linkedin\LinkedinExtension::version(), '<'))
+                                            <span class="text-danger">· version {{ \App\Services\Linkedin\LinkedinExtension::version() }} is out: download it below, replace the old folder's files, and press reload on the extension in chrome://extensions</span>
+                                        @endif
                                     </div>
                                     @if ($settings->agentMessage)
                                         <div class="sub text-danger">{{ $settings->agentMessage }}</div>

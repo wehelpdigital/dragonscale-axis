@@ -33,6 +33,9 @@ abstract class LinkedinTestCase extends TestCase
 
     protected string $agentKey = '';
 
+    /** The extension version the fake extension says it is (X-Agent-Version). */
+    protected string $agentVersion = '1.0.0';
+
     public function createApplication()
     {
         $app = parent::createApplication();
@@ -167,7 +170,7 @@ abstract class LinkedinTestCase extends TestCase
 
     protected function agent(string $method, string $uri, array $body = []): TestResponse
     {
-        $headers = ['Authorization' => 'Bearer ' . $this->agentKey, 'Accept' => 'application/json', 'X-Agent-Version' => '1.0.0'];
+        $headers = ['Authorization' => 'Bearer ' . $this->agentKey, 'Accept' => 'application/json', 'X-Agent-Version' => $this->agentVersion];
 
         return $method === 'GET' ? $this->getJson($uri, $headers) : $this->postJson($uri, $body, $headers);
     }
@@ -197,6 +200,7 @@ abstract class LinkedinTestCase extends TestCase
     {
         (require base_path('database/migrations/2026_11_28_100000_create_linkedin_module_tables.php'))->up();
         (require base_path('database/migrations/2026_12_02_100000_add_linkedin_engage_services.php'))->up();
+        (require base_path('database/migrations/2026_12_02_300000_create_linkedin_contacts.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

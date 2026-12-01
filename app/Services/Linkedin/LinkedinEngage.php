@@ -2,6 +2,7 @@
 
 namespace App\Services\Linkedin;
 
+use App\Models\LinkedinContact;
 use App\Models\LinkedinEngagement;
 use App\Models\LinkedinProspect;
 use App\Models\LinkedinSetting;
@@ -10,8 +11,9 @@ use App\Models\LinkedinTemplate;
 /**
  * Comments on target customers' posts (LinkedIn > Engage).
  *
- * The extension reads a campaign prospect's recent posts; choose() keeps the
- * newest one worth a comment. The comment is written by the AI from the
+ * The extension reads a campaign prospect's recent posts, or, when the
+ * campaigns' people have nothing to comment on, one of the admin's own
+ * connections' (LinkedinContact); choose() keeps the newest one worth a comment. The comment is written by the AI from the
  * post itself (draftPending, run by linkedin:run so no request waits on a
  * provider); without AI, a saved "Comment on their post" message is offered
  * for the admin to approve, since a canned comment must never go out unseen.
@@ -27,7 +29,7 @@ final class LinkedinEngage
      *
      * @param  array<int, array>  $items  posts as the extension sends them
      */
-    public static function choose(LinkedinSetting $s, LinkedinProspect $p, array $items): ?LinkedinEngagement
+    public static function choose(LinkedinSetting $s, LinkedinProspect|LinkedinContact $p, array $items): ?LinkedinEngagement
     {
         $since = LinkedinSetting::now()->subDays(max(1, (int) $s->engageMaxPostAgeDays));
         $best = null;
@@ -56,10 +58,13 @@ final class LinkedinEngage
         // Only AI-written comments may go out by themselves.
         $auto = $s->engageApproval === 'auto' && $ai;
 
+        $contact = $p instanceof LinkedinContact;
+
         return LinkedinEngagement::create([
             'usersId' => $s->usersId,
-            'campaignId' => $p->campaignId,
-            'prospectId' => $p->id,
+            'campaignId' => $contact ? null : $p->campaignId,
+            'prospectId' => $contact ? null : $p->id,
+            'contactId' => $contact ? $p->id : null,
             'activityUrn' => $best['activity'],
             'postUrl' => $best['url'] ?: 'https://www.linkedin.com/feed/update/' . $best['activity'] . '/',
             'postText' => $best['text'],
@@ -75,11 +80,15 @@ final class LinkedinEngage
     }
 
     /** A random saved "Comment on their post" message, filled in for this person. */
-    private static function template(LinkedinSetting $s, LinkedinProspect $p): ?string
+    private static function template(LinkedinSetting $s, LinkedinProspect|LinkedinContact $p): ?string
     {
         $bodies = LinkedinTemplate::active()->forUser($s->usersId)->kind('post_comment')->pluck('body')->all();
         if ($bodies === []) {
             return null;
+        }
+        if ($p instanceof LinkedinContact) {
+            // The merge fields are a prospect's: a connection fills the same ones.
+            $p = new LinkedinProspect(['firstName' => $p->firstName, 'lastName' => $p->lastName, 'headline' => $p->headline]);
         }
 
         return LinkedinMerge::fit(LinkedinMerge::render((string) $bodies[array_rand($bodies)], LinkedinMerge::forProspect($p, $s)), 1250);

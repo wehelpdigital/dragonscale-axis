@@ -55,8 +55,8 @@
         <div class="card">
             <div class="card-body">
                 <h4 class="card-title mb-1 text-dark">Comment on your target customers' posts</h4>
-                <p class="text-dark mb-2">The extension looks at the recent posts of people in your campaigns (you choose which campaigns, and before or after connecting),
-                    the AI writes a comment specific to each post in your voice, and the comments go out at random times through the day.</p>
+                <p class="text-dark mb-2">The extension looks at the recent posts of people in your campaigns (you choose which campaigns, and before or after connecting), and when they have nothing, your own connections',
+                    the AI writes a comment specific to each post and person in your voice, and the comments go out at random times through the day.</p>
                 <p class="text-secondary small mb-0"><i class="bx bx-error-circle me-1"></i>Comments are public and carry your name. LinkedIn treats automated engagement as against its rules,
                     so keep the numbers low, and use "Hold each comment for my approval" until you trust what the AI writes.</p>
             </div>
@@ -160,6 +160,20 @@
                                     </div>
                                 </div>
                                 <div class="col-12">
+                                    <div class="form-check form-switch mb-1">
+                                        <input class="form-check-input" type="checkbox" id="engageContacts" {{ $settings->engageContacts ? 'checked' : '' }}>
+                                        <label class="form-check-label text-dark" for="engageContacts">When my prospects have nothing to comment on, comment on my connections' posts</label>
+                                    </div>
+                                    <div class="form-text mt-0">
+                                        Keeps you visible to the people you already know. Your campaigns' people always come first.
+                                        {{ number_format($contactsKnown) }} of your connections known so far.
+                                        @if (! $readsContacts)
+                                            <span class="text-danger">Your Chrome extension only reads your newest connections. Download it again in
+                                            <a href="{{ route('linkedin-settings.index') }}">Settings</a> (version {{ $contactsVersion }}) and reload it in Chrome to read them all.</span>
+                                        @endif
+                                    </div>
+                                </div>
+                                <div class="col-12">
                                     <label class="form-label text-dark" for="engageInstructions">How you like to comment</label>
                                     <textarea class="form-control" id="engageInstructions" name="engageInstructions" rows="3" maxlength="2000"
                                               placeholder="e.g. Share a quick tip from experience, or ask a question about what they wrote.">{{ $settings->engageInstructions }}</textarea>
@@ -252,6 +266,7 @@ $(document).ready(function () {
             engageMaxPostAgeDays: $('#engageMaxPostAgeDays').val(),
             engageApproval: $('#engageApproval').val(),
             engageLike: $('#engageLike').is(':checked') ? 1 : 0,
+            engageContacts: $('#engageContacts').is(':checked') ? 1 : 0,
             engageInstructions: $('#engageInstructions').val(),
             engageMention: $('#engageMention').val(),
             engageServices: $('#engageServices').val(),
@@ -279,7 +294,7 @@ $(document).ready(function () {
             + '<div class="min-w-0">'
             +   '<h6>' + esc(e.authorName) + '</h6>'
             +   (e.authorHeadline ? '<div class="meta text-truncate" style="max-width: 36rem;">' + esc(e.authorHeadline) + '</div>' : '')
-            +   '<div class="meta">' + (e.campaign ? 'Campaign: ' + esc(e.campaign) + ' · ' : '') + (e.posted ? 'Posted ' + esc(e.posted) : 'Post date unknown')
+            +   '<div class="meta">' + (e.contact ? 'Your connection · ' : (e.campaign ? 'Campaign: ' + esc(e.campaign) + ' · ' : '')) + (e.posted ? 'Posted ' + esc(e.posted) : 'Post date unknown')
             +     (e.postUrl ? ' · <a href="' + esc(e.postUrl) + '" target="_blank" rel="noopener">Open post <i class="bx bx-link-external"></i></a>' : '') + '</div>'
             + '</div>'
             + '<div class="text-end">' + badge(e.statusBadge, e.statusLabel) + '</div>'
