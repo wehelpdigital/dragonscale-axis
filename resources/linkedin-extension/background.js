@@ -194,9 +194,26 @@ async function runInTab(tabId, task) {
   return injection ? injection.result : null;
 }
 
+/**
+ * Closes the extension's own LinkedIn tab (never one of the admin's): after a
+ * comment, the post's page it opened goes away. A moment first, so LinkedIn's
+ * page finishes what it was sending. The next step that needs it opens it again.
+ */
+async function closeWorkerTab(tabId) {
+  if (!tabId) return;
+  await new Promise((r) => setTimeout(r, 2000));
+  const { workerTabId } = await getState();
+  if (workerTabId !== tabId) return;
+  try { await chrome.tabs.remove(tabId); } catch (e) { /* already closed */ }
+  await chrome.storage.local.remove('workerTabId');
+}
+
 /** Runs one step from DS AXIS; always answers {ok, result, error}. */
 async function runTask(state, task) {
   const timeout = new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: { code: 'timeout', message: 'The step took too long.' } }), TASK_TIMEOUT_MS));
+  // The tab a comment step opened, closed once the step is over (done, refused or timed out).
+  let closeAfter = null;
+  let over = false;
   const work = (async () => {
     try {
       let tab;
@@ -209,6 +226,9 @@ async function runTask(state, task) {
       } else if (task.type === 'comment_post' && /^urn:li:activity:\d+$/.test(String(task.payload && task.payload.activityUrn))) {
         // The post's own page: the comment is typed into LinkedIn's own comment box, as a person would.
         tab = await openInWorker(state, 'https://www.linkedin.com/feed/update/' + task.payload.activityUrn + '/');
+        closeAfter = tab.id;
+        // the step already timed out while the page was opening: nothing more happens in it
+        if (over) { closeWorkerTab(closeAfter); return { ok: false, error: { code: 'timeout', message: 'The step took too long.' } }; }
       } else {
         tab = await linkedinTab(state, false);
       }
@@ -224,7 +244,10 @@ async function runTask(state, task) {
       return { ok: false, error: { code, message } };
     }
   })();
-  return Promise.race([work, timeout]);
+  const outcome = await Promise.race([work, timeout]);
+  over = true;
+  if (closeAfter) await closeWorkerTab(closeAfter);
+  return outcome;
 }
 
 function searchPageUrl(url, page) {
