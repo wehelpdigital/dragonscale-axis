@@ -57,23 +57,65 @@ class LinkedinAi
         return LinkedinMerge::fit($this->clean($this->complete($system, $user, 300, 0.7)), 1250);
     }
 
+    /** commentOnPost's answer when the post is not one to comment on (sensitive news, a job ad, nothing worth adding). */
+    public const SKIP = 'SKIP';
+
+    /** commentOnPost's answer when the admin's work must be in every comment and this post gives no honest way to bring it in. */
+    public const NOFIT = 'NOFIT';
+
     /**
-     * A comment on a target customer's post, or "SKIP" when the post is not
-     * one to comment on (sensitive news, a job ad, nothing worth adding).
+     * A comment on a target customer's post, or SKIP / NOFIT. With engageMention
+     * on, the comment also shows, lightly, how the admin's work helps with what
+     * the post is about: as a peer's experience, never a pitch.
      */
     public function commentOnPost(\App\Models\LinkedinEngagement $e, ?string $instructions = null): string
     {
-        $system = $this->voice() . "\n\nYou write, as this person, a comment on someone else's LinkedIn post: a potential customer they want to get to know. One to three sentences, 15 to 60 words, specific to what the post says: add a genuine thought, a short experience or a sincere question. Never generic praise (\"Great post!\", \"Thanks for sharing\"), never selling, no links, no hashtags, no @mentions, at most one emoji and only if it fits. Write in the post's language. If the post is about something sensitive (death, illness, layoffs, tragedy, politics, religion), is a job posting or an ad, or there is nothing meaningful to add, answer exactly SKIP. Otherwise answer with the comment text only.";
+        $mode = $this->settings->engageMentionMode();
+        $system = $this->voice() . "\n\nYou write, as this person, a comment on someone else's LinkedIn post: a potential customer they want to get to know. "
+            . ($mode === 'off' ? 'One to three sentences, 15 to 60 words' : 'Two to four sentences, 20 to 70 words')
+            . ", specific to what the post says: add a genuine thought, a short experience or a sincere question. Never generic praise (\"Great post!\", \"Thanks for sharing\"), never a sales pitch, no links, no hashtags, no @mentions, at most one emoji and only if it fits. Write in the post's language."
+            . $this->mentionRules($mode)
+            . "\n\nIf the post is about something sensitive (death, illness, layoffs, tragedy, politics, religion), is a job posting or an ad, or there is nothing meaningful to add, answer exactly SKIP. Otherwise answer with the comment text only.";
         $user = 'Post by ' . ($e->authorName ?: 'a LinkedIn member') . ($e->authorHeadline ? ' (' . $e->authorHeadline . ')' : '') . ":\n" . mb_substr(trim((string) $e->postText), 0, 2500);
         if (trim((string) $instructions) !== '') {
             $user .= "\n\nHow I like to comment:\n" . trim((string) $instructions);
         }
+        // Many comments a week from one account: they must not all sound alike.
+        $recent = \App\Models\LinkedinEngagement::active()->forUser($this->settings->usersId)->where('id', '!=', (int) $e->id)
+            ->whereIn('status', ['commented', 'queued', 'held'])->whereNotNull('commentText')->where('commentText', '!=', '')
+            ->orderByDesc('id')->limit(5)->pluck('commentText');
+        if ($recent->isNotEmpty()) {
+            $user .= "\n\nMy latest comments on other posts. Say it differently: do not reuse their openings, phrases or the way they bring in my work:\n"
+                . $recent->map(fn ($c) => '- ' . str_replace("\n", ' ', mb_substr(trim((string) $c), 0, 300)))->implode("\n");
+        }
         $text = $this->clean($this->complete($system, $user, 300, 0.8));
         if (preg_match('/^\W*SKIP\W*$/i', $text)) {
-            return 'SKIP';
+            return self::SKIP;
+        }
+        if (preg_match('/^\W*NOFIT\b/i', $text)) {
+            return $mode === 'always' ? self::NOFIT : self::SKIP;
         }
 
         return LinkedinMerge::fit($text, 1250);
+    }
+
+    /** How the comment brings in the admin's work (engageMention), for commentOnPost's instructions. */
+    private function mentionRules(string $mode): string
+    {
+        if ($mode === 'off') {
+            return '';
+        }
+        $offer = trim((string) $this->settings->engageServices);
+        $what = "\n\nWhat this person offers and how it helps people:\n" . ($offer !== '' ? $offer : '(see "About them" above)');
+        $how = 'the way a peer shares experience: something they have seen while helping people with this, or one practical idea from that work that fits the poster\'s situation. It must read as help, not an ad: no prices, no offers or discounts, no "DM me", "message me", "contact us", "check out", "we offer" or any other call to action, no links, and the business name at most once (leaving it out is fine). The comment still starts by responding to the post itself.';
+
+        if ($mode === 'always') {
+            return $what . "\n\nEvery comment also shows, lightly, how that work can help with what the post is about: in one short sentence or clause, " . $how
+                . ' If there is no honest, natural way to connect that work to this post, answer exactly NOFIT instead of forcing it.';
+        }
+
+        return $what . "\n\nOnly when the post touches on something that work helps with, add one short sentence or clause showing how it helps, " . $how
+            . ' When the post has nothing to do with that work, leave the work out completely; never force it.';
     }
 
     /**

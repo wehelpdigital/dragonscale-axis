@@ -85,6 +85,14 @@ final class LinkedinEngage
         return LinkedinMerge::fit(LinkedinMerge::render((string) $bodies[array_rand($bodies)], LinkedinMerge::forProspect($p, $s)), 1250);
     }
 
+    /** Why the AI left a post alone (LinkedinAi::SKIP or NOFIT). */
+    public static function skipNote(string $answer): string
+    {
+        return $answer === LinkedinAi::NOFIT
+            ? 'No natural way to bring in what you offer, so the AI left it alone'
+            : 'The AI judged this post not right for a comment';
+    }
+
     /** The note on a comment the AI has just written. */
     public static function writtenNote(LinkedinEngagement $e): ?string
     {
@@ -113,8 +121,8 @@ final class LinkedinEngage
             }
             try {
                 $text = $ai->commentOnPost($e, $settings->engageInstructions);
-                if ($text === 'SKIP') {
-                    $e->update(['status' => 'skipped', 'statusNote' => 'The AI judged this post not right for a comment']);
+                if ($text === LinkedinAi::SKIP || $text === LinkedinAi::NOFIT) {
+                    $e->update(['status' => 'skipped', 'statusNote' => self::skipNote($text)]);
                 } else {
                     $e->update(['commentText' => $text, 'lastError' => null, 'statusNote' => self::writtenNote($e)]);
                     $written++;

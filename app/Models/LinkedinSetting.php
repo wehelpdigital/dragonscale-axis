@@ -23,6 +23,13 @@ class LinkedinSetting extends BaseModel
 
     public const AI_DEFAULT_MODELS = ['claude' => 'claude-sonnet-5-5', 'openai' => 'gpt-4o-mini', 'gemini' => 'gemini-2.5-flash'];
 
+    /** Whether Engage comments bring in, lightly, how the admin's work helps (engageMention). */
+    public const ENGAGE_MENTIONS = [
+        'always' => 'In every comment',
+        'fits' => 'Only when the post is about something I help with',
+        'off' => 'Never',
+    ];
+
     public const AGENT_STATES = [
         'unknown' => 'Not connected yet',
         'ok' => 'Working',
@@ -61,7 +68,7 @@ class LinkedinSetting extends BaseModel
         'minDelaySeconds', 'maxDelaySeconds', 'activeDays', 'activeFrom', 'activeTo', 'withdrawAfterDays',
         'connectionsCheckMinutes', 'repliesCheckMinutes', 'postsCheckMinutes', 'commentLookbackDays',
         'engageEnabled', 'dailyCommentMin', 'dailyCommentMax', 'dailyPostChecks', 'engageMaxPostAgeDays', 'engageApproval', 'engageLike',
-        'engageInstructions', 'dayOffChance', 'dailyPlan',
+        'engageInstructions', 'engageServices', 'engageMention', 'dayOffChance', 'dailyPlan',
         'nextActionAt', 'pausedUntil', 'pauseReason', 'invitesPausedUntil', 'notesBlockedUntil',
         'lastConnectionsCheckAt', 'lastRepliesCheckAt', 'lastPostsSyncAt',
         'liClientId', 'liClientSecret', 'liAccessToken', 'liTokenExpiresAt', 'liMemberId', 'liMemberName', 'liConnectedAt', 'liApiVersion',
@@ -326,6 +333,20 @@ class LinkedinSetting extends BaseModel
         $model = trim((string) $this->aiModel);
 
         return $model !== '' ? $model : (self::AI_DEFAULT_MODELS[(string) $this->aiProvider] ?? '');
+    }
+
+    /**
+     * always | fits | off. Off when nothing says what the admin offers: neither
+     * engageServices nor "About you and how you write" (aiVoice).
+     */
+    public function engageMentionMode(): string
+    {
+        $mode = (string) $this->engageMention;
+        if (! isset(self::ENGAGE_MENTIONS[$mode]) || (trim((string) $this->engageServices) === '' && trim((string) $this->aiVoice) === '')) {
+            return 'off';
+        }
+
+        return $mode;
     }
 
     public function myName(): string

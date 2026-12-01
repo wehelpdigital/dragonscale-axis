@@ -133,14 +133,19 @@ class LinkedinEngageController extends LinkedinController
 
                 return $this->fail($ex->getMessage(), 422);
             }
-            if ($text === 'SKIP') {
+            if ($text === LinkedinAi::SKIP || $text === LinkedinAi::NOFIT) {
+                $nofit = $text === LinkedinAi::NOFIT;
                 if ($auto && in_array($e->status, ['held', 'queued'], true)) {
-                    $e->update(['status' => 'skipped', 'statusNote' => 'The AI judged this post not right for a comment']);
+                    $e->update(['status' => 'skipped', 'statusNote' => LinkedinEngage::skipNote($text)]);
 
-                    return $this->json(['text' => '', 'skipped' => true], 'The AI skipped a post that is not one to comment on.');
+                    return $this->json(['text' => '', 'skipped' => true], $nofit
+                        ? 'The AI skipped a post it could not naturally tie to what you offer.'
+                        : 'The AI skipped a post that is not one to comment on.');
                 }
 
-                return $this->fail('The AI thinks this post is not one to comment on (sensitive, an ad, or nothing to add). Skip it or write your own.');
+                return $this->fail($nofit
+                    ? 'The AI found no natural way to bring in what you offer on this post. Skip it, write your own, or set "Bring in what you offer" to "Only when the post is about something I help with".'
+                    : 'The AI thinks this post is not one to comment on (sensitive, an ad, or nothing to add). Skip it or write your own.');
             }
             $saved = false;
             if (in_array($e->status, ['held', 'queued'], true) && trim((string) $e->commentText) === '') {

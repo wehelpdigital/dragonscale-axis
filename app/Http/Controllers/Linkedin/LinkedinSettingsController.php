@@ -75,6 +75,10 @@ class LinkedinSettingsController extends LinkedinController
             $validator = Validator::make($request->all(), $this->limitRules() + [
                 'engageApproval' => 'nullable|in:auto,review',
                 'engageInstructions' => 'nullable|string|max:2000',
+                'engageServices' => 'nullable|string|max:2000',
+                'engageMention' => 'nullable|in:' . implode(',', array_keys(LinkedinSetting::ENGAGE_MENTIONS)),
+            ], [
+                'engageServices.max' => 'Keep what you offer under 2,000 characters.',
             ]);
             if ($validator->fails()) {
                 return $this->invalid($validator);
@@ -94,8 +98,17 @@ class LinkedinSettingsController extends LinkedinController
             if ($request->has('engageInstructions')) {
                 $s->engageInstructions = trim((string) $request->input('engageInstructions')) ?: null;
             }
+            if ($request->has('engageServices')) {
+                $s->engageServices = trim((string) $request->input('engageServices')) ?: null;
+            }
+            if ($request->filled('engageMention')) {
+                $s->engageMention = (string) $request->input('engageMention');
+            }
             $s->save();
             $hint = $s->engageEnabled && $s->engageApproval === 'auto' && ! $s->hasAi() ? ' Without AI set up, every comment waits for your approval.' : '';
+            if ($s->engageMention !== 'off' && $s->engageMentionMode() === 'off') {
+                $hint .= ' Write what you offer, so the comments can bring it in.';
+            }
 
             return $this->json(null, 'Engage settings saved.' . $hint);
         }

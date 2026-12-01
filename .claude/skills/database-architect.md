@@ -682,7 +682,7 @@ linkedin_settings      ← one row per admin (usersId unique): agentTokenHash (s
                          commentsEnabled(+At), limits (daily/weekly invites, messages, replies, searches, withdraws, min/maxDelaySeconds),
                          activeDays "1,2,3,4,5" + activeFrom/To "HH:MM", withdrawAfterDays, check intervals, nextActionAt, pausedUntil +
                          pauseReason, invitesPausedUntil, notesBlockedUntil, engage* (engageEnabled, dailyCommentMin/Max, dailyPostChecks,
-                         engageMaxPostAgeDays, engageApproval auto|review, engageLike, engageInstructions), dayOffChance, dailyPlan JSON, last*CheckAt, li* (official API: liClientId, liClientSecret
+                         engageMaxPostAgeDays, engageApproval auto|review, engageLike, engageInstructions, engageServices text, engageMention always|fits|off), dayOffChance, dailyPlan JSON, last*CheckAt, li* (official API: liClientId, liClientSecret
                          ENCRYPTED, liAccessToken ENCRYPTED, liTokenExpiresAt, liMemberId, liApiVersion "YYYYMM"), ai* (aiApiKey ENCRYPTED)
 linkedin_templates     ← kind invite_note | message | comment_reply; body with merge fields
 linkedin_campaigns     ← status draft|active|paused|done; searchUrl (LinkedIn people / Sales Navigator search), searchKeywords/Title/

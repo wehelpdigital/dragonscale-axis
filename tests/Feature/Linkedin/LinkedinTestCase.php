@@ -196,6 +196,7 @@ abstract class LinkedinTestCase extends TestCase
     private function createTables(): void
     {
         (require base_path('database/migrations/2026_11_28_100000_create_linkedin_module_tables.php'))->up();
+        (require base_path('database/migrations/2026_12_02_100000_add_linkedin_engage_services.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

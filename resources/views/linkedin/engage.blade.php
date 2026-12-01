@@ -162,8 +162,23 @@
                                 <div class="col-12">
                                     <label class="form-label text-dark" for="engageInstructions">How you like to comment</label>
                                     <textarea class="form-control" id="engageInstructions" name="engageInstructions" rows="3" maxlength="2000"
-                                              placeholder="e.g. Share a quick tip from your rice-farming experience, or ask a question about what they wrote. Never mention my services.">{{ $settings->engageInstructions }}</textarea>
+                                              placeholder="e.g. Share a quick tip from experience, or ask a question about what they wrote.">{{ $settings->engageInstructions }}</textarea>
                                     <div class="form-text">The AI also uses "About you and how you write" from Settings. It skips posts about sensitive news, job ads and posts with nothing to add.</div>
+                                </div>
+                                <div class="col-md-5">
+                                    <label class="form-label text-dark" for="engageMention">Bring in what you offer</label>
+                                    <select class="form-select" id="engageMention" name="engageMention">
+                                        @foreach (\App\Models\LinkedinSetting::ENGAGE_MENTIONS as $value => $label)
+                                            <option value="{{ $value }}" {{ ($settings->engageMention ?: 'off') === $value ? 'selected' : '' }}>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                    <div class="form-text" id="engageMentionHelp"></div>
+                                </div>
+                                <div class="col-md-7">
+                                    <label class="form-label text-dark" for="engageServices">What you offer and how it helps</label>
+                                    <textarea class="form-control" id="engageServices" name="engageServices" rows="3" maxlength="2000"
+                                              placeholder="e.g. We build fast websites and online stores for small businesses, and set up online booking and payments so owners spend less time answering the same messages.">{{ $settings->engageServices }}</textarea>
+                                    <div class="form-text">Never a pitch: one short line on how your work helps with what they posted, said as experience. No prices, links or "message me". Left blank, "About you and how you write" is used.</div>
                                 </div>
                             </div>
                             <button type="submit" class="btn btn-primary mt-3" id="engageSave"><i class="bx bx-save me-1"></i>Save</button>
@@ -214,6 +229,15 @@ $(document).ready(function () {
             .fail((xhr) => { $sw.prop('checked', !on); fail(xhr, 'Could not save.'); });
     });
 
+    const MENTION_HELP = {
+        always: 'A post it cannot honestly tie to your work is skipped rather than forced.',
+        fits: 'Posts about other things get a plain comment.',
+        off: 'Comments never mention your work.',
+    };
+    function mentionHelp() { $('#engageMentionHelp').text(MENTION_HELP[$('#engageMention').val()] || ''); }
+    $('#engageMention').on('change', mentionHelp);
+    mentionHelp();
+
     $('#fEngage').on('submit', function (e) {
         e.preventDefault();
         const $btn = $('#engageSave');
@@ -227,6 +251,8 @@ $(document).ready(function () {
             engageApproval: $('#engageApproval').val(),
             engageLike: $('#engageLike').is(':checked') ? 1 : 0,
             engageInstructions: $('#engageInstructions').val(),
+            engageMention: $('#engageMention').val(),
+            engageServices: $('#engageServices').val(),
         })
             .done((r) => toastr.success(r.message || 'Saved.', '', { timeOut: 7000 }))
             .fail((xhr) => fail(xhr, 'Could not save.'))
