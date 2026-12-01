@@ -562,7 +562,7 @@ class LinkedinResults
         }
         if ($task->type === 'comment_post' && ($e = LinkedinEngagement::find((int) ($payload['engagementId'] ?? 0)))) {
             $gone = in_array($code, ['not_found', 'cannot_comment'], true);
-            $this->countFailure($e, $gone ? 'skipped' : null, $gone ? 'The post is gone or closed to comments' : null, $message);
+            $this->countFailure($e, $gone ? 'skipped' : null, $gone ? Str::limit('LinkedIn would not take a comment on this post: it may be gone, or open to comments only from the author\'s connections', 250) : null, $message);
 
             return;
         }

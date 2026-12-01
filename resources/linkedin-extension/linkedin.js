@@ -20,7 +20,7 @@
  * write_unknown (a write whose outcome LinkedIn left unclear: never repeated).
  */
 (() => {
-  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 7) return;
+  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 8) return;
 
   const API = 'https://www.linkedin.com/voyager/api';
   const NORMALIZED = 'application/vnd.linkedin.normalized+json+2.1';
@@ -697,23 +697,55 @@
     return { ok: true, result: { items }, summary: items.length + ' recent posts by ' + (p.name || 'a prospect') };
   }
 
+  /**
+   * The threads a comment on this post can go on, best first. Most posts are a
+   * "ugcPost" (or "share") behind the activity id shown in the feed, and
+   * LinkedIn refuses a comment on the activity id itself ("Couldn't comment on
+   * this post"). The post's own page names it: fsd_socialDetail:(activity,ugcPost).
+   */
+  async function threadsFor(activityUrn, known) {
+    const out = [];
+    const add = (u) => { if (u && /^urn:li:(ugcPost|share|activity):\d+$/.test(u) && !out.includes(u)) out.push(u); };
+    add(known);
+    if (!known) {
+      const id = String(activityUrn).split(':').pop();
+      try {
+        const res = await fetch('/feed/update/' + activityUrn + '/', { credentials: 'include' });
+        const page = (await res.text()).replace(/%3A/gi, ':').replace(/%28/gi, '(').replace(/%29/gi, ')').replace(/%2C/gi, ',');
+        const m = page.match(new RegExp('socialDetail:\\(urn:li:activity:' + id + ',(urn:li:(?:ugcPost|share):\\d+)'))
+          || page.match(new RegExp('urn:li:activity:' + id + '[^]{0,400}?(urn:li:(?:ugcPost|share):\\d+)'));
+        if (m) add(m[1]);
+      } catch (e) { /* the activity id is still tried */ }
+    }
+    add(activityUrn);
+    return out;
+  }
+
   /** A comment on a target customer's post (and a like first, when asked). */
   async function commentPost(task) {
     const p = task.payload;
     if (!/^urn:li:activity:\d+$/.test(String(p.activityUrn || ''))) throw new LiError('not_found', 'The post id is not usable.');
+    const threads = await threadsFor(p.activityUrn, p.threadUrn);
     let liked = false;
     if (p.like) {
-      liked = await react(p.activityUrn);
+      for (const t of threads) { if (await react(t)) { liked = true; break; } }
       await pause(3000, 8000);
     }
-    const body = { commentary: { text: String(p.text || ''), attributesV2: [], $type: 'com.linkedin.voyager.dash.common.text.TextViewModel' }, threadUrn: p.activityUrn };
-    let r;
-    try {
-      r = await call('POST', COMMENT_PATH, { body, write: true });
-    } catch (e) {
-      if ((e.status === 403 || e.status === 422) && !STOPPERS.includes(e.code)) throw new LiError('cannot_comment', 'LinkedIn does not allow a comment on this post (' + e.message + ').', e.status);
-      throw e;
+    let r = null;
+    let refused = null;
+    for (const threadUrn of threads) {
+      const body = { commentary: { text: String(p.text || ''), attributesV2: [], $type: 'com.linkedin.voyager.dash.common.text.TextViewModel' }, threadUrn };
+      try {
+        r = await call('POST', COMMENT_PATH, { body, write: true });
+        break;
+      } catch (e) {
+        // Only a clear refusal is tried on the next thread: anything else may have gone through, and is never repeated.
+        if (STOPPERS.includes(e.code) || ![400, 403, 422].includes(e.status)) throw e;
+        refused = e;
+        await pause(1500, 3500);
+      }
     }
+    if (!r) throw new LiError('cannot_comment', 'LinkedIn would not take a comment on this post (' + (refused ? refused.message : 'no answer') + ').', refused ? refused.status : 0);
     const raw = String((r.json.data && r.json.data.entityUrn) || findFirst(r.json, 'entityUrn') || r.headers.get('x-restli-id') || '');
     const found = raw.match(/urn:li:comment:\((?:urn:li:)?(?:activity|ugcPost|share):\d+,\d+\)/);
     return { ok: true, result: { commentUrn: found ? shortComment(found[0]) : (raw || null), liked }, summary: 'commented on ' + (p.authorName || 'a prospect') + '\'s post' };
@@ -848,5 +880,5 @@
     }
   }
 
-  globalThis.__axisLinkedin = { version: 7, run };
+  globalThis.__axisLinkedin = { version: 8, run };
 })();

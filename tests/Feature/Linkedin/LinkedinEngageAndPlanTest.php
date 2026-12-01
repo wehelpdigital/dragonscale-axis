@@ -277,8 +277,11 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
         $this->skipPause();
         $task = $this->nextTask();
         $this->assertSame($b->id, $task['payload']['engagementId']);
-        $this->report($task['id'], false, [], ['code' => 'cannot_comment', 'message' => 'Comments are turned off']);
+        // 2026-12-02: LinkedIn refused it on every thread ("Couldn't comment on this post"): skipped with the reason, not tried again.
+        $this->report($task['id'], false, [], ['code' => 'cannot_comment', 'message' => "LinkedIn would not take a comment on this post (Couldn't comment on this post. Please try again.)."]);
         $this->assertSame('skipped', $b->fresh()->status);
+        $this->assertStringStartsWith('LinkedIn would not take a comment on this post', $b->fresh()->statusNote);
+        $this->assertStringContainsString("Couldn't comment on this post", (string) $b->fresh()->lastError);
     }
 
     public function test_engage_settings_and_page(): void
