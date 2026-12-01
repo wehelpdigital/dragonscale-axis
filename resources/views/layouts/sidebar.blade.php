@@ -755,7 +755,7 @@
                         </li>
                         <li class="{{ request()->routeIs('outreach.inbox') ? 'mm-active' : '' }}">
                             <a href="{{ route('outreach.inbox') }}" class="waves-effect {{ request()->routeIs('outreach.inbox') ? 'active' : '' }}">
-                                <i class="bx bx-inbox"></i>
+                                <i class="bx bx-envelope-open"></i>
                                 <span key="t-outreach-inbox">Inbox</span>
                             </a>
                         </li>

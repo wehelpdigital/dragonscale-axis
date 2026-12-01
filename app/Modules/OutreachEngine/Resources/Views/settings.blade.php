@@ -198,7 +198,7 @@
                     <li class="nav-item" role="presentation">
                         <button class="nav-link {{ $activeTab === 'imap' ? 'active' : '' }}" id="imap-tab" data-tab-key="imap"
                                 data-bs-toggle="tab" data-bs-target="#tab-imap" type="button" role="tab">
-                            <i class="bx bx-inbox me-1"></i> IMAP
+                            <i class="bx bx-envelope-open me-1"></i> IMAP
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">

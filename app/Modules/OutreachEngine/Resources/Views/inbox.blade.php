@@ -419,7 +419,7 @@ $(document).ready(function () {
         if (!threads.length) {
             $('#threadList').html(
                 '<div class="empty-state">'
-                + '<i class="bx bx-inbox"></i>'
+                + '<i class="bx bx-envelope-open"></i>'
                 + '<p class="text-dark mt-2 mb-1">No conversations yet.</p>'
                 + '<small class="text-secondary">Replies appear here once a lead answers one of your emails.</small>'
                 + '</div>'

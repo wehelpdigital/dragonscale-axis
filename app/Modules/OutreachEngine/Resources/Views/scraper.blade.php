@@ -297,7 +297,7 @@
                         <span class="text-secondary" id="progressPercentLabel">0%</span>
                     </div>
                     <div class="progress" style="height: 12px;">
-                        <div class="progress-bar bg-primary progress-bar-striped progress-bar-animated"
+                        <div class="progress-bar bg-primary"
                              id="progressBar" role="progressbar" style="width: 0%;"
                              aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>
                     </div>
@@ -308,8 +308,8 @@
                     <span class="outreach-status-chip bg-light text-dark">
                         <i class="bx bx-time-five"></i>Pending <strong id="countPending">0</strong>
                     </span>
-                    <span class="outreach-status-chip bg-info text-white">
-                        <i class="bx bx-loader-alt"></i>Processing <strong id="countProcessing">0</strong>
+                    <span class="outreach-status-chip bg-light text-dark" id="chipProcessing">
+                        <i class="bx bx-radio-circle" id="chipProcessingIcon"></i>Searching now <strong id="countProcessing">0</strong>
                     </span>
                     <span class="outreach-status-chip bg-success text-white">
                         <i class="bx bx-check"></i>Completed <strong id="countCompleted">0</strong>
@@ -617,6 +617,11 @@ $(document).ready(function () {
 
         $('#countPending').text(formatInt(pending));
         $('#countProcessing').text(formatInt(processing));
+        // Only a cell really being searched gets the moving icon.
+        $('#chipProcessing')
+            .toggleClass('bg-info text-white', processing > 0)
+            .toggleClass('bg-light text-dark', processing === 0);
+        $('#chipProcessingIcon').attr('class', processing > 0 ? 'bx bx-loader-alt bx-spin' : 'bx bx-radio-circle');
         $('#countCompleted').text(formatInt(completed));
         $('#countSplit').text(formatInt(split));
         $('#countFailed').text(formatInt(failed));
@@ -644,7 +649,7 @@ $(document).ready(function () {
         var activity = data.activity || null;
         var state = activity ? activity.state : (finished ? 'done' : 'searching');
 
-        $('#progressBar').removeClass('bg-success bg-warning bg-secondary bg-primary progress-bar-animated');
+        $('#progressBar').removeClass('bg-success bg-warning bg-secondary bg-primary progress-bar-striped progress-bar-animated');
 
         if (state === 'stalled' || state === 'paused') {
             $('#progressBar').addClass('bg-warning');
@@ -658,7 +663,7 @@ $(document).ready(function () {
             $('#progressBar').addClass('bg-success');
             $('#progressState').text(total > 0 ? emailStageText(data) : 'Nothing queued');
         } else {
-            $('#progressBar').addClass('progress-bar-animated bg-primary');
+            $('#progressBar').addClass('progress-bar-striped progress-bar-animated bg-primary');
             $('#progressState').text('Working - ' + formatInt(pending + processing) + ' cell(s) left');
         }
 
@@ -778,8 +783,8 @@ $(document).ready(function () {
         var hasWork = Number(lastCounts.pending || 0) > 0;
 
         $('#refreshProgressBtn').prop('disabled', busy || !currentBatchId);
-        $('#runBatchBtn').prop('disabled', busy || !hasWork);
-        $('#cancelBatchBtn').prop('disabled', busy || !hasWork);
+        $('#runBatchBtn').prop('disabled', busy || !hasWork).toggleClass('d-none', !hasWork && !busy);
+        $('#cancelBatchBtn').prop('disabled', busy || !hasWork).toggleClass('d-none', !hasWork && !busy);
     }
 
     // One-shot timers rather than setInterval, so each wait can be a different
