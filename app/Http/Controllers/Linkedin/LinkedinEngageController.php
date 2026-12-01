@@ -165,8 +165,12 @@ class LinkedinEngageController extends LinkedinController
         return $this->fail('Unknown action.');
     }
 
-    /** Why "Check posts now" found nobody to look at, with the numbers. */
-    private function whyNobody(LinkedinSetting $s, Carbon $now): string
+    /**
+     * Why "Check posts now" found nobody to look at, with the numbers.
+     *
+     * @return array{0: string, 1: bool} the reason, and whether it is a problem to fix
+     */
+    private function whyNobody(LinkedinSetting $s, Carbon $now): array
     {
         $campaigns = LinkedinCampaign::active()->forUser($s->usersId)->running()->where('engageMode', '!=', 'off')->get(['id', 'engageMode']);
         $stage = LinkedinPlanner::engageStage($s);
@@ -175,13 +179,13 @@ class LinkedinEngageController extends LinkedinController
             $inCampaigns = LinkedinProspect::active()->forUser($s->usersId)->whereIn('campaignId', $campaigns->pluck('id'))->count();
             $modes = $campaigns->pluck('engageMode')->unique()->values()->all();
             if ($modes === ['after']) {
-                return 'Nobody in your Engage campaigns has accepted a connect request yet, and they are set to comment "' . LinkedinCampaign::ENGAGE_MODES['after'] . '"'
+                return ['Nobody in your Engage campaigns has accepted a connect request yet, and they are set to comment "' . LinkedinCampaign::ENGAGE_MODES['after'] . '"'
                     . ' (' . number_format($inCampaigns) . ' ' . ($inCampaigns === 1 ? 'person is' : 'people are') . ' still waiting or invited). To comment on their posts before they accept,'
-                    . ' edit the campaign in Campaigns and pick "' . LinkedinCampaign::ENGAGE_MODES['both'] . '".';
+                    . ' edit the campaign in Campaigns and pick "' . LinkedinCampaign::ENGAGE_MODES['both'] . '".', true];
             }
 
-            return 'Nobody in your Engage campaigns is at the stage they comment at yet (' . number_format($inCampaigns) . ' ' . ($inCampaigns === 1 ? 'person' : 'people')
-                . ' in them). Check "Comment on their posts" on each campaign in Campaigns, or let the campaigns find more people.';
+            return ['Nobody in your Engage campaigns is at the stage they comment at yet (' . number_format($inCampaigns) . ' ' . ($inCampaigns === 1 ? 'person' : 'people')
+                . ' in them). Check "Comment on their posts" on each campaign in Campaigns, or let the campaigns find more people.', true];
         }
 
         $since = $now->copy()->subDays(5);
@@ -190,21 +194,30 @@ class LinkedinEngageController extends LinkedinController
         if ($failed > 0 && ! (clone $checks)->where('status', 'done')->exists()) {
             $last = (clone $checks)->whereIn('status', ['failed', 'expired'])->orderByDesc('id')->first();
 
-            return 'Every post check in the last 5 days failed (' . $failed . '), and a person whose check failed waits 5 days before the next try. The extension said: "'
-                . Str::limit((string) ($last->error ?: $last->errorCode ?: 'no reason given'), 200) . '". Engage needs a fix before it can work: pass this message on to get it fixed.';
+            return ['Every post check in the last 5 days failed (' . $failed . '), and a person whose check failed waits 5 days before the next try. The extension said: "'
+                . Str::limit((string) ($last->error ?: $last->errorCode ?: 'no reason given'), 200) . '". Engage needs a fix before it can work: pass this message on to get it fixed.', true];
         }
 
         // When the first of them can be looked at again.
         $free = (clone $stage)->limit(5000)->get(['postsCheckedAt', 'lastEngagedAt'])
             ->map(fn ($p) => collect([$p->postsCheckedAt?->copy()->addDays(5), $p->lastEngagedAt?->copy()->addDays(10)])->filter()->max())
             ->filter()->min();
-        $checked = (clone $stage)->where('postsCheckedAt', '>=', $since)->count();
-        $commented = (clone $stage)->where('lastEngagedAt', '>=', $now->copy()->subDays(10))->count();
+        $found = LinkedinEngagement::active()->forUser($s->usersId)->where('created_at', '>=', $since)->count();
+        $days = (int) $s->engageMaxPostAgeDays;
+        $tips = [];
+        if ($days < 14) {
+            $tips[] = 'raise "Posts from the last (days)" below to 14';
+        }
+        if ($campaigns->contains(fn ($c) => $c->engageMode !== 'both')) {
+            $tips[] = 'set every campaign to "' . LinkedinCampaign::ENGAGE_MODES['both'] . '"';
+        }
 
-        return 'All ' . number_format($atStage) . ' ' . ($atStage === 1 ? 'person' : 'people') . ' your Engage campaigns comment on were looked at in the last 5 days ('
-            . number_format($checked) . ') or commented on in the last 10 (' . number_format($commented) . ').'
-            . ($free ? ' The next one can be looked at from ' . $free->copy()->timezone(LinkedinSetting::TZ)->format('M j, g:i A') . '.' : '')
-            . ' To look at more people sooner, let your campaigns find more, or set a campaign to "' . LinkedinCampaign::ENGAGE_MODES['both'] . '".';
+        return ['Nothing is wrong: Engage has already looked at all ' . number_format($atStage) . ' ' . ($atStage === 1 ? 'person' : 'people')
+            . ' your campaigns have found so far, and rests each one for 5 days (10 after a comment). In the last 5 days it found '
+            . number_format($found) . ' fresh ' . ($found === 1 ? 'post' : 'posts') . ' (from the last ' . $days . ' days) worth a comment: most people post rarely.'
+            . ($free ? ' The next person can be looked at from ' . $free->format('M j, g:i A') . '.' : '')
+            . ' New people are added as connect requests go out, so there are more each active day.'
+            . ($tips ? ' For more to comment on now: ' . implode('; ', $tips) . '.' : ''), false];
     }
 
     /**
@@ -232,7 +245,10 @@ class LinkedinEngageController extends LinkedinController
         }
         $waiting = $people->count();
         if ($waiting === 0) {
-            return $this->fail($this->whyNobody($s, $now));
+            [$why, $problem] = $this->whyNobody($s, $now);
+
+            // Everyone already looked at is how it is meant to work, not an error: said as information.
+            return $problem ? $this->fail($why) : $this->json(['count' => 0, 'online' => $s->agentOnline()], $why);
         }
         $checksLeft = (int) $s->dailyPostChecks - LinkedinPlanner::usage($s)['postChecksToday'];
         if ($checksLeft <= 0) {

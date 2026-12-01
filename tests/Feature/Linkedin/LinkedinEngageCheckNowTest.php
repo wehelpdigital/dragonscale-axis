@@ -69,8 +69,13 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
 
         $this->people(1);
         LinkedinProspect::query()->update(['postsCheckedAt' => LinkedinSetting::now()->subDay()]);
-        $this->checkNow()->assertStatus(422)->assertSee('All 1 person your Engage campaigns comment on were looked at in the last 5 days (1)')
-            ->assertSee('The next one can be looked at from Nov 29, 10:00 AM');
+        // Everyone looked at: information, not an error.
+        $message = $this->checkNow()->assertOk()->assertJsonPath('data.count', 0)->json('message');
+        foreach (['Nothing is wrong: Engage has already looked at all 1 person your campaigns have found so far',
+            'In the last 5 days it found 0 fresh posts (from the last 7 days) worth a comment', 'The next person can be looked at from Nov 29, 10:00 AM',
+            'raise "Posts from the last (days)" below to 14', 'set every campaign to "Before and after connecting"'] as $part) {
+            $this->assertStringContainsString($part, $message);
+        }
 
         LinkedinProspect::query()->update(['postsCheckedAt' => null]);
         LinkedinSetting::query()->update(['dailyPostChecks' => 0]);

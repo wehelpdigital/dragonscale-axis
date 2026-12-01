@@ -410,6 +410,10 @@ $(document).ready(function () {
         busy($btn, true, 'Asking');
         post(U.checkNow, {})
             .done((r) => {
+                if ((r.data || {}).count === 0) {
+                    toastr.info(r.message, 'Nobody new to look at yet', { timeOut: 20000, extendedTimeOut: 10000 });
+                    return;
+                }
                 toastr.success(r.message || 'Asked.', 'Check posts now', { timeOut: 9000 });
                 let rounds = 0;
                 clearInterval(refresher);
