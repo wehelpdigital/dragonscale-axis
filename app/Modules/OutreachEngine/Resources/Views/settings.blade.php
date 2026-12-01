@@ -281,6 +281,10 @@
                                         <label for="llmModel" class="form-label text-dark">Model <span class="text-secondary">(optional)</span></label>
                                         <input type="text" class="form-control" id="llmModel" name="llmModel"
                                                value="{{ $settings->llmModel }}" maxlength="120" placeholder="Leave blank for the provider default">
+                                        <small class="text-body-secondary d-block mt-1">
+                                            Blank uses {{ \App\Modules\OutreachEngine\Services\LlmService::DEFAULT_MODELS['claude'] }} for Claude.
+                                            Type claude-sonnet-5-5 or claude-haiku-5-5 to spend less.
+                                        </small>
                                     </div>
                                 </div>
 

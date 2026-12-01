@@ -20,9 +20,14 @@ use Illuminate\Support\Facades\Log;
  */
 class LlmService
 {
-    /** Model used when the user left llmModel blank, per provider. */
+    /**
+     * Model used when the user left llmModel blank, per provider.
+     *
+     * The Claude default used to be claude-sonnet-4-20250514, which Anthropic retired
+     * on 2026-06-15: every call then came back 404 and the test said "no answer".
+     */
     const DEFAULT_MODELS = [
-        OutreachSetting::PROVIDER_CLAUDE => 'claude-sonnet-4-20250514',
+        OutreachSetting::PROVIDER_CLAUDE => 'claude-opus-5-5',
         OutreachSetting::PROVIDER_OPENAI => 'gpt-4o-mini',
         OutreachSetting::PROVIDER_GEMINI => 'gemini-2.0-flash',
     ];
@@ -33,7 +38,26 @@ class LlmService
     /** Low temperature for completeJson() - JSON answers want determinism, not flair. */
     const JSON_TEMPERATURE = 0.2;
 
+    /**
+     * Floor for Claude's max_tokens. Current Claude models think before answering and
+     * the thinking counts against max_tokens, so a 16- or 200-token cap can be spent
+     * before any answer is written. Only generated tokens are billed, so a higher
+     * ceiling costs nothing by itself.
+     */
+    const CLAUDE_MIN_MAX_TOKENS = 4096;
+
+    /**
+     * Claude models that take the server-side refusal fallback: if a safety check
+     * declines the request, Anthropic re-runs it on a fallback model in the same call.
+     */
+    const CLAUDE_FALLBACK_MODELS = ['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5'];
+
+    const CLAUDE_FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+
     protected OutreachSetting $settings;
+
+    /** Why the last complete() call came back empty, for the settings test to show. */
+    protected ?string $lastError = null;
 
     public function __construct(OutreachSetting $settings)
     {
@@ -73,11 +97,24 @@ class LlmService
     }
 
     /**
+     * Why the last complete() came back empty, in the provider's own words
+     * (for example "model: x was not found"), or null when it did not fail.
+     */
+    public function lastError(): ?string
+    {
+        return $this->lastError;
+    }
+
+    /**
      * Free-text completion. Returns '' on any failure - never throws.
+     * The reason for a failure is kept for lastError().
      */
     public function complete(string $system, string $user, int $maxTokens = 600, float $temperature = 0.7): string
     {
+        $this->lastError = null;
+
         if (!$this->isConfigured()) {
+            $this->lastError = 'No AI provider or API key is saved.';
             Log::warning('[OutreachEngine] LLM call skipped: no provider or key configured.', [
                 'usersId' => $this->settings->usersId,
             ]);
@@ -85,8 +122,9 @@ class LlmService
         }
 
         // The accessor decrypts; a rotated APP_KEY makes it null rather than throwing.
-        $key = (string) $this->settings->llmApiKey;
+        $key = trim((string) $this->settings->llmApiKey);
         if ($key === '') {
+            $this->lastError = 'The saved API key could not be read on this server. Paste it again and save.';
             Log::warning('[OutreachEngine] LLM call skipped: the stored key could not be read on this server.', [
                 'usersId' => $this->settings->usersId,
             ]);
@@ -104,6 +142,7 @@ class LlmService
                 default => $this->askGemini($key, $model, $system, $user, $maxTokens, $temperature),
             };
         } catch (\Throwable $e) {
+            $this->lastError = $e->getMessage();
             Log::error('[OutreachEngine] LLM completion failed: ' . $e->getMessage(), [
                 'usersId' => $this->settings->usersId,
                 'provider' => $provider,
@@ -185,26 +224,86 @@ class LlmService
 
     /**
      * Anthropic Messages API.
+     *
+     * No temperature: current Claude models reject it ("`temperature` is deprecated
+     * for this model", HTTP 400), so $temp is not sent. The answer is every text
+     * block joined: a thinking or fallback block can come first, so content.0 is
+     * not always the text.
      */
     protected function askClaude(string $key, string $model, string $system, string $user, int $max, float $temp): string
     {
-        $res = Http::withHeaders([
+        $headers = [
             'x-api-key' => $key,
             'anthropic-version' => '2023-06-01',
             'content-type' => 'application/json',
-        ])->timeout(self::TIMEOUT_SECONDS)->post('https://api.anthropic.com/v1/messages', [
+        ];
+
+        $body = [
             'model' => $model,
-            'max_tokens' => $max,
-            'temperature' => $temp,
+            'max_tokens' => max($max, self::CLAUDE_MIN_MAX_TOKENS),
             'system' => $system,
             'messages' => [['role' => 'user', 'content' => $user]],
-        ]);
+        ];
 
-        if (!$res->successful()) {
-            throw new \RuntimeException('Claude error: ' . $res->status() . ' ' . mb_substr($res->body(), 0, 500));
+        // Email lookups, categorising and rephrasing are short, simple jobs: low effort
+        // keeps the thinking (and the bill) small. Older models reject the parameter.
+        if ($this->claudeAcceptsEffort($model)) {
+            $body['output_config'] = ['effort' => 'low'];
         }
 
-        return (string) data_get($res->json(), 'content.0.text', '');
+        if (in_array($model, self::CLAUDE_FALLBACK_MODELS, true)) {
+            $headers['anthropic-beta'] = self::CLAUDE_FALLBACK_BETA;
+            $body['fallbacks'] = 'default';
+        }
+
+        $res = Http::withHeaders($headers)
+            ->timeout(self::TIMEOUT_SECONDS)
+            ->post('https://api.anthropic.com/v1/messages', $body);
+
+        if (!$res->successful()) {
+            throw new \RuntimeException('Claude refused the request (HTTP ' . $res->status() . '): ' . $this->providerErrorMessage($res));
+        }
+
+        $json = (array) $res->json();
+        $text = collect((array) ($json['content'] ?? []))->where('type', 'text')->pluck('text')->implode('');
+        $stop = (string) ($json['stop_reason'] ?? '');
+
+        if ($stop === 'refusal') {
+            throw new \RuntimeException('Claude declined to answer this request'
+                . (data_get($json, 'stop_details.explanation') ? ': ' . data_get($json, 'stop_details.explanation') : '.'));
+        }
+
+        if (trim($text) === '' && $stop === 'max_tokens') {
+            throw new \RuntimeException('Claude used up its ' . $body['max_tokens'] . '-token limit before writing an answer.');
+        }
+
+        return $text;
+    }
+
+    /**
+     * Does this Claude model take output_config.effort? Claude 4.5 Opus, 4.6 and every
+     * 5-generation model do; Haiku 4.5 and Sonnet 4.5 answer 400. Anything unrecognised
+     * gets no effort, which is always accepted.
+     */
+    protected function claudeAcceptsEffort(string $model): bool
+    {
+        return (bool) preg_match(
+            '/^claude-(fable|mythos)-|^claude-(opus|sonnet|haiku)-([5-9]|[1-9]\d)(\D|$)|^claude-opus-4-[5-9]|^claude-sonnet-4-6/',
+            $model
+        );
+    }
+
+    /**
+     * The provider's own error message ("model: x was not found ..."), falling back
+     * to the start of the raw body. All three providers put it at error.message.
+     */
+    protected function providerErrorMessage(\Illuminate\Http\Client\Response $res): string
+    {
+        $message = data_get($res->json(), 'error.message');
+
+        return is_string($message) && trim($message) !== ''
+            ? mb_substr(trim($message), 0, 500)
+            : mb_substr(trim($res->body()), 0, 500);
     }
 
     /**
@@ -223,7 +322,7 @@ class LlmService
         ]);
 
         if (!$res->successful()) {
-            throw new \RuntimeException('OpenAI error: ' . $res->status() . ' ' . mb_substr($res->body(), 0, 500));
+            throw new \RuntimeException('OpenAI refused the request (HTTP ' . $res->status() . '): ' . $this->providerErrorMessage($res));
         }
 
         return (string) data_get($res->json(), 'choices.0.message.content', '');
@@ -244,7 +343,7 @@ class LlmService
         ]);
 
         if (!$res->successful()) {
-            throw new \RuntimeException('Gemini error: ' . $res->status() . ' ' . mb_substr($res->body(), 0, 500));
+            throw new \RuntimeException('Gemini refused the request (HTTP ' . $res->status() . '): ' . $this->providerErrorMessage($res));
         }
 
         return (string) data_get($res->json(), 'candidates.0.content.parts.0.text', '');

@@ -564,11 +564,17 @@ class SettingsController extends Controller
             ));
 
             if ($reply === '') {
-                $this->recordTestResult($settings, false, 'The AI provider returned an empty response.');
+                // The provider's own reason ("model: x was not found", "invalid x-api-key")
+                // says what to fix; the generic line is only for an empty answer with no error.
+                $reason = $llm->lastError();
+
+                $this->recordTestResult($settings, false, $reason ?? 'The AI provider returned an empty response.');
 
                 return $this->testResult(
                     false,
-                    'No answer came back from ' . $settings->provider_label . '. Check the API key, the model name and the account credit.',
+                    $reason !== null
+                        ? $reason . ' (model ' . $llm->model() . ')'
+                        : 'No answer came back from ' . $settings->provider_label . '. Check the API key, the model name and the account credit.',
                     [
                         'provider' => $llm->provider(),
                         'model' => $llm->model(),
