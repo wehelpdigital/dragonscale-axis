@@ -429,6 +429,45 @@ class StudioModuleTest extends StudioTestCase
             ->assertStatus(422);
     }
 
+    public function test_the_editor_loads_its_effects_between_the_compositor_and_the_export(): void
+    {
+        // studio-fx.js adds filters, effects, effect layers and transitions to the compositor
+        // (Studio.R.fx); the export and the editor draw with both
+        $project = StudioProject::create(['usersId' => $this->admin()->id, 'name' => 'Rice trivia', 'presetKey' => 'tiktok', 'width' => 1080, 'height' => 1920, 'fps' => 30, 'delete_status' => 'active']);
+        $this->as()->get(route('studio-editor.index', ['id' => $project->id]))->assertOk()->assertSeeInOrder([
+            'studio-render.js?v=', 'studio-fx.js?v=', 'studio-export.js?v=', 'studio-editor.js?v=', 'studio-editor-ui.js?v=',
+        ], false);
+    }
+
+    public function test_filters_effects_animations_transitions_and_effect_layers_are_saved_with_the_timeline(): void
+    {
+        $media = $this->media('video');
+        $project = StudioProject::create(['usersId' => $this->admin()->id, 'name' => 'Rice trivia', 'presetKey' => 'tiktok', 'width' => 1080, 'height' => 1920, 'fps' => 30, 'delete_status' => 'active']);
+        $clip = ['type' => 'video', 'mediaId' => $media->id, 'in' => 0, 'out' => 3, 'speed' => 1, 'fit' => 'cover'];
+        $timeline = ['version' => 5, 'width' => 1080, 'height' => 1920, 'fps' => 30, 'tracks' => [
+            ['id' => 't_text', 'type' => 'overlay', 'name' => 'Text', 'items' => [
+                ['id' => 'x1', 'type' => 'text', 'start' => 0, 'in' => 0, 'out' => 3, 'speed' => 1, 'enter' => ['type' => 'tumble', 'dur' => 0.6], 'loop' => ['type' => 'sway', 'speed' => 1.5, 'amount' => 0.8], 'text' => ['variant' => 'title', 'body' => 'Hi']],
+            ]],
+            ['id' => 't_fx', 'type' => 'overlay', 'name' => 'Effects', 'items' => [
+                ['id' => 'f1', 'type' => 'fx', 'start' => 1, 'in' => 0, 'out' => 4, 'speed' => 1, 'look' => 'cinematic', 'fx' => ['snow' => 0.5, 'grain' => 0.3], 'fadeIn' => 0.3, 'fadeOut' => 0.3],
+            ]],
+            ['id' => 't_main', 'type' => 'main', 'name' => 'Main video', 'items' => [
+                $clip + ['id' => 'c1', 'start' => 0, 'look' => 'duo_brand', 'lookAmount' => 0.7, 'filters' => ['warmth' => 0.4, 'fade' => 0.2], 'fx' => ['vhs' => 0.6], 'motion' => ['type' => 'zoom-in', 'amount' => 0.5], 'flipX' => true],
+                $clip + ['id' => 'c2', 'start' => 3, 'trans' => ['type' => 'whip', 'dur' => 0.4]],
+            ]],
+        ]];
+        $this->as()->postJson(route('studio-editor.save'), [
+            'id' => $project->id, 'name' => 'Rice trivia', 'width' => 1080, 'height' => 1920, 'fps' => 30, 'durationMs' => 6000, 'timeline' => json_encode($timeline),
+        ])->assertOk();
+
+        $saved = collect($project->fresh()->timelineArray()['tracks'])->keyBy('id');
+        $this->assertSame(['type' => 'whip', 'dur' => 0.4], $saved['t_main']['items'][1]['trans']);
+        $this->assertSame(['vhs' => 0.6], $saved['t_main']['items'][0]['fx']);
+        $this->assertSame(['duo_brand', 0.7, true, 'zoom-in'], [$saved['t_main']['items'][0]['look'], $saved['t_main']['items'][0]['lookAmount'], $saved['t_main']['items'][0]['flipX'], $saved['t_main']['items'][0]['motion']['type']]);
+        $this->assertSame(['fx', ['snow' => 0.5, 'grain' => 0.3]], [$saved['t_fx']['items'][0]['type'], $saved['t_fx']['items'][0]['fx']]);
+        $this->assertSame('sway', $saved['t_text']['items'][0]['loop']['type']);
+    }
+
     public function test_a_recording_from_the_editor_lands_at_the_end_of_its_project(): void
     {
         $first = $this->media('video');

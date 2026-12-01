@@ -142,7 +142,7 @@
     E.accepts = function (track, item) {
         if (track.type === 'audio') return item.type === 'audio' || item.type === 'sfx';
         if (track.type === 'main') return item.type === 'video' || item.type === 'image';
-        return item.type === 'video' || item.type === 'image' || item.type === 'text';
+        return item.type === 'video' || item.type === 'image' || item.type === 'text' || item.type === 'fx';
     };
 
     // ------------------------------------------------------------------
@@ -481,7 +481,13 @@
             const { item, track } = found;
             const el = p.el;
             if (!el.src) continue;
-            const active = R.isActive(item, t);
+            let active = R.isActive(item, t);
+            // under the next clip's transition the clip plays on (silent), or holds its last frame
+            let tail = false;
+            if (!active && track.type === 'main') {
+                const end = R.end(item), more = R.tailOf(st.p, item);
+                if (more > 0 && t >= end - 1e-6 && t < end + more) active = tail = true;
+            }
             if (!active) {
                 if (!el.paused) el.pause();
                 if (p.gain) p.gain.gain.setTargetAtTime(0, actx.currentTime, 0.01);
@@ -489,8 +495,11 @@
                 if (until > 0 && until < 1 && Math.abs(el.currentTime - item.in) > 0.05 && !el.seeking) el.currentTime = item.in;
                 continue;
             }
-            const src = item.in + (t - item.start) * (item.speed || 1);
-            if (playing) {
+            let src = item.in + (t - item.start) * (item.speed || 1);
+            if (tail && el.duration) src = Math.min(src, el.duration - 0.05);
+            // at the very end of its file it holds still instead of playing again and again
+            const held = tail && el.duration && src >= el.duration - 0.06;
+            if (playing && !held) {
                 if (el.playbackRate !== (item.speed || 1)) el.playbackRate = item.speed || 1;
                 if (el.paused) {
                     el.currentTime = src;
@@ -502,7 +511,7 @@
                 if (!el.paused) el.pause();
                 if (Math.abs(el.currentTime - src) > 0.02) seekPlayer(p, src);
             }
-            if (p.gain && actx) p.gain.gain.setTargetAtTime(playing ? gainAt(item, track, t) : 0, actx.currentTime, 0.015);
+            if (p.gain && actx) p.gain.gain.setTargetAtTime(playing && !tail ? gainAt(item, track, t) : 0, actx.currentTime, 0.015);
         }
     };
 
@@ -901,6 +910,41 @@
         return item;
     };
 
+    /** What an effect layer does, in a few words: its effects, then its look. */
+    E.fxName = function (item) {
+        const names = Object.keys(item.fx || {}).filter((k) => R.FX && R.FX[k] && Number(item.fx[k]) > 0).map((k) => R.FX[k].label);
+        const look = item.look && item.look !== 'none' && R.LOOKS[item.look] ? R.LOOKS[item.look].label : '';
+        return names.concat(look ? [look] : []).join(' + ') || 'Effect layer';
+    };
+
+    /**
+     * An effect layer at the playhead (to the end of the video, at most 5 s):
+     * it changes everything under its track. It goes on an "Effects" track
+     * under the text tracks, so texts stay sharp.
+     */
+    E.addFxLayer = function (props) {
+        const start = st.time;
+        const left = E.duration() - start;
+        const len = left > 0.5 ? Math.min(5, left) : 5;
+        const item = Object.assign({ id: Studio.uid(), type: 'fx', start, in: 0, out: len, speed: 1, fx: {}, fadeIn: 0.3, fadeOut: 0.3 }, props || {});
+        E.change(() => {
+            const end = start + len;
+            const busy = (t) => t.items.some((i) => i.start < end - 0.01 && R.end(i) > start + 0.01);
+            let track = st.p.tracks.find((t) => t.type === 'overlay' && !t.locked && t.name.indexOf('Effects') === 0 && !busy(t));
+            if (!track) {
+                const n = st.p.tracks.filter((t) => t.name.indexOf('Effects') === 0).length;
+                track = { id: Studio.uid('t'), type: 'overlay', name: 'Effects' + (n ? ' ' + (n + 1) : ''), items: [] };
+                // under the texts, over the video and its overlays
+                let at = st.p.tracks.findIndex((t) => !(t.type === 'overlay' && t.name.indexOf('Text') === 0));
+                if (at < 0) at = 0;
+                st.p.tracks.splice(at, 0, track);
+            }
+            track.items.push(item);
+            st.sel = item.id;
+        });
+        return item;
+    };
+
     E.addSfx = function (name) {
         const track = st.p.tracks.find((t) => t.type === 'audio' && t.name.indexOf('Voice') === 0) || st.p.tracks.filter((t) => t.type === 'audio').pop();
         if (!track) return;
@@ -939,9 +983,10 @@
                 b.out = total - local;
             }
             b.start = st.time;
-            // the cut point is not a new entrance or exit
+            // the cut point is not a new entrance or exit, nor a transition
             if (item.exit) item.exit = Object.assign({}, item.exit, { type: track.type === 'main' ? 'none' : item.exit.type });
             if (b.enter && track.type === 'main') b.enter = { type: 'none', dur: 0 };
+            delete b.trans;
             if (item.type === 'audio' || item.type === 'video') {
                 b.fadeIn = 0;
                 item.fadeOut = 0;
@@ -1071,6 +1116,8 @@
         let label = '', cls = 'se-clip k-' + item.type;
         if (item.type === 'text') {
             label = '<i class="bx bx-text"></i> ' + Studio.esc((item.text && (item.text.body || item.text.label)) || 'Text');
+        } else if (item.type === 'fx') {
+            label = '<i class="bx bx-meteor"></i> ' + Studio.esc(E.fxName(item));
         } else if (item.type === 'sfx') {
             label = '<i class="bx bx-bell"></i> ' + Studio.esc((Studio.SFX[item.sfx] || {}).label || item.sfx);
         } else {
@@ -1082,8 +1129,11 @@
         if (track.locked) cls += ' is-locked';
         const thumb = m && m.thumb && (item.type === 'video' || item.type === 'image') ? ' data-thumb="' + Studio.esc(m.thumb) + '"' : '';
         const wave = (item.type === 'audio' || (item.type === 'video' && track.type === 'main')) ? '<canvas class="wave" data-wave="' + item.id + '"></canvas>' : '';
+        // a transition from the clip before: a mark on the cut, as wide as it lasts
+        const tr = track.type === 'main' && track.items.indexOf(item) > 0 && item.trans && item.trans.type && item.trans.type !== 'none' && R.TRANSITIONS && R.TRANSITIONS[item.trans.type]
+            ? '<span class="trn" style="width:' + Math.max(14, Math.min(R.len(item) * 0.9, Number(item.trans.dur) || 0) * st.zoom) + 'px" title="Transition: ' + Studio.esc(R.TRANSITIONS[item.trans.type].label) + '"><i class="bx bx-transfer-alt"></i></span>' : '';
         return '<div class="' + cls + '" data-item="' + item.id + '" style="left:' + left + 'px;width:' + w + 'px"' + thumb + '>'
-            + '<div class="th"></div>' + wave + '<div class="lbl">' + label + '</div>'
+            + '<div class="th"></div>' + wave + tr + '<div class="lbl">' + label + '</div>'
             + '<span class="hd l"></span><span class="hd r"></span></div>';
     }
 

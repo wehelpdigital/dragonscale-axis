@@ -18,7 +18,7 @@
     // ------------------------------------------------------------------
 
     const TABS = [
-        ['media', 'bx-images', 'Media'], ['text', 'bx-text', 'Text'], ['audio', 'bx-music', 'Audio'],
+        ['media', 'bx-images', 'Media'], ['text', 'bx-text', 'Text'], ['effects', 'bx-meteor', 'Effects'], ['audio', 'bx-music', 'Audio'],
         ['ai', 'bx-bot', 'AI'], ['voice', 'bx-microphone', 'Voice'], ['project', 'bx-slider-alt', 'Size'],
     ];
 
@@ -179,7 +179,8 @@
         currentTab = tab;
         document.querySelectorAll('.se-tabs button').forEach((b) => b.classList.toggle('is-on', b.getAttribute('data-tab') === tab));
         const panel = document.getElementById('sePanel');
-        ({ media: panelMedia, text: panelText, audio: panelAudio, ai: panelAi, voice: panelVoice, project: panelProject })[tab](panel);
+        stopHover();
+        ({ media: panelMedia, text: panelText, effects: panelEffects, audio: panelAudio, ai: panelAi, voice: panelVoice, project: panelProject })[tab](panel);
     }
 
     // ---- Media -------------------------------------------------------
@@ -377,6 +378,343 @@
             }));
         } catch (e) {
             box.innerHTML = '<div class="se-hint text-danger">' + esc(e.message) + '</div>';
+        }
+    }
+
+    // ---- Effects -----------------------------------------------------
+    // Filters, effects, animations and transitions as pictures to click.
+
+    let fxTab = 'filters';
+    let fxPanelKey = '';
+    let hoverAnim = null;
+
+    const isPic = (item) => item && (item.type === 'video' || item.type === 'image');
+
+    /** What a filter (forFilter) or an effect goes on: the clip, photo or effect layer selected; for a filter else the main clip under the playhead. */
+    function fxTarget(forFilter) {
+        const found = E.selected();
+        if (found) return isPic(found.item) || found.item.type === 'fx' ? found : null;
+        if (!forFilter) return null;
+        const main = E.mainTrack();
+        const item = main && main.items.find((i) => R.isActive(i, st.time));
+        return item ? { item, track: main } : null;
+    }
+    function animTarget() {
+        const found = E.selected();
+        return found && R.isVisual(found.item) ? found : null;
+    }
+    /** The cut a transition goes on: before the selected main clip, else the cut nearest the playhead. */
+    function cutTarget() {
+        const main = E.mainTrack();
+        if (!main || main.items.length < 2) return null;
+        const found = E.selected();
+        if (found && found.track === main && main.items.indexOf(found.item) > 0) return { item: found.item, index: main.items.indexOf(found.item) };
+        let best = 1, gap = Infinity;
+        for (let i = 1; i < main.items.length; i++) {
+            const g = Math.abs(main.items[i].start - st.time);
+            if (g < gap) {
+                gap = g;
+                best = i;
+            }
+        }
+        return { item: main.items[best], index: best };
+    }
+    function itemName(item) {
+        if (item.type === 'fx') return E.fxName(item);
+        if (item.type === 'text') return (R.VARIANTS[(item.text || {}).variant] || 'Text') + ': ' + String((item.text || {}).body || '').replace(/\*/g, '').slice(0, 32);
+        const m = item.mediaId ? E.media.get(Number(item.mediaId)) : null;
+        return m ? m.name : (item.type === 'image' ? 'Photo' : 'Clip');
+    }
+
+    /** A small copy of a picture, for the filter previews. */
+    function snap(el, w, h) {
+        const c = document.createElement('canvas');
+        const s = Math.min(1, 360 / Math.max(w, h, 1));
+        c.width = Math.max(1, Math.round(w * s));
+        c.height = Math.max(1, Math.round(h * s));
+        c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
+        return { el: c, w: c.width, h: c.height };
+    }
+    /** The picture the filter previews show: the clip's frame, else the frame on screen, else a made-up one. */
+    function previewSource(item) {
+        try {
+            if (item && item.type === 'video') {
+                const p = E.players.get(item.id);
+                if (p && p.el.readyState >= 2 && p.el.videoWidth) return snap(p.el, p.el.videoWidth, p.el.videoHeight);
+            }
+            if (item && item.type === 'image') {
+                const pr = E.MC.images.get(Number(item.mediaId));
+                const img = pr && pr.done;
+                if (img && img.naturalWidth) return snap(img, img.naturalWidth, img.naturalHeight);
+            }
+            const cv = document.getElementById('seCanvas');
+            if (cv && cv.width && E.duration() > 0 && E.mainTrack().items.some((i) => R.isActive(i, st.time))) return snap(cv, cv.width, cv.height);
+        } catch (e) { /* a made-up picture then */ }
+        return R.fx.sample('a', 240, 168);
+    }
+
+    function stopHover() {
+        if (hoverAnim) cancelAnimationFrame(hoverAnim.raf);
+        hoverAnim = null;
+    }
+    /** Plays a tile's preview while the pointer is over it (draw(seconds)); rest is the still frame. */
+    function hoverable(el, draw, rest) {
+        el.addEventListener('mouseenter', () => {
+            stopHover();
+            const t0 = performance.now();
+            const run = { raf: 0 };
+            const tick = (now) => {
+                draw((now - t0) / 1000);
+                run.raf = requestAnimationFrame(tick);
+            };
+            run.raf = requestAnimationFrame(tick);
+            hoverAnim = run;
+        });
+        el.addEventListener('mouseleave', () => {
+            stopHover();
+            draw(rest);
+        });
+    }
+    /** Plays the timeline from `from` for `secs`, then stops. */
+    function playFor(from, secs) {
+        E.setTime(Math.max(0, from));
+        E.play();
+        setTimeout(() => {
+            if (st.playing) E.pause();
+        }, secs * 1000);
+    }
+
+    function panelEffects(panel) {
+        stopHover();
+        panel.innerHTML = '<div class="se-ph"><h6>Effects</h6></div>'
+            + '<div class="se-chips">' + [['filters', 'Filters'], ['effects', 'Effects'], ['anim', 'Animation'], ['trans', 'Transitions']]
+                .map(([k, l]) => '<button type="button" class="' + (fxTab === k ? 'is-on' : '') + '" data-fxtab="' + k + '">' + l + '</button>').join('') + '</div>'
+            + '<div class="se-fx-target" id="seFxTarget"></div><div id="seFxBody"></div>';
+        panel.querySelectorAll('[data-fxtab]').forEach((b) => (b.onclick = () => {
+            fxTab = b.getAttribute('data-fxtab');
+            panelEffects(panel);
+        }));
+        ({ filters: fxFilters, effects: fxEffects, anim: fxAnims, trans: fxTrans })[fxTab](panel.querySelector('#seFxBody'), panel.querySelector('#seFxTarget'));
+        fxPanelKey = effectsKey();
+        markEffects();
+    }
+    function effectsKey() {
+        const s = E.selected();
+        return fxTab + '|' + (s ? s.item.id : '');
+    }
+    /** After any change: the panel is drawn again when what it works on changed, else only its highlights move. */
+    function syncEffects() {
+        if (currentTab !== 'effects') return;
+        const panel = document.getElementById('sePanel');
+        if (!panel) return;
+        if (effectsKey() !== fxPanelKey) panelEffects(panel);
+        else markEffects();
+    }
+
+    function markEffects() {
+        const panel = document.getElementById('sePanel');
+        if (!panel || currentTab !== 'effects') return;
+        const on = (sel, fn) => panel.querySelectorAll(sel).forEach((b) => b.classList.toggle('is-on', !!fn(b)));
+        const range = (id, v, txt) => {
+            const r = panel.querySelector('#' + id);
+            if (r && document.activeElement !== r) r.value = v;
+            const o = panel.querySelector('#' + id + 'Out');
+            if (o) o.textContent = txt;
+        };
+        if (fxTab === 'filters') {
+            const t = fxTarget(true);
+            on('[data-look]', (b) => t && (t.item.look || 'none') === b.getAttribute('data-look'));
+            if (t) {
+                const a = t.item.lookAmount === undefined ? 1 : Number(t.item.lookAmount);
+                range('seLookAmount', a, Math.round(a * 100) + '%');
+            }
+        } else if (fxTab === 'effects') {
+            const t = fxTarget(false);
+            on('[data-fx]', (b) => t && t.item.fx && Number(t.item.fx[b.getAttribute('data-fx')]) > 0);
+        } else if (fxTab === 'anim') {
+            const it = (animTarget() || {}).item;
+            const cur = (o) => (o && o.type) || 'none';
+            on('[data-enter]', (b) => it && cur(it.enter) === b.getAttribute('data-enter'));
+            on('[data-exit]', (b) => it && cur(it.exit) === b.getAttribute('data-exit'));
+            on('[data-loop]', (b) => it && cur(it.loop) === b.getAttribute('data-loop'));
+            on('[data-motion]', (b) => it && cur(it.motion) === b.getAttribute('data-motion'));
+        } else if (fxTab === 'trans') {
+            const c = cutTarget();
+            on('[data-trans]', (b) => c && ((c.item.trans && c.item.trans.type) || 'none') === b.getAttribute('data-trans'));
+            if (c) {
+                const d = c.item.trans && c.item.trans.dur ? Number(c.item.trans.dur) : 0.6;
+                range('seTrDur', d, d.toFixed(2) + ' s');
+            }
+        }
+    }
+
+    function fxFilters(body, head) {
+        const tg = fxTarget(true);
+        head.innerHTML = tg ? '<i class="bx bx-target-lock"></i> On <b>' + esc(itemName(tg.item)) + '</b>' : '<i class="bx bx-info-circle"></i> Select a clip or a photo, or put the playhead over the video.';
+        body.innerHTML = '<div class="se-fxgrid">' + Object.keys(R.LOOKS).map((k) => '<button type="button" data-look="' + k + '"><canvas width="120" height="84"></canvas><span>' + esc(R.LOOKS[k].label) + '</span></button>').join('') + '</div>'
+            + (tg ? '<div class="se-box"><div class="se-field"><label>Strength<output id="seLookAmountOut"></output></label><input type="range" id="seLookAmount" min="0" max="1" step="0.01"></div>'
+                + '<button type="button" class="btn btn-sm btn-outline-light w-100" id="seLookAll"><i class="bx bx-copy-alt me-1"></i>Use this look on every clip and photo</button></div>' : '')
+            + '<p class="se-hint mt-2">Brightness, warmth, fade and more are under <b>Filter</b> on the right.</p>';
+        const src = previewSource(tg ? tg.item : null);
+        body.querySelectorAll('[data-look]').forEach((b) => {
+            const k = b.getAttribute('data-look');
+            const c = b.querySelector('canvas');
+            try {
+                R.fx.paint(c.getContext('2d'), src, { look: k, lookAmount: 1 }, c.width, c.height, 0);
+            } catch (e) { /* preview only */ }
+            b.onclick = () => {
+                const t = fxTarget(true);
+                if (!t) return Studio.toast('info', 'Select a clip or a photo first.');
+                E.change(() => {
+                    t.item.look = k;
+                    if (t.item.lookAmount === undefined) t.item.lookAmount = 1;
+                });
+            };
+        });
+        const amount = body.querySelector('#seLookAmount');
+        if (amount) {
+            amount.oninput = () => {
+                const t = fxTarget(true);
+                if (!t) return;
+                E.begin();
+                t.item.lookAmount = Number(amount.value);
+                body.querySelector('#seLookAmountOut').textContent = Math.round(amount.value * 100) + '%';
+                E.requestRender();
+            };
+            amount.onchange = () => E.commit({ timeline: false });
+            body.querySelector('#seLookAll').onclick = () => {
+                const t = fxTarget(true);
+                if (!t) return;
+                let n = 0;
+                E.change(() => {
+                    for (const track of st.p.tracks) {
+                        for (const it of track.items) {
+                            if (!isPic(it)) continue;
+                            it.look = t.item.look || 'none';
+                            it.lookAmount = t.item.lookAmount === undefined ? 1 : t.item.lookAmount;
+                            n++;
+                        }
+                    }
+                });
+                Studio.toast('success', 'The look is on ' + n + ' clip' + (n === 1 ? '' : 's') + ' and photo' + (n === 1 ? '' : 's') + '.');
+            };
+        }
+    }
+
+    function fxEffects(body, head) {
+        const tg = fxTarget(false);
+        head.innerHTML = tg ? '<i class="bx bx-target-lock"></i> On <b>' + esc(itemName(tg.item)) + '</b>'
+            : '<i class="bx bx-layer-plus"></i> Nothing selected: an effect goes on an <b>effect layer</b> over the whole video, at the playhead.';
+        body.innerHTML = '<div class="se-fxgrid">' + Object.keys(R.FX).map((k) => '<button type="button" data-fx="' + k + '"><canvas width="120" height="84"></canvas><span>' + esc(R.FX[k].label) + '</span></button>').join('') + '</div>'
+            + '<p class="se-hint mt-2">Hover to see an effect move; click again to take it off. Each one\'s strength is under <b>Effects</b> on the right. An effect layer changes everything under its track: texts above it stay sharp.</p>';
+        const sample = R.fx.sample('a', 240, 168);
+        body.querySelectorAll('[data-fx]').forEach((b) => {
+            const k = b.getAttribute('data-fx');
+            const c = b.querySelector('canvas');
+            const paint = (t) => {
+                try {
+                    R.fx.paint(c.getContext('2d'), sample, { fx: { [k]: R.FX[k].def } }, c.width, c.height, t);
+                } catch (e) { /* preview only */ }
+            };
+            paint(1.3);
+            hoverable(b, paint, 1.3);
+            b.onclick = () => {
+                const t = fxTarget(false);
+                if (!t) {
+                    E.addFxLayer({ fx: { [k]: R.FX[k].def } });
+                    Studio.toast('success', R.FX[k].label + ' is on an effect layer at the playhead. Drag its ends on the timeline to make it longer.');
+                    return;
+                }
+                E.change(() => {
+                    t.item.fx = Object.assign({}, t.item.fx);
+                    if (Number(t.item.fx[k]) > 0) delete t.item.fx[k];
+                    else t.item.fx[k] = R.FX[k].def;
+                });
+            };
+        });
+    }
+
+    function fxAnims(body, head) {
+        const tg = animTarget();
+        head.innerHTML = tg ? '<i class="bx bx-target-lock"></i> On <b>' + esc(itemName(tg.item)) + '</b>' : '<i class="bx bx-info-circle"></i> Select a text, a photo or a clip to animate it.';
+        const chips = (attr, list) => '<div class="se-chips se-fxchips">' + Object.entries(list).map(([k, l]) => '<button type="button" data-' + attr + '="' + k + '">' + esc(l) + '</button>').join('') + '</div>';
+        body.innerHTML = '<label class="se-lab">Comes in</label>' + chips('enter', R.ENTER)
+            + '<label class="se-lab">While on screen</label>' + chips('loop', R.LOOPS)
+            + '<label class="se-lab">Goes out</label>' + chips('exit', R.EXIT)
+            + (!tg || isPic(tg.item) ? '<label class="se-lab">Camera motion (photos and clips)</label>' + chips('motion', R.MOTIONS) : '')
+            + '<p class="se-hint">Speed, strength and timing are under <b>Animation</b> on the right.</p>';
+        const apply = (fn, after) => {
+            const t = animTarget();
+            if (!t) return Studio.toast('info', 'Select a text, a photo or a clip first.');
+            E.change(() => fn(t.item));
+            if (after) after(t.item);
+        };
+        body.querySelectorAll('[data-enter]').forEach((b) => (b.onclick = () => apply((it) => {
+            it.enter = { type: b.getAttribute('data-enter'), dur: (it.enter && it.enter.dur) || 0.5 };
+        }, (it) => previewEffect(it, 'enter.type'))));
+        body.querySelectorAll('[data-exit]').forEach((b) => (b.onclick = () => apply((it) => {
+            it.exit = { type: b.getAttribute('data-exit'), dur: (it.exit && it.exit.dur) || 0.4 };
+        }, (it) => previewEffect(it, 'exit.type'))));
+        body.querySelectorAll('[data-loop]').forEach((b) => (b.onclick = () => apply((it) => {
+            it.loop = Object.assign({ speed: 1, amount: 1 }, it.loop, { type: b.getAttribute('data-loop') });
+        }, (it) => playFor(it.start, Math.min(3, R.len(it))))));
+        body.querySelectorAll('[data-motion]').forEach((b) => (b.onclick = () => {
+            const t = animTarget();
+            if (t && !isPic(t.item)) return Studio.toast('info', 'Camera motion is for photos and clips.');
+            apply((it) => {
+                it.motion = Object.assign({ amount: 0.5 }, it.motion, { type: b.getAttribute('data-motion') });
+            }, (it) => playFor(it.start, Math.min(4, R.len(it))));
+        }));
+    }
+
+    function fxTrans(body, head) {
+        const cut = cutTarget();
+        head.innerHTML = cut ? '<i class="bx bx-target-lock"></i> On the cut into clip <b>' + (cut.index + 1) + '</b> (' + esc(itemName(cut.item)) + ') at ' + esc(Studio.time(cut.item.start, true))
+            : '<i class="bx bx-info-circle"></i> Put two or more clips on the main track: a transition goes on the cut between two of them.';
+        body.innerHTML = '<div class="se-fxgrid">' + Object.keys(R.TRANSITIONS).map((k) => '<button type="button" data-trans="' + k + '"><canvas width="120" height="84"></canvas><span>' + esc(R.TRANSITIONS[k].label) + '</span></button>').join('') + '</div>'
+            + (cut ? '<div class="se-box"><div class="se-field"><label>Length<output id="seTrDurOut"></output></label><input type="range" id="seTrDur" min="0.2" max="2" step="0.05"></div>'
+                + '<button type="button" class="btn btn-sm btn-outline-light w-100" id="seTrAll"><i class="bx bx-copy-alt me-1"></i>Use it on every cut</button></div>' : '')
+            + '<p class="se-hint mt-2">Hover a transition to see it. Select a clip on the main track to change the cut just before it.</p>';
+        body.querySelectorAll('[data-trans]').forEach((b) => {
+            const k = b.getAttribute('data-trans');
+            const c = b.querySelector('canvas');
+            const paint = (p) => {
+                try {
+                    R.fx.paintTransition(c.getContext('2d'), k, p, c.width, c.height);
+                } catch (e) { /* preview only */ }
+            };
+            paint(0.5);
+            hoverable(b, (s) => paint(Math.min(1, (s % 1.7) / 1.2)), 0.5);
+            b.onclick = () => {
+                const c2 = cutTarget();
+                if (!c2) return Studio.toast('info', 'Put two or more clips on the main track first.');
+                E.change(() => {
+                    if (k === 'none') delete c2.item.trans;
+                    else c2.item.trans = { type: k, dur: (c2.item.trans && c2.item.trans.dur) || R.TRANSITIONS[k].dur || 0.6 };
+                });
+                if (k !== 'none') playFor(c2.item.start - 0.6, c2.item.trans.dur + 1.3);
+            };
+        });
+        const dur = body.querySelector('#seTrDur');
+        if (dur) {
+            dur.oninput = () => {
+                const c2 = cutTarget();
+                if (!c2 || !c2.item.trans) return;
+                E.begin();
+                c2.item.trans.dur = Number(dur.value);
+                body.querySelector('#seTrDurOut').textContent = Number(dur.value).toFixed(2) + ' s';
+                E.requestRender();
+            };
+            dur.onchange = () => E.commit({ inspector: true });
+            body.querySelector('#seTrAll').onclick = () => {
+                const c2 = cutTarget();
+                if (!c2 || !c2.item.trans) return Studio.toast('info', 'Pick a transition first.');
+                const main = E.mainTrack();
+                E.change(() => main.items.forEach((it, i) => {
+                    if (i > 0) it.trans = Object.assign({}, c2.item.trans);
+                }));
+                Studio.toast('success', R.TRANSITIONS[c2.item.trans.type].label + ' is on all ' + (main.items.length - 1) + ' cuts.');
+            };
         }
     }
 
@@ -827,6 +1165,7 @@
     function fmtValue(input, v) {
         const f = input.getAttribute('data-fmt');
         if (f === 'pct') return Math.round(v * 100) + '%';
+        if (f === 'spct') return (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
         if (f === 's') return Number(v).toFixed(2) + ' s';
         if (f === 'deg') return Math.round(v) + '°';
         if (f === 'x') return Number(v).toFixed(2) + '×';
@@ -854,7 +1193,8 @@
             box.innerHTML = '<div class="se-ins-head"><i class="bx bx-slider"></i><b>Properties</b></div>'
                 + '<div class="se-empty small"><i class="bx bx-pointer"></i>Select a clip, a text or a sound to change it.</div>'
                 + '<div class="se-facts"><div><span>Size</span><b>' + st.p.width + '×' + st.p.height + '</b></div><div><span>Length</span><b>' + Studio.time(d, true) + '</b></div><div><span>Frame rate</span><b>' + st.p.fps + ' fps</b></div></div>'
-                + '<div class="se-tips"><b>Tips</b><ul><li>Cut a clip with <kbd>S</kbd> at the playhead, then delete the part you do not want.</li><li>Drag clips on the main track to put them in another order.</li><li>Trivia pops in with its effect: pick it under <i>Effects</i>.</li><li>Drag on the picture to move a text; drag a corner to resize it.</li></ul></div>';
+                + '<div class="se-tips"><b>Tips</b><ul><li>Cut a clip with <kbd>S</kbd> at the playhead, then delete the part you do not want.</li><li>Drag clips on the main track to put them in another order.</li><li>Filters, effects, animations and transitions are in the <i>Effects</i> tab on the left.</li><li>Drag on the picture to move a text; drag a corner to resize it.</li></ul></div>';
+            syncEffects();
             return;
         }
         const { item, track } = found;
@@ -863,8 +1203,8 @@
         const isMedia = item.type === 'video' || item.type === 'audio';
         const visual = R.isVisual(item);
         const m = item.mediaId ? E.media.get(Number(item.mediaId)) : null;
-        const title = item.type === 'text' ? (R.VARIANTS[(item.text || {}).variant] || 'Text') : item.type === 'sfx' ? 'Sound effect' : (m ? m.name : 'Clip');
-        const icon = { video: 'bx-video', image: 'bx-image', text: 'bx-text', audio: 'bx-music', sfx: 'bx-bell' }[item.type];
+        const title = item.type === 'text' ? (R.VARIANTS[(item.text || {}).variant] || 'Text') : item.type === 'sfx' ? 'Sound effect' : item.type === 'fx' ? 'Effect layer' : (m ? m.name : 'Clip');
+        const icon = { video: 'bx-video', image: 'bx-image', text: 'bx-text', audio: 'bx-music', sfx: 'bx-bell', fx: 'bx-meteor' }[item.type];
         let html = '<div class="se-ins-head"><i class="bx ' + icon + '"></i><b title="' + esc(title) + '">' + esc(title) + '</b>'
             + '<button type="button" class="se-icon" data-act="dup" title="Duplicate"><i class="bx bx-duplicate"></i></button>'
             + '<button type="button" class="se-icon danger" data-act="del" title="Delete"><i class="bx bx-trash"></i></button></div>';
@@ -900,20 +1240,51 @@
                 + (item.type !== 'text' ? slider('Round corners', 'radius', 0, 1, 0.01, 0, 'pct') + toggle('Shadow', 'shadow') + slider('Border', 'border.w', 0, 30, 1, 0) + '<div class="se-field"><label>Border colour</label><input type="color" class="form-control form-control-color" data-k="border.color" data-def="#ffffff"></div>' : '')
                 + '<div class="se-field"><div class="se-seg"><button type="button" data-place="tl">↖</button><button type="button" data-place="tc">↑</button><button type="button" data-place="c">●</button><button type="button" data-place="bc">↓</button><button type="button" data-place="br">↘</button></div></div>');
         }
+        if (isMain && track.items.indexOf(item) > 0 && R.TRANSITIONS) {
+            const trans = {};
+            Object.keys(R.TRANSITIONS).forEach((k) => (trans[k] = R.TRANSITIONS[k].label));
+            const has = item.trans && item.trans.type && item.trans.type !== 'none';
+            html += section('Transition in', select('From the clip before', 'trans.type', trans, 'none')
+                + (has ? slider('Length', 'trans.dur', 0.2, 2, 0.05, 0.6, 's') + '<div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-act="trans-preview"><i class="bx bx-play-circle me-1"></i>Preview</button>'
+                    + '<button type="button" class="btn btn-sm btn-outline-light flex-fill" data-act="trans-all"><i class="bx bx-copy-alt me-1"></i>Every cut</button></div>' : ''), !!has);
+        }
         if (visual) {
             const sounds = { none: 'No sound' };
             Object.keys(Studio.SFX).forEach((k) => (sounds[k] = Studio.SFX[k].label));
-            html += section('Effects',
+            const loop = item.loop && item.loop.type && item.loop.type !== 'none';
+            const motion = item.motion && item.motion.type && item.motion.type !== 'none';
+            html += section('Animation',
                 select('Comes in with', 'enter.type', R.ENTER, 'none') + slider('In over', 'enter.dur', 0.1, 3, 0.05, 0.5, 's')
                 + select('Goes out with', 'exit.type', R.EXIT, 'none') + slider('Out over', 'exit.dur', 0.1, 3, 0.05, 0.4, 's')
+                + select('While on screen', 'loop.type', R.LOOPS, 'none')
+                + (loop ? slider('Speed', 'loop.speed', 0.25, 3, 0.05, 1, 'x') + slider('Strength', 'loop.amount', 0, 2, 0.05, 1, 'pct') : '')
+                + (isPic(item) ? select('Camera motion', 'motion.type', R.MOTIONS, 'none') + (motion ? slider('Motion strength', 'motion.amount', 0, 1, 0.05, 0.5, 'pct') : '') : '')
                 + (isMain ? '' : select('Sound when it appears', 'sound', sounds, 'none') + toggle('Play it again when it goes', 'soundOut') + slider('Sound volume', 'soundVolume', 0, 1.5, 0.05, 0.8, 'pct'))
-                + '<button type="button" class="btn btn-sm btn-outline-light w-100" data-act="preview"><i class="bx bx-play-circle me-1"></i>Preview the effect</button>');
+                + '<button type="button" class="btn btn-sm btn-outline-light w-100" data-act="preview"><i class="bx bx-play-circle me-1"></i>Preview the animation</button>');
         }
-        if (item.type === 'video' || item.type === 'image') {
+        if (isPic(item) || item.type === 'fx') {
             const looks = {};
             Object.keys(R.LOOKS).forEach((k) => (looks[k] = R.LOOKS[k].label));
-            html += section('Look', select('Filter', 'look', looks, 'none') + slider('Brightness', 'filters.brightness', 0.3, 2, 0.01, 1, 'pct') + slider('Contrast', 'filters.contrast', 0.3, 2, 0.01, 1, 'pct')
-                + slider('Colour', 'filters.saturate', 0, 3, 0.01, 1, 'pct') + slider('Blur', 'filters.blur', 0, 30, 0.5, 0), false);
+            const f = item.filters || {};
+            const tuned = (item.look && item.look !== 'none') || Object.keys(f).some((k) => f[k] !== undefined && f[k] !== null && Number(f[k]) !== (['brightness', 'contrast', 'saturate'].includes(k) ? 1 : 0));
+            html += section('Filter', select('Look', 'look', looks, 'none') + slider('Look strength', 'lookAmount', 0, 1, 0.01, 1, 'pct')
+                + slider('Brightness', 'filters.brightness', 0.3, 2, 0.01, 1, 'pct') + slider('Contrast', 'filters.contrast', 0.3, 2, 0.01, 1, 'pct')
+                + slider('Colour', 'filters.saturate', 0, 3, 0.01, 1, 'pct') + slider('Warmth', 'filters.warmth', -1, 1, 0.01, 0, 'spct')
+                + slider('Tint', 'filters.hue', -180, 180, 1, 0, 'deg') + slider('Fade', 'filters.fade', 0, 1, 0.01, 0, 'pct') + slider('Blur', 'filters.blur', 0, 30, 0.5, 0)
+                + (isPic(item) ? '<div class="se-field"><label>Mirror</label><div class="d-flex gap-3">' + toggle('<i class="bx bx-reflect-vertical"></i> Flip across', 'flipX') + toggle('<i class="bx bx-reflect-horizontal"></i> Flip upside down', 'flipY') + '</div></div>' : '')
+                + '<button type="button" class="btn btn-sm btn-outline-light w-100" data-act="filter-reset"><i class="bx bx-reset me-1"></i>Back to the original</button>', !!tuned || item.type === 'fx');
+            const fx = item.fx || {};
+            const on = Object.keys(fx).filter((k) => R.FX[k] && Number(fx[k]) > 0);
+            const add = { '': 'Add an effect…' };
+            Object.keys(R.FX).filter((k) => !on.includes(k)).forEach((k) => (add[k] = R.FX[k].label));
+            html += section('Effects', on.map((k) => '<div class="se-fxrow">' + slider(esc(R.FX[k].label), 'fx.' + k, 0.05, 1, 0.01, R.FX[k].def, 'pct')
+                    + '<button type="button" class="se-icon danger" data-fxdel="' + k + '" title="Take ' + esc(R.FX[k].label) + ' off"><i class="bx bx-x"></i></button></div>').join('')
+                + '<select class="form-select form-select-sm" data-fxadd="1">' + Object.entries(add).map(([k, l]) => '<option value="' + esc(k) + '">' + esc(l) + '</option>').join('') + '</select>'
+                + '<p class="se-hint">More with pictures in the <b>Effects</b> tab on the left.</p>', on.length > 0 || item.type === 'fx');
+        }
+        if (item.type === 'fx') {
+            html += section('Effect layer', slider('Strength', 'opacity', 0, 1, 0.01, 1, 'pct') + slider('Fade in', 'fadeIn', 0, 5, 0.1, 0.3, 's') + slider('Fade out', 'fadeOut', 0, 5, 0.1, 0.3, 's')
+                + '<p class="se-hint">It changes everything on the tracks under it. Texts on the tracks above stay sharp.</p>');
         }
         if (isMedia || item.type === 'sfx') {
             html += section('Sound', slider('Volume', 'volume', 0, 2, 0.01, 1, 'pct') + toggle('Mute this clip', 'muted')
@@ -926,6 +1297,7 @@
         fillInspector(box, item);
         wireInspector(box, item, track);
         if (isAudio) { /* nothing visual to place */ }
+        syncEffects();
     };
 
     function fillInspector(box, item) {
@@ -975,6 +1347,7 @@
                 if (path === 'start') v = Math.max(0, v);
                 set(item, path, v);
                 if ((path === 'enter.type' || path === 'exit.type') && !get(item, path.split('.')[0] + '.dur')) set(item, path.split('.')[0] + '.dur', path === 'enter.type' ? 0.5 : 0.4);
+                if (path === 'trans.type' && !(item.trans.dur > 0)) item.trans.dur = (R.TRANSITIONS[v] || {}).dur || 0.6;
                 const out = box.querySelector('[data-out="' + path + '"]');
                 if (out) out.textContent = fmtValue(input, Number(input.value));
                 live();
@@ -982,11 +1355,26 @@
             input.addEventListener('input', apply);
             input.addEventListener('change', () => {
                 apply();
-                const rebuild = path === 'text.variant';
+                // these show or hide fields of their own
+                const rebuild = ['text.variant', 'loop.type', 'motion.type', 'trans.type'].includes(path);
                 E.commit({ inspector: rebuild, timeline: true });
                 if (path === 'enter.type' || path === 'exit.type' || path === 'sound') previewEffect(item, path);
+                if (path === 'loop.type' || path === 'motion.type') playFor(item.start, Math.min(3, R.len(item)));
+                if (path === 'trans.type' && item.trans && item.trans.type !== 'none') playFor(item.start - 0.6, item.trans.dur + 1.3);
             });
         });
+        box.querySelectorAll('[data-fxdel]').forEach((b) => (b.onclick = () => {
+            E.change(() => {
+                item.fx = Object.assign({}, item.fx);
+                delete item.fx[b.getAttribute('data-fxdel')];
+            });
+        }));
+        const fxAdd = box.querySelector('[data-fxadd]');
+        if (fxAdd) fxAdd.onchange = () => {
+            const k = fxAdd.value;
+            if (!k || !R.FX[k]) return;
+            E.change(() => (item.fx = Object.assign({}, item.fx, { [k]: R.FX[k].def })));
+        };
         const len = box.querySelector('[data-len]');
         if (len) len.addEventListener('change', () => {
             const want = Math.max(0.2, Number(len.value) || 0.2);
@@ -1020,6 +1408,21 @@
             if (act === 'del') E.remove(item.id);
             if (act === 'dup') E.duplicate();
             if (act === 'preview') previewEffect(item, 'enter.type');
+            if (act === 'trans-preview' && item.trans) playFor(item.start - 0.6, (Number(item.trans.dur) || 0.6) + 1.3);
+            if (act === 'trans-all' && item.trans) {
+                const main = E.mainTrack();
+                E.change(() => main.items.forEach((it, i) => {
+                    if (i > 0) it.trans = Object.assign({}, item.trans);
+                }));
+                Studio.toast('success', (R.TRANSITIONS[item.trans.type] || {}).label + ' is on every cut.');
+            }
+            if (act === 'filter-reset') E.change(() => {
+                item.look = 'none';
+                item.lookAmount = 1;
+                item.filters = {};
+                delete item.flipX;
+                delete item.flipY;
+            });
         }));
     }
 

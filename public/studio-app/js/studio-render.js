@@ -52,15 +52,32 @@
     };
 
     R.ENTER = {
-        none: 'None', rise: 'Rise (smooth, part by part)', fade: 'Fade in', pop: 'Pop', zoom: 'Zoom in', 'slide-up': 'Slide up', 'slide-down': 'Slide down',
-        'slide-left': 'Slide in from right', 'slide-right': 'Slide in from left', bounce: 'Drop & bounce', spin: 'Spin in',
-        blur: 'Blur in', wipe: 'Wipe', typewriter: 'Typewriter (text)', elastic: 'Elastic',
+        none: 'None', rise: 'Rise (smooth, part by part)', fade: 'Fade in', pop: 'Pop', 'rise-up': 'Pop up', grow: 'Grow', zoom: 'Zoom in', punch: 'Punch in',
+        'slide-up': 'Slide up', 'slide-down': 'Slide down', 'slide-left': 'Slide in from right', 'slide-right': 'Slide in from left',
+        drop: 'Drop in', bounce: 'Drop & bounce', float: 'Float in', roll: 'Roll in', spin: 'Spin in', tumble: 'Tumble in', swing: 'Swing in',
+        flip: 'Flip', 'flip-v': 'Flip up', stretch: 'Stretch', jelly: 'Jelly', elastic: 'Elastic',
+        blur: 'Blur in', flash: 'Flash in', glitch: 'Glitch in', wipe: 'Wipe from left', 'wipe-r': 'Wipe from right', 'wipe-u': 'Wipe up', 'wipe-d': 'Wipe down',
+        iris: 'Circle reveal', blinds: 'Blinds', typewriter: 'Typewriter (text)',
     };
     R.EXIT = {
-        none: 'None', rise: 'Sink (smooth)', fade: 'Fade out', pop: 'Pop out', zoom: 'Zoom out', 'slide-up': 'Slide up', 'slide-down': 'Slide down',
-        'slide-left': 'Slide out left', 'slide-right': 'Slide out right', spin: 'Spin out', blur: 'Blur out', wipe: 'Wipe',
+        none: 'None', rise: 'Sink (smooth)', fade: 'Fade out', pop: 'Pop out', grow: 'Shrink away', zoom: 'Zoom out', punch: 'Punch out',
+        'slide-up': 'Slide up', 'slide-down': 'Slide down', 'slide-left': 'Slide out left', 'slide-right': 'Slide out right',
+        drop: 'Fall away', float: 'Float away', roll: 'Roll out', spin: 'Spin out', tumble: 'Tumble out', swing: 'Swing out',
+        flip: 'Flip', 'flip-v': 'Flip down', stretch: 'Stretch', blur: 'Blur out', flash: 'Flash out', glitch: 'Glitch out',
+        wipe: 'Wipe to left', 'wipe-r': 'Wipe to right', 'wipe-u': 'Wipe up', 'wipe-d': 'Wipe down', iris: 'Circle close', blinds: 'Blinds',
+    };
+    /** While on screen: a gentle motion that repeats (loop: { type, speed, amount }). */
+    R.LOOPS = {
+        none: 'None', pulse: 'Pulse', breathe: 'Breathe', heartbeat: 'Heartbeat', float: 'Float', bounce: 'Bounce', orbit: 'Circle around',
+        wiggle: 'Wiggle', sway: 'Sway', spin: 'Spin', shake: 'Shake', jelly: 'Jelly', tada: 'Tada', shine: 'Shine', flicker: 'Flicker', blink: 'Blink',
+    };
+    /** Camera motion over a photo or clip's whole time (motion: { type, amount }). */
+    R.MOTIONS = {
+        none: 'None', 'zoom-in': 'Slow zoom in', 'zoom-out': 'Slow zoom out', 'pan-left': 'Pan left', 'pan-right': 'Pan right',
+        'pan-up': 'Pan up', 'pan-down': 'Pan down', 'zoom-left': 'Zoom in, drift left', 'zoom-right': 'Zoom in, drift right',
     };
 
+    // tint: [[colour or @token, alpha, blend]], duo: [dark, light] or 'brand' (drawn by studio-fx.js)
     R.LOOKS = {
         none: { label: 'Original' },
         vivid: { label: 'Vivid', f: { saturate: 1.45, contrast: 1.12 } },
@@ -70,7 +87,29 @@
         vintage: { label: 'Vintage', f: { sepia: 0.55, contrast: 0.92, brightness: 1.05, saturate: 0.85 } },
         drama: { label: 'Drama', f: { contrast: 1.35, saturate: 0.8, brightness: 0.95 } },
         fade: { label: 'Faded', f: { contrast: 0.82, brightness: 1.1, saturate: 0.8 } },
+        golden: { label: 'Golden hour', f: { saturate: 1.2, contrast: 1.05, brightness: 1.04, sepia: 0.12 }, tint: [['#ffb347', 0.24, 'soft-light']] },
+        cinematic: { label: 'Cinematic', f: { contrast: 1.16, saturate: 1.08 }, tint: [['#00858a', 0.24, 'soft-light'], ['#ff8c42', 0.1, 'overlay']] },
+        sunset: { label: 'Sunset', f: { saturate: 1.25, contrast: 1.06 }, tint: [['#ff5e78', 0.18, 'soft-light'], ['#ffc75f', 0.14, 'overlay']] },
+        fresh: { label: 'Fresh green', f: { saturate: 1.3, brightness: 1.05, hue: -6 }, tint: [['#6fdc8c', 0.14, 'soft-light']] },
+        pop: { label: 'Pop', f: { saturate: 1.75, contrast: 1.18 } },
+        highkey: { label: 'Bright & airy', f: { brightness: 1.18, contrast: 0.88, saturate: 0.95 } },
+        pastel: { label: 'Pastel', f: { saturate: 0.72, brightness: 1.1, contrast: 0.9 }, tint: [['#ffc0d9', 0.2, 'soft-light']] },
+        arctic: { label: 'Arctic', f: { saturate: 0.78, brightness: 1.08, contrast: 1.05, hue: 10 }, tint: [['#9ad1ff', 0.22, 'soft-light']] },
+        moody: { label: 'Moody', f: { brightness: 0.88, contrast: 1.18, saturate: 0.72 }, tint: [['#2a4d69', 0.24, 'soft-light']] },
+        lowkey: { label: 'Dark & deep', f: { brightness: 0.8, contrast: 1.3 } },
+        matte: { label: 'Matte', f: { contrast: 0.86, saturate: 0.88, brightness: 1.03 }, tint: [['#3a3a3a', 0.3, 'lighten']] },
+        retro: { label: 'Retro 70s', f: { sepia: 0.28, saturate: 1.3, hue: -12, contrast: 0.95 }, tint: [['#ff9f43', 0.15, 'soft-light'], ['#3a2a1a', 0.22, 'lighten']] },
+        polaroid: { label: 'Polaroid', f: { contrast: 0.92, brightness: 1.08, saturate: 0.9 }, tint: [['#ffe0b2', 0.22, 'soft-light'], ['#2b2b2b', 0.22, 'lighten']] },
+        cyber: { label: 'Cyberpunk', f: { contrast: 1.2, saturate: 1.4 }, tint: [['#ff2fd6', 0.2, 'soft-light'], ['#00e5ff', 0.14, 'overlay']] },
+        sepia: { label: 'Sepia', f: { sepia: 1, contrast: 1.05 } },
+        noir: { label: 'Noir', f: { grayscale: 1, contrast: 1.5, brightness: 0.92 } },
+        brand: { label: 'Brand colour', f: { contrast: 1.05 }, tint: [['@primary', 0.38, 'color']] },
+        duo_brand: { label: 'Brand duotone', f: { grayscale: 1, contrast: 1.15 }, duo: 'brand' },
+        duo_purple: { label: 'Duotone purple', f: { grayscale: 1, contrast: 1.1 }, duo: ['#2b0f54', '#ff6ec7'] },
+        duo_blue: { label: 'Duotone blue', f: { grayscale: 1, contrast: 1.1 }, duo: ['#0b1d51', '#4cc9f0'] },
     };
+    // a look's numbers at no strength
+    const NEUTRAL = { brightness: 1, contrast: 1, saturate: 1, grayscale: 0, sepia: 0, hue: 0, blur: 0 };
 
     R.VARIANTS = {
         trivia: 'Trivia card', title: 'Big title', lower: 'Lower third', bubble: 'Speech bubble', caption: 'Caption', plain: 'Plain text',
@@ -96,9 +135,13 @@
         return d;
     };
 
-    /** How an item looks at time t because of its enter/exit effects. */
+    /**
+     * How an item looks at time t because of its enter/exit effects and its
+     * loop. sx/sy stretch, bright adds light, wipe/wipeDir, iris and blinds
+     * reveal it (revealClip), glitch shakes a clip's colours (studio-fx.js).
+     */
     R.anim = function (item, t, W, H) {
-        const a = { alpha: 1, scale: 1, dx: 0, dy: 0, rot: 0, blur: 0, reveal: 1, wipe: 1 };
+        const a = { alpha: 1, scale: 1, sx: 1, sy: 1, dx: 0, dy: 0, rot: 0, blur: 0, bright: 0, reveal: 1, wipe: 1, wipeDir: 'l', iris: 1, blinds: 1, glitch: 0 };
         const local = t - item.start;
         const len = R.len(item);
         const enter = item.enter || {};
@@ -113,12 +156,106 @@
             if (exit.type === 'rise' && R.isTrivia(item)) p = clamp(p / 0.62, 0, 1);
             if (p < 1) R.applyEffect(a, exit.type, p, W, H, false);
         }
+        if (item.loop && item.loop.type && item.loop.type !== 'none') R.applyLoop(a, item.loop, local, W, H);
         return a;
+    };
+
+    /** A repeatable random number in 0..1 for n (the same in the preview and the export). */
+    const rnd = R.rnd = (n) => {
+        const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453;
+        return s - Math.floor(s);
+    };
+
+    /** The "while on screen" motion at the item's own time. */
+    R.applyLoop = function (a, loop, local, W, H) {
+        const k = clamp(Number(loop.amount === undefined ? 1 : loop.amount), 0, 3);
+        const tau = Math.max(0, local) * clamp(Number(loop.speed) || 1, 0.1, 5);
+        const u = Math.min(W, H) / 1080;
+        const TAU = Math.PI * 2;
+        const bump = (x, c, w) => Math.max(0, 1 - Math.abs(x - c) / w);
+        switch (loop.type) {
+            case 'pulse': a.scale *= 1 + 0.06 * k * Math.sin(TAU * tau); break;
+            case 'breathe': a.scale *= 1 + 0.035 * k * Math.sin(TAU * tau * 0.4); break;
+            case 'heartbeat': {
+                const x = tau % 1.1;
+                a.scale *= 1 + 0.09 * k * (bump(x, 0.08, 0.09) + 0.7 * bump(x, 0.34, 0.09));
+                break;
+            }
+            case 'float': a.dy += Math.sin(TAU * tau * 0.5) * 14 * u * k; break;
+            case 'bounce': {
+                const hop = Math.abs(Math.sin(Math.PI * tau * 1.4));
+                a.dy -= hop * 26 * u * k;
+                a.sy *= 1 - (1 - hop) * (1 - hop) * 0.05 * k;
+                a.sx *= 1 + (1 - hop) * (1 - hop) * 0.05 * k;
+                break;
+            }
+            case 'orbit': a.dx += Math.cos(TAU * tau * 0.4) * 12 * u * k; a.dy += Math.sin(TAU * tau * 0.4) * 12 * u * k; break;
+            case 'wiggle': a.rot += Math.sin(TAU * tau * 2.2) * 4 * k; break;
+            case 'sway': a.rot += Math.sin(TAU * tau * 0.5) * 8 * k; break;
+            case 'spin': a.rot += tau * 90 * k; break;
+            case 'shake':
+                a.dx += (Math.sin(tau * 37) + Math.sin(tau * 23.3)) * 5 * u * k;
+                a.dy += (Math.sin(tau * 29.1) + Math.sin(tau * 17.7)) * 4 * u * k;
+                break;
+            case 'jelly': {
+                const s = Math.sin(TAU * tau * 1.3) * 0.06 * k;
+                a.sx *= 1 + s;
+                a.sy *= 1 - s;
+                break;
+            }
+            case 'tada': {
+                const x = tau % 2;
+                if (x < 0.8) {
+                    const env = Math.sin(Math.PI * x / 0.8);
+                    a.scale *= 1 + 0.1 * k * env;
+                    a.rot += Math.sin(x * 40) * 3 * k * env;
+                }
+                break;
+            }
+            case 'shine': a.bright += 0.35 * k * (0.5 + 0.5 * Math.sin(TAU * tau * 0.8)); break;
+            case 'flicker': if (rnd(Math.floor(tau * 14)) > 0.75) a.alpha *= clamp(1 - 0.5 * k, 0, 1); break;
+            case 'blink': if (tau % 1.2 < 0.15) a.alpha *= clamp(1 - 0.9 * k, 0, 1); break;
+        }
+    };
+
+    /**
+     * Camera motion over a picture's whole time: { z (zoom factor), px, py (pan
+     * 0..1, only when the motion pans) } or null.
+     */
+    R.motionAt = function (item, t) {
+        const mo = item.motion;
+        if (!mo || !mo.type || mo.type === 'none') return null;
+        const q = R.ease.inOut(clamp((t - item.start) / R.len(item), 0, 1));
+        const A = 0.08 + 0.32 * clamp(Number(mo.amount === undefined ? 0.5 : mo.amount), 0, 1);
+        const side = (from, to) => from + (to - from) * q;
+        switch (mo.type) {
+            case 'zoom-in': return { z: 1 + A * q };
+            case 'zoom-out': return { z: 1 + A * (1 - q) };
+            case 'pan-left': return { z: 1 + A, px: side(0.85, 0.15) };
+            case 'pan-right': return { z: 1 + A, px: side(0.15, 0.85) };
+            case 'pan-up': return { z: 1 + A, py: side(0.85, 0.15) };
+            case 'pan-down': return { z: 1 + A, py: side(0.15, 0.85) };
+            case 'zoom-left': return { z: 1 + A * q, px: side(0.62, 0.38) };
+            case 'zoom-right': return { z: 1 + A * q, px: side(0.38, 0.62) };
+        }
+        return null;
+    };
+
+    /** How long a main-track clip shows on after its end, under the next clip's transition. */
+    R.tailOf = function (project, item) {
+        const main = (project.tracks || []).find((tr) => tr.type === 'main');
+        if (!main) return 0;
+        const i = main.items.indexOf(item);
+        const next = i >= 0 ? main.items[i + 1] : null;
+        const tr = next && next.trans;
+        if (!tr || !tr.type || tr.type === 'none' || !(tr.dur > 0)) return 0;
+        return Math.min(Number(tr.dur), R.len(next) * 0.9);
     };
 
     /** p: 0 (hidden) .. 1 (in place). */
     R.applyEffect = function (a, type, p, W, H, entering) {
         const e = R.ease.out(p);
+        const u = Math.min(W, H) / 1080;
         switch (type) {
             case 'fade': a.alpha *= p; break;
             case 'pop': a.scale *= entering ? Math.max(0, R.ease.back(p)) : e; a.alpha *= Math.min(1, p * 2.5); break;
@@ -137,26 +274,96 @@
                 // A short lift with a slight grow, eased to a soft stop. On a
                 // trivia card its parts then follow one by one (see stagger()).
                 const q = entering ? R.ease.quint(p) : R.ease.out(p);
-                const u = Math.min(W, H) / 1080;
                 a.alpha *= q;
                 a.dy += (1 - q) * (entering ? 44 : 40) * u;
                 a.scale *= entering ? 0.965 + 0.035 * q : 0.94 + 0.06 * q;
                 break;
             }
+            case 'rise-up': a.dy += (1 - R.ease.back(p)) * H * 0.08; a.alpha *= Math.min(1, p * 2.5); break;
+            case 'grow': a.scale *= e; a.alpha *= Math.min(1, p * 2); break;
+            case 'punch': a.scale *= 1 + (1 - e) * 0.65; a.alpha *= p; break;
+            case 'drop': {
+                const q = entering ? R.ease.back(p) : e;
+                a.dy += (entering ? -1 : 1) * (1 - q) * H * 0.3;
+                a.alpha *= Math.min(1, p * 2.5);
+                break;
+            }
+            case 'float': a.dy += (entering ? 1 : -1) * (1 - e) * 60 * u; a.blur += (1 - p) * 8; a.alpha *= p; break;
+            case 'roll': a.dx += (entering ? -1 : 1) * (1 - e) * W * 0.45; a.rot += (entering ? -1 : 1) * (1 - e) * 220; a.alpha *= Math.min(1, p * 2); break;
+            case 'tumble': a.dy += (entering ? -1 : 1) * (1 - e) * H * 0.18; a.rot += (1 - e) * (entering ? 120 : -120); a.scale *= 0.5 + 0.5 * e; a.alpha *= p; break;
+            case 'swing': a.rot += (entering ? -1 : 1) * (1 - Math.max(0, R.ease.elastic(p))) * 28; a.alpha *= Math.min(1, p * 3); break;
+            case 'flip': a.sx *= Math.max(0.001, entering ? Math.max(0, R.ease.back(p)) : e); a.alpha *= Math.min(1, p * 3); break;
+            case 'flip-v': a.sy *= Math.max(0.001, entering ? Math.max(0, R.ease.back(p)) : e); a.alpha *= Math.min(1, p * 3); break;
+            case 'stretch': a.sx *= 1 + (1 - e) * 0.8; a.sy *= Math.max(0.05, 1 - (1 - e) * 0.6); a.alpha *= p; break;
+            case 'jelly': {
+                const s = Math.sin(p * Math.PI * 3) * (1 - p) * 0.3;
+                a.sx *= 1 + s;
+                a.sy *= 1 - s;
+                a.scale *= 0.6 + 0.4 * e;
+                a.alpha *= Math.min(1, p * 3);
+                break;
+            }
+            case 'flash': a.bright += (1 - p) * 2.5; a.alpha *= Math.min(1, p * 3); break;
+            case 'glitch': {
+                const k = 1 - p;
+                const step = Math.floor(p * 18);
+                a.dx += (rnd(step * 3.1) - 0.5) * 60 * u * k;
+                a.glitch = Math.max(a.glitch, k);
+                if (rnd(step * 7.7) < 0.3 * k) a.alpha *= 0.25;
+                a.alpha *= Math.min(1, p * 4);
+                break;
+            }
+            case 'wipe-r': a.wipe *= e; a.wipeDir = 'r'; break;
+            case 'wipe-u': a.wipe *= e; a.wipeDir = 'u'; break;
+            case 'wipe-d': a.wipe *= e; a.wipeDir = 'd'; break;
+            case 'iris': a.iris *= e; break;
+            case 'blinds': a.blinds *= e; break;
         }
     };
 
-    R.filterString = function (item, extraBlur) {
-        const f = Object.assign({}, (R.LOOKS[item.look] && R.LOOKS[item.look].f) || {}, item.filters || {});
+    /** Clips to what the reveal shows of a box at (x, y, w, h): a wipe from a side, a growing circle or blinds. */
+    function revealClip(ctx, a, x, y, w, h) {
+        if (a.wipe >= 1 && a.iris >= 1 && a.blinds >= 1) return;
+        ctx.beginPath();
+        if (a.iris < 1) {
+            ctx.arc(x + w / 2, y + h / 2, Math.max(0.01, a.iris * Math.hypot(w, h) / 2), 0, Math.PI * 2);
+        } else if (a.blinds < 1) {
+            const n = 8, bh = h / n;
+            for (let i = 0; i < n; i++) ctx.rect(x, y + i * bh, w, Math.max(0.01, bh * a.blinds));
+        } else {
+            const k = Math.max(0.0001, a.wipe);
+            if (a.wipeDir === 'r') ctx.rect(x + w * (1 - k), y, w * k, h);
+            else if (a.wipeDir === 'u') ctx.rect(x, y + h * (1 - k), w, h * k);
+            else if (a.wipeDir === 'd') ctx.rect(x, y, w, h * k);
+            else ctx.rect(x, y, w * k, h);
+        }
+        ctx.clip();
+    }
+    R.revealClip = revealClip;
+
+    /**
+     * The look (scaled by lookAmount) and the hand adjustments together:
+     * brightness, contrast and colour multiply, the rest add.
+     */
+    R.filterString = function (item, extraBlur, extraBright) {
+        const look = (R.LOOKS[item.look] && R.LOOKS[item.look].f) || {};
+        const amount = clamp(item.lookAmount === undefined || item.lookAmount === null ? 1 : Number(item.lookAmount), 0, 1);
+        const adj = item.filters || {};
+        const val = (k) => {
+            const n = NEUTRAL[k];
+            const l = look[k] === undefined ? n : n + (Number(look[k]) - n) * amount;
+            const h = adj[k] === undefined || adj[k] === null || adj[k] === '' ? n : Number(adj[k]);
+            return n === 1 ? l * h : l + h;
+        };
         const parts = [];
-        const num = (k, d) => (f[k] === undefined || f[k] === null ? d : Number(f[k]));
-        if (num('brightness', 1) !== 1) parts.push('brightness(' + num('brightness', 1) + ')');
-        if (num('contrast', 1) !== 1) parts.push('contrast(' + num('contrast', 1) + ')');
-        if (num('saturate', 1) !== 1) parts.push('saturate(' + num('saturate', 1) + ')');
-        if (num('grayscale', 0)) parts.push('grayscale(' + num('grayscale', 0) + ')');
-        if (num('sepia', 0)) parts.push('sepia(' + num('sepia', 0) + ')');
-        if (num('hue', 0)) parts.push('hue-rotate(' + num('hue', 0) + 'deg)');
-        const blur = num('blur', 0) + (extraBlur || 0);
+        const bright = val('brightness') * (1 + (extraBright || 0));
+        if (Math.abs(bright - 1) > 0.001) parts.push('brightness(' + bright.toFixed(3) + ')');
+        if (Math.abs(val('contrast') - 1) > 0.001) parts.push('contrast(' + val('contrast').toFixed(3) + ')');
+        if (Math.abs(val('saturate') - 1) > 0.001) parts.push('saturate(' + val('saturate').toFixed(3) + ')');
+        if (val('grayscale') > 0.001) parts.push('grayscale(' + Math.min(1, val('grayscale')).toFixed(3) + ')');
+        if (val('sepia') > 0.001) parts.push('sepia(' + Math.min(1, val('sepia')).toFixed(3) + ')');
+        if (Math.abs(val('hue')) > 0.1) parts.push('hue-rotate(' + val('hue').toFixed(1) + 'deg)');
+        const blur = val('blur') + (extraBlur || 0);
         if (blur > 0.1) parts.push('blur(' + blur.toFixed(1) + 'px)');
         return parts.length ? parts.join(' ') : 'none';
     };
@@ -179,6 +386,9 @@
      */
     R.renderFrame = function (ctx, project, t, env) {
         const W = project.width, H = project.height;
+        // the project being drawn, for the effects' brand colours (studio-fx.js)
+        R.current = project;
+        R.currentEnv = env;
         ctx.save();
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.globalAlpha = 1;
@@ -189,10 +399,25 @@
 
         for (const track of R.drawOrder(project)) {
             if (track.hidden) continue;
+            // a transition: the clip before shows on under the one coming in
+            if (track.type === 'main' && R.fx) {
+                const tr = R.fx.transitionAt(project, track, t);
+                if (tr) {
+                    try {
+                        R.fx.drawTransition(ctx, tr, t, W, H, env);
+                    } catch (e) {
+                        if (window.console) console.warn('Studio: could not draw the transition', e);
+                    }
+                    continue;
+                }
+            }
             for (const item of track.items) {
                 if (!R.isActive(item, t)) continue;
                 try {
-                    if (item.type === 'text') {
+                    if (item.type === 'fx') {
+                        // an effect layer: changes everything drawn under it
+                        if (R.fx) R.fx.drawLayer(ctx, item, t, W, H, env);
+                    } else if (item.type === 'text') {
                         R.drawText(ctx, item, t, project, env);
                     } else if (item.type === 'video' || item.type === 'image') {
                         const src = env.getSource(item);
@@ -212,25 +437,51 @@
     function withAnim(ctx, a, cx, cy) {
         ctx.translate(cx + a.dx, cy + a.dy);
         if (a.rot) ctx.rotate(a.rot * Math.PI / 180);
-        if (a.scale !== 1) ctx.scale(Math.max(0.0001, a.scale), Math.max(0.0001, a.scale));
+        const sx = a.scale * (a.sx === undefined ? 1 : a.sx), sy = a.scale * (a.sy === undefined ? 1 : a.sy);
+        if (sx !== 1 || sy !== 1) ctx.scale(Math.max(0.0001, sx), Math.max(0.0001, sy));
     }
 
-    /** A clip of the main sequence: fills the frame (cover / contain / blurred backdrop), reframed by zoom and pan. */
-    R.drawMain = function (ctx, item, src, t, W, H, env) {
+    /** Mirrors what is drawn next (flipX / flipY) about the current origin. */
+    function flip(ctx, item) {
+        if (item.flipX || item.flipY) ctx.scale(item.flipX ? -1 : 1, item.flipY ? -1 : 1);
+    }
+
+    /**
+     * A clip of the main sequence: fills the frame (cover / contain / blurred
+     * backdrop), reframed by zoom and pan and its camera motion. mod: how a
+     * transition moves it ({ alpha, dx, dy, scale, rot, blur, clip(ctx) }).
+     */
+    R.drawMain = function (ctx, item, src, t, W, H, env, mod) {
         const a = R.anim(item, t, W, H);
+        if (mod) {
+            a.alpha *= mod.alpha === undefined ? 1 : mod.alpha;
+            a.dx += mod.dx || 0;
+            a.dy += mod.dy || 0;
+            a.scale *= mod.scale === undefined ? 1 : mod.scale;
+            a.rot += mod.rot || 0;
+            a.blur += mod.blur || 0;
+        }
         if (a.alpha <= 0.002 || a.scale <= 0.002) return;
         const fit = item.fit || 'cover';
-        const zoom = Number(item.zoom) || 1;
-        const panX = item.panX === undefined ? 0.5 : Number(item.panX);
-        const panY = item.panY === undefined ? 0.5 : Number(item.panY);
+        let zoom = Number(item.zoom) || 1;
+        let panX = item.panX === undefined ? 0.5 : Number(item.panX);
+        let panY = item.panY === undefined ? 0.5 : Number(item.panY);
+        const mo = R.motionAt(item, t);
+        if (mo) {
+            zoom *= mo.z;
+            if (mo.px !== undefined) panX = mo.px;
+            if (mo.py !== undefined) panY = mo.py;
+        }
         ctx.save();
-        ctx.globalAlpha = clamp((item.opacity === undefined ? 1 : item.opacity) * a.alpha, 0, 1);
-        withAnim(ctx, a, W / 2, H / 2);
-        if (a.wipe < 1) {
+        if (mod && mod.clip) {
             ctx.beginPath();
-            ctx.rect(-W / 2, -H / 2, W * a.wipe, H);
+            mod.clip(ctx);
             ctx.clip();
         }
+        ctx.globalAlpha = clamp((item.opacity === undefined ? 1 : item.opacity) * a.alpha, 0, 1);
+        withAnim(ctx, a, W / 2, H / 2);
+        revealClip(ctx, a, -W / 2, -H / 2, W, H);
+        flip(ctx, item);
         if (fit === 'blur') {
             const s = Math.max(W / src.w, H / src.h) * 1.08;
             ctx.filter = 'blur(' + Math.round(W / 22) + 'px) brightness(0.62)';
@@ -240,8 +491,13 @@
         const dw = src.w * s, dh = src.h * s;
         const x = -W / 2 + (W - dw) * panX;
         const y = -H / 2 + (H - dh) * panY;
-        ctx.filter = R.filterString(item, a.blur);
-        ctx.drawImage(src.el, x, y, dw, dh);
+        const filter = R.filterString(item, a.blur, a.bright);
+        if (R.fx && R.fx.wants(item, a)) {
+            R.fx.drawSource(ctx, item, src, x, y, dw, dh, filter, { x: -W / 2, y: -H / 2, w: W, h: H }, t, a);
+        } else {
+            ctx.filter = filter;
+            ctx.drawImage(src.el, x, y, dw, dh);
+        }
         ctx.restore();
         if (env.bounds) env.bounds.set(item.id, { cx: W / 2, cy: H / 2, w: W, h: H, rot: 0, main: true });
     };
@@ -270,11 +526,23 @@
             ctx.fill();
             ctx.restore();
         }
+        revealClip(ctx, a, -w / 2, -h / 2, w, h);
         ctx.beginPath();
-        roundRect(ctx, -w / 2, -h / 2, a.wipe < 1 ? w * a.wipe : w, h, radius);
+        roundRect(ctx, -w / 2, -h / 2, w, h, radius);
         ctx.clip();
-        ctx.filter = R.filterString(item, a.blur);
-        ctx.drawImage(src.el, -w / 2, -h / 2, w, h);
+        flip(ctx, item);
+        // camera motion inside the frame of the picture
+        const mo = R.motionAt(item, t);
+        const dw = w * (mo ? mo.z : 1), dh = h * (mo ? mo.z : 1);
+        const x = -w / 2 + (w - dw) * (mo && mo.px !== undefined ? mo.px : 0.5);
+        const y = -h / 2 + (h - dh) * (mo && mo.py !== undefined ? mo.py : 0.5);
+        const filter = R.filterString(item, a.blur, a.bright);
+        if (R.fx && R.fx.wants(item, a)) {
+            R.fx.drawSource(ctx, item, src, x, y, dw, dh, filter, { x: -w / 2, y: -h / 2, w, h, mask: true }, t, a);
+        } else {
+            ctx.filter = filter;
+            ctx.drawImage(src.el, x, y, dw, dh);
+        }
         ctx.filter = 'none';
         if (item.border && item.border.w > 0) {
             ctx.lineWidth = item.border.w * (Math.min(W, H) / 1080);
@@ -543,12 +811,11 @@
         ctx.globalAlpha = clamp((item.opacity === undefined ? 1 : item.opacity) * a.alpha, 0, 1);
         withAnim(ctx, a, cx, cy);
         if (box.rot) ctx.rotate(box.rot * Math.PI / 180);
-        if (a.blur > 0.1) ctx.filter = 'blur(' + a.blur.toFixed(1) + 'px)';
-        if (a.wipe < 1) {
-            ctx.beginPath();
-            ctx.rect(-layout.w / 2 - 4 * u, -layout.h / 2 - 60 * u, (layout.w + 8 * u) * a.wipe, layout.h + 120 * u);
-            ctx.clip();
-        }
+        const fl = [];
+        if (a.bright > 0.01) fl.push('brightness(' + (1 + a.bright).toFixed(2) + ')');
+        if (a.blur > 0.1) fl.push('blur(' + a.blur.toFixed(1) + 'px)');
+        if (fl.length) ctx.filter = fl.join(' ');
+        revealClip(ctx, a, -layout.w / 2 - 4 * u, -layout.h / 2 - 60 * u, layout.w + 8 * u, layout.h + 120 * u);
         ctx.textBaseline = 'top';
         const budget = a.reveal < 1 ? Math.floor(layout.chars * a.reveal) : null;
         // the item's own clock, for parts that move on their own (stagger())

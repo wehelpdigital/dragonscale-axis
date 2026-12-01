@@ -20,14 +20,20 @@
 
     class AbortError extends Error {}
 
-    /** Reads frames of one clip at the source times the export asks for, in order. */
+    /**
+     * Reads frames of one clip at the source times the export asks for, in
+     * order. tail: seconds it shows on after its end, under the next clip's
+     * transition (playing on in the file while it has more, then holding).
+     */
     class ClipReader {
-        constructor(item, fps, MB) {
+        constructor(item, fps, MB, tail) {
             this.item = item;
             this.fps = fps;
             this.MB = MB;
+            this.tail = tail || 0;
             this.first = Math.ceil(item.start * fps - 1e-6);
-            this.last = Math.ceil(R.end(item) * fps - 1e-6) - 1;
+            this.last = Math.ceil((R.end(item) + this.tail) * fps - 1e-6) - 1;
+            this.maxT = Infinity;
             this.iter = null;
             this.el = null;
         }
@@ -35,7 +41,8 @@
         sourceTime(i) {
             const it = this.item;
             const t = it.in + (i / this.fps - it.start) * (it.speed || 1);
-            return Math.min(Math.max(it.in, t), Math.max(it.in, it.out - 0.001));
+            const end = this.tail > 0 ? Math.min(this.maxT, it.out + this.tail * (it.speed || 1)) : it.out;
+            return Math.min(Math.max(it.in, t), Math.max(it.in, end - 0.001));
         }
 
         async open(blob) {
@@ -44,6 +51,13 @@
                 this.input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS });
                 const track = await this.input.getPrimaryVideoTrack();
                 if (track && await track.canDecode()) {
+                    if (this.tail > 0) {
+                        try {
+                            this.maxT = Math.max(this.item.out, (await track.computeDuration()) - 0.04);
+                        } catch (e) {
+                            this.maxT = this.item.out;
+                        }
+                    }
                     const sink = new CanvasSink(track, { poolSize: 2 });
                     const times = [];
                     for (let i = this.first; i <= this.last; i++) times.push(this.sourceTime(i));
@@ -59,6 +73,7 @@
             this.el.preload = 'auto';
             this.el.src = URL.createObjectURL(blob);
             await Studio.once(this.el, 'loadeddata', 20000);
+            if (this.tail > 0) this.maxT = Math.max(this.item.out, (this.el.duration || this.item.out) - 0.04);
         }
 
         /** The frame for output frame i (called once per frame, in order). */
@@ -205,7 +220,7 @@
                 if (track.hidden) continue;
                 for (const item of track.items) {
                     if (item.type === 'video' && item.start < seconds) {
-                        const r = new ClipReader(item, fps, MB);
+                        const r = new ClipReader(item, fps, MB, track.type === 'main' ? R.tailOf(project, item) : 0);
                         await r.open(await env.blob(item.mediaId));
                         readers.push(r);
                     }

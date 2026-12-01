@@ -24,5 +24,5 @@
 <script>
     window.STUDIO_EDITOR = @json($config);
 </script>
-@include('studio._scripts', ['files' => ['studio-render', 'studio-export', 'studio-editor', 'studio-editor-ui']])
+@include('studio._scripts', ['files' => ['studio-render', 'studio-fx', 'studio-export', 'studio-editor', 'studio-editor-ui']])
 @endsection
