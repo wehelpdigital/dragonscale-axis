@@ -57,7 +57,8 @@ class YoutubePlatform extends StudioPlatform
             'response_type' => 'code',
             'scope' => self::SCOPES,
             'access_type' => 'offline',
-            'prompt' => 'consent',
+            // consent: a refresh token every time; select_account: the account (or Brand Account channel) chooser every time
+            'prompt' => 'consent select_account',
             'include_granted_scopes' => 'true',
             'state' => $state,
         ]);
@@ -78,6 +79,11 @@ class YoutubePlatform extends StudioPlatform
             throw $this->googleError($res, 'Google did not give a sign-in token');
         }
         $token = (string) $res->json('access_token');
+        // Google lets the admin untick each permission: without both, the channel can't be read or posted to.
+        $granted = preg_split('/\s+/', trim((string) $res->json('scope', ''))) ?: [];
+        if (trim((string) $res->json('scope', '')) !== '' && array_diff(explode(' ', self::SCOPES), $granted) !== []) {
+            throw new RuntimeException('Google was not given every permission the Studio needs. Press Connect again and tick both boxes ("Manage your YouTube videos" and "View your YouTube account").');
+        }
 
         $ch = $this->http()->withToken($token)->get(self::API . '/channels', ['part' => 'snippet', 'mine' => 'true']);
         if (! $ch->successful()) {
@@ -85,7 +91,7 @@ class YoutubePlatform extends StudioPlatform
         }
         $item = (array) $ch->json('items.0', []);
         if (empty($item['id'])) {
-            throw new RuntimeException('This Google account has no YouTube channel. Create one on youtube.com (or sign in with the Google account that owns the channel), then connect again.');
+            throw new RuntimeException('This Google account has no YouTube channel. Create one on youtube.com (or sign in with the Google account that owns the channel; for a Brand Account channel, pick the channel itself on Google\'s account chooser), then connect again.');
         }
         $handle = (string) data_get($item, 'snippet.customUrl', '');
 
@@ -98,6 +104,8 @@ class YoutubePlatform extends StudioPlatform
             'accessToken' => $token,
             'refreshToken' => $res->json('refresh_token') ?: null,
             'tokenExpiresAt' => self::expiresIn($res->json('expires_in', 3600)),
+            // set when the admin gave Google time-limited access
+            'refreshExpiresAt' => self::expiresIn($res->json('refresh_token_expires_in', 0)),
             'scopes' => (string) $res->json('scope', self::SCOPES),
         ])];
     }
@@ -151,7 +159,8 @@ class YoutubePlatform extends StudioPlatform
         }
         $snippet = [
             'title' => $this->title($t, $caption, $m),
-            'description' => self::clean($caption),
+            // YouTube counts the description's limit in bytes
+            'description' => mb_strcut(self::clean($caption), 0, 5000, 'UTF-8'),
             'categoryId' => (string) $this->option($t, 'categoryId', '22'),
         ];
         $tags = $this->tags($t);
@@ -210,7 +219,8 @@ class YoutubePlatform extends StudioPlatform
         if ($id === '') {
             throw new RuntimeException('YouTube took the file but did not say the video\'s id. Check the channel\'s videos before retrying.');
         }
-        $short = (int) $m->height > (int) $m->width && $m->durationMs !== null && $m->durationMs <= self::SHORTS_MAX_SECONDS * 1000;
+        // Shorts are square or vertical videos of up to 3 minutes
+        $short = (int) $m->height >= (int) $m->width && (int) $m->width > 0 && $m->durationMs !== null && $m->durationMs <= self::SHORTS_MAX_SECONDS * 1000;
 
         return PublishResult::done($id, $short ? 'https://www.youtube.com/shorts/' . $id : 'https://www.youtube.com/watch?v=' . $id);
     }
@@ -244,15 +254,17 @@ class YoutubePlatform extends StudioPlatform
         if (is_string($tags)) {
             $tags = explode(',', $tags);
         }
+        // 500 characters in all: a comma between tags, and quotes YouTube adds around a tag with a space
         $out = [];
         $length = 0;
         foreach ((array) $tags as $tag) {
             $tag = trim(ltrim(self::clean((string) $tag), '#'));
-            if ($tag === '' || $length + mb_strlen($tag) > 450) {
+            $cost = mb_strlen($tag) + (preg_match('/\s/u', $tag) ? 2 : 0) + ($out === [] ? 0 : 1);
+            if ($tag === '' || $length + $cost > 500) {
                 continue;
             }
             $out[] = $tag;
-            $length += mb_strlen($tag) + 1;
+            $length += $cost;
         }
 
         return $out;
@@ -277,8 +289,13 @@ class YoutubePlatform extends StudioPlatform
         $reason = (string) $res->json('error.errors.0.reason', '');
         $kind = 0;
         $hint = '';
-        if (in_array($reason, ['quotaExceeded', 'uploadLimitExceeded', 'dailyLimitExceeded'], true)) {
-            $hint = ' YouTube\'s daily limit for this app is used up (a new Google project gets about 100 uploads a day). Retry tomorrow, after midnight Pacific time.';
+        if (in_array($reason, ['quotaExceeded', 'dailyLimitExceeded'], true)) {
+            $hint = ' YouTube\'s daily limit for this app is used up (a Google project gets about 100 uploads a day). Retry tomorrow, after midnight Pacific time.';
+        } elseif ($reason === 'uploadLimitExceeded') {
+            $hint = ' This channel reached YouTube\'s own daily upload limit. Retry tomorrow.';
+        } elseif ($reason === 'insufficientPermissions') {
+            $kind = self::SIGNED_OUT;
+            $hint = ' The channel was connected without every permission: reconnect it in Studio > Settings and tick both YouTube boxes.';
         } elseif ($reason === 'youtubeSignupRequired') {
             $hint = ' This Google account has no YouTube channel yet: create one on youtube.com.';
         } elseif ($res->status() >= 500 || $res->status() === 429 || in_array($reason, ['backendError', 'rateLimitExceeded', 'userRateLimitExceeded'], true)) {

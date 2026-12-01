@@ -306,7 +306,7 @@ class StudioPublisherTest extends StudioTestCase
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'finalizeUpload')
             && data_get($r->data(), 'finalizeUploadRequest.uploadedPartIds') === ['etag-1', 'etag-2']
             && data_get($r->data(), 'finalizeUploadRequest.video') === 'urn:li:video:C5');
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'initializeUpload') && $r->hasHeader('LinkedIn-Version', '202608')
+        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'initializeUpload') && $r->hasHeader('LinkedIn-Version', '202611')
             && data_get($r->data(), 'initializeUploadRequest.owner') === 'urn:li:person:abc123'
             && data_get($r->data(), 'initializeUploadRequest.fileSizeBytes') === 2500);
         $target = $this->target($post, 'linkedin');
@@ -370,9 +370,8 @@ class StudioPublisherTest extends StudioTestCase
         $x = $this->account('x');
         $post = $this->schedule($this->media('image', 600), [[$x, []]], 'New card');
         Http::fake([
-            'api.x.com/2/media/upload/initialize' => Http::response(['data' => ['id' => 'm-2']]),
-            'api.x.com/2/media/upload/m-2/append' => Http::response('', 204),
-            'api.x.com/2/media/upload/m-2/finalize' => Http::response(['data' => ['id' => 'm-2']]),
+            // a photo goes up in one request, as X's docs say for images
+            'api.x.com/2/media/upload' => Http::response(['data' => ['id' => 'm-2', 'media_key' => '3_m-2']]),
             'api.x.com/2/tweets' => Http::response(['title' => 'CreditsDepleted', 'detail' => 'Your enrolled account does not have any credits to fulfill this request.', 'status' => 402], 402),
         ]);
 
@@ -383,7 +382,10 @@ class StudioPublisherTest extends StudioTestCase
         $this->assertStringContainsString('no credits', $target->lastError);
         $this->assertStringContainsString('$0.015', $target->lastError);
         $this->assertStringContainsString('does not have any credits', $target->lastError);
-        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/initialize') && $r['media_category'] === 'tweet_image' && $r['media_type'] === 'image/jpeg');
+        $part = fn (Request $r, string $name) => collect($r->data())->firstWhere('name', $name)['contents'] ?? null;
+        Http::assertSent(fn (Request $r) => $r->url() === 'https://api.x.com/2/media/upload' && $r->isMultipart()
+            && $part($r, 'media_category') === 'tweet_image' && $part($r, 'media_type') === 'image/jpeg' && $part($r, 'media') !== null);
+        Http::assertNotSent(fn (Request $r) => str_ends_with($r->url(), '/initialize'));
     }
 
     // ------------------------------------------------------------------

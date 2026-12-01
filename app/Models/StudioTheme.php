@@ -34,6 +34,12 @@ class StudioTheme extends BaseModel
         return $query->orderBy('sortOrder')->orderBy('id');
     }
 
+    /** The theme's mark (the logo its trivia cards can show). */
+    public function logoUrl(): ?string
+    {
+        return \App\Services\Studio\StudioStorage::assetUrl($this->logoPath);
+    }
+
     /** What the editor's JavaScript draws with. */
     public function toEditor(): array
     {

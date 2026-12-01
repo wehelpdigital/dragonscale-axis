@@ -39,16 +39,42 @@ class StudioBrand extends BaseModel
         return $this->hasMany(StudioAccount::class, 'brandId')->where('delete_status', 'active');
     }
 
+    /** "JT" for John Tugare; one letter for a one-word name ("anee.io" is "A", not "AI"). */
     public function initials(): string
     {
-        $words = array_values(array_filter(preg_split('/[\s.]+/', trim((string) $this->name)) ?: []));
-        $letters = array_map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)), array_slice($words, 0, 2));
+        $words = array_values(array_filter(preg_split('/\s+/u', trim((string) $this->name)) ?: []));
+        $letters = array_map(fn ($w) => mb_strtoupper(mb_substr(preg_replace('/^[^\p{L}\p{N}]+/u', '', $w) ?: $w, 0, 1)), array_slice($words, 0, 2));
 
         return implode('', $letters) ?: 'B';
     }
 
+    /** The logo uploaded in Studio > Settings (the Post designer's logo layers draw this one). */
     public function logoUrl(): ?string
     {
         return \App\Services\Studio\StudioStorage::assetUrl($this->logoPath);
+    }
+
+    /**
+     * The picture that stands for the company on the Studio's pages: its own
+     * logo, else its theme's mark (anee.io's leaves, the games' dragon, John
+     * Tugare's plane); null when neither is there (its initials are shown).
+     */
+    public function iconUrl(): ?string
+    {
+        return $this->logoUrl() ?: optional($this->theme)->logoUrl();
+    }
+
+    /** The tile behind the initials: the theme's main colour, and a text colour that can be read on it. */
+    public function tileColors(): array
+    {
+        $bg = (string) (optional($this->theme)->colors['primary'] ?? '#556ee6');
+        if (! preg_match('/^#[0-9a-f]{6}$/i', $bg)) {
+            $bg = '#556ee6';
+        }
+        [$r, $g, $b] = array_map(fn ($h) => hexdec($h) / 255, str_split(substr($bg, 1), 2));
+        $lin = fn ($c) => $c <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4;
+        $light = 0.2126 * $lin($r) + 0.7152 * $lin($g) + 0.0722 * $lin($b);
+
+        return ['bg' => strtolower($bg), 'ink' => $light > 0.4 ? '#141629' : '#ffffff'];
     }
 }

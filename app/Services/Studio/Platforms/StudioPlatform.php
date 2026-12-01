@@ -8,7 +8,9 @@ use App\Models\StudioPostTarget;
 use App\Models\StudioSetting;
 use App\Services\Studio\StudioStorage;
 use Carbon\Carbon;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -186,6 +188,34 @@ abstract class StudioPlatform
         $a->forceFill(['status' => 'expired', 'lastError' => mb_substr($message, 0, 480)])->save();
 
         throw new RuntimeException($message, 0);
+    }
+
+    /**
+     * Runs $renew for one account at a time. TikTok and X hand out a new
+     * refresh token on every renewal and the old one stops working, so two
+     * renewals at once (the every-minute run and a "post now") would end the
+     * sign-in. The second one waits, reads the account again and, finding a
+     * fresh token, does nothing.
+     */
+    protected function renewAlone(StudioAccount $a, callable $renew): void
+    {
+        if (! Cache::getStore() instanceof \Illuminate\Contracts\Cache\LockProvider) {
+            $renew();
+
+            return;
+        }
+        try {
+            Cache::lock('studio-renew-' . $a->id, 60)->block(30, function () use ($a, $renew) {
+                if ($a->exists) {
+                    $a->refresh();
+                }
+                if ($a->tokenExpiring(10)) {
+                    $renew();
+                }
+            });
+        } catch (LockTimeoutException $e) {
+            throw new RuntimeException('Another renewal of the ' . $this->label() . ' sign-in is still running; trying again shortly.', self::RETRY);
+        }
     }
 
     /** Saves a renewed token on the account. */

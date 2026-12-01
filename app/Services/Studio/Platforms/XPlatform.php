@@ -33,6 +33,9 @@ class XPlatform extends StudioPlatform
 
     private const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
+    /** X takes photos of up to 5 MB. */
+    private const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
     public function __construct(string $app = 'x')
     {
         parent::__construct($app);
@@ -105,6 +108,11 @@ class XPlatform extends StudioPlatform
             return;
         }
         $this->requireConfigured();
+        $this->renewAlone($a, fn () => $this->renew($a));
+    }
+
+    private function renew(StudioAccount $a): void
+    {
         $refresh = (string) $a->refreshToken;
         if ($refresh === '') {
             $this->signInEnded($a, 'The X sign-in ran out and X gave no way to renew it. Reconnect the account in Studio > Accounts, then retry.');
@@ -137,12 +145,23 @@ class XPlatform extends StudioPlatform
             if (! in_array($mime, self::IMAGE_TYPES, true)) {
                 throw new RuntimeException('X takes JPEG, PNG or WebP photos; this one is ' . ($mime ?: 'of an unknown type') . '. Export it as a JPEG and retry.');
             }
-            $type = $mime;
-            $category = 'tweet_image';
-        } else {
-            $type = in_array($mime, ['video/mp4', 'video/quicktime'], true) ? $mime : 'video/mp4';
-            $category = 'tweet_video';
+            // A photo goes up in one request (POST /2/media/upload), as X's docs say for images.
+            $size = $this->fileSize($m);
+            if ($size > self::IMAGE_MAX_BYTES) {
+                throw new RuntimeException('X takes photos of up to 5 MB; this one is ' . round($size / 1048576, 1) . ' MB. Export it as a JPEG and retry.');
+            }
+            $res = $this->http(self::UPLOAD_TIMEOUT)->withToken($token)->acceptJson()
+                ->attach('media', $this->bytes($m, 0, $size), 'media.' . $m->extension(), ['Content-Type' => $mime])
+                ->post(self::API . '/media/upload', ['media_category' => 'tweet_image', 'media_type' => $mime]);
+            $mediaId = (string) $res->json('data.id');
+            if (! $res->successful() || $mediaId === '') {
+                throw $this->xError($res, 'The photo failed to upload to X');
+            }
+
+            return $this->afterProcessing($t, $token, $mediaId, (array) $res->json('data.processing_info', []));
         }
+        $type = in_array($mime, ['video/mp4', 'video/quicktime'], true) ? $mime : 'video/mp4';
+        $category = 'tweet_video';
 
         $size = $this->fileSize($m);
         $init = $this->http()->withToken($token)->acceptJson()->asJson()->post(self::API . '/media/upload/initialize', [
@@ -160,7 +179,7 @@ class XPlatform extends StudioPlatform
                 ->attach('media', $this->bytes($m, $offset, $length), 'media.' . $m->extension())
                 ->post(self::API . '/media/upload/' . $mediaId . '/append', ['segment_index' => (string) $i]);
             if (! $res->successful()) {
-                throw $this->xError($res, 'The ' . ($m->kind === 'image' ? 'photo' : 'video') . ' failed to upload to X');
+                throw $this->xError($res, 'The video failed to upload to X');
             }
             $this->stillWorking($t);
         }
@@ -236,9 +255,11 @@ class XPlatform extends StudioPlatform
     private function xError(Response $res, string $what): RuntimeException
     {
         $said = strtolower($res->body());
-        if ($res->status() === 402 || ($res->status() === 403 && (str_contains($said, 'credit') || str_contains($said, 'client-not-enrolled')))) {
-            return new RuntimeException($what . ': the X developer account has no credits for posting (' . $this->problem($res)
-                . '). X charges per post, about $0.015 each: add credits in the X developer portal (Billing), and make sure the app is in a Project, then retry.');
+        if ($res->status() === 402 || str_contains($said, 'usage-capped')
+            || ($res->status() === 403 && (str_contains($said, 'credit') || str_contains($said, 'client-not-enrolled') || str_contains($said, 'client-forbidden')))) {
+            // not worth retrying: nothing changes until credits are added (or the spending limit resets)
+            return new RuntimeException($what . ': the X developer account has no credits left, or reached its spending limit (' . $this->problem($res)
+                . '). X charges per post (about $0.015, $0.20 with a link): add credits, or raise the spending limit, at console.x.com, then retry.');
         }
         $kind = 0;
         $hint = '';

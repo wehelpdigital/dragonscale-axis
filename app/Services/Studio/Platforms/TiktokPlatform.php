@@ -69,6 +69,11 @@ class TiktokPlatform extends StudioPlatform
             throw $this->tiktokError($res, 'TikTok did not give a sign-in token');
         }
         $token = (string) $res->json('access_token');
+        // The admin can switch permissions off on TikTok's consent screen: without posting, the account is no use here.
+        $granted = array_filter(array_map('trim', explode(',', (string) $res->json('scope', ''))));
+        if ($granted !== [] && ! array_intersect(['video.publish', 'video.upload'], $granted)) {
+            throw new RuntimeException('TikTok signed you in but posting was switched off. Press Connect again and leave every permission TikTok asks for switched on.');
+        }
 
         $me = $this->http()->withToken($token)->get(self::API . '/user/info/', ['fields' => 'open_id,union_id,avatar_url,display_name']);
         if (! $me->successful() || ! $this->ok($me)) {
@@ -99,6 +104,11 @@ class TiktokPlatform extends StudioPlatform
             return;
         }
         $this->requireConfigured();
+        $this->renewAlone($a, fn () => $this->renew($a));
+    }
+
+    private function renew(StudioAccount $a): void
+    {
         $refresh = (string) $a->refreshToken;
         if ($refresh === '' || ($a->refreshExpiresAt && $a->refreshExpiresAt->isPast())) {
             $this->signInEnded($a, 'The TikTok sign-in ran out (TikTok makes it last 180 days). Reconnect the account in Studio > Accounts, then retry.');
@@ -166,7 +176,7 @@ class TiktokPlatform extends StudioPlatform
                 throw new RuntimeException('This TikTok account can post videos of up to ' . $max . ' s; this one is ' . round($seconds) . ' s. Trim it and retry.');
             }
             $postInfo = [
-                'title' => mb_substr($t->captionText(), 0, 2200),
+                'title' => self::utf16Cut($t->captionText(), 2200),
                 'privacy_level' => $privacy,
                 'disable_comment' => $this->flag($t, 'disableComment', false),
                 'disable_duet' => $this->flag($t, 'disableDuet', false),
@@ -189,19 +199,22 @@ class TiktokPlatform extends StudioPlatform
             $body = ['post_info' => $postInfo] + $body;
         }
 
-        $init = $this->api($token)->post(self::API . ($mode === 'direct' ? '/post/publish/video/init/' : '/post/publish/inbox/video/init/'), $body);
+        $init = $this->postJson($token, self::API . ($mode === 'direct' ? '/post/publish/video/init/' : '/post/publish/inbox/video/init/'), $body);
         $publishId = (string) $init->json('data.publish_id');
         $uploadUrl = (string) $init->json('data.upload_url');
         if (! $init->successful() || ! $this->ok($init) || $publishId === '' || $uploadUrl === '') {
             throw $this->tiktokError($init, 'TikTok would not start the upload');
         }
 
+        // TikTok takes MP4, MOV and WebM, and wants the upload to say which
+        $type = strtolower(trim((string) strtok((string) $m->mime, ';')));
+        $type = in_array($type, ['video/mp4', 'video/quicktime', 'video/webm'], true) ? $type : 'video/mp4';
         for ($i = 0; $i < $count; $i++) {
             $first = $i * $chunkSize;
             $length = $i === $count - 1 ? $size - $first : $chunkSize;
             $put = $this->http(self::UPLOAD_TIMEOUT)
                 ->withHeaders(['Content-Range' => 'bytes ' . $first . '-' . ($first + $length - 1) . '/' . $size])
-                ->withBody($this->bytes($m, $first, $length), 'video/mp4')
+                ->withBody($this->bytes($m, $first, $length), $type)
                 ->put($uploadUrl);
             if (! in_array($put->status(), [200, 201, 206], true)) {
                 throw new RuntimeException('The video failed to upload to TikTok (part ' . ($i + 1) . ' of ' . $count . ', ' . $this->problem($put) . ').', $put->serverError() ? self::RETRY : 0);
@@ -245,7 +258,7 @@ class TiktokPlatform extends StudioPlatform
             throw new RuntimeException('The Studio lost track of this TikTok upload. Check the TikTok account, then retry if it is not there.');
         }
 
-        $res = $this->api($this->token($t->account))->post(self::API . '/post/publish/status/fetch/', ['publish_id' => $publishId]);
+        $res = $this->postJson($this->token($t->account), self::API . '/post/publish/status/fetch/', ['publish_id' => $publishId]);
         if (! $res->successful() || ! $this->ok($res)) {
             throw $this->tiktokError($res, 'TikTok did not say how the upload is doing');
         }
@@ -291,6 +304,30 @@ class TiktokPlatform extends StudioPlatform
         return $this->http()->withToken($token)->acceptJson()->asJson();
     }
 
+    /** A JSON request as TikTok's docs write it (Content-Type: application/json; charset=UTF-8). */
+    private function postJson(string $token, string $url, array $body): Response
+    {
+        return $this->api($token)
+            ->withBody((string) json_encode($body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'application/json; charset=UTF-8')
+            ->post($url);
+    }
+
+    /** At most $max UTF-16 units (how TikTok counts a title), never splitting an emoji. */
+    public static function utf16Cut(string $text, int $max): string
+    {
+        $units = mb_convert_encoding($text, 'UTF-16LE', 'UTF-8');
+        if (strlen($units) <= $max * 2) {
+            return $text;
+        }
+        $units = substr($units, 0, $max * 2);
+        $last = unpack('v', substr($units, -2))[1];
+        if ($last >= 0xD800 && $last <= 0xDBFF) {
+            $units = substr($units, 0, -2);
+        }
+
+        return mb_convert_encoding($units, 'UTF-8', 'UTF-16LE');
+    }
+
     /** TikTok answers {"error": {"code": "ok"}} when all went well. */
     private function ok(Response $res): bool
     {
@@ -317,8 +354,10 @@ class TiktokPlatform extends StudioPlatform
         } elseif ($res->status() === 401 || in_array($code, ['access_token_invalid', 'scope_not_authorized', 'scope_permission_missed'], true)) {
             $kind = self::SIGNED_OUT;
             $hint = ' Reconnect the TikTok account in Studio > Accounts (and allow every permission TikTok asks for).';
-        } elseif (in_array($code, ['unaudited_client_can_only_post_to_private_accounts', 'privacy_level_option_mismatch'], true)) {
-            $hint = ' Until TikTok audits the app, it can only post SELF_ONLY (private) videos: pick that privacy.';
+        } elseif ($code === 'unaudited_client_can_only_post_to_private_accounts') {
+            $hint = ' Until TikTok audits the app, the TikTok account itself must be private (TikTok app > Settings and privacy > Privacy > Private account), and the video must be "Only me" (SELF_ONLY).';
+        } elseif ($code === 'privacy_level_option_mismatch') {
+            $hint = ' Pick one of the privacy choices TikTok offers this account (until TikTok audits the app: "Only me", SELF_ONLY).';
         } elseif (str_starts_with($code, 'spam_risk') || $code === 'reached_active_user_cap') {
             $hint = ' TikTok is limiting posts from this account or app for now; try again later.';
         }

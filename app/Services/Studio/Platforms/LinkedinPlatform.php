@@ -31,7 +31,14 @@ class LinkedinPlatform extends StudioPlatform
 
     public const SCOPES = 'openid profile w_member_social';
 
-    public const VERSION = '202608';
+    /** LinkedIn's API version (a month); each one is live for about a year. 202611 runs to November 2027. */
+    public const VERSION = '202611';
+
+    /** LinkedIn takes JPG, PNG and GIF photos of up to this many pixels. */
+    public const MAX_PIXELS = 36152320;
+
+    /** Checks of a video LinkedIn will not describe (a share-only token may not read it back) before giving up. */
+    public const BLIND_TRIES = 30;
 
     public function __construct(string $app = 'linkedin')
     {
@@ -48,7 +55,7 @@ class LinkedinPlatform extends StudioPlatform
         $text = str_replace("\r\n", "\n", $text);
         $escaped = preg_replace('/([\\\\|{}@\[\]()<>#*_~])/u', '\\\\$1', $text);
 
-        return (string) preg_replace_callback('/(^|[\s(])\\\\#([\p{L}\p{N}_]+)/u', fn ($m) => $m[1] . '{hashtag|\\#|' . $m[2] . '}', (string) $escaped);
+        return (string) preg_replace_callback('/(^|[\s(])\\\\#((?:[\p{L}\p{N}]|\\\\_)+)/u', fn ($m) => $m[1] . '{hashtag|\\#|' . $m[2] . '}', (string) $escaped);
     }
 
     public function version(): string
@@ -121,8 +128,8 @@ class LinkedinPlatform extends StudioPlatform
             if (! $init->successful() || $upload === '' || $image === '') {
                 throw $this->linkedinError($init, 'LinkedIn would not take the photo');
             }
-            $size = $this->fileSize($m);
-            $put = $this->http(self::UPLOAD_TIMEOUT)->withToken($token)->withBody($this->bytes($m, 0, $size), (string) ($m->mime ?: 'image/jpeg'))->put($upload);
+            [$bytes, $mime] = $this->photo($m);
+            $put = $this->http(self::UPLOAD_TIMEOUT)->withToken($token)->withBody($bytes, $mime)->put($upload);
             if (! $put->successful()) {
                 throw $this->linkedinError($put, 'The photo failed to upload to LinkedIn');
             }
@@ -148,10 +155,11 @@ class LinkedinPlatform extends StudioPlatform
         foreach ($instructions as $i => $part) {
             $first = (int) data_get($part, 'firstByte', 0);
             $last = (int) data_get($part, 'lastByte', $size - 1);
-            $put = $this->http(self::UPLOAD_TIMEOUT)->withToken($token)
+            // no Authorization header here: LinkedIn's docs say the video upload call must not carry the token
+            $put = $this->http(self::UPLOAD_TIMEOUT)
                 ->withBody($this->bytes($m, $first, $last - $first + 1), 'application/octet-stream')
                 ->put((string) data_get($part, 'uploadUrl'));
-            $etag = (string) $put->header('etag');
+            $etag = trim((string) $put->header('etag'), '" ');
             if (! $put->successful() || $etag === '') {
                 throw $this->linkedinError($put, 'The video failed to upload to LinkedIn (part ' . ($i + 1) . ' of ' . count($instructions) . ')');
             }
@@ -168,7 +176,7 @@ class LinkedinPlatform extends StudioPlatform
             throw $this->linkedinError($fin, 'LinkedIn took the video but would not finish it');
         }
 
-        return PublishResult::processing(['step' => 'li_video', 'video' => $video, 'author' => $owner], 20);
+        return PublishResult::processing(['step' => 'li_video', 'video' => $video, 'author' => $owner, 'finalizedAt' => self::now()->getTimestamp()], 20);
     }
 
     public function check(StudioPostTarget $t): PublishResult
@@ -181,6 +189,12 @@ class LinkedinPlatform extends StudioPlatform
         $token = $this->token($t->account);
 
         $res = $this->rest($token)->get(self::API . '/rest/videos/' . rawurlencode($video));
+        if ($res->status() === 403) {
+            // A token with only w_member_social may not read the video back:
+            // post it once LinkedIn has had time to process it, and again while
+            // LinkedIn says it is not ready yet.
+            return $this->postWhenReady($t, $token, $state, $video);
+        }
         if (! $res->successful()) {
             throw $this->linkedinError($res, 'LinkedIn did not say how the video is doing');
         }
@@ -189,7 +203,7 @@ class LinkedinPlatform extends StudioPlatform
             $why = (string) $res->json('processingFailureReason', '');
 
             throw new RuntimeException('LinkedIn could not process the video' . ($why !== '' ? ' (' . $why . ')' : '')
-                . '. LinkedIn takes MP4 videos of 3 s to 30 min and up to 5 GB; fix it and retry.');
+                . '. LinkedIn takes MP4 videos of 3 s to 30 min and up to 500 MB; fix it and retry.');
         }
         if ($status !== 'AVAILABLE') {
             return PublishResult::processing($state, 20);
@@ -201,6 +215,58 @@ class LinkedinPlatform extends StudioPlatform
     }
 
     // ------------------------------------------------------------------
+
+    /** The video's post when LinkedIn will not say how the video is doing. */
+    private function postWhenReady(StudioPostTarget $t, string $token, array $state, string $video): PublishResult
+    {
+        $since = (int) ($state['finalizedAt'] ?? 0);
+        if ($since > 0 && self::now()->getTimestamp() - $since < 60) {
+            return PublishResult::processing($state, 30);
+        }
+        $tries = (int) ($state['blindTries'] ?? 0);
+        try {
+            $urn = $this->post($t, $token, (string) (($state['author'] ?? null) ?: 'urn:li:person:' . $t->account->externalId), $video);
+        } catch (RuntimeException $e) {
+            $notYet = $e->getCode() !== self::SIGNED_OUT
+                && preg_match('/process|not\s+(yet\s+)?(ready|available)|WAITING_UPLOAD|MEDIA_ASSET|AVAILABLE|upload/i', $e->getMessage());
+            if ($notYet && $tries < self::BLIND_TRIES) {
+                return PublishResult::processing(['blindTries' => $tries + 1] + $state, 30);
+            }
+            throw $e;
+        }
+
+        return PublishResult::done($urn, self::postUrl($urn));
+    }
+
+    /**
+     * The photo as LinkedIn takes it: JPG, PNG or GIF. Anything else (a WebP
+     * from the AI or an upload) is turned into a PNG, keeping see-through parts.
+     *
+     * @return array{0: string, 1: string} bytes and type
+     */
+    private function photo(StudioMedia $m): array
+    {
+        $bytes = $this->bytes($m, 0, $this->fileSize($m));
+        $info = @getimagesizefromstring($bytes);
+        $mime = strtolower((string) (($info['mime'] ?? null) ?: strtok((string) $m->mime, ';')));
+        if ($info && $info[0] * $info[1] > self::MAX_PIXELS) {
+            throw new RuntimeException('LinkedIn takes photos of up to 36 million pixels; this one is ' . $info[0] . ' x ' . $info[1] . '. Make it smaller and retry.');
+        }
+        if (in_array($mime, ['image/jpeg', 'image/png', 'image/gif'], true)) {
+            return [$bytes, $mime];
+        }
+        $img = function_exists('imagecreatefromstring') ? @imagecreatefromstring($bytes) : false;
+        if (! $img) {
+            throw new RuntimeException('LinkedIn takes only JPG, PNG and GIF photos, and this ' . ($mime ?: 'file') . ' could not be turned into one here. Export it as PNG or JPG and retry.');
+        }
+        imagesavealpha($img, true);
+        ob_start();
+        imagepng($img, null, 6);
+        $png = (string) ob_get_clean();
+        imagedestroy($img);
+
+        return [$png, 'image/png'];
+    }
 
     /** Makes the post itself; returns its urn (urn:li:share:... or urn:li:ugcPost:...). */
     private function post(StudioPostTarget $t, string $token, string $author, string $mediaUrn): string
@@ -252,9 +318,15 @@ class LinkedinPlatform extends StudioPlatform
         } elseif ($res->status() === 401) {
             $kind = self::SIGNED_OUT;
             $hint = ' The LinkedIn sign-in was refused: reconnect the account in Studio > Accounts.';
-        } elseif (str_contains($message, 'NONEXISTENT_VERSION') || str_contains($message, 'VERSION_MISSING')) {
-            $hint = ' LinkedIn no longer takes API version ' . $this->version() . ': save a month from the past year (e.g. '
-                . self::now()->subMonths(3)->format('Ym') . ') as the LinkedIn API version in Studio > Settings.';
+        } elseif ($res->status() === 426 || in_array((string) $res->json('code'), ['NONEXISTENT_VERSION', 'VERSION_MISSING'], true)
+            || str_contains($message, 'NONEXISTENT_VERSION')) {
+            // LinkedIn makes no December version
+            $month = self::now()->subMonths(3);
+            if ($month->month === 12) {
+                $month = $month->subMonth();
+            }
+            $hint = ' LinkedIn no longer takes API version ' . $this->version() . ': save a newer month (e.g. '
+                . $month->format('Ym') . ') as the LinkedIn API version in Studio > Settings, or leave the box empty.';
         }
 
         return new RuntimeException($what . ' (' . $res->status() . ($message !== '' ? ': ' . $message : '') . ').' . $hint, $kind);

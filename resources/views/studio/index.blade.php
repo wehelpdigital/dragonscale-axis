@@ -147,7 +147,7 @@
                         <h5 class="card-title text-dark mb-2"><i class="bx bx-buildings me-1"></i>Companies</h5>
                         @foreach ($brands as $b)
                             <div class="st-brand mb-2">
-                                <div class="st-logo" style="background: {{ optional($b->theme)->colors['primary'] ?? '#556ee6' }}">@if ($b->logoUrl())<img src="{{ $b->logoUrl() }}" alt="">@else{{ $b->initials() }}@endif</div>
+                                @include('studio._brand-logo', ['b' => $b])
                                 <div><b class="text-dark d-block">{{ $b->name }}</b><small class="text-secondary">{{ $b->accounts()->count() }} account(s) connected</small></div>
                             </div>
                         @endforeach

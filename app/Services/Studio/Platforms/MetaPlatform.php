@@ -271,7 +271,10 @@ class MetaPlatform extends StudioPlatform
                 . '). Reels must be vertical MP4s of 3 to 90 seconds; fix the video and retry.');
         }
 
-        if ($publishing === 'complete' || ($video === 'ready' && $publishing === '')) {
+        // Meta's Reels guide writes both "complete" and "completed"
+        if (in_array($publishing, ['complete', 'completed'], true)
+            || (string) $res->json('status.publishing_phase.publish_status') === 'published'
+            || ($video === 'ready' && $publishing === '')) {
             $link = (string) $res->json('permalink_url', '');
             if ($link !== '' && str_starts_with($link, '/')) {
                 $link = 'https://www.facebook.com' . $link;

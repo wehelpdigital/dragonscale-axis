@@ -19,7 +19,7 @@ return [
         'square' => ['label' => 'Square post', 'icon' => 'bx-square', 'width' => 1080, 'height' => 1080, 'ratio' => '1:1', 'maxSeconds' => 60, 'ideal' => '15–60 s'],
         'linkedin' => ['label' => 'LinkedIn', 'icon' => 'bxl-linkedin-square', 'width' => 1080, 'height' => 1350, 'ratio' => '4:5', 'maxSeconds' => 600, 'ideal' => '30–90 s'],
         'youtube' => ['label' => 'YouTube (landscape)', 'icon' => 'bx-tv', 'width' => 1920, 'height' => 1080, 'ratio' => '16:9', 'maxSeconds' => 3600, 'ideal' => '3–12 min'],
-        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-hash', 'width' => 1280, 'height' => 720, 'ratio' => '16:9', 'maxSeconds' => 140, 'ideal' => '15–45 s'],
+        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-x-logo', 'width' => 1280, 'height' => 720, 'ratio' => '16:9', 'maxSeconds' => 140, 'ideal' => '15–45 s'],
     ],
 
     // The Post designer's sizes (still images). Instagram feed photos must be
@@ -30,7 +30,7 @@ return [
         'story' => ['label' => 'Story (IG / FB / TikTok)', 'icon' => 'bx-mobile', 'width' => 1080, 'height' => 1920, 'ratio' => '9:16'],
         'link' => ['label' => 'Facebook / LinkedIn link image', 'icon' => 'bxl-facebook-circle', 'width' => 1200, 'height' => 628, 'ratio' => '1.91:1'],
         'li_square' => ['label' => 'LinkedIn post', 'icon' => 'bxl-linkedin-square', 'width' => 1200, 'height' => 1200, 'ratio' => '1:1'],
-        'x' => ['label' => 'X (Twitter) post', 'icon' => 'bx-hash', 'width' => 1600, 'height' => 900, 'ratio' => '16:9'],
+        'x' => ['label' => 'X (Twitter) post', 'icon' => 'bx-x-logo', 'width' => 1600, 'height' => 900, 'ratio' => '16:9'],
         'yt_thumb' => ['label' => 'YouTube thumbnail', 'icon' => 'bxl-youtube', 'width' => 1280, 'height' => 720, 'ratio' => '16:9'],
         'pin' => ['label' => 'Pinterest pin', 'icon' => 'bxl-pinterest', 'width' => 1000, 'height' => 1500, 'ratio' => '2:3'],
     ],
@@ -43,16 +43,16 @@ return [
         'youtube' => ['label' => 'YouTube', 'icon' => 'bxl-youtube', 'color' => '#ff0000', 'app' => 'google', 'video' => true, 'image' => false, 'captionMax' => 5000, 'titleMax' => 100, 'maxSeconds' => 43200],
         'tiktok' => ['label' => 'TikTok', 'icon' => 'bxl-tiktok', 'color' => '#111111', 'app' => 'tiktok', 'video' => true, 'image' => false, 'captionMax' => 2200, 'maxSeconds' => 600],
         'linkedin' => ['label' => 'LinkedIn', 'icon' => 'bxl-linkedin-square', 'color' => '#0a66c2', 'app' => 'linkedin', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800],
-        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-hash', 'color' => '#000000', 'app' => 'x', 'video' => true, 'image' => true, 'captionMax' => 280, 'maxSeconds' => 140],
+        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-x-logo', 'color' => '#000000', 'app' => 'x', 'video' => true, 'image' => true, 'captionMax' => 280, 'maxSeconds' => 140],
     ],
 
     // The developer apps the Settings page asks for, with where to make them.
     'apps' => [
         'meta' => ['label' => 'Meta (Facebook + Instagram)', 'icon' => 'bxl-meta', 'idLabel' => 'App ID', 'secretLabel' => 'App Secret', 'console' => 'https://developers.facebook.com/apps'],
-        'google' => ['label' => 'Google (YouTube)', 'icon' => 'bxl-google', 'idLabel' => 'OAuth Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://console.cloud.google.com/apis/credentials'],
+        'google' => ['label' => 'Google (YouTube)', 'icon' => 'bxl-google', 'idLabel' => 'OAuth Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://console.cloud.google.com/auth/clients'],
         'tiktok' => ['label' => 'TikTok', 'icon' => 'bxl-tiktok', 'idLabel' => 'Client Key', 'secretLabel' => 'Client Secret', 'console' => 'https://developers.tiktok.com/apps'],
         'linkedin' => ['label' => 'LinkedIn', 'icon' => 'bxl-linkedin-square', 'idLabel' => 'Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://www.linkedin.com/developers/apps'],
-        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-hash', 'idLabel' => 'OAuth 2.0 Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://developer.x.com/en/portal/dashboard'],
+        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-x-logo', 'idLabel' => 'OAuth 2.0 Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://console.x.com'],
     ],
 
     // Google Fonts the editor loads (canvas text needs them loaded first).

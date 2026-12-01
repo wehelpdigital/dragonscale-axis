@@ -89,8 +89,8 @@ class StudioSettingsController extends StudioBaseController
             }
             if (in_array($app, ['meta', 'linkedin'], true) && $request->has('version')) {
                 $version = trim((string) $request->input('version'));
-                if ($version !== '' && ! preg_match($app === 'meta' ? '/^v\d{2}\.0$/' : '/^\d{6}$/', $version)) {
-                    return $this->fail($app === 'meta' ? 'The Graph API version looks like v27.0.' : 'The LinkedIn API version is a month, like 202608.');
+                if ($version !== '' && ! preg_match($app === 'meta' ? '/^v\d{2}\.0$/' : '/^20\d{2}(0[1-9]|1[01])$/', $version)) {
+                    return $this->fail($app === 'meta' ? 'The Graph API version looks like v27.0.' : 'The LinkedIn API version is a month, like 202611 (LinkedIn makes none in December).');
                 }
                 StudioSetting::put('app.' . $app . '.version', $version, false, $uid);
             }
@@ -153,7 +153,13 @@ class StudioSettingsController extends StudioBaseController
             'description' => 'nullable|string|max:1500',
             'defaultHashtags' => 'nullable|string|max:500',
             'logo' => 'nullable|image|mimes:jpeg,png,webp|max:2048',
-        ], ['name.required' => 'Give the company a name.', 'logo.max' => 'The logo can be 2 MB at most.']);
+        ], [
+            'name.required' => 'Give the company a name.',
+            'logo.max' => 'The logo can be 2 MB at most.',
+            'logo.image' => 'The logo must be a PNG, JPG or WebP picture.',
+            'logo.mimes' => 'The logo must be a PNG, JPG or WebP picture.',
+            'logo.uploaded' => 'The logo did not arrive. Try a smaller file.',
+        ]);
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
         }
@@ -164,11 +170,18 @@ class StudioSettingsController extends StudioBaseController
             'description' => $request->input('description'),
             'defaultHashtags' => $request->input('defaultHashtags'),
         ];
+        $oldLogo = $brand ? $brand->logoPath : null;
         if ($request->hasFile('logo')) {
             $fields['logoPath'] = $this->storeImage($request->file('logo'), 'brands');
+        } elseif ($request->boolean('removeLogo')) {
+            $fields['logoPath'] = null;
         }
         if ($brand) {
             $brand->update($fields);
+            // the replaced or removed upload (never a picture that ships with the app)
+            if (array_key_exists('logoPath', $fields) && $oldLogo && $oldLogo !== $fields['logoPath'] && str_starts_with($oldLogo, 'studio/')) {
+                StudioStorage::delete($oldLogo);
+            }
         } else {
             $key = Str::slug($fields['name'], '') ?: 'brand';
             $base = $key;

@@ -12,28 +12,30 @@
         'google' => ['YouTube', 'bxl-youtube', '#ff0000'],
         'tiktok' => ['TikTok', 'bxl-tiktok', '#111111'],
         'linkedin' => ['LinkedIn', 'bxl-linkedin-square', '#0a66c2'],
-        'x' => ['X', 'bx-hash', '#000000'],
+        'x' => ['X', 'bx-x-logo', '#000000'],
     ];
     $steps = [
         'meta' => [
-            'At <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a>, create an app (type <b>Business</b>), and add the use cases to manage a Page\'s content and to publish to Instagram.',
-            'Under <b>Facebook Login &gt; Settings</b>, add the redirect address below to <b>Valid OAuth Redirect URIs</b>.',
-            'The app needs these permissions: <code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>pages_manage_posts</code>, <code>instagram_basic</code>, <code>instagram_content_publish</code>, <code>business_management</code>.',
+            'At <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a>, <b>Create app</b> with the use cases <b>Manage everything on your Page</b> and <b>Manage messaging &amp; content on Instagram</b> (if one is greyed out, pick <b>Other &gt; Business</b> instead). Do not pick "Authenticate and request data from users with Facebook Login": it cannot post to Pages.',
+            'In the Page use case, press <b>Add</b> next to <code>pages_manage_posts</code> and <code>pages_read_engagement</code>. In the Instagram use case, open <b>API setup with Facebook Login</b> and press <b>Add all required permissions</b>. The Studio asks for <code>pages_show_list</code>, <code>pages_read_engagement</code>, <code>pages_manage_posts</code>, <code>instagram_basic</code>, <code>instagram_content_publish</code> and <code>business_management</code>: if one is missing from the app, Facebook says "Invalid Scopes".',
+            'Under <b>Facebook Login for Business &gt; Settings</b> (add that product if it is not in the left menu), put the redirect address below in <b>Valid OAuth Redirect URIs</b> and press <b>Check URI</b>.',
             'Each Instagram account must be a <b>professional</b> (Business or Creator) account linked to its Facebook Page.',
-            'While the app is in Development mode only people with a role on the app can connect. For anyone else, request Advanced Access in App Review.',
+            'Add everyone who will press Connect under <b>App roles</b>; your own Pages need no App Review. Fill in <b>App settings &gt; Basic</b> (privacy policy and data deletion addresses, icon, category) and <b>Publish</b> the app, or its posts may be seen only by people with a role on it.',
             'Copy the <b>App ID</b> and <b>App Secret</b> (App settings &gt; Basic) here.',
         ],
         'google' => [
-            'At <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">console.cloud.google.com</a>, make a project and enable <b>YouTube Data API v3</b>.',
-            'On the <b>OAuth consent screen</b> (External), add the scopes <code>youtube.upload</code> and <code>youtube.readonly</code>. While it is "Testing", add yourself as a test user; a Testing app\'s sign-in lasts only 7 days, so publish the consent screen to stay connected.',
-            '<b>Credentials &gt; Create OAuth client ID &gt; Web application</b>, with the redirect address below under <b>Authorized redirect URIs</b>.',
-            'Copy the <b>Client ID</b> and <b>Client Secret</b> here. YouTube allows 100 uploads a day per project.',
+            'At <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">console.cloud.google.com</a>, make a project and enable <b>YouTube Data API v3</b> (APIs &amp; Services &gt; Library).',
+            'Open <b>Google Auth Platform</b> and press <b>Get started</b> (app name, support email, audience <b>External</b>). In <b>Data Access &gt; Add or remove scopes</b>, add <code>youtube.upload</code> and <code>youtube.readonly</code>. In <b>Audience &gt; Test users</b>, add the Google account that manages each channel.',
+            '<b>Clients &gt; Create client</b>, type <b>Web application</b>, with the redirect address below under <b>Authorized redirect URIs</b>. Google can take a few minutes to start taking it.',
+            'Copy the <b>Client ID</b> and <b>Client Secret</b> here right away: Google shows the secret only once, in the dialog after you create the client (later, add a new secret).',
+            'A "Testing" app\'s sign-in lasts only 7 days. To stay connected, add a home page and privacy policy link and this site\'s domain under <b>Branding</b>, then <b>Audience &gt; Publish app</b>. Google then shows "Google hasn\'t verified this app" when you connect: for your own channels, press <b>Advanced</b> and continue. When connecting, tick <b>both</b> YouTube boxes. YouTube allows about 100 uploads a day per project.',
         ],
         'tiktok' => [
-            'At <a href="https://developers.tiktok.com/apps" target="_blank" rel="noopener">developers.tiktok.com</a>, connect an app and add <b>Login Kit</b> and the <b>Content Posting API</b> (turn on <b>Direct Post</b>).',
-            'Scopes: <code>user.info.basic</code>, <code>video.publish</code>, <code>video.upload</code>. Add the redirect address below under Login Kit (Web).',
-            'Submit the app for review. Until TikTok audits it, videos can only be posted as <b>Only me</b>, to a private account, by up to 5 people a day.',
-            'Copy the <b>Client Key</b> and <b>Client Secret</b> here.',
+            'At <a href="https://developers.tiktok.com/apps" target="_blank" rel="noopener">developers.tiktok.com</a>, create an app and add <b>Login Kit</b> and the <b>Content Posting API</b> (turn on <b>Direct Post</b>).',
+            'Scopes: <code>user.info.basic</code>, <code>video.publish</code>, <code>video.upload</code>. Add the redirect address below under Login Kit &gt; <b>Web</b> (TikTok takes only https addresses).',
+            'Copy the <b>Client Key</b> and <b>Client Secret</b> here. To try it before TikTok approves the app, switch to its <b>Sandbox</b>, add your TikTok accounts as <b>target users</b>, and use the key and secret shown there.',
+            'For <b>Submit for review</b>, TikTok wants the website, Terms and Privacy Policy addresses verified, and a demo video.',
+            'Posting for everyone needs a second check: apply at <a href="https://developers.tiktok.com/application/content-posting-api" target="_blank" rel="noopener">Content Posting API audit</a>. Until it passes, each TikTok account must be set to <b>Private</b> (TikTok app &gt; Settings and privacy &gt; Privacy), videos go out as <b>Only me</b>, by up to 5 people a day.',
         ],
         'linkedin' => [
             'At <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener">linkedin.com/developers/apps</a>, create an app (it asks for one of your LinkedIn Pages). The LinkedIn module\'s app can be reused.',
@@ -42,14 +44,16 @@
             'Copy the <b>Client ID</b> and <b>Client Secret</b> here. Posts go out on the profile that signs in; the sign-in lasts 60 days.',
         ],
         'x' => [
-            'At <a href="https://developer.x.com/en/portal/dashboard" target="_blank" rel="noopener">developer.x.com</a>, make a Project and an App.',
-            'In <b>User authentication settings</b>: OAuth 2.0, type <b>Web App</b>, permissions <b>Read and write</b>, callback address below.',
-            'Copy the <b>OAuth 2.0 Client ID</b> and <b>Client Secret</b> here.',
-            'X charges per post (pay-per-use credits, about $0.015 a post). Buy credits in the developer portal first.',
+            'At <a href="https://console.x.com" target="_blank" rel="noopener">console.x.com</a>, create an App.',
+            'Set up its <b>OAuth 2.0</b> sign-in: type <b>Web App</b>, with the callback address below (exactly, https).',
+            'Copy the <b>Client ID</b> and <b>Client Secret</b> here. X shows them only once; making new ones stops the old ones.',
+            'X charges pay-per-use credits: about $0.015 a post, $0.20 when the caption has a link. Buy credits in the console first (you can set a spending limit).',
         ],
     ];
     $pageData = ['themes' => $themeData, 'routes' => ['save' => route('studio-settings.save'), 'brand' => route('studio-settings.brand'), 'theme' => route('studio-settings.theme'), 'account' => route('studio-settings.account')]];
-    $brandRows = $brands->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'website' => $b->website, 'themeId' => $b->themeId, 'description' => $b->description, 'defaultHashtags' => $b->defaultHashtags])->keyBy('id');
+    $brandRows = $brands->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'website' => $b->website, 'themeId' => $b->themeId, 'description' => $b->description, 'defaultHashtags' => $b->defaultHashtags,
+        'logoUrl' => $b->logoUrl()])->keyBy('id');
+    $themeMarks = $themes->mapWithKeys(fn ($t) => [$t->id => $t->logoUrl()]);
 @endphp
 
 @section('content')
@@ -111,7 +115,7 @@
                     <div class="card">
                         <div class="card-body">
                             <div class="st-brand mb-3">
-                                <div class="st-logo" style="background: {{ optional($b->theme)->colors['primary'] ?? '#556ee6' }}">@if ($b->logoUrl())<img src="{{ $b->logoUrl() }}" alt="">@else{{ $b->initials() }}@endif</div>
+                                @include('studio._brand-logo', ['b' => $b])
                                 <div class="flex-fill" style="min-width:0">
                                     <b class="text-dark d-block">{{ $b->name }}</b>
                                     <small class="text-secondary">{{ $b->website ?: 'No website' }} · theme {{ optional($b->theme)->name ?: 'none' }}</small>
@@ -184,7 +188,7 @@
                                                     @if (in_array($key, ['meta', 'linkedin'], true))
                                                         <div class="col-md-6">
                                                             <label class="form-label text-dark small mb-1">{{ $key === 'meta' ? 'Graph API version' : 'LinkedIn API version' }} <span class="text-secondary">(optional)</span></label>
-                                                            <input type="text" class="form-control form-control-sm" name="version" value="{{ $versions[$key] }}" placeholder="{{ $key === 'meta' ? 'v27.0' : '202608' }}">
+                                                            <input type="text" class="form-control form-control-sm" name="version" value="{{ $versions[$key] }}" placeholder="{{ $key === 'meta' ? 'v27.0' : '202611' }}">
                                                         </div>
                                                     @endif
                                                 </div>
@@ -286,7 +290,16 @@
                     <div class="mb-2"><label class="form-label text-dark">Theme</label><select class="form-select" name="themeId"><option value="">None</option>@foreach ($themes as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach</select></div>
                     <div class="mb-2"><label class="form-label text-dark">About (for the AI that writes trivia and captions)</label><textarea class="form-control" name="description" rows="3" maxlength="1500"></textarea></div>
                     <div class="mb-2"><label class="form-label text-dark">Usual hashtags</label><input type="text" class="form-control" name="defaultHashtags" maxlength="500" placeholder="#anee #farming"></div>
-                    <div><label class="form-label text-dark">Logo</label><input type="file" class="form-control" name="logo" accept="image/png,image/jpeg,image/webp"></div>
+                    <div>
+                        <label class="form-label text-dark">Logo</label>
+                        <div class="st-brand mb-2">
+                            <div class="st-logo has-img" id="stBrandLogoTile"><img id="stBrandLogoImg" alt=""><span id="stBrandLogoLetter"></span></div>
+                            <small class="text-secondary" id="stBrandLogoNote"></small>
+                        </div>
+                        <input type="file" class="form-control" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif">
+                        <div class="form-text text-body-secondary">A square logo on a see-through background (PNG) looks best. SVG files and big pictures are turned into a PNG of up to 1024 px before they are sent.</div>
+                        <label class="form-check mt-2 mb-0" id="stBrandLogoClear"><input class="form-check-input" type="checkbox" name="removeLogo" value="1"> <span class="form-check-label text-dark small">Remove the uploaded logo</span></label>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-danger me-auto" id="stBrandDelete">Remove</button>
@@ -347,7 +360,7 @@
 @endsection
 
 @section('script')
-<script>window.STUDIO_SETTINGS = @json($pageData); window.STUDIO_BRANDS = @json($brandRows);</script>
+<script>window.STUDIO_SETTINGS = @json($pageData); window.STUDIO_BRANDS = @json($brandRows); window.STUDIO_THEME_MARKS = @json($themeMarks);</script>
 @include('studio._scripts', ['files' => ['studio-render']])
 <script>
 $(function () {
@@ -390,19 +403,101 @@ $(function () {
     });
 
     // ---------------- company ----------------
+    let brandEditing = {};
+    let pickedLogo = null;
+    /** The modal's logo tile: the picked file, else the uploaded logo, else the theme's mark, else the initial. */
+    function paintBrandLogo() {
+        const f = document.getElementById('stBrandForm');
+        const own = f.elements.removeLogo.checked ? null : brandEditing.logoUrl;
+        const mark = (window.STUDIO_THEME_MARKS || {})[f.elements.themeId.value] || null;
+        const url = (pickedLogo && pickedLogo.url) || own || mark;
+        const tile = document.getElementById('stBrandLogoTile');
+        const img = document.getElementById('stBrandLogoImg');
+        tile.classList.toggle('has-img', !!url);
+        tile.style.background = url ? '' : '#556ee6';
+        tile.style.color = url ? '' : '#fff';
+        $('#stBrandLogoLetter').text(url ? '' : ((f.elements.name.value || '').trim().charAt(0).toUpperCase() || 'B'));
+        if (url) img.src = url; else img.removeAttribute('src');
+        img.hidden = !url;
+        $('#stBrandLogoNote').text(pickedLogo ? 'The new logo. It is saved when you press Save.'
+            : own ? 'The uploaded logo.'
+            : mark ? 'No logo uploaded: the theme\'s mark stands in for it.'
+            : 'No logo: the initials stand in for it.');
+        $('#stBrandLogoClear').toggle(!!brandEditing.logoUrl && !pickedLogo);
+    }
     $('[data-brand-edit]').on('click', function () {
         const id = $(this).data('brand-edit');
         const b = id ? window.STUDIO_BRANDS[id] : {};
+        brandEditing = b;
+        if (pickedLogo) URL.revokeObjectURL(pickedLogo.url);
+        pickedLogo = null;
         const f = document.getElementById('stBrandForm');
         f.reset();
         ['id', 'name', 'website', 'themeId', 'description', 'defaultHashtags'].forEach((k) => (f.elements[k].value = b[k] || ''));
         $('#stBrandTitle').text(id ? 'Edit ' + b.name : 'Add a company');
         $('#stBrandDelete').toggle(!!id);
+        paintBrandLogo();
         $('#stBrandModal').modal('show');
     });
+    $('#stBrandForm').on('change', '[name=themeId], [name=removeLogo]', paintBrandLogo);
+    $('#stBrandForm').on('input', '[name=name]', paintBrandLogo);
+    $('#stBrandForm').on('change', '[name=logo]', async function () {
+        if (pickedLogo) URL.revokeObjectURL(pickedLogo.url);
+        pickedLogo = null;
+        const file = this.files && this.files[0];
+        if (file) {
+            try {
+                const ready = await logoForUpload(file);
+                pickedLogo = { file: ready, url: URL.createObjectURL(ready) };
+            } catch (err) {
+                this.value = '';
+                toastr.error(err.message, 'Logo');
+            }
+        }
+        paintBrandLogo();
+    });
+    /**
+     * The logo as the server takes it (PNG, JPG or WebP, at most 2 MB): an SVG,
+     * a GIF or a big picture is drawn into a PNG of up to 1024 px, keeping a
+     * see-through background.
+     */
+    async function logoForUpload(file) {
+        const MAX = 1024;
+        const svg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+        const url = URL.createObjectURL(file);
+        let im;
+        try {
+            im = await new Promise((resolve, reject) => {
+                const i = new Image();
+                i.onload = () => resolve(i);
+                i.onerror = () => reject(new Error('That file is not a picture the browser can open. Use a PNG, JPG, WebP or SVG logo.'));
+                i.src = url;
+            });
+        } finally {
+            setTimeout(() => URL.revokeObjectURL(url), 0);
+        }
+        let w = im.naturalWidth, h = im.naturalHeight;
+        if (!w || !h) { w = MAX; h = MAX; }
+        const plain = ['image/png', 'image/jpeg', 'image/webp'].indexOf(file.type) !== -1;
+        if (plain && !svg && Math.max(w, h) <= MAX && file.size <= 1.8 * 1024 * 1024) return file;
+        const k = svg ? MAX / Math.max(w, h) : Math.min(1, MAX / Math.max(w, h));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * k));
+        canvas.height = Math.max(1, Math.round(h * k));
+        canvas.getContext('2d').drawImage(im, 0, 0, canvas.width, canvas.height);
+        const blob = (type, q) => new Promise((resolve) => canvas.toBlob(resolve, type, q));
+        let out = await blob('image/png');
+        if (out && out.size > 1.9 * 1024 * 1024) out = await blob('image/webp', 0.92);
+        if (!out) throw new Error('The logo could not be prepared in this browser. Save it as a PNG and pick that.');
+        if (out.size > 2 * 1024 * 1024) throw new Error('The logo is still over 2 MB after shrinking it. Use a simpler picture.');
+        const base = (file.name || 'logo').replace(/\.[^.]+$/, '') || 'logo';
+        return new File([out], base + (out.type === 'image/webp' ? '.webp' : '.png'), { type: out.type });
+    }
     $('#stBrandForm').on('submit', async function (e) {
         e.preventDefault();
         const data = new FormData(this);
+        data.delete('logo');
+        if (pickedLogo) data.append('logo', pickedLogo.file, pickedLogo.file.name);
         data.append('action', 'save');
         try { await send(C.routes.brand, data, $(this).find('[type=submit]')); location.reload(); } catch (x) { /* shown */ }
     });
