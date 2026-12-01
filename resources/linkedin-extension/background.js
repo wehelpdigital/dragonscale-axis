@@ -162,6 +162,9 @@ async function runTask(state, task) {
       if (task.type === 'search') {
         // Read the search page itself (LinkedIn's own page, in our pinned tab).
         tab = await openInWorker(state, searchPageUrl(task.payload.url, task.payload.page));
+      } else if (task.type === 'read_feed') {
+        // My home feed, as LinkedIn draws it.
+        tab = await openInWorker(state, 'https://www.linkedin.com/feed/');
       } else {
         tab = await linkedinTab(state, false);
       }

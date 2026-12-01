@@ -143,7 +143,8 @@
                                     <input type="number" class="form-control" id="engageMaxPostAgeDays" name="engageMaxPostAgeDays" value="{{ (int) $settings->engageMaxPostAgeDays }}" min="{{ $ranges['engageMaxPostAgeDays'][0] }}" max="{{ $ranges['engageMaxPostAgeDays'][1] }}" required>
                                 </div>
                                 <div class="col-12">
-                                    <div class="form-text mt-0">Each day takes a random number of comments between the fewest and the most. Many people rarely post, so more profiles are looked at than comments made. Older posts are left alone.</div>
+                                    <div class="form-text mt-0">Each day takes a random number of comments between the fewest and the most. "Profiles looked at a day" limits only looking at people one by one (most of them have not posted recently);
+                                        with comments on your connections switched on, your feed is also read, up to {{ \App\Services\Linkedin\LinkedinPlanner::FEED_READS_A_DAY }} times a day, which finds far more fresh posts. Older posts are left alone.</div>
                                 </div>
                                 <div class="col-md-7">
                                     <label class="form-label text-dark" for="engageApproval">Before a comment goes out</label>
@@ -165,11 +166,11 @@
                                         <label class="form-check-label text-dark" for="engageContacts">When my prospects have nothing to comment on, comment on my connections' posts</label>
                                     </div>
                                     <div class="form-text mt-0">
-                                        Keeps you visible to the people you already know. Your campaigns' people always come first.
+                                        Keeps you visible to the people you already know: their fresh posts are found in your feed and on their profiles. Your campaigns' people always come first.
                                         {{ number_format($contactsKnown) }} of your connections known so far.
-                                        @if (! $readsContacts)
-                                            <span class="text-danger">Your Chrome extension only reads your newest connections. Download it again in
-                                            <a href="{{ route('linkedin-settings.index') }}">Settings</a> (version {{ $contactsVersion }}) and reload it in Chrome to read them all.</span>
+                                        @if (! $readsFeed)
+                                            <span class="text-danger">Your Chrome extension is {{ $settings->agentVersion ? 'version ' . $settings->agentVersion : 'an older version' }}: it cannot read your feed{{ $readsContacts ? '' : ' or all your connections' }}.
+                                            Download version {{ $feedVersion }} in <a href="{{ route('linkedin-settings.index') }}">Settings</a>, copy it over the old folder, and press reload on it in chrome://extensions.</span>
                                         @endif
                                     </div>
                                 </div>

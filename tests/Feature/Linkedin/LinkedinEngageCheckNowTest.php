@@ -37,7 +37,7 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $this->travelTo(Carbon::parse('2026-11-25 22:30:00', 'Asia/Manila')); // outside the active hours
 
         $this->checkNow()->assertOk()->assertJsonPath('data.count', LinkedinPlanner::ENGAGE_NOW_PROFILES)->assertSee('Comments still go out at today');
-        $this->checkNow()->assertOk()->assertSee('Still on your last \"Check posts now\". Looked at 0 of 5 so far, found 0 posts to comment on, 5 more to go.', false);
+        $this->checkNow()->assertOk()->assertSee('Still on your last \"Check posts now\". Done 0 of 5 so far (looked at 0 people), found 0 posts to comment on.', false);
 
         $seen = [];
         for ($i = 0; $i < LinkedinPlanner::ENGAGE_NOW_PROFILES; $i++) {
@@ -74,7 +74,7 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $this->report($task['id'], true, ['items' => $post(1)]);
         $r = $round();
         $this->assertNull($r['stuck'], 'the extension is here now');
-        $this->assertSame('Looked at 1 of 3 so far, found 1 post to comment on, 2 more to go.', $r['text']);
+        $this->assertSame('Done 1 of 3 so far (looked at 1 person), found 1 post to comment on.', $r['text']);
 
         foreach ([2, 3] as $n) {
             $this->skipPause();
@@ -83,7 +83,7 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         }
         $r = $round();
         $this->assertTrue($r['done']);
-        $this->assertSame('Looked at 3 people and found 2 posts to comment on. They are in the list below.', $r['text']);
+        $this->assertSame('Looked at 3 people, and found 2 posts to comment on. They are in the list below.', $r['text']);
 
         // Pressed and never picked up within the hour: it says so.
         $this->skipPause();
@@ -118,7 +118,8 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
 
         LinkedinProspect::query()->update(['postsCheckedAt' => null]);
         LinkedinSetting::query()->update(['dailyPostChecks' => 0]);
-        $this->checkNow()->assertStatus(422)->assertSee('profile checks are used up');
+        // The profile limit is information, with what finds more: the feed (extension 1.3.0).
+        $this->checkNow()->assertOk()->assertJsonPath('data.count', 0)->assertSee('profile checks are used up')->assertSee('update the Chrome extension to version 1.3.0');
 
         LinkedinSetting::query()->update(['agentTokenHash' => null]);
         $this->checkNow()->assertStatus(422)->assertSee('Connect the Chrome extension first');

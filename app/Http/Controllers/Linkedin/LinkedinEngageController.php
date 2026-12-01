@@ -44,7 +44,8 @@ class LinkedinEngageController extends LinkedinController
             'commentTemplates' => LinkedinTemplate::active()->forUser($this->userId())->kind('post_comment')->count(),
             'contactsKnown' => LinkedinContact::active()->forUser($this->userId())->count(),
             'readsContacts' => LinkedinPlanner::extensionReadsContacts($settings),
-            'contactsVersion' => LinkedinPlanner::CONTACTS_VERSION,
+            'readsFeed' => version_compare((string) ($settings->agentVersion ?: '0'), LinkedinPlanner::FEED_VERSION, '>='),
+            'feedVersion' => LinkedinPlanner::FEED_VERSION,
         ]);
     }
 
@@ -188,8 +189,9 @@ class LinkedinEngageController extends LinkedinController
         $since = Carbon::parse($round['at'], LinkedinSetting::TZ);
         $now = LinkedinSetting::now();
         $left = (int) Cache::get(LinkedinPlanner::engageNowKey($s->usersId), 0);
-        $checks = LinkedinAgentTask::active()->forUser($s->usersId)->where('type', 'fetch_profile_posts')->where('leasedAt', '>=', $since);
-        $looked = (clone $checks)->where('status', 'done')->count();
+        $checks = LinkedinAgentTask::active()->forUser($s->usersId)->whereIn('type', ['fetch_profile_posts', 'read_feed'])->where('leasedAt', '>=', $since);
+        $looked = (clone $checks)->where('type', 'fetch_profile_posts')->where('status', 'done')->count();
+        $feeds = (clone $checks)->where('type', 'read_feed')->where('status', 'done')->count();
         $failed = (clone $checks)->whereIn('status', ['failed', 'expired'])->count();
         $running = (clone $checks)->where('status', 'leased')->exists();
         $found = LinkedinEngagement::active()->forUser($s->usersId)->where('created_at', '>=', $since)->count();
@@ -206,16 +208,20 @@ class LinkedinEngageController extends LinkedinController
         }
 
         $posts = number_format($found) . ' ' . ($found === 1 ? 'post' : 'posts') . ' to comment on';
-        if ($done && $looked === 0 && $failed === 0) {
+        if ($done && $looked === 0 && $feeds === 0 && $failed === 0) {
             return ['asked' => (int) $round['asked'], 'left' => 0, 'looked' => 0, 'failed' => 0, 'found' => $found, 'done' => true,
                 'stuck' => 'not picked up', 'at' => $since->format('g:i A'),
                 'text' => 'Nobody was looked at: the Chrome extension did not pick it up within the hour. Check Chrome is open and signed in to LinkedIn and the extension is on, then press it again.'];
         }
+        $what = implode(' and ', array_filter([
+            $looked || ! $feeds ? 'looked at ' . number_format($looked) . ' ' . ($looked === 1 ? 'person' : 'people') : null,
+            $feeds ? 'read your feed' . ($feeds > 1 ? ' ' . $feeds . ' times' : '') : null,
+        ]));
         $text = $done
-            ? 'Looked at ' . number_format($looked) . ' ' . ($looked === 1 ? 'person' : 'people') . ' and found ' . $posts . '.'
-                . ($found === 0 ? ' None of them had posted recently; most people post rarely.' : ' ' . ($found === 1 ? 'It is' : 'They are') . ' in the list below.')
-            : 'Looked at ' . number_format($looked) . ' of ' . number_format((int) $round['asked']) . ' so far, found ' . $posts . ', '
-                . number_format($left) . ' more to go' . ($running ? ' (on one now)' : '') . '.';
+            ? ucfirst($what) . ', and found ' . $posts . '.'
+                . ($found === 0 ? ' Nothing new had been posted; most people post rarely.' : ' ' . ($found === 1 ? 'It is' : 'They are') . ' in the list below.')
+            : 'Done ' . min((int) $round['asked'], $looked + $feeds + $failed) . ' of ' . number_format((int) $round['asked']) . ' so far (' . $what . '), found ' . $posts
+                . ($running ? '; on the next one now' : '') . '.';
         if ($failed > 0) {
             $text .= ' ' . $failed . ' could not be read.';
         }
@@ -225,6 +231,25 @@ class LinkedinEngageController extends LinkedinController
 
         return ['asked' => (int) $round['asked'], 'left' => $left, 'looked' => $looked, 'failed' => $failed, 'found' => $found,
             'done' => $done, 'stuck' => $stuck, 'text' => $text, 'at' => $since->format('g:i A')];
+    }
+
+    /** Profile checks used up and the feed cannot be read now: why, and what gives more. */
+    private function whyLimit(LinkedinSetting $s, Carbon $now): string
+    {
+        $text = 'Today\'s ' . (int) $s->dailyPostChecks . ' profile checks are used up (looking at people one by one finds few posts: most people post rarely).';
+        if (! $s->engageContacts) {
+            return $text . ' Switch on "Comment on my connections\' posts" below to also find posts in your feed.';
+        }
+        if (version_compare((string) ($s->agentVersion ?: '0'), LinkedinPlanner::FEED_VERSION, '<')) {
+            return $text . ' To find many more, update the Chrome extension to version ' . LinkedinPlanner::FEED_VERSION
+                . ' (download it again in Settings, copy it over the old folder, press reload in chrome://extensions): it then reads your feed, where your connections\' fresh posts are.';
+        }
+        $reads = LinkedinPlanner::usage($s)['feedReadsToday'];
+        if ($reads >= LinkedinPlanner::FEED_READS_A_DAY) {
+            return $text . ' Your feed was also read ' . $reads . ' times today, the most a day. More tomorrow.';
+        }
+
+        return $text . ' Your feed was read a few minutes ago; press again in about 5 minutes to read it again.';
     }
 
     /**
@@ -329,30 +354,33 @@ class LinkedinEngageController extends LinkedinController
             return $this->json(['left' => $left, 'round' => $round], 'Still on your last "Check posts now". ' . ($round['text'] ?? ''));
         }
         $now = LinkedinSetting::now();
-        // The campaigns' people first, then the admin's own connections, then reading more connections.
+        // The campaigns' people first, then the feed, then connections one by one, then reading more connections.
+        $checksLeft = max(0, (int) $s->dailyPostChecks - LinkedinPlanner::usage($s)['postChecksToday']);
         $people = LinkedinPlanner::engageProspects($s, $now);
-        $waiting = ($people ? $people->count() : 0) + ($s->engageContacts ? LinkedinPlanner::engageContactsFree($s, $now)->count() : 0);
+        $profiles = $checksLeft > 0
+            ? min($checksLeft, ($people ? $people->count() : 0) + ($s->engageContacts ? LinkedinPlanner::engageContactsFree($s, $now)->count() : 0))
+            : 0;
+        $feed = LinkedinPlanner::canReadFeed($s, $now, true);
         $canRead = LinkedinPlanner::canReadContacts($s, $now);
-        if ($waiting === 0 && ! $canRead) {
+        if ($profiles === 0 && ! $feed && ! $canRead) {
+            if ($checksLeft === 0) {
+                return $this->json(['count' => 0, 'online' => $s->agentOnline()], $this->whyLimit($s, $now));
+            }
             [$why, $problem] = $this->whyNobody($s, $now);
 
             // Everyone already looked at is how it is meant to work, not an error: said as information.
             return $problem ? $this->fail($why) : $this->json(['count' => 0, 'online' => $s->agentOnline()], $why);
         }
-        $checksLeft = (int) $s->dailyPostChecks - LinkedinPlanner::usage($s)['postChecksToday'];
-        if ($checksLeft <= 0) {
-            return $this->fail('Today\'s ' . (int) $s->dailyPostChecks . ' profile checks are used up. Raise "Profiles looked at a day" below, or try again tomorrow.');
-        }
-        $n = min(LinkedinPlanner::ENGAGE_NOW_PROFILES, $checksLeft, $canRead ? LinkedinPlanner::ENGAGE_NOW_PROFILES : $waiting);
+        $n = ($feed || $canRead) ? LinkedinPlanner::ENGAGE_NOW_PROFILES : min(LinkedinPlanner::ENGAGE_NOW_PROFILES, $profiles);
         Cache::put($key, $n, now()->addHour());
         // What this round finds, shown above the list until the next one.
         Cache::put(LinkedinPlanner::engageNowKey($this->userId()) . '-round', ['at' => $now->format('Y-m-d H:i:s'), 'asked' => $n], now()->addDay());
 
-        $who = $n . ' ' . ($n === 1 ? 'person\'s' : 'people\'s') . ' recent posts (your prospects first, then your connections)';
+        $who = 'posts to comment on: ' . $n . ' ' . ($n === 1 ? 'step' : 'steps') . ', your prospects first, then ' . ($feed ? 'your feed and ' : '') . 'your connections';
         $then = $s->engageEnabled ? ' Comments still go out at today\'s planned times.' : ' Engage is switched off, so no comment goes out until you switch it on.';
 
         return $this->json(['online' => $s->agentOnline(), 'count' => $n], $s->agentOnline()
-            ? 'Looking at ' . $who . ', one about every minute. New comments show here as they are written; this list refreshes by itself.' . $then
-            : 'Asked, but the extension has not checked in recently. It looks at ' . $who . ' as soon as Chrome is open with the extension on.' . $then);
+            ? 'Looking for ' . $who . ', one about every minute. New comments show here as they are written; this list refreshes by itself.' . $then
+            : 'Asked, but the extension has not checked in recently. It looks for ' . $who . ' as soon as Chrome is open with the extension on.' . $then);
     }
 }

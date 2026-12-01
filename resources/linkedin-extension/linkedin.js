@@ -20,7 +20,7 @@
  * write_unknown (a write whose outcome LinkedIn left unclear: never repeated).
  */
 (() => {
-  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 5) return;
+  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 6) return;
 
   const API = 'https://www.linkedin.com/voyager/api';
   const NORMALIZED = 'application/vnd.linkedin.normalized+json+2.1';
@@ -562,6 +562,78 @@
     return { ok: true, result: {}, summary: 'request to ' + (p.name || p.profileId) + ' withdrawn' };
   }
 
+  // ---- My feed -------------------------------------------------------------
+
+  /**
+   * Recent posts by my 1st-degree connections, read from my home feed (opened
+   * by background.js in our pinned tab): the page itself, scrolled a few
+   * times like a person would. Only original posts by a person I am connected
+   * with; no ads, company pages, reposts or "X likes this" items.
+   */
+  async function readFeed(task) {
+    const p = task.payload || {};
+    const sinceMs = Date.now() - (p.lookbackDays || 7) * 86400000;
+    const max = Math.min(10, p.max || 6);
+    if (!/^\/feed\/?$/.test(location.pathname)) throw new LiError('feed_unreadable', 'The feed page did not open.');
+    const updates = () => Array.from(document.querySelectorAll('[data-urn^="urn:li:activity:"], [data-id^="urn:li:activity:"]'));
+    for (let i = 0; i < 30 && !updates().length; i++) await sleep(500);
+    if (!updates().length) throw new LiError('feed_unreadable', 'No posts could be read from the feed. The extension may need an update.');
+    for (let i = 0; i < Math.min(8, p.scrolls || 4); i++) {
+      window.scrollBy(0, Math.round(window.innerHeight * (1.5 + Math.random())));
+      await pause(1800, 3800);
+    }
+
+    const found = [];
+    const seen = new Set();
+    for (const el of updates()) {
+      const urn = (String(el.getAttribute('data-urn') || el.getAttribute('data-id') || '').match(/urn:li:activity:\d+/) || [])[0];
+      if (!urn || seen.has(urn)) continue;
+      seen.add(urn);
+      // "X likes this", "X reposted this", "Suggested", "Promoted": not an original post by a connection.
+      if (el.querySelector('.update-components-header, .feed-shared-header')) continue;
+      const actor = el.querySelector('.update-components-actor, .feed-shared-actor') || el;
+      const link = actor.querySelector('a[href*="/in/"]');
+      if (!link) continue; // a company page or an ad
+      const actorText = (actor.innerText || '').split('\n').map((x) => x.trim()).filter(Boolean);
+      if (actorText.some((x) => /^Promoted$/i.test(x))) continue;
+      if (!actorText.some((x) => /(^|[•·\s])1st\b/.test(x))) continue; // only my connections
+      const href = link.getAttribute('href') || '';
+      const mini = decodeURIComponent((href.match(/miniProfileUrn=([^&]+)/) || [])[1] || '');
+      const vanity = vanityOf(href);
+      const nameEl = actor.querySelector('.update-components-actor__title span[aria-hidden="true"], .update-components-actor__name span[aria-hidden="true"], .feed-shared-actor__name');
+      const name = ((nameEl && nameEl.textContent) || actorText[0] || '').trim();
+      const descEl = actor.querySelector('.update-components-actor__description, .feed-shared-actor__description');
+      const headline = ((descEl && descEl.innerText) || '').split('\n')[0].trim();
+      const textEl = el.querySelector('.update-components-text, .feed-shared-update-v2__description, .feed-shared-inline-show-more-text, .feed-shared-text');
+      const text = ((textEl && textEl.innerText) || '').replace(/…\s*(see )?more\s*$/i, '').trim();
+      const postedAt = activityTime(urn);
+      if (!name || text.length < 40 || (postedAt && postedAt < sinceMs)) continue;
+      found.push({ activityUrn: urn, text, postedAt, url: 'https://www.linkedin.com/feed/update/' + urn + '/', authorName: name, authorHeadline: headline,
+        publicId: vanity && !/^ACoAA/.test(vanity) ? vanity : null, profileId: idOf(mini) || (vanity && /^ACoAA/.test(vanity) ? vanity : null), distance: '1st' });
+    }
+
+    // One post per person, newest first; the member id looked up when the page did not show it.
+    const items = [];
+    const people = new Set();
+    for (const f of found.sort((a, b) => (b.postedAt || 0) - (a.postedAt || 0))) {
+      if (items.length >= max) break;
+      const who = f.profileId || f.publicId;
+      if (!who || people.has(who)) continue;
+      people.add(who);
+      if (!f.profileId && f.publicId) {
+        try {
+          const profile = await profileByVanity(f.publicId);
+          if (profile) f.profileId = profile.profileId;
+        } catch (e) {
+          if (STOPPERS.includes(e.code)) throw e;
+        }
+        await pause(1200, 3000);
+      }
+      if (f.profileId) items.push(f);
+    }
+    return { ok: true, result: { items, seen: seen.size }, summary: items.length + ' posts by connections (of ' + seen.size + ' in the feed)' };
+  }
+
   // ---- Posts and comments -------------------------------------------------
 
   function postsFrom(json, sinceMs) {
@@ -752,6 +824,7 @@
     invite,
     check_connections: checkConnections,
     read_contacts: checkConnections,
+    read_feed: readFeed,
     message,
     check_replies: checkReplies,
     withdraw,
@@ -773,5 +846,5 @@
     }
   }
 
-  globalThis.__axisLinkedin = { version: 5, run };
+  globalThis.__axisLinkedin = { version: 6, run };
 })();

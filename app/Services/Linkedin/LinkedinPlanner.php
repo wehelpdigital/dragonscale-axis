@@ -42,6 +42,16 @@ class LinkedinPlanner
 
     public const CONTACT_PAGES_A_DAY = 5;
 
+    /** The first extension version that can read the home feed (read_feed). */
+    public const FEED_VERSION = '1.3.0';
+
+    /** Feed reads a day at most, minutes between two, and posts kept from one read. */
+    public const FEED_READS_A_DAY = 8;
+
+    public const FEED_GAP_MINUTES = 30;
+
+    public const FEED_POSTS_PER_READ = 6;
+
     private LinkedinSetting $s;
 
     private Carbon $now;
@@ -155,6 +165,7 @@ class LinkedinPlanner
             'commentsToday' => LinkedinActivity::countSince($id, ['post_commented'], $today),
             'postChecksToday' => LinkedinAgentTask::active()->forUser($id)->where('type', 'fetch_profile_posts')->where('leasedAt', '>=', $today)->count(),
             'contactPagesToday' => LinkedinAgentTask::active()->forUser($id)->where('type', 'read_contacts')->where('leasedAt', '>=', $today)->count(),
+            'feedReadsToday' => LinkedinAgentTask::active()->forUser($id)->where('type', 'read_feed')->where('leasedAt', '>=', $today)->count(),
         ];
     }
 
@@ -317,16 +328,16 @@ class LinkedinPlanner
     }
 
     /**
-     * Looks at a random target customer's recent posts, when more comments are
-     * planned today than are ready, or at once when asked ($now: "Check posts
-     * now"). Never past the profiles a day to look at.
+     * Finds posts to comment on, when more comments are planned today than are
+     * ready, or at once when asked ($now: "Check posts now"). In order:
+     * a campaign person's recent posts; the admin's home feed (many fresh
+     * posts by connections in one read); one connection's recent posts; the
+     * next page of the connections list. Profile checks never go past
+     * "Profiles looked at a day"; feed reads have their own daily limit.
      */
     private function findPostToComment(bool $now = false): ?array
     {
         $usage = $this->usageNow();
-        if ($usage['postChecksToday'] >= (int) $this->s->dailyPostChecks) {
-            return null;
-        }
         if (! $now) {
             $plan = LinkedinDailyPlan::current($this->s, $this->now);
             $left = count($plan['comments'] ?? []) - $usage['commentsToday'];
@@ -335,8 +346,10 @@ class LinkedinPlanner
                 return null;
             }
         }
-        // The campaigns' people first.
-        $p = self::engageProspects($this->s, $this->now)?->inRandomOrder()->first();
+        $checks = $usage['postChecksToday'] < (int) $this->s->dailyPostChecks;
+
+        // 1. The campaigns' people.
+        $p = $checks ? self::engageProspects($this->s, $this->now)?->inRandomOrder()->first() : null;
         if ($p) {
             $p->update(['lockedUntil' => $this->lockMinutes()]);
 
@@ -352,8 +365,16 @@ class LinkedinPlanner
         if (! $this->s->engageContacts) {
             return null;
         }
-        // Then, to keep up the engagement, the admin's own connections.
-        $c = self::engageContactsFree($this->s, $this->now)->inRandomOrder()->first();
+        // 2. The home feed: fresh posts by connections, several in one read.
+        if (self::canReadFeed($this->s, $this->now, $now)) {
+            return $this->lease('read_feed', [
+                'scrolls' => 4,
+                'max' => self::FEED_POSTS_PER_READ,
+                'lookbackDays' => (int) $this->s->engageMaxPostAgeDays,
+            ]);
+        }
+        // 3. One connection's own recent posts.
+        $c = $checks ? self::engageContactsFree($this->s, $this->now)->inRandomOrder()->first() : null;
         if ($c) {
             $c->update(['lockedUntil' => $this->lockMinutes()]);
 
@@ -366,12 +387,30 @@ class LinkedinPlanner
                 'lookbackDays' => (int) $this->s->engageMaxPostAgeDays,
             ], 'contact', $c->id);
         }
-        // Nobody free: read the next page of the connections list.
+        // 4. More connections to look at later.
         if (self::canReadContacts($this->s, $this->now)) {
             return $this->lease('read_contacts', ['start' => (int) $this->s->contactsStart, 'count' => self::CONTACTS_PAGE]);
         }
 
         return null;
+    }
+
+    /**
+     * Whether the home feed may be read now: the extension can (1.3.0+),
+     * today's feed reads are not used up, and the last one was a while ago so
+     * there is something new (half an hour; five minutes when asked by hand).
+     */
+    public static function canReadFeed(LinkedinSetting $s, Carbon $now, bool $byHand = false): bool
+    {
+        if (! $s->engageContacts || version_compare((string) ($s->agentVersion ?: '0'), self::FEED_VERSION, '<')) {
+            return false;
+        }
+        $reads = LinkedinAgentTask::active()->forUser($s->usersId)->where('type', 'read_feed');
+        if ((clone $reads)->where('leasedAt', '>=', $now->copy()->startOfDay())->count() >= self::FEED_READS_A_DAY) {
+            return false;
+        }
+
+        return ! (clone $reads)->where('leasedAt', '>', $now->copy()->subMinutes($byHand ? 5 : self::FEED_GAP_MINUTES))->exists();
     }
 
     /**

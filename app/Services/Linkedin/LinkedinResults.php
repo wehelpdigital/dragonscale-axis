@@ -412,6 +412,50 @@ class LinkedinResults
         }
     }
 
+    /**
+     * Posts by connections read from the home feed (read_feed): each author is
+     * kept as a contact, and their post becomes a comment to write unless they
+     * were commented on (or have a comment waiting) in the last ten days. A
+     * campaign person follows their campaign: none if it does not comment.
+     */
+    private function onReadFeed(LinkedinAgentTask $task, array $payload, array $r): void
+    {
+        $max = max(1, (int) ($payload['max'] ?? LinkedinPlanner::FEED_POSTS_PER_READ));
+        $rest = $this->now->copy()->subDays(10);
+        $made = 0;
+        foreach ((array) ($r['items'] ?? []) as $item) {
+            if ($made >= $max || ! is_array($item)) {
+                break;
+            }
+            $profileId = self::profileId($item['profileId'] ?? null);
+            if ($profileId === null || $profileId === $this->s->meProfileId) {
+                continue;
+            }
+            $name = trim((string) self::str($item['authorName'] ?? null, 200));
+            $first = (string) strtok($name, ' ');
+            LinkedinContact::remember($this->s, [[
+                'profileId' => $profileId, 'publicId' => $item['publicId'] ?? null, 'firstName' => $first,
+                'lastName' => trim(mb_substr($name, mb_strlen($first))), 'headline' => $item['authorHeadline'] ?? null,
+            ]]);
+            $prospect = LinkedinProspect::active()->forUser($this->s->usersId)->where('profileId', $profileId)->first();
+            if ($prospect && ($prospect->campaign?->engageMode ?? 'off') === 'off') {
+                continue;
+            }
+            $person = $prospect ?: LinkedinContact::active()->forUser($this->s->usersId)->where('profileId', $profileId)->first();
+            if (! $person || ($person->lastEngagedAt && $person->lastEngagedAt->gt($rest))) {
+                continue;
+            }
+            $recent = LinkedinEngagement::where('usersId', $this->s->usersId)->where('created_at', '>=', $rest)
+                ->where($prospect ? 'prospectId' : 'contactId', $person->id)->whereIn('status', ['held', 'queued', 'commented'])->exists();
+            if ($recent) {
+                continue;
+            }
+            if (LinkedinEngage::choose($this->s, $person, [$item])) {
+                $made++;
+            }
+        }
+    }
+
     private function onFetchProfilePosts(LinkedinAgentTask $task, array $payload, array $r): void
     {
         if (! empty($payload['contactId'])) {

@@ -30,6 +30,7 @@ class LinkedinAgentTask extends BaseModel
         'fetch_profile_posts' => 'Read a person\'s recent posts',
         'comment_post' => 'Comment on a person\'s post',
         'read_contacts' => 'Read my connections',
+        'read_feed' => 'Read my LinkedIn feed',
     ];
 
     protected $fillable = ['usersId', 'type', 'subjectType', 'subjectId', 'payload', 'status', 'leasedAt', 'finishedAt', 'result', 'errorCode', 'error', 'delete_status'];

@@ -167,7 +167,7 @@ class LinkedinEngageContactsTest extends LinkedinTestCase
         // The page shows the switch and how many connections are known, and asks for the new extension.
         $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()
             ->assertSee("comment on my connections' posts", false)->assertSee('2 of your connections known so far')
-            ->assertSee('only reads your newest connections');
+            ->assertSee('it cannot read your feed or all your connections');
     }
 
     public function test_campaign_comments_are_personal_too(): void
