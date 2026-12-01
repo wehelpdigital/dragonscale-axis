@@ -29,13 +29,13 @@ class LinkedinCommentLearningTest extends LinkedinTestCase
 
         $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()
             ->assertSee('LinkedIn refused 1 comment from the extension.')
-            ->assertSee('download extension ' . LinkedinExtension::version(), false)
-            ->assertSee('reload your LinkedIn tab', false);
+            ->assertSee('Extension ' . LinkedinExtension::version() . " types each comment into LinkedIn's own comment box", false);
     }
 
     public function test_what_the_extension_saw_is_kept_and_shown_without_any_words(): void
     {
-        $this->settings(['agentVersion' => '1.4.1']);
+        $this->agentVersion = '1.5.0';
+        $this->settings(['agentVersion' => '1.5.0']);
         $this->refused();
         $seen = ['path' => '/flagship-web/rsc-action/actions/server-request?sduiid=com.linkedin.sdui.comments.create', 'method' => 'POST', 'status' => 200,
             'contentType' => 'application/json', 'headerNames' => ['x-li-track', 'content-type'], 'copied' => false, 'typed' => true,
@@ -55,7 +55,7 @@ class LinkedinCommentLearningTest extends LinkedinTestCase
         // copied: comments go out LinkedIn's way
         $this->agent('POST', '/api/linkedin/v1/seen', ['seen' => ['copied' => true, 'status' => 201] + $seen])->assertOk();
         $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()
-            ->assertSee('The extension learned how LinkedIn posts a comment')
+            ->assertSee('The extension knows how LinkedIn posts a comment')
             ->assertDontSee('could not copy');
     }
 
@@ -68,6 +68,11 @@ class LinkedinCommentLearningTest extends LinkedinTestCase
         $this->assertStringContainsString("'{{TEXT}}'", $observe);
         $background = file_get_contents($dir . '/background.js');
         $this->assertStringContainsString("axis(await getState(), 'POST', '/seen', { seen })", $background);
-        $this->assertSame('1.4.1', LinkedinExtension::version());
+        $this->assertSame('1.5.0', LinkedinExtension::version());
+        // 1.5.0: the comment is typed into LinkedIn's own comment box on the post's page
+        $this->assertStringContainsString("tab = await openInWorker(state, 'https://www.linkedin.com/feed/update/' + task.payload.activityUrn + '/')", $background);
+        $linkedin = file_get_contents($dir . '/linkedin.js');
+        $this->assertStringContainsString('async function commentViaPage(p, text)', $linkedin);
+        $this->assertStringContainsString("if (e.code !== 'no_comment_box') throw e;", $linkedin, 'a refusal in the box is never sent again another way');
     }
 }

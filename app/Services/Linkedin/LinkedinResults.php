@@ -562,11 +562,13 @@ class LinkedinResults
         }
         if ($task->type === 'comment_post' && ($e = LinkedinEngagement::find((int) ($payload['engagementId'] ?? 0)))) {
             $gone = in_array($code, ['not_found', 'cannot_comment'], true);
-            // When the admin can comment on it by hand, LinkedIn wants comments sent its own way: the extension
-            // (1.4.0+) learns that way from one comment the admin posts by hand, and "Comment now" tries again.
-            $note = $code === 'not_found'
-                ? 'The post is gone from LinkedIn'
-                : 'LinkedIn would not take a comment on this post. If you can comment on it yourself: reload your LinkedIn tab, post one comment by hand on LinkedIn (extension ' . LinkedinExtension::version() . ' on), then press Comment now.';
+            // Extension 1.5.0+ types the comment into LinkedIn's own comment box on the post's page, as the
+            // admin does by hand; a refusal there is about the words (or the account), not how it was sent.
+            $note = match (true) {
+                $code === 'not_found' => 'The post is gone from LinkedIn',
+                str_contains($message, 'even from its own comment box') => 'LinkedIn refused it even from its own comment box, so it is likely the words: change the comment, then press Comment now.',
+                default => 'LinkedIn would not take a comment on this post. Extension ' . LinkedinExtension::version() . ' types comments into LinkedIn\'s own comment box, as you do: update it in Settings, then press Comment now.',
+            };
             $this->countFailure($e, $gone ? 'skipped' : null, $gone ? Str::limit($note, 250) : null, $message);
 
             return;

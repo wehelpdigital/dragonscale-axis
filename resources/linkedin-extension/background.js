@@ -206,6 +206,9 @@ async function runTask(state, task) {
       } else if (task.type === 'read_feed') {
         // My home feed, as LinkedIn draws it.
         tab = await openInWorker(state, 'https://www.linkedin.com/feed/');
+      } else if (task.type === 'comment_post' && /^urn:li:activity:\d+$/.test(String(task.payload && task.payload.activityUrn))) {
+        // The post's own page: the comment is typed into LinkedIn's own comment box, as a person would.
+        tab = await openInWorker(state, 'https://www.linkedin.com/feed/update/' + task.payload.activityUrn + '/');
       } else {
         tab = await linkedinTab(state, false);
       }

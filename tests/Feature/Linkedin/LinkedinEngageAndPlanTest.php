@@ -281,8 +281,9 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
         $this->report($task['id'], false, [], ['code' => 'cannot_comment', 'message' => "LinkedIn would not take a comment on this post (Couldn't comment on this post. Please try again.)."]);
         $this->assertSame('skipped', $b->fresh()->status);
         $this->assertStringStartsWith('LinkedIn would not take a comment on this post', $b->fresh()->statusNote);
-        // 2026-12-02, again: the admin could comment on it by hand. The note says how the extension learns LinkedIn's way.
-        $this->assertStringContainsString('post one comment by hand on LinkedIn', $b->fresh()->statusNote);
+        // 2026-12-02, again: the admin could comment on it by hand. 1.5.0 types it into LinkedIn's own comment box.
+        $this->assertStringContainsString("types comments into LinkedIn's own comment box", $b->fresh()->statusNote);
+        $this->assertStringContainsString('press Comment now', $b->fresh()->statusNote);
         $this->assertStringContainsString("Couldn't comment on this post", (string) $b->fresh()->lastError);
     }
 

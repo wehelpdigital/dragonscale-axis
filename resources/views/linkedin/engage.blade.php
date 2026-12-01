@@ -42,12 +42,22 @@
                 </div>
             </div>
         @endunless
-        @if ($commentSeen && ! empty($commentSeen['copied']))
+        @if ($refusedComments > 0 && version_compare((string) ($settings->agentVersion ?: '0'), '1.5.0', '<'))
+            <div class="alert alert-info d-flex align-items-start gap-2" role="alert" id="liCommentWay">
+                <i class="bx bx-comment-error fs-4"></i>
+                <div class="text-dark">
+                    <strong>LinkedIn refused {{ $refusedComments }} comment{{ $refusedComments === 1 ? '' : 's' }} from the extension.</strong>
+                    Extension {{ $extensionVersion }} types each comment into LinkedIn's own comment box on the post's page and presses Post, as you do by hand.
+                    Download it in <a href="{{ route('linkedin-settings.index') }}">Settings</a> (yours: {{ $settings->agentVersion ?: 'unknown' }}), copy it over the old folder,
+                    press reload on it in chrome://extensions, then press <b>Comment now</b> on a refused comment under Skipped / failed.
+                </div>
+            </div>
+        @elseif ($commentSeen && ! empty($commentSeen['copied']))
             <div class="alert alert-success d-flex align-items-start gap-2" role="alert" id="liCommentWay">
                 <i class="bx bx-check-shield fs-4"></i>
                 <div class="text-dark">
-                    <strong>The extension learned how LinkedIn posts a comment</strong>, from the comment you posted by hand on {{ \Illuminate\Support\Carbon::parse($commentSeen['at'])->format('M j, g:i A') }}.
-                    Comments from here now go out the same way. If one is refused, press <b>Comment now</b> on it under Skipped / failed.
+                    <strong>The extension knows how LinkedIn posts a comment</strong> (last seen {{ \Illuminate\Support\Carbon::parse($commentSeen['at'])->format('M j, g:i A') }}).
+                    Comments are typed into LinkedIn's own comment box on each post's page. If one is refused, its reason shows under Skipped / failed.
                 </div>
             </div>
         @elseif ($commentSeen)
@@ -69,9 +79,7 @@
                 <i class="bx bx-comment-error fs-4"></i>
                 <div class="text-dark">
                     <strong>LinkedIn refused {{ $refusedComments }} comment{{ $refusedComments === 1 ? '' : 's' }} from the extension.</strong>
-                    Let it learn LinkedIn's own way: download extension {{ $extensionVersion }} in <a href="{{ route('linkedin-settings.index') }}">Settings</a>
-                    (your extension: {{ $settings->agentVersion ?: 'unknown' }}), copy it over the old folder, press reload on it in chrome://extensions,
-                    <b>reload your LinkedIn tab</b>, then post one comment by hand on any post. This box then says what it learned.
+                    Their reasons show under Skipped / failed. If you can comment on those posts yourself, change the comment or press <b>Comment now</b> to try again.
                 </div>
             </div>
         @endif

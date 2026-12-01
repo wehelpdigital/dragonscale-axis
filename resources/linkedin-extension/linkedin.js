@@ -20,7 +20,7 @@
  * write_unknown (a write whose outcome LinkedIn left unclear: never repeated).
  */
 (() => {
-  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 10) return;
+  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 11) return;
 
   const API = 'https://www.linkedin.com/voyager/api';
   const NORMALIZED = 'application/vnd.linkedin.normalized+json+2.1';
@@ -756,6 +756,117 @@
     return null;
   }
 
+  // ---- Commenting the way a person does: LinkedIn's own comment box ----
+
+  const visible = (el) => !!el && el.isConnected && !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+  const labelOf = (el) => [el.getAttribute('aria-label'), el.getAttribute('aria-placeholder'), el.getAttribute('data-placeholder'), el.getAttribute('placeholder'), el.textContent]
+    .filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+
+  /** The post on its own page (the open tab shows /feed/update/<activity>/). */
+  function postBox(activityUrn) {
+    const id = String(activityUrn).split(':').pop();
+    return document.querySelector('[data-urn="' + activityUrn + '"], [data-id="' + activityUrn + '"], [data-urn*="' + id + '"], [data-id*="' + id + '"]') || document.querySelector('main') || document.body;
+  }
+
+  /** LinkedIn's comment editor for the post, when it is on screen. */
+  function commentEditor(scope) {
+    const all = Array.from((scope || document).querySelectorAll('[contenteditable="true"], textarea')).filter(visible);
+    return all.find((el) => el.closest('.comments-comment-box, .comments-comment-texteditor, form[class*="comment"]'))
+      || all.find((el) => /comment/i.test(labelOf(el)) && !/repl(y|ies)/i.test(labelOf(el)))
+      || null;
+  }
+
+  /** The "Comment" button under the post (opens the editor). */
+  function commentButton(scope) {
+    return Array.from((scope || document).querySelectorAll('button, [role="button"]')).filter(visible)
+      .find((b) => /^comment$/i.test((b.getAttribute('aria-label') || b.textContent || '').replace(/\s+/g, ' ').trim()) || /comment-button/i.test(b.className || '')) || null;
+  }
+
+  /** The editor's own "Post" / "Comment" button, once LinkedIn enables it. */
+  function submitButton(editor) {
+    let node = editor;
+    for (let up = 0; up < 8 && node; up++, node = node.parentElement) {
+      const found = Array.from(node.querySelectorAll('button')).filter(visible).find((b) => !b.disabled && b.getAttribute('aria-disabled') !== 'true'
+        && (/submit-button/i.test(b.className || '') || b.type === 'submit' || /^(post|comment)$/i.test((b.textContent || b.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim())));
+      if (found) return found;
+    }
+    return null;
+  }
+
+  /** Puts the words in the editor the way typing does, so LinkedIn's page sees them. */
+  function typeInto(editor, text) {
+    editor.focus();
+    if (editor.tagName === 'TEXTAREA') {
+      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+      set.call(editor, text);
+      editor.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+    const range = document.createRange();
+    range.selectNodeContents(editor);
+    range.collapse(false);
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    if (!document.execCommand('insertText', false, text)) {
+      editor.textContent = text;
+      editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    }
+  }
+
+  /**
+   * The comment typed into LinkedIn's own comment box on the post's page and
+   * posted with its own button: LinkedIn's page then sends it its own way, to
+   * the right thread. observe.js reports LinkedIn's answer to it. Throws
+   * no_comment_box when there is no box to type in (nothing was sent then).
+   */
+  async function commentViaPage(p, text) {
+    const id = String(p.activityUrn).split(':').pop();
+    if (location.pathname.indexOf(id) === -1) throw new LiError('no_comment_box', 'The post page is not open.');
+    let scope = null;
+    let editor = null;
+    for (let i = 0; i < 20 && !editor; i++) {
+      scope = postBox(p.activityUrn);
+      editor = commentEditor(scope) || commentEditor(document);
+      if (!editor) {
+        const open = commentButton(scope) || commentButton(document);
+        if (open && i % 4 === 0) open.click();
+        await sleep(600);
+      }
+    }
+    if (!editor) throw new LiError('no_comment_box', 'LinkedIn\u2019s comment box was not found on the post page.');
+    editor.scrollIntoView({ block: 'center' });
+    await pause(800, 1800);
+    typeInto(editor, text);
+    await pause(1200, 2600);
+    let button = null;
+    for (let i = 0; i < 12 && !button; i++) { button = submitButton(editor); if (!button) await sleep(500); }
+    if (!button) throw new LiError('no_comment_box', 'LinkedIn\u2019s Post button did not turn on after typing.');
+
+    // LinkedIn's answer to its own request, as observe.js saw it; else the comment showing on the page.
+    const answer = await new Promise((resolve) => {
+      const done = (v) => { clearTimeout(timer); window.removeEventListener('message', on); resolve(v); };
+      const on = (e) => {
+        const d = e.data;
+        if (e.source === window && d && d.__axisLearn === 2 && d.seen && d.seen.typed && /^(POST|PUT)$/.test(d.seen.method || '')) done(d.seen);
+      };
+      const timer = setTimeout(() => done(null), 20000);
+      window.addEventListener('message', on);
+      button.click();
+    });
+    if (answer && answer.status >= 200 && answer.status < 300) return { via: 'page', status: answer.status };
+    if (answer) {
+      throw new LiError('cannot_comment', 'LinkedIn refused the comment even from its own comment box (' + answer.status + '). It may not accept these words: change the comment, then press Comment now.', answer.status);
+    }
+    const snippet = text.split('\n')[0].slice(0, 40);
+    for (let i = 0; i < 10; i++) {
+      const shown = Array.from(document.querySelectorAll('article, .comments-comment-item, [class*="comment"]')).some((el) => (el.textContent || '').indexOf(snippet) !== -1 && !el.querySelector('[contenteditable="true"]'));
+      if (shown) return { via: 'page', status: 0 };
+      await sleep(800);
+    }
+    throw new LiError('write_unknown', 'Post was pressed in LinkedIn\u2019s own comment box, but it was not clear whether LinkedIn took the comment. Check the post.');
+  }
+
   /** A comment on a target customer's post (and a like first, when asked). */
   async function commentPost(task) {
     const p = task.payload;
@@ -766,6 +877,15 @@
     if (p.like) {
       for (const t of threads) { if (await react(t)) { liked = true; break; } }
       await pause(3000, 8000);
+    }
+    // 1.5.0: first as a person does it, in LinkedIn's own comment box on the post's page (the tab
+    // shows it). Only when there is no box to type in (nothing sent) do the request-based ways follow.
+    try {
+      const page = await commentViaPage(p, text);
+      return { ok: true, result: { commentUrn: null, liked, via: 'page' }, summary: 'commented on ' + (p.authorName || 'a prospect') + '\'s post (in LinkedIn\'s comment box' + (page.status ? ', ' + page.status : '') + ')' };
+    } catch (e) {
+      if (e.code !== 'no_comment_box') throw e;
+      await pause(1000, 2500);
     }
     // First the way LinkedIn's own comment box does it (when the extension has seen one), on the
     // kind of post id that box used; then the extension's own way, on each id the post has.
@@ -951,5 +1071,5 @@
     }
   }
 
-  globalThis.__axisLinkedin = { version: 10, run };
+  globalThis.__axisLinkedin = { version: 11, run };
 })();
