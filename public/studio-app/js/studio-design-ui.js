@@ -34,6 +34,27 @@
     // the brand kit's colours first (they follow the company's look), then the theme's
     const TOKENS = D.KIT_TOKENS.concat([['primary', 'Main'], ['accent', 'Accent'], ['stroke', 'Dark'], ['card', 'Card'], ['cardText', 'Card text'], ['label', 'Label'], ['labelText', 'Label text'], ['text', 'Text'], ['white', 'White'], ['black', 'Black']]);
     const brandList = C.brands;
+    const brandById = (id) => brandList.find((b) => Number(b.id) === Number(id)) || null;
+    const ownTheme = (b) => C.themes.find((x) => Number(x.id) === Number(b && b.themeId)) || null;
+    /**
+     * A company's icon: its look's logo mark (the one its posts draw beside the
+     * name: anee's leaves, the games' dragon, John Tugare's plane), else the logo
+     * uploaded in Settings, else its initials.
+     */
+    function brandIcon(b, cls) {
+        const own = ownTheme(b);
+        const t = own || C.themes[0] || { colors: {} };
+        const url = (own && own.logoUrl) || (b && b.logoUrl) || null;
+        const c = t.colors.primary || '#556ee6';
+        const bg = url ? '' : ';background:linear-gradient(135deg,' + esc(c) + ',' + esc(t.colors.accent || c) + ')';
+        return '<span class="' + cls + (url ? ' has-logo' : '') + '" style="--c:' + esc(c) + bg + '">'
+            + (url ? '<img src="' + esc(url) + '" alt="">' : esc(b ? b.initials : '')) + '</span>';
+    }
+    /** The top bar's company icon follows the company picked. */
+    function paintBrandIcon() {
+        const old = root.querySelector('.sd-brand-pick .sd-brand-ic');
+        if (old) old.outerHTML = brandIcon(brandById(st.doc.brandId), 'sd-brand-ic');
+    }
     const TEXT_KINDS = [['', 'Plain text'], ['label', 'Brand label'], ['button', 'Brand button'], ['badge', 'Badge (number or icon)']];
     const ICON = { text: 'bx-text', shape: 'bx-shape-square', image: 'bx-image', logo: 'bx-buildings', card: 'bx-card', deco: 'bx-star', chart: 'bx-bar-chart-alt-2', table: 'bx-table', list: 'bx-list-ul', calendar: 'bx-calendar' };
     const BLOCKS = { chart: 1, table: 1, list: 1, calendar: 1 };
@@ -69,7 +90,7 @@
                 + '<div class="sd-step"><b>1. Company</b><div class="sd-brands">' + brandList.map((b) => {
                     const t = C.themes.find((x) => Number(x.id) === Number(b.themeId)) || C.themes[0];
                     return '<button type="button" data-brand="' + b.id + '" class="' + (Number(b.id) === Number(pick.brandId) ? 'is-on' : '') + '">'
-                        + '<span class="sw" style="background:linear-gradient(135deg,' + esc(t.colors.primary) + ',' + esc(t.colors.accent) + ')">' + (b.logoUrl ? '<img src="' + esc(b.logoUrl) + '" alt="">' : esc(b.initials)) + '</span>'
+                        + brandIcon(b, 'sw')
                         + '<span><b>' + esc(b.name) + '</b><small>' + esc(t.name) + ' look</small></span></button>';
                 }).join('') + '</div></div>'
                 + '<div class="sd-step"><b>2. Size</b><div class="sd-sizes">' + Object.entries(C.sizes).map(([k, s]) => '<button type="button" data-size="' + k + '" class="' + (k === pick.sizeKey ? 'is-on' : '') + '">'
@@ -226,7 +247,7 @@
             + '<a href="' + esc(C.routes.studio) + '" class="se-icon" title="Back to Studio"><i class="bx bx-arrow-back"></i></a>'
             + '<input id="sdName" class="se-name" maxlength="150" value="' + esc(st.project.name) + '" aria-label="Design name">'
             + '<button type="button" class="se-chip" id="sdSizeChip"><i class="bx ' + esc(size.icon) + '"></i> ' + esc(size.label) + ' · ' + size.width + '×' + size.height + '</button>'
-            + '<label class="sd-brand-pick"><i class="bx bx-buildings"></i><select id="sdBrand">' + brandList.map((b) => '<option value="' + b.id + '"' + (Number(b.id) === Number(st.doc.brandId) ? ' selected' : '') + '>' + esc(b.name) + '</option>').join('') + '</select></label>'
+            + '<label class="sd-brand-pick" title="Company">' + brandIcon(brandById(st.doc.brandId), 'sd-brand-ic') + '<select id="sdBrand">' + brandList.map((b) => '<option value="' + b.id + '"' + (Number(b.id) === Number(st.doc.brandId) ? ' selected' : '') + '>' + esc(b.name) + '</option>').join('') + '</select></label>'
             + '<div class="se-grow"></div>'
             + '<span id="sdSave" class="se-save is-saved"><i class="bx bx-check-circle"></i> Saved</span>'
             + '<button type="button" class="se-icon" id="sdUndo" title="Undo (Ctrl+Z)"><i class="bx bx-undo"></i></button>'
@@ -340,6 +361,7 @@
     function afterRestore() {
         if (st.sel && !layer(st.sel)) st.sel = null;
         document.getElementById('sdBrand').value = st.doc.brandId;
+        paintBrandIcon();
         markDirty();
         render();
         renderInspector();
@@ -433,6 +455,7 @@
         });
         const pick = document.getElementById('sdBrand');
         if (pick) pick.value = String(id);
+        paintBrandIcon();
         D.fontsFor(st.doc).then(render);
         if (st.tab === 'templates' || st.tab === 'brand') showTab(st.tab);
         Studio.toast('success', 'Now in ' + (b ? b.name : 'the company') + '\'s colours, fonts and logo.');
@@ -648,7 +671,7 @@
             + '<div class="sd-brands vertical">' + brandList.map((b) => {
                 const t = C.themes.find((x) => Number(x.id) === Number(b.themeId)) || C.themes[0];
                 return '<button type="button" data-brand="' + b.id + '" class="' + (Number(b.id) === Number(st.doc.brandId) ? 'is-on' : '') + '">'
-                    + '<span class="sw" style="background:linear-gradient(135deg,' + esc(t.colors.primary) + ',' + esc(t.colors.accent) + ')">' + (b.logoUrl ? '<img src="' + esc(b.logoUrl) + '" alt="">' : esc(b.initials)) + '</span>'
+                    + brandIcon(b, 'sw')
                     + '<span><b>' + esc(b.name) + '</b><small>' + esc(t.headingFont) + ' · ' + esc(t.bodyFont) + '</small></span></button>';
             }).join('') + '</div>'
             + '<label class="se-lab mt-3">Colours (click to colour the selected item)</label><div class="sd-swatches">' + TOKENS.map(([k, l]) => '<button type="button" data-sw="' + k + '" title="' + esc(l) + '" style="background:' + esc(D.color(st.doc, k)) + '"></button>').join('') + '</div>'

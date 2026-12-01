@@ -386,7 +386,11 @@ body.studio-record .page-content { padding-bottom: 16px; }
 /* ===================== the Post designer (#se.se-design) ===================== */
 #se.se-design { grid-template-rows: 48px minmax(0, 1fr); }
 #se.sd-start-mode { display: block; overflow: auto; user-select: auto; }
-#se .sd-brand-pick { display: inline-flex; align-items: center; gap: 6px; background: var(--se-panel2); border: 1px solid var(--se-line); border-radius: 999px; padding: 2px 6px 2px 10px; color: var(--se-text); margin: 0; }
+#se .sd-brand-pick { display: inline-flex; align-items: center; gap: 6px; background: var(--se-panel2); border: 1px solid var(--se-line); border-radius: 999px; padding: 2px 6px 2px 3px; color: var(--se-text); margin: 0; }
+/* a company's icon: its logo mark on a pale tint of its colour (initials when it has none) */
+#se .sd-brand-ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; overflow: hidden; color: #fff; font-size: 9.5px; font-weight: 800; }
+#se .sd-brand-ic img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
+#se .sd-brands .sw.has-logo, #se .sd-brand-ic.has-logo { background: #fff; background: color-mix(in srgb, var(--c) 16%, #fff); }
 #se .sd-brand-pick select { background: transparent; border: 0; color: #fff; font-weight: 600; font-size: 12px; outline: 0; max-width: 200px; }
 #se .sd-brand-pick option { color: #111; }
 #se .sd-start { max-width: 1200px; margin: 0 auto; padding: 22px 24px 0; }
@@ -400,7 +404,7 @@ body.studio-record .page-content { padding-bottom: 16px; }
 #se .sd-brands button { display: flex; align-items: center; gap: 10px; text-align: left; border: 2px solid var(--se-line); background: var(--se-panel2); color: var(--se-text); border-radius: 12px; padding: 8px 10px; }
 #se .sd-brands button.is-on { border-color: var(--se-accent); background: rgb(85 110 230 / .16); }
 #se .sd-brands .sw { width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; color: #fff; font-weight: 800; flex: none; overflow: hidden; }
-#se .sd-brands .sw img { width: 100%; height: 100%; object-fit: contain; background: #fff; }
+#se .sd-brands .sw img { width: 100%; height: 100%; object-fit: contain; padding: 5px; }
 #se .sd-brands b { display: block; color: #fff; font-size: 13px; }
 #se .sd-brands small { color: var(--se-muted); font-size: 11px; }
 #se .sd-sizes { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
