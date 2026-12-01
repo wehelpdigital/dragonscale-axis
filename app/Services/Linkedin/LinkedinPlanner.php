@@ -337,23 +337,32 @@ class LinkedinPlanner
     }
 
     /**
-     * The people whose posts may be looked at now: in a running campaign with
-     * Engage on, at the stage it picks, not looked at in the last five days
-     * nor commented on in the last ten. Null when no campaign has Engage on.
+     * The people in running campaigns with Engage on, at the stage each one
+     * comments at (engageMode), however recently they were looked at. Null
+     * when no campaign has Engage on.
      */
-    public static function engageProspects(LinkedinSetting $s, Carbon $now): ?\Illuminate\Database\Eloquent\Builder
+    public static function engageStage(LinkedinSetting $s): ?\Illuminate\Database\Eloquent\Builder
     {
         $campaigns = LinkedinCampaign::active()->forUser($s->usersId)->running()->where('engageMode', '!=', 'off')->get(['id', 'engageMode']);
         if ($campaigns->isEmpty()) {
             return null;
         }
 
-        return LinkedinProspect::active()->forUser($s->usersId)->unlocked()
+        return LinkedinProspect::active()->forUser($s->usersId)
             ->where(function ($q) use ($campaigns) {
                 foreach ($campaigns as $c) {
                     $q->orWhere(fn ($w) => $w->where('campaignId', $c->id)->whereIn('status', LinkedinCampaign::ENGAGE_STATUSES[$c->engageMode] ?? []));
                 }
-            })
+            });
+    }
+
+    /**
+     * Of those, the ones whose posts may be looked at now: not looked at in
+     * the last five days nor commented on in the last ten.
+     */
+    public static function engageProspects(LinkedinSetting $s, Carbon $now): ?\Illuminate\Database\Eloquent\Builder
+    {
+        return self::engageStage($s)?->unlocked()
             ->where(fn ($q) => $q->whereNull('postsCheckedAt')->orWhere('postsCheckedAt', '<', $now->copy()->subDays(5)))
             ->where(fn ($q) => $q->whereNull('lastEngagedAt')->orWhere('lastEngagedAt', '<', $now->copy()->subDays(10)));
     }

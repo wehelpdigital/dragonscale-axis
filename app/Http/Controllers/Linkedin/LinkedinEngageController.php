@@ -2,16 +2,20 @@
 
 namespace App\Http\Controllers\Linkedin;
 
+use App\Models\LinkedinAgentTask;
 use App\Models\LinkedinCampaign;
 use App\Models\LinkedinEngagement;
+use App\Models\LinkedinProspect;
 use App\Models\LinkedinSetting;
 use App\Models\LinkedinTemplate;
 use App\Services\Linkedin\LinkedinAi;
 use App\Services\Linkedin\LinkedinDailyPlan;
 use App\Services\Linkedin\LinkedinEngage;
 use App\Services\Linkedin\LinkedinPlanner;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 /**
  * LinkedIn > Engage: comments on target customers' posts. The extension reads
@@ -161,6 +165,48 @@ class LinkedinEngageController extends LinkedinController
         return $this->fail('Unknown action.');
     }
 
+    /** Why "Check posts now" found nobody to look at, with the numbers. */
+    private function whyNobody(LinkedinSetting $s, Carbon $now): string
+    {
+        $campaigns = LinkedinCampaign::active()->forUser($s->usersId)->running()->where('engageMode', '!=', 'off')->get(['id', 'engageMode']);
+        $stage = LinkedinPlanner::engageStage($s);
+        $atStage = (clone $stage)->count();
+        if ($atStage === 0) {
+            $inCampaigns = LinkedinProspect::active()->forUser($s->usersId)->whereIn('campaignId', $campaigns->pluck('id'))->count();
+            $modes = $campaigns->pluck('engageMode')->unique()->values()->all();
+            if ($modes === ['after']) {
+                return 'Nobody in your Engage campaigns has accepted a connect request yet, and they are set to comment "' . LinkedinCampaign::ENGAGE_MODES['after'] . '"'
+                    . ' (' . number_format($inCampaigns) . ' ' . ($inCampaigns === 1 ? 'person is' : 'people are') . ' still waiting or invited). To comment on their posts before they accept,'
+                    . ' edit the campaign in Campaigns and pick "' . LinkedinCampaign::ENGAGE_MODES['both'] . '".';
+            }
+
+            return 'Nobody in your Engage campaigns is at the stage they comment at yet (' . number_format($inCampaigns) . ' ' . ($inCampaigns === 1 ? 'person' : 'people')
+                . ' in them). Check "Comment on their posts" on each campaign in Campaigns, or let the campaigns find more people.';
+        }
+
+        $since = $now->copy()->subDays(5);
+        $checks = LinkedinAgentTask::active()->forUser($s->usersId)->where('type', 'fetch_profile_posts')->where('leasedAt', '>=', $since);
+        $failed = (clone $checks)->whereIn('status', ['failed', 'expired'])->count();
+        if ($failed > 0 && ! (clone $checks)->where('status', 'done')->exists()) {
+            $last = (clone $checks)->whereIn('status', ['failed', 'expired'])->orderByDesc('id')->first();
+
+            return 'Every post check in the last 5 days failed (' . $failed . '), and a person whose check failed waits 5 days before the next try. The extension said: "'
+                . Str::limit((string) ($last->error ?: $last->errorCode ?: 'no reason given'), 200) . '". Engage needs a fix before it can work: pass this message on to get it fixed.';
+        }
+
+        // When the first of them can be looked at again.
+        $free = (clone $stage)->limit(5000)->get(['postsCheckedAt', 'lastEngagedAt'])
+            ->map(fn ($p) => collect([$p->postsCheckedAt?->copy()->addDays(5), $p->lastEngagedAt?->copy()->addDays(10)])->filter()->max())
+            ->filter()->min();
+        $checked = (clone $stage)->where('postsCheckedAt', '>=', $since)->count();
+        $commented = (clone $stage)->where('lastEngagedAt', '>=', $now->copy()->subDays(10))->count();
+
+        return 'All ' . number_format($atStage) . ' ' . ($atStage === 1 ? 'person' : 'people') . ' your Engage campaigns comment on were looked at in the last 5 days ('
+            . number_format($checked) . ') or commented on in the last 10 (' . number_format($commented) . ').'
+            . ($free ? ' The next one can be looked at from ' . $free->copy()->timezone(LinkedinSetting::TZ)->format('M j, g:i A') . '.' : '')
+            . ' To look at more people sooner, let your campaigns find more, or set a campaign to "' . LinkedinCampaign::ENGAGE_MODES['both'] . '".';
+    }
+
     /**
      * "Check posts now": the extension looks at a few target customers' recent
      * posts at its next steps, whatever the hours and today's plan. The comments
@@ -179,13 +225,14 @@ class LinkedinEngageController extends LinkedinController
         if (($left = (int) Cache::get($key, 0)) > 0) {
             return $this->json(['left' => $left], 'Already on it: ' . $left . ' more ' . ($left === 1 ? 'person' : 'people') . ' to look at.');
         }
-        $people = LinkedinPlanner::engageProspects($s, LinkedinSetting::now());
+        $now = LinkedinSetting::now();
+        $people = LinkedinPlanner::engageProspects($s, $now);
         if ($people === null) {
             return $this->fail('No running campaign is set to comment on its people\'s posts. Open a campaign in Campaigns, choose "Comment on their posts", and save.');
         }
         $waiting = $people->count();
         if ($waiting === 0) {
-            return $this->fail('Everyone in your Engage campaigns was looked at in the last 5 days or commented on in the last 10. Try again later, or let your campaigns find more people.');
+            return $this->fail($this->whyNobody($s, $now));
         }
         $checksLeft = (int) $s->dailyPostChecks - LinkedinPlanner::usage($s)['postChecksToday'];
         if ($checksLeft <= 0) {

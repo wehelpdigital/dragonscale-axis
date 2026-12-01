@@ -69,7 +69,8 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
 
         $this->people(1);
         LinkedinProspect::query()->update(['postsCheckedAt' => LinkedinSetting::now()->subDay()]);
-        $this->checkNow()->assertStatus(422)->assertSee('looked at in the last 5 days');
+        $this->checkNow()->assertStatus(422)->assertSee('All 1 person your Engage campaigns comment on were looked at in the last 5 days (1)')
+            ->assertSee('The next one can be looked at from Nov 29, 10:00 AM');
 
         LinkedinProspect::query()->update(['postsCheckedAt' => null]);
         LinkedinSetting::query()->update(['dailyPostChecks' => 0]);
@@ -77,6 +78,34 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
 
         LinkedinSetting::query()->update(['agentTokenHash' => null]);
         $this->checkNow()->assertStatus(422)->assertSee('Connect the Chrome extension first');
+    }
+
+    public function test_nobody_connected_yet_says_so_and_how_to_comment_before(): void
+    {
+        // 2026-12-02: the admin got "everyone was looked at" when really nobody had accepted yet.
+        $this->settings(['engageEnabled' => true]);
+        $campaign = $this->campaign(['engageMode' => 'after']);
+        foreach (['new', 'invited', 'invited'] as $i => $status) {
+            LinkedinProspect::create(['usersId' => $this->admin()->id, 'campaignId' => $campaign->id, 'profileId' => 'ACoAAAeeeeeeeee' . $i, 'status' => $status, 'delete_status' => 'active']);
+        }
+        $this->checkNow()->assertStatus(422)->assertSee('Nobody in your Engage campaigns has accepted a connect request yet')
+            ->assertSee('3 people are still waiting or invited')->assertSee('Before and after connecting');
+
+        $campaign->update(['engageMode' => 'both']);
+        $this->checkNow()->assertOk()->assertJsonPath('data.count', 3);
+    }
+
+    public function test_post_checks_that_all_failed_are_named(): void
+    {
+        $this->settings(['engageEnabled' => true]);
+        $this->people(2);
+        LinkedinProspect::query()->update(['postsCheckedAt' => LinkedinSetting::now()->subHours(3)]);
+        foreach ([1, 2] as $id) {
+            \App\Models\LinkedinAgentTask::create(['usersId' => $this->admin()->id, 'type' => 'fetch_profile_posts', 'subjectType' => 'prospect', 'subjectId' => $id,
+                'payload' => [], 'status' => 'failed', 'leasedAt' => LinkedinSetting::now()->subHours(3), 'errorCode' => 'error',
+                'error' => 'LinkedIn answered 400 to the posts query.', 'delete_status' => 'active']);
+        }
+        $this->checkNow()->assertStatus(422)->assertSee('Every post check in the last 5 days failed (2)')->assertSee('LinkedIn answered 400 to the posts query.');
     }
 
     public function test_the_engage_page_has_the_button(): void
