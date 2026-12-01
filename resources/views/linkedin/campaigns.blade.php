@@ -407,11 +407,7 @@ $(document).ready(function () {
         post(U.aiNote, { id: id })
             .done((r) => {
                 const d = r.data || {};
-                $('#cAiNoteSample').removeClass('d-none').text('To ' + d.who + (d.headline ? ' (' + d.headline + ')' : '') + ':
-
-' + d.note + '
-
-' + d.length + ' / 200 characters');
+                $('#cAiNoteSample').removeClass('d-none').text('To ' + d.who + (d.headline ? ' (' + d.headline + ')' : '') + ':\n\n' + d.note + '\n\n' + d.length + ' / 200 characters');
             })
             .fail((x) => fail(x, 'The example could not be written.'))
             .always(() => busy($btn, false));
