@@ -52,36 +52,6 @@
                     press reload on it in chrome://extensions, then press <b>Comment now</b> on a refused comment under Skipped / failed.
                 </div>
             </div>
-        @elseif ($commentSeen && ! empty($commentSeen['copied']))
-            <div class="alert alert-success d-flex align-items-start gap-2" role="alert" id="liCommentWay">
-                <i class="bx bx-check-shield fs-4"></i>
-                <div class="text-dark">
-                    <strong>The extension knows how LinkedIn posts a comment</strong> (last seen {{ \Illuminate\Support\Carbon::parse($commentSeen['at'])->format('M j, g:i A') }}).
-                    Comments are typed into LinkedIn's own comment box on each post's page. If one is refused, its reason shows under Skipped / failed.
-                </div>
-            </div>
-        @elseif ($commentSeen)
-            <div class="alert alert-warning d-flex align-items-start gap-2" role="alert" id="liCommentWay">
-                <i class="bx bx-error fs-4"></i>
-                <div class="text-dark flex-fill" style="min-width:0">
-                    <strong>The extension saw your comment but could not copy LinkedIn's way of sending it.</strong>
-                    On {{ \Illuminate\Support\Carbon::parse($commentSeen['at'])->format('M j, g:i A') }} your comment went to <code>{{ \Illuminate\Support\Str::before($commentSeen['path'], '?') }}</code>
-                    and LinkedIn answered {{ $commentSeen['status'] }}. Copy what was seen (it has none of your words) and send it to whoever looks after DS AXIS, so the extension can be fixed.
-                    <div class="mt-2 d-flex gap-2">
-                        <button type="button" class="btn btn-sm btn-warning" id="liCopySeen"><i class="bx bx-copy me-1"></i>Copy what was seen</button>
-                        <button type="button" class="btn btn-sm btn-light" data-bs-toggle="collapse" data-bs-target="#liSeen">Show it</button>
-                    </div>
-                    <pre class="collapse mt-2 mb-0 small bg-light text-dark p-2 rounded" id="liSeen" style="white-space:pre-wrap;word-break:break-all;max-height:16rem;overflow:auto">{{ json_encode($commentSeen, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
-                </div>
-            </div>
-        @elseif ($refusedComments > 0)
-            <div class="alert alert-info d-flex align-items-start gap-2" role="alert" id="liCommentWay">
-                <i class="bx bx-comment-error fs-4"></i>
-                <div class="text-dark">
-                    <strong>LinkedIn refused {{ $refusedComments }} comment{{ $refusedComments === 1 ? '' : 's' }} from the extension.</strong>
-                    Their reasons show under Skipped / failed. If you can comment on those posts yourself, change the comment or press <b>Comment now</b> to try again.
-                </div>
-            </div>
         @endif
         @if ($engagingCampaigns->isEmpty())
             <div class="alert alert-info d-flex align-items-start gap-2" role="alert">
@@ -263,10 +233,6 @@
 <script src="{{ URL::asset('build/libs/toastr/build/toastr.min.js') }}"></script>
 <script>
 $(document).ready(function () {
-    // what the extension saw of a comment posted by hand: copied for whoever fixes the extension
-    $('#liCopySeen').on('click', function () {
-        navigator.clipboard.writeText($('#liSeen').text()).then(() => toastr.success('Copied. Paste it in a message.'), () => toastr.error('Could not copy: press Show it and copy the text.'));
-    });
 @include('linkedin._script-helpers')
 
     const U = {

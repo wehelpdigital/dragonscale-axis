@@ -32,31 +32,25 @@ class LinkedinCommentLearningTest extends LinkedinTestCase
             ->assertSee('Extension ' . LinkedinExtension::version() . " types each comment into LinkedIn's own comment box", false);
     }
 
-    public function test_what_the_extension_saw_is_kept_and_shown_without_any_words(): void
+    public function test_what_the_extension_saw_is_kept_but_no_longer_shown(): void
     {
-        $this->agentVersion = '1.5.0';
-        $this->settings(['agentVersion' => '1.5.0']);
+        // 1.5.0+ types comments into LinkedIn's own comment box, so the "could not copy" notice went
+        // (2026-12-02, at the user's request); what was seen is still kept for diagnosis.
+        $this->agentVersion = '1.5.1';
+        $this->settings(['agentVersion' => '1.5.1']);
         $this->refused();
-        $seen = ['path' => '/flagship-web/rsc-action/actions/server-request?sduiid=com.linkedin.sdui.comments.create', 'method' => 'POST', 'status' => 200,
-            'contentType' => 'application/json', 'headerNames' => ['x-li-track', 'content-type'], 'copied' => false, 'typed' => true,
-            'body' => '{"requestId":"com.linkedin.sdui.comments.create","payload":{"threadUrn":"urn:li:activity:7533296108765360128","text":"{{TEXT}}"}}', 'page' => '/feed/'];
+        $seen = ['path' => '/flagship-web/rsc-action/actions/server-request', 'method' => 'POST', 'status' => 200, 'copied' => false, 'typed' => true,
+            'body' => '{"payload":{"threadUrn":"urn:li:activity:7533296108765360128","text":"{{TEXT}}"}}', 'page' => '/feed/'];
 
         $this->agent('POST', '/api/linkedin/v1/seen', ['seen' => ['path' => 'https://evil.example/x']])->assertStatus(422);
         $this->agent('POST', '/api/linkedin/v1/seen', ['seen' => $seen])->assertOk();
+        $this->assertSame([$seen['path'], 200, false], array_values(array_intersect_key(LinkedinSetting::first()->agentCommentSeen, array_flip(['path', 'status', 'copied']))));
 
-        $kept = LinkedinSetting::first()->agentCommentSeen;
-        $this->assertSame([$seen['path'], 200, false, true], [$kept['path'], $kept['status'], $kept['copied'], $kept['typed']]);
         $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()
-            ->assertSee('The extension saw your comment but could not copy')
-            ->assertSee('/flagship-web/rsc-action/actions/server-request', false)
-            ->assertSee('com.linkedin.sdui.comments.create', false)
-            ->assertSee('id="liCopySeen"', false);
-
-        // copied: comments go out LinkedIn's way
-        $this->agent('POST', '/api/linkedin/v1/seen', ['seen' => ['copied' => true, 'status' => 201] + $seen])->assertOk();
-        $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()
-            ->assertSee('The extension knows how LinkedIn posts a comment')
-            ->assertDontSee('could not copy');
+            ->assertDontSee('could not copy')
+            ->assertDontSee('The extension knows how LinkedIn posts a comment')
+            ->assertDontSee('LinkedIn refused 1 comment from the extension.')
+            ->assertDontSee('id="liCopySeen"', false);
     }
 
     public function test_the_extension_watches_linkedins_own_comment_box(): void
