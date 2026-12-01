@@ -6,7 +6,13 @@
     const num = (n) => Number(n || 0).toLocaleString();
     const pct = (n) => (n === null || n === undefined) ? '—' : Number(n).toLocaleString(undefined, { maximumFractionDigits: 1 }) + '%';
     const dash = '<span class="text-secondary">—</span>';
-    const fail = (xhr, fallback) => toastr.error((xhr && xhr.responseJSON && xhr.responseJSON.message) || fallback, 'Error!');
+    /* The server's message; without one (a proxy's error page, a time-out), what happened to the request. */
+    const fail = (xhr, fallback) => {
+        const msg = xhr && xhr.responseJSON && xhr.responseJSON.message;
+        const why = !xhr || !('status' in xhr) ? '' : xhr.status === 0 ? ' (no connection to the server)'
+            : [504, 524].includes(xhr.status) ? ' (the server took too long; try again)' : ' (HTTP ' + xhr.status + ')';
+        toastr.error(msg || (fallback + why), 'Error!');
+    };
     const busy = ($btn, on, html) => { if (on) { $btn.data('html', $btn.html()).prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin"></i> ' + esc(html || 'Working')); } else { $btn.prop('disabled', false).html($btn.data('html')); } };
     const badge = (cls, text) => '<span class="badge ' + esc(cls || 'bg-secondary') + '">' + esc(text) + '</span>';
     const post = (url, data) => $.ajax({ url: url, type: 'POST', data: data });

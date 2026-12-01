@@ -143,6 +143,9 @@ class LinkedinSettingsController extends LinkedinController
                 $s->aiApiKey = null;
             }
             $s->save();
+            if ($s->hasAi()) {
+                LinkedinAi::retryFailedDrafts($this->userId()); // the comments a broken key could not write
+            }
 
             return $this->json(['hasKey' => $s->aiApiKey !== null], $provider !== null && $s->aiApiKey === null
                 ? 'Saved, but the AI stays off until you add its API key.'
@@ -223,10 +226,13 @@ class LinkedinSettingsController extends LinkedinController
         try {
             $answer = (new LinkedinAi($this->settings()))->test();
         } catch (\RuntimeException $e) {
-            return $this->fail($e->getMessage(), 502);
+            return $this->fail($e->getMessage(), 422);
         }
 
-        return $this->json(['answer' => $answer], 'The AI answered: ' . Str::limit($answer, 120));
+        $retried = LinkedinAi::retryFailedDrafts($this->userId());
+
+        return $this->json(['answer' => $answer], 'The AI answered: ' . Str::limit($answer, 120)
+            . ($retried > 0 ? ' It is now writing the ' . $retried . ' comment' . ($retried === 1 ? '' : 's') . ' it could not write before.' : ''));
     }
 
     // ------------------------------------------------------------------

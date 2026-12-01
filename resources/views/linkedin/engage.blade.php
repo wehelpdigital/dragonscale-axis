@@ -272,7 +272,9 @@ $(document).ready(function () {
                 +   '<span class="counter" data-counter="' + esc(e.id) + '"></span>'
                 + '</div>'
                 + '<textarea class="form-control mb-2" id="c' + esc(e.id) + '" rows="3" maxlength="' + MAX + '" data-text="' + esc(e.id) + '" placeholder="'
-                +   (e.commentText ? '' : (HAS_AI && e.status === 'queued' ? 'The AI is writing this one; refresh in a minute, or write your own.' : 'Write a comment about what they posted…')) + '">' + esc(e.commentText || '') + '</textarea>'
+                +   (e.commentText ? '' : (awaitsAi(e) ? 'The AI is writing this comment…' : 'Write a comment about what they posted…')) + '">' + esc(e.commentText || '') + '</textarea>'
+                + '<div class="meta mb-2 d-none" data-writing="' + esc(e.id) + '"><i class="bx bx-loader-alt bx-spin me-1"></i>The AI is writing this comment from their post…</div>'
+                + '<div class="small text-danger mb-2 d-none" data-autoerr="' + esc(e.id) + '"></div>'
                 + '<div class="d-flex flex-wrap align-items-center gap-2">'
                 +   '<button type="button" class="btn btn-sm btn-success" data-approve="' + esc(e.id) + '"><i class="bx bx-check me-1"></i>' + (e.status === 'queued' ? 'Save' : 'Approve') + '</button>'
                 +   '<button type="button" class="btn btn-sm btn-outline-primary" data-draft="' + esc(e.id) + '"' + (HAS_AI ? '' : ' disabled title="Set up the AI in Settings first"') + '><i class="bx bx-bot me-1"></i>Write with AI</button>'
@@ -284,6 +286,9 @@ $(document).ready(function () {
         }
         return '<div class="item" data-engagement="' + esc(e.id) + '">' + head + quote + notes + body + '</div>';
     }
+
+    /* A comment still blank that the AI should write: it is written as the list opens. */
+    const awaitsAi = (e) => HAS_AI && e.editable && !String(e.commentText || '').trim() && (e.status === 'held' || e.status === 'queued');
 
     const EMPTY = {
         review: ['bx-check-circle', 'Nothing waiting for your OK.', 'Comments held for approval show up here.'],
@@ -307,7 +312,62 @@ $(document).ready(function () {
             tabChips(d.counts);
             $('#liList').html(rows.length ? rows.map(card).join('') : emptyBox(...EMPTY[tab]));
             refreshCounters();
+            autoWrite();
         }).fail((x) => { $('#liList').html(emptyBox('bx-error', 'The comments could not be loaded.', 'Press Refresh to try again.')); fail(x, 'The comments could not be loaded.'); });
+    }
+
+    // ------------------------------------------------------------------
+    // The AI writes the blank comments, one at a time, as the list opens
+    // (linkedin:run also writes them every minute); each is kept, ready to approve.
+    // ------------------------------------------------------------------
+
+    const tried = new Set();
+    let writing = false;
+
+    function autoWrite() {
+        if (writing) { return; }
+        const todo = rows.filter((e) => awaitsAi(e) && !tried.has(e.id)).slice(0, 10);
+        if (!todo.length) { return; }
+        writing = true;
+        let failures = 0, skipped = 0;
+        const box = (id) => $('[data-text="' + id + '"]');
+        const finish = () => { writing = false; if (skipped) { load(); } else { autoWrite(); } };
+        const next = () => {
+            const e = todo.shift();
+            if (!e) { finish(); return; }
+            tried.add(e.id);
+            if (!box(e.id).length || (box(e.id).val() || '').trim() !== '') { next(); return; } // gone, or being typed in
+            $('[data-writing="' + e.id + '"]').removeClass('d-none');
+            post(U.action, { id: e.id, action: 'draft', auto: 1 })
+                .done((r) => {
+                    const d = r.data || {};
+                    failures = 0;
+                    if (d.skipped) {
+                        skipped++;
+                        $('[data-engagement="' + e.id + '"]').fadeOut(300, function () { $(this).remove(); });
+                        return;
+                    }
+                    e.commentText = d.text || '';
+                    if ((box(e.id).val() || '').trim() === '') { box(e.id).val(e.commentText); refreshCounters(); }
+                })
+                .fail((x) => {
+                    failures++;
+                    const msg = (x && x.responseJSON && x.responseJSON.message) || 'The AI could not write this comment (HTTP ' + (x ? x.status : '?') + ').';
+                    $('[data-autoerr="' + e.id + '"]').text(msg).removeClass('d-none');
+                    box(e.id).attr('placeholder', 'Write a comment about what they posted…');
+                })
+                .always(() => {
+                    $('[data-writing="' + e.id + '"]').addClass('d-none');
+                    if (failures >= 2) {
+                        // the same error each time (a key or model problem): stop and say so once
+                        writing = false;
+                        toastr.error($('[data-autoerr="' + e.id + '"]').text() + ' Check the AI in Settings.', 'The AI is not writing');
+                        return;
+                    }
+                    next();
+                });
+        };
+        next();
     }
 
     $('#liTabs').on('click', '[data-tab]', function () {
@@ -341,7 +401,7 @@ $(document).ready(function () {
         const $btn = $(this);
         busy($btn, true, 'Writing');
         post(U.action, { id: id, action: 'draft' })
-            .done((r) => { $('[data-text="' + id + '"]').val((r.data && r.data.text) || '').trigger('focus'); refreshCounters(); toastr.info(r.message || 'Draft written.', 'AI'); })
+            .done((r) => { $('[data-text="' + id + '"]').val((r.data && r.data.text) || '').trigger('focus'); $('[data-autoerr="' + id + '"]').addClass('d-none'); refreshCounters(); toastr.info(r.message || 'Draft written.', 'AI'); })
             .fail((x) => fail(x, 'The AI could not write a comment.'))
             .always(() => busy($btn, false));
     });

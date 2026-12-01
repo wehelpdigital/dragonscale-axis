@@ -120,7 +120,7 @@ class LinkedinCommentsController extends LinkedinController
             try {
                 $text = (new LinkedinAi($this->settings()))->replyToComment($comment, (string) optional($post)->body, optional($rule)->aiInstructions);
             } catch (\RuntimeException $e) {
-                return $this->fail($e->getMessage(), 502);
+                return $this->fail($e->getMessage(), 422);
             }
 
             return $this->json(['text' => $text], 'Draft written; check it, then approve.');

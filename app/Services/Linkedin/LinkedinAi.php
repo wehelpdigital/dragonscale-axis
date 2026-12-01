@@ -17,6 +17,12 @@ class LinkedinAi
 {
     private const TIMEOUT = 60;
 
+    /** Output tokens for a model that thinks before it writes; the thinking is counted in them. */
+    private const THINKING_ROOM = 4096;
+
+    /** Claude models that take the server-side refusal fallback. */
+    private const CLAUDE_FALLBACK_MODELS = ['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5'];
+
     public function __construct(private LinkedinSetting $settings)
     {
     }
@@ -68,6 +74,25 @@ class LinkedinAi
         }
 
         return LinkedinMerge::fit($text, 1250);
+    }
+
+    /**
+     * The AI comments and replies that failed to be written (a bad key, a model that
+     * refused the request) are tried again by linkedin:run: called once the AI
+     * settings change or the AI test passes. Returns how many were put back.
+     */
+    public static function retryFailedDrafts(int $userId): int
+    {
+        $blank = fn (string $column) => fn ($q) => $q->whereNull($column)->orWhere($column, '');
+        $n = 0;
+        foreach ([[\App\Models\LinkedinEngagement::class, 'commentText', 'The AI could not write a comment; write one here'],
+            [LinkedinComment::class, 'replyText', 'The AI could not write a reply; write one here']] as [$model, $column, $note]) {
+            $rows = $model::active()->forUser($userId)->whereIn('status', ['held', 'queued'])->where($blank($column))->where('attempts', '>', 0);
+            $n += (clone $rows)->where('statusNote', $note)->update(['attempts' => 0, 'lastError' => null, 'statusNote' => null]);
+            $n += $rows->update(['attempts' => 0, 'lastError' => null]);
+        }
+
+        return $n;
     }
 
     /** A one-line answer that proves the key and model work. */
@@ -123,45 +148,112 @@ class LinkedinAi
         return $text;
     }
 
+    /**
+     * Claude. No temperature: current Claude models answer 400 to it ("`temperature`
+     * is deprecated for this model"). Current models think before they write and the
+     * thinking counts against max_tokens, so short jobs still get THINKING_ROOM, at
+     * low effort to keep it small. The answer is every text block joined: a thinking
+     * or fallback block can come first. Same wire format as Lead Finder's LlmService.
+     */
     private function askClaude(string $key, string $model, string $system, string $user, int $max, float $temp): string
     {
-        $res = Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])
-            ->timeout(self::TIMEOUT)
-            ->post('https://api.anthropic.com/v1/messages', [
-                'model' => $model,
-                'max_tokens' => $max,
-                'temperature' => $temp,
-                'system' => $system,
-                'messages' => [['role' => 'user', 'content' => $user]],
-            ]);
+        $headers = ['x-api-key' => $key, 'anthropic-version' => '2023-06-01'];
+        $body = [
+            'model' => $model,
+            'max_tokens' => max($max, self::THINKING_ROOM),
+            'system' => $system,
+            'messages' => [['role' => 'user', 'content' => $user]],
+        ];
+        if (preg_match('/^claude-(fable|mythos)-|^claude-(opus|sonnet|haiku)-([5-9]|[1-9]\d)(\D|$)|^claude-opus-4-[5-9]|^claude-sonnet-4-6/', $model)) {
+            $body['output_config'] = ['effort' => 'low'];
+        }
+        // If a safety check declines, Anthropic re-runs the request on a fallback model in the same call.
+        if (in_array($model, self::CLAUDE_FALLBACK_MODELS, true)) {
+            $headers['anthropic-beta'] = 'server-side-fallback-2026-07-01';
+            $body['fallbacks'] = 'default';
+        }
+        $res = Http::withHeaders($headers)->timeout(self::TIMEOUT)->post('https://api.anthropic.com/v1/messages', $body);
         $this->check($res, 'Claude', 'error.message');
 
-        return collect((array) data_get($res->json(), 'content', []))->where('type', 'text')->pluck('text')->implode("\n");
+        $json = (array) $res->json();
+        $text = collect((array) ($json['content'] ?? []))->where('type', 'text')->pluck('text')->implode('');
+        $stop = (string) ($json['stop_reason'] ?? '');
+        if ($stop === 'refusal') {
+            throw new RuntimeException('Claude declined to write this' . (data_get($json, 'stop_details.explanation') ? ': ' . data_get($json, 'stop_details.explanation') : '.'));
+        }
+        if (trim($text) === '' && $stop === 'max_tokens') {
+            throw new RuntimeException('Claude used its whole ' . $body['max_tokens'] . '-token limit thinking and wrote nothing. Try again, or pick a lighter model in Settings.');
+        }
+
+        return $text;
     }
 
+    /**
+     * OpenAI. Reasoning models (o1, o3, o4, gpt-5) take max_completion_tokens, which
+     * also covers their reasoning, and refuse any temperature but the default.
+     */
     private function askOpenAi(string $key, string $model, string $system, string $user, int $max, float $temp): string
     {
-        $res = Http::withToken($key)->timeout(self::TIMEOUT)->post('https://api.openai.com/v1/chat/completions', [
+        $reasoning = (bool) preg_match('/^(o\d|gpt-5)/i', $model);
+        $body = [
             'model' => $model,
-            'max_tokens' => $max,
-            'temperature' => $temp,
+            'max_completion_tokens' => $reasoning ? max($max, self::THINKING_ROOM) : $max,
             'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]],
-        ]);
+        ];
+        if (! $reasoning) {
+            $body['temperature'] = $temp;
+        }
+        $res = Http::withToken($key)->timeout(self::TIMEOUT)->post('https://api.openai.com/v1/chat/completions', $body);
         $this->check($res, 'OpenAI', 'error.message');
 
-        return (string) data_get($res->json(), 'choices.0.message.content', '');
+        $refusal = trim((string) data_get($res->json(), 'choices.0.message.refusal', ''));
+        if ($refusal !== '') {
+            throw new RuntimeException('OpenAI declined to write this: ' . mb_substr($refusal, 0, 200));
+        }
+        $text = (string) data_get($res->json(), 'choices.0.message.content', '');
+        if (trim($text) === '' && data_get($res->json(), 'choices.0.finish_reason') === 'length') {
+            throw new RuntimeException('OpenAI used its whole token limit reasoning and wrote nothing. Try again, or pick a lighter model in Settings.');
+        }
+
+        return $text;
     }
 
+    /**
+     * Gemini. 2.5 and later models think first, and the thinking counts against
+     * maxOutputTokens: with a short limit they used it all and sent back no text,
+     * so they get THINKING_ROOM. Gemini 3 wants its default temperature. The key goes
+     * in a header, not the URL, so it stays out of logs.
+     */
     private function askGemini(string $key, string $model, string $system, string $user, int $max, float $temp): string
     {
-        $res = Http::timeout(self::TIMEOUT)->post('https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent?key=' . urlencode($key), [
-            'system_instruction' => ['parts' => [['text' => $system]]],
-            'contents' => [['role' => 'user', 'parts' => [['text' => $user]]]],
-            'generationConfig' => ['maxOutputTokens' => $max, 'temperature' => $temp],
-        ]);
+        $thinks = (bool) preg_match('/^gemini-(2\.5|[3-9])/i', $model);
+        $config = ['maxOutputTokens' => $thinks ? max($max, self::THINKING_ROOM) : $max];
+        if (! preg_match('/^gemini-[3-9]/i', $model)) {
+            $config['temperature'] = $temp;
+        }
+        $res = Http::withHeaders(['x-goog-api-key' => $key])->timeout(self::TIMEOUT)
+            ->post('https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent', [
+                'system_instruction' => ['parts' => [['text' => $system]]],
+                'contents' => [['role' => 'user', 'parts' => [['text' => $user]]]],
+                'generationConfig' => $config,
+            ]);
         $this->check($res, 'Gemini', 'error.message');
 
-        return (string) data_get($res->json(), 'candidates.0.content.parts.0.text', '');
+        $json = (array) $res->json();
+        if ($blocked = data_get($json, 'promptFeedback.blockReason')) {
+            throw new RuntimeException('Gemini refused the request (' . $blocked . ').');
+        }
+        $text = collect((array) data_get($json, 'candidates.0.content.parts', []))
+            ->reject(fn ($part) => ! empty($part['thought']))->pluck('text')->filter()->implode('');
+        $finish = (string) data_get($json, 'candidates.0.finishReason', '');
+        if (trim($text) === '' && $finish === 'MAX_TOKENS') {
+            throw new RuntimeException('Gemini used its whole token limit thinking and wrote nothing. Try again, or pick a lighter model in Settings.');
+        }
+        if (trim($text) === '' && $finish !== '' && $finish !== 'STOP') {
+            throw new RuntimeException('Gemini stopped without an answer (' . $finish . ').');
+        }
+
+        return $text;
     }
 
     private function check($res, string $name, string $path): void

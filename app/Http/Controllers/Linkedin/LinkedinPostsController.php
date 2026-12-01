@@ -184,7 +184,7 @@ class LinkedinPostsController extends LinkedinController
                 // A post that failed on the spot goes back to being a draft with the reason.
                 $post->update(['status' => 'failed']);
 
-                return $this->fail('LinkedIn did not take the post: ' . $post->lastError, 502, $this->row($post));
+                return $this->fail('LinkedIn did not take the post: ' . $post->lastError, 422, $this->row($post));
             }
 
             return $this->json($this->row($post->refresh()), 'Published on LinkedIn.');
@@ -268,7 +268,7 @@ class LinkedinPostsController extends LinkedinController
             $text = (new LinkedinAi($this->settings()))->writePost((string) $request->input('topic'), (string) $request->input('tone', 'friendly'),
                 (string) $request->input('length', 'medium'), (string) $request->input('draft', ''));
         } catch (\RuntimeException $e) {
-            return $this->fail($e->getMessage(), 502);
+            return $this->fail($e->getMessage(), 422);
         }
 
         return $this->json(['text' => $text], 'Written. Read it over before you post.');

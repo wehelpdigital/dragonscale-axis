@@ -85,6 +85,12 @@ final class LinkedinEngage
         return LinkedinMerge::fit(LinkedinMerge::render((string) $bodies[array_rand($bodies)], LinkedinMerge::forProspect($p, $s)), 1250);
     }
 
+    /** The note on a comment the AI has just written. */
+    public static function writtenNote(LinkedinEngagement $e): ?string
+    {
+        return $e->status === 'held' ? 'Written by the AI: check it, then approve' : $e->statusNote;
+    }
+
     /** Writes the AI comments still missing (linkedin:run); returns how many were written. */
     public static function draftPending(int $limit = 10): int
     {
@@ -110,7 +116,7 @@ final class LinkedinEngage
                 if ($text === 'SKIP') {
                     $e->update(['status' => 'skipped', 'statusNote' => 'The AI judged this post not right for a comment']);
                 } else {
-                    $e->update(['commentText' => $text, 'lastError' => null]);
+                    $e->update(['commentText' => $text, 'lastError' => null, 'statusNote' => self::writtenNote($e)]);
                     $written++;
                 }
             } catch (\Throwable $ex) {

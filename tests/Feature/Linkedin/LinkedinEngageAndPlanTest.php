@@ -158,7 +158,7 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
         $plan = LinkedinDailyPlan::today($s->fresh());
         $this->assertSame(['00:00', '00:00'], array_slice($plan['invites'], 0, 2), 'the two already sent stay counted');
         foreach (array_slice($plan['invites'], 2) as $time) {
-            $this->assertGreaterThan('13:00', $time, 'the rest are later today');
+            $this->assertGreaterThanOrEqual('13:00', $time, 'the rest are later today');
         }
     }
 

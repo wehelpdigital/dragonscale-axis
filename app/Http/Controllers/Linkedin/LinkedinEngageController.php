@@ -7,6 +7,7 @@ use App\Models\LinkedinEngagement;
 use App\Models\LinkedinTemplate;
 use App\Services\Linkedin\LinkedinAi;
 use App\Services\Linkedin\LinkedinDailyPlan;
+use App\Services\Linkedin\LinkedinEngage;
 use App\Services\Linkedin\LinkedinPlanner;
 use Illuminate\Http\Request;
 
@@ -117,16 +118,37 @@ class LinkedinEngageController extends LinkedinController
             return $this->json(null, 'Skipped.');
         }
         if ($action === 'draft') {
+            // auto: the page asking for a comment that is still blank (it writes them as
+            // the list opens); its answer is kept so the comment is ready to approve.
+            $auto = $request->boolean('auto');
+            if ($auto && trim((string) $e->commentText) !== '') {
+                return $this->json(['text' => $e->commentText, 'saved' => true], 'Already written.');
+            }
             try {
                 $text = (new LinkedinAi($this->settings()))->commentOnPost($e, $this->settings()->engageInstructions);
             } catch (\RuntimeException $ex) {
-                return $this->fail($ex->getMessage(), 502);
+                if ($auto) {
+                    $e->update(['lastError' => mb_substr($ex->getMessage(), 0, 480)]);
+                }
+
+                return $this->fail($ex->getMessage(), 422);
             }
             if ($text === 'SKIP') {
+                if ($auto && in_array($e->status, ['held', 'queued'], true)) {
+                    $e->update(['status' => 'skipped', 'statusNote' => 'The AI judged this post not right for a comment']);
+
+                    return $this->json(['text' => '', 'skipped' => true], 'The AI skipped a post that is not one to comment on.');
+                }
+
                 return $this->fail('The AI thinks this post is not one to comment on (sensitive, an ad, or nothing to add). Skip it or write your own.');
             }
+            $saved = false;
+            if (in_array($e->status, ['held', 'queued'], true) && trim((string) $e->commentText) === '') {
+                $e->update(['commentText' => $text, 'attempts' => 0, 'lastError' => null, 'statusNote' => LinkedinEngage::writtenNote($e)]);
+                $saved = true;
+            }
 
-            return $this->json(['text' => $text], 'Draft written; check it, then approve.');
+            return $this->json(['text' => $text, 'saved' => $saved], 'Draft written; check it, then approve.');
         }
 
         return $this->fail('Unknown action.');

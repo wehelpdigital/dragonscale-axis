@@ -119,25 +119,43 @@ class StudioText
         }
         $key = (string) StudioAi::key($provider);
         $model = StudioSetting::get('ai.text.model') ?: (string) config('studio.ai.text_default_models.' . $provider);
+        // Current models think before they write, and the thinking counts against the
+        // output limit: they get room for it. Current Claude models answer 400 to a
+        // temperature, and reasoning OpenAI models to anything but the default.
+        $room = 4096;
         if ($provider === 'claude') {
-            $res = Http::withHeaders(['x-api-key' => $key, 'anthropic-version' => '2023-06-01'])->timeout(self::TIMEOUT)->post('https://api.anthropic.com/v1/messages', [
-                'model' => $model, 'max_tokens' => $max, 'temperature' => $temp, 'system' => $system,
-                'messages' => [['role' => 'user', 'content' => $user]],
-            ]);
-            $text = collect((array) $res->json('content', []))->where('type', 'text')->pluck('text')->implode("\n");
+            $headers = ['x-api-key' => $key, 'anthropic-version' => '2023-06-01'];
+            $body = ['model' => $model, 'max_tokens' => max($max, $room), 'system' => $system, 'messages' => [['role' => 'user', 'content' => $user]]];
+            if (preg_match('/^claude-(fable|mythos)-|^claude-(opus|sonnet|haiku)-([5-9]|[1-9]\d)(\D|$)|^claude-opus-4-[5-9]|^claude-sonnet-4-6/', $model)) {
+                $body['output_config'] = ['effort' => 'low'];
+            }
+            if (in_array($model, ['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5'], true)) {
+                $headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; // a declined request is re-run on a fallback model
+                $body['fallbacks'] = 'default';
+            }
+            $res = Http::withHeaders($headers)->timeout(self::TIMEOUT)->post('https://api.anthropic.com/v1/messages', $body);
+            $text = collect((array) $res->json('content', []))->where('type', 'text')->pluck('text')->implode('');
+            if ($res->successful() && $res->json('stop_reason') === 'refusal') {
+                throw new RuntimeException('Claude declined to write this. Try other words.');
+            }
         } elseif ($provider === 'openai') {
-            $res = Http::withToken($key)->timeout(self::TIMEOUT)->post('https://api.openai.com/v1/chat/completions', [
-                'model' => $model, 'max_tokens' => $max, 'temperature' => $temp,
+            $reasoning = (bool) preg_match('/^(o\d|gpt-5)/i', $model);
+            $res = Http::withToken($key)->timeout(self::TIMEOUT)->post('https://api.openai.com/v1/chat/completions', array_merge([
+                'model' => $model, 'max_completion_tokens' => $reasoning ? max($max, $room) : $max,
                 'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]],
-            ]);
+            ], $reasoning ? [] : ['temperature' => $temp]));
             $text = (string) $res->json('choices.0.message.content', '');
         } else {
+            $config = ['maxOutputTokens' => preg_match('/^gemini-(2\.5|[3-9])/i', $model) ? max($max, $room) : $max];
+            if (! preg_match('/^gemini-[3-9]/i', $model)) {
+                $config['temperature'] = $temp;
+            }
             $res = Http::withHeaders(['x-goog-api-key' => $key])->timeout(self::TIMEOUT)->post('https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent', [
                 'system_instruction' => ['parts' => [['text' => $system]]],
                 'contents' => [['role' => 'user', 'parts' => [['text' => $user]]]],
-                'generationConfig' => ['maxOutputTokens' => $max, 'temperature' => $temp],
+                'generationConfig' => $config,
             ]);
-            $text = (string) $res->json('candidates.0.content.parts.0.text', '');
+            $text = collect((array) $res->json('candidates.0.content.parts', []))->reject(fn ($part) => ! empty($part['thought']))->pluck('text')->filter()->implode('');
         }
         if (! $res->successful()) {
             throw new RuntimeException(ucfirst($provider) . ' answered ' . $res->status() . ': ' . mb_substr((string) ($res->json('error.message') ?: $res->body()), 0, 200));
