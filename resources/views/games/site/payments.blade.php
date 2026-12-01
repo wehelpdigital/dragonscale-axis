@@ -37,7 +37,7 @@
         <div class="row g-3 mb-3">
             <div class="col-sm-6 col-xl-3"><div class="stat"><i class="bx bx-time-five"></i><div><b>{{ number_format($waiting) }}</b><span>Waiting for a person or the game</span></div></div></div>
             <div class="col-sm-6 col-xl-3"><div class="stat"><i class="bx bx-check-circle"></i><div><b>{{ number_format($counts['paid'] ?? 0) }}</b><span>Paid</span></div></div></div>
-            <div class="col-sm-6 col-xl-3"><div class="stat"><i class="bx bx-money"></i><div><b>₱{{ number_format($paidTotal, 2) }}</b><span>Taken (fees included)</span></div></div></div>
+            <div class="col-sm-6 col-xl-3"><div class="stat"><i class="bx bx-money"></i><div><b>₱{{ number_format($paidTotal, 2) }}</b><span>Taken (fees included)@foreach ($paidBy as $m => $row) · {{ \App\Models\GamePayment::METHODS[$m] ?? $m }} {{ number_format($row->n) }}@endforeach</span></div></div></div>
             <div class="col-sm-6 col-xl-3"><div class="stat"><i class="bx bx-x-circle"></i><div><b>{{ number_format(($counts['rejected'] ?? 0) + ($counts['expired'] ?? 0)) }}</b><span>Rejected or expired</span></div></div></div>
         </div>
 
@@ -45,11 +45,20 @@
             <div class="col-xl-8">
                 <div class="card"><div class="card-body">
                     <form class="row g-2 filters mb-3" method="GET">
-                        <div class="col-sm-5">
-                            <label class="form-label" for="q">Search</label>
-                            <input class="form-control" id="q" name="q" value="{{ $search }}" placeholder="Player, email, item, reference">
-                        </div>
                         <div class="col-sm-4">
+                            <label class="form-label" for="q">Search</label>
+                            <input class="form-control" id="q" name="q" value="{{ $search }}" placeholder="Player, email, item, reference, number">
+                        </div>
+                        <div class="col-sm-2">
+                            <label class="form-label" for="methodFilter">Paid with</label>
+                            <select class="form-select" id="methodFilter" name="method">
+                                <option value="">Any</option>
+                                @foreach (\App\Models\GamePayment::METHODS as $value => $label)
+                                    <option value="{{ $value }}" @selected($method === $value)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="col-sm-3">
                             <label class="form-label" for="statusFilter">Status</label>
                             <select class="form-select" id="statusFilter" name="status">
                                 <option value="">All</option>
@@ -63,14 +72,24 @@
 
                     <div class="table-responsive">
                         <table class="table table-sm table-hover align-middle mb-0">
-                            <thead><tr><th>When</th><th>Player</th><th>Item</th><th class="text-end">Total</th><th>AI</th><th>Status</th></tr></thead>
+                            <thead><tr><th>When</th><th>Player</th><th>Item</th><th class="text-end">Total</th><th>Paid with</th><th>AI</th><th>Status</th></tr></thead>
                             <tbody>
                                 @forelse ($payments as $p)
                                     <tr class="is-clickable" data-id="{{ $p->id }}">
                                         <td><div>{{ $p->created_at?->format('M j, g:i A') }}</div><div class="sub">{{ $p->created_at?->diffForHumans() }}</div></td>
                                         <td><div class="text-dark">{{ $p->username ?: '—' }}</div><div class="sub">{{ $p->email }}</div></td>
                                         <td><div>{{ $p->itemName }}</div><div class="sub">{{ $p->itemCategory }}</div></td>
-                                        <td class="text-end"><div class="text-dark">₱{{ number_format((float) $p->totalPhp, 2) }}</div><div class="sub">${{ number_format($p->priceUsdCents / 100, 2) }}</div></td>
+                                        <td class="text-end">
+                                            @if ($p->method === 'paypal' && $p->paypalAmount !== null)
+                                                <div class="text-dark">{{ $p->paypalCurrency === 'USD' ? '$' : '₱' }}{{ number_format((float) $p->paypalAmount, 2) }}</div><div class="sub">₱{{ number_format((float) $p->pricePhp, 2) }}</div>
+                                            @else
+                                                <div class="text-dark">₱{{ number_format((float) $p->totalPhp, 2) }}</div><div class="sub">${{ number_format($p->priceUsdCents / 100, 2) }}</div>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            <div class="text-dark">{{ \App\Models\GamePayment::METHODS[$p->method] ?? $p->method }}</div>
+                                            <div class="sub mono">{{ $p->method === 'paypal' ? ($p->paypalPayer ?: $p->paypalOrderId) : ($p->senderNumber ? \App\Services\Games\GamesSiteSettings::spacedNumber($p->senderNumber) : '') }}</div>
+                                        </td>
                                         <td>
                                             @if ($p->aiStatus)
                                                 <span class="badge {{ ['pass' => 'bg-success', 'fail' => 'bg-danger', 'unsure' => 'bg-warning text-dark', 'running' => 'bg-info text-white'][$p->aiStatus] ?? 'bg-secondary' }}">{{ ucfirst($p->aiStatus) }}</span>
@@ -82,7 +101,7 @@
                                         <td><span class="badge {{ $badges[$p->status] ?? 'bg-secondary' }}">{{ $labels[$p->status] ?? $p->status }}</span></td>
                                     </tr>
                                 @empty
-                                    <tr><td colspan="6" class="text-center text-secondary py-4">No payments{{ $status || $search ? ' match' : ' yet' }}.</td></tr>
+                                    <tr><td colspan="7" class="text-center text-secondary py-4">No payments{{ $status || $search || $method ? ' match' : ' yet' }}.</td></tr>
                                 @endforelse
                             </tbody>
                         </table>
@@ -116,9 +135,24 @@
                             @endif
                             <input type="file" class="form-control" id="gcashQrFile" name="gcashQrFile" accept="image/*">
                         </div>
+                        <div class="mb-2">
+                            <label class="form-label text-dark" for="gcashFeeMode">GCash processing fee</label>
+                            <select class="form-select" id="gcashFeeMode" name="gcashFeeMode">
+                                <option value="ai" @selected(old('gcashFeeMode', $pay['gcashFeeMode']) === 'ai')>What the AI check costs in tokens (now ₱{{ number_format($feeQuote['fee']) }})</option>
+                                <option value="fixed" @selected(old('gcashFeeMode', $pay['gcashFeeMode']) === 'fixed')>A fixed amount</option>
+                            </select>
+                            <div class="form-text">
+                                Buyers pay ₱{{ number_format($gcashFee, 2) }} on top of the price{{ $pay['aiCheck'] ? '' : ' (nothing while the AI is off)' }}.
+                                One reading: {{ number_format($feeQuote['tokensIn']) }} tokens in and {{ number_format($feeQuote['tokensOut']) }} out
+                                ({{ $feeQuote['source'] === 'measured' ? '90th percentile of the last ' . $feeQuote['samples'] . ' checks' : 'an estimate until ' . \App\Services\Games\GamesReceiptFee::MIN_SAMPLES . ' receipts are read' }})
+                                on {{ $feeQuote['model'] }} at ${{ rtrim(rtrim(number_format($feeQuote['ratesUsd'][0], 2), '0'), '.') }}/${{ rtrim(rtrim(number_format($feeQuote['ratesUsd'][1], 2), '0'), '.') }} per million
+                                = ${{ number_format($feeQuote['usdPerCheck'], 4) }} × ₱{{ number_format($feeQuote['usdRate'], 2) }} = ₱{{ number_format($feeQuote['phpPerCheck'], 2) }},
+                                × {{ $feeQuote['checksPerPayment'] }} readings a payment, rounded up to whole pesos.
+                            </div>
+                        </div>
                         <div class="row g-2 mb-3">
                             <div class="col-6">
-                                <label class="form-label text-dark" for="gcashFee">AI check fee (₱)</label>
+                                <label class="form-label text-dark" for="gcashFee">Fixed fee (₱)</label>
                                 <input type="number" step="0.01" min="0" max="100" class="form-control" id="gcashFee" name="gcashFee" value="{{ old('gcashFee', $pay['gcashFee']) }}" required>
                             </div>
                             <div class="col-6">
@@ -138,9 +172,51 @@
                             <label class="form-label text-dark" for="receiptGuide">More for the AI to know about genuine receipts</label>
                             <textarea class="form-control" id="receiptGuide" name="receiptGuide" rows="3" maxlength="4000">{{ old('receiptGuide', $pay['receiptGuide']) }}</textarea>
                         </div>
-                        <button class="btn btn-primary"><i class="bx bx-save me-1"></i>Save</button>
+
+                        <hr>
+                        <h5 class="text-dark mb-1"><i class="bx bxl-paypal me-1"></i>PayPal</h5>
+                        <p class="small text-secondary">From a REST app in the PayPal developer dashboard (Apps &amp; Credentials): its client ID and secret. Buyers pay on PayPal and come straight back; there is no fee and no receipt to read.</p>
+                        @if ($paypal['enabled'] && ! $paypalReady)
+                            <div class="alert alert-warning small">PayPal is on, but the website keeps it hidden until the client ID and secret are saved.</div>
+                        @endif
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" id="paypalEnabled" name="paypalEnabled" value="1" @checked(old('paypalEnabled', $paypal['enabled']))>
+                            <label class="form-check-label text-dark" for="paypalEnabled">Take PayPal on the website</label>
+                        </div>
+                        <div class="row g-2 mb-2">
+                            <div class="col-6">
+                                <label class="form-label text-dark" for="paypalMode">Account</label>
+                                <select class="form-select" id="paypalMode" name="paypalMode">
+                                    <option value="sandbox" @selected(old('paypalMode', $paypal['mode']) === 'sandbox')>Sandbox (testing)</option>
+                                    <option value="live" @selected(old('paypalMode', $paypal['mode']) === 'live')>Live (real money)</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label text-dark" for="paypalCurrency">Charge in</label>
+                                <select class="form-select" id="paypalCurrency" name="paypalCurrency">
+                                    @foreach (\App\Services\Games\GamesSiteSettings::PAYPAL_CURRENCIES as $code => $label)
+                                        <option value="{{ $code }}" @selected(old('paypalCurrency', $paypal['currency']) === $code)>{{ $code }}: {{ $label }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="form-label text-dark" for="paypalClientId">Client ID</label>
+                            <input class="form-control mono" id="paypalClientId" name="paypalClientId" value="{{ old('paypalClientId', $paypal['clientId']) }}" autocomplete="off" spellcheck="false">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label text-dark" for="paypalSecret">Secret</label>
+                            <input type="password" class="form-control mono" id="paypalSecret" name="paypalSecret" value="" autocomplete="new-password" placeholder="{{ $paypal['hasSecret'] ? 'Saved (encrypted). Leave blank to keep it.' : 'Paste the secret' }}">
+                            @if ($paypal['hasSecret'])
+                                <label class="small mt-1"><input type="checkbox" name="paypalSecretReset" value="1" class="form-check-input me-1">Remove the saved secret</label>
+                            @endif
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <button class="btn btn-primary"><i class="bx bx-save me-1"></i>Save</button>
+                            <button type="button" class="btn btn-light" id="paypalTest" @disabled(! $paypal['hasSecret'])><i class="bx bx-plug me-1"></i>Test PayPal</button>
+                        </div>
                     </form>
-                    <p class="small text-secondary mt-3 mb-0">The AI is the one set in AniSystem &gt; AI Settings. PayPal shows on the website as "coming soon".</p>
+                    <p class="small text-secondary mt-3 mb-0">The AI is the one set in AniSystem &gt; AI Settings. PayPal {{ $paypalReady ? 'shows on the website (' . $paypal['mode'] . ')' : 'is hidden on the website until it is on and set up' }}.</p>
                 </div></div>
             </div>
         </div>
@@ -166,6 +242,7 @@
             reject: @json(route('games-payments.reject')),
             recheck: @json(route('games-payments.recheck')),
             deliver: @json(route('games-payments.deliver')),
+            paypalTest: @json(route('games-payments.paypal-test')),
         };
         const token = @json(csrf_token());
         const modal = new bootstrap.Modal(document.getElementById('payModal'));
@@ -188,8 +265,15 @@
                 + '<dt class="col-5">Order</dt><dd class="col-7 mono">' + esc(p.orderId || '—') + '</dd>'
                 + '<dt class="col-5">Player</dt><dd class="col-7">' + esc(p.player || '—') + (p.playerId ? ' <span class="sub">#' + esc(p.playerId) + '</span>' : '') + '<div class="sub">' + esc(p.email || '') + '</div></dd>'
                 + '<dt class="col-5">Item</dt><dd class="col-7">' + esc(p.item) + ' <span class="sub">' + esc(p.category || '') + '</span></dd>'
-                + '<dt class="col-5">Amount</dt><dd class="col-7">' + peso(p.price) + ' + ' + peso(p.fee) + ' AI fee = <b>' + peso(p.total) + '</b> <span class="sub">($' + Number(p.usd).toFixed(2) + ')</span></dd>'
-                + '<dt class="col-5">Reference typed</dt><dd class="col-7 mono">' + esc(p.refNumber || '—') + '</dd>'
+                + '<dt class="col-5">Paid with</dt><dd class="col-7">' + esc(p.method) + '</dd>'
+                + (p.methodKey === 'paypal' && p.paypal
+                    ? '<dt class="col-5">Amount</dt><dd class="col-7"><b>' + (p.paypal.currency === 'USD' ? '$' : '₱') + Number(p.paypal.amount || 0).toFixed(2) + '</b> <span class="sub">' + esc(p.paypal.currency || '') + ', no fee · ' + peso(p.price) + ' in pesos</span></dd>'
+                      + '<dt class="col-5">PayPal order</dt><dd class="col-7 mono">' + esc(p.paypal.orderId || '—') + ' <span class="sub">' + esc(p.paypal.mode) + '</span></dd>'
+                      + '<dt class="col-5">Capture</dt><dd class="col-7 mono">' + esc(p.paypal.captureId || 'not yet') + '</dd>'
+                      + '<dt class="col-5">Payer</dt><dd class="col-7">' + esc(p.paypal.payer || '—') + '</dd>'
+                    : '<dt class="col-5">Amount</dt><dd class="col-7">' + peso(p.price) + ' + ' + peso(p.fee) + ' AI fee = <b>' + peso(p.total) + '</b> <span class="sub">($' + Number(p.usd).toFixed(2) + ')</span></dd>'
+                      + '<dt class="col-5">Reference typed</dt><dd class="col-7 mono">' + esc(p.refNumber || '—') + '</dd>'
+                      + '<dt class="col-5">Sent from</dt><dd class="col-7"><span class="mono">' + esc(p.senderNumber || '—') + '</span>' + (p.senderName ? ' <span class="sub">' + esc(p.senderName) + '</span>' : '') + '<div class="sub">Look for it in the GCash wallet\'s history.</div></dd>')
                 + '<dt class="col-5">Opened</dt><dd class="col-7">' + esc(p.createdAt) + ' <span class="sub">link until ' + esc(p.expiresAt || '—') + '</span></dd>'
                 + (p.fulfilledAt ? '<dt class="col-5">Item given</dt><dd class="col-7 ok">' + esc(p.fulfilledAt) + '</dd>' : '')
                 + (p.fulfillError ? '<dt class="col-5">The game said</dt><dd class="col-7 bad">' + esc(p.fulfillError) + '</dd>' : '')
@@ -218,6 +302,13 @@
         }
 
         $('tr[data-id]').on('click', function () { open($(this).data('id')); });
+        $('#paypalTest').on('click', function () {
+            const $b = $(this);
+            busy($b, true, '');
+            $.post(urls.paypalTest, { _token: token })
+                .done((r) => { busy($b, false); toastr.success(r.message); })
+                .fail((x) => { busy($b, false); fail(x, 'PayPal did not answer.'); });
+        });
         $(document).on('click', '[data-act]', function () {
             const act = $(this).data('act');
             const note = $('#payNote').val();

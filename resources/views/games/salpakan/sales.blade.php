@@ -26,7 +26,7 @@
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                     <div>
                         <h4 class="card-title mb-1 text-dark">Sales &amp; orders</h4>
-                        <p class="text-secondary mb-0 small">Every real-money order placed in {{ $gameName }} through Google Play or Steam. Totals follow the filters; store test purchases are left out unless you ask for them. Completed and refunded sales are also logged in <a href="{{ route('ecom-orders') }}">E-commerce → Orders</a> (in pesos). <span id="tByStore"></span></p>
+                        <p class="text-secondary mb-0 small">Every real-money order placed in {{ $gameName }}: Google Play (the Android app), Steam, and the website's checkout (GCash or PayPal, also under <a href="{{ route('games-payments.index') }}">Website → Payments</a>). New orders arrive with the sync every 15 minutes. Totals follow the filters; store test purchases are left out unless you ask for them. Completed and refunded sales are also logged in <a href="{{ route('ecom-orders') }}">E-commerce → Orders</a> (in pesos). <span id="tByStore"></span></p>
                     </div>
                     <a href="{{ route('games-salpakan-sales.export') }}" class="btn btn-outline-success" id="gsExport"><i class="bx bx-download me-1"></i>Export CSV</a>
                 </div>

@@ -5,6 +5,7 @@ namespace App\Services\Games;
 use App\Models\GamePayment;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -15,11 +16,23 @@ use Illuminate\Support\Str;
  *   1. The game opens an order and sends the player to the website's
  *      /pay/{token}. The website asks open(): the order is read from the game
  *      server (its price, never the website's), and the payment row is made.
- *   2. The buyer sends money to the GCash account and uploads the receipt:
- *      submitGcash() keeps it and marks the payment "checking".
+ *
+ *   GCash (pesos, plus the AI fee: GamesSiteSettings::gcashFee)
+ *   2. The buyer sends money to the GCash account and uploads the receipt,
+ *      its reference number and the number that sent it: submitGcash()
+ *      keeps them and marks the payment "checking".
  *   3. check() has the AI read the receipt and the code judge it
  *      (GamesReceiptCheck). Every check passed and auto-approve on: approved.
  *      Otherwise it waits for a person (review), who approves or rejects.
+ *
+ *   PayPal (USD or PHP, no fee: PayPal confirms the money itself)
+ *   2. startPaypal() creates a PayPal order for the payment's price and hands
+ *      the website PayPal's page; the buyer approves it there.
+ *   3. They come back and capturePaypal() checks the order is this payment's
+ *      (custom_id), takes the money, and approves when PayPal says completed
+ *      for the right amount. A buyer who never comes back is caught up by
+ *      sweep(); PayPal holding the money (pending) waits in "checking".
+ *
  *   4. approve() tells the game server to complete the order and grant the
  *      item (fulfill()). Only then is the payment "paid". A game server that
  *      can't be reached is tried again by sweep().
@@ -31,7 +44,7 @@ class GamePayments
 {
     public const GAME = 'salpakan';
 
-    public function __construct(private SalpakanApiClient $game, private GamesReceiptCheck $receipts) {}
+    public function __construct(private SalpakanApiClient $game, private GamesReceiptCheck $receipts, private GamesPaypal $paypal) {}
 
     /**
      * The payment for a checkout link, made from the game's order the first
@@ -68,7 +81,7 @@ class GamePayments
 
         $cents = (int) ($order['price_cents'] ?? 0);
         $price = (float) ($order['price_php'] ?? 0) ?: (float) ceil($cents / 100 * (float) config('games.salpakan.usd_to_php_rate', 58));
-        $fee = (float) GamesSiteSettings::pay()['gcashFee'];
+        $fee = GamesSiteSettings::gcashFee();
 
         try {
             return GamePayment::create([
@@ -100,21 +113,15 @@ class GamePayments
     /**
      * The buyer's GCash receipt: kept on the public disk under a random name
      * (shown to admins only through Games > Website > Payments), then checked.
+     * With it, the reference number they typed and the number (and name) that
+     * sent the money, so a person can find it in the GCash wallet.
      *
      * @throws GamePaymentException
      */
-    public function submitGcash(GamePayment $payment, UploadedFile $file, ?string $reference, ?string $ip = null): GamePayment
+    public function submitGcash(GamePayment $payment, UploadedFile $file, ?string $reference, ?string $ip = null, ?string $senderNumber = null, ?string $senderName = null): GamePayment
     {
         $payment = $this->expireIfDue($payment);
-        if (! $payment->takesProof()) {
-            throw new GamePaymentException(match ($payment->status) {
-                GamePayment::PAID, GamePayment::APPROVED => 'This payment is already accepted.',
-                GamePayment::CHECKING => 'Your receipt is being checked.',
-                GamePayment::EXPIRED => 'This payment link has run out. Open the shop in the game and buy it again.',
-                GamePayment::REJECTED => 'This payment was not accepted. Open the shop in the game to try again.',
-                default => 'A person is already checking your receipt.',
-            }, 409);
-        }
+        $this->assertPayable($payment);
         if (! GamesSiteSettings::gcashReady()) {
             throw new GamePaymentException('GCash payments are not open just now. Please try again later.', 503);
         }
@@ -132,6 +139,8 @@ class GamePayments
         $payment->update([
             'method' => 'gcash',
             'refNumber' => $reference !== null && trim($reference) !== '' ? mb_substr(trim($reference), 0, 64) : null,
+            'senderNumber' => self::mobile($senderNumber) ?? $payment->senderNumber,
+            'senderName' => $senderName !== null && trim($senderName) !== '' ? mb_substr(trim($senderName), 0, 100) : $payment->senderName,
             'proofPath' => $path,
             'proofMime' => $mime,
             'proofSha' => hash('sha256', $bytes),
@@ -154,6 +163,9 @@ class GamePayments
      */
     public function check(GamePayment $payment): GamePayment
     {
+        if ($payment->method === 'paypal') {
+            return $payment;  // PayPal confirms its own payments: nothing to read.
+        }
         $stale = now()->subSeconds((int) config('games.site.check_stale_seconds', 180));
         $claimed = GamePayment::whereKey($payment->id)->where('status', GamePayment::CHECKING)
             ->where(fn ($q) => $q->whereNull('aiStatus')->orWhere(fn ($q) => $q->where('aiStatus', 'running')->where('aiCheckedAt', '<', $stale)))
@@ -189,8 +201,8 @@ class GamePayments
     }
 
     /**
-     * Accept a payment ($by: 'ai', or the admin's id) and have the game grant
-     * the item.
+     * Accept a payment ($by: 'ai', 'paypal', or the admin's id) and have the
+     * game grant the item.
      *
      * @throws GamePaymentException
      */
@@ -199,11 +211,12 @@ class GamePayments
         if (in_array($payment->status, [GamePayment::PAID, GamePayment::EXPIRED], true)) {
             throw new GamePaymentException('This payment is ' . strtolower(GamePayment::STATUSES[$payment->status]) . ' already.', 409);
         }
+        $auto = in_array($by, ['ai', 'paypal'], true);
 
         $payment->update([
             'status' => GamePayment::APPROVED,
-            'reviewedBy' => $by === 'ai' ? null : (int) $by,
-            'reviewedAt' => $by === 'ai' ? null : now(),
+            'reviewedBy' => $auto ? null : (int) $by,
+            'reviewedAt' => $auto ? null : now(),
             'reviewNote' => $note !== null && trim($note) !== '' ? trim($note) : ($by === 'ai' ? 'Approved by the AI: every check passed.' : $payment->reviewNote),
         ]);
 
@@ -262,10 +275,10 @@ class GamePayments
      */
     public function sweep(): array
     {
-        $done = ['checked' => 0, 'fulfilled' => 0, 'expired' => 0];
+        $done = ['checked' => 0, 'fulfilled' => 0, 'expired' => 0, 'paypal' => 0];
 
         $stale = now()->subSeconds((int) config('games.site.check_stale_seconds', 180));
-        GamePayment::active()->where('status', GamePayment::CHECKING)
+        GamePayment::active()->where('status', GamePayment::CHECKING)->where('method', '!=', 'paypal')
             ->where(fn ($q) => $q->whereNull('aiStatus')->orWhere('aiCheckedAt', '<', $stale))
             ->orderBy('id')->limit(10)->get()
             ->each(function (GamePayment $p) use (&$done) {
@@ -279,6 +292,24 @@ class GamePayments
             ->each(function (GamePayment $p) use (&$done) {
                 if ($this->fulfill($p)->status === GamePayment::PAID) {
                     $done['fulfilled']++;
+                }
+            });
+
+        // PayPal orders a buyer approved but never came back from (closed the tab, lost the
+        // signal), and payments PayPal was holding: asked about at most every two minutes.
+        GamePayment::active()->whereNotNull('paypalOrderId')
+            ->where(fn ($q) => $q->where(fn ($q) => $q->where('status', GamePayment::AWAITING)->where('updated_at', '>', now()->subHours(6)))
+                ->orWhere(fn ($q) => $q->where('status', GamePayment::CHECKING)->where('method', 'paypal')->where('updated_at', '>', now()->subDays(30))))
+            ->where(fn ($q) => $q->whereNull('paypalCheckedAt')->orWhere('paypalCheckedAt', '<', now()->subMinutes(2)))
+            ->orderByRaw('CASE WHEN paypalCheckedAt IS NULL THEN 0 ELSE 1 END')->orderBy('paypalCheckedAt')->limit(10)->get()
+            ->each(function (GamePayment $p) use (&$done) {
+                GamePayment::whereKey($p->id)->toBase()->update(['paypalCheckedAt' => now()]);  // Not updated_at: that keeps the window.
+                try {
+                    if ($this->capturePaypal($p, (string) $p->paypalOrderId)->status === GamePayment::PAID) {
+                        $done['paypal']++;
+                    }
+                } catch (GamePaymentException $e) {
+                    // Not approved yet, declined or cancelled: the buyer can try again.
                 }
             });
 
@@ -317,13 +348,21 @@ class GamePayments
                     'number' => GamesSiteSettings::spacedNumber(),
                     'name' => $pay['gcashName'],
                     'qrUrl' => GamesSiteSettings::qrUrl(),
+                    'currency' => 'PHP',
+                    'fee' => (float) $payment->feePhp,
+                    'total' => (float) $payment->totalPhp,
                 ],
-                'paypal' => ['ready' => false, 'soon' => true],
+                'paypal' => ['ready' => GamesSiteSettings::paypalReady(), 'soon' => false, 'fee' => 0.0] + self::paypalPrice($payment),
             ],
+            'method' => $payment->method,
             'canUpload' => $payment->takesProof(),
+            'canPay' => $payment->takesProof(),
             'uploads' => (int) $payment->proofUploads,
             'maxUploads' => GamePayment::MAX_UPLOADS,
-            'refNumber' => $payment->refNumber,
+            'refNumber' => $payment->method === 'paypal' ? null : $payment->refNumber,
+            'senderNumber' => $payment->senderNumber,
+            'senderName' => $payment->senderName,
+            'paypal' => $payment->paypalCaptureId ? ['capture' => $payment->paypalCaptureId, 'payer' => $payment->paypalPayer] : null,
             'check' => $payment->aiStatus && $payment->aiStatus !== 'running' ? [
                 'verdict' => $payment->aiStatus,
                 'summary' => (string) ($report['summary'] ?? ''),
@@ -335,6 +374,236 @@ class GamePayments
             'paidAt' => $payment->fulfilledAt?->toIso8601String(),
             'returnUrl' => rtrim((string) config('games.' . $payment->gameKey . '.api_url'), '/') . '/play/?paid=' . urlencode((string) $payment->orderId),
         ];
+    }
+
+    /**
+     * PayPal: an order for this payment's price, and the PayPal page the buyer
+     * approves it on. Every click makes a new order; any of them still counts
+     * when it comes back (capturePaypal() knows them by custom_id), and a
+     * payment already paid refuses the rest.
+     *
+     * @return array{payment: GamePayment, approveUrl: string}
+     *
+     * @throws GamePaymentException
+     */
+    public function startPaypal(GamePayment $payment, string $returnUrl, string $cancelUrl): array
+    {
+        $payment = $this->expireIfDue($payment);
+        $this->assertPayable($payment);
+        if (! GamesSiteSettings::paypalReady()) {
+            throw new GamePaymentException('PayPal payments are not open just now. Please pay with GCash, or try again later.', 503);
+        }
+
+        $price = self::paypalPrice($payment, true);
+        $money = ['currency_code' => $price['currency'], 'value' => number_format($price['amount'], 2, '.', '')];
+        $game = (string) config('games.' . $payment->gameKey . '.name', $payment->gameKey);
+        $site = GamesSiteSettings::site()['siteName'] ?: 'DragonScaleGames';
+
+        $answer = $this->paypal->createOrder([
+            'intent' => 'CAPTURE',
+            'purchase_units' => [[
+                'reference_id' => $payment->gameKey,
+                'custom_id' => self::paypalRef($payment),
+                // The game's order id: PayPal refuses a second payment with the same invoice id.
+                'invoice_id' => (string) ($payment->orderId ?: 'DSG-' . $payment->id),
+                'description' => mb_substr($game . ': ' . $payment->itemName, 0, 127),
+                'amount' => $money + ['breakdown' => ['item_total' => $money]],
+                'items' => [[
+                    'name' => mb_substr((string) $payment->itemName, 0, 127),
+                    'quantity' => '1',
+                    'unit_amount' => $money,
+                    'category' => 'DIGITAL_GOODS',
+                    'sku' => mb_substr((string) ($payment->itemSlug ?: 'item'), 0, 127),
+                ]],
+            ]],
+            'payment_source' => ['paypal' => ['experience_context' => [
+                'brand_name' => mb_substr($site, 0, 127),
+                'shipping_preference' => 'NO_SHIPPING',
+                'user_action' => 'PAY_NOW',
+                'landing_page' => 'NO_PREFERENCE',
+                'return_url' => $returnUrl,
+                'cancel_url' => $cancelUrl,
+            ]]],
+        ], 'dsg-' . $payment->id . '-' . Str::random(12));
+
+        $approve = $answer['ok'] ? GamesPaypal::approveUrl($answer['json']) : null;
+        if (! $answer['ok'] || $approve === null || empty($answer['json']['id'])) {
+            report(new \RuntimeException('PayPal order for games payment ' . $payment->id . ' failed: ' . ($answer['issue'] ?? 'no approve link')));
+
+            throw new GamePaymentException('PayPal could not start the payment just now. Please try again in a moment, or pay with GCash.', 502);
+        }
+
+        $payment->update([
+            'paypalOrderId' => mb_substr((string) $answer['json']['id'], 0, 40),
+            'paypalAmount' => $price['amount'],
+            'paypalCurrency' => $price['currency'],
+            'paypalCheckedAt' => null,
+        ]);
+
+        return ['payment' => $payment->fresh(), 'approveUrl' => $approve];
+    }
+
+    /**
+     * The buyer came back from PayPal (or the scheduler asks after them): the
+     * order must be this payment's; an approved one is captured; a completed
+     * capture of the right amount approves the payment and the game gives the
+     * item. Asked again, it answers the payment as it is.
+     *
+     * @throws GamePaymentException
+     */
+    public function capturePaypal(GamePayment $payment, string $orderId): GamePayment
+    {
+        if (! preg_match('/^[A-Z0-9]{5,40}$/', $orderId)) {
+            throw new GamePaymentException('That PayPal payment was not found.', 404);
+        }
+
+        return Cache::lock('games-payment-' . $payment->id, 60)->block(20, function () use ($payment, $orderId) {
+            $payment = $payment->fresh();
+            if (in_array($payment->status, [GamePayment::PAID, GamePayment::APPROVED], true)) {
+                return $payment;
+            }
+
+            $read = $this->paypal->order($orderId);
+            if (! $read['ok']) {
+                if ($read['status'] === 404) {
+                    throw new GamePaymentException('That PayPal payment was not found.', 404);
+                }
+
+                throw new GamePaymentException('PayPal could not be reached just now. If you paid, it will show here in a few minutes.', 503);
+            }
+            $order = $read['json'];
+            if (($order['purchase_units'][0]['custom_id'] ?? null) !== self::paypalRef($payment)) {
+                throw new GamePaymentException('That PayPal payment is not for this order.', 404);
+            }
+
+            $status = (string) ($order['status'] ?? '');
+            if ($status === 'APPROVED') {
+                $payment = $this->expireIfDue($payment);
+                if (! $payment->takesProof()) {
+                    throw new GamePaymentException($this->refusal($payment), 409);
+                }
+                $captured = $this->paypal->capture($orderId);
+                if (! $captured['ok'] && $captured['issue'] !== 'ORDER_ALREADY_CAPTURED') {
+                    if (in_array($captured['issue'], ['INSTRUMENT_DECLINED', 'PAYER_ACTION_REQUIRED', 'PAYER_CANNOT_PAY', 'TRANSACTION_REFUSED'], true)) {
+                        throw new GamePaymentException('PayPal declined that way of paying. Choose PayPal again and pick another card or balance, or pay with GCash.', 402);
+                    }
+                    if ($captured['issue'] === 'DUPLICATE_INVOICE_ID') {
+                        throw new GamePaymentException('This order was already paid with PayPal. If the item is not in your account yet, write to us.', 409);
+                    }
+                    report(new \RuntimeException('PayPal capture for games payment ' . $payment->id . ' failed: ' . $captured['issue']));
+
+                    throw new GamePaymentException('PayPal could not finish the payment just now. If you were charged, it will show here in a few minutes.', 503);
+                }
+                $order = $captured['ok'] && isset($captured['json']['status']) ? $captured['json'] : ($this->paypal->order($orderId)['json'] ?: $order);
+                $status = (string) ($order['status'] ?? '');
+            }
+
+            return match ($status) {
+                'COMPLETED' => $this->settlePaypal($payment, $order),
+                'VOIDED' => throw new GamePaymentException('That PayPal payment was cancelled. Choose a way to pay again.', 410),
+                default => throw new GamePaymentException('The payment is not approved on PayPal yet. Finish it there, or choose a way to pay again.', 409),
+            };
+        });
+    }
+
+    /** A completed PayPal order: its capture decides. */
+    private function settlePaypal(GamePayment $payment, array $order): GamePayment
+    {
+        $captures = (array) ($order['purchase_units'][0]['payments']['captures'] ?? []);
+        $capture = (array) (end($captures) ?: []);
+        $state = strtoupper((string) ($capture['status'] ?? ''));
+        $amount = round((float) ($capture['amount']['value'] ?? 0), 2);
+        $currency = strtoupper((string) ($capture['amount']['currency_code'] ?? ''));
+        $payer = trim((string) ($order['payer']['email_address'] ?? ''));
+        $name = trim(((string) ($order['payer']['name']['given_name'] ?? '')) . ' ' . ((string) ($order['payer']['name']['surname'] ?? '')));
+
+        $seen = [
+            'paypalOrderId' => mb_substr((string) ($order['id'] ?? $payment->paypalOrderId), 0, 40),
+            'paypalCaptureId' => isset($capture['id']) ? mb_substr((string) $capture['id'], 0, 40) : $payment->paypalCaptureId,
+            'paypalPayer' => $payer !== '' ? mb_substr($payer . ($name !== '' ? ' (' . $name . ')' : ''), 0, 255) : $payment->paypalPayer,
+            'paypalCheckedAt' => now(),
+        ];
+        $paid = $seen + ['method' => 'paypal', 'refNumber' => isset($capture['id']) ? mb_substr((string) $capture['id'], 0, 64) : $payment->refNumber];
+
+        if ($state === 'PENDING') {
+            $reason = (string) ($capture['status_details']['reason'] ?? 'PENDING_REVIEW');
+            $payment->update($paid + ['status' => GamePayment::CHECKING, 'reviewNote' => 'PayPal is holding this payment (' . $reason . '). It is asked again every few minutes.']);
+
+            return $payment->fresh();
+        }
+        if ($state !== 'COMPLETED') {
+            $payment->update($seen + ['status' => $payment->status === GamePayment::CHECKING ? GamePayment::AWAITING : $payment->status]);
+
+            throw new GamePaymentException('PayPal did not take the payment (' . strtolower($state ?: 'declined') . '). Choose a way to pay again.', 402);
+        }
+
+        $want = round((float) $payment->paypalAmount, 2);
+        $wantCurrency = (string) $payment->paypalCurrency;
+        if (abs($amount - $want) >= 0.005 || $currency !== $wantCurrency) {
+            $payment->update($paid + ['status' => GamePayment::REVIEW, 'reviewNote' => 'PayPal took ' . $currency . ' ' . number_format($amount, 2)
+                . ', the order asked ' . $wantCurrency . ' ' . number_format($want, 2) . '. Check it in PayPal before giving the item.']);
+
+            return $payment->fresh();
+        }
+
+        // No AI fee with PayPal: the total is the price.
+        $payment->update($paid + ['feePhp' => 0, 'totalPhp' => $payment->pricePhp]);
+
+        return $this->approve($payment->fresh(), 'paypal', 'Paid with PayPal: ' . $currency . ' ' . number_format($amount, 2) . ($payer !== '' ? ' from ' . $payer : '') . '.');
+    }
+
+    /**
+     * What PayPal charges for a payment: the game's USD price or the peso price, in the
+     * currency set in Payments. Once an order was made, its own amount ($forNewOrder: the
+     * setting as it is now).
+     */
+    public static function paypalPrice(GamePayment $payment, bool $forNewOrder = false): array
+    {
+        if (! $forNewOrder && $payment->paypalOrderId && $payment->paypalCurrency && $payment->paypalAmount !== null) {
+            $amount = (float) $payment->paypalAmount;
+            $currency = (string) $payment->paypalCurrency;
+        } else {
+            $currency = GamesSiteSettings::paypal()['currency'];
+            $amount = $currency === 'PHP' ? (float) $payment->pricePhp : round($payment->priceUsdCents / 100, 2);
+        }
+
+        return ['amount' => $amount, 'currency' => $currency, 'label' => ($currency === 'USD' ? '$' : '₱') . number_format($amount, 2)];
+    }
+
+    /** How a PayPal order names its payment (custom_id): set here, never by the buyer. */
+    public static function paypalRef(GamePayment $payment): string
+    {
+        return 'games_payments:' . $payment->id;
+    }
+
+    /** '+63 917 123 4567', '0917-123-4567' -> '09171234567'; anything else -> null. */
+    public static function mobile(?string $number): ?string
+    {
+        $d = preg_replace('/\D/', '', (string) $number);
+        if (str_starts_with($d, '639') && strlen($d) === 12) {
+            $d = '0' . substr($d, 2);
+        }
+
+        return preg_match('/^09\d{9}$/', $d) ? $d : null;
+    }
+
+    /** @throws GamePaymentException when the payment no longer takes a payment. */
+    private function assertPayable(GamePayment $payment): void
+    {
+        if (! $payment->takesProof()) {
+            throw new GamePaymentException($this->refusal($payment), 409);
+        }
+    }
+
+    private function refusal(GamePayment $payment): string
+    {
+        return match ($payment->status) {
+            GamePayment::PAID, GamePayment::APPROVED => 'This payment is already accepted.',
+            GamePayment::CHECKING => $payment->method === 'paypal' ? 'PayPal is still confirming your payment.' : 'Your receipt is being checked.',
+            GamePayment::EXPIRED => 'This payment link has run out. Open the shop in the game and buy it again.',
+            GamePayment::REJECTED => 'This payment was not accepted. Open the shop in the game to try again.',
+            default => 'A person is already checking your payment.',
+        };
     }
 
     /** The same receipt file sent with another payment (here) before. */

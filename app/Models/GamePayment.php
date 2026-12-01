@@ -4,7 +4,8 @@ namespace App\Models;
 
 /**
  * One web checkout (games_payments): a purchase in a web game, paid on the
- * studio website. The row is keyed by the game's checkout token, so a link
+ * studio website with GCash (a receipt, checked by the AI or a person) or
+ * PayPal (an order captured here). The row is keyed by the game's checkout token, so a link
  * opened twice is one payment. Prices come from the game server, never from
  * the website; the item is granted by the game server once the payment is
  * checked (App\Services\Games\GamePayments).
@@ -55,7 +56,8 @@ class GamePayment extends BaseModel
 
     protected $fillable = [
         'gameKey', 'checkoutToken', 'orderId', 'playerId', 'username', 'email', 'itemName', 'itemCategory', 'itemSlug',
-        'priceUsdCents', 'pricePhp', 'feePhp', 'totalPhp', 'method', 'status', 'refNumber', 'proofPath', 'proofMime',
+        'priceUsdCents', 'pricePhp', 'feePhp', 'totalPhp', 'method', 'status', 'refNumber', 'senderNumber', 'senderName',
+        'paypalOrderId', 'paypalCaptureId', 'paypalPayer', 'paypalAmount', 'paypalCurrency', 'paypalCheckedAt', 'proofPath', 'proofMime',
         'proofSha', 'proofUploadedAt', 'proofUploads', 'aiStatus', 'aiScore', 'aiReport', 'aiCheckedAt', 'reviewNote', 'reviewedBy',
         'reviewedAt', 'fulfilledAt', 'fulfillAttempts', 'fulfillError', 'buyerIp', 'expiresAt', 'delete_status',
     ];
@@ -66,6 +68,8 @@ class GamePayment extends BaseModel
         'pricePhp' => 'decimal:2',
         'feePhp' => 'decimal:2',
         'totalPhp' => 'decimal:2',
+        'paypalAmount' => 'decimal:2',
+        'paypalCheckedAt' => 'datetime',
         'aiScore' => 'integer',
         'proofUploads' => 'integer',
         'aiReport' => 'array',

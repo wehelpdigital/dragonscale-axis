@@ -437,6 +437,8 @@ class SalpakanSyncService
                 'orderStatus' => array_key_exists($status, GameOrder::STATUSES) ? $status : 'pending',
                 'isTestPurchase' => ! empty($row['test_purchase']) ? 1 : 0,
                 'storeOrderId' => $this->text($row['store_order_id'] ?? null, 191),
+                // How a website order was paid (gcash, paypal); null for the stores.
+                'paymentMethod' => $this->text($row['payment_method'] ?? null, 20),
                 'orderedAt' => $this->dbTime($row['created_at'] ?? null),
                 'completedAt' => $this->dbTime($row['completed_at'] ?? null),
                 'remoteUpdatedAt' => $this->dbTime($row['updated_at'] ?? null),
@@ -452,7 +454,7 @@ class SalpakanSyncService
             // The ecom* columns are this app's own and are never overwritten here.
             GameOrder::upsert($chunk, ['gameKey', 'remoteOrderId'], [
                 'remotePlayerId', 'store', 'orderKind', 'productId', 'itemSlug', 'itemName', 'itemCategory',
-                'priceCents', 'currency', 'orderStatus', 'isTestPurchase', 'storeOrderId', 'orderedAt',
+                'priceCents', 'currency', 'orderStatus', 'isTestPurchase', 'storeOrderId', 'paymentMethod', 'orderedAt',
                 'completedAt', 'remoteUpdatedAt', 'delete_status',
             ]);
         }

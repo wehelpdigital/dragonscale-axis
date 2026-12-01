@@ -1355,6 +1355,7 @@ Route::post('/games-payments-reject', [App\Http\Controllers\Games\GamesPaymentsC
 Route::post('/games-payments-recheck', [App\Http\Controllers\Games\GamesPaymentsController::class, 'recheck'])->name('games-payments.recheck')->middleware('auth');
 Route::post('/games-payments-deliver', [App\Http\Controllers\Games\GamesPaymentsController::class, 'deliver'])->name('games-payments.deliver')->middleware('auth');
 Route::post('/games-payments-settings', [App\Http\Controllers\Games\GamesPaymentsController::class, 'saveSettings'])->name('games-payments.settings')->middleware('auth');
+Route::post('/games-payments-paypal-test', [App\Http\Controllers\Games\GamesPaymentsController::class, 'testPaypal'])->name('games-payments.paypal-test')->middleware('auth');
 
 // ==================== STREAMR MODULE ====================
 // Streamr (the livestream-selling SaaS): sales from /ecom-orders, its clients

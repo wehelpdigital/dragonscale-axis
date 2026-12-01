@@ -109,6 +109,8 @@ Route::middleware([App\Http\Middleware\GamesSiteToken::class, 'throttle:240,1'])
     Route::post('/checkouts/{token}', [App\Http\Controllers\Api\GamesSiteApiController::class, 'open']);
     Route::get('/checkouts/{token}', [App\Http\Controllers\Api\GamesSiteApiController::class, 'show']);
     Route::post('/checkouts/{token}/gcash', [App\Http\Controllers\Api\GamesSiteApiController::class, 'gcash']);
+    Route::post('/checkouts/{token}/paypal', [App\Http\Controllers\Api\GamesSiteApiController::class, 'paypal']);
+    Route::post('/checkouts/{token}/paypal/capture', [App\Http\Controllers\Api\GamesSiteApiController::class, 'paypalCapture']);
 });
 
 /*

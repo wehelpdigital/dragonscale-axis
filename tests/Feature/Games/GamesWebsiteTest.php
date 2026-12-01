@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Storage;
 
 /**
  * Games > Website: the studio website's API (/api/games-site/v1), the web
- * checkout (a game's order, the GCash receipt, the AI's reading and the code's
+ * checkout (a game's order, the GCash receipt and the number that paid, the AI's reading and the code's
  * judgement, approval, the game granting the item), and the admin pages. The
  * game server and the AI are faked; nothing leaves the test.
  *
@@ -55,7 +55,7 @@ class GamesWebsiteTest extends GamesTestCase
         DB::table('anisystem_ai_settings')->insert(['provider' => 'claude', 'apiKey' => AiKeyCipher::encrypt('sk-test'), 'isEnabled' => 1]);
 
         GamesSiteSettings::savePay(['gcashNumber' => '09569044144', 'gcashName' => 'ME****O JO*N I* T.']);
-        $this->reading = $this->goodReading(295.0);
+        $this->reading = $this->goodReading(291.0);
 
         Http::fake([
             'salpakan.test/*' => fn ($request) => $this->game->handle($request),
@@ -108,7 +108,7 @@ class GamesWebsiteTest extends GamesTestCase
             ->assertJsonPath('data.games.0.status', 'live')
             ->assertJsonPath('data.games.0.screenshots.0.url', '/images/games/salpakan/01-match.webp')
             ->assertJsonCount(1, 'data.games')
-            ->assertJsonPath('data.payments.gcashFee', 5);
+            ->assertJsonPath('data.payments.gcashFee', 1);
     }
 
     public function test_a_checkout_link_opens_one_payment_priced_by_the_game(): void
@@ -121,11 +121,15 @@ class GamesWebsiteTest extends GamesTestCase
             ->assertJsonPath('data.item.name', 'Lava Pit')
             ->assertJsonPath('data.player', 'Gabriela')
             ->assertJsonPath('data.amounts.price', 290)
-            ->assertJsonPath('data.amounts.fee', 5)
-            ->assertJsonPath('data.amounts.total', 295)
+            ->assertJsonPath('data.amounts.fee', 1)
+            ->assertJsonPath('data.amounts.total', 291)
             ->assertJsonPath('data.methods.gcash.ready', true)
             ->assertJsonPath('data.methods.gcash.number', '0956 904 4144')
-            ->assertJsonPath('data.methods.paypal.soon', true)
+            ->assertJsonPath('data.methods.gcash.total', 291)
+            ->assertJsonPath('data.methods.paypal.ready', false)
+            ->assertJsonPath('data.methods.paypal.amount', 5)
+            ->assertJsonPath('data.methods.paypal.currency', 'USD')
+            ->assertJsonPath('data.methods.paypal.label', '$5.00')
             ->assertJsonPath('data.canUpload', true);
 
         // Opened again: the same payment, the game asked once.
@@ -163,7 +167,7 @@ class GamesWebsiteTest extends GamesTestCase
 
         // The AI never sees what the payment expects: only the guide and the task.
         $sent = collect(Http::recorded())->first(fn ($pair) => str_contains($pair[0]->url(), 'anthropic'))[0];
-        $this->assertStringNotContainsString('295', json_encode($sent->data()['messages']));
+        $this->assertStringNotContainsString('291', json_encode($sent->data()['messages']));
     }
 
     public function test_a_receipt_for_the_wrong_amount_waits_for_a_person(): void
@@ -179,7 +183,7 @@ class GamesWebsiteTest extends GamesTestCase
 
         $view = $this->site('GET', '/checkouts/' . self::TOKEN)->assertOk()->json('data');
         $this->assertTrue($view['canUpload'], 'the wrong picture can be replaced before a person looks');
-        $this->assertSame('The amount is ₱295.00', $view['check']['problems'][0]['label'] ?? null);
+        $this->assertSame('The amount is ₱291.00', $view['check']['problems'][0]['label'] ?? null);
 
         // A person approves it after checking GCash: the game gives the item.
         $this->actingAs($this->admin())->post(route('games-payments.approve'), ['id' => $payment->id])->assertOk()->assertJsonPath('status', 'paid');
@@ -255,7 +259,7 @@ class GamesWebsiteTest extends GamesTestCase
         $this->actingAs($admin)->get(route('games-site.index'))->assertOk()->assertSee('Salpakan Tactics!');
         $this->actingAs($admin)->get(route('games-site.edit', ['id' => GameSiteGame::first()->id]))->assertOk()->assertSee('salpakan-tactics');
         $this->actingAs($admin)->get(route('games-payments.index'))->assertOk()->assertSee('Lava Pit');
-        $this->actingAs($admin)->getJson(route('games-payments.show', ['id' => GamePayment::first()->id]))->assertOk()->assertJsonPath('payment.total', 295);
+        $this->actingAs($admin)->getJson(route('games-payments.show', ['id' => GamePayment::first()->id]))->assertOk()->assertJsonPath('payment.total', 291);
 
         $this->actingAs($admin)->post(route('games-payments.settings'), [
             'gcashNumber' => '0917 123 4567', 'gcashName' => 'JU*N DE* C.', 'gcashFee' => 7, 'reviewHours' => 12, 'aiCheck' => 1,
@@ -273,5 +277,319 @@ class GamesWebsiteTest extends GamesTestCase
         $this->actingAs($admin)->postJson(route('games-salpakan-settings.rate'), ['usdToPhpRate' => 59.5])->assertOk();
         $this->assertSame(['php_per_usd' => 59.5], $this->game->settingsPut);
         $this->assertSame('59.5', GameSetting::getValue('salpakan', 'usdToPhpRate'));
+    }
+
+    // ---- The GCash fee: what the AI's reading costs ----
+
+    public function test_the_gcash_fee_is_what_the_ai_check_costs_in_tokens(): void
+    {
+        // No readings yet: the estimate (5,000 in, 600 out) on Claude Sonnet at $2/$10 a million and ₱58: ₱0.93, so ₱1.
+        $quote = \App\Services\Games\GamesReceiptFee::quote();
+        $this->assertSame('estimate', $quote['source']);
+        $this->assertSame(1, $quote['fee']);
+        $this->assertSame(0.93, $quote['phpPerCheck']);
+
+        // Measured: the 90th percentile of real readings, on the model in use (Opus, $4/$20), times the readings a payment takes.
+        DB::table('anisystem_ai_settings')->update(['model' => 'claude-opus-5-5']);
+        foreach ([[18000, 1500, 1], [20000, 2000, 1], [9000, 900, 1], [12000, 1000, 2], [15000, 1200, 1]] as $i => [$in, $out, $uploads]) {
+            GamePayment::create(['gameKey' => 'salpakan', 'checkoutToken' => str_repeat((string) $i, 30), 'status' => GamePayment::PAID, 'proofUploads' => $uploads,
+                'aiReport' => ['verdict' => 'pass', 'tokens' => ['in' => $in, 'out' => $out]]]);
+        }
+        \App\Services\Games\GamesReceiptFee::forget();
+        $quote = \App\Services\Games\GamesReceiptFee::quote();
+        $this->assertSame('measured', $quote['source']);
+        $this->assertSame([20000, 2000], [$quote['tokensIn'], $quote['tokensOut']]);
+        $this->assertSame(1.2, $quote['checksPerPayment']);
+        // ($0.08 + $0.04) x ₱58 = ₱6.96 a reading, x 1.2 = ₱8.35: ₱9.
+        $this->assertSame(6.96, $quote['phpPerCheck']);
+        $this->assertSame(9, $quote['fee']);
+        $this->assertSame(9.0, GamesSiteSettings::gcashFee());
+
+        // A fixed fee instead; and none at all while the AI doesn't read receipts.
+        GamesSiteSettings::savePay(['gcashFeeMode' => 'fixed', 'gcashFee' => 4]);
+        $this->assertSame(4.0, GamesSiteSettings::gcashFee());
+        GamesSiteSettings::savePay(['aiCheck' => false]);
+        $this->assertSame(0.0, GamesSiteSettings::gcashFee());
+    }
+
+    public function test_each_reading_keeps_its_tokens_and_cost(): void
+    {
+        $this->site('POST', '/checkouts/' . self::TOKEN);
+        $this->withToken(self::SITE)->post('/api/games-site/v1/checkouts/' . self::TOKEN . '/gcash', ['proof' => $this->receipt(), 'reference' => '1023796539709', 'senderNumber' => '09171234567'], ['Accept' => 'application/json'])->assertOk();
+        $payment = app(GamePayments::class)->check(GamePayment::first());
+
+        $this->assertSame(['in' => 1500, 'out' => 200], $payment->aiReport['tokens']);
+        // 1,500 x $2 + 200 x $10 a million = $0.005, x ₱58.
+        $this->assertSame(0.29, $payment->aiReport['cost']['php']);
+    }
+
+    // ---- GCash: the number that paid ----
+
+    public function test_gcash_takes_the_number_that_paid_and_a_person_sees_it(): void
+    {
+        $this->site('POST', '/checkouts/' . self::TOKEN);
+        $send = fn (array $fields) => $this->withToken(self::SITE)->post('/api/games-site/v1/checkouts/' . self::TOKEN . '/gcash',
+            ['proof' => $this->receipt(), 'reference' => '1023796539709'] + $fields, ['Accept' => 'application/json']);
+
+        $send(['senderNumber' => '12345'])->assertStatus(422)->assertJsonPath('message', 'The number you paid from looks like 09XX XXX XXXX.');
+        $send(['senderNumber' => '+63 917 123 4567', 'senderName' => 'Gabriela S.'])->assertOk();
+
+        $payment = GamePayment::first();
+        $this->assertSame('09171234567', $payment->senderNumber);
+        $this->assertSame('Gabriela S.', $payment->senderName);
+
+        $this->actingAs($this->admin())->getJson(route('games-payments.show', ['id' => $payment->id]))->assertOk()
+            ->assertJsonPath('payment.senderNumber', '0917 123 4567')
+            ->assertJsonPath('payment.senderName', 'Gabriela S.')
+            ->assertJsonPath('payment.methodKey', 'gcash');
+        $this->actingAs($this->admin())->get(route('games-payments.index', ['q' => '0917 123']))->assertOk()->assertSee('0917 123 4567');
+    }
+
+    public function test_a_receipt_from_another_number_waits_for_a_person(): void
+    {
+        $this->site('POST', '/checkouts/' . self::TOKEN);
+        $this->reading = $this->goodReading(291.0, ['senderNumber' => '+63 905 *** 7788']);
+        $this->withToken(self::SITE)->post('/api/games-site/v1/checkouts/' . self::TOKEN . '/gcash',
+            ['proof' => $this->receipt(), 'reference' => '1023796539709', 'senderNumber' => '09171234567'], ['Accept' => 'application/json'])->assertOk();
+
+        $payment = app(GamePayments::class)->check(GamePayment::first());
+        $this->assertSame(GamePayment::REVIEW, $payment->status);
+        $this->assertSame('unsure', $payment->aiStatus, 'another number is for a person to look at, not a refusal');
+        $this->assertNull(collect($payment->aiReport['checks'])->firstWhere('key', 'sender')['ok']);
+
+        // The same number (masked as receipts print it): every check passes.
+        $second = str_repeat('D', 48);
+        $this->game->checkouts[$second] = FakeGameServer::checkout($second);
+        $this->site('POST', '/checkouts/' . $second);
+        $this->reading = $this->goodReading(291.0, ['senderNumber' => '+63 917 *** 4567', 'referenceNumber' => '5011 222 333444']);
+        $this->withToken(self::SITE)->post('/api/games-site/v1/checkouts/' . $second . '/gcash',
+            ['proof' => UploadedFile::fake()->image('other.png', 700, 1300), 'reference' => '5011222333444', 'senderNumber' => '09171234567'], ['Accept' => 'application/json'])->assertOk();
+        $payment = app(GamePayments::class)->check(GamePayment::where('checkoutToken', $second)->first());
+        $this->assertSame(GamePayment::PAID, $payment->status, json_encode($payment->aiReport['checks']));
+        $this->assertTrue(collect($payment->aiReport['checks'])->firstWhere('key', 'sender')['ok']);
+    }
+
+    // ---- PayPal ----
+
+    /** PayPal's sandbox as the tests see it: orders made, their status, captures. */
+    private array $paypalOrders = [];
+
+    private array $paypalCalls = [];
+
+    private function fakePaypal(array $capture = []): void
+    {
+        GamesSiteSettings::savePay(['paypalEnabled' => true, 'paypalMode' => 'sandbox', 'paypalClientId' => 'AbCdClient-1',
+            'paypalSecret' => GamesSiteSettings::encryptSecret('sandbox-secret'), 'paypalCurrency' => 'USD']);
+
+        // Added to setUp's fakes (every matching fake is asked, so the game and the AI aren't faked twice).
+        Http::fake([
+            'api-m.sandbox.paypal.com/*' => function ($request) use ($capture) {
+                $path = parse_url($request->url(), PHP_URL_PATH);
+                $this->paypalCalls[] = [$request->method(), $path, $request->data(), $request->header('PayPal-Request-Id')[0] ?? null];
+                if ($path === '/v1/oauth2/token') {
+                    return $request->hasHeader('Authorization', 'Basic ' . base64_encode('AbCdClient-1:sandbox-secret'))
+                        ? Http::response(['access_token' => 'A21-token', 'expires_in' => 32400])
+                        : Http::response(['error' => 'invalid_client'], 401);
+                }
+                if ($request->method() === 'POST' && $path === '/v2/checkout/orders') {
+                    $id = 'ORDER' . (count($this->paypalOrders) + 1) . 'XYZ';
+                    $unit = $request->data()['purchase_units'][0];
+                    $this->paypalOrders[$id] = ['id' => $id, 'status' => 'PAYER_ACTION_REQUIRED', 'purchase_units' => [['custom_id' => $unit['custom_id'], 'invoice_id' => $unit['invoice_id'], 'amount' => $unit['amount']]]];
+
+                    return Http::response($this->paypalOrders[$id] + ['links' => [['rel' => 'payer-action', 'href' => 'https://www.sandbox.paypal.com/checkoutnow?token=' . $id]]], 200);
+                }
+                if (preg_match('#^/v2/checkout/orders/([A-Z0-9]+)(/capture)?$#', $path, $m)) {
+                    $order = $this->paypalOrders[$m[1]] ?? null;
+                    if (! $order) {
+                        return Http::response(['name' => 'RESOURCE_NOT_FOUND', 'details' => [['issue' => 'INVALID_RESOURCE_ID']]], 404);
+                    }
+                    if (! empty($m[2])) {
+                        if ($order['status'] !== 'APPROVED') {
+                            return Http::response(['name' => 'UNPROCESSABLE_ENTITY', 'details' => [['issue' => $order['status'] === 'COMPLETED' ? 'ORDER_ALREADY_CAPTURED' : 'ORDER_NOT_APPROVED']]], 422);
+                        }
+                        $money = $order['purchase_units'][0]['amount'];
+                        $order['status'] = 'COMPLETED';
+                        $order['payer'] = ['email_address' => 'buyer@example.com', 'name' => ['given_name' => 'Gabriela', 'surname' => 'Silang']];
+                        $order['purchase_units'][0]['payments']['captures'] = [array_replace(['id' => 'CAP' . $m[1], 'status' => 'COMPLETED',
+                            'amount' => ['currency_code' => $money['currency_code'], 'value' => $money['value']]], $capture)];
+                        $this->paypalOrders[$m[1]] = $order;
+                    }
+
+                    return Http::response($order, ! empty($m[2]) ? 201 : 200);
+                }
+
+                return Http::response(['name' => 'NOT_FOUND'], 404);
+            },
+        ]);
+    }
+
+    private function approveOnPaypal(string $orderId): void
+    {
+        $this->paypalOrders[$orderId]['status'] = 'APPROVED';
+    }
+
+    public function test_paypal_is_hidden_until_it_is_set_up(): void
+    {
+        $this->site('POST', '/checkouts/' . self::TOKEN)->assertJsonPath('data.methods.paypal.ready', false);
+        $this->site('POST', '/checkouts/' . self::TOKEN . '/paypal', ['returnUrl' => 'https://site.test/pay/r', 'cancelUrl' => 'https://site.test/pay/c'])
+            ->assertStatus(503);
+
+        // Switched on without a secret: still hidden.
+        GamesSiteSettings::savePay(['paypalEnabled' => true, 'paypalClientId' => 'AbCdClient-1']);
+        $this->assertFalse(GamesSiteSettings::paypalReady());
+        $this->site('GET', '/site')->assertJsonPath('data.payments.paypalReady', false);
+    }
+
+    public function test_paypal_pays_with_no_fee_and_the_game_gives_the_item(): void
+    {
+        $this->fakePaypal();
+        $this->site('POST', '/checkouts/' . self::TOKEN)->assertJsonPath('data.methods.paypal.ready', true);
+
+        $start = $this->site('POST', '/checkouts/' . self::TOKEN . '/paypal', ['returnUrl' => 'https://site.test/pay/' . self::TOKEN . '/paypal', 'cancelUrl' => 'https://site.test/pay/' . self::TOKEN])
+            ->assertOk()->assertJsonPath('approveUrl', 'https://www.sandbox.paypal.com/checkoutnow?token=ORDER1XYZ')->json();
+        $this->assertSame('awaiting_payment', $start['data']['status']);
+
+        // What PayPal was asked for: the game's USD price, this payment as custom_id, the game's order as invoice.
+        $payment = GamePayment::first();
+        $create = collect($this->paypalCalls)->first(fn ($c) => $c[0] === 'POST' && $c[1] === '/v2/checkout/orders');
+        $unit = $create[2]['purchase_units'][0];
+        $this->assertSame(['currency_code' => 'USD', 'value' => '5.00'], array_intersect_key($unit['amount'], ['currency_code' => 1, 'value' => 1]));
+        $this->assertSame('games_payments:' . $payment->id, $unit['custom_id']);
+        $this->assertSame($payment->orderId, $unit['invoice_id']);
+        $this->assertSame('DIGITAL_GOODS', $unit['items'][0]['category']);
+        $this->assertSame('NO_SHIPPING', $create[2]['payment_source']['paypal']['experience_context']['shipping_preference']);
+        $this->assertSame('https://site.test/pay/' . self::TOKEN . '/paypal', $create[2]['payment_source']['paypal']['experience_context']['return_url']);
+
+        // Back before approving: nothing is taken.
+        $this->site('POST', '/checkouts/' . self::TOKEN . '/paypal/capture', ['orderId' => 'ORDER1XYZ'])->assertStatus(409);
+
+        $this->approveOnPaypal('ORDER1XYZ');
+        $this->site('POST', '/checkouts/' . self::TOKEN . '/paypal/capture', ['orderId' => 'ORDER1XYZ'])->assertOk()
+            ->assertJsonPath('data.status', 'paid')
+            ->assertJsonPath('data.method', 'paypal')
+            ->assertJsonPath('data.paypal.capture', 'CAPORDER1XYZ');
+
+        $payment = $payment->fresh();
+        $this->assertSame([['method' => 'paypal', 'reference' => 'CAPORDER1XYZ']], $this->game->fulfilled[self::TOKEN]);
+        $this->assertSame('0.00', (string) $payment->feePhp);
+        $this->assertSame('290.00', (string) $payment->totalPhp);
+        $this->assertSame('buyer@example.com (Gabriela Silang)', $payment->paypalPayer);
+        $this->assertNull($payment->aiStatus, 'PayPal payments are never read by the AI');
+        $this->assertSame('capture-ORDER1XYZ', collect($this->paypalCalls)->first(fn ($c) => str_ends_with($c[1], '/capture'))[3]);
+
+        // Coming back again (a reload) changes nothing; a GCash receipt is no longer taken.
+        $this->site('POST', '/checkouts/' . self::TOKEN . '/paypal/capture', ['orderId' => 'ORDER1XYZ'])->assertOk()->assertJsonPath('data.status', 'paid');
+        $this->assertCount(1, $this->game->fulfilled[self::TOKEN]);
+        $this->withToken(self::SITE)->post('/api/games-site/v1/checkouts/' . self::TOKEN . '/gcash', ['proof' => $this->receipt()], ['Accept' => 'application/json'])->assertStatus(409);
+
+        $this->actingAs($this->admin())->getJson(route('games-payments.show', ['id' => $payment->id]))->assertOk()
+            ->assertJsonPath('payment.methodKey', 'paypal')
+            ->assertJsonPath('payment.paypal.captureId', 'CAPORDER1XYZ')
+            ->assertJsonPath('payment.paypal.amount', 5);
+        $this->actingAs($this->admin())->get(route('games-payments.index', ['method' => 'paypal']))->assertOk()->assertSee('buyer@example.com');
+    }
+
+    public function test_paypal_orders_must_be_this_payments_and_for_the_right_amount(): void
+    {
+        $this->fakePaypal(['amount' => ['currency_code' => 'USD', 'value' => '1.00']]);
+        $this->site('POST', '/checkouts/' . self::TOKEN);
+        $other = str_repeat('E', 48);
+        $this->game->checkouts[$other] = FakeGameServer::checkout($other);
+        $this->site('POST', '/checkouts/' . $other);
+
+        // An order made for the other payment can't pay this one; nor an id PayPal doesn't know, nor nonsense.
+        $this->site('POST', '/checkouts/' . $other . '/paypal', ['returnUrl' => 'https://site.test/r', 'cancelUrl' => 'https://site.test/c'])->assertOk();
+        $this->approveOnPaypal('ORDER1XYZ');
+        $this->site('POST', '/checkouts/' . self::TOKEN . '/paypal/capture', ['orderId' => 'ORDER1XYZ'])->assertStatus(404);
+        $this->site('POST', '/checkouts/' . self::TOKEN . '/paypal/capture', ['orderId' => 'NOSUCHORDER'])->assertStatus(404);
+        $this->site('POST', '/checkouts/' . self::TOKEN . '/paypal/capture', ['orderId' => 'x"; drop'])->assertStatus(404);
+        $this->assertSame(GamePayment::AWAITING, GamePayment::where('checkoutToken', self::TOKEN)->first()->status);
+
+        // PayPal took less than the order asked: a person checks before the item is given.
+        $this->site('POST', '/checkouts/' . $other . '/paypal/capture', ['orderId' => 'ORDER1XYZ'])->assertOk()->assertJsonPath('data.status', 'review');
+        $this->assertArrayNotHasKey($other, $this->game->fulfilled);
+        $this->assertStringContainsString('PayPal took USD 1.00, the order asked USD 5.00', GamePayment::where('checkoutToken', $other)->first()->reviewNote);
+    }
+
+    public function test_paypal_in_pesos_charges_the_peso_price(): void
+    {
+        $this->fakePaypal();
+        GamesSiteSettings::savePay(['paypalCurrency' => 'PHP']);
+        $this->site('POST', '/checkouts/' . self::TOKEN)->assertJsonPath('data.methods.paypal.label', '₱290.00');
+        $this->site('POST', '/checkouts/' . self::TOKEN . '/paypal', ['returnUrl' => 'https://site.test/r', 'cancelUrl' => 'https://site.test/c'])->assertOk();
+        $create = collect($this->paypalCalls)->first(fn ($c) => $c[0] === 'POST' && $c[1] === '/v2/checkout/orders');
+        $this->assertSame('PHP', $create[2]['purchase_units'][0]['amount']['currency_code']);
+        $this->assertSame('290.00', $create[2]['purchase_units'][0]['amount']['value']);
+
+        // Changing the setting later never changes an order already made.
+        GamesSiteSettings::savePay(['paypalCurrency' => 'USD']);
+        $this->approveOnPaypal('ORDER1XYZ');
+        $this->site('POST', '/checkouts/' . self::TOKEN . '/paypal/capture', ['orderId' => 'ORDER1XYZ'])->assertOk()->assertJsonPath('data.status', 'paid');
+    }
+
+    public function test_the_scheduler_finishes_a_paypal_payment_the_buyer_never_came_back_from(): void
+    {
+        $this->fakePaypal();
+        $this->site('POST', '/checkouts/' . self::TOKEN);
+        $this->site('POST', '/checkouts/' . self::TOKEN . '/paypal', ['returnUrl' => 'https://site.test/r', 'cancelUrl' => 'https://site.test/c'])->assertOk();
+
+        // Not approved yet: asked once, then left alone for two minutes.
+        $this->artisan(GamesPaymentsCommand::class)->assertSuccessful();
+        $this->artisan(GamesPaymentsCommand::class)->assertSuccessful();
+        $this->assertCount(1, collect($this->paypalCalls)->filter(fn ($c) => $c[0] === 'GET'));
+        $this->assertSame(GamePayment::AWAITING, GamePayment::first()->status);
+
+        // Approved on PayPal, the tab closed: the scheduler takes the money and the game gives the item.
+        $this->approveOnPaypal('ORDER1XYZ');
+        $this->travel(3)->minutes();
+        $this->artisan(GamesPaymentsCommand::class)->assertSuccessful();
+        $this->assertSame(GamePayment::PAID, GamePayment::first()->status);
+        $this->assertSame('paypal', $this->game->fulfilled[self::TOKEN][0]['method']);
+    }
+
+    public function test_paypal_holding_the_money_waits_and_is_asked_again(): void
+    {
+        $this->fakePaypal(['status' => 'PENDING', 'status_details' => ['reason' => 'PENDING_REVIEW']]);
+        $this->site('POST', '/checkouts/' . self::TOKEN);
+        $this->site('POST', '/checkouts/' . self::TOKEN . '/paypal', ['returnUrl' => 'https://site.test/r', 'cancelUrl' => 'https://site.test/c']);
+        $this->approveOnPaypal('ORDER1XYZ');
+        $this->site('POST', '/checkouts/' . self::TOKEN . '/paypal/capture', ['orderId' => 'ORDER1XYZ'])->assertOk()->assertJsonPath('data.status', 'checking');
+
+        // The AI never picks it up; PayPal releases it and the next round gives the item.
+        app(GamePayments::class)->check(GamePayment::first());
+        $this->assertNull(GamePayment::first()->aiStatus);
+        $this->paypalOrders['ORDER1XYZ']['purchase_units'][0]['payments']['captures'][0]['status'] = 'COMPLETED';
+        $this->travel(3)->minutes();
+        $this->artisan(GamesPaymentsCommand::class)->assertSuccessful();
+        $this->assertSame(GamePayment::PAID, GamePayment::first()->status);
+    }
+
+    public function test_the_paypal_account_is_set_in_payments_and_its_secret_kept_encrypted(): void
+    {
+        $admin = $this->admin();
+        $this->fakePaypal();
+        GamesSiteSettings::savePay(['paypalEnabled' => false, 'paypalClientId' => '', 'paypalSecret' => '']);
+        $form = ['gcashNumber' => '09569044144', 'gcashName' => 'ME****O JO*N I* T.', 'gcashFeeMode' => 'ai', 'gcashFee' => 5, 'reviewHours' => 24, 'aiCheck' => 1, 'aiAutoApprove' => 1];
+
+        $this->actingAs($admin)->post(route('games-payments.settings'), $form + ['paypalEnabled' => 1, 'paypalMode' => 'sandbox', 'paypalClientId' => 'AbCdClient-1',
+            'paypalSecret' => 'sandbox-secret', 'paypalCurrency' => 'USD'])->assertRedirect(route('games-payments.index'));
+        $this->assertTrue(GamesSiteSettings::paypalReady());
+        $stored = json_encode(GameSetting::getJson('site', 'pay'));
+        $this->assertStringNotContainsString('sandbox-secret', $stored, 'the secret is never stored as typed');
+        $this->assertSame('sandbox-secret', GamesSiteSettings::paypal()['secret']);
+
+        // Saved again with the secret left blank: it stays. The page never shows it.
+        $this->actingAs($admin)->post(route('games-payments.settings'), $form + ['paypalEnabled' => 1, 'paypalMode' => 'live', 'paypalClientId' => 'AbCdClient-1', 'paypalSecret' => '', 'paypalCurrency' => 'USD']);
+        $this->assertSame('sandbox-secret', GamesSiteSettings::paypal()['secret']);
+        $this->assertSame('live', GamesSiteSettings::paypal()['mode']);
+        $this->actingAs($admin)->get(route('games-payments.index'))->assertOk()->assertSee('Saved (encrypted)')->assertDontSee('sandbox-secret');
+
+        GamesSiteSettings::savePay(['paypalMode' => 'sandbox']);
+        $this->actingAs($admin)->postJson(route('games-payments.paypal-test'))->assertOk()->assertJsonPath('success', true);
+        GamesSiteSettings::savePay(['paypalSecret' => GamesSiteSettings::encryptSecret('wrong')]);
+        $this->actingAs($admin)->postJson(route('games-payments.paypal-test'))->assertStatus(422)->assertJsonPath('success', false);
+
+        $this->actingAs($admin)->post(route('games-payments.settings'), $form + ['paypalEnabled' => 1, 'paypalClientId' => 'AbCdClient-1', 'paypalSecretReset' => 1]);
+        $this->assertFalse(GamesSiteSettings::paypalReady());
     }
 }

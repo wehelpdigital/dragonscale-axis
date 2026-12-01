@@ -5,6 +5,7 @@ namespace App\Services\Games;
 use App\Models\AsAiSetting;
 use App\Models\GamePayment;
 use App\Services\AniSensoAiClient;
+use App\Support\AiPricingModel;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -27,6 +28,9 @@ use Illuminate\Support\Facades\Storage;
  *   number shows, our masked name); a reference never used on another payment
  *   (here or on anee.io, the same wallet) and matching the one the buyer typed;
  *   the same file never sent before; and paid after the checkout was opened.
+ *   When the receipt shows the sender's number, it should be the one the buyer
+ *   said they paid from (a mismatch is for a person, never a refusal: most
+ *   receipts mask it or leave it out).
  *
  * Only when all pass is the verdict "pass". A clear contradiction is "fail";
  * anything unread is "unsure". A fail or unsure waits for a person.
@@ -70,6 +74,11 @@ class GamesReceiptCheck
 
         $report = $this->judge($payment, $read);
         $report['tokens'] = ['in' => (int) ($result['tokensIn'] ?? 0), 'out' => (int) ($result['tokensOut'] ?? 0)];
+        // What this reading cost (pesos), for the fee (GamesReceiptFee) and Payments.
+        $report['cost'] = [
+            'php' => AiPricingModel::runCost($settings->provider, $settings->effectiveModel(), $report['tokens']['in'], $report['tokens']['out'], false),
+            'model' => $settings->effectiveModel(),
+        ];
 
         return $report;
     }
@@ -139,6 +148,16 @@ class GamesReceiptCheck
                     : (! $shapeOk ? 'Reference ' . $ref . ($isGcash ? ' is not 13 digits.' : ' is not the shape of a reference (6 to 32 letters and digits).')
                         : ($typedOff ? 'The typed reference (' . $typed . ') is not the one on the receipt (' . $ref . ').' : 'Reference ' . $ref . '.'))));
 
+        // 5b. The sender, when the receipt shows a number: the one the buyer said they paid from.
+        $senderRead = $txt($read['senderNumber'] ?? '');
+        if ($senderRead !== '' && $payment->senderNumber && preg_match('/^\s*(\+?\s*63|0)\s*9/', $senderRead)) {  // A mobile number, not a bank account.
+            $senderOk = GamesReceipt::numberMatches($senderRead, (string) $payment->senderNumber);
+            if ($senderOk !== null) {
+                $add('sender', 'Sent from the number the buyer gave (' . GamesSiteSettings::spacedNumber($payment->senderNumber) . ')', $senderOk ? true : null,
+                    'The receipt shows ' . $senderRead . '.', false);
+            }
+        }
+
         // 6. The same file never sent before.
         $dupe = $payment->proofSha && GamePayments::shaSeenElsewhere($payment->proofSha, $payment->id);
         $add('file', 'A receipt not sent before', ! $dupe, $dupe ? 'This exact file was already sent with another payment.' : 'First time this file is seen.');
@@ -164,6 +183,7 @@ class GamesReceiptCheck
             'app' => $app, 'kind' => $txt($read['kind'] ?? ''), 'status' => $status,
             'amount' => $amount, 'recipientName' => $txt($read['recipientName'] ?? ''), 'recipientNumber' => $txt($read['recipientNumber'] ?? ''),
             'recipientBank' => $txt($read['recipientBank'] ?? ''), 'senderName' => $txt($read['senderName'] ?? ''),
+            'senderNumber' => $txt($read['senderNumber'] ?? ''),
             'ref' => $ref, 'dateTime' => $when?->toDateTimeString(), 'authenticity' => $score,
             'notes' => mb_substr($txt($read['notes'] ?? ''), 0, 500),
         ]);
@@ -225,6 +245,7 @@ complete anything. Reply with one JSON object and nothing else:
   "recipientNumber": "as printed, keeping its masking" or null,
   "recipientBank": "the destination bank or wallet as printed" or null,
   "senderName": "as printed" or null,
+  "senderNumber": "the sender's mobile or account number as printed, keeping its masking" or null,
   "referenceNumber": "exactly as printed" or null,
   "dateTime": "YYYY-MM-DD HH:MM (24-hour, as printed, Philippine time)" or null,
   "editingSigns": ["each concrete sign of alteration you can point at"],

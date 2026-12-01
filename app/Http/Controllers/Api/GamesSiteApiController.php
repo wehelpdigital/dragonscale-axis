@@ -17,10 +17,14 @@ use Illuminate\Support\Facades\Validator;
  * /api/games-site/v1: what the studio website (wehelpdigital/game-website)
  * reads and sends, with its bearer token (GamesSiteToken).
  *
- *   GET  /site                       the website's settings and the games it features
- *   POST /checkouts/{token}          open the payment for a checkout link (once)
- *   GET  /checkouts/{token}          the payment as it stands now
- *   POST /checkouts/{token}/gcash    the buyer's GCash receipt (proof, reference)
+ *   GET  /site                              the website's settings and the games it features
+ *   POST /checkouts/{token}                 open the payment for a checkout link (once)
+ *   GET  /checkouts/{token}                 the payment as it stands now
+ *   POST /checkouts/{token}/gcash           the buyer's GCash receipt (proof, reference,
+ *                                           senderNumber: the number that paid, senderName)
+ *   POST /checkouts/{token}/paypal          a PayPal order (returnUrl, cancelUrl): answers
+ *                                           approveUrl, PayPal's page the buyer goes to
+ *   POST /checkouts/{token}/paypal/capture  the buyer came back from PayPal (orderId)
  *
  * The buyer's own address (ip) is sent by the website; everything else about
  * a payment comes from the game server and this app.
@@ -55,7 +59,12 @@ class GamesSiteApiController extends Controller
         return response()->json(['data' => [
             'site' => $site,
             'games' => $games,
-            'payments' => ['gcashFee' => GamesSiteSettings::pay()['gcashFee'], 'gcashReady' => GamesSiteSettings::gcashReady()],
+            'payments' => [
+                'gcashFee' => GamesSiteSettings::gcashFee(),
+                'gcashReady' => GamesSiteSettings::gcashReady(),
+                'paypalReady' => GamesSiteSettings::paypalReady(),
+                'paypalCurrency' => GamesSiteSettings::paypal()['currency'],
+            ],
         ]]);
     }
 
@@ -79,6 +88,12 @@ class GamesSiteApiController extends Controller
         $validator = Validator::make($request->all(), [
             'proof' => ['required', 'file', 'mimetypes:image/jpeg,image/png,image/webp', 'max:' . (int) config('games.site.proof_max_kb', 8192)],
             'reference' => ['nullable', 'string', 'max:64'],
+            'senderNumber' => ['nullable', 'string', 'max:20', function ($attribute, $value, $fail) {
+                if (trim((string) $value) !== '' && GamePayments::mobile((string) $value) === null) {
+                    $fail('The number you paid from looks like 09XX XXX XXXX.');
+                }
+            }],
+            'senderName' => ['nullable', 'string', 'max:100'],
         ], [
             'proof.required' => 'Choose the screenshot of your receipt.',
             'proof.mimetypes' => 'Upload the receipt as a picture (JPG, PNG or WebP).',
@@ -94,12 +109,50 @@ class GamesSiteApiController extends Controller
         }
 
         return $this->answer(function () use ($request, $payment) {
-            $payment = $this->payments->submitGcash($payment, $request->file('proof'), $request->input('reference'), $this->ip($request));
+            $payment = $this->payments->submitGcash($payment, $request->file('proof'), $request->input('reference'), $this->ip($request),
+                $request->input('senderNumber'), $request->input('senderName'));
             // The AI reads it once the website has its answer; the scheduler is the fallback.
             dispatch(fn () => app(GamePayments::class)->check(GamePayment::find($payment->id)))->afterResponse();
 
             return $payment;
         });
+    }
+
+    /** PayPal: an order for the payment, and the PayPal page the buyer approves it on. */
+    public function paypal(Request $request, string $token): JsonResponse
+    {
+        $validator = Validator::make($request->all(), [
+            'returnUrl' => ['required', 'url:https,http', 'max:500'],
+            'cancelUrl' => ['required', 'url:https,http', 'max:500'],
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['message' => $validator->errors()->first()], 422);
+        }
+
+        $payment = GamePayment::active()->where('checkoutToken', $token)->first();
+        if (! $payment) {
+            return response()->json(['message' => 'That payment link was not found.'], 404);
+        }
+
+        try {
+            $started = $this->payments->startPaypal($payment, (string) $request->input('returnUrl'), (string) $request->input('cancelUrl'));
+        } catch (GamePaymentException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->status);
+        }
+
+        return response()->json(['data' => $this->payments->view($started['payment']), 'approveUrl' => $started['approveUrl']]);
+    }
+
+    /** The buyer came back from PayPal: take the money and give the item. */
+    public function paypalCapture(Request $request, string $token): JsonResponse
+    {
+        $orderId = (string) $request->input('orderId', '');
+        $payment = GamePayment::active()->where('checkoutToken', $token)->first();
+        if (! $payment) {
+            return response()->json(['message' => 'That payment link was not found.'], 404);
+        }
+
+        return $this->answer(fn () => $this->payments->capturePaypal($payment, $orderId));
     }
 
     private function answer(callable $step): JsonResponse

@@ -16,7 +16,13 @@ class GameOrder extends BaseModel
     public const STORES = [
         'google_play' => 'Google Play',
         'steam' => 'Steam',
-        'web' => 'Web (GCash)',
+        'web' => 'Website',
+    ];
+
+    /** How a website order was paid (paymentMethod). */
+    public const METHODS = [
+        'gcash' => 'GCash',
+        'paypal' => 'PayPal',
     ];
 
     public const KINDS = [
@@ -53,6 +59,7 @@ class GameOrder extends BaseModel
         'orderStatus',
         'isTestPurchase',
         'storeOrderId',
+        'paymentMethod',
         'orderedAt',
         'completedAt',
         'remoteUpdatedAt',
@@ -119,9 +126,12 @@ class GameOrder extends BaseModel
         return $currency === 'USD' ? '$' . $amount : $currency . ' ' . $amount;
     }
 
+    /** "Google Play", "Steam", or "Website (GCash)" / "Website (PayPal)". */
     public function storeLabel(): string
     {
-        return self::STORES[$this->store] ?? ucfirst(str_replace('_', ' ', (string) $this->store));
+        $store = self::STORES[$this->store] ?? ucfirst(str_replace('_', ' ', (string) $this->store));
+
+        return $this->paymentMethod ? $store . ' (' . (self::METHODS[$this->paymentMethod] ?? $this->paymentMethod) . ')' : $store;
     }
 
     public function kindLabel(): string

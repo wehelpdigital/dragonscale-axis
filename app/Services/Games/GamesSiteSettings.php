@@ -5,6 +5,7 @@ namespace App\Services\Games;
 use App\Http\Controllers\aniSensoAdmin\AnisystemOrdersController;
 use App\Models\AsSiteSetting;
 use App\Models\GameSetting;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -13,9 +14,11 @@ use Illuminate\Support\Facades\Storage;
  *
  *   site  what the website calls itself and how people reach the studio
  *   pay   how the web checkout is paid: the GCash account buyers send money
- *         to, the fee added for the AI that reads every receipt, whether the
- *         AI may approve a payment on its own, and more for the AI to know
- *         about genuine receipts
+ *         to, the fee added for the AI that reads every receipt (what its
+ *         tokens cost, GamesReceiptFee, or a fixed amount), whether the AI may
+ *         approve a payment on its own, more for the AI to know about genuine
+ *         receipts, and the PayPal account (client ID, secret kept encrypted,
+ *         sandbox or live, and the currency PayPal charges in)
  *
  * The GCash account starts as anee.io's (the same owner's wallet, set in
  * AniSystem > Orders); anything saved here is the website's own.
@@ -36,7 +39,9 @@ class GamesSiteSettings
         'gcashName' => '',
         // A path on the public disk (uploaded here), or blank: no QR, the number only.
         'gcashQr' => '',
-        // Added to a GCash payment: the AI reads every receipt.
+        // Added to a GCash payment, for the AI that reads every receipt: "ai" charges what
+        // its tokens cost (GamesReceiptFee, whole pesos rounded up), "fixed" charges gcashFee.
+        'gcashFeeMode' => 'ai',
         'gcashFee' => 5,
         // Read receipts with the AI at all (off: every payment waits for a person).
         'aiCheck' => true,
@@ -46,9 +51,18 @@ class GamesSiteSettings
         'reviewHours' => 24,
         // More for the AI to know about genuine receipts, added to the built-in guide.
         'receiptGuide' => '',
-        // PayPal is coming: shown as "soon" until it is switched on.
+        // PayPal (Orders API): on, the account (a REST app's client ID and secret, the secret
+        // kept encrypted), sandbox or live, and the currency PayPal charges in (USD: the
+        // game's own price; PHP: the peso price the web game shows). No AI fee: PayPal
+        // confirms the payment itself.
         'paypalEnabled' => false,
+        'paypalMode' => 'sandbox',
+        'paypalClientId' => '',
+        'paypalSecret' => '',
+        'paypalCurrency' => 'USD',
     ];
+
+    public const PAYPAL_CURRENCIES = ['USD' => 'US dollars (the price the game sets)', 'PHP' => 'Philippine pesos (the price the web game shows)'];
 
     public static function site(): array
     {
@@ -73,8 +87,63 @@ class GamesSiteSettings
         $s['aiAutoApprove'] = filter_var($s['aiAutoApprove'], FILTER_VALIDATE_BOOLEAN);
         $s['paypalEnabled'] = filter_var($s['paypalEnabled'], FILTER_VALIDATE_BOOLEAN);
         $s['reviewHours'] = max(1, (int) $s['reviewHours']);
+        $s['gcashFeeMode'] = $s['gcashFeeMode'] === 'fixed' ? 'fixed' : 'ai';
+        $s['paypalMode'] = $s['paypalMode'] === 'live' ? 'live' : 'sandbox';
+        $s['paypalClientId'] = trim((string) $s['paypalClientId']);
+        $s['paypalCurrency'] = isset(self::PAYPAL_CURRENCIES[$s['paypalCurrency']]) ? $s['paypalCurrency'] : 'USD';
 
         return $s;
+    }
+
+    /** The PayPal account, its secret readable (for GamesPaypal only: never shown or sent anywhere else). */
+    public static function paypal(): array
+    {
+        $s = self::pay();
+        $secret = '';
+        if ((string) $s['paypalSecret'] !== '') {
+            try {
+                $secret = Crypt::decryptString((string) $s['paypalSecret']);
+            } catch (\Throwable $e) {
+                $secret = '';  // Saved under another APP_KEY: it has to be entered again.
+            }
+        }
+
+        return [
+            'enabled' => $s['paypalEnabled'],
+            'mode' => $s['paypalMode'],
+            'clientId' => $s['paypalClientId'],
+            'secret' => $secret,
+            'currency' => $s['paypalCurrency'],
+        ];
+    }
+
+    /** The PayPal secret as it is saved: encrypted. */
+    public static function encryptSecret(string $secret): string
+    {
+        return Crypt::encryptString($secret);
+    }
+
+    /** PayPal can be paid: switched on, with a client ID and a secret that opens. */
+    public static function paypalReady(): bool
+    {
+        $pp = self::paypal();
+
+        return $pp['enabled'] && $pp['clientId'] !== '' && $pp['secret'] !== '';
+    }
+
+    /**
+     * What a GCash payment adds for the AI's receipt check, in pesos: nothing while the AI
+     * doesn't read receipts, the fixed fee in "fixed" mode, else what the reading costs in
+     * tokens (GamesReceiptFee).
+     */
+    public static function gcashFee(): float
+    {
+        $s = self::pay();
+        if (! $s['aiCheck']) {
+            return 0.0;
+        }
+
+        return $s['gcashFeeMode'] === 'fixed' ? (float) $s['gcashFee'] : (float) GamesReceiptFee::quote()['fee'];
     }
 
     public static function savePay(array $values): void
