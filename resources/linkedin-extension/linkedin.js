@@ -20,7 +20,7 @@
  * write_unknown (a write whose outcome LinkedIn left unclear: never repeated).
  */
 (() => {
-  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 8) return;
+  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 9) return;
 
   const API = 'https://www.linkedin.com/voyager/api';
   const NORMALIZED = 'application/vnd.linkedin.normalized+json+2.1';
@@ -106,8 +106,8 @@
   // -------------------------------------------------------------------------
 
   async function call(method, path, opts = {}) {
-    const headers = { 'csrf-token': csrf(), 'x-restli-protocol-version': '2.0.0', 'accept': opts.accept || NORMALIZED, 'x-li-lang': 'en_US' };
-    if (opts.body !== undefined) headers['content-type'] = 'application/json; charset=UTF-8';
+    const headers = Object.assign({ 'x-restli-protocol-version': '2.0.0', 'accept': opts.accept || NORMALIZED, 'x-li-lang': 'en_US' }, opts.headers || {}, { 'csrf-token': csrf() });
+    if (opts.body !== undefined && !headers['content-type']) headers['content-type'] = 'application/json; charset=UTF-8';
     let res;
     try {
       res = await fetch(API + path, { method, headers, credentials: 'include', body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
@@ -705,7 +705,7 @@
    */
   async function threadsFor(activityUrn, known) {
     const out = [];
-    const add = (u) => { if (u && /^urn:li:(ugcPost|share|activity):\d+$/.test(u) && !out.includes(u)) out.push(u); };
+    const add = (u) => { if (u && /^urn:li:(ugcPost|share|activity|groupPost):[\w-]+$/.test(u) && !out.includes(u)) out.push(u); };
     add(known);
     if (!known) {
       const id = String(activityUrn).split(':').pop();
@@ -721,34 +721,97 @@
     return out;
   }
 
+  /**
+   * The way LinkedIn's own comment box posts (learned by observe.js from the
+   * admin's own comment): its address, headers and body, with this comment's
+   * words, post id and fresh one-time ids put in.
+   */
+  function fromLearned(learned, threadUrn, text) {
+    const body = JSON.parse(learned.body, (k, v) => {
+      if (v === '{{TEXT}}') return text;
+      if (v === '{{THREAD}}') return threadUrn;
+      const m = typeof v === 'string' && v.match(/^\{\{RANDOM:(uuid|\d+)\}\}$/);
+      if (m) return m[1] === 'uuid' ? crypto.randomUUID() : randomTrackingId().repeat(4).slice(0, Math.max(8, Math.min(64, Number(m[1]))));
+      return v;
+    });
+    return { path: learned.path, body, headers: learned.headers || {} };
+  }
+
+  /** What LinkedIn said, in a few words: its message and codes. */
+  function refusalText(e) {
+    if (!e) return 'no answer';
+    const b = e.body || {};
+    const codes = [e.status, b.serviceErrorCode && 'code ' + b.serviceErrorCode, b.code].filter(Boolean).join(', ');
+    return e.message + (codes ? ' [' + codes + ']' : '');
+  }
+
+  /** A post id LinkedIn names in its refusal ("actual threadUrn: urn:li:groupPost:...") that was not tried yet. */
+  function threadFromRefusal(e, tried) {
+    const said = String((e && e.message) || '') + ' ' + JSON.stringify((e && e.body) || {});
+    for (const u of said.match(/urn:li:(?:groupPost|ugcPost|share|activity):[\w-]+/g) || []) {
+      if (!tried.includes(u)) return u;
+    }
+    return null;
+  }
+
   /** A comment on a target customer's post (and a like first, when asked). */
   async function commentPost(task) {
     const p = task.payload;
     if (!/^urn:li:activity:\d+$/.test(String(p.activityUrn || ''))) throw new LiError('not_found', 'The post id is not usable.');
+    const text = String(p.text || '');
     const threads = await threadsFor(p.activityUrn, p.threadUrn);
     let liked = false;
     if (p.like) {
       for (const t of threads) { if (await react(t)) { liked = true; break; } }
       await pause(3000, 8000);
     }
+    // First the way LinkedIn's own comment box does it (when the extension has seen one), on the
+    // kind of post id that box used; then the extension's own way, on each id the post has.
+    const learned = task.learned && typeof task.learned.body === 'string' ? task.learned : null;
+    const attempts = [];
+    if (learned) {
+      const kind = learned.threadKind;
+      threads.filter((t) => t.split(':')[2] === kind).concat(threads.filter((t) => t.split(':')[2] !== kind)).forEach((t) => attempts.push({ how: 'learned', thread: t }));
+    }
+    threads.forEach((t) => attempts.push({ how: 'plain', thread: t }));
+    const tried = [];
     let r = null;
+    let used = null;
     let refused = null;
-    for (const threadUrn of threads) {
-      const body = { commentary: { text: String(p.text || ''), attributesV2: [], $type: 'com.linkedin.voyager.dash.common.text.TextViewModel' }, threadUrn };
+    for (let i = 0; i < attempts.length && tried.length < 6; i++) {
+      const a = attempts[i];
       try {
-        r = await call('POST', COMMENT_PATH, { body, write: true });
+        if (a.how === 'learned') {
+          const req = fromLearned(learned, a.thread, text);
+          r = await call('POST', req.path, { body: req.body, headers: req.headers, write: true });
+        } else {
+          const body = { commentary: { text, attributesV2: [], $type: 'com.linkedin.voyager.dash.common.text.TextViewModel' }, threadUrn: a.thread };
+          r = await call('POST', COMMENT_PATH, { body, write: true });
+        }
+        used = a;
         break;
       } catch (e) {
-        // Only a clear refusal is tried on the next thread: anything else may have gone through, and is never repeated.
+        // Only a clear refusal is tried on the next post id: anything else may have gone through, and is never repeated.
         if (STOPPERS.includes(e.code) || ![400, 403, 422].includes(e.status)) throw e;
         refused = e;
+        tried.push(a.thread.replace('urn:li:', '') + (a.how === 'learned' ? ' (LinkedIn\'s way)' : ''));
+        // LinkedIn may name the post id it wants (group posts): that one next, both ways.
+        const named = threadFromRefusal(e, threads);
+        if (named) {
+          threads.push(named);
+          attempts.splice(i + 1, 0, ...(learned ? [{ how: 'learned', thread: named }] : []), { how: 'plain', thread: named });
+        }
         await pause(1500, 3500);
       }
     }
-    if (!r) throw new LiError('cannot_comment', 'LinkedIn would not take a comment on this post (' + (refused ? refused.message : 'no answer') + ').', refused ? refused.status : 0);
+    if (!r) {
+      throw new LiError('cannot_comment', 'LinkedIn would not take a comment on this post (' + refusalText(refused) + '; tried ' + tried.join(', ') + ').'
+        + (learned ? '' : ' Post one comment by hand on LinkedIn while this extension is on: it learns from it how LinkedIn wants comments sent, then try again.'), refused ? refused.status : 0);
+    }
     const raw = String((r.json.data && r.json.data.entityUrn) || findFirst(r.json, 'entityUrn') || r.headers.get('x-restli-id') || '');
-    const found = raw.match(/urn:li:comment:\((?:urn:li:)?(?:activity|ugcPost|share):\d+,\d+\)/);
-    return { ok: true, result: { commentUrn: found ? shortComment(found[0]) : (raw || null), liked }, summary: 'commented on ' + (p.authorName || 'a prospect') + '\'s post' };
+    // LinkedIn names the new comment "urn:li:fsd_normComment:urn:li:fsd_comment:(id,post)" (or the older "urn:li:comment:(post,id)")
+    const found = raw.match(/urn:li:(?:fsd_)?comment:\([^)]*\)/);
+    return { ok: true, result: { commentUrn: found ? shortComment(found[0]) : (raw || null), liked }, summary: 'commented on ' + (p.authorName || 'a prospect') + '\'s post' + (used && used.how === 'learned' ? ' (LinkedIn\'s way)' : '') };
   }
 
   function commentFrom(e, idx) {
@@ -845,7 +908,7 @@
     };
     const r = await call('POST', COMMENT_PATH, { body, write: true });
     const raw = String((r.json.data && r.json.data.entityUrn) || findFirst(r.json, 'entityUrn') || r.headers.get('x-restli-id') || '');
-    const found = raw.match(/urn:li:comment:\((?:urn:li:)?(?:activity|ugcPost|share):\d+,\d+\)/);
+    const found = raw.match(/urn:li:(?:fsd_)?comment:\([^)]*\)/);
     const replyUrn = found ? shortComment(found[0]) : (raw || null);
     return { ok: true, result: { replyUrn, liked }, summary: 'replied to ' + (p.authorName || 'a comment') };
   }
@@ -880,5 +943,5 @@
     }
   }
 
-  globalThis.__axisLinkedin = { version: 8, run };
+  globalThis.__axisLinkedin = { version: 9, run };
 })();

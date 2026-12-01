@@ -139,6 +139,14 @@ class LinkedinPagesTest extends LinkedinTestCase
         $zip->open($path);
         $this->assertNotFalse($zip->locateName('ds-axis-linkedin-assistant/manifest.json'));
         $this->assertNotFalse($zip->locateName('ds-axis-linkedin-assistant/linkedin.js'));
+        // 1.4.0: it learns how LinkedIn's own comment box posts (observe.js in the page, relay.js to the extension)
+        $manifest = json_decode((string) $zip->getFromName('ds-axis-linkedin-assistant/manifest.json'), true);
+        $scripts = collect($manifest['content_scripts'] ?? []);
+        $this->assertSame('MAIN', $scripts->firstWhere('js', ['observe.js'])['world'] ?? null);
+        $this->assertNotNull($scripts->firstWhere('js', ['relay.js']));
+        $this->assertNotFalse($zip->locateName('ds-axis-linkedin-assistant/observe.js'));
+        $this->assertNotFalse($zip->locateName('ds-axis-linkedin-assistant/relay.js'));
+        $this->assertStringContainsString("task.type === 'comment_post' && state.learnedComment", (string) $zip->getFromName('ds-axis-linkedin-assistant/background.js'));
         $this->assertStringContainsString('https://axis.example.com', (string) $zip->getFromName('ds-axis-linkedin-assistant/config.js'));
         $zip->close();
         @unlink($path);

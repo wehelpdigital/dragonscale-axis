@@ -23,7 +23,7 @@ const LOG_SIZE = 40;
 // ---------------------------------------------------------------------------
 
 async function getState() {
-  const s = await chrome.storage.local.get(['serverUrl', 'token', 'enabled', 'log', 'outbox', 'workerTabId', 'running', 'last']);
+  const s = await chrome.storage.local.get(['serverUrl', 'token', 'enabled', 'log', 'outbox', 'workerTabId', 'running', 'last', 'learnedComment']);
   return {
     serverUrl: (s.serverUrl || (self.AXIS_DEFAULTS && self.AXIS_DEFAULTS.serverUrl) || '').replace(/\/+$/, ''),
     token: s.token || '',
@@ -33,7 +33,24 @@ async function getState() {
     workerTabId: s.workerTabId || null,
     running: s.running || 0,
     last: s.last || null,
+    // how LinkedIn's own comment box posts, learned from the admin's own comment (observe.js)
+    learnedComment: s.learnedComment || null,
   };
+}
+
+/** A sample from observe.js, checked before it is kept: only LinkedIn's own API, a JSON body with the words and post id marked. */
+function usableSample(x) {
+  if (!x || typeof x !== 'object' || typeof x.path !== 'string' || typeof x.body !== 'string') return null;
+  if (!x.path.startsWith('/') || x.path.startsWith('//') || x.path.length > 600 || x.body.length > 20000) return null;
+  if (x.body.indexOf('{{TEXT}}') === -1 || x.body.indexOf('{{THREAD}}') === -1) return null;
+  try { JSON.parse(x.body); } catch (e) { return null; }
+  const headers = {};
+  if (x.headers && typeof x.headers === 'object') {
+    for (const [k, v] of Object.entries(x.headers)) {
+      if (typeof v === 'string' && /^[a-z0-9-]{1,60}$/.test(k) && !/^(csrf-token|cookie|authorization|content-length|host|origin|referer)$/.test(k) && v.length < 2000) headers[k] = v;
+    }
+  }
+  return { path: x.path, headers, body: x.body, threadKind: String(x.threadKind || ''), threadKey: String(x.threadKey || ''), at: Date.now() };
 }
 
 async function addLog(kind, text) {
@@ -182,6 +199,7 @@ async function runTask(state, task) {
       } else {
         tab = await linkedinTab(state, false);
       }
+      if (task.type === 'comment_post' && state.learnedComment) task = Object.assign({}, task, { learned: state.learnedComment });
       const answer = await runInTab(tab.id, task);
       if (!answer || typeof answer !== 'object') {
         return { ok: false, error: { code: 'no_answer', message: 'The LinkedIn tab did not answer.' } };
@@ -285,7 +303,19 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
 // The popup's buttons.
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (async () => {
-    if (msg.cmd === 'tick') {
+    if (msg.cmd === 'learned-comment') {
+      // From relay.js in a linkedin.com tab: the admin just posted a comment by hand.
+      const fromLinkedin = sender && sender.id === chrome.runtime.id && sender.tab && String(sender.tab.url || '').startsWith('https://www.linkedin.com/');
+      const sample = fromLinkedin ? usableSample(msg.sample) : null;
+      if (sample) {
+        const before = (await getState()).learnedComment;
+        await chrome.storage.local.set({ learnedComment: sample });
+        if (!before || before.path !== sample.path || before.body !== sample.body) {
+          await addLog('ok', 'Learned how LinkedIn posts a comment (from your own comment). Comments from DS AXIS now go out the same way.');
+        }
+      }
+      reply(!!sample);
+    } else if (msg.cmd === 'tick') {
       await chrome.storage.local.set({ running: 0 });
       reply(await tick('button'));
     } else if (msg.cmd === 'ping') {
