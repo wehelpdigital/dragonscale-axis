@@ -489,6 +489,24 @@ class MailSettingsController extends Controller
                 'replyBody' => 'A second lot is added from the season hub: Lots → Add a lot.',
                 'adminName' => 'Maria',
                 'ticketUrl' => 'https://anee.io/app/support/123',
+                // The team's "someone new signed up" note (team_new_signup).
+                'memberName' => 'Juan Dela Cruz',
+                'memberEmail' => 'juan.delacruz@example.com',
+                'memberPhone' => '09171234567',
+                'occupation' => 'Farmer',
+                'signupWay' => 'the email form',
+                'confirmState' => 'Not yet, the link is in their inbox',
+                'planPicked' => 'None, they start on free Libre',
+                'guidePage' => '<a href="https://anee.io/pests/rice-black-bug" style="color:#3d6b22;text-decoration:underline;">/pests/rice-black-bug</a>',
+                'cameFrom' => 'Google search',
+                'firstPage' => '<a href="https://anee.io/rice-varieties/nsic-rc-222" style="color:#3d6b22;text-decoration:underline;">/rice-varieties/nsic-rc-222</a>',
+                'beforeSignup' => '4 pages over 2 visits, 2 days from the first page',
+                'device' => 'Phone, Android, Chrome',
+                'signedAt' => $now->format('M j, Y, g:i A'),
+                'todayCount' => '3',
+                'monthCount' => '41',
+                'membersCount' => '46',
+                'clientUrl' => 'https://anee.io/admin/clients?client=1',
             ];
 
             $subject = AsEmailTemplate::renderTags($template->subject, $sampleTags);
