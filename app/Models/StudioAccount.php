@@ -77,10 +77,20 @@ class StudioAccount extends BaseModel
         return $this->tokenExpiresAt !== null && $this->tokenExpiresAt->lte(Carbon::now('Asia/Manila')->addMinutes($minutes));
     }
 
+    /**
+     * When the sign-in has to be done again: the refresh token's end when there is one
+     * (the access token is renewed until then), else the access token's (LinkedIn's 60
+     * days). Null: it does not run out on a known date (Meta Page tokens, Google, X).
+     */
+    public function signInEndsAt(): ?Carbon
+    {
+        return $this->refreshToken ? $this->refreshExpiresAt : $this->tokenExpiresAt;
+    }
+
     /** Days until the sign-in has to be done again (null: it does not run out on a known date). */
     public function daysLeft(): ?int
     {
-        $end = $this->refreshToken ? $this->refreshExpiresAt : $this->tokenExpiresAt;
+        $end = $this->signInEndsAt();
         if (! $end) {
             return null;
         }

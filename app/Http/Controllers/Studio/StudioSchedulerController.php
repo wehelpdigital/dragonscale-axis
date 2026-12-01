@@ -245,6 +245,10 @@ class StudioSchedulerController extends StudioBaseController
             }
             if ($account->status !== 'connected' && $when !== 'draft') {
                 $errors[] = $label . ' needs to be connected again (Studio > Settings).';
+            } elseif ($when === 'later' && ($ends = $account->signInEndsAt()) && $ends->lte($at->copy()->addMinutes(10))) {
+                // nobody is there at posting time to sign in again: say so now, not when it fails
+                $errors[] = $label . ': its sign-in runs out on ' . $ends->copy()->timezone('Asia/Manila')->format('M j, g:i A')
+                    . ', before this post goes out. Reconnect it in Studio > Settings first, or pick an earlier time.';
             }
             $targets[] = ['account' => $account, 'caption' => $own !== '' ? $own : null, 'options' => $options];
         }

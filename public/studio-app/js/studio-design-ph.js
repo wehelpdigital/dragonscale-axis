@@ -9,9 +9,10 @@
  * Easter, the lunar new year and the Eids from the browser's own Chinese and
  * Islamic calendars), so the gallery lists what is coming up first. Holidays
  * of remembrance (Holy Week, Undas, the heroes' days) get a quiet layout: no
- * confetti, no selling. The flag itself is never drawn (RA 8491 keeps it out
- * of advertising): patriotic days use the sun and stars and the national
- * colours instead.
+ * confetti, no selling. The flag and its elements are never drawn (RA 8491
+ * and the NHCP keep the flag, its sun and stars, and the anthem out of
+ * advertising): patriotic days use blue, red and yellow ribbons and doves
+ * instead, like the video editor's civic occasions.
  */
 (function () {
     'use strict';
@@ -57,7 +58,7 @@
     const FIESTA = ['#e63946', '#fcd116', '#0038a8', '#2a9d8f', '#ff8fab'];
     const HARVEST = ['#e2b93b', '#4f8a2b'];
 
-    // tone: festive (big art, confetti feel) | proud (the sun and stars) | quiet (remembrance: soft art, no selling)
+    // tone: festive (big art, confetti feel) | proud (ribbons and doves) | quiet (remembrance: soft art, no selling)
     const LIST = [
         { key: 'newyear', name: 'New Year', when: { md: [1, 1] }, tone: 'festive', motif: 'fireworks', colors: PARTY, big: '{year}',
             label: 'HAPPY NEW YEAR', head: 'Manigong *Bagong Taon*!', sub: { default: 'Cheers to a brighter {year}. Salamat for being with {brand}!', anee: 'Here\'s to a bigger harvest in {year}. Manigong Bagong Taon, mga magsasaka!', dragonscale: 'New year, new boards, more game nights. Happy {year}!', johntugare: 'Here\'s to working smarter, not harder, in {year}.', salpakan: 'New year, new season. See you on the board, Generals!' },
@@ -70,7 +71,7 @@
             label: 'FLOWER FESTIVAL · BAGUIO', head: 'Happy *Panagbenga*!', sub: 'Baguio\'s season of blooming is here. Enjoy the flowers!', ai: 'Panagbenga flower festival greeting (Baguio, February)' },
         { key: 'valentines', name: "Valentine's Day", when: { md: [2, 14] }, tone: 'festive', motif: 'hearts', colors: LOVE,
             label: 'FEBRUARY 14', head: 'Happy *Valentine\'s* Day!', sub: 'Spread the love today, and every day. 💛', ai: "Valentine's Day greeting" },
-        { key: 'edsa', name: 'EDSA People Power', when: { md: [2, 25] }, since: 1986, tone: 'proud', motif: 'sun', colors: FLAG,
+        { key: 'edsa', name: 'EDSA People Power', when: { md: [2, 25] }, since: 1986, tone: 'proud', motif: 'ribbons', colors: FLAG,
             label: 'FEBRUARY 25', head: 'Remembering *EDSA*', sub: 'The {ordinal} anniversary of the People Power Revolution, when Filipinos stood together in peace.', ai: 'EDSA People Power anniversary, a calm and respectful remembrance, no selling' },
         { key: 'womens', name: "Women's Month", when: { md: [3, 1] }, span: 31, tone: 'festive', motif: 'flowers', colors: ['#9b5de5', '#f15bb5', '#fee440', '#ffffff'],
             label: 'MARCH · WOMEN\'S MONTH', head: 'Happy *Women\'s* Month!', sub: 'To every Filipina who leads, builds and inspires: salamat.', ai: "National Women's Month (March) greeting celebrating Filipinas" },
@@ -78,9 +79,9 @@
             label: 'MAHAL NA ARAW', head: 'A *blessed* Holy Week', sub: 'May this Semana Santa bring you peace, reflection and time with family.', ai: 'Holy Week (Mahal na Araw) message, quiet and respectful, no selling', off: true },
         { key: 'easter', name: 'Easter Sunday', when: { easter: 0 }, tone: 'festive', motif: 'flowers', colors: ['#ffd166', '#ff8fab', '#c77dff', '#7bdff2'],
             label: 'EASTER SUNDAY', head: 'Happy *Easter*!', sub: 'Wishing you hope, joy and new beginnings.', ai: 'Easter Sunday greeting' },
-        { key: 'kagitingan', name: 'Araw ng Kagitingan', when: { md: [4, 9] }, tone: 'proud', motif: 'sun', colors: FLAG,
+        { key: 'kagitingan', name: 'Araw ng Kagitingan', when: { md: [4, 9] }, tone: 'proud', motif: 'ribbons', colors: FLAG,
             label: 'APRIL 9 · DAY OF VALOR', head: 'Araw ng *Kagitingan*', sub: 'We honour the courage of the Filipino and American soldiers of Bataan.', ai: 'Araw ng Kagitingan (Day of Valor, April 9), respectful tribute to the soldiers of Bataan, no selling', off: true },
-        { key: 'labor', name: 'Labor Day', when: { md: [5, 1] }, tone: 'proud', motif: 'stars', colors: FLAG,
+        { key: 'labor', name: 'Labor Day', when: { md: [5, 1] }, tone: 'proud', motif: 'ribbons', colors: FLAG,
             label: 'MAY 1 · LABOR DAY', head: 'Mabuhay ang *manggagawang* Pilipino!', sub: 'Happy Labor Day to every Filipino worker, here and abroad.', ai: 'Labor Day (Araw ng Paggawa, May 1) tribute to Filipino workers and OFWs', off: true },
         { key: 'farmers', name: "Farmers' and Fisherfolk Month", when: { md: [5, 1] }, span: 31, tone: 'festive', motif: 'palay', colors: HARVEST,
             label: 'MAY · FARMERS\' AND FISHERFOLK MONTH', head: 'Salamat, mga *magsasaka* at mangingisda!', sub: { default: 'This month we honour the hands that feed the nation.', anee: 'Sa bawat butil, sa bawat ani: salamat. Mabuhay ang magsasakang Pilipino!' }, ai: "Farmers' and Fisherfolk Month (May) tribute" },
@@ -90,7 +91,7 @@
             label: 'PAHIYAS FESTIVAL · LUCBAN', head: 'Happy *Pahiyas*!', sub: 'Lucban\'s colourful thanks for a good harvest.', ai: 'Pahiyas harvest festival greeting (Lucban, Quezon, May 15)' },
         { key: 'flores', name: 'Flores de Mayo', when: { md: [5, 1] }, span: 31, tone: 'festive', motif: 'flowers', colors: ['#ffffff', '#ff8fab', '#ffd166', '#a0c4ff'],
             label: 'FLORES DE MAYO', head: 'Flores de *Mayo*', sub: 'Celebrating the month of flowers and the Santacruzan. 🌸', ai: 'Flores de Mayo and Santacruzan (May) greeting' },
-        { key: 'independence', name: 'Independence Day', when: { md: [6, 12] }, since: 1898, tone: 'proud', motif: 'sun', colors: FLAG,
+        { key: 'independence', name: 'Independence Day', when: { md: [6, 12] }, since: 1898, tone: 'proud', motif: 'ribbons', colors: FLAG,
             label: 'JUNE 12 · {ORDINAL} INDEPENDENCE DAY', head: 'Maligayang Araw ng *Kalayaan*!', sub: 'Happy Independence Day, Philippines! Mabuhay ang Pilipino!', ai: 'Philippine Independence Day (Araw ng Kalayaan, June 12) greeting, proud and warm', off: true },
         { key: 'fathers', name: "Father's Day", when: { nth: [6, 0, 3] }, tone: 'festive', motif: 'stars', colors: ['#4361ee', '#4cc9f0', '#f5c518', '#ffffff'],
             label: 'FATHER\'S DAY', head: 'Happy *Father\'s* Day!', sub: 'To every tatay, papa and itay: salamat sa lahat. 💙', ai: "Father's Day greeting (3rd Sunday of June)" },
@@ -100,7 +101,7 @@
             label: 'KADAYAWAN FESTIVAL · DAVAO', head: 'Madayaw! Happy *Kadayawan*!', sub: 'Davao\'s festival of thanksgiving for a bountiful harvest.', ai: 'Kadayawan festival greeting (Davao, August), thanksgiving for the harvest' },
         { key: 'ninoy', name: 'Ninoy Aquino Day', when: { md: [8, 21] }, since: 1983, tone: 'quiet', motif: 'light', colors: ['#f2c14e'],
             label: 'AUGUST 21', head: 'Ninoy Aquino *Day*', sub: 'Remembering Benigno "Ninoy" Aquino Jr. and his love for the Filipino.', ai: 'Ninoy Aquino Day (August 21), calm and non-partisan remembrance, no selling', off: true },
-        { key: 'heroes', name: 'National Heroes Day', when: { nth: [8, 1, -1] }, tone: 'proud', motif: 'sun', colors: FLAG,
+        { key: 'heroes', name: 'National Heroes Day', when: { nth: [8, 1, -1] }, tone: 'proud', motif: 'ribbons', colors: FLAG,
             label: 'NATIONAL HEROES DAY', head: 'Araw ng mga *Bayani*', sub: 'Saluting every Filipino hero, then and now.', ai: 'National Heroes Day (last Monday of August) tribute, no selling', off: true },
         { key: 'ber', name: 'Ber months', when: { md: [9, 1] }, tone: 'festive', motif: 'lights', colors: XMAS,
             label: 'SEPTEMBER 1', head: '*Ber months* na!', sub: 'Christmas in the Philippines starts now. Ready ka na ba? 🎄', ai: 'The start of the Ber months (September 1), when the Filipino Christmas season begins, playful' },
@@ -114,7 +115,7 @@
             label: 'NOVEMBER 1 · UNDAS', head: '*Undas*: we remember', sub: 'Today we light a candle for the loved ones who have gone ahead.', ai: "Undas (All Saints' and All Souls' Day), quiet remembrance, no selling", off: true },
         { key: 'rice', name: 'Rice Awareness Month', when: { md: [11, 1] }, span: 30, tone: 'festive', motif: 'palay', colors: HARVEST,
             label: 'NOVEMBER · NATIONAL RICE AWARENESS MONTH', head: 'Be *RICEponsible*!', sub: { default: 'Every grain is a farmer\'s hard work. Let\'s not waste rice.', anee: 'Every grain is a farmer\'s hard work. Plan well, harvest more, waste nothing.' }, ai: 'National Rice Awareness Month (November): do not waste rice, honour rice farmers' },
-        { key: 'bonifacio', name: 'Bonifacio Day', when: { md: [11, 30] }, since: 1863, tone: 'proud', motif: 'sun', colors: FLAG,
+        { key: 'bonifacio', name: 'Bonifacio Day', when: { md: [11, 30] }, since: 1863, tone: 'proud', motif: 'ribbons', colors: FLAG,
             label: 'NOVEMBER 30', head: 'Araw ni *Bonifacio*', sub: 'Honouring Andrés Bonifacio, Father of the Philippine Revolution, on his {ordinal} birth anniversary.', ai: 'Bonifacio Day (November 30) tribute, no selling', off: true },
         { key: 'immaculate', name: 'Immaculate Conception', when: { md: [12, 8] }, tone: 'quiet', motif: 'light', colors: ['#a0c4ff', '#ffffff'],
             label: 'DECEMBER 8', head: 'Feast of the *Immaculate Conception*', sub: 'A blessed feast day to all who celebrate.', ai: 'Feast of the Immaculate Conception (December 8), respectful', off: true },
@@ -125,7 +126,7 @@
         { key: 'christmas', name: 'Christmas', when: { md: [12, 25] }, tone: 'festive', motif: 'parol', colors: XMAS,
             label: 'DECEMBER 25', head: 'Maligayang *Pasko*!', sub: { default: 'Thank you for a wonderful year. Merry Christmas from all of us at {brand}!', anee: 'Salamat sa bawat ani ngayong taon. Maligayang Pasko mula sa Anee!', dragonscale: 'Thanks for every game night this year. Merry Christmas from Dragon Scale Games!', johntugare: 'Thank you to every client and partner. Merry Christmas and a bright year ahead!', salpakan: 'Salute, Generals! Merry Christmas from the Salpakan Tactics! team.' },
             ai: 'Christmas (Pasko, December 25) greeting, warm and festive', off: true },
-        { key: 'rizal', name: 'Rizal Day', when: { md: [12, 30] }, tone: 'proud', motif: 'sun', colors: FLAG,
+        { key: 'rizal', name: 'Rizal Day', when: { md: [12, 30] }, tone: 'proud', motif: 'ribbons', colors: FLAG,
             label: 'DECEMBER 30', head: '*Rizal* Day', sub: 'Honouring Dr. José Rizal, whose pen woke a nation.', ai: 'Rizal Day (December 30) tribute, respectful, no selling', off: true },
         { key: 'nye', name: "New Year's Eve", when: { md: [12, 31] }, tone: 'festive', motif: 'fireworks', colors: PARTY, big: '{next}',
             label: 'DECEMBER 31', head: 'Salubungin natin ang *{next}*!', sub: 'Celebrate safely tonight. Ingat sa paputok! 🎆', ai: "New Year's Eve (December 31) greeting, celebrate safely", off: true },
@@ -137,12 +138,12 @@
             label: 'PISTA NG BAYAN', head: 'Happy *Fiesta*!', sub: 'Masaganang pista sa inyong lahat! See you at the plaza.', ai: 'Town fiesta (pista ng bayan) greeting' },
     ];
 
-    const PIECE = { parol: 1, sun: 1, lanterns: 1, crescent: 1, candles: 1, light: 1, bats: 1, palay: 1 };
-    const BAND = { banderitas: 1, lights: 1 };
+    const PIECE = { parol: 1, lanterns: 1, crescent: 1, candles: 1, light: 1, bats: 1, palay: 1 };
+    const BAND = { banderitas: 1, lights: 1, ribbons: 1 };
 
     /** The art for a celebration: across the top (flags, lights), a centrepiece, or scattered. */
     function art(g, c, land, short) {
-        const name = { parol: 'Parol', sun: 'Sun and stars', lanterns: 'Lanterns', crescent: 'Crescent moon', candles: 'Candles', light: 'Soft light', bats: 'Moon and bats', palay: 'Palay', banderitas: 'Banderitas', lights: 'Christmas lights', confetti: 'Confetti', fireworks: 'Fireworks', hearts: 'Hearts', flowers: 'Flowers', stars: 'Stars' }[c.motif] || 'Decoration';
+        const name = { parol: 'Parol', ribbons: 'Ribbons and doves', lanterns: 'Lanterns', crescent: 'Crescent moon', candles: 'Candles', light: 'Soft light', bats: 'Moon and bats', palay: 'Palay', banderitas: 'Banderitas', lights: 'Christmas lights', confetti: 'Confetti', fireworks: 'Fireworks', hearts: 'Hearts', flowers: 'Flowers', stars: 'Stars' }[c.motif] || 'Decoration';
         const base = { name, deco: c.motif, colors: c.colors.slice() };
         const quiet = c.tone === 'quiet';
         if (land) {
@@ -150,7 +151,7 @@
             return { layer: DECO(Object.assign(base, { x: 0.56, y: 0.08, w: 0.4, h: 0.84 })), right: true };
         }
         if (BAND[c.motif]) {
-            const h = g.tall ? 0.2 : 0.24;
+            const h = c.motif === 'ribbons' ? (g.tall ? 0.22 : 0.28) : g.tall ? 0.2 : 0.24;
             return { layer: DECO(Object.assign(base, { x: 0, y: 0, w: 1, h })), top: h };
         }
         if (PIECE[c.motif]) {

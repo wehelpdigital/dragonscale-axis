@@ -13,8 +13,9 @@
  * list      { items: ['Title — words', ...], marker: number|check|cross|star|bullet|letter|emoji|arrow|dot|none,
  *             style: plain|cards|card|timeline|chips, cols, size, align }
  * calendar  { year, month (1-12), marks: '8, 25', start (0 Sunday, 1 Monday), title, card, size }
- * deco kinds: confetti, fireworks, parol, banderitas, lights, sun, hearts, flowers, lanterns,
- *             crescent, candles, light, bats, stars, palay  (colors: [...] or the brand's)
+ * deco kinds: confetti, fireworks, parol, banderitas, lights, ribbons, hearts, flowers, lanterns,
+ *             crescent, candles, light, bats, stars, palay  (colors: [...] or the brand's); `sun` still
+ *             draws for designs saved with it, but is no longer offered (RA 8491: no flag elements in ads)
  */
 (function () {
     'use strict';
@@ -1290,7 +1291,7 @@
         }
     };
 
-    /** The sun and three stars, in the national colours. */
+    /** The sun and three stars: only for designs saved before 2026-12-01; new ones get `ribbons`. */
     D.motifs.sun = function (ctx, doc, L, b, u) {
         const { k, cols } = setup(doc, L);
         const gold = cols[0];
@@ -1327,6 +1328,158 @@
                 ctx.fill();
             });
         }
+    };
+
+    /** A dove in flight with an olive sprig, facing right (s: its length). */
+    function dove(ctx, k, u, x, y, s, col) {
+        ctx.save();
+        ctx.translate(x, y);
+        const edge = k.dark ? 'rgba(0,0,0,0)' : shade(col, 0.72);
+        const part = (path, lw) => {
+            fillOut(ctx, k, u, col, path, lw);
+            if (k.look !== 'arcade') {
+                path();
+                ctx.lineWidth = Math.max(1.5 * u, s * 0.022);
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = edge;
+                ctx.stroke();
+            }
+        };
+        // the olive sprig in its beak
+        ctx.strokeStyle = '#4f7a28';
+        ctx.lineWidth = Math.max(2 * u, s * 0.025);
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(s * 0.56, -s * 0.15);
+        ctx.quadraticCurveTo(s * 0.72, -s * 0.02, s * 0.88, s * 0.02);
+        ctx.stroke();
+        [[0.66, -0.08, 0.9], [0.74, -0.02, -0.5], [0.81, 0.0, 1.1], [0.88, 0.02, -0.2]].forEach(([px, py, a]) => {
+            ctx.beginPath();
+            ctx.ellipse(s * px, s * py, s * 0.07, s * 0.025, a, 0, TAU);
+            ctx.fillStyle = '#6a9a3a';
+            ctx.fill();
+        });
+        // far wing, body and tail, head, near wing
+        ctx.save();
+        ctx.globalAlpha *= 0.88;
+        part(() => {
+            ctx.beginPath();
+            ctx.moveTo(-s * 0.05, -s * 0.05);
+            ctx.quadraticCurveTo(s * 0.06, -s * 0.55, s * 0.32, -s * 0.7);
+            ctx.quadraticCurveTo(s * 0.2, -s * 0.25, s * 0.12, -s * 0.02);
+            ctx.closePath();
+        }, 2);
+        ctx.restore();
+        part(() => {
+            ctx.beginPath();
+            ctx.moveTo(s * 0.5, -s * 0.12);
+            ctx.quadraticCurveTo(s * 0.35, s * 0.16, -s * 0.15, s * 0.12);
+            ctx.lineTo(-s * 0.62, s * 0.26);
+            ctx.lineTo(-s * 0.55, s * 0.08);
+            ctx.lineTo(-s * 0.66, -s * 0.02);
+            ctx.quadraticCurveTo(-s * 0.2, -s * 0.08, s * 0.25, -s * 0.2);
+            ctx.quadraticCurveTo(s * 0.42, -s * 0.3, s * 0.5, -s * 0.12);
+            ctx.closePath();
+        }, 2.5);
+        part(() => {
+            ctx.beginPath();
+            ctx.arc(s * 0.42, -s * 0.18, s * 0.11, 0, TAU);
+        }, 2);
+        ctx.fillStyle = '#f2a541';
+        ctx.beginPath();
+        ctx.moveTo(s * 0.52, -s * 0.2);
+        ctx.lineTo(s * 0.64, -s * 0.16);
+        ctx.lineTo(s * 0.52, -s * 0.13);
+        ctx.fill();
+        ctx.fillStyle = '#1b1f2e';
+        ctx.beginPath();
+        ctx.arc(s * 0.45, -s * 0.2, s * 0.022, 0, TAU);
+        ctx.fill();
+        part(() => {
+            ctx.beginPath();
+            ctx.moveTo(-s * 0.1, -s * 0.02);
+            ctx.quadraticCurveTo(-s * 0.08, -s * 0.5, -s * 0.46, -s * 0.66);
+            ctx.quadraticCurveTo(-s * 0.32, -s * 0.36, -s * 0.4, -s * 0.24);
+            ctx.quadraticCurveTo(-s * 0.15, -s * 0.2, -s * 0.22, -s * 0.06);
+            ctx.quadraticCurveTo(s * 0.05, -s * 0.12, s * 0.2, -s * 0.08);
+            ctx.closePath();
+        }, 2);
+        ctx.restore();
+    }
+
+    /**
+     * Blue, red and yellow ribbons waving across, with doves: the civic days' art. RA 8491 and the
+     * NHCP keep the flag and its elements (the sun and the stars) out of advertising, so the
+     * patriotic templates use the national colours this way instead.
+     */
+    D.motifs.ribbons = function (ctx, doc, L, b, u) {
+        const { k, cols } = setup(doc, L);
+        const stripes = cols.length >= 3 ? [cols[1], cols[2], cols[0]] : [cols[0], cols[1] || shade(cols[0], 0.7), mix(cols[0], '#ffffff', 0.5)];
+        const white = cols[3] || '#ffffff';
+        const wide = b.w > b.h * 1.25;
+        // one sash of three stripes; it sways, and its back shows (darker) where it turns over
+        const th = Math.min(b.h * (wide ? 0.12 : 0.075), b.w * 0.07);
+        const amp = b.h * (wide ? 0.1 : 0.1), mid = b.y + b.h * (wide ? 0.68 : 0.66);
+        const tilt = wide ? 0 : -b.h * 0.18;
+        const N = 120;
+        const centre = (t) => mid + tilt * (t - 0.5) + amp * Math.sin(TAU * (t * (wide ? 1.15 : 0.9)) + 0.6);
+        const turn = (t) => Math.cos(TAU * (t * (wide ? 1.6 : 1.2)) + 1.1);
+        const thick = (t) => 0.38 + 0.62 * Math.abs(turn(t));
+        const edges = [];
+        stripes.forEach((col, i) => {
+            const off = (i - 1) * th;
+            const top = [], bot = [];
+            if (i === 0) edges.push(top);
+            if (i === stripes.length - 1) edges.push(bot);
+            for (let j = 0; j <= N; j++) {
+                const t = j / N, x = b.x + b.w * t, c = centre(t), h = thick(t);
+                top.push([x, c + (off - th / 2) * h]);
+                bot.push([x, c + (off + th / 2) * h]);
+            }
+            const path = (a, z) => {
+                ctx.beginPath();
+                ctx.moveTo(top[a][0], top[a][1]);
+                for (let j = a + 1; j <= z; j++) ctx.lineTo(top[j][0], top[j][1]);
+                for (let j = z; j >= a; j--) ctx.lineTo(bot[j][0], bot[j][1]);
+                ctx.closePath();
+            };
+            fillOut(ctx, k, u, col, () => path(0, N), 2);
+            // the back of the ribbon where it has turned over
+            ctx.fillStyle = shade(col, 0.74);
+            let a = -1;
+            for (let j = 0; j <= N; j++) {
+                const back = turn(j / N) < 0;
+                if (back && a < 0) a = j;
+                if ((!back || j === N) && a >= 0) {
+                    path(a, j);
+                    ctx.fill();
+                    a = -1;
+                }
+            }
+        });
+        // a white trim along both edges, so the sash reads on any page (a navy blue one too)
+        if (k.look !== 'arcade') {
+            ctx.save();
+            ctx.globalAlpha = 0.9;
+            ctx.strokeStyle = white;
+            ctx.lineWidth = Math.max(2 * u, th * 0.14);
+            ctx.lineJoin = 'round';
+            edges.forEach((pts) => {
+                ctx.beginPath();
+                pts.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+                ctx.stroke();
+            });
+            ctx.restore();
+        }
+        // doves flying above it, kept inside the box
+        const m = Math.min(b.w, b.h);
+        const doves = wide ? [[0.26, 0.46], [0.7, 0.34]] : [[0.5, 0.42]];
+        doves.forEach(([fx, fs], i) => {
+            const s = Math.min(m * fs, b.w * 0.26);
+            const x = b.x + b.w * fx, y = b.y + s * 0.74 + (wide ? i * s * 0.12 : 0);
+            if (k.dark) glowAt(ctx, x, y - s * 0.2, s * 0.9, white, 0.22);
+            dove(ctx, k, u, x, y, s, white);
+        });
     };
 
     D.motifs.hearts = function (ctx, doc, L, b, u) {
@@ -1586,5 +1739,5 @@
         });
     };
 
-    D.MOTIFS = [['confetti', 'Confetti'], ['fireworks', 'Fireworks'], ['parol', 'Parol (Christmas star)'], ['banderitas', 'Banderitas (fiesta flags)'], ['lights', 'Christmas lights'], ['sun', 'Sun and stars'], ['hearts', 'Hearts'], ['flowers', 'Flowers'], ['lanterns', 'Lanterns'], ['crescent', 'Crescent moon'], ['candles', 'Candles'], ['light', 'Soft light'], ['bats', 'Moon and bats'], ['stars', 'Stars'], ['palay', 'Palay (rice)']];
+    D.MOTIFS = [['confetti', 'Confetti'], ['fireworks', 'Fireworks'], ['parol', 'Parol (Christmas star)'], ['banderitas', 'Banderitas (fiesta flags)'], ['lights', 'Christmas lights'], ['ribbons', 'Ribbons and doves'], ['hearts', 'Hearts'], ['flowers', 'Flowers'], ['lanterns', 'Lanterns'], ['crescent', 'Crescent moon'], ['candles', 'Candles'], ['light', 'Soft light'], ['bats', 'Moon and bats'], ['stars', 'Stars'], ['palay', 'Palay (rice)']];
 })();

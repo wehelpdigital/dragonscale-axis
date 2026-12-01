@@ -1105,14 +1105,20 @@ Streamr is a separate app with its own database. Every call between it and AXIS 
 ├─────────────────────────────────────────────────────────────────────────┤
 │ Schedule: /studio-scheduler-save validates each account (media kind,    │
 │ caption length, duration, IG JPEG only, TikTok privacy + music consent, │
-│ YouTube title) → post + one target per account (scheduledAt copied).    │
+│ YouTube title, and a time before the sign-in ends: signInEndsAt() =     │
+│ the refresh token's end, else the access token's (LinkedIn's 60 days))  │
+│ → post + one target per account (scheduledAt copied).                  │
 │ studio:run (every minute, background): StudioPublisher::recoverStuck,   │
 │ publishDue (claim scheduled→publishing with one conditional update →    │
 │ platform publish → published, or processing + nextCheckAt), and         │
 │ checkProcessing (IG container, FB reel, TikTok status, LinkedIn video,  │
 │ X media). Errors: RuntimeException code 1 = retry (≤ 3, backoff),       │
 │ code 2 = token refused → account expired. "Post now" also runs          │
-│ publishDue in app()->terminating() after the answer is sent.            │
+│ publishDue in app()->terminating() after the answer is sent. Laravel    │
+│ Cloud's Scheduler toggle (App cluster) runs schedule:run every minute   │
+│ and wakes a sleeping environment for it; claims are atomic, so several  │
+│ replicas running studio:run never post twice. StudioAutomationTest     │
+│ drives the whole chain: save → studio:run each minute → 6 platforms.    │
 ├─────────────────────────────────────────────────────────────────────────┤
 │ Connect: /studio-oauth-start?app=&brand= (state + PKCE verifier for X   │
 │ in session 'studio_oauth') → the platform → /studio-oauth-callback (one │

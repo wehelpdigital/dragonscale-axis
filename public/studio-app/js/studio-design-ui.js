@@ -600,7 +600,7 @@
         }));
         panel.querySelectorAll('[data-motif]').forEach((b) => (b.onclick = () => {
             const kind = b.getAttribute('data-motif');
-            const wide = kind === 'banderitas' || kind === 'lights' || kind === 'confetti';
+            const wide = kind === 'banderitas' || kind === 'lights' || kind === 'confetti' || kind === 'ribbons';
             add({ id: Studio.uid('l'), type: 'deco', name: (D.MOTIFS.find((m) => m[0] === kind) || [0, kind])[1], deco: kind, x: wide ? 0 : 0.3, y: 0.02, w: wide ? 1 : 0.4, h: wide ? 0.22 : sq(0.4) });
         }));
         panel.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => add({ id: Studio.uid('l'), type: 'text', name: 'Sticker', text: b.getAttribute('data-st'), x: 0.42, y: 0.42, w: 0.2, size: 140, align: 'center', font: 'body', color: 'white' })));
@@ -864,7 +864,10 @@
                     + '<p class="se-hint">The logo of the company picked at the top. Upload it in Settings &gt; Companies; without one, the brand mark and the name are drawn instead.</p>';
             } else if (L.type === 'deco') {
                 html += '<div class="se-field"><label>Kind</label><select class="form-select form-select-sm" data-path="deco"><optgroup label="Brand"><option value="auto">The brand\'s own</option><option value="glow">Glows</option><option value="sparkles">Sparkles</option><option value="trail">Dashed trail</option><option value="dots">Dots</option><option value="rings">Rings</option></optgroup>'
-                    + '<optgroup label="Celebrations">' + (D.MOTIFS || []).map(([v, l]) => '<option value="' + v + '">' + esc(l) + '</option>').join('') + '</optgroup></select></div>'
+                    + '<optgroup label="Celebrations">' + (D.MOTIFS || []).map(([v, l]) => '<option value="' + v + '">' + esc(l) + '</option>').join('') + '</optgroup>'
+                    // a design saved before the switch to ribbons keeps its sun until it is changed
+                    + (L.deco === 'sun' ? '<optgroup label="Older"><option value="sun">Sun and stars (not for ads: RA 8491)</option></optgroup>' : '') + '</select></div>'
+                    + (L.deco === 'sun' ? '<p class="se-hint text-danger">The sun and stars are elements of the flag, which RA 8491 keeps out of advertising. Pick Ribbons and doves instead.</p>' : '')
                     + (Array.isArray(L.colors) && L.colors.length ? '<label class="se-check"><input type="checkbox" data-bool="brandColors"' + (L.brandColors ? ' checked' : '') + '> Use the brand\'s colours</label>' : '')
                     + '<p class="se-hint">Decorations in the company\'s look: glows for anee.io, sparkles for the games, the paper plane trail for John Tugare. For celebrations: a parol, banderitas, fireworks and more.</p>';
             } else if (L.type === 'chart') {

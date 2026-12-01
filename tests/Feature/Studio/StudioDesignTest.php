@@ -107,4 +107,19 @@ class StudioDesignTest extends StudioTestCase
         $this->actingAs($this->admin())->postJson(route('studio-scheduler.save'), ['brandId' => $this->brand()->id, 'mediaId' => $square->id, 'caption' => 'Hi', 'when' => 'later',
             'scheduledAt' => now('Asia/Manila')->addDay()->format('Y-m-d H:i'), 'targets' => [['accountId' => $ig->id]]])->assertOk();
     }
+
+    public function test_patriotic_templates_use_ribbons_never_the_flags_sun_and_stars(): void
+    {
+        // RA 8491 and the NHCP keep the flag and its elements (the sun, the three stars) out of
+        // advertising: the civic days draw blue, red and yellow ribbons and doves instead
+        $ph = file_get_contents(public_path('studio-app/js/studio-design-ph.js'));
+        $blocks = file_get_contents(public_path('studio-app/js/studio-design-blocks.js'));
+
+        $this->assertStringNotContainsString("motif: 'sun'", $ph);
+        $this->assertSame(7, substr_count($ph, "tone: 'proud', motif: 'ribbons'"), 'EDSA, Kagitingan, Labor, Independence, Heroes, Bonifacio and Rizal use the ribbons');
+        $this->assertStringContainsString('D.motifs.ribbons = function', $blocks);
+        $motifs = strtok(strstr($blocks, 'D.MOTIFS = ['), "\n");
+        $this->assertStringContainsString("['ribbons', 'Ribbons and doves']", $motifs);
+        $this->assertStringNotContainsString("['sun',", $motifs, 'the sun is not offered for new designs');
+    }
 }
