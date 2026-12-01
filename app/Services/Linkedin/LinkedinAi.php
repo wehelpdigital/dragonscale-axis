@@ -107,15 +107,7 @@ class LinkedinAi
                 'fullName' => $contact ? null : $e->authorName, 'headline' => $contact?->headline ?? $e->authorHeadline,
             ]), $this->settings);
         }
-        $lines = array_filter([
-            'Name' => trim((string) ($f['full_name'] ?: $e->authorName)),
-            'First name' => (string) $f['first_name'],
-            'Headline' => (string) ($f['headline'] ?: $e->authorHeadline),
-            'Role' => (string) $f['job_title'],
-            'Business' => (string) $f['company'],
-            'Location' => (string) $f['location'],
-        ], fn ($v) => trim((string) $v) !== '');
-        $about = collect($lines)->map(fn ($v, $k) => '- ' . $k . ': ' . mb_substr(trim((string) $v), 0, 300))->implode("\n");
+        $about = $this->aboutLines($f, $e->authorName, $e->authorHeadline);
 
         $connected = $contact || ($prospect && in_array($prospect->status, ['connected', 'messaged', 'followed_up', 'replied'], true));
         $who = $contact
@@ -123,6 +115,63 @@ class LinkedinAi
             : ($connected ? 'a potential customer who recently connected with them' : 'a potential customer they want to get to know (not connected yet)');
 
         return [$about !== '' ? $about : '- (nothing known beyond the post)', $who];
+    }
+
+    /** "- Name: …" lines about a person, from LinkedinMerge::forProspect fields. */
+    private function aboutLines(array $f, ?string $name = null, ?string $headline = null): string
+    {
+        $lines = array_filter([
+            'Name' => trim((string) ($f['full_name'] ?: $name)),
+            'First name' => (string) $f['first_name'],
+            'Headline' => (string) ($f['headline'] ?: $headline),
+            'Role' => (string) $f['job_title'],
+            'Business' => (string) $f['company'],
+            'Location' => (string) $f['location'],
+        ], fn ($v) => trim((string) $v) !== '');
+
+        return collect($lines)->map(fn ($v, $k) => '- ' . $k . ': ' . mb_substr(trim((string) $v), 0, 300))->implode("\n");
+    }
+
+    /** The longest connect note written: what LinkedIn takes from a free account (Premium takes 300). */
+    public const NOTE_MAX = 200;
+
+    /**
+     * The note on a connect request to someone the admin has not met, personal
+     * to them: their first name and one specific thing (their recent post when
+     * Engage saw one, else their role, business or place), and why connecting
+     * makes sense. Never a pitch. At most NOTE_MAX characters.
+     */
+    public function inviteNote(\App\Models\LinkedinProspect $p, ?\App\Models\LinkedinCampaign $campaign = null): string
+    {
+        $f = LinkedinMerge::forProspect($p, $this->settings);
+        $system = $this->voice() . "\n\nYou write, as this person, the note on a LinkedIn connection request to someone they have not met yet: a potential customer."
+            . ' At most ' . self::NOTE_MAX . ' characters (a hard limit: count them), one or two short sentences.'
+            . " Make it personal: greet them by first name, mention one specific thing about them from what is given (their recent post if there is one, else their role, business or place), and say simply why connecting makes sense."
+            . " Warm and human, like a note to a person, not a template. No selling, no pitch, no offer, no links, no hashtags, no clichés (\"I came across your profile\", \"impressive profile\", \"I'd love to add you to my network\"), at most one emoji. Use only what is given; never guess facts about them."
+            . ' Answer with the note only.';
+        $user = "About them:\n" . ($this->aboutLines($f) ?: '- (only their name is known)');
+        $post = \App\Models\LinkedinEngagement::where('usersId', $this->settings->usersId)->where('prospectId', $p->id)
+            ->whereNotNull('postText')->orderByDesc('postedAt')->value('postText');
+        if (trim((string) $post) !== '') {
+            $user .= "\n\nTheir recent LinkedIn post:\n" . mb_substr(trim((string) $post), 0, 800);
+        }
+        if ($campaign && trim((string) $campaign->notes) !== '') {
+            $user .= "\n\nWho I am reaching out to, and why (my own notes):\n" . mb_substr(trim((string) $campaign->notes), 0, 600);
+        }
+        $offer = trim((string) $this->settings->engageServices);
+        if ($offer !== '') {
+            $user .= "\n\nWhat I do (for common ground only; do not pitch it):\n" . mb_substr($offer, 0, 600);
+        }
+
+        $note = $this->clean($this->complete($system, $user, 200, 0.8));
+        // Too long despite the limit: keep whole sentences that fit.
+        if (mb_strlen($note) > self::NOTE_MAX) {
+            $cut = mb_substr($note, 0, self::NOTE_MAX);
+            $end = max(mb_strrpos($cut, '. ') ?: 0, mb_strrpos($cut, '! ') ?: 0, mb_strrpos($cut, '? ') ?: 0);
+            $note = $end > 60 ? mb_substr($cut, 0, $end + 1) : LinkedinMerge::fit($note, self::NOTE_MAX);
+        }
+
+        return trim($note);
     }
 
     /** How the comment brings in the admin's work (engageMention), for commentOnPost's instructions. */

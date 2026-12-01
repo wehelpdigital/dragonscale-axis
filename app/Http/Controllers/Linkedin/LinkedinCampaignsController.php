@@ -29,6 +29,7 @@ class LinkedinCampaignsController extends LinkedinController
             'templates' => $templates,
             'engageModes' => LinkedinCampaign::ENGAGE_MODES,
             'status' => \App\Services\Linkedin\LinkedinPlanner::status($settings),
+            'hasAi' => $settings->hasAi(),
         ]);
     }
 
@@ -49,12 +50,12 @@ class LinkedinCampaignsController extends LinkedinController
             $total = (int) $counts->sum();
 
             return array_merge($c->only(['id', 'name', 'status', 'searchUrl', 'searchKeywords', 'searchTitle', 'searchNetwork', 'excludeKeywords',
-                'maxProspects', 'nextSearchPage', 'searchExhausted', 'inviteTemplateId', 'sendWithoutNote', 'messageTemplateId', 'messageDelayHours',
+                'maxProspects', 'nextSearchPage', 'searchExhausted', 'inviteTemplateId', 'inviteAi', 'sendWithoutNote', 'messageTemplateId', 'messageDelayHours',
                 'followupTemplateId', 'followupDelayDays', 'engageMode', 'notes']), [
                 'engageLabel' => LinkedinCampaign::ENGAGE_MODES[$c->engageMode] ?? $c->engageMode,
                 'statusLabel' => LinkedinCampaign::STATUSES[$c->status] ?? $c->status,
                 'statusBadge' => LinkedinCampaign::STATUS_BADGES[$c->status] ?? 'bg-secondary',
-                'inviteTemplate' => $names[$c->inviteTemplateId] ?? null,
+                'inviteTemplate' => $c->inviteAi ? 'Personal note by the AI' : ($names[$c->inviteTemplateId] ?? null),
                 'messageTemplate' => $names[$c->messageTemplateId] ?? null,
                 'followupTemplate' => $names[$c->followupTemplateId] ?? null,
                 'lastSearched' => $c->lastSearchedAt ? $c->lastSearchedAt->format('M j, g:i A') : null,
@@ -87,7 +88,7 @@ class LinkedinCampaignsController extends LinkedinController
             'searchNetwork.*' => 'in:F,S,O',
             'excludeKeywords' => 'nullable|string|max:2000',
             'maxProspects' => 'required|integer|min:1|max:5000',
-            'inviteTemplateId' => 'nullable|integer',
+            'inviteTemplateId' => ['nullable', 'regex:/^(ai|\d+)$/'],
             'sendWithoutNote' => 'nullable|boolean',
             'messageTemplateId' => 'nullable|integer',
             'messageDelayHours' => 'required|integer|min:0|max:336',
@@ -119,9 +120,13 @@ class LinkedinCampaignsController extends LinkedinController
             }
         }
 
+        $inviteAi = $request->input('inviteTemplateId') === 'ai';
+        if ($inviteAi && ! $this->settings()->hasAi()) {
+            return $this->fail('Set up the AI in LinkedIn > Settings first, so it can write the notes.');
+        }
         foreach (['inviteTemplateId' => 'invite_note', 'messageTemplateId' => 'message', 'followupTemplateId' => 'message'] as $field => $kind) {
             $id = $request->input($field);
-            if ($id && ! LinkedinTemplate::active()->forUser($this->userId())->where('id', $id)->exists()) {
+            if ($id && $id !== 'ai' && ! LinkedinTemplate::active()->forUser($this->userId())->where('id', $id)->exists()) {
                 return $this->fail('One of the chosen messages no longer exists.');
             }
         }
@@ -142,7 +147,8 @@ class LinkedinCampaignsController extends LinkedinController
             'searchNetwork' => implode(',', $network ?: ['S', 'O']),
             'excludeKeywords' => trim((string) $request->input('excludeKeywords')) ?: null,
             'maxProspects' => (int) $request->input('maxProspects'),
-            'inviteTemplateId' => $request->input('inviteTemplateId') ?: null,
+            'inviteTemplateId' => $inviteAi ? null : ($request->input('inviteTemplateId') ?: null),
+            'inviteAi' => $inviteAi,
             'sendWithoutNote' => $request->boolean('sendWithoutNote', true),
             'messageTemplateId' => $request->input('messageTemplateId') ?: null,
             'messageDelayHours' => (int) $request->input('messageDelayHours'),
@@ -158,6 +164,32 @@ class LinkedinCampaignsController extends LinkedinController
         $campaign->save();
 
         return $this->json(['id' => $campaign->id], $searchChanged ? 'Saved. The new search starts from its first page.' : 'Campaign saved.');
+    }
+
+    /** An example of the AI's personal connect note, for the next person this campaign would ask (nothing is saved). */
+    public function aiNote(Request $request)
+    {
+        $s = $this->settings();
+        if (! $s->hasAi()) {
+            return $this->fail('Set up the AI in LinkedIn > Settings first, so it can write the notes.');
+        }
+        $campaign = LinkedinCampaign::active()->forUser($this->userId())->find((int) $request->input('id'));
+        if (! $campaign) {
+            return $this->fail('Save the campaign first: the example is written for one of its people.');
+        }
+        $p = LinkedinProspect::active()->forUser($this->userId())->where('campaignId', $campaign->id)->where('status', 'new')->orderBy('id')->first()
+            ?? LinkedinProspect::active()->forUser($this->userId())->where('campaignId', $campaign->id)->orderByDesc('id')->first();
+        if (! $p) {
+            return $this->fail('This campaign has found nobody yet. Press "Search now", then try again.');
+        }
+        try {
+            $note = (new \App\Services\Linkedin\LinkedinAi($s))->inviteNote($p, $campaign);
+        } catch (\RuntimeException $e) {
+            return $this->fail($e->getMessage(), 422);
+        }
+
+        return $this->json(['note' => $note, 'who' => $p->displayName(), 'headline' => $p->headline, 'length' => mb_strlen($note)],
+            'An example for ' . $p->displayName() . '. Each person gets their own.');
     }
 
     public function status(Request $request)

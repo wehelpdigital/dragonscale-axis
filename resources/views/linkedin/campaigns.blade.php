@@ -21,18 +21,21 @@
     <div id="li">
         @include('linkedin._status', ['status' => $status])
 
-        @if ($inviteTemplates->isEmpty() || $messageTemplates->isEmpty())
+        @php $noNotes = $inviteTemplates->isEmpty() && ! $hasAi; @endphp
+        @if ($noNotes || $messageTemplates->isEmpty())
             <div class="alert alert-warning d-flex align-items-start gap-2" role="alert">
                 <i class="bx bx-message-square-detail fs-4"></i>
                 <div class="text-dark">
-                    @if ($inviteTemplates->isEmpty() && $messageTemplates->isEmpty())
-                        You have no saved connect notes or messages yet.
-                    @elseif ($inviteTemplates->isEmpty())
-                        You have no saved connect notes yet (requests can still go without one).
+                    @if ($noNotes && $messageTemplates->isEmpty())
+                        You have no saved connect notes or messages yet, and no AI set up to write personal notes
+                        (set it up in <a href="{{ route('linkedin-settings.index') }}" class="fw-semibold">Settings</a>).
+                    @elseif ($noNotes)
+                        You have no saved connect notes yet (requests can still go without one), and no AI set up to write personal notes
+                        (set it up in <a href="{{ route('linkedin-settings.index') }}" class="fw-semibold">Settings</a>).
                     @else
                         You have no saved messages yet, so nobody gets a message after they accept.
                     @endif
-                    Write them first in <a href="{{ route('linkedin-messages.index') }}" class="fw-semibold">LinkedIn &rsaquo; Messages</a>.
+                    Write them in <a href="{{ route('linkedin-messages.index') }}" class="fw-semibold">LinkedIn &rsaquo; Messages</a>.
                 </div>
             </div>
         @endif
@@ -145,12 +148,19 @@
                                 <div class="col-md-6">
                                     <label for="cInvite" class="form-label text-dark">Connect note</label>
                                     <select class="form-select" id="cInvite" name="inviteTemplateId">
+                                        <option value="ai" {{ $hasAi ? '' : 'disabled' }}>A personal note by the AI for each person{{ $hasAi ? '' : ' (set up the AI in Settings first)' }}</option>
                                         <option value="">No note</option>
                                         @foreach ($inviteTemplates as $t)
                                             <option value="{{ $t->id }}">{{ $t->name }}</option>
                                         @endforeach
                                     </select>
                                     <div class="sample mt-2 d-none" id="cInvitePreview"></div>
+                                    <div class="mt-2 d-none" id="cInviteAi">
+                                        <div class="form-text mt-0">The AI writes each note for the person: their first name and one thing about them (a recent post Engage saw, else their role, business or place), and why connecting makes sense. Up to 200 characters, never a pitch.
+                                            Free LinkedIn accounts can add a note to only a few requests a month; after that, requests go without one.</div>
+                                        <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="cAiNoteTry"><i class="bx bx-bot me-1"></i>Write an example</button>
+                                        <div class="sample mt-2 d-none" id="cAiNoteSample"></div>
+                                    </div>
                                     <div class="form-check mt-2">
                                         <input class="form-check-input" type="checkbox" id="cWithoutNote" name="sendWithoutNote" value="1" checked>
                                         <label class="form-check-label text-dark small" for="cWithoutNote">If LinkedIn refuses the note (free accounts get only a few a month), send the request without it</label>
@@ -246,7 +256,9 @@ $(document).ready(function () {
         status: @json(route('linkedin-campaigns.status')),
         del: @json(route('linkedin-campaigns.delete')),
         searchNow: @json(route('linkedin-campaigns.search-now')),
+        aiNote: @json(route('linkedin-campaigns.ai-note')),
     };
+    const HAS_AI = @json($hasAi);
     const BODIES = @json($templateBodies);
     const modal = new bootstrap.Modal(document.getElementById('liCampaign'));
     const delModal = new bootstrap.Modal(document.getElementById('liDelete'));
@@ -342,6 +354,7 @@ $(document).ready(function () {
     };
     const previews = () => {
         preview($('#cInvite'), $('#cInvitePreview'));
+        $('#cInviteAi').toggleClass('d-none', $('#cInvite').val() !== 'ai');
         preview($('#cMessage'), $('#cMessagePreview'));
         preview($('#cFollowup'), $('#cFollowupPreview'));
     };
@@ -351,6 +364,8 @@ $(document).ready(function () {
         const form = document.getElementById('liCampaignForm');
         form.reset();
         $('#cId').val(c ? c.id : '');
+        $('#cAiNoteTry').data('id', c ? c.id : null);
+        $('#cAiNoteSample').addClass('d-none').text('');
         $('#liCampaignTitle').html('<i class="bx bx-target-lock me-1"></i>' + (c ? 'Edit campaign' : 'New campaign'));
         if (c) {
             $('#cName').val(c.name);
@@ -365,7 +380,8 @@ $(document).ready(function () {
             $('#cUrl').val(builder ? '' : (c.searchUrl || ''));
             $('#cExclude').val(c.excludeKeywords || '');
             $('#cMax').val(c.maxProspects);
-            $('#cInvite').val(c.inviteTemplateId ? String(c.inviteTemplateId) : '');
+            $('#cInvite').val(c.inviteAi ? 'ai' : (c.inviteTemplateId ? String(c.inviteTemplateId) : ''));
+            $('#cAiNoteTry').data('id', c.id);
             $('#cWithoutNote').prop('checked', !!c.sendWithoutNote);
             $('#cMessage').val(c.messageTemplateId ? String(c.messageTemplateId) : '');
             $('#cDelay').val(c.messageDelayHours);
@@ -376,10 +392,30 @@ $(document).ready(function () {
         } else {
             setMode('builder');
             $('#cEngage').val('both');
+            $('#cInvite').val(HAS_AI ? 'ai' : '');
         }
         previews();
         modal.show();
     }
+
+    // ---- an example of the AI's personal note, for the next person this campaign would ask
+    $('#cAiNoteTry').on('click', function () {
+        const $btn = $(this);
+        const id = $btn.data('id');
+        if (!id) { toastr.info('Save the campaign first: the example is written for one of its people.'); return; }
+        busy($btn, true, 'Writing');
+        post(U.aiNote, { id: id })
+            .done((r) => {
+                const d = r.data || {};
+                $('#cAiNoteSample').removeClass('d-none').text('To ' + d.who + (d.headline ? ' (' + d.headline + ')' : '') + ':
+
+' + d.note + '
+
+' + d.length + ' / 200 characters');
+            })
+            .fail((x) => fail(x, 'The example could not be written.'))
+            .always(() => busy($btn, false));
+    });
 
     $('#liNew').on('click', () => openEditor(null));
     $('#liList').on('click', '[data-new]', () => openEditor(null));

@@ -628,8 +628,8 @@ class LinkedinPlanner
         $campaigns = LinkedinCampaign::active()->forUser($this->s->usersId)->running()
             ->orderByRaw('CASE WHEN lastInviteAt IS NULL THEN 0 ELSE 1 END')->orderBy('lastInviteAt')->get();
         foreach ($campaigns as $campaign) {
-            $template = $campaign->inviteTemplateId ? $this->template($campaign->inviteTemplateId) : null;
-            if ($template !== null && $notesBlocked && ! $campaign->sendWithoutNote) {
+            $template = ! $campaign->inviteAi && $campaign->inviteTemplateId ? $this->template($campaign->inviteTemplateId) : null;
+            if (($template !== null || $campaign->inviteAi) && $notesBlocked && ! $campaign->sendWithoutNote) {
                 continue;
             }
             $p = LinkedinProspect::active()->forUser($this->s->usersId)->where('campaignId', $campaign->id)
@@ -637,8 +637,16 @@ class LinkedinPlanner
             if (! $p) {
                 continue;
             }
-            $withoutNote = $template === null || $notesBlocked || str_starts_with((string) $p->lastError, 'note_not_allowed');
-            $note = $withoutNote ? '' : LinkedinMerge::fit(LinkedinMerge::render($template, LinkedinMerge::forProspect($p, $this->s)), 300);
+            // The AI's personal note is written ahead by linkedin:run: a request whose note is not ready yet waits a minute.
+            if (LinkedinInviteNotes::waitsForNote($this->s, $campaign, $p, $notesBlocked)) {
+                continue;
+            }
+            $refused = $notesBlocked || str_starts_with((string) $p->lastError, 'note_not_allowed');
+            if ($campaign->inviteAi) {
+                $note = $refused || str_starts_with((string) $p->lastError, 'ai_note_failed') ? '' : LinkedinMerge::fit(trim((string) $p->inviteNote), 300);
+            } else {
+                $note = $template === null || $refused ? '' : LinkedinMerge::fit(LinkedinMerge::render($template, LinkedinMerge::forProspect($p, $this->s)), 300);
+            }
             $p->update(['lockedUntil' => $this->lockMinutes()]);
             $campaign->update(['lastInviteAt' => $this->now]);
 

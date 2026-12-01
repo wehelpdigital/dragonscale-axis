@@ -3,14 +3,15 @@
 namespace App\Console\Commands;
 
 use App\Services\Linkedin\LinkedinEngage;
+use App\Services\Linkedin\LinkedinInviteNotes;
 use App\Services\Linkedin\LinkedinReplyEngine;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
 
 /**
  * The LinkedIn module's server-side work, every minute (App\Console\Kernel):
- * writes the AI replies the comment rules asked for and the AI comments on
- * prospects' posts. Everything else is done by the Chrome extension. (It also
+ * writes the AI replies the comment rules asked for, the AI comments on
+ * prospects' posts, and the AI's personal connect notes. Everything else is done by the Chrome extension. (It also
  * published scheduled posts until 2026-12-02; Studio's scheduler does that now.)
  */
 class LinkedinRunCommand extends Command
@@ -29,8 +30,9 @@ class LinkedinRunCommand extends Command
 
         $drafted = LinkedinReplyEngine::draftPending(max(0, (int) $this->option('drafts')));
         $comments = LinkedinEngage::draftPending(max(0, (int) $this->option('drafts')));
+        $notes = LinkedinInviteNotes::draftPending(max(0, (int) $this->option('drafts')));
         $this->info('Wrote ' . $drafted . ' AI repl' . ($drafted === 1 ? 'y' : 'ies')
-            . ' and ' . $comments . ' AI comment(s) on prospects\' posts.');
+            . ', ' . $comments . ' AI comment(s) on prospects\' posts and ' . $notes . ' AI connect note(s).');
 
         return self::SUCCESS;
     }
