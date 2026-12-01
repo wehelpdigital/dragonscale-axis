@@ -430,6 +430,7 @@ toastr.options = {
 **Testing warning**: `.env` points at the PRODUCTION database and `phpunit.xml` does not override it, so never run the default test suite. The Games module's tests have their own config on in-memory SQLite: `vendor/bin/phpunit -c phpunit.games.xml`.
 The Streamr module's tests likewise: `vendor/bin/phpunit -c phpunit.streamr.xml` (see codebase-architect §10.6).
 The Studio module's tests likewise: `vendor/bin/phpunit -c phpunit.studio.xml` (see codebase-architect §10.8).
+The Lead Finder (OutreachEngine) module's tests likewise: `vendor/bin/phpunit -c phpunit.outreach.xml` (Google Places API (New) Text Search, faked).
 
 ---
 
