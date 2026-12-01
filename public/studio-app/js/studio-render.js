@@ -77,6 +77,28 @@
         'pan-up': 'Pan up', 'pan-down': 'Pan down', 'zoom-left': 'Zoom in, drift left', 'zoom-right': 'Zoom in, drift right',
     };
 
+    /**
+     * Text animations, letter by letter and word by word (tanim: { in, inDur,
+     * loop, speed, amount, out, outDur }) on titles, captions, lower thirds,
+     * bubbles and plain texts (a trivia card has its own, part by part).
+     */
+    R.TEXT_IN = {
+        none: 'None', typewriter: 'Typewriter', 'letters-fade': 'Letters fade in', 'letters-rise': 'Letters rise', 'letters-drop': 'Letters drop & bounce',
+        'letters-pop': 'Letters pop', 'letters-spin': 'Letters spin in', 'letters-zoom': 'Letters land', 'letters-slide': 'Letters slide in', 'letters-blur': 'Letters come into focus',
+        'words-pop': 'Word by word: pop', 'words-rise': 'Word by word: rise', 'words-slide': 'Word by word: slide', 'words-fade': 'Word by word: fade',
+        scramble: 'Scramble (decode)', karaoke: 'Karaoke (light up word by word)',
+    };
+    R.TEXT_LOOP = {
+        none: 'None', wave: 'Wave', bounce: 'Bouncy letters', swing: 'Swinging letters', jitter: 'Jitter', pulse: 'Pulse word by word',
+        rainbow: 'Rainbow', colors: 'Party colours', shimmer: 'Shimmer', neon: 'Neon glow',
+    };
+    R.TEXT_OUT = {
+        none: 'None', 'letters-fade': 'Letters fade out', 'letters-fall': 'Letters fall', 'letters-rise': 'Letters float away', 'letters-pop': 'Letters pop out',
+        'words-pop': 'Word by word: pop out', 'words-fade': 'Word by word: fade', scramble: 'Scramble away', typewriter: 'Backspace',
+    };
+    /** Does this text take letter and word animations? */
+    R.textAnimates = (item) => !!item && item.type === 'text' && !!item.text && (item.text.variant || 'trivia') !== 'trivia';
+
     // tint: [[colour or @token, alpha, blend]], duo: [dark, light] or 'brand' (drawn by studio-fx.js)
     R.LOOKS = {
         none: { label: 'Original' },
@@ -119,7 +141,7 @@
     R.end = (item) => (Number(item.start) || 0) + R.len(item);
     R.isActive = (item, t) => t >= item.start - 1e-6 && t < R.end(item) - 1e-6;
     R.isTrivia = (item) => item.type === 'text' && !!item.text && (item.text.variant || 'trivia') === 'trivia';
-    R.isVisual = (item) => item.type === 'video' || item.type === 'image' || item.type === 'text';
+    R.isVisual = (item) => item.type === 'video' || item.type === 'image' || item.type === 'text' || item.type === 'sticker';
     /** When an item's sound plays again as it goes (soundOut): as its exit effect starts, or at its end. */
     R.soundOutAt = function (item) {
         const exit = item.exit || {};
@@ -419,6 +441,11 @@
                         if (R.fx) R.fx.drawLayer(ctx, item, t, W, H, env);
                     } else if (item.type === 'text') {
                         R.drawText(ctx, item, t, project, env);
+                    } else if (item.type === 'sticker') {
+                        if (R.deco) R.deco.drawSticker(ctx, item, t, W, H, env);
+                    } else if (item.type === 'frame') {
+                        // an animated frame over everything under its track (studio-decor.js)
+                        if (R.deco) R.deco.drawFrame(ctx, item, t, W, H);
                     } else if (item.type === 'video' || item.type === 'image') {
                         const src = env.getSource(item);
                         if (!src || !src.w || !src.h) continue;
@@ -445,6 +472,8 @@
     function flip(ctx, item) {
         if (item.flipX || item.flipY) ctx.scale(item.flipX ? -1 : 1, item.flipY ? -1 : 1);
     }
+    R.withAnim = withAnim;
+    R.flip = flip;
 
     /**
      * A clip of the main sequence: fills the frame (cover / contain / blurred
@@ -632,6 +661,317 @@
         return lines;
     };
 
+    // ------------------------------------------------------------------
+    // Text animations, letter by letter and word by word (R.TEXT_IN...)
+    // ------------------------------------------------------------------
+
+    // the text animation of the text being drawn: drawText sets it, drawLines draws with it
+    let TA = null;
+    const WORD_MODES = { 'words-pop': 1, 'words-rise': 1, 'words-slide': 1, 'words-fade': 1, karaoke: 1 };
+    const WORD_LOOPS = { pulse: 1, neon: 1 };
+    const SCRAMBLE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&@$?';
+
+    /** What a text's letter and word animations are doing at its local time, or null. */
+    function textAnimAt(item, local, len, chars, u, c) {
+        const ta = item.tanim;
+        if (!ta || !R.textAnimates(item)) return null;
+        const pick = (k, list) => (k && k !== 'none' && list[k] ? k : null);
+        const tin = pick(ta.in, R.TEXT_IN), tout = pick(ta.out, R.TEXT_OUT), loop = pick(ta.loop, R.TEXT_LOOP);
+        if (!tin && !tout && !loop) return null;
+        const inDur = Math.max(0.1, Number(ta.inDur) || 1);
+        const outDur = Math.max(0.1, Number(ta.outDur) || 0.6);
+        const N = Math.max(1, chars);
+        return {
+            tin, tout, loop, N, u, c, inDur, local,
+            pIn: tin ? clamp(local / inDur, 0, 1) : 1,
+            // how far it has gone: 0 in place .. 1 gone
+            pOut: tout ? clamp(1 - (len - local) / outDur, 0, 1) : 0,
+            time: Math.max(0, local) * clamp(Number(ta.speed) || 1, 0.1, 5),
+            k: clamp(Number(ta.amount === undefined ? 1 : ta.amount), 0, 3),
+            // letters move one by one (else whole words are drawn as they are)
+            letters: !!((tin && !WORD_MODES[tin]) || (tout && !WORD_MODES[tout]) || (loop && !WORD_LOOPS[loop])),
+            // each letter's own share of the animation (a word's is longer)
+            wl: clamp(5 / N, 0.12, 0.5), ww: clamp(30 / N, 0.22, 0.6),
+            cursor: null, cursorDrawn: false, lastEnd: null,
+        };
+    }
+
+    /** How far glyph idx is into an animation running p (0..1) over the whole text, one after another. */
+    function glyphQ(T, p, idx, word) {
+        const w = word ? T.ww : T.wl;
+        const start = (idx / T.N) * (1 - w);
+        return clamp((p - start) / w, 0, 1);
+    }
+
+    /** The coming-in, going-out and looping of one glyph (a whole word when word is true). idx: its first letter. */
+    function glyphFx(T, idx, word, lineH, base) {
+        const f = { a: 1, dx: 0, dy: 0, s: 1, rot: 0, blur: 0, col: null, ch: null, glow: 0 };
+        const u = T.u;
+        if (T.tin && !!WORD_MODES[T.tin] === word && (T.pIn < 1 || T.tin === 'karaoke')) {
+            const q = glyphQ(T, T.pIn, idx, word);
+            const e = R.ease.out(q);
+            switch (T.tin) {
+                case 'letters-fade': case 'words-fade': f.a *= q; break;
+                case 'letters-rise': case 'words-rise': f.dy += (1 - e) * 0.55 * lineH; f.a *= Math.min(1, q * 1.8); break;
+                case 'letters-drop': f.dy -= (1 - R.ease.bounce(q)) * 1.1 * lineH; f.a *= Math.min(1, q * 5); break;
+                case 'letters-pop': case 'words-pop': f.s *= Math.max(0.001, R.ease.back(q)); f.a *= Math.min(1, q * 3); break;
+                case 'letters-spin': f.rot -= (1 - e) * 200; f.s *= Math.max(0.001, e); f.a *= q; break;
+                case 'letters-zoom': f.s *= 1 + (1 - e) * 2.2; f.a *= q; break;
+                case 'letters-slide': case 'words-slide': f.dx += (1 - e) * 1.2 * lineH; f.a *= q; break;
+                case 'letters-blur': f.blur += (1 - q) * 14 * u; f.a *= q; break;
+                case 'typewriter': if (idx >= T.pIn * T.N) f.a = 0; break;
+                case 'scramble':
+                    if (q <= 0) f.a = 0;
+                    else if (q < 1) {
+                        f.ch = SCRAMBLE.charAt(Math.floor(rnd(Math.floor(T.time * 18) * 1.37 + idx * 7.1) * SCRAMBLE.length));
+                        f.a *= 0.45 + 0.55 * q;
+                        f.col = T.c.accent;
+                    }
+                    break;
+                case 'karaoke':
+                    if (q <= 0) f.a *= 0.42;
+                    else {
+                        f.col = T.c.accent;
+                        if (q < 1) f.s *= 1 + 0.08 * Math.sin(Math.PI * q);
+                    }
+                    break;
+            }
+        }
+        if (T.tout && !!WORD_MODES[T.tout] === word && T.pOut > 0) {
+            const l = glyphQ(T, T.pOut, idx, word);
+            switch (T.tout) {
+                case 'letters-fade': case 'words-fade': f.a *= 1 - l; break;
+                case 'letters-fall': f.dy += l * l * 2.2 * lineH; f.rot += l * 55 * (idx % 2 ? 1 : -1); f.a *= 1 - l * l; break;
+                case 'letters-rise': f.dy -= R.ease.out(l) * 0.9 * lineH; f.a *= 1 - l; break;
+                case 'letters-pop': case 'words-pop':
+                    f.s *= l < 0.3 ? 1 + l * 0.8 : Math.max(0.001, 1.24 * (1 - (l - 0.3) / 0.7));
+                    f.a *= 1 - Math.max(0, (l - 0.6) / 0.4);
+                    break;
+                case 'scramble':
+                    if (l >= 1) f.a = 0;
+                    else if (l > 0) {
+                        f.ch = SCRAMBLE.charAt(Math.floor(rnd(Math.floor(T.time * 18) * 2.11 + idx * 5.3) * SCRAMBLE.length));
+                        f.a *= 1 - 0.6 * l;
+                    }
+                    break;
+                case 'typewriter': if (idx >= (1 - T.pOut) * T.N) f.a = 0; break;
+            }
+        }
+        if (T.loop && !!WORD_LOOPS[T.loop] === word) {
+            const t = T.time, k = T.k, i = idx;
+            switch (T.loop) {
+                case 'wave': f.dy += Math.sin(t * 5 - i * 0.55) * 0.1 * lineH * k; break;
+                case 'bounce': f.dy -= Math.abs(Math.sin(t * 4.2 - i * 0.4)) * 0.16 * lineH * k; break;
+                case 'swing': f.rot += Math.sin(t * 3.5 - i * 0.6) * 12 * k; break;
+                case 'jitter': {
+                    const fr = Math.floor(t * 14);
+                    f.dx += (rnd(fr * 1.7 + i * 3.1) - 0.5) * 5 * u * k;
+                    f.dy += (rnd(fr * 2.3 + i * 1.3) - 0.5) * 5 * u * k;
+                    f.rot += (rnd(fr + i * 7.7) - 0.5) * 8 * k;
+                    break;
+                }
+                case 'rainbow': f.col = 'hsl(' + Math.round((t * 140 + i * 28) % 360) + ',88%,62%)'; break;
+                case 'colors': {
+                    // bright ones, so they read on any picture (a brand's dark colour would not)
+                    const cols = [T.c.accent, '#ff4f86', '#22d3ee', '#ffffff'];
+                    f.col = cols[(i + Math.floor(t * 2.5)) % cols.length];
+                    break;
+                }
+                case 'shimmer': {
+                    const pos = ((t * 0.7) % 1.8) - 0.4;
+                    const bump = Math.max(0, 1 - Math.abs(i / T.N - pos) * 7);
+                    if (bump > 0 && typeof base === 'string' && /^#[0-9a-f]{6}$/i.test(base)) f.col = mix(base, '#ffffff', Math.min(1, bump * 0.85 * k));
+                    f.s *= 1 + 0.05 * bump * k;
+                    break;
+                }
+                case 'pulse': {
+                    const pos = ((t * 0.9) % 1.5) - 0.25;
+                    f.s *= 1 + 0.16 * k * Math.max(0, 1 - Math.abs(i / T.N - pos) * 6);
+                    break;
+                }
+                case 'neon':
+                    f.glow = (12 + 9 * (0.5 + 0.5 * Math.sin(t * 4))) * u * Math.min(1.5, k);
+                    if (rnd(Math.floor(t * 12) * 3.3 + i) > 0.95) f.a *= 0.35;
+                    break;
+            }
+        }
+        return f;
+    }
+
+    // the layer animated text is drawn on: one shadow under all of it, as under still text
+    let textLayer = null;
+    function textCanvas(w, h) {
+        if (!textLayer) {
+            textLayer = document.createElement('canvas');
+            textLayer.g = textLayer.getContext('2d');
+        }
+        w = Math.max(1, Math.min(4096, Math.ceil(w)));
+        h = Math.max(1, Math.min(4096, Math.ceil(h)));
+        if (textLayer.width !== w || textLayer.height !== h) {
+            textLayer.width = w;
+            textLayer.height = h;
+        }
+        const g = textLayer.g;
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.globalAlpha = 1;
+        g.filter = 'none';
+        g.shadowColor = 'transparent';
+        g.shadowBlur = 0;
+        g.clearRect(0, 0, w, h);
+        return textLayer;
+    }
+
+    /** drawLines with letter and word animations (TA): the glyphs on a layer, then onto the frame. */
+    function drawLinesAnimated(ctx, lines, x, y, maxW, lineH, align, color, hlColor, budget, stroke, hlStroke) {
+        const T = TA;
+        const space = ctx.measureText(' ').width;
+        const m = ctx.getTransform();
+        const k = clamp(Math.hypot(m.a, m.b), 0.05, 2.5);
+        const mx = lineH * 2.6 + maxW * 0.2, my = lineH * 2.6;
+        const H = lines.length * lineH;
+        const L = textCanvas((maxW + 2 * mx) * k, (H + 2 * my) * k);
+        const g = L.g;
+        g.setTransform(k, 0, 0, k, (mx - x) * k, (my - y) * k);
+        g.font = ctx.font;
+        g.textBaseline = ctx.textBaseline;
+        g.textAlign = 'left';
+        g.lineJoin = ctx.lineJoin;
+        g.lineWidth = ctx.lineWidth;
+        g.strokeStyle = ctx.strokeStyle;
+        const midY = (ly) => ly + lineH * 0.45;
+        // every glyph to draw, with its word's and its own motion
+        const ops = [];
+        let used = 0, lastEnd = null;
+        for (let li = 0; li < lines.length; li++) {
+            const line = lines[li];
+            let lx = align === 'left' ? x : align === 'right' ? x + maxW - line.width : x + (maxW - line.width) / 2;
+            const ly = y + li * lineH;
+            let runFill = null;
+            for (let wi = 0; wi < line.words.length; wi++) {
+                const word = line.words[wi];
+                if (wi > 0 && !word.glue) lx += space;
+                let fill;
+                if (word.hl && typeof hlColor === 'function') {
+                    if (!runFill) {
+                        let end = lx + word.width;
+                        for (let q = wi + 1; q < line.words.length && line.words[q].hl; q++) end += (line.words[q].glue ? 0 : space) + line.words[q].width;
+                        runFill = hlColor(lx, end, ly);
+                    }
+                    fill = runFill;
+                } else {
+                    runFill = null;
+                    fill = word.hl ? hlColor : color;
+                }
+                const start = used;
+                used += word.w.length + 1;
+                const wf = glyphFx(T, start, true, lineH, fill);
+                const wcx = lx + word.width / 2;
+                if (!T.letters) {
+                    if (budget === null || start < budget) {
+                        ops.push({ text: word.w, x: lx, y: ly, fill, hl: word.hl, wf, wcx, cy: midY(ly), lf: null });
+                        lastEnd = { x: lx + word.width, y: ly };
+                    }
+                } else {
+                    const chars = Array.from(word.w);
+                    let pre = '';
+                    for (let ci = 0; ci < chars.length; ci++) {
+                        const idx = start + ci;
+                        const gx = lx + (pre ? ctx.measureText(pre).width : 0);
+                        pre += chars[ci];
+                        const gw = ctx.measureText(chars[ci]).width;
+                        const lf = glyphFx(T, idx, false, lineH, fill);
+                        if ((budget !== null && idx >= budget) || lf.a <= 0.002) {
+                            if (T.tin === 'typewriter' && !T.cursor && T.pIn < 1) T.cursor = { x: gx, y: ly, h: lineH * 0.8, col: color, lineH };
+                            continue;
+                        }
+                        ops.push({ text: lf.ch || chars[ci], x: lf.ch ? gx + (gw - ctx.measureText(lf.ch).width) / 2 : gx, y: ly, fill, hl: word.hl, wf, wcx, cy: midY(ly), lf, lcx: gx + gw / 2 });
+                        lastEnd = { x: gx + gw, y: ly };
+                    }
+                }
+                lx += word.width;
+            }
+        }
+        if (lastEnd) T.lastEnd = { x: lastEnd.x, y: lastEnd.y, h: lineH * 0.8, col: color, lineH };
+
+        const place = (op) => {
+            const w = op.wf, l = op.lf;
+            const a = w.a * (l ? l.a : 1);
+            if (a <= 0.002) return false;
+            g.save();
+            g.globalAlpha = clamp(a, 0, 1);
+            if (w.dx || w.dy || w.s !== 1 || w.rot) {
+                g.translate(op.wcx + w.dx, op.cy + w.dy);
+                if (w.rot) g.rotate(w.rot * Math.PI / 180);
+                if (w.s !== 1) g.scale(w.s, w.s);
+                g.translate(-op.wcx, -op.cy);
+            }
+            if (l && (l.dx || l.dy || l.s !== 1 || l.rot)) {
+                g.translate(op.lcx + l.dx, op.cy + l.dy);
+                if (l.rot) g.rotate(l.rot * Math.PI / 180);
+                if (l.s !== 1) g.scale(l.s, l.s);
+                g.translate(-op.lcx, -op.cy);
+            }
+            const blur = w.blur + (l ? l.blur : 0);
+            if (blur > 0.2) g.filter = 'blur(' + (blur * k).toFixed(1) + 'px)';
+            return true;
+        };
+        // outlines first, then the letters over them: no letter's outline covers the one before
+        if (stroke) {
+            for (const op of ops) {
+                if (!place(op)) continue;
+                g.strokeText(op.text, op.x, op.y);
+                g.restore();
+            }
+        }
+        if (hlStroke) {
+            for (const op of ops) {
+                if (!op.hl || !place(op)) continue;
+                g.lineWidth = hlStroke.w;
+                g.strokeStyle = hlStroke.c;
+                g.lineJoin = 'round';
+                g.strokeText(op.text, op.x, op.y);
+                g.restore();
+            }
+        }
+        for (const op of ops) {
+            if (!place(op)) continue;
+            const col = (op.lf && op.lf.col) || op.wf.col || op.fill;
+            g.fillStyle = col;
+            const glow = op.wf.glow + (op.lf ? op.lf.glow : 0);
+            if (glow > 0) {
+                g.shadowColor = typeof col === 'string' ? col : (T.c.accent || '#ffffff');
+                g.shadowBlur = glow * k;
+                g.fillText(op.text, op.x, op.y);
+                g.shadowBlur = glow * k * 0.4;
+            }
+            g.fillText(op.text, op.x, op.y);
+            g.restore();
+        }
+        // the typewriter's cursor, where the next letter comes
+        if (T.cursor && !T.cursorDrawn) {
+            T.cursorDrawn = true;
+            drawCursor(g, T.cursor);
+        }
+        ctx.drawImage(L, x - mx, y - my, maxW + 2 * mx, H + 2 * my);
+    }
+
+    function drawCursor(g, c) {
+        g.save();
+        g.globalAlpha = 1;
+        g.fillStyle = typeof c.col === 'string' ? c.col : '#ffffff';
+        g.fillRect(c.x + c.lineH * 0.03, c.y + c.lineH * 0.06, Math.max(2, c.lineH * 0.07), c.h);
+        g.restore();
+    }
+
+    /** How visible a text's box (a bubble, a bar, a label) is while its letters come and go. */
+    function boxAlpha() {
+        if (!TA) return 1;
+        let a = 1;
+        if (TA.tin && TA.tin !== 'karaoke') a *= clamp(TA.pIn * 4, 0, 1);
+        if (TA.tout) a *= 1 - clamp((TA.pOut - 0.55) / 0.45, 0, 1);
+        return a;
+    }
+
     /**
      * fx(lineIndex) -> null (as is) or { a: alpha 0..1, dx, dy, clip: [x, y, w, h] }
      * for lines moving in one by one (clip: the line shows only inside it, a mask).
@@ -640,6 +980,7 @@
      * on a span. hlStroke { c, w }: highlighted words get an outline under them.
      */
     function drawLines(ctx, lines, x, y, maxW, lineH, align, color, hlColor, budget, stroke, fx, hlStroke) {
+        if (TA && !fx) return drawLinesAnimated(ctx, lines, x, y, maxW, lineH, align, color, hlColor, budget, stroke, hlStroke);
         const space = ctx.measureText(' ').width;
         let used = 0;
         for (let li = 0; li < lines.length; li++) {
@@ -760,6 +1101,8 @@
     }
     /** The weight a font is really drawn at (one-weight display fonts: 400). */
     R.weightFor = (family, weight) => (ONE_WEIGHT.has(family) ? 400 : weight);
+    R.font = font;
+    R.EMOJI_FONT = EMOJI_FONT;
 
     R.fontsFor = function (theme) {
         return [font(800, 40, theme.headingFont), font(700, 40, theme.bodyFont), font(600, 40, theme.bodyFont)];
@@ -825,7 +1168,15 @@
             k: enter.type === 'rise' && enter.dur > 0 ? Number(enter.dur) : 0,
             kOut: exit.type === 'rise' && exit.dur > 0 ? Number(exit.dur) : 0,
         };
-        layout.draw(ctx, -layout.w / 2, -layout.h / 2, c, style, align, budget, logo, life);
+        // letter and word animations (drawLines draws with TA while it is set)
+        TA = textAnimAt(item, local, life.len, layout.chars, u, c);
+        try {
+            layout.draw(ctx, -layout.w / 2, -layout.h / 2, c, style, align, budget, logo, life);
+            // done typing: the cursor blinks a little longer
+            if (TA && TA.tin === 'typewriter' && !TA.cursorDrawn && TA.lastEnd && local < TA.inDur + 1.6 && Math.floor(local * 2.6) % 2 === 0) drawCursor(ctx, TA.lastEnd);
+        } finally {
+            TA = null;
+        }
         ctx.restore();
     };
 
@@ -2209,6 +2560,8 @@
             w, h, chars: charCount(lines),
             draw(ctx, x, y, c, style, align, budget) {
                 if (label) {
+                    ctx.save();
+                    ctx.globalAlpha *= boxAlpha();
                     ctx.font = font(800, labelPx, theme.headingFont);
                     const lw = ctx.measureText(label).width + 36 * u;
                     const lx = align === 'left' ? x : align === 'right' ? x + w - lw : x + (w - lw) / 2;
@@ -2217,6 +2570,7 @@
                     ctx.fill();
                     ctx.fillStyle = c.labelText && c.label === c.accent ? c.labelText : '#111111';
                     ctx.fillText(label, lx + 18 * u, y + labelPx * 0.2);
+                    ctx.restore();
                 }
                 ctx.font = font(900, px, theme.headingFont);
                 ctx.lineJoin = 'round';
@@ -2239,19 +2593,24 @@
         return {
             w, h: nameH + subH, chars: charCount(nameLines) + charCount(subLines),
             draw(ctx, x, y, c, style, align, budget) {
+                const ba = boxAlpha();
                 ctx.save();
+                ctx.globalAlpha *= ba;
                 shadowOn(ctx, style, u);
                 ctx.fillStyle = c.primary;
                 roundRect(ctx, x, y, w, nameH, 12 * u);
                 ctx.fill();
                 ctx.restore();
+                ctx.save();
+                ctx.globalAlpha *= ba;
                 ctx.fillStyle = c.accent;
                 ctx.fillRect(x, y, 16 * u, nameH + subH);
+                ctx.restore();
                 ctx.font = font(800, namePx, theme.headingFont);
                 drawLines(ctx, nameLines, x + 44 * u, y + 17 * u, w - 80 * u, namePx * 1.2, align, c.text, c.accent, budget, false);
                 if (subLines.length) {
                     ctx.save();
-                    ctx.globalAlpha *= 0.96;
+                    ctx.globalAlpha *= 0.96 * ba;
                     ctx.fillStyle = c.card;
                     roundRect(ctx, x + 16 * u, y + nameH, w - 16 * u, subH, 10 * u);
                     ctx.fill();
@@ -2273,6 +2632,7 @@
             draw(ctx, x, y, c, style, align, budget) {
                 const r = Math.max(30 * u, (theme.radius || 24) * u * 1.4);
                 ctx.save();
+                ctx.globalAlpha *= boxAlpha();
                 shadowOn(ctx, style, u);
                 ctx.fillStyle = c.card;
                 roundRect(ctx, x, y, w, bodyH, r);
@@ -2298,6 +2658,8 @@
             w, h: lines.length * lineH, chars: charCount(lines),
             draw(ctx, x, y, c, style, align, budget) {
                 ctx.font = font(800, px, theme.bodyFont);
+                ctx.save();
+                ctx.globalAlpha *= boxAlpha();
                 for (let i = 0; i < lines.length; i++) {
                     const lw = lines[i].width + 40 * u;
                     const lx = align === 'left' ? x : align === 'right' ? x + w - lw : x + (w - lw) / 2;
@@ -2305,6 +2667,7 @@
                     roundRect(ctx, lx, y + i * lineH, lw, lineH - 8 * u, 14 * u);
                     ctx.fill();
                 }
+                ctx.restore();
                 drawLines(ctx, lines, x + 20 * u, y + (lineH - px) / 2 - 4 * u, w - 40 * u, lineH, align, '#ffffff', c.accent, budget, false);
             },
         };

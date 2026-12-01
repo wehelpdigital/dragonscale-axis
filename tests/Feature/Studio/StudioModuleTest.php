@@ -432,10 +432,57 @@ class StudioModuleTest extends StudioTestCase
     public function test_the_editor_loads_its_effects_between_the_compositor_and_the_export(): void
     {
         // studio-fx.js adds filters, effects, effect layers and transitions to the compositor
-        // (Studio.R.fx); the export and the editor draw with both
+        // (Studio.R.fx); stickers, frames and falling things build on its shapes and effects;
+        // the occasions need the calendar; the export and the editor draw with all of them
         $project = StudioProject::create(['usersId' => $this->admin()->id, 'name' => 'Rice trivia', 'presetKey' => 'tiktok', 'width' => 1080, 'height' => 1920, 'fps' => 30, 'delete_status' => 'active']);
         $this->as()->get(route('studio-editor.index', ['id' => $project->id]))->assertOk()->assertSeeInOrder([
-            'studio-render.js?v=', 'studio-fx.js?v=', 'studio-export.js?v=', 'studio-editor.js?v=', 'studio-editor-ui.js?v=',
+            'studio-render.js?v=', 'studio-fx.js?v=', 'studio-stickers.js?v=', 'studio-decor.js?v=', 'studio-calendar.js?v=', 'studio-occasions.js?v=',
+            'studio-export.js?v=', 'studio-editor.js?v=', 'studio-editor-ui.js?v=',
+        ], false)->assertSee('family=Noto+Sans+Tagalog', false);
+    }
+
+    public function test_stickers_frames_and_letter_animations_are_saved_with_the_timeline(): void
+    {
+        $media = $this->media('video');
+        $project = StudioProject::create(['usersId' => $this->admin()->id, 'name' => 'Pasko', 'presetKey' => 'tiktok', 'width' => 1080, 'height' => 1920, 'fps' => 30, 'delete_status' => 'active']);
+        $timeline = ['version' => 5, 'width' => 1080, 'height' => 1920, 'fps' => 30, 'tracks' => [
+            ['id' => 't_text', 'type' => 'overlay', 'name' => 'Text', 'items' => [
+                ['id' => 'g1', 'type' => 'text', 'start' => 0, 'in' => 0, 'out' => 5, 'speed' => 1, 'text' => ['variant' => 'title', 'label' => 'DECEMBER 25', 'body' => 'Maligayang *Pasko*!'],
+                    'tanim' => ['in' => 'letters-drop', 'inDur' => 1.1, 'loop' => 'shimmer', 'speed' => 1, 'amount' => 1, 'out' => 'letters-rise', 'outDur' => 0.6]],
+            ]],
+            ['id' => 't_st', 'type' => 'overlay', 'name' => 'Stickers', 'items' => [
+                ['id' => 's1', 'type' => 'sticker', 'start' => 0, 'in' => 0, 'out' => 5, 'speed' => 1, 'sticker' => ['key' => 'parol', 'colors' => ['0' => '#0038a8'], 'speed' => 1.5], 'box' => ['x' => 0.5, 'y' => 0.25, 'w' => 0.24, 'rot' => 0], 'outline' => true],
+                ['id' => 's2', 'type' => 'sticker', 'start' => 5, 'in' => 0, 'out' => 4, 'speed' => 1, 'sticker' => ['key' => 'baybayin', 'text' => 'Wika', 't0' => 1.2], 'box' => ['x' => 0.5, 'y' => 0.7, 'w' => 0.34, 'rot' => 0]],
+                ['id' => 's3', 'type' => 'sticker', 'start' => 9, 'in' => 0, 'out' => 2, 'speed' => 1, 'sticker' => ['key' => 'emoji', 'text' => "\u{1F384}"], 'box' => ['x' => 0.3, 'y' => 0.3, 'w' => 0.22, 'rot' => 0]],
+            ]],
+            ['id' => 't_fx', 'type' => 'overlay', 'name' => 'Effects', 'items' => [
+                ['id' => 'f1', 'type' => 'fx', 'start' => 0, 'in' => 0, 'out' => 9, 'speed' => 1, 'fx' => ['snow' => 0.35, 'baybayin' => 0.4], 'fadeIn' => 0.6, 'fadeOut' => 0.6],
+            ]],
+            ['id' => 't_fr', 'type' => 'overlay', 'name' => 'Frames', 'items' => [
+                ['id' => 'r1', 'type' => 'frame', 'start' => 0, 'in' => 0, 'out' => 9, 'speed' => 1, 'frame' => ['key' => 'xmas-lights', 'colors' => ['#e63946', '#f4b41a'], 'speed' => 0.8], 'opacity' => 0.9, 'fadeIn' => 0.4, 'fadeOut' => 0.4],
+            ]],
+            ['id' => 't_main', 'type' => 'main', 'name' => 'Main video', 'items' => [
+                ['id' => 'c1', 'type' => 'video', 'mediaId' => $media->id, 'start' => 0, 'in' => 0, 'out' => 9, 'speed' => 1, 'fit' => 'cover'],
+            ]],
+        ]];
+        $this->as()->postJson(route('studio-editor.save'), [
+            'id' => $project->id, 'name' => 'Pasko', 'width' => 1080, 'height' => 1920, 'fps' => 30, 'durationMs' => 11000, 'timeline' => json_encode($timeline),
+        ])->assertOk();
+
+        $saved = collect($project->fresh()->timelineArray()['tracks'])->keyBy('id');
+        $this->assertSame(['letters-drop', 'shimmer', 'letters-rise'], [$saved['t_text']['items'][0]['tanim']['in'], $saved['t_text']['items'][0]['tanim']['loop'], $saved['t_text']['items'][0]['tanim']['out']]);
+        $this->assertSame(['sticker', 'parol', '#0038a8', true], [$saved['t_st']['items'][0]['type'], $saved['t_st']['items'][0]['sticker']['key'], $saved['t_st']['items'][0]['sticker']['colors'][0], $saved['t_st']['items'][0]['outline']]);
+        $this->assertSame(['baybayin', 'Wika', 1.2], [$saved['t_st']['items'][1]['sticker']['key'], $saved['t_st']['items'][1]['sticker']['text'], $saved['t_st']['items'][1]['sticker']['t0']]);
+        $this->assertSame("\u{1F384}", $saved['t_st']['items'][2]['sticker']['text']);
+        $this->assertSame(['snow' => 0.35, 'baybayin' => 0.4], $saved['t_fx']['items'][0]['fx']);
+        $this->assertSame(['frame', 'xmas-lights', 0.9], [$saved['t_fr']['items'][0]['type'], $saved['t_fr']['items'][0]['frame']['key'], $saved['t_fr']['items'][0]['opacity']]);
+    }
+
+    public function test_the_post_designer_loads_the_shared_calendar_before_its_philippine_templates(): void
+    {
+        // studio-design-ph.js reads its dates from Studio.Cal (studio-calendar.js)
+        $this->as()->get(route('studio-design.index'))->assertOk()->assertSeeInOrder([
+            'studio-render.js?v=', 'studio-calendar.js?v=', 'studio-design.js?v=', 'studio-design-ph.js?v=', 'studio-design-ui.js?v=',
         ], false);
     }
 

@@ -39,11 +39,12 @@
         shake: { label: 'Camera shake', def: 0.4 },
         pixelate: { label: 'Pixelate', def: 0.3 },
         letterbox: { label: 'Cinema bars', def: 0.5 },
-        snow: { label: 'Snow', def: 0.5 },
-        confetti: { label: 'Confetti', def: 0.6 },
-        sparkles: { label: 'Sparkles', def: 0.6 },
-        bokeh: { label: 'Bokeh lights', def: 0.5 },
-        hearts: { label: 'Hearts', def: 0.5 },
+        // falling and floating things (more in studio-decor.js); sit: the situations they suit
+        snow: { label: 'Snow', def: 0.5, group: 'particles', sit: 'christmas' },
+        confetti: { label: 'Confetti', def: 0.6, group: 'particles', sit: 'party' },
+        sparkles: { label: 'Sparkles', def: 0.6, group: 'particles', sit: 'party' },
+        bokeh: { label: 'Bokeh lights', def: 0.5, group: 'particles', sit: 'christmas' },
+        hearts: { label: 'Hearts', def: 0.5, group: 'particles', sit: 'love' },
     };
 
     R.TRANSITIONS = {
@@ -267,6 +268,12 @@
         g.fill();
     }
 
+    /**
+     * The falling and floating things: key -> draw(g, amount, w, h, t, u, brand colours),
+     * drawn over the picture by post() (studio-decor.js adds more).
+     */
+    F.particles = {};
+
     /** Falling snow and confetti, twinkling sparkles, drifting bokeh, rising hearts. */
     function particles(g, type, k, w, h, t, u, c) {
         const n = Math.round(14 + 56 * k);
@@ -344,6 +351,9 @@
         }
         g.restore();
     }
+
+    ['snow', 'confetti', 'sparkles', 'bokeh', 'hearts'].forEach((k) => (F.particles[k] = (g, amount, w, h, t, u, c) => particles(g, k, amount, w, h, t, u, c)));
+    F.wrap = wrap;
 
     // ------------------------------------------------------------------
     // The effects on one picture
@@ -503,8 +513,8 @@
                 g.fill();
             }
         }
-        for (const p of ['snow', 'confetti', 'sparkles', 'bokeh', 'hearts']) {
-            if (amt(p)) particles(g, p, amt(p), w, h, t, u, c);
+        for (const p in F.particles) {
+            if (amt(p)) F.particles[p](g, amt(p), w, h, t, u, c);
         }
         if (amt('letterbox')) {
             const bar = h * (0.05 + 0.09 * amt('letterbox'));
@@ -562,6 +572,15 @@
         const cw = ctx.canvas.width, ch = ctx.canvas.height;
         const u = Math.min(cw, ch) / 1080;
         const spec = specOf(item, null);
+        // only falling and floating things: drawn straight over the frame (nothing under them changes)
+        const keys = Object.keys(spec.fx).filter((q) => amtOf(spec.fx, q) > 0);
+        if (keys.length && keys.every((q) => F.particles[q]) && !(spec.look && spec.look !== R.LOOKS.none) && R.filterString(item) === 'none' && !Number((spec.filters || {}).warmth) && !Number((spec.filters || {}).fade)) {
+            ctx.globalAlpha = k;
+            const c = colors();
+            for (const q of keys) F.particles[q](ctx, amtOf(spec.fx, q), cw, ch, t, u, c);
+            ctx.restore();
+            return;
+        }
         const L = layer('frame', cw, ch);
         const j = jitter(spec.fx, t, u);
         L.g.filter = joinFilter(R.filterString(item), cssExtra(spec.fx, t));

@@ -5,7 +5,7 @@
  * a holiday notice, a Christmas countdown and a double-day sale that date
  * themselves.
  *
- * Each celebration knows when it next falls (fixed dates, "2nd Sunday of May",
+ * Each celebration knows when it next falls (studio-calendar.js: fixed dates, "2nd Sunday of May",
  * Easter, the lunar new year and the Eids from the browser's own Chinese and
  * Islamic calendars), so the gallery lists what is coming up first. Holidays
  * of remembrance (Holy Week, Undas, the heroes' days) get a quiet layout: no
@@ -25,68 +25,9 @@
     // Dates
     // ------------------------------------------------------------------
 
-    const day0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-    function nth(y, m, weekday, n) {
-        if (n > 0) {
-            const first = new Date(y, m - 1, 1);
-            return new Date(y, m - 1, 1 + ((weekday - first.getDay() + 7) % 7) + (n - 1) * 7);
-        }
-        const last = new Date(y, m, 0);
-        return new Date(y, m - 1, last.getDate() - ((last.getDay() - weekday + 7) % 7));
-    }
-    function easter(y) {
-        const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
-        const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
-        const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
-        const month = Math.floor((h + l - 7 * m + 114) / 31), dd = ((h + l - 7 * m + 114) % 31) + 1;
-        return new Date(y, month - 1, dd);
-    }
-    const cache = {};
-    /** The day of another calendar (chinese / islamic-umalqura) in a Gregorian year, from the browser's Intl. */
-    function otherCalendar(cal, y, month, dayOf) {
-        const key = cal + y + '-' + month + '-' + dayOf;
-        if (key in cache) return cache[key];
-        let found = null;
-        try {
-            const f = new Intl.DateTimeFormat('en-u-ca-' + cal, { month: 'numeric', day: 'numeric' });
-            for (let d = new Date(y, 0, 1); d.getFullYear() === y; d = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1)) {
-                const p = f.formatToParts(d);
-                const mm = (p.find((x) => x.type === 'month') || {}).value, dd = (p.find((x) => x.type === 'day') || {}).value;
-                if (String(mm) === String(month) && Number(dd) === dayOf) {
-                    found = d;
-                    break;
-                }
-            }
-        } catch (e) {
-            found = null;
-        }
-        cache[key] = found;
-        return found;
-    }
-    // the lunar new year from the almanac (the browser's Chinese calendar is a day off in some years, like 2027)
-    const LUNAR_NEW_YEAR = { 2025: [1, 29], 2026: [2, 17], 2027: [2, 6], 2028: [1, 26], 2029: [2, 13], 2030: [2, 3], 2031: [1, 23], 2032: [2, 11], 2033: [1, 31], 2034: [2, 19], 2035: [2, 8], 2036: [1, 28] };
-    /** When a celebration falls in year y. */
-    function occurs(c, y) {
-        const r = c.when;
-        if (!r) return null;
-        if (r.md) return new Date(y, r.md[0] - 1, r.md[1]);
-        if (r.nth) return nth(y, r.nth[0], r.nth[1], r.nth[2]);
-        if (r.easter !== undefined) return new Date(easter(y).getTime() + r.easter * DAY);
-        if (r.lunar) return LUNAR_NEW_YEAR[y] ? new Date(y, LUNAR_NEW_YEAR[y][0] - 1, LUNAR_NEW_YEAR[y][1]) : otherCalendar('chinese', y, r.lunar[0], r.lunar[1]);
-        if (r.hijri) return otherCalendar('islamic-umalqura', y, r.hijri[0], r.hijri[1]);
-        return null;
-    }
-    /** The next time it falls (or the one going on now, for a month-long celebration). */
-    function nextOf(c, today) {
-        const t = day0(today || new Date());
-        for (let y = t.getFullYear() - 1; y <= t.getFullYear() + 1; y++) {
-            const d = occurs(c, y);
-            if (!d) continue;
-            const end = new Date(d.getTime() + ((c.span || 1) - 1) * DAY);
-            if (end >= t) return d;
-        }
-        return null;
-    }
+    // when each celebration falls: studio-calendar.js
+    const { day0, nextOf, whenText } = window.Studio.Cal;
+
     const ord = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
     const longDate = (d) => MONTHS[d.getMonth()] + ' ' + d.getDate();
     const shortDate = (d) => MONTHS[d.getMonth()].slice(0, 3) + ' ' + d.getDate();
@@ -348,17 +289,6 @@
     D.whenOf = function (key, today) {
         const t = D.TEMPLATES[key];
         if (!t || !t.when) return null;
-        const d = t.when(today || new Date());
-        if (!d) return null;
-        const now = day0(today || new Date());
-        const days = Math.round((day0(d) - now) / DAY);
-        const span = t.span || 1;
-        let text;
-        if (days <= 0 && days > -span) text = span > 1 ? 'Now' : 'Today';
-        else if (days === 1) text = 'Tomorrow';
-        else if (days < 31) text = 'In ' + days + ' days';
-        else text = shortDate(d);
-        if (t.approx) text = 'About ' + (days > 1 && days < 31 ? shortDate(d) : text);
-        return { date: d, days, text: (days > 1 && days < 31 && !t.approx ? shortDate(d) + ' · ' : '') + text };
+        return whenText(t.when(today || new Date()), t.span || 1, t.approx, today);
     };
 })();

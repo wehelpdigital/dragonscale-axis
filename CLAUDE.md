@@ -30,7 +30,7 @@ DS AXIS is the **main centralized admin system** for Dragon Scale Web Company. I
 | Cross-Venture | Affiliates | Affiliate tracking (expanding) |
 | Dragon Scale Games | Games | Salpakan Tactics!: players, play, sales, analytics codes (synced from the game server) |
 | Streamr | Streamr | The livestream-selling SaaS (its own app): sales in /ecom-orders, client registry, payment reviews, support desk, link status — linked by a signed API both ways |
-| Cross-Venture | Studio | Record / upload / AI-make social videos and photos, edit them in the browser (platform sizes, cuts, layers, sound, brand-themed trivia texts), export MP4, schedule to each company's Facebook, Instagram, YouTube, TikTok, LinkedIn and X |
+| Cross-Venture | Studio | Record / upload / AI-make social videos and photos, edit them in the browser (platform sizes, cuts, layers, sound, brand-themed trivia texts, effects, letter animations, stickers, animated frames, Philippine occasion packs), export MP4, schedule to each company's Facebook, Instagram, YouTube, TikTok, LinkedIn and X |
 | Future | New Ventures | System designed for continuous growth |
 
 **Key Understanding**: DS AXIS is the **ADMIN BACKEND**. Separate frontend systems will be built for customer-facing interfaces.

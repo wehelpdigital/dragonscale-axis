@@ -142,7 +142,7 @@
     E.accepts = function (track, item) {
         if (track.type === 'audio') return item.type === 'audio' || item.type === 'sfx';
         if (track.type === 'main') return item.type === 'video' || item.type === 'image';
-        return item.type === 'video' || item.type === 'image' || item.type === 'text' || item.type === 'fx';
+        return item.type === 'video' || item.type === 'image' || item.type === 'text' || item.type === 'fx' || item.type === 'sticker' || item.type === 'frame';
     };
 
     // ------------------------------------------------------------------
@@ -370,7 +370,10 @@
         if (!fontsPromise) {
             const wanted = new Set();
             for (const t of C.themes) R.fontsFor(t).forEach((f) => wanted.add(f));
-            fontsPromise = Promise.all(Array.from(wanted).map((f) => document.fonts.load(f).catch(() => null))).then(() => E.requestRender());
+            const loads = Array.from(wanted).map((f) => document.fonts.load(f).catch(() => null));
+            // the baybayin stickers, letters and frame (the font only loads for the letters asked for)
+            if (R.BAYBAYIN_FONT) loads.push(document.fonts.load('400 40px "' + R.BAYBAYIN_FONT + '"', 'ᜀᜁᜂᜃᜄᜅᜆᜇᜈᜉᜊᜋᜌᜎᜏᜐᜑᜒᜓ᜔᜵᜶').catch(() => null));
+            fontsPromise = Promise.all(loads).then(() => E.requestRender());
         }
         return fontsPromise;
     };
@@ -783,7 +786,7 @@
         });
         layer.addEventListener('dblclick', () => {
             const f = E.selected();
-            if (f && f.item.type === 'text' && E.focusText) E.focusText();
+            if (f && (f.item.type === 'text' || f.item.type === 'sticker') && E.focusText) E.focusText();
         });
     }
 
@@ -918,31 +921,206 @@
     };
 
     /**
+     * Where the layers that cover the picture go, top first: texts, stickers,
+     * effect layers, frames, then pictures and the video. A free track of the
+     * kind ("Stickers", "Effects", "Frames") is used, else one is made in its
+     * place (call inside a change, so undo covers it).
+     */
+    const LAYER_RANK = { Text: 0, Stickers: 1, Effects: 2, Frames: 3 };
+    const rankOf = (t) => {
+        if (t.type !== 'overlay') return 9;
+        for (const k in LAYER_RANK) if (t.name.indexOf(k) === 0) return LAYER_RANK[k];
+        return 8;
+    };
+    function layerTrack(kind, start, len) {
+        const end = start + len;
+        const busy = (t) => t.items.some((i) => i.start < end - 0.01 && R.end(i) > start + 0.01);
+        const free = st.p.tracks.find((t) => t.type === 'overlay' && !t.locked && t.name.indexOf(kind) === 0 && !busy(t));
+        if (free) return free;
+        const n = st.p.tracks.filter((t) => t.name.indexOf(kind) === 0).length;
+        const track = { id: Studio.uid('t'), type: 'overlay', name: kind + (n ? ' ' + (n + 1) : ''), items: [] };
+        let at = st.p.tracks.findIndex((t) => rankOf(t) > LAYER_RANK[kind]);
+        if (at < 0) at = st.p.tracks.length;
+        st.p.tracks.splice(at, 0, track);
+        return track;
+    }
+    E.layerTrack = layerTrack;
+
+    /** From the playhead to the end of the video (at most `most` s; 5 s on an empty edit). */
+    function spanAt(start, most) {
+        const left = E.duration() - start;
+        return left > 0.5 ? Math.min(most || Infinity, left) : 5;
+    }
+
+    /**
      * An effect layer at the playhead (to the end of the video, at most 5 s):
      * it changes everything under its track. It goes on an "Effects" track
-     * under the text tracks, so texts stay sharp.
+     * under the text and sticker tracks, so those stay sharp.
      */
-    E.addFxLayer = function (props) {
-        const start = st.time;
-        const left = E.duration() - start;
-        const len = left > 0.5 ? Math.min(5, left) : 5;
+    E.addFxLayer = function (props, opts) {
+        opts = opts || {};
+        const start = opts.start !== undefined ? opts.start : st.time;
+        const len = opts.len || spanAt(start, 5);
         const item = Object.assign({ id: Studio.uid(), type: 'fx', start, in: 0, out: len, speed: 1, fx: {}, fadeIn: 0.3, fadeOut: 0.3 }, props || {});
         E.change(() => {
-            const end = start + len;
-            const busy = (t) => t.items.some((i) => i.start < end - 0.01 && R.end(i) > start + 0.01);
-            let track = st.p.tracks.find((t) => t.type === 'overlay' && !t.locked && t.name.indexOf('Effects') === 0 && !busy(t));
-            if (!track) {
-                const n = st.p.tracks.filter((t) => t.name.indexOf('Effects') === 0).length;
-                track = { id: Studio.uid('t'), type: 'overlay', name: 'Effects' + (n ? ' ' + (n + 1) : ''), items: [] };
-                // under the texts, over the video and its overlays
-                let at = st.p.tracks.findIndex((t) => !(t.type === 'overlay' && t.name.indexOf('Text') === 0));
-                if (at < 0) at = 0;
-                st.p.tracks.splice(at, 0, track);
-            }
-            track.items.push(item);
-            st.sel = item.id;
+            layerTrack('Effects', start, len).items.push(item);
+            if (opts.select !== false) st.sel = item.id;
         });
         return item;
+    };
+
+    /** What a sticker is, in a few words. */
+    E.stickerName = function (item) {
+        const s = item.sticker || {};
+        const def = (R.STICKERS || {})[s.key];
+        if (!def) return 'Sticker';
+        if (s.key === 'emoji') return 'Emoji ' + (s.text || '');
+        return def.label + (def.text && s.text ? ': ' + s.text : '');
+    };
+
+    /**
+     * A sticker at the playhead (4 s), in the middle of the picture, popping
+     * in. spec: a key, or { key, text, colors }; opts: { start, len, box, enter, exit, select }.
+     */
+    E.addSticker = function (spec, opts) {
+        opts = opts || {};
+        const s = typeof spec === 'string' ? { key: spec } : Object.assign({}, spec);
+        const def = (R.STICKERS || {})[s.key];
+        if (!def) return null;
+        const start = opts.start !== undefined ? opts.start : st.time;
+        const len = opts.len || 4;
+        const ar = def.ar || 1;
+        const item = {
+            id: Studio.uid(), type: 'sticker', start, in: 0, out: len, speed: 1,
+            sticker: s,
+            box: Object.assign({ x: 0.5, y: 0.45, w: ar >= 2 ? 0.56 : ar >= 1.4 ? 0.42 : 0.3, rot: 0 }, opts.box || {}),
+            enter: opts.enter || { type: 'pop', dur: 0.45 },
+            exit: opts.exit || { type: 'fade', dur: 0.35 },
+            sound: 'none',
+        };
+        E.change(() => {
+            layerTrack('Stickers', start, len).items.push(item);
+            if (opts.select !== false) st.sel = item.id;
+        });
+        return item;
+    };
+
+    /** An animated frame over the picture, from the playhead to the end of the video. */
+    E.addFrame = function (key, opts) {
+        opts = opts || {};
+        if (!(R.FRAMES || {})[key]) return null;
+        const start = opts.start !== undefined ? opts.start : st.time;
+        const len = opts.len || spanAt(start);
+        const item = { id: Studio.uid(), type: 'frame', start, in: 0, out: len, speed: 1, frame: Object.assign({ key }, opts.frame || {}), opacity: 1, fadeIn: 0.4, fadeOut: 0.4 };
+        E.change(() => {
+            layerTrack('Frames', start, len).items.push(item);
+            if (opts.select !== false) st.sel = item.id;
+        });
+        return item;
+    };
+
+    /**
+     * The layers of an occasion (R.OCCASIONS), made but not yet on the edit:
+     * { frame, fx, texts: [greeting, its second line], sticker } (any of them
+     * null). Its frame and falling things span [0, whole]; its greeting and
+     * first sticker sit at `at` for `glen` s. head / label: words to use
+     * instead of the occasion's own. Also used for the panel's previews.
+     */
+    E.occasionItems = function (o, opts) {
+        const portrait = opts.portrait;
+        const at = opts.at, glen = opts.glen, whole = opts.whole;
+        const quiet = o.tone === 'quiet';
+        const brand = C.brandName || '';
+        const themeId = opts.themeId || st.p.themeId;
+        const out = { frame: null, fx: null, texts: [], sticker: null };
+        if (o.frame && R.FRAMES[o.frame]) {
+            out.frame = { id: Studio.uid(), type: 'frame', start: 0, in: 0, out: whole, speed: 1, frame: { key: o.frame }, opacity: 1, fadeIn: 0.4, fadeOut: 0.4 };
+            if (o.frameColors) out.frame.frame.colors = o.frameColors.slice();
+        }
+        if (o.fx && Object.keys(o.fx).length) {
+            out.fx = { id: Studio.uid(), type: 'fx', start: 0, in: 0, out: whole, speed: 1, fx: Object.assign({}, o.fx), fadeIn: 0.6, fadeOut: 0.6 };
+        }
+        const ta = Object.assign({ inDur: quiet ? 1.6 : 1.1, out: quiet ? 'letters-fade' : o.tone === 'proud' ? 'words-fade' : 'letters-rise', outDur: 0.6, speed: 1, amount: 1 }, o.tanim || {});
+        out.texts.push({
+            id: Studio.uid(), type: 'text', start: at, in: 0, out: glen, speed: 1,
+            box: { x: 0.5, y: portrait ? 0.44 : 0.48, w: portrait ? 0.86 : 0.7, rot: 0 },
+            enter: { type: 'none', dur: 0.5 }, exit: { type: 'none', dur: 0.4 }, sound: 'none', soundOut: false,
+            text: {
+                variant: 'title', themeId, size: 1,
+                label: opts.label !== undefined ? opts.label : R.occasionText(o, o.label, null, brand),
+                body: opts.head !== undefined ? opts.head : R.occasionText(o, o.head, null, brand),
+            },
+            tanim: ta,
+        });
+        if (o.sub) {
+            out.texts.push({
+                id: Studio.uid(), type: 'text', start: at + 0.6, in: 0, out: Math.max(1, glen - 0.6), speed: 1,
+                box: { x: 0.5, y: portrait ? 0.6 : 0.68, w: portrait ? 0.8 : 0.6, rot: 0 },
+                enter: { type: 'none', dur: 0.5 }, exit: { type: 'none', dur: 0.4 }, sound: 'none', soundOut: false,
+                text: { variant: 'plain', themeId, size: 0.6, label: '', body: R.occasionText(o, o.sub, null, brand) },
+                tanim: { in: 'letters-fade', inDur: 1.2, out: 'letters-fade', outDur: 0.5 },
+            });
+        }
+        const first = (o.stickers || [])[0];
+        if (first) {
+            const s = typeof first === 'string' ? { key: first } : JSON.parse(JSON.stringify(first));
+            if (s.text) s.text = R.occasionText(o, s.text, null, brand);
+            const def = R.STICKERS[s.key];
+            if (def) {
+                const ar = def.ar || 1;
+                // wide ones wider, tall ones no taller than a sixth of the picture (clear of the greeting)
+                const aspect = opts.aspect || (portrait ? 9 / 16 : 16 / 9);
+                const w = Math.min((portrait ? 0.24 : 0.15) * Math.max(1, Math.min(2.2, ar)), ((portrait ? 0.15 : 0.22) * ar) / aspect);
+                out.sticker = {
+                    id: Studio.uid(), type: 'sticker', start: at, in: 0, out: glen, speed: 1, sticker: s,
+                    box: { x: 0.5, y: portrait ? 0.25 : 0.22, w, rot: 0 },
+                    enter: { type: quiet ? 'fade' : 'pop', dur: quiet ? 0.8 : 0.5 }, exit: { type: 'fade', dur: 0.4 }, sound: 'none',
+                };
+                if (!quiet) out.sticker.loop = { type: 'float', speed: 1, amount: 0.6 };
+            }
+        }
+        return out;
+    };
+
+    /**
+     * An occasion on the edit in one go, undone in one go: its frame and
+     * falling things over the whole video, its greeting (letters animated)
+     * and first sticker at the playhead (or the start, when the playhead is
+     * at the end). parts: { frame, fx, greeting, sticker, head, label }.
+     */
+    E.applyOccasion = function (key, parts) {
+        const o = R.occasion(key);
+        if (!o) return null;
+        parts = Object.assign({ frame: true, fx: true, greeting: true, sticker: true }, parts || {});
+        const at = st.time >= E.duration() - 0.5 ? 0 : st.time;
+        const made = E.occasionItems(o, {
+            portrait: st.p.height > st.p.width, aspect: st.p.width / st.p.height, at, glen: spanAt(at, 5), whole: Math.max(E.duration(), 5),
+            head: parts.head, label: parts.label,
+        });
+        const added = [];
+        E.change(() => {
+            if (parts.frame && made.frame) {
+                layerTrack('Frames', 0, R.len(made.frame)).items.push(made.frame);
+                added.push(made.frame);
+            }
+            if (parts.fx && made.fx) {
+                layerTrack('Effects', 0, R.len(made.fx)).items.push(made.fx);
+                added.push(made.fx);
+            }
+            if (parts.greeting) {
+                for (const tx of made.texts) {
+                    layerTrack('Text', tx.start, R.len(tx)).items.push(tx);
+                    added.push(tx);
+                }
+            }
+            if (parts.sticker && made.sticker) {
+                layerTrack('Stickers', made.sticker.start, R.len(made.sticker)).items.push(made.sticker);
+                added.push(made.sticker);
+            }
+            const text = added.find((i) => i.type === 'text');
+            st.sel = text ? text.id : added.length ? added[0].id : st.sel;
+        });
+        return added;
     };
 
     E.addSfx = function (name) {
@@ -983,6 +1161,9 @@
                 b.out = total - local;
             }
             b.start = st.time;
+            // a sticker's or frame's own motion carries on from where the cut is
+            if (b.type === 'sticker' && b.sticker) b.sticker.t0 = (Number(item.sticker.t0) || 0) + local;
+            if (b.type === 'frame' && b.frame) b.frame.t0 = (Number(item.frame.t0) || 0) + local;
             // the cut point is not a new entrance or exit, nor a transition
             if (item.exit) item.exit = Object.assign({}, item.exit, { type: track.type === 'main' ? 'none' : item.exit.type });
             if (b.enter && track.type === 'main') b.enter = { type: 'none', dur: 0 };
@@ -1118,6 +1299,10 @@
             label = '<i class="bx bx-text"></i> ' + Studio.esc((item.text && (item.text.body || item.text.label)) || 'Text');
         } else if (item.type === 'fx') {
             label = '<i class="bx bx-meteor"></i> ' + Studio.esc(E.fxName(item));
+        } else if (item.type === 'sticker') {
+            label = '<i class="bx bx-sticker"></i> ' + Studio.esc(E.stickerName(item));
+        } else if (item.type === 'frame') {
+            label = '<i class="bx bx-border-outer"></i> ' + Studio.esc(((R.FRAMES || {})[(item.frame || {}).key] || {}).label || 'Frame');
         } else if (item.type === 'sfx') {
             label = '<i class="bx bx-bell"></i> ' + Studio.esc((Studio.SFX[item.sfx] || {}).label || item.sfx);
         } else {

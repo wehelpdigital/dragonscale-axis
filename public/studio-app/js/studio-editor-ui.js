@@ -18,8 +18,8 @@
     // ------------------------------------------------------------------
 
     const TABS = [
-        ['media', 'bx-images', 'Media'], ['text', 'bx-text', 'Text'], ['effects', 'bx-meteor', 'Effects'], ['audio', 'bx-music', 'Audio'],
-        ['ai', 'bx-bot', 'AI'], ['voice', 'bx-microphone', 'Voice'], ['project', 'bx-slider-alt', 'Size'],
+        ['media', 'bx-images', 'Media'], ['text', 'bx-text', 'Text'], ['stickers', 'bx-sticker', 'Stickers'], ['effects', 'bx-meteor', 'Effects'],
+        ['occasions', 'bx-party', 'Occasions'], ['audio', 'bx-music', 'Audio'], ['ai', 'bx-bot', 'AI'], ['voice', 'bx-microphone', 'Voice'], ['project', 'bx-slider-alt', 'Size'],
     ];
 
     function buildLayout() {
@@ -180,7 +180,7 @@
         document.querySelectorAll('.se-tabs button').forEach((b) => b.classList.toggle('is-on', b.getAttribute('data-tab') === tab));
         const panel = document.getElementById('sePanel');
         stopHover();
-        ({ media: panelMedia, text: panelText, effects: panelEffects, audio: panelAudio, ai: panelAi, voice: panelVoice, project: panelProject })[tab](panel);
+        ({ media: panelMedia, text: panelText, stickers: panelStickers, effects: panelEffects, occasions: panelOccasions, audio: panelAudio, ai: panelAi, voice: panelVoice, project: panelProject })[tab](panel);
     }
 
     // ---- Media -------------------------------------------------------
@@ -301,7 +301,7 @@
             + '<div class="se-box"><label class="se-lab"><i class="bx bx-bot"></i> Trivia ideas from AI</label>'
             + '<div class="d-flex gap-2"><input class="form-control form-control-sm" id="seIdeaTopic" placeholder="Topic, e.g. rice farming"><button type="button" class="btn btn-sm btn-outline-light" id="seIdeaGo">Ideas</button></div>'
             + '<div id="seIdeas" class="se-ideas"></div></div>'
-            + '<label class="se-lab">Stickers</label><div class="se-emojis">' + EMOJIS.map((e) => '<button type="button" data-emoji="' + e + '">' + e + '</button>').join('') + '</div>';
+            + '<label class="se-lab">Emoji <small>(more in the Stickers tab)</small></label><div class="se-emojis">' + EMOJIS.map((e) => '<button type="button" data-emoji="' + e + '">' + e + '</button>').join('') + '</div>';
 
         const sel = panel.querySelector('#seThemeSel');
         sel.onchange = () => {
@@ -324,14 +324,7 @@
             panel.querySelector('#seQuickTrivia').value = '';
             panel.querySelector('#seQuickAnswer').value = '';
         };
-        panel.querySelectorAll('[data-emoji]').forEach((b) => (b.onclick = () => {
-            const item = E.addText('plain', b.getAttribute('data-emoji'));
-            E.change(() => {
-                item.text.size = 2.2;
-                item.box.w = 0.3;
-                item.enter = { type: 'pop', dur: 0.4 };
-            });
-        }));
+        panel.querySelectorAll('[data-emoji]').forEach((b) => (b.onclick = () => E.addSticker({ key: 'emoji', text: b.getAttribute('data-emoji') }, { box: { w: 0.22 } })));
         panel.querySelector('#seIdeaGo').onclick = suggestTrivia;
         E.fontsReady().then(drawVariantPreviews);
         drawVariantPreviews();
@@ -453,6 +446,24 @@
         return R.fx.sample('a', 240, 168);
     }
 
+    /** The video's own picture at the playhead (its first clip else), without texts or frames on it: under frame and occasion previews. */
+    function clipPicture() {
+        const main = E.mainTrack();
+        const it = main && (main.items.find((i) => R.isActive(i, st.time)) || main.items[0]);
+        try {
+            if (it && it.type === 'video') {
+                const p = E.players.get(it.id);
+                if (p && p.el.readyState >= 2 && p.el.videoWidth) return snap(p.el, p.el.videoWidth, p.el.videoHeight);
+            }
+            if (it && it.type === 'image') {
+                const pr = E.MC.images.get(Number(it.mediaId));
+                const img = pr && pr.done;
+                if (img && img.naturalWidth) return snap(img, img.naturalWidth, img.naturalHeight);
+            }
+        } catch (e) { /* the made-up picture then */ }
+        return R.fx.sample('a', 240, 168);
+    }
+
     function stopHover() {
         if (hoverAnim) cancelAnimationFrame(hoverAnim.raf);
         hoverAnim = null;
@@ -487,14 +498,14 @@
     function panelEffects(panel) {
         stopHover();
         panel.innerHTML = '<div class="se-ph"><h6>Effects</h6></div>'
-            + '<div class="se-chips">' + [['filters', 'Filters'], ['effects', 'Effects'], ['anim', 'Animation'], ['trans', 'Transitions']]
+            + '<div class="se-chips">' + [['filters', 'Filters'], ['effects', 'Effects'], ['falling', 'Falling'], ['anim', 'Animation'], ['text', 'Letters'], ['trans', 'Transitions']]
                 .map(([k, l]) => '<button type="button" class="' + (fxTab === k ? 'is-on' : '') + '" data-fxtab="' + k + '">' + l + '</button>').join('') + '</div>'
             + '<div class="se-fx-target" id="seFxTarget"></div><div id="seFxBody"></div>';
         panel.querySelectorAll('[data-fxtab]').forEach((b) => (b.onclick = () => {
             fxTab = b.getAttribute('data-fxtab');
             panelEffects(panel);
         }));
-        ({ filters: fxFilters, effects: fxEffects, anim: fxAnims, trans: fxTrans })[fxTab](panel.querySelector('#seFxBody'), panel.querySelector('#seFxTarget'));
+        ({ filters: fxFilters, effects: fxEffects, falling: fxFalling, anim: fxAnims, text: fxText, trans: fxTrans })[fxTab](panel.querySelector('#seFxBody'), panel.querySelector('#seFxTarget'));
         fxPanelKey = effectsKey();
         markEffects();
     }
@@ -503,7 +514,15 @@
         return fxTab + '|' + (s ? s.item.id : '');
     }
     /** After any change: the panel is drawn again when what it works on changed, else only its highlights move. */
+    let stFramesKey = '';
     function syncEffects() {
+        if (currentTab === 'stickers' && stTab === 'frames') {
+            const f = E.selected();
+            const key = f && f.item.type === 'frame' ? f.item.id + f.item.frame.key : '';
+            const body = document.getElementById('seStBody');
+            if (body && key !== stFramesKey) stFrames(body);
+            stFramesKey = key;
+        }
         if (currentTab !== 'effects') return;
         const panel = document.getElementById('sePanel');
         if (!panel) return;
@@ -528,9 +547,14 @@
                 const a = t.item.lookAmount === undefined ? 1 : Number(t.item.lookAmount);
                 range('seLookAmount', a, Math.round(a * 100) + '%');
             }
-        } else if (fxTab === 'effects') {
+        } else if (fxTab === 'effects' || fxTab === 'falling') {
             const t = fxTarget(false);
             on('[data-fx]', (b) => t && t.item.fx && Number(t.item.fx[b.getAttribute('data-fx')]) > 0);
+        } else if (fxTab === 'text') {
+            const ta = ((textTarget() || {}).item || {}).tanim || {};
+            on('[data-tin]', (b) => ta.in === b.getAttribute('data-tin'));
+            on('[data-tloop]', (b) => ta.loop === b.getAttribute('data-tloop'));
+            on('[data-tout]', (b) => ta.out === b.getAttribute('data-tout'));
         } else if (fxTab === 'anim') {
             const it = (animTarget() || {}).item;
             const cur = (o) => (o && o.type) || 'none';
@@ -605,33 +629,9 @@
         const tg = fxTarget(false);
         head.innerHTML = tg ? '<i class="bx bx-target-lock"></i> On <b>' + esc(itemName(tg.item)) + '</b>'
             : '<i class="bx bx-layer-plus"></i> Nothing selected: an effect goes on an <b>effect layer</b> over the whole video, at the playhead.';
-        body.innerHTML = '<div class="se-fxgrid">' + Object.keys(R.FX).map((k) => '<button type="button" data-fx="' + k + '"><canvas width="120" height="84"></canvas><span>' + esc(R.FX[k].label) + '</span></button>').join('') + '</div>'
-            + '<p class="se-hint mt-2">Hover to see an effect move; click again to take it off. Each one\'s strength is under <b>Effects</b> on the right. An effect layer changes everything under its track: texts above it stay sharp.</p>';
-        const sample = R.fx.sample('a', 240, 168);
-        body.querySelectorAll('[data-fx]').forEach((b) => {
-            const k = b.getAttribute('data-fx');
-            const c = b.querySelector('canvas');
-            const paint = (t) => {
-                try {
-                    R.fx.paint(c.getContext('2d'), sample, { fx: { [k]: R.FX[k].def } }, c.width, c.height, t);
-                } catch (e) { /* preview only */ }
-            };
-            paint(1.3);
-            hoverable(b, paint, 1.3);
-            b.onclick = () => {
-                const t = fxTarget(false);
-                if (!t) {
-                    E.addFxLayer({ fx: { [k]: R.FX[k].def } });
-                    Studio.toast('success', R.FX[k].label + ' is on an effect layer at the playhead. Drag its ends on the timeline to make it longer.');
-                    return;
-                }
-                E.change(() => {
-                    t.item.fx = Object.assign({}, t.item.fx);
-                    if (Number(t.item.fx[k]) > 0) delete t.item.fx[k];
-                    else t.item.fx[k] = R.FX[k].def;
-                });
-            };
-        });
+        body.innerHTML = '<div class="se-fxgrid">' + Object.keys(R.FX).filter((k) => R.FX[k].group !== 'particles').map(fxTile).join('') + '</div>'
+            + '<p class="se-hint mt-2">Hover to see an effect move; click again to take it off. Each one\'s strength is under <b>Effects</b> on the right. An effect layer changes everything under its track: texts above it stay sharp. Snow, confetti, leaves and more are under <b>Falling</b>.</p>';
+        wireFxTiles(body);
     }
 
     function fxAnims(body, head) {
@@ -716,6 +716,351 @@
                 Studio.toast('success', R.TRANSITIONS[c2.item.trans.type].label + ' is on all ' + (main.items.length - 1) + ' cuts.');
             };
         }
+    }
+
+    // ---- Effects > Falling ---------------------------------------------
+    // Falling and floating things, grouped by the situation they suit.
+
+    function fxTile(k) {
+        return '<button type="button" data-fx="' + k + '"><canvas width="120" height="84"></canvas><span>' + esc(R.FX[k].label) + '</span></button>';
+    }
+    /** Effect tiles: a still, a moving preview on hover, and a click that puts it on (or off). */
+    function wireFxTiles(body) {
+        const sample = R.fx.sample('a', 240, 168);
+        body.querySelectorAll('[data-fx]').forEach((b) => {
+            const k = b.getAttribute('data-fx');
+            const c = b.querySelector('canvas');
+            const paint = (t) => {
+                try {
+                    R.fx.paint(c.getContext('2d'), sample, { fx: { [k]: R.FX[k].def } }, c.width, c.height, t);
+                } catch (e) { /* preview only */ }
+            };
+            paint(1.3);
+            hoverable(b, paint, 1.3);
+            b.onclick = () => {
+                const t = fxTarget(false);
+                if (!t) {
+                    E.addFxLayer({ fx: { [k]: R.FX[k].def } });
+                    Studio.toast('success', R.FX[k].label + ' is on an effect layer at the playhead. Drag its ends on the timeline to make it longer.');
+                    return;
+                }
+                E.change(() => {
+                    t.item.fx = Object.assign({}, t.item.fx);
+                    if (Number(t.item.fx[k]) > 0) delete t.item.fx[k];
+                    else t.item.fx[k] = R.FX[k].def;
+                });
+            };
+        });
+    }
+
+    function fxFalling(body, head) {
+        const tg = fxTarget(false);
+        head.innerHTML = tg ? '<i class="bx bx-target-lock"></i> On <b>' + esc(itemName(tg.item)) + '</b>'
+            : '<i class="bx bx-layer-plus"></i> Nothing selected: it goes on an <b>effect layer</b> over the whole picture, at the playhead.';
+        const groups = {};
+        Object.keys(R.FX).filter((k) => R.FX[k].group === 'particles').forEach((k) => (groups[R.FX[k].sit] = groups[R.FX[k].sit] || []).push(k));
+        body.innerHTML = Object.keys(R.SITUATIONS || {}).filter((s) => groups[s]).map((s) => '<label class="se-lab">' + esc(R.SITUATIONS[s]) + '</label><div class="se-fxgrid">' + groups[s].map(fxTile).join('') + '</div>').join('')
+            + '<p class="se-hint mt-2">Hover to see them move. Several can go on one layer; how many fall is each one\'s strength, under <b>Effects</b> on the right. The <i>Occasions</i> tab puts the right ones on for each celebration.</p>';
+        wireFxTiles(body);
+    }
+
+    // ---- Effects > Text: letters and words ------------------------------
+
+    function textTarget() {
+        const f = E.selected();
+        return f && R.textAnimates(f.item) ? f : null;
+    }
+    /** A sample title with a letter animation (kind in / loop / out) at time t. */
+    function paintTextAnim(c, kind, k, t) {
+        const g = c.getContext('2d');
+        const theme = E.theme(st.p.themeId);
+        const W = 1080, H = Math.round((1080 * c.height) / c.width);
+        g.setTransform(c.width / W, 0, 0, c.height / H, 0, 0);
+        g.fillStyle = '#2b3040';
+        g.fillRect(0, 0, W, H);
+        const ta = { inDur: 1, outDur: 1, speed: 1, amount: 1 };
+        ta[kind] = k;
+        if (k === 'karaoke') ta.inDur = 2;
+        const item = {
+            id: 'tpv', type: 'text', start: 0, in: 0, out: 3, speed: 1, box: { x: 0.5, y: 0.5, w: 0.94, rot: 0 },
+            text: { variant: 'title', themeId: theme.id, size: 2, label: '', body: 'Hello *there*' }, tanim: ta,
+        };
+        try {
+            R.drawText(g, item, t, { width: W, height: H, themeId: theme.id }, { theme: (id) => E.theme(id), logo: () => null, bounds: null });
+        } catch (e) { /* preview only */ }
+    }
+
+    function fxText(body, head) {
+        const tg = textTarget();
+        const sel = E.selected();
+        head.innerHTML = tg ? '<i class="bx bx-target-lock"></i> On <b>' + esc(itemName(tg.item)) + '</b>'
+            : sel && R.isTrivia(sel.item) ? '<i class="bx bx-info-circle"></i> A trivia card moves part by part on its own. Select a title, caption, lower third, bubble or plain text.'
+                : '<i class="bx bx-text"></i> Nothing selected: a click adds a title with that animation at the playhead.';
+        const grid = (attr, list) => '<div class="se-fxgrid se-tagrid">' + Object.keys(list).filter((k) => k !== 'none')
+            .map((k) => '<button type="button" data-' + attr + '="' + k + '"><canvas width="120" height="72"></canvas><span>' + esc(list[k]) + '</span></button>').join('') + '</div>';
+        body.innerHTML = '<label class="se-lab">Letters come in</label>' + grid('tin', R.TEXT_IN)
+            + '<label class="se-lab">While on screen</label>' + grid('tloop', R.TEXT_LOOP)
+            + '<label class="se-lab">Letters go out</label>' + grid('tout', R.TEXT_OUT)
+            + (tg && tg.item.tanim ? '<button type="button" class="btn btn-sm btn-outline-light w-100 mt-2" id="seTaOff"><i class="bx bx-x me-1"></i>Take the letter animations off</button>' : '')
+            + '<p class="se-hint mt-2">Hover to see one. Their timing and strength are under <b>Letters & words</b> on the right.</p>';
+        body.querySelectorAll('[data-tin],[data-tloop],[data-tout]').forEach((b) => {
+            const kind = b.hasAttribute('data-tin') ? 'in' : b.hasAttribute('data-tloop') ? 'loop' : 'out';
+            const k = b.getAttribute('data-t' + kind);
+            const c = b.querySelector('canvas');
+            const rest = kind === 'in' ? (k === 'karaoke' ? 1 : 0.55) : kind === 'out' ? 2.45 : 0.8;
+            paintTextAnim(c, kind, k, rest);
+            hoverable(b, (s) => paintTextAnim(c, kind, k, kind === 'in' ? s % 2.6 : kind === 'out' ? 1.4 + (s % 1.9) : s), rest);
+            b.onclick = () => applyTextAnim(kind, k);
+        });
+        const off = body.querySelector('#seTaOff');
+        if (off) off.onclick = () => {
+            const t = textTarget();
+            if (t) E.change(() => delete t.item.tanim);
+        };
+    }
+
+    /** Puts a letter animation on the selected text (or on a new title). An entrance or exit of the whole text makes way. */
+    function applyTextAnim(kind, k) {
+        let t = textTarget();
+        if (!t) {
+            const sel = E.selected();
+            if (sel && sel.item.type === 'text') return Studio.toast('info', 'A trivia card moves part by part on its own: try a title or a caption.');
+            const item = E.addText('title', 'Your *text*');
+            t = E.find(item.id);
+        }
+        const it = t.item;
+        E.change(() => {
+            it.tanim = Object.assign({ inDur: 1, outDur: 0.6, speed: 1, amount: 1 }, it.tanim, { [kind]: k });
+            if (k === 'karaoke') it.tanim.inDur = Math.max(1, Math.round(R.len(it) * 0.7 * 10) / 10);
+            if (kind === 'in' && it.enter && it.enter.type !== 'none') it.enter = { type: 'none', dur: it.enter.dur || 0.5 };
+            if (kind === 'out' && it.exit && it.exit.type !== 'none') it.exit = { type: 'none', dur: it.exit.dur || 0.4 };
+        });
+        if (kind === 'out') playFor(Math.max(it.start, R.end(it) - (it.tanim.outDur || 0.6) - 0.8), (it.tanim.outDur || 0.6) + 0.8);
+        else playFor(it.start, Math.min(kind === 'in' ? (it.tanim.inDur || 1) + 1 : 3, R.len(it)));
+    }
+
+    // ---- Stickers, emoji and frames ------------------------------------
+
+    let stTab = 'stickers';
+
+    function panelStickers(panel) {
+        stopHover();
+        panel.innerHTML = '<div class="se-ph"><h6>Stickers & frames</h6></div>'
+            + '<div class="se-chips">' + [['stickers', 'Stickers'], ['emoji', 'Emoji'], ['frames', 'Frames']]
+                .map(([k, l]) => '<button type="button" class="' + (stTab === k ? 'is-on' : '') + '" data-sttab="' + k + '">' + l + '</button>').join('') + '</div>'
+            + '<div id="seStBody"></div>';
+        panel.querySelectorAll('[data-sttab]').forEach((b) => (b.onclick = () => {
+            stTab = b.getAttribute('data-sttab');
+            panelStickers(panel);
+        }));
+        ({ stickers: stStickers, emoji: stEmoji, frames: stFrames })[stTab](panel.querySelector('#seStBody'));
+    }
+
+    /** Sticker tiles (keys or { key, text, colors }): a still, moving on hover; a click adds one at the playhead. */
+    function stickerTiles(specs) {
+        return '<div class="se-stgrid">' + specs.map((sp, i) => {
+            const s = typeof sp === 'string' ? { key: sp } : sp;
+            const def = R.STICKERS[s.key];
+            if (!def) return '';
+            const name = s.key === 'emoji' ? 'Emoji' : def.label;
+            return '<button type="button" data-sticker="' + i + '" title="' + esc(name) + '"><canvas width="96" height="96"></canvas><span>' + esc(name) + '</span></button>';
+        }).join('') + '</div>';
+    }
+    function wireStickerTiles(box, specs, onAdd) {
+        box.querySelectorAll('[data-sticker]').forEach((b) => {
+            const sp = specs[Number(b.getAttribute('data-sticker'))];
+            const c = b.querySelector('canvas');
+            const g = c.getContext('2d');
+            const paint = (t) => R.deco.paintSticker(g, sp, c.width, c.height, t);
+            paint(1.2);
+            hoverable(b, paint, 1.2);
+            b.onclick = () => {
+                const item = E.addSticker(typeof sp === 'string' ? sp : JSON.parse(JSON.stringify(sp)));
+                if (item && onAdd) onAdd(item);
+            };
+        });
+    }
+
+    function stStickers(body) {
+        const cats = {};
+        Object.keys(R.STICKERS).filter((k) => k !== 'emoji').forEach((k) => (cats[R.STICKERS[k].cat] = cats[R.STICKERS[k].cat] || []).push(k));
+        body.innerHTML = Object.keys(R.STICKER_CATS).filter((c) => cats[c]).map((c) => '<label class="se-lab">' + esc(R.STICKER_CATS[c]) + '</label><div data-stcat="' + c + '">' + stickerTiles(cats[c]) + '</div>').join('')
+            + '<p class="se-hint mt-2">Hover to see one move. It goes on at the playhead: drag it on the picture, and change its colours, words and motion on the right.</p>';
+        body.querySelectorAll('[data-stcat]').forEach((box) => wireStickerTiles(box, cats[box.getAttribute('data-stcat')]));
+    }
+
+    function stEmoji(body) {
+        body.innerHTML = Object.keys(R.EMOJI_SETS).map((g) => '<label class="se-lab">' + esc(g) + '</label><div class="se-emojis">'
+            + R.EMOJI_SETS[g].map((e) => '<button type="button" data-emoji="' + esc(e) + '">' + esc(e) + '</button>').join('') + '</div>').join('')
+            + '<div class="se-box"><label class="se-lab">Any emoji</label><div class="d-flex gap-2"><input class="form-control form-control-sm" id="seEmojiAny" maxlength="16" placeholder="Paste one, or Windows key + ."><button type="button" class="btn btn-sm btn-primary" id="seEmojiAdd">Add</button></div></div>'
+            + '<p class="se-hint mt-2">An emoji is a sticker too: move it, size it, and give it an animation under <b>Animation</b> on the right.</p>';
+        const add = (e) => E.addSticker({ key: 'emoji', text: e }, { box: { w: 0.22 } });
+        body.querySelectorAll('[data-emoji]').forEach((b) => (b.onclick = () => add(b.getAttribute('data-emoji'))));
+        body.querySelector('#seEmojiAdd').onclick = () => {
+            const v = body.querySelector('#seEmojiAny').value.trim();
+            if (!v) return body.querySelector('#seEmojiAny').focus();
+            add(v);
+        };
+    }
+
+    function stFrames(body) {
+        const tall = st.p.height > st.p.width;
+        const cw = tall ? 168 : 240, ch = tall ? 300 : 168;
+        const sel = E.selected();
+        const onFrame = sel && sel.item.type === 'frame' ? sel : null;
+        const cats = {};
+        Object.keys(R.FRAMES).forEach((k) => (cats[R.FRAMES[k].cat] = cats[R.FRAMES[k].cat] || []).push(k));
+        body.innerHTML = '<div class="se-fx-target">' + (onFrame ? '<i class="bx bx-target-lock"></i> A click swaps the selected frame.' : '<i class="bx bx-border-outer"></i> A frame goes over the whole picture, from the playhead to the end of the video.') + '</div>'
+            + Object.keys(R.FRAME_CATS).filter((c) => cats[c]).map((c) => '<label class="se-lab">' + esc(R.FRAME_CATS[c]) + '</label><div class="se-fxgrid se-framegrid' + (tall ? ' is-tall' : '') + '">'
+                + cats[c].map((k) => '<button type="button" data-frame="' + k + '" class="' + (onFrame && onFrame.item.frame.key === k ? 'is-on' : '') + '"><canvas width="' + cw + '" height="' + ch + '"></canvas><span>' + esc(R.FRAMES[k].label) + (R.FRAMES[k].quiet ? ' <em>quiet</em>' : '') + '</span></button>').join('') + '</div>').join('')
+            + '<p class="se-hint mt-2">Hover to see a frame move. Its colours, speed and strength are on the right once it is on.</p>';
+        const src = clipPicture();
+        body.querySelectorAll('[data-frame]').forEach((b) => {
+            const k = b.getAttribute('data-frame');
+            const c = b.querySelector('canvas');
+            const g = c.getContext('2d');
+            const paint = (t) => R.deco.paintFrame(g, k, c.width, c.height, t, src);
+            paint(1.5);
+            hoverable(b, paint, 1.5);
+            b.onclick = () => {
+                const f = E.selected();
+                if (f && f.item.type === 'frame') {
+                    E.change(() => (f.item.frame = { key: k }));
+                    stFrames(body);
+                    return;
+                }
+                E.addFrame(k);
+                Studio.toast('success', R.FRAMES[k].label + ' is on to the end of the video. Drag its ends on the timeline to change when it shows.');
+            };
+        });
+    }
+
+    // ---- Occasions -------------------------------------------------------
+    // Philippine celebrations and everyday moments: a frame, falling things,
+    // a sticker and a greeting with its letters animated, in one click.
+
+    let occCat = 'soon';
+    let occSel = null;
+    let occJob = 0;
+
+    /** A small project of an occasion's layers over a picture, for its preview. */
+    function occasionProject(o, w, h, src, words) {
+        const made = E.occasionItems(o, { portrait: h > w, aspect: w / h, at: 0, glen: 5, whole: 5, head: words ? words.head : undefined, label: words ? words.label : undefined });
+        const tracks = [
+            { id: 'pt', type: 'overlay', name: 'Text', items: made.texts },
+            { id: 'ps', type: 'overlay', name: 'Stickers', items: made.sticker ? [made.sticker] : [] },
+            { id: 'pe', type: 'overlay', name: 'Effects', items: made.fx ? [made.fx] : [] },
+            { id: 'pf', type: 'overlay', name: 'Frames', items: made.frame ? [made.frame] : [] },
+            { id: 'pm', type: 'main', name: 'Main', items: [{ id: 'pbg', type: 'image', start: 0, in: 0, out: 5, speed: 1, fit: 'cover' }] },
+        ];
+        return { p: { width: w, height: h, fps: 30, background: '#000000', themeId: st.p.themeId, tracks }, env: { getSource: (it) => (it.id === 'pbg' ? src : null), theme: (id) => E.theme(id), logo: () => null, bounds: null } };
+    }
+    function paintOccasion(c, pr, t) {
+        try {
+            R.renderFrame(c.getContext('2d'), pr.p, t, pr.env);
+        } catch (e) { /* preview only */ }
+    }
+
+    function panelOccasions(panel) {
+        stopHover();
+        const job = ++occJob;
+        const list = R.occasionsSorted(occCat);
+        const tall = st.p.height > st.p.width;
+        const cw = tall ? 180 : 240, ch = tall ? 320 : 135;
+        panel.innerHTML = '<div class="se-ph"><h6>Occasions</h6></div>'
+            + '<div class="se-chips">' + Object.keys(R.OCCASION_CATS).map((k) => '<button type="button" class="' + (occCat === k ? 'is-on' : '') + '" data-occcat="' + k + '">' + esc(R.OCCASION_CATS[k]) + '</button>').join('') + '</div>'
+            + '<div id="seOccDetail"></div>'
+            + '<div class="se-occgrid' + (tall ? ' is-tall' : '') + '">' + list.map(({ o, w }) => '<button type="button" data-occ="' + o.key + '" class="' + (occSel === o.key ? 'is-on' : '') + '">'
+                + '<canvas width="' + cw + '" height="' + ch + '"></canvas><b>' + esc(o.name) + '</b>'
+                + '<small>' + esc(w ? w.text : 'Any day') + (o.tone === 'quiet' ? ' · <em>quiet</em>' : '') + '</small></button>').join('') + '</div>'
+            + '<p class="se-hint mt-2">Dates are this year\'s; Islamic days follow the moon sighting, so check the proclamation. Quiet days get calm motion and no confetti.</p>';
+        panel.querySelectorAll('[data-occcat]').forEach((b) => (b.onclick = () => {
+            occCat = b.getAttribute('data-occcat');
+            panelOccasions(panel);
+        }));
+        const src = clipPicture();
+        const cards = Array.from(panel.querySelectorAll('[data-occ]'));
+        cards.forEach((b) => {
+            const o = R.occasion(b.getAttribute('data-occ'));
+            const c = b.querySelector('canvas');
+            let pr = null;
+            const project = () => (pr = pr || occasionProject(o, c.width, c.height, src));
+            hoverable(b, (s) => paintOccasion(c, project(), s % 5), 1.8);
+            b.onclick = () => {
+                occSel = o.key;
+                cards.forEach((x) => x.classList.toggle('is-on', x === b));
+                occDetail(panel.querySelector('#seOccDetail'), o, src);
+                panel.querySelector('#seOccDetail').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            };
+            b._paint = () => paintOccasion(c, project(), 1.8);
+        });
+        // the previews a few at a time, so the panel opens at once
+        let i = 0;
+        const step = () => {
+            if (job !== occJob || currentTab !== 'occasions') return;
+            for (let n = 0; n < 4 && i < cards.length; n++, i++) cards[i]._paint();
+            if (i < cards.length) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+        if (occSel && R.occasion(occSel) && cards.some((b) => b.getAttribute('data-occ') === occSel)) occDetail(panel.querySelector('#seOccDetail'), R.occasion(occSel), src);
+    }
+
+    function occDetail(box, o, src) {
+        const brand = C.brandName || '';
+        const w = R.occasionWhen(o);
+        const tall = st.p.height > st.p.width;
+        const cw = tall ? 216 : 360, ch = tall ? 384 : 203;
+        const fxNames = Object.keys(o.fx || {}).filter((k) => R.FX[k]).map((k) => R.FX[k].label).join(', ');
+        const tone = { festive: 'Festive', proud: 'Proud', quiet: 'Quiet: calm motion, no confetti, no selling' }[o.tone] || '';
+        box.innerHTML = '<div class="se-occ">'
+            + '<div class="se-occ-pv"><canvas width="' + cw + '" height="' + ch + '"></canvas></div>'
+            + '<div class="se-occ-h"><b>' + esc(o.name) + '</b><span>' + esc(w ? w.text : 'Any day') + '</span></div>'
+            + '<div class="se-occ-tone">' + esc(tone) + '</div>'
+            + (o.note ? '<p class="se-hint"><i class="bx bx-info-circle"></i> ' + esc(o.note) + '</p>' : '')
+            + '<div class="se-field"><label>Greeting <small>(*word* = highlight)</small></label><input class="form-control form-control-sm" id="seOccHead" maxlength="120" value="' + esc(R.occasionText(o, o.head, null, brand)) + '"></div>'
+            + '<div class="se-field"><label>Small label above it</label><input class="form-control form-control-sm" id="seOccLabel" maxlength="60" value="' + esc(R.occasionText(o, o.label, null, brand)) + '"></div>'
+            + '<button type="button" class="btn btn-sm btn-primary w-100" data-occadd="all"><i class="bx bx-party me-1"></i>Add it all</button>'
+            + '<div class="se-occ-parts">'
+            + (o.frame ? '<button type="button" data-occadd="frame"><i class="bx bx-border-outer"></i> ' + esc(R.FRAMES[o.frame].label) + '</button>' : '')
+            + (fxNames ? '<button type="button" data-occadd="fx"><i class="bx bx-meteor"></i> ' + esc(fxNames) + '</button>' : '')
+            + '<button type="button" data-occadd="greeting"><i class="bx bx-text"></i> Greeting</button></div>'
+            + '<label class="se-lab">Its stickers</label><div id="seOccStickers">' + stickerTiles(o.stickers || []) + '</div>'
+            + '<p class="se-hint">The frame and falling things cover the whole video; the greeting and a sticker go at the playhead for 5 s. One undo takes it all off.</p>'
+            + '</div>';
+        const c = box.querySelector('canvas');
+        const words = () => ({ head: box.querySelector('#seOccHead').value, label: box.querySelector('#seOccLabel').value });
+        let pr = occasionProject(o, cw, ch, src, words());
+        // the big preview plays once, then on hover
+        const t0 = performance.now();
+        const run = () => {
+            if (!box.isConnected || !c.isConnected) return;
+            const s = (performance.now() - t0) / 1000;
+            paintOccasion(c, pr, Math.min(s, 3.2));
+            if (s < 3.2) requestAnimationFrame(run);
+        };
+        requestAnimationFrame(run);
+        hoverable(box.querySelector('.se-occ-pv'), (s) => paintOccasion(c, pr, s % 5), 3.2);
+        ['#seOccHead', '#seOccLabel'].forEach((id) => (box.querySelector(id).oninput = () => {
+            pr = occasionProject(o, cw, ch, src, words());
+            paintOccasion(c, pr, 3.2);
+        }));
+        box.querySelectorAll('[data-occadd]').forEach((b) => (b.onclick = () => {
+            const part = b.getAttribute('data-occadd');
+            const ws = words();
+            const parts = part === 'all' ? { head: ws.head, label: ws.label }
+                : { frame: part === 'frame', fx: part === 'fx', greeting: part === 'greeting', sticker: false, head: ws.head, label: ws.label };
+            const added = E.applyOccasion(o.key, parts) || [];
+            if (!added.length) return;
+            Studio.toast('success', part === 'all' ? o.name + ' is on: ' + added.length + ' layers. Undo (Ctrl+Z) takes them all off.' : 'Added. Drag it on the timeline to change when it shows.');
+            const first = added.find((i) => i.type === 'text') || added[0];
+            if (first) playFor(first.type === 'text' ? first.start : 0, 4);
+        }));
+        wireStickerTiles(box.querySelector('#seOccStickers'), (o.stickers || []).map((sp) => {
+            if (typeof sp === 'string') return sp;
+            const s = JSON.parse(JSON.stringify(sp));
+            if (s.text) s.text = R.occasionText(o, s.text, null, brand);
+            return s;
+        }));
     }
 
     // ---- Audio -------------------------------------------------------
@@ -1173,7 +1518,7 @@
     }
 
     E.focusText = function () {
-        const t = document.querySelector('#seInspector [data-k="text.body"]');
+        const t = document.querySelector('#seInspector [data-k="text.body"]') || document.querySelector('#seInspector [data-k="sticker.text"]');
         if (t) {
             t.focus();
             t.select();
@@ -1203,8 +1548,9 @@
         const isMedia = item.type === 'video' || item.type === 'audio';
         const visual = R.isVisual(item);
         const m = item.mediaId ? E.media.get(Number(item.mediaId)) : null;
-        const title = item.type === 'text' ? (R.VARIANTS[(item.text || {}).variant] || 'Text') : item.type === 'sfx' ? 'Sound effect' : item.type === 'fx' ? 'Effect layer' : (m ? m.name : 'Clip');
-        const icon = { video: 'bx-video', image: 'bx-image', text: 'bx-text', audio: 'bx-music', sfx: 'bx-bell', fx: 'bx-meteor' }[item.type];
+        const title = item.type === 'text' ? (R.VARIANTS[(item.text || {}).variant] || 'Text') : item.type === 'sfx' ? 'Sound effect' : item.type === 'fx' ? 'Effect layer'
+            : item.type === 'sticker' ? E.stickerName(item) : item.type === 'frame' ? 'Frame: ' + ((R.FRAMES[(item.frame || {}).key] || {}).label || '') : (m ? m.name : 'Clip');
+        const icon = { video: 'bx-video', image: 'bx-image', text: 'bx-text', audio: 'bx-music', sfx: 'bx-bell', fx: 'bx-meteor', sticker: 'bx-sticker', frame: 'bx-border-outer' }[item.type];
         let html = '<div class="se-ins-head"><i class="bx ' + icon + '"></i><b title="' + esc(title) + '">' + esc(title) + '</b>'
             + '<button type="button" class="se-icon" data-act="dup" title="Duplicate"><i class="bx bx-duplicate"></i></button>'
             + '<button type="button" class="se-icon danger" data-act="del" title="Delete"><i class="bx bx-trash"></i></button></div>';
@@ -1224,6 +1570,41 @@
                 + '<div class="se-field"><label>Text colour <button type="button" class="se-mini" data-clear="text.color">theme</button></label><input type="color" class="form-control form-control-color" data-k="text.color"></div>');
         }
 
+        if (item.type === 'sticker') {
+            const sk = item.sticker || {};
+            const def = R.STICKERS[sk.key] || {};
+            const cols = R.deco.stickerColors(sk.key);
+            const writes = def.text !== undefined || sk.key === 'emoji';
+            html += section('Sticker',
+                (writes ? '<div class="se-field"><label>' + (sk.key === 'emoji' ? 'Emoji' : sk.key === 'baybayin' ? 'Word <small>(written in baybayin)</small>' : 'Words') + '</label><input class="form-control form-control-sm" data-k="sticker.text" maxlength="' + (sk.key === 'emoji' ? 16 : 40) + '" data-def="' + esc(def.text || '') + '"></div>' : '')
+                + (sk.key === 'baybayin' ? '<div class="se-baybayin" id="seBayPreview"></div>' + '<label class="se-check"><input type="checkbox" data-k="sticker.caption" data-bool="1" data-def="1"> Show the word in letters under it</label>' : '')
+                + (cols.length ? '<div class="se-field"><label>Colours <button type="button" class="se-mini" data-clear="sticker.colors">reset</button></label><div class="se-swatches">'
+                    + cols.map((c, i) => '<input type="color" class="form-control form-control-color" data-k="sticker.colors.' + i + '" data-def="' + esc(c) + '">').join('') + '</div></div>' : '')
+                + slider('Its own motion', 'sticker.speed', 0, 3, 0.05, 1, 'x')
+                + '<div class="d-flex gap-3">' + toggle('White outline', 'outline') + toggle('Shadow', 'shadow') + '</div>'
+                + '<div class="se-field mt-2"><label>Mirror</label><div class="d-flex gap-3">' + toggle('<i class="bx bx-reflect-vertical"></i> Across', 'flipX') + toggle('<i class="bx bx-reflect-horizontal"></i> Upside down', 'flipY') + '</div></div>');
+        }
+        if (item.type === 'frame') {
+            const fk = (item.frame || {}).key;
+            const frames = {};
+            Object.keys(R.FRAMES).forEach((k) => (frames[k] = R.FRAMES[k].label));
+            const cols = R.deco.frameColors(fk);
+            html += section('Frame', select('Frame', 'frame.key', frames)
+                + (cols.length ? '<div class="se-field"><label>Colours <button type="button" class="se-mini" data-clear="frame.colors">reset</button></label><div class="se-swatches">'
+                    + cols.map((c, i) => '<input type="color" class="form-control form-control-color" data-k="frame.colors.' + i + '" data-def="' + esc(c) + '">').join('') + '</div></div>' : '')
+                + slider('Motion speed', 'frame.speed', 0, 3, 0.05, 1, 'x') + slider('Strength', 'opacity', 0, 1, 0.01, 1, 'pct')
+                + slider('Fade in', 'fadeIn', 0, 5, 0.1, 0.4, 's') + slider('Fade out', 'fadeOut', 0, 5, 0.1, 0.4, 's')
+                + '<p class="se-hint">It goes over everything on the tracks under it. More frames in the <b>Stickers</b> tab, under Frames.</p>');
+        }
+        if (R.textAnimates(item)) {
+            const ta = item.tanim || {};
+            html += section('Letters & words', select('Letters come in', 'tanim.in', R.TEXT_IN, 'none') + (ta.in && ta.in !== 'none' ? slider('In over', 'tanim.inDur', 0.2, 6, 0.05, 1, 's') : '')
+                + select('While on screen', 'tanim.loop', R.TEXT_LOOP, 'none') + (ta.loop && ta.loop !== 'none' ? slider('Speed', 'tanim.speed', 0.25, 3, 0.05, 1, 'x') + slider('Strength', 'tanim.amount', 0, 2, 0.05, 1, 'pct') : '')
+                + select('Letters go out', 'tanim.out', R.TEXT_OUT, 'none') + (ta.out && ta.out !== 'none' ? slider('Out over', 'tanim.outDur', 0.2, 4, 0.05, 0.6, 's') : '')
+                + '<button type="button" class="btn btn-sm btn-outline-light w-100" data-act="ta-preview"><i class="bx bx-play-circle me-1"></i>Preview the letters</button>'
+                + '<p class="se-hint">With pictures in the <b>Effects</b> tab, under Letters.</p>', !!(ta.in && ta.in !== 'none') || !!(ta.loop && ta.loop !== 'none') || !!(ta.out && ta.out !== 'none'));
+        }
+
         html += section('Timing',
             (isMain ? '' : number('Starts at (s)', 'start', 0, 43200, 0.05))
             + '<div class="se-field se-num"><label>Length (s)</label><input type="number" class="form-control form-control-sm" data-len="1" min="0.2" max="43200" step="0.05"></div>'
@@ -1237,7 +1618,7 @@
         if (visual && !isMain) {
             html += section('Position', slider('Across', 'box.x', -0.2, 1.2, 0.005, 0.5, 'pct') + slider('Down', 'box.y', -0.2, 1.2, 0.005, 0.5, 'pct')
                 + slider('Width', 'box.w', 0.05, 2, 0.005, 0.5, 'pct') + slider('Turn', 'box.rot', -180, 180, 1, 0, 'deg') + slider('Opacity', 'opacity', 0, 1, 0.01, 1, 'pct')
-                + (item.type !== 'text' ? slider('Round corners', 'radius', 0, 1, 0.01, 0, 'pct') + toggle('Shadow', 'shadow') + slider('Border', 'border.w', 0, 30, 1, 0) + '<div class="se-field"><label>Border colour</label><input type="color" class="form-control form-control-color" data-k="border.color" data-def="#ffffff"></div>' : '')
+                + (isPic(item) ? slider('Round corners', 'radius', 0, 1, 0.01, 0, 'pct') + toggle('Shadow', 'shadow') + slider('Border', 'border.w', 0, 30, 1, 0) + '<div class="se-field"><label>Border colour</label><input type="color" class="form-control form-control-color" data-k="border.color" data-def="#ffffff"></div>' : '')
                 + '<div class="se-field"><div class="se-seg"><button type="button" data-place="tl">↖</button><button type="button" data-place="tc">↑</button><button type="button" data-place="c">●</button><button type="button" data-place="bc">↓</button><button type="button" data-place="br">↘</button></div></div>');
         }
         if (isMain && track.items.indexOf(item) > 0 && R.TRANSITIONS) {
@@ -1296,9 +1677,18 @@
         box.innerHTML = html;
         fillInspector(box, item);
         wireInspector(box, item, track);
+        bayPreview(box, item);
         if (isAudio) { /* nothing visual to place */ }
         syncEffects();
     };
+
+    /** What a baybayin sticker will say, in the inspector. */
+    function bayPreview(box, item) {
+        const el = box.querySelector('#seBayPreview');
+        if (!el || !item.sticker) return;
+        const word = item.sticker.text === undefined || item.sticker.text === null ? 'Wika' : item.sticker.text;
+        el.textContent = R.toBaybayin(word) || '…';
+    }
 
     function fillInspector(box, item) {
         box.querySelectorAll('[data-k]').forEach((input) => {
@@ -1348,6 +1738,9 @@
                 set(item, path, v);
                 if ((path === 'enter.type' || path === 'exit.type') && !get(item, path.split('.')[0] + '.dur')) set(item, path.split('.')[0] + '.dur', path === 'enter.type' ? 0.5 : 0.4);
                 if (path === 'trans.type' && !(item.trans.dur > 0)) item.trans.dur = (R.TRANSITIONS[v] || {}).dur || 0.6;
+                if (path === 'frame.key') delete item.frame.colors;
+                if (path === 'tanim.in' && v === 'karaoke') item.tanim.inDur = Math.max(1, Math.round(R.len(item) * 0.7 * 10) / 10);
+                if (path === 'sticker.text') bayPreview(box, item);
                 const out = box.querySelector('[data-out="' + path + '"]');
                 if (out) out.textContent = fmtValue(input, Number(input.value));
                 live();
@@ -1356,11 +1749,13 @@
             input.addEventListener('change', () => {
                 apply();
                 // these show or hide fields of their own
-                const rebuild = ['text.variant', 'loop.type', 'motion.type', 'trans.type'].includes(path);
+                const rebuild = ['text.variant', 'loop.type', 'motion.type', 'trans.type', 'frame.key', 'tanim.in', 'tanim.loop', 'tanim.out'].includes(path);
                 E.commit({ inspector: rebuild, timeline: true });
                 if (path === 'enter.type' || path === 'exit.type' || path === 'sound') previewEffect(item, path);
                 if (path === 'loop.type' || path === 'motion.type') playFor(item.start, Math.min(3, R.len(item)));
                 if (path === 'trans.type' && item.trans && item.trans.type !== 'none') playFor(item.start - 0.6, item.trans.dur + 1.3);
+                if (path === 'tanim.in' || path === 'tanim.loop') playFor(item.start, Math.min(3, R.len(item)));
+                if (path === 'tanim.out' && item.tanim.out !== 'none') playFor(Math.max(item.start, R.end(item) - (item.tanim.outDur || 0.6) - 0.8), (item.tanim.outDur || 0.6) + 0.8);
             });
         });
         box.querySelectorAll('[data-fxdel]').forEach((b) => (b.onclick = () => {
@@ -1408,6 +1803,7 @@
             if (act === 'del') E.remove(item.id);
             if (act === 'dup') E.duplicate();
             if (act === 'preview') previewEffect(item, 'enter.type');
+            if (act === 'ta-preview') playFor(item.start, Math.min(R.len(item), Math.max(3, ((item.tanim || {}).inDur || 1) + 1.5)));
             if (act === 'trans-preview' && item.trans) playFor(item.start - 0.6, (Number(item.trans.dur) || 0.6) + 1.3);
             if (act === 'trans-all' && item.trans) {
                 const main = E.mainTrack();
