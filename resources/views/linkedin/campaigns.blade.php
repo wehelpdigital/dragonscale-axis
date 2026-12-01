@@ -193,10 +193,10 @@
                             <label for="cEngage" class="form-label text-dark">Comment on their posts</label>
                             <select class="form-select" id="cEngage" name="engageMode">
                                 @foreach ($engageModes as $value => $label)
-                                    <option value="{{ $value }}" {{ $value === 'off' ? 'selected' : '' }}>{{ $label }}</option>
+                                    <option value="{{ $value }}" {{ $value === 'both' ? 'selected' : '' }}>{{ $label }}</option>
                                 @endforeach
                             </select>
-                            <div class="form-text">Comments on their posts go out at random times through the day (see <a href="{{ route('linkedin-engage.index') }}">Engage</a>, where you switch it on and set how many).</div>
+                            <div class="form-text">"Before and after connecting" comments on everyone the campaign finds, whether or not they have accepted yet. Comments on their posts go out at random times through the day (see <a href="{{ route('linkedin-engage.index') }}">Engage</a>, where you switch it on and set how many).</div>
                         </div>
 
                         <div class="sec">
@@ -375,7 +375,7 @@ $(document).ready(function () {
             $('#cEngage').val(c.engageMode || 'off');
         } else {
             setMode('builder');
-            $('#cEngage').val('off');
+            $('#cEngage').val('both');
         }
         previews();
         modal.show();

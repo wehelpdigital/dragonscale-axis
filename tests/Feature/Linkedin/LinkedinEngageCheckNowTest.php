@@ -95,6 +95,25 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $this->checkNow()->assertOk()->assertJsonPath('data.count', 3);
     }
 
+    public function test_campaigns_comment_before_connecting_too(): void
+    {
+        // 2026-12-02: "even if not yet connected, i should be able to auto comment on my prospects."
+        $this->settings(['engageEnabled' => true]);
+        $after = $this->campaign(['name' => 'After', 'engageMode' => 'after']);
+        $off = $this->campaign(['name' => 'Off', 'engageMode' => 'off']);
+        $before = $this->campaign(['name' => 'Before', 'engageMode' => 'before']);
+        LinkedinProspect::create(['usersId' => $this->admin()->id, 'campaignId' => $after->id, 'profileId' => 'ACoAAAfffffffff1', 'status' => 'invited', 'delete_status' => 'active']);
+        $this->checkNow()->assertStatus(422);
+
+        (require base_path('database/migrations/2026_12_02_200000_linkedin_campaigns_engage_before_connecting.php'))->up();
+        $this->assertSame(['both', 'off', 'before'], [$after->fresh()->engageMode, $off->fresh()->engageMode, $before->fresh()->engageMode]);
+        $this->checkNow()->assertOk()->assertJsonPath('data.count', 1);
+
+        // A new campaign starts on "Before and after connecting".
+        $this->actingAs($this->admin())->get(route('linkedin-campaigns.index'))->assertOk()
+            ->assertSee('<option value="both" selected>', false)->assertSee("$('#cEngage').val('both');", false);
+    }
+
     public function test_post_checks_that_all_failed_are_named(): void
     {
         $this->settings(['engageEnabled' => true]);
