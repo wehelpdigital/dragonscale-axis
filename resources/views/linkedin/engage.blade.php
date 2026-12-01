@@ -210,6 +210,7 @@
                     <button type="button" class="btn btn-sm btn-primary push" id="liCheckNow" title="Look at {{ \App\Services\Linkedin\LinkedinPlanner::ENGAGE_NOW_PROFILES }} target customers' recent posts now, whatever the hours and today's plan"><i class="bx bx-search-alt me-1"></i>Check posts now</button>
                     <button type="button" class="btn btn-sm btn-outline-secondary" id="liRefresh"><i class="bx bx-refresh me-1"></i>Refresh</button>
                 </div>
+                <div id="liRound" class="alert d-none mb-3" role="status"></div>
                 <div id="liList"><div class="skel"></div><div class="skel"></div></div>
             </div>
         </div>
@@ -348,11 +349,38 @@ $(document).ready(function () {
         });
     }
 
+    let refresher = null;
+
+    // Refreshes the list every 20 seconds for up to 8 minutes, while "Check posts now" runs.
+    function watch() {
+        let rounds = 0;
+        clearInterval(refresher);
+        refresher = setInterval(() => {
+            rounds++;
+            if (rounds >= 24) { clearInterval(refresher); refresher = null; }
+            // Never while a comment is being changed: the list would lose the edit.
+            if (!$('#liList textarea:focus, #liList textarea[data-edited]').length) { load(); }
+        }, 20000);
+    }
+
+    // How the last "Check posts now" is going (or how it ended).
+    function showRound(round) {
+        const $box = $('#liRound');
+        if (!round) { $box.addClass('d-none'); return; }
+        const cls = round.stuck ? 'alert-warning' : (round.done ? 'alert-success' : 'alert-info');
+        const icon = round.stuck ? 'bx-error-circle' : (round.done ? 'bx-check-circle' : 'bx-loader-alt bx-spin');
+        $box.removeClass('d-none alert-warning alert-success alert-info').addClass(cls)
+            .html('<i class="bx ' + icon + ' me-1"></i><span class="text-dark"><b>Check posts now' + (round.done ? ' (' + esc(round.at) + ')' : '') + ':</b> ' + esc(round.text) + '</span>');
+        if (round.done && refresher) { clearInterval(refresher); refresher = null; }
+        if (!round.done && !round.stuck && !refresher) { watch(); }
+    }
+
     function load() {
         return $.get(U.data, { tab: tab }).done((r) => {
             const d = r.data || {};
             rows = d.engagements || [];
             tabChips(d.counts);
+            showRound(d.round);
             $('#liList').html(rows.length ? rows.map(card).join('') : emptyBox(...EMPTY[tab]));
             refreshCounters();
             autoWrite();
@@ -419,7 +447,6 @@ $(document).ready(function () {
         load();
     });
     // ---- check posts now (at the extension's next steps), then refresh the list for a few minutes
-    let refresher = null;
     $('#liCheckNow').on('click', function () {
         const $btn = $(this);
         busy($btn, true, 'Asking');
@@ -430,14 +457,8 @@ $(document).ready(function () {
                     return;
                 }
                 toastr.success(r.message || 'Asked.', 'Check posts now', { timeOut: 9000 });
-                let rounds = 0;
-                clearInterval(refresher);
-                refresher = setInterval(() => {
-                    rounds++;
-                    if (rounds >= 24) { clearInterval(refresher); }
-                    // Never while a comment is being changed: the list would lose the edit.
-                    if (!$('#liList textarea:focus, #liList textarea[data-edited]').length) { load(); }
-                }, 20000);
+                watch();
+                load();
             })
             .fail((x) => fail(x, 'The check could not be asked for.'))
             .always(() => busy($btn, false));

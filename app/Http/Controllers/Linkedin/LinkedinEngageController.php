@@ -86,6 +86,7 @@ class LinkedinEngageController extends LinkedinController
                 'lastError' => $e->lastError,
                 'editable' => in_array($e->status, ['held', 'queued', 'failed', 'skipped'], true),
             ])->values(),
+            'round' => $this->round($this->settings()),
             'counts' => [
                 'review' => (int) ($counts['held'] ?? 0),
                 'queued' => (int) ($counts['queued'] ?? 0),
@@ -169,6 +170,61 @@ class LinkedinEngageController extends LinkedinController
         }
 
         return $this->fail('Unknown action.');
+    }
+
+    /**
+     * How the last "Check posts now" is going: people looked at, posts found,
+     * how many are left, and why it may be stuck (Chrome closed, LinkedIn
+     * paused). Null when it was never pressed (or over a day ago).
+     *
+     * @return array{asked: int, left: int, looked: int, failed: int, found: int, done: bool, stuck: ?string, text: string}|null
+     */
+    private function round(LinkedinSetting $s): ?array
+    {
+        $round = Cache::get(LinkedinPlanner::engageNowKey($s->usersId) . '-round');
+        if (! is_array($round) || empty($round['at'])) {
+            return null;
+        }
+        $since = Carbon::parse($round['at'], LinkedinSetting::TZ);
+        $now = LinkedinSetting::now();
+        $left = (int) Cache::get(LinkedinPlanner::engageNowKey($s->usersId), 0);
+        $checks = LinkedinAgentTask::active()->forUser($s->usersId)->where('type', 'fetch_profile_posts')->where('leasedAt', '>=', $since);
+        $looked = (clone $checks)->where('status', 'done')->count();
+        $failed = (clone $checks)->whereIn('status', ['failed', 'expired'])->count();
+        $running = (clone $checks)->where('status', 'leased')->exists();
+        $found = LinkedinEngagement::active()->forUser($s->usersId)->where('created_at', '>=', $since)->count();
+        $done = $left === 0 && ! $running;
+
+        $stuck = null;
+        if (! $done) {
+            if ($s->pausedUntil && $s->pausedUntil->gt($now)) {
+                $stuck = 'LinkedIn steps are paused until ' . $s->pausedUntil->format('M j, g:i A') . ($s->pauseReason ? ': ' . $s->pauseReason : '.') . ' Resume in Settings.';
+            } elseif (! $s->agentOnline()) {
+                $stuck = 'The Chrome extension has not checked in since ' . ($s->agentLastSeenAt ? $s->agentLastSeenAt->format('M j, g:i A') : 'it was connected')
+                    . '. Open Chrome, stay signed in to LinkedIn, and check the extension is on (after updating it, press reload in chrome://extensions).';
+            }
+        }
+
+        $posts = number_format($found) . ' ' . ($found === 1 ? 'post' : 'posts') . ' to comment on';
+        if ($done && $looked === 0 && $failed === 0) {
+            return ['asked' => (int) $round['asked'], 'left' => 0, 'looked' => 0, 'failed' => 0, 'found' => $found, 'done' => true,
+                'stuck' => 'not picked up', 'at' => $since->format('g:i A'),
+                'text' => 'Nobody was looked at: the Chrome extension did not pick it up within the hour. Check Chrome is open and signed in to LinkedIn and the extension is on, then press it again.'];
+        }
+        $text = $done
+            ? 'Looked at ' . number_format($looked) . ' ' . ($looked === 1 ? 'person' : 'people') . ' and found ' . $posts . '.'
+                . ($found === 0 ? ' None of them had posted recently; most people post rarely.' : ' ' . ($found === 1 ? 'It is' : 'They are') . ' in the list below.')
+            : 'Looked at ' . number_format($looked) . ' of ' . number_format((int) $round['asked']) . ' so far, found ' . $posts . ', '
+                . number_format($left) . ' more to go' . ($running ? ' (on one now)' : '') . '.';
+        if ($failed > 0) {
+            $text .= ' ' . $failed . ' could not be read.';
+        }
+        if ($stuck) {
+            $text .= ' ' . $stuck;
+        }
+
+        return ['asked' => (int) $round['asked'], 'left' => $left, 'looked' => $looked, 'failed' => $failed, 'found' => $found,
+            'done' => $done, 'stuck' => $stuck, 'text' => $text, 'at' => $since->format('g:i A')];
     }
 
     /**
@@ -268,7 +324,9 @@ class LinkedinEngageController extends LinkedinController
         }
         $key = LinkedinPlanner::engageNowKey($this->userId());
         if (($left = (int) Cache::get($key, 0)) > 0) {
-            return $this->json(['left' => $left], 'Already on it: ' . $left . ' more ' . ($left === 1 ? 'person' : 'people') . ' to look at.');
+            $round = $this->round($s);
+
+            return $this->json(['left' => $left, 'round' => $round], 'Still on your last "Check posts now". ' . ($round['text'] ?? ''));
         }
         $now = LinkedinSetting::now();
         // The campaigns' people first, then the admin's own connections, then reading more connections.
@@ -287,6 +345,8 @@ class LinkedinEngageController extends LinkedinController
         }
         $n = min(LinkedinPlanner::ENGAGE_NOW_PROFILES, $checksLeft, $canRead ? LinkedinPlanner::ENGAGE_NOW_PROFILES : $waiting);
         Cache::put($key, $n, now()->addHour());
+        // What this round finds, shown above the list until the next one.
+        Cache::put(LinkedinPlanner::engageNowKey($this->userId()) . '-round', ['at' => $now->format('Y-m-d H:i:s'), 'asked' => $n], now()->addDay());
 
         $who = $n . ' ' . ($n === 1 ? 'person\'s' : 'people\'s') . ' recent posts (your prospects first, then your connections)';
         $then = $s->engageEnabled ? ' Comments still go out at today\'s planned times.' : ' Engage is switched off, so no comment goes out until you switch it on.';

@@ -37,7 +37,7 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $this->travelTo(Carbon::parse('2026-11-25 22:30:00', 'Asia/Manila')); // outside the active hours
 
         $this->checkNow()->assertOk()->assertJsonPath('data.count', LinkedinPlanner::ENGAGE_NOW_PROFILES)->assertSee('Comments still go out at today');
-        $this->checkNow()->assertOk()->assertSee('Already on it: 5 more people');
+        $this->checkNow()->assertOk()->assertSee('Still on your last \"Check posts now\". Looked at 0 of 5 so far, found 0 posts to comment on, 5 more to go.', false);
 
         $seen = [];
         for ($i = 0; $i < LinkedinPlanner::ENGAGE_NOW_PROFILES; $i++) {
@@ -53,6 +53,45 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $this->assertCount(5, array_unique($seen), 'a different person each time');
         $this->assertSame(5, LinkedinEngagement::count());
         $this->assertNull($this->nextTask(), 'done: back to the hours and the plan');
+    }
+
+    public function test_the_list_shows_how_the_check_is_going_and_how_it_ended(): void
+    {
+        // 2026-12-02: the admin pressed it and only saw "3 people to look at", with no sign of what happened next.
+        $this->settings(['outreachEnabled' => false, 'commentsEnabled' => false, 'engageEnabled' => true, 'dailyPostChecks' => 30]);
+        $this->people(3);
+        $this->checkNow()->assertOk()->assertJsonPath('data.count', 3);
+        $round = fn () => $this->actingAs($this->admin())->getJson(route('linkedin-engage.data'))->assertOk()->json('data.round');
+
+        // Not picked up yet, and the extension has never checked in: it says why.
+        $r = $round();
+        $this->assertSame([3, 3, 0, false], [$r['asked'], $r['left'], $r['looked'], $r['done']]);
+        $this->assertStringContainsString('has not checked in', (string) $r['stuck']);
+
+        $post = fn ($n) => [['activityUrn' => 'urn:li:activity:' . (700 + $n), 'text' => 'We just opened our second branch in Cebu after three years of saving up. Thank you!',
+            'postedAt' => LinkedinSetting::now()->subDay()->getTimestampMs()]];
+        $task = $this->nextTask();
+        $this->report($task['id'], true, ['items' => $post(1)]);
+        $r = $round();
+        $this->assertNull($r['stuck'], 'the extension is here now');
+        $this->assertSame('Looked at 1 of 3 so far, found 1 post to comment on, 2 more to go.', $r['text']);
+
+        foreach ([2, 3] as $n) {
+            $this->skipPause();
+            $task = $this->nextTask();
+            $this->report($task['id'], true, ['items' => $n === 2 ? [] : $post($n)]);
+        }
+        $r = $round();
+        $this->assertTrue($r['done']);
+        $this->assertSame('Looked at 3 people and found 2 posts to comment on. They are in the list below.', $r['text']);
+
+        // Pressed and never picked up within the hour: it says so.
+        $this->skipPause();
+        LinkedinProspect::query()->update(['postsCheckedAt' => null]);
+        $this->travel(2)->minutes();
+        $this->checkNow()->assertOk();
+        \Illuminate\Support\Facades\Cache::forget(LinkedinPlanner::engageNowKey($this->admin()->id));
+        $this->assertStringStartsWith('Nobody was looked at', $round()['text']);
     }
 
     public function test_it_never_goes_past_the_profiles_a_day_or_the_people_there_are(): void
