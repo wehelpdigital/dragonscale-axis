@@ -193,7 +193,8 @@
             <div class="card-body">
                 <div class="bar">
                     <div class="chips" id="liTabs"></div>
-                    <button type="button" class="btn btn-sm btn-outline-secondary push" id="liRefresh"><i class="bx bx-refresh me-1"></i>Refresh</button>
+                    <button type="button" class="btn btn-sm btn-primary push" id="liCheckNow" title="Look at {{ \App\Services\Linkedin\LinkedinPlanner::ENGAGE_NOW_PROFILES }} target customers' recent posts now, whatever the hours and today's plan"><i class="bx bx-search-alt me-1"></i>Check posts now</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="liRefresh"><i class="bx bx-refresh me-1"></i>Refresh</button>
                 </div>
                 <div id="liList"><div class="skel"></div><div class="skel"></div></div>
             </div>
@@ -210,6 +211,7 @@ $(document).ready(function () {
     const U = {
         data: @json(route('linkedin-engage.data')),
         action: @json(route('linkedin-engage.action')),
+        checkNow: @json(route('linkedin-engage.check-now')),
         save: @json(route('linkedin-settings.save')),
     };
     const HAS_AI = @json($hasAi);
@@ -401,6 +403,29 @@ $(document).ready(function () {
         $('#liList').html('<div class="skel"></div><div class="skel"></div>');
         load();
     });
+    // ---- check posts now (at the extension's next steps), then refresh the list for a few minutes
+    let refresher = null;
+    $('#liCheckNow').on('click', function () {
+        const $btn = $(this);
+        busy($btn, true, 'Asking');
+        post(U.checkNow, {})
+            .done((r) => {
+                toastr.success(r.message || 'Asked.', 'Check posts now', { timeOut: 9000 });
+                let rounds = 0;
+                clearInterval(refresher);
+                refresher = setInterval(() => {
+                    rounds++;
+                    if (rounds >= 24) { clearInterval(refresher); }
+                    // Never while a comment is being changed: the list would lose the edit.
+                    if (!$('#liList textarea:focus, #liList textarea[data-edited]').length) { load(); }
+                }, 20000);
+            })
+            .fail((x) => fail(x, 'The check could not be asked for.'))
+            .always(() => busy($btn, false));
+    });
+
+    $('#liList').on('input', 'textarea', function () { $(this).attr('data-edited', '1'); });
+
     $('#liRefresh').on('click', function () { const $b = $(this); busy($b, true, 'Loading'); load().always(() => busy($b, false)); });
 
     $('#liList').on('input', '[data-text]', refreshCounters);

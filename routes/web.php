@@ -1423,6 +1423,7 @@ Route::post('/linkedin-comments-rule-delete', [App\Http\Controllers\Linkedin\Lin
 Route::get('/linkedin-engage', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'index'])->name('linkedin-engage.index')->middleware('auth');
 Route::get('/linkedin-engage-data', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'data'])->name('linkedin-engage.data')->middleware('auth');
 Route::post('/linkedin-engage-action', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'action'])->name('linkedin-engage.action')->middleware('auth');
+Route::post('/linkedin-engage-check-now', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'checkNow'])->name('linkedin-engage.check-now')->middleware('auth');
 Route::get('/linkedin-settings', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'index'])->name('linkedin-settings.index')->middleware('auth');
 Route::post('/linkedin-settings-save', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'save'])->name('linkedin-settings.save')->middleware('auth');
 Route::post('/linkedin-settings-token', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'token'])->name('linkedin-settings.token')->middleware('auth');

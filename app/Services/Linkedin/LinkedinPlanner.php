@@ -30,6 +30,9 @@ class LinkedinPlanner
     /** A campaign searches again once fewer than this many people are waiting. */
     private const QUEUE_LOW = 10;
 
+    /** How many target customers "Check posts now" (LinkedIn > Engage) looks at. */
+    public const ENGAGE_NOW_PROFILES = 5;
+
     private LinkedinSetting $s;
 
     private Carbon $now;
@@ -55,6 +58,22 @@ class LinkedinPlanner
             }
             $campaignId = (int) Cache::pull(self::searchNowKey($this->s->usersId));
             if ($task = $this->searchNow($campaignId)) {
+                return $task;
+            }
+        }
+        // "Check posts now" on Engage: a few target customers' recent posts, one per step at the
+        // usual pause, whatever the hours and today's plan (it only reads; comments still wait for their times).
+        $engageNowKey = self::engageNowKey($this->s->usersId);
+        if (($left = (int) Cache::get($engageNowKey, 0)) > 0) {
+            if ($this->needsWhoami()) {
+                return $this->lease('whoami', []);
+            }
+            if ($this->s->nextActionAt && $this->s->nextActionAt->gt($this->now)) {
+                return $this->wait(max(30, (int) $this->now->diffInSeconds($this->s->nextActionAt)), 'Pausing between steps.');
+            }
+            $task = $this->findPostToComment(true);
+            $task && $left > 1 ? Cache::put($engageNowKey, $left - 1, now()->addHour()) : Cache::forget($engageNowKey);
+            if ($task) {
                 return $task;
             }
         }
@@ -282,33 +301,26 @@ class LinkedinPlanner
         ], 'engagement', $e->id);
     }
 
-    /** Looks at a random target customer's recent posts, when more comments are planned today than are ready. */
-    private function findPostToComment(): ?array
+    /**
+     * Looks at a random target customer's recent posts, when more comments are
+     * planned today than are ready, or at once when asked ($now: "Check posts
+     * now"). Never past the profiles a day to look at.
+     */
+    private function findPostToComment(bool $now = false): ?array
     {
-        $plan = LinkedinDailyPlan::current($this->s, $this->now);
         $usage = $this->usageNow();
-        $left = count($plan['comments'] ?? []) - $usage['commentsToday'];
-        if ($left <= 0 || $usage['postChecksToday'] >= (int) $this->s->dailyPostChecks) {
+        if ($usage['postChecksToday'] >= (int) $this->s->dailyPostChecks) {
             return null;
         }
-        $ready = LinkedinEngagement::active()->forUser($this->s->usersId)->whereIn('status', ['queued', 'held'])->count();
-        if ($ready >= $left) {
-            return null;
+        if (! $now) {
+            $plan = LinkedinDailyPlan::current($this->s, $this->now);
+            $left = count($plan['comments'] ?? []) - $usage['commentsToday'];
+            $ready = LinkedinEngagement::active()->forUser($this->s->usersId)->whereIn('status', ['queued', 'held'])->count();
+            if ($left <= 0 || $ready >= $left) {
+                return null;
+            }
         }
-        $campaigns = LinkedinCampaign::active()->forUser($this->s->usersId)->running()->where('engageMode', '!=', 'off')->get(['id', 'engageMode']);
-        if ($campaigns->isEmpty()) {
-            return null;
-        }
-        $p = LinkedinProspect::active()->forUser($this->s->usersId)->unlocked()
-            ->where(function ($q) use ($campaigns) {
-                foreach ($campaigns as $c) {
-                    $q->orWhere(fn ($w) => $w->where('campaignId', $c->id)->whereIn('status', LinkedinCampaign::ENGAGE_STATUSES[$c->engageMode] ?? []));
-                }
-            })
-            // Someone looked at in the last five days, or commented on in the last ten, waits.
-            ->where(fn ($q) => $q->whereNull('postsCheckedAt')->orWhere('postsCheckedAt', '<', $this->now->copy()->subDays(5)))
-            ->where(fn ($q) => $q->whereNull('lastEngagedAt')->orWhere('lastEngagedAt', '<', $this->now->copy()->subDays(10)))
-            ->inRandomOrder()->first();
+        $p = self::engageProspects($this->s, $this->now)?->inRandomOrder()->first();
         if (! $p) {
             return null;
         }
@@ -322,6 +334,33 @@ class LinkedinPlanner
             'count' => 10,
             'lookbackDays' => (int) $this->s->engageMaxPostAgeDays,
         ], 'prospect', $p->id);
+    }
+
+    /**
+     * The people whose posts may be looked at now: in a running campaign with
+     * Engage on, at the stage it picks, not looked at in the last five days
+     * nor commented on in the last ten. Null when no campaign has Engage on.
+     */
+    public static function engageProspects(LinkedinSetting $s, Carbon $now): ?\Illuminate\Database\Eloquent\Builder
+    {
+        $campaigns = LinkedinCampaign::active()->forUser($s->usersId)->running()->where('engageMode', '!=', 'off')->get(['id', 'engageMode']);
+        if ($campaigns->isEmpty()) {
+            return null;
+        }
+
+        return LinkedinProspect::active()->forUser($s->usersId)->unlocked()
+            ->where(function ($q) use ($campaigns) {
+                foreach ($campaigns as $c) {
+                    $q->orWhere(fn ($w) => $w->where('campaignId', $c->id)->whereIn('status', LinkedinCampaign::ENGAGE_STATUSES[$c->engageMode] ?? []));
+                }
+            })
+            ->where(fn ($q) => $q->whereNull('postsCheckedAt')->orWhere('postsCheckedAt', '<', $now->copy()->subDays(5)))
+            ->where(fn ($q) => $q->whereNull('lastEngagedAt')->orWhere('lastEngagedAt', '<', $now->copy()->subDays(10)));
+    }
+
+    public static function engageNowKey(int $userId): string
+    {
+        return 'linkedin-engage-now-' . $userId;
     }
 
     // ------------------------------------------------------------------

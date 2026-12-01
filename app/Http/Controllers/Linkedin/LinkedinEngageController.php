@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Linkedin;
 
 use App\Models\LinkedinCampaign;
 use App\Models\LinkedinEngagement;
+use App\Models\LinkedinSetting;
 use App\Models\LinkedinTemplate;
 use App\Services\Linkedin\LinkedinAi;
 use App\Services\Linkedin\LinkedinDailyPlan;
 use App\Services\Linkedin\LinkedinEngage;
 use App\Services\Linkedin\LinkedinPlanner;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * LinkedIn > Engage: comments on target customers' posts. The extension reads
@@ -157,5 +159,46 @@ class LinkedinEngageController extends LinkedinController
         }
 
         return $this->fail('Unknown action.');
+    }
+
+    /**
+     * "Check posts now": the extension looks at a few target customers' recent
+     * posts at its next steps, whatever the hours and today's plan. The comments
+     * the AI writes for them still go out at today's planned times.
+     */
+    public function checkNow()
+    {
+        if (! $this->installed()) {
+            return $this->fail('The LinkedIn tables are not installed yet.', 503);
+        }
+        $s = $this->settings();
+        if (! $s->agentTokenHash) {
+            return $this->fail('Connect the Chrome extension first (Settings > Chrome extension): it is what reads LinkedIn.');
+        }
+        $key = LinkedinPlanner::engageNowKey($this->userId());
+        if (($left = (int) Cache::get($key, 0)) > 0) {
+            return $this->json(['left' => $left], 'Already on it: ' . $left . ' more ' . ($left === 1 ? 'person' : 'people') . ' to look at.');
+        }
+        $people = LinkedinPlanner::engageProspects($s, LinkedinSetting::now());
+        if ($people === null) {
+            return $this->fail('No running campaign is set to comment on its people\'s posts. Open a campaign in Campaigns, choose "Comment on their posts", and save.');
+        }
+        $waiting = $people->count();
+        if ($waiting === 0) {
+            return $this->fail('Everyone in your Engage campaigns was looked at in the last 5 days or commented on in the last 10. Try again later, or let your campaigns find more people.');
+        }
+        $checksLeft = (int) $s->dailyPostChecks - LinkedinPlanner::usage($s)['postChecksToday'];
+        if ($checksLeft <= 0) {
+            return $this->fail('Today\'s ' . (int) $s->dailyPostChecks . ' profile checks are used up. Raise "Profiles looked at a day" below, or try again tomorrow.');
+        }
+        $n = min(LinkedinPlanner::ENGAGE_NOW_PROFILES, $checksLeft, $waiting);
+        Cache::put($key, $n, now()->addHour());
+
+        $who = $n . ' target ' . ($n === 1 ? 'customer\'s' : 'customers\'') . ' recent posts';
+        $then = $s->engageEnabled ? ' Comments still go out at today\'s planned times.' : ' Engage is switched off, so no comment goes out until you switch it on.';
+
+        return $this->json(['online' => $s->agentOnline(), 'count' => $n], $s->agentOnline()
+            ? 'Looking at ' . $who . ', one about every minute. New comments show here as they are written; this list refreshes by itself.' . $then
+            : 'Asked, but the extension has not checked in recently. It looks at ' . $who . ' as soon as Chrome is open with the extension on.' . $then);
     }
 }
