@@ -1885,7 +1885,7 @@
             },
         },
         announce: {
-            label: 'Announcement', hint: 'New, a headline, words and a button',
+            label: 'Big news', hint: 'An announcement: a headline, words and a button',
             make(W, H, s) {
                 const g = geo(W, H);
                 const label = LABEL({ text: s.newLabel, x: g.M, y: g.land ? 0.18 : (g.tall ? 0.18 : 0.17), vcenter: g.VC });
