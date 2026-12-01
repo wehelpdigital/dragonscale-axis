@@ -61,7 +61,7 @@ class LinkedinSetting extends BaseModel
     ];
 
     protected $fillable = [
-        'usersId', 'agentTokenHash', 'agentTokenHint', 'agentLastSeenAt', 'agentVersion', 'agentState', 'agentMessage',
+        'usersId', 'agentTokenHash', 'agentTokenHint', 'agentLastSeenAt', 'agentVersion', 'agentState', 'agentMessage', 'agentCommentSeen',
         'meProfileId', 'mePublicId', 'meFirstName', 'meLastName', 'meHeadline', 'mePictureUrl', 'meSyncedAt',
         'outreachEnabled', 'commentsEnabled', 'commentsEnabledAt',
         'dailyInviteLimit', 'weeklyInviteLimit', 'dailyMessageLimit', 'dailyReplyLimit', 'dailySearchLimit', 'dailyWithdrawLimit',
@@ -86,6 +86,8 @@ class LinkedinSetting extends BaseModel
         'engageContacts' => 'boolean',
         'contactsSyncedAt' => 'datetime',
         'dailyPlan' => 'array',
+        // what the extension saw of a comment posted by hand (LinkedinAgentController::seen)
+        'agentCommentSeen' => 'array',
         'agentLastSeenAt' => 'datetime',
         'meSyncedAt' => 'datetime',
         'commentsEnabledAt' => 'datetime',

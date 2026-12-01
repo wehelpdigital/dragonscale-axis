@@ -155,4 +155,5 @@ Route::middleware([App\Http\Middleware\LinkedinAgentToken::class, 'throttle:60,1
         Route::post('/next', [App\Http\Controllers\Api\LinkedinAgentController::class, 'next'])->name('next');
         Route::post('/report', [App\Http\Controllers\Api\LinkedinAgentController::class, 'report'])->name('report');
         Route::post('/state', [App\Http\Controllers\Api\LinkedinAgentController::class, 'state'])->name('state');
+        Route::post('/seen', [App\Http\Controllers\Api\LinkedinAgentController::class, 'seen'])->name('seen');
     });

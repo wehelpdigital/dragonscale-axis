@@ -43,6 +43,7 @@ function usableSample(x) {
   if (!x || typeof x !== 'object' || typeof x.path !== 'string' || typeof x.body !== 'string') return null;
   if (!x.path.startsWith('/') || x.path.startsWith('//') || x.path.length > 600 || x.body.length > 20000) return null;
   if (x.body.indexOf('{{TEXT}}') === -1 || x.body.indexOf('{{THREAD}}') === -1) return null;
+  // 1.4.1 on: the path is from the site's root (LinkedIn may post comments outside /voyager/api)
   try { JSON.parse(x.body); } catch (e) { return null; }
   const headers = {};
   if (x.headers && typeof x.headers === 'object') {
@@ -50,7 +51,16 @@ function usableSample(x) {
       if (typeof v === 'string' && /^[a-z0-9-]{1,60}$/.test(k) && !/^(csrf-token|cookie|authorization|content-length|host|origin|referer)$/.test(k) && v.length < 2000) headers[k] = v;
     }
   }
-  return { path: x.path, headers, body: x.body, threadKind: String(x.threadKind || ''), threadKey: String(x.threadKey || ''), at: Date.now() };
+  return { path: x.path, root: true, headers, body: x.body, threadKind: String(x.threadKind || ''), threadKey: String(x.threadKey || ''), at: Date.now() };
+}
+
+/** What observe.js saw of a comment posted by hand, as DS AXIS shows it (the words are never in it). */
+function usableSeen(x) {
+  if (!x || typeof x !== 'object' || typeof x.path !== 'string') return null;
+  const str = (v, n) => String(v == null ? '' : v).slice(0, n);
+  return { path: str(x.path, 400), method: str(x.method, 8), status: Number(x.status) || 0, contentType: str(x.contentType, 120),
+    headerNames: Array.isArray(x.headerNames) ? x.headerNames.slice(0, 30).map((h) => str(h, 60)) : [], body: str(x.body, 4000),
+    typed: !!x.typed, copied: !!x.copied, page: str(x.page, 200), at: Number(x.at) || Date.now() };
 }
 
 async function addLog(kind, text) {
@@ -307,12 +317,20 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       // From relay.js in a linkedin.com tab: the admin just posted a comment by hand.
       const fromLinkedin = sender && sender.id === chrome.runtime.id && sender.tab && String(sender.tab.url || '').startsWith('https://www.linkedin.com/');
       const sample = fromLinkedin ? usableSample(msg.sample) : null;
+      const seen = fromLinkedin ? usableSeen(msg.seen) : null;
+      if (seen) seen.copied = !!sample;
       if (sample) {
         const before = (await getState()).learnedComment;
         await chrome.storage.local.set({ learnedComment: sample });
         if (!before || before.path !== sample.path || before.body !== sample.body) {
           await addLog('ok', 'Learned how LinkedIn posts a comment (from your own comment). Comments from DS AXIS now go out the same way.');
         }
+      } else if (seen) {
+        await addLog('warn', 'Saw your comment go to ' + seen.path.split('?')[0] + ' (LinkedIn answered ' + seen.status + ') but could not copy it. DS AXIS > LinkedIn > Engage shows what was seen.');
+      }
+      if (seen) {
+        // DS AXIS keeps the last one, so the Engage page can show it (best effort).
+        try { await axis(await getState(), 'POST', '/seen', { seen }); } catch (e) { /* shown in this log anyway */ }
       }
       reply(!!sample);
     } else if (msg.cmd === 'tick') {

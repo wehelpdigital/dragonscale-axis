@@ -42,6 +42,39 @@
                 </div>
             </div>
         @endunless
+        @if ($commentSeen && ! empty($commentSeen['copied']))
+            <div class="alert alert-success d-flex align-items-start gap-2" role="alert" id="liCommentWay">
+                <i class="bx bx-check-shield fs-4"></i>
+                <div class="text-dark">
+                    <strong>The extension learned how LinkedIn posts a comment</strong>, from the comment you posted by hand on {{ \Illuminate\Support\Carbon::parse($commentSeen['at'])->format('M j, g:i A') }}.
+                    Comments from here now go out the same way. If one is refused, press <b>Comment now</b> on it under Skipped / failed.
+                </div>
+            </div>
+        @elseif ($commentSeen)
+            <div class="alert alert-warning d-flex align-items-start gap-2" role="alert" id="liCommentWay">
+                <i class="bx bx-error fs-4"></i>
+                <div class="text-dark flex-fill" style="min-width:0">
+                    <strong>The extension saw your comment but could not copy LinkedIn's way of sending it.</strong>
+                    On {{ \Illuminate\Support\Carbon::parse($commentSeen['at'])->format('M j, g:i A') }} your comment went to <code>{{ \Illuminate\Support\Str::before($commentSeen['path'], '?') }}</code>
+                    and LinkedIn answered {{ $commentSeen['status'] }}. Copy what was seen (it has none of your words) and send it to whoever looks after DS AXIS, so the extension can be fixed.
+                    <div class="mt-2 d-flex gap-2">
+                        <button type="button" class="btn btn-sm btn-warning" id="liCopySeen"><i class="bx bx-copy me-1"></i>Copy what was seen</button>
+                        <button type="button" class="btn btn-sm btn-light" data-bs-toggle="collapse" data-bs-target="#liSeen">Show it</button>
+                    </div>
+                    <pre class="collapse mt-2 mb-0 small bg-light text-dark p-2 rounded" id="liSeen" style="white-space:pre-wrap;word-break:break-all;max-height:16rem;overflow:auto">{{ json_encode($commentSeen, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
+                </div>
+            </div>
+        @elseif ($refusedComments > 0)
+            <div class="alert alert-info d-flex align-items-start gap-2" role="alert" id="liCommentWay">
+                <i class="bx bx-comment-error fs-4"></i>
+                <div class="text-dark">
+                    <strong>LinkedIn refused {{ $refusedComments }} comment{{ $refusedComments === 1 ? '' : 's' }} from the extension.</strong>
+                    Let it learn LinkedIn's own way: download extension {{ $extensionVersion }} in <a href="{{ route('linkedin-settings.index') }}">Settings</a>
+                    (your extension: {{ $settings->agentVersion ?: 'unknown' }}), copy it over the old folder, press reload on it in chrome://extensions,
+                    <b>reload your LinkedIn tab</b>, then post one comment by hand on any post. This box then says what it learned.
+                </div>
+            </div>
+        @endif
         @if ($engagingCampaigns->isEmpty())
             <div class="alert alert-info d-flex align-items-start gap-2" role="alert">
                 <i class="bx bx-target-lock fs-4"></i>
@@ -222,6 +255,10 @@
 <script src="{{ URL::asset('build/libs/toastr/build/toastr.min.js') }}"></script>
 <script>
 $(document).ready(function () {
+    // what the extension saw of a comment posted by hand: copied for whoever fixes the extension
+    $('#liCopySeen').on('click', function () {
+        navigator.clipboard.writeText($('#liSeen').text()).then(() => toastr.success('Copied. Paste it in a message.'), () => toastr.error('Could not copy: press Show it and copy the text.'));
+    });
 @include('linkedin._script-helpers')
 
     const U = {

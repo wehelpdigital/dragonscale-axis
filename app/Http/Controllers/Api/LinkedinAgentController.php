@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Cache;
  *   POST next     the next step to do, or how long to wait
  *   POST report   how a step went: {taskId, ok, result, error: {code, message}}
  *   POST state    LinkedIn's state in Chrome: {state: ok|logged_out|challenge, message}
+ *   POST seen     what the extension saw of a comment the admin posted by hand: {seen: {path, status, body, copied, ...}}
  *
  * Answers {success, data} or {success: false, error: {code, message}}.
  */
@@ -86,6 +87,36 @@ class LinkedinAgentController extends Controller
         ])->save();
 
         return response()->json(['success' => true, 'data' => ['state' => $state]]);
+    }
+
+    /**
+     * The last comment the admin posted by hand, as the extension saw it (no words: the body's
+     * shape only). LinkedIn > Engage shows it, so a comment LinkedIn refuses from the extension
+     * can be fixed from what LinkedIn's own page does.
+     */
+    public function seen(Request $request)
+    {
+        $s = $this->setting($request);
+        $in = $request->input('seen');
+        if (! is_array($in) || ! is_string($in['path'] ?? null) || ! str_starts_with($in['path'], '/')) {
+            return LinkedinAgentToken::error('bad_seen', 'Nothing usable was sent.', 422);
+        }
+        $str = fn ($v, int $n) => mb_substr(is_scalar($v) ? (string) $v : '', 0, $n);
+        $s->forceFill(['agentCommentSeen' => [
+            'path' => $str($in['path'], 400),
+            'method' => $str($in['method'] ?? 'POST', 8),
+            'status' => (int) ($in['status'] ?? 0),
+            'contentType' => $str($in['contentType'] ?? '', 120),
+            'headerNames' => array_slice(array_map(fn ($h) => $str($h, 60), array_filter((array) ($in['headerNames'] ?? []), 'is_string')), 0, 30),
+            'body' => $str($in['body'] ?? '', 4000),
+            'typed' => (bool) ($in['typed'] ?? false),
+            'copied' => (bool) ($in['copied'] ?? false),
+            'page' => $str($in['page'] ?? '', 200),
+            'version' => $str($request->header('X-Agent-Version', ''), 20),
+            'at' => LinkedinSetting::now()->format('Y-m-d H:i:s'),
+        ]])->save();
+
+        return response()->json(['success' => true, 'data' => ['kept' => true]]);
     }
 
     private function setting(Request $request): LinkedinSetting

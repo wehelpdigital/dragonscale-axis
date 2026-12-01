@@ -46,6 +46,11 @@ class LinkedinEngageController extends LinkedinController
             'readsContacts' => LinkedinPlanner::extensionReadsContacts($settings),
             'readsFeed' => version_compare((string) ($settings->agentVersion ?: '0'), LinkedinPlanner::FEED_VERSION, '>='),
             'feedVersion' => LinkedinPlanner::FEED_VERSION,
+            // comments LinkedIn refused from the extension, and what the extension saw of one posted by hand
+            'refusedComments' => LinkedinEngagement::active()->forUser($this->userId())->whereIn('status', ['skipped', 'failed'])
+                ->where('lastError', 'like', '%would not take a comment%')->count(),
+            'commentSeen' => is_array($settings->agentCommentSeen) ? $settings->agentCommentSeen : null,
+            'extensionVersion' => \App\Services\Linkedin\LinkedinExtension::version(),
         ]);
     }
 

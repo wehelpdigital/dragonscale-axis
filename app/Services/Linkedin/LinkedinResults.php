@@ -566,7 +566,7 @@ class LinkedinResults
             // (1.4.0+) learns that way from one comment the admin posts by hand, and "Comment now" tries again.
             $note = $code === 'not_found'
                 ? 'The post is gone from LinkedIn'
-                : 'LinkedIn would not take a comment on this post. If you can comment on it yourself: post one comment by hand on LinkedIn (extension ' . LinkedinExtension::version() . ' on), then press Comment now.';
+                : 'LinkedIn would not take a comment on this post. If you can comment on it yourself: reload your LinkedIn tab, post one comment by hand on LinkedIn (extension ' . LinkedinExtension::version() . ' on), then press Comment now.';
             $this->countFailure($e, $gone ? 'skipped' : null, $gone ? Str::limit($note, 250) : null, $message);
 
             return;

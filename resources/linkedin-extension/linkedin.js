@@ -20,7 +20,7 @@
  * write_unknown (a write whose outcome LinkedIn left unclear: never repeated).
  */
 (() => {
-  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 9) return;
+  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 10) return;
 
   const API = 'https://www.linkedin.com/voyager/api';
   const NORMALIZED = 'application/vnd.linkedin.normalized+json+2.1';
@@ -110,7 +110,8 @@
     if (opts.body !== undefined && !headers['content-type']) headers['content-type'] = 'application/json; charset=UTF-8';
     let res;
     try {
-      res = await fetch(API + path, { method, headers, credentials: 'include', body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
+      // root: a path from the site's root (a request learned from LinkedIn's own page), else under /voyager/api
+      res = await fetch((opts.root ? 'https://www.linkedin.com' : API) + path, { method, headers, credentials: 'include', body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined });
     } catch (e) {
       throw new LiError(opts.write ? 'write_unknown' : 'network', 'LinkedIn could not be reached: ' + (e && e.message));
     }
@@ -128,6 +129,7 @@
       const code = res.status === 404 ? 'not_found' : (res.status >= 500 && opts.write ? 'write_unknown' : 'http_' + res.status);
       throw new LiError(code, String(message).slice(0, 300), res.status, json);
     }
+    if (json === null && opts.anyBody) return { status: res.status, json: {}, headers: res.headers, text };
     if (json === null) {
       if (opts.write) throw new LiError('write_unknown', 'LinkedIn answered something unreadable.', res.status);
       throw new LiError('bad_answer', 'LinkedIn answered something unreadable.', res.status);
@@ -783,7 +785,13 @@
       try {
         if (a.how === 'learned') {
           const req = fromLearned(learned, a.thread, text);
-          r = await call('POST', req.path, { body: req.body, headers: req.headers, write: true });
+          // LinkedIn's page may answer its own requests with something other than JSON: a 2xx is enough
+          r = await call('POST', req.path, { body: req.body, headers: req.headers, write: true, root: !!learned.root, anyBody: true });
+          // a page answer that is not JSON can still carry a refusal
+          if (r.text && /couldn.?t (post|comment)|something went wrong|"error(Code|Message)?"\s*:/i.test(r.text)) {
+            r = null;
+            throw new LiError('http_400', 'LinkedIn answered with an error inside its page answer', 400);
+          }
         } else {
           const body = { commentary: { text, attributesV2: [], $type: 'com.linkedin.voyager.dash.common.text.TextViewModel' }, threadUrn: a.thread };
           r = await call('POST', COMMENT_PATH, { body, write: true });
@@ -806,7 +814,7 @@
     }
     if (!r) {
       throw new LiError('cannot_comment', 'LinkedIn would not take a comment on this post (' + refusalText(refused) + '; tried ' + tried.join(', ') + ').'
-        + (learned ? '' : ' Post one comment by hand on LinkedIn while this extension is on: it learns from it how LinkedIn wants comments sent, then try again.'), refused ? refused.status : 0);
+        + (learned ? '' : ' Reload your LinkedIn tab and post one comment by hand: the extension learns from it how LinkedIn sends comments (LinkedIn > Engage shows what it saw), then try again.'), refused ? refused.status : 0);
     }
     const raw = String((r.json.data && r.json.data.entityUrn) || findFirst(r.json, 'entityUrn') || r.headers.get('x-restli-id') || '');
     // LinkedIn names the new comment "urn:li:fsd_normComment:urn:li:fsd_comment:(id,post)" (or the older "urn:li:comment:(post,id)")
@@ -943,5 +951,5 @@
     }
   }
 
-  globalThis.__axisLinkedin = { version: 9, run };
+  globalThis.__axisLinkedin = { version: 10, run };
 })();
