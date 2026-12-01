@@ -49,6 +49,25 @@ class AnisystemOrdersController extends Controller
         'reviewHours' => 24,
     ];
 
+    /**
+     * PayPal paid on the spot (2026-12-02): a PayPal account or a card in PayPal's window, approved by anee.io the
+     * moment PayPal confirms the money. The twin of anee's App\Support\PaypalPay::DEFAULTS; keep them alike. The
+     * secrets are sealed (seal()) with a key both apps derive from the token they share, so anee.io can open them
+     * and the shared database alone cannot.
+     */
+    public const PAYPAL_KEY = 'pay.paypalApi';
+
+    public const PAYPAL_DEFAULTS = [
+        'enabled' => false,
+        'mode' => 'sandbox',
+        'sandboxClientId' => '',
+        'sandboxSecret' => '',
+        'liveClientId' => '',
+        'liveSecret' => '',
+        'feePercent' => 0,
+        'feeFixed' => 0,
+    ];
+
     public function index()
     {
         $ready = true;
@@ -71,6 +90,8 @@ class AnisystemOrdersController extends Controller
             'qrUrl' => $qrUrl,
             'guide' => (string) AsSiteSetting::get(self::GUIDE_KEY, ''),
             'linked' => filled(config('services.anisystem_media.token')),
+            // The secrets are never sent back to the page: only whether one is saved and its last four.
+            'paypal' => $this->paypalForPage(),
         ]);
     }
 
@@ -124,7 +145,7 @@ class AnisystemOrdersController extends Controller
             'expected' => ['total' => self::money($o->currency, $o->total), 'to' => $pay['gcashNumber'] . ' · ' . $pay['gcashName']],
             'timeline' => array_values(array_filter([
                 ['at' => self::at($o->created_at), 'say' => 'Order opened, paying by ' . self::methodLabel($o->method)],
-                $o->submittedAt ? ['at' => self::at($o->submittedAt), 'say' => 'Proof sent (' . ($o->proofKind === 'ref' ? 'reference number' : $o->proofKind) . ')'] : null,
+                $o->submittedAt ? ['at' => self::at($o->submittedAt), 'say' => $o->proofKind === 'paypal' ? 'Paid through PayPal (capture ' . $o->refNumber . ')' : 'Proof sent (' . ($o->proofKind === 'ref' ? 'reference number' : $o->proofKind) . ')'] : null,
                 $o->aiCheckedAt ? ['at' => self::at($o->aiCheckedAt), 'say' => 'Anee read the receipt: ' . $o->aiStatus] : null,
                 $o->approvedAt ? ['at' => self::at($o->approvedAt), 'say' => 'Approved by ' . $this->who($o->decidedBy)] : null,
                 $o->rejectedAt ? ['at' => self::at($o->rejectedAt), 'say' => 'Rejected by ' . $this->who($o->decidedBy) . ($o->rejectReason ? ': ' . $o->rejectReason : '')] : null,
@@ -202,7 +223,42 @@ class AnisystemOrdersController extends Controller
             'bankBranch' => ['nullable', 'string', 'max:80'],
             'bankNote' => ['nullable', 'string', 'max:300'],
             'guide' => ['nullable', 'string', 'max:4000'],
+            'ppMode' => ['nullable', 'in:sandbox,live'],
+            'ppSandboxClientId' => ['nullable', 'string', 'max:200'],
+            'ppSandboxSecret' => ['nullable', 'string', 'max:200'],
+            'ppLiveClientId' => ['nullable', 'string', 'max:200'],
+            'ppLiveSecret' => ['nullable', 'string', 'max:200'],
+            'ppFeePercent' => ['nullable', 'numeric', 'min:0', 'max:20'],
+            'ppFeeFixed' => ['nullable', 'numeric', 'min:0', 'max:500'],
         ], ['gcashNumber.regex' => 'The GCash number looks like 09XXXXXXXXX.']);
+
+        // PayPal: a blank secret keeps the one saved; "remove" clears it. Switched on, the account in use must be whole.
+        $ppOld = $this->paypalStored();
+        $pp = [
+            'enabled' => $request->boolean('ppEnabled'),
+            'mode' => $request->input('ppMode') === 'live' ? 'live' : 'sandbox',
+            'sandboxClientId' => trim((string) $request->input('ppSandboxClientId')),
+            'sandboxSecret' => $ppOld['sandboxSecret'],
+            'liveClientId' => trim((string) $request->input('ppLiveClientId')),
+            'liveSecret' => $ppOld['liveSecret'],
+            'feePercent' => round((float) $request->input('ppFeePercent', 0), 2),
+            'feeFixed' => round((float) $request->input('ppFeeFixed', 0), 2),
+        ];
+        foreach (['sandbox', 'live'] as $world) {
+            $typed = trim((string) $request->input('pp' . ucfirst($world) . 'Secret'));
+            if ($typed !== '') {
+                $sealed = self::seal($typed);
+                if ($sealed === '') {
+                    return back()->withInput()->withErrors(['ppEnabled' => 'The PayPal secret could not be sealed: ANISYSTEM_MEDIA_TOKEN is empty in this app.']);
+                }
+                $pp[$world . 'Secret'] = $sealed;
+            } elseif ($request->boolean('pp' . ucfirst($world) . 'SecretRemove')) {
+                $pp[$world . 'Secret'] = '';
+            }
+        }
+        if ($pp['enabled'] && ($pp[$pp['mode'] . 'ClientId'] === '' || $pp[$pp['mode'] . 'Secret'] === '')) {
+            return back()->withInput()->withErrors(['ppEnabled' => 'To switch PayPal on, add the ' . $pp['mode'] . ' client ID and secret first.']);
+        }
 
         $old = $this->pay();
         $pay = [
@@ -230,8 +286,108 @@ class AnisystemOrdersController extends Controller
 
         AsSiteSetting::put(self::PAY_KEY, json_encode($pay, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         AsSiteSetting::put(self::GUIDE_KEY, trim((string) $request->input('guide', '')));
+        AsSiteSetting::put(self::PAYPAL_KEY, json_encode($pp, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
 
-        return redirect()->route('anisenso-orders.index')->with('success', 'Payment settings saved. anee.io uses them from the next page it draws.');
+        $said = 'Payment settings saved. anee.io uses them from the next page it draws.';
+        // Whenever an account is there to try: anee.io opens the secret and asks PayPal, so the answer is the one
+        // buyers will meet.
+        if ($pp[$pp['mode'] . 'ClientId'] !== '' && $pp[$pp['mode'] . 'Secret'] !== '') {
+            $check = $this->askAneeAboutPaypal();
+            $said .= ' PayPal: ' . $check['message'] . ($check['ok'] ? ($pp['enabled'] ? ' Buyers now see "PayPal or card".' : ' It is switched off, so buyers do not see it yet.') : '');
+            if (! $check['ok']) {
+                return redirect()->route('anisenso-orders.index', ['tab' => 'settings'])->with('success', $said)->with('ppWarn', $check['message']);
+            }
+        }
+
+        return redirect()->route('anisenso-orders.index', ['tab' => 'settings'])->with('success', $said);
+    }
+
+    /** anee.io's own answer: can it open the secret, and does PayPal accept the account? */
+    private function askAneeAboutPaypal(): array
+    {
+        $token = (string) config('services.anisystem_media.token');
+        $base = rtrim((string) config('anisystem.url'), '/');
+        if ($token === '' || $base === '') {
+            return ['ok' => false, 'message' => 'This app is not linked to anee.io (ANISYSTEM_URL / ANISYSTEM_MEDIA_TOKEN), so the account could not be tried.'];
+        }
+        try {
+            $res = Http::timeout(30)->acceptJson()->withHeaders(['X-Anee-Token' => $token])->post($base . '/mother-api/paypal/check');
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => 'anee.io could not be reached to try the account (' . $e->getMessage() . ').'];
+        }
+        $json = $res->json() ?? [];
+        if (! $res->successful() || empty($json['success'])) {
+            return ['ok' => false, 'message' => $json['message'] ?? ('anee.io answered ' . $res->status() . ' when asked to try the account.')];
+        }
+
+        return ['ok' => (bool) ($json['ok'] ?? false), 'message' => (string) ($json['message'] ?? '')];
+    }
+
+    /** The PayPal settings as stored (secrets sealed). */
+    private function paypalStored(): array
+    {
+        $stored = json_decode((string) AsSiteSetting::get(self::PAYPAL_KEY, ''), true);
+
+        return array_replace(self::PAYPAL_DEFAULTS, is_array($stored) ? array_intersect_key($stored, self::PAYPAL_DEFAULTS) : []);
+    }
+
+    /** What the settings form shows: never a secret, only whether one is saved and its last four characters. */
+    private function paypalForPage(): array
+    {
+        $s = $this->paypalStored();
+        $tail = function (string $sealed): ?string {
+            $plain = self::open($sealed);
+
+            return $plain === '' ? ($sealed !== '' ? '(saved, but this app cannot open it)' : null) : '…' . substr($plain, -4);
+        };
+
+        return [
+            'enabled' => filter_var($s['enabled'], FILTER_VALIDATE_BOOLEAN),
+            'mode' => $s['mode'] === 'live' ? 'live' : 'sandbox',
+            'sandboxClientId' => (string) $s['sandboxClientId'],
+            'liveClientId' => (string) $s['liveClientId'],
+            'sandboxSecret' => $tail((string) $s['sandboxSecret']),
+            'liveSecret' => $tail((string) $s['liveSecret']),
+            'feePercent' => (float) $s['feePercent'],
+            'feeFixed' => (float) $s['feeFixed'],
+        ];
+    }
+
+    /** The twin of anee's PaypalPay::seal(): AES-256-GCM under a key from the shared token. */
+    public static function seal(string $plain): string
+    {
+        $key = self::sealKey();
+        if ($plain === '' || $key === null) {
+            return '';
+        }
+        $iv = random_bytes(12);
+        $tag = '';
+        $cipher = openssl_encrypt($plain, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+
+        return $cipher === false ? '' : 'v1.' . base64_encode($iv . $tag . $cipher);
+    }
+
+    /** The twin of anee's PaypalPay::open(). */
+    public static function open(string $sealed): string
+    {
+        $key = self::sealKey();
+        if (! str_starts_with($sealed, 'v1.') || $key === null) {
+            return '';
+        }
+        $raw = base64_decode(substr($sealed, 3), true);
+        if ($raw === false || strlen($raw) <= 28) {
+            return '';
+        }
+        $plain = openssl_decrypt(substr($raw, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr($raw, 0, 12), substr($raw, 12, 16));
+
+        return $plain === false ? '' : $plain;
+    }
+
+    private static function sealKey(): ?string
+    {
+        $token = (string) config('services.anisystem_media.token');
+
+        return $token === '' ? null : hash('sha256', 'anee.io paypal|' . $token, true);
     }
 
     // ---------------------------------------------------------------------
@@ -247,6 +403,9 @@ class AnisystemOrdersController extends Controller
     {
         if ($by === 'ai') {
             return 'Anee (automatic)';
+        }
+        if ($by === 'paypal') {
+            return 'PayPal (paid on the spot)';
         }
         if (str_starts_with((string) $by, 'admin:')) {
             $u = DB::table('anisystem_users')->where('id', (int) substr($by, 6))->first(['firstName', 'lastName']);

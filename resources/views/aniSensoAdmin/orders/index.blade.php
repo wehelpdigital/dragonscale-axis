@@ -57,6 +57,7 @@
     #orModal .od-verdict.fail { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
     #orModal .od-verdict.unsure, #orModal .od-verdict.error { background: var(--bs-warning-bg-subtle); color: var(--bs-warning-text-emphasis); }
     #orModal .od-verdict.skipped { background: var(--bs-secondary-bg); }
+    #orModal .od-verdict.paypal { background: var(--bs-primary-bg-subtle); color: var(--bs-primary-text-emphasis); }
     #orModal .od-checks { margin-top: .5rem; display: grid; gap: .35rem; }
     #orModal .od-check { display: flex; gap: .5rem; align-items: flex-start; }
     #orModal .od-check i { flex: none; width: 1.3rem; height: 1.3rem; border-radius: 999px; display: grid; place-items: center; font-style: normal; font-size: .75rem; font-weight: 700; margin-top: .1rem; }
@@ -111,16 +112,20 @@
         <div class="alert alert-warning">This app is not linked to anee.io (ANISYSTEM_MEDIA_TOKEN is empty), so orders can be read here but not decided.</div>
     @endunless
 
+    @php($orSet = $errors->any() || request('tab') === 'settings')
+    @if (session('ppWarn'))
+        <div class="alert alert-warning">PayPal is not ready: {{ session('ppWarn') }}</div>
+    @endif
     <div id="orAdm">
         <ul class="nav nav-pills or-tabs mb-3" role="tablist">
             <li class="nav-item" role="presentation">
-                <button class="nav-link {{ $errors->any() ? '' : 'active' }}" data-bs-toggle="pill" data-bs-target="#orPaneList" type="button" role="tab">
+                <button class="nav-link {{ $orSet ? '' : 'active' }}" data-bs-toggle="pill" data-bs-target="#orPaneList" type="button" role="tab">
                     <i class="bx bx-receipt"></i> Orders
                     @if (($counts['review'] ?? 0) > 0)<span class="badge bg-warning text-dark">{{ $counts['review'] }}</span>@endif
                 </button>
             </li>
             <li class="nav-item" role="presentation">
-                <button class="nav-link {{ $errors->any() ? 'active' : '' }}" data-bs-toggle="pill" data-bs-target="#orPaneSet" type="button" role="tab">
+                <button class="nav-link {{ $orSet ? 'active' : '' }}" data-bs-toggle="pill" data-bs-target="#orPaneSet" type="button" role="tab">
                     <i class="bx bx-wallet"></i> Payment settings
                 </button>
             </li>
@@ -128,7 +133,7 @@
 
         <div class="tab-content">
             {{-- ================= The orders ================= --}}
-            <div class="tab-pane fade {{ $errors->any() ? '' : 'show active' }}" id="orPaneList" role="tabpanel">
+            <div class="tab-pane fade {{ $orSet ? '' : 'show active' }}" id="orPaneList" role="tabpanel">
                 <div class="card"><div class="card-body">
                     <p class="text-secondary mb-3">Purchases on anee.io paid by hand. GCash plans can be approved by Anee on her own when every check on the receipt passes; everything else waits here. Approving, rejecting and revoking are carried out by anee.io, which starts or takes back the plan or credits and tells the buyer.</p>
                     <div class="or-bar">
@@ -148,7 +153,7 @@
             </div>
 
             {{-- ================= Payment settings ================= --}}
-            <div class="tab-pane fade {{ $errors->any() ? 'show active' : '' }}" id="orPaneSet" role="tabpanel">
+            <div class="tab-pane fade {{ $orSet ? 'show active' : '' }}" id="orPaneSet" role="tabpanel">
                 <form method="POST" action="{{ route('anisenso-orders.settings') }}" enctype="multipart/form-data" class="or-set">
                     @csrf
                     <div class="row g-3">
@@ -234,6 +239,76 @@
                                 <textarea class="form-control" name="guide" rows="5" maxlength="4000">{{ old('guide', $guide) }}</textarea>
                             </div></div>
                         </div>
+                        {{-- PayPal paid on the spot (2026-12-02): a PayPal account or a card in PayPal's own window,
+                             approved by anee.io the moment PayPal confirms the money. Secrets are sealed with the token
+                             both apps share and are never shown again, only their last four characters. --}}
+                        <div class="col-12">
+                            <div class="card"><div class="card-body">
+                                <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
+                                    <div>
+                                        <h5 class="mb-1"><i class="bx bxl-paypal"></i> PayPal and cards</h5>
+                                        <p class="lead-s mb-0">Buyers pay inside PayPal's window with a PayPal account or a debit or credit card, and the plan or credits turn on the moment PayPal confirms it. Nobody checks a receipt. Card numbers go to PayPal, never to anee.io.</p>
+                                    </div>
+                                    <span class="badge {{ $paypal['enabled'] ? ($paypal['mode'] === 'live' ? 'bg-success' : 'bg-info text-dark') : 'bg-secondary' }} fs-6">
+                                        {{ $paypal['enabled'] ? 'On, ' . ($paypal['mode'] === 'live' ? 'live' : 'sandbox (test money)') : 'Off' }}
+                                    </span>
+                                </div>
+                                <div class="row g-3 mt-1">
+                                    <div class="col-12">
+                                        <div class="form-check form-switch">
+                                            <input type="hidden" name="ppEnabled" value="0">
+                                            <input class="form-check-input" type="checkbox" role="switch" id="ppEnabled" name="ppEnabled" value="1" @checked(old('ppEnabled', $paypal['enabled']))>
+                                            <label class="form-check-label" for="ppEnabled">Offer <b>PayPal or card</b> to buyers at checkout</label>
+                                        </div>
+                                        <div class="form-text">Shown beside the QR code and the bank transfer. Off: buyers never see it, and nothing else changes.</div>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label d-block">Which PayPal account to use</label>
+                                        <div class="btn-group" role="group" aria-label="PayPal account">
+                                            <input type="radio" class="btn-check" name="ppMode" id="ppModeSandbox" value="sandbox" @checked(old('ppMode', $paypal['mode']) !== 'live')>
+                                            <label class="btn btn-outline-primary" for="ppModeSandbox">Sandbox (test money)</label>
+                                            <input type="radio" class="btn-check" name="ppMode" id="ppModeLive" value="live" @checked(old('ppMode', $paypal['mode']) === 'live')>
+                                            <label class="btn btn-outline-primary" for="ppModeLive">Live (real money)</label>
+                                        </div>
+                                        <div class="form-text">Try it on sandbox first with a sandbox buyer account, then switch to live. Both accounts stay saved.</div>
+                                    </div>
+                                    @foreach (['sandbox' => 'Sandbox', 'live' => 'Live'] as $world => $worldName)
+                                        <div class="col-lg-6">
+                                            <div class="border rounded-3 p-3 h-100">
+                                                <h6 class="mb-3">{{ $worldName }} account</h6>
+                                                <label class="form-label" for="pp{{ $worldName }}ClientId">Client ID</label>
+                                                <input class="form-control font-monospace" id="pp{{ $worldName }}ClientId" name="pp{{ $worldName }}ClientId" value="{{ old('pp' . $worldName . 'ClientId', $paypal[$world . 'ClientId']) }}" autocomplete="off" spellcheck="false">
+                                                <label class="form-label mt-3" for="pp{{ $worldName }}Secret">Secret</label>
+                                                <input class="form-control font-monospace" type="password" id="pp{{ $worldName }}Secret" name="pp{{ $worldName }}Secret" autocomplete="new-password" spellcheck="false"
+                                                       placeholder="{{ $paypal[$world . 'Secret'] ? 'Saved ' . $paypal[$world . 'Secret'] . '. Type a new one to replace it.' : 'Paste the secret' }}">
+                                                @if ($paypal[$world . 'Secret'])
+                                                    <div class="form-check mt-2">
+                                                        <input class="form-check-input" type="checkbox" name="pp{{ $worldName }}SecretRemove" value="1" id="pp{{ $worldName }}SecretRemove">
+                                                        <label class="form-check-label" for="pp{{ $worldName }}SecretRemove">Remove the saved secret</label>
+                                                    </div>
+                                                @endif
+                                            </div>
+                                        </div>
+                                    @endforeach
+                                    <div class="col-sm-6 col-lg-3">
+                                        <label class="form-label" for="ppFeePercent">Processing fee (%)</label>
+                                        <input class="form-control" id="ppFeePercent" name="ppFeePercent" type="number" step="0.01" min="0" max="20" value="{{ old('ppFeePercent', $paypal['feePercent']) }}">
+                                    </div>
+                                    <div class="col-sm-6 col-lg-3">
+                                        <label class="form-label" for="ppFeeFixed">Plus a fixed fee (₱)</label>
+                                        <input class="form-control" id="ppFeeFixed" name="ppFeeFixed" type="number" step="0.01" min="0" max="500" value="{{ old('ppFeeFixed', $paypal['feeFixed']) }}">
+                                    </div>
+                                    <div class="col-lg-6">
+                                        <div class="form-text mt-lg-4">Added to a PayPal order only, shown to the buyer as a processing fee before they pay. Leave both at 0 to carry PayPal's own fee yourself.</div>
+                                    </div>
+                                    <div class="col-12">
+                                        <div class="alert alert-light border mb-0 small">
+                                            <b>Where the client ID and secret come from:</b> sign in at developer.paypal.com with the business PayPal account, open <i>Apps &amp; Credentials</i>, pick Sandbox or Live at the top, then <i>Create App</i> (type: Merchant). Copy its Client ID and Secret here. After you save, anee.io tries the account with PayPal and says here whether it works.
+                                        </div>
+                                    </div>
+                                </div>
+                            </div></div>
+                        </div>
                     </div>
                     <div class="d-flex justify-content-end mt-3">
                         <button type="submit" class="btn btn-primary"><i class="bx bx-save"></i> Save payment settings</button>
@@ -274,7 +349,7 @@
     };
     const $id = (x) => document.getElementById(x);
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const aiWord = { pass: 'AI: passed', fail: 'AI: failed', unsure: 'AI: unsure', error: 'AI: could not read', skipped: 'AI: nothing to read' };
+    const aiWord = { pass: 'AI: passed', fail: 'AI: failed', unsure: 'AI: unsure', error: 'AI: could not read', skipped: 'AI: nothing to read', paypal: 'Paid through PayPal' };
     const peso = (o, n) => (o.currency === 'PHP' ? '₱' : '$') + Number(n).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     async function api(url, opts = {}) {
         const res = await fetch(url, { method: opts.method || 'GET', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
