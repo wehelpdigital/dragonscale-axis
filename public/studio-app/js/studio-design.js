@@ -1412,9 +1412,21 @@
     }
 
     /** Every layer's box, with `after` flows and `wrap` panels resolved. */
+    /**
+     * The website line says again what a long logo already says (anee.io's
+     * logo reads "anee.io"): while the design shows that logo, the line made
+     * from {website} is left out. Written over with other words, it shows.
+     */
+    function websiteTwice(doc, L) {
+        return L.type === 'text' && L.role === 'website' && /\{website\}/.test(String(L.text || ''))
+            && !!themeOf(doc).longLogoUrl && doc.layers.some((o) => o.type === 'logo' && o.lockup && !o.hidden);
+    }
+    D.websiteTwice = websiteTwice;
+
     function resolve(ctx, doc, W, H, u) {
         const boxes = new Map();
-        const ids = new Set(doc.layers.map((L) => L.id));
+        const skip = new Set(doc.layers.filter((L) => websiteTwice(doc, L)).map((L) => L.id));
+        const ids = new Set(doc.layers.filter((L) => !skip.has(L.id)).map((L) => L.id));
         const ready = (id) => !ids.has(id) || boxes.has(id);
         const measure = (L, free) => {
             let y = L.y * H;
@@ -1456,7 +1468,7 @@
             }
             return bb;
         };
-        const todo = doc.layers.slice();
+        const todo = doc.layers.filter((L) => !skip.has(L.id));
         for (let pass = 0; pass < 8 && todo.length; pass++) {
             for (let i = 0; i < todo.length; i++) {
                 const L = todo[i];

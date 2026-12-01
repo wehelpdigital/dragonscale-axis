@@ -797,7 +797,8 @@
                     + '<p class="se-hint">Drawn the way the company\'s website does it: switch the company and it follows.</p>';
             } else if (L.type === 'text') {
                 const fonts = '<option value="heading">Brand heading font</option><option value="body">Brand text font</option>' + C.fonts.map((f) => '<option value="' + esc(f) + '">' + esc(f) + '</option>').join('');
-                html += '<div class="se-field"><label>Style</label><select class="form-select form-select-sm" data-path="kind">' + TEXT_KINDS.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('') + '</select></div>'
+                html += (D.websiteTwice && D.websiteTwice(st.doc, L) ? '<p class="se-hint">Not shown: the logo already says it. Type other words here to show this line.</p>' : '')
+                    + '<div class="se-field"><label>Style</label><select class="form-select form-select-sm" data-path="kind">' + TEXT_KINDS.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('') + '</select></div>'
                     + '<div class="se-field"><label>Text <small>*word* = highlight</small></label><textarea class="form-control form-control-sm" rows="3" data-path="text">' + esc(L.text || '') + '</textarea></div>'
                     + '<div class="se-field"><label>Font</label><select class="form-select form-select-sm" data-path="font">' + fonts + '</select></div>'
                     + rng('Size', 'size', 12, 320, 1, L.size || 60)
