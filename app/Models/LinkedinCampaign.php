@@ -38,7 +38,7 @@ class LinkedinCampaign extends BaseModel
     protected $fillable = [
         'usersId', 'name', 'status', 'searchUrl', 'searchKeywords', 'searchTitle', 'searchNetwork', 'excludeKeywords',
         'maxProspects', 'nextSearchPage', 'searchExhausted', 'lastSearchedAt',
-        'inviteTemplateId', 'inviteAi', 'sendWithoutNote', 'messageTemplateId', 'messageDelayHours', 'followupTemplateId', 'followupDelayDays',
+        'inviteTemplateId', 'inviteAi', 'sendWithoutNote', 'messageTemplateId', 'messageAi', 'messageDelayHours', 'followupTemplateId', 'followupDelayDays',
         'engageMode', 'lastInviteAt', 'notes', 'delete_status',
     ];
 
@@ -48,6 +48,7 @@ class LinkedinCampaign extends BaseModel
         'searchExhausted' => 'boolean',
         'sendWithoutNote' => 'boolean',
         'inviteAi' => 'boolean',
+        'messageAi' => 'boolean',
         'messageDelayHours' => 'integer',
         'followupDelayDays' => 'integer',
         'lastSearchedAt' => 'datetime',

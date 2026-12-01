@@ -31,8 +31,9 @@ class LinkedinRunCommand extends Command
         $drafted = LinkedinReplyEngine::draftPending(max(0, (int) $this->option('drafts')));
         $comments = LinkedinEngage::draftPending(max(0, (int) $this->option('drafts')));
         $notes = LinkedinInviteNotes::draftPending(max(0, (int) $this->option('drafts')));
+        $welcomes = \App\Services\Linkedin\LinkedinWelcomeMessages::draftPending(max(0, (int) $this->option('drafts')));
         $this->info('Wrote ' . $drafted . ' AI repl' . ($drafted === 1 ? 'y' : 'ies')
-            . ', ' . $comments . ' AI comment(s) on prospects\' posts and ' . $notes . ' AI connect note(s).');
+            . ', ' . $comments . ' AI comment(s) on prospects\' posts, ' . $notes . ' AI connect note(s) and ' . $welcomes . ' AI welcome message(s).');
 
         return self::SUCCESS;
     }

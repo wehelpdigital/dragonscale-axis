@@ -50,13 +50,13 @@ class LinkedinCampaignsController extends LinkedinController
             $total = (int) $counts->sum();
 
             return array_merge($c->only(['id', 'name', 'status', 'searchUrl', 'searchKeywords', 'searchTitle', 'searchNetwork', 'excludeKeywords',
-                'maxProspects', 'nextSearchPage', 'searchExhausted', 'inviteTemplateId', 'inviteAi', 'sendWithoutNote', 'messageTemplateId', 'messageDelayHours',
+                'maxProspects', 'nextSearchPage', 'searchExhausted', 'inviteTemplateId', 'inviteAi', 'sendWithoutNote', 'messageTemplateId', 'messageAi', 'messageDelayHours',
                 'followupTemplateId', 'followupDelayDays', 'engageMode', 'notes']), [
                 'engageLabel' => LinkedinCampaign::ENGAGE_MODES[$c->engageMode] ?? $c->engageMode,
                 'statusLabel' => LinkedinCampaign::STATUSES[$c->status] ?? $c->status,
                 'statusBadge' => LinkedinCampaign::STATUS_BADGES[$c->status] ?? 'bg-secondary',
                 'inviteTemplate' => $c->inviteAi ? 'Personal note by the AI' : ($names[$c->inviteTemplateId] ?? null),
-                'messageTemplate' => $names[$c->messageTemplateId] ?? null,
+                'messageTemplate' => $c->messageAi ? 'Personal message by the AI' : ($names[$c->messageTemplateId] ?? null),
                 'followupTemplate' => $names[$c->followupTemplateId] ?? null,
                 'lastSearched' => $c->lastSearchedAt ? $c->lastSearchedAt->format('M j, g:i A') : null,
                 'counts' => [
@@ -90,7 +90,7 @@ class LinkedinCampaignsController extends LinkedinController
             'maxProspects' => 'required|integer|min:1|max:5000',
             'inviteTemplateId' => ['nullable', 'regex:/^(ai|\d+)$/'],
             'sendWithoutNote' => 'nullable|boolean',
-            'messageTemplateId' => 'nullable|integer',
+            'messageTemplateId' => ['nullable', 'regex:/^(ai|\d+)$/'],
             'messageDelayHours' => 'required|integer|min:0|max:336',
             'followupTemplateId' => 'nullable|integer',
             'followupDelayDays' => 'required|integer|min:1|max:60',
@@ -121,8 +121,9 @@ class LinkedinCampaignsController extends LinkedinController
         }
 
         $inviteAi = $request->input('inviteTemplateId') === 'ai';
-        if ($inviteAi && ! $this->settings()->hasAi()) {
-            return $this->fail('Set up the AI in LinkedIn > Settings first, so it can write the notes.');
+        $messageAi = $request->input('messageTemplateId') === 'ai';
+        if (($inviteAi || $messageAi) && ! $this->settings()->hasAi()) {
+            return $this->fail('Set up the AI in LinkedIn > Settings first, so it can write the ' . ($inviteAi ? 'notes' : 'messages') . '.');
         }
         foreach (['inviteTemplateId' => 'invite_note', 'messageTemplateId' => 'message', 'followupTemplateId' => 'message'] as $field => $kind) {
             $id = $request->input($field);
@@ -150,7 +151,8 @@ class LinkedinCampaignsController extends LinkedinController
             'inviteTemplateId' => $inviteAi ? null : ($request->input('inviteTemplateId') ?: null),
             'inviteAi' => $inviteAi,
             'sendWithoutNote' => $request->boolean('sendWithoutNote', true),
-            'messageTemplateId' => $request->input('messageTemplateId') ?: null,
+            'messageTemplateId' => $messageAi ? null : ($request->input('messageTemplateId') ?: null),
+            'messageAi' => $messageAi,
             'messageDelayHours' => (int) $request->input('messageDelayHours'),
             'followupTemplateId' => $request->input('followupTemplateId') ?: null,
             'followupDelayDays' => (int) $request->input('followupDelayDays'),
@@ -166,29 +168,38 @@ class LinkedinCampaignsController extends LinkedinController
         return $this->json(['id' => $campaign->id], $searchChanged ? 'Saved. The new search starts from its first page.' : 'Campaign saved.');
     }
 
-    /** An example of the AI's personal connect note, for the next person this campaign would ask (nothing is saved). */
+    /**
+     * An example of the AI's personal connect note (or, with kind=message, its welcome message once
+     * they accept), for one of this campaign's people. Nothing is saved.
+     */
     public function aiNote(Request $request)
     {
         $s = $this->settings();
+        $welcome = $request->input('kind') === 'message';
         if (! $s->hasAi()) {
-            return $this->fail('Set up the AI in LinkedIn > Settings first, so it can write the notes.');
+            return $this->fail('Set up the AI in LinkedIn > Settings first, so it can write the ' . ($welcome ? 'messages' : 'notes') . '.');
         }
         $campaign = LinkedinCampaign::active()->forUser($this->userId())->find((int) $request->input('id'));
         if (! $campaign) {
             return $this->fail('Save the campaign first: the example is written for one of its people.');
         }
-        $p = LinkedinProspect::active()->forUser($this->userId())->where('campaignId', $campaign->id)->where('status', 'new')->orderBy('id')->first()
-            ?? LinkedinProspect::active()->forUser($this->userId())->where('campaignId', $campaign->id)->orderByDesc('id')->first();
+        $people = fn () => LinkedinProspect::active()->forUser($this->userId())->where('campaignId', $campaign->id);
+        $p = $welcome
+            ? ($people()->where('status', 'connected')->orderByDesc('connectedAt')->first() ?? $people()->whereIn('status', ['invited', 'new'])->orderByDesc('id')->first())
+            : $people()->where('status', 'new')->orderBy('id')->first();
+        $p = $p ?? $people()->orderByDesc('id')->first();
         if (! $p) {
             return $this->fail('This campaign has found nobody yet. Press "Search now", then try again.');
         }
         try {
-            $note = (new \App\Services\Linkedin\LinkedinAi($s))->inviteNote($p, $campaign);
+            $ai = new \App\Services\Linkedin\LinkedinAi($s);
+            $note = $welcome ? $ai->welcomeMessage($p, $campaign) : $ai->inviteNote($p, $campaign);
         } catch (\RuntimeException $e) {
             return $this->fail($e->getMessage(), 422);
         }
 
-        return $this->json(['note' => $note, 'who' => $p->displayName(), 'headline' => $p->headline, 'length' => mb_strlen($note)],
+        return $this->json(['note' => $note, 'who' => $p->displayName(), 'headline' => $p->headline, 'length' => mb_strlen($note),
+            'max' => $welcome ? \App\Services\Linkedin\LinkedinAi::WELCOME_MAX : \App\Services\Linkedin\LinkedinAi::NOTE_MAX],
             'An example for ' . $p->displayName() . '. Each person gets their own.');
     }
 

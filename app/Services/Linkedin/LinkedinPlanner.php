@@ -553,22 +553,34 @@ class LinkedinPlanner
         if ($this->usageNow()['messagesToday'] >= (int) $this->s->dailyMessageLimit) {
             return null;
         }
-        $campaignIds = $this->campaignsWith('messageTemplateId');
-        if ($campaignIds === []) {
+        $templated = $this->campaignsWith('messageTemplateId');
+        // AI welcome messages (messageAi): only people who accepted lately, once linkedin:run has written theirs
+        $aiCampaigns = LinkedinCampaign::active()->forUser($this->s->usersId)->running()->where('messageAi', true)->pluck('id')->all();
+        if ($templated === [] && $aiCampaigns === []) {
             return null;
         }
-        $candidates = LinkedinProspect::active()->forUser($this->s->usersId)->where('status', 'connected')
-            ->whereIn('campaignId', $campaignIds)->whereNotNull('connectedAt')->unlocked()->orderBy('connectedAt')->limit(25)->get();
+        $candidates = LinkedinProspect::active()->forUser($this->s->usersId)->where('status', 'connected')->whereNotNull('connectedAt')
+            ->where(fn ($q) => $q->whereIn('campaignId', $templated)->orWhere(fn ($ai) => $ai->whereIn('campaignId', $aiCampaigns)
+                ->where('connectedAt', '>=', $this->now->copy()->subDays(LinkedinWelcomeMessages::WINDOW_DAYS))
+                ->whereNotNull('welcomeDraft')->where('welcomeDraft', '!=', '')))
+            ->unlocked()->orderBy('connectedAt')->limit(25)->get();
         foreach ($candidates as $p) {
             $campaign = LinkedinCampaign::find($p->campaignId);
             if (! $campaign || $p->connectedAt->gt($this->now->copy()->subHours(max(0, (int) $campaign->messageDelayHours)))) {
                 continue;
             }
-            $template = $this->template($campaign->messageTemplateId);
-            if ($template === null) {
+            if ($campaign->messageAi) {
+                $text = LinkedinMerge::fit(trim((string) $p->welcomeDraft), 8000);
+            } else {
+                $template = $this->template($campaign->messageTemplateId);
+                if ($template === null) {
+                    continue;
+                }
+                $text = LinkedinMerge::fit(LinkedinMerge::render($template, LinkedinMerge::forProspect($p, $this->s)), 8000);
+            }
+            if ($text === '') {
                 continue;
             }
-            $text = LinkedinMerge::fit(LinkedinMerge::render($template, LinkedinMerge::forProspect($p, $this->s)), 8000);
             $p->update(['lockedUntil' => $this->lockMinutes()]);
 
             return $this->lease('message', [

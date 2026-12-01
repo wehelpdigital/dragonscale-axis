@@ -73,7 +73,7 @@ class LinkedinProspectsController extends LinkedinController
         }
         $when = fn ($d) => $d ? $d->format('M j, Y g:i A') : null;
 
-        return $this->json(array_merge($p->only(['id', 'status', 'statusNote', 'headline', 'companyName', 'location', 'inviteNote', 'messageText', 'replyText', 'lastError', 'attempts']), [
+        return $this->json(array_merge($p->only(['id', 'status', 'statusNote', 'headline', 'companyName', 'location', 'inviteNote', 'welcomeDraft', 'messageText', 'replyText', 'lastError', 'attempts']), [
             'name' => $p->displayName(),
             'url' => $p->linkedinUrl(),
             'campaign' => optional(LinkedinCampaign::find($p->campaignId))->name,

@@ -43,7 +43,7 @@ class LinkedinProspect extends BaseModel
     protected $fillable = [
         'usersId', 'campaignId', 'profileId', 'publicId', 'profileUrl', 'firstName', 'lastName', 'fullName', 'headline',
         'companyName', 'location', 'pictureUrl', 'networkDistance', 'status', 'statusNote', 'inviteNote', 'invitationId',
-        'invitedAt', 'connectedAt', 'messageText', 'messagedAt', 'followedUpAt', 'repliedAt', 'replyText', 'conversationUrn',
+        'invitedAt', 'connectedAt', 'welcomeDraft', 'messageText', 'messagedAt', 'followedUpAt', 'repliedAt', 'replyText', 'conversationUrn',
         'postsCheckedAt', 'lastEngagedAt', 'attempts', 'lastError', 'lockedUntil', 'delete_status',
     ];
 

@@ -21,12 +21,12 @@
     <div id="li">
         @include('linkedin._status', ['status' => $status])
 
-        @php $noNotes = $inviteTemplates->isEmpty() && ! $hasAi; @endphp
-        @if ($noNotes || $messageTemplates->isEmpty())
+        @php $noNotes = $inviteTemplates->isEmpty() && ! $hasAi; $noMessages = $messageTemplates->isEmpty() && ! $hasAi; @endphp
+        @if ($noNotes || $noMessages)
             <div class="alert alert-warning d-flex align-items-start gap-2" role="alert">
                 <i class="bx bx-message-square-detail fs-4"></i>
                 <div class="text-dark">
-                    @if ($noNotes && $messageTemplates->isEmpty())
+                    @if ($noNotes && $noMessages)
                         You have no saved connect notes or messages yet, and no AI set up to write personal notes
                         (set it up in <a href="{{ route('linkedin-settings.index') }}" class="fw-semibold">Settings</a>).
                     @elseif ($noNotes)
@@ -172,12 +172,19 @@
                                 <div class="col-md-6">
                                     <label for="cMessage" class="form-label text-dark">Message once they accept</label>
                                     <select class="form-select" id="cMessage" name="messageTemplateId">
+                                        <option value="ai" {{ $hasAi ? '' : 'disabled' }}>A personal message by the AI for each person{{ $hasAi ? '' : ' (set up the AI in Settings first)' }}</option>
                                         <option value="">Don't message</option>
                                         @foreach ($messageTemplates as $t)
                                             <option value="{{ $t->id }}">{{ $t->name }}</option>
                                         @endforeach
                                     </select>
                                     <div class="sample mt-2 d-none" id="cMessagePreview"></div>
+                                    <div class="mt-2 d-none" id="cMessageAi">
+                                        <div class="form-text mt-0">The AI writes each person's first message: thanks by first name, one thing about them (a recent post Engage saw, else their role, business or place) and one easy question to start talking. Never a pitch.
+                                            Only people who accepted in the last {{ \App\Services\Linkedin\LinkedinWelcomeMessages::WINDOW_DAYS }} days get one.</div>
+                                        <button type="button" class="btn btn-sm btn-outline-primary mt-2" id="cAiMsgTry"><i class="bx bx-bot me-1"></i>Write an example</button>
+                                        <div class="sample mt-2 d-none" id="cAiMsgSample"></div>
+                                    </div>
                                     <label for="cDelay" class="form-label text-dark mt-2">Wait this many hours after they accept</label>
                                     <input type="number" class="form-control" id="cDelay" name="messageDelayHours" min="0" max="336" value="4" required>
                                 </div>
@@ -363,6 +370,7 @@ $(document).ready(function () {
         preview($('#cInvite'), $('#cInvitePreview'));
         $('#cInviteAi').toggleClass('d-none', $('#cInvite').val() !== 'ai');
         preview($('#cMessage'), $('#cMessagePreview'));
+        $('#cMessageAi').toggleClass('d-none', $('#cMessage').val() !== 'ai');
         preview($('#cFollowup'), $('#cFollowupPreview'));
     };
     $('#cInvite, #cMessage, #cFollowup').on('change', previews);
@@ -373,6 +381,8 @@ $(document).ready(function () {
         $('#cId').val(c ? c.id : '');
         $('#cAiNoteTry').data('id', c ? c.id : null);
         $('#cAiNoteSample').addClass('d-none').text('');
+        $('#cAiMsgTry').data('id', c ? c.id : null);
+        $('#cAiMsgSample').addClass('d-none').text('');
         $('#liCampaignTitle').html('<i class="bx bx-target-lock me-1"></i>' + (c ? 'Edit campaign' : 'New campaign'));
         if (c) {
             $('#cName').val(c.name);
@@ -390,7 +400,7 @@ $(document).ready(function () {
             $('#cInvite').val(c.inviteAi ? 'ai' : (c.inviteTemplateId ? String(c.inviteTemplateId) : ''));
             $('#cAiNoteTry').data('id', c.id);
             $('#cWithoutNote').prop('checked', !!c.sendWithoutNote);
-            $('#cMessage').val(c.messageTemplateId ? String(c.messageTemplateId) : '');
+            $('#cMessage').val(c.messageAi ? 'ai' : (c.messageTemplateId ? String(c.messageTemplateId) : ''));
             $('#cDelay').val(c.messageDelayHours);
             $('#cFollowup').val(c.followupTemplateId ? String(c.followupTemplateId) : '');
             $('#cFollowupDays').val(c.followupDelayDays);
@@ -400,6 +410,7 @@ $(document).ready(function () {
             setMode('builder');
             $('#cEngage').val('both');
             $('#cInvite').val(HAS_AI ? 'ai' : '');
+            $('#cMessage').val(HAS_AI ? 'ai' : '');
         }
         previews();
         modal.show();
@@ -415,6 +426,21 @@ $(document).ready(function () {
             .done((r) => {
                 const d = r.data || {};
                 $('#cAiNoteSample').removeClass('d-none').text('To ' + d.who + (d.headline ? ' (' + d.headline + ')' : '') + ':\n\n' + d.note + '\n\n' + d.length + ' / 200 characters');
+            })
+            .fail((x) => fail(x, 'The example could not be written.'))
+            .always(() => busy($btn, false));
+    });
+
+    // ---- an example of the AI's welcome message, for someone of this campaign who accepted (else the next person)
+    $('#cAiMsgTry').on('click', function () {
+        const $btn = $(this);
+        const id = $btn.data('id');
+        if (!id) { toastr.info('Save the campaign first: the example is written for one of its people.'); return; }
+        busy($btn, true, 'Writing');
+        post(U.aiNote, { id: id, kind: 'message' })
+            .done((r) => {
+                const d = r.data || {};
+                $('#cAiMsgSample').removeClass('d-none').text('To ' + d.who + (d.headline ? ' (' + d.headline + ')' : '') + ':\n\n' + d.note + '\n\n' + d.length + ' / ' + d.max + ' characters');
             })
             .fail((x) => fail(x, 'The example could not be written.'))
             .always(() => busy($btn, false));

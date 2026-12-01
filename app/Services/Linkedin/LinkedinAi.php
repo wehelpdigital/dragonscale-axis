@@ -174,6 +174,56 @@ class LinkedinAi
         return trim($note);
     }
 
+    /** The longest welcome message written (LinkedIn takes far more; a first message stays short). */
+    public const WELCOME_MAX = 600;
+
+    /**
+     * The first message to someone who has just accepted the connect request,
+     * personal to them: thanks by first name, one specific thing about them
+     * (their recent post when Engage saw one, else their role, business or
+     * place) and one easy question that invites a reply. What the admin does may
+     * be said in a few words as context, never as an offer. At most WELCOME_MAX
+     * characters.
+     */
+    public function welcomeMessage(\App\Models\LinkedinProspect $p, ?\App\Models\LinkedinCampaign $campaign = null): string
+    {
+        $f = LinkedinMerge::forProspect($p, $this->settings);
+        $system = $this->voice() . "\n\nYou write, as this person, the first LinkedIn message to someone who has just accepted their connection request: a potential customer they have not talked with yet."
+            . ' At most ' . self::WELCOME_MAX . ' characters (a hard limit), two to four short sentences, plain text.'
+            . ' Make it personal: thank them by first name for connecting, mention one specific thing about them from what is given (their recent post if there is one, else their role, business or place),'
+            . ' and end with one easy, genuine question about them or their work that invites a reply.'
+            . ' You may say in a few words what you do, as context, never as an offer.'
+            . ' No selling, no pitch, no prices, no links, no meeting or call requests, no "let me know if you need anything", no hashtags,'
+            . ' no clichés ("I hope this message finds you well", "I came across your profile", "Thanks for connecting!" on its own), at most one emoji.'
+            . ' Do not repeat the connection note. Use only what is given; never guess facts about them. Answer with the message only.';
+        $user = "About them:\n" . ($this->aboutLines($f) ?: '- (only their name is known)');
+        $post = \App\Models\LinkedinEngagement::where('usersId', $this->settings->usersId)->where('prospectId', $p->id)
+            ->whereNotNull('postText')->orderByDesc('postedAt')->value('postText');
+        if (trim((string) $post) !== '') {
+            $user .= "\n\nTheir recent LinkedIn post:\n" . mb_substr(trim((string) $post), 0, 800);
+        }
+        if (trim((string) $p->inviteNote) !== '') {
+            $user .= "\n\nThe note I sent with the connection request (do not repeat it):\n" . mb_substr(trim((string) $p->inviteNote), 0, 300);
+        }
+        if ($campaign && trim((string) $campaign->notes) !== '') {
+            $user .= "\n\nWho I am reaching out to, and why (my own notes):\n" . mb_substr(trim((string) $campaign->notes), 0, 600);
+        }
+        $offer = trim((string) $this->settings->engageServices);
+        if ($offer !== '') {
+            $user .= "\n\nWhat I do (context only; never an offer):\n" . mb_substr($offer, 0, 600);
+        }
+
+        $text = $this->clean($this->complete($system, $user, 400, 0.8));
+        // Too long despite the limit: keep whole sentences that fit.
+        if (mb_strlen($text) > self::WELCOME_MAX) {
+            $cut = mb_substr($text, 0, self::WELCOME_MAX);
+            $end = max(mb_strrpos($cut, '. ') ?: 0, mb_strrpos($cut, '! ') ?: 0, mb_strrpos($cut, '? ') ?: 0, mb_strrpos($cut, "\n") ?: 0);
+            $text = $end > 120 ? mb_substr($cut, 0, $end + 1) : LinkedinMerge::fit($text, self::WELCOME_MAX);
+        }
+
+        return trim($text);
+    }
+
     /** How the comment brings in the admin's work (engageMention), for commentOnPost's instructions. */
     private function mentionRules(string $mode): string
     {

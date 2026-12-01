@@ -300,6 +300,7 @@ $(document).ready(function () {
             (facts ? '<div class="row g-3">' + facts + '</div>' : '')
             + (timeline ? '<div class="sec"><h6>What happened</h6><div class="timeline">' + timeline + '</div></div>' : '')
             + block('Connect note sent', p.inviteNote)
+            + (p.status === 'connected' && p.welcomeDraft ? block('Welcome message the AI wrote (goes out after the campaign\'s wait)', p.welcomeDraft) : '')
             + block('Message sent', p.messageText)
             + block('Their reply', p.replyText)
             + (p.lastError ? '<div class="sec"><h6>Last problem' + (p.attempts ? ' (' + esc(p.attempts) + ' tr' + (p.attempts === 1 ? 'y' : 'ies') + ')' : '') + '</h6><div class="pre text-danger">' + esc(p.lastError) + '</div></div>' : '')
