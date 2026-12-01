@@ -108,18 +108,72 @@ class LeadEnrichmentService
 
     protected LlmService $llm;
 
+    /** True while enrich() runs for the AI web search: step 1 then leaves the hunt to it. */
+    protected bool $deepSearch = false;
+
+    /**
+     * AI research is on for this account: a lead with no website of its own skips
+     * Google Custom Search and is left for the AI (outreach:ai-search queues it).
+     */
+    protected bool $aiResearch = false;
+
     public function __construct(OutreachSetting $settings)
     {
         $this->settings = $settings;
         $this->llm = new LlmService($settings);
+        $this->aiResearch = (new AiContactSearchService($settings))->isAvailable();
     }
 
     /**
      * Run the full discovery pipeline for one lead and persist the outcome.
      *
+     * With $deepSearch (the "Enrich pending" AI search), a lead the free steps could
+     * not find an email for goes on to the AI web search, which looks the business up
+     * on Facebook, its own site, Google listings and directories. A lead whose free
+     * steps already ran and failed goes straight to the AI. Every deep run ends with
+     * the lead's aiSearchStatus settled, except when it has to wait ('paused' in the
+     * result: the AI spending limit, or Claude busy) - then the lead stays queued.
+     *
+     * @return array ['email' => ?string, 'source' => ?string, 'error' => ?string, 'paused' => bool]
+     */
+    public function enrich(OutreachLead $lead, bool $deepSearch = false): array
+    {
+        if (!$deepSearch) {
+            return $this->enrichFree($lead) + ['paused' => false];
+        }
+
+        $this->deepSearch = true;
+
+        try {
+            $freeAlreadyRan = in_array($lead->enrichmentStatus, [OutreachLead::ENRICHMENT_FAILED, OutreachLead::ENRICHMENT_SKIPPED], true)
+                && !$lead->hasValidEmail();
+
+            $result = $freeAlreadyRan
+                ? ['email' => null, 'source' => null, 'error' => $lead->enrichmentError]
+                : $this->enrichFree($lead);
+
+            if (!empty($result['email'])) {
+                $lead->update([
+                    'aiSearchStatus' => OutreachLead::AI_SEARCH_FOUND,
+                    'aiSearchedAt' => Carbon::now('Asia/Manila'),
+                    'aiSearchNote' => 'Email found on the business\'s own pages, so no AI search was needed.',
+                ]);
+
+                return $result + ['paused' => false];
+            }
+
+            return $this->deepSearch($lead, $result);
+        } finally {
+            $this->deepSearch = false;
+        }
+    }
+
+    /**
+     * Steps 1-4: the free pass (and the one short AI read of the pages).
+     *
      * @return array ['email' => ?string, 'source' => ?string, 'error' => ?string]
      */
-    public function enrich(OutreachLead $lead): array
+    protected function enrichFree(OutreachLead $lead): array
     {
         // Claim the row before any network work: the counter has to move even if this
         // process is killed mid-fetch, or an unreachable site burns a slot forever.
@@ -237,8 +291,32 @@ class LeadEnrichmentService
         // Columns discovered along the way, written back with the final result.
         $discovered = [];
 
-        // ---- Step 1: no website on the lead, so go looking for one.
-        if ($website === null) {
+        // Google often lists a Facebook page as the "website". It is the Facebook page,
+        // and Facebook shows nothing to a server that is not logged in.
+        if ($website !== null && $this->isFacebookUrl($website)) {
+            if ($facebook === null) {
+                $facebook = $website;
+                $discovered['facebookUrl'] = mb_substr($website, 0, 500);
+            }
+            $website = null;
+        }
+
+        // ---- Step 1: no website of its own, so go looking for one. With AI research
+        // on, the AI does the looking (Custom Search is closing on 2027-01-01).
+        if ($website === null && ($this->deepSearch || $this->aiResearch)) {
+            return $this->finish(
+                $lead,
+                null,
+                null,
+                OutreachLead::ENRICHMENT_SKIPPED,
+                $facebook === null
+                    ? 'No website on this lead; handed to the AI research.'
+                    : 'Only a Facebook page on this lead, which cannot be read without logging in; handed to the AI research.',
+                $discovered
+            );
+        }
+
+        if ($website === null && !$this->deepSearch) {
             if (!$this->settings->hasSearchKey()) {
                 return $this->finish(
                     $lead,
@@ -350,6 +428,19 @@ class LeadEnrichmentService
         }
 
         $email = $this->askLlmForEmail($lead, $texts);
+
+        if ($email === null && $this->llm->spendCapped()) {
+            // The month's AI limit, not "no email here": skipped, so it can be tried again.
+            return $this->finish(
+                $lead,
+                null,
+                null,
+                OutreachLead::ENRICHMENT_SKIPPED,
+                (string) $this->llm->lastError(),
+                $discovered
+            );
+        }
+
         if ($email !== null) {
             return $this->finish(
                 $lead,
@@ -369,6 +460,137 @@ class LeadEnrichmentService
             'Read ' . $fetched . ' page(s); no business contact email found.',
             $discovered
         );
+    }
+
+    /**
+     * The AI web search, after the free steps found no email.
+     *
+     * What it finds only fills empty fields: an email (through the same junk filter
+     * as a scraped one), and a phone, Facebook page or website the lead lacks. The
+     * note keeps everything else it saw, with its sources, for the lead's detail view.
+     *
+     * @param  array $previous What the free steps returned.
+     */
+    protected function deepSearch(OutreachLead $lead, array $previous): array
+    {
+        $search = new AiContactSearchService($this->settings);
+        $found = $search->search($lead);
+        $now = Carbon::now('Asia/Manila');
+
+        if ($found['paused']) {
+            // Not this lead's fault: it waits in the queue for the next round.
+            $lead->update([
+                'aiSearchStatus' => OutreachLead::AI_SEARCH_QUEUED,
+                'aiSearchNote' => $found['error'],
+            ]);
+
+            return [
+                'email' => null,
+                'source' => null,
+                'error' => $found['error'],
+                'paused' => true,
+            ];
+        }
+
+        if ($found['error'] !== null) {
+            $lead->update([
+                'aiSearchStatus' => OutreachLead::AI_SEARCH_FAILED,
+                'aiSearchedAt' => $now,
+                'aiSearchNote' => $found['error'],
+            ]);
+
+            return [
+                'email' => null,
+                'source' => null,
+                'error' => $found['error'],
+                'paused' => false,
+            ];
+        }
+
+        $email = $found['email'] !== null ? $this->cleanEmail($found['email']) : null;
+        $extra = [];
+
+        if (trim((string) $lead->phone) === '' && $found['phone'] !== null) {
+            $extra['phone'] = mb_substr($found['phone'], 0, 60);
+        }
+
+        $facebook = $found['facebookUrl'] !== null ? $this->normalizeUrl($found['facebookUrl']) : null;
+        if (trim((string) $lead->facebookUrl) === '' && $facebook !== null && $this->isFacebookUrl($facebook)) {
+            $extra['facebookUrl'] = mb_substr($facebook, 0, 500);
+        }
+
+        // A Facebook page sitting in the website column gives way to a real website.
+        $current = $this->normalizeUrl((string) $lead->website);
+        $website = $found['website'] !== null ? $this->normalizeUrl($found['website']) : null;
+        if (($current === null || $this->isFacebookUrl($current))
+            && $website !== null && !$this->isFacebookUrl($website) && !$this->isDirectoryUrl($website)) {
+            $extra['website'] = mb_substr($website, 0, 500);
+        }
+
+        $anything = $email !== null || !empty($extra);
+        $extra['aiSearchStatus'] = $anything ? OutreachLead::AI_SEARCH_FOUND : OutreachLead::AI_SEARCH_NOT_FOUND;
+        $extra['aiSearchedAt'] = $now;
+        $extra['aiSearchNote'] = $this->describeFindings($found, $email);
+
+        if ($email !== null) {
+            return $this->finish($lead, $email, OutreachLead::SOURCE_AI_SEARCH, OutreachLead::ENRICHMENT_ENRICHED, null, $extra)
+                + ['paused' => false];
+        }
+
+        return $this->finish(
+            $lead,
+            null,
+            null,
+            OutreachLead::ENRICHMENT_FAILED,
+            'The AI web search found no public email for this business.',
+            $extra
+        ) + ['paused' => false];
+    }
+
+    /**
+     * One readable paragraph of what the AI search reported, sources last.
+     */
+    protected function describeFindings(array $found, ?string $email): string
+    {
+        $parts = [];
+
+        if ($email !== null) {
+            $parts[] = 'Email: ' . $email;
+        } elseif ($found['email'] !== null) {
+            $parts[] = 'Email rejected as not the business\'s own: ' . $found['email'];
+        }
+
+        foreach ([
+            'phone' => 'Phone',
+            'facebookUrl' => 'Facebook',
+            'website' => 'Website',
+            'contactPerson' => 'Contact person',
+            'otherContacts' => 'Also',
+        ] as $key => $label) {
+            if (($found[$key] ?? null) !== null) {
+                $parts[] = $label . ': ' . $found[$key];
+            }
+        }
+
+        if (empty($parts)) {
+            $parts[] = 'Nothing public found.';
+        }
+
+        $note = implode(' | ', $parts);
+
+        if (($found['about'] ?? null) !== null) {
+            $note .= "\nAbout: " . $found['about'];
+        }
+
+        if ($found['notes'] !== null) {
+            $note .= "\n" . $found['notes'];
+        }
+
+        if (!empty($found['sources'])) {
+            $note .= "\nSources: " . implode(' , ', $found['sources']);
+        }
+
+        return mb_substr($note, 0, 4000);
     }
 
     /**
@@ -437,6 +659,13 @@ class LeadEnrichmentService
             $query .= ' "' . $place . '"';
         }
         $query .= ' official website OR facebook';
+
+        $guard = new SpendGuard($this->settings);
+        if ($guard->googleBlocked()) {
+            $found['error'] = $guard->reason(SpendGuard::GOOGLE);
+
+            return $found;
+        }
 
         try {
             $res = Http::timeout(self::FETCH_TIMEOUT)->get('https://www.googleapis.com/customsearch/v1', [

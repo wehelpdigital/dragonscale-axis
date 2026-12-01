@@ -51,7 +51,12 @@ class Kernel extends ConsoleKernel
         $schedule->command('outreach:process-queue')->everyMinute()->withoutOverlapping();
         $schedule->command('outreach:fetch-replies')->everyFiveMinutes()->withoutOverlapping();
         $schedule->command('outreach:scrape-grids --limit=3')->everyTwoMinutes()->withoutOverlapping();
-        $schedule->command('outreach:enrich-leads --limit=5')->everyThreeMinutes()->withoutOverlapping();
+        $schedule->command('outreach:enrich-leads --limit=10')->everyThreeMinutes()->withoutOverlapping();
+        // Lead Finder: AI research of leads whose website showed no email. Two
+        // workers side by side (each claims its leads atomically), in the background
+        // so they run together; each stops starting new leads after 50 seconds.
+        $schedule->command('outreach:ai-search --worker=1 --seconds=50')->everyMinute()->withoutOverlapping(10)->runInBackground();
+        $schedule->command('outreach:ai-search --worker=2 --seconds=50')->everyMinute()->withoutOverlapping(10)->runInBackground();
         $schedule->command('outreach:categorize-leads --limit=100')->everyFiveMinutes()->withoutOverlapping();
         $schedule->command('outreach:verify-emails --limit=50')->everyFiveMinutes()->withoutOverlapping();
         // LinkedIn: scheduled posts that are due go out (official API), and the

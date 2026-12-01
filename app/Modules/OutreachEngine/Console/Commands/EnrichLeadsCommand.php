@@ -118,6 +118,21 @@ class EnrichLeadsCommand extends Command
         $service = new LeadEnrichmentService($settings);
 
         foreach ($leads as $lead) {
+            // Claim the lead before working on it: "Enrich pending" may have handed it
+            // to the AI research worker (which runs this same free pass) since the query.
+            $claimed = OutreachLead::query()
+                ->whereKey($lead->id)
+                ->where('enrichmentStatus', OutreachLead::ENRICHMENT_PENDING)
+                ->where(function ($inner) {
+                    $inner->whereNull('aiSearchStatus')
+                        ->orWhereNotIn('aiSearchStatus', [OutreachLead::AI_SEARCH_QUEUED, OutreachLead::AI_SEARCH_PROCESSING]);
+                })
+                ->update(['enrichmentStatus' => OutreachLead::ENRICHMENT_PROCESSING]);
+
+            if ($claimed !== 1) {
+                continue;
+            }
+
             try {
                 $result = $service->enrich($lead);
             } catch (\Throwable $e) {

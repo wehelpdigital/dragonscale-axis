@@ -152,7 +152,19 @@ class SettingsController extends Controller
                 'warmupStartedOn' => 'nullable|date',
                 'aiRephraseEnabled' => 'nullable|boolean',
                 'outreachEnabled' => 'nullable|boolean',
+
+                'googleMonthlyLimitPhp' => 'nullable|numeric|min:0|max:10000000',
+                'aiMonthlyLimitPhp' => 'nullable|numeric|min:0|max:10000000',
+                'aiWebSearchEnabled' => 'nullable|boolean',
+                'aiSearchesPerLead' => 'nullable|integer|min:1|max:5',
+                'aiSearchModel' => ['nullable', 'string', 'max:120', 'regex:/^claude-[a-z0-9.\-]+$/'],
             ], [
+                'aiSearchModel.regex' => 'The AI search model must be a Claude model id, like claude-haiku-5-5.',
+                'googleMonthlyLimitPhp.numeric' => 'The Google API limit must be an amount in pesos, or blank for no limit.',
+                'googleMonthlyLimitPhp.min' => 'The Google API limit cannot be negative.',
+                'aiMonthlyLimitPhp.numeric' => 'The AI limit must be an amount in pesos, or blank for no limit.',
+                'aiMonthlyLimitPhp.min' => 'The AI limit cannot be negative.',
+                'aiSearchesPerLead.between' => 'Allow 1 to 5 web searches per lead.',
                 'llmProvider.required' => 'Choose an AI provider.',
                 'llmProvider.in' => 'Choose Claude, OpenAI or Gemini.',
                 'smtpEncryption.in' => 'SMTP encryption must be TLS, SSL or none.',
@@ -234,6 +246,19 @@ class SettingsController extends Controller
             $settings->warmupIncrementPerDay = (int) $request->input('warmupIncrementPerDay');
             $settings->aiRephraseEnabled = $request->boolean('aiRephraseEnabled');
             $settings->outreachEnabled = $request->boolean('outreachEnabled');
+
+            // Blank or 0 = no limit.
+            $settings->googleMonthlyLimitPhp = (float) $request->input('googleMonthlyLimitPhp') > 0
+                ? round((float) $request->input('googleMonthlyLimitPhp'), 2)
+                : null;
+            $settings->aiMonthlyLimitPhp = (float) $request->input('aiMonthlyLimitPhp') > 0
+                ? round((float) $request->input('aiMonthlyLimitPhp'), 2)
+                : null;
+            $settings->aiWebSearchEnabled = $request->boolean('aiWebSearchEnabled');
+            $settings->aiSearchModel = $this->nullableString($request->input('aiSearchModel'));
+            $settings->aiSearchesPerLead = $request->filled('aiSearchesPerLead')
+                ? (int) $request->input('aiSearchesPerLead')
+                : 3;
 
             // Warm-up only ramps once it has a start date. Stamping today the moment it is
             // switched on saves the operator from wondering why the cap never moves; the

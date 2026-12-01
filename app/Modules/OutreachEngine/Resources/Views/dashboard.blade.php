@@ -57,6 +57,8 @@
 @slot('title') Dashboard @endslot
 @endcomponent
 
+@include('outreach::partials._spend-meter')
+
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div class="d-flex flex-wrap align-items-center gap-2">
         {!! $settings->outreach_status_badge !!}

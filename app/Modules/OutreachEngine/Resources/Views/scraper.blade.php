@@ -69,6 +69,8 @@
 @slot('title') Find Leads @endslot
 @endcomponent
 
+@include('outreach::partials._spend-meter')
+
 <!-- The cron is the real engine; the button below only exists so the screen moves
      before the schedule entry has been installed. -->
 <div class="alert alert-info alert-dismissible fade show" role="alert">
@@ -223,6 +225,9 @@
                         <div class="text-secondary outreach-batch-id mt-1 d-none" id="progressBatchId"></div>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
+                        <button type="button" class="btn btn-warning btn-sm text-dark d-none" id="continueBatchBtn">
+                            <i class="bx bx-play me-1"></i>Continue
+                        </button>
                         <button type="button" class="btn btn-success btn-sm" id="runBatchBtn" disabled>
                             <i class="bx bx-fast-forward me-1"></i>Process next batch now
                         </button>
@@ -230,7 +235,7 @@
                             <i class="bx bx-refresh me-1"></i>Refresh
                         </button>
                         <button type="button" class="btn btn-outline-danger btn-sm" id="cancelBatchBtn" disabled>
-                            <i class="bx bx-stop-circle me-1"></i>Cancel
+                            <i class="bx bx-pause-circle me-1"></i>Pause
                         </button>
                     </div>
                 </div>
@@ -281,8 +286,11 @@
 
                 <!-- Progress bar -->
                 <div class="mb-3">
-                    <div class="d-flex justify-content-between align-items-baseline mb-1">
-                        <span class="text-dark fw-medium" id="progressState">Idle</span>
+                    <div class="d-flex justify-content-between align-items-baseline gap-2 mb-1">
+                        <span>
+                            <span class="text-dark fw-medium" id="progressState">Idle</span>
+                            <small class="text-secondary ms-2" id="progressActivity"></small>
+                        </span>
                         <span class="text-secondary" id="progressPercentLabel">0%</span>
                     </div>
                     <div class="progress" style="height: 12px;">
@@ -312,7 +320,7 @@
                 </div>
 
                 <div class="alert alert-danger d-none" role="alert" id="batchError">
-                    <i class="bx bx-error-circle me-2"></i><span class="text-dark" id="batchErrorText"></span>
+                    <i class="bx bx-error-circle me-2" id="batchErrorIcon"></i><span class="text-dark" id="batchErrorText"></span>
                 </div>
 
                 <!-- Newest leads -->
@@ -372,6 +380,12 @@ $(document).ready(function () {
     // started when that is true and cleared the moment it stops being true - an
     // idle tab must never keep hitting the progress endpoint forever.
     var POLL_INTERVAL_MS = 5000;
+
+    // A failed poll (a deploy, a dropped connection) must not freeze the panel on
+    // its last numbers: the timer keeps going, backing off 5s -> 15s -> 30s, and
+    // the operator is told once per outage rather than on every retry.
+    var RETRY_DELAYS_MS = [5000, 15000, 30000];
+    var pollFailures = 0;
     var pollTimer = null;
     var currentBatchId = null;
     var busy = false;
@@ -414,7 +428,7 @@ $(document).ready(function () {
     // if GeoGridService gains a region while the page is open.
     function loadRegions() {
         $.ajax({
-            url: '{{ route("outreach.scraper.regions") }}',
+            url: '{{ route("outreach.scraper.regions", [], false) }}',
             type: 'GET',
             dataType: 'json',
             success: function (response) {
@@ -462,7 +476,7 @@ $(document).ready(function () {
         $('#gridEstimate').html('<span class="text-secondary"><i class="bx bx-loader-alt bx-spin me-1"></i>Measuring the region&hellip;</span>');
 
         estimateRequest = $.ajax({
-            url: '{{ route("outreach.scraper.regions") }}',
+            url: '{{ route("outreach.scraper.regions", [], false) }}',
             type: 'GET',
             dataType: 'json',
             data: { regionLabel: region, radiusKm: radius },
@@ -624,17 +638,43 @@ $(document).ready(function () {
             .attr('aria-valuenow', percent);
         $('#progressPercentLabel').text(percent + '%');
 
-        if (finished) {
-            $('#progressBar').removeClass('progress-bar-animated bg-primary').addClass('bg-success');
+        var activity = data.activity || null;
+        var state = activity ? activity.state : (finished ? 'done' : 'searching');
+
+        $('#progressBar').removeClass('bg-success bg-warning bg-secondary bg-primary progress-bar-animated');
+
+        if (state === 'stalled' || state === 'paused') {
+            $('#progressBar').addClass('bg-warning');
+            $('#progressState').text(state === 'paused'
+                ? 'Paused: spending limit reached'
+                : 'Stalled - ' + formatInt(pending + processing) + ' cell(s) waiting');
+        } else if (state === 'stopped' || state === 'cancelled') {
+            $('#progressBar').addClass('bg-secondary');
+            $('#progressState').text(activity && activity.text ? activity.text : 'Stopped');
+        } else if (finished) {
+            $('#progressBar').addClass('bg-success');
             $('#progressState').text(total > 0 ? 'Finished' : 'Nothing queued');
         } else {
-            $('#progressBar').removeClass('bg-success').addClass('progress-bar-animated bg-primary');
+            $('#progressBar').addClass('progress-bar-animated bg-primary');
             $('#progressState').text('Working - ' + formatInt(pending + processing) + ' cell(s) left');
         }
 
-        if (data.lastError) {
-            $('#batchErrorText').text(data.lastError);
-            $('#batchError').removeClass('d-none');
+        $('#progressActivity').text(lastSearchedText(activity));
+        $('#continueBatchBtn').toggleClass('d-none', !(activity && activity.canContinue));
+
+        // A spending cap is a pause the operator chose, not a fault: amber, not red.
+        var lastError = data.lastError ? String(data.lastError) : '';
+        var isSpendCap = lastError.indexOf('SPEND_CAP') === 0;
+        if (lastError) {
+            $('#batchError')
+                .removeClass('d-none alert-danger alert-warning')
+                .addClass(isSpendCap ? 'alert-warning' : 'alert-danger');
+            $('#batchErrorIcon')
+                .removeClass('bx-error-circle bx-pause-circle')
+                .addClass(isSpendCap ? 'bx-pause-circle' : 'bx-error-circle');
+            $('#batchErrorText').text(isSpendCap
+                ? 'Paused: spending limit reached. ' + lastError.replace(/^SPEND_CAP:?\s*/, '')
+                : lastError);
         } else {
             $('#batchError').addClass('d-none');
             $('#batchErrorText').text('');
@@ -656,6 +696,29 @@ $(document).ready(function () {
         }
     }
 
+    // "last cell searched 3 min ago", from the minutes the server worked out - the
+    // browser's clock and timezone never enter into it.
+    function lastSearchedText(activity) {
+        if (!activity) {
+            return '';
+        }
+        if (!activity.lastActivityAt) {
+            return 'no cell searched yet';
+        }
+        var minutes = Number(activity.minutesSinceActivity);
+        if (!isFinite(minutes) || minutes < 1) {
+            return 'last cell searched just now';
+        }
+        if (minutes < 60) {
+            return 'last cell searched ' + minutes + ' min ago';
+        }
+        var hours = Math.floor(minutes / 60);
+        if (hours < 48) {
+            return 'last cell searched ' + hours + ' h ' + (minutes % 60) + ' min ago';
+        }
+        return 'last cell searched ' + Math.floor(hours / 24) + ' days ago';
+    }
+
     // ==================== POLLING ====================
 
     // One place decides whether the action buttons are live: a request is in flight,
@@ -668,20 +731,76 @@ $(document).ready(function () {
         $('#cancelBatchBtn').prop('disabled', busy || !hasWork);
     }
 
+    // One-shot timers rather than setInterval, so each wait can be a different
+    // length: the normal 5 seconds, or longer while the server is unreachable.
     function stopPolling() {
         if (pollTimer) {
-            clearInterval(pollTimer);
+            clearTimeout(pollTimer);
             pollTimer = null;
         }
     }
 
-    function startPolling() {
+    function startPolling(delay) {
         if (pollTimer) {
             return;
         }
-        pollTimer = setInterval(function () {
+        pollTimer = setTimeout(function () {
+            pollTimer = null;
             fetchProgress(false);
-        }, POLL_INTERVAL_MS);
+        }, delay || POLL_INTERVAL_MS);
+    }
+
+    function pollFailed(message) {
+        pollFailures++;
+
+        if (pollFailures === 1) {
+            toastr.warning(message + ' Retrying automatically.', 'Progress check failed');
+        }
+
+        // The last good reading stays on screen (and the buttons with it); this line
+        // says why it is not updating, in the server's own words.
+        $('#progressState').text('Progress check failed, retrying. ' + message);
+        $('#progressActivity').text('attempt ' + pollFailures);
+
+        stopPolling();
+        startPolling(RETRY_DELAYS_MS[Math.min(pollFailures - 1, RETRY_DELAYS_MS.length - 1)]);
+    }
+
+    // What actually came back when a progress check failed, in words: "Could not load
+    // progress" alone gave nothing to go on.
+    function describeFailure(xhr, textStatus) {
+        var status = xhr ? xhr.status : 0;
+        var text = xhr && typeof xhr.responseText === 'string' ? xhr.responseText : '';
+        var landedOn = xhr && xhr.responseURL ? String(xhr.responseURL) : '';
+
+        if (status === 401 || status === 419 || /\/login(\?|$)/.test(landedOn) || /name=["']password["']/.test(text)) {
+            return 'signed out';
+        }
+        if (xhr && xhr.responseJSON && xhr.responseJSON.message) {
+            return xhr.responseJSON.message + ' (HTTP ' + status + ')';
+        }
+        if (textStatus === 'timeout') {
+            return 'the server took longer than 20 seconds to answer.';
+        }
+        if (status === 0) {
+            return 'no answer from the server (connection dropped or blocked).';
+        }
+        if (status === 429) {
+            return 'too many requests (HTTP 429), slowing down.';
+        }
+
+        var snippet = $.trim($('<div>').html(text.replace(/<(head|script|style)[\s\S]*?<\/\1>/gi, '')).text())
+            .replace(/\s+/g, ' ')
+            .slice(0, 120);
+
+        return 'HTTP ' + status + (textStatus === 'parsererror' ? ', a page instead of data' : '') +
+            (snippet ? ': ' + snippet : '.');
+    }
+
+    function signedOut() {
+        stopPolling();
+        $('#progressState').text('You were signed out. Reload the page to sign in again.');
+        toastr.error('You were signed out, so progress cannot load. Reload the page to sign in again.', 'Signed out', { timeOut: 0, extendedTimeOut: 0 });
     }
 
     function fetchProgress(announce) {
@@ -689,17 +808,29 @@ $(document).ready(function () {
             return;
         }
 
+        var batchAsked = currentBatchId;
+
         $.ajax({
-            url: '{{ route("outreach.scraper.progress") }}',
+            url: '{{ route("outreach.scraper.progress", [], false) }}',
             type: 'GET',
             dataType: 'json',
-            data: { batchId: currentBatchId },
+            cache: false,
+            timeout: 20000,
+            data: { batchId: batchAsked },
             success: function (response) {
-                if (!response || !response.success || !response.data) {
-                    stopPolling();
-                    toastr.error((response && response.message) || 'Could not load progress.', 'Error!');
+                if (batchAsked !== currentBatchId) {
                     return;
                 }
+
+                if (!response || !response.success || !response.data) {
+                    pollFailed((response && response.message) || 'Could not load progress.');
+                    return;
+                }
+
+                if (pollFailures > 0) {
+                    toastr.success('Back in touch with the server.', 'Reconnected');
+                }
+                pollFailures = 0;
 
                 renderProgress(response.data);
 
@@ -707,13 +838,25 @@ $(document).ready(function () {
                     toastr.success('Progress updated.', 'Refreshed');
                 }
             },
-            error: function (xhr) {
-                // A dead batch would otherwise be polled every five seconds forever.
-                stopPolling();
-                var message = (xhr.responseJSON && xhr.responseJSON.message)
-                    ? xhr.responseJSON.message
-                    : 'Could not load progress.';
-                toastr.error(message, 'Error!');
+            error: function (xhr, textStatus) {
+                if (batchAsked !== currentBatchId) {
+                    return;
+                }
+
+                var message = describeFailure(xhr, textStatus);
+
+                if (message === 'signed out') {
+                    signedOut();
+                    return;
+                }
+
+                if (xhr.status === 404) {
+                    stopPolling();
+                    toastr.error(message, 'Error!');
+                    return;
+                }
+
+                pollFailed('Could not load progress: ' + message);
             }
         });
     }
@@ -746,7 +889,7 @@ $(document).ready(function () {
         $btn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i>Tiling the region...');
 
         $.ajax({
-            url: '{{ route("outreach.scraper.start") }}',
+            url: '{{ route("outreach.scraper.start", [], false) }}',
             type: 'POST',
             dataType: 'json',
             data: {
@@ -827,7 +970,7 @@ $(document).ready(function () {
         $btn.html('<i class="bx bx-loader-alt bx-spin me-1"></i>Working cells...');
 
         $.ajax({
-            url: '{{ route("outreach.scraper.run") }}',
+            url: '{{ route("outreach.scraper.run", [], false) }}',
             type: 'POST',
             dataType: 'json',
             data: {
@@ -869,19 +1012,61 @@ $(document).ready(function () {
         fetchProgress(true);
     });
 
+    // Bring a stopped or stalled sweep back to work: cancelled cells return, failed
+    // ones get fresh attempts, and the scheduler picks them up within two minutes.
+    $('#continueBatchBtn').on('click', function () {
+        if (!currentBatchId || busy) {
+            return;
+        }
+
+        var $btn = $(this);
+        busy = true;
+        stopPolling();
+        syncButtons();
+        $btn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i>Continuing...');
+
+        $.ajax({
+            url: '{{ route("outreach.batches.resume", [], false) }}',
+            type: 'POST',
+            dataType: 'json',
+            data: {
+                _token: '{{ csrf_token() }}',
+                batchId: currentBatchId
+            },
+            success: function (response) {
+                if (!response || !response.success) {
+                    toastr.error((response && response.message) || 'Could not continue this search.', 'Error!');
+                    return;
+                }
+                toastr.success(response.message, 'Continuing', { timeOut: 7000 });
+            },
+            error: function (xhr) {
+                var message = (xhr.responseJSON && xhr.responseJSON.message)
+                    ? xhr.responseJSON.message
+                    : 'Could not continue this search.';
+                toastr.error(message, 'Error!');
+            },
+            complete: function () {
+                busy = false;
+                $btn.prop('disabled', false).html('<i class="bx bx-play me-1"></i>Continue');
+                fetchProgress(false);
+            }
+        });
+    });
+
     $('#cancelBatchBtn').on('click', function () {
         if (!currentBatchId || busy) {
             return;
         }
 
         Swal.fire({
-            title: 'Cancel the remaining cells?',
-            text: 'Cells already running will finish, and every lead found so far is kept.',
+            title: 'Pause this search?',
+            text: 'Cells already running finish, and every lead found so far is kept. Continue picks up the rest whenever you like.',
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#f46a6a',
             cancelButtonColor: '#74788d',
-            confirmButtonText: 'Yes, cancel them',
+            confirmButtonText: 'Yes, pause it',
             cancelButtonText: 'Keep searching'
         }).then(function (result) {
             if (!result.isConfirmed) {
@@ -895,7 +1080,7 @@ $(document).ready(function () {
             syncButtons();
 
             $.ajax({
-                url: '{{ route("outreach.scraper.cancel") }}',
+                url: '{{ route("outreach.scraper.cancel", [], false) }}',
                 type: 'POST',
                 dataType: 'json',
                 data: {
@@ -904,11 +1089,11 @@ $(document).ready(function () {
                 },
                 success: function (response) {
                     if (!response || !response.success) {
-                        toastr.error((response && response.message) || 'Could not cancel the batch.', 'Error!');
+                        toastr.error((response && response.message) || 'Could not pause the search.', 'Error!');
                         return;
                     }
 
-                    toastr.success(response.message, 'Cancelled');
+                    toastr.success(response.message, 'Paused');
 
                     if (response.data) {
                         renderProgress(response.data);
@@ -918,7 +1103,7 @@ $(document).ready(function () {
                 error: function (xhr) {
                     var message = (xhr.responseJSON && xhr.responseJSON.message)
                         ? xhr.responseJSON.message
-                        : 'Could not cancel the batch.';
+                        : 'Could not pause the search.';
                     toastr.error(message, 'Error!');
                 },
                 complete: function () {
@@ -956,7 +1141,11 @@ $(document).ready(function () {
 
     loadRegions();
 
-    @if(!empty($recentBatches))
+    @if(!empty($initialProgress))
+        // Drawn from the page itself: the state and buttons do not wait on a live check.
+        currentBatchId = @json($initialProgress['batchId']);
+        renderProgress(@json($initialProgress));
+    @elseif(!empty($recentBatches))
         currentBatchId = '{{ $recentBatches[0]['batchId'] }}';
         fetchProgress(false);
     @endif

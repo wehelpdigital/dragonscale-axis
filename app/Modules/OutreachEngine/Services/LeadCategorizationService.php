@@ -136,6 +136,21 @@ class LeadCategorizationService
 
         $answers = $this->askModel($leads);
 
+        if ($answers === null && $this->llm->spendCapped()) {
+            // The month's AI limit, not a bad answer: the leads go back to waiting with
+            // no attempt spent, and are categorised once the limit allows it again.
+            foreach ($leads as $lead) {
+                $lead->forceFill(['categoryStatus' => OutreachLead::CATEGORY_PENDING])->save();
+            }
+
+            return [
+                'categorized' => 0,
+                'failed' => 0,
+                'skipped' => $leads->count(),
+                'error' => (string) $this->llm->lastError(),
+            ];
+        }
+
         if ($answers === null) {
             $this->markAll($leads, OutreachLead::CATEGORY_FAILED, 'The AI provider did not return a usable answer.');
 

@@ -89,30 +89,47 @@ class BatchesController extends Controller
                 });
             }
 
-            $batches = $query->orderByDesc('created_at')
-                ->paginate(self::PER_PAGE)
-                ->through(function (OutreachBatch $batch) {
-                    return [
-                        'id' => (int) $batch->id,
-                        'batchId' => (string) $batch->batchId,
-                        'name' => (string) ($batch->name ?? ''),
-                        'displayName' => $batch->display_name,
-                        'businessType' => (string) $batch->businessType,
-                        'regionLabel' => (string) $batch->regionLabel,
-                        'radiusKm' => (float) $batch->radiusKm,
-                        'status' => (string) $batch->status,
-                        'statusBadge' => $batch->status_badge,
-                        'progress' => $batch->progress_percent,
-                        'totalCells' => (int) $batch->totalCells,
-                        'pendingCells' => (int) $batch->pendingCells,
-                        'totalLeads' => (int) $batch->totalLeads,
-                        'leadsWithEmail' => (int) $batch->leadsWithEmail,
-                        'leadsVerified' => (int) $batch->leadsVerified,
-                        'leadsValid' => (int) $batch->leadsValid,
-                        'startedAt' => $batch->startedAt ? $batch->startedAt->format('Y-m-d H:i') : null,
-                        'completedAt' => $batch->completedAt ? $batch->completedAt->format('Y-m-d H:i') : null,
-                    ];
-                });
+            $batches = $query->orderByDesc('created_at')->paginate(self::PER_PAGE);
+
+            // Read live from the cells: the cached counters and the weighted bar
+            // cannot tell a sweep that is working from one that has stopped.
+            $activity = (new BatchProgressService())->activity(
+                $userId,
+                $batches->getCollection()->pluck('batchId')->all(),
+                $batches->getCollection()->keyBy('batchId')->all()
+            );
+
+            $batches->through(function (OutreachBatch $batch) use ($activity) {
+                $live = $activity[(string) $batch->batchId] ?? null;
+
+                if ($live !== null && $batch->status !== OutreachBatch::STATUS_CANCELLED) {
+                    // In memory only, so the bar and the cell count match the sentence under them.
+                    $batch->totalCells = $live['totalCells'];
+                    $batch->pendingCells = $live['pendingCells'];
+                }
+
+                return [
+                    'id' => (int) $batch->id,
+                    'batchId' => (string) $batch->batchId,
+                    'name' => (string) ($batch->name ?? ''),
+                    'displayName' => $batch->display_name,
+                    'businessType' => (string) $batch->businessType,
+                    'regionLabel' => (string) $batch->regionLabel,
+                    'radiusKm' => (float) $batch->radiusKm,
+                    'status' => (string) $batch->status,
+                    'statusBadge' => $batch->status_badge,
+                    'progress' => $batch->progress_percent,
+                    'totalCells' => (int) $batch->totalCells,
+                    'pendingCells' => (int) $batch->pendingCells,
+                    'totalLeads' => (int) $batch->totalLeads,
+                    'leadsWithEmail' => (int) $batch->leadsWithEmail,
+                    'leadsVerified' => (int) $batch->leadsVerified,
+                    'leadsValid' => (int) $batch->leadsValid,
+                    'startedAt' => $batch->startedAt ? $batch->startedAt->format('Y-m-d H:i') : null,
+                    'completedAt' => $batch->completedAt ? $batch->completedAt->format('Y-m-d H:i') : null,
+                    'activity' => $live,
+                ];
+            });
 
             return response()->json([
                 'success' => true,
@@ -275,6 +292,82 @@ class BatchesController extends Controller
             Log::error('[OutreachEngine] Batch delete failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not remove this batch.'], 500);
+        }
+    }
+
+    /**
+     * Continue a sweep that stopped: bring back cancelled cells, retry failed ones,
+     * reopen what the lead limit closed. The scheduler then works the cells.
+     *
+     * Takes the batch row's 'id' (Batch Search) or its 'batchId' uuid (the scraper).
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function resume(Request $request)
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'id' => 'nullable|integer|min:1',
+                'batchId' => 'nullable|string|max:36',
+            ]);
+
+            if ($validator->fails() || (!$request->filled('id') && !$request->filled('batchId'))) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Which search should continue?',
+                ], 422);
+            }
+
+            $batch = $request->filled('id')
+                ? $this->findOwned((int) $request->input('id'))
+                : OutreachBatch::query()
+                    ->active()
+                    ->forUser((int) Auth::id())
+                    ->where('batchId', (string) $request->input('batchId'))
+                    ->first();
+
+            if (!$batch) {
+                return response()->json(['success' => false, 'message' => 'Batch not found.'], 404);
+            }
+
+            $settings = (new SettingsResolver())->forUser((int) Auth::id());
+            $result = (new BatchProgressService())->reopen(
+                $batch,
+                (bool) ($settings->verificationEnabled ?? true)
+            );
+
+            $done = [];
+            if ($result['restored'] > 0) {
+                $done[] = $result['restored'] . ' paused ' . ($result['restored'] === 1 ? 'cell' : 'cells') . ' brought back';
+            }
+            if ($result['retried'] > 0) {
+                $done[] = $result['retried'] . ' failed ' . ($result['retried'] === 1 ? 'cell' : 'cells') . ' queued to try again';
+            }
+            if ($result['reopened'] > 0) {
+                $done[] = $result['reopened'] . ' ' . ($result['reopened'] === 1 ? 'cell' : 'cells') . ' closed by the lead limit reopened, and the limit removed';
+            }
+
+            if ($result['pending'] > 0) {
+                $message = (empty($done) ? 'Nothing needed reopening. ' : ucfirst(implode(', ', $done)) . '. ')
+                    . number_format($result['pending']) . ' ' . ($result['pending'] === 1 ? 'cell is' : 'cells are')
+                    . ' waiting; the scheduler searches the next ones within 2 minutes.'
+                    . ' To push it along now, use "Process next batch now" on Find Leads.';
+            } else {
+                $message = empty($done)
+                    ? 'Every cell of this search has already been searched.'
+                    : ucfirst(implode(', ', $done)) . '.';
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => $message,
+                'data' => $result,
+            ]);
+        } catch (\Exception $e) {
+            Log::error('[OutreachEngine] Batch resume failed: ' . $e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'Could not continue this search.'], 500);
         }
     }
 

@@ -10,6 +10,7 @@ use App\Modules\OutreachEngine\Models\OutreachSearchGrid;
 use App\Modules\OutreachEngine\Services\ApiUsageService;
 use App\Modules\OutreachEngine\Services\OutreachDecisionService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
+use App\Modules\OutreachEngine\Services\SpendGuard;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -127,6 +128,36 @@ class DashboardController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'An error occurred while loading the dashboard.',
+            ], 500);
+        }
+    }
+
+    /**
+     * This month's spend in pesos (and dollars) against the two monthly limits,
+     * for the live meter every Lead Finder page polls.
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function spend()
+    {
+        try {
+            $settings = (new SettingsResolver())->forUser((int) Auth::id());
+            $status = (new SpendGuard($settings))->status();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Spend loaded.',
+                'data' => $status + [
+                    'monthLabel' => Carbon::now('Asia/Manila')->format('F Y'),
+                    'checkedAt' => Carbon::now('Asia/Manila')->format('H:i:s'),
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('[OutreachEngine] Spend meter failed: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not read this month\'s spend.',
             ], 500);
         }
     }

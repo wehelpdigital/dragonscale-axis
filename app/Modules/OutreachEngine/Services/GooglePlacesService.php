@@ -68,6 +68,8 @@ class GooglePlacesService
     const FATAL_STATUSES = [
         'REQUEST_DENIED',
         'NOT_CONFIGURED',
+        // The month's Google spending limit is reached: park the sweep, cells unspent.
+        SpendGuard::STATUS_TOKEN,
     ];
 
     /** Plain advice that ends every "the key is wrong" message. */
@@ -120,6 +122,15 @@ class GooglePlacesService
 
         if ($query === '') {
             return $this->failure('INVALID_REQUEST', 'There is no business type to search for.');
+        }
+
+        // Checked on a cell's first page only: once a cell has started, its next pages
+        // are allowed through, so a limit never leaves a cell half-read.
+        $guard = new SpendGuard($this->settings);
+        if (($pageToken === null || $pageToken === '') && $guard->googleBlocked()) {
+            $reason = $guard->reason(SpendGuard::GOOGLE);
+
+            return $this->failure(SpendGuard::STATUS_TOKEN, trim(substr($reason, strlen(SpendGuard::STATUS_TOKEN) + 1)));
         }
 
         $radiusKm = max(0.01, min(self::MAX_RADIUS_METERS, $radiusMeters) / 1000);

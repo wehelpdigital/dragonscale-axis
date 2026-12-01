@@ -6,7 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSearchGrid;
+use App\Modules\OutreachEngine\Services\AiContactSearchService;
+use App\Modules\OutreachEngine\Services\ApiPricing;
 use App\Modules\OutreachEngine\Services\LeadEnrichmentService;
+use App\Modules\OutreachEngine\Services\SpendGuard;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use App\Modules\OutreachEngine\Support\OutreachException;
 use Carbon\Carbon;
@@ -178,7 +181,15 @@ class LeadsController extends Controller
                         : '<span class="text-dark">' . e($label) . '</span>';
                 })
                 ->editColumn('enrichmentStatus', function ($lead) {
-                    return $lead->enrichment_status_badge;
+                    $ai = $lead->ai_search_badge;
+
+                    // The free pass came up empty but the AI research has the lead now:
+                    // "Failed" would read as the end of it, so show only where it stands.
+                    if ($lead->aiResearchPending() && $lead->enrichmentStatus !== OutreachLead::ENRICHMENT_PENDING) {
+                        return $ai;
+                    }
+
+                    return $lead->enrichment_status_badge . ($ai !== '' ? '<div class="mt-1">' . $ai . '</div>' : '');
                 })
                 ->editColumn('outreachStatus', function ($lead) {
                     return $lead->outreach_status_badge;
@@ -542,11 +553,15 @@ class LeadsController extends Controller
                 ], 422);
             }
 
+            // With Claude and AI web search on, one click runs the whole thing: the
+            // free steps, then the AI search of Facebook, the web and directories.
+            $deep = (new AiContactSearchService($settings))->isAvailable();
+
             if (function_exists('set_time_limit')) {
-                @set_time_limit(120);
+                @set_time_limit($deep ? 300 : 120);
             }
 
-            $result = (new LeadEnrichmentService($settings))->enrich($lead);
+            $result = (new LeadEnrichmentService($settings))->enrich($lead, $deep);
             $lead->refresh();
 
             $found = !empty($result['email']);
@@ -614,6 +629,11 @@ class LeadsController extends Controller
                     'success' => false,
                     'message' => $e->getMessage(),
                 ], 422);
+            }
+
+            $search = new AiContactSearchService($settings);
+            if ($search->isAvailable()) {
+                return $this->queueAiSearch($request, $userId, $settings, $search);
             }
 
             $limit = (int) $request->input('limit', self::DEFAULT_BATCH_LEADS);
@@ -699,7 +719,251 @@ class LeadsController extends Controller
         }
     }
 
+    /**
+     * Where the AI contact search queue stands, for the leads page's live panel.
+     *
+     * @param  \Illuminate\Http\Request  $request
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function aiProgress(Request $request)
+    {
+        try {
+            $userId = (int) Auth::id();
+            $settings = (new SettingsResolver())->forUser($userId);
+
+            $counts = OutreachLead::query()
+                ->active()
+                ->forUser($userId)
+                ->whereNotNull('aiSearchStatus')
+                ->selectRaw('aiSearchStatus as status, COUNT(*) as total')
+                ->groupBy('aiSearchStatus')
+                ->pluck('total', 'status');
+
+            $tally = [];
+            foreach ([
+                OutreachLead::AI_SEARCH_QUEUED,
+                OutreachLead::AI_SEARCH_PROCESSING,
+                OutreachLead::AI_SEARCH_FOUND,
+                OutreachLead::AI_SEARCH_NOT_FOUND,
+                OutreachLead::AI_SEARCH_FAILED,
+                OutreachLead::AI_SEARCH_STOPPED,
+            ] as $status) {
+                $tally[$status] = (int) ($counts[$status] ?? 0);
+            }
+
+            $search = new AiContactSearchService($settings);
+            $remaining = $tally[OutreachLead::AI_SEARCH_QUEUED] + $tally[OutreachLead::AI_SEARCH_PROCESSING];
+            $perLeadPhp = $this->aiPerLeadPhp($settings, $search);
+
+            $guard = new SpendGuard($settings);
+            $waiting = null;
+
+            if ($tally[OutreachLead::AI_SEARCH_QUEUED] > 0) {
+                if ($guard->aiBlocked()) {
+                    $waiting = $guard->reason(SpendGuard::AI);
+                } else {
+                    // A lead put back by a busy Claude carries the reason in its note.
+                    $waiting = OutreachLead::query()
+                        ->active()
+                        ->forUser($userId)
+                        ->where('aiSearchStatus', OutreachLead::AI_SEARCH_QUEUED)
+                        ->whereNotNull('aiSearchNote')
+                        ->orderByDesc('updated_at')
+                        ->value('aiSearchNote');
+                }
+            }
+
+            $recent = OutreachLead::query()
+                ->active()
+                ->forUser($userId)
+                ->whereNotNull('aiSearchedAt')
+                ->orderByDesc('aiSearchedAt')
+                ->orderByDesc('id')
+                ->limit(8)
+                ->get(['id', 'businessName', 'email', 'emailSource', 'phone', 'facebookUrl', 'aiSearchStatus', 'aiSearchNote', 'aiSearchedAt'])
+                ->map(function (OutreachLead $lead) {
+                    $firstLine = strtok((string) $lead->aiSearchNote, "\n");
+
+                    return [
+                        'id' => (int) $lead->id,
+                        'businessName' => (string) $lead->businessName,
+                        'badge' => $lead->ai_search_badge,
+                        'email' => $lead->email,
+                        'emailByAi' => $lead->emailSource === OutreachLead::SOURCE_AI_SEARCH,
+                        'phone' => $lead->phone,
+                        'facebookUrl' => $lead->facebookUrl,
+                        'note' => mb_substr($firstLine === false ? '' : $firstLine, 0, 200),
+                        'at' => $lead->aiSearchedAt ? $lead->aiSearchedAt->format('H:i') : null,
+                    ];
+                })
+                ->all();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'AI search progress loaded.',
+                'data' => [
+                    'counts' => $tally,
+                    'remaining' => $remaining,
+                    // Rough cost of what is still queued, at the current model's price.
+                    'perLeadPhp' => $perLeadPhp,
+                    'remainingPhp' => $perLeadPhp === null ? null : round($perLeadPhp * $remaining, 2),
+                    'model' => $search->model(),
+                    'autoResearch' => $search->isAvailable(),
+                    'unavailable' => $search->unavailableReason(),
+                    'emailsFound' => OutreachLead::query()->active()->forUser($userId)
+                        ->where('emailSource', OutreachLead::SOURCE_AI_SEARCH)->count(),
+                    'waiting' => $waiting,
+                    'recent' => $recent,
+                ],
+            ]);
+        } catch (\Exception $e) {
+            Log::error('[OutreachEngine] AI search progress failed: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not load the AI search progress.',
+            ], 500);
+        }
+    }
+
+    /**
+     * Take every lead still waiting off the AI search queue. Searches already
+     * running finish; nothing new starts.
+     *
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function aiStop()
+    {
+        try {
+            $stopped = OutreachLead::query()
+                ->active()
+                ->forUser((int) Auth::id())
+                ->where('aiSearchStatus', OutreachLead::AI_SEARCH_QUEUED)
+                // 'stopped', not null: null is what the automatic queue picks up again.
+                ->update(['aiSearchStatus' => OutreachLead::AI_SEARCH_STOPPED, 'aiSearchNote' => null]);
+
+            return response()->json([
+                'success' => true,
+                'message' => ($stopped > 0
+                    ? 'Stopped: ' . $stopped . ' lead(s) taken off the AI research queue.'
+                    : 'Nothing was waiting in the AI research queue.')
+                    . ' New leads are still researched while AI research is on (Settings > Spending).',
+                'data' => ['stopped' => $stopped],
+            ]);
+        } catch (\Exception $e) {
+            Log::error('[OutreachEngine] AI search stop failed: ' . $e->getMessage());
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not stop the AI search.',
+            ], 500);
+        }
+    }
+
     // ==================== INTERNALS ====================
+
+    /**
+     * Rough size of one lead's AI search, for the estimate shown before queueing.
+     * Measured on real leads: 30-60K input tokens (search results and pages) and
+     * 1-2K output; the searches themselves are added on top.
+     */
+    const AI_SEARCH_EST_INPUT_TOKENS = 45000;
+    const AI_SEARCH_EST_OUTPUT_TOKENS = 1800;
+
+    /**
+     * "Enrich pending" with the AI search on: count (preview) or queue (confirm=1)
+     * the leads that still have no email and were not already searched.
+     *
+     * Leads are picked by the selection ('ids') or by the filters on screen, and
+     * only when they have no email, the free steps are pending or came up empty,
+     * and the AI has not searched them yet (or its last try failed).
+     */
+    private function queueAiSearch(Request $request, int $userId, $settings, AiContactSearchService $search)
+    {
+        $query = OutreachLead::query()->active()->forUser($userId);
+
+        if ($request->filled('ids')) {
+            $query->whereIn('id', array_map('intval', (array) $request->input('ids')));
+        } else {
+            $this->applyFilters($request, $query);
+        }
+
+        $query->where(function ($inner) {
+            $inner->whereNull('email')->orWhere('email', '');
+        })
+            ->whereIn('enrichmentStatus', [
+                OutreachLead::ENRICHMENT_PENDING,
+                OutreachLead::ENRICHMENT_FAILED,
+                OutreachLead::ENRICHMENT_SKIPPED,
+            ])
+            ->where(function ($inner) {
+                $inner->whereNull('aiSearchStatus')
+                    ->orWhereIn('aiSearchStatus', [OutreachLead::AI_SEARCH_FAILED, OutreachLead::AI_SEARCH_STOPPED]);
+            });
+
+        $count = (clone $query)->count();
+        $perLeadPhp = $this->aiPerLeadPhp($settings, $search);
+        $spend = (new SpendGuard($settings))->status();
+
+        $estimate = [
+            'count' => $count,
+            'model' => $search->model(),
+            'searchesPerLead' => max(1, min(5, (int) ($settings->aiSearchesPerLead ?: 3))),
+            'perLeadPhp' => $perLeadPhp,
+            'totalPhp' => $perLeadPhp === null ? null : round($perLeadPhp * $count, 2),
+            'aiSpentPhp' => round((float) $spend['ai']['php'], 2),
+            'aiLimitPhp' => $spend['ai']['limitPhp'],
+            'aiBlocked' => (bool) $spend['ai']['blocked'],
+            'alreadyQueued' => OutreachLead::query()->active()->forUser($userId)
+                ->whereIn('aiSearchStatus', [OutreachLead::AI_SEARCH_QUEUED, OutreachLead::AI_SEARCH_PROCESSING])->count(),
+        ];
+
+        if (!$request->boolean('confirm')) {
+            return response()->json([
+                'success' => true,
+                'message' => $count . ' lead(s) can be searched with AI.',
+                'data' => ['mode' => 'preview'] + $estimate,
+            ]);
+        }
+
+        if ($count === 0) {
+            return response()->json([
+                'success' => true,
+                'message' => 'No leads here need an AI search: they have an email or were searched already.',
+                'data' => ['mode' => 'queued', 'queued' => 0] + $estimate,
+            ]);
+        }
+
+        $queued = 0;
+        (clone $query)->select('id')->chunkById(500, function ($rows) use (&$queued) {
+            $queued += OutreachLead::query()
+                ->whereIn('id', $rows->pluck('id')->all())
+                ->update(['aiSearchStatus' => OutreachLead::AI_SEARCH_QUEUED, 'aiSearchNote' => null]);
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Queued ' . $queued . ' lead(s) for the AI contact search. It runs in the background, '
+                . 'a few leads a minute, so you can leave this page.',
+            'data' => ['mode' => 'queued', 'queued' => $queued] + $estimate,
+        ]);
+    }
+
+    /**
+     * Rough pesos for researching one lead on the current model, or null when the
+     * model has no price on file.
+     */
+    private function aiPerLeadPhp($settings, AiContactSearchService $search): ?float
+    {
+        $searches = max(1, min(5, (int) ($settings->aiSearchesPerLead ?: 3)));
+        $tokensUsd = ApiPricing::llmCost($search->model(), self::AI_SEARCH_EST_INPUT_TOKENS, self::AI_SEARCH_EST_OUTPUT_TOKENS);
+
+        if ($tokensUsd === null) {
+            return null;
+        }
+
+        return round(($tokensUsd + $searches * ApiPricing::AI_WEB_SEARCH_PER_1000 / 1000) * SpendGuard::usdToPhp(), 2);
+    }
 
     /**
      * The ownership-scoped starting point for every lead query in this controller.
@@ -732,6 +996,9 @@ class LeadsController extends Controller
                 'enrichmentAttempts',
                 'enrichmentError',
                 'enrichedAt',
+                'aiSearchStatus',
+                'aiSearchedAt',
+                'aiSearchNote',
                 'outreachStatus',
                 'lastContactedAt',
                 'repliedAt',
@@ -883,7 +1150,13 @@ class LeadsController extends Controller
             'enrichedAt' => $lead->enrichedAt ? $lead->enrichedAt->format('Y-m-d H:i') : null,
             'outreachStatus' => (string) $lead->outreachStatus,
             'outreachStatusBadge' => $lead->outreach_status_badge,
-            'enrichmentStatusBadge' => $lead->enrichment_status_badge,
+            'enrichmentStatusBadge' => $lead->aiResearchPending() && $lead->enrichmentStatus !== OutreachLead::ENRICHMENT_PENDING
+                ? $lead->ai_search_badge
+                : $lead->enrichment_status_badge,
+            'aiSearchStatus' => $lead->aiSearchStatus,
+            'aiSearchBadge' => $lead->ai_search_badge,
+            'aiSearchedAt' => $lead->aiSearchedAt ? $lead->aiSearchedAt->format('Y-m-d H:i') : null,
+            'aiSearchNote' => $lead->aiSearchNote,
             'lastContactedAt' => $lead->lastContactedAt ? $lead->lastContactedAt->format('Y-m-d H:i') : null,
             'repliedAt' => $lead->repliedAt ? $lead->repliedAt->format('Y-m-d H:i') : null,
             'contactAttempts' => (int) $lead->contactAttempts,

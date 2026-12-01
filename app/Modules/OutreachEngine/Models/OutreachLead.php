@@ -56,6 +56,9 @@ class OutreachLead extends BaseModel
         'enrichmentAttempts',
         'enrichmentError',
         'enrichedAt',
+        'aiSearchStatus',
+        'aiSearchedAt',
+        'aiSearchNote',
         'outreachStatus',
         'interestStatus',
         'interestedAt',
@@ -85,6 +88,7 @@ class OutreachLead extends BaseModel
         'userRatingsTotal' => 'integer',
         'enrichmentAttempts' => 'integer',
         'enrichedAt' => 'datetime:Y-m-d H:i:s',
+        'aiSearchedAt' => 'datetime:Y-m-d H:i:s',
         'categoryAttempts' => 'integer',
         'verificationAttempts' => 'integer',
         'interestedAt' => 'datetime:Y-m-d H:i:s',
@@ -158,6 +162,17 @@ class OutreachLead extends BaseModel
     const SOURCE_FACEBOOK = 'facebook';
     const SOURCE_LLM = 'llm';
     const SOURCE_MANUAL = 'manual';
+    const SOURCE_AI_SEARCH = 'ai_search';
+
+    // AI research of a lead's contact details. Null = never asked: with AI research on,
+    // a lead whose free pass found no email is queued for it automatically.
+    const AI_SEARCH_QUEUED = 'queued';
+    const AI_SEARCH_PROCESSING = 'processing';
+    const AI_SEARCH_FOUND = 'found';
+    const AI_SEARCH_NOT_FOUND = 'not_found';
+    const AI_SEARCH_FAILED = 'failed';
+    /** Taken off the queue with "Stop": not queued again unless "Enrich pending" asks. */
+    const AI_SEARCH_STOPPED = 'stopped';
 
     /** Give up on email discovery after this many tries so the cron stops burning quota. */
     const MAX_ENRICHMENT_ATTEMPTS = 3;
@@ -243,7 +258,12 @@ class OutreachLead extends BaseModel
     {
         return $query->where('enrichmentStatus', self::ENRICHMENT_PENDING)
             ->whereNull('email')
-            ->where('enrichmentAttempts', '<', self::MAX_ENRICHMENT_ATTEMPTS);
+            ->where('enrichmentAttempts', '<', self::MAX_ENRICHMENT_ATTEMPTS)
+            // A lead queued for the AI research gets its free pass from the AI worker.
+            ->where(function ($inner) {
+                $inner->whereNull('aiSearchStatus')
+                    ->orWhereNotIn('aiSearchStatus', [self::AI_SEARCH_QUEUED, self::AI_SEARCH_PROCESSING]);
+            });
     }
 
     // ==================== RELATIONSHIPS ====================
@@ -323,6 +343,37 @@ class OutreachLead extends BaseModel
             case self::OUTREACH_UNCONTACTED:
             default:
                 return '<span class="badge bg-secondary">Uncontacted</span>';
+        }
+    }
+
+    /**
+     * True while the AI research still has this lead: queued or running.
+     */
+    public function aiResearchPending(): bool
+    {
+        return in_array($this->aiSearchStatus, [self::AI_SEARCH_QUEUED, self::AI_SEARCH_PROCESSING], true);
+    }
+
+    /**
+     * AI research badge, or '' when the lead was never sent to it.
+     */
+    public function getAiSearchBadgeAttribute(): string
+    {
+        switch ($this->aiSearchStatus) {
+            case self::AI_SEARCH_QUEUED:
+                return '<span class="badge bg-light text-dark"><i class="bx bx-time-five"></i> AI research queued</span>';
+            case self::AI_SEARCH_PROCESSING:
+                return '<span class="badge bg-info text-white"><i class="bx bx-loader-alt bx-spin"></i> AI researching</span>';
+            case self::AI_SEARCH_FOUND:
+                return '<span class="badge bg-success"><i class="bx bx-bot"></i> AI found</span>';
+            case self::AI_SEARCH_NOT_FOUND:
+                return '<span class="badge bg-secondary"><i class="bx bx-bot"></i> AI: nothing</span>';
+            case self::AI_SEARCH_FAILED:
+                return '<span class="badge bg-danger"><i class="bx bx-bot"></i> AI failed</span>';
+            case self::AI_SEARCH_STOPPED:
+                return '<span class="badge bg-light text-dark"><i class="bx bx-stop-circle"></i> AI stopped</span>';
+            default:
+                return '';
         }
     }
 

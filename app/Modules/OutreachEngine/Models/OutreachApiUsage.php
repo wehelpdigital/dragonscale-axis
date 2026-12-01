@@ -42,6 +42,11 @@ class OutreachApiUsage extends BaseModel
     const API_CUSTOM_SEARCH = 'custom_search';
     const API_LLM = 'llm';
     const API_EMAIL_VERIFY = 'email_verify';
+    const API_AI_WEB_SEARCH = 'ai_web_search';
+
+    /** Which spending limit each API counts against. */
+    const GOOGLE_APIS = [self::API_PLACES, self::API_CUSTOM_SEARCH];
+    const AI_APIS = [self::API_LLM, self::API_AI_WEB_SEARCH];
 
     public function scopeActive($query)
     {

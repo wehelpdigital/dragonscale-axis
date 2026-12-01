@@ -34,6 +34,8 @@ use Illuminate\Support\Facades\Route;
 // Dashboard
 Route::get('/outreach', [DashboardController::class, 'index'])->name('outreach.dashboard')->middleware('auth');
 Route::get('/outreach-dashboard-data', [DashboardController::class, 'data'])->name('outreach.dashboard.data')->middleware('auth');
+// Live spend in pesos against the monthly limits, polled by the Lead Finder pages.
+Route::get('/outreach-spend', [DashboardController::class, 'spend'])->name('outreach.spend')->middleware('auth');
 
 // Grid scraper
 Route::get('/outreach-scraper', [ScraperController::class, 'index'])->name('outreach.scraper')->middleware('auth');
@@ -52,6 +54,8 @@ Route::post('/outreach-leads-update', [LeadsController::class, 'update'])->name(
 Route::post('/outreach-leads-delete', [LeadsController::class, 'destroy'])->name('outreach.leads.destroy')->middleware('auth');
 Route::post('/outreach-leads-enrich', [LeadsController::class, 'enrichNow'])->name('outreach.leads.enrich')->middleware('auth');
 Route::post('/outreach-leads-enrich-batch', [LeadsController::class, 'enrichBatch'])->name('outreach.leads.enrichBatch')->middleware('auth');
+Route::get('/outreach-leads-ai-progress', [LeadsController::class, 'aiProgress'])->name('outreach.leads.aiProgress')->middleware('auth');
+Route::post('/outreach-leads-ai-stop', [LeadsController::class, 'aiStop'])->name('outreach.leads.aiStop')->middleware('auth');
 
 // Batch Search - every sweep this account has run
 Route::get('/outreach-batches', [BatchesController::class, 'index'])->name('outreach.batches')->middleware('auth');
@@ -59,6 +63,7 @@ Route::get('/outreach-batches-data', [BatchesController::class, 'data'])->name('
 Route::get('/outreach-batches-show', [BatchesController::class, 'show'])->name('outreach.batches.show')->middleware('auth');
 Route::post('/outreach-batches-rename', [BatchesController::class, 'rename'])->name('outreach.batches.rename')->middleware('auth');
 Route::post('/outreach-batches-delete', [BatchesController::class, 'destroy'])->name('outreach.batches.destroy')->middleware('auth');
+Route::post('/outreach-batches-resume', [BatchesController::class, 'resume'])->name('outreach.batches.resume')->middleware('auth');
 
 // Settings
 Route::get('/outreach-settings', [SettingsController::class, 'index'])->name('outreach.settings')->middleware('auth');

@@ -81,6 +81,42 @@
 @slot('title') Leads @endslot
 @endcomponent
 
+@include('outreach::partials._spend-meter')
+
+<!-- AI research: leads being looked up online for their contact details, live -->
+<div class="card d-none" id="aiSearchPanel">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+            <div>
+                <h5 class="text-dark mb-1"><i class="bx bx-bot me-1"></i>AI research</h5>
+                <small class="text-secondary" id="aiSearchState">Loading&hellip;</small>
+            </div>
+            <button type="button" class="btn btn-outline-danger btn-sm" id="aiSearchStopBtn">
+                <i class="bx bx-stop-circle me-1"></i>Stop the rest
+            </button>
+        </div>
+        <div class="progress mb-2" style="height: 10px;">
+            <div class="progress-bar bg-primary progress-bar-striped progress-bar-animated" id="aiSearchBar" style="width: 0%;"></div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 mb-2" id="aiSearchChips"></div>
+        <div class="alert alert-warning py-2 d-none mb-2" id="aiSearchWaiting">
+            <i class="bx bx-pause-circle me-1"></i><span class="text-dark" id="aiSearchWaitingText"></span>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-dark">Latest researched</th>
+                        <th class="text-dark">Result</th>
+                        <th class="text-dark">Found</th>
+                    </tr>
+                </thead>
+                <tbody id="aiSearchRecent"></tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
 <div class="row">
     <div class="col-12">
         <div class="card">
@@ -348,6 +384,25 @@
     </div>
 </div>
 
+<!-- AI Search Confirm Modal -->
+<div class="modal fade" id="aiSearchConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-dark"><i class="bx bx-bot text-primary me-2"></i>Search these leads with AI?</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="aiSearchConfirmBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="aiSearchConfirmBtn">
+                    <i class="bx bx-search-alt me-1"></i>Start the AI search
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Enrichment Results Modal -->
 <div class="modal fade" id="enrichResultsModal" tabindex="-1" aria-labelledby="enrichResultsModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered modal-lg">
@@ -569,18 +624,30 @@ $(document).ready(function() {
 
     // ==================== BATCH ENRICHMENT ====================
 
+    var ENRICH_BATCH_URL = "{{ route('outreach.leads.enrichBatch') }}";
+    var AI_PROGRESS_URL = "{{ route('outreach.leads.aiProgress') }}";
+    var AI_STOP_URL = "{{ route('outreach.leads.aiStop') }}";
+    var aiPollTimer = null;
+    var aiTableTick = 0;
+
+    function peso(value) {
+        return '\u20B1' + Number(value || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // With Claude and AI web search on, the button first asks how many leads and what it
+    // may cost, then queues them; otherwise it runs the old inline batch.
     $('#enrichPendingBtn').on('click', function() {
         var $btn = $(this);
         var originalText = $btn.html();
 
-        $btn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i>Finding emails...');
+        $btn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i>Checking...');
 
         var payload = collectFilters();
         payload._token = CSRF_TOKEN;
         payload.limit = 10;
 
         $.ajax({
-            url: "{{ route('outreach.leads.enrichBatch') }}",
+            url: ENRICH_BATCH_URL,
             type: 'POST',
             data: payload,
             success: function(response) {
@@ -590,6 +657,11 @@ $(document).ready(function() {
                 }
 
                 var data = response.data || {};
+
+                if (data.mode === 'preview') {
+                    showAiSearchConfirm(data);
+                    return;
+                }
 
                 if (!data.processed) {
                     toastr.info(response.message, 'Nothing to do');
@@ -664,6 +736,188 @@ $(document).ready(function() {
         $('#enrichResultsContent').html(html);
         $('#enrichResultsModal').modal('show');
     }
+
+    function showAiSearchConfirm(data) {
+        var html;
+
+        if (!data.count) {
+            html = '<p class="text-dark mb-1">No leads here need an AI search.</p>' +
+                '<small class="text-secondary">Every lead in this filter already has an email, or the AI searched it already.</small>';
+            $('#aiSearchConfirmBtn').addClass('d-none');
+        } else {
+            html = '<p class="text-dark mb-2"><strong>' + escapeHtml(Number(data.count).toLocaleString('en-PH')) +
+                '</strong> lead(s) in this filter have no email yet. Claude (' + escapeHtml(data.model) + ') will look each one up ' +
+                'on Facebook, its own website, Google listings and directories, with up to ' + escapeHtml(data.searchesPerLead) +
+                ' web search(es) per lead, and save any email, phone, Facebook page or website it finds.</p>';
+
+            if (data.perLeadPhp !== null && data.perLeadPhp !== undefined) {
+                html += '<div class="border rounded p-2 mb-2">' +
+                    '<div class="text-dark">About <strong>' + peso(data.perLeadPhp) + '</strong> a lead, so up to about <strong>' +
+                    peso(data.totalPhp) + '</strong> for all of them.</div>' +
+                    '<small class="text-secondary">A rough estimate: leads with a website that already shows an email cost nothing. ' +
+                    'The live meter above shows the real spend.</small></div>';
+            } else {
+                html += '<p class="text-secondary">There is no price on file for this model, so no estimate.</p>';
+            }
+
+            html += '<p class="text-dark mb-1">AI spent this month: <strong>' + peso(data.aiSpentPhp) + '</strong>' +
+                (data.aiLimitPhp ? ' of your ' + peso(data.aiLimitPhp) + ' limit. The search pauses by itself at the limit.'
+                    : '. <span class="text-danger">No AI limit is set</span> - you can set one under Settings &gt; Spending.') + '</p>';
+
+            if (data.aiBlocked) {
+                html += '<div class="alert alert-warning py-2 mb-0"><span class="text-dark">The AI limit is already reached, ' +
+                    'so the leads will wait in the queue until you raise it.</span></div>';
+            }
+
+            $('#aiSearchConfirmBtn').removeClass('d-none');
+        }
+
+        $('#aiSearchConfirmBody').html(html);
+        $('#aiSearchConfirmModal').modal('show');
+    }
+
+    $('#aiSearchConfirmBtn').on('click', function() {
+        var $btn = $(this);
+        $btn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i>Queueing...');
+
+        var payload = collectFilters();
+        payload._token = CSRF_TOKEN;
+        payload.confirm = 1;
+
+        $.ajax({
+            url: ENRICH_BATCH_URL,
+            type: 'POST',
+            data: payload,
+            success: function(response) {
+                if (!response.success) {
+                    toastr.error(response.message || 'The AI search could not be started.', 'Error!', { timeOut: 5000 });
+                    return;
+                }
+                $('#aiSearchConfirmModal').modal('hide');
+                toastr.success(response.message, 'Queued', { timeOut: 6000 });
+                table.ajax.reload(null, false);
+                loadAiProgress();
+            },
+            error: function(xhr) {
+                toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'The AI search could not be started.', 'Error!');
+            },
+            complete: function() {
+                $btn.prop('disabled', false).html('<i class="bx bx-search-alt me-1"></i>Start the AI search');
+            }
+        });
+    });
+
+    function renderAiProgress(data) {
+        var c = data.counts || {};
+        var queued = Number(c.queued || 0);
+        var processing = Number(c.processing || 0);
+        var finished = Number(c.found || 0) + Number(c.not_found || 0) + Number(c.failed || 0);
+        var total = finished + queued + processing;
+
+        if (total === 0) {
+            $('#aiSearchPanel').addClass('d-none');
+            return;
+        }
+
+        $('#aiSearchPanel').removeClass('d-none');
+
+        var percent = total > 0 ? Math.round(finished / total * 100) : 0;
+        var running = queued + processing > 0;
+
+        $('#aiSearchBar').css('width', percent + '%')
+            .toggleClass('progress-bar-animated progress-bar-striped', running)
+            .toggleClass('bg-success', !running).toggleClass('bg-primary', running);
+
+        var stateText = running
+            ? 'Researching in the background: ' + (queued + processing).toLocaleString('en-PH') + ' lead(s) to go, ' +
+              processing + ' right now' +
+              (data.remainingPhp ? ', about ' + peso(data.remainingPhp) + ' more at ' + peso(data.perLeadPhp) + ' a lead' : '') +
+              '. You can leave this page.'
+            : 'Done: ' + finished.toLocaleString('en-PH') + ' lead(s) researched.' +
+              (data.autoResearch ? ' New leads are researched by themselves when their website shows no email.' : '');
+        if (!data.autoResearch && data.unavailable) {
+            stateText += ' ' + data.unavailable;
+        }
+        $('#aiSearchState').text(stateText);
+        $('#aiSearchStopBtn').toggleClass('d-none', queued === 0);
+
+        $('#aiSearchChips').html(
+            '<span class="badge bg-success">' + Number(c.found || 0).toLocaleString('en-PH') + ' found something</span>' +
+            '<span class="badge bg-info text-white">' + Number(data.emailsFound || 0).toLocaleString('en-PH') + ' emails by AI</span>' +
+            '<span class="badge bg-secondary">' + Number(c.not_found || 0).toLocaleString('en-PH') + ' nothing public</span>' +
+            '<span class="badge bg-danger">' + Number(c.failed || 0).toLocaleString('en-PH') + ' failed</span>' +
+            '<span class="badge bg-light text-dark">' + queued.toLocaleString('en-PH') + ' waiting</span>' +
+            (Number(c.stopped || 0) > 0
+                ? '<span class="badge bg-light text-dark">' + Number(c.stopped).toLocaleString('en-PH') + ' stopped</span>' : '')
+        );
+
+        if (data.waiting) {
+            $('#aiSearchWaitingText').text(String(data.waiting).replace(/^SPEND_CAP:\s*/, ''));
+            $('#aiSearchWaiting').removeClass('d-none');
+        } else {
+            $('#aiSearchWaiting').addClass('d-none');
+        }
+
+        var rows = '';
+        $.each(data.recent || [], function(i, r) {
+            var found = [];
+            if (r.email) { found.push('<i class="bx bx-envelope"></i> ' + escapeHtml(r.email) + (r.emailByAi ? ' <small class="text-success">(AI)</small>' : '')); }
+            if (r.phone) { found.push('<i class="bx bx-phone"></i> ' + escapeHtml(r.phone)); }
+            if (r.facebookUrl) { found.push('<i class="bx bxl-facebook-square"></i> <a class="text-primary" target="_blank" rel="noopener" href="' + escapeHtml(r.facebookUrl) + '">Facebook</a>'); }
+            rows += '<tr>' +
+                '<td><span class="text-dark">' + escapeHtml(r.businessName) + '</span><br><small class="text-secondary">' + escapeHtml(r.at || '') + '</small></td>' +
+                '<td>' + (r.badge || '') + '<br><small class="text-secondary">' + escapeHtml(r.note || '') + '</small></td>' +
+                '<td class="text-dark small">' + (found.length ? found.join('<br>') : '<span class="text-secondary">-</span>') + '</td>' +
+                '</tr>';
+        });
+        $('#aiSearchRecent').html(rows || '<tr><td colspan="3" class="text-center text-secondary py-2">The first results appear within a minute or two.</td></tr>');
+
+        // Keep the table in step while it runs, without reloading it every poll.
+        aiTableTick++;
+        if (running && aiTableTick % 6 === 0) {
+            table.ajax.reload(null, false);
+        }
+
+        clearTimeout(aiPollTimer);
+        aiPollTimer = setTimeout(loadAiProgress, running ? 5000 : 60000);
+    }
+
+    function loadAiProgress() {
+        $.ajax({
+            url: AI_PROGRESS_URL,
+            type: 'GET',
+            dataType: 'json',
+            success: function(response) {
+                if (response && response.success) {
+                    renderAiProgress(response.data || {});
+                }
+            },
+            error: function() {
+                clearTimeout(aiPollTimer);
+                aiPollTimer = setTimeout(loadAiProgress, 15000);
+            }
+        });
+    }
+
+    $('#aiSearchStopBtn').on('click', function() {
+        var $btn = $(this).prop('disabled', true);
+        $.ajax({
+            url: AI_STOP_URL,
+            type: 'POST',
+            data: { _token: CSRF_TOKEN },
+            success: function(response) {
+                toastr.info(response.message || 'Stopped.', 'AI search');
+                loadAiProgress();
+                table.ajax.reload(null, false);
+            },
+            error: function(xhr) {
+                toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not stop the AI search.', 'Error!');
+            },
+            complete: function() { $btn.prop('disabled', false); }
+        });
+    });
+
+    loadAiProgress();
 
     // ==================== DETAILS ====================
 
@@ -751,6 +1005,10 @@ $(document).ready(function() {
         html += detailRow('Enrichment attempts', escapeHtml(lead.enrichmentAttempts));
         html += detailRow('Last enrichment error', escapeHtml(lead.enrichmentError || ''));
         html += detailRow('Enriched at', escapeHtml(lead.enrichedAt || ''));
+        html += detailRow('AI search', (lead.aiSearchBadge || '') +
+            (lead.aiSearchedAt ? ' <small class="text-secondary">' + escapeHtml(lead.aiSearchedAt) + '</small>' : ''));
+        html += detailRow('AI found', lead.aiSearchNote
+            ? '<span class="text-dark" style="white-space: pre-line;">' + escapeHtml(lead.aiSearchNote) + '</span>' : '');
         html += detailRow('Contact attempts', escapeHtml(lead.contactAttempts));
         html += detailRow('Last contacted', escapeHtml(lead.lastContactedAt || ''));
         html += detailRow('Replied at', escapeHtml(lead.repliedAt || ''));

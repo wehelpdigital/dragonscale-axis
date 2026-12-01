@@ -41,6 +41,12 @@ class ApiPricing
 
     const CUSTOM_SEARCH_PER_1000 = 5.00;
 
+    /** Claude's web search tool: per search, on top of the tokens the results add. Web fetch has no fee. */
+    const AI_WEB_SEARCH_PER_1000 = 10.00;
+
+    /** Pesos per US dollar when no live rate can be read. */
+    const FALLBACK_USD_TO_PHP = 58.00;
+
     /** USD per million tokens: [input, output]. Thinking tokens bill as output. */
     const LLM_PER_MTOK = [
         'claude-fable-5-2' => [8.00, 40.00],

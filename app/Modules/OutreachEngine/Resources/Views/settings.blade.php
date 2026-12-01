@@ -214,6 +214,12 @@
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
+                        <button class="nav-link {{ $activeTab === 'spending' ? 'active' : '' }}" id="spending-tab" data-tab-key="spending"
+                                data-bs-toggle="tab" data-bs-target="#tab-spending" type="button" role="tab">
+                            <i class="bx bx-wallet me-1"></i> Spending
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
                         <button class="nav-link {{ $activeTab === 'cron' ? 'active' : '' }}" id="cron-tab" data-tab-key="cron"
                                 data-bs-toggle="tab" data-bs-target="#tab-cron" type="button" role="tab">
                             <i class="bx bx-time-five me-1"></i> Cron
@@ -802,6 +808,81 @@
                     </div>
 
                     <!-- ==================== CRON ==================== -->
+                    <!-- ==================== SPENDING ==================== -->
+                    <div class="tab-pane {{ $activeTab === 'spending' ? 'active' : '' }}" id="tab-spending" role="tabpanel">
+                        @include('outreach::partials._spend-meter')
+
+                        <div class="row mt-3">
+                            <div class="col-lg-7">
+                                <div class="form-section-title"><i class="bx bx-shield-quarter"></i>Monthly spending limits</div>
+                                <p class="text-secondary" style="font-size: 12.5px;">
+                                    When this calendar month's spend reaches a limit, that side pauses by itself:
+                                    sweeps keep their cells waiting, and AI work keeps its leads waiting. It carries on
+                                    as soon as you raise the limit, or on the 1st of next month. Leave a field blank for
+                                    no limit. Amounts are list prices in pesos at the rate shown above, so they can differ
+                                    a little from the providers' bills.
+                                </p>
+
+                                <div class="row">
+                                    <div class="col-sm-6 mb-3">
+                                        <label for="googleMonthlyLimitPhp" class="form-label text-dark">Google API limit (&#8369; a month)</label>
+                                        <input type="number" class="form-control" id="googleMonthlyLimitPhp" name="googleMonthlyLimitPhp"
+                                               min="0" step="1" placeholder="No limit"
+                                               value="{{ $settings->googleMonthlyLimitPhp !== null ? (float) $settings->googleMonthlyLimitPhp : '' }}">
+                                        <small class="text-body-secondary d-block mt-1">Google Places sweeps and Custom Search. The first 1,000 Places searches each month are free.</small>
+                                    </div>
+                                    <div class="col-sm-6 mb-3">
+                                        <label for="aiMonthlyLimitPhp" class="form-label text-dark">AI limit (&#8369; a month)</label>
+                                        <input type="number" class="form-control" id="aiMonthlyLimitPhp" name="aiMonthlyLimitPhp"
+                                               min="0" step="1" placeholder="No limit"
+                                               value="{{ $settings->aiMonthlyLimitPhp !== null ? (float) $settings->aiMonthlyLimitPhp : '' }}">
+                                        <small class="text-body-secondary d-block mt-1">Every Claude call: categorising, email reading, the AI web search, template wording.</small>
+                                    </div>
+                                </div>
+
+                                <div class="form-section-title mt-3"><i class="bx bx-bot"></i>AI research of each lead</div>
+
+                                <div class="form-check form-switch mb-2">
+                                    <input class="form-check-input" type="checkbox" id="aiWebSearchEnabled" name="aiWebSearchEnabled" value="1"
+                                           {{ $settings->aiWebSearchEnabled ? 'checked' : '' }}>
+                                    <label class="form-check-label text-dark" for="aiWebSearchEnabled">
+                                        Research every lead without an email online with AI
+                                    </label>
+                                </div>
+                                <small class="text-body-secondary d-block mb-3">
+                                    When a lead's own website shows no email (or it has none), Claude looks the business up:
+                                    its Facebook page, website, Google listing, booking sites and directories, and saves the email,
+                                    phone, Facebook page, website and contact person it finds, with a short note on the business.
+                                    This runs by itself in the background, a few leads a minute. Needs Claude as the AI provider.
+                                    Each lead costs its tokens plus $10 per 1,000 web searches (about &#8369;2 a lead on the default model),
+                                    so set an AI limit above. Switching this off takes waiting leads off the queue.
+                                </small>
+
+                                <div class="mb-3" style="max-width: 420px;">
+                                    <label for="aiSearchModel" class="form-label text-dark">AI search model <span class="text-secondary">(optional)</span></label>
+                                    <input type="text" class="form-control" id="aiSearchModel" name="aiSearchModel" maxlength="120"
+                                           value="{{ $settings->aiSearchModel }}"
+                                           placeholder="{{ \App\Modules\OutreachEngine\Services\AiContactSearchService::DEFAULT_MODEL }}">
+                                    <small class="text-body-secondary d-block mt-1">
+                                        Blank uses {{ \App\Modules\OutreachEngine\Services\AiContactSearchService::DEFAULT_MODEL }}: about &#8369;2 a lead.
+                                        In testing it found the same details as claude-sonnet-5-5 (about &#8369;9 a lead) and
+                                        claude-opus-5-5 (about &#8369;17 a lead).
+                                    </small>
+                                </div>
+
+                                <div class="mb-3" style="max-width: 260px;">
+                                    <label for="aiSearchesPerLead" class="form-label text-dark">Most web searches per lead</label>
+                                    <select class="form-select" id="aiSearchesPerLead" name="aiSearchesPerLead">
+                                        @foreach([1, 2, 3, 4, 5] as $n)
+                                            <option value="{{ $n }}" {{ (int) ($settings->aiSearchesPerLead ?: 3) === $n ? 'selected' : '' }}>{{ $n }}</option>
+                                        @endforeach
+                                    </select>
+                                    <small class="text-body-secondary d-block mt-1">Fewer is cheaper; 3 finds most businesses.</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="tab-pane {{ $activeTab === 'cron' ? 'active' : '' }}" id="tab-cron" role="tabpanel">
                         <div class="row">
                             <div class="col-lg-8">

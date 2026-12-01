@@ -3,8 +3,10 @@
 namespace App\Modules\OutreachEngine\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\OutreachEngine\Models\OutreachBatch;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSearchGrid;
+use App\Modules\OutreachEngine\Services\BatchProgressService;
 use App\Modules\OutreachEngine\Services\GeoGridService;
 use App\Modules\OutreachEngine\Services\GridScrapeService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
@@ -105,11 +107,25 @@ class ScraperController extends Controller
     {
         $userId = (int) Auth::id();
         $settings = (new SettingsResolver())->forUser($userId);
+        $recentBatches = $this->recentBatches($userId);
+
+        // The latest batch's progress goes into the page itself, so its state and the
+        // Pause / Continue buttons are there even if the live checks cannot get through.
+        $initialProgress = null;
+        if (!empty($recentBatches)) {
+            try {
+                $payload = $this->progressPayload($userId, (string) $recentBatches[0]['batchId']);
+                $initialProgress = $payload['counts']['total'] > 0 ? $payload : null;
+            } catch (\Throwable $e) {
+                Log::warning('[OutreachEngine] Scraper page could not pre-load progress: ' . $e->getMessage());
+            }
+        }
 
         return view('outreach::scraper', [
             'settings' => $settings,
             'regions' => (new GeoGridService())->regionLabels(),
-            'recentBatches' => $this->recentBatches($userId),
+            'recentBatches' => $recentBatches,
+            'initialProgress' => $initialProgress,
             'hasPlacesKey' => $settings->hasPlacesKey(),
             'defaultRadiusKm' => (float) $settings->defaultGridRadiusKm,
             'minRadiusKm' => (float) $settings->minGridRadiusKm,
@@ -255,7 +271,7 @@ class ScraperController extends Controller
                 'message' => 'Progress loaded.',
                 'data' => $payload,
             ]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
             Log::error('[OutreachEngine] Scraper progress failed: ' . $e->getMessage());
 
             return response()->json([
@@ -451,14 +467,14 @@ class ScraperController extends Controller
                 ->where('status', OutreachSearchGrid::STATUS_PENDING)
                 ->update([
                     'delete_status' => 'deleted',
-                    'lastError' => 'Cancelled by user',
+                    'lastError' => BatchProgressService::CANCELLED_NOTE,
                 ]);
 
             return response()->json([
                 'success' => true,
                 'message' => $cancelled > 0
-                    ? 'Cancelled ' . $cancelled . ' pending cell(s).'
-                    : 'Nothing left to cancel - every cell has already started.',
+                    ? 'Paused: ' . $cancelled . ' cell(s) left for later. Continue picks them up.'
+                    : 'Nothing left to pause - every cell has already started.',
                 'data' => $this->progressPayload($userId, $batchId),
             ]);
         } catch (\Exception $e) {
@@ -591,6 +607,15 @@ class ScraperController extends Controller
             ->orderByDesc('id')
             ->value('lastError');
 
+        // When the last cell was searched, and whether the sweep is working, stalled,
+        // paused by a spending cap or stopped - the same reading Batch Search shows.
+        $batchRow = OutreachBatch::query()->active()->forUser($userId)->where('batchId', $batchId)->first();
+        $activity = (new BatchProgressService())->activity(
+            $userId,
+            [$batchId],
+            $batchRow ? [$batchId => $batchRow] : []
+        )[$batchId] ?? null;
+
         // 'split' cells are finished work even though they spawned children; the
         // children are separate pending rows and are already counted in the total.
         $settled = $counts[OutreachSearchGrid::STATUS_COMPLETED]
@@ -614,6 +639,8 @@ class ScraperController extends Controller
             'leadsTotal' => OutreachLead::query()->active()->forUser($userId)->forBatch($batchId)->count(),
             'recentLeads' => $this->recentLeads($userId, $batchId),
             'lastError' => $lastFailure !== null ? (string) $lastFailure : null,
+            'lastActivityAt' => $activity['lastActivityAt'] ?? null,
+            'activity' => $activity,
         ];
     }
 

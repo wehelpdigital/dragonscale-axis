@@ -25,6 +25,7 @@ class ApiUsageService
         OutreachApiUsage::API_PLACES => ['Google Places search', 'searches'],
         OutreachApiUsage::API_CUSTOM_SEARCH => ['Google Custom Search', 'searches'],
         OutreachApiUsage::API_LLM => ['AI', 'calls'],
+        OutreachApiUsage::API_AI_WEB_SEARCH => ['AI web searches', 'searches'],
         OutreachApiUsage::API_EMAIL_VERIFY => ['Reoon email checks', 'checks'],
     ];
 
@@ -75,6 +76,74 @@ class ApiUsageService
                 'model' => $model,
             ]);
         }
+    }
+
+    /**
+     * This calendar month's spend, split the way the two spending limits are:
+     * Google (Places, Custom Search) and AI (tokens and web searches). US dollars
+     * at list prices, free allowances applied. One small query, so it is cheap
+     * enough to ask before every billable call.
+     *
+     * @return array{googleUsd: float, aiUsd: float, placesCalls: int, customSearchCalls: int,
+     *               aiCalls: int, aiInputTokens: int, aiOutputTokens: int, aiWebSearches: int}
+     */
+    public static function monthSpend(int $userId, ?Carbon $now = null): array
+    {
+        $now = $now ? $now->copy()->setTimezone('Asia/Manila') : Carbon::now('Asia/Manila');
+
+        $rows = DB::table('outreach_api_usage')
+            ->where('usersId', $userId)
+            ->where('delete_status', 'active')
+            ->whereBetween('usageDate', [$now->copy()->startOfMonth()->toDateString(), $now->copy()->endOfMonth()->toDateString()])
+            ->get(['usageDate', 'api', 'model', 'calls', 'inputTokens', 'outputTokens']);
+
+        $spend = [
+            'googleUsd' => 0.0,
+            'aiUsd' => 0.0,
+            'placesCalls' => 0,
+            'customSearchCalls' => 0,
+            'aiCalls' => 0,
+            'aiInputTokens' => 0,
+            'aiOutputTokens' => 0,
+            'aiWebSearches' => 0,
+        ];
+        $searchByDay = [];
+
+        foreach ($rows as $row) {
+            $calls = (int) $row->calls;
+
+            switch ($row->api) {
+                case OutreachApiUsage::API_PLACES:
+                    $spend['placesCalls'] += $calls;
+                    break;
+
+                case OutreachApiUsage::API_CUSTOM_SEARCH:
+                    $day = substr((string) $row->usageDate, 0, 10);
+                    $searchByDay[$day] = ($searchByDay[$day] ?? 0) + $calls;
+                    $spend['customSearchCalls'] += $calls;
+                    break;
+
+                case OutreachApiUsage::API_LLM:
+                    $spend['aiCalls'] += $calls;
+                    $spend['aiInputTokens'] += (int) $row->inputTokens;
+                    $spend['aiOutputTokens'] += (int) $row->outputTokens;
+                    $spend['aiUsd'] += (float) ApiPricing::llmCost((string) $row->model, (int) $row->inputTokens, (int) $row->outputTokens);
+                    break;
+
+                case OutreachApiUsage::API_AI_WEB_SEARCH:
+                    $spend['aiWebSearches'] += $calls;
+                    $spend['aiUsd'] += $calls * ApiPricing::AI_WEB_SEARCH_PER_1000 / 1000;
+                    break;
+            }
+        }
+
+        $spend['googleUsd'] = ApiPricing::placesMonthCost($spend['placesCalls'])
+            + array_sum(array_map([ApiPricing::class, 'customSearchDayCost'], $searchByDay));
+
+        $spend['googleUsd'] = round($spend['googleUsd'], 6);
+        $spend['aiUsd'] = round($spend['aiUsd'], 6);
+
+        return $spend;
     }
 
     /**
@@ -172,6 +241,12 @@ class ApiUsageService
                     }
                     break;
 
+                case OutreachApiUsage::API_AI_WEB_SEARCH:
+                    foreach (['month', 'allTime'] as $period) {
+                        $line[$period]['cost'] = $line[$period]['calls'] * ApiPricing::AI_WEB_SEARCH_PER_1000 / 1000;
+                    }
+                    break;
+
                 default:
                     // Reoon credits come from a prepaid plan; there is no list price to apply.
                     $line['month']['cost'] = null;
@@ -250,6 +325,10 @@ class ApiUsageService
                 return $rates === null
                     ? 'No price on file for this model, so its cost is not counted'
                     : self::money($rates[0]) . ' per million tokens in, ' . self::money($rates[1]) . ' out (thinking counts as out)';
+
+            case OutreachApiUsage::API_AI_WEB_SEARCH:
+                return self::money(ApiPricing::AI_WEB_SEARCH_PER_1000) . ' per 1,000 searches by ' . ($model !== '' ? $model : 'the AI')
+                    . ', plus the tokens the results add (counted under AI)';
 
             default:
                 return 'Uses credits from your Reoon plan';

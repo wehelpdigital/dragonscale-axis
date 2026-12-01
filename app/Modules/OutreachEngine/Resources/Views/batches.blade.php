@@ -95,7 +95,9 @@
                 <i class="bx bx-info-circle me-1 text-dark"></i>
                 <span class="text-dark">A search is <strong>Complete</strong> once every grid cell is worked,
                 every lead has been through the email hunt, and every address found has been checked by the
-                verifier. Click a name to rename it.</span>
+                verifier. The line under the stage is read live from the map cells: a search that is working says when
+                it last searched, and one that stopped or stalled gets a <strong>Continue</strong> button. Click a name
+                to rename it.</span>
             </div>
 
             <div class="table-responsive">
@@ -193,6 +195,7 @@ $(function () {
     var SHOW_URL   = '{{ route('outreach.batches.show') }}';
     var RENAME_URL = '{{ route('outreach.batches.rename') }}';
     var DELETE_URL = '{{ route('outreach.batches.destroy') }}';
+    var RESUME_URL = '{{ route('outreach.batches.resume') }}';
 
     var page = 1, renameTarget = null, deleteTarget = null, pollTimer = null, searchTimer = null;
 
@@ -254,7 +257,7 @@ $(function () {
                     '<br><small class="text-secondary">' + escapeHtml(r.businessType) + ' &middot; ' +
                     escapeHtml(r.regionLabel) + ' &middot; ' + escapeHtml(r.radiusKm) + ' km</small>' +
                   '</td>' +
-                  '<td>' + r.statusBadge + '</td>' +
+                  '<td>' + stageCell(r) + '</td>' +
                   '<td>' +
                     '<div class="progress batch-progress mb-1"><div class="progress-bar ' + bar + '" style="width:' + r.progress + '%"></div></div>' +
                     '<small class="text-secondary stat-mini">' + r.progress + '% &middot; ' +
@@ -270,6 +273,9 @@ $(function () {
                   '<td class="text-dark">' + escapeHtml(r.startedAt || '-') + '</td>' +
                   '<td class="text-center">' +
                     '<div class="d-flex flex-wrap gap-1 justify-content-center">' +
+                      (r.activity && r.activity.canContinue
+                        ? '<button class="btn btn-sm btn-success continue-btn" title="Continue this search"><i class="bx bx-play me-1"></i>Continue</button>'
+                        : '') +
                       '<button class="btn btn-sm btn-outline-info view-btn" title="Details"><i class="bx bx-info-circle"></i></button>' +
                       '<a href="{{ route('outreach.leads') }}?batchId=' + encodeURIComponent(r.batchId) + '" class="btn btn-sm btn-outline-primary" title="Open leads"><i class="bx bx-list-ul"></i></a>' +
                       '<button class="btn btn-sm btn-outline-danger delete-btn" data-label="' + escapeHtml(r.displayName) + '" title="Remove"><i class="bx bx-trash"></i></button>' +
@@ -282,6 +288,36 @@ $(function () {
         $('#totalValidEmails').text(totalValid);
         renderPager(paginator);
         schedulePoll(rows);
+    }
+
+    // The stage badge plus one live line read from the cells, so a sweep that is
+    // working says when it last searched, and one that stopped says so and why.
+    var ACTIVITY_BADGES = {
+        stalled: '<span class="badge bg-warning text-dark"><i class="bx bx-error me-1"></i>Stalled</span>',
+        paused: '<span class="badge bg-warning text-dark"><i class="bx bx-pause-circle me-1"></i>Paused</span>',
+        stopped: '<span class="badge bg-secondary text-white"><i class="bx bx-stop-circle me-1"></i>Stopped</span>'
+    };
+
+    function stageCell(r) {
+        var a = r.activity;
+        if (!a) {
+            return r.statusBadge;
+        }
+
+        var badge = ACTIVITY_BADGES[a.state] || r.statusBadge;
+        var icon = '';
+        if (a.state === 'searching') {
+            icon = '<i class="bx bx-loader-alt bx-spin text-success me-1"></i>';
+        } else if (a.state === 'stalled' || a.state === 'paused') {
+            icon = '<i class="bx bx-time-five text-warning me-1"></i>';
+        }
+
+        // Once the cells are done the stage badge (Finding emails, Verifying) says
+        // the rest; "Every cell searched" under it would only repeat that.
+        var line = a.state === 'done' ? '' :
+            '<div class="stat-mini text-dark mt-1" style="max-width:320px;">' + icon + escapeHtml(a.text) + '</div>';
+
+        return badge + line;
     }
 
     function renderPager(p) {
@@ -378,6 +414,27 @@ $(function () {
                '<div class="text-secondary stat-mini">' + label + '</div>' +
                '<div class="h5 mb-0 text-dark">' + value + '</div></div></div>';
     }
+
+    // ---- continue ----
+    $('#batchRows').on('click', '.continue-btn', function () {
+        var $btn = $(this);
+        var id = $btn.closest('tr').data('id');
+        if (!id) return;
+
+        $btn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin"></i> Continuing...');
+        $.ajax({
+            url: RESUME_URL, type: 'POST', data: { _token: CSRF_TOKEN, id: id },
+            success: function (res) {
+                if (!res || !res.success) { toastr.error((res && res.message) || 'Could not continue this search.'); return; }
+                toastr.success(res.message, 'Continuing', { timeOut: 7000 });
+                load();
+            },
+            error: function (xhr) {
+                toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not continue this search.');
+                $btn.prop('disabled', false).html('<i class="bx bx-play me-1"></i>Continue');
+            }
+        });
+    });
 
     // ---- delete ----
     $('#batchRows').on('click', '.delete-btn', function () {

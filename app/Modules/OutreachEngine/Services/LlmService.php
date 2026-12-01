@@ -60,6 +60,9 @@ class LlmService
     /** Why the last complete() call came back empty, for the settings test to show. */
     protected ?string $lastError = null;
 
+    /** Did the last complete() stop at the month's AI spending limit (not a fault)? */
+    protected bool $spendCapped = false;
+
     public function __construct(OutreachSetting $settings)
     {
         $this->settings = $settings;
@@ -107,12 +110,22 @@ class LlmService
     }
 
     /**
+     * True when the last complete() was not sent because the month's AI spending
+     * limit is reached. Callers should leave their work waiting, not mark it failed.
+     */
+    public function spendCapped(): bool
+    {
+        return $this->spendCapped;
+    }
+
+    /**
      * Free-text completion. Returns '' on any failure - never throws.
      * The reason for a failure is kept for lastError().
      */
     public function complete(string $system, string $user, int $maxTokens = 600, float $temperature = 0.7): string
     {
         $this->lastError = null;
+        $this->spendCapped = false;
 
         if (!$this->isConfigured()) {
             $this->lastError = 'No AI provider or API key is saved.';
@@ -129,6 +142,14 @@ class LlmService
             Log::warning('[OutreachEngine] LLM call skipped: the stored key could not be read on this server.', [
                 'usersId' => $this->settings->usersId,
             ]);
+            return '';
+        }
+
+        $guard = new SpendGuard($this->settings);
+        if ($guard->aiBlocked()) {
+            $this->spendCapped = true;
+            $this->lastError = $guard->reason(SpendGuard::AI);
+
             return '';
         }
 
