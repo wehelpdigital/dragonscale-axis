@@ -6,16 +6,15 @@ use App\Models\LinkedinAgentTask;
 use App\Models\LinkedinSetting;
 use App\Services\Linkedin\LinkedinAi;
 use App\Services\Linkedin\LinkedinExtension;
-use App\Services\Linkedin\LinkedinOfficialApi;
 use App\Services\Linkedin\LinkedinPlanner;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 /**
- * LinkedIn > Settings: the Chrome extension (download, key, state), the
- * official-API connection for posting, what is switched on, the safety
- * limits and active hours, and the AI.
+ * LinkedIn > Settings: the Chrome extension (download, key, state), what
+ * is switched on, the safety limits and active hours, and the AI. (Posting
+ * was removed on 2026-12-02: Studio's scheduler posts to LinkedIn.)
  */
 class LinkedinSettingsController extends LinkedinController
 {
@@ -30,7 +29,6 @@ class LinkedinSettingsController extends LinkedinController
             'settings' => $settings,
             'usage' => LinkedinPlanner::usage($settings),
             'plan' => \App\Services\Linkedin\LinkedinDailyPlan::summary($settings),
-            'redirect' => route('linkedin-oauth.callback'),
             'providers' => LinkedinSetting::AI_PROVIDERS,
             'defaultModels' => LinkedinSetting::AI_DEFAULT_MODELS,
             'ranges' => LinkedinSetting::LIMIT_RANGES,
@@ -38,7 +36,7 @@ class LinkedinSettingsController extends LinkedinController
         ]);
     }
 
-    /** section: switches | limits | hours | ai | official */
+    /** section: switches | limits | engage | hours | ai */
     public function save(Request $request)
     {
         $s = $this->settings();
@@ -165,30 +163,6 @@ class LinkedinSettingsController extends LinkedinController
                 : 'AI settings saved.');
         }
 
-        if ($section === 'official') {
-            $validator = Validator::make($request->all(), [
-                'liClientId' => 'nullable|string|max:100',
-                'liClientSecret' => 'nullable|string|max:200',
-                'liApiVersion' => ['required', 'regex:/^20\d{2}(0[1-9]|1[0-2])$/'],
-            ], ['liApiVersion.regex' => 'The API version is a year and month, like 202608.']);
-            if ($validator->fails()) {
-                return $this->invalid($validator);
-            }
-            $clientId = trim((string) $request->input('liClientId'));
-            if ($clientId !== (string) $s->liClientId && $s->liMemberId) {
-                // Another app: the old token belongs to the old one.
-                (new LinkedinOfficialApi($s))->disconnect();
-            }
-            $s->liClientId = $clientId !== '' ? $clientId : null;
-            if (trim((string) $request->input('liClientSecret')) !== '') {
-                $s->liClientSecret = trim((string) $request->input('liClientSecret'));
-            }
-            $s->liApiVersion = (string) $request->input('liApiVersion');
-            $s->save();
-
-            return $this->json(null, 'Saved. Now press "Connect LinkedIn".');
-        }
-
         return $this->fail('Unknown section.');
     }
 
@@ -246,47 +220,6 @@ class LinkedinSettingsController extends LinkedinController
 
         return $this->json(['answer' => $answer], 'The AI answered: ' . Str::limit($answer, 120)
             . ($retried > 0 ? ' It is now writing the ' . $retried . ' comment' . ($retried === 1 ? '' : 's') . ' it could not write before.' : ''));
-    }
-
-    // ------------------------------------------------------------------
-    // Official API (posting)
-    // ------------------------------------------------------------------
-
-    public function oauthStart(Request $request)
-    {
-        $s = $this->settings();
-        if (! $s->liClientId || ! $s->liClientSecret) {
-            return redirect()->route('linkedin-settings.index')->with('error', 'Save the Client ID and Client Secret of your LinkedIn app first.');
-        }
-        $state = Str::random(40);
-        $request->session()->put('linkedin_oauth_state', $state);
-
-        return redirect()->away((new LinkedinOfficialApi($s))->authorizeUrl($state, route('linkedin-oauth.callback')));
-    }
-
-    public function oauthCallback(Request $request)
-    {
-        $expected = (string) $request->session()->pull('linkedin_oauth_state', '');
-        if ($request->filled('error')) {
-            return redirect()->route('linkedin-settings.index')->with('error', 'LinkedIn said: ' . Str::limit((string) ($request->input('error_description') ?: $request->input('error')), 200));
-        }
-        if ($expected === '' || ! hash_equals($expected, (string) $request->input('state'))) {
-            return redirect()->route('linkedin-settings.index')->with('error', 'The sign-in could not be matched to this page. Press "Connect LinkedIn" again.');
-        }
-        try {
-            (new LinkedinOfficialApi($this->settings()))->connect((string) $request->input('code'), route('linkedin-oauth.callback'));
-        } catch (\RuntimeException $e) {
-            return redirect()->route('linkedin-settings.index')->with('error', $e->getMessage());
-        }
-
-        return redirect()->route('linkedin-settings.index')->with('success', 'LinkedIn is connected for posting.');
-    }
-
-    public function disconnect()
-    {
-        (new LinkedinOfficialApi($this->settings()))->disconnect();
-
-        return $this->json(null, 'Disconnected. Scheduled posts wait until you connect again.');
     }
 
     // ------------------------------------------------------------------

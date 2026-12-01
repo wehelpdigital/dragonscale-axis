@@ -13,7 +13,7 @@ use App\Services\Linkedin\LinkedinExtension;
 class LinkedinPagesTest extends LinkedinTestCase
 {
     public const PAGES = ['linkedin.index', 'linkedin-campaigns.index', 'linkedin-prospects.index', 'linkedin-messages.index', 'linkedin-engage.index',
-        'linkedin-posts.index', 'linkedin-comments.index', 'linkedin-settings.index'];
+        'linkedin-comments.index', 'linkedin-settings.index'];
 
     private function someData(): void
     {
@@ -22,7 +22,7 @@ class LinkedinPagesTest extends LinkedinTestCase
         $campaign = $this->campaign(['inviteTemplateId' => $note->id]);
         LinkedinProspect::create(['usersId' => $id, 'campaignId' => $campaign->id, 'profileId' => 'ACoAAAaaaaaaaaa1', 'fullName' => 'Maria <b>Santos</b>',
             'headline' => 'Owner', 'status' => 'invited', 'invitedAt' => LinkedinSetting::now(), 'delete_status' => 'active']);
-        $post = LinkedinPost::create(['usersId' => $id, 'source' => 'axis', 'body' => "Hello\nworld", 'status' => 'published', 'publishedAt' => LinkedinSetting::now(),
+        $post = LinkedinPost::create(['usersId' => $id, 'source' => 'linkedin', 'body' => "Hello\nworld", 'status' => 'published', 'publishedAt' => LinkedinSetting::now(),
             'activityUrn' => 'urn:li:activity:1', 'reactionsCount' => 5, 'commentsCount' => 1, 'autoReply' => true, 'delete_status' => 'active']);
         LinkedinComment::create(['usersId' => $id, 'postId' => $post->id, 'commentUrn' => 'urn:li:comment:(urn:li:activity:1,1)', 'authorName' => 'Ana',
             'body' => 'Nice', 'status' => 'held', 'replyText' => 'Thanks Ana!', 'delete_status' => 'active']);
@@ -50,7 +50,7 @@ class LinkedinPagesTest extends LinkedinTestCase
 
     public function test_the_pages_need_a_signed_in_admin(): void
     {
-        foreach (array_merge(self::PAGES, ['linkedin.data', 'linkedin-campaigns.data', 'linkedin-prospects.data', 'linkedin-posts.data', 'linkedin-comments.data']) as $route) {
+        foreach (array_merge(self::PAGES, ['linkedin.data', 'linkedin-campaigns.data', 'linkedin-prospects.data', 'linkedin-comments.data']) as $route) {
             $this->get(route($route))->assertRedirect(route('login'));
         }
         $this->post(route('linkedin-settings.token'))->assertRedirect(route('login'));
@@ -66,15 +66,34 @@ class LinkedinPagesTest extends LinkedinTestCase
 
         $this->actingAs($admin)->getJson(route('linkedin.data'))->assertOk()
             ->assertJsonPath('data.kpis.invites', 1)->assertJsonPath('data.kpis.pending', 1)
-            ->assertJsonPath('data.funnel.0.invited', 1)->assertJsonCount(7, 'data.trend.series');
+            ->assertJsonPath('data.funnel.0.invited', 1)->assertJsonCount(6, 'data.trend.series');
         $campaigns = $this->actingAs($admin)->getJson(route('linkedin-campaigns.data'))->assertOk()->json('data');
         $this->assertCount(1, $campaigns);
         $this->assertSame(1, $campaigns[0]['counts']['invited']);
         $this->actingAs($admin)->getJson(route('linkedin-prospects.data', ['draw' => 1, 'start' => 0, 'length' => 25]))->assertOk()
             ->assertJsonPath('recordsTotal', 1)->assertJsonPath('data.0.statusLabel', 'Invited');
-        $this->actingAs($admin)->getJson(route('linkedin-posts.data', ['tab' => 'published']))->assertOk()->assertJsonPath('data.counts.published', 1);
         $this->actingAs($admin)->getJson(route('linkedin-comments.data'))->assertOk()->assertJsonPath('data.counts.review', 1)
             ->assertJsonPath('data.comments.0.replyText', 'Thanks Ana!');
+    }
+
+    public function test_posting_is_gone_and_the_comments_page_switches_answers_per_post(): void
+    {
+        // 2026-12-02: posts are made in Studio's scheduler; LinkedIn keeps answering their comments.
+        foreach (['linkedin-posts.index', 'linkedin-posts.save', 'linkedin-oauth.start', 'linkedin-settings.disconnect'] as $gone) {
+            $this->assertFalse(\Illuminate\Support\Facades\Route::has($gone), $gone);
+        }
+        $this->settings();
+        $this->someData();
+        $post = LinkedinPost::first();
+        $this->actingAs($this->admin())->get(route('linkedin-comments.index'))->assertOk()
+            ->assertSee('Your posts')->assertSee('data-autoreply="' . $post->id . '"', false)->assertSee(route('studio-scheduler.index'), false);
+        $this->actingAs($this->admin())->get(route('linkedin-settings.index'))->assertOk()->assertDontSee('Posting to LinkedIn');
+
+        $this->actingAs($this->admin())->postJson(route('linkedin-comments.autoreply'), ['id' => $post->id, 'on' => 0])->assertOk()->assertSee('left alone');
+        $this->assertFalse((bool) $post->fresh()->autoReply);
+        $other = $this->admin('other@example.test');
+        $this->actingAs($other)->postJson(route('linkedin-comments.autoreply'), ['id' => $post->id, 'on' => 1])->assertNotFound();
+        $this->assertFalse((bool) $post->fresh()->autoReply);
     }
 
     public function test_campaign_search_must_be_a_linkedin_people_search(): void

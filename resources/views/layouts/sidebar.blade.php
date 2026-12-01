@@ -647,12 +647,6 @@
                                 <span key="t-linkedin-messages">Messages</span>
                             </a>
                         </li>
-                        <li class="{{ request()->is('linkedin-posts*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('linkedin-posts.index') }}" class="waves-effect {{ request()->is('linkedin-posts*') ? 'active' : '' }}">
-                                <i class="bx bx-calendar-edit"></i>
-                                <span key="t-linkedin-posts">Posts</span>
-                            </a>
-                        </li>
                         <li class="{{ request()->is('linkedin-comments*') ? 'mm-active' : '' }}">
                             <a href="{{ route('linkedin-comments.index') }}" class="waves-effect {{ request()->is('linkedin-comments*') ? 'active' : '' }}">
                                 <i class="bx bx-comment-dots"></i>
@@ -667,8 +661,8 @@
                                 @if ($linkedinBadges['engage'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $linkedinBadges['engage'] }}</span>@endif
                             </a>
                         </li>
-                        <li class="{{ request()->is('linkedin-settings*', 'linkedin-oauth*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('linkedin-settings.index') }}" class="waves-effect {{ request()->is('linkedin-settings*', 'linkedin-oauth*') ? 'active' : '' }}">
+                        <li class="{{ request()->is('linkedin-settings*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('linkedin-settings.index') }}" class="waves-effect {{ request()->is('linkedin-settings*') ? 'active' : '' }}">
                                 <i class="bx bx-cog"></i>
                                 <span key="t-linkedin-settings">Settings</span>
                             </a>

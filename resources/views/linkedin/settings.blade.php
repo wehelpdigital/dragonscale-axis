@@ -15,8 +15,6 @@
     $paused = $settings->pausedUntil && $settings->pausedUntil->gt($now);
     $invitesPaused = $settings->invitesPausedUntil && $settings->invitesPausedUntil->gt($now);
     $notesBlocked = $settings->notesBlockedUntil && $settings->notesBlockedUntil->gt($now);
-    $connected = $settings->officialConnected();
-    $daysLeft = $settings->tokenDaysLeft();
     $days = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'];
     $activeDays = $settings->activeDayList();
     $taskBadges = ['leased' => ['bg-info text-white', 'Running'], 'done' => ['bg-success', 'Done'], 'failed' => ['bg-danger', 'Failed'], 'expired' => ['bg-warning text-dark', 'No answer']];
@@ -218,7 +216,7 @@
                                     <input type="time" class="form-control" id="activeTo" name="activeTo" value="{{ $settings->activeTo }}">
                                 </div>
                             </div>
-                            <p class="sub mt-2 mb-3">Philippine time. Nothing is done on LinkedIn outside these hours. Scheduled posts still go out at their time.</p>
+                            <p class="sub mt-2 mb-3">Philippine time. Nothing is done on LinkedIn outside these hours.</p>
                             <div class="mb-3">
                                 <label class="form-label text-dark" for="dayOffChance">Random day off</label>
                                 <div class="input-group" style="max-width: 11rem;">
@@ -262,76 +260,12 @@
         </div>
 
         <div class="row">
-            {{-- Official API --}}
-            <div class="col-xl-6">
-                <div class="card">
-                    <div class="card-body">
-                        <h5 class="card-title text-dark mb-2"><i class="bx bx-news me-1"></i>Posting to LinkedIn</h5>
-                        <p class="text-secondary">Posts go out on <b class="text-dark">your own personal profile</b> (the account you sign in with when you press Connect LinkedIn), published from this server through LinkedIn's official API, so they go out on time even when your computer is off. It needs a free LinkedIn developer app:</p>
-                        <ol class="steps">
-                            <li>
-                                <span class="text-dark">Go to <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener">linkedin.com/developers/apps</a> and press <b>Create app</b>.</span>
-                                <div class="form-text">LinkedIn asks every app to be linked to a LinkedIn Page. Pick any Page you manage, or <a href="https://www.linkedin.com/company/setup/new/" target="_blank" rel="noopener">make a free one</a> in a minute. It is only for the app's paperwork: nothing is posted on that Page. If LinkedIn asks you to verify the app, use the <b>Verify</b> link on the app's Settings tab; as the Page's admin you approve it yourself.</div>
-                            </li>
-                            <li><span class="text-dark">Under <b>Products</b>, add <b>Share on LinkedIn</b> and <b>Sign In with LinkedIn using OpenID Connect</b>.</span></li>
-                            <li>
-                                <span class="text-dark">Under <b>Auth</b>, add this address to <b>Authorized redirect URLs</b>:</span>
-                                <div class="keybox mt-1"><code id="liRedirect">{{ $redirect }}</code><button type="button" class="btn btn-sm btn-outline-primary" data-copy="#liRedirect"><i class="bx bx-copy me-1"></i>Copy</button></div>
-                            </li>
-                            <li><span class="text-dark">Copy the <b>Client ID</b> and <b>Client Secret</b> from Auth into the boxes below, save, then press <b>Connect LinkedIn</b>.</span></li>
-                        </ol>
-
-                        @if ($settings->liMemberId)
-                            <div class="alert {{ $connected && ($daysLeft === null || $daysLeft >= 7) ? 'alert-success' : 'alert-warning' }}">
-                                <i class="bx {{ $connected ? 'bx-check-circle' : 'bx-error-circle' }} me-1"></i>
-                                Connected as <b>{{ $settings->liMemberName ?: 'your LinkedIn account' }}</b>
-                                @if ($settings->liConnectedAt) since {{ $settings->liConnectedAt->format('M j, Y') }}@endif.
-                                @if ($settings->liTokenExpiresAt)
-                                    <div class="mt-1">
-                                        @if ($daysLeft !== null && $daysLeft < 0)
-                                            The sign-in ran out on {{ $settings->liTokenExpiresAt->format('M j, Y') }}. Press <b>Connect LinkedIn</b> again.
-                                        @else
-                                            The sign-in lasts until {{ $settings->liTokenExpiresAt->format('M j, Y') }} ({{ $daysLeft }} {{ $daysLeft === 1 ? 'day' : 'days' }} left).
-                                            @if ($daysLeft !== null && $daysLeft < 7) LinkedIn makes you sign in again every 60 days: press <b>Connect LinkedIn</b>. @endif
-                                        @endif
-                                    </div>
-                                @endif
-                            </div>
-                        @endif
-
-                        <form id="fOfficial" data-section="official">
-                            <div class="mb-3">
-                                <label class="form-label text-dark" for="liClientId">Client ID</label>
-                                <input type="text" class="form-control" id="liClientId" name="liClientId" value="{{ $settings->liClientId }}" autocomplete="off">
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label text-dark" for="liClientSecret">Client Secret</label>
-                                <input type="password" class="form-control" id="liClientSecret" name="liClientSecret" autocomplete="new-password"
-                                       placeholder="{{ $settings->liClientSecret ? 'Saved. Leave blank to keep it' : '' }}">
-                            </div>
-                            <div class="mb-3">
-                                <label class="form-label text-dark" for="liApiVersion">LinkedIn API version</label>
-                                <input type="text" class="form-control" id="liApiVersion" name="liApiVersion" value="{{ $settings->liApiVersion ?: '202608' }}" maxlength="6" inputmode="numeric">
-                                <div class="form-text">A year and month, like 202608. LinkedIn accepts versions from about the past year; change it only if posting says the version is wrong.</div>
-                            </div>
-                            <div class="d-flex flex-wrap gap-2">
-                                <button type="submit" class="btn btn-outline-primary"><i class="bx bx-save me-1"></i>Save</button>
-                                <button type="button" class="btn btn-primary" id="liConnect"><i class="bx bx-log-in me-1"></i>{{ $settings->liMemberId ? 'Connect LinkedIn again' : 'Connect LinkedIn' }}</button>
-                                @if ($settings->liMemberId)
-                                    <button type="button" class="btn btn-outline-danger" id="liDisconnect"><i class="bx bx-unlink me-1"></i>Disconnect</button>
-                                @endif
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            </div>
-
             {{-- AI --}}
-            <div class="col-xl-6">
+            <div class="col-12">
                 <div class="card">
                     <div class="card-body">
                         <h5 class="card-title text-dark mb-2"><i class="bx bx-bot me-1"></i>AI</h5>
-                        <p class="text-secondary">Used to write posts, the comment replies of rules set to "Written by AI", and the comments on prospects' posts (Engage). Everything else works without it.</p>
+                        <p class="text-secondary">Used for the comment replies of rules set to "Written by AI" and the comments on prospects' posts (Engage). Everything else works without it.</p>
                         <form id="fAi" data-section="ai">
                             <div class="mb-3">
                                 <label class="form-label text-dark" for="aiProvider">Provider</label>
@@ -356,7 +290,7 @@
                                 <label class="form-label text-dark" for="aiVoice">About you and how you write</label>
                                 <textarea class="form-control" id="aiVoice" name="aiVoice" rows="5" maxlength="3000"
                                           placeholder="e.g. I run Dragon Scale Web Company in Manila. We build websites and online stores for small businesses. I write warmly and plainly, in English with a little Taglish, and never oversell.">{{ $settings->aiVoice }}</textarea>
-                                <div class="form-text">The AI uses this for every post and reply.</div>
+                                <div class="form-text">The AI uses this for every reply and comment.</div>
                             </div>
                             <div class="d-flex flex-wrap gap-2">
                                 <button type="submit" class="btn btn-primary"><i class="bx bx-save me-1"></i>Save</button>
@@ -411,9 +345,7 @@ $(document).ready(function () {
         save: @json(route('linkedin-settings.save')),
         token: @json(route('linkedin-settings.token')),
         resume: @json(route('linkedin-settings.resume')),
-        testAi: @json(route('linkedin-settings.test-ai')),
-        disconnect: @json(route('linkedin-settings.disconnect')),
-        connect: @json(route('linkedin-oauth.start'))
+        testAi: @json(route('linkedin-settings.test-ai'))
     };
     const DEFAULT_MODELS = @json($defaultModels);
 
@@ -470,7 +402,6 @@ $(document).ready(function () {
             .always(() => busy($btn, false));
     });
     $('#liTokenCopy').on('click', () => copy($('#liTokenValue').text()));
-    $('[data-copy]').on('click', function () { copy($($(this).data('copy')).text().trim()); });
 
     $('#liResume').on('click', function () {
         const $btn = $(this);
@@ -478,25 +409,6 @@ $(document).ready(function () {
         post(URLS.resume)
             .done((r) => { toastr.success(r.message || 'Resumed.'); setTimeout(() => location.reload(), 900); })
             .fail((xhr) => { busy($btn, false); fail(xhr, 'Could not resume.'); });
-    });
-
-    /* Connect saves what was typed first, then goes to LinkedIn. */
-    $('#liConnect').on('click', function () {
-        const $btn = $(this);
-        if (!$('#liClientId').val().trim()) { toastr.error('Paste the Client ID of your LinkedIn app first.'); return; }
-        busy($btn, true, 'Opening LinkedIn');
-        saveSection($('#fOfficial'))
-            .done(() => { window.location.href = URLS.connect; })
-            .fail((xhr) => { busy($btn, false); fail(xhr, 'Could not save.'); });
-    });
-
-    $('#liDisconnect').on('click', function () {
-        if (!window.confirm('Disconnect posting? Scheduled posts will wait until you connect again.')) { return; }
-        const $btn = $(this);
-        busy($btn, true, 'Disconnecting');
-        post(URLS.disconnect)
-            .done((r) => { toastr.success(r.message || 'Disconnected.'); setTimeout(() => location.reload(), 900); })
-            .fail((xhr) => { busy($btn, false); fail(xhr, 'Could not disconnect.'); });
     });
 
     $('#aiProvider').on('change', function () { $('#aiModel').attr('placeholder', DEFAULT_MODELS[$(this).val()] || ''); });

@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /**
- * The module's AI: writes posts and comment replies with the provider set in
+ * The module's AI: writes comment replies and comments on prospects' posts with the provider set in
  * LinkedIn > Settings (Claude, GPT or Gemini). The wire formats are the ones
  * Lead Finder's LlmService already uses. Throws RuntimeException with a
  * message fit for the screen; callers decide what to do with it.
@@ -30,18 +30,6 @@ class LinkedinAi
     public function available(): bool
     {
         return $this->settings->hasAi();
-    }
-
-    public function writePost(string $topic, string $tone = 'friendly', string $length = 'medium', string $draft = ''): string
-    {
-        $words = ['short' => 'about 60 to 100 words', 'medium' => 'about 120 to 200 words', 'long' => 'about 250 to 350 words'][$length] ?? 'about 120 to 200 words';
-        $system = $this->voice() . "\n\nYou write LinkedIn posts for this person, in the first person. Plain text only: LinkedIn shows no markdown, so no asterisks, no headings, no bullet symbols other than simple dashes or emoji. Short paragraphs separated by a blank line. Open with a line that makes people stop scrolling. End with a question or a clear next step. Add at most three relevant hashtags on the last line. Never invent facts, numbers, clients or results that the brief does not give. Answer with the post text only.";
-        $user = 'Write a ' . $tone . ' LinkedIn post, ' . $words . ".\n\nTopic / brief:\n" . trim($topic);
-        if (trim($draft) !== '') {
-            $user .= "\n\nImprove and finish this draft rather than starting over:\n" . trim($draft);
-        }
-
-        return LinkedinMerge::fit($this->clean($this->complete($system, $user, 1200, 0.8)), 3000);
     }
 
     public function replyToComment(LinkedinComment $comment, string $postText, ?string $instructions = null): string

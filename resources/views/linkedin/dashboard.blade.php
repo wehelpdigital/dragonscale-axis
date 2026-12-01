@@ -14,7 +14,6 @@
     $stateLabel = \App\Models\LinkedinSetting::AGENT_STATES[$state] ?? $state;
     $paused = $settings->pausedUntil && $settings->pausedUntil->gt($now);
     $invitesPaused = $settings->invitesPausedUntil && $settings->invitesPausedUntil->gt($now);
-    $daysLeft = $settings->tokenDaysLeft();
     $meters = [
         ['Connect requests today', $usage['invitesToday'], (int) $settings->dailyInviteLimit, 'bx-user-plus'],
         ['Connect requests this week', $usage['invitesWeek'], (int) $settings->weeklyInviteLimit, 'bx-calendar-week'],
@@ -73,10 +72,6 @@
                 <i class="bx {{ $settings->engageEnabled ? 'bx-check-circle text-success' : 'bx-pause-circle text-secondary' }} fs-5"></i>
                 <a href="{{ route('linkedin-engage.index') }}" class="text-dark">Engage {{ $settings->engageEnabled ? 'on' : 'off' }}</a>
             </div>
-            <div class="d-flex align-items-center gap-2">
-                <i class="bx {{ $settings->officialConnected() ? 'bx-check-circle text-success' : 'bx-x-circle text-secondary' }} fs-5"></i>
-                <span class="text-dark">Posting {{ $settings->officialConnected() ? 'connected' : 'not connected' }}</span>
-            </div>
             <a href="{{ route('linkedin-settings.index') }}" class="btn btn-sm btn-outline-primary ms-md-auto"><i class="bx bx-cog me-1"></i>Settings</a>
         </div>
 
@@ -89,22 +84,6 @@
         @if ($invitesPaused)
             <div class="alert alert-warning">
                 <i class="bx bx-user-x me-1"></i>Connect requests are paused until <b>{{ $settings->invitesPausedUntil->format('M j, g:i A') }}</b> (LinkedIn's weekly limit). Messages and replies carry on.
-            </div>
-        @endif
-        @if ($settings->liMemberId && $daysLeft !== null && $daysLeft < 7)
-            <div class="alert alert-warning">
-                <i class="bx bx-time-five me-1"></i>
-                @if ($daysLeft < 0)
-                    The LinkedIn sign-in for posting has run out, so scheduled posts can't go out.
-                @else
-                    The LinkedIn sign-in for posting runs out in {{ $daysLeft }} {{ $daysLeft === 1 ? 'day' : 'days' }}.
-                @endif
-                <a href="{{ route('linkedin-settings.index') }}" class="alert-link">Connect LinkedIn again</a> (LinkedIn asks every 60 days).
-            </div>
-        @elseif (! $settings->liMemberId)
-            <div class="alert alert-info">
-                <i class="bx bx-info-circle me-1"></i>Posting to LinkedIn isn't connected yet, so posts can only be saved as drafts.
-                <a href="{{ route('linkedin-settings.index') }}" class="alert-link">Connect it in Settings</a>.
             </div>
         @endif
 

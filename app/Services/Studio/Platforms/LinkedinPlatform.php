@@ -6,7 +6,6 @@ use App\Models\StudioAccount;
 use App\Models\StudioMedia;
 use App\Models\StudioPostTarget;
 use App\Models\StudioSetting;
-use App\Services\Linkedin\LinkedinOfficialApi;
 use Illuminate\Http\Client\Response;
 use RuntimeException;
 
@@ -37,6 +36,19 @@ class LinkedinPlatform extends StudioPlatform
     public function __construct(string $app = 'linkedin')
     {
         parent::__construct($app);
+    }
+
+    /**
+     * LinkedIn's "little text format": these characters must be escaped or the
+     * post is cut short there. Hashtags become LinkedIn hashtags. (Moved here
+     * from the LinkedIn module's own posting, removed on 2026-12-02.)
+     */
+    public static function littleText(string $text): string
+    {
+        $text = str_replace("\r\n", "\n", $text);
+        $escaped = preg_replace('/([\\\\|{}@\[\]()<>#*_~])/u', '\\\\$1', $text);
+
+        return (string) preg_replace_callback('/(^|[\s(])\\\\#([\p{L}\p{N}_]+)/u', fn ($m) => $m[1] . '{hashtag|\\#|' . $m[2] . '}', (string) $escaped);
     }
 
     public function version(): string
@@ -200,7 +212,7 @@ class LinkedinPlatform extends StudioPlatform
         }
         $res = $this->rest($token)->post(self::API . '/rest/posts', [
             'author' => $author,
-            'commentary' => LinkedinOfficialApi::littleText($t->captionText()),
+            'commentary' => self::littleText($t->captionText()),
             'visibility' => 'PUBLIC',
             'distribution' => ['feedDistribution' => 'MAIN_FEED', 'targetEntities' => [], 'thirdPartyDistributionChannels' => []],
             'content' => ['media' => $media],

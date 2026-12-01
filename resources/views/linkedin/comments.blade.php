@@ -36,6 +36,7 @@
                 <ul class="nav nav-tabs nav-tabs-custom mb-3" role="tablist">
                     <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tabComments" role="tab"><i class="bx bx-comment-dots me-1"></i>Comments</a></li>
                     <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabRules" role="tab"><i class="bx bx-list-check me-1"></i>Reply rules</a></li>
+                    <li class="nav-item"><a class="nav-link" data-bs-toggle="tab" href="#tabPosts" role="tab"><i class="bx bx-news me-1"></i>Your posts</a></li>
                 </ul>
 
                 <div class="tab-content">
@@ -60,6 +61,38 @@
                             <button type="button" class="btn btn-primary" id="liNewRule"><i class="bx bx-plus me-1"></i>New rule</button>
                         </div>
                         <div id="liRules"><div class="skel"></div></div>
+                    </div>
+
+                    {{-- Your posts --}}
+                    <div class="tab-pane" id="tabPosts" role="tabpanel">
+                        <p class="text-dark small mb-3">Your recent LinkedIn posts, as the extension last read them. Make and schedule posts in
+                            @if (\Illuminate\Support\Facades\Route::has('studio-scheduler.index'))<a href="{{ route('studio-scheduler.index') }}" class="fw-semibold">Studio's scheduler</a>@else Studio's scheduler @endif;
+                            their comments are answered here like any other post. Switch a post off to leave its comments alone.</p>
+                        @forelse ($posts as $p)
+                            <div class="item">
+                                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                                    <div class="min-w-0">
+                                        <div class="text">{{ $p->excerpt(160) }}</div>
+                                        <div class="meta mt-1">
+                                            {{ $p->publishedAt ? $p->publishedAt->format('D, M j · g:i A') : 'Date unknown' }}
+                                            · <i class="bx bx-like"></i> {{ number_format((int) $p->reactionsCount) }}
+                                            · <i class="bx bx-comment"></i> {{ number_format((int) $p->commentsCount) }}
+                                            @if ($p->linkedinUrl()) · <a href="{{ $p->linkedinUrl() }}" target="_blank" rel="noopener">Open on LinkedIn <i class="bx bx-link-external"></i></a>@endif
+                                        </div>
+                                    </div>
+                                    <div class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" id="ar{{ $p->id }}" data-autoreply="{{ $p->id }}" {{ $p->autoReply ? 'checked' : '' }}>
+                                        <label class="form-check-label text-dark small" for="ar{{ $p->id }}">Answer comments</label>
+                                    </div>
+                                </div>
+                            </div>
+                        @empty
+                            <div class="text-center py-4">
+                                <i class="bx bx-news text-secondary" style="font-size: 2.5rem;"></i>
+                                <p class="text-dark mt-2 mb-1">No posts read yet.</p>
+                                <small class="text-secondary">With comment replies on, the extension reads your recent posts every so often.</small>
+                            </div>
+                        @endforelse
                     </div>
                 </div>
             </div>
@@ -217,7 +250,15 @@ $(document).ready(function () {
         rules: @json(route('linkedin-comments.rules')),
         saveRule: @json(route('linkedin-comments.rule-save')),
         deleteRule: @json(route('linkedin-comments.rule-delete')),
+        autoReply: @json(route('linkedin-comments.autoreply')),
     };
+
+    $('#tabPosts').on('change', '[data-autoreply]', function () {
+        const $sw = $(this), on = $sw.is(':checked');
+        post(U.autoReply, { id: $sw.data('autoreply'), on: on ? 1 : 0 })
+            .done((r) => toastr.success(r.message || 'Saved.'))
+            .fail((xhr) => { $sw.prop('checked', !on); fail(xhr, 'Could not save.'); });
+    });
     const HAS_AI = @json($hasAi);
     const MATCH = @json($matchLabels);
     const MODES = @json($modeLabels);

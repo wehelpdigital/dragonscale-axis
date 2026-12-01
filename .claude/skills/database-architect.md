@@ -682,7 +682,7 @@ linkedin_settings      ← one row per admin (usersId unique): agentTokenHash (s
                          commentsEnabled(+At), limits (daily/weekly invites, messages, replies, searches, withdraws, min/maxDelaySeconds),
                          activeDays "1,2,3,4,5" + activeFrom/To "HH:MM", withdrawAfterDays, check intervals, nextActionAt, pausedUntil +
                          pauseReason, invitesPausedUntil, notesBlockedUntil, engage* (engageEnabled, dailyCommentMin/Max, dailyPostChecks,
-                         engageMaxPostAgeDays, engageApproval auto|review, engageLike, engageInstructions, engageServices text, engageMention always|fits|off), dayOffChance, dailyPlan JSON, last*CheckAt, li* (official API: liClientId, liClientSecret
+                         engageMaxPostAgeDays, engageApproval auto|review, engageLike, engageInstructions, engageServices text, engageMention always|fits|off), dayOffChance, dailyPlan JSON, last*CheckAt, li* (UNUSED since posting was removed 2026-12-02: liClientId, liClientSecret
                          ENCRYPTED, liAccessToken ENCRYPTED, liTokenExpiresAt, liMemberId, liApiVersion "YYYYMM"), ai* (aiApiKey ENCRYPTED)
 linkedin_templates     ← kind invite_note | message | comment_reply; body with merge fields
 linkedin_campaigns     ← status draft|active|paused|done; searchUrl (LinkedIn people / Sales Navigator search), searchKeywords/Title/
@@ -691,7 +691,7 @@ linkedin_campaigns     ← status draft|active|paused|done; searchUrl (LinkedIn 
 linkedin_prospects     ← unique (usersId, profileId "ACoAA…"); status new|invited|connected|messaged|followed_up|replied|skipped|
                          failed|withdrawn; invitedAt, connectedAt, messagedAt, followedUpAt, repliedAt, conversationUrn, attempts,
                          lastError, lockedUntil (held by a leased step), postsCheckedAt / lastEngagedAt (Engage)
-linkedin_posts         ← source axis|linkedin; status draft|scheduled|publishing|published|failed; media JSON [{path,name,mime,size}]
+linkedin_posts         ← source linkedin (synced own posts; axis = written here before 2026-12-02); status draft|scheduled|publishing|published|failed; media JSON [{path,name,mime,size}]
                          on the public disk; postUrn (official API), activityUrn (feed), socialDetailUrn (where comments are read);
                          stats; commentsSeenCount/commentsDirty; autoReply
 linkedin_reply_rules   ← priority (lowest first), matchType any|keywords, replyMode template|ai, approval review|auto, likeComment, dmBody

@@ -3,21 +3,21 @@
 namespace App\Console\Commands;
 
 use App\Services\Linkedin\LinkedinEngage;
-use App\Services\Linkedin\LinkedinOfficialApi;
 use App\Services\Linkedin\LinkedinReplyEngine;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
 
 /**
  * The LinkedIn module's server-side work, every minute (App\Console\Kernel):
- * publishes the scheduled posts that are due, and writes the AI replies the
- * comment rules asked for. Everything else is done by the Chrome extension.
+ * writes the AI replies the comment rules asked for and the AI comments on
+ * prospects' posts. Everything else is done by the Chrome extension. (It also
+ * published scheduled posts until 2026-12-02; Studio's scheduler does that now.)
  */
 class LinkedinRunCommand extends Command
 {
     protected $signature = 'linkedin:run {--drafts=10 : AI replies to write at most}';
 
-    protected $description = 'LinkedIn: publish scheduled posts and write pending AI comment replies';
+    protected $description = 'LinkedIn: write pending AI comment replies and AI comments on prospects posts';
 
     public function handle(): int
     {
@@ -27,10 +27,9 @@ class LinkedinRunCommand extends Command
             return self::SUCCESS;
         }
 
-        $published = LinkedinOfficialApi::publishDue();
         $drafted = LinkedinReplyEngine::draftPending(max(0, (int) $this->option('drafts')));
         $comments = LinkedinEngage::draftPending(max(0, (int) $this->option('drafts')));
-        $this->info('Published ' . $published . ' post(s), wrote ' . $drafted . ' AI repl' . ($drafted === 1 ? 'y' : 'ies')
+        $this->info('Wrote ' . $drafted . ' AI repl' . ($drafted === 1 ? 'y' : 'ies')
             . ' and ' . $comments . ' AI comment(s) on prospects\' posts.');
 
         return self::SUCCESS;

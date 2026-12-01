@@ -26,7 +26,6 @@ class LinkedinReports
         'replies' => ['Replies', ['reply_received']],
         'comments' => ['Comments answered', ['comment_replied']],
         'engaged' => ['Comments on prospects\' posts', ['post_commented']],
-        'posts' => ['Posts', ['post_published']],
     ];
 
     /** @return array{0: Carbon, 1: Carbon} */

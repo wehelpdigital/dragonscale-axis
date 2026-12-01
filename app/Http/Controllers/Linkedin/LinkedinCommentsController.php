@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\Validator;
 
 /**
  * LinkedIn > Comments: the comments found on the admin's posts (approve, edit,
- * skip, or reply by hand) and the rules that answer them.
+ * skip, or reply by hand), the rules that answer them, and which posts are
+ * answered. The posts themselves are made in Studio's scheduler.
  */
 class LinkedinCommentsController extends LinkedinController
 {
@@ -26,7 +27,22 @@ class LinkedinCommentsController extends LinkedinController
             'settings' => $this->settings(),
             'statuses' => LinkedinComment::STATUSES,
             'fields' => LinkedinMerge::FIELDS,
+            // Your own recent LinkedIn posts (read by the extension), each with its "Answer comments" switch.
+            'posts' => LinkedinPost::active()->forUser($this->userId())->where('status', 'published')->whereNotNull('activityUrn')
+                ->orderByDesc('publishedAt')->limit(30)->get(),
         ]);
+    }
+
+    /** One post's "Answer comments" switch. */
+    public function autoReply(Request $request)
+    {
+        $post = LinkedinPost::active()->forUser($this->userId())->find((int) $request->input('id'));
+        if (! $post) {
+            return $this->fail('Post not found.', 404);
+        }
+        $post->update(['autoReply' => $request->boolean('on')]);
+
+        return $this->json(['autoReply' => (bool) $post->autoReply], $post->autoReply ? 'Comments on this post are answered.' : 'Comments on this post are left alone.');
     }
 
     public function data(Request $request)

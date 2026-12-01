@@ -8,10 +8,10 @@ use Illuminate\Support\Str;
 
 /**
  * One admin's LinkedIn module settings: the Chrome extension's key, the safety
- * limits and active hours, the official-API connection (posting) and the AI
- * provider. Secrets (client secret, access token, AI key) are encrypted with
- * APP_KEY and hidden from arrays; the extension key itself is never stored,
- * only its sha256.
+ * limits and active hours, and the AI provider. Secrets (AI key; the li*
+ * client secret and access token of the posting removed on 2026-12-02) are
+ * encrypted with APP_KEY and hidden from arrays; the extension key itself is
+ * never stored, only its sha256.
  */
 class LinkedinSetting extends BaseModel
 {
@@ -305,23 +305,8 @@ class LinkedinSetting extends BaseModel
     }
 
     // ------------------------------------------------------------------
-    // Official API and AI
+    // AI
     // ------------------------------------------------------------------
-
-    public function officialConnected(): bool
-    {
-        return $this->liMemberId !== null && $this->liAccessToken !== null
-            && ($this->liTokenExpiresAt === null || $this->liTokenExpiresAt->gt(self::now()));
-    }
-
-    public function tokenDaysLeft(): ?int
-    {
-        if ($this->liTokenExpiresAt === null) {
-            return null;
-        }
-
-        return (int) floor(self::now()->diffInSeconds($this->liTokenExpiresAt, false) / 86400);
-    }
 
     public function hasAi(): bool
     {

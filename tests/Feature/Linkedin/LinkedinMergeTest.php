@@ -4,7 +4,7 @@ namespace Tests\Feature\Linkedin;
 
 use App\Models\LinkedinProspect;
 use App\Services\Linkedin\LinkedinMerge;
-use App\Services\Linkedin\LinkedinOfficialApi;
+use App\Services\Studio\Platforms\LinkedinPlatform;
 
 class LinkedinMergeTest extends LinkedinTestCase
 {
@@ -55,7 +55,7 @@ class LinkedinMergeTest extends LinkedinTestCase
     public function test_post_text_is_escaped_for_linkedin(): void
     {
         $this->assertSame('Big news \(really\) \@team {hashtag|\#|Farming} and {hashtag|\#|AgriTech}',
-            LinkedinOfficialApi::littleText('Big news (really) @team #Farming and #AgriTech'));
-        $this->assertSame("Line one\n{hashtag|\\#|PH}", LinkedinOfficialApi::littleText("Line one\n#PH"));
+            LinkedinPlatform::littleText('Big news (really) @team #Farming and #AgriTech'));
+        $this->assertSame("Line one\n{hashtag|\\#|PH}", LinkedinPlatform::littleText("Line one\n#PH"));
     }
 }

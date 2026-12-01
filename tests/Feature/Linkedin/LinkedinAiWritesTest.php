@@ -62,7 +62,7 @@ class LinkedinAiWritesTest extends LinkedinTestCase
         // 422, not 502: a proxy may swap a 502 for its own page, and the page then only said "The AI did not answer."
         $this->actingAs($this->admin())->postJson(route('linkedin-settings.test-ai'))->assertStatus(422)->assertJsonPath('message', 'Claude answered 401: invalid x-api-key');
 
-        $this->actingAs($this->admin())->postJson(route('linkedin-posts.ai'), ['topic' => 'Our new branch'])->assertStatus(422)->assertSee('thinking and wrote nothing');
+        $this->actingAs($this->admin())->postJson(route('linkedin-engage.action'), ['id' => $this->held()->id, 'action' => 'draft'])->assertStatus(422)->assertSee('thinking and wrote nothing');
     }
 
     public function test_gemini_gets_room_to_think_and_its_thoughts_are_left_out(): void

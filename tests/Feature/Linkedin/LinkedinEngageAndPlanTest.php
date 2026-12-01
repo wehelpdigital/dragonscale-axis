@@ -298,34 +298,4 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
 
         $this->actingAs($admin)->getJson(route('linkedin-engage.data'))->assertOk()->assertJsonPath('data.counts.review', 0);
     }
-
-    // ------------------------------------------------------------------
-    // Posts at a random time
-    // ------------------------------------------------------------------
-
-    public function test_a_post_can_be_scheduled_at_a_random_time_in_a_window(): void
-    {
-        $s = $this->settings(['liMemberId' => 'abc', 'liTokenExpiresAt' => LinkedinSetting::now()->addDays(30)]);
-        $s->liAccessToken = 'token';
-        $s->save();
-        $admin = $this->admin();
-
-        $times = [];
-        for ($i = 0; $i < 8; $i++) {
-            $res = $this->actingAs($admin)->postJson(route('linkedin-posts.save'), ['body' => 'Hello ' . $i, 'action' => 'schedule', 'randomTime' => 1,
-                'randomDate' => '2026-11-26', 'windowFrom' => '09:00', 'windowTo' => '17:00'])->assertOk();
-            $this->assertStringContainsString('random time', $res->json('message'));
-            $at = LinkedinPost::find($res->json('data.id'))->scheduledAt;
-            $this->assertTrue($at->between(Carbon::parse('2026-11-26 09:00', 'Asia/Manila'), Carbon::parse('2026-11-26 17:00', 'Asia/Manila')));
-            $times[$at->format('H:i')] = true;
-        }
-        $this->assertGreaterThan(1, count($times));
-
-        // Today's window, already half gone: only the rest of it.
-        $res = $this->actingAs($admin)->postJson(route('linkedin-posts.save'), ['body' => 'Later today', 'action' => 'schedule', 'randomTime' => 1,
-            'randomDate' => '2026-11-25', 'windowFrom' => '08:00', 'windowTo' => '12:00'])->assertOk();
-        $this->assertTrue(LinkedinPost::find($res->json('data.id'))->scheduledAt->gte(LinkedinSetting::now()->addMinutes(4)));
-        $this->actingAs($admin)->postJson(route('linkedin-posts.save'), ['body' => 'Too late', 'action' => 'schedule', 'randomTime' => 1,
-            'randomDate' => '2026-11-25', 'windowFrom' => '07:00', 'windowTo' => '09:00'])->assertStatus(422);
-    }
 }

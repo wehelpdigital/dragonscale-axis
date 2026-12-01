@@ -1408,15 +1408,10 @@ Route::get('/linkedin-messages', [App\Http\Controllers\Linkedin\LinkedinTemplate
 Route::post('/linkedin-messages-save', [App\Http\Controllers\Linkedin\LinkedinTemplatesController::class, 'save'])->name('linkedin-messages.save')->middleware('auth');
 Route::post('/linkedin-messages-delete', [App\Http\Controllers\Linkedin\LinkedinTemplatesController::class, 'delete'])->name('linkedin-messages.delete')->middleware('auth');
 Route::post('/linkedin-messages-preview', [App\Http\Controllers\Linkedin\LinkedinTemplatesController::class, 'preview'])->name('linkedin-messages.preview')->middleware('auth');
-Route::get('/linkedin-posts', [App\Http\Controllers\Linkedin\LinkedinPostsController::class, 'index'])->name('linkedin-posts.index')->middleware('auth');
-Route::get('/linkedin-posts-data', [App\Http\Controllers\Linkedin\LinkedinPostsController::class, 'data'])->name('linkedin-posts.data')->middleware('auth');
-Route::post('/linkedin-posts-save', [App\Http\Controllers\Linkedin\LinkedinPostsController::class, 'save'])->name('linkedin-posts.save')->middleware('auth');
-Route::post('/linkedin-posts-delete', [App\Http\Controllers\Linkedin\LinkedinPostsController::class, 'delete'])->name('linkedin-posts.delete')->middleware('auth');
-Route::post('/linkedin-posts-autoreply', [App\Http\Controllers\Linkedin\LinkedinPostsController::class, 'autoReply'])->name('linkedin-posts.autoreply')->middleware('auth');
-Route::post('/linkedin-posts-ai', [App\Http\Controllers\Linkedin\LinkedinPostsController::class, 'ai'])->name('linkedin-posts.ai')->middleware('auth');
 Route::get('/linkedin-comments', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'index'])->name('linkedin-comments.index')->middleware('auth');
 Route::get('/linkedin-comments-data', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'data'])->name('linkedin-comments.data')->middleware('auth');
 Route::post('/linkedin-comments-action', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'action'])->name('linkedin-comments.action')->middleware('auth');
+Route::post('/linkedin-comments-autoreply', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'autoReply'])->name('linkedin-comments.autoreply')->middleware('auth');
 Route::get('/linkedin-comments-rules', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'rules'])->name('linkedin-comments.rules')->middleware('auth');
 Route::post('/linkedin-comments-rule-save', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'saveRule'])->name('linkedin-comments.rule-save')->middleware('auth');
 Route::post('/linkedin-comments-rule-delete', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'deleteRule'])->name('linkedin-comments.rule-delete')->middleware('auth');
@@ -1429,10 +1424,7 @@ Route::post('/linkedin-settings-save', [App\Http\Controllers\Linkedin\LinkedinSe
 Route::post('/linkedin-settings-token', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'token'])->name('linkedin-settings.token')->middleware('auth');
 Route::post('/linkedin-settings-resume', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'resume'])->name('linkedin-settings.resume')->middleware('auth');
 Route::post('/linkedin-settings-test-ai', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'testAi'])->name('linkedin-settings.test-ai')->middleware('auth');
-Route::post('/linkedin-settings-disconnect', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'disconnect'])->name('linkedin-settings.disconnect')->middleware('auth');
 Route::get('/linkedin-settings-download', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'download'])->name('linkedin-settings.download')->middleware('auth');
-Route::get('/linkedin-oauth-start', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'oauthStart'])->name('linkedin-oauth.start')->middleware('auth');
-Route::get('/linkedin-oauth-callback', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'oauthCallback'])->name('linkedin-oauth.callback')->middleware('auth');
 
 // ==================== STUDIO MODULE ====================
 // Record, upload or make with AI; edit (sizes per platform, cuts, layers,
