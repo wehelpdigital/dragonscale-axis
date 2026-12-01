@@ -228,7 +228,8 @@ class StudioSettingsController extends StudioBaseController
             'bodyFont' => $request->input('bodyFont'),
             'triviaLabel' => (string) $request->input('triviaLabel', ''),
             'radius' => (int) $request->input('radius', 24),
-            'style' => [
+            // the long logos (set by migration, e.g. anee.io's) are not on this form: they stay
+            'style' => array_intersect_key((array) optional($theme)->style, array_flip(['longLogo', 'longLogoOnLight'])) + [
                 // the trivia card: 'classic' (light card, label pill), 'glass' (dark tinted, as on
                 // anee.io), 'pop' (white card on a ledge, as on dragonscalegames.digital), 'pro'
                 // (clean white card with a progress line, as on John Tugare's site) or 'arcade'

@@ -50,6 +50,10 @@ class StudioTheme extends BaseModel
             'radius' => (int) $this->radius,
             'style' => (array) $this->style,
             'logoUrl' => \App\Services\Studio\StudioStorage::assetUrl($this->logoPath),
+            // the long logo (mark and name as one picture) the Post designer puts in its
+            // lockups: white for dark pages and photos, colour for light pages
+            'longLogoUrl' => \App\Services\Studio\StudioStorage::assetUrl($this->style['longLogo'] ?? null),
+            'longLogoOnLightUrl' => \App\Services\Studio\StudioStorage::assetUrl($this->style['longLogoOnLight'] ?? null),
         ];
     }
 }

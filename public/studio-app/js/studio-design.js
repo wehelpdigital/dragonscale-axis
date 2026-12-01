@@ -226,7 +226,7 @@
         const t = themeOf(doc);
         for (const L of doc.layers) {
             if (L.type === 'image' && L.mediaId) urls.push(photoUrl(L.mediaId));
-            if (L.type === 'logo') urls.push(logoUrl(doc, L) || t.logoUrl);
+            if (L.type === 'logo') urls.push(longLogoUrl(doc, L) || logoUrl(doc, L) || t.logoUrl);
             if (L.type === 'card' && t.style && t.style.showLogo) urls.push(t.logoUrl);
             if (L.type === 'deco') urls.push(t.logoUrl);
         }
@@ -1139,20 +1139,33 @@
         }
     }
 
-    /** The logo's box: the company logo, a lockup (the theme's mark and the name) or the name alone. */
+    /**
+     * The theme's long logo (its mark and name as one picture, e.g. anee.io's),
+     * when it has one: the white one on dark pages and photos, the colour one
+     * on light pages. It is drawn as it is: never turned white.
+     */
+    function longLogoUrl(doc, L) {
+        if (!L.lockup) return null;
+        const t = themeOf(doc);
+        const white = L.white === 'auto' ? kitOf(doc).dark : !!L.white;
+        return (white ? t.longLogoUrl : t.longLogoOnLightUrl) || null;
+    }
+
+    /** The logo's box: the theme's long logo, the company logo, a lockup (the theme's mark and the name) or the name alone. */
     function logoMeasure(ctx, doc, L, W, H, u, y) {
         const x = L.x * W, w = L.w * W;
-        const im = picture(logoUrl(doc, L));
+        const long = picture(longLogoUrl(doc, L));
+        const im = long || picture(logoUrl(doc, L));
         if (im && L.lockup) {
-            // an uploaded logo in a template: as tall as a lockup, narrower when it must be
+            // a logo picture in a template: as tall as a lockup, narrower when it must be
             const ar = im.naturalWidth / im.naturalHeight;
-            let h = (Number(L.size) || 50) * u * 1.3, lw = h * ar;
+            let h = (Number(L.size) || 50) * u * (long ? 1.24 : 1.3), lw = h * ar;
             if (lw > w) {
                 lw = w;
                 h = lw / ar;
             }
             const lx = L.align === 'center' ? x + (w - lw) / 2 : L.align === 'right' ? x + w - lw : x;
-            return { x: lx, y, w: lw, h, im };
+            return { x: lx, y, w: lw, h, im, long: !!long };
         }
         if (im) return { x, y, w, h: w * im.naturalHeight / im.naturalWidth, im };
         const b = brandOf(doc);
@@ -1185,7 +1198,7 @@
         const white = L.white === 'auto' ? k.dark : !!L.white;
         rotateAbout(ctx, L, b.x, b.y, b.w, b.h);
         if (b.im) {
-            if (white) ctx.filter = 'brightness(0) invert(1)';
+            if (white && !b.long) ctx.filter = 'brightness(0) invert(1)';
             ctx.drawImage(b.im, b.x, b.y, b.w, b.h);
             ctx.filter = 'none';
             return;

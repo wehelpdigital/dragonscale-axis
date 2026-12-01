@@ -230,6 +230,34 @@ class StudioModuleTest extends StudioTestCase
         $this->assertSame('studio/1/themes/mine.png', $anee->fresh()->logoPath);
     }
 
+    public function test_anee_posts_use_anees_long_logo_and_a_theme_save_keeps_it(): void
+    {
+        $anee = \App\Models\StudioTheme::where('themeKey', 'anee')->first();
+        // white on its dark pages and photos, colour on a light page: plain files of the app
+        $this->assertSame(['studio-app/brands/anee-logo-white.png', 'studio-app/brands/anee-logo.png'], [$anee->style['longLogo'], $anee->style['longLogoOnLight']]);
+        $this->assertFileExists(public_path($anee->style['longLogo']));
+        $this->assertFileExists(public_path($anee->style['longLogoOnLight']));
+        $this->assertSame(asset('studio-app/brands/anee-logo-white.png'), $anee->toEditor()['longLogoUrl']);
+        $this->assertSame(asset('studio-app/brands/anee-logo.png'), $anee->toEditor()['longLogoOnLightUrl']);
+        $this->assertNull(\App\Models\StudioTheme::where('themeKey', 'johntugare')->first()->toEditor()['longLogoUrl']);
+
+        // saving the theme in settings (the form has no long logo) keeps them
+        $this->as()->postJson(route('studio-settings.theme'), ['id' => $anee->id, 'action' => 'save', 'name' => 'anee.io', 'colors' => $anee->colors, 'headingFont' => 'Instrument Sans', 'bodyFont' => 'Nunito Sans', 'card' => 'glass'])->assertOk();
+        $this->assertSame('studio-app/brands/anee-logo-white.png', $anee->fresh()->style['longLogo']);
+        $this->assertSame('glass', $anee->fresh()->style['card']);
+
+        // production: the migration adds them once, and leaves other long logos alone
+        $style = $anee->fresh()->style;
+        unset($style['longLogo'], $style['longLogoOnLight']);
+        \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $anee->id)->update(['style' => json_encode($style)]);
+        (require base_path('database/migrations/2026_12_01_200000_anee_theme_long_logo.php'))->up();
+        $this->assertSame('studio-app/brands/anee-logo-white.png', $anee->fresh()->style['longLogo']);
+        $this->assertSame('glass', $anee->fresh()->style['card']);
+        \Illuminate\Support\Facades\DB::table('studio_themes')->where('id', $anee->id)->update(['style' => json_encode(['card' => 'glass', 'longLogo' => 'studio/1/themes/mine.png'])]);
+        (require base_path('database/migrations/2026_12_01_200000_anee_theme_long_logo.php'))->up();
+        $this->assertSame('studio/1/themes/mine.png', $anee->fresh()->style['longLogo']);
+    }
+
     public function test_dragon_scale_games_has_its_sites_playful_look_and_a_changed_theme_is_left_alone(): void
     {
         $ds = \App\Models\StudioTheme::where('themeKey', 'dragonscale')->first();

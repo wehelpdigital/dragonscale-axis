@@ -278,7 +278,8 @@ return new class extends Migration
             $themes = [
                 // anee.io's own look (see 2026_11_30_200000_anee_glass_theme)
                 ['anee', 'anee.io', ['primary' => '#4a7c2a', 'accent' => '#f5c518', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#14281d', 'label' => '#4a7c2a', 'labelText' => '#ffffff', 'stroke' => '#1a2812'],
-                    'Instrument Sans', 'Nunito Sans', 'DID YOU KNOW?', 30, ['card' => 'glass', 'emoji' => '🌱', 'shadow' => true, 'cardOpacity' => 0.96]],
+                    'Instrument Sans', 'Nunito Sans', 'DID YOU KNOW?', 30, ['card' => 'glass', 'emoji' => '🌱', 'shadow' => true, 'cardOpacity' => 0.96,
+                        'longLogo' => 'studio-app/brands/anee-logo-white.png', 'longLogoOnLight' => 'studio-app/brands/anee-logo.png']],
                 // dragonscalegames.digital's own look (see 2026_11_30_500000_dragonscale_playful_theme)
                 ['dragonscale', 'Dragon Scale Games', ['primary' => '#6f4dff', 'accent' => '#ff4f86', 'text' => '#ffffff', 'card' => '#ffffff', 'cardText' => '#1d1640', 'label' => '#ff4f86', 'labelText' => '#ffffff', 'stroke' => '#1d1640'],
                     'Lilita One', 'Fredoka', 'GAME FACT', 22, ['card' => 'pop', 'emoji' => '🎮', 'shadow' => true, 'glow' => false, 'cardOpacity' => 1]],
