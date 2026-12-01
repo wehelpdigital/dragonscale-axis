@@ -2,6 +2,7 @@
 
 namespace App\Modules\OutreachEngine\Services;
 
+use App\Modules\OutreachEngine\Models\OutreachApiUsage;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -168,6 +169,9 @@ class GooglePlacesService
 
             return $this->failure($status, $message);
         }
+
+        // Google bills every answered request, an empty patch of map included.
+        ApiUsageService::record((int) $this->settings->usersId, OutreachApiUsage::API_PLACES);
 
         $json = $response->json();
 

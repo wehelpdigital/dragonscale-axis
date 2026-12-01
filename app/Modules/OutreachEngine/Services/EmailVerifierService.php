@@ -2,6 +2,7 @@
 
 namespace App\Modules\OutreachEngine\Services;
 
+use App\Modules\OutreachEngine\Models\OutreachApiUsage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use Illuminate\Support\Facades\Http;
@@ -150,6 +151,9 @@ class EmailVerifierService
                     'error' => is_string($body['error']) ? $body['error'] : 'Verifier reported an error.',
                 ];
             }
+
+            // A verdict spent a Reoon credit; the errors above did not.
+            ApiUsageService::record((int) $this->settings->usersId, OutreachApiUsage::API_EMAIL_VERIFY);
 
             $result = $this->readVerdict($body);
 

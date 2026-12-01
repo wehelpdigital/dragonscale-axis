@@ -7,6 +7,7 @@ use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSearchGrid;
+use App\Modules\OutreachEngine\Services\ApiUsageService;
 use App\Modules\OutreachEngine\Services\OutreachDecisionService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use Carbon\Carbon;
@@ -117,6 +118,7 @@ class DashboardController extends Controller
                         'allowed' => (bool) $window['allowed'],
                         'reason' => (string) $window['reason'],
                     ],
+                    'apiCost' => $this->apiCost($userId),
                 ],
             ]);
         } catch (\Exception $e) {
@@ -126,6 +128,21 @@ class DashboardController extends Controller
                 'success' => false,
                 'message' => 'An error occurred while loading the dashboard.',
             ], 500);
+        }
+    }
+
+    /**
+     * The API cost card. Null when the meter cannot be read (say, its migration has
+     * not run yet), so the rest of the dashboard still draws.
+     */
+    private function apiCost(int $userId): ?array
+    {
+        try {
+            return ApiUsageService::summary($userId);
+        } catch (\Throwable $e) {
+            Log::warning('[OutreachEngine] API cost summary failed: ' . $e->getMessage());
+
+            return null;
         }
     }
 

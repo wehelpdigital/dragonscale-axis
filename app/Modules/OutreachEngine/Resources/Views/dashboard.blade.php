@@ -202,6 +202,63 @@
         </div>
     </div>
 </div>
+
+<!-- API costs: what the paid APIs behind Lead Finder have cost, at list prices -->
+<div class="card" id="apiCostCard">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+            <h4 class="card-title text-dark mb-0">
+                <i class="bx bx-dollar-circle me-1"></i>API Costs
+            </h4>
+            <small class="text-secondary" id="apiCostAsOf">US dollars at list prices</small>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <div class="col-md-4">
+                <div class="border rounded p-3 h-100">
+                    <p class="text-secondary mb-1" id="apiCostMonthLabel">This month</p>
+                    <h3 class="text-dark mb-0" id="apiCostMonth">$0.00</h3>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="border rounded p-3 h-100">
+                    <p class="text-secondary mb-1">All time</p>
+                    <h3 class="text-dark mb-0" id="apiCostAllTime">$0.00</h3>
+                    <small class="text-secondary" id="apiCostSince">Nothing used yet</small>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="border rounded p-3 h-100">
+                    <p class="text-secondary mb-1">Free Google Places searches this month</p>
+                    <h3 class="text-dark mb-2" id="apiCostPlacesFree">0 of 1,000 used</h3>
+                    <div class="outreach-funnel-bar">
+                        <div class="outreach-funnel-fill" id="apiCostPlacesBar" style="width: 0%; background-color: #34c38f;"></div>
+                    </div>
+                    <small class="text-secondary d-block mt-1" id="apiCostPlacesHint">&nbsp;</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-2">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-dark">Service</th>
+                        <th class="text-dark text-end">Used this month</th>
+                        <th class="text-dark text-end">Cost this month</th>
+                        <th class="text-dark text-end">Cost all time</th>
+                    </tr>
+                </thead>
+                <tbody id="apiCostRows">
+                    <tr>
+                        <td colspan="4" class="text-center text-secondary py-3">Loading&hellip;</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <small class="text-body-secondary d-block" id="apiCostNote"></small>
+    </div>
+</div>
 @endsection
 
 @section('script')
@@ -525,6 +582,113 @@ $(document).ready(function () {
         $('#outreachFunnel').html(html);
     }
 
+    // ==================== API COSTS ====================
+
+    // Cents for anything over a cent; four places below it, so a $0.0042 AI call
+    // does not read as free.
+    function formatUsd(value) {
+        if (value === null || value === undefined) {
+            return '<span class="text-secondary">no price</span>';
+        }
+        var number = Number(value) || 0;
+        var places = (number > 0 && number < 0.01) ? 4 : 2;
+        return '$' + number.toLocaleString('en-US', { minimumFractionDigits: places, maximumFractionDigits: places });
+    }
+
+    function compactTokens(value) {
+        var number = Number(value) || 0;
+        if (number >= 1000000) {
+            return (Math.round(number / 100000) / 10) + 'M';
+        }
+        if (number >= 1000) {
+            return (Math.round(number / 100) / 10) + 'K';
+        }
+        return String(number);
+    }
+
+    // 'YYYY-MM-DD' or 'YYYY-MM-DD HH:MM' -> 'Dec 1, 2026' or 'Dec 1, 2026 18:45'
+    function longDate(value) {
+        var text = String(value || '');
+        var day = text.substring(0, 10).split('-');
+        if (day.length !== 3) {
+            return text;
+        }
+        var label = shortDate(text.substring(0, 10)) + ', ' + day[0];
+        return text.length > 10 ? label + ' ' + text.substring(11, 16) : label;
+    }
+
+    function usageText(line, period) {
+        var use = line[period] || {};
+        var text = formatInt(use.calls) + ' ' + escapeHtml(line.unit);
+        if (line.api === 'llm' && (use.inputTokens || use.outputTokens)) {
+            text += '<br><small class="text-secondary">' + compactTokens(use.inputTokens) + ' tokens in, ' +
+                compactTokens(use.outputTokens) + ' out</small>';
+        }
+        return text;
+    }
+
+    function renderApiCost(cost) {
+        if (!cost) {
+            $('#apiCostRows').html(
+                '<tr><td colspan="4" class="text-center text-secondary py-3">API costs could not be loaded.</td></tr>'
+            );
+            return;
+        }
+
+        $('#apiCostAsOf').text('US dollars at list prices as of ' + longDate(cost.pricesAsOf) + ', before tax');
+        $('#apiCostMonthLabel').text('This month (' + cost.monthLabel + ')');
+        $('#apiCostMonth').html(formatUsd(cost.monthTotal));
+        $('#apiCostAllTime').html(formatUsd(cost.allTimeTotal));
+        $('#apiCostSince').text(cost.since ? 'Since ' + longDate(cost.since) : 'Nothing used yet');
+
+        var free = cost.placesFree || { used: 0, allowance: 1000, events: 0 };
+        var allowance = Number(free.allowance) || 1;
+        var events = Number(free.events) || 0;
+        var percent = Math.min(100, Math.round((Number(free.used) / allowance) * 100));
+        $('#apiCostPlacesFree').text(formatInt(free.used) + ' of ' + formatInt(allowance) + ' used');
+        $('#apiCostPlacesBar')
+            .css('width', percent + '%')
+            .css('background-color', events > allowance ? '#f46a6a' : (percent >= 80 ? '#f1b44c' : '#34c38f'));
+        $('#apiCostPlacesHint').text(
+            events > allowance
+                ? formatInt(events - allowance) + ' paid searches so far this month'
+                : formatInt(allowance - events) + ' free searches left, then $35 per 1,000'
+        );
+
+        var lines = cost.lines || [];
+        if (!lines.length) {
+            $('#apiCostRows').html(
+                '<tr><td colspan="4" class="text-center py-3">' +
+                '<p class="text-dark mb-1">No paid API calls yet.</p>' +
+                '<small class="text-secondary">Costs appear here as soon as a sweep, an AI call or an email check runs.</small>' +
+                '</td></tr>'
+            );
+        } else {
+            var html = '';
+            lines.forEach(function (line) {
+                html += '<tr>' +
+                    '<td><span class="text-dark fw-medium">' + escapeHtml(line.label) + '</span>' +
+                    (line.estimated ? ' <span class="badge bg-warning text-dark">includes estimate</span>' : '') +
+                    '<br><small class="text-secondary">' + escapeHtml(line.priceNote) + '</small></td>' +
+                    '<td class="text-dark text-end">' + usageText(line, 'month') + '</td>' +
+                    '<td class="text-dark text-end">' + formatUsd(line.month ? line.month.cost : null) + '</td>' +
+                    '<td class="text-dark text-end">' + formatUsd(line.allTime ? line.allTime.cost : null) + '</td>' +
+                    '</tr>';
+            });
+            $('#apiCostRows').html(html);
+        }
+
+        var notes = ['Your exact bill is in Google Cloud Billing and the Claude Console.'];
+        if (cost.estimatedBefore) {
+            notes.push('Calls before ' + longDate(cost.estimatedBefore) +
+                ' were not metered: the rows marked "includes estimate" rebuild them from grid cells and leads. Google Places counts are close; AI token counts are rough.');
+        }
+        if (cost.hasUnpriced) {
+            notes.push('Usage with no price on file is not in the totals.');
+        }
+        $('#apiCostNote').text(notes.join(' '));
+    }
+
     // ==================== LOADING ====================
 
     function setLoading(state) {
@@ -556,6 +720,7 @@ $(document).ready(function () {
                 renderStats(data.stats || {});
                 renderDailyChart(data.daily || {});
                 renderPipeline(data.pipeline || {});
+                renderApiCost(data.apiCost || null);
 
                 if (announce) {
                     toastr.success('Dashboard refreshed.', 'Updated');

@@ -2,6 +2,7 @@
 
 namespace App\Modules\OutreachEngine\Services;
 
+use App\Modules\OutreachEngine\Models\OutreachApiUsage;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -265,6 +266,10 @@ class LlmService
         }
 
         $json = (array) $res->json();
+
+        // Metered before the refusal and token-limit checks: both still bill tokens.
+        $this->meterClaude($json, $model);
+
         $text = collect((array) ($json['content'] ?? []))->where('type', 'text')->pluck('text')->implode('');
         $stop = (string) ($json['stop_reason'] ?? '');
 
@@ -278,6 +283,55 @@ class LlmService
         }
 
         return $text;
+    }
+
+    /**
+     * Record what this Claude answer bills.
+     *
+     * With a refusal fallback, usage.iterations lists every attempt with its own
+     * tokens and the top-level usage covers only the last, so the attempts are
+     * metered one by one, each at the model that ran it. Thinking tokens are
+     * already inside output_tokens.
+     */
+    protected function meterClaude(array $json, string $requested): void
+    {
+        $usage = (array) ($json['usage'] ?? []);
+        $served = trim((string) ($json['model'] ?? '')) ?: $requested;
+
+        $attempts = isset($usage['iterations']) && is_array($usage['iterations']) && $usage['iterations'] !== []
+            ? $usage['iterations']
+            : [$usage];
+
+        foreach ($attempts as $attempt) {
+            if (!is_array($attempt)) {
+                continue;
+            }
+
+            $input = (int) ($attempt['input_tokens'] ?? 0)
+                + (int) ($attempt['cache_creation_input_tokens'] ?? 0)
+                + (int) ($attempt['cache_read_input_tokens'] ?? 0);
+
+            $this->meter(
+                trim((string) ($attempt['model'] ?? '')) ?: $served,
+                $input,
+                (int) ($attempt['output_tokens'] ?? 0)
+            );
+        }
+    }
+
+    /**
+     * One billed AI call on the usage meter.
+     */
+    protected function meter(string $model, int $inputTokens, int $outputTokens): void
+    {
+        ApiUsageService::record(
+            (int) $this->settings->usersId,
+            OutreachApiUsage::API_LLM,
+            $model,
+            1,
+            $inputTokens,
+            $outputTokens
+        );
     }
 
     /**
@@ -325,6 +379,12 @@ class LlmService
             throw new \RuntimeException('OpenAI refused the request (HTTP ' . $res->status() . '): ' . $this->providerErrorMessage($res));
         }
 
+        $this->meter(
+            trim((string) data_get($res->json(), 'model', '')) ?: $model,
+            (int) data_get($res->json(), 'usage.prompt_tokens', 0),
+            (int) data_get($res->json(), 'usage.completion_tokens', 0)
+        );
+
         return (string) data_get($res->json(), 'choices.0.message.content', '');
     }
 
@@ -345,6 +405,14 @@ class LlmService
         if (!$res->successful()) {
             throw new \RuntimeException('Gemini refused the request (HTTP ' . $res->status() . '): ' . $this->providerErrorMessage($res));
         }
+
+        // Gemini bills its thinking tokens as output but counts them separately.
+        $this->meter(
+            trim((string) data_get($res->json(), 'modelVersion', '')) ?: $model,
+            (int) data_get($res->json(), 'usageMetadata.promptTokenCount', 0),
+            (int) data_get($res->json(), 'usageMetadata.candidatesTokenCount', 0)
+                + (int) data_get($res->json(), 'usageMetadata.thoughtsTokenCount', 0)
+        );
 
         return (string) data_get($res->json(), 'candidates.0.content.parts.0.text', '');
     }

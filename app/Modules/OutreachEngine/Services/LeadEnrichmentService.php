@@ -2,6 +2,7 @@
 
 namespace App\Modules\OutreachEngine\Services;
 
+use App\Modules\OutreachEngine\Models\OutreachApiUsage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use Carbon\Carbon;
@@ -455,6 +456,8 @@ class LeadEnrichmentService
 
                 return $found;
             }
+
+            ApiUsageService::record((int) $this->settings->usersId, OutreachApiUsage::API_CUSTOM_SEARCH);
 
             $items = (array) data_get($res->json(), 'items', []);
         } catch (\Throwable $e) {
