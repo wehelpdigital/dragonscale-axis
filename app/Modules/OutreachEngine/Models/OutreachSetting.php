@@ -300,7 +300,7 @@ class OutreachSetting extends BaseModel
      */
     public function hasVerifierKey(): bool
     {
-        return trim((string) $this->reoonApiKey) !== '';
+        return trim((string) $this->reoonApiKey) !== '' || trim((string) config('outreach.reoon.api_key')) !== '';
     }
 
     /**

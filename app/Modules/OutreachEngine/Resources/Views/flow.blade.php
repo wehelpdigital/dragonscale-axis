@@ -558,6 +558,22 @@
 </div>
 
 <!-- ==================== Edit one email ==================== -->
+<!-- Why addresses were held back by the Reoon check -->
+<div class="modal fade" id="heldBackModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-dark"><i class="bx bx-badge-check me-1"></i>Held back by the check</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="heldBackBody"></div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="stepModal" tabindex="-1" aria-labelledby="stepModalLabel" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
@@ -782,7 +798,8 @@ $(document).ready(function() {
         find += nodeHtml({ key: 'withEmail', color: COLORS.email, icon: 'bx-search-alt', title: 'Find their email', sub: 'have an email address',
             actions: '<a class="btn btn-light" href="' + URLS.leads + '">See leads</a>' });
         find += linkHtml('l2', COLORS.email, null);
-        find += nodeHtml({ key: 'checked', color: COLORS.check, icon: 'bx-badge-check', title: 'Check the email', sub: c.requireVerified ? 'checked and real' : 'checked (not required)' });
+        find += nodeHtml({ key: 'checked', color: COLORS.check, icon: 'bx-badge-check', title: 'Check the email', sub: c.requireVerified ? 'passed the Reoon check' : 'passed (not required)',
+            meta: ' ', actions: '<button type="button" class="btn btn-light" id="btnHeldBack">Why held back?</button>' });
         find += linkHtml('l3', COLORS.check, null);
         find += nodeHtml({ key: 'ready', color: COLORS.ready, icon: 'bx-time', title: 'Ready to email', sub: 'waiting for Email 1' });
         $('#rowFind').html(find);
@@ -876,6 +893,7 @@ $(document).ready(function() {
         setCount('leads', c.leads, isFirstPaint);
         setCount('withEmail', c.withEmail, isFirstPaint);
         setCount('checked', c.checked, isFirstPaint);
+        renderVerify();
         setCount('ready', c.ready, isFirstPaint);
 
         steps.forEach(function(step, i) {
@@ -908,6 +926,54 @@ $(document).ready(function() {
     }
 
     // ==================== status strip, setup list ====================
+
+    // ==================== the Reoon check ====================
+
+    var VERDICT_WORDS = {
+        invalid: 'Not a real mailbox', catch_all: 'Catch-all (server accepts anything, mailbox unproven)', role_account: 'Role address (info@, sales@...)',
+        disposable: 'Throwaway domain', disabled: 'Mailbox switched off', inbox_full: 'Inbox full', spamtrap: 'Spam trap (never send)', unknown: 'The server would not say'
+    };
+
+    function renderVerify() {
+        var v = state.verify || {};
+        var $meta = $('.flow-node[data-key="checked"] .flow-node-meta');
+        var text, cls = '';
+        if (!v.enabled) {
+            text = 'Checking is switched off in Settings';
+            cls = 'text-warning';
+        } else if (!v.configured) {
+            text = 'No Reoon key found (REOON_API)';
+            cls = 'text-danger';
+        } else if (v.paused) {
+            text = 'Paused until ' + v.pausedUntil + ': ' + v.paused;
+            cls = 'text-danger';
+        } else {
+            var parts = [];
+            parts.push(Number(v.waiting || 0).toLocaleString() + (v.waiting ? ' being checked' : ' waiting'));
+            if (v.heldTotal) parts.push(Number(v.heldTotal).toLocaleString() + ' held back');
+            if (v.credits !== null && v.credits !== undefined) parts.push(Number(v.credits).toLocaleString() + ' credits left');
+            text = parts.join(' · ');
+            if (v.credits !== null && v.credits !== undefined && v.credits < Math.max(50, v.waiting || 0)) cls = 'text-warning';
+        }
+        var title = text + (v.creditsError ? ' (credits: ' + v.creditsError + ')' : '') + (v.lastCheckedAt ? ' · last check ' + v.lastCheckedAt : '')
+            + (v.keySource === 'environment' ? ' · key from REOON_API' : v.keySource === 'settings' ? ' · key from Settings' : '');
+        $meta.attr('class', 'flow-node-meta ' + cls).attr('title', title).text(text);
+    }
+
+    $(document).on('click', '#btnHeldBack', function() {
+        var v = (state && state.verify) || {};
+        var held = v.held || {};
+        var keys = Object.keys(held);
+        var rows = keys.length ? keys.map(function(k) {
+            return '<tr><td class="text-dark">' + esc(VERDICT_WORDS[k] || k) + '</td><td class="text-end text-dark">' + Number(held[k]).toLocaleString() + '</td></tr>';
+        }).join('') : '<tr><td class="text-secondary" colspan="2">Nothing held back yet.</td></tr>';
+        var html = '<p class="text-dark small mb-2">Only addresses Reoon calls <strong>safe</strong> get emails. These were checked and held back, so they never cost you a bounce:</p>' +
+            '<table class="table table-sm mb-2">' + rows + '</table>' +
+            (v.failed ? '<p class="small text-secondary mb-1">' + Number(v.failed).toLocaleString() + ' could not be checked after 3 tries (their mail server kept timing out).</p>' : '') +
+            '<p class="small text-secondary mb-0">Mode: ' + esc(v.mode || 'power') + '. New addresses are checked every minute, 5 at a time.</p>';
+        $('#heldBackBody').html(html);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('heldBackModal')).show();
+    });
 
     function renderStatus() {
         var s = state.status;
@@ -947,6 +1013,9 @@ $(document).ready(function() {
         }
         if (!setup.hasEmail1) {
             missing.push('Write Email 1 below.');
+        }
+        if (state.verify && state.verify.enabled && !state.verify.configured) {
+            missing.push('Add the Reoon key: set <code>REOON_API</code> in the Laravel Cloud environment (or save a key in <a href="' + URLS.settings + '">Settings</a>), so every email is checked before it is sent.');
         }
         if (setup.seeds.length === 0) {
             missing.push('Optional but smart: add a test inbox and run a spam check first.');

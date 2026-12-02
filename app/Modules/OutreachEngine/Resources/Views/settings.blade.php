@@ -590,8 +590,12 @@
                             <label for="reoonApiKey" class="form-label text-dark">Reoon API Key</label>
                             <input type="password" class="form-control" id="reoonApiKey" name="reoonApiKey"
                                    autocomplete="new-password"
-                                   placeholder="{{ $maskedKeys['reoonApiKey'] ?? 'Not configured' }}">
-                            <small class="text-secondary">Leave blank to keep the saved value.</small>
+                                   placeholder="{{ $maskedKeys['reoonApiKey'] ?? (trim((string) config('outreach.reoon.api_key')) !== '' ? 'Using REOON_API from the server' : 'Not configured') }}">
+                            @if (trim((string) config('outreach.reoon.api_key')) !== '' && empty($maskedKeys['reoonApiKey']))
+                                <small class="text-success d-block"><i class="bx bx-check-circle me-1"></i>The key comes from the server's <code>REOON_API</code> setting (Laravel Cloud). Nothing to type here.</small>
+                            @else
+                                <small class="text-secondary">Leave blank to keep the saved value. Without one, the server's <code>REOON_API</code> setting is used.</small>
+                            @endif
                         </div>
 
                         <div class="mb-3">

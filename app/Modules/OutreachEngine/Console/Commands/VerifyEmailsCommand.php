@@ -19,10 +19,12 @@ use Illuminate\Support\Facades\Log;
  * are recorded and held back, because a bounce costs sender reputation that is
  * far harder to buy back than a verification credit.
  *
- * Addresses are verified one call at a time rather than in bulk. Reoon does
- * offer a bulk task API, but it is asynchronous - submit, poll, collect - and
- * that is three moving parts and a lot of state for a queue that a per-minute
- * cron drains perfectly well on its own.
+ * Addresses go to Reoon's single-address endpoint, up to 5 at a time (Reoon's
+ * limit; EmailVerifierService::verifyLeads). Reoon does offer a bulk task API,
+ * but it is asynchronous - submit, poll, collect - and that is three moving parts
+ * and a lot of state for a queue that a per-minute cron drains on its own.
+ * Scheduled every minute with --seconds=50 (2026-12-03): the "Check the email"
+ * step of the Email Flow, automatic for every address found.
  */
 class VerifyEmailsCommand extends Command
 {
@@ -34,6 +36,7 @@ class VerifyEmailsCommand extends Command
     protected $signature = 'outreach:verify-emails
                             {--user= : Only this usersId (default: every user with saved settings)}
                             {--limit=50 : How many addresses to verify per user}
+                            {--seconds=0 : Stop starting new checks after this many seconds (0 = no limit)}
                             {--batch= : Restrict to one batchId}';
 
     /**
@@ -46,11 +49,16 @@ class VerifyEmailsCommand extends Command
     /** Ceiling on --limit. Each address is one paid API call, so a runaway tick is real money. */
     const MAX_LIMIT = 500;
 
+    /** When this run started (microtime), for --seconds. */
+    protected float $startedAt = 0;
+
     /**
      * Execute the console command.
      */
     public function handle(SettingsResolver $resolver, BatchProgressService $batches)
     {
+        $this->startedAt = microtime(true);
+
         try {
             $limit = max(1, min((int) $this->option('limit'), self::MAX_LIMIT));
             $userIds = $this->targetUserIds($resolver);
@@ -130,7 +138,14 @@ class VerifyEmailsCommand extends Command
         }
 
         if (!$verifier->isConfigured()) {
-            $this->warn('User ' . $userId . ': no Reoon API key saved, skipping verification.');
+            $this->warn('User ' . $userId . ': no Reoon API key (REOON_API or Lead Finder > Settings), skipping verification.');
+
+            return $tally;
+        }
+
+        if ($pause = $verifier->pauseInfo()) {
+            // A key, credit or rate problem a moment ago: wait it out instead of burning calls.
+            $this->line('  user ' . $userId . ': paused until ' . $pause['until'] . ' (' . $pause['reason'] . ').');
 
             return $tally;
         }
@@ -152,25 +167,15 @@ class VerifyEmailsCommand extends Command
             return $tally;
         }
 
-        foreach ($leads as $lead) {
-            $outcome = $verifier->verifyLead($lead);
-            $tally['checked']++;
+        $seconds = max(0, (int) $this->option('seconds'));
+        $done = $verifier->verifyLeads($leads->all(), $seconds > 0 ? $this->startedAt + $seconds : null);
+        foreach (['checked', 'valid', 'rejected', 'failed'] as $key) {
+            $tally[$key] = $done[$key];
+        }
 
-            if (!$outcome['ok']) {
-                $tally['failed']++;
-
-                // A transport failure will almost certainly repeat on the next
-                // address too; stop rather than burning the limit against an
-                // outage or a dead key.
-                $this->warn('  user ' . $userId . ': ' . $outcome['error'] . ' - stopping this pass.');
-                break;
-            }
-
-            if ($outcome['valid']) {
-                $tally['valid']++;
-            } else {
-                $tally['rejected']++;
-            }
+        if ($done['stopped'] !== null) {
+            // An account problem (key, credits, limits, outage) repeats on every address: stop and pause.
+            $this->warn('  user ' . $userId . ': ' . $done['stopped'] . ' - stopping; checking pauses for ' . EmailVerifierService::PAUSE_MINUTES . ' minutes.');
         }
 
         $this->line(

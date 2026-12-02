@@ -23,6 +23,28 @@ class OutreachLead extends BaseModel
 {
     protected $table = 'outreach_leads';
 
+    /**
+     * A new address (the website pass, the AI research or an edit) goes through
+     * the Reoon check again: the old verdict was about the old address.
+     */
+    protected static function booted(): void
+    {
+        static::updating(function (OutreachLead $lead) {
+            if (! $lead->isDirty('email') || strtolower(trim((string) $lead->email)) === strtolower(trim((string) $lead->getOriginal('email')))) {
+                return;
+            }
+            if ($lead->isDirty('verificationStatus')) {
+                return; // the caller set the verification itself
+            }
+            $lead->verificationStatus = self::VERIFY_PENDING;
+            $lead->verificationResult = null;
+            $lead->verificationAttempts = 0;
+            $lead->verificationError = null;
+            $lead->verifiedAt = null;
+            $lead->isEmailValid = false;
+        });
+    }
+
     protected $fillable = [
         'usersId',
         'batchId',

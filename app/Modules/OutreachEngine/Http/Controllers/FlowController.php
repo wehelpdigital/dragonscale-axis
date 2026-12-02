@@ -10,6 +10,7 @@ use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSeedTest;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
+use App\Modules\OutreachEngine\Services\EmailVerifierService;
 use App\Modules\OutreachEngine\Services\OutreachDecisionService;
 use App\Modules\OutreachEngine\Services\SeedCheckService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
@@ -92,6 +93,7 @@ class FlowController extends Controller
                             return ['email' => $seed['email'], 'host' => $seed['host'], 'port' => $seed['port']];
                         }, $settings->seedInboxList()),
                     ],
+                    'verify' => $this->verifyState($userId, $settings),
                     'activity' => $this->activity($userId),
                     'lastTest' => $lastTest ? $lastTest->present() : null,
                 ],
@@ -370,6 +372,43 @@ class FlowController extends Controller
     }
 
     // ==================== INTERNALS ====================
+
+    /**
+     * The "Check the email" step (Reoon): is it running, what is waiting, what
+     * was held back and why, and the credits left.
+     */
+    protected function verifyState(int $userId, OutreachSetting $settings): array
+    {
+        $verifier = new EmailVerifierService($settings);
+        $leads = OutreachLead::query()->active()->forUser($userId)->hasEmail();
+
+        $held = (clone $leads)->where('verificationStatus', OutreachLead::VERIFY_VERIFIED)->where('isEmailValid', false)
+            ->selectRaw('verificationResult as result, COUNT(*) as n')->groupBy('verificationResult')->pluck('n', 'result')
+            ->map(function ($n) {
+                return (int) $n;
+            })->sortDesc()->all();
+
+        $balance = $verifier->apiKey() !== '' ? $verifier->balance() : null;
+        $pause = $verifier->pauseInfo();
+
+        return [
+            'enabled' => $verifier->verificationEnabled(),
+            'configured' => $verifier->isConfigured(),
+            'keySource' => $verifier->keySource(),
+            'mode' => $verifier->mode(),
+            'waiting' => (clone $leads)->needsVerification()->count(),
+            'held' => $held,
+            'heldTotal' => array_sum($held),
+            'failed' => (clone $leads)->where('verificationStatus', OutreachLead::VERIFY_FAILED)->count(),
+            'credits' => $balance && $balance['ok'] ? $balance['total'] : null,
+            'creditsError' => $balance && !$balance['ok'] ? $balance['error'] : null,
+            'paused' => $pause ? $pause['reason'] : null,
+            'pausedUntil' => $pause ? Carbon::parse($pause['until'])->timezone('Asia/Manila')->format('g:i A') : null,
+            'lastCheckedAt' => optional((clone $leads)->whereNotNull('verifiedAt')->max('verifiedAt'), function ($at) {
+                return Carbon::parse($at)->timezone('Asia/Manila')->diffForHumans();
+            }),
+        ];
+    }
 
     /**
      * Head counts for every box and exit on the chart.
