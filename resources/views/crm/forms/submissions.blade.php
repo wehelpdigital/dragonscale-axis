@@ -119,7 +119,7 @@
                 </div>
                 @else
                 <div class="empty-submissions">
-                    <i class="bx bx-inbox d-block mb-3"></i>
+                    <i class="bx bx-envelope-open d-block mb-3"></i>
                     <h5 class="text-dark">No submissions yet</h5>
                     <p class="text-secondary mb-4">Share your form to start collecting responses.</p>
                     @if($form->formStatus === 'active')
