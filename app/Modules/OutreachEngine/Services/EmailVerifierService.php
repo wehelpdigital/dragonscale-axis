@@ -42,11 +42,17 @@ use Illuminate\Support\Facades\Log;
  * verdict: before 2026-12-03 it would have been stored as the verdict "error"
  * and the address held back for good.
  *
- * Failures come in two kinds. An account problem (bad key, no credits left, too
- * many requests, Reoon down) says nothing about the address: the lead goes back
- * to the queue without losing an attempt, the pass stops, and checking pauses
- * for a while (pauseInfo(), shown on the Email Flow). Only a call about this one
- * address that timed out counts against it (MAX_ATTEMPTS).
+ * Failures come in three kinds. An account problem (bad key, no credits, too
+ * many requests) says nothing about the address: the lead goes back to the
+ * queue without losing an attempt, the pass stops, and checking pauses for a
+ * while (pauseInfo(), shown on the Email Flow). A server error (HTTP 5xx; a
+ * gateway timing out on a slow mail server is the usual one) or our own
+ * timeout is about that address: it uses an attempt, and the queue moves on -
+ * unless every call of the round failed that way, which is an outage: no
+ * attempt is used and checking pauses briefly. Retried addresses go to the back
+ * of the queue (attempts first), so one bad address never blocks the rest.
+ * (2026-12-03: the first live run paused on "Reoon answered HTTP 5xx" because
+ * every 5xx used to count as an account problem, retrying the same address.)
  */
 class EmailVerifierService
 {
@@ -66,8 +72,17 @@ class EmailVerifierService
     /** Give up on an address after this many timed-out calls about it. */
     const MAX_ATTEMPTS = 3;
 
-    /** How long checking waits after an account problem (key, credits, limits, outage). */
+    /** How long checking waits after an account problem (key, credits). */
     const PAUSE_MINUTES = 15;
+
+    /** How long checking waits after Reoon itself failed every call of a round, or said "too many requests". */
+    const OUTAGE_PAUSE_MINUTES = 5;
+
+    /** Plain words for the server errors seen in front of Reoon. */
+    const SERVER_ERRORS = [
+        500 => 'Reoon had an internal error', 502 => 'bad gateway', 503 => 'Reoon is unavailable', 504 => 'gateway timeout: the mail server was too slow',
+        520 => 'unknown error', 521 => 'Reoon is down', 522 => 'connection timed out', 523 => 'Reoon is unreachable', 524 => 'timeout: the mail server was too slow',
+    ];
 
     protected OutreachSetting $settings;
 
@@ -124,7 +139,7 @@ class EmailVerifierService
     public function concurrency(): int
     {
         // Reoon: "You should not verify continuously in more than 5 threads".
-        return max(1, min(5, (int) config('outreach.reoon.concurrency', 5)));
+        return max(1, min(5, (int) config('outreach.reoon.concurrency', 3)));
     }
 
     protected function pauseKey(): string
@@ -140,12 +155,38 @@ class EmailVerifierService
         return is_array($pause) ? $pause : null;
     }
 
-    public function pause(string $reason): void
+    public function pause(string $reason, int $minutes = self::PAUSE_MINUTES): void
     {
         Cache::put($this->pauseKey(), [
-            'until' => now('Asia/Manila')->addMinutes(self::PAUSE_MINUTES)->toIso8601String(),
+            'until' => now('Asia/Manila')->addMinutes($minutes)->toIso8601String(),
             'reason' => mb_substr($reason, 0, 300),
-        ], now()->addMinutes(self::PAUSE_MINUTES));
+        ], now()->addMinutes($minutes));
+    }
+
+    /**
+     * Before a round: no credits, or an inactive key, pause with a clear reason
+     * instead of calling (the balance call is free and cached).
+     */
+    public function preflight(): ?string
+    {
+        $b = $this->balance();
+        if (!$b['ok']) {
+            return null; // the balance call failing says little; the round finds out for itself
+        }
+        if (!$b['active']) {
+            $reason = 'Reoon says this API key is not active.';
+            $this->pause($reason);
+
+            return $reason;
+        }
+        if ((int) $b['total'] <= 0) {
+            $reason = 'Your Reoon account has no credits left (0 daily, 0 instant). Add credits at reoon.com; checking resumes by itself.';
+            $this->pause($reason);
+
+            return $reason;
+        }
+
+        return null;
     }
 
     public function clearPause(): void
@@ -160,7 +201,7 @@ class EmailVerifierService
      * cron tick that called it.
      *
      * @return array{ok:bool,result:?string,valid:bool,raw:array,error:?string,kind:string}
-     *   kind: verdict | account (key, credits, limits, outage) | address (this call timed out)
+     *   kind: verdict | account (key, credits, limits) | server (Reoon's HTTP 5xx) | address (our timeout)
      */
     public function verify(string $email): array
     {
@@ -247,10 +288,14 @@ class EmailVerifierService
                 }
             }
 
+            // Every call of the round failed on Reoon's side: an outage, not these addresses.
+            $serverFails = count(array_filter($outcomes, fn ($o) => !$o['ok'] && in_array($o['kind'], ['server', 'address'], true)));
+            $outage = count($outcomes) >= 2 && $serverFails === count($outcomes);
+
             $accountProblem = null;
             foreach ($chunk as $i => $lead) {
                 $outcome = $outcomes[$i];
-                $this->store($lead, $outcome);
+                $this->store($lead, $outcome, !$outage);
                 $tally['checked']++;
 
                 if (!$outcome['ok']) {
@@ -266,8 +311,15 @@ class EmailVerifierService
             }
 
             if ($accountProblem !== null) {
-                $this->pause($accountProblem);
+                $rate = stripos($accountProblem, 'too many') !== false;
+                $this->pause($accountProblem, $rate ? self::OUTAGE_PAUSE_MINUTES : self::PAUSE_MINUTES);
                 $tally['stopped'] = $accountProblem;
+                break;
+            }
+            if ($outage) {
+                $reason = 'Reoon failed every check of a round: ' . $outcomes[array_key_first($outcomes)]['error'];
+                $this->pause($reason, self::OUTAGE_PAUSE_MINUTES);
+                $tally['stopped'] = $reason;
                 break;
             }
         }
@@ -364,10 +416,21 @@ class EmailVerifierService
         $body = $response->json();
 
         if (!$response->successful()) {
+            $code = $response->status();
             $reason = is_array($body) ? (string) ($body['reason'] ?? $body['message'] ?? $body['error'] ?? '') : '';
-            $hint = in_array($response->status(), [401, 403], true) ? ' Check the API key.' : ($response->status() === 429 ? ' Too many requests.' : '');
+            if ($reason === '' && preg_match('/error code:?\s*(\d{3})/i', (string) $response->body(), $m)) {
+                $reason = 'error code ' . $m[1]; // a gateway's own page (Cloudflare)
+            }
+            $credits = stripos($reason, 'credit') !== false || stripos($reason, 'balance') !== false || $code === 402;
+            if ($code >= 500 && !$credits) {
+                $words = self::SERVER_ERRORS[$code] ?? 'server error';
+                $extra = $reason !== '' && stripos($reason, 'error code') === false ? ' - ' . mb_substr($reason, 0, 160) : '';
 
-            return $this->failure('account', 'Reoon answered HTTP ' . $response->status() . ($reason !== '' ? ': ' . mb_substr($reason, 0, 200) : '.') . $hint, is_array($body) ? $body : []);
+                return $this->failure('server', 'Reoon answered HTTP ' . $code . ' (' . $words . ')' . $extra . '.', is_array($body) ? $body : []);
+            }
+            $hint = in_array($code, [401, 403], true) ? ' Check the API key.' : ($code === 429 ? ' Too many requests.' : '');
+
+            return $this->failure('account', 'Reoon answered HTTP ' . $code . ($reason !== '' ? ': ' . mb_substr($reason, 0, 200) : '.') . $hint, is_array($body) ? $body : []);
         }
 
         if (!is_array($body)) {
@@ -410,10 +473,10 @@ class EmailVerifierService
      * Writes an outcome to the lead. An account problem puts it back in the
      * queue without using an attempt; a timeout about it uses one.
      */
-    protected function store(OutreachLead $lead, array $outcome): array
+    protected function store(OutreachLead $lead, array $outcome, bool $countAttempt = true): array
     {
         if (!$outcome['ok']) {
-            $attempts = (int) $lead->verificationAttempts + ($outcome['kind'] === 'address' ? 1 : 0);
+            $attempts = (int) $lead->verificationAttempts + ($countAttempt && in_array($outcome['kind'], ['address', 'server'], true) ? 1 : 0);
             $lead->forceFill([
                 'verificationAttempts' => $attempts,
                 'verificationStatus' => $attempts >= self::MAX_ATTEMPTS ? OutreachLead::VERIFY_FAILED : OutreachLead::VERIFY_PENDING,

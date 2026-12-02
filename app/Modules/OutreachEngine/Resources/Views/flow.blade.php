@@ -109,6 +109,11 @@
     white-space: nowrap;
 }
 
+.flow-node-meta.is-wrap {
+    white-space: normal;
+    overflow: visible;
+}
+
 .flow-node-actions {
     margin-top: 8px;
     display: flex;
@@ -563,7 +568,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title text-dark"><i class="bx bx-badge-check me-1"></i>Held back by the check</h5>
+                <h5 class="modal-title text-dark"><i class="bx bx-badge-check me-1"></i>The Reoon check</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body" id="heldBackBody"></div>
@@ -799,7 +804,7 @@ $(document).ready(function() {
             actions: '<a class="btn btn-light" href="' + URLS.leads + '">See leads</a>' });
         find += linkHtml('l2', COLORS.email, null);
         find += nodeHtml({ key: 'checked', color: COLORS.check, icon: 'bx-badge-check', title: 'Check the email', sub: c.requireVerified ? 'passed the Reoon check' : 'passed (not required)',
-            meta: ' ', actions: '<button type="button" class="btn btn-light" id="btnHeldBack">Why held back?</button>' });
+            meta: ' ', actions: '<button type="button" class="btn btn-light" id="btnHeldBack">Details</button>' });
         find += linkHtml('l3', COLORS.check, null);
         find += nodeHtml({ key: 'ready', color: COLORS.ready, icon: 'bx-time', title: 'Ready to email', sub: 'waiting for Email 1' });
         $('#rowFind').html(find);
@@ -946,7 +951,7 @@ $(document).ready(function() {
             cls = 'text-danger';
         } else if (v.paused) {
             text = 'Paused until ' + v.pausedUntil + ': ' + v.paused;
-            cls = 'text-danger';
+            cls = 'text-danger is-wrap';
         } else {
             var parts = [];
             parts.push(Number(v.waiting || 0).toLocaleString() + (v.waiting ? ' being checked' : ' waiting'));
@@ -970,7 +975,10 @@ $(document).ready(function() {
         var html = '<p class="text-dark small mb-2">Only addresses Reoon calls <strong>safe</strong> get emails. These were checked and held back, so they never cost you a bounce:</p>' +
             '<table class="table table-sm mb-2">' + rows + '</table>' +
             (v.failed ? '<p class="small text-secondary mb-1">' + Number(v.failed).toLocaleString() + ' could not be checked after 3 tries (their mail server kept timing out).</p>' : '') +
-            '<p class="small text-secondary mb-0">Mode: ' + esc(v.mode || 'power') + '. New addresses are checked every minute, 5 at a time.</p>';
+            (v.paused ? '<div class="alert alert-warning py-2 small text-dark mb-2"><strong>Paused until ' + esc(v.pausedUntil) + ':</strong> ' + esc(v.paused) + '<br>It starts again by itself.</div>' : '') +
+            ((v.problems || []).length ? '<p class="text-dark small fw-semibold mb-1">Recent problems (these addresses are tried again)</p><ul class="small text-dark ps-3 mb-2">' +
+                v.problems.map(function(p) { return '<li>' + esc(p.error) + ' <span class="text-secondary">(' + Number(p.n).toLocaleString() + ')</span></li>'; }).join('') + '</ul>' : '') +
+            '<p class="small text-secondary mb-0">Mode: ' + esc(v.mode || 'power') + '. New addresses are checked every minute, a few at a time.</p>';
         $('#heldBackBody').html(html);
         bootstrap.Modal.getOrCreateInstance(document.getElementById('heldBackModal')).show();
     });

@@ -48,6 +48,11 @@ class LeadFinderReoonCheckTest extends OutreachTestCase
         ]);
     }
 
+    private function verifyCalls(): int
+    {
+        return count(Http::recorded(fn (Request $r) => str_contains($r->url(), '/verify')));
+    }
+
     public function test_every_found_email_is_checked_automatically_with_the_environment_key(): void
     {
         $this->settings();
@@ -63,7 +68,7 @@ class LeadFinderReoonCheckTest extends OutreachTestCase
         $this->assertSame([false, 'catch_all', 'verified'], [$b->fresh()->isEmailValid, $b->fresh()->verificationResult, $b->fresh()->verificationStatus]);
         $this->assertSame('role_account', $c->fresh()->verificationResult);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), '/verify') && $r['key'] === 'env-reoon-key' && $r['mode'] === 'power');
-        Http::assertSentCount(3); // the lead without an email costs nothing
+        $this->assertSame(3, $this->verifyCalls()); // the lead without an email costs nothing
     }
 
     public function test_a_saved_key_wins_over_the_environment(): void
@@ -82,7 +87,7 @@ class LeadFinderReoonCheckTest extends OutreachTestCase
         $this->reoon(array_fill_keys($leads->pluck('email')->all(), ['status' => 'error', 'reason' => 'Not enough credits']));
 
         $this->artisan('outreach:verify-emails --limit=100')->assertExitCode(0);
-        Http::assertSentCount(5); // the first 5 at once, then it stops
+        $this->assertSame(3, $this->verifyCalls()); // the first round (3 at once), then it stops
 
         foreach ($leads as $lead) {
             $fresh = $lead->fresh();
@@ -93,7 +98,7 @@ class LeadFinderReoonCheckTest extends OutreachTestCase
         $pause = (new EmailVerifierService(OutreachSetting::first()))->pauseInfo();
         $this->assertStringContainsString('Not enough credits', $pause['reason']);
         $this->artisan('outreach:verify-emails')->assertExitCode(0);
-        Http::assertSentCount(5); // paused: no new calls
+        $this->assertSame(3, $this->verifyCalls()); // paused: no new calls
     }
 
     public function test_a_refused_key_is_an_account_problem_too(): void
@@ -137,6 +142,61 @@ class LeadFinderReoonCheckTest extends OutreachTestCase
         $this->assertSame('safe', $lead->fresh()->verificationResult);
     }
 
+    public function test_a_gateway_timeout_on_one_address_uses_its_attempt_and_the_queue_moves_on(): void
+    {
+        $this->settings();
+        $slow = $this->lead(1);
+        $a = $this->lead(2);
+        $b = $this->lead(3);
+        $this->reoon([$slow->email => fn () => Http::response('<html>error code: 524</html>', 524)]);
+
+        $this->artisan('outreach:verify-emails')->assertExitCode(0);
+        $this->assertSame(['pending', 1], [$slow->fresh()->verificationStatus, (int) $slow->fresh()->verificationAttempts]);
+        $this->assertStringContainsString('HTTP 524 (timeout: the mail server was too slow)', (string) $slow->fresh()->verificationError);
+        $this->assertTrue($a->fresh()->isEmailValid);
+        $this->assertTrue($b->fresh()->isEmailValid);
+        $this->assertNull((new EmailVerifierService(OutreachSetting::first()))->pauseInfo(), 'one slow address does not pause checking');
+    }
+
+    public function test_when_reoon_fails_every_check_it_is_an_outage_no_attempt_used_short_pause(): void
+    {
+        $this->settings();
+        $leads = collect(range(1, 4))->map(fn ($n) => $this->lead($n));
+        $this->reoon(array_fill_keys($leads->pluck('email')->all(), fn () => Http::response(['message' => 'Server Error'], 500)));
+
+        $this->artisan('outreach:verify-emails')->assertExitCode(0);
+        $this->assertSame(3, $this->verifyCalls());
+        foreach ($leads as $lead) {
+            $this->assertSame(['pending', 0], [$lead->fresh()->verificationStatus, (int) $lead->fresh()->verificationAttempts]);
+        }
+        $pause = (new EmailVerifierService(OutreachSetting::first()))->pauseInfo();
+        $this->assertStringContainsString('HTTP 500', $pause['reason']);
+        $this->assertTrue(now()->addMinutes(6)->greaterThan(\Carbon\Carbon::parse($pause['until'])), 'a short pause');
+    }
+
+    public function test_addresses_that_failed_before_wait_behind_fresh_ones(): void
+    {
+        config(['outreach.reoon.concurrency' => 1]);
+        $this->settings();
+        $tried = $this->lead(1, ['verificationAttempts' => 2]);
+        $fresh = $this->lead(2);
+        $this->reoon([]);
+        $this->artisan('outreach:verify-emails --limit=1')->assertExitCode(0);
+        $this->assertTrue($fresh->fresh()->isEmailValid);
+        $this->assertSame('pending', $tried->fresh()->verificationStatus);
+    }
+
+    public function test_no_credits_left_pauses_before_calling(): void
+    {
+        $this->settings();
+        $lead = $this->lead(1);
+        $this->reoon([], ['api_status' => 'active', 'remaining_daily_credits' => 0, 'remaining_instant_credits' => 0, 'status' => 'success']);
+        $this->artisan('outreach:verify-emails')->assertExitCode(0);
+        $this->assertSame(0, $this->verifyCalls());
+        $this->assertSame(['pending', 0], [$lead->fresh()->verificationStatus, (int) $lead->fresh()->verificationAttempts]);
+        $this->assertStringContainsString('no credits left', (new EmailVerifierService(OutreachSetting::first()))->pauseInfo()['reason']);
+    }
+
     public function test_the_migration_turns_checking_on_and_requeues_skipped_and_error_verdicts(): void
     {
         $this->settings(['verificationEnabled' => false, 'requireVerifiedEmail' => false]);
@@ -165,6 +225,10 @@ class LeadFinderReoonCheckTest extends OutreachTestCase
 
         $this->assertSame([true, true, 'environment', 1, ['catch_all' => 1], 1, 5000], [$v['enabled'], $v['configured'], $v['keySource'], $v['waiting'], $v['held'], $v['heldTotal'], $v['credits']]);
         $this->actingAs($this->admin())->get(route('outreach.flow'))->assertOk()->assertSee('heldBackModal', false);
+
+        OutreachLead::where('placeId', 'ChIJreoon1')->update(['verificationError' => 'Reoon answered HTTP 504 (gateway timeout: the mail server was too slow).']);
+        $v = $this->actingAs($this->admin())->getJson(route('outreach.flow.data'))->json('data.verify');
+        $this->assertSame([['error' => 'Reoon answered HTTP 504 (gateway timeout: the mail server was too slow).', 'n' => 1]], $v['problems']);
     }
 
     public function test_the_settings_test_button_uses_the_environment_key_and_shows_credits(): void

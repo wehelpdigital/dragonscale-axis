@@ -150,10 +150,18 @@ class VerifyEmailsCommand extends Command
             return $tally;
         }
 
+        if ($reason = $verifier->preflight()) {
+            $this->line('  user ' . $userId . ': ' . $reason);
+
+            return $tally;
+        }
+
+        // Fresh addresses first: one that keeps failing must not block the queue.
         $query = OutreachLead::query()
             ->active()
             ->forUser($userId)
             ->needsVerification()
+            ->orderBy('verificationAttempts')
             ->orderBy('id')
             ->limit($limit);
 
@@ -175,7 +183,7 @@ class VerifyEmailsCommand extends Command
 
         if ($done['stopped'] !== null) {
             // An account problem (key, credits, limits, outage) repeats on every address: stop and pause.
-            $this->warn('  user ' . $userId . ': ' . $done['stopped'] . ' - stopping; checking pauses for ' . EmailVerifierService::PAUSE_MINUTES . ' minutes.');
+            $this->warn('  user ' . $userId . ': ' . $done['stopped'] . ' - stopping; checking pauses for a while.');
         }
 
         $this->line(

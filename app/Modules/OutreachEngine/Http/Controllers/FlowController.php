@@ -400,6 +400,13 @@ class FlowController extends Controller
             'held' => $held,
             'heldTotal' => array_sum($held),
             'failed' => (clone $leads)->where('verificationStatus', OutreachLead::VERIFY_FAILED)->count(),
+            // what Reoon said lately when a check did not go through (shown under "Details")
+            'problems' => (clone $leads)->whereNotNull('verificationError')->where('verificationError', '!=', '')
+                ->whereIn('verificationStatus', [OutreachLead::VERIFY_PENDING, OutreachLead::VERIFY_PROCESSING, OutreachLead::VERIFY_FAILED])
+                ->selectRaw('verificationError as error, COUNT(*) as n')->groupBy('verificationError')->orderByDesc('n')->limit(5)->get()
+                ->map(function ($row) {
+                    return ['error' => mb_substr((string) $row->error, 0, 300), 'n' => (int) $row->n];
+                })->all(),
             'credits' => $balance && $balance['ok'] ? $balance['total'] : null,
             'creditsError' => $balance && !$balance['ok'] ? $balance['error'] : null,
             'paused' => $pause ? $pause['reason'] : null,
