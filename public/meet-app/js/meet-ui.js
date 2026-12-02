@@ -715,13 +715,35 @@
         }
         return html;
     }
+    /** A volume slider (kind: sfx | sfxRec | music); every copy on the page moves together. */
+    function volSlider(kind, label, hint) {
+        const v = Math.round(Meet.audio.volume(kind) * 100);
+        return '<div class="mt-vol"><label class="form-label small d-flex justify-content-between mb-0"><span><i class="bx ' + (kind === 'sfxRec' ? 'bx-radio-circle-marked' : v ? 'bx-volume-low' : 'bx-volume-mute') + '"></i> ' + esc(label) + '</span><span data-vol-val="' + kind + '">' + v + '%</span></label>'
+            + '<input type="range" class="form-range" min="0" max="100" step="5" value="' + v + '" data-vol="' + kind + '">' + (hint ? '<div class="mt-vol-hint">' + esc(hint) + '</div>' : '') + '</div>';
+    }
+    document.addEventListener('input', (e) => {
+        const kind = e.target.dataset && e.target.dataset.vol;
+        if (!kind) return;
+        const v = Number(e.target.value);
+        Meet.audio.setVolume(kind, v / 100);
+        qsa('[data-vol="' + kind + '"]').forEach((el) => el !== e.target && (el.value = v));
+        qsa('[data-vol-val="' + kind + '"]').forEach((el) => (el.textContent = v + '%'));
+    });
+    // a short preview so the new level can be heard (sound effects only, at most every 0.6 s)
+    let volPreviewAt = 0;
+    document.addEventListener('change', (e) => {
+        const kind = e.target.dataset && e.target.dataset.vol;
+        if (kind !== 'sfx' || Date.now() - volPreviewAt < 600) return;
+        volPreviewAt = Date.now();
+        Meet.audio.playSfx('pop', 1);
+    });
     function renderSfxMenu() {
         const menu = $('mtSfxMenu');
         if (!sfxAllowed()) {
-            menu.innerHTML = '<div class="p-3 small text-secondary">The host turned sound effects off for guests.</div>';
+            menu.innerHTML = '<div class="p-2">' + volSlider('sfx', 'Volume (just for you)') + '</div><div class="px-3 pb-2 small text-secondary">The host turned sound effects off for guests.</div>';
             return;
         }
-        menu.innerHTML = '<div class="mt-menu-head">Play for everyone</div>' + sfxButtons(true);
+        menu.innerHTML = volSlider('sfx', 'Volume (just for you)') + '<div class="mt-menu-head">Play for everyone</div>' + sfxButtons(true);
     }
     function playSfxLocal(key, name) {
         if (!key) return;
@@ -1016,7 +1038,8 @@
             + '<label class="form-label small">Camera</label><select class="form-select form-select-sm mb-2" data-dev="cam">' + opts(d.cams, M.prefs.camId, 'camera') + '</select>'
             + (d.spks.length ? '<label class="form-label small">Speaker</label><select class="form-select form-select-sm mb-2" data-dev="spk">' + opts(d.spks, M.prefs.spkId, 'speaker') + '</select>' : '')
             + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtNoise"' + (M.prefs.noise ? ' checked' : '') + '><label class="form-check-label" for="mtNoise">Noise suppression</label></div>'
-            + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtHearFx"' + (M.prefs.hearFx !== false ? ' checked' : '') + '><label class="form-check-label" for="mtHearFx">Hear music and sound effects</label></div>';
+            + '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="mtHearFx"' + (M.prefs.hearFx !== false ? ' checked' : '') + '><label class="form-check-label" for="mtHearFx">Hear music and sound effects</label></div>'
+            + '<div class="mt-sec-title mt-2">Volume (just for you)</div>' + volSlider('sfx', 'Sound effects') + volSlider('music', 'Music');
         if (onlyDevices) {
             const slot = qs('[data-me-devices]', box);
             if (slot) slot.innerHTML = devices;
@@ -1104,7 +1127,9 @@
         }
 
         // sounds
-        const sounds = sfxButtons(false) + (isAdmin && Studio.routes && Studio.routes.musicSearch ? '<div class="input-group input-group-sm mt-2"><input class="form-control" id="mtSfxQ" placeholder="Find more sounds (e.g. laugh, wow, applause)"><button class="btn btn-outline-light" type="button" id="mtSfxFind"><i class="bx bx-search"></i></button></div><div id="mtSfxResults" class="mt-results"></div>' : '');
+        const sounds = volSlider('sfx', 'Volume (what you hear)')
+            + (canRecord() ? volSlider('sfxRec', 'Level in the recording', 'How loud the sound effects are in the saved video.') : '')
+            + sfxButtons(false) + (isAdmin && Studio.routes && Studio.routes.musicSearch ? '<div class="input-group input-group-sm mt-2"><input class="form-control" id="mtSfxQ" placeholder="Find more sounds (e.g. laugh, wow, applause)"><button class="btn btn-outline-light" type="button" id="mtSfxFind"><i class="bx bx-search"></i></button></div><div id="mtSfxResults" class="mt-results"></div>' : '');
 
         // music
         let music = '<div id="mtNowPlaying"></div>';

@@ -217,3 +217,7 @@ body.mt-body {
 #toast-container > div { opacity: .97; }
 .mt-sfx-head { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--mt-sub); margin: 8px 2px 5px; }
 .mt-sfx-head:first-child { margin-top: 0; }
+.mt-vol { padding: 4px 4px 2px; }
+.mt-vol .form-label { color: var(--mt-text); }
+.mt-vol .form-range { height: 1.2rem; }
+.mt-vol-hint { font-size: 11px; color: var(--mt-sub); margin-top: -4px; margin-bottom: 4px; }

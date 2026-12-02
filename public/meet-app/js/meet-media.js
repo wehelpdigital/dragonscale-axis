@@ -34,16 +34,43 @@
         A.rec = ctx.createMediaStreamDestination(); // the recording's mix
         A.voices = ctx.createGain();
         A.voices.connect(A.rec);
+        // sound effects and music: one level for what I hear (mine to set) and one for the
+        // recording (the recording host's), so a loud clap can be turned down either way
+        const prefs = (Meet.media && Meet.media.prefs) || {};
         A.sfx = ctx.createGain();
-        A.sfx.gain.value = 0.9;
+        A.sfxHear = ctx.createGain();
+        A.sfxHear.gain.value = A.level(prefs.sfxVol, 0.4);
+        A.sfxRec = ctx.createGain();
+        A.sfxRec.gain.value = A.level(prefs.sfxRecVol, 0.45);
+        A.sfx.connect(A.sfxHear).connect(A.out);
+        A.sfx.connect(A.sfxRec).connect(A.rec);
         A.music = ctx.createGain();
         A.music.gain.value = 0.35;
+        A.musicHear = ctx.createGain();
+        A.musicHear.gain.value = A.level(prefs.musicVol, 1);
+        A.music.connect(A.musicHear).connect(A.out);
+        A.music.connect(A.rec);
         A.media = ctx.createGain();
-        for (const g of [A.sfx, A.music, A.media]) {
-            g.connect(A.out);
-            g.connect(A.rec);
-        }
+        A.media.connect(A.out);
+        A.media.connect(A.rec);
         return ctx;
+    };
+    A.level = (v, def) => (v === undefined || v === null || v === '' || isNaN(Number(v)) ? def : Meet.clamp(Number(v), 0, 1));
+    /** kind: sfx (what I hear) | sfxRec (in the recording) | music (what I hear); v 0..1, kept in this browser. */
+    A.setVolume = function (kind, v) {
+        A.init();
+        v = Meet.clamp(Number(v) || 0, 0, 1);
+        const node = { sfx: A.sfxHear, sfxRec: A.sfxRec, music: A.musicHear }[kind];
+        if (node) node.gain.setTargetAtTime(v, A.ctx.currentTime, 0.03);
+        const key = { sfx: 'sfxVol', sfxRec: 'sfxRecVol', music: 'musicVol' }[kind];
+        if (key && Meet.media) {
+            Meet.media.prefs[key] = v;
+            Meet.media.savePrefs();
+        }
+    };
+    A.volume = function (kind) {
+        const p = (Meet.media && Meet.media.prefs) || {};
+        return kind === 'sfxRec' ? A.level(p.sfxRecVol, 0.45) : kind === 'music' ? A.level(p.musicVol, 1) : A.level(p.sfxVol, 0.4);
     };
     A.resume = function () {
         A.init();
@@ -197,6 +224,8 @@
             this.g = this.out.getContext('2d');
             this.person = document.createElement('canvas');
             this.pg = this.person.getContext('2d');
+            this.segIn = document.createElement('canvas');
+            this.sg = this.segIn.getContext('2d', { willReadFrequently: false });
             this.maskC = document.createElement('canvas');
             this.mg = this.maskC.getContext('2d');
             this.bg = { mode: 'none' };
@@ -254,9 +283,16 @@
         }
         draw(v) {
             const W = v.videoWidth, H = v.videoHeight;
+            // each canvas checked on its own: the output starts at 1280×720, so a 1280×720
+            // camera (most webcams) once left the cut-out canvas at its 300×150 default and
+            // the person vanished behind the background
             if (this.out.width !== W || this.out.height !== H) {
-                this.out.width = this.person.width = W;
-                this.out.height = this.person.height = H;
+                this.out.width = W;
+                this.out.height = H;
+            }
+            if (this.person.width !== W || this.person.height !== H) {
+                this.person.width = W;
+                this.person.height = H;
             }
             const g = this.g;
             const look = this.light > 0.01 ? 'brightness(' + (1 + this.light * 0.22).toFixed(3) + ') contrast(' + (1 + this.light * 0.06).toFixed(3) + ') saturate(' + (1 + this.light * 0.12).toFixed(3) + ')' : 'none';
@@ -270,9 +306,17 @@
             let ts = performance.now();
             if (ts <= this.lastTs) ts = this.lastTs + 1;
             this.lastTs = ts;
+            // the model looks at 256 px anyway: a small copy in means a small mask out (fast to read back),
+            // and scaling the mask up gives the edges their softness
+            const sw = 320, sh = Math.max(2, Math.round(320 * H / W));
+            if (this.segIn.width !== sw || this.segIn.height !== sh) {
+                this.segIn.width = sw;
+                this.segIn.height = sh;
+            }
+            this.sg.drawImage(v, 0, 0, sw, sh);
             let done = false;
             try {
-                seg.segmentForVideo(v, ts, (res) => {
+                seg.segmentForVideo(this.segIn, ts, (res) => {
                     const m = res && res.confidenceMasks && res.confidenceMasks[0];
                     if (!m) return;
                     this.compose(v, W, H, m.getAsFloat32Array(), m.width, m.height, look);
@@ -299,7 +343,7 @@
             for (let i = 0, n = mw * mh; i < n; i++) {
                 const c = prev[i] * 0.35 + conf[i] * 0.65;
                 prev[i] = c;
-                const a = clamp((c - 0.25) / 0.5, 0, 1);
+                const a = clamp((c - 0.38) / 0.42, 0, 1); // a firm edge: little of the room leaks around the person
                 px[i * 4 + 3] = (a * a * (3 - 2 * a)) * 255;
             }
             this.mg.putImageData(this.mdata, 0, 0);
