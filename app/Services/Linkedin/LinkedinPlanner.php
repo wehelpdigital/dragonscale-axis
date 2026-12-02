@@ -158,10 +158,14 @@ class LinkedinPlanner
         $steps = [];
         if ($this->s->commentsEnabled) {
             $steps[] = fn () => $this->replyToComment();
-            $steps[] = fn () => $this->messageCommenter();
+            if ($this->messagesOn()) {
+                $steps[] = fn () => $this->messageCommenter();
+            }
         }
         if ($this->s->outreachEnabled) {
-            $steps[] = fn () => $this->welcomeMessage();
+            if ($this->messagesOn()) {
+                $steps[] = fn () => $this->welcomeMessage();
+            }
             $steps[] = fn () => $this->checkConnections();
             $steps[] = fn () => $this->checkReplies();
         }
@@ -174,7 +178,9 @@ class LinkedinPlanner
             $steps[] = fn () => $this->findPostToComment();
         }
         if ($this->s->outreachEnabled) {
-            $steps[] = fn () => $this->followUp();
+            if ($this->messagesOn()) {
+                $steps[] = fn () => $this->followUp();
+            }
             $steps[] = fn () => $this->invite();
             $steps[] = fn () => $this->search();
             $steps[] = fn () => $this->withdraw();
@@ -290,6 +296,12 @@ class LinkedinPlanner
             'like' => (bool) $comment->likeIt,
             'authorName' => $comment->authorName,
         ], 'comment', $comment->id);
+    }
+
+    /** The Messages switch (Settings): off, nobody is messaged (welcome, follow-up, DMs to commenters). */
+    private function messagesOn(): bool
+    {
+        return $this->s->messagesEnabled !== false;
     }
 
     private function messageCommenter(): ?array
@@ -839,7 +851,7 @@ class LinkedinPlanner
         }
         $plan = LinkedinDailyPlan::summary($s);
         if ($plan['rest']) {
-            return $say('warn', 'Day off today', ($plan['reason'] ?: 'No new connect requests today') . '. Replies and messages to new connections still go out.');
+            return $say('warn', 'Day off today', ($plan['reason'] ?: 'No new connect requests today') . ($s->messagesEnabled === false ? '. Replies still go out; messages are paused (Settings > What runs).' : '. Replies and messages to new connections still go out.'));
         }
 
         $missed = $plan['missedInvites'] > 0

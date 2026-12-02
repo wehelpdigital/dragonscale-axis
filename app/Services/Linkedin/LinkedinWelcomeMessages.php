@@ -32,7 +32,7 @@ final class LinkedinWelcomeMessages
         $campaigns = LinkedinCampaign::active()->running()->where('messageAi', true)->get();
         foreach ($campaigns->groupBy('usersId') as $userId => $list) {
             $s = LinkedinSetting::active()->forUser($userId)->first();
-            if (! $s || ! $s->hasAi() || ! $s->outreachEnabled) {
+            if (! $s || ! $s->hasAi() || ! $s->outreachEnabled || $s->messagesEnabled === false) {
                 continue;
             }
             $ai = new LinkedinAi($s);

@@ -44,7 +44,15 @@ class LinkedinSettingsController extends LinkedinController
 
         if ($section === 'switches') {
             $comments = $request->boolean('commentsEnabled');
+            $messages = $request->has('messagesEnabled') ? $request->boolean('messagesEnabled') : $s->messagesEnabled !== false;
+            if ($messages && $s->messagesEnabled === false) {
+                // Back on after a pause to rewrite the messages: AI welcome messages written
+                // before it are dropped, so linkedin:run writes them again with the new instructions.
+                \App\Models\LinkedinProspect::active()->forUser($s->usersId)->whereNull('messagedAt')
+                    ->whereNotNull('welcomeDraft')->update(['welcomeDraft' => null]);
+            }
             $s->fill([
+                'messagesEnabled' => $messages,
                 'outreachEnabled' => $request->boolean('outreachEnabled'),
                 'engageEnabled' => $request->has('engageEnabled') ? $request->boolean('engageEnabled') : $s->engageEnabled,
                 'commentsEnabled' => $comments,

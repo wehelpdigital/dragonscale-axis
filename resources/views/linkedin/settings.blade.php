@@ -183,6 +183,12 @@
                         </div>
                         <p class="sub mb-3">Searches for people, sends connect requests and messages them once they accept, as set in <a href="{{ route('linkedin-campaigns.index') }}">Campaigns</a>. Only running campaigns are worked on.</p>
                         <div class="form-check form-switch mb-1">
+                            <input class="form-check-input" type="checkbox" id="messagesEnabled" data-switch {{ $settings->messagesEnabled !== false ? 'checked' : '' }}>
+                            <label class="form-check-label text-dark fw-semibold" for="messagesEnabled">Messages</label>
+                            <span class="badge bg-warning text-dark ms-1" @if ($settings->messagesEnabled !== false) style="display:none" @endif>Paused</span>
+                        </div>
+                        <p class="sub mb-3">The welcome message after someone accepts, the follow-up, and the DM to people who comment. Switch it off while you rewrite your messages: connect requests, comment replies and Engage keep going, and nobody is messaged. When you switch it back on, AI welcome messages written before are written again with your new instructions; people who accepted more than 7 days ago get no AI welcome.</p>
+                        <div class="form-check form-switch mb-1">
                             <input class="form-check-input" type="checkbox" id="commentsEnabled" data-switch {{ $settings->commentsEnabled ? 'checked' : '' }}>
                             <label class="form-check-label text-dark fw-semibold" for="commentsEnabled">Comment replies</label>
                         </div>
@@ -385,10 +391,14 @@ $(document).ready(function () {
         post(URLS.save, {
             section: 'switches',
             outreachEnabled: $('#outreachEnabled').is(':checked') ? 1 : 0,
+            messagesEnabled: $('#messagesEnabled').is(':checked') ? 1 : 0,
             commentsEnabled: $('#commentsEnabled').is(':checked') ? 1 : 0,
             engageEnabled: $('#engageEnabled').is(':checked') ? 1 : 0
         })
-            .done(() => toastr.success($sw.next('label').text() + ($sw.is(':checked') ? ' switched on.' : ' switched off.')))
+            .done(() => {
+                toastr.success($sw.next('label').text() + ($sw.is(':checked') ? ' switched on.' : ' switched off.'));
+                if ($sw.is('#messagesEnabled')) $sw.siblings('.badge').toggle(!$sw.is(':checked'));
+            })
             .fail((xhr) => { $sw.prop('checked', !$sw.is(':checked')); fail(xhr, 'Could not save.'); });
     });
 

@@ -63,7 +63,7 @@ class LinkedinSetting extends BaseModel
     protected $fillable = [
         'usersId', 'agentTokenHash', 'agentTokenHint', 'agentLastSeenAt', 'agentVersion', 'agentState', 'agentMessage', 'agentCommentSeen',
         'meProfileId', 'mePublicId', 'meFirstName', 'meLastName', 'meHeadline', 'mePictureUrl', 'meSyncedAt',
-        'outreachEnabled', 'commentsEnabled', 'commentsEnabledAt',
+        'outreachEnabled', 'messagesEnabled', 'commentsEnabled', 'commentsEnabledAt',
         'dailyInviteLimit', 'weeklyInviteLimit', 'dailyMessageLimit', 'dailyReplyLimit', 'dailySearchLimit', 'dailyWithdrawLimit',
         'minDelaySeconds', 'maxDelaySeconds', 'activeDays', 'activeFrom', 'activeTo', 'withdrawAfterDays',
         'connectionsCheckMinutes', 'repliesCheckMinutes', 'postsCheckMinutes', 'commentLookbackDays',
@@ -80,6 +80,7 @@ class LinkedinSetting extends BaseModel
 
     protected $casts = [
         'outreachEnabled' => 'boolean',
+        'messagesEnabled' => 'boolean',
         'commentsEnabled' => 'boolean',
         'engageEnabled' => 'boolean',
         'engageLike' => 'boolean',

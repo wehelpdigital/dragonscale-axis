@@ -20,6 +20,12 @@
 
     <div id="li">
         @include('linkedin._status', ['status' => $status])
+        @if ($settings->messagesEnabled === false)
+            <div class="alert alert-warning d-flex align-items-start gap-2 py-2" role="alert">
+                <i class="bx bx-pause-circle fs-5 mt-1"></i>
+                <div class="text-dark"><strong>Messages are paused.</strong> Connect requests keep going, but nobody gets a welcome message, a follow-up or a DM until you switch Messages back on in <a href="{{ route('linkedin-settings.index') }}">Settings &gt; What runs</a>. Update your campaigns' messages first.</div>
+            </div>
+        @endif
 
         @php $noNotes = $inviteTemplates->isEmpty() && ! $hasAi; $noMessages = $messageTemplates->isEmpty() && ! $hasAi; @endphp
         @if ($noNotes || $noMessages)

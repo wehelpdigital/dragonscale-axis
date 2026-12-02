@@ -65,6 +65,10 @@
                 <span class="text-dark">Outreach {{ $settings->outreachEnabled ? 'on' : 'off' }}</span>
             </div>
             <div class="d-flex align-items-center gap-2">
+                <i class="bx {{ $settings->messagesEnabled !== false ? 'bx-check-circle text-success' : 'bx-pause-circle text-warning' }} fs-5"></i>
+                <span class="text-dark">Messages {{ $settings->messagesEnabled !== false ? 'on' : 'paused' }}</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
                 <i class="bx {{ $settings->commentsEnabled ? 'bx-check-circle text-success' : 'bx-pause-circle text-secondary' }} fs-5"></i>
                 <span class="text-dark">Comment replies {{ $settings->commentsEnabled ? 'on' : 'off' }}</span>
             </div>

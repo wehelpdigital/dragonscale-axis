@@ -921,6 +921,8 @@ The following views are Skote template demos and should NOT be modified:
 
 **Tests**: `tests/Feature/Linkedin/*` with `phpunit.linkedin.xml` (in-memory SQLite; LinkedIn and the AI faked with `Http::fake`). Run: `vendor/bin/phpunit -c phpunit.linkedin.xml`.
 
+**Messages switch** (2026-12-03, the admin wanted to rewrite the messages first): `linkedin_settings.messagesEnabled` (migration `2026_12_03_100000`, existing rows set OFF, new rows on). Off, `LinkedinPlanner` skips `welcomeMessage`, `followUp` and `messageCommenter` (connect requests, comment replies, Engage and checks go on) and `LinkedinWelcomeMessages::draftPending` writes no AI welcomes; Settings > What runs has the switch (an older page that does not send it leaves it alone), Campaigns shows a "Messages are paused" banner, the dashboard "Messages paused". Switching it back on clears unsent `welcomeDraft`s so they are written again with the new instructions; saved-message (template) texts are rendered when sent, so they need nothing. Queued DMs to commenters keep the text they were queued with. Test: `LinkedinMessagesSwitchTest`.
+
 ### 10.8 Studio Module (2026-11-29)
 
 **Purpose**: Make short social videos and photos (record with a platform-sized frame, upload, or AI), edit them in a browser video editor (sizes and length per platform, cut/delete/reorder clips, overlay layers with enter/exit effects, sound and free music, trivia/title texts in each brand's theme), export MP4/JPG, and schedule them to every connected account of **anee.io, John Tugare and Dragon Scale Games** (Facebook Page, Instagram, YouTube, TikTok, LinkedIn, X). Tables `studio_*` (database-architect §2.5e), flow in logic-architect §8d.
