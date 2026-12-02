@@ -1130,6 +1130,32 @@ Streamr is a separate app with its own database. Every call between it and AXIS 
 
 **Platform rules worth remembering** (verified 2026-11-29): Meta Graph v27.0, IG Reels and FB Reels uploaded to rupload.facebook.com (no public URL needed; FB regular video / photos and IG photos pull `StudioMedia::publicUrl()`, a 6-hour signed `/studio-public/{id}/{name}`), FB Reels 3–90 s and 30 a day; TikTok access tokens 2 h, refresh tokens rotate, unaudited apps post SELF_ONLY only, creator_info must be shown before posting (`/studio-scheduler-tiktok`); YouTube refresh tokens of a "Testing" consent screen die after 7 days, 100 uploads/day, privacyStatus always sent; LinkedIn member tokens 60 days, no refresh; X is pay-per-use (~$0.015 a post), PKCE.
 
+## 8e. Meet Module Flow (2026-12-02)
+
+```
+Admin creates a room (/meet-rooms) → shares /meet-join?c=CODE
+  Guest: pre-join (camera/mic, background, name + "what you do") → POST /api/meet/v1/join
+         → status waiting (lobby on) → host admits (People) → poll answers 'in'
+  Admin: the page carries a ticket → joins at once as host (owner) or co-host
+In the room (every browser):
+  poll ~1 s: presence, participants (+meta), signals for me, chat, scene when newer, recording flag
+  WebRTC mesh: offers/answers/ICE through /signal; media + data channel direct (STUN, optional TURN)
+  data channel: chat (instant; also saved), sfx, reactions, live captions, instant scene changes
+  stage: every browser draws the same scene at the shared stage clock (Studio compositor overlays)
+Host "Studio" edits → Meet.editScene → broadcast + POST /scene (version++) → latecomers get it by poll
+Record (host's browser) → POST /meet-rec-begin (row 'recording'; poll shows REC to everyone)
+  → MediaRecorder → OPFS → Stop → re-pack MP4 → Studio.upload audio → /meet-rec-attach audio
+  → Studio.upload video → /meet-rec-attach video (status ready; transcriptStatus queued when autoClips)
+meet:run (every minute) → MeetPost::run
+  → MeetTranscriber (OpenAI whisper-1 | Gemini Files API | live captions) → transcript (speakers from the track)
+  → aiStatus queued (autoClips + a text AI key) → MeetClipFinder: clips (ideas) + show notes
+Recording page → Make reel (browser): cut with Mediabunny (HTTP ranges) → upload → Studio project (reels, 9:16,
+  speaker crop, captions, hook) → clip 'made' → Studio editor → Export → Studio scheduler
+Full episode → "Schedule the full episode" (/studio-scheduler?media=&brand=) or the public /talk-episode page (+ embed)
+```
+
+**Rules**: guests never record (it is the admin's library); recording needs Chrome/Edge on a computer; the stage, not the raw cameras, is recorded (what everyone saw); removed/denied people cannot rejoin with the same secret for 3 h; guests may not send mute/removed/ended/role events; music and media shared on stage are same-origin signed links so the canvas never taints; quiet-tone occasion rules from Studio (Holy Week, Undas…) apply to the packs.
+
 ## 9. Data Flow Diagrams
 
 ### 9.1 Crypto Module Data Flow

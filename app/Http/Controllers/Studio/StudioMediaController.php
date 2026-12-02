@@ -41,7 +41,7 @@ class StudioMediaController extends StudioBaseController
             'name' => 'required|string|max:190',
             'mime' => 'required|string|max:100',
             'size' => 'required|integer|min:1',
-            'source' => 'required|in:record,upload,export,voiceover',
+            'source' => 'required|in:record,upload,export,voiceover,meet',
             'projectId' => 'nullable|integer',
             'meta' => 'nullable|array',
         ], ['size.min' => 'The file is empty.']);

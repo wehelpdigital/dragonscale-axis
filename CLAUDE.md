@@ -31,6 +31,7 @@ DS AXIS is the **main centralized admin system** for Dragon Scale Web Company. I
 | Dragon Scale Games | Games | Salpakan Tactics!: players, play, sales, analytics codes (synced from the game server) |
 | Streamr | Streamr | The livestream-selling SaaS (its own app): sales in /ecom-orders, client registry, payment reviews, support desk, link status — linked by a signed API both ways |
 | Cross-Venture | Studio | Record / upload / AI-make social videos and photos, edit them in the browser (platform sizes, cuts, layers, sound, brand-themed trivia texts, effects, letter animations, stickers, animated frames, Philippine occasion packs), export MP4, schedule to each company's Facebook, Instagram, YouTube, TikTok, LinkedIn and X |
+| Cross-Venture | Meet | Video meetings by link (guests need no login; mesh WebRTC, HTTP-polling signals): lobby, screen shares, chat, reactions, live captions, virtual backgrounds; a host "Studio" (layouts, PH occasion packs, frames, falling things, soundboard, music, media, lower thirds, banner, cards, hot-seat timer); recorded in the host's browser into the Studio library, transcribed, AI reel clips → Studio editor, public episode pages |
 | Future | New Ventures | System designed for continuous growth |
 
 **Key Understanding**: DS AXIS is the **ADMIN BACKEND**. Separate frontend systems will be built for customer-facing interfaces.
@@ -426,11 +427,13 @@ toastr.options = {
 | Games | `games_` (rows keyed by `gameKey`) | `games_players`, `games_orders` |
 | Streamr | `streamr_` (camelCase columns, `delete_status`) | `streamr_clients`, `streamr_orders` |
 | Studio | `studio_` (camelCase columns, `delete_status`) | `studio_projects`, `studio_post_targets` |
+| Meet | `meet_` (camelCase columns, `delete_status`) | `meet_rooms`, `meet_recordings`, `meet_clips` |
 
 **Testing warning**: `.env` points at the PRODUCTION database and `phpunit.xml` does not override it, so never run the default test suite. The Games module's tests have their own config on in-memory SQLite: `vendor/bin/phpunit -c phpunit.games.xml`.
 The Streamr module's tests likewise: `vendor/bin/phpunit -c phpunit.streamr.xml` (see codebase-architect §10.6).
 The Studio module's tests likewise: `vendor/bin/phpunit -c phpunit.studio.xml` (see codebase-architect §10.8).
 The Lead Finder (OutreachEngine) module's tests likewise: `vendor/bin/phpunit -c phpunit.outreach.xml` (Google Places API (New) Text Search, faked).
+The Meet module's tests likewise: `vendor/bin/phpunit -c phpunit.meet.xml` (Cloudflare TURN, OpenAI/Gemini transcription and the text AI faked; see codebase-architect §10.9).
 
 ---
 

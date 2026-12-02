@@ -171,3 +171,22 @@ Route::middleware([App\Http\Middleware\StudioShareAgentToken::class, 'throttle:3
         Route::post('/report', [App\Http\Controllers\Api\StudioShareAgentController::class, 'report'])->name('report');
         Route::post('/state', [App\Http\Controllers\Api\StudioShareAgentController::class, 'state'])->name('state');
     });
+
+/*
+ * Meet — the meeting page's live calls (guests have no login). After join the
+ * browser sends X-Meet-Peer + X-Meet-Secret. Polled about once a second per
+ * person, so it has its own generous counter ("meet", see MeetApiController).
+ */
+Route::middleware(['throttle:meet'])
+    ->withoutMiddleware('throttle:api')
+    ->prefix('meet/v1')->name('meet-api.')->group(function () {
+        Route::post('/join', [App\Http\Controllers\Meet\MeetApiController::class, 'join'])->name('join');
+        Route::post('/poll', [App\Http\Controllers\Meet\MeetApiController::class, 'poll'])->name('poll');
+        Route::post('/signal', [App\Http\Controllers\Meet\MeetApiController::class, 'signal'])->name('signal');
+        Route::post('/chat', [App\Http\Controllers\Meet\MeetApiController::class, 'chat'])->name('chat');
+        Route::post('/scene', [App\Http\Controllers\Meet\MeetApiController::class, 'scene'])->name('scene');
+        Route::post('/host', [App\Http\Controllers\Meet\MeetApiController::class, 'host'])->name('host');
+        Route::post('/caption', [App\Http\Controllers\Meet\MeetApiController::class, 'caption'])->name('caption');
+        Route::post('/leave', [App\Http\Controllers\Meet\MeetApiController::class, 'leave'])->name('leave');
+        Route::get('/ice', [App\Http\Controllers\Meet\MeetApiController::class, 'ice'])->name('ice');
+    });

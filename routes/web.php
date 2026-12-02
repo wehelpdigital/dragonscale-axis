@@ -1494,5 +1494,8 @@ Route::get('/studio-analytics-data', [App\Http\Controllers\Studio\StudioAnalytic
 Route::post('/studio-analytics-refresh', [App\Http\Controllers\Studio\StudioAnalyticsController::class, 'refresh'])->name('studio-analytics.refresh')->middleware('auth');
 Route::post('/studio-analytics-ai', [App\Http\Controllers\Studio\StudioAnalyticsController::class, 'ai'])->name('studio-analytics.ai')->middleware('auth');
 
+// Meet: video meetings by link, recorded as episodes, AI clips for reels (routes/meet.php).
+require __DIR__ . '/meet.php';
+
 // Catch-all route - must be last
 Route::get('{any}', [App\Http\Controllers\HomeController::class, 'index'])->name('index');

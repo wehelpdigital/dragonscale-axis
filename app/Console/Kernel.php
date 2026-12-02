@@ -73,6 +73,10 @@ class Kernel extends ConsoleKernel
         // not delay the rest of the minute's commands.
         $schedule->command('studio:run')->everyMinute()->withoutOverlapping(30)->runInBackground();
         $schedule->command('studio:run --ai')->everyMinute()->withoutOverlapping(30)->runInBackground();
+        // Meet: old WebRTC signals are pruned, people who stopped polling are
+        // marked gone, and recordings are transcribed and searched for reel
+        // clips by AI (a long transcription must not hold up the rest).
+        $schedule->command('meet:run')->everyMinute()->withoutOverlapping(30)->runInBackground();
     }
 
     /**

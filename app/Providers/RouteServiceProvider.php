@@ -59,5 +59,11 @@ class RouteServiceProvider extends ServiceProvider
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by(optional($request->user())->id ?: $request->ip());
         });
+
+        // Meet: every person in a meeting polls about once a second and sends
+        // WebRTC signals; a whole office can sit behind one IP.
+        RateLimiter::for('meet', function (Request $request) {
+            return Limit::perMinute(600)->by('meet|' . $request->ip() . '|' . substr((string) $request->header('X-Meet-Peer'), 0, 36));
+        });
     }
 }

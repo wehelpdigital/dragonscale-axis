@@ -723,6 +723,28 @@
                     </ul>
                 </li>
 
+                <!-- Meet Navigation: video meetings by link, recorded as episodes, AI clips for reels -->
+                <li class="{{ request()->is('meet*') ? 'mm-active' : '' }}">
+                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('meet*') ? 'mm-active' : '' }}">
+                        <i class="bx bx-video-recording"></i>
+                        <span key="t-meet">Meet</span>
+                    </a>
+                    <ul class="sub-menu {{ request()->is('meet*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('meet*') ? 'true' : 'false' }}">
+                        <li class="{{ request()->is('meet', 'meet-rooms*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('meet.index') }}" class="waves-effect {{ request()->is('meet', 'meet-rooms*') ? 'active' : '' }}">
+                                <i class="bx bx-video"></i>
+                                <span key="t-meet-rooms">Meetings</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('meet-recording*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('meet-recordings.index') }}" class="waves-effect {{ request()->is('meet-recording*') ? 'active' : '' }}">
+                                <i class="bx bx-movie-play"></i>
+                                <span key="t-meet-recordings">Recordings & clips</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+
                 <!-- Lead Finder Navigation -->
                 <li class="{{ request()->is('outreach*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('outreach*') ? 'mm-active' : '' }}">

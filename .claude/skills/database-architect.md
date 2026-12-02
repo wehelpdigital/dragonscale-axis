@@ -802,6 +802,37 @@ migrations (Laravel)
 └── batch (int)
 ```
 
+### 2.5f Meet Module (`meet_*`, 2026-12-02)
+
+Migration `2026_12_02_900000_create_meet_tables` (hasTable-guarded). Models `App\Models\Meet*` (BaseModel). Rooms and recordings are per admin (`usersId`); participants are anyone with the link. Times sent to browsers are unix ms.
+
+```
+meet_rooms          id, usersId, code(16, unique: the link /meet-join?c=), title, description, mode (meeting|talk),
+                    brandId / themeId (Studio look), settings JSON (MeetRoom::DEFAULT_SETTINGS: lobby, guestsScreen,
+                    guestsSfx, guestsChat, maxPeople, captions, captionLang, autoClips, publicSeries), scene LONGTEXT
+                    (the live stage JSON, ≤ 64 KB), sceneVersion, epochMs (stage clock zero), status (idle|live|ended),
+                    lockedAt, scheduledAt, seriesToken (public series page), lastActiveAt, delete_status
+meet_participants   id, roomId, peerId(36, unique), secretHash (sha256), usersId (admins), name, headline (lower third),
+                    role (host|cohost|guest), status (waiting|in|left|denied|removed), meta JSON (mic, cam, hand, streams,
+                    sharing, rec, inst), ip, userAgent, joinedAt, lastSeenAt (present = in + seen ≤ 25 s), leftAt
+meet_signals        id, roomId, fromPeer, toPeer (null = everyone), kind (sdp|ice|event), payload, createdAt
+                    — pruned after 10 min by meet:run
+meet_messages       id, roomId, participantId, peerId, name, body, kind (chat|system), uid (client dedupe), delete_status
+meet_captions       id, roomId, participantId, peerId, name, text, startMs, endMs (unix ms), lang
+meet_recordings     id, roomId, usersId, title, status (recording|saving|uploading|ready|failed), startedAtMs, durationMs,
+                    width, height, mediaId (video studio_media), audioMediaId (Opus copy for transcription),
+                    speakers {names, track: [[ms, peerId|null]]}, layout [[ms, {key: [x,y,w,h] fractions}]],
+                    transcriptStatus (none|queued|running|done|failed), transcriptSource (openai|gemini|captions),
+                    transcript [{s, e, text, speaker, words?: [[s, e, w]]}], transcriptError, aiStatus, aiError,
+                    notes {title, summary, description, chapters [{t, title}], takeaways, quotes, tags},
+                    isPublic, publicToken, error, delete_status
+meet_clips          id, recordingId, usersId, startSec, endSec, title, hook, caption, hashtags, score, reason,
+                    source (ai|manual; editing an AI clip makes it manual), status (idea|made), mediaId (the cut),
+                    projectId (the Studio reel project), delete_status
+```
+
+Recordings, cuts and uploads are `studio_media` rows with `source = 'meet'` (added to `StudioMedia::SOURCES` and the upload validator). Settings live in `studio_settings` under `meet.*` (turn.mode, turn.cfKeyId, turn.cfToken, turn.urls, turn.username, turn.credential, transcribe.provider, transcribe.geminiModel, ai.autoClips).
+
 ---
 
 ## 3. Relationship Diagram
