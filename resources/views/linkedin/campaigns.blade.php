@@ -42,7 +42,7 @@
 
         <div class="card">
             <div class="card-body">
-                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div class="mb-3">
                     <div>
                         <h4 class="card-title mb-1 text-dark">Outreach campaigns</h4>
                         <p class="text-secondary mb-0 small">
@@ -53,10 +53,11 @@
                             Daily limits and active hours come from Settings. Times are Philippine time.
                         </p>
                     </div>
-                    <div class="d-flex align-items-start gap-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
                         @include('linkedin._check-accepted')
                         <button type="button" class="btn btn-primary" id="liNew"><i class="bx bx-plus me-1"></i>New campaign</button>
                     </div>
+                    <div class="small text-secondary mt-1" id="liAcceptedNote"></div>
                 </div>
 
                 <div id="liList">

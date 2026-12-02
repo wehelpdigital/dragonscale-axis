@@ -15,15 +15,16 @@
     <div id="li">
         <div class="card">
             <div class="card-body">
-                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div class="mb-3">
                     <div>
                         <h4 class="card-title mb-1 text-dark">Prospects</h4>
                         <p class="text-secondary mb-0 small">Everyone your campaigns found, and where each one is: waiting for a connect request, invited, connected, messaged or replied. Nobody is ever invited twice. Times are Philippine time.</p>
                     </div>
-                    <div class="d-flex align-items-start gap-2">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
                         @include('linkedin._check-accepted')
                         <a href="{{ route('linkedin-prospects.export') }}" class="btn btn-outline-success" id="liExport"><i class="bx bx-download me-1"></i>Export CSV</a>
                     </div>
+                    <div class="small text-secondary mt-1" id="liAcceptedNote"></div>
                 </div>
 
                 <div class="filters row g-2 mb-3" id="liFilters">

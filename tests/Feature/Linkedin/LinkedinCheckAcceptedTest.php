@@ -99,9 +99,13 @@ class LinkedinCheckAcceptedTest extends LinkedinTestCase
     public function test_campaigns_and_prospects_have_the_button(): void
     {
         $this->settings();
-        foreach (['linkedin-campaigns.index', 'linkedin-prospects.index'] as $page) {
+        // the buttons sit on the left, in one row under the page's heading; the last check's note goes under the row
+        // (2026-12-02: a long note under a right-aligned button left a big gap on its left)
+        foreach (['linkedin-campaigns.index' => 'id="liNew"', 'linkedin-prospects.index' => 'id="liExport"'] as $page => $other) {
             $this->actingAs($this->admin())->get(route($page))->assertOk()
-                ->assertSee('id="liCheckAccepted"', false)->assertSee(json_encode(route('linkedin-check-accepted')), false)->assertSee("on('li:accepted'", false);
+                ->assertSee('id="liCheckAccepted"', false)->assertSee(json_encode(route('linkedin-check-accepted')), false)->assertSee("on('li:accepted'", false)
+                ->assertSeeInOrder(['card-title', 'id="liCheckAccepted"', $other, 'id="liAcceptedNote"'], false)
+                ->assertDontSee('justify-content-between align-items-start gap-2 mb-3', false);
         }
     }
 }
