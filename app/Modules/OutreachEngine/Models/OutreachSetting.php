@@ -145,6 +145,7 @@ class OutreachSetting extends BaseModel
         'smtpPassword',
         'imapPassword',
         'reoonApiKey',
+        'seedInboxes',
     ];
 
     /** Attributes carrying an encrypt/decrypt pair - the only ones maskedKey() will touch. */
@@ -489,18 +490,16 @@ class OutreachSetting extends BaseModel
      * During warm-up the ceiling starts at warmupStartCap and grows by
      * warmupIncrementPerDay for each day since warmupStartedOn, but it can never
      * exceed the user's own dailySendCap nor the hard MAX_DAILY_SEND_CAP.
+     * Before the first email ever goes out (no warmupStartedOn yet) the ceiling is
+     * warmupStartCap: the ramp starts on the first real send, which stamps the date.
      * Never returns 0 - a zero would silently freeze the cron with no explanation.
      */
     public function effectiveDailyCap(): int
     {
         $cap = (int) $this->dailySendCap;
 
-        if ($this->warmupEnabled && !empty($this->warmupStartedOn)) {
-            $startedOn = Carbon::parse($this->warmupStartedOn)->startOfDay();
-            $today = Carbon::now('Asia/Manila')->startOfDay();
-
-            // Signed diff: a future warmupStartedOn must not produce a negative ramp.
-            $daysSinceStart = max(0, (int) $startedOn->diffInDays($today, false));
+        if ($this->warmupEnabled) {
+            $daysSinceStart = $this->slowStartDay() - 1;
 
             $warmupCap = (int) $this->warmupStartCap
                 + ((int) $this->warmupIncrementPerDay * $daysSinceStart);
@@ -509,6 +508,82 @@ class OutreachSetting extends BaseModel
         }
 
         return max(1, min($cap, self::MAX_DAILY_SEND_CAP));
+    }
+
+    /**
+     * Which day of the slow start today is: 1 on the day of the first send (and
+     * before any send), 2 the day after, and so on.
+     */
+    public function slowStartDay(): int
+    {
+        if (empty($this->warmupStartedOn)) {
+            return 1;
+        }
+
+        $startedOn = Carbon::parse($this->warmupStartedOn)->startOfDay();
+        $today = Carbon::now('Asia/Manila')->startOfDay();
+
+        // Signed diff: a future warmupStartedOn must not produce a negative ramp.
+        return 1 + max(0, (int) $startedOn->diffInDays($today, false));
+    }
+
+    /**
+     * The day the slow start reaches the full daily cap (1-based), or 1 when there
+     * is no ramp to wait for.
+     */
+    public function slowStartFullDay(): int
+    {
+        $increment = (int) $this->warmupIncrementPerDay;
+        $gap = min((int) $this->dailySendCap, self::MAX_DAILY_SEND_CAP) - (int) $this->warmupStartCap;
+
+        if (!$this->warmupEnabled || $gap <= 0 || $increment <= 0) {
+            return 1;
+        }
+
+        return 1 + (int) ceil($gap / $increment);
+    }
+
+    /**
+     * The owner's own test inboxes for the spam check, passwords decrypted.
+     * Kept out of every attribute accessor so it can never ride along in toArray().
+     *
+     * @return array<int, array{email:string,password:string,host:string,port:int,encryption:string}>
+     */
+    public function seedInboxList(): array
+    {
+        $raw = $this->decryptOrNull($this->attributes['seedInboxes'] ?? null);
+        $list = $raw ? json_decode($raw, true) : null;
+
+        if (!is_array($list)) {
+            return [];
+        }
+
+        $clean = [];
+        foreach ($list as $seed) {
+            if (!is_array($seed) || empty($seed['email']) || empty($seed['password'])) {
+                continue;
+            }
+
+            $clean[] = [
+                'email' => (string) $seed['email'],
+                'password' => (string) $seed['password'],
+                'host' => (string) ($seed['host'] ?? 'imap.gmail.com'),
+                'port' => (int) ($seed['port'] ?? 993),
+                'encryption' => (string) ($seed['encryption'] ?? 'ssl'),
+            ];
+        }
+
+        return $clean;
+    }
+
+    /**
+     * Store the test inboxes (encrypted as one JSON blob). An empty list clears them.
+     */
+    public function setSeedInboxList(array $list): void
+    {
+        $this->attributes['seedInboxes'] = empty($list)
+            ? null
+            : Crypt::encryptString(json_encode(array_values($list)));
     }
 
     /**

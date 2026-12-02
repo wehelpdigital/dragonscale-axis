@@ -6,6 +6,7 @@ use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
+use App\Modules\OutreachEngine\Models\OutreachSuppression;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
@@ -30,6 +31,9 @@ class InboundProcessor
 
     /** References headers can list dozens of ids; only the newest handful can plausibly match. */
     const MAX_THREAD_CANDIDATES = 20;
+
+    /** Each poll looks at this many days of mail, read or unread. */
+    const RECENT_DAYS = 3;
 
     protected OutreachSetting $settings;
 
@@ -72,7 +76,16 @@ class InboundProcessor
         }
 
         try {
-            $messages = $this->imap->fetchUnseen($limit);
+            // The last few days, read or not, minus what is already stored: a reply the
+            // owner opened on their phone first must still stop the follow-ups.
+            $known = OutreachInboundMessage::query()
+                ->forUser($userId)
+                ->whereNotNull('messageUid')
+                ->where('created_at', '>=', Carbon::now('Asia/Manila')->subDays(self::RECENT_DAYS + 2)->format('Y-m-d H:i:s'))
+                ->pluck('messageUid')
+                ->all();
+
+            $messages = $this->imap->fetchUnseen($limit, self::RECENT_DAYS, $known);
             $result['fetched'] = count($messages);
 
             // fetchUnseen() returns [] for both "empty mailbox" and "server refused us",
@@ -175,7 +188,11 @@ class InboundProcessor
         }
 
         if ($lead && $direction === OutreachInboundMessage::DIRECTION_INBOUND) {
-            $this->applyAutoStop($lead, $isBounce, $matchedLog);
+            if (!$isBounce && $this->isUnsubscribeRequest($message)) {
+                $this->applyUnsubscribe($lead, $matchedLog);
+            } else {
+                $this->applyAutoStop($lead, $isBounce, $matchedLog);
+            }
         }
 
         return $row;
@@ -298,6 +315,20 @@ class InboundProcessor
 
                 $this->markLogBounced($lead, $matchedLog);
 
+                // Never mail a dead address again, from any sequence.
+                if ((bool) ($this->settings->autoSuppressBounced ?? true) && !empty($lead->email)) {
+                    OutreachSuppression::record(
+                        (int) $lead->usersId,
+                        (string) $lead->email,
+                        OutreachSuppression::REASON_BOUNCED,
+                        OutreachSuppression::BOUNCE_UNKNOWN,
+                        'bounce message',
+                        null,
+                        (int) $lead->id,
+                        $matchedLog ? (int) $matchedLog->id : null
+                    );
+                }
+
                 return;
             }
 
@@ -319,6 +350,57 @@ class InboundProcessor
                 ]);
         } catch (\Throwable $e) {
             Log::error('[OutreachEngine] Auto-stop failed for lead ' . $lead->id . ': ' . $e->getMessage());
+        }
+    }
+
+    /**
+     * The List-Unsubscribe mailto sends "unsubscribe" as the subject; people also just
+     * reply with the word. Only a first line that is nothing but that word counts, so
+     * "how do I unsubscribe my guests from your newsletter?" stays a normal reply.
+     */
+    private function isUnsubscribeRequest(array $message): bool
+    {
+        $subject = trim((string) ($message['subject'] ?? ''));
+
+        if (preg_match('/^((re|aw|sv|fwd?)\s*:\s*)*unsubscribe\s*$/i', $subject)) {
+            return true;
+        }
+
+        // The first non-empty line, so the quoted original email below it does not count.
+        $firstLine = '';
+        foreach (preg_split('/\r\n|\r|\n/', (string) ($message['text'] ?? '')) as $line) {
+            $line = trim($line);
+            if ($line !== '') {
+                $firstLine = $line;
+                break;
+            }
+        }
+
+        return preg_match('/^(please\s+)?(unsubscribe|remove me|stop)(\s+(me|please))?[\s.!]*$/i', $firstLine) === 1;
+    }
+
+    /**
+     * Stop everything for this person and keep them off every future list.
+     */
+    private function applyUnsubscribe(OutreachLead $lead, ?OutreachEmailLog $matchedLog): void
+    {
+        try {
+            $lead->update(['outreachStatus' => OutreachLead::OUTREACH_UNSUBSCRIBED]);
+
+            if (!empty($lead->email)) {
+                OutreachSuppression::record(
+                    (int) $lead->usersId,
+                    (string) $lead->email,
+                    OutreachSuppression::REASON_UNSUBSCRIBED,
+                    OutreachSuppression::BOUNCE_UNKNOWN,
+                    'unsubscribe reply',
+                    null,
+                    (int) $lead->id,
+                    $matchedLog ? (int) $matchedLog->id : null
+                );
+            }
+        } catch (\Throwable $e) {
+            Log::error('[OutreachEngine] Unsubscribe-by-reply failed for lead ' . $lead->id . ': ' . $e->getMessage());
         }
     }
 

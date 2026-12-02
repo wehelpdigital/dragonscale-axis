@@ -60,10 +60,20 @@ class SmtpMailerService
      * @param  string       $subject    Already-rendered subject line.
      * @param  string       $htmlBody   Already-rendered HTML body.
      * @param  string|null  $inReplyTo  Message-ID we are replying to, if any.
+     * @param  string[]     $references Every earlier Message-ID in the thread, oldest first
+     *                                  (a follow-up lists the whole chain). Empty = just $inReplyTo.
+     * @param  array<string,string> $headers Extra headers, e.g. List-Unsubscribe.
      * @return array{success:bool,messageId:?string,response:?string,error:?string}
      */
-    public function send(string $toEmail, string $toName, string $subject, string $htmlBody, ?string $inReplyTo = null): array
-    {
+    public function send(
+        string $toEmail,
+        string $toName,
+        string $subject,
+        string $htmlBody,
+        ?string $inReplyTo = null,
+        array $references = [],
+        array $headers = []
+    ): array {
         if (!$this->isConfigured()) {
             return $this->failure('SMTP is not configured. Add a host, username, password and From address in Settings.');
         }
@@ -99,8 +109,27 @@ class SmtpMailerService
 
             $threadRef = $this->normalizeMessageId($inReplyTo);
             if ($threadRef !== null) {
+                $chain = [];
+                foreach ($references as $reference) {
+                    $normalized = $this->normalizeMessageId($reference);
+                    if ($normalized !== null && !in_array($normalized, $chain, true)) {
+                        $chain[] = $normalized;
+                    }
+                }
+                if (!in_array($threadRef, $chain, true)) {
+                    $chain[] = $threadRef;
+                }
+
                 $mail->addCustomHeader('In-Reply-To', $threadRef);
-                $mail->addCustomHeader('References', $threadRef);
+                $mail->addCustomHeader('References', implode(' ', $chain));
+            }
+
+            foreach ($headers as $name => $value) {
+                $name = preg_replace('/[^A-Za-z0-9-]/', '', (string) $name);
+                $value = $this->headerSafe((string) $value);
+                if ($name !== '' && $value !== '') {
+                    $mail->addCustomHeader($name, $value);
+                }
             }
 
             $mail->isHTML(true);

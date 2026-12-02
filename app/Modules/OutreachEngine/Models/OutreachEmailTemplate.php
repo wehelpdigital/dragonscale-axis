@@ -24,6 +24,7 @@ class OutreachEmailTemplate extends BaseModel
         'bodyTemplate',
         'isActive',
         'sendOrder',
+        'waitDays',
         'timesUsed',
         'delete_status',
     ];
@@ -38,6 +39,7 @@ class OutreachEmailTemplate extends BaseModel
         'usersId' => 'integer',
         'isActive' => 'boolean',
         'sendOrder' => 'integer',
+        'waitDays' => 'integer',
         'timesUsed' => 'integer',
         'created_at' => 'datetime:Y-m-d H:i:s',
         'updated_at' => 'datetime:Y-m-d H:i:s',

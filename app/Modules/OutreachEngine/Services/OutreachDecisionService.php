@@ -3,9 +3,12 @@
 namespace App\Modules\OutreachEngine\Services;
 
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
+use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
+use App\Modules\OutreachEngine\Models\OutreachSuppression;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * The cron brain: may we send right now, and to whom?
@@ -160,6 +163,10 @@ class OutreachDecisionService
             }
         }
 
+        if (OutreachSuppression::blocks((int) $lead->usersId, (string) $lead->email)) {
+            return ['eligible' => false, 'reason' => 'Address is on the do-not-email list'];
+        }
+
         switch ($lead->outreachStatus) {
             case OutreachLead::OUTREACH_REPLIED:
                 return ['eligible' => false, 'reason' => 'Lead already replied'];
@@ -184,6 +191,191 @@ class OutreachDecisionService
 
         if ($alreadySent) {
             return ['eligible' => false, 'reason' => 'Lead already received an email'];
+        }
+
+        return ['eligible' => true, 'reason' => 'Eligible'];
+    }
+
+    /**
+     * The email sequence: every switched-on template in sendOrder. The first is
+     * Email 1; each one after it is a follow-up that waits its own waitDays after
+     * the previous email, and only goes to people who have not replied.
+     *
+     * @return Collection<int, OutreachEmailTemplate>
+     */
+    public function sequence(): Collection
+    {
+        $userId = (int) $this->settings->usersId;
+
+        if ($userId <= 0) {
+            return collect();
+        }
+
+        return OutreachEmailTemplate::query()
+            ->active()
+            ->forUser($userId)
+            ->enabled()
+            ->ordered()
+            ->get()
+            ->values();
+    }
+
+    /**
+     * What to send next: a follow-up that is due goes before a new first email, so
+     * people already in the sequence hear back on time even on a busy day.
+     *
+     * @return array{type:string,lead:OutreachLead,template:OutreachEmailTemplate,step:int,thread:Collection}|null
+     */
+    public function nextAction(?Carbon $now = null): ?array
+    {
+        $sequence = $this->sequence();
+
+        if ($sequence->isEmpty()) {
+            return null;
+        }
+
+        $followUp = $this->nextFollowUp($sequence, $now);
+
+        if ($followUp !== null) {
+            return $followUp;
+        }
+
+        $lead = $this->nextLead();
+
+        if (!$lead) {
+            return null;
+        }
+
+        return [
+            'type' => 'first',
+            'lead' => $lead,
+            'template' => $sequence->first(),
+            'step' => 1,
+            'thread' => collect(),
+        ];
+    }
+
+    /**
+     * The longest-waiting person whose next follow-up is due, or null.
+     */
+    public function nextFollowUp(?Collection $sequence = null, ?Carbon $now = null): ?array
+    {
+        $sequence = $sequence ?? $this->sequence();
+        $userId = (int) $this->settings->usersId;
+
+        if ($userId <= 0 || $sequence->count() < 2) {
+            return null;
+        }
+
+        $now = $now ? $now->copy()->timezone('Asia/Manila') : Carbon::now('Asia/Manila');
+        $minWait = (int) $sequence->slice(1)->map(function ($template) {
+            return max(0, (int) $template->waitDays);
+        })->min();
+
+        $candidates = OutreachLead::query()
+            ->active()
+            ->forUser($userId)
+            ->hasEmail()
+            ->where('outreachStatus', OutreachLead::OUTREACH_CONTACTED)
+            ->whereNotNull('lastContactedAt')
+            ->where('lastContactedAt', '<=', $now->copy()->subDays($minWait)->format('Y-m-d H:i:s'))
+            ->orderBy('lastContactedAt')
+            ->orderBy('id')
+            ->limit(self::CANDIDATE_SCAN_LIMIT)
+            ->get();
+
+        foreach ($candidates as $lead) {
+            $plan = $this->followUpPlan($lead, $sequence, $now);
+
+            if ($plan !== null) {
+                return $plan;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Where one contacted person stands: the follow-up that is due now, or null when
+     * nothing is (still waiting, sequence finished, or no longer eligible).
+     */
+    public function followUpPlan(OutreachLead $lead, Collection $sequence, ?Carbon $now = null): ?array
+    {
+        if (!$this->isFollowUpEligible($lead)['eligible']) {
+            return null;
+        }
+
+        $now = $now ? $now->copy()->timezone('Asia/Manila') : Carbon::now('Asia/Manila');
+        $thread = $this->sentThread($lead);
+        $done = $thread->count();
+
+        if ($done === 0 || $done >= $sequence->count()) {
+            return null;
+        }
+
+        $template = $sequence->values()->get($done);
+        $last = $thread->last();
+
+        if (!$template || empty($last->sentAt)) {
+            return null;
+        }
+
+        $dueAt = Carbon::parse($last->sentAt)->timezone('Asia/Manila')->addDays(max(0, (int) $template->waitDays));
+
+        if ($dueAt->greaterThan($now)) {
+            return null;
+        }
+
+        return [
+            'type' => 'followup',
+            'lead' => $lead,
+            'template' => $template,
+            'step' => $done + 1,
+            'thread' => $thread,
+        ];
+    }
+
+    /**
+     * Every email that actually went to this person, oldest first.
+     *
+     * @return Collection<int, OutreachEmailLog>
+     */
+    public function sentThread(OutreachLead $lead): Collection
+    {
+        return OutreachEmailLog::query()
+            ->active()
+            ->forUser((int) $lead->usersId)
+            ->where('leadId', $lead->id)
+            ->sent()
+            ->whereNotNull('sentAt')
+            ->orderBy('sentAt')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * May this person get their next follow-up? Only while they are 'contacted' -
+     * a reply, bounce or unsubscribe moves them out of that status and so stops the
+     * sequence for good.
+     *
+     * @return array{eligible:bool,reason:string}
+     */
+    public function isFollowUpEligible(OutreachLead $lead): array
+    {
+        if ($lead->delete_status !== 'active') {
+            return ['eligible' => false, 'reason' => 'Lead has been deleted'];
+        }
+
+        if (empty($lead->email) || !$lead->hasValidEmail()) {
+            return ['eligible' => false, 'reason' => 'Lead has no valid email address'];
+        }
+
+        if ($lead->outreachStatus !== OutreachLead::OUTREACH_CONTACTED) {
+            return ['eligible' => false, 'reason' => 'Lead is no longer waiting for a follow-up'];
+        }
+
+        if (OutreachSuppression::blocks((int) $lead->usersId, (string) $lead->email)) {
+            return ['eligible' => false, 'reason' => 'Address is on the do-not-email list'];
         }
 
         return ['eligible' => true, 'reason' => 'Eligible'];

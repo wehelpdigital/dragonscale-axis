@@ -104,6 +104,7 @@ class TemplatesController extends Controller
                 'bodyTemplate' => (string) $request->input('bodyTemplate'),
                 'isActive' => $request->boolean('isActive'),
                 'sendOrder' => $this->resolveSendOrder($request, $userId),
+                'waitDays' => $request->filled('waitDays') ? (int) $request->input('waitDays') : 3,
                 'timesUsed' => 0,
                 'delete_status' => 'active',
             ]);
@@ -161,6 +162,10 @@ class TemplatesController extends Controller
                 $template->sendOrder = max(1, (int) $request->input('sendOrder'));
             }
 
+            if ($request->filled('waitDays')) {
+                $template->waitDays = (int) $request->input('waitDays');
+            }
+
             $template->save();
 
             return response()->json([
@@ -169,7 +174,7 @@ class TemplatesController extends Controller
                 'data' => $this->presentTemplate($template),
             ]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] Updating template ' . $id . ' failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Updating template ' . (int) $request->input('id') . ' failed: ' . $e->getMessage());
 
             return response()->json([
                 'success' => false,
@@ -208,7 +213,7 @@ class TemplatesController extends Controller
                 'data' => ['id' => $template->id],
             ]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] Deleting template ' . $id . ' failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Deleting template ' . (int) $request->input('id') . ' failed: ' . $e->getMessage());
 
             return response()->json([
                 'success' => false,
@@ -247,7 +252,7 @@ class TemplatesController extends Controller
                 'data' => $this->presentTemplate($template),
             ]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] Toggling template ' . $id . ' failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Toggling template ' . (int) $request->input('id') . ' failed: ' . $e->getMessage());
 
             return response()->json([
                 'success' => false,
@@ -380,6 +385,7 @@ class TemplatesController extends Controller
             'bodyTemplate' => 'required|string|max:' . self::MAX_BODY_CHARS,
             'isActive' => 'nullable|boolean',
             'sendOrder' => 'nullable|integer|min:1|max:9999',
+            'waitDays' => 'nullable|integer|min:1|max:60',
         ], [
             'name.required' => 'Give the template a name you will recognise later.',
             'subjectTemplate.required' => 'A subject line is required.',
@@ -475,6 +481,7 @@ class TemplatesController extends Controller
             'isActive' => (bool) $template->isActive,
             'statusBadge' => $template->status_badge,
             'sendOrder' => (int) $template->sendOrder,
+            'waitDays' => (int) $template->waitDays,
             'timesUsed' => (int) $template->timesUsed,
             'updatedAt' => $template->updated_at ? $template->updated_at->format('Y-m-d H:i:s') : null,
         ];

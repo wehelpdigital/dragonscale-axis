@@ -119,11 +119,18 @@ class ImapClientService
     /**
      * Fetch the unseen messages, oldest first.
      *
+     * With $sinceDays > 0 it fetches every message from the last N days instead, read
+     * or not, minus the UIDs in $skipUids (the ones already stored). That matters when
+     * the sending mailbox is also the owner's everyday inbox: a reply they open on their
+     * phone before the next poll is no longer UNSEEN, and missing it would let the
+     * follow-ups carry on to someone who already answered.
+     *
+     * @param  string[]  $skipUids
      * @return array<int,array<string,mixed>> Each entry:
      *   uid, uidValidity, messageId, inReplyTo, references, from, fromName,
      *   subject, text, html, date ('Y-m-d H:i:s' Asia/Manila), isBounce
      */
-    public function fetchUnseen(int $limit = 50): array
+    public function fetchUnseen(int $limit = 50, int $sinceDays = 0, array $skipUids = []): array
     {
         $this->lastError = null;
 
@@ -144,7 +151,19 @@ class ImapClientService
                 return $this->fail($selected['error'], []);
             }
 
-            $uids = $this->searchUnseen();
+            $criteria = $sinceDays > 0
+                ? 'SINCE ' . Carbon::now('Asia/Manila')->subDays($sinceDays)->locale('en')->format('d-M-Y')
+                : 'UNSEEN';
+
+            $uids = $this->searchUnseen($criteria);
+
+            if (!empty($skipUids)) {
+                $skip = array_flip(array_map('strval', $skipUids));
+                $uids = array_values(array_filter($uids, function ($uid) use ($skip) {
+                    return !isset($skip[(string) $uid]);
+                }));
+            }
+
             if (empty($uids)) {
                 return [];
             }
@@ -173,6 +192,103 @@ class ImapClientService
         } finally {
             $this->close();
         }
+    }
+
+    /**
+     * Where the message with this Message-ID sits: 'inbox', 'spam', or null when it is
+     * in neither (not arrived yet, or filed elsewhere).
+     *
+     * Strictly read-only - the spam check must never open, move or answer anything,
+     * because synthetic engagement is exactly what warm-up blocklists look for. Folders
+     * are opened with EXAMINE (read-only by protocol) and only searched.
+     *
+     * @return array{found:?string,error:?string}
+     */
+    public function locate(string $messageId): array
+    {
+        $this->lastError = null;
+
+        if (!$this->isConfigured()) {
+            return ['found' => null, 'error' => 'IMAP is not configured.'];
+        }
+
+        $id = trim($messageId, " <>\t");
+
+        if ($id === '' || strpos($id, '@') === false || preg_match('/[\r\n"\\\\]/', $id)) {
+            return ['found' => null, 'error' => 'Not a usable Message-ID.'];
+        }
+
+        try {
+            $opened = $this->open();
+            if (!$opened['success']) {
+                return ['found' => null, 'error' => $opened['error']];
+            }
+
+            foreach (['inbox' => 'INBOX', 'spam' => $this->junkFolder()] as $label => $folder) {
+                $examined = $this->command('EXAMINE ' . $this->quote($folder));
+
+                if (!$examined['ok']) {
+                    continue;
+                }
+
+                $search = $this->command('UID SEARCH HEADER Message-ID ' . $this->quote($id));
+
+                if ($search['ok'] && $this->searchHasHits($search['lines'])) {
+                    return ['found' => $label, 'error' => null];
+                }
+            }
+
+            return ['found' => null, 'error' => null];
+        } catch (\Throwable $e) {
+            Log::warning('[OutreachEngine] IMAP locate crashed: ' . $e->getMessage());
+
+            return ['found' => null, 'error' => 'IMAP check failed: ' . $e->getMessage()];
+        } finally {
+            $this->close();
+        }
+    }
+
+    /**
+     * The spam folder's real name, from the \Junk special-use flag (RFC 6154), so a
+     * non-English Gmail or an Outlook mailbox works too. Falls back to Gmail's name.
+     */
+    private function junkFolder(): string
+    {
+        $list = $this->command('LIST "" "*"');
+
+        if ($list['ok']) {
+            foreach ($list['lines'] as $line) {
+                if (preg_match('/^\*\s+LIST\s+\(([^)]*)\)\s+(?:"(?:[^"\\\\]|\\\\.)*"|NIL)\s+(.+)$/i', trim($line), $matches)
+                    && stripos($matches[1], '\\Junk') !== false) {
+                    $name = trim($matches[2]);
+
+                    if (strlen($name) >= 2 && $name[0] === '"' && substr($name, -1) === '"') {
+                        $name = stripcslashes(substr($name, 1, -1));
+                    }
+
+                    if ($name !== '') {
+                        return $name;
+                    }
+                }
+            }
+        }
+
+        return '[Gmail]/Spam';
+    }
+
+    /**
+     * Did an untagged "* SEARCH" line list at least one UID?
+     */
+    private function searchHasHits(array $lines): bool
+    {
+        foreach ($lines as $line) {
+            if (preg_match('/^\*\s+SEARCH\b(.*)$/i', trim($line), $matches)
+                && preg_match('/\d/', $matches[1])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -359,13 +475,13 @@ class ImapClientService
     }
 
     /**
-     * UIDs of the unseen messages, ascending.
+     * UIDs matching a search (UNSEEN by default), ascending.
      *
      * @return array<int,string>
      */
-    private function searchUnseen(): array
+    private function searchUnseen(string $criteria = 'UNSEEN'): array
     {
-        $response = $this->command('UID SEARCH UNSEEN');
+        $response = $this->command('UID SEARCH ' . $criteria);
 
         if (!$response['ok']) {
             $this->fail('IMAP search failed: ' . $response['message'], null);

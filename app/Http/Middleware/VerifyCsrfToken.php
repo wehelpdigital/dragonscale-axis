@@ -29,5 +29,17 @@ class VerifyCsrfToken extends Middleware
         // reloads the page. That is what made an idle tab throw the user back
         // to the login screen roughly every twenty seconds.
         'admin-heartbeat',
+
+        // Lead Finder's public unsubscribe endpoint. Gmail/Yahoo's one-click
+        // unsubscribe (RFC 8058) POSTs here from their servers with no session and
+        // no token; the random per-send token in the URL is the only key, and the
+        // only thing it can do is stop emails to that one person.
+        'outreach-unsubscribe',
+
+        // Lead Finder's inbound mail webhook: posted by a mail provider, guarded by
+        // a shared secret compared with hash_equals. Its route's withoutMiddleware()
+        // names ValidateCsrfToken, which this class does not extend, so it never
+        // took effect.
+        'outreach-inbox-webhook',
     ];
 }

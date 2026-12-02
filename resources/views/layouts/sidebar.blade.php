@@ -729,6 +729,12 @@
                                 <span key="t-outreach-dashboard">Dashboard</span>
                             </a>
                         </li>
+                        <li class="{{ request()->routeIs('outreach.flow') ? 'mm-active' : '' }}">
+                            <a href="{{ route('outreach.flow') }}" class="waves-effect {{ request()->routeIs('outreach.flow') ? 'active' : '' }}">
+                                <i class="bx bx-git-merge"></i>
+                                <span key="t-outreach-flow">Email Flow</span>
+                            </a>
+                        </li>
                         <li class="{{ request()->routeIs('outreach.scraper') ? 'mm-active' : '' }}">
                             <a href="{{ route('outreach.scraper') }}" class="waves-effect {{ request()->routeIs('outreach.scraper') ? 'active' : '' }}">
                                 <i class="bx bx-map-alt"></i>

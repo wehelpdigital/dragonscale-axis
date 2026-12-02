@@ -9,13 +9,15 @@ use App\Modules\OutreachEngine\Services\OutreachDecisionService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
 use App\Modules\OutreachEngine\Services\TemplateRenderService;
+use App\Modules\OutreachEngine\Services\UnsubscribeService;
 use App\Modules\OutreachEngine\Support\OutreachException;
 use Carbon\Carbon;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The send loop: at most ONE email per account, per invocation.
+ * The send loop: at most ONE email per account, per invocation - either the next
+ * follow-up that is due or a first email to a new lead (see nextAction()).
  *
  * Cron runs this every minute and the decision service decides whether this particular
  * minute may send at all - kill switch, sending day, business hours, daily cap, then a
@@ -121,18 +123,34 @@ class ProcessQueueCommand extends Command
             return false;
         }
 
-        // 2. Who is next in line?
-        $lead = $decision->nextLead();
+        // 2. What is next: a due follow-up first, else a first email to a new lead.
+        $action = $decision->nextAction();
 
-        if (!$lead) {
-            $this->line('User #' . $userId . ': window is open but no lead is eligible for a first touch.');
+        if (!$action) {
+            if ($decision->sequence()->isEmpty()) {
+                // A configuration state, not a crash: the operator simply has not written or
+                // switched on a template yet. Say so plainly and let the run finish clean.
+                $this->warn(
+                    'User #' . $userId . ': no active email template. '
+                    . 'Open Lead Finder > Email Flow (or Templates), write Email 1 and switch it on.'
+                );
+            } else {
+                $this->line('User #' . $userId . ': window is open but nobody is due an email right now.');
+            }
 
             return false;
         }
 
-        // 3. Re-check the lead itself. nextLead() already asked, but this is the last gate
+        /** @var OutreachLead $lead */
+        $lead = $action['lead'];
+        /** @var OutreachEmailTemplate $template */
+        $template = $action['template'];
+        $isFollowUp = $action['type'] === 'followup';
+        $thread = $action['thread'];
+
+        // 3. Re-check the lead itself. nextAction() already asked, but this is the last gate
         //    before money and reputation are spent, and it costs one indexed query.
-        $eligibility = $decision->isLeadEligible($lead);
+        $eligibility = $isFollowUp ? $decision->isFollowUpEligible($lead) : $decision->isLeadEligible($lead);
 
         if (!$eligibility['eligible']) {
             $this->warn('User #' . $userId . ': lead #' . $lead->id . ' is not eligible - ' . $eligibility['reason']);
@@ -140,34 +158,47 @@ class ProcessQueueCommand extends Command
             return false;
         }
 
-        // 4. Which template? Lowest sendOrder among the ones switched on.
-        $template = OutreachEmailTemplate::query()
-            ->active()
-            ->forUser($userId)
-            ->enabled()
-            ->ordered()
-            ->first();
+        // 4. Render, and let the LLM vary the wording if that is enabled.
+        $rendered = (new TemplateRenderService($settings))->personalize($template, $lead);
+        $inReplyTo = null;
+        $references = [];
 
-        if (!$template) {
-            // A configuration state, not a crash: the operator simply has not written or
-            // switched on a template yet. Say so plainly and let the run finish clean.
-            $this->warn(
-                'User #' . $userId . ': no active email template. '
-                . 'Open Lead Finder > Templates, create one and switch it on.'
-            );
+        if ($isFollowUp) {
+            // A follow-up is a reply in the same conversation as Email 1, so it threads
+            // in the prospect's mail app instead of arriving as a second cold email.
+            $subject = $this->replySubject((string) $thread->first()->subjectUsed);
+            $inReplyTo = $thread->last()->messageId ?: null;
+            $references = $thread->pluck('messageId')->filter()->values()->all();
+        } else {
+            $subject = trim((string) $rendered['subject']);
 
-            return false;
+            if ($subject === '') {
+                // A follow-up (whose own subject is unused) became Email 1 because the
+                // real Email 1 was deleted or switched off. Never mail a blank subject.
+                $this->warn(
+                    'User #' . $userId . ': Email 1 ("' . $template->name . '") has no subject line. '
+                    . 'Open Lead Finder > Email Flow and give it one.'
+                );
+
+                return false;
+            }
         }
 
-        // 5. Render, and let the LLM vary the subject and opening if that is enabled.
-        $rendered = (new TemplateRenderService($settings))->personalize($template, $lead);
-        $subject = mb_substr($rendered['subject'], 0, self::SUBJECT_LIMIT);
-        $body = (string) $rendered['body'];
+        $subject = mb_substr($subject, 0, self::SUBJECT_LIMIT);
+
+        // Every email carries its own way out: a link in the body and the
+        // List-Unsubscribe headers, keyed by a random per-send token.
+        $unsubscribe = new UnsubscribeService();
+        $trackingId = UnsubscribeService::newTrackingId();
+        $unsubscribeUrl = $unsubscribe->url($settings, $trackingId);
+        $body = $unsubscribe->apply((string) $rendered['body'], $unsubscribeUrl);
+        $headers = $unsubscribe->headers($settings, $unsubscribeUrl);
+        $stepLabel = $isFollowUp ? 'follow-up ' . ($action['step'] - 1) : 'Email 1';
 
         if ($dryRun) {
-            $this->info('User #' . $userId . ': WOULD send now.');
+            $this->info('User #' . $userId . ': WOULD send ' . $stepLabel . ' now.');
             $this->line('  Lead     : #' . $lead->id . ' ' . $lead->businessName . ' <' . $lead->email . '>');
-            $this->line('  Template : #' . $template->id . ' ' . $template->name . ' (sendOrder ' . $template->sendOrder . ')');
+            $this->line('  Template : #' . $template->id . ' ' . $template->name . ' (step ' . $action['step'] . ')');
             $this->line('  Subject  : ' . $subject);
             $this->line('  Rephrased: ' . ($rendered['rephrased'] ? 'yes' : 'no'));
             $this->line('  Body     : ' . mb_substr(trim(preg_replace('/\s+/', ' ', strip_tags($body))), 0, 160));
@@ -176,10 +207,10 @@ class ProcessQueueCommand extends Command
             return true;
         }
 
-        // 6. Send. A missing SMTP configuration is a config state like the missing template
+        // 5. Send. A missing SMTP configuration is a config state like the missing template
         //    above, so it is caught here rather than becoming a failed log row for a message
         //    that was never even composed.
-        $mailer = new SmtpMailerService($settings);
+        $mailer = app()->makeWith(SmtpMailerService::class, ['settings' => $settings]);
 
         if (!$mailer->isConfigured()) {
             $this->warn(
@@ -190,28 +221,38 @@ class ProcessQueueCommand extends Command
             return false;
         }
 
-        $result = $mailer->send((string) $lead->email, (string) $lead->businessName, $subject, $body);
+        $result = $mailer->send(
+            (string) $lead->email,
+            (string) $lead->businessName,
+            $subject,
+            $body,
+            $inReplyTo,
+            $references,
+            $headers
+        );
         $success = !empty($result['success']);
         $now = Carbon::now('Asia/Manila');
 
-        // 7. Log the attempt either way - the log, not the lead row, is what the daily cap
-        //    and the reply threading both read from.
+        // 6. Log the attempt either way - the log, not the lead row, is what the daily cap,
+        //    the sequence position and the reply threading all read from.
         OutreachEmailLog::create([
             'usersId' => $userId,
             'leadId' => $lead->id,
             'templateId' => $template->id,
             'messageId' => $result['messageId'] ?? null,
+            'trackingId' => $trackingId,
             'subjectUsed' => $subject,
             'bodyUsed' => $body,
             'status' => $success ? OutreachEmailLog::STATUS_SENT : OutreachEmailLog::STATUS_FAILED,
             'smtpResponse' => $result['response'] ?? null,
             'errorMessage' => $result['error'] ?? null,
             'aiRephrased' => (bool) $rendered['rephrased'],
+            'isFollowUp' => $isFollowUp,
             'sentAt' => $success ? $now : null,
             'delete_status' => 'active',
         ]);
 
-        // 8. Move the lead on.
+        // 7. Move the lead on.
         $attempts = min(255, (int) $lead->contactAttempts + 1);
 
         if ($success) {
@@ -223,8 +264,14 @@ class ProcessQueueCommand extends Command
 
             $template->markUsed();
 
+            // The slow start counts from the first email that really went out.
+            if ($settings->warmupEnabled && empty($settings->warmupStartedOn)) {
+                $settings->warmupStartedOn = $now->toDateString();
+                $settings->save();
+            }
+
             $this->info(
-                'User #' . $userId . ': sent to ' . $lead->email . ' (lead #' . $lead->id . ') '
+                'User #' . $userId . ': sent ' . $stepLabel . ' to ' . $lead->email . ' (lead #' . $lead->id . ') '
                 . 'using template "' . $template->name . '"'
                 . ($rendered['rephrased'] ? ' [AI rephrased]' : '') . '.'
             );
@@ -239,11 +286,14 @@ class ProcessQueueCommand extends Command
             return true;
         }
 
-        // A failed send leaves the lead uncontacted so the next tick retries it, but the
-        // attempt counter still moves: without that, one permanently unreachable address
-        // at the head of the queue would block every lead behind it forever.
+        // A failed send leaves the lead where it was so the next tick retries it, but three
+        // failures in a row for the same email give up on the lead: without that, one
+        // permanently unreachable address at the head of the queue would block everyone
+        // behind it forever.
+        $failuresInARow = $this->failuresSinceLastSend($userId, (int) $lead->id);
+
         $lead->update([
-            'outreachStatus' => $attempts >= self::MAX_CONTACT_ATTEMPTS
+            'outreachStatus' => $failuresInARow >= self::MAX_CONTACT_ATTEMPTS
                 ? OutreachLead::OUTREACH_FAILED
                 : $lead->outreachStatus,
             'contactAttempts' => $attempts,
@@ -251,11 +301,42 @@ class ProcessQueueCommand extends Command
 
         Log::error('[OutreachEngine] Send to lead ' . $lead->id . ' failed: ' . ($result['error'] ?? 'unknown error'));
         $this->error(
-            'User #' . $userId . ': send to ' . $lead->email . ' failed (attempt ' . $attempts . ') - '
+            'User #' . $userId . ': send to ' . $lead->email . ' failed (' . $failuresInARow . ' in a row) - '
             . ($result['error'] ?? 'unknown error')
         );
 
         return false;
+    }
+
+    /**
+     * "Re: <Email 1 subject>", without stacking "Re: Re:".
+     */
+    protected function replySubject(string $firstSubject): string
+    {
+        $base = trim((string) preg_replace('/^(\s*(re|fwd?)\s*:\s*)+/i', '', $firstSubject));
+
+        return 'Re: ' . ($base !== '' ? $base : 'my last email');
+    }
+
+    /**
+     * Failed attempts for this lead since the last email that went through.
+     */
+    protected function failuresSinceLastSend(int $userId, int $leadId): int
+    {
+        $lastSentId = (int) OutreachEmailLog::query()
+            ->active()
+            ->forUser($userId)
+            ->where('leadId', $leadId)
+            ->sent()
+            ->max('id');
+
+        return OutreachEmailLog::query()
+            ->active()
+            ->forUser($userId)
+            ->where('leadId', $leadId)
+            ->where('status', OutreachEmailLog::STATUS_FAILED)
+            ->where('id', '>', $lastSentId)
+            ->count();
     }
 
     /**

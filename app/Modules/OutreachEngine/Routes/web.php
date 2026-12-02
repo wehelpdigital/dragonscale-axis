@@ -2,11 +2,13 @@
 
 use App\Modules\OutreachEngine\Http\Controllers\BatchesController;
 use App\Modules\OutreachEngine\Http\Controllers\DashboardController;
+use App\Modules\OutreachEngine\Http\Controllers\FlowController;
 use App\Modules\OutreachEngine\Http\Controllers\InboxController;
 use App\Modules\OutreachEngine\Http\Controllers\LeadsController;
 use App\Modules\OutreachEngine\Http\Controllers\ScraperController;
 use App\Modules\OutreachEngine\Http\Controllers\SettingsController;
 use App\Modules\OutreachEngine\Http\Controllers\TemplatesController;
+use App\Modules\OutreachEngine\Http\Controllers\UnsubscribeController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -36,6 +38,15 @@ Route::get('/outreach', [DashboardController::class, 'index'])->name('outreach.d
 Route::get('/outreach-dashboard-data', [DashboardController::class, 'data'])->name('outreach.dashboard.data')->middleware('auth');
 // Live spend in pesos against the monthly limits, polled by the Lead Finder pages.
 Route::get('/outreach-spend', [DashboardController::class, 'spend'])->name('outreach.spend')->middleware('auth');
+
+// Email Flow - the animated funnel, the email sequence, automatic sending, spam check
+Route::get('/outreach-flow', [FlowController::class, 'index'])->name('outreach.flow')->middleware('auth');
+Route::get('/outreach-flow-data', [FlowController::class, 'data'])->name('outreach.flow.data')->middleware('auth');
+Route::post('/outreach-flow-sending', [FlowController::class, 'sending'])->name('outreach.flow.sending')->middleware('auth');
+Route::post('/outreach-flow-step-save', [FlowController::class, 'stepSave'])->name('outreach.flow.stepSave')->middleware('auth');
+Route::post('/outreach-flow-seeds-save', [FlowController::class, 'seedsSave'])->name('outreach.flow.seedsSave')->middleware('auth');
+Route::post('/outreach-flow-spamcheck-start', [FlowController::class, 'seedTestStart'])->name('outreach.flow.spamcheckStart')->middleware('auth');
+Route::get('/outreach-flow-spamcheck-status', [FlowController::class, 'seedTestStatus'])->name('outreach.flow.spamcheckStatus')->middleware('auth');
 
 // Grid scraper
 Route::get('/outreach-scraper', [ScraperController::class, 'index'])->name('outreach.scraper')->middleware('auth');
@@ -101,3 +112,12 @@ Route::post('/outreach-inbox-webhook', [InboxController::class, 'webhook'])
     ->withoutMiddleware([
         \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
     ]);
+
+// Public unsubscribe page every cold email links to. No login: the random per-send
+// token is the key. GET only shows a button (link scanners follow GETs); POST does it,
+// from that button or from Gmail/Yahoo's one-click unsubscribe (RFC 8058), which
+// carries no CSRF token - the path is in App\Http\Middleware\VerifyCsrfToken::$except.
+Route::get('/outreach-unsubscribe', [UnsubscribeController::class, 'show'])->name('outreach.unsubscribe');
+Route::post('/outreach-unsubscribe', [UnsubscribeController::class, 'confirm'])
+    ->name('outreach.unsubscribe.confirm')
+    ->middleware('throttle:30,1');

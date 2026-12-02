@@ -260,14 +260,12 @@ class SettingsController extends Controller
                 ? (int) $request->input('aiSearchesPerLead')
                 : 3;
 
-            // Warm-up only ramps once it has a start date. Stamping today the moment it is
-            // switched on saves the operator from wondering why the cap never moves; the
-            // stored date survives a later switch-off so re-enabling resumes the ramp
-            // instead of restarting it.
+            // The slow start begins on the first real send (outreach:process-queue stamps
+            // the date then), not on the day these settings were saved - otherwise a
+            // mailbox set up weeks before its first email would skip the ramp entirely.
+            // A date typed in by hand still wins.
             if ($request->filled('warmupStartedOn')) {
                 $settings->warmupStartedOn = Carbon::parse($request->input('warmupStartedOn'))->toDateString();
-            } elseif ($settings->warmupEnabled && empty($settings->warmupStartedOn)) {
-                $settings->warmupStartedOn = Carbon::now('Asia/Manila')->toDateString();
             }
 
             // Blank secret = keep the stored one. Only a non-empty field overwrites.
