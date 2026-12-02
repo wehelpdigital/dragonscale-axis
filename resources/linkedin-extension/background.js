@@ -232,8 +232,8 @@ function profilePage(p) {
 /**
  * A connect request, two ways. First LinkedIn's own request (in any LinkedIn tab). When LinkedIn
  * answers that with "too many requests", the second way, as the admin does it by hand: the person's
- * profile is opened in the extension's own tab, LinkedIn's Connect button is pressed there (the note
- * typed into its box), and the tab is closed afterwards (runTask closes it).
+ * profile is opened in the extension's own tab, LinkedIn's Connect button is pressed there ("Send
+ * without a note" when its box asks), and the tab is closed afterwards (runTask closes it).
  * For the next 12 hours connect requests start with the second way; when a profile page cannot be
  * used (its buttons did not show), the first way is tried. Only when both are refused does DS AXIS
  * hear "too many requests", and rest.

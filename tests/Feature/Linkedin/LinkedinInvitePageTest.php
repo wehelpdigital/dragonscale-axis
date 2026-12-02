@@ -112,7 +112,10 @@ class LinkedinInvitePageTest extends LinkedinTestCase
         $this->assertStringContainsString('invite_page: invitePage', $page);
         // 1.6.1: LinkedIn's invite box is looked for inside shadow roots (#interop-outlet) and frames too
         $this->assertStringContainsString('chrome.dom.openOrClosedShadowRoot', $page);
-        $this->assertStringContainsString("const noteField = () => deepAll('textarea', box)", $page);
+        // 1.6.2: when LinkedIn's box asks for a note, it is "Send without a note" ("it should not send a note")
+        $this->assertStringContainsString("const send = enabled(button(/^send without (a )?note$/i))", $page);
+        $this->assertStringNotContainsString('typeInto(field, note)', $page);
+        $this->assertStringNotContainsString('add a (free )?note', $page);
         $this->assertTrue(version_compare(\App\Services\Linkedin\LinkedinExtension::version(), '1.6.1', '>='));
         $this->assertTrue(version_compare(\App\Services\Linkedin\LinkedinExtension::version(), \App\Services\Linkedin\LinkedinPlanner::INVITE_PAGE_VERSION, '>='));
     }

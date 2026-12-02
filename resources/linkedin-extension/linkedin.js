@@ -21,7 +21,7 @@
  * page_unusable (invite_page only) never reaches DS AXIS: background.js then tries the other way.
  */
 (() => {
-  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 13) return;
+  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 14) return;
 
   const API = 'https://www.linkedin.com/voyager/api';
   const NORMALIZED = 'application/vnd.linkedin.normalized+json+2.1';
@@ -1157,10 +1157,11 @@
 
   async function invitePage(task) {
     const p = task.payload || {};
-    const note = String(p.note || '').trim().slice(0, 300);
     const who = p.name || 'them';
-    const sent = (withoutNote, how) => ({ ok: true, result: { invitationId: null, via: 'page', withoutNote: !note || withoutNote },
-      summary: 'request sent to ' + who + ' from their profile page' + (how ? ' (' + how + ')' : '') });
+    // When LinkedIn's box asks for a note, it is always "Send without a note" here (2026-12-02, the
+    // admin's call: "when asking for a note, it should not send a note"); the task's note is left out.
+    const sent = (how) => ({ ok: true, result: { invitationId: null, via: 'page', withoutNote: true },
+      summary: 'request sent to ' + who + ' from their profile page, without a note' + (how ? ' (' + how + ')' : '') });
 
     // LinkedIn's invite box may already be open (its page moved on to it): carry on in it.
     let box = inviteBox();
@@ -1209,7 +1210,7 @@
       for (let i = 0; i < 20 && !box; i++) {
         await sleep(500);
         box = topDialog();
-        if (!box && (pendingOn(profileCard(p.name)) || SENT_WORDS.test(toastWords()))) return sent(true, 'LinkedIn sent it straight away, without a note');
+        if (!box && (pendingOn(profileCard(p.name)) || SENT_WORDS.test(toastWords()))) return sent('LinkedIn sent it straight away');
       }
       if (!box) {
         const said = toastWords();
@@ -1229,30 +1230,8 @@
     }
     if (/how do you know/i.test(inBox)) { dismiss(box); throw new LiError('cannot_invite', 'LinkedIn asks how you know them before a connect request.'); }
     const button = (re) => clickables(box).find((b) => says(b, re)) || null;
-    const noteField = () => deepAll('textarea', box).filter(visible)[0] || null;
-    let send = null;
-    if (note) {
-      let field = noteField();
-      if (!field) {
-        const add = enabled(button(/^add a (free )?note$/i));
-        if (!add) { dismiss(box); throw new LiError('note_not_allowed', 'LinkedIn offered no note on their profile page (nothing was sent).'); }
-        add.click();
-        for (let i = 0; i < 12 && !field; i++) { await sleep(500); box = topDialog() || box; field = noteField(); }
-        if (!field) {
-          const premium = /premium|personali[sz]ed invitations?|monthly limit|used all/i.test(wordsOf(box));
-          const shows = whatShows(box);
-          dismiss(box);
-          throw new LiError('note_not_allowed', premium ? 'LinkedIn did not accept a note (the free-account allowance is used up).' : 'LinkedIn’s note box did not open (nothing was sent): ' + shows);
-        }
-      }
-      field.scrollIntoView({ block: 'center' });
-      await pause(700, 1500);
-      typeInto(field, note);
-      await pause(1200, 2600);
-      for (let i = 0; i < 12 && !send; i++) { send = enabled(button(/^send( now| invitation)?$/i)); if (!send) await sleep(500); }
-    } else {
-      send = enabled(button(/^send without (a )?note$/i)) || enabled(button(/^send( now| invitation)?$/i));
-    }
+    // "Send without a note"; never "Add a note"
+    const send = enabled(button(/^send without (a )?note$/i)) || enabled(button(/^send( now| invitation)?$/i));
     if (!send) { const shows = whatShows(box); dismiss(box); throw new LiError('page_unusable', 'the Send button in LinkedIn’s invite box could not be pressed: ' + shows); }
     const opened = box;
     send.click();
@@ -1264,8 +1243,8 @@
       const said = (d && d !== opened ? wordsOf(d) : '') + ' ' + toastWords();
       if (LIMIT_WORDS.test(said)) { if (d) dismiss(d); throw new LiError('invite_limit', 'LinkedIn’s connect-request limit is reached.'); }
       if (FAILED_WORDS.test(said)) { if (d) dismiss(d); throw new LiError('rate_limited', 'LinkedIn’s own Connect button was refused too: "' + said.trim().slice(0, 120) + '"'); }
-      if (SENT_WORDS.test(said)) return sent(false);
-      if (d !== opened && pendingOn(card || profileCard(p.name))) return sent(false);
+      if (SENT_WORDS.test(said)) return sent();
+      if (d !== opened && pendingOn(card || profileCard(p.name))) return sent();
     }
     throw new LiError('write_unknown', 'Send was pressed in LinkedIn’s invite box on their profile, but it was not clear whether LinkedIn took it. Check their profile.');
   }
@@ -1301,5 +1280,5 @@
     }
   }
 
-  globalThis.__axisLinkedin = { version: 13, run };
+  globalThis.__axisLinkedin = { version: 14, run };
 })();
