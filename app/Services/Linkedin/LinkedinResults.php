@@ -560,6 +560,28 @@ class LinkedinResults
     // Failures
     // ------------------------------------------------------------------
 
+    /**
+     * Why connect requests rest after LinkedIn's "too many requests" (shown under "Paused until" in
+     * Settings). 1.6.0 on, the extension has also tried the Connect button on their profile page:
+     * either LinkedIn refused that too, or the extension could not finish it there (what it saw is
+     * passed on, so it can be fixed; 2026-12-02 the invite box sat in a shadow root it did not see).
+     */
+    private function inviteRestReason(string $message): string
+    {
+        if (! LinkedinPlanner::invitesFromProfilePage($this->s)) {
+            return 'LinkedIn said too many requests to a connect request; resting for six hours. Extension ' . LinkedinPlanner::INVITE_PAGE_VERSION
+                . ' then presses Connect on their profile page instead: update it in Settings, then press Resume now.';
+        }
+        if (preg_match('/Connect button was refused too: "([^"]*)/u', $message, $m)) {
+            return Str::limit('LinkedIn refused the connect request both ways (its request, then the Connect button on their profile page: "' . trim($m[1]) . '"); resting for six hours.', 250);
+        }
+        if (preg_match('/From their profile page: (.+?)\.?(?:\s+LinkedIn says:.*)?$/su', $message, $m)) {
+            return Str::limit('LinkedIn said too many requests. Their profile page did not work either: ' . trim($m[1]), 250);
+        }
+
+        return 'LinkedIn refused the connect request both ways (its request and the Connect button on their profile page); resting for six hours.';
+    }
+
     private function onError(LinkedinAgentTask $task, array $payload, string $code, string $message): void
     {
         if ($task->type === 'check_connections' && ! empty($payload['manual'])) {
@@ -575,11 +597,7 @@ class LinkedinResults
         if (isset(self::PAUSES[$code])) {
             [$minutes, $reason] = self::PAUSES[$code];
             if ($code === 'rate_limited' && $task->type === 'invite') {
-                // 1.6.0 on, the extension already tried the Connect button on their profile page too.
-                $reason = LinkedinPlanner::invitesFromProfilePage($this->s)
-                    ? 'LinkedIn refused the connect request both ways (its request and the Connect button on their profile page); resting for six hours.'
-                    : 'LinkedIn said too many requests to a connect request; resting for six hours. Extension ' . LinkedinPlanner::INVITE_PAGE_VERSION
-                        . ' then presses Connect on their profile page instead: update it in Settings, then press Resume now.';
+                $reason = $this->inviteRestReason($message);
             }
             $this->s->agentState = in_array($code, ['logged_out', 'challenge'], true) ? $code : 'error';
             $this->s->pausedUntil = $this->now->copy()->addMinutes($minutes);

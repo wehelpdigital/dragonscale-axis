@@ -67,15 +67,40 @@ class LinkedinInvitePageTest extends LinkedinTestCase
 
     public function test_when_both_ways_are_refused_it_rests_and_says_so(): void
     {
-        $this->agentVersion = '1.6.0';
+        $this->agentVersion = '1.6.1';
         $task = $this->inviteTask(false);
         $this->report($task['id'], false, [], ['code' => 'rate_limited',
-            'message' => 'LinkedIn says: too many requests. From their profile page: no Connect button was found on it.']);
+            'message' => 'LinkedIn’s own Connect button was refused too: "Unable to send invitation. Please try again later."']);
 
         $s = LinkedinSetting::first();
         $this->assertTrue($s->pausedUntil->gt(LinkedinSetting::now()));
         $this->assertStringContainsString('refused the connect request both ways', (string) $s->pauseReason);
-        $this->assertStringContainsString('From their profile page: no Connect button', (string) $s->agentMessage);
+        $this->assertStringContainsString('"Unable to send invitation. Please try again later."', (string) $s->pauseReason);
+    }
+
+    public function test_when_the_profile_page_could_not_be_used_the_pause_says_what_the_extension_saw(): void
+    {
+        // 2026-12-02: LinkedIn's invite box opened, but inside a shadow root extension 1.6.0 did not look in,
+        // and the pause said LinkedIn had refused both ways.
+        $this->agentVersion = '1.6.1';
+        $task = $this->inviteTask(false);
+        $this->report($task['id'], false, [], ['code' => 'rate_limited', 'message' => 'LinkedIn says: too many requests. From their profile page: '
+            . 'the Send button in LinkedIn’s invite box could not be pressed: its box says "Add a note to your invitation?", buttons: Dismiss, Send invitation (greyed out).']);
+
+        $s = LinkedinSetting::first();
+        $this->assertTrue($s->pausedUntil->gt(LinkedinSetting::now()));
+        $this->assertStringNotContainsString('refused the connect request both ways', (string) $s->pauseReason);
+        $this->assertStringStartsWith('LinkedIn said too many requests. Their profile page did not work either: the Send button', (string) $s->pauseReason);
+        $this->assertStringContainsString('Send invitation (greyed out)', (string) $s->pauseReason);
+        $this->assertLessThanOrEqual(255, mb_strlen((string) $s->pauseReason));
+        $this->assertSame(['new', null], [LinkedinProspect::first()->status, LinkedinProspect::first()->lockedUntil]);
+
+        // the page way tried first (for 12 hours after a "too many requests"): its problem comes first in the message
+        LinkedinSetting::first()->update(['pausedUntil' => null, 'pauseReason' => null, 'nextActionAt' => null]);
+        $task = $this->nextTask();
+        $this->report($task['id'], false, [], ['code' => 'rate_limited',
+            'message' => 'From their profile page: no Connect button was found on it. LinkedIn says: too many requests.']);
+        $this->assertSame('LinkedIn said too many requests. Their profile page did not work either: no Connect button was found on it', LinkedinSetting::first()->pauseReason);
     }
 
     public function test_the_extension_asks_for_both_ways_in_its_own_code(): void
@@ -85,6 +110,10 @@ class LinkedinInvitePageTest extends LinkedinTestCase
         $this->assertStringContainsString("task.type === 'invite'", $bg);
         $this->assertStringContainsString("type: 'invite_page'", $bg);
         $this->assertStringContainsString('invite_page: invitePage', $page);
-        $this->assertSame(\App\Services\Linkedin\LinkedinPlanner::INVITE_PAGE_VERSION, \App\Services\Linkedin\LinkedinExtension::version());
+        // 1.6.1: LinkedIn's invite box is looked for inside shadow roots (#interop-outlet) and frames too
+        $this->assertStringContainsString('chrome.dom.openOrClosedShadowRoot', $page);
+        $this->assertStringContainsString("const noteField = () => deepAll('textarea', box)", $page);
+        $this->assertTrue(version_compare(\App\Services\Linkedin\LinkedinExtension::version(), '1.6.1', '>='));
+        $this->assertTrue(version_compare(\App\Services\Linkedin\LinkedinExtension::version(), \App\Services\Linkedin\LinkedinPlanner::INVITE_PAGE_VERSION, '>='));
     }
 }

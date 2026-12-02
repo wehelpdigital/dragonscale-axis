@@ -21,7 +21,7 @@
  * page_unusable (invite_page only) never reaches DS AXIS: background.js then tries the other way.
  */
 (() => {
-  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 12) return;
+  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 13) return;
 
   const API = 'https://www.linkedin.com/voyager/api';
   const NORMALIZED = 'application/vnd.linkedin.normalized+json+2.1';
@@ -798,9 +798,16 @@
   function typeInto(editor, text) {
     editor.focus();
     if (editor.tagName === 'TEXTAREA') {
-      const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
-      set.call(editor, text);
-      editor.dispatchEvent(new Event('input', { bubbles: true }));
+      // Typed as the keyboard would (LinkedIn's box then turns its Send button on); otherwise set, and
+      // announced past a shadow root's edge (composed) to whatever listens on LinkedIn's page.
+      let typed = false;
+      try { editor.select(); typed = document.execCommand('insertText', false, text) && editor.value === text; } catch (e) { typed = false; }
+      if (!typed) {
+        const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+        set.call(editor, text);
+        editor.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }));
+        editor.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+      }
       return;
     }
     const range = document.createRange();
@@ -1046,9 +1053,38 @@
   // background.js opens their profile in the extension's own tab when LinkedIn answered its
   // request with "too many requests"; LinkedIn's own Connect button is pressed there.
 
+  // LinkedIn's newer pages draw its older boxes (the invite box among them) inside a shadow root
+  // (#interop-outlet), or a frame of its own, where document.querySelectorAll does not reach.
+  // Everything the second way looks for is looked for there too.
+  const closedRoot = (typeof chrome !== 'undefined' && chrome.dom && chrome.dom.openOrClosedShadowRoot) ? chrome.dom.openOrClosedShadowRoot : null;
+  function rootsIn(start) {
+    const out = [];
+    const walk = (root, depth) => {
+      out.push(root);
+      if (depth > 4) return;
+      const all = root.querySelectorAll('*');
+      for (let i = 0; i < all.length; i++) {
+        const el = all[i];
+        let inner = el.shadowRoot || null;
+        if (!inner && closedRoot && (el.id === 'interop-outlet' || el.tagName.indexOf('-') !== -1 || /shadow/i.test(el.getAttribute('data-testid') || ''))) {
+          try { inner = closedRoot(el) || null; } catch (e) { inner = null; }
+        }
+        if (inner) { walk(inner, depth + 1); continue; }
+        if (el.tagName === 'IFRAME' && visible(el)) {
+          let doc = null;
+          try { doc = el.contentDocument; } catch (e) { doc = null; }
+          if (doc && doc.documentElement) walk(doc, depth + 1);
+        }
+      }
+    };
+    walk(start || document, 0);
+    return out;
+  }
+  const deepAll = (selector, start) => rootsIn(start).flatMap((r) => Array.from(r.querySelectorAll(selector)));
+
   const ariaOf = (el) => String(el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
   const wordsOf = (el) => String((el && (el.innerText || el.textContent)) || '').replace(/\s+/g, ' ').trim();
-  const clickables = (scope) => Array.from((scope || document).querySelectorAll('button, a, [role="button"], [role="menuitem"]')).filter(visible);
+  const clickables = (scope) => deepAll('button, a, [role="button"], [role="menuitem"]', scope || document).filter(visible);
   const says = (el, re) => re.test(ariaOf(el)) || re.test(wordsOf(el));
   const isConnect = (el) => /^invite .+ to connect$/i.test(ariaOf(el)) || /^connect$/i.test(wordsOf(el));
   const isPending = (el) => /^pending\b|withdraw invitation/i.test(ariaOf(el)) || /^pending$/i.test(wordsOf(el));
@@ -1076,25 +1112,42 @@
   }
 
   /** The dialog on top (LinkedIn's invite box, its limit notice...), not the chat windows. */
+  const DIALOGS = '[role="dialog"], [role="alertdialog"], .artdeco-modal, dialog[open]';
   function topDialog() {
-    const all = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], .artdeco-modal')).filter(visible)
+    const all = deepAll(DIALOGS).filter(visible)
       .filter((d) => !d.closest('#msg-overlay, [class*="msg-overlay"]') && wordsOf(d) !== '');
     return all.length ? all[all.length - 1] : null;
+  }
+  /** LinkedIn's invite box, when it is the dialog on top. */
+  const inviteBox = () => { const d = topDialog(); return d && /note|invitation|connect/i.test(wordsOf(d)) ? d : null; };
+
+  /** A short account of what the page shows, for the message when the second way cannot go on. */
+  function whatShows(box) {
+    const label = (b) => (ariaOf(b) || wordsOf(b)).slice(0, 30) + (b.disabled || b.getAttribute('aria-disabled') === 'true' ? ' (greyed out)' : '');
+    if (box) {
+      const head = wordsOf(box.querySelector('h1, h2, h3, header') || box).slice(0, 50);
+      const buttons = clickables(box).map(label).filter((t) => t.trim() !== '').slice(0, 6);
+      return 'its box says "' + head + '"' + (buttons.length ? ', buttons: ' + buttons.join(', ') : ', no buttons');
+    }
+    const found = rootsIn().length - 1;
+    const boxes = deepAll(DIALOGS).length;
+    return 'no box seen (' + boxes + ' hidden, ' + found + ' shadow root' + (found === 1 ? '' : 's') + '/frames, ' + location.pathname.slice(0, 40) + ')';
   }
 
   /** The menu LinkedIn opened under a "More" button. */
   function menuOf(trigger) {
     const id = trigger.getAttribute('aria-controls');
-    const byId = id ? document.getElementById(id) : null;
+    const home = trigger.getRootNode();
+    const byId = id ? ((home && home.getElementById && home.getElementById(id)) || document.getElementById(id)) : null;
     if (byId && visible(byId)) return byId;
     const dd = trigger.closest('.artdeco-dropdown, [class*="dropdown"]');
     const content = dd ? dd.querySelector('.artdeco-dropdown__content, [role="menu"]') : null;
     if (content && visible(content)) return content;
-    const menus = Array.from(document.querySelectorAll('[role="menu"]')).filter(visible);
+    const menus = deepAll('[role="menu"]').filter(visible);
     return menus.length ? menus[menus.length - 1] : null;
   }
 
-  const toastWords = () => Array.from(document.querySelectorAll('[role="alert"], .artdeco-toast-item, [data-test-artdeco-toast-item-type]')).filter(visible).map(wordsOf).join(' ');
+  const toastWords = () => deepAll('[role="alert"], .artdeco-toast-item, [data-test-artdeco-toast-item-type]').filter(visible).map(wordsOf).join(' ');
   const escape = () => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
   function dismiss(box) {
     const b = box ? clickables(box).find((el) => /^(dismiss|close)\b/i.test(ariaOf(el)) || /^(got it|cancel|close|no thanks|not now)$/i.test(wordsOf(el))) : null;
@@ -1110,18 +1163,21 @@
       summary: 'request sent to ' + who + ' from their profile page' + (how ? ' (' + how + ')' : '') });
 
     // LinkedIn's invite box may already be open (its page moved on to it): carry on in it.
-    let box = topDialog();
-    if (box && !/note|invitation|connect/i.test(wordsOf(box))) box = null;
+    let box = inviteBox();
     let card = null;
     if (!box) {
-      for (let i = 0; i < 25 && !card; i++) {
+      for (let i = 0; i < 25 && !card && !box; i++) {
+        box = inviteBox();
+        if (box) break;
         if (/this page doesn.t exist|page not found|profile (is )?(not available|unavailable)/i.test(document.title + ' ' + wordsOf(document.querySelector('main') || document.body).slice(0, 600))) {
           throw new LiError('not_found', 'Their profile page says it does not exist.');
         }
         card = profileCard(p.name);
         if (!card) await sleep(600);
       }
-      if (!card) throw new LiError('page_unusable', 'their name and LinkedIn’s buttons did not show on it');
+    }
+    if (!box) {
+      if (!card) throw new LiError('page_unusable', 'their name and LinkedIn’s buttons did not show on it (' + location.pathname.slice(0, 60) + ')');
       await pause(900, 2200);
       const own = clickables(card);
       if (own.some(isPending)) throw new LiError('already_invited', 'Their profile shows a connect request already pending.');
@@ -1159,7 +1215,7 @@
         const said = toastWords();
         if (LIMIT_WORDS.test(said)) throw new LiError('invite_limit', 'LinkedIn’s connect-request limit is reached.');
         if (FAILED_WORDS.test(said)) throw new LiError('rate_limited', 'LinkedIn’s own Connect button was refused too: "' + said.slice(0, 120) + '"');
-        throw new LiError('page_unusable', 'LinkedIn’s invite box did not open after Connect was pressed');
+        throw new LiError('page_unusable', 'LinkedIn’s invite box did not open after Connect was pressed: ' + whatShows(null));
       }
     }
 
@@ -1173,7 +1229,7 @@
     }
     if (/how do you know/i.test(inBox)) { dismiss(box); throw new LiError('cannot_invite', 'LinkedIn asks how you know them before a connect request.'); }
     const button = (re) => clickables(box).find((b) => says(b, re)) || null;
-    const noteField = () => Array.from(box.querySelectorAll('textarea')).filter(visible)[0] || null;
+    const noteField = () => deepAll('textarea', box).filter(visible)[0] || null;
     let send = null;
     if (note) {
       let field = noteField();
@@ -1184,8 +1240,9 @@
         for (let i = 0; i < 12 && !field; i++) { await sleep(500); box = topDialog() || box; field = noteField(); }
         if (!field) {
           const premium = /premium|personali[sz]ed invitations?|monthly limit|used all/i.test(wordsOf(box));
+          const shows = whatShows(box);
           dismiss(box);
-          throw new LiError('note_not_allowed', premium ? 'LinkedIn did not accept a note (the free-account allowance is used up).' : 'LinkedIn’s note box did not open (nothing was sent).');
+          throw new LiError('note_not_allowed', premium ? 'LinkedIn did not accept a note (the free-account allowance is used up).' : 'LinkedIn’s note box did not open (nothing was sent): ' + shows);
         }
       }
       field.scrollIntoView({ block: 'center' });
@@ -1196,7 +1253,7 @@
     } else {
       send = enabled(button(/^send without (a )?note$/i)) || enabled(button(/^send( now| invitation)?$/i));
     }
-    if (!send) { dismiss(box); throw new LiError('page_unusable', 'the Send button in LinkedIn’s invite box was not found'); }
+    if (!send) { const shows = whatShows(box); dismiss(box); throw new LiError('page_unusable', 'the Send button in LinkedIn’s invite box could not be pressed: ' + shows); }
     const opened = box;
     send.click();
 
@@ -1244,5 +1301,5 @@
     }
   }
 
-  globalThis.__axisLinkedin = { version: 12, run };
+  globalThis.__axisLinkedin = { version: 13, run };
 })();
