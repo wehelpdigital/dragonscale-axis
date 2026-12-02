@@ -1,0 +1,354 @@
+<?php
+
+namespace App\Services\Studio;
+
+use App\Models\StudioPostTarget;
+use App\Models\StudioProfileShare;
+use App\Models\StudioShareSetting;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Company Facebook Page posts shared to the admin's own Facebook profile.
+ *
+ * Facebook's API cannot post to a personal profile, so the "DS AXIS Facebook
+ * Sharer" Chrome extension does it in the admin's own signed-in Facebook tab:
+ * it opens the Page post, presses Share, types the words and presses Post,
+ * like a person would. DS AXIS plans everything:
+ *
+ *   plan()          a Page post that went live gets a share, due a random
+ *                   20-90 minutes later (inside the sharing hours)
+ *   writeCaptions() the AI writes the words in the admin's voice; with
+ *                   "review first" they wait for the admin's OK
+ *   next()          the extension asks for work: the next share that is due,
+ *                   one at a time, at most dailyMax a day
+ *   report()        how it went. A share is never tried again once Post may
+ *                   have been pressed: only failures before that (signed out,
+ *                   the page or its Share button did not show) are retried.
+ */
+class StudioProfileShares
+{
+    /** A share the extension started but never reported on is "unsure" after this. */
+    public const SHARING_MINUTES = 15;
+
+    /** Tries for a share that failed before anything was pressed. */
+    public const MAX_ATTEMPTS = 3;
+
+    public const AI_ATTEMPTS = 3;
+
+    /** Page posts older than this when they are noticed are not shared. */
+    public const LOOKBACK_HOURS = 48;
+
+    /** Failures where nothing was posted: worth another try later. */
+    public const SAFE_RETRY = ['logged_out', 'no_tab', 'page_not_loaded', 'post_missing', 'no_share_button', 'no_composer', 'timeout_before_post', 'extension_error'];
+
+    public static function installed(): bool
+    {
+        try {
+            return Schema::hasTable('studio_profile_shares');
+        } catch (\Throwable $e) {
+            return false;
+        }
+    }
+
+    public static function now(): Carbon
+    {
+        return Carbon::now('Asia/Manila');
+    }
+
+    /** Every minute (studio:run): plans new shares and writes their words. */
+    public static function run(): array
+    {
+        if (! self::installed()) {
+            return ['planned' => 0, 'written' => 0];
+        }
+
+        return ['planned' => self::plan(), 'written' => self::writeCaptions(5)];
+    }
+
+    /** New shares for Facebook Page posts that went live since the extension was set up. */
+    public static function plan(): int
+    {
+        $made = 0;
+        foreach (StudioShareSetting::active()->where('enabled', true)->whereNotNull('agentTokenHash')->get() as $s) {
+            $since = self::now()->subHours(self::LOOKBACK_HOURS);
+            if ($s->activeSince && $s->activeSince->gt($since)) {
+                $since = $s->activeSince->copy();
+            }
+            $taken = StudioProfileShare::query()->select('targetId');
+            $targets = StudioPostTarget::active()->forUser($s->usersId)->with('post')
+                ->where('platform', 'facebook')->where('status', 'published')
+                ->whereNotNull('externalUrl')->where('publishedAt', '>=', $since)
+                ->whereNotIn('id', $taken)->orderBy('publishedAt')->limit(20)->get();
+            foreach ($targets as $t) {
+                $post = $t->post;
+                if (! $post || $post->delete_status !== 'active' || ! $s->sharesBrand($post->brandId)) {
+                    continue;
+                }
+                StudioProfileShare::create([
+                    'usersId' => $s->usersId,
+                    'postId' => $post->id,
+                    'targetId' => $t->id,
+                    'brandId' => $post->brandId,
+                    'postUrl' => mb_substr((string) $t->externalUrl, 0, 500),
+                    'status' => 'writing',
+                    'dueAt' => self::dueAt($s, $t->publishedAt ?: self::now()),
+                    'delete_status' => 'active',
+                ]);
+                $made++;
+            }
+        }
+
+        return $made;
+    }
+
+    /** A random 20-90 minutes (the admin's range) after $from, moved into the sharing hours. */
+    public static function dueAt(StudioShareSetting $s, Carbon $from): Carbon
+    {
+        $min = max(0, (int) $s->delayMin);
+        $max = max($min, (int) $s->delayMax);
+        $at = $from->copy()->timezone('Asia/Manila')->addSeconds(random_int($min * 60, $max * 60));
+
+        return self::intoWindow($s, $at);
+    }
+
+    /** $at if it is inside the sharing hours; else a random few minutes after the next start. */
+    public static function intoWindow(StudioShareSetting $s, Carbon $at): Carbon
+    {
+        [$start, $end] = $s->window($at);
+        if ($at->gte($start) && $at->lt($end)) {
+            return $at;
+        }
+        $next = $at->lt($start) ? $start : $s->window($at->copy()->addDay())[0];
+
+        return $next->copy()->addSeconds(random_int(2 * 60, 40 * 60));
+    }
+
+    /** The AI writes the words of shares still "writing". */
+    public static function writeCaptions(int $limit = 5): int
+    {
+        $written = 0;
+        $rows = StudioProfileShare::active()->where('status', 'writing')->orderBy('dueAt')->limit($limit)->get();
+        foreach ($rows as $share) {
+            $s = StudioShareSetting::active()->forUser($share->usersId)->first();
+            if (! $s) {
+                continue;
+            }
+            if (self::write($share, $s)) {
+                $written++;
+            }
+        }
+
+        return $written;
+    }
+
+    /** True when the words were written. A failure is kept on the share; after three it waits for the admin. */
+    public static function write(StudioProfileShare $share, StudioShareSetting $s): bool
+    {
+        $post = $share->post;
+        if (! $post) {
+            $share->update(['status' => 'skipped', 'lastError' => 'The Studio post is gone.']);
+
+            return false;
+        }
+        if (! StudioText::available()) {
+            $share->update(['status' => 'review', 'lastError' => 'No AI key is set up (Studio > Settings > AI), so the words were not written. Write them here, then approve.']);
+
+            return false;
+        }
+        $earlier = StudioProfileShare::active()->forUser($share->usersId)->where('id', '!=', $share->id)->whereNotNull('caption')
+            ->orderByDesc('id')->limit(5)->pluck('caption')->all();
+        try {
+            $text = StudioText::profileShare($post, $post->brand, $s->voice, $earlier);
+        } catch (\Throwable $e) {
+            $tries = (int) $share->aiAttempts + 1;
+            $share->update([
+                'aiAttempts' => $tries,
+                'status' => $tries >= self::AI_ATTEMPTS ? 'review' : 'writing',
+                'lastError' => mb_substr('The AI could not write the words: ' . $e->getMessage() . ($tries >= self::AI_ATTEMPTS ? ' Write them here, then approve.' : ''), 0, 500),
+            ]);
+
+            return false;
+        }
+        $share->update([
+            'caption' => $text,
+            'aiAttempts' => (int) $share->aiAttempts + 1,
+            'status' => $s->reviewFirst ? 'review' : 'ready',
+            'lastError' => null,
+        ]);
+
+        return true;
+    }
+
+    /** Shares today (Asia/Manila) that were shared, or may have been. */
+    public static function sharedToday(int $userId): int
+    {
+        $today = self::now()->startOfDay();
+
+        return StudioProfileShare::active()->forUser($userId)
+            ->where(fn ($q) => $q->where(fn ($q) => $q->whereIn('status', ['shared', 'unsure'])->where('sharedAt', '>=', $today))
+                ->orWhere(fn ($q) => $q->whereIn('status', ['sharing', 'unsure'])->where('startedAt', '>=', $today)))
+            ->count();
+    }
+
+    /**
+     * The extension's next step: {task, wait, message}. A test ("try it without
+     * posting") comes first; then the share that is due, one at a time.
+     */
+    public static function next(StudioShareSetting $s): array
+    {
+        $now = self::now();
+        // a share whose run never reported back: it may have gone out, so it is not tried again
+        StudioProfileShare::active()->forUser($s->usersId)->where('status', 'sharing')
+            ->where('startedAt', '<', $now->copy()->subMinutes(self::SHARING_MINUTES))
+            ->update(['status' => 'unsure', 'lastError' => 'The extension started sharing this but never said how it went. Look at your Facebook profile: mark it shared, or share it again.']);
+
+        if ($s->testRequestedAt && ! $s->testStartedAt && $s->testUrl) {
+            $s->forceFill(['testStartedAt' => $now])->save();
+            $sample = StudioProfileShare::active()->forUser($s->usersId)->whereNotNull('caption')->orderByDesc('id')->value('caption');
+
+            return [
+                'task' => ['id' => 'test', 'type' => 'share', 'dryRun' => true, 'url' => $s->testUrl,
+                    'text' => $sample ?: 'This is only a test from DS AXIS: it is typed in but never posted.'],
+                'wait' => 60,
+                'message' => 'Trying the share steps without posting',
+            ];
+        }
+
+        if (! $s->enabled) {
+            return ['task' => null, 'wait' => 300, 'message' => 'Sharing is switched off in DS AXIS.'];
+        }
+        if (StudioProfileShare::active()->forUser($s->usersId)->where('status', 'sharing')->exists()) {
+            return ['task' => null, 'wait' => 120, 'message' => 'A share is still going.'];
+        }
+        $due = StudioProfileShare::active()->forUser($s->usersId)->where('status', 'ready')->orderBy('dueAt');
+        $share = (clone $due)->where('dueAt', '<=', $now)->first();
+        if (! $share) {
+            $upcoming = (clone $due)->first();
+            $wait = $upcoming ? max(60, min(900, $now->diffInSeconds($upcoming->dueAt, false))) : 600;
+
+            return ['task' => null, 'wait' => (int) $wait, 'message' => $upcoming ? 'Next share at ' . $upcoming->dueAt->format('g:i A') . '.' : 'Nothing to share.'];
+        }
+        if (! $s->inWindow($now)) {
+            $share->update(['dueAt' => self::intoWindow($s, $now)]);
+
+            return ['task' => null, 'wait' => 900, 'message' => 'Outside your sharing hours; next share at ' . $share->dueAt->format('M j, g:i A') . '.'];
+        }
+        if (self::sharedToday($s->usersId) >= max(1, (int) $s->dailyMax)) {
+            $share->update(['dueAt' => self::intoWindow($s, $s->window($now->copy()->addDay())[0])]);
+
+            return ['task' => null, 'wait' => 900, 'message' => 'Today\'s ' . $s->dailyMax . ' share(s) are done; the next one is tomorrow.'];
+        }
+
+        $share->update(['status' => 'sharing', 'startedAt' => $now, 'attempts' => (int) $share->attempts + 1]);
+        $brand = $share->brand;
+
+        return [
+            'task' => ['id' => $share->id, 'type' => 'share', 'dryRun' => false, 'url' => $share->postUrl, 'text' => (string) $share->caption],
+            'wait' => 60,
+            'message' => 'Sharing ' . ($brand ? $brand->name . '\'s' : 'a') . ' Page post to your profile',
+        ];
+    }
+
+    /**
+     * How a step went: {taskId, ok, error: {code, message}, result: {...}}.
+     * Returns the message to show (null when the step is unknown).
+     */
+    public static function report(StudioShareSetting $s, $taskId, bool $ok, array $error, array $result): ?string
+    {
+        $now = self::now();
+        $code = mb_substr((string) ($error['code'] ?? ''), 0, 40);
+        $said = trim(mb_substr((string) ($error['message'] ?? ''), 0, 400));
+
+        if (in_array($code, ['logged_out', 'challenge'], true)) {
+            $s->forceFill(['agentState' => $code, 'agentMessage' => mb_substr($said, 0, 255)])->save();
+        } elseif ($ok) {
+            $s->forceFill(['agentState' => 'ok', 'agentMessage' => null])->save();
+        }
+
+        if ($taskId === 'test') {
+            $s->forceFill(['testRequestedAt' => null, 'testStartedAt' => null, 'testResult' => [
+                'ok' => $ok, 'at' => $now->format('Y-m-d H:i:s'), 'code' => $code ?: null, 'message' => $ok ? null : ($said ?: 'Failed.'),
+                'steps' => array_slice(array_map(fn ($x) => mb_substr((string) $x, 0, 160), (array) ($result['steps'] ?? [])), 0, 12),
+            ]])->save();
+
+            return $ok ? 'The test went through every step without posting.' : 'The test stopped: ' . $said;
+        }
+
+        $share = StudioProfileShare::active()->forUser($s->usersId)->find((int) $taskId);
+        if (! $share) {
+            return null;
+        }
+        if ($ok) {
+            $share->update(['status' => 'shared', 'sharedAt' => $now, 'lastError' => null]);
+
+            return 'Shared to your profile.';
+        }
+        $message = $said !== '' ? $said : 'The extension could not share it.';
+        if ($code === 'needs_you') {
+            $share->update(['status' => 'failed', 'lastError' => mb_substr($message, 0, 500)]);
+        } elseif (in_array($code, self::SAFE_RETRY, true) && (int) $share->attempts < self::MAX_ATTEMPTS) {
+            // nothing was posted: again later, inside the hours
+            $share->update(['status' => 'ready', 'dueAt' => self::intoWindow($s, $now->copy()->addMinutes(random_int(30, 60))),
+                'lastError' => mb_substr($message . ' Trying again later.', 0, 500)]);
+        } elseif (in_array($code, ['unsure', 'post_pressed'], true)) {
+            $share->update(['status' => 'unsure', 'lastError' => mb_substr($message, 0, 500)]);
+        } else {
+            $share->update(['status' => 'failed', 'lastError' => mb_substr($message, 0, 500)]);
+        }
+
+        return $message;
+    }
+
+    /** The admin's buttons: approve | skip | retry | now | done | rewrite, with new words for approve. */
+    public static function act(StudioProfileShare $share, StudioShareSetting $s, string $action, ?string $caption = null): string
+    {
+        $now = self::now();
+        switch ($action) {
+            case 'approve':
+            case 'now':
+                $text = trim((string) ($caption ?? $share->caption));
+                if ($text === '') {
+                    throw new \RuntimeException('Write the words to share first.');
+                }
+                if (mb_strlen($text) > 2000) {
+                    throw new \RuntimeException('Keep the words under 2,000 characters.');
+                }
+                if (! in_array($share->status, ['review', 'ready', 'failed', 'unsure', 'skipped'], true)) {
+                    throw new \RuntimeException('This share is ' . mb_strtolower($share->statusLabel()) . '; it cannot be changed now.');
+                }
+                $due = $action === 'now' ? $now : ($share->dueAt && $share->dueAt->gt($now) ? $share->dueAt : $now);
+                $share->update(['caption' => $text, 'status' => 'ready', 'dueAt' => $action === 'now' ? $due : self::intoWindow($s, $due), 'lastError' => null,
+                    'attempts' => in_array($share->status, ['failed', 'unsure'], true) ? 0 : $share->attempts]);
+
+                return $action === 'now'
+                    ? 'Shares at the extension\'s next check (within a minute, inside your sharing hours).'
+                    : 'Approved. It shares around ' . $share->dueAt->format('M j, g:i A') . '.';
+            case 'skip':
+                if ($share->status === 'sharing') {
+                    throw new \RuntimeException('It is being shared right now.');
+                }
+                $share->update(['status' => 'skipped']);
+
+                return 'Skipped. It will not be shared.';
+            case 'done':
+                $share->update(['status' => 'shared', 'sharedAt' => $share->sharedAt ?: $now, 'lastError' => null]);
+
+                return 'Marked as shared.';
+            case 'rewrite':
+                if (in_array($share->status, ['sharing', 'shared'], true)) {
+                    throw new \RuntimeException('It has already been shared.');
+                }
+                $share->update(['status' => 'writing', 'aiAttempts' => 0]);
+                self::write($share->fresh(), $s);
+                $share->refresh();
+                if ($share->status === 'writing' || ($share->lastError && ! $share->caption)) {
+                    throw new \RuntimeException($share->lastError ?: 'The AI could not write it. Try again.');
+                }
+
+                return 'New words written.';
+        }
+
+        throw new \RuntimeException('Unknown action.');
+    }
+}

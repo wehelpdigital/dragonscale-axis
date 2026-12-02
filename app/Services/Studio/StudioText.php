@@ -111,6 +111,49 @@ class StudioText
         return mb_substr(str_replace(['**', '__'], '', $text), 0, $limit);
     }
 
+    /** Longest words for a share to the admin's own Facebook profile. */
+    public const SHARE_MAX = 400;
+
+    /**
+     * The few words the admin adds when sharing their company's Facebook Page
+     * post to their own profile: first person, like talking to friends, not
+     * the Page's caption again. $earlier: their last shares' words (so the
+     * openings vary).
+     */
+    public static function profileShare(\App\Models\StudioPost $post, ?StudioBrand $brand, ?string $voice, array $earlier = []): string
+    {
+        $about = trim((string) $voice);
+        $system = 'You write the few words a person adds when they share their own company\'s Facebook Page post to their PERSONAL Facebook profile.'
+            . "\nAbout the person: " . ($about !== '' ? $about : 'They own or run ' . ($brand ? $brand->name : 'the company') . '.')
+            . ($brand ? "\nThe company: " . $brand->name . '. ' . trim((string) $brand->description) . ($brand->website ? ' (' . $brand->website . ')' : '') : '')
+            . "\nRules:"
+            . "\n- First person, warm and natural, like the person talking to their friends and family. Not the company's voice, not an ad."
+            . "\n- One to three short sentences, at most 280 characters in all."
+            . "\n- Say why it matters to them, or who it could help. They may invite friends to take a look, comment or share. Never pushy: no \"buy now\", no prices, dates or facts that the post does not give."
+            . "\n- Do not repeat or reword the Page's caption. Do not start with \"Excited to share\", \"Check out\" or \"Proud to announce\"."
+            . "\n- At most one emoji, only if it fits. No hashtags. No links (the shared post carries them)."
+            . "\n- Write in the language of the Page's caption (English, Filipino or Taglish, as it is)."
+            . "\nAnswer with the words only.";
+        $media = $post->media;
+        $user = "The Page's caption:\n" . (trim((string) $post->caption) !== '' ? trim((string) $post->caption) : '(no caption)')
+            . "\n\nWhat was posted: a " . ($media && $media->kind === 'image' ? 'photo' : 'video') . ($media && $media->name ? ' ("' . $media->name . '")' : '') . '.';
+        $earlier = array_values(array_filter(array_map(fn ($t) => trim((string) $t), $earlier)));
+        if ($earlier) {
+            $user .= "\n\nTheir last shares (start differently from these):\n- " . implode("\n- ", array_map(fn ($t) => mb_substr($t, 0, 160), array_slice($earlier, 0, 5)));
+        }
+        $text = trim(self::complete($system, $user, 400, 0.9));
+        $text = trim((string) preg_replace('/^"(.*)"$/su', '$1', $text));
+        $text = trim(str_replace(['**', '__'], '', $text));
+        if (mb_strlen($text) > self::SHARE_MAX) {
+            // whole sentences only
+            $cut = mb_substr($text, 0, self::SHARE_MAX);
+            $end = max(mb_strrpos($cut, '. ') ?: 0, mb_strrpos($cut, '! ') ?: 0, mb_strrpos($cut, '? ') ?: 0);
+            $text = $end > 40 ? mb_substr($cut, 0, $end + 1) : rtrim($cut) . '…';
+        }
+
+        return $text;
+    }
+
     public static function complete(string $system, string $user, int $max, float $temp): string
     {
         $provider = self::provider();

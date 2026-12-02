@@ -50,7 +50,8 @@
             'X charges pay-per-use credits: about $0.015 a post, $0.20 when the caption has a link. Buy credits in the console first (you can set a spending limit).',
         ],
     ];
-    $pageData = ['themes' => $themeData, 'routes' => ['save' => route('studio-settings.save'), 'brand' => route('studio-settings.brand'), 'theme' => route('studio-settings.theme'), 'account' => route('studio-settings.account')]];
+    $pageData = ['themes' => $themeData, 'routes' => ['save' => route('studio-settings.save'), 'brand' => route('studio-settings.brand'), 'theme' => route('studio-settings.theme'), 'account' => route('studio-settings.account'),
+        'shareSave' => route('studio-share.save'), 'shareToken' => route('studio-share.token'), 'shareTest' => route('studio-share.test'), 'shareStatus' => route('studio-share.status')]];
     $brandRows = $brands->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'website' => $b->website, 'themeId' => $b->themeId, 'description' => $b->description, 'defaultHashtags' => $b->defaultHashtags,
         'logoUrl' => $b->logoUrl()])->keyBy('id');
     $themeMarks = $themes->mapWithKeys(fn ($t) => [$t->id => $t->logoUrl()]);
@@ -191,6 +192,19 @@
                                                             <input type="text" class="form-control form-control-sm" name="version" value="{{ $versions[$key] }}" placeholder="{{ $key === 'meta' ? 'v27.0' : '202611' }}">
                                                         </div>
                                                     @endif
+                                                    @if (in_array($key, ['meta', 'tiktok'], true))
+                                                        <div class="col-12">
+                                                            <input type="hidden" name="statsField" value="1">
+                                                            <label class="form-check mb-0">
+                                                                <input class="form-check-input" type="checkbox" name="stats" value="1" @checked($stats[$key])>
+                                                                @if ($key === 'meta')
+                                                                    <span class="form-check-label text-dark small"><b>Read views and reach</b> for Studio &gt; Results. Add <code>read_insights</code> (Page use case) and <code>instagram_manage_insights</code> (Instagram use case) to the app first, or Facebook says "Invalid Scopes"; then press Connect again for each company. Likes, comments and shares are read without it.</span>
+                                                                @else
+                                                                    <span class="form-check-label text-dark small"><b>Read TikTok stats</b> (views, likes, comments, shares) for Studio &gt; Results. Add the <code>video.list</code> scope (Display API) to the app first; then press Connect again. TikTok gives no numbers for private ("Only me") videos.</span>
+                                                                @endif
+                                                            </label>
+                                                        </div>
+                                                    @endif
                                                 </div>
                                                 <div class="d-flex align-items-center gap-3 mt-2">
                                                     <button type="submit" class="btn btn-sm btn-primary"><i class="bx bx-save me-1"></i>Save</button>
@@ -249,6 +263,118 @@
                         </form>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        {{-- Share to my Facebook profile (the "DS AXIS Facebook Sharer" Chrome extension) --}}
+        <div class="card" id="share">
+            <div class="card-body">
+                <div class="st-bar mb-1">
+                    <h5 class="card-title text-dark mb-0"><i class="bx bx-user-circle me-1"></i>Share to my Facebook profile</h5>
+                    @if ($share)
+                        <span class="push badge {{ ! $share->paired() ? 'bg-light text-dark' : (! $share->enabled ? 'bg-secondary' : ($share->agentOnline() ? 'bg-success' : 'bg-warning text-dark')) }}" id="stShareBadge">
+                            {{ ! $share->paired() ? 'Not set up' : (! $share->enabled ? 'Off' : ($share->agentOnline() ? 'Running' : 'Extension not seen lately')) }}
+                        </span>
+                    @endif
+                </div>
+                <p class="text-secondary small">When a company's Facebook Page post goes live, the <b>DS AXIS Facebook Sharer</b> Chrome extension shares it to your own Facebook profile with a few words the AI writes in your voice. It does it in your own signed-in Chrome, the way you would by hand (Facebook lets apps post only to Pages, never to a personal profile): it waits a random time after the Page post, shares only in your sharing hours, and never more than your daily limit.</p>
+                @if (! $share)
+                    <div class="alert alert-warning text-dark mb-0"><i class="bx bx-info-circle me-1"></i>Not installed on this server yet (php artisan migrate).</div>
+                @else
+                    @php
+                        $fbBrands = $brands->filter(fn ($b) => $b->accounts->contains('platform', 'facebook'))->pluck('id')->all();
+                        $picked = is_array($share->brandIds) ? array_map('intval', $share->brandIds) : null;
+                    @endphp
+                    <div class="row g-4">
+                        <div class="col-lg-5">
+                            <div class="st-sub mb-2">1. Install the extension</div>
+                            <ol class="st-steps small mb-2">
+                                <li><a href="{{ route('studio-share.download') }}">Download the extension</a> (version {{ $shareVersion }}) and unzip it.</li>
+                                <li>In Chrome, open <code>chrome://extensions</code>, switch on <b>Developer mode</b>, press <b>Load unpacked</b> and pick the unzipped folder.</li>
+                                <li>Press <b>{{ $share->paired() ? 'Make a new key' : 'Make extension key' }}</b> below. Open the extension (the puzzle icon, then DS AXIS Facebook Sharer), paste the key and press <b>Connect</b>.</li>
+                                <li>Keep Chrome signed in to Facebook. Facebook in English works best (Facebook &gt; Settings &gt; Language).</li>
+                            </ol>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a class="btn btn-sm btn-primary" href="{{ route('studio-share.download') }}"><i class="bx bx-download me-1"></i>Download extension</a>
+                                <button type="button" class="btn btn-sm btn-light" id="stShareToken"><i class="bx bx-key me-1"></i>{{ $share->paired() ? 'Make a new key' : 'Make extension key' }}</button>
+                            </div>
+                            <div class="st-copy mt-2 d-none" id="stShareKeyBox"><code id="stShareKey"></code><button type="button" class="btn btn-sm btn-light" data-copy="#stShareKey"><i class="bx bx-copy"></i></button></div>
+                            <div class="small text-dark mt-2" id="stShareAgent">
+                                @if (! $share->paired())
+                                    <span class="text-secondary">No key made yet.</span>
+                                @else
+                                    Extension: {{ $share->agentSeenAt ? 'last seen ' . $share->agentSeenAt->diffForHumans() : 'not connected yet' }}{{ $share->agentVersion ? ' · version ' . $share->agentVersion : '' }} · key ends in {{ $share->agentTokenHint }}
+                                    @if (in_array($share->agentState, ['logged_out', 'challenge'], true))<span class="d-block text-danger">{{ $share->agentMessage ?: 'Facebook needs you to sign in again in Chrome.' }}</span>@endif
+                                @endif
+                            </div>
+
+                            <div class="st-sub mt-4 mb-2">2. Try it without posting</div>
+                            <p class="small text-secondary mb-2">The extension opens a Facebook post in Chrome, presses Share, types the words and stops before Post. The tab stays open so you can see it worked.</p>
+                            <div class="input-group input-group-sm">
+                                <input type="url" class="form-control" id="stShareTestUrl" placeholder="A Facebook post address (empty: the latest Page post)">
+                                <button type="button" class="btn btn-light" id="stShareTest"><i class="bx bx-test-tube me-1"></i>Try it</button>
+                            </div>
+                            <div class="small mt-2" id="stShareTestOut">
+                                @if ($share->testResult)
+                                    @php $tr = $share->testResult; @endphp
+                                    <span class="{{ ! empty($tr['ok']) ? 'text-success' : 'text-danger' }}">Last test ({{ \Carbon\Carbon::parse($tr['at'], 'Asia/Manila')->diffForHumans() }}): {{ ! empty($tr['ok']) ? 'every step worked, nothing was posted.' : ($tr['message'] ?? 'it stopped.') }}</span>
+                                @endif
+                            </div>
+                        </div>
+                        <div class="col-lg-7">
+                            <form id="stShareForm">
+                                <div class="st-sub mb-2">3. How it shares</div>
+                                <label class="form-check form-switch mb-1">
+                                    <input class="form-check-input" type="checkbox" name="enabled" value="1" @checked($share->enabled)>
+                                    <span class="form-check-label text-dark"><b>Share new Page posts to my profile</b></span>
+                                </label>
+                                <label class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" name="reviewFirst" value="1" @checked($share->reviewFirst)>
+                                    <span class="form-check-label text-dark"><b>Let me approve the words first</b> <span class="text-secondary small">(on the Scheduler; recommended for the first weeks)</span></span>
+                                </label>
+
+                                <label class="form-label text-dark small mb-1">Companies whose Page posts are shared</label>
+                                <div class="st-share-brands mb-3">
+                                    <label class="form-check mb-1"><input class="form-check-input" type="checkbox" name="allBrands" value="1" id="stShareAll" @checked($picked === null)> <span class="form-check-label text-dark small">All companies</span></label>
+                                    @foreach ($brands as $b)
+                                        <label class="form-check mb-1 st-share-brand"><input class="form-check-input" type="checkbox" name="brandIds[]" value="{{ $b->id }}" @checked($picked === null || in_array($b->id, $picked ?? [], true))>
+                                            <span class="form-check-label text-dark small">{{ $b->name }} @unless (in_array($b->id, $fbBrands, true))<span class="text-secondary">(no Facebook Page connected yet)</span>@endunless</span></label>
+                                    @endforeach
+                                </div>
+
+                                <div class="row g-2">
+                                    <div class="col-sm-6">
+                                        <label class="form-label text-dark small mb-1">Wait after the Page post (minutes)</label>
+                                        <div class="input-group input-group-sm">
+                                            <input type="number" class="form-control" name="delayMin" min="5" max="720" value="{{ $share->delayMin }}" aria-label="Shortest wait">
+                                            <span class="input-group-text">to</span>
+                                            <input type="number" class="form-control" name="delayMax" min="5" max="1440" value="{{ $share->delayMax }}" aria-label="Longest wait">
+                                        </div>
+                                        <div class="form-text">A random time in this range, so it never looks automatic.</div>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label text-dark small mb-1">Sharing hours (Philippine time)</label>
+                                        <div class="input-group input-group-sm">
+                                            <input type="time" class="form-control" name="dayStart" value="{{ $share->dayStart }}" aria-label="From">
+                                            <span class="input-group-text">to</span>
+                                            <input type="time" class="form-control" name="dayEnd" value="{{ $share->dayEnd }}" aria-label="Until">
+                                        </div>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label text-dark small mb-1">At most per day</label>
+                                        <input type="number" class="form-control form-control-sm" name="dailyMax" min="1" max="10" value="{{ $share->dailyMax }}">
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label text-dark small mb-1">About you, for the AI <span class="text-secondary">(optional)</span></label>
+                                        <textarea class="form-control form-control-sm" name="voice" rows="3" maxlength="1500" placeholder="e.g. I'm John, founder of anee.io and Dragon Scale Games. Friendly, a bit funny, I write in Taglish. I like to thank my team.">{{ $share->voice }}</textarea>
+                                        <div class="form-text">Who you are and how you talk, so the words sound like you.</div>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-primary mt-3"><i class="bx bx-save me-1"></i>Save sharing settings</button>
+                            </form>
+                        </div>
+                    </div>
+                @endif
             </div>
         </div>
 
@@ -392,6 +518,55 @@ $(function () {
         const data = $(this).serialize() + '&section=apps&app=' + encodeURIComponent($(this).data('app'));
         try { await send(C.routes.save, data, $(this).find('[type=submit]')); setTimeout(() => location.reload(), 600); } catch (x) { /* shown */ }
     });
+    // ---------------- share to my Facebook profile ----------------
+    const syncAll = () => {
+        const all = $('#stShareAll').is(':checked');
+        $('.st-share-brand input').prop('disabled', all);
+        if (all) $('.st-share-brand input').prop('checked', true);
+    };
+    $('#stShareAll').on('change', syncAll);
+    syncAll();
+    $('#stShareForm').on('submit', async function (e) {
+        e.preventDefault();
+        $('.st-share-brand input').prop('disabled', false);
+        const data = $(this).serialize();
+        syncAll();
+        try { await send(C.routes.shareSave, data, $(this).find('[type=submit]')); setTimeout(() => location.reload(), 700); } catch (x) { /* shown */ }
+    });
+    $('#stShareToken').on('click', async function () {
+        if ($(this).text().indexOf('new key') !== -1 && !window.confirm('Make a new key? The extension stops working until you paste the new key into it.')) return;
+        try {
+            const res = await send(C.routes.shareToken, {}, $(this));
+            $('#stShareKey').text(res.data.token);
+            $('#stShareKeyBox').removeClass('d-none');
+            $('#stShareAgent').html('<span class="text-dark">Copy this key now (it is shown only once), then paste it into the extension and press Connect.</span>');
+        } catch (x) { /* shown */ }
+    });
+
+    let shareTimer = null;
+    function shareStatus(until) {
+        clearTimeout(shareTimer);
+        $.getJSON(C.routes.shareStatus).done((res) => {
+            const d = res.data || {};
+            const t = d.test;
+            if (d.testWaiting) {
+                $('#stShareTestOut').html('<span class="text-dark"><i class="bx bx-loader-alt bx-spin me-1"></i>' + (d.testRunning ? 'The extension is trying it now…' : 'Waiting for the extension\'s next check (within a minute' + (d.online ? '' : '; it has not checked in lately, so open Chrome') + ')…') + '</span>');
+            } else if (t) {
+                const steps = (t.steps || []).map((s) => '<li>' + Studio.esc(s) + '</li>').join('');
+                $('#stShareTestOut').html('<span class="' + (t.ok ? 'text-success' : 'text-danger') + '">' + (t.ok ? 'Every step worked; nothing was posted. The Facebook tab is left open in Chrome.' : 'It stopped: ' + Studio.esc(t.message || '')) + '</span>'
+                    + (steps ? '<ol class="small text-secondary mb-0 mt-1">' + steps + '</ol>' : ''));
+            }
+            if (d.testWaiting && Date.now() < until) shareTimer = setTimeout(() => shareStatus(until), 4000);
+        });
+    }
+    $('#stShareTest').on('click', async function () {
+        try {
+            await send(C.routes.shareTest, { url: $('#stShareTestUrl').val().trim() }, $(this));
+            shareStatus(Date.now() + 5 * 60 * 1000);
+        } catch (x) { /* shown */ }
+    });
+    if (location.hash === '#share' && document.getElementById('share')) document.getElementById('share').scrollIntoView({ block: 'start' });
+
     $('#stAiForm').on('submit', async function (e) {
         e.preventDefault();
         try { await send(C.routes.save, $(this).serialize() + '&section=ai', $(this).find('[type=submit]')); setTimeout(() => location.reload(), 600); } catch (x) { /* shown */ }

@@ -157,3 +157,17 @@ Route::middleware([App\Http\Middleware\LinkedinAgentToken::class, 'throttle:60,1
         Route::post('/state', [App\Http\Controllers\Api\LinkedinAgentController::class, 'state'])->name('state');
         Route::post('/seen', [App\Http\Controllers\Api\LinkedinAgentController::class, 'seen'])->name('seen');
     });
+
+/*
+ * Studio — the "DS AXIS Facebook Sharer" Chrome extension shares company Page
+ * posts to the admin's own Facebook profile: it asks for its next step and
+ * reports how it went. Authorization: Bearer fbs_... (Studio > Settings).
+ */
+Route::middleware([App\Http\Middleware\StudioShareAgentToken::class, 'throttle:30,1,studio-share'])
+    ->withoutMiddleware('throttle:api')
+    ->prefix('studio-share/v1')->name('studio-share-api.')->group(function () {
+        Route::get('/ping', [App\Http\Controllers\Api\StudioShareAgentController::class, 'ping'])->name('ping');
+        Route::post('/next', [App\Http\Controllers\Api\StudioShareAgentController::class, 'next'])->name('next');
+        Route::post('/report', [App\Http\Controllers\Api\StudioShareAgentController::class, 'report'])->name('report');
+        Route::post('/state', [App\Http\Controllers\Api\StudioShareAgentController::class, 'state'])->name('state');
+    });

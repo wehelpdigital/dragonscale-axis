@@ -31,6 +31,14 @@ class TiktokPlatform extends StudioPlatform
 
     public const SCOPES = 'user.info.basic,video.publish,video.upload';
 
+    /** Asked for too when Settings' "read TikTok stats" is on (app.tiktok.stats): view/like counts of public videos. */
+    public const STATS_SCOPE = 'video.list';
+
+    public static function scopes(): string
+    {
+        return self::SCOPES . (\App\Models\StudioSetting::get('app.tiktok.stats') ? ',' . self::STATS_SCOPE : '');
+    }
+
     /** Bytes per chunk: TikTok takes 5 to 64 MB (the last one up to 128 MB). */
     public const CHUNK_BYTES = 10 * 1024 * 1024;
 
@@ -47,7 +55,7 @@ class TiktokPlatform extends StudioPlatform
 
         return self::AUTHORIZE_URL . '?' . self::query([
             'client_key' => $this->clientId(),
-            'scope' => self::SCOPES,
+            'scope' => self::scopes(),
             'response_type' => 'code',
             'redirect_uri' => $redirect,
             'state' => $state,
@@ -93,7 +101,7 @@ class TiktokPlatform extends StudioPlatform
             'refreshToken' => $res->json('refresh_token') ?: null,
             'tokenExpiresAt' => self::expiresIn($res->json('expires_in', 7200)),
             'refreshExpiresAt' => self::expiresIn($res->json('refresh_expires_in', 0)),
-            'scopes' => (string) $res->json('scope', self::SCOPES),
+            'scopes' => (string) $res->json('scope', self::scopes()),
             'meta' => array_filter(['unionId' => $user['union_id'] ?? null]),
         ])];
     }

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DS AXIS Facebook Sharer</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon32.png" alt="" width="24" height="24">
+    <div>
+      <h1>DS AXIS Facebook Sharer</h1>
+      <p id="version" class="sub"></p>
+    </div>
+  </header>
+
+  <section id="status" class="card">
+    <div class="row"><span class="dot" id="dot"></span><b id="statusText">Not connected</b></div>
+    <p class="sub" id="lastText"></p>
+    <div class="buttons">
+      <button id="toggle" type="button">Pause</button>
+      <button id="runNow" type="button" class="ghost">Check now</button>
+    </div>
+    <p class="note" id="runOut" hidden></p>
+  </section>
+
+  <section class="card">
+    <h2>Connection</h2>
+    <label for="serverUrl">DS AXIS address</label>
+    <input id="serverUrl" type="url" placeholder="https://your-axis-address" autocomplete="off">
+    <label for="token">Extension key <span class="sub">(Studio &gt; Settings in DS AXIS)</span></label>
+    <input id="token" type="password" placeholder="fbs_…" autocomplete="off">
+    <div class="buttons">
+      <button id="connect" type="button">Connect</button>
+    </div>
+    <p class="note" id="connectOut" hidden></p>
+  </section>
+
+  <section class="card">
+    <h2>Recent steps</h2>
+    <ol id="log" class="log"></ol>
+  </section>
+
+  <p class="foot">Keep Chrome open and signed in to Facebook (in English works best). What to share, the words and the hours are set in DS AXIS.</p>
+  <script src="config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

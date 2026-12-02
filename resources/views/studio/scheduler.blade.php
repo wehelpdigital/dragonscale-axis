@@ -60,6 +60,29 @@
             <div class="alert alert-warning text-dark"><i class="bx bx-info-circle me-1"></i>No social accounts are connected yet. Connect each company's Facebook, Instagram, YouTube, TikTok, LinkedIn or X in <a href="{{ route('studio-settings.index') }}">Studio &gt; Settings</a>, then schedule here.</div>
         @endif
 
+        {{-- The flow: what is scheduled, where it goes, what is live, what was shared to the admin's profile. Every box is clickable. --}}
+        <div class="card" id="flow">
+            <div class="card-body">
+                <div class="st-bar mb-2">
+                    <h5 class="card-title text-dark mb-0"><i class="bx bx-git-merge me-1"></i>Post flow</h5>
+                    <div class="st-chips" id="sfRange">
+                        <button type="button" class="st-chip is-on" data-days="7">Last 7 days</button>
+                        <button type="button" class="st-chip" data-days="30">30 days</button>
+                    </div>
+                    <div class="push d-flex gap-2 align-items-center">
+                        <small class="text-secondary d-none d-md-inline" id="sfUpdated"></small>
+                        <a href="{{ route('studio-analytics.index') }}" class="btn btn-sm btn-light"><i class="bx bx-bar-chart-alt-2 me-1"></i>Results</a>
+                    </div>
+                </div>
+                <div class="alert alert-warning text-dark py-2 d-none sf-banner" id="sfReview"></div>
+                <div class="sf-wrap" id="sfWrap">
+                    <svg class="sf-lines" id="sfLines" aria-hidden="true"></svg>
+                    <div class="sf-cols" id="sfCols"><div class="st-empty"><i class="bx bx-loader-alt bx-spin"></i>Loading…</div></div>
+                </div>
+                <div class="sf-detail" id="sfDetail"></div>
+            </div>
+        </div>
+
         <div class="row">
             <div class="col-xl-8">
                 <div class="card"><div class="card-body"><div id="schCalendar"></div></div></div>
@@ -236,8 +259,307 @@ $(function () {
         brandFilter = String($(this).data('brand') || '');
         $('#schList [data-post]').each(function () { $(this).toggle(!brandFilter || String($(this).data('brand')) === brandFilter); });
         cal.refetchEvents();
+        if (F.data) renderFlow();
     });
     $('#schList').on('click', '[data-post]', function () { showPost(Number($(this).data('post'))); });
+    // ---------------- the post flow ----------------
+    // Scheduled → each platform → live / failed → shared to my Facebook profile → results.
+    // Every box can be clicked: its posts show below it, with their buttons.
+    const F = { days: 7, data: null, sel: null, c: null, edges: [], picked: false };
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const connected = new Set(C.brands.flatMap((b) => b.accounts.map((a) => a.platform)));
+    const short = (v) => {
+        v = Number(v || 0);
+        return v >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : v >= 1e4 ? Math.round(v / 1e3) + 'K' : v >= 1e3 ? (v / 1e3).toFixed(1).replace(/\.0$/, '') + 'K' : String(v);
+    };
+    const tIcon = (s) => ({ published: 'bx-check text-success', failed: 'bx-x text-danger', processing: 'bx-loader-alt bx-spin', publishing: 'bx-loader-alt bx-spin', canceled: 'bx-block text-secondary', draft: 'bx-edit-alt text-secondary' }[s] || 'bx-time-five text-secondary');
+
+    async function loadFlow(quiet) {
+        try {
+            F.data = (await Studio.get(C.routes.flow, { days: F.days })).data;
+            renderFlow();
+            $('#sfUpdated').text('Updated ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }));
+        } catch (e) {
+            if (!quiet) toastr.error(e.message, 'Error!');
+        }
+    }
+
+    function flowPosts() {
+        return (F.data ? F.data.posts : []).filter((p) => !brandFilter || String(p.brandId) === brandFilter);
+    }
+
+    function tally() {
+        const c = { scheduled: [], drafts: [], going: [], live: [], failed: [], pl: {}, views: 0, eng: 0, shares: { all: [], review: [], waiting: [], shared: [], problem: [] } };
+        flowPosts().forEach((p) => {
+            if (p.status === 'draft') c.drafts.push(p);
+            else if (p.status === 'scheduled') c.scheduled.push(p);
+            if (p.status === 'publishing') c.going.push(p);
+            let live = false;
+            let failed = false;
+            p.targets.forEach((t) => {
+                const x = c.pl[t.platform] || (c.pl[t.platform] = { waiting: 0, going: 0, live: 0, failed: 0, posts: [] });
+                if (!x.posts.includes(p)) x.posts.push(p);
+                if (t.status === 'scheduled' && p.status !== 'draft') x.waiting++;
+                else if (t.status === 'publishing' || t.status === 'processing') x.going++;
+                else if (t.status === 'published') {
+                    x.live++;
+                    live = true;
+                    if (t.metrics) { c.views += t.metrics.views || 0; c.eng += t.metrics.engagements || 0; }
+                } else if (t.status === 'failed') { x.failed++; failed = true; }
+            });
+            if (live) c.live.push(p);
+            if (failed) c.failed.push(p);
+            if (p.share) {
+                const s = p.share.status;
+                c.shares.all.push(p);
+                if (s === 'review') c.shares.review.push(p);
+                else if (['writing', 'ready', 'sharing'].includes(s)) c.shares.waiting.push(p);
+                else if (s === 'shared') c.shares.shared.push(p);
+                else if (['failed', 'unsure'].includes(s)) c.shares.problem.push(p);
+            }
+        });
+        return c;
+    }
+
+    function node(id, o) {
+        return '<button type="button" class="sf-node' + (F.sel === id ? ' is-sel' : '') + (o.quiet ? ' is-quiet' : '') + (o.busy ? ' is-busy' : '') + '" data-node="' + esc(id) + '">'
+            + (o.badge ? '<span class="badge-dot" title="' + esc(o.badgeTitle || '') + '">' + o.badge + '</span>' : '')
+            + '<span class="ic" style="background:' + esc(o.color) + '"><i class="bx ' + esc(o.icon) + '"></i></span>'
+            + '<span class="tx"><b>' + esc(o.title) + '</b>' + (o.sub ? '<small>' + esc(o.sub) + '</small>' : '') + (o.chips ? '<span class="chips">' + o.chips + '</span>' : '') + '</span>'
+            + (o.n !== undefined ? '<span class="n">' + esc(String(o.n)) + '</span>' : '') + '</button>';
+    }
+    const chip = (n, cls, icon, title) => n ? '<span class="' + cls + '" title="' + esc(title) + '"><i class="bx ' + icon + '"></i>' + n + '</span>' : '';
+
+    function renderFlow() {
+        const c = F.c = tally();
+        const share = F.data.share;
+        const keys = Object.keys(P).filter((k) => connected.has(k) || c.pl[k]);
+        if (!F.picked) F.sel = c.shares.review.length ? 'profile' : c.failed.length ? 'failed' : 'scheduled';
+
+        const nextAt = c.scheduled.map((p) => p.at).filter(Boolean)[0] || '';
+        let col1 = '<div class="sf-col-h">When</div>' + node('scheduled', { icon: 'bx-calendar', color: '#50a5f1', title: 'Scheduled', sub: c.scheduled.length ? 'next: ' + nextAt : 'nothing waiting', n: c.scheduled.length, quiet: !c.scheduled.length });
+        if (c.going.length) col1 += node('going', { icon: 'bx-send', color: '#556ee6', title: 'Going out now', sub: 'uploading to the platforms', n: c.going.length, busy: true });
+        if (c.drafts.length) col1 += node('drafts', { icon: 'bx-edit-alt', color: '#74788d', title: 'Drafts', sub: 'no time set yet', n: c.drafts.length });
+
+        const col2 = '<div class="sf-col-h">Where</div>' + (keys.length ? keys.map((k) => {
+            const x = c.pl[k] || { waiting: 0, going: 0, live: 0, failed: 0, posts: [] };
+            return node('pl:' + k, { icon: P[k].icon, color: P[k].color, title: P[k].label, busy: x.going > 0, quiet: !x.posts.length,
+                sub: x.posts.length ? '' : (connected.has(k) ? 'nothing in this period' : 'not connected'),
+                chips: chip(x.waiting, 'wait', 'bx-time-five', 'scheduled') + chip(x.going, 'go', 'bx-loader-alt', 'going out') + chip(x.live, 'ok', 'bx-check', 'live') + chip(x.failed, 'bad', 'bx-x', 'failed') });
+        }).join('') : '<div class="st-empty"><i class="bx bx-link"></i><small class="text-secondary">No accounts connected yet.</small></div>');
+
+        const col3 = '<div class="sf-col-h">Result</div>'
+            + node('live', { icon: 'bx-check-circle', color: '#34c38f', title: 'Live', sub: c.views ? short(c.views) + ' views so far' : 'posted on the platforms', n: c.live.length, quiet: !c.live.length })
+            + node('failed', { icon: 'bx-error-circle', color: '#f46a6a', title: 'Failed', sub: c.failed.length ? 'click to see why and retry' : 'none', n: c.failed.length, quiet: !c.failed.length });
+
+        const sh = c.shares;
+        const col4 = '<div class="sf-col-h">My profile</div>' + node('profile', {
+            icon: 'bx-user-circle', color: '#0d9488', title: 'My Facebook profile',
+            sub: !share.installed ? 'not installed' : !share.paired ? 'not set up: click to set up' : !share.on ? 'sharing is off' : (share.online ? 'extension running' : 'extension not seen lately'),
+            chips: chip(sh.review.length, 'wait', 'bx-check-shield', 'waiting for your OK') + chip(sh.waiting.length, 'go', 'bx-time-five', 'waiting for its time') + chip(sh.shared.length, 'ok', 'bx-check', 'shared') + chip(sh.problem.length, 'bad', 'bx-error', 'not shared / check'),
+            badge: sh.review.length || 0, badgeTitle: 'waiting for your OK', quiet: !share.paired, busy: sh.all.some((p) => p.share.status === 'sharing'),
+        });
+
+        const col5 = '<div class="sf-col-h">Results</div>' + node('results', { icon: 'bx-bar-chart-alt-2', color: '#556ee6', title: 'Results', sub: c.live.length ? short(c.views) + ' views · ' + short(c.eng) + ' engagements' : 'numbers show once posts are live', quiet: !c.live.length });
+
+        $('#sfCols').html('<div class="sf-col">' + col1 + '</div><div class="sf-col">' + col2 + '</div><div class="sf-col">' + col3 + '</div><div class="sf-col">' + col4 + '</div><div class="sf-col">' + col5 + '</div>');
+
+        const e = [];
+        keys.forEach((k) => {
+            const x = c.pl[k] || { waiting: 0, going: 0, live: 0, failed: 0 };
+            e.push(['scheduled', 'pl:' + k, x.waiting, 'c-active', x.waiting > 0]);
+            if (c.going.length && x.going) e.push(['going', 'pl:' + k, x.going, 'c-active', true]);
+            e.push(['pl:' + k, 'live', x.live, 'c-live', x.going > 0]);
+            if (x.failed) e.push(['pl:' + k, 'failed', x.failed, 'c-fail', false]);
+        });
+        if (keys.includes('facebook')) e.push(['pl:facebook', 'profile', sh.all.length, 'c-share', sh.review.length + sh.waiting.length > 0]);
+        e.push(['live', 'results', c.live.length, 'c-live', false]);
+        F.edges = e;
+        requestAnimationFrame(drawLines);
+
+        if (sh.review.length) {
+            $('#sfReview').removeClass('d-none').html('<i class="bx bx-check-shield fs-5"></i><span class="flex-fill">' + sh.review.length + ' share' + (sh.review.length === 1 ? '' : 's') + ' to your Facebook profile ' + (sh.review.length === 1 ? 'waits' : 'wait') + ' for your OK.</span><button type="button" class="btn btn-sm btn-dark" data-node="profile">Review</button>');
+        } else {
+            $('#sfReview').addClass('d-none');
+        }
+        renderDetail();
+    }
+
+    const LINE = { 'c-muted': 'var(--bs-border-color)', 'c-active': '#556ee6', 'c-live': '#34c38f', 'c-fail': '#f46a6a', 'c-share': '#0d9488' };
+    function drawLines() {
+        const wrap = document.getElementById('sfWrap');
+        const svg = document.getElementById('sfLines');
+        if (!wrap || !svg) return;
+        const W = wrap.getBoundingClientRect();
+        svg.setAttribute('viewBox', '0 0 ' + Math.round(W.width) + ' ' + Math.round(W.height));
+        let html = '<defs>' + Object.keys(LINE).map((k) => '<marker id="sf-ar-' + k + '" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" style="fill:' + LINE[k] + ';stroke:none"></path></marker>').join('') + '</defs>';
+        // narrow screens stack the columns: one arrow from each group to the next, in the gap between them
+        const cols = Array.from(wrap.querySelectorAll('.sf-col'));
+        if (cols.length > 1 && cols[1].getBoundingClientRect().top >= cols[0].getBoundingClientRect().bottom - 2) {
+            const colOf = (id) => cols.findIndex((col) => col.querySelector('.sf-node[data-node="' + id + '"]'));
+            const cx = W.width / 2;
+            for (let i = 0; i < cols.length - 1; i++) {
+                const out = F.edges.filter(([a, b, w]) => colOf(a) === i && colOf(b) > i && w > 0);
+                const w = out.reduce((n, e) => n + e[2], 0);
+                const top = out.slice().sort((x, y) => y[2] - x[2])[0];
+                const kind = w > 0 ? top[3] : 'c-muted';
+                const moving = out.some((e) => e[4]) && !reduced;
+                const y1 = cols[i].getBoundingClientRect().bottom - W.top + 4;
+                const y2 = cols[i + 1].getBoundingClientRect().top - W.top - 3;
+                const d = 'M' + cx + ',' + y1 + ' L' + cx + ',' + y2;
+                html += '<path d="' + d + '" class="' + kind + (moving ? ' is-flow' : '') + '" stroke-width="' + (w > 0 ? Math.min(6, 1.8 + Math.log2(1 + w) * 1.3) : 1.2).toFixed(1) + '" marker-end="url(#sf-ar-' + kind + ')"></path>';
+            }
+            svg.innerHTML = html;
+            return;
+        }
+        F.edges.forEach(([a, b, w, cls, flow]) => {
+            const A = wrap.querySelector('.sf-node[data-node="' + a + '"]');
+            const B = wrap.querySelector('.sf-node[data-node="' + b + '"]');
+            if (!A || !B) return;
+            const ra = A.getBoundingClientRect();
+            const rb = B.getBoundingClientRect();
+            let d;
+            if (rb.left >= ra.right - 4) {
+                const x1 = ra.right - W.left, y1 = ra.top + ra.height / 2 - W.top, x2 = rb.left - W.left - 3, y2 = rb.top + rb.height / 2 - W.top;
+                const dx = Math.max(24, (x2 - x1) / 2);
+                d = 'M' + x1 + ',' + y1 + ' C' + (x1 + dx) + ',' + y1 + ' ' + (x2 - dx) + ',' + y2 + ' ' + x2 + ',' + y2;
+            } else {
+                const x1 = ra.left + ra.width / 2 - W.left, y1 = ra.bottom - W.top, x2 = rb.left + rb.width / 2 - W.left, y2 = rb.top - W.top - 3;
+                const dy = Math.max(18, (y2 - y1) / 2);
+                d = 'M' + x1 + ',' + y1 + ' C' + x1 + ',' + (y1 + dy) + ' ' + x2 + ',' + (y2 - dy) + ' ' + x2 + ',' + y2;
+            }
+            const kind = w > 0 ? cls : 'c-muted';
+            const width = w > 0 ? Math.min(6, 1.8 + Math.log2(1 + w) * 1.3) : 1.2;
+            const moving = flow && w > 0 && !reduced;
+            html += '<path d="' + d + '" class="' + kind + (moving ? ' is-flow' : '') + '" stroke-width="' + width.toFixed(1) + '" marker-end="url(#sf-ar-' + kind + ')"></path>';
+            if (moving) html += '<circle r="3.4" style="fill:' + LINE[kind] + '"><animateMotion dur="2.4s" repeatCount="indefinite" path="' + d + '"></animateMotion></circle>';
+        });
+        svg.innerHTML = html;
+    }
+    let sfResize = null;
+    $(window).on('resize', () => { clearTimeout(sfResize); sfResize = setTimeout(drawLines, 120); });
+
+    function thumbOf(p) {
+        return p.thumb ? '<img src="' + esc(p.thumb) + '" alt="" loading="lazy">' : '<i class="bx ' + (p.kind === 'video' ? 'bx-video' : 'bx-image') + '"></i>';
+    }
+
+    function postRow(p, hi) {
+        const pills = p.targets.map((t) => {
+            const m = t.metrics;
+            return '<span class="pl' + (hi === t.platform ? ' is-hi' : '') + '" title="' + esc(t.account + ' · ' + t.statusLabel + (t.publishedAt ? ' ' + t.publishedAt : '') + (t.error ? ': ' + t.error : '')) + '">'
+                + '<i class="bx ' + esc((P[t.platform] || {}).icon || 'bx-globe') + '"></i><i class="bx ' + tIcon(t.status) + '"></i>'
+                + (t.status === 'published' && m && m.views !== null ? ' ' + short(m.views) + ' <i class="bx bx-show"></i>' : '')
+                + (t.url ? ' <a href="' + esc(t.url) + '" target="_blank" rel="noopener" title="Open the post"><i class="bx bx-link-external"></i></a>' : '') + '</span>';
+        }).join('');
+        const failed = p.targets.filter((t) => t.status === 'failed' && (!hi || hi === t.platform));
+        const status = C.statuses[p.status] || [p.status, 'bg-secondary'];
+        let acts = '<button type="button" class="btn btn-sm btn-light" data-open="' + p.id + '"><i class="bx bx-detail"></i> Details</button>';
+        acts += failed.map((t) => '<button type="button" class="btn btn-sm btn-warning" data-retry-post="' + p.id + '" data-target="' + t.id + '"><i class="bx bx-revision"></i> Retry ' + esc((P[t.platform] || {}).label || t.platform) + '</button>').join('');
+        if (['scheduled', 'draft'].includes(p.status) && p.targets.length) acts += '<button type="button" class="btn btn-sm btn-success" data-now="' + p.id + '"><i class="bx bx-send"></i> Post now</button>';
+        return '<div class="sf-row"><div class="pic" data-open="' + p.id + '">' + thumbOf(p) + '</div><div class="txt"><b data-open="' + p.id + '">' + esc(p.excerpt) + '</b>'
+            + '<small>' + esc((p.brand ? p.brand + ' · ' : '') + (p.at || 'no time yet')) + ' · <span class="badge ' + esc(status[1]) + '">' + esc(status[0]) + '</span></small>'
+            + '<div>' + pills + '</div>' + failed.map((t) => '<div class="err">' + esc(((P[t.platform] || {}).label || t.platform) + ': ' + (t.error || 'failed')) + '</div>').join('')
+            + '<div class="acts">' + acts + '</div></div></div>';
+    }
+
+    function shareRow(p) {
+        const s = p.share;
+        const editable = ['review', 'ready', 'failed', 'unsure', 'skipped'].includes(s.status);
+        const btn = (act, label, cls, icon) => '<button type="button" class="btn btn-sm ' + cls + '" data-sact="' + act + '"><i class="bx ' + icon + '"></i> ' + label + '</button>';
+        let acts = '';
+        if (s.status === 'review') acts = btn('approve', 'Approve', 'btn-primary', 'bx-check') + btn('now', 'Share now', 'btn-light', 'bx-send') + btn('rewrite', 'Write again', 'btn-light', 'bx-bot') + btn('skip', 'Skip', 'btn-light text-danger', 'bx-x');
+        else if (s.status === 'ready') acts = btn('approve', 'Save words', 'btn-light', 'bx-save') + btn('now', 'Share now', 'btn-light', 'bx-send') + btn('skip', 'Skip', 'btn-light text-danger', 'bx-x');
+        else if (s.status === 'failed' || s.status === 'unsure') acts = btn('now', 'Share again', 'btn-primary', 'bx-revision') + btn('done', 'It was shared', 'btn-light', 'bx-check') + btn('skip', 'Skip', 'btn-light text-danger', 'bx-x');
+        else if (s.status === 'skipped') acts = btn('approve', 'Share after all', 'btn-light', 'bx-undo');
+        acts += '<a class="btn btn-sm btn-light" href="' + esc(s.postUrl) + '" target="_blank" rel="noopener"><i class="bx bx-link-external"></i> Page post</a>';
+        const when = s.status === 'shared' ? (s.sharedAt ? ' · ' + s.sharedAt : '') : (['ready', 'review'].includes(s.status) && s.dueAt ? ' · around ' + s.dueAt : '');
+        return '<div class="sf-row" data-share="' + s.id + '"><div class="pic" data-open="' + p.id + '">' + thumbOf(p) + '</div><div class="txt"><b data-open="' + p.id + '">' + esc(p.excerpt) + '</b>'
+            + '<small>' + esc(p.brand || '') + ' · <span class="badge ' + esc(s.statusClass) + '">' + esc(s.statusLabel) + '</span>' + esc(when) + '</small>'
+            + (editable ? '<textarea class="form-control" rows="3" maxlength="2000" data-cap placeholder="What you say when sharing it">' + esc(s.caption) + '</textarea>'
+                : (s.caption ? '<div class="mt text-dark">“' + esc(s.caption) + '”</div>' : (s.status === 'writing' ? '<div class="mt"><i class="bx bx-loader-alt bx-spin"></i> The AI is writing the words…</div>' : '')))
+            + (s.lastError ? '<div class="err">' + esc(s.lastError) + '</div>' : '')
+            + '<div class="acts">' + acts + '</div></div></div>';
+    }
+
+    function renderDetail() {
+        const c = F.c;
+        const sel = F.sel;
+        const share = F.data.share;
+        let title = '';
+        let rows = [];
+        let html = '';
+        let link = '';
+        if (sel === 'scheduled') { title = 'Scheduled'; rows = c.scheduled.map((p) => postRow(p)); }
+        else if (sel === 'going') { title = 'Going out now'; rows = c.going.map((p) => postRow(p)); }
+        else if (sel === 'drafts') { title = 'Drafts'; rows = c.drafts.map((p) => postRow(p)); }
+        else if (sel && sel.startsWith('pl:')) {
+            const k = sel.slice(3);
+            title = (P[k] || {}).label || k;
+            rows = ((c.pl[k] || {}).posts || []).map((p) => postRow(p, k));
+        } else if (sel === 'live') { title = 'Live'; rows = c.live.map((p) => postRow(p)); }
+        else if (sel === 'failed') { title = 'Failed'; rows = c.failed.map((p) => postRow(p)); }
+        else if (sel === 'profile') {
+            title = 'Shares to my Facebook profile';
+            link = '<a class="btn btn-sm btn-light ms-auto" href="' + esc(share.settings) + '"><i class="bx bx-cog me-1"></i>Sharing settings</a>';
+            if (!share.paired) {
+                html = '<div class="st-empty"><i class="bx bx-user-circle"></i><p class="text-dark mb-1">Sharing to your Facebook profile is not set up yet.</p><small class="text-secondary">Each company Page post can be shared to your own profile with words the AI writes in your voice, by a small Chrome extension. <a href="' + esc(share.settings) + '">Set it up</a>.</small></div>';
+            } else {
+                const order = { review: 0, unsure: 1, failed: 2, writing: 3, ready: 4, sharing: 5, shared: 6, skipped: 7 };
+                rows = c.shares.all.slice().sort((a, b) => (order[a.share.status] ?? 9) - (order[b.share.status] ?? 9)).map(shareRow);
+            }
+        } else if (sel === 'results') {
+            title = 'Most viewed';
+            link = '<a class="btn btn-sm btn-primary ms-auto" href="' + esc(C.routes.analytics) + '"><i class="bx bx-bar-chart-alt-2 me-1"></i>All results</a>';
+            const views = (p) => p.targets.reduce((s, t) => s + ((t.metrics && t.metrics.views) || 0), 0);
+            rows = c.live.slice().sort((a, b) => views(b) - views(a)).slice(0, 8).map((p) => postRow(p));
+        }
+        if (!html) html = rows.length ? '<div class="sf-rows">' + rows.join('') + '</div>' : '<div class="st-empty"><i class="bx bx-check-circle"></i><p class="text-dark mb-0">Nothing here in this period.</p></div>';
+        $('#sfDetail').html('<div class="sf-detail-h"><b>' + esc(title) + '</b><span class="text-secondary small">' + (rows.length ? rows.length + ' post' + (rows.length === 1 ? '' : 's') : '') + '</span>' + link + '</div>' + html);
+    }
+
+    $('#flow').on('click', '[data-node]', function () {
+        const id = String($(this).data('node'));
+        if (id === 'profile' && F.data && !F.data.share.paired && F.sel === 'profile') { location.href = F.data.share.settings; return; }
+        const fromBanner = !!this.closest('#sfReview');
+        F.sel = id;
+        F.picked = true;
+        renderFlow();
+        if (fromBanner) document.getElementById('sfDetail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    $('#sfRange').on('click', '.st-chip', function () {
+        $('#sfRange .st-chip').removeClass('is-on');
+        $(this).addClass('is-on');
+        F.days = Number($(this).data('days'));
+        loadFlow();
+    });
+    $('#sfDetail').on('click', '[data-open]', function (e) { if (!$(e.target).closest('a, button:not([data-open])').length) showPost(Number($(this).data('open'))); });
+    $('#sfDetail').on('click', '[data-retry-post]', function () { doAction({ id: Number($(this).data('retry-post')), action: 'retry', targetId: Number($(this).data('target')) }); });
+    $('#sfDetail').on('click', '[data-now]', function () { doAction({ id: Number($(this).data('now')), action: 'publishNow' }); });
+    $('#sfDetail').on('click', '[data-sact]', async function () {
+        const $row = $(this).closest('[data-share]');
+        const act = $(this).data('sact');
+        const body = { id: Number($row.data('share')), action: act };
+        const $cap = $row.find('[data-cap]');
+        if ($cap.length) body.caption = $cap.val();
+        if (act === 'skip' && !window.confirm('Skip this share? It will not go to your profile.')) return;
+        const $b = $row.find('button').prop('disabled', true);
+        try {
+            const res = await Studio.api('POST', C.routes.shareAction, body);
+            toastr.success(res.message);
+            await loadFlow(true);
+        } catch (e) {
+            toastr.error(e.message, 'Error!');
+            $b.prop('disabled', false);
+        }
+    });
+
+    loadFlow();
+    // live: every 30 s, but never while the admin is editing a share's words
+    setInterval(() => {
+        if (document.hidden || $('#sfDetail textarea:focus').length) return;
+        loadFlow(true);
+    }, 30000);
+
 
     // ---------------- composer ----------------
     function openComposer(post, pre) {

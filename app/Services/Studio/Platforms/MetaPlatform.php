@@ -28,6 +28,9 @@ class MetaPlatform extends StudioPlatform
 
     public const SCOPES = 'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish,business_management';
 
+    /** Asked for too when Settings' "read views and reach" is on (studio setting app.meta.insights). */
+    public const INSIGHT_SCOPES = 'read_insights,instagram_manage_insights';
+
     /** Bytes per rupload request. */
     public const PIECE_BYTES = 20 * 1024 * 1024;
 
@@ -45,6 +48,12 @@ class MetaPlatform extends StudioPlatform
     public function __construct(string $app = 'meta')
     {
         parent::__construct($app);
+    }
+
+    /** The sign-in's permissions: posting, plus views and reach when Settings asks for them. */
+    public static function scopes(): string
+    {
+        return self::SCOPES . (StudioSetting::get('app.meta.insights') ? ',' . self::INSIGHT_SCOPES : '');
     }
 
     public function version(): string
@@ -66,7 +75,7 @@ class MetaPlatform extends StudioPlatform
             'redirect_uri' => $redirect,
             'state' => $state,
             'response_type' => 'code',
-            'scope' => self::SCOPES,
+            'scope' => self::scopes(),
         ]);
     }
 
@@ -131,7 +140,7 @@ class MetaPlatform extends StudioPlatform
                 'avatarUrl' => data_get($page, 'picture.data.url'),
                 'profileUrl' => 'https://www.facebook.com/' . $pageId,
                 'accessToken' => $pageToken,
-                'scopes' => self::SCOPES,
+                'scopes' => self::scopes(),
                 'meta' => ['pageId' => $pageId],
             ]);
 
@@ -145,7 +154,7 @@ class MetaPlatform extends StudioPlatform
                     'avatarUrl' => $ig['profile_picture_url'] ?? null,
                     'profileUrl' => $username !== '' ? 'https://www.instagram.com/' . $username : null,
                     'accessToken' => $pageToken,
-                    'scopes' => self::SCOPES,
+                    'scopes' => self::scopes(),
                     'meta' => ['pageId' => $pageId, 'pageName' => $pageName],
                 ]);
             }

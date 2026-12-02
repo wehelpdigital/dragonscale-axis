@@ -747,7 +747,17 @@ studio_posts         ← brandId, mediaId, title (internal), caption, scheduledA
 studio_post_targets  ← postId + accountId + platform, status draft|scheduled|publishing|processing|published|failed|canceled,
                        caption (own, else the post's), options JSON (per platform: see StudioSchedulerController::OPTIONS),
                        scheduledAt (COPIED from the post: the publisher reads only this), externalId/externalUrl, processing JSON
-                       (what an unfinished publish waits on), attempts, lastError, nextCheckAt, publishedAt
+                       (what an unfinished publish waits on), attempts, lastError, nextCheckAt, publishedAt,
+                       metrics JSON {views, reach, likes, comments, shares, saves} + metricsAt, metricsNextAt, metricsNote
+                       (migration 2026_12_02_810000; read back by StudioInsights)
+studio_share_settings ← one per admin (usersId unique): enabled, reviewFirst, brandIds JSON (null = all), delayMin/delayMax
+                       (minutes after the Page post), dayStart/dayEnd ('HH:MM' Manila), dailyMax, voice (for the AI),
+                       activeSince (older Page posts are never shared), agentTokenHash (sha256 of fbs_…)/Hint, agentSeenAt,
+                       agentVersion, agentState ok|logged_out|challenge, agentMessage, testUrl/testRequestedAt/testStartedAt/
+                       testResult JSON ("try it without posting") (migration 2026_12_02_800000)
+studio_profile_shares ← usersId, postId, targetId (the Facebook Page target, UNIQUE), brandId, postUrl, caption (AI words),
+                       status writing|review|ready|sharing|shared|failed|unsure|skipped, dueAt, startedAt, sharedAt,
+                       attempts, aiAttempts, lastError
 ```
 
 ### 2.6 System/Legacy Tables

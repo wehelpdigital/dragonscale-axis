@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Services\Studio\StudioAi;
+use App\Services\Studio\StudioInsights;
+use App\Services\Studio\StudioProfileShares;
 use App\Services\Studio\StudioPublisher;
 use App\Services\Studio\StudioUploads;
 use Illuminate\Console\Command;
@@ -12,7 +14,10 @@ use Illuminate\Support\Facades\Schema;
  * The Studio's server-side work, every minute (App\Console\Kernel):
  *   studio:run          scheduled posts that are due go out, unfinished ones
  *                       (Instagram containers, TikTok and YouTube processing)
- *                       are checked, abandoned uploads are thrown away;
+ *                       are checked, abandoned uploads are thrown away,
+ *                       Facebook Page posts that went live get their share to
+ *                       the admin's profile planned (and its words written),
+ *                       and published posts' views/likes are read back;
  *   studio:run --ai     AI pictures/videos whose page closed before they were
  *                       made get made (a separate run: a video can take minutes,
  *                       and must not hold up the posts).
@@ -43,6 +48,19 @@ class StudioRunCommand extends Command
         $checked = StudioPublisher::checkProcessing();
         $dropped = StudioUploads::abortExpired();
         $this->info('Started ' . $started . ', checked ' . $checked . ', recovered ' . $recovered . ' post target(s); dropped ' . $dropped . ' unfinished upload(s).');
+
+        // after the posts, so a slow AI or platform answer never holds them up
+        try {
+            $shares = StudioProfileShares::run();
+            $this->info('Profile shares: planned ' . $shares['planned'] . ', words written for ' . $shares['written'] . '.');
+        } catch (\Throwable $e) {
+            report($e);
+        }
+        try {
+            $this->info('Stats read for ' . StudioInsights::refreshDue(8) . ' post target(s).');
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return self::SUCCESS;
     }

@@ -81,6 +81,9 @@ class StudioSchedulerController extends StudioBaseController
                 'saveUrl' => route('studio-scheduler.save'),
                 'action' => route('studio-scheduler.action'),
                 'tiktok' => route('studio-scheduler.tiktok'),
+                'flow' => route('studio-scheduler.flow'),
+                'shareAction' => route('studio-share.action'),
+                'analytics' => route('studio-analytics.index'),
             ],
             'textAi' => StudioText::available(),
         ]);
@@ -113,6 +116,74 @@ class StudioSchedulerController extends StudioBaseController
         })->values();
 
         return response()->json($events);
+    }
+
+    /**
+     * The flow picture's data: ?days=7|30 (published in the last N days) and
+     * everything scheduled or going out, with each target's status and stats
+     * and the post's share to the admin's Facebook profile.
+     */
+    public function flow(Request $request)
+    {
+        $days = in_array((int) $request->query('days'), [7, 30, 90], true) ? (int) $request->query('days') : 7;
+        $now = now('Asia/Manila');
+        $since = $now->copy()->subDays($days)->startOfDay();
+        $posts = StudioPost::active()->forUser($this->uid())->with(['brand', 'media', 'targets.account'])
+            ->where(function ($q) use ($since) {
+                $q->whereIn('status', ['scheduled', 'publishing', 'draft'])
+                    ->orWhere('scheduledAt', '>=', $since)
+                    ->orWhere('publishedAt', '>=', $since)
+                    ->orWhere(fn ($q) => $q->whereIn('status', ['failed', 'partial'])->where('updated_at', '>=', $since));
+            })
+            ->orderByRaw('case when scheduledAt is null then 1 else 0 end')->orderBy('scheduledAt')->limit(200)->get();
+
+        $shares = collect();
+        $share = null;
+        if (\App\Services\Studio\StudioProfileShares::installed()) {
+            $shares = \App\Models\StudioProfileShare::active()->forUser($this->uid())->whereIn('postId', $posts->pluck('id'))->get()->groupBy('postId');
+            $share = \App\Models\StudioShareSetting::active()->forUser($this->uid())->first();
+        }
+
+        $rows = $posts->map(function (StudioPost $p) use ($shares, $now) {
+            $m = $p->media;
+
+            return [
+                'id' => $p->id,
+                'brandId' => $p->brandId,
+                'brand' => optional($p->brand)->name,
+                'thumb' => $m ? $m->thumbUrl() : null,
+                'kind' => $m ? $m->kind : null,
+                'excerpt' => $p->excerpt(70),
+                'status' => $p->status,
+                'statusLabel' => StudioPost::STATUSES[$p->status][0] ?? $p->status,
+                'at' => $p->scheduledAt ? $p->scheduledAt->format('M j, g:i A') : null,
+                'upcoming' => $p->scheduledAt !== null && $p->scheduledAt->gt($now),
+                'targets' => $p->targets->map(fn (StudioPostTarget $t) => [
+                    'id' => $t->id,
+                    'platform' => $t->platform,
+                    'account' => $t->account ? $t->account->displayName() : '(account removed)',
+                    'status' => $t->status,
+                    'statusLabel' => StudioPostTarget::STATUSES[$t->status][0] ?? $t->status,
+                    'url' => $t->externalUrl,
+                    'error' => $t->lastError,
+                    'publishedAt' => optional($t->publishedAt)->format('M j, g:i A'),
+                    'metrics' => \App\Services\Studio\StudioInsights::summary($t),
+                ])->values(),
+                'share' => optional($shares->get($p->id))->first()?->toRow(),
+            ];
+        })->values();
+
+        return $this->ok([
+            'days' => $days,
+            'posts' => $rows,
+            'share' => [
+                'installed' => \App\Services\Studio\StudioProfileShares::installed(),
+                'on' => (bool) ($share && $share->enabled && $share->paired()),
+                'paired' => (bool) ($share && $share->paired()),
+                'online' => (bool) ($share && $share->agentOnline()),
+                'settings' => route('studio-settings.index') . '#share',
+            ],
+        ]);
     }
 
     /** ?id= — a post and its targets, for the edit window. */

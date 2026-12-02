@@ -23,7 +23,8 @@ class StudioPostTarget extends BaseModel
 
     protected $fillable = [
         'postId', 'accountId', 'platform', 'status', 'caption', 'options', 'externalId', 'externalUrl',
-        'processing', 'attempts', 'lastError', 'scheduledAt', 'nextCheckAt', 'publishedAt', 'delete_status',
+        'processing', 'attempts', 'lastError', 'scheduledAt', 'nextCheckAt', 'publishedAt',
+        'metrics', 'metricsAt', 'metricsNextAt', 'metricsNote', 'delete_status',
     ];
 
     protected $casts = [
@@ -35,6 +36,9 @@ class StudioPostTarget extends BaseModel
         'scheduledAt' => 'datetime',
         'nextCheckAt' => 'datetime',
         'publishedAt' => 'datetime',
+        'metrics' => 'array',
+        'metricsAt' => 'datetime',
+        'metricsNextAt' => 'datetime',
     ];
 
     public function scopeActive($query)

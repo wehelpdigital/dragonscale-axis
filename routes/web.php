@@ -1479,6 +1479,20 @@ Route::post('/studio-settings-account', [App\Http\Controllers\Studio\StudioSetti
 Route::get('/studio-oauth-start', [App\Http\Controllers\Studio\StudioSettingsController::class, 'oauthStart'])->name('studio-oauth.start')->middleware('auth');
 Route::get('/studio-oauth-callback', [App\Http\Controllers\Studio\StudioSettingsController::class, 'oauthCallback'])->name('studio-oauth.callback')->middleware('auth');
 Route::post('/studio-oauth-pick', [App\Http\Controllers\Studio\StudioSettingsController::class, 'oauthPick'])->name('studio-oauth.pick')->middleware('auth');
+// The scheduler's flow picture (posts → platforms → live → shared to the profile), refreshed by the page.
+Route::get('/studio-scheduler-flow', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'flow'])->name('studio-scheduler.flow')->middleware('auth');
+// Share to my Facebook profile (the "DS AXIS Facebook Sharer" extension calls /api/studio-share/v1).
+Route::post('/studio-share-save', [App\Http\Controllers\Studio\StudioShareController::class, 'save'])->name('studio-share.save')->middleware('auth');
+Route::post('/studio-share-token', [App\Http\Controllers\Studio\StudioShareController::class, 'token'])->name('studio-share.token')->middleware('auth');
+Route::get('/studio-share-download', [App\Http\Controllers\Studio\StudioShareController::class, 'download'])->name('studio-share.download')->middleware('auth');
+Route::post('/studio-share-test', [App\Http\Controllers\Studio\StudioShareController::class, 'test'])->name('studio-share.test')->middleware('auth');
+Route::get('/studio-share-status', [App\Http\Controllers\Studio\StudioShareController::class, 'status'])->name('studio-share.status')->middleware('auth');
+Route::post('/studio-share-action', [App\Http\Controllers\Studio\StudioShareController::class, 'action'])->name('studio-share.action')->middleware('auth');
+// Post results: views, likes, comments and shares read back from each platform.
+Route::get('/studio-analytics', [App\Http\Controllers\Studio\StudioAnalyticsController::class, 'index'])->name('studio-analytics.index')->middleware('auth');
+Route::get('/studio-analytics-data', [App\Http\Controllers\Studio\StudioAnalyticsController::class, 'data'])->name('studio-analytics.data')->middleware('auth');
+Route::post('/studio-analytics-refresh', [App\Http\Controllers\Studio\StudioAnalyticsController::class, 'refresh'])->name('studio-analytics.refresh')->middleware('auth');
+Route::post('/studio-analytics-ai', [App\Http\Controllers\Studio\StudioAnalyticsController::class, 'ai'])->name('studio-analytics.ai')->middleware('auth');
 
 // Catch-all route - must be last
 Route::get('{any}', [App\Http\Controllers\HomeController::class, 'index'])->name('index');

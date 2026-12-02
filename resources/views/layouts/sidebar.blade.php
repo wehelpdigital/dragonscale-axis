@@ -704,6 +704,13 @@
                                 <i class="bx bx-calendar-event"></i>
                                 <span key="t-studio-scheduler">Scheduler</span>
                                 @if ($studioBadges['failed'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $studioBadges['failed'] }}</span>@endif
+                                @if (($studioBadges['review'] ?? 0) > 0)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto me-1" title="Shares to your Facebook profile waiting for your OK">{{ $studioBadges['review'] }}</span>@endif
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('studio-analytics*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-analytics.index') }}" class="waves-effect {{ request()->is('studio-analytics*') ? 'active' : '' }}">
+                                <i class="bx bx-bar-chart-alt-2"></i>
+                                <span key="t-studio-analytics">Results</span>
                             </a>
                         </li>
                         <li class="{{ request()->is('studio-settings*', 'studio-oauth*') ? 'mm-active' : '' }}">

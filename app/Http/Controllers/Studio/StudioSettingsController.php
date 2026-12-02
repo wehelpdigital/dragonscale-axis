@@ -61,6 +61,9 @@ class StudioSettingsController extends StudioBaseController
                 'geminiVideoModel' => StudioSetting::get('ai.gemini.videoModel'),
             ],
             'versions' => ['meta' => StudioSetting::get('app.meta.version'), 'linkedin' => StudioSetting::get('app.linkedin.version')],
+            'stats' => ['meta' => (bool) StudioSetting::get('app.meta.insights'), 'tiktok' => (bool) StudioSetting::get('app.tiktok.stats')],
+            'share' => \App\Services\Studio\StudioProfileShares::installed() ? \App\Models\StudioShareSetting::for($this->uid()) : null,
+            'shareVersion' => \App\Services\Studio\StudioShareExtension::version(),
             'fonts' => config('studio.fonts'),
             'pick' => $pick,
             'themeData' => $this->themes()->map->toEditor()->values(),
@@ -93,6 +96,15 @@ class StudioSettingsController extends StudioBaseController
                     return $this->fail($app === 'meta' ? 'The Graph API version looks like v27.0.' : 'The LinkedIn API version is a month, like 202611 (LinkedIn makes none in December).');
                 }
                 StudioSetting::put('app.' . $app . '.version', $version, false, $uid);
+            }
+            // Post results: Meta's views and reach (read_insights, instagram_manage_insights), TikTok's counts (video.list)
+            $statsKey = ['meta' => 'app.meta.insights', 'tiktok' => 'app.tiktok.stats'][$app] ?? null;
+            if ($statsKey && $request->has('statsField')) {
+                $was = (bool) StudioSetting::get($statsKey);
+                StudioSetting::put($statsKey, $request->boolean('stats') ? '1' : null, false, $uid);
+                if (! $was && $request->boolean('stats')) {
+                    return $this->ok(null, config('studio.apps.' . $app . '.label') . ' app saved. Now press Connect again on each company\'s ' . ($app === 'meta' ? 'Facebook + Instagram' : 'TikTok') . ' so the new permission is given.');
+                }
             }
 
             return $this->ok(null, config('studio.apps.' . $app . '.label') . ' app saved.');
