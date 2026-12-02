@@ -18,9 +18,10 @@
  * invite_limit, note_not_allowed, already_invited, already_connected, not_found,
  * cannot_invite, not_connected, cannot_comment, unsupported_search, search_unreadable, reply_check_failed,
  * write_unknown (a write whose outcome LinkedIn left unclear: never repeated).
+ * page_unusable (invite_page only) never reaches DS AXIS: background.js then tries the other way.
  */
 (() => {
-  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 11) return;
+  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 12) return;
 
   const API = 'https://www.linkedin.com/voyager/api';
   const NORMALIZED = 'application/vnd.linkedin.normalized+json+2.1';
@@ -1041,12 +1042,184 @@
     return { ok: true, result: { replyUrn, liked }, summary: 'replied to ' + (p.authorName || 'a comment') };
   }
 
+  // ---- A connect request from the person's profile page (the second way) ----
+  // background.js opens their profile in the extension's own tab when LinkedIn answered its
+  // request with "too many requests"; LinkedIn's own Connect button is pressed there.
+
+  const ariaOf = (el) => String(el.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim();
+  const wordsOf = (el) => String((el && (el.innerText || el.textContent)) || '').replace(/\s+/g, ' ').trim();
+  const clickables = (scope) => Array.from((scope || document).querySelectorAll('button, a, [role="button"], [role="menuitem"]')).filter(visible);
+  const says = (el, re) => re.test(ariaOf(el)) || re.test(wordsOf(el));
+  const isConnect = (el) => /^invite .+ to connect$/i.test(ariaOf(el)) || /^connect$/i.test(wordsOf(el));
+  const isPending = (el) => /^pending\b|withdraw invitation/i.test(ariaOf(el)) || /^pending$/i.test(wordsOf(el));
+  const isAccept = (el) => /^accept\b/i.test(ariaOf(el)) || /^accept$/i.test(wordsOf(el));
+  const isFollow = (el) => /^follow\b/i.test(ariaOf(el)) || /^\+?\s*follow$/i.test(wordsOf(el));
+  const isMore = (el) => /^more actions?$/i.test(ariaOf(el)) || (el.tagName === 'BUTTON' && /^more$/i.test(wordsOf(el)));
+  const isMessage = (el) => /^message$/i.test(wordsOf(el));
+  const enabled = (b) => (b && !b.disabled && b.getAttribute('aria-disabled') !== 'true' ? b : null);
+  const LIMIT_WORDS = /weekly (invitation )?limit|invitation limit|reached the (weekly )?limit|too many invitations|no more invitations/i;
+  const FAILED_WORDS = /not sent|unable to send|couldn.t send|could not send|try again later|something went wrong/i;
+  const SENT_WORDS = /invitation\b.{0,80}\bsent\b|\bsent\b.{0,40}\binvitation|request sent/i;
+
+  /** The person's own card at the top of their profile: their name and LinkedIn's buttons for them (not "People also viewed"). */
+  function profileCard(name) {
+    const first = String(name || '').trim().split(/\s+/)[0].toLowerCase();
+    const named = (h) => first.length > 1 && wordsOf(h).toLowerCase().indexOf(first) !== -1;
+    const h1s = Array.from(document.querySelectorAll('main h1, h1')).filter(visible);
+    const head = h1s.find(named) || h1s[0] || Array.from(document.querySelectorAll('main h2')).filter(visible).find(named);
+    if (!head) return null;
+    for (let node = head.parentElement, up = 0; node && up < 14; node = node.parentElement, up++) {
+      if (clickables(node).some((b) => isConnect(b) || isPending(b) || isAccept(b) || isFollow(b) || isMore(b) || isMessage(b))) return node;
+      if (node.tagName === 'MAIN' || node === document.body) break;
+    }
+    return null;
+  }
+
+  /** The dialog on top (LinkedIn's invite box, its limit notice...), not the chat windows. */
+  function topDialog() {
+    const all = Array.from(document.querySelectorAll('[role="dialog"], [role="alertdialog"], .artdeco-modal')).filter(visible)
+      .filter((d) => !d.closest('#msg-overlay, [class*="msg-overlay"]') && wordsOf(d) !== '');
+    return all.length ? all[all.length - 1] : null;
+  }
+
+  /** The menu LinkedIn opened under a "More" button. */
+  function menuOf(trigger) {
+    const id = trigger.getAttribute('aria-controls');
+    const byId = id ? document.getElementById(id) : null;
+    if (byId && visible(byId)) return byId;
+    const dd = trigger.closest('.artdeco-dropdown, [class*="dropdown"]');
+    const content = dd ? dd.querySelector('.artdeco-dropdown__content, [role="menu"]') : null;
+    if (content && visible(content)) return content;
+    const menus = Array.from(document.querySelectorAll('[role="menu"]')).filter(visible);
+    return menus.length ? menus[menus.length - 1] : null;
+  }
+
+  const toastWords = () => Array.from(document.querySelectorAll('[role="alert"], .artdeco-toast-item, [data-test-artdeco-toast-item-type]')).filter(visible).map(wordsOf).join(' ');
+  const escape = () => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true }));
+  function dismiss(box) {
+    const b = box ? clickables(box).find((el) => /^(dismiss|close)\b/i.test(ariaOf(el)) || /^(got it|cancel|close|no thanks|not now)$/i.test(wordsOf(el))) : null;
+    if (b) b.click(); else escape();
+  }
+  const pendingOn = (card) => !!card && (clickables(card).some(isPending) || /(^|\s)pending(\s|$)/i.test(wordsOf(card)));
+
+  async function invitePage(task) {
+    const p = task.payload || {};
+    const note = String(p.note || '').trim().slice(0, 300);
+    const who = p.name || 'them';
+    const sent = (withoutNote, how) => ({ ok: true, result: { invitationId: null, via: 'page', withoutNote: !note || withoutNote },
+      summary: 'request sent to ' + who + ' from their profile page' + (how ? ' (' + how + ')' : '') });
+
+    // LinkedIn's invite box may already be open (its page moved on to it): carry on in it.
+    let box = topDialog();
+    if (box && !/note|invitation|connect/i.test(wordsOf(box))) box = null;
+    let card = null;
+    if (!box) {
+      for (let i = 0; i < 25 && !card; i++) {
+        if (/this page doesn.t exist|page not found|profile (is )?(not available|unavailable)/i.test(document.title + ' ' + wordsOf(document.querySelector('main') || document.body).slice(0, 600))) {
+          throw new LiError('not_found', 'Their profile page says it does not exist.');
+        }
+        card = profileCard(p.name);
+        if (!card) await sleep(600);
+      }
+      if (!card) throw new LiError('page_unusable', 'their name and LinkedIn’s buttons did not show on it');
+      await pause(900, 2200);
+      const own = clickables(card);
+      if (own.some(isPending)) throw new LiError('already_invited', 'Their profile shows a connect request already pending.');
+      if (own.some(isAccept)) throw new LiError('cannot_invite', 'They already sent you a connect request; accept it on LinkedIn.');
+      let connect = own.find(isConnect) || null;
+      if (!connect) {
+        const more = own.find(isMore);
+        if (more) {
+          more.click();
+          await pause(900, 1700);
+          const menu = menuOf(more);
+          const items = clickables(menu || document);
+          const first = String(p.name || '').trim().split(/\s+/)[0].toLowerCase();
+          if (menu && items.some((el) => says(el, /remove (your )?connection/i))) { escape(); throw new LiError('already_connected', 'Their profile shows them as a connection.'); }
+          if (menu && items.some(isPending)) { escape(); throw new LiError('already_invited', 'Their profile shows a connect request already pending.'); }
+          // without the menu found, only an item that names them (never someone under "People also viewed")
+          connect = items.find((el) => isConnect(el) && (menu || (first.length > 1 && ariaOf(el).toLowerCase().indexOf(first) !== -1))) || null;
+        }
+      }
+      if (!connect) {
+        escape();
+        if (/(^|\W)1st(\W|$)/.test(wordsOf(card))) throw new LiError('already_connected', 'Their profile shows them as a 1st-degree connection.');
+        if (own.some(isFollow)) throw new LiError('cannot_invite', 'Their profile offers only Follow: LinkedIn shows no Connect button for them.');
+        throw new LiError('page_unusable', 'no Connect button was found on it');
+      }
+      connect.scrollIntoView({ block: 'center' });
+      await pause(700, 1500);
+      connect.click();
+      for (let i = 0; i < 20 && !box; i++) {
+        await sleep(500);
+        box = topDialog();
+        if (!box && (pendingOn(profileCard(p.name)) || SENT_WORDS.test(toastWords()))) return sent(true, 'LinkedIn sent it straight away, without a note');
+      }
+      if (!box) {
+        const said = toastWords();
+        if (LIMIT_WORDS.test(said)) throw new LiError('invite_limit', 'LinkedIn’s connect-request limit is reached.');
+        if (FAILED_WORDS.test(said)) throw new LiError('rate_limited', 'LinkedIn’s own Connect button was refused too: "' + said.slice(0, 120) + '"');
+        throw new LiError('page_unusable', 'LinkedIn’s invite box did not open after Connect was pressed');
+      }
+    }
+
+    // LinkedIn's invite box.
+    await pause(800, 1800);
+    const inBox = wordsOf(box);
+    if (LIMIT_WORDS.test(inBox)) { dismiss(box); throw new LiError('invite_limit', 'LinkedIn’s connect-request limit is reached.'); }
+    if (box.querySelector('input[type="email"]') || /enter (their|the|an) email|email address to connect|verify (that )?(this member|you know)/i.test(inBox)) {
+      dismiss(box);
+      throw new LiError('cannot_invite', 'LinkedIn asks for their email address before a connect request.');
+    }
+    if (/how do you know/i.test(inBox)) { dismiss(box); throw new LiError('cannot_invite', 'LinkedIn asks how you know them before a connect request.'); }
+    const button = (re) => clickables(box).find((b) => says(b, re)) || null;
+    const noteField = () => Array.from(box.querySelectorAll('textarea')).filter(visible)[0] || null;
+    let send = null;
+    if (note) {
+      let field = noteField();
+      if (!field) {
+        const add = enabled(button(/^add a (free )?note$/i));
+        if (!add) { dismiss(box); throw new LiError('note_not_allowed', 'LinkedIn offered no note on their profile page (nothing was sent).'); }
+        add.click();
+        for (let i = 0; i < 12 && !field; i++) { await sleep(500); box = topDialog() || box; field = noteField(); }
+        if (!field) {
+          const premium = /premium|personali[sz]ed invitations?|monthly limit|used all/i.test(wordsOf(box));
+          dismiss(box);
+          throw new LiError('note_not_allowed', premium ? 'LinkedIn did not accept a note (the free-account allowance is used up).' : 'LinkedIn’s note box did not open (nothing was sent).');
+        }
+      }
+      field.scrollIntoView({ block: 'center' });
+      await pause(700, 1500);
+      typeInto(field, note);
+      await pause(1200, 2600);
+      for (let i = 0; i < 12 && !send; i++) { send = enabled(button(/^send( now| invitation)?$/i)); if (!send) await sleep(500); }
+    } else {
+      send = enabled(button(/^send without (a )?note$/i)) || enabled(button(/^send( now| invitation)?$/i));
+    }
+    if (!send) { dismiss(box); throw new LiError('page_unusable', 'the Send button in LinkedIn’s invite box was not found'); }
+    const opened = box;
+    send.click();
+
+    // LinkedIn's answer: its box closes and the profile shows Pending, or a notice says why not.
+    for (let i = 0; i < 24; i++) {
+      await sleep(500);
+      const d = topDialog();
+      const said = (d && d !== opened ? wordsOf(d) : '') + ' ' + toastWords();
+      if (LIMIT_WORDS.test(said)) { if (d) dismiss(d); throw new LiError('invite_limit', 'LinkedIn’s connect-request limit is reached.'); }
+      if (FAILED_WORDS.test(said)) { if (d) dismiss(d); throw new LiError('rate_limited', 'LinkedIn’s own Connect button was refused too: "' + said.trim().slice(0, 120) + '"'); }
+      if (SENT_WORDS.test(said)) return sent(false);
+      if (d !== opened && pendingOn(card || profileCard(p.name))) return sent(false);
+    }
+    throw new LiError('write_unknown', 'Send was pressed in LinkedIn’s invite box on their profile, but it was not clear whether LinkedIn took it. Check their profile.');
+  }
+
   // -------------------------------------------------------------------------
 
   const STEPS = {
     whoami: async () => { const who = await whoami(); return { ok: true, result: who, summary: [who.firstName, who.lastName].join(' ') }; },
     search,
     invite,
+    invite_page: invitePage,
     check_connections: checkConnections,
     read_contacts: checkConnections,
     read_feed: readFeed,
@@ -1071,5 +1244,5 @@
     }
   }
 
-  globalThis.__axisLinkedin = { version: 11, run };
+  globalThis.__axisLinkedin = { version: 12, run };
 })();

@@ -62,7 +62,7 @@ class LinkedinCommentLearningTest extends LinkedinTestCase
         $this->assertStringContainsString("'{{TEXT}}'", $observe);
         $background = file_get_contents($dir . '/background.js');
         $this->assertStringContainsString("axis(await getState(), 'POST', '/seen', { seen })", $background);
-        $this->assertSame('1.5.1', LinkedinExtension::version());
+        $this->assertTrue(version_compare(LinkedinExtension::version(), '1.5.1', '>='));
         // 1.5.1: the post's page it opened for a comment is closed once the step is over
         $this->assertStringContainsString('if (closeAfter) await closeWorkerTab(closeAfter);', $background);
         $this->assertStringContainsString('if (workerTabId !== tabId) return;', $background, "only the extension's own tab is ever closed");

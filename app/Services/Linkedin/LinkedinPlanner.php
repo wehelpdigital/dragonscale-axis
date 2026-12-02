@@ -55,6 +55,17 @@ class LinkedinPlanner
 
     public const FEED_POSTS_PER_READ = 6;
 
+    /**
+     * The first extension version that, when LinkedIn answers a connect request with "too many
+     * requests", presses the Connect button on the person's profile page instead (a tab opened for it).
+     */
+    public const INVITE_PAGE_VERSION = '1.6.0';
+
+    public static function invitesFromProfilePage(LinkedinSetting $s): bool
+    {
+        return version_compare((string) ($s->agentVersion ?: '0'), self::INVITE_PAGE_VERSION, '>=');
+    }
+
     private LinkedinSetting $s;
 
     private Carbon $now;

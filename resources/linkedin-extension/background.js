@@ -163,16 +163,19 @@ function waitForLoad(tabId, timeoutMs = 45000) {
  * waits until the tab really shows it: "complete" alone can still be the page
  * it was on before, when the new one has not started loading yet.
  */
-async function openInWorker(state, url) {
+async function openInWorker(state, url, accept) {
   const tab = await linkedinTab(state, true);
   await chrome.storage.local.set({ workerTabId: tab.id });
   const want = url.split(/[?#]/)[0];
+  const before = String(tab.url || '');
+  // accept(address, addressBefore): for pages LinkedIn may redirect (a profile opened by its member id)
+  const shows = accept || ((u) => u.split(/[?#]/)[0].startsWith(want));
   for (let attempt = 0; attempt < 2; attempt++) {
     await chrome.tabs.update(tab.id, { url });
     for (let i = 0; i < 60; i++) {
       await new Promise((r) => setTimeout(r, 500));
       const t = await chrome.tabs.get(tab.id).catch(() => null);
-      if (t && t.status === 'complete' && String(t.url || '').split(/[?#]/)[0].startsWith(want)) {
+      if (t && t.status === 'complete' && shows(String(t.url || ''), before)) {
         // LinkedIn draws its pages after "load"; give it a moment, like a person would.
         await new Promise((r) => setTimeout(r, 2500 + Math.random() * 2500));
         return tab;
@@ -208,15 +211,88 @@ async function closeWorkerTab(tabId) {
   await chrome.storage.local.remove('workerTabId');
 }
 
+/** After LinkedIn answers "too many requests" to a connect request, the next ones start on the person's profile page for this long. */
+const PAGE_INVITES_MS = 12 * 60 * 60 * 1000;
+
+/** A person's profile page: /in/<their public id>/ when known; an /in/<member id>/ address is redirected by LinkedIn. */
+function profilePage(p) {
+  const fromUrl = (String(p.profileUrl || '').match(/\/in\/([^/?#]+)/) || [])[1];
+  let pub = String(p.publicId || '').trim();
+  if (!pub && fromUrl) { try { pub = decodeURIComponent(fromUrl); } catch (e) { pub = ''; } }
+  const url = 'https://www.linkedin.com/in/' + encodeURIComponent(pub || String(p.profileId || '')) + '/';
+  const accept = (u, before) => {
+    let path = '';
+    try { path = decodeURIComponent(new URL(u).pathname).toLowerCase(); } catch (e) { return false; }
+    if (!path.startsWith('/in/')) return false;
+    return (pub && path.startsWith('/in/' + pub.toLowerCase())) || u.split(/[?#]/)[0] !== before.split(/[?#]/)[0];
+  };
+  return { url, accept };
+}
+
+/**
+ * A connect request, two ways. First LinkedIn's own request (in any LinkedIn tab). When LinkedIn
+ * answers that with "too many requests", the second way, as the admin does it by hand: the person's
+ * profile is opened in the extension's own tab, LinkedIn's Connect button is pressed there (the note
+ * typed into its box), and the tab is closed afterwards (runTask closes it).
+ * For the next 12 hours connect requests start with the second way; when a profile page cannot be
+ * used (its buttons did not show), the first way is tried. Only when both are refused does DS AXIS
+ * hear "too many requests", and rest.
+ */
+async function inviteTask(state, task, onTab, isOver) {
+  const { inviteViaPageUntil } = await chrome.storage.local.get('inviteViaPageUntil');
+  const pageFirst = inviteViaPageUntil > Date.now();
+  const problems = [];
+  let limited = false;
+  for (const way of pageFirst ? ['page', 'request'] : ['request', 'page']) {
+    if (isOver()) break;
+    if (way === 'request') {
+      const tab = await linkedinTab(state, false);
+      const answer = await runInTab(tab.id, task);
+      if (answer && !answer.ok && answer.error && answer.error.code === 'rate_limited') {
+        limited = true;
+        problems.push(answer.error.message);
+        await chrome.storage.local.set({ inviteViaPageUntil: Date.now() + PAGE_INVITES_MS });
+        await new Promise((r) => setTimeout(r, 3000 + Math.random() * 4000));
+        continue;
+      }
+      // LinkedIn takes its request again: back to it first
+      if (answer && answer.ok && pageFirst) await chrome.storage.local.remove('inviteViaPageUntil');
+      return answer;
+    }
+    const page = profilePage(task.payload || {});
+    const tab = await openInWorker(state, page.url, page.accept);
+    onTab(tab.id);
+    if (isOver()) break;
+    const pageTask = Object.assign({}, task, { type: 'invite_page' });
+    let answer = null;
+    for (let attempt = 0; attempt < 2 && !answer; attempt++) {
+      try {
+        answer = await runInTab(tab.id, pageTask);
+      } catch (e) {
+        // LinkedIn's page moved on (to its own invite page) while the step ran: once more, there
+        await waitForLoad(tab.id);
+        await new Promise((r) => setTimeout(r, 2500));
+      }
+    }
+    if (answer && !(answer.error && answer.error.code === 'page_unusable')) return answer;
+    problems.push('From their profile page: ' + (answer && answer.error ? answer.error.message : 'the page did not answer') + '.');
+  }
+  return { ok: false, error: { code: limited ? 'rate_limited' : 'page_unusable', message: problems.join(' ') } };
+}
+
 /** Runs one step from DS AXIS; always answers {ok, result, error}. */
 async function runTask(state, task) {
   const timeout = new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: { code: 'timeout', message: 'The step took too long.' } }), TASK_TIMEOUT_MS));
-  // The tab a comment step opened, closed once the step is over (done, refused or timed out).
+  // The tab a comment (or a connect request from a profile page) opened, closed once the step is over (done, refused or timed out).
   let closeAfter = null;
   let over = false;
   const work = (async () => {
     try {
       let tab;
+      if (task.type === 'invite') {
+        const answer = await inviteTask(state, task, (id) => { closeAfter = id; if (over) closeWorkerTab(id); }, () => over);
+        return answer && typeof answer === 'object' ? answer : { ok: false, error: { code: 'no_answer', message: 'The LinkedIn tab did not answer.' } };
+      }
       if (task.type === 'search') {
         // Read the search page itself (LinkedIn's own page, in our pinned tab).
         tab = await openInWorker(state, searchPageUrl(task.payload.url, task.payload.page));

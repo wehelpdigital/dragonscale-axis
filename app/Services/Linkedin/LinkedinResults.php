@@ -196,18 +196,21 @@ class LinkedinResults
         if (! $p) {
             return;
         }
+        // Extension 1.6.0 may send it from their profile page, where LinkedIn sometimes sends it at once, without the note.
+        $withNote = ($payload['note'] ?? '') !== '' && empty($r['withoutNote']);
+        $fromPage = ($r['via'] ?? '') === 'page';
         $p->update([
             'status' => 'invited',
             'invitedAt' => $this->now,
-            'inviteNote' => ($payload['note'] ?? '') !== '' ? $payload['note'] : null,
+            'inviteNote' => $withNote ? $payload['note'] : null,
             'invitationId' => self::str($r['invitationId'] ?? null, 120),
-            'statusNote' => ($payload['note'] ?? '') === '' ? 'Sent without a note' : null,
+            'statusNote' => $withNote ? ($fromPage ? 'Sent from their profile page' : null) : 'Sent without a note' . ($fromPage ? ', from their profile page' : ''),
             'attempts' => 0,
             'lastError' => null,
             'lockedUntil' => null,
         ]);
-        LinkedinActivity::log($this->s->usersId, 'invite_sent', 'Connect request sent to ' . $p->displayName(),
-            ['campaignId' => $p->campaignId, 'prospectId' => $p->id], ['withNote' => ($payload['note'] ?? '') !== '']);
+        LinkedinActivity::log($this->s->usersId, 'invite_sent', 'Connect request sent to ' . $p->displayName() . ($fromPage ? ' (from their profile page)' : ''),
+            ['campaignId' => $p->campaignId, 'prospectId' => $p->id], ['withNote' => $withNote, 'via' => $fromPage ? 'page' : 'request']);
     }
 
     private function onCheckConnections(LinkedinAgentTask $task, array $payload, array $r): void
@@ -571,6 +574,13 @@ class LinkedinResults
 
         if (isset(self::PAUSES[$code])) {
             [$minutes, $reason] = self::PAUSES[$code];
+            if ($code === 'rate_limited' && $task->type === 'invite') {
+                // 1.6.0 on, the extension already tried the Connect button on their profile page too.
+                $reason = LinkedinPlanner::invitesFromProfilePage($this->s)
+                    ? 'LinkedIn refused the connect request both ways (its request and the Connect button on their profile page); resting for six hours.'
+                    : 'LinkedIn said too many requests to a connect request; resting for six hours. Extension ' . LinkedinPlanner::INVITE_PAGE_VERSION
+                        . ' then presses Connect on their profile page instead: update it in Settings, then press Resume now.';
+            }
             $this->s->agentState = in_array($code, ['logged_out', 'challenge'], true) ? $code : 'error';
             $this->s->pausedUntil = $this->now->copy()->addMinutes($minutes);
             $this->s->pauseReason = $reason;
