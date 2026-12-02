@@ -67,17 +67,18 @@
                                 <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#stNewModal"><i class="bx bx-plus me-1"></i>New video</button>
                             </div>
                         </div>
-                        <div class="st-grid">
+                        {{-- bigger cards; the picture is shown whole (on a blurred copy of itself) and the size label sits under the title, not on the picture --}}
+                        <div class="st-grid st-projects">
                             @forelse ($projects as $p)
                                 @php $pr = $p->preset(); @endphp
                                 <div class="st-card" data-project="{{ $p->id }}">
                                     <a class="pic" href="{{ $p->openUrl() }}">
-                                        @if ($p->thumbUrl())<img src="{{ $p->thumbUrl() }}" alt="" loading="lazy">@else<i class="bx {{ $p->isDesign() ? 'bx-palette' : 'bx-movie' }}"></i>@endif
-                                        <span class="tag"><i class="bx {{ $p->isDesign() ? 'bx-palette' : ($pr['icon'] ?? 'bx-crop') }}"></i> {{ $p->isDesign() ? 'Design · ' : '' }}{{ $pr['label'] ?? 'Custom' }}</span>
+                                        @if ($p->thumbUrl())<img class="bg" src="{{ $p->thumbUrl() }}" alt="" loading="lazy"><img class="fg" src="{{ $p->thumbUrl() }}" alt="" loading="lazy">@else<i class="bx {{ $p->isDesign() ? 'bx-palette' : 'bx-movie' }}"></i>@endif
                                         @unless ($p->isDesign())<span class="dur">{{ $p->durationLabel() }}</span>@endunless
                                     </a>
                                     <div class="body">
                                         <b title="{{ $p->name }}">{{ $p->name }}</b>
+                                        <span class="kind{{ $p->isDesign() ? ' is-design' : '' }}"><i class="bx {{ $p->isDesign() ? 'bx-palette' : ($pr['icon'] ?? 'bx-crop') }}"></i> {{ $p->isDesign() ? 'Design · ' : '' }}{{ $pr['label'] ?? 'Custom' }}</span>
                                         <small>{{ $p->width }}×{{ $p->height }} · edited {{ $p->updated_at->diffForHumans() }}</small>
                                         <div class="acts">
                                             <a class="btn btn-sm btn-primary" href="{{ $p->openUrl() }}"><i class="bx bx-edit"></i> Edit</a>
