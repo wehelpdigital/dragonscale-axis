@@ -1,0 +1,194 @@
+@extends('layouts.master')
+
+@section('title') Facebook Groups · Studio @endsection
+
+@section('css')
+@include('studio._styles')
+<link href="{{ \App\Services\Studio\StudioStorage::versioned('studio-app/css/studio-groups.css') }}" rel="stylesheet" type="text/css" />
+@endsection
+
+@php
+    $pageData = [
+        'installed' => $installed,
+        'routes' => $routes,
+        'brand' => $brand,
+        'brands' => $brands->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'website' => $b->website])->values(),
+        'membership' => \App\Models\StudioFbGroup::MEMBERSHIP,
+    ];
+@endphp
+
+@section('content')
+    @component('components.breadcrumb')
+        @slot('li_1') <a href="{{ route('studio.index') }}">Studio</a> @endslot
+        @slot('title') Facebook Groups @endslot
+    @endcomponent
+
+    <div id="studio" class="sg-page">
+        @unless ($installed)
+            <div class="alert alert-warning text-dark"><i class="bx bx-info-circle me-1"></i>Facebook Groups are not installed on this server yet (php artisan migrate).</div>
+        @else
+            <div class="st-bar">
+                <div id="sgAgent" class="d-flex flex-wrap align-items-center gap-2 small"><span class="text-secondary"><i class="bx bx-loader-alt bx-spin"></i> Loading…</span></div>
+                <div id="sgToday" class="small text-secondary"></div>
+                <div class="push d-flex gap-2">
+                    <a class="btn btn-sm btn-light" href="{{ $routes['scheduler'] }}"><i class="bx bx-calendar me-1"></i>Scheduler</a>
+                    <a class="btn btn-sm btn-light" href="{{ $routes['shareSettings'] }}"><i class="bx bx-extension me-1"></i>Extension &amp; sharing hours</a>
+                </div>
+            </div>
+
+            <div class="alert alert-warning text-dark sg-risk" role="note">
+                <div class="d-flex gap-2">
+                    <i class="bx bx-error-circle fs-4 flex-none"></i>
+                    <div class="small">
+                        @if ($share->agentVersion && ! \App\Services\Studio\StudioGroupShares::agentCanGroups($share))
+                            <div class="alert alert-warning py-2 mb-2 text-dark"><i class="bx bx-error me-1"></i>Your extension is version {{ $share->agentVersion }}; Facebook Groups needs version {{ \App\Services\Studio\StudioGroupShares::MIN_AGENT }}. Download it again from <a href="{{ $routes['shareSettings'] }}">Studio &gt; Settings</a>, then press "Reload" on it in chrome://extensions.</div>
+                        @endif
+                        <b>Before you use this.</b> The <b>DS AXIS Facebook Sharer</b> Chrome extension shares each company's Page posts into these groups from <b>your own personal Facebook</b>, signed in to Chrome, one group at a time at random times in your sharing hours, the way you would by hand. Your personal account must be a <b>member</b> of each group: it is checked first, and a group you have not joined is never shared to.
+                        Facebook does not let apps post in groups, limits how often anyone can post in them, and may restrict or block an account that posts the same link to many groups. Keep it low (<b>3 a day or fewer</b>, fewer still for a newer account), the same group at most once a week, and the words varied: the AI writes new words for each group, so read them before you approve. Many groups have their admins approve each post, so some shares wait as "pending". When Facebook changes its pages, a step can stop working until the extension is updated. You use this at your own risk.
+                    </div>
+                </div>
+            </div>
+
+            <ul class="nav nav-tabs nav-tabs-custom sg-tabs mb-3" role="tablist" id="sgTabs">
+                @foreach ($brands as $b)
+                    <li class="nav-item" role="presentation">
+                        <button type="button" class="nav-link {{ $b->id === $brand ? 'active' : '' }}" role="tab" data-brand="{{ $b->id }}" aria-selected="{{ $b->id === $brand ? 'true' : 'false' }}">
+                            <span class="sg-tab-logo">@include('studio._brand-logo', ['b' => $b])</span>
+                            <span class="text-dark">{{ $b->name }}</span>
+                            <span class="badge bg-light text-dark ms-1" data-count="{{ $b->id }}">0</span>
+                            <span class="badge bg-warning text-dark d-none" data-review="{{ $b->id }}" title="Words waiting for your OK"></span>
+                        </button>
+                    </li>
+                @endforeach
+            </ul>
+
+            <div class="card">
+                <div class="card-body">
+                    <div class="st-bar mb-2">
+                        <h5 class="card-title text-dark mb-0"><i class="bx bx-group me-1"></i>Groups for <span data-brand-name></span></h5>
+                        <small class="text-secondary push">Add the groups one by one. Your personal Facebook must have joined each.</small>
+                    </div>
+                    <form id="sgAdd" class="row g-2 align-items-end mb-3" autocomplete="off">
+                        <div class="col-lg-5">
+                            <label class="form-label text-dark small mb-1" for="sgAddUrl">Group address <span class="text-danger">*</span></label>
+                            <input type="url" class="form-control form-control-sm" id="sgAddUrl" name="url" maxlength="500" placeholder="https://www.facebook.com/groups/123456789/" required>
+                        </div>
+                        <div class="col-lg-3">
+                            <label class="form-label text-dark small mb-1" for="sgAddName">Name <span class="text-secondary">(optional; read from Facebook)</span></label>
+                            <input type="text" class="form-control form-control-sm" id="sgAddName" name="name" maxlength="190" placeholder="e.g. Pinoy Farmers Hub">
+                        </div>
+                        <div class="col-lg-4 d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-light" data-bs-toggle="collapse" data-bs-target="#sgAddNotesBox" aria-expanded="false"><i class="bx bx-note me-1"></i>Posting rules</button>
+                            <button type="submit" class="btn btn-sm btn-primary"><i class="bx bx-plus me-1"></i>Add group</button>
+                        </div>
+                        <div class="col-12 collapse" id="sgAddNotesBox">
+                            <textarea class="form-control form-control-sm" name="notes" rows="2" maxlength="2000" placeholder="What the group is about and its rules, e.g. &quot;Farming tips only. No selling on weekdays. Taglish is fine.&quot; The AI follows them when it writes the words."></textarea>
+                        </div>
+                    </form>
+                    <div id="sgGroups"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <div class="st-bar mb-2">
+                        <h5 class="card-title text-dark mb-0"><i class="bx bx-list-check me-1"></i>Group shares for <span data-brand-name></span></h5>
+                        <div class="st-chips push" id="sgFilter">
+                            <button type="button" class="st-chip is-on" data-filter="open">To do &amp; coming up</button>
+                            <button type="button" class="st-chip" data-filter="done">Shared</button>
+                            <button type="button" class="st-chip" data-filter="all">All</button>
+                        </div>
+                    </div>
+                    <p class="text-secondary small mb-2">Each day up to your limit of group shares is planned across all companies: a joined group gets the newest Page post of its company it has not had yet, with words the AI writes for that group. Edit the words, then approve; or share now, write again, or skip.</p>
+                    <div id="sgQueue"></div>
+                </div>
+            </div>
+
+            @if ($share && $cfg)
+                <div class="card" id="settings">
+                    <div class="card-body">
+                        <h5 class="card-title text-dark mb-1"><i class="bx bx-slider-alt me-1"></i>Group sharing settings <small class="text-secondary fw-normal">(all companies)</small></h5>
+                        <p class="text-secondary small mb-3">Sharing hours ({{ $share->dayStart ?: '08:00' }}–{{ $share->dayEnd ?: '21:00' }}, Philippine time) and the extension are set in <a href="{{ $routes['shareSettings'] }}">Studio &gt; Settings &gt; Share to my Facebook profile</a>; group shares, checks and number reads happen only inside those hours.</p>
+                        <form id="sgSettings">
+                            <div class="row g-3">
+                                <div class="col-lg-4">
+                                    <label class="form-check form-switch mb-2">
+                                        <input class="form-check-input" type="checkbox" name="groupsEnabled" value="1" @checked($cfg['enabled'])>
+                                        <span class="form-check-label text-dark"><b>Share Page posts into the groups</b></span>
+                                    </label>
+                                    <label class="form-check form-switch mb-2">
+                                        <input class="form-check-input" type="checkbox" name="groupsReviewFirst" value="1" @checked($cfg['reviewFirst'])>
+                                        <span class="form-check-label text-dark"><b>Let me approve the words first</b> <span class="text-secondary small">(recommended)</span></span>
+                                    </label>
+                                    <label class="form-check form-switch mb-0">
+                                        <input class="form-check-input" type="checkbox" name="groupsLink" value="1" @checked($cfg['link'])>
+                                        <span class="form-check-label text-dark"><b>Add a tracked link</b> <span class="text-secondary small">(to the company website, so clicks are counted)</span></span>
+                                    </label>
+                                </div>
+                                <div class="col-lg-8">
+                                    <div class="row g-2">
+                                        <div class="col-sm-4">
+                                            <label class="form-label text-dark small mb-1" for="sgDaily">Group shares a day</label>
+                                            <input type="number" class="form-control form-control-sm" id="sgDaily" name="groupsDailyMax" min="1" max="10" value="{{ $cfg['dailyMax'] }}">
+                                            <div class="form-text text-body-secondary">All companies together. 3 or fewer for a newer account.</div>
+                                        </div>
+                                        <div class="col-sm-4">
+                                            <label class="form-label text-dark small mb-1" for="sgGap">Same group again after (days)</label>
+                                            <input type="number" class="form-control form-control-sm" id="sgGap" name="groupsGapDays" min="1" max="90" value="{{ $cfg['gapDays'] }}">
+                                            <div class="form-text text-body-secondary">7 or more is safest.</div>
+                                        </div>
+                                        <div class="col-sm-4">
+                                            <label class="form-label text-dark small mb-1" for="sgMinGap">Minutes between any two shares</label>
+                                            <input type="number" class="form-control form-control-sm" id="sgMinGap" name="groupsMinGapMinutes" min="15" max="720" value="{{ $cfg['minGap'] }}">
+                                            <div class="form-text text-body-secondary">Profile and group shares alike.</div>
+                                        </div>
+                                        <div class="col-sm-4">
+                                            <label class="form-label text-dark small mb-1" for="sgDays">Read the numbers after (days)</label>
+                                            <input type="text" class="form-control form-control-sm" id="sgDays" name="metricsDays" maxlength="20" value="{{ implode(',', $cfg['metricsDays']) }}" placeholder="1,3,7">
+                                            <div class="form-text text-body-secondary">Reactions, comments, shares and views, read by the extension.</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-sm btn-primary mt-3"><i class="bx bx-save me-1"></i>Save group settings</button>
+                        </form>
+                    </div>
+                </div>
+            @endif
+        @endunless
+    </div>
+
+    <div class="modal fade st-modal" id="sgEditModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" id="sgEditForm">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bx bx-group me-2"></i>Group</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="id">
+                    <p class="small text-secondary mb-2" data-edit-url></p>
+                    <div class="mb-3">
+                        <label class="form-label text-dark" for="sgEditName">Name</label>
+                        <input type="text" class="form-control" id="sgEditName" name="name" maxlength="190">
+                        <div class="form-text text-body-secondary">Left empty, the extension fills in the group's name from Facebook.</div>
+                    </div>
+                    <div>
+                        <label class="form-label text-dark" for="sgEditNotes">What the group is about and its rules</label>
+                        <textarea class="form-control" id="sgEditNotes" name="notes" rows="4" maxlength="2000"></textarea>
+                        <div class="form-text text-body-secondary">The AI follows these when it writes the words for this group.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="bx bx-save me-1"></i>Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+@endsection
+
+@section('script')
+<script>window.STUDIO_GROUPS = @json($pageData);</script>
+@include('studio._scripts', ['files' => ['studio-groups']])
+@endsection

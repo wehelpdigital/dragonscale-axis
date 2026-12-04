@@ -18,6 +18,8 @@ class StudioShareSetting extends BaseModel
         'usersId', 'enabled', 'reviewFirst', 'brandIds', 'delayMin', 'delayMax', 'dayStart', 'dayEnd', 'dailyMax', 'voice', 'activeSince',
         'agentTokenHash', 'agentTokenHint', 'agentSeenAt', 'agentVersion', 'agentState', 'agentMessage',
         'testUrl', 'testRequestedAt', 'testStartedAt', 'testResult', 'delete_status',
+        // Facebook Groups (2026-12-04)
+        'groupsEnabled', 'groupsDailyMax', 'groupsGapDays', 'groupsReviewFirst', 'groupsLink', 'groupsMinGapMinutes', 'metricsDays',
     ];
 
     protected $hidden = ['agentTokenHash'];
@@ -25,6 +27,12 @@ class StudioShareSetting extends BaseModel
     protected $casts = [
         'usersId' => 'integer',
         'enabled' => 'boolean',
+        'groupsEnabled' => 'boolean',
+        'groupsDailyMax' => 'integer',
+        'groupsGapDays' => 'integer',
+        'groupsReviewFirst' => 'boolean',
+        'groupsLink' => 'boolean',
+        'groupsMinGapMinutes' => 'integer',
         'reviewFirst' => 'boolean',
         'brandIds' => 'array',
         'delayMin' => 'integer',

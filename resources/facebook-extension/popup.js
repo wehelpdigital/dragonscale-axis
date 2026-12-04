@@ -89,8 +89,8 @@ $('runNow').addEventListener('click', async () => {
   const answer = await send({ cmd: 'tick' });
   btn.textContent = 'Check now';
   btn.disabled = false;
-  if (answer && answer.skipped === 'busy') note($('runOut'), 'A share is already running.', '');
-  else if (answer && answer.waited !== undefined) note($('runOut'), 'Nothing to share right now.', '');
+  if (answer && answer.skipped === 'busy') note($('runOut'), 'A step is already running (a share or a check). It finishes on its own.', '');
+  else if (answer && answer.waited !== undefined) note($('runOut'), 'Nothing to do right now.', '');
   else note($('runOut'), '', '');
   render();
 });

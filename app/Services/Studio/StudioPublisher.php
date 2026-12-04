@@ -130,6 +130,7 @@ class StudioPublisher
                 throw new RuntimeException('The account this was going to was removed. Connect it again and add it to the post.');
             }
             $media = $post->media;
+            self::trackLinks($t);
             self::validate($t, $media);
 
             $platform = StudioPlatforms::forPlatform($t->platform);
@@ -251,6 +252,48 @@ class StudioPublisher
     }
 
     // ------------------------------------------------------------------
+
+    /**
+     * The caption as it goes out (2026-12-04): each link a short link that
+     * counts the clicks, company-website links with UTM codes (StudioLinks;
+     * Studio > Settings > Links). Saved as publishedCaption, which
+     * captionText() returns, so the platform call, the length check and a
+     * later processing step (X posts the text after the video is ready) all
+     * use the same words. Always made again from the written caption, so a
+     * retry after an edit sends the new words. A tracked caption that would
+     * pass the platform's limit when the written one does not, or any error
+     * here, sends the written caption: links are never a reason a post fails.
+     */
+    private static function trackLinks(StudioPostTarget $t): void
+    {
+        if (! StudioLinks::installed()) {
+            return;
+        }
+        $sent = null;
+        try {
+            if (StudioLinks::enabled()) {
+                $written = $t->writtenCaption();
+                $tracked = StudioLinks::trackCaption($written, $t);
+                $max = (int) config('studio.platforms.' . $t->platform . '.captionMax', 0);
+                $tooLong = $max > 0 && mb_strlen($tracked) > $max && mb_strlen($written) <= $max;
+                if ($tracked !== $written && ! $tooLong) {
+                    $sent = $tracked;
+                }
+            }
+        } catch (Throwable $e) {
+            Log::warning('Studio links: the caption went out without short links', ['targetId' => $t->id, 'error' => $e->getMessage()]);
+            $sent = null;
+        }
+        if ($t->publishedCaption === $sent) {
+            return;
+        }
+        try {
+            $t->forceFill(['publishedCaption' => $sent])->save();
+        } catch (Throwable $e) {
+            Log::warning('Studio links: could not save the caption as sent', ['targetId' => $t->id, 'error' => $e->getMessage()]);
+            $t->publishedCaption = null;
+        }
+    }
 
     /** What can be known before calling the platform: the file, the kind, the caption, the length. */
     private static function validate(StudioPostTarget $t, ?StudioMedia $m): void

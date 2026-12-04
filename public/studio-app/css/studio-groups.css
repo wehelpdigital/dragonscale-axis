@@ -1,0 +1,19 @@
+/* DS AXIS Studio: Facebook Groups page (/studio-groups). Loaded after studio.css; uses Bootstrap's variables so it follows the dark mode. */
+#studio.sg-page .sg-risk { border-radius: .8rem; }
+#studio.sg-page .sg-risk .flex-none { flex: none; }
+#studio.sg-page .sg-tabs { gap: .25rem; flex-wrap: wrap; }
+#studio.sg-page .sg-tabs .nav-link { display: inline-flex; align-items: center; gap: .45rem; padding: .45rem .8rem; }
+#studio.sg-page .sg-tabs .nav-link.active span.text-dark { font-weight: 600; }
+#studio.sg-page .sg-tab-logo .st-logo { width: 1.6rem; height: 1.6rem; min-width: 1.6rem; border-radius: .45rem; font-size: .7rem; }
+#studio.sg-page .sg-tab-logo .st-logo img { width: 100%; height: 100%; object-fit: contain; }
+#studio.sg-page .sg-table td { vertical-align: top; }
+#studio.sg-page .sg-table .sg-name { min-width: 16rem; max-width: 28rem; }
+#studio.sg-page .sg-notes { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 26rem; }
+#studio.sg-page .sg-dim td { opacity: .78; }
+#studio.sg-page .sg-words { white-space: pre-line; overflow-wrap: anywhere; }
+#studio.sg-page .sf-row .txt > small + small { margin-top: .1rem; }
+#studio.sg-page .sf-row textarea { white-space: pre-wrap; }
+#studio.sg-page input.is-warn { border-color: var(--bs-warning); box-shadow: 0 0 0 .15rem rgba(241, 180, 76, .25); }
+@media (max-width: 575.98px) {
+  #studio.sg-page .sg-table .sg-name { min-width: 12rem; }
+}

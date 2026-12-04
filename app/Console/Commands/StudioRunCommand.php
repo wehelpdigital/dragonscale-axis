@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Studio\StudioAi;
+use App\Services\Studio\StudioGroupShares;
 use App\Services\Studio\StudioInsights;
 use App\Services\Studio\StudioProfileShares;
 use App\Services\Studio\StudioPublisher;
@@ -17,6 +18,8 @@ use Illuminate\Support\Facades\Schema;
  *                       are checked, abandoned uploads are thrown away,
  *                       Facebook Page posts that went live get their share to
  *                       the admin's profile planned (and its words written),
+ *                       the day's shares into the companies' Facebook Groups
+ *                       planned (and their words written),
  *                       and published posts' views/likes are read back;
  *   studio:run --ai     AI pictures/videos whose page closed before they were
  *                       made get made (a separate run: a video can take minutes,
@@ -53,6 +56,13 @@ class StudioRunCommand extends Command
         try {
             $shares = StudioProfileShares::run();
             $this->info('Profile shares: planned ' . $shares['planned'] . ', words written for ' . $shares['written'] . '.');
+        } catch (\Throwable $e) {
+            report($e);
+        }
+        // 2026-12-04: Page posts shared into the companies' Facebook Groups (planned, words written)
+        try {
+            $groups = StudioGroupShares::run();
+            $this->info('Group shares: planned ' . $groups['planned'] . ', words written for ' . $groups['written'] . '.');
         } catch (\Throwable $e) {
             report($e);
         }

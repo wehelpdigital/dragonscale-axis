@@ -25,6 +25,7 @@ class StudioPostTarget extends BaseModel
         'postId', 'accountId', 'platform', 'status', 'caption', 'options', 'externalId', 'externalUrl',
         'processing', 'attempts', 'lastError', 'scheduledAt', 'nextCheckAt', 'publishedAt',
         'metrics', 'metricsAt', 'metricsNextAt', 'metricsNote', 'delete_status',
+        'publishedCaption', // the caption as sent: links shortened, UTM codes added (2026-12-04)
     ];
 
     protected $casts = [
@@ -67,8 +68,20 @@ class StudioPostTarget extends BaseModel
         return data_get((array) $this->options, $key, $default);
     }
 
-    /** This platform's caption: its own, or the post's. */
+    /**
+     * This platform's caption as it goes out: the one sent (links shortened,
+     * UTM codes added: StudioLinks, saved by StudioPublisher) once there is
+     * one, else the caption as written.
+     */
     public function captionText(): string
+    {
+        $sent = trim((string) $this->publishedCaption);
+
+        return $sent !== '' ? $sent : $this->writtenCaption();
+    }
+
+    /** The caption as written: its own, or the post's (before any link is shortened). */
+    public function writtenCaption(): string
     {
         $own = trim((string) $this->caption);
 

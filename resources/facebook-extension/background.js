@@ -2,24 +2,52 @@
  * DS AXIS Facebook Sharer — the worker.
  *
  * Every minute (chrome.alarms) it asks DS AXIS for the next step
- * (POST {server}/api/studio-share/v1/next). DS AXIS decides everything: which
- * company Page post to share, the words, and when (your hours and daily cap
- * are kept there). A step opens the Page post in a background tab of your own
- * signed-in Chrome, presses Share, types the words and presses Post the way you
- * would (facebook.js), closes the tab, and reports how it went (POST /report).
+ * (POST {server}/api/studio-share/v1/next). DS AXIS decides everything: what to
+ * share where, the words, when (your hours and daily caps are kept there), and
+ * which groups or posts to look at. One step at a time, each in its own
+ * background tab of your own signed-in Chrome, closed afterwards:
+ *
+ *   share         a company Page post → your profile (presses Share, types, Post)
+ *   group_verify  a group's page: joined or not, public/private, members
+ *   group_share   a company Page post → a group (its "Write something..." box)
+ *   group_check   your group post: published, waiting for the admins, or declined
+ *   post_metrics  a post's reactions, comments, shares and views
+ *
+ * facebook.js does the reading and pressing inside the tab, like a person: it
+ * looks around first, waits a little before each press and types a few letters
+ * at a time. Then the tab stays a few seconds more and is closed, and the result
+ * is reported (POST /report).
  *
  * A share is never done twice: a report that cannot be delivered waits in an
  * outbox and goes first next time, and once Post has been pressed a step that
- * runs out of time is reported as "unsure" (check your profile), not retried.
+ * runs out of time (or breaks) is reported as "unsure" (check Facebook), not retried.
  */
 importScripts('config.js');
 
 const VERSION = chrome.runtime.getManifest().version;
 const TICK = 'axis-share-tick';
 const SOON = 'axis-share-soon';
-const TASK_TIMEOUT_MS = 3 * 60 * 1000;
+const MINUTE = 60 * 1000;
+/** How long one step may take, by type: the shares type their words like a person; the others only read. */
+const TIMEOUTS = {
+  share: 4 * MINUTE,
+  group_share: 4 * MINUTE,
+  group_verify: 2 * MINUTE,
+  group_check: 2 * MINUTE,
+  post_metrics: 2 * MINUTE,
+};
+const SHARES = ['share', 'group_share'];
 const LOG_SIZE = 40;
 const FACEBOOK = /^https:\/\/(www|web|m)\.facebook\.com\//;
+const FACEBOOK_URL = /^https:\/\/(www\.|web\.|m\.)?facebook\.com\//;
+const GROUP_URL = /^https:\/\/(www\.|web\.|m\.)?facebook\.com\/groups\/[^/?#]+/;
+const WHAT = {
+  share: 'Sharing a Page post to your profile',
+  group_share: 'Sharing a Page post to a group',
+  group_verify: 'Checking a group',
+  group_check: 'Checking a group post',
+  post_metrics: 'Reading a post’s numbers',
+};
 
 // ---------------------------------------------------------------------------
 // Settings and log (chrome.storage.local)
@@ -77,7 +105,7 @@ async function flushOutbox(state) {
       const data = await axis(state, 'POST', '/report', report);
       wait = data && typeof data.wait === 'number' ? data.wait : wait;
     } catch (e) {
-      // 404: DS AXIS no longer has the share; anything else is kept for later.
+      // 404: DS AXIS no longer has the step; anything else is kept for later.
       if (e.status !== 404 && (report.tries || 0) < 50) left.push(Object.assign({}, report, { tries: (report.tries || 0) + 1 }));
     }
   }
@@ -90,22 +118,44 @@ async function flushOutbox(state) {
 // ---------------------------------------------------------------------------
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const rand = (a, b) => a + Math.random() * (b - a);
+const fail = (code, message, extra) => Object.assign(new Error(message), { code }, extra || {});
 
-/** The post opened in a new background tab, once Facebook has drawn it (it may redirect, e.g. to /photo/ or /reel/). */
-async function openPost(url, onTab) {
-  const tab = await chrome.tabs.create({ url, active: false });
-  onTab(tab.id);
-  for (let i = 0; i < 90; i++) {
+/**
+ * Waits until the tab has loaded a Facebook page (it may redirect, e.g. to /photo/ or
+ * /login), then stays a moment like a person reading (Facebook also draws after "load").
+ * After a navigation (`fromUrl`) it first waits for the tab to move on.
+ */
+async function waitLoaded(tabId, opts = {}) {
+  const started = Date.now();
+  let moved = !opts.fromUrl;
+  while (Date.now() - started < 45 * 1000) {
     await sleep(500);
-    const t = await chrome.tabs.get(tab.id).catch(() => null);
-    if (!t) throw Object.assign(new Error('The Facebook tab was closed.'), { code: 'no_tab' });
-    if (t.status === 'complete' && FACEBOOK.test(String(t.url || ''))) {
-      // Facebook draws its pages after "load": a moment, like a person reading.
-      await sleep(3000 + Math.random() * 3000);
+    const t = await chrome.tabs.get(tabId).catch(() => null);
+    if (!t) throw fail('no_tab', 'The Facebook tab was closed.');
+    if (t.status === 'loading' || (opts.fromUrl && t.url !== opts.fromUrl) || Date.now() - started > 5000) moved = true;
+    if (moved && t.status === 'complete' && FACEBOOK.test(String(t.url || ''))) {
+      const [a, b] = opts.dwell || [3000, 8000];
+      await sleep(rand(a, b));
       return t;
     }
   }
-  throw Object.assign(new Error('The Facebook post did not finish loading.'), { code: 'page_not_loaded', tabId: tab.id });
+  throw fail('page_not_loaded', 'The Facebook page did not finish loading.', { tabId });
+}
+
+/** The address opened in a new background tab, once Facebook has drawn it. */
+async function openTab(url, onTab) {
+  const tab = await chrome.tabs.create({ url, active: false });
+  onTab(tab.id);
+  return waitLoaded(tab.id);
+}
+
+/** The same tab moved on to another address (the next list of a group check). */
+async function navigate(tabId, url) {
+  const now = await chrome.tabs.get(tabId).catch(() => null);
+  if (!now) throw fail('no_tab', 'The Facebook tab was closed.');
+  await chrome.tabs.update(tabId, { url });
+  return waitLoaded(tabId, { fromUrl: now.url, dwell: [2000, 4000] });
 }
 
 async function runInTab(tabId, task) {
@@ -118,11 +168,96 @@ async function runInTab(tabId, task) {
   return injection ? injection.result : null;
 }
 
+/** One step in the tab; once more if Facebook's page moved on while it ran (a redirect), never after Post was pressed. */
+async function runStep(tabId, task) {
+  let answer = null;
+  for (let attempt = 0; attempt < 2 && !answer; attempt++) {
+    try {
+      answer = await runInTab(tabId, task);
+    } catch (e) {
+      if (pressed[String(task.id)] || attempt > 0) throw e;
+      await sleep(3000);
+      for (let i = 0; i < 30; i++) {
+        const t = await chrome.tabs.get(tabId).catch(() => null);
+        if (!t) throw fail('no_tab', 'The Facebook tab was closed.');
+        if (t.status === 'complete') break;
+        await sleep(500);
+      }
+    }
+  }
+  return answer && typeof answer === 'object' ? answer : { ok: false, error: { code: 'page_not_loaded', message: 'The Facebook tab did not answer.' } };
+}
+
+/** The group's "my declined content" list, next to its "my posted content" one. */
+function declinedUrl(url) {
+  const m = String(url || '').match(/^(https:\/\/(?:www\.|web\.|m\.)?facebook\.com\/groups\/[^/?#]+)/);
+  return m ? m[1] + '/my_declined_content' : null;
+}
+
+/** group_check: the published list, then the pending one, then the declined one, in the same tab. */
+async function groupCheck(tabId, task, deadline) {
+  const pages = [{ url: task.url, phase: 'posted' }];
+  if (task.pendingUrl && FACEBOOK_URL.test(task.pendingUrl)) pages.push({ url: task.pendingUrl, phase: 'pending' });
+  const declined = declinedUrl(task.url || task.pendingUrl);
+  if (declined) pages.push({ url: declined, phase: 'declined' });
+  const steps = [];
+  let answer = null;
+  for (let i = 0; i < pages.length; i++) {
+    if (i > 0) {
+      // the pending list matters more than the declined one: no new page without time to read it
+      if (deadline - Date.now() < (pages[i].phase === 'declined' ? 45000 : 30000)) break;
+      await navigate(tabId, pages[i].url);
+    }
+    answer = await runStep(tabId, Object.assign({}, task, { url: pages[i].url, phase: pages[i].phase, first: i === 0 }));
+    steps.push(...((answer && answer.result && answer.result.steps) || []));
+    if (!answer || !answer.ok || !answer.result || answer.result.state !== 'not_found') break;
+  }
+  if (answer && answer.result) answer.result.steps = steps;
+  return answer;
+}
+
+/** A task DS AXIS sent that this extension cannot do: the error to report, or null. */
+function badTask(task) {
+  const type = String(task.type || '');
+  const url = String(task.url || '');
+  if (!TIMEOUTS[type]) {
+    return { code: 'bad_task', message: 'This extension (version ' + VERSION + ') does not know the step "' + type + '". Download the new one from DS AXIS > Studio > Settings.' };
+  }
+  if (type === 'share' || type === 'post_metrics') {
+    return FACEBOOK_URL.test(url) ? null : { code: 'post_missing', message: 'The post address is not a Facebook one.' };
+  }
+  if (!GROUP_URL.test(url)) return { code: 'bad_task', message: 'The group address is not a Facebook group one.' };
+  if (type === 'group_share' && !String(task.text || '').trim()) return { code: 'bad_task', message: 'There are no words to post.' };
+  return null;
+}
+
 async function closeTab(tabId, now) {
   if (!tabId) return;
-  // a moment first, so Facebook's page finishes what it was sending
-  if (!now) await sleep(2500);
+  // a few seconds first, like a person, and so Facebook's page finishes what it was sending
+  if (!now) await sleep(rand(4000, 10000));
   try { await chrome.tabs.remove(tabId); } catch (e) { /* already closed */ }
+}
+
+/** The tab a step has open, so one left behind by a worker that died is closed later. */
+async function rememberTab(tabId, task) {
+  await chrome.storage.local.set({ taskTab: { tabId, taskId: String(task.id), at: Date.now() } });
+}
+
+/** Called only between runs: a tab still remembered then was left by a worker that died mid-step. */
+async function closeStaleTab() {
+  const { taskTab } = await chrome.storage.local.get('taskTab');
+  if (taskTab) {
+    try { await chrome.tabs.remove(taskTab.tabId); } catch (e) { /* already closed */ }
+    await chrome.storage.local.remove('taskTab');
+  }
+}
+
+/** Chrome stops an idle worker after 30 s; an extension call every 20 s keeps it going while a step runs. */
+function keepAlive() {
+  const timer = setInterval(() => {
+    try { chrome.runtime.getPlatformInfo(() => void chrome.runtime.lastError); } catch (e) { /* ignore */ }
+  }, 20 * 1000);
+  return () => clearInterval(timer);
 }
 
 /** A notification that brings the left-open tab forward when clicked. */
@@ -147,70 +282,84 @@ chrome.notifications.onClicked.addListener(async (id) => {
   chrome.notifications.clear(id);
 });
 
-// The step's "Post was pressed" signal (facebook.js), so a time-out after it is never retried.
+// From facebook.js: "Post was pressed" (a time-out after it is never retried), and its
+// waits ("sleep": a background tab's own timers wake at most once a second, this worker's do not).
 let pressed = {};
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg && msg.cmd === 'pressed' && sender && sender.id === chrome.runtime.id) {
+  if (!msg || !sender || sender.id !== chrome.runtime.id) return undefined;
+  if (msg.cmd === 'pressed') {
     pressed[String(msg.taskId)] = true;
     reply(true);
     return false;
   }
+  if (msg.cmd === 'sleep') {
+    const ms = Math.max(0, Math.min(30000, Number(msg.ms) || 0));
+    setTimeout(() => { try { reply(true); } catch (e) { /* the tab is gone */ } }, ms);
+    return true;
+  }
   return undefined;
 });
 
-/** Runs one share; always answers {ok, result, error}. Leaves the tab open for a test and when the admin has to finish. */
+/** Runs one step; always answers {ok, result, error}. Leaves the tab open for a test and when the admin has to finish. */
 async function runTask(task) {
-  pressed[String(task.id)] = false;
+  const id = String(task.id);
+  const type = String(task.type || '');
+  pressed[id] = false;
   let tabId = null;
   let keepOpen = !!task.dryRun;
+  const limit = TIMEOUTS[type] || 2 * MINUTE;
+  const deadline = Date.now() + limit;
+  const stopKeepAlive = keepAlive();
   const work = (async () => {
     try {
-      if (!/^https:\/\/(www\.|web\.|m\.)?facebook\.com\//.test(String(task.url || ''))) {
-        return { ok: false, error: { code: 'post_missing', message: 'The Page post address is not a Facebook one.' } };
-      }
-      await openPost(task.url, (id) => { tabId = id; });
-      let answer = null;
-      for (let attempt = 0; attempt < 2 && !answer; attempt++) {
-        try {
-          answer = await runInTab(tabId, task);
-        } catch (e) {
-          // Facebook's page moved on while the step ran (a redirect): once more, there
-          if (pressed[String(task.id)]) throw e;
-          await sleep(3000);
-        }
-      }
-      return answer && typeof answer === 'object' ? answer : { ok: false, error: { code: 'page_not_loaded', message: 'The Facebook tab did not answer.' } };
+      const bad = badTask(task);
+      if (bad) return { ok: false, error: bad };
+      await openTab(task.url, (t) => { tabId = t; rememberTab(t, task); });
+      if (type === 'group_check') return await groupCheck(tabId, task, deadline);
+      return await runStep(tabId, task);
     } catch (e) {
       const message = String((e && e.message) || e);
       if (e && e.tabId) tabId = e.tabId;
+      // after Post was pressed nothing may be tried again: whatever broke, look at Facebook
+      if (pressed[id]) return { ok: false, error: { code: 'unsure', message: 'Post was pressed, then the step broke (' + message.slice(0, 120) + '). Look at Facebook.' } };
       const code = (e && e.code) || (/Cannot access|cannot be scripted|No tab/i.test(message) ? 'no_tab' : 'extension_error');
       return { ok: false, error: { code, message } };
     }
   })();
-  const timeout = new Promise((resolve) => setTimeout(() => resolve(null), TASK_TIMEOUT_MS));
+  let timer = null;
+  const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(null), limit); });
   let outcome = await Promise.race([work, timeout]);
+  clearTimeout(timer);
   const timedOut = !outcome;
   if (!outcome) {
-    outcome = pressed[String(task.id)]
-      ? { ok: false, error: { code: 'unsure', message: 'Post was pressed, then the step ran out of time. Look at your Facebook profile.' } }
-      : { ok: false, error: { code: 'timeout_before_post', message: 'The step took too long (nothing was posted).' } };
+    if (pressed[id]) {
+      outcome = { ok: false, error: { code: 'unsure', message: 'Post was pressed, then the step ran out of time. Look at ' + (type === 'group_share' ? 'the Facebook group.' : 'your Facebook profile.') } };
+    } else if (SHARES.includes(type)) {
+      outcome = { ok: false, error: { code: 'timeout_before_post', message: 'The step took too long (nothing was posted).' } };
+    } else {
+      outcome = { ok: false, error: { code: 'timeout', message: 'The step took too long.' } };
+    }
   }
   const code = outcome.error && outcome.error.code;
-  // the admin finishes (or checks) it in the tab: the share box is left open there
+  // the admin finishes (or checks) it in the tab: the box is left open there
   if (['needs_you', 'unsure', 'fb_refused'].includes(code)) keepOpen = true;
+  const where = type === 'group_share' ? 'group' : 'profile';
   if (keepOpen && tabId) {
     if (task.dryRun) {
       await notify(tabId, outcome.ok ? 'Test done: nothing was posted' : 'Test stopped', outcome.ok
-        ? 'The share box is filled in, in the Facebook tab. Close it, or press Post yourself if you want it shared.'
+        ? 'The ' + (where === 'group' ? 'group’s post' : 'share') + ' box is filled in, in the Facebook tab. Close it, or press Post yourself if you want it posted.'
         : (outcome.error && outcome.error.message) || 'See DS AXIS.');
     } else {
-      await notify(tabId, code === 'unsure' ? 'Check your Facebook profile' : 'Facebook share needs you', (outcome.error && outcome.error.message) || 'Finish the share in the Facebook tab.');
+      await notify(tabId, code === 'unsure' ? (where === 'group' ? 'Check the Facebook group' : 'Check your Facebook profile') : (where === 'group' ? 'Facebook group post needs you' : 'Facebook share needs you'),
+        (outcome.error && outcome.error.message) || 'Finish it in the Facebook tab.');
     }
   } else if (tabId) {
     // after a time-out the tab goes at once, so the step cannot carry on and press Post later
     await closeTab(tabId, timedOut);
   }
-  delete pressed[String(task.id)];
+  stopKeepAlive();
+  await chrome.storage.local.remove('taskTab');
+  delete pressed[id];
   return outcome;
 }
 
@@ -218,14 +367,50 @@ async function runTask(task) {
 // The loop
 // ---------------------------------------------------------------------------
 
+/** One line for the popup's log once a step went well. */
+function doneText(task, outcome, label) {
+  const r = (outcome && outcome.result) || {};
+  if (task.dryRun) return 'Test: every step worked; nothing was posted (the tab is left open).';
+  switch (task.type) {
+    case 'group_share':
+      return label + ' — posted' + (r.pending ? '; it waits for the group’s admins' : '');
+    case 'group_verify':
+      return label + ' — ' + (r.member ? 'you are a member' : r.requested ? 'your request to join is waiting' : 'not a member') + (r.name ? ': ' + r.name : '');
+    case 'group_check':
+      return label + ' — ' + ({ published: 'published', pending: 'still waiting for the admins', declined: 'declined by the admins', not_found: 'not found' }[r.state] || String(r.state));
+    case 'post_metrics': {
+      const parts = [['reactions', 'reactions'], ['comments', 'comments'], ['shares', 'shares'], ['views', 'views']]
+        .filter(([k]) => typeof r[k] === 'number').map(([k, w]) => r[k] + ' ' + w);
+      return label + ' — ' + (parts.length ? parts.join(', ') : 'no numbers shown');
+    }
+    default:
+      return label + ' — done';
+  }
+}
+
+/**
+ * One run at a time. The flag lives in this worker: a worker that died took its run
+ * with it, so a run left in storage by it is over (its tab is closed below).
+ */
+let busy = false;
+
 async function tick(reason) {
+  if (busy) return { skipped: 'busy' };
+  busy = true;
+  try {
+    return await tickOnce(reason);
+  } finally {
+    busy = false;
+  }
+}
+
+async function tickOnce(reason) {
   let state = await getState();
   if (!state.enabled) return { skipped: 'paused' };
-  // One run at a time (a run older than 5 minutes is treated as dead).
-  if (state.running && Date.now() - state.running < 5 * 60 * 1000) return { skipped: 'busy' };
   await chrome.storage.local.set({ running: Date.now() });
 
   try {
+    await closeStaleTab();
     const flushed = await flushOutbox(state);
     if (flushed.left > 0) {
       await addLog('warn', 'Could not reach DS AXIS; will try again.');
@@ -241,16 +426,17 @@ async function tick(reason) {
     }
 
     const task = next.task;
-    await addLog('run', next.message || 'Sharing');
+    const label = next.message || ((WHAT[task.type] || 'Working') + (task.groupName ? ': ' + task.groupName : ''));
+    await addLog('run', label);
     const outcome = await runTask(task);
     const report = { taskId: task.id, ok: !!outcome.ok, result: outcome.result || {}, error: outcome.ok ? undefined : (outcome.error || { code: 'error', message: 'Failed.' }) };
     await chrome.storage.local.set({ outbox: (await getState()).outbox.concat([report]) });
     await flushOutbox(await getState());
 
     if (outcome.ok) {
-      await addLog('ok', task.dryRun ? 'Test: every step worked; nothing was posted (the tab is left open).' : (next.message || 'Shared') + ' — done');
+      await addLog('ok', doneText(task, outcome, label));
     } else {
-      await addLog('error', (task.dryRun ? 'Test' : (next.message || 'Share')) + ': ' + ((outcome.error && outcome.error.message) || 'failed'));
+      await addLog('error', (task.dryRun ? 'Test' : label) + ': ' + ((outcome.error && outcome.error.message) || 'failed'));
       if (outcome.error && ['logged_out', 'challenge'].includes(outcome.error.code)) {
         try { await axis(await getState(), 'POST', '/state', { state: outcome.error.code, message: outcome.error.message }); } catch (e) { /* reported with the step anyway */ }
       }
@@ -279,8 +465,9 @@ function ensureAlarm() {
   });
 }
 
-chrome.runtime.onInstalled.addListener(() => { ensureAlarm(); chrome.storage.local.set({ running: 0 }); });
-chrome.runtime.onStartup.addListener(() => { ensureAlarm(); chrome.storage.local.set({ running: 0 }); });
+// A tab id from before a restart may belong to another tab now: forget it, never close it.
+chrome.runtime.onInstalled.addListener(() => { ensureAlarm(); chrome.storage.local.set({ running: 0 }); chrome.storage.local.remove('taskTab'); });
+chrome.runtime.onStartup.addListener(() => { ensureAlarm(); chrome.storage.local.set({ running: 0 }); chrome.storage.local.remove('taskTab'); });
 chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === TICK || alarm.name === SOON) tick('alarm'); });
 
 // The popup's buttons.
@@ -288,7 +475,6 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || (msg.cmd !== 'tick' && msg.cmd !== 'ping')) return undefined;
   (async () => {
     if (msg.cmd === 'tick') {
-      await chrome.storage.local.set({ running: 0 });
       reply(await tick('button'));
     } else {
       const state = await getState();

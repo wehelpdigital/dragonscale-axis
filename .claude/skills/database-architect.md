@@ -802,6 +802,10 @@ migrations (Laravel)
 └── batch (int)
 ```
 
+### 2.5e+ Studio groups, links and flows (2026-12-04)
+
+Migration `2026_12_04_100000_create_studio_groups_and_links`: `studio_fb_groups` (usersId, brandId, name, url, fbGroupId, notes, status active|paused, membership unknown|member|not_member|requested, needsApproval, privacy, memberCount, checkedAt, checkError, lastSharedAt, sharesCount, sortOrder), `studio_group_shares` (usersId, brandId, groupId, postId, targetId, postUrl, text, linkId, status writing|review|ready|sharing|pending|published|declined|failed|unsure|skipped, dueAt, startedAt, sharedAt, publishedAt, permalink, attempts, aiAttempts, lastError, nextCheckAt, checks, metrics {reactions, comments, shares, views, day: {N: {...}}}, metricsAt, nextMetricsAt, metricsReads), `studio_short_links` (code unique, usersId, brandId, postId, targetId, groupShareId, profileShareId, channel, originalUrl, targetUrl, utm, clicks, uniqueClicks, lastClickAt), `studio_link_clicks` (linkId, clickedAt, ipHash, country, device, os, browser, referrerHost, isBot, isUnique; no timestamps). Columns added: `studio_share_settings` groupsEnabled/groupsDailyMax/groupsGapDays/groupsReviewFirst/groupsLink/groupsMinGapMinutes/metricsDays; `studio_profile_shares` permalink/linkId/metrics/metricsAt/nextMetricsAt/metricsReads; `studio_post_targets.publishedCaption`. Settings keys `links.enabled`, `links.utm`, `links.base` in `studio_settings`.
+
 ### 2.5f Meet Module (`meet_*`, 2026-12-02)
 
 Migration `2026_12_02_900000_create_meet_tables` (hasTable-guarded). Models `App\Models\Meet*` (BaseModel). Rooms and recordings are per admin (`usersId`); participants are anyone with the link. Times sent to browsers are unix ms.

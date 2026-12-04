@@ -192,34 +192,59 @@ class StudioProfileShares
     }
 
     /**
-     * The extension's next step: {task, wait, message}. A test ("try it without
-     * posting") comes first; then the share that is due, one at a time.
+     * The extension's next step: {task, wait, message}. Since 2026-12-04 the
+     * extension also works for Facebook Groups, so the whole queue (this test
+     * and profile shares first, then the group checks, shares and reads) is
+     * StudioGroupShares::next(); one step at a time across all of them.
      */
     public static function next(StudioShareSetting $s): array
     {
-        $now = self::now();
-        // a share whose run never reported back: it may have gone out, so it is not tried again
+        return StudioGroupShares::next($s);
+    }
+
+    /** A share whose run never reported back: it may have gone out, so it is not tried again. */
+    public static function expireStale(StudioShareSetting $s, ?Carbon $now = null): void
+    {
+        $now = $now ?: self::now();
         StudioProfileShare::active()->forUser($s->usersId)->where('status', 'sharing')
             ->where('startedAt', '<', $now->copy()->subMinutes(self::SHARING_MINUTES))
             ->update(['status' => 'unsure', 'lastError' => 'The extension started sharing this but never said how it went. Look at your Facebook profile: mark it shared, or share it again.']);
+    }
 
-        if ($s->testRequestedAt && ! $s->testStartedAt && $s->testUrl) {
-            $s->forceFill(['testStartedAt' => $now])->save();
-            $sample = StudioProfileShare::active()->forUser($s->usersId)->whereNotNull('caption')->orderByDesc('id')->value('caption');
-
-            return [
-                'task' => ['id' => 'test', 'type' => 'share', 'dryRun' => true, 'url' => $s->testUrl,
-                    'text' => $sample ?: 'This is only a test from DS AXIS: it is typed in but never posted.'],
-                'wait' => 60,
-                'message' => 'Trying the share steps without posting',
-            ];
+    /** "Try it without posting", when the admin asked for it: {task, wait, message} or null. */
+    public static function testTask(StudioShareSetting $s, ?Carbon $now = null): ?array
+    {
+        $now = $now ?: self::now();
+        if (! ($s->testRequestedAt && ! $s->testStartedAt && $s->testUrl)) {
+            return null;
         }
+        $s->forceFill(['testStartedAt' => $now])->save();
+        $sample = StudioProfileShare::active()->forUser($s->usersId)->whereNotNull('caption')->orderByDesc('id')->value('caption');
 
+        return [
+            'task' => ['id' => 'test', 'type' => 'share', 'dryRun' => true, 'url' => $s->testUrl,
+                'text' => $sample ?: 'This is only a test from DS AXIS: it is typed in but never posted.'],
+            'wait' => 60,
+            'message' => 'Trying the share steps without posting',
+        ];
+    }
+
+    /** A profile share is being shared right now. */
+    public static function sharing(int $userId): bool
+    {
+        return StudioProfileShare::active()->forUser($userId)->where('status', 'sharing')->exists();
+    }
+
+    /**
+     * The profile share that is due, as {task, wait, message} (task null when
+     * none may go now: switched off, not due yet, outside the hours, or the
+     * day's limit reached; those move its time like before).
+     */
+    public static function dueTask(StudioShareSetting $s, ?Carbon $now = null): array
+    {
+        $now = $now ?: self::now();
         if (! $s->enabled) {
             return ['task' => null, 'wait' => 300, 'message' => 'Sharing is switched off in DS AXIS.'];
-        }
-        if (StudioProfileShare::active()->forUser($s->usersId)->where('status', 'sharing')->exists()) {
-            return ['task' => null, 'wait' => 120, 'message' => 'A share is still going.'];
         }
         $due = StudioProfileShare::active()->forUser($s->usersId)->where('status', 'ready')->orderBy('dueAt');
         $share = (clone $due)->where('dueAt', '<=', $now)->first();
@@ -232,12 +257,12 @@ class StudioProfileShares
         if (! $s->inWindow($now)) {
             $share->update(['dueAt' => self::intoWindow($s, $now)]);
 
-            return ['task' => null, 'wait' => 900, 'message' => 'Outside your sharing hours; next share at ' . $share->dueAt->format('M j, g:i A') . '.'];
+            return ['task' => null, 'wait' => 900, 'message' => 'Outside your sharing hours; next share at ' . $share->dueAt->format('M j, g:i A') . '.', 'held' => true];
         }
         if (self::sharedToday($s->usersId) >= max(1, (int) $s->dailyMax)) {
             $share->update(['dueAt' => self::intoWindow($s, $s->window($now->copy()->addDay())[0])]);
 
-            return ['task' => null, 'wait' => 900, 'message' => 'Today\'s ' . $s->dailyMax . ' share(s) are done; the next one is tomorrow.'];
+            return ['task' => null, 'wait' => 900, 'message' => 'Today\'s ' . $s->dailyMax . ' share(s) are done; the next one is tomorrow.', 'held' => true];
         }
 
         $share->update(['status' => 'sharing', 'startedAt' => $now, 'attempts' => (int) $share->attempts + 1]);
@@ -280,7 +305,15 @@ class StudioProfileShares
             return null;
         }
         if ($ok) {
-            $share->update(['status' => 'shared', 'sharedAt' => $now, 'lastError' => null]);
+            $fill = ['status' => 'shared', 'sharedAt' => $now, 'lastError' => null];
+            // 2026-12-04: the extension may say where the post landed; its numbers are read later
+            $permalink = StudioGroupShares::permalink($result['permalink'] ?? null);
+            if ($permalink !== null && StudioGroupShares::installed()) {
+                $days = StudioGroupShares::cfg($s)['metricsDays'];
+                $fill['permalink'] = $permalink;
+                $fill['nextMetricsAt'] = $days ? $now->copy()->addDays($days[0]) : null;
+            }
+            $share->update($fill);
 
             return 'Shared to your profile.';
         }

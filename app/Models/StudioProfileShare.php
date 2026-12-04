@@ -29,9 +29,16 @@ class StudioProfileShare extends BaseModel
     protected $fillable = [
         'usersId', 'postId', 'targetId', 'brandId', 'postUrl', 'caption', 'status', 'dueAt', 'startedAt', 'sharedAt',
         'attempts', 'aiAttempts', 'lastError', 'delete_status',
+        // its post on the profile and its numbers, read by the extension (2026-12-04)
+        'permalink', 'linkId', 'metrics', 'metricsAt', 'nextMetricsAt', 'metricsReads',
     ];
 
     protected $casts = [
+        'linkId' => 'integer',
+        'metrics' => 'array',
+        'metricsAt' => 'datetime',
+        'nextMetricsAt' => 'datetime',
+        'metricsReads' => 'integer',
         'usersId' => 'integer',
         'postId' => 'integer',
         'targetId' => 'integer',

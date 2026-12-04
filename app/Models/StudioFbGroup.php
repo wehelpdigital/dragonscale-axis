@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Models;
+
+/**
+ * A Facebook Group a company targets. The admin's personal Facebook must be a
+ * member: the "DS AXIS Facebook Sharer" extension checks it (membership) and
+ * shares the company's Page posts into it, one group at a time.
+ */
+class StudioFbGroup extends BaseModel
+{
+    protected $table = 'studio_fb_groups';
+
+    public const MEMBERSHIP = ['unknown' => 'Not checked yet', 'member' => 'Joined', 'not_member' => 'Not joined', 'requested' => 'Join requested'];
+
+    protected $fillable = [
+        'usersId', 'brandId', 'name', 'url', 'fbGroupId', 'notes', 'status', 'membership', 'needsApproval', 'privacy',
+        'memberCount', 'checkedAt', 'checkError', 'lastSharedAt', 'sharesCount', 'sortOrder', 'delete_status',
+    ];
+
+    protected $casts = [
+        'brandId' => 'integer',
+        'needsApproval' => 'boolean',
+        'memberCount' => 'integer',
+        'checkedAt' => 'datetime',
+        'lastSharedAt' => 'datetime',
+        'sharesCount' => 'integer',
+        'sortOrder' => 'integer',
+    ];
+
+    public function scopeActive($query)
+    {
+        return $query->where('delete_status', 'active');
+    }
+
+    public function scopeForUser($query, $userId)
+    {
+        return $query->where('usersId', $userId);
+    }
+
+    public function brand()
+    {
+        return $this->belongsTo(StudioBrand::class, 'brandId');
+    }
+
+    public function shares()
+    {
+        return $this->hasMany(StudioGroupShare::class, 'groupId');
+    }
+
+    /** The group's id or slug from a facebook.com/groups/... address, or null. */
+    public static function idFromUrl(string $url): ?string
+    {
+        return preg_match('~facebook\.com/groups/([A-Za-z0-9._-]+)~i', $url, $m) ? $m[1] : null;
+    }
+
+    /** A clean https://www.facebook.com/groups/{id}/ address, or null when it is not a group link. */
+    public static function cleanUrl(string $url): ?string
+    {
+        $id = self::idFromUrl(trim($url));
+
+        return $id ? 'https://www.facebook.com/groups/' . $id . '/' : null;
+    }
+}

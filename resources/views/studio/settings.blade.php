@@ -378,6 +378,9 @@
             </div>
         </div>
 
+        {{-- Tracked links: short links that count clicks, UTM codes (2026-12-04) --}}
+        @include('studio._links-settings')
+
         {{-- Themes --}}
         <div class="card" id="themes">
             <div class="card-body">
@@ -487,7 +490,7 @@
 
 @section('script')
 <script>window.STUDIO_SETTINGS = @json($pageData); window.STUDIO_BRANDS = @json($brandRows); window.STUDIO_THEME_MARKS = @json($themeMarks);</script>
-@include('studio._scripts', ['files' => ['studio-render']])
+@include('studio._scripts', ['files' => ['studio-render', 'studio-links']])
 <script>
 $(function () {
     const C = window.STUDIO_SETTINGS;

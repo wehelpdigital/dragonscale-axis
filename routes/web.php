@@ -1497,5 +1497,10 @@ Route::post('/studio-analytics-ai', [App\Http\Controllers\Studio\StudioAnalytics
 // Meet: video meetings by link, recorded as episodes, AI clips for reels (routes/meet.php).
 require __DIR__ . '/meet.php';
 
+// Studio, 2026-12-04: tracked short links (/go), Facebook Groups and the per-company flows.
+require __DIR__ . '/studio-links.php';
+require __DIR__ . '/studio-groups.php';
+require __DIR__ . '/studio-flows.php';
+
 // Catch-all route - must be last
 Route::get('{any}', [App\Http\Controllers\HomeController::class, 'index'])->name('index');

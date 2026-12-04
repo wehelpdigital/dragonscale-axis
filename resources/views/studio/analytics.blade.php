@@ -108,6 +108,9 @@
             </div>
         </div>
 
+        {{-- Link clicks: the short links in posts and shares (2026-12-04) --}}
+        @include('studio._links-analytics')
+
         <div class="card">
             <div class="card-body">
                 <div class="st-bar mb-2">
@@ -155,7 +158,7 @@
 @section('script')
 <script src="{{ URL::asset('build/libs/apexcharts/apexcharts.min.js') }}"></script>
 <script>window.STUDIO_RESULTS = @json($pageData);</script>
-@include('studio._scripts')
+@include('studio._scripts', ['files' => ['studio-links']])
 <script>
 $(function () {
     const C = window.STUDIO_RESULTS;

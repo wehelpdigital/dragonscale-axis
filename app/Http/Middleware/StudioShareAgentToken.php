@@ -25,8 +25,9 @@ class StudioShareAgentToken
             return self::error('unauthorized', 'This extension key is not valid. Make a new one in DS AXIS > Studio > Settings > Share to my Facebook profile.', 401);
         }
         $now = StudioShareSetting::now();
-        if (! $setting->agentSeenAt || $setting->agentSeenAt->lt($now->copy()->subSeconds(20))) {
-            $version = mb_substr((string) $request->header('X-Agent-Version', ''), 0, 20);
+        $version = mb_substr((string) $request->header('X-Agent-Version', ''), 0, 20);
+        // seen-at is written at most every 20 s; a new version (just updated) is written at once
+        if (! $setting->agentSeenAt || $setting->agentSeenAt->lt($now->copy()->subSeconds(20)) || ($version !== '' && $version !== (string) $setting->agentVersion)) {
             $setting->forceFill(['agentSeenAt' => $now, 'agentVersion' => $version !== '' ? $version : $setting->agentVersion])->save();
         }
         $request->attributes->set('studioShareSetting', $setting);

@@ -51,6 +51,7 @@
                 @endforeach
             </div>
             <div class="push d-flex gap-2">
+                <a href="{{ route('studio-flows.index') }}" class="btn btn-sm btn-light"><i class="bx bx-git-repo-forked me-1"></i>Flows</a>
                 <a href="{{ route('studio-settings.index') }}" class="btn btn-sm btn-light"><i class="bx bx-link me-1"></i>Accounts</a>
                 <button type="button" class="btn btn-sm btn-primary" id="schNew"><i class="bx bx-plus me-1"></i>New post</button>
             </div>
