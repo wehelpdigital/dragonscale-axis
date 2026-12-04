@@ -221,3 +221,5 @@ body.mt-body {
 .mt-vol .form-label { color: var(--mt-text); }
 .mt-vol .form-range { height: 1.2rem; }
 .mt-vol-hint { font-size: 11px; color: var(--mt-sub); margin-top: -4px; margin-bottom: 4px; }
+.mt-modal { background: var(--mt-panel); color: var(--mt-text); border: 1px solid var(--mt-line); }
+.mt-modal .modal-header, .mt-modal .modal-footer { border-color: var(--mt-line); }

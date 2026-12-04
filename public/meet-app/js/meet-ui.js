@@ -864,12 +864,16 @@
     // ------------------------------------------------------------------
 
     function personActions(p, self) {
-        if (!Meet.isHost()) return '';
+        if (!Meet.isHost()) {
+            // anyone can fix their own name
+            return self ? '<button class="mt-icon-btn" type="button" data-person="rename" data-peer="' + esc(p.peerId) + '" title="Change your name"><i class="bx bx-edit-alt"></i></button>' : '';
+        }
         const sc = S.scene;
         const key = p.peerId;
         const hidden = (sc.hidden || []).includes(key);
         const lower = sc.lower && sc.lower[key] && !sc.lower[key].end;
         const items = [
+            ['rename', self ? 'Change my name' : 'Rename', 'bx-edit-alt'],
             ['spotlight', sc.spotlight === key ? 'Stop spotlight' : 'Spotlight', 'bx-target-lock'],
             ['stage', hidden ? 'Put on stage' : 'Take off stage', hidden ? 'bx-show' : 'bx-hide'],
             ['lower', lower ? 'Hide name on screen' : 'Show name on screen', 'bx-id-card'],
@@ -962,6 +966,10 @@
     });
     function personAction(action, key) {
         const t = Meet.stageT();
+        if (action === 'rename') {
+            openRename(key);
+            return;
+        }
         if (action === 'spotlight') {
             editScene((sc) => {
                 sc.spotlight = sc.spotlight === key ? null : key;
@@ -998,6 +1006,69 @@
         }
     });
 
+    // renaming: my own name (anyone), or someone else's (hosts and co-hosts)
+    function openRename(peerId) {
+        const self = peerId === Meet.me.peerId;
+        if (!self && !Meet.isHost()) return;
+        const p = self ? { name: Meet.me.name, headline: Meet.me.headline } : Meet.people.get(peerId);
+        if (!p) {
+            Meet.toast('info', 'That person has left the meeting.');
+            return;
+        }
+        $('mtRenameTitle').textContent = self ? 'Change your name' : 'Rename ' + p.name;
+        $('mtRenamePeer').value = peerId;
+        $('mtRenameName').value = p.name || '';
+        $('mtRenameHeadline').value = p.headline || '';
+        const modal = bootstrap.Modal.getOrCreateInstance($('mtRenameModal'));
+        modal.show();
+        setTimeout(() => $('mtRenameName').select(), 250);
+    }
+    Meet.openRename = openRename;
+    $('mtRenameForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const peerId = $('mtRenamePeer').value;
+        const name = $('mtRenameName').value.trim();
+        const headline = $('mtRenameHeadline').value.trim();
+        if (!name) {
+            $('mtRenameName').focus();
+            return;
+        }
+        const btn = $('mtRenameSave');
+        btn.disabled = true;
+        try {
+            if (peerId === Meet.me.peerId) {
+                await Meet.api('profile', { name, headline });
+                Meet.me.name = name;
+                Meet.me.headline = headline;
+                Meet.save();
+                try {
+                    localStorage.setItem('meet:name', name);
+                    localStorage.setItem('meet:headline', headline);
+                } catch (err) { /* not kept */ }
+                Meet.emit('me-renamed', Meet.me);
+            } else {
+                await Meet.api('host', { action: 'renamePerson', peerId, name, headline });
+                const p = Meet.people.get(peerId);
+                if (p) {
+                    p.name = name;
+                    p.headline = headline;
+                }
+                renderPeople();
+            }
+            bootstrap.Modal.getOrCreateInstance($('mtRenameModal')).hide();
+            Meet.toast('success', 'Name saved.');
+            Meet.pollSoon();
+        } catch (err) {
+            Meet.toast('error', err.message);
+        } finally {
+            btn.disabled = false;
+        }
+    };
+    Meet.on('me-renamed', () => {
+        renderMe();
+        renderPeople();
+    });
+
     // clicking a picture on the stage (hosts): its menu
     $('mtStage').addEventListener('click', (e) => {
         const menu = $('mtTileMenu');
@@ -1012,6 +1083,7 @@
         const items = [['spotlight', sc.spotlight === hit.key ? 'Stop spotlight' : 'Spotlight', 'bx-target-lock'], ['stage', 'Take off stage', 'bx-hide']];
         if (isCam) {
             const lower = sc.lower && sc.lower[hit.key] && !sc.lower[hit.key].end;
+            items.unshift(['rename', hit.key === Meet.me.peerId ? 'Change my name' : 'Rename', 'bx-edit-alt']);
             items.push(['lower', lower ? 'Hide name on screen' : 'Show name on screen', 'bx-id-card']);
             if (hit.key !== Meet.me.peerId) items.push(['mute', 'Mute', 'bx-microphone-off']);
         }
@@ -1045,7 +1117,8 @@
             if (slot) slot.innerHTML = devices;
             return;
         }
-        box.innerHTML = '<div class="mt-me-who"><span class="mt-ava" style="background:' + Meet.colorFor(Meet.me.peerId) + '">' + esc(Meet.initials(Meet.me.name)) + '</span><div><strong>' + esc(Meet.me.name) + '</strong><small>' + esc(Meet.me.headline || '') + '</small></div></div>'
+        box.innerHTML = '<div class="mt-me-who"><span class="mt-ava" style="background:' + Meet.colorFor(Meet.me.peerId) + '">' + esc(Meet.initials(Meet.me.name)) + '</span><div class="flex-grow-1"><strong>' + esc(Meet.me.name) + '</strong><small>' + esc(Meet.me.headline || '') + '</small></div>'
+            + '<button class="btn btn-sm btn-outline-light" type="button" data-person="rename" data-peer="' + esc(Meet.me.peerId) + '"><i class="bx bx-edit-alt me-1"></i>Edit</button></div>'
             + '<div class="mt-sec-title">Background</div><div class="mt-bgpicker"></div>'
             + '<div class="mt-sec-title">Look</div><label class="form-label small d-flex justify-content-between">Touch-up lighting <span data-light-val>' + Math.round((M.prefs.light || 0) * 100) + '%</span></label><input type="range" class="form-range" min="0" max="100" value="' + Math.round((M.prefs.light || 0) * 100) + '" id="mtLight">'
             + '<div data-me-devices>' + devices + '</div>'

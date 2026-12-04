@@ -65,6 +65,7 @@ class MeetRoomController extends Controller
                 'scene' => route('meet-api.scene'),
                 'host' => route('meet-api.host'),
                 'caption' => route('meet-api.caption'),
+                'profile' => route('meet-api.profile'),
                 'leave' => route('meet-api.leave'),
                 'ice' => route('meet-api.ice'),
             ],

@@ -278,6 +278,14 @@
         if (Array.isArray(d.participants)) {
             const next = new Map();
             for (const p of d.participants) next.set(p.peerId, p);
+            // renamed (by me on another page load, or by a host): my own name follows the server
+            const mine = next.get(Meet.me.peerId);
+            if (mine && (mine.name !== Meet.me.name || (mine.headline || '') !== (Meet.me.headline || ''))) {
+                Meet.me.name = mine.name;
+                Meet.me.headline = mine.headline || '';
+                Meet.save();
+                Meet.emit('me-renamed', Meet.me);
+            }
             const prev = Meet.people;
             Meet.people = next;
             Meet.emit('people', next, prev);

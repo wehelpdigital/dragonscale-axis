@@ -170,6 +170,29 @@
     </div>
 </section>
 
+{{-- Change a name (mine, or a host renaming someone) --}}
+<div class="modal fade" id="mtRenameModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content mt-modal" id="mtRenameForm" autocomplete="off">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mtRenameTitle">Change your name</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="mtRenamePeer">
+                <label class="form-label" for="mtRenameName">Name <span class="text-danger">*</span></label>
+                <input class="form-control mb-3" id="mtRenameName" maxlength="80" required>
+                <label class="form-label" for="mtRenameHeadline">What they do <span class="mt-hint">(shown under the name on screen)</span></label>
+                <input class="form-control" id="mtRenameHeadline" maxlength="120" placeholder="e.g. CTO, Acme Corp.">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-light" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="mtRenameSave"><i class="bx bx-check me-1"></i>Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <div class="mt-unlock" id="mtUnlock" hidden><button type="button" class="btn btn-primary"><i class="bx bx-volume-full me-1"></i>Click to turn on sound</button></div>
 
 <script>window.MEET = @json($config);</script>

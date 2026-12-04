@@ -399,7 +399,7 @@ class MeetApiController extends StudioBaseController
         }
         $action = is_string($request->input('action')) ? $request->input('action') : '';
         $target = null;
-        if (in_array($action, ['admit', 'deny', 'remove', 'mute', 'cohost', 'uncohost'], true)) {
+        if (in_array($action, ['admit', 'deny', 'remove', 'mute', 'cohost', 'uncohost', 'renamePerson'], true)) {
             $peerId = $request->input('peerId');
             $target = is_string($peerId) && $peerId !== '' ? MeetParticipant::inRoom($room->id)->where('peerId', $peerId)->first() : null;
             if (! $target) {
@@ -505,11 +505,60 @@ class MeetApiController extends StudioBaseController
                 $room->forceFill(['title' => $title])->save();
                 break;
 
+            case 'renamePerson':
+                // a host fixes someone's name or title (what shows on their picture and name bar)
+                $renamed = $this->rename($room, $target, $request, $p);
+                if ($renamed !== null) {
+                    return $renamed;
+                }
+                break;
+
             default:
                 return $this->fail('Unknown action.');
         }
 
         return $this->ok(['room' => MeetRooms::state($room->fresh())] + $extra);
+    }
+
+    // ------------------------------------------------------------------
+    // profile: change my own name and title after joining
+    // ------------------------------------------------------------------
+
+    public function profile(Request $request): JsonResponse
+    {
+        [$p, $room] = $this->peer($request);
+        if (! $p) {
+            return $room;
+        }
+        if (! in_array($p->status, ['in', 'waiting'], true)) {
+            return $this->fail('You are not in this meeting.', 403);
+        }
+        $failed = $this->rename($room, $p, $request, $p);
+
+        return $failed ?? $this->ok(['name' => $p->name, 'headline' => $p->headline]);
+    }
+
+    /**
+     * New name (and title, when sent) for $who; a chat line says so when the
+     * name changed. Returns an error answer, or null when it went well.
+     */
+    private function rename(MeetRoom $room, MeetParticipant $who, Request $request, MeetParticipant $by): ?JsonResponse
+    {
+        $name = MeetRooms::clean($request->input('name'), 80);
+        if ($name === '') {
+            return $this->fail('Type a name.');
+        }
+        $old = $who->name;
+        $fields = ['name' => $name];
+        if ($request->has('headline')) {
+            $fields['headline'] = MeetRooms::clean($request->input('headline'), 120) ?: null;
+        }
+        $who->forceFill($fields)->save();
+        if ($old !== $name && $who->status === 'in') {
+            MeetRooms::system($room->id, $by->id === $who->id ? $old . ' is now ' . $name : $by->name . ' renamed ' . $old . ' to ' . $name);
+        }
+
+        return null;
     }
 
     // ------------------------------------------------------------------

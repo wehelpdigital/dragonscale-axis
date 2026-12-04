@@ -219,7 +219,7 @@ class MeetRoomsTest extends MeetTestCase
             $this->assertArrayNotHasKey($adminOnly, $c);
         }
         $this->assertSame(route('meet-api.poll'), $c['api']['poll']);
-        $this->assertSame(['join', 'poll', 'signal', 'chat', 'scene', 'host', 'caption', 'leave', 'ice'], array_keys($c['api']));
+        $this->assertSame(['join', 'poll', 'signal', 'chat', 'scene', 'host', 'caption', 'profile', 'leave', 'ice'], array_keys($c['api']));
         $this->assertSame($this->brand()->id, $c['brand']['id']);
         $this->assertSame('anee.io', $c['brand']['name']);
         $this->assertSame($this->brand()->themeId, $c['themeId'], 'the company\'s theme');

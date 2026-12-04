@@ -505,7 +505,8 @@
                 id: 'lower-' + src.key, type: 'text', start: lw.start || 0, in: 0, out: lw.end ? lw.end - (lw.start || 0) : 1e6, speed: 1,
                 box: { x: (x + w * 0.04 + bw / 2) / S.W, y: (y + h - h * 0.06 - hh / 2) / S.H, w: bw / S.W, rot: 0 },
                 enter: { type: 'wipe', dur: 0.7 }, exit: { type: 'fade', dur: 0.5 },
-                text: { variant: 'lower', themeId: S.scene.themeId || C.themeId, size, label: lw.name || src.name || '', body: lw.title || '' },
+                // the person's current name and title (a rename shows at once), else what was shown
+                text: { variant: 'lower', themeId: S.scene.themeId || C.themeId, size, label: src.name || lw.name || '', body: (src.headline !== undefined && src.headline !== null ? src.headline : lw.title) || '' },
                 tanim: { in: 'letters-fade', inDur: 0.8 },
             };
             try {

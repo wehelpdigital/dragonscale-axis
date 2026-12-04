@@ -187,6 +187,7 @@ Route::middleware(['throttle:meet'])
         Route::post('/scene', [App\Http\Controllers\Meet\MeetApiController::class, 'scene'])->name('scene');
         Route::post('/host', [App\Http\Controllers\Meet\MeetApiController::class, 'host'])->name('host');
         Route::post('/caption', [App\Http\Controllers\Meet\MeetApiController::class, 'caption'])->name('caption');
+        Route::post('/profile', [App\Http\Controllers\Meet\MeetApiController::class, 'profile'])->name('profile');
         Route::post('/leave', [App\Http\Controllers\Meet\MeetApiController::class, 'leave'])->name('leave');
         Route::get('/ice', [App\Http\Controllers\Meet\MeetApiController::class, 'ice'])->name('ice');
     });
