@@ -1181,6 +1181,12 @@ Route::get('/resort-guru-gcash-show', [App\Http\Controllers\resortGuruAdmin\RgGc
 Route::post('/resort-guru-gcash-approve', [App\Http\Controllers\resortGuruAdmin\RgGcashApprovalsController::class, 'approve'])->name('resort-guru-gcash.approve')->middleware('auth');
 Route::post('/resort-guru-gcash-reject', [App\Http\Controllers\resortGuruAdmin\RgGcashApprovalsController::class, 'reject'])->name('resort-guru-gcash.reject')->middleware('auth');
 
+// Business Inquiries ("List your business" form on the frontend; intake is in routes/api.php)
+Route::get('/resort-guru-inquiries', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'index'])->name('resort-guru-inquiries.index')->middleware('auth');
+Route::get('/resort-guru-inquiries-show', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'show'])->name('resort-guru-inquiries.show')->middleware('auth');
+Route::post('/resort-guru-inquiries-update', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'update'])->name('resort-guru-inquiries.update')->middleware('auth');
+Route::delete('/resort-guru-inquiries-delete', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'destroy'])->name('resort-guru-inquiries.destroy')->middleware('auth');
+
 // Blog
 Route::get('/resort-guru-blog', [App\Http\Controllers\resortGuruAdmin\RgBlogController::class, 'index'])->name('resort-guru-blog.index')->middleware('auth');
 Route::get('/resort-guru-blog-create', [App\Http\Controllers\resortGuruAdmin\RgBlogController::class, 'create'])->name('resort-guru-blog.create')->middleware('auth');

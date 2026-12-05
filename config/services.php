@@ -32,6 +32,9 @@ return [
 
     'resort_guru' => [
         'frontend_url' => env('RG_FRONTEND_URL', 'http://localhost:8001'),
+        // shared with the Tourist Guide PH frontend (its RG_MOTHER_INQUIRY_KEY): the key it sends with
+        // each "List your business" inquiry. Empty keeps the intake endpoint closed.
+        'inquiry_key' => env('RG_INQUIRY_KEY'),
     ],
 
 

@@ -394,6 +394,23 @@
                                 <span key="t-rg-keywords">Keywords</span>
                             </a>
                         </li>
+                        @php
+                            $rgNewInquiries = 0;
+                            try {
+                                if (\Illuminate\Support\Facades\Schema::hasTable('rg_business_inquiries')) {
+                                    $rgNewInquiries = \Illuminate\Support\Facades\DB::table('rg_business_inquiries')->where('status', 'new')->count();
+                                }
+                            } catch (\Throwable $e) {
+                                $rgNewInquiries = 0;
+                            }
+                        @endphp
+                        <li class="{{ request()->is('resort-guru-inquiries*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('resort-guru-inquiries.index') }}" class="waves-effect {{ request()->is('resort-guru-inquiries*') ? 'active' : '' }}">
+                                <i class="bx bx-envelope"></i>
+                                <span key="t-rg-inquiries">Business Inquiries</span>
+                                @if($rgNewInquiries)<span class="badge rounded-pill bg-danger float-end">{{ $rgNewInquiries }}</span>@endif
+                            </a>
+                        </li>
                         <li class="{{ request()->is('resort-guru-owners*') ? 'mm-active' : '' }}">
                             <a href="{{ route('resort-guru-owners.index') }}" class="waves-effect {{ request()->is('resort-guru-owners*') ? 'active' : '' }}">
                                 <i class="bx bx-user"></i>

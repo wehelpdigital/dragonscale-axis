@@ -23,6 +23,10 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
 // Check Process API endpoint
 Route::get('/check-process', [CheckProcessController::class, 'checkProcess']);
 
+// Tourist Guide PH frontend: "List your business" inquiries (shared key in X-RG-Inquiry-Key)
+Route::post('/resort-guru/inquiries', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'intake'])
+    ->middleware('throttle:60,1')->name('api.resort-guru.inquiries');
+
 // Ani-Senso Course Management API (with web middleware for session auth)
 Route::middleware('web')->prefix('anisenso')->group(function () {
     // Chapters
