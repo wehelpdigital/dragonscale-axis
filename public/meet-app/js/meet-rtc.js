@@ -217,7 +217,7 @@
             if (track !== this.voiceTrack) {
                 this.voiceTrack = track;
                 if (!this.audio) {
-                    this.audio = new Audio();
+                    this.audio = Meet.pool(new Audio()); // in the page: phones play it more reliably
                     this.audio.autoplay = true;
                     if (Meet.media.prefs.spkId && this.audio.setSinkId) this.audio.setSinkId(Meet.media.prefs.spkId).catch(() => null);
                 }
@@ -234,8 +234,7 @@
                     if (at && !Meet.levels.meters.has(key)) {
                         Meet.levels.watch(key, at);
                         // heard through an <audio> too (WebRTC sound only plays from a media element)
-                        const el = new Audio();
-                        el.autoplay = true;
+                        const el = Meet.pool(new Audio());
                         el.srcObject = new MediaStream([at]);
                         el.play().catch(() => null);
                         (this.extraAudio = this.extraAudio || new Map()).set(key, el);
@@ -304,10 +303,10 @@
                 this.pc.close();
             } catch (e) { /* already */ }
             if (this.audio) {
-                this.audio.srcObject = null;
+                Meet.unpool(this.audio);
                 this.audio = null;
             }
-            if (this.extraAudio) this.extraAudio.forEach((el) => (el.srcObject = null));
+            if (this.extraAudio) this.extraAudio.forEach((el) => Meet.unpool(el));
             for (const key of Array.from(Meet.levels.meters.keys())) {
                 if (key === this.id || key.indexOf('screen:' + this.id + ':') === 0) Meet.levels.unwatch(key);
             }

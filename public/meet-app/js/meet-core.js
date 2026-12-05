@@ -49,6 +49,62 @@
         for (const ch of String(id || '')) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
         return 'hsl(' + (h % 360) + ', 55%, 42%)';
     };
+    // ------------------------------------------------------------------
+    // Phones (2026-12-06: a guest on a phone had no camera, no mic and saw
+    // nobody's camera)
+    // ------------------------------------------------------------------
+
+    const UA = navigator.userAgent || '';
+    Meet.ios = /iPad|iPhone|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    Meet.android = /Android/i.test(UA);
+    Meet.mobile = Meet.ios || Meet.android || /Mobi/i.test(UA);
+    /**
+     * An app's built-in browser (Messenger, Facebook, Instagram, LINE, Viber,
+     * TikTok, an Android WebView...): they usually refuse the camera and the
+     * microphone, so the page asks to open the link in Chrome or Safari.
+     */
+    Meet.inApp = /FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|Line\/|MicroMessenger|Viber|TikTok|musical_ly|Snapchat|Twitter for|; wv\)/i.test(UA);
+
+    /**
+     * iPhone Safari does not draw (or even play) a video that is not in the
+     * page, so every <video>/<audio> the meeting uses lives in a hidden
+     * corner of the page instead of off-page.
+     */
+    let pool = null;
+    Meet.pool = function (el, keepSound) {
+        if (!pool) {
+            pool = document.createElement('div');
+            pool.id = 'mtMediaPool';
+            pool.setAttribute('aria-hidden', 'true');
+            pool.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0.01;pointer-events:none;z-index:-1;';
+            (document.body || document.documentElement).appendChild(pool);
+        }
+        if (el.tagName === 'VIDEO') {
+            if (!keepSound) {
+                el.muted = true;
+                el.setAttribute('muted', '');
+            }
+            el.playsInline = true;
+            el.setAttribute('playsinline', '');
+            el.setAttribute('webkit-playsinline', '');
+            el.autoplay = true;
+            el.style.cssText = 'width:2px;height:2px;';
+        } else {
+            el.setAttribute('playsinline', '');
+            el.autoplay = true;
+        }
+        if (el.parentNode !== pool) pool.appendChild(el);
+        return el;
+    };
+    /** Drops a pooled element (its stream let go). */
+    Meet.unpool = function (el) {
+        if (!el) return;
+        try {
+            el.srcObject = null;
+        } catch (e) { /* not a stream */ }
+        if (el.parentNode) el.parentNode.removeChild(el);
+    };
+
     Meet.toast = function (type, message, title) {
         if (window.toastr) {
             (toastr[type] || toastr.info)(message, title || '');

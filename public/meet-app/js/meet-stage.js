@@ -90,10 +90,7 @@
     function videoFor(stream) {
         let v = S.videos.get(stream.id);
         if (!v) {
-            v = document.createElement('video');
-            v.muted = true;
-            v.autoplay = true;
-            v.playsInline = true;
+            v = Meet.pool(document.createElement('video')); // in the page: iPhone Safari draws nothing otherwise
             v.srcObject = stream;
             v.play().catch(() => null);
             S.videos.set(stream.id, v);
@@ -104,21 +101,21 @@
         if (v.paused) v.play().catch(() => null);
         return v;
     }
-    let localRaw = null;
+    // players whose stream ended (someone left, a share stopped) are let go
+    setInterval(() => {
+        for (const [id, v] of S.videos) {
+            const st = v.srcObject;
+            if (!st || !st.getTracks().length || st.getTracks().every((t) => t.readyState === 'ended')) {
+                Meet.unpool(v);
+                S.videos.delete(id);
+            }
+        }
+    }, 10000);
     function localCamEl() {
         const m = Meet.media;
         if (!m.camOn || !m.camRaw) return null;
-        if (m.proc.active()) return m.proc.out;
-        const track = m.camRaw.getVideoTracks()[0];
-        if (!localRaw || localRaw.track !== track) {
-            const v = document.createElement('video');
-            v.muted = true;
-            v.playsInline = true;
-            v.srcObject = new MediaStream([track]);
-            v.play().catch(() => null);
-            localRaw = { el: v, track };
-        }
-        return localRaw.el;
+        // the processed picture, else the camera player the processor already keeps in the page
+        return m.proc.active() ? m.proc.out : m.proc.video;
     }
     const ready = (el) => !!el && (el.tagName === 'CANVAS' ? el.width > 2 : el.tagName === 'IMG' ? el.complete && el.naturalWidth > 0 : el.readyState >= 2 && el.videoWidth > 0);
     const dims = (el) => (el.tagName === 'CANVAS' ? [el.width, el.height] : el.tagName === 'IMG' ? [el.naturalWidth, el.naturalHeight] : [el.videoWidth, el.videoHeight]);

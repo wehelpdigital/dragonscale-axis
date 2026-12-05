@@ -28,7 +28,17 @@
     const A = Meet.audio = { ctx: null };
     A.init = function () {
         if (A.ctx) return A.ctx;
-        const ctx = A.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive', sampleRate: 48000 });
+        // 48 kHz when the browser agrees; iPhones can refuse a fixed rate, and that must
+        // never stop the camera and microphone from starting
+        const AC = window.AudioContext || window.webkitAudioContext;
+        let made = null;
+        for (const opts of [{ latencyHint: 'interactive', sampleRate: 48000 }, { latencyHint: 'interactive' }, undefined]) {
+            try {
+                made = opts ? new AC(opts) : new AC();
+                break;
+            } catch (e) { /* the next, plainer way */ }
+        }
+        const ctx = A.ctx = made;
         A.out = ctx.createGain();                 // what this person hears from the page (not the voices: those play in <audio>)
         A.out.connect(ctx.destination);
         A.rec = ctx.createMediaStreamDestination(); // the recording's mix
@@ -217,9 +227,7 @@
      */
     class CamProcessor {
         constructor() {
-            this.video = document.createElement('video');
-            this.video.muted = true;
-            this.video.playsInline = true;
+            this.video = Meet.pool(document.createElement('video')); // in the page: iPhone Safari draws nothing otherwise
             this.out = document.createElement('canvas');
             this.g = this.out.getContext('2d');
             this.person = document.createElement('canvas');
@@ -631,7 +639,14 @@
 
     function friendly(e, what) {
         const n = e && e.name;
-        if (n === 'NotAllowedError' || n === 'SecurityError') return new Error('Your browser blocked the ' + what + '. Allow it in the address bar (the camera icon), then try again.');
+        if (Meet.inApp && (n === 'NotAllowedError' || n === 'SecurityError' || n === 'NotFoundError' || !n)) {
+            return new Error('This app\'s built-in browser blocks the ' + what + '. Open the link in ' + (Meet.ios ? 'Safari' : 'Chrome') + ' instead (see the note above).');
+        }
+        if (n === 'NotAllowedError' || n === 'SecurityError') {
+            if (Meet.ios) return new Error('Safari blocked the ' + what + '. Tap "aA" in the address bar → Website Settings → ' + (what === 'camera' ? 'Camera' : 'Microphone') + ': Allow, then reload. (Also check iPhone Settings → Safari → ' + (what === 'camera' ? 'Camera' : 'Microphone') + '.)');
+            if (Meet.android) return new Error('Chrome blocked the ' + what + '. Tap the icon left of the address → Permissions → ' + (what === 'camera' ? 'Camera' : 'Microphone') + ': Allow, then reload.');
+            return new Error('Your browser blocked the ' + what + '. Allow it in the address bar (the camera icon), then try again.');
+        }
         if (n === 'NotFoundError' || n === 'OverconstrainedError') return new Error('No ' + what + ' was found.');
         if (n === 'NotReadableError') return new Error('The ' + what + ' is busy (another app or tab is using it).');
         return new Error('The ' + what + ' could not start: ' + (e && e.message ? e.message : 'unknown error'));
@@ -652,7 +667,7 @@
             return;
         }
         if (!mu.el) {
-            mu.el = new Audio();
+            mu.el = Meet.pool(new Audio());
             mu.el.crossOrigin = 'anonymous';
             mu.el.preload = 'auto';
             mu.node = A.ctx.createMediaElementSource(mu.el);
@@ -703,6 +718,7 @@
                 if (e.el.pause) e.el.pause();
                 if (e.node) e.node.disconnect();
                 e.el.removeAttribute('src');
+                if (e.kind === 'video') Meet.unpool(e.el);
                 ME.delete(id);
             }
         }
@@ -717,7 +733,7 @@
                 } else {
                     const v = document.createElement('video');
                     v.crossOrigin = 'anonymous';
-                    v.playsInline = true;
+                    Meet.pool(v, true); // in the page (iPhone), its sound kept: it plays through the mixer
                     v.preload = 'auto';
                     v.src = m.url;
                     const g = A.ctx.createGain();

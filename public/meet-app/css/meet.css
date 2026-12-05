@@ -223,3 +223,8 @@ body.mt-body {
 .mt-vol-hint { font-size: 11px; color: var(--mt-sub); margin-top: -4px; margin-bottom: 4px; }
 .mt-modal { background: var(--mt-panel); color: var(--mt-text); border: 1px solid var(--mt-line); }
 .mt-modal .modal-header, .mt-modal .modal-footer { border-color: var(--mt-line); }
+/* opened inside Messenger / Facebook: how to get to a real browser */
+.mt-inapp { background: rgba(241, 180, 76, .14); border: 1px solid rgba(241, 180, 76, .45); border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; color: var(--mt-text); }
+.mt-inapp-title { font-weight: 700; color: #f1b44c; margin-bottom: 4px; display: flex; gap: 6px; align-items: center; }
+.mt-inapp p { font-size: 13px; color: var(--mt-sub); margin-bottom: 8px; }
+.mt-inapp p b { color: var(--mt-text); font-weight: 600; }

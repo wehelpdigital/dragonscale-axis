@@ -1759,13 +1759,49 @@
     // Start
     // ------------------------------------------------------------------
 
-    if (!window.RTCPeerConnection || !navigator.mediaDevices) {
-        $('mtPreNote').innerHTML = '<div class="text-warning"><i class="bx bx-error"></i> This browser cannot join video meetings. Use Chrome, Edge, Firefox or Safari (up to date).</div>';
+    // Opened inside Messenger / Facebook / Instagram...: those built-in browsers usually refuse the camera and mic
+    function inAppNote() {
+        const link = location.origin + location.pathname + '?c=' + encodeURIComponent(C.code);
+        const chrome = 'intent://' + location.host + location.pathname + '?c=' + encodeURIComponent(C.code) + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(link) + ';end';
+        const box = document.createElement('div');
+        box.className = 'mt-inapp';
+        box.innerHTML = '<div class="mt-inapp-title"><i class="bx bx-error-circle"></i> Open this in ' + (Meet.ios ? 'Safari' : 'Chrome') + ' to use your camera and mic</div>'
+            + '<p>You opened the link inside an app (like Messenger or Facebook). Its built-in browser blocks the camera and microphone.</p>'
+            + (Meet.android
+                ? '<a class="btn btn-light btn-sm" href="' + esc(chrome) + '"><i class="bx bxl-chrome me-1"></i>Open in Chrome</a> '
+                : '<p class="mb-2"><b>Tap ••• (or the share icon) at the top or bottom → "Open in Safari" / "Open in browser".</b></p>')
+            + '<button type="button" class="btn btn-outline-light btn-sm" id="mtCopyJoin"><i class="bx bx-copy me-1"></i>Copy the link</button>';
+        const form = qs('.mt-pre-form');
+        form.insertBefore(box, form.firstChild);
+        $('mtCopyJoin').onclick = () => (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject())
+            .then(() => Meet.toast('success', 'Link copied. Paste it in ' + (Meet.ios ? 'Safari' : 'Chrome') + '.'))
+            .catch(() => window.prompt('Copy this link and open it in your browser:', link));
+    }
+    if (Meet.inApp) inAppNote();
+
+    // phones start the sound only after a tap: the first tap anywhere wakes it (and any voice already waiting)
+    const wake = () => {
+        try {
+            Meet.audio.resume();
+        } catch (e) { /* no sound engine */ }
+        Meet.rtc.peers.forEach((p) => p.audio && p.audio.paused && p.audio.play().catch(() => null));
+    };
+    document.addEventListener('touchend', wake, { passive: true });
+    document.addEventListener('click', wake);
+
+    if (!window.RTCPeerConnection || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        $('mtPreNote').innerHTML = '<div class="text-warning"><i class="bx bx-error"></i> ' + (Meet.inApp
+            ? 'This app\'s built-in browser cannot join video meetings. Open the link in ' + (Meet.ios ? 'Safari' : 'Chrome') + ' (see above).'
+            : 'This browser cannot join video meetings. Use Chrome, Edge, Firefox or Safari (up to date).') + '</div>';
         $('mtJoinBtn').disabled = true;
     } else {
-        M.audio = Meet.audio;
-        Meet.audio.init();
-        Meet.audio.setHearEffects(M.prefs.hearFx !== false);
+        // a sound engine problem must never stop the camera and microphone from starting
+        try {
+            Meet.audio.init();
+            Meet.audio.setHearEffects(M.prefs.hearFx !== false);
+        } catch (e) {
+            console.warn('Meet: the sound engine did not start', e);
+        }
         startPreview();
     }
     screen('mtPre');
