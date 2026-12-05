@@ -22,7 +22,7 @@ use Illuminate\Http\Request;
  *
  * When the owner made an edited copy and switched "Use this copy on the
  * episode page" on (episodeUsesEdit), the page plays the copy, and its
- * chapter, transcript and quote times are moved through the cuts
+ * chapter, transcript and quote times are moved through its pieces
  * (App\Services\Meet\MeetEdit).
  */
 class MeetPublicController extends Controller
@@ -39,12 +39,12 @@ class MeetPublicController extends Controller
         $transcript = array_values(array_filter((array) ($rec->json('transcript') ?: []), 'is_array'));
         $token = $rec->publicToken;
         $series = $room && $room->seriesToken && $room->settingsArray()['publicSeries'] ? route('meet-public.series', ['s' => $room->seriesToken]) : null;
-        // the edited copy, when the owner chose it for this page: times move through its cuts
+        // the edited copy, when the owner chose it for this page: times move through its pieces
         $copy = self::editedCopy($rec);
         if ($copy) {
-            $cuts = MeetEdit::cutsOf($rec, $copy);
-            $notes = MeetEdit::mapNotes($notes, $cuts);
-            $transcript = MeetEdit::mapTranscript($transcript, $cuts);
+            $pieces = MeetEdit::piecesOf($rec, $copy);
+            $notes = MeetEdit::mapNotes($notes, $pieces);
+            $transcript = MeetEdit::mapTranscript($transcript, $pieces);
         }
         $media = $copy ?: $rec->media;
 

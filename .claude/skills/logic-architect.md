@@ -1152,11 +1152,11 @@ meet:run (every minute) → MeetPost::run
 Recording page → Make reel (browser): cut with Mediabunny (HTTP ranges) → upload → Studio project (reels, 9:16,
   speaker crop, captions, hook) → clip 'made' → Studio editor → Export → Studio scheduler
 Full episode → "Schedule the full episode" (/studio-scheduler?media=&brand=) or the public /talk-episode page (+ embed)
-Edit a copy (/meet-recording-edit?id=) → cuts / mutes / blurs on a timeline, draft autosaved (POST /meet-recording-edit-save,
-  MeetEdit::clean) → "Make the copy" in the browser (Mediabunny UrlSource → kept parts decoded → blur boxes drawn → H.264/AAC
-  → StreamTarget → OPFS file) → Studio.upload → action `edited` (copy linked, its cuts kept in studio_media.meta.meetCuts)
+Edit a copy (/meet-recording-edit?id=) → split into pieces (cut / move / trim / put back), mutes, blurs on a timeline of the copy, draft autosaved (POST /meet-recording-edit-save,
+  MeetEdit::clean) → "Make the copy" in the browser (Mediabunny UrlSource → pieces decoded in the copy's order → blur boxes drawn → H.264/AAC
+  → StreamTarget → OPFS file) → Studio.upload → action `edited` (copy linked, its pieces kept in studio_media.meta.meetPieces + meetCuts)
   → recording page "Edited copy" card: Download / Schedule this / "Use this copy on the episode page" (useEdit) / Remove (dropEdit)
-  → /talk-episode plays the copy; chapters, transcript and quotes move through the cuts (MeetEdit::mapNotes/mapTranscript)
+  → /talk-episode plays the copy; chapters, transcript and quotes move through the pieces (MeetEdit::piecesOf → mapNotes/mapTranscript)
 ```
 
 **Rules**: guests never record (it is the admin's library); recording needs Chrome/Edge on a computer; the stage, not the raw cameras, is recorded (what everyone saw); removed/denied people cannot rejoin with the same secret for 3 h; guests may not send mute/removed/ended/role events; music and media shared on stage are same-origin signed links so the canvas never taints; quiet-tone occasion rules from Studio (Holy Week, Undas…) apply to the packs.

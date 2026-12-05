@@ -830,9 +830,10 @@ meet_recordings     id, roomId, usersId, title, status (recording|saving|uploadi
                     transcript [{s, e, text, speaker, words?: [[s, e, w]]}], transcriptError, aiStatus, aiError,
                     notes {title, summary, description, chapters [{t, title}], takeaways, quotes, tags},
                     isPublic, publicToken, error, delete_status,
-                    edit LONGTEXT ("Edit a copy" draft, App\Services\Meet\MeetEdit: {version: 1, cuts [{s, e}], mutes [{s, e}],
+                    edit LONGTEXT ("Edit a copy" draft, App\Services\Meet\MeetEdit: {version: 2, pieces [{id, s, e}] (the copy in its order,
+                    no overlaps), cuts [{s, e}] (derived), mutes [{s, e}],
                     blurs [{id, s, e, x, y, w, h (fractions), style blur|pixelate, strength 0..1, label?}], updatedAt},
-                    times of the ORIGINAL), editedMediaId (the copy, a studio_media video; the original is never changed),
+                    times of the ORIGINAL; a version-1 draft (cuts only) reads as pieces), editedMediaId (the copy, a studio_media video; the original is never changed),
                     editedAt, episodeUsesEdit (the public episode page plays the copy) — migration 2026_12_05_100000
 meet_clips          id, recordingId, usersId, startSec, endSec, title, hook, caption, hashtags, score, reason,
                     source (ai|manual; editing an AI clip makes it manual), status (idea|made), mediaId (the cut),

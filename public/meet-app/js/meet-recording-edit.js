@@ -1,46 +1,55 @@
 /*
  * DS AXIS Meet: "Edit a copy" of a saved recording (window.MeetEdit).
  *
- * The page (resources/views/meet/recording-edit.blade.php): the original
- * streams in a <video>; a zoomable timeline over the whole length shows a
- * strip of pictures (Mediabunny CanvasSink over UrlSource, a few dozen, from
- * the nearest key frames), the sound's peaks (the recording's small Opus
- * audio copy streamed through AudioSampleSink, else the video's own sound when
- * the file is small), the cuts (hatched red), the muted parts (striped) and
- * the blurs (bars on their own lane). The transcript sits beside it: click a
- * line to go there, tick lines and "Cut these lines". The preview follows the
- * edit: playback jumps over cuts, the sound goes off inside muted parts, blur
- * boxes are drawn live over the picture (CSS backdrop-filter). The draft is
- * saved by itself (meet-recording-edit-save).
+ * The page (resources/views/meet/recording-edit.blade.php) works like a
+ * normal video editor: the timeline is the COPY, its pieces laid end to end.
+ * It starts as one piece (the whole recording); S splits the piece under the
+ * player, a click chooses a piece, Delete removes it (the gap closes), a drag
+ * moves it to another place, a drag on its edge trims it (up to the next
+ * piece of the original on that side); a part chosen along the time ruler
+ * (or with I / O) can be cut, muted or blurred. Each piece shows the pictures
+ * (Mediabunny CanvasSink over UrlSource, a few dozen, from the nearest key
+ * frames) and the sound's peaks (the recording's small Opus audio copy
+ * streamed through AudioSampleSink, else the video's own sound when the file
+ * is small) of the part of the original it keeps; muted parts are striped,
+ * blurs are bars on their own lane. The side panel lists the pieces (move,
+ * trim by typing, remove), the removed parts (put back), the muted parts and
+ * the blurs; the transcript sits beside it: click a line to go there, tick
+ * lines and "Cut these lines". The preview plays the original piece by piece
+ * in the copy's order, the sound goes off inside muted parts, blur boxes are
+ * drawn live over the picture (CSS backdrop-filter). The draft is saved by
+ * itself (meet-recording-edit-save).
  *
- * Edit JSON (version 1, App\Services\Meet\MeetEdit), times in seconds of the
+ * Edit JSON (version 2, App\Services\Meet\MeetEdit), times in seconds of the
  * ORIGINAL recording, boxes as fractions of the frame:
- *   {version: 1, cuts: [{s, e}], mutes: [{s, e}],
+ *   {version: 2, pieces: [{id, s, e}] (in the copy's order; no moment of the
+ *    original in two pieces), mutes: [{s, e}],
  *    blurs: [{id, s, e, x, y, w, h, style: 'blur'|'pixelate', strength: 0..1, label?}]}
+ * (a version 1 draft, cuts only, reads as the recording minus the cuts).
+ * Mutes and blurs belong to the original's moments, so they move with their piece.
  *
  * "Make the copy", all in this browser and with constant memory however long
  * the recording is (a 1-hour meeting is ~2.5 GB):
  *   - Input(UrlSource) reads the original by HTTP ranges (never the whole file);
- *   - the kept parts (the recording minus the cuts) are decoded one by one
- *     (VideoSampleSink / AudioSampleSink over [start, end)), each frame is
- *     drawn on a canvas of the source size, every blur on at that moment is
- *     drawn again over its box (ctx.filter blur, edges stretched so the frame's
- *     border never darkens; or pixelate: down to a tiny canvas, up again with
- *     smoothing off), and the canvas is encoded as H.264 (CanvasSource, a key
- *     frame every 2 s) at its new time (the source time minus the cut time
- *     before it); the sound is copied per kept part with silence inside the
- *     muted parts (20 ms fades) and a tiny fade at each join, re-timed sample
- *     by sample and encoded as AAC (the AAC encoder extension when the browser
- *     has none); picture and sound are fed together so the file interleaves;
+ *   - the pieces are decoded one by one in the copy's order (VideoSampleSink /
+ *     AudioSampleSink over [start, end); pieces that run on in the original
+ *     are read as one), each decoded frame goes straight to the H.264 encoder
+ *     (VideoSampleSource, a key frame every 2 s) at its new time (where its
+ *     piece starts on the copy + how far into the piece it is), with every blur
+ *     on at that moment written into its planes (blur or pixelate); the sound
+ *     is copied per piece with silence inside the muted parts (20 ms fades) and
+ *     a tiny fade at each join, re-timed sample by sample and encoded as AAC
+ *     (the AAC encoder extension when the browser has none); picture and sound
+ *     are fed together so the file interleaves;
  *   - Mp4OutputFormat (moov at the end) writes through a StreamTarget into a
  *     file on the browser's private disk (OPFS) via a worker with a sync
  *     access handle (the meet-recorder.js pattern);
  *   - Studio.upload (chunked) puts the file in the Studio library, the action
  *     `edited` links it to the recording, the private-disk file is removed.
  *
- * The pure parts (merge, normalize, kept, gainAt, screenBlurs, silentEnds,
- * bitrateFor...) and the render itself need no page, so they can be checked
- * on their own.
+ * The pure parts (merge, normalize, layout, split, move, removeOut, segments,
+ * gainAt, screenBlurs, silentEnds, bitrateFor...) and the render itself need
+ * no page, so they can be checked on their own.
  */
 (function () {
     'use strict';
@@ -95,10 +104,203 @@
         return out;
     };
 
-    /** An edit tidied the way the server keeps it: times inside [0, limit], cuts and mutes merged, boxes on the picture. */
-    X.normalize = function (edit, limit) {
+    X.pid = () => 'p' + Math.random().toString(36).slice(2, 10);
+
+    /** The shortest piece a split or a trim leaves, in seconds. */
+    X.PIECE_MIN = 0.1;
+
+    /** The recording (`end` seconds) minus the cuts, as pieces in order: [{id: p1.., s, e}]. */
+    X.piecesFromCuts = function (cuts, end) {
+        const out = [];
+        let t = 0;
+        for (const c of X.merge(cuts)) {
+            const s = Math.max(0, c.s);
+            if (s >= end) break;
+            if (s - t >= 0.02) out.push({ s: r3(t), e: r3(Math.min(s, end)) });
+            t = Math.max(t, c.e);
+        }
+        if (end - t >= 0.02) out.push({ s: r3(t), e: r3(end) });
+        return out.map((p, i) => ({ id: 'p' + (i + 1), s: p.s, e: p.e }));
+    };
+
+    /** What no piece keeps of [0, end]: [{s, e}] sorted. */
+    X.removed = function (pieces, end) {
+        const out = [];
+        let t = 0;
+        for (const u of X.merge(pieces)) {
+            if (u.s - t >= 0.02) out.push({ s: r3(t), e: r3(Math.min(u.s, end)) });
+            t = Math.max(t, u.e);
+            if (t >= end) break;
+        }
+        if (end - t >= 0.02) out.push({ s: r3(t), e: r3(end) });
+        return out.filter((r) => r.e > r.s);
+    };
+
+    /** The pieces laid end to end on the copy: [{id, s, e, o, i}] (o: where it starts on the copy). */
+    X.layout = function (pieces) {
+        let o = 0;
+        return pieces.map((p, i) => {
+            const g = { id: p.id, s: p.s, e: p.e, o, i };
+            o += p.e - p.s;
+            return g;
+        });
+    };
+
+    X.outLength = (pieces) => pieces.reduce((n, p) => n + p.e - p.s, 0);
+
+    /** Index of the piece that keeps the original's moment t (no moment is in two pieces), else -1. */
+    X.pieceAt = function (t, pieces) {
+        for (let i = 0; i < pieces.length; i++) if (t >= pieces[i].s && t < pieces[i].e) return i;
+        return -1;
+    };
+
+    /** The original's moment t on the copy (seq from X.layout); null when no piece keeps it. */
+    X.toOut = function (t, seq) {
+        for (const g of seq) if (t >= g.s && t < g.e) return g.o + t - g.s;
+        return null;
+    };
+
+    /** Like toOut, but a removed moment lands where the next kept moment of the original starts on the copy. */
+    X.snapOut = function (t, seq) {
+        const at = X.toOut(t, seq);
+        if (at !== null) return at;
+        let next = null, last = null;
+        for (const g of seq) {
+            if (g.s >= t && (!next || g.s < next.s)) next = g;
+            if (g.e <= t && (!last || g.e > last.e)) last = g;
+        }
+        if (next) return next.o;
+        return last ? last.o + last.e - last.s : 0;
+    };
+
+    /** A time on the copy back on the original: {t, i} (i: the piece; the copy's end is the last piece's end). */
+    X.toSrc = function (o, seq) {
+        if (!seq.length) return { t: 0, i: -1 };
+        for (const g of seq) {
+            if (o < g.o + (g.e - g.s) - 1e-9) return { t: g.s + Math.max(0, o - g.o), i: g.i };
+        }
+        const g = seq[seq.length - 1];
+        return { t: g.e, i: g.i };
+    };
+
+    /** Seconds of the original's [s, e] that some piece keeps. */
+    X.keptOf = function (s, e, pieces) {
+        let kept = 0;
+        for (const p of pieces) {
+            const a = Math.max(s, p.s), b = Math.min(e, p.e);
+            if (b > a) kept += b - a;
+        }
+        return kept;
+    };
+
+    /** The pieces each cut by fn(piece, o) → [a, b] of the original to take out of it (or null). */
+    function carve(pieces, fn) {
+        const out = [];
+        let o = 0;
+        for (const p of pieces) {
+            const len = p.e - p.s;
+            const r = fn(p, o);
+            o += len;
+            if (!r || r[1] - r[0] <= 1e-6) {
+                out.push(p);
+                continue;
+            }
+            const left = { id: p.id, s: p.s, e: r3(r[0]) };
+            const right = { id: X.pid(), s: r3(r[1]), e: p.e };
+            if (left.e - left.s >= 0.02) out.push(left);
+            else right.id = p.id;
+            if (right.e - right.s >= 0.02) out.push(right);
+        }
+        return out;
+    }
+
+    /** The pieces with the copy's [a, b] taken out (a piece is split when the part is inside it). */
+    X.removeOut = (pieces, a, b) => carve(pieces, (p, o) => {
+        const pa = Math.max(a, o), pb = Math.min(b, o + p.e - p.s);
+        return pb > pa ? [p.s + (pa - o), p.s + (pb - o)] : null;
+    });
+
+    /** The pieces with the original's [a, b] taken out, wherever those moments are on the copy. */
+    X.removeSrc = (pieces, a, b) => carve(pieces, (p) => (b > p.s && a < p.e ? [Math.max(p.s, a), Math.min(p.e, b)] : null));
+
+    /** Splits the piece under the copy's time o: {pieces, index (of the new right piece)}, or null (too near an edge, or no piece there). */
+    X.split = function (pieces, o, min) {
+        min = min === undefined ? X.PIECE_MIN : min;
+        let at = 0;
+        for (let i = 0; i < pieces.length; i++) {
+            const p = pieces[i], len = p.e - p.s;
+            if (o >= at && o < at + len) {
+                const t = r3(p.s + (o - at));
+                if (t - p.s < min || p.e - t < min) return null;
+                const out = pieces.slice();
+                out.splice(i, 1, { id: p.id, s: p.s, e: t }, { id: X.pid(), s: t, e: p.e });
+                return { pieces: out, index: i + 1 };
+            }
+            at += len;
+        }
+        return null;
+    };
+
+    /** The pieces with piece `from` moved to index `to` (counted without it). */
+    X.move = function (pieces, from, to) {
+        const out = pieces.slice();
+        const p = out.splice(from, 1)[0];
+        out.splice(clamp(to, 0, out.length), 0, p);
+        return out;
+    };
+
+    /** Where a removed part of the original goes back: after the piece that keeps what comes just before it, else before the one after it. */
+    X.putBackAt = function (pieces, r) {
+        let before = -1, after = -1;
+        pieces.forEach((p, i) => {
+            if (p.e <= r.s + 1e-3 && (before < 0 || p.e > pieces[before].e)) before = i;
+            if (p.s >= r.e - 1e-3 && (after < 0 || p.s < pieces[after].s)) after = i;
+        });
+        if (before >= 0) return before + 1;
+        return after >= 0 ? after : pieces.length;
+    };
+
+    /**
+     * The copy's parts as the render reads them: [{a, b, o}] in the copy's
+     * order. Pieces that run on in the original (a split that was not moved)
+     * are joined; a piece that reaches the server's length (nominal) runs to
+     * the file's real end (dur), so no sliver is lost there.
+     */
+    X.segments = function (pieces, dur, nominal) {
+        const segs = [];
+        for (const p of pieces) {
+            const a = Math.max(0, p.s);
+            let b = p.e;
+            if (nominal > 0 && b >= nominal - 0.05) b = Math.max(b, dur);
+            b = Math.min(b, dur);
+            if (b - a < 0.02) continue;
+            const last = segs[segs.length - 1];
+            if (last && Math.abs(last.b - a) < 0.001) last.b = b;
+            else segs.push({ a, b });
+        }
+        let o = 0;
+        segs.forEach((g) => {
+            g.o = r3(o);
+            o += g.b - g.a;
+        });
+        return segs;
+    };
+
+    /** True when the pieces are just the whole recording in order (split points do not count). */
+    X.untouched = function (pieces, end) {
+        return !X.removed(pieces, end).length && pieces.every((p, i) => i === 0 || p.s >= pieces[i - 1].e - 0.001);
+    };
+
+    /**
+     * An edit tidied the way the server keeps it: times inside [0, limit],
+     * pieces in their order with no moment in two of them (an edit with no
+     * pieces is the recording minus its cuts, `full` seconds long), mutes
+     * merged, boxes on the picture.
+     */
+    X.normalize = function (edit, limit, full) {
         edit = edit || {};
         const L = limit > 0 ? limit : Infinity;
+        const F = full > 0 ? Math.min(full, L) : L;
         const range = (r) => {
             if (!r) return null;
             let s = num(r.s), e = num(r.e);
@@ -107,7 +309,30 @@
             e = r3(clamp(e, 0, L));
             return e - s >= 0.01 ? { s, e } : null;
         };
-        const cuts = X.merge((edit.cuts || []).map(range).filter(Boolean)).slice(0, X.MAX_ITEMS);
+        let pieces;
+        if (Array.isArray(edit.pieces) && edit.pieces.length) {
+            const seen = {}, taken = [];
+            pieces = [];
+            for (const raw of edit.pieces) {
+                const r = range(raw);
+                if (!r) continue;
+                // a moment already in an earlier piece is left out of this one
+                let bits = [r];
+                for (const u of taken) {
+                    bits = bits.flatMap((b) => (u.e <= b.s || u.s >= b.e ? [b] : [{ s: b.s, e: u.s }, { s: u.e, e: b.e }].filter((x) => x.e - x.s >= 0.02)));
+                }
+                let id = typeof raw.id === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(raw.id) ? raw.id : X.pid();
+                for (const b of bits) {
+                    if (seen[id]) id = X.pid();
+                    seen[id] = true;
+                    pieces.push({ id, s: r3(b.s), e: r3(b.e) });
+                    taken.push(b);
+                }
+            }
+        } else {
+            pieces = isFinite(F) ? X.piecesFromCuts((edit.cuts || []).map(range).filter(Boolean), F) : [];
+        }
+        pieces = pieces.slice(0, X.MAX_ITEMS);
         const mutes = X.merge((edit.mutes || []).map(range).filter(Boolean)).slice(0, X.MAX_ITEMS);
         const seen = {};
         const blurs = (edit.blurs || []).map((b) => {
@@ -128,57 +353,7 @@
             if (label) o.label = label;
             return o;
         }).filter(Boolean).sort((a, b) => a.s - b.s || a.e - b.e).slice(0, X.MAX_ITEMS);
-        return { version: 1, cuts, mutes, blurs };
-    };
-
-    /**
-     * The parts the copy keeps: [{a, b, o}] (o = where it starts on the copy).
-     * A cut that reaches the recording's end as the server knows it (nominal)
-     * runs to the file's real end (dur), so no sliver is left after it.
-     */
-    X.kept = function (cuts, dur, nominal) {
-        const segs = [];
-        let t = 0;
-        for (const c of X.merge(cuts)) {
-            const s = Math.max(0, c.s);
-            let e = c.e;
-            if (nominal > 0 && e >= nominal - 0.05) e = Math.max(e, dur);
-            if (s >= dur) break;
-            if (s - t >= 0.02) segs.push({ a: t, b: Math.min(s, dur) });
-            t = Math.max(t, e);
-        }
-        if (dur - t >= 0.02) segs.push({ a: t, b: dur });
-        let o = 0;
-        segs.forEach((g) => {
-            g.o = r3(o);
-            o += g.b - g.a;
-        });
-        return segs;
-    };
-
-    X.keptLength = (cuts, dur, nominal) => X.kept(cuts, dur, nominal).reduce((n, g) => n + g.b - g.a, 0);
-
-    /** Seconds cut before t (cuts merged). */
-    X.removedBefore = function (t, cuts) {
-        let gone = 0;
-        for (const c of cuts) {
-            if (c.s >= t) break;
-            gone += Math.min(t, c.e) - c.s;
-        }
-        return gone;
-    };
-
-    /** t of the original on the copy (inside a cut: where the cut was). */
-    X.toOut = (t, cuts) => Math.max(0, t - X.removedBefore(t, cuts));
-
-    /** The copy's time back on the original (the first original moment that lands there). */
-    X.toSource = function (t, cuts) {
-        let src = t;
-        for (const c of cuts) {
-            if (c.s <= src + 1e-6) src += c.e - c.s;
-            else break;
-        }
-        return src;
+        return { version: 2, pieces, mutes, blurs };
     };
 
     /** Index of the range of `list` (sorted) that holds t, else -1. */
@@ -188,16 +363,6 @@
             if (t < list[i].e) return i;
         }
         return -1;
-    };
-
-    /** Seconds of [s, e] not cut. */
-    X.keptOf = function (s, e, cuts) {
-        let kept = Math.max(0, e - s);
-        for (const c of cuts) {
-            const a = Math.max(s, c.s), b = Math.min(e, c.e);
-            if (b > a) kept -= b - a;
-        }
-        return Math.max(0, kept);
     };
 
     /** The sound's gain at t: 0 inside a muted part, fading over `fade` seconds just outside it. */
@@ -670,7 +835,8 @@
             }
         };
         for (let k = 0; k < segs.length; k++) {
-            const seg = Object.assign({}, segs[k], { fadeIn: segs[k].a > 0.001, fadeOut: segs[k].b < dur - 0.001 });
+            // a tiny fade at every join (and where the copy starts or ends inside the recording), so no click is heard
+            const seg = Object.assign({}, segs[k], { fadeIn: k > 0 || segs[k].a > 0.001, fadeOut: k < segs.length - 1 || segs[k].b < dur - 0.001 });
             for await (const s of sink.samples(seg.a, seg.b)) {
                 try {
                     if (!rate) {
@@ -735,10 +901,10 @@
                 dur = 0;
             }
             if (!(dur > 0)) dur = Number(o.duration) || 0;
-            const edit = X.normalize(o.edit, 0);
-            const segs = X.kept(edit.cuts, dur, Number(o.nominal) || 0);
+            const edit = X.normalize(o.edit, 0, Number(o.nominal) || dur);
+            const segs = X.segments(edit.pieces, dur, Number(o.nominal) || 0);
             const outDur = segs.reduce((n, g) => n + g.b - g.a, 0);
-            if (!(outDur >= 0.5)) throw new Error('The cuts leave nothing of the recording to keep.');
+            if (!(outDur >= 0.5)) throw new Error('The edit leaves nothing of the recording to keep.');
             const channels = at ? await read(at, 'getNumberOfChannels', 'numberOfChannels') : 0;
             const rate = at ? await read(at, 'getSampleRate', 'sampleRate') : 0;
             const audioBps = at ? (channels > 1 ? 160000 : 128000) : 0;
@@ -1010,12 +1176,15 @@
     const video = els.video;
     const LIMIT_ITEMS = (C.limits && C.limits.items) || X.MAX_ITEMS;
     const st = {
-        d: null, dur: 0, maxT: 0, nominal: 0,
-        edit: { version: 1, cuts: [], mutes: [], blurs: [] },
-        sel: null, markIn: null, selBlur: null, drawing: false,
+        d: null, dur: 0, maxT: 0, nominal: 0, ready: false,
+        edit: { version: 2, pieces: [], mutes: [], blurs: [] },
+        // the pieces laid end to end on the copy ([{id, s, e, o, i}]), the copy's length, the blur bars
+        seq: [], outDur: 0, cache: null,
+        // sel and markIn are times on the copy; selPiece / selBlur: ids; curId: the piece the player is in
+        sel: null, markIn: null, selBlur: null, selPiece: null, curId: null, outT: null, outShow: 0, drawing: false,
         undo: [], redo: [],
         dirty: false, saving: false, savedAt: null, saveTimer: null, saveError: null,
-        asEdited: true, userMuted: false,
+        asEdited: true, userMuted: false, splitTold: false,
         view: { pps: 1, start: 0, fit: true },
         thumbs: [], wave: null, waveNote: 'Loading the sound…', thumbNote: 'Loading pictures…',
         rendering: null, unsupported: null, checked: new Set(), trQuery: '',
@@ -1024,17 +1193,27 @@
 
     const toast = (type, msg, title) => Studio.toast(type, msg, title);
     const post = (url, body) => Studio.api('POST', url, body);
+    /** The recording's length as the server knows it: what "removed" is counted against. */
+    const fullEnd = () => st.nominal || st.dur;
 
     // ---------------- edits: change, undo, save ----------------
 
-    const snap = () => JSON.stringify({ cuts: st.edit.cuts, mutes: st.edit.mutes, blurs: st.edit.blurs });
-    function restore(json) {
-        const o = JSON.parse(json);
-        st.edit = X.normalize(o, st.maxT);
+    const snap = () => JSON.stringify({ pieces: st.edit.pieces, mutes: st.edit.mutes, blurs: st.edit.blurs });
+    /** After the pieces changed: where each sits on the copy, the copy's length; selections of things gone are dropped. */
+    function refresh() {
+        st.seq = X.layout(st.edit.pieces);
+        st.outDur = X.outLength(st.edit.pieces);
+        st.cache = null;
+        if (st.selPiece && !st.edit.pieces.some((p) => p.id === st.selPiece)) st.selPiece = null;
         if (st.selBlur && !st.edit.blurs.some((b) => b.id === st.selBlur)) st.selBlur = null;
     }
+    function restore(json) {
+        st.edit = X.normalize(JSON.parse(json), st.maxT, st.nominal);
+        refresh();
+    }
     function tidy() {
-        st.edit = X.normalize(st.edit, st.maxT);
+        st.edit = X.normalize(st.edit, st.maxT, st.nominal);
+        refresh();
     }
     function pushUndo() {
         st.undo.push(snap());
@@ -1043,11 +1222,17 @@
     }
     /** Applies fn(edit) as one undoable change. */
     function change(fn) {
-        if (st.rendering) return false;
+        if (st.rendering || !st.ready) return false;
         const before = snap();
+        const piecesBefore = JSON.stringify(st.edit.pieces);
         fn(st.edit);
+        if (!st.edit.pieces.length || X.outLength(st.edit.pieces) < 1) {
+            toast('warning', 'The copy has to keep at least a second of the recording.');
+            restore(before);
+            return false;
+        }
         tidy();
-        for (const k of ['cuts', 'mutes', 'blurs']) {
+        for (const k of ['pieces', 'mutes', 'blurs']) {
             if (st.edit[k].length > LIMIT_ITEMS) {
                 toast('warning', 'An edit can have at most ' + LIMIT_ITEMS + ' of each kind.');
                 restore(before);
@@ -1055,6 +1240,11 @@
             }
         }
         if (snap() === before) return false;
+        if (JSON.stringify(st.edit.pieces) !== piecesBefore) {
+            // the copy's times moved: a chosen part would point at something else now
+            st.sel = null;
+            st.markIn = null;
+        }
         st.undo.push(before);
         if (st.undo.length > 200) st.undo.shift();
         st.redo = [];
@@ -1064,31 +1254,34 @@
     function changed() {
         st.dirty = true;
         st.tlDirty = true;
+        fitTimeline();
         renderAll();
         scheduleSave();
     }
     function undo() {
-        if (st.rendering) return;
+        if (st.rendering || !st.ready) return;
         if (!st.undo.length) {
             toast('info', 'Nothing to undo.');
             return;
         }
         st.redo.push(snap());
         restore(st.undo.pop());
+        st.sel = null;
         changed();
     }
     function redo() {
-        if (st.rendering) return;
+        if (st.rendering || !st.ready) return;
         if (!st.redo.length) {
             toast('info', 'Nothing to redo.');
             return;
         }
         st.undo.push(snap());
         restore(st.redo.pop());
+        st.sel = null;
         changed();
     }
 
-    const payload = () => ({ version: 1, cuts: st.edit.cuts, mutes: st.edit.mutes, blurs: st.edit.blurs });
+    const payload = () => ({ version: 2, pieces: st.edit.pieces, mutes: st.edit.mutes, blurs: st.edit.blurs });
 
     function scheduleSave(delay) {
         clearTimeout(st.saveTimer);
@@ -1145,66 +1338,122 @@
         } catch (e) { /* the next visit shows the last saved draft */ }
     }
 
-    // ---------------- player ----------------
+    // ---------------- player: it plays the original, piece by piece in the copy's order ----------------
 
     function now() {
         return video.currentTime || 0;
     }
-    function seek(t) {
+    /**
+     * Index (in st.seq) of the piece on show: the one the player was sent to
+     * while it is still in it (or just past its end while playing as edited:
+     * the jump to the next piece is due), else the one that keeps this moment.
+     */
+    function curIndex(t) {
+        const seq = st.seq;
+        const i = st.curId ? seq.findIndex((g) => g.id === st.curId) : -1;
+        if (i >= 0) {
+            const g = seq[i];
+            if (t >= g.s - 0.05 && t < g.e) return i;
+            if (st.asEdited && !video.paused && t >= g.e && t < g.e + 0.75) return i;
+        }
+        const j = X.pieceAt(t, seq);
+        st.curId = j >= 0 ? seq[j].id : null;
+        return j;
+    }
+    /** The player's place on the copy (for a removed moment: where it would be). */
+    function outNow() {
+        return st.outT !== null ? st.outT : st.outShow;
+    }
+    /** To a time on the copy. */
+    function seekOut(o) {
+        if (!st.d || !st.d.video || !st.seq.length) return;
+        o = clamp(Number(o) || 0, 0, st.outDur);
+        const r = X.toSrc(o, st.seq);
+        const g = st.seq[r.i];
+        st.curId = g ? g.id : null;
+        let t = r.t;
+        if (g && t >= g.e - 0.005) t = Math.max(g.s, g.e - 0.02); // the copy's very end: the last piece's last frame
+        video.currentTime = clamp(t, 0, Math.max(0, st.dur - 0.01));
+        tick(true);
+    }
+    /** To a moment of the original (a transcript line, a muted part, a removed part). */
+    function seekSrc(t) {
         if (!st.d || !st.d.video) return;
-        video.currentTime = clamp(Number(t) || 0, 0, Math.max(0, st.dur - 0.01));
+        t = clamp(Number(t) || 0, 0, Math.max(0, st.dur - 0.01));
+        const i = X.pieceAt(t, st.seq);
+        st.curId = i >= 0 ? st.seq[i].id : null;
+        video.currentTime = t;
         tick(true);
     }
     function step(d) {
-        seek(now() + d);
+        seekOut(outNow() + d);
     }
     function togglePlay() {
         if (!st.d || !st.d.video) return;
         if (video.paused) {
+            if (st.asEdited && st.outT !== null && st.outT >= st.outDur - 0.1) seekOut(0); // at the end: again from the start
             const p = video.play();
             if (p && p.catch) p.catch(() => null);
         } else {
             video.pause();
         }
     }
-    /** Called every frame while playing (and after a seek): jumps over cuts, mutes, moves the boxes and the playhead. */
+    /** Every frame while playing (and after a seek): on to the next piece at each piece's end, mutes, the boxes, the playhead. */
     function tick() {
         cancelAnimationFrame(st.raf);
         let t = now();
         const playing = !video.paused && !video.ended;
-        if (st.asEdited && playing) {
-            const i = X.find(t + 0.02, st.edit.cuts);
-            if (i >= 0) {
-                const c = st.edit.cuts[i];
-                if (c.e >= st.dur - 0.05 || c.e >= st.maxT - 0.05) {
+        const seq = st.seq;
+        let i = curIndex(t);
+        if (st.asEdited && playing && seq.length) {
+            if (i < 0) {
+                // a removed moment: on to the next kept moment of the original (after the last: the copy's start)
+                let next = null;
+                for (const g of seq) if (g.s >= t && (!next || g.s < next.s)) next = g;
+                const g = next || seq[0];
+                st.curId = g.id;
+                i = g.i;
+                video.currentTime = g.s + 0.001;
+                t = video.currentTime;
+            } else if (t >= seq[i].e - 0.02) {
+                const g = seq[i], nx = seq[i + 1];
+                if (!nx) {
                     video.pause();
-                    video.currentTime = Math.max(0, c.s - 0.04);
+                    video.currentTime = Math.max(g.s, g.e - 0.04);
                 } else {
-                    video.currentTime = c.e + 0.001;
+                    st.curId = nx.id;
+                    i = nx.i;
+                    // a next piece that runs on in the original (a split that was not moved) just keeps playing
+                    if (Math.abs(nx.s - g.e) > 0.01 || t >= nx.e || t < nx.s - 0.05) video.currentTime = nx.s + 0.001;
                 }
                 t = video.currentTime;
             }
         }
+        if (i >= 0 && seq[i]) {
+            const g = seq[i];
+            st.outT = g.o + clamp(t - g.s, 0, g.e - g.s);
+            st.outShow = st.outT;
+        } else {
+            st.outT = null;
+            st.outShow = X.snapOut(t, seq);
+        }
         video.muted = st.userMuted || (st.asEdited && X.find(t, st.edit.mutes) >= 0);
         syncBoxes(t);
         drawTimeline();
-        follow(t);
-        renderClock(t);
+        follow();
+        renderClock(t, i);
         if (playing) st.raf = requestAnimationFrame(() => tick());
     }
-    function renderClock(t) {
+    function renderClock(t, i) {
         const el = $id('reClock');
-        if (el) el.textContent = X.fmt(t) + ' / ' + X.fmt(st.dur);
+        if (el) el.textContent = (st.outT !== null ? X.fmt(st.outT) : '–') + ' / ' + X.fmt(st.outDur);
         const out = $id('reClockOut');
-        if (out) {
-            const inCut = X.find(t, st.edit.cuts) >= 0;
-            out.textContent = inCut ? 'not in the copy' : 'copy ' + X.fmt(X.toOut(t, st.edit.cuts));
-        }
+        if (out) out.textContent = (i >= 0 ? 'piece ' + (i + 1) + ' of ' + st.seq.length : 'not in the copy') + ' · original ' + X.fmt(t);
         const badge = els.badge;
         if (badge) {
-            const inCut = X.find(t, st.edit.cuts) >= 0, inMute = X.find(t, st.edit.mutes) >= 0;
-            badge.className = 're-badge' + (inCut ? ' is-cut' : inMute ? ' is-mute' : ' d-none');
-            badge.innerHTML = inCut ? '<i class="bx bx-cut me-1"></i>Cut: not in the copy' : inMute ? '<i class="bx bx-volume-mute me-1"></i>Muted in the copy' : '';
+            const removed = i < 0, inMute = X.find(t, st.edit.mutes) >= 0;
+            badge.className = 're-badge' + (removed ? ' is-cut' : inMute ? ' is-mute' : ' d-none');
+            badge.innerHTML = removed ? '<i class="bx bx-cut me-1"></i>Removed: not in the copy' : inMute ? '<i class="bx bx-volume-mute me-1"></i>Muted in the copy' : '';
         }
         const play = $id('rePlay');
         if (play) {
@@ -1268,7 +1517,7 @@
     }
 
     function startBlur() {
-        if (!st.d || !st.d.video || st.rendering) return;
+        if (!st.d || !st.d.video || st.rendering || !st.ready) return;
         st.drawing = true;
         els.boxes.classList.add('is-drawing');
         els.hint.innerHTML = '<i class="bx bx-crop me-1"></i>Drag a box over what to blur' + (st.sel ? ' (it stays on for the chosen part)' : ' (on for 10 s from here)') + '. Esc to stop.';
@@ -1284,14 +1533,38 @@
     }
     function selectBlur(id, goThere) {
         st.selBlur = id;
+        if (id) st.selPiece = null;
         const b = st.edit.blurs.find((x) => x.id === id);
         if (b && goThere) {
             const t = now();
-            if (t < b.s || t >= b.e) seek(b.s + Math.min(0.05, (b.e - b.s) / 2));
+            if (t < b.s || t >= b.e) {
+                // the first moment of it the copy shows, else its start
+                let at = null;
+                for (const g of st.seq) {
+                    const a = Math.max(b.s, g.s), c = Math.min(b.e, g.e);
+                    if (c > a) {
+                        at = a + Math.min(0.05, (c - a) / 2);
+                        break;
+                    }
+                }
+                seekSrc(at !== null ? at : b.s + Math.min(0.05, (b.e - b.s) / 2));
+            }
         }
         st.tlDirty = true;
         renderBlurList();
+        renderPieces();
         tick(true);
+    }
+
+    /** The chosen part of the copy as parts of the original ([{s, e}], more than one when it spans pieces from different places). */
+    function selRanges() {
+        if (!st.sel) return [];
+        const out = [];
+        for (const g of st.seq) {
+            const a = Math.max(st.sel.a, g.o), b = Math.min(st.sel.b, g.o + g.e - g.s);
+            if (b - a > 0.005) out.push({ s: r3(g.s + a - g.o), e: r3(g.s + b - g.o) });
+        }
+        return X.merge(out);
     }
 
     // drawing a new box, moving and resizing boxes
@@ -1364,14 +1637,17 @@
                 return;
             }
             const t = now();
-            const range = st.sel ? { s: st.sel.a, e: st.sel.b } : { s: t, e: Math.min(st.maxT || st.dur, t + 10) };
-            if (range.e - range.s < 0.1) range.s = Math.max(0, range.e - 10);
-            const id = X.uid();
-            const ok = change((ed) => ed.blurs.push({ id, s: range.s, e: range.e, x: r.x, y: r.y, w: r.w, h: r.h, style: 'blur', strength: 0.7 }));
+            let ranges = selRanges();
+            if (!ranges.length) ranges = [{ s: t, e: Math.min(st.maxT || st.dur, t + 10) }];
+            ranges = ranges.map((x) => (x.e - x.s < 0.1 ? { s: Math.max(0, x.e - 10), e: x.e } : x));
+            const ids = ranges.map(() => X.uid());
+            const ok = change((ed) => ranges.forEach((x, k) => ed.blurs.push({ id: ids[k], s: x.s, e: x.e, x: r.x, y: r.y, w: r.w, h: r.h, style: 'blur', strength: 0.7 })));
             stopBlur();
             if (ok) {
-                selectBlur(id, true);
-                toast('success', 'Blur added from ' + X.fmt(range.s) + ' to ' + X.fmt(range.e) + '. Drag it, pull its corners, or change its times on the right.');
+                selectBlur(ids[0], true);
+                toast('success', ranges.length === 1
+                    ? 'Blur added from ' + X.fmt(ranges[0].s) + ' to ' + X.fmt(ranges[0].e) + ' of the original. Drag it, pull its corners, or change its times on the right.'
+                    : 'Blur added over the ' + ranges.length + ' pieces of the chosen part. Drag it, pull its corners, or change its times on the right.');
             }
             return;
         }
@@ -1383,52 +1659,71 @@
         if (!st.drawing) togglePlay();
     });
 
-    // ---------------- the timeline ----------------
+    // ---------------- the timeline: the copy, piece after piece ----------------
 
     const TL = { ruler: 22, thumbs: 56, wave: 46, gap: 4, row: 16 };
-    function blurRows() {
-        const rows = [], map = {};
+    /** The blurs on the copy: a bar for each piece a blur is seen in, on rows that do not overlap. */
+    function blurBars() {
+        if (st.cache) return st.cache;
+        const bars = [];
         for (const b of st.edit.blurs) {
-            let r = rows.findIndex((end) => end <= b.s + 1e-3);
-            if (r < 0) {
-                r = rows.length;
-                rows.push(0);
+            for (const g of st.seq) {
+                const a = Math.max(b.s, g.s), c = Math.min(b.e, g.e);
+                if (c - a > 1e-3) bars.push({ id: b.id, b, g, oa: g.o + a - g.s, ob: g.o + c - g.s });
             }
-            rows[r] = b.e;
-            map[b.id] = r;
         }
-        return { count: Math.max(1, rows.length), map };
+        // a blur keeps its row from piece to piece when it can, so the bars do not swap rows at a join
+        const order = new Map(st.edit.blurs.map((b, i) => [b.id, i]));
+        bars.sort((p, q) => p.oa - q.oa || order.get(p.id) - order.get(q.id));
+        const rows = [], last = new Map();
+        for (const bar of bars) {
+            const free = (r) => rows[r] === undefined || rows[r] <= bar.oa + 1e-3;
+            let r = last.has(bar.id) && free(last.get(bar.id)) ? last.get(bar.id) : 0;
+            while (!free(r)) r++;
+            rows[r] = bar.ob;
+            last.set(bar.id, r);
+            bar.row = Math.min(7, r);
+        }
+        st.cache = { bars, count: Math.max(1, rows.length) };
+        return st.cache;
     }
     function tlLayout() {
-        const rows = blurRows();
+        const bb = blurBars();
         const thumbsY = TL.ruler + 2, waveY = thumbsY + TL.thumbs + TL.gap, blurY = waveY + TL.wave + TL.gap;
-        const blurH = Math.min(8, rows.count) * TL.row + 6;
-        return { thumbsY, waveY, blurY, blurH, h: blurY + blurH + 2, rows: rows.map };
+        const blurH = Math.min(8, bb.count) * TL.row + 6;
+        return { thumbsY, waveY, blurY, blurH, h: blurY + blurH + 2, bars: bb.bars, trackH: waveY + TL.wave - thumbsY };
     }
     const MAX_PPS = 240;
+    const tlLen = () => Math.max(0.001, st.outDur || st.dur || 1);
     function fitPps() {
-        return Math.max(0.0005, (els.tl.clientWidth || 800) / Math.max(1, st.dur));
+        return Math.max(0.0005, (els.tl.clientWidth || 800) / tlLen());
     }
     function setZoom(pps, anchorX) {
-        const w = els.tl.clientWidth || 800;
+        const w = els.tl.clientWidth || 800, len = tlLen();
         const fit = fitPps();
-        const maxPps = Math.max(fit, Math.min(MAX_PPS, 8e6 / Math.max(1, st.dur)));
+        const maxPps = Math.max(fit, Math.min(MAX_PPS, 8e6 / len));
         pps = clamp(pps, fit, maxPps);
         const ax = anchorX === undefined ? w / 2 : anchorX;
         const tAnchor = st.view.start + ax / st.view.pps;
         st.view.pps = pps;
         st.view.fit = Math.abs(pps - fit) < 1e-9;
-        els.inner.style.width = Math.max(w, Math.round(st.dur * pps)) + 'px';
-        st.view.start = clamp(tAnchor - ax / pps, 0, Math.max(0, st.dur - w / pps));
+        els.inner.style.width = Math.max(w, Math.round(len * pps)) + 'px';
+        st.view.start = clamp(tAnchor - ax / pps, 0, Math.max(0, len - w / pps));
         els.tl.scrollLeft = st.view.start * pps;
         st.tlDirty = true;
         drawTimeline();
     }
-    function follow(t) {
+    /** After the copy's length changed: the whole copy stays in view when it was, else the zoom stays. */
+    function fitTimeline() {
+        if (!st.dur) return;
+        if (st.view.fit) setZoom(fitPps(), 0);
+        else setZoom(st.view.pps);
+    }
+    function follow() {
         if (video.paused || st.tlDrag) return;
-        const w = els.tl.clientWidth, x = (t - st.view.start) * st.view.pps;
+        const w = els.tl.clientWidth, o = outNow(), x = (o - st.view.start) * st.view.pps;
         if (x > w - 30 || x < 0) {
-            els.tl.scrollLeft = Math.max(0, (t - (w * 0.15) / st.view.pps) * st.view.pps);
+            els.tl.scrollLeft = Math.max(0, (o - (w * 0.15) / st.view.pps) * st.view.pps);
         }
     }
 
@@ -1440,6 +1735,7 @@
             lane: v('--re-lane', '#f1f3f9'), tick: v('--re-tick', '#a3a9bd'), text: v('--re-text', '#495057'),
             wave: v('--re-wave', '#556ee6'), cut: v('--re-cut', '#f46a6a'), mute: v('--re-mute', '#f1b44c'),
             blur: v('--re-blurbar', '#8b5cf6'), pix: v('--re-pixbar', '#0ea5a4'), sel: v('--re-sel', '#556ee6'), play: v('--re-play', '#e83e8c'),
+            edge: v('--re-piece-edge', 'rgba(20, 22, 41, .38)'), bg: v('--re-bg', '#ffffff'),
         };
     }
     function makePatterns(g, col) {
@@ -1467,6 +1763,22 @@
         if (step < 1) return Studio.time(t, true);
         return Studio.time(t);
     };
+    function pill(g, text, x, y, bg, fg) {
+        const w = Math.ceil(g.measureText(text).width) + 10;
+        g.fillStyle = bg;
+        g.beginPath();
+        if (g.roundRect) g.roundRect(x, y, w, 16, 4);
+        else g.rect(x, y, w, 16);
+        g.fill();
+        g.fillStyle = fg;
+        g.fillText(text, x + 5, y + 8.5);
+        return w;
+    }
+    function roundBox(g, x, y, w, h, r) {
+        g.beginPath();
+        if (g.roundRect) g.roundRect(x, y, w, h, r);
+        else g.rect(x, y, w, h);
+    }
 
     function drawTimeline() {
         const cv = els.canvas, box = els.tl;
@@ -1484,10 +1796,10 @@
         const col = themeColors();
         if (!patterns || patterns.key !== col.cut + col.mute) patterns = makePatterns(g, col);
         const pps = st.view.pps, t0 = st.view.start, t1 = t0 + w / pps;
-        const xOf = (t) => (t - t0) * pps;
+        const xOf = (o) => (o - t0) * pps;
         g.clearRect(0, 0, w, L.h);
 
-        // ruler
+        // the ruler: times on the copy
         let step = STEPS[STEPS.length - 1];
         for (const s of STEPS) if (s * pps >= 76) { step = s; break; }
         g.font = '11px system-ui, -apple-system, "Segoe UI", sans-serif';
@@ -1509,105 +1821,108 @@
         }
         g.stroke();
 
-        // lanes
+        const endX = xOf(st.outDur);
         g.fillStyle = col.lane;
-        g.fillRect(0, L.thumbsY, w, TL.thumbs);
-        g.fillRect(0, L.waveY, w, TL.wave);
-        g.fillRect(0, L.blurY, w, L.blurH);
-        const endX = xOf(st.dur);
-        if (endX < w) {
-            g.clearRect(endX, L.thumbsY, w - endX, L.h - L.thumbsY);
-        }
+        g.fillRect(0, L.blurY, Math.max(0, Math.min(w, endX)), L.blurH);
 
-        // pictures: each slot shows the picture nearest its time
+        // the pieces: each shows the pictures and the sound of the part of the original it keeps
+        const drag = st.tlDrag && st.tlDrag.mode === 'move' ? st.tlDrag : null;
         const tw = Math.round(TL.thumbs * 16 / 9);
-        if (st.thumbs.length) {
-            const sorted = st.thumbs;
-            const first = Math.floor(t0 * pps / tw);
-            for (let k = first; k * tw / pps < Math.min(t1, st.dur); k++) {
-                const x = k * tw - t0 * pps;
-                const mid = (k * tw + tw / 2) / pps;
-                let best = null, bd = Infinity;
-                for (const th of sorted) {
-                    const dd = Math.abs(th.t - mid);
-                    if (dd < bd) {
-                        bd = dd;
-                        best = th;
-                    }
-                }
-                if (best) g.drawImage(best.c, x, L.thumbsY, Math.min(tw, endX - x), TL.thumbs);
-            }
-        } else {
-            g.fillStyle = col.text;
-            g.fillText(st.thumbNote || '', 8, L.thumbsY + TL.thumbs / 2);
-        }
-
-        // the sound
         const mid = L.waveY + TL.wave / 2;
-        if (st.wave) {
-            const { bucket, peaks } = st.wave;
-            const norm = st.wave.norm || 1;
-            g.fillStyle = col.wave;
-            for (let x = 0; x < Math.min(w, endX); x++) {
-                const ta = t0 + x / pps, tb = ta + 1 / pps;
-                const i0 = Math.max(0, Math.floor(ta / bucket)), i1 = Math.min(peaks.length - 1, Math.max(i0, Math.floor(tb / bucket)));
-                let m = 0;
-                for (let i = i0; i <= i1; i++) if (peaks[i] > m) m = peaks[i];
-                const hh = Math.max(0.5, Math.min(1, m / norm) * (TL.wave / 2 - 2));
-                g.fillRect(x, mid - hh, 1, hh * 2);
-            }
-        } else {
-            g.fillStyle = col.text;
-            g.fillText(st.waveNote || '', 8, mid);
-        }
-
-        // muted parts (over the sound), cuts (over pictures and sound)
         const off = -((t0 * pps) % 10);
-        for (const m of st.edit.mutes) {
-            if (m.e < t0 || m.s > t1) continue;
-            const x = xOf(m.s), x2 = xOf(m.e);
-            g.fillStyle = col.mute;
-            g.globalAlpha = 0.18;
-            g.fillRect(x, L.waveY, x2 - x, TL.wave);
-            g.globalAlpha = 1;
-            if (patterns.mute.setTransform) patterns.mute.setTransform(new DOMMatrix().translate(off, 0));
-            g.fillStyle = patterns.mute;
-            g.fillRect(x, L.waveY, x2 - x, TL.wave);
-            g.fillStyle = col.mute;
-            g.fillRect(x, L.waveY, x2 - x, 3);
+        const shown = st.seq.filter((p) => xOf(p.o + p.e - p.s) >= 0 && xOf(p.o) <= w);
+        for (const p of shown) {
+            const x = xOf(p.o), x2 = xOf(p.o + p.e - p.s);
+            const cx = Math.max(0, x), cx2 = Math.min(w, x2);
+            g.save();
+            g.beginPath();
+            g.rect(x, L.thumbsY, x2 - x, L.trackH);
+            g.clip();
+            g.fillStyle = col.lane;
+            g.fillRect(cx, L.thumbsY, cx2 - cx, L.trackH);
+            if (st.thumbs.length) {
+                for (let k = Math.max(0, Math.floor((cx - x) / tw)); x + k * tw < cx2; k++) {
+                    const at = p.s + (k * tw + tw / 2) / pps;
+                    let best = null, bd = Infinity;
+                    for (const th of st.thumbs) {
+                        const dd = Math.abs(th.t - at);
+                        if (dd < bd) {
+                            bd = dd;
+                            best = th;
+                        }
+                    }
+                    if (best) g.drawImage(best.c, x + k * tw, L.thumbsY, tw, TL.thumbs);
+                }
+            }
+            if (st.wave) {
+                const { bucket, peaks } = st.wave;
+                const norm = st.wave.norm || 1;
+                g.fillStyle = col.wave;
+                for (let px = Math.floor(cx); px < cx2; px++) {
+                    const ta = p.s + (px - x) / pps, tb = ta + 1 / pps;
+                    const i0 = Math.max(0, Math.floor(ta / bucket)), i1 = Math.min(peaks.length - 1, Math.max(i0, Math.floor(tb / bucket)));
+                    let m = 0;
+                    for (let i = i0; i <= i1; i++) if (peaks[i] > m) m = peaks[i];
+                    const hh = Math.max(0.5, Math.min(1, m / norm) * (TL.wave / 2 - 2));
+                    g.fillRect(px, mid - hh, 1, hh * 2);
+                }
+            }
+            // its muted parts
+            for (const m of st.edit.mutes) {
+                const a = Math.max(m.s, p.s), b = Math.min(m.e, p.e);
+                if (b <= a) continue;
+                const mx = xOf(p.o + a - p.s), mx2 = xOf(p.o + b - p.s);
+                g.fillStyle = col.mute;
+                g.globalAlpha = 0.18;
+                g.fillRect(mx, L.waveY, mx2 - mx, TL.wave);
+                g.globalAlpha = 1;
+                if (patterns.mute.setTransform) patterns.mute.setTransform(new DOMMatrix().translate(off, 0));
+                g.fillStyle = patterns.mute;
+                g.fillRect(mx, L.waveY, mx2 - mx, TL.wave);
+                g.fillStyle = col.mute;
+                g.fillRect(mx, L.waveY, mx2 - mx, 3);
+            }
+            if (drag && drag.id === p.id) {
+                g.fillStyle = col.bg;
+                g.globalAlpha = 0.62;
+                g.fillRect(cx, L.thumbsY, cx2 - cx, L.trackH);
+                g.globalAlpha = 1;
+            }
+            g.restore();
         }
-        for (const c of st.edit.cuts) {
-            if (c.e < t0 || c.s > t1) continue;
-            const x = xOf(c.s), x2 = Math.min(xOf(c.e), endX);
-            g.fillStyle = col.cut;
-            g.globalAlpha = 0.28;
-            g.fillRect(x, L.thumbsY, x2 - x, L.waveY + TL.wave - L.thumbsY);
-            g.globalAlpha = 1;
-            if (patterns.cut.setTransform) patterns.cut.setTransform(new DOMMatrix().translate(off, 0));
-            g.fillStyle = patterns.cut;
-            g.fillRect(x, L.thumbsY, x2 - x, L.waveY + TL.wave - L.thumbsY);
-            g.fillStyle = col.cut;
-            g.fillRect(x, L.thumbsY, 2, L.waveY + TL.wave - L.thumbsY);
-            g.fillRect(x2 - 2, L.thumbsY, 2, L.waveY + TL.wave - L.thumbsY);
-            if (x2 - x > 44) {
-                g.fillStyle = '#fff';
-                g.font = '600 11px system-ui, sans-serif';
-                g.fillText('CUT', Math.max(x, 0) + 6, L.thumbsY + 10);
+        // a gap between pieces, then each piece's frame and number
+        g.fillStyle = col.bg;
+        for (const p of shown) if (p.i > 0) g.fillRect(Math.round(xOf(p.o)) - 1, L.thumbsY - 1, 2, L.trackH + 2);
+        g.font = '600 11px system-ui, sans-serif';
+        for (const p of shown) {
+            const x = xOf(p.o), x2 = xOf(p.o + p.e - p.s), sel = p.id === st.selPiece;
+            g.lineWidth = sel ? 3 : 1.5;
+            g.strokeStyle = sel ? col.sel : col.edge;
+            roundBox(g, x + 1.5, L.thumbsY + 1.5, Math.max(1, x2 - x - 3), L.trackH - 3, 6);
+            g.stroke();
+            if (x2 - x > 24) {
+                const label = String(p.i + 1) + (x2 - x > 120 ? ' · ' + Studio.time(p.s) : '');
+                g.save();
+                g.beginPath();
+                g.rect(x, L.thumbsY, x2 - x, L.trackH);
+                g.clip();
+                pill(g, label, Math.max(x, 0) + 5, L.thumbsY + 5, sel ? col.sel : 'rgba(20, 22, 41, .78)', '#fff');
+                g.restore();
             }
         }
-
-        // blurs on their own lane
         g.font = '11px system-ui, sans-serif';
-        for (const b of st.edit.blurs) {
-            if (b.e < t0 || b.s > t1) continue;
-            const row = Math.min(7, L.rows[b.id] || 0);
-            const y = L.blurY + 3 + row * TL.row;
-            const x = xOf(b.s), x2 = xOf(b.e);
+        if (!st.thumbs.length && st.thumbNote) pill(g, st.thumbNote, 8, L.thumbsY + TL.thumbs - 22, 'rgba(255, 255, 255, .85)', '#3d4459');
+        if (!st.wave && st.waveNote) pill(g, st.waveNote, 8, mid - 8, 'rgba(255, 255, 255, .85)', '#3d4459');
+
+        // blurs: a bar for each piece they are seen in
+        for (const bar of L.bars) {
+            if (bar.ob < t0 || bar.oa > t1) continue;
+            const b = bar.b;
+            const y = L.blurY + 3 + bar.row * TL.row;
+            const x = xOf(bar.oa), x2 = xOf(bar.ob);
             g.fillStyle = b.style === 'pixelate' ? col.pix : col.blur;
             g.globalAlpha = b.id === st.selBlur ? 1 : 0.78;
-            g.beginPath();
-            if (g.roundRect) g.roundRect(x, y, Math.max(3, x2 - x), TL.row - 3, 4);
-            else g.rect(x, y, Math.max(3, x2 - x), TL.row - 3);
+            roundBox(g, x, y, Math.max(3, x2 - x), TL.row - 3, 4);
             g.fill();
             g.globalAlpha = 1;
             if (b.id === st.selBlur) {
@@ -1636,6 +1951,7 @@
             g.fillStyle = col.sel;
             g.globalAlpha = 0.2;
             g.fillRect(x, L.thumbsY, x2 - x, L.h - L.thumbsY);
+            g.fillRect(x, 0, x2 - x, TL.ruler);
             g.globalAlpha = 1;
             g.fillRect(x - 1, 0, 2, L.h);
             g.fillRect(x2 - 1, 0, 2, L.h);
@@ -1651,66 +1967,91 @@
             g.fill();
         }
 
-        // the playhead
-        const px = xOf(now());
+        // moving a piece: where it would land
+        if (drag && drag.to !== null && drag.to !== undefined) {
+            const x = Math.round(xOf(drag.at));
+            g.fillStyle = col.sel;
+            g.fillRect(x - 2, L.thumbsY - 4, 4, L.trackH + 8);
+            g.font = '600 11px system-ui, sans-serif';
+            const text = 'Put piece ' + (drag.i + 1) + ' here';
+            pill(g, text, clamp(drag.px + 14, 2, w - 130), L.thumbsY + L.trackH - 22, col.sel, '#fff');
+        }
+
+        // the playhead (faint when the player shows a moment the copy leaves out)
+        const px = xOf(outNow());
         g.fillStyle = col.play;
+        g.globalAlpha = st.outT === null ? 0.4 : 1;
         g.fillRect(Math.round(px) - 1, 0, 2, L.h);
         g.beginPath();
         g.moveTo(px - 6, 0);
         g.lineTo(px + 6, 0);
         g.lineTo(px, 8);
         g.fill();
+        g.globalAlpha = 1;
         st.tlDirty = false;
     }
 
     function hitTest(x, y) {
         const L = tlLayout(), pps = st.view.pps;
-        const t = clamp(st.view.start + x / pps, 0, st.dur);
+        const raw = st.view.start + x / pps;
+        const o = clamp(raw, 0, st.outDur);
         const tol = 6 / pps;
-        if (y < L.thumbsY) return { zone: 'ruler', t };
+        if (y < L.thumbsY) return { zone: 'ruler', o, head: Math.abs(x - (outNow() - st.view.start) * pps) <= 8 };
+        if (raw > st.outDur + tol) return { zone: 'lane', o };
         if (y >= L.blurY) {
-            for (let i = st.edit.blurs.length - 1; i >= 0; i--) {
-                const b = st.edit.blurs[i];
-                const ry = L.blurY + 3 + Math.min(7, L.rows[b.id] || 0) * TL.row;
-                if (y >= ry && y <= ry + TL.row - 2 && t >= b.s - tol && t <= b.e + tol) {
-                    const edge = Math.abs(t - b.s) <= tol ? 's' : Math.abs(t - b.e) <= tol ? 'e' : 'body';
-                    return { zone: 'blur', id: b.id, edge, t };
+            for (let i = L.bars.length - 1; i >= 0; i--) {
+                const bar = L.bars[i];
+                const ry = L.blurY + 3 + bar.row * TL.row;
+                if (y >= ry && y <= ry + TL.row - 2 && o >= bar.oa - tol && o <= bar.ob + tol) {
+                    const edge = Math.abs(o - bar.oa) <= tol ? 's' : Math.abs(o - bar.ob) <= tol ? 'e' : 'body';
+                    return { zone: 'blur', id: bar.id, bar, edge, o };
                 }
             }
-            return { zone: 'lane', t };
+            return { zone: 'lane', o };
         }
-        const kinds = y >= L.waveY ? ['mutes', 'cuts'] : ['cuts'];
-        for (const kind of kinds) {
-            const list = st.edit[kind];
-            for (let i = 0; i < list.length; i++) {
-                if (Math.abs(t - list[i].s) <= tol) return { zone: kind, i, edge: 's', t };
-                if (Math.abs(t - list[i].e) <= tol) return { zone: kind, i, edge: 'e', t };
-            }
+        for (const g of st.seq) {
+            const end = g.o + g.e - g.s, et = Math.min(tol, (g.e - g.s) * 0.25);
+            if (o <= end && end - o <= et) return { zone: 'piece', id: g.id, i: g.i, edge: 'e', o };
+            if (o >= g.o && o - g.o <= et) return { zone: 'piece', id: g.id, i: g.i, edge: 's', o };
         }
-        return { zone: 'lane', t };
+        const r = X.toSrc(o, st.seq);
+        if (r.i >= 0) return { zone: 'piece', id: st.seq[r.i].id, i: r.i, edge: 'body', o };
+        return { zone: 'lane', o };
     }
     function canvasXY(e) {
         const r = els.canvas.getBoundingClientRect();
         return { x: e.clientX - r.left, y: e.clientY - r.top };
     }
+    /** How far a piece's edge may go: up to the next piece of the original on that side, never shorter than X.PIECE_MIN. */
+    function trimBounds(pc, edge) {
+        const others = st.edit.pieces.filter((q) => q.id !== pc.id);
+        if (edge === 's') return { lo: others.reduce((m, q) => (q.e <= pc.s + 1e-6 ? Math.max(m, q.e) : m), 0), hi: pc.e - X.PIECE_MIN };
+        return { lo: pc.s + X.PIECE_MIN, hi: others.reduce((m, q) => (q.s >= pc.e - 1e-6 ? Math.min(m, q.s) : m), st.maxT || st.dur) };
+    }
     els.canvas.addEventListener('pointerdown', (e) => {
-        if (!st.dur || st.rendering) return;
+        if (!st.dur || st.rendering || !st.ready || e.button > 0) return;
         const p = canvasXY(e);
         const h = hitTest(p.x, p.y);
         els.canvas.setPointerCapture(e.pointerId);
         if (h.zone === 'ruler') {
-            st.tlDrag = { mode: 'scrub' };
-            seek(h.t);
-        } else if ((h.zone === 'cuts' || h.zone === 'mutes') && h.edge !== 'body') {
+            st.tlDrag = h.head ? { mode: 'scrub' } : { mode: 'range', a: h.o, x0: p.x, moved: false };
+            if (h.head) seekOut(h.o);
+        } else if (h.zone === 'piece' && h.edge !== 'body' && !e.shiftKey) {
+            const pc = st.edit.pieces.find((q) => q.id === h.id);
+            if (!pc) return;
+            selectPiece(h.id);
             pushUndo();
-            st.tlDrag = { mode: 'edge', kind: h.zone, i: h.i, edge: h.edge };
+            const b = trimBounds(pc, h.edge);
+            st.tlDrag = { mode: 'trim', id: h.id, edge: h.edge, x0: p.x, s0: pc.s, e0: pc.e, lo: b.lo, hi: b.hi };
+        } else if (h.zone === 'piece' && !e.shiftKey) {
+            st.tlDrag = { mode: 'piece', id: h.id, i: h.i, x0: p.x, o: h.o, moved: false, to: null };
         } else if (h.zone === 'blur') {
             selectBlur(h.id, false);
             const b = st.edit.blurs.find((x) => x.id === h.id);
             pushUndo();
-            st.tlDrag = { mode: 'blur', id: h.id, edge: h.edge, t0: h.t, s0: b.s, e0: b.e };
+            st.tlDrag = { mode: 'blur', id: h.id, edge: h.edge, o0: h.o, s0: b.s, e0: b.e, g: h.bar.g };
         } else {
-            st.tlDrag = { mode: 'select', a: h.t, x0: p.x, moved: false };
+            st.tlDrag = { mode: 'range', a: h.o, x0: p.x, moved: false };
         }
     });
     els.canvas.addEventListener('pointermove', (e) => {
@@ -1718,40 +2059,77 @@
         const d = st.tlDrag;
         if (!d) {
             const h = hitTest(p.x, p.y);
-            els.canvas.style.cursor = h.zone === 'ruler' ? 'pointer' : (h.edge === 's' || h.edge === 'e') ? 'ew-resize' : h.zone === 'blur' ? 'grab' : 'crosshair';
+            els.canvas.style.cursor = h.zone === 'ruler' ? (h.head ? 'ew-resize' : 'text')
+                : (h.edge === 's' || h.edge === 'e') ? 'ew-resize' : (h.zone === 'piece' || h.zone === 'blur') ? 'grab' : 'crosshair';
             return;
         }
-        const t = clamp(st.view.start + p.x / st.view.pps, 0, st.dur);
+        const o = clamp(st.view.start + p.x / st.view.pps, 0, st.outDur);
         if (d.mode === 'scrub') {
-            seek(t);
-        } else if (d.mode === 'edge') {
-            const it = st.edit[d.kind][d.i];
-            if (!it) return;
-            if (d.edge === 's') it.s = r3(clamp(t, 0, it.e - 0.05));
-            else it.e = r3(clamp(t, it.s + 0.05, st.maxT || st.dur));
+            seekOut(o);
+        } else if (d.mode === 'trim') {
+            const pc = st.edit.pieces.find((q) => q.id === d.id);
+            if (!pc) return;
+            const delta = (p.x - d.x0) / st.view.pps;
+            if (d.edge === 's') pc.s = r3(clamp(d.s0 + delta, d.lo, d.hi));
+            else pc.e = r3(clamp(d.e0 + delta, d.lo, d.hi));
+            refresh();
+            if (video.paused) {
+                // the frame at the edge being moved
+                st.curId = pc.id;
+                video.currentTime = clamp(d.edge === 's' ? pc.s : pc.e - 0.04, 0, Math.max(0, st.dur - 0.01));
+            }
+            st.tlDirty = true;
+            tick(true);
+            renderStats();
+        } else if (d.mode === 'piece' || d.mode === 'move') {
+            if (d.mode === 'piece' && Math.abs(p.x - d.x0) > 5) {
+                d.mode = 'move';
+                selectPiece(d.id);
+                els.canvas.style.cursor = 'grabbing';
+            }
+            if (d.mode !== 'move') return;
+            // the nearest gap between pieces
+            let best = 0, bd = Infinity;
+            for (let k = 0; k <= st.seq.length; k++) {
+                const at = k < st.seq.length ? st.seq[k].o : st.outDur;
+                const dd = Math.abs(o - at);
+                if (dd < bd) {
+                    bd = dd;
+                    best = k;
+                }
+            }
+            const to = best > d.i ? best - 1 : best;
+            d.to = to === d.i ? null : to;
+            d.at = best < st.seq.length ? st.seq[best].o : st.outDur;
+            d.px = p.x;
+            const w = els.tl.clientWidth;
+            if (p.x > w - 24) els.tl.scrollLeft += 14;
+            else if (p.x < 24) els.tl.scrollLeft -= 14;
             st.tlDirty = true;
             drawTimeline();
-            renderStats();
         } else if (d.mode === 'blur') {
             const b = st.edit.blurs.find((x) => x.id === d.id);
             if (!b) return;
             const len = d.e0 - d.s0, max = st.maxT || st.dur;
             if (d.edge === 'body') {
-                const s = clamp(d.s0 + (t - d.t0), 0, max - len);
+                const s = clamp(d.s0 + (o - d.o0), 0, max - len);
                 b.s = r3(s);
                 b.e = r3(s + len);
-            } else if (d.edge === 's') {
-                b.s = r3(clamp(t, 0, b.e - 0.1));
             } else {
-                b.e = r3(clamp(t, b.s + 0.1, max));
+                // an edge moves inside the piece it is seen in
+                const src = clamp(d.g.s + (o - d.g.o), d.g.s, d.g.e);
+                if (d.edge === 's') b.s = r3(Math.min(src, b.e - 0.1));
+                else b.e = r3(Math.max(src, b.s + 0.1));
             }
+            st.cache = null;
             st.tlDirty = true;
             drawTimeline();
-        } else if (d.mode === 'select') {
+        } else if (d.mode === 'range') {
             if (Math.abs(p.x - d.x0) > 3) d.moved = true;
             if (d.moved) {
-                st.sel = { a: r3(Math.min(d.a, t)), b: r3(Math.max(d.a, t)) };
+                st.sel = { a: r3(Math.min(d.a, o)), b: r3(Math.max(d.a, o)) };
                 st.markIn = null;
+                st.selPiece = null;
                 st.tlDirty = true;
                 drawTimeline();
                 renderSelection();
@@ -1762,15 +2140,29 @@
         const d = st.tlDrag;
         if (!d) return;
         st.tlDrag = null;
-        if (d.mode === 'edge' || d.mode === 'blur') {
+        if (d.mode === 'trim' || d.mode === 'blur') {
             tidy();
             if (snap() === st.undo[st.undo.length - 1]) st.undo.pop();
             else changed();
-        } else if (d.mode === 'select') {
+        } else if (d.mode === 'piece') {
+            selectPiece(d.id);
+            seekOut(d.o);
+        } else if (d.mode === 'move') {
+            if (d.to !== null && d.to !== undefined) {
+                const from = st.edit.pieces.findIndex((q) => q.id === d.id);
+                if (from >= 0 && change((ed) => { ed.pieces = X.move(ed.pieces, from, d.to); })) {
+                    selectPiece(d.id);
+                    const g = st.seq.find((q) => q.id === d.id);
+                    if (g) seekOut(g.o);
+                }
+            }
+            st.tlDirty = true;
+            drawTimeline();
+        } else if (d.mode === 'range') {
             if (!d.moved) {
                 st.sel = null;
                 renderSelection();
-                seek(d.a);
+                seekOut(d.a);
             } else if (st.sel && st.sel.b - st.sel.a < 0.05) {
                 st.sel = null;
                 renderSelection();
@@ -1784,10 +2176,12 @@
     els.canvas.addEventListener('pointercancel', endTlDrag);
     els.canvas.addEventListener('dblclick', (e) => {
         const p = canvasXY(e);
-        const t = clamp(st.view.start + p.x / st.view.pps, 0, st.dur);
-        const i = X.find(t, st.edit.cuts);
-        if (i >= 0) {
-            st.sel = { a: st.edit.cuts[i].s, b: st.edit.cuts[i].e };
+        const h = hitTest(p.x, p.y);
+        const g = h.zone === 'piece' ? st.seq.find((q) => q.id === h.id) : null;
+        if (g) {
+            // the whole piece as the chosen part (to mute or blur all of it)
+            st.sel = { a: r3(g.o), b: r3(g.o + g.e - g.s) };
+            st.markIn = null;
             renderSelection();
             st.tlDirty = true;
             drawTimeline();
@@ -1811,8 +2205,7 @@
     });
     window.addEventListener('resize', () => {
         if (!st.dur) return;
-        if (st.view.fit) setZoom(fitPps(), 0);
-        else setZoom(st.view.pps);
+        fitTimeline();
         tick(true);
     });
 
@@ -1820,35 +2213,110 @@
 
     function needSel(what) {
         if (st.sel && st.sel.b - st.sel.a >= 0.05) return st.sel;
-        toast('info', 'First choose a part: drag across the timeline, or press I at the start and O at the end. Then ' + what + '.');
+        toast('info', 'First choose a part: drag along the time ruler above the pictures, or press I at the start and O at the end. Then ' + what + '.');
         return null;
     }
-    function cutSel() {
-        const s = needSel('press X to cut it');
-        if (!s) return;
-        if (X.keptOf(s.a, s.b, st.edit.cuts) < 0.01) {
-            toast('info', 'That part is cut already. Remove the cut in the list to bring it back.');
+    function selectPiece(id) {
+        st.selPiece = id || null;
+        if (id) {
+            st.selBlur = null;
+            st.sel = null;
+            st.markIn = null;
+        }
+        st.tlDirty = true;
+        renderPieces();
+        renderBlurList();
+        renderSelection();
+        drawTimeline();
+    }
+    function splitHere() {
+        if (!st.ready || !st.seq.length) return;
+        if (st.outT === null) {
+            toast('info', 'The player is on a part that is not in the copy. Move it onto a piece first.');
             return;
         }
-        if (change((ed) => ed.cuts.push({ s: s.a, e: s.b }))) {
-            toast('success', 'Cut ' + X.fmt(s.a) + ' – ' + X.fmt(s.b) + ' (' + r3(s.b - s.a) + ' s).');
-            st.sel = null;
-            renderSelection();
-            drawTimeline();
+        const at = st.outT;
+        const r = X.split(st.edit.pieces, at);
+        if (!r) {
+            toast('info', 'Too close to the start or end of a piece to split here.');
+            return;
+        }
+        video.pause();
+        if (change((ed) => { ed.pieces = r.pieces; })) {
+            selectPiece(null);
+            seekOut(at);
+            if (!st.splitTold) {
+                st.splitTold = true;
+                toast('success', 'Split. Click a piece to choose it: Delete removes it, drag it to move it, drag its edges to trim it.');
+            }
+        }
+    }
+    function deletePiece(id) {
+        const i = st.edit.pieces.findIndex((p) => p.id === id);
+        if (i < 0) return;
+        if (st.edit.pieces.length < 2) {
+            toast('info', 'This is the only piece. Split it first (S), then remove the part you do not want.');
+            return;
+        }
+        const p = st.edit.pieces[i], at = st.seq[i] ? st.seq[i].o : 0;
+        if (change((ed) => { ed.pieces = ed.pieces.filter((q) => q.id !== id); })) {
+            toast('success', 'Piece removed (' + X.fmt(p.s) + ' – ' + X.fmt(p.e) + ' of the original). Undo with U, or put it back from the list.');
+            seekOut(Math.min(at, st.outDur));
+        }
+    }
+    function movePiece(id, dir) {
+        const i = st.edit.pieces.findIndex((p) => p.id === id);
+        const to = i + dir;
+        if (i < 0 || to < 0 || to >= st.edit.pieces.length) return;
+        if (change((ed) => { ed.pieces = X.move(ed.pieces, i, to); })) {
+            selectPiece(id);
+            const g = st.seq.find((q) => q.id === id);
+            if (g) seekOut(g.o);
+        }
+    }
+    function putBack(r) {
+        const id = X.pid();
+        if (change((ed) => { ed.pieces.splice(X.putBackAt(ed.pieces, r), 0, { id, s: r.s, e: r.e }); })) {
+            selectPiece(id);
+            const g = st.seq.find((q) => q.id === id);
+            if (g) seekOut(g.o);
+            toast('success', 'Put back: ' + X.fmt(r.s) + ' – ' + X.fmt(r.e) + ' of the original.');
+        }
+    }
+    function resetOrder() {
+        const inOrder = st.edit.pieces.every((p, i) => i === 0 || p.s >= st.edit.pieces[i - 1].s);
+        if (inOrder) {
+            toast('info', 'The pieces are in the recording\'s order already.');
+            return;
+        }
+        if (change((ed) => ed.pieces.sort((a, b) => a.s - b.s))) toast('success', 'The pieces are back in the recording\'s order.');
+    }
+    function cutSel() {
+        if (!st.sel && st.selPiece) {
+            deletePiece(st.selPiece);
+            return;
+        }
+        const s = needSel('press X to cut it');
+        if (!s) return;
+        const a = s.a, b = s.b;
+        if (change((ed) => { ed.pieces = X.removeOut(ed.pieces, a, b); })) {
+            toast('success', 'Cut ' + X.fmt(a) + ' – ' + X.fmt(b) + ' of the copy (' + r3(b - a) + ' s).');
+            seekOut(Math.min(a, st.outDur));
         }
     }
     function muteSel() {
         const s = needSel('press M to mute it');
         if (!s) return;
-        if (change((ed) => ed.mutes.push({ s: s.a, e: s.b }))) {
-            toast('success', 'Muted ' + X.fmt(s.a) + ' – ' + X.fmt(s.b) + '.');
+        const ranges = selRanges();
+        if (change((ed) => ed.mutes.push(...ranges))) {
+            toast('success', 'Muted ' + X.fmt(s.a) + ' – ' + X.fmt(s.b) + ' of the copy.');
             st.sel = null;
             renderSelection();
             drawTimeline();
         }
     }
     function markIn() {
-        const t = r3(now());
+        const t = r3(outNow());
         st.markIn = t;
         if (st.sel && st.sel.b > t + 0.05) st.sel = { a: t, b: st.sel.b };
         else st.sel = null;
@@ -1857,7 +2325,7 @@
         drawTimeline();
     }
     function markOut() {
-        const t = r3(now());
+        const t = r3(outNow());
         const a = st.sel ? st.sel.a : st.markIn;
         if (a === null || a === undefined || t <= a + 0.05) {
             toast('info', 'Press I where the part starts, then O where it ends.');
@@ -1865,25 +2333,30 @@
         }
         st.sel = { a, b: t };
         st.markIn = null;
+        st.selPiece = null;
         renderSelection();
+        renderPieces();
         st.tlDirty = true;
         drawTimeline();
     }
     function trimStart() {
-        const t = r3(now());
-        if (t < 0.1) {
+        const o = r3(outNow());
+        if (o < 0.1) {
             toast('info', 'Move the player to where the copy should start, then press Trim start.');
             return;
         }
-        if (change((ed) => ed.cuts.push({ s: 0, e: t }))) toast('success', 'The copy starts at ' + X.fmt(t) + '.');
+        if (change((ed) => { ed.pieces = X.removeOut(ed.pieces, 0, o); })) {
+            toast('success', 'The copy now starts here.');
+            seekOut(0);
+        }
     }
     function trimEnd() {
-        const t = r3(now()), end = st.maxT || st.dur;
-        if (end - t < 0.1) {
+        const o = r3(outNow());
+        if (st.outDur - o < 0.1) {
             toast('info', 'Move the player to where the copy should end, then press Trim end.');
             return;
         }
-        if (change((ed) => ed.cuts.push({ s: t, e: end }))) toast('success', 'The copy ends at ' + X.fmt(t) + '.');
+        if (change((ed) => { ed.pieces = X.removeOut(ed.pieces, o, st.outDur + 1); })) toast('success', 'The copy now ends here.');
     }
     function blurScreens() {
         const list = X.screenBlurs(st.d.layout, st.maxT || st.dur);
@@ -1913,8 +2386,8 @@
         }
         const end = st.maxT || st.dur;
         if (change((ed) => {
-            if (r.start !== null) ed.cuts.push({ s: 0, e: r.start });
-            if (r.end !== null) ed.cuts.push({ s: r.end, e: end });
+            if (r.start !== null) ed.pieces = X.removeSrc(ed.pieces, 0, r.start);
+            if (r.end !== null) ed.pieces = X.removeSrc(ed.pieces, r.end, end + 1);
         })) {
             toast('success', 'Silence cut' + (r.start !== null ? ' at the start (' + X.fmt(r.start) + ')' : '') + (r.end !== null ? (r.start !== null ? ' and' : '') + ' at the end (from ' + X.fmt(r.end) + ')' : '') + '.');
         }
@@ -1929,20 +2402,54 @@
 
     // ---------------- side panels ----------------
 
+    const empty = (text) => '<div class="re-empty small text-secondary">' + text + '</div>';
     function renderSelection() {
         const el = $id('reSel');
         if (!el) return;
+        const piece = st.selPiece ? st.seq.find((g) => g.id === st.selPiece) : null;
         if (st.sel) {
-            el.innerHTML = '<i class="bx bx-select-multiple me-1"></i>Chosen: <b>' + esc(X.fmt(st.sel.a)) + ' – ' + esc(X.fmt(st.sel.b)) + '</b> (' + esc((st.sel.b - st.sel.a).toFixed(1)) + ' s)'
+            el.innerHTML = '<i class="bx bx-select-multiple me-1"></i>Chosen: <b>' + esc(X.fmt(st.sel.a)) + ' – ' + esc(X.fmt(st.sel.b)) + '</b> of the copy (' + esc((st.sel.b - st.sel.a).toFixed(1)) + ' s)'
                 + ' <button type="button" class="btn btn-link btn-sm p-0 ms-1" id="reSelClear">clear</button>';
         } else if (st.markIn !== null) {
             el.innerHTML = '<i class="bx bx-log-in me-1"></i>From <b>' + esc(X.fmt(st.markIn)) + '</b>: press O at the end';
+        } else if (piece) {
+            el.innerHTML = '<i class="bx bx-film me-1"></i>Piece <b>' + (piece.i + 1) + '</b> chosen (' + esc(X.fmt(piece.s)) + ' – ' + esc(X.fmt(piece.e)) + ' of the original): <kbd>Delete</kbd> removes it, drag it to move it, drag its edges to trim it';
         } else {
-            el.innerHTML = '<i class="bx bx-info-circle me-1"></i>Drag across the timeline (or press I and O) to choose a part';
+            el.innerHTML = '<i class="bx bx-info-circle me-1"></i><kbd>S</kbd> splits at the player · click a piece to choose it · drag along the time ruler (or press I and O) to choose a part';
         }
-        $('#reCut, #reMute').prop('disabled', !!st.rendering).toggleClass('is-ready', !!st.sel);
+        $('#reCut, #reMute, #reSplit').prop('disabled', !!st.rendering);
+        $('#reCut').toggleClass('is-ready', !!(st.sel || st.selPiece));
+        $('#reMute').toggleClass('is-ready', !!st.sel);
     }
 
+    function renderPieces() {
+        const list = st.seq;
+        $('#rePiecesN').text(list.length);
+        $('#rePieces').html(list.map((g) => '<div class="re-item re-piece' + (g.id === st.selPiece ? ' is-sel' : '') + '" data-kind="pieces" data-id="' + esc(g.id) + '">'
+            + '<span class="re-pnum">' + (g.i + 1) + '</span>'
+            + '<input class="form-control form-control-sm re-t" data-f="s" value="' + esc(X.fmt(g.s)) + '" aria-label="Starts at (in the original)">'
+            + '<span class="text-secondary">–</span>'
+            + '<input class="form-control form-control-sm re-t" data-f="e" value="' + esc(X.fmt(g.e)) + '" aria-label="Ends at (in the original)">'
+            + '<span class="small text-secondary re-len">' + esc((g.e - g.s).toFixed(1)) + ' s</span>'
+            + '<span class="re-acts">'
+            + '<button type="button" class="btn btn-sm btn-light" data-act="up" title="Move earlier ([)"' + (g.i === 0 ? ' disabled' : '') + '><i class="bx bx-chevron-up"></i></button>'
+            + '<button type="button" class="btn btn-sm btn-light" data-act="down" title="Move later (])"' + (g.i === list.length - 1 ? ' disabled' : '') + '><i class="bx bx-chevron-down"></i></button>'
+            + '<button type="button" class="btn btn-sm btn-light" data-act="go" title="Go there"><i class="bx bx-target-lock"></i></button>'
+            + '<button type="button" class="btn btn-sm btn-light text-danger" data-act="del" title="Remove it from the copy"' + (list.length < 2 ? ' disabled' : '') + '><i class="bx bx-trash"></i></button>'
+            + '</span></div>').join(''));
+    }
+    function renderRemoved() {
+        const list = X.removed(st.edit.pieces, fullEnd());
+        $('#reRemovedN').text(list.length);
+        $('#reRemoved').html(list.length ? list.map((r, k) => '<div class="re-item" data-kind="removed" data-k="' + k + '">'
+            + '<span class="re-chip re-chip-cuts"></span>'
+            + '<span class="text-dark re-rrange">' + esc(X.fmt(r.s)) + ' – ' + esc(X.fmt(r.e)) + '</span>'
+            + '<span class="small text-secondary re-len">' + esc((r.e - r.s).toFixed(1)) + ' s</span>'
+            + '<span class="re-acts">'
+            + '<button type="button" class="btn btn-sm btn-light" data-act="view" title="Look at it (it is not in the copy)"><i class="bx bx-show"></i></button>'
+            + '<button type="button" class="btn btn-sm btn-outline-primary" data-act="back" title="Put it back in the copy"><i class="bx bx-undo me-1"></i>Put back</button>'
+            + '</span></div>').join('') : empty('Nothing is removed. Split at the player (S) and delete a piece, or choose a part and press X.'));
+    }
     function rangeItem(kind, r, i) {
         return '<div class="re-item" data-kind="' + kind + '" data-i="' + i + '">'
             + '<span class="re-chip re-chip-' + kind + '"></span>'
@@ -1955,20 +2462,18 @@
             + '</div>';
     }
     function renderRanges() {
-        const empty = (text) => '<div class="re-empty small text-secondary">' + text + '</div>';
-        $('#reCutsN').text(st.edit.cuts.length);
         $('#reMutesN').text(st.edit.mutes.length);
-        $('#reCuts').html(st.edit.cuts.length ? st.edit.cuts.map((c, i) => rangeItem('cuts', c, i)).join('') : empty('Nothing is cut yet. Choose a part and press X, or use Trim start / Trim end.'));
         $('#reMutes').html(st.edit.mutes.length ? st.edit.mutes.map((m, i) => rangeItem('mutes', m, i)).join('') : empty('Nothing is muted. Choose a part and press M to silence it (music, a slip of the tongue).'));
     }
     function renderBlurList() {
         $('#reBlursN').text(st.edit.blurs.length);
         if (!st.edit.blurs.length) {
-            $('#reBlurs').html('<div class="re-empty small text-secondary">No blurs. Press B and drag a box over the picture, or blur every screen share at once.</div>');
+            $('#reBlurs').html(empty('No blurs. Press B and drag a box over the picture, or blur every screen share at once.'));
             return;
         }
         $('#reBlurs').html(st.edit.blurs.map((b) => {
             const pct = Math.round(b.strength * 100);
+            const seen = X.keptOf(b.s, b.e, st.edit.pieces) > 0.01;
             return '<div class="re-item re-blur' + (b.id === st.selBlur ? ' is-sel' : '') + '" data-kind="blurs" data-id="' + esc(b.id) + '">'
                 + '<div class="d-flex align-items-center gap-2">'
                 + '<span class="re-chip re-chip-' + (b.style === 'pixelate' ? 'pix' : 'blur') + '"></span>'
@@ -1976,6 +2481,7 @@
                 + '<button type="button" class="btn btn-sm btn-light" data-act="go" title="Show it"><i class="bx bx-target-lock"></i></button>'
                 + '<button type="button" class="btn btn-sm btn-light text-danger" data-act="del" title="Remove"><i class="bx bx-trash"></i></button>'
                 + '</div>'
+                + (seen ? '' : '<div class="small text-secondary mt-1"><i class="bx bx-hide me-1"></i>Its part is not in the copy.</div>')
                 + '<div class="d-flex align-items-center gap-2 mt-2">'
                 + '<input class="form-control form-control-sm re-t" data-f="s" value="' + esc(X.fmt(b.s)) + '" aria-label="Start">'
                 + '<span class="text-secondary">–</span>'
@@ -1989,19 +2495,19 @@
         }).join(''));
     }
     function renderStats() {
-        const out = X.keptLength(st.edit.cuts, st.dur, st.nominal);
         $('#reOrig').text(X.fmt(st.dur));
-        $('#reEdited').text(X.fmt(out));
-        const gone = st.dur - out;
-        $('#reGone').text(gone > 0.05 ? '(' + X.fmt(gone) + ' cut)' : '');
-        $('#reCounts').text(st.edit.cuts.length + ' cut' + (st.edit.cuts.length === 1 ? '' : 's') + ' · ' + st.edit.mutes.length + ' muted · ' + st.edit.blurs.length + ' blur' + (st.edit.blurs.length === 1 ? '' : 's'));
+        $('#reEdited').text(X.fmt(st.outDur));
+        const gone = fullEnd() - st.outDur;
+        $('#reGone').text(gone > 0.05 ? '(' + X.fmt(gone) + ' removed)' : '');
+        const n = st.seq.length, removed = X.removed(st.edit.pieces, fullEnd()).length;
+        $('#reCounts').text(n + ' piece' + (n === 1 ? '' : 's') + ' · ' + removed + ' removed · ' + st.edit.mutes.length + ' muted · ' + st.edit.blurs.length + ' blur' + (st.edit.blurs.length === 1 ? '' : 's'));
     }
     function renderTranscriptMarks() {
         document.querySelectorAll('#reTrList .re-line').forEach((el) => {
             const seg = st.d.transcript[Number(el.dataset.i)];
             if (!seg) return;
             const s = Number(seg.s), e = Math.max(s, Number(seg.e) || s);
-            const kept = e > s ? X.keptOf(s, e, st.edit.cuts) : (X.find(s, st.edit.cuts) >= 0 ? 0 : 1);
+            const kept = e > s ? X.keptOf(s, e, st.edit.pieces) : (X.pieceAt(s, st.edit.pieces) >= 0 ? 1 : 0);
             el.classList.toggle('is-cut', kept <= 0.05);
             el.classList.toggle('is-part', kept > 0.05 && kept < e - s - 0.05);
         });
@@ -2041,7 +2547,7 @@
             if (last && l.s - last.e < 0.6) last.e = Math.max(last.e, l.e);
             else joined.push({ s: l.s, e: l.e });
         }
-        if (change((ed) => ed.cuts.push(...joined))) {
+        if (change((ed) => joined.forEach((r) => { ed.pieces = X.removeSrc(ed.pieces, r.s, r.e); }))) {
             toast('success', lines.length + ' line' + (lines.length === 1 ? '' : 's') + ' cut.');
             st.checked.clear();
             renderTranscript();
@@ -2050,6 +2556,8 @@
 
     function renderAll() {
         renderStats();
+        renderPieces();
+        renderRemoved();
         renderRanges();
         renderBlurList();
         renderSelection();
@@ -2084,15 +2592,27 @@
             renderAll();
             return;
         }
-        const ok = change((ed) => {
-            const it = kind === 'blurs' ? ed.blurs.find((x) => x.id === String($it.data('id'))) : ed[kind][Number($it.data('i'))];
-            if (!it) return;
-            it[f] = t;
-            if (it.e - it.s < 0.05) {
-                if (f === 's') it.e = Math.min(st.maxT || st.dur, t + 1);
-                else it.s = Math.max(0, t - 1);
-            }
-        });
+        let ok;
+        if (kind === 'pieces') {
+            const id = String($it.data('id'));
+            ok = change((ed) => {
+                const pc = ed.pieces.find((q) => q.id === id);
+                if (!pc) return;
+                const b = trimBounds(pc, f);
+                if (f === 's') pc.s = r3(clamp(t, b.lo, b.hi));
+                else pc.e = r3(clamp(t, b.lo, b.hi));
+            });
+        } else {
+            ok = change((ed) => {
+                const it = kind === 'blurs' ? ed.blurs.find((x) => x.id === String($it.data('id'))) : ed[kind][Number($it.data('i'))];
+                if (!it) return;
+                it[f] = t;
+                if (it.e - it.s < 0.05) {
+                    if (f === 's') it.e = Math.min(st.maxT || st.dur, t + 1);
+                    else it.s = Math.max(0, t - 1);
+                }
+            });
+        }
         if (!ok) renderAll();
     });
     $('#reEdits').on('input', 'input[type="range"]', function () {
@@ -2114,20 +2634,44 @@
             else if (act === 'go') selectBlur(id, true);
             return;
         }
+        if (kind === 'pieces') {
+            const id = String($it.data('id'));
+            if (act === 'del') deletePiece(id);
+            else if (act === 'up') movePiece(id, -1);
+            else if (act === 'down') movePiece(id, 1);
+            else if (act === 'go') {
+                selectPiece(id);
+                const g = st.seq.find((q) => q.id === id);
+                if (g) seekOut(g.o);
+            }
+            return;
+        }
+        if (kind === 'removed') {
+            const r = X.removed(st.edit.pieces, fullEnd())[Number($it.data('k'))];
+            if (!r) return;
+            if (act === 'back') putBack(r);
+            else if (act === 'view') {
+                video.pause();
+                seekSrc(r.s + Math.min(0.05, (r.e - r.s) / 2));
+            }
+            return;
+        }
         const i = Number($it.data('i'));
         const it = st.edit[kind][i];
         if (!it) return;
         if (act === 'del') {
             change((ed) => ed[kind].splice(i, 1));
         } else if (act === 'go') {
-            const was = st.asEdited;
-            st.asEdited = false; // show what is under the cut
-            seek(Math.max(0, it.s - 1));
-            st.sel = { a: it.s, b: it.e };
-            renderSelection();
-            st.asEdited = was;
-            drawTimeline();
+            const k = X.pieceAt(it.s, st.seq);
+            seekSrc(k >= 0 && it.s - 1 >= st.seq[k].s ? it.s - 1 : it.s);
         }
+    });
+    $('#reEdits').on('click', '.re-piece', function (e) {
+        if ($(e.target).closest('input, select, button').length) return;
+        const id = String($(this).data('id'));
+        selectPiece(id);
+        const g = st.seq.find((q) => q.id === id);
+        if (g) seekOut(g.o);
     });
     $('#reEdits').on('click', '.re-blur', function (e) {
         if ($(e.target).closest('input, select, button').length) return;
@@ -2146,7 +2690,7 @@
 
     // transcript
     $('#reTrList').on('click', '.re-line-t, .re-line-x', function () {
-        seek(Number($(this).data('t')));
+        seekSrc(Number($(this).data('t')));
     });
     $('#reTrList').on('change', 'input[type="checkbox"]', function () {
         const i = Number($(this).data('i'));
@@ -2176,10 +2720,11 @@
     btn('rePlay', togglePlay);
     btn('reBack', () => step(-5));
     btn('reFwd', () => step(5));
-    btn('reStart', () => seek(0));
-    btn('reEnd', () => seek(st.dur));
+    btn('reStart', () => seekOut(0));
+    btn('reEnd', () => seekOut(st.outDur));
     btn('reIn', markIn);
     btn('reOut', markOut);
+    btn('reSplit', splitHere);
     btn('reCut', cutSel);
     btn('reMute', muteSel);
     btn('reBlur', startBlur);
@@ -2189,6 +2734,7 @@
     btn('reRedo', redo);
     btn('reScreens', blurScreens);
     btn('reSilence', silentEnds);
+    btn('reOrder', resetOrder);
     btn('reZoomIn', () => setZoom(st.view.pps * 1.6));
     btn('reZoomOut', () => setZoom(st.view.pps / 1.6));
     btn('reZoomFit', () => setZoom(fitPps(), 0));
@@ -2211,7 +2757,7 @@
 
     // keys
     document.addEventListener('keydown', (e) => {
-        if (st.rendering || !st.d || !st.d.video) return;
+        if (st.rendering || !st.ready || !st.d || !st.d.video) return;
         const tag = (e.target && e.target.tagName) || '';
         if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (e.target && e.target.isContentEditable)) return;
         if (document.querySelector('.modal.show')) return;
@@ -2238,15 +2784,20 @@
             case 'ArrowRight': step(e.shiftKey ? 5 : 1); break;
             case ',': step(-1 / 30); break;
             case '.': step(1 / 30); break;
-            case 'Home': seek(0); break;
-            case 'End': seek(st.dur); break;
+            case 'Home': seekOut(0); break;
+            case 'End': seekOut(st.outDur); break;
             case 'i': case 'I': markIn(); break;
             case 'o': case 'O': markOut(); break;
+            case 's': case 'S': splitHere(); break;
             case 'x': case 'X': cutSel(); break;
             case 'Delete': case 'Backspace':
                 if (st.selBlur && !st.sel) deleteBlur(st.selBlur);
-                else cutSel();
+                else if (st.sel) cutSel();
+                else if (st.selPiece) deletePiece(st.selPiece);
+                else toast('info', 'Click a piece (or choose a part) first, then press Delete.');
                 break;
+            case '[': if (st.selPiece) movePiece(st.selPiece, -1); break;
+            case ']': if (st.selPiece) movePiece(st.selPiece, 1); break;
             case 'm': case 'M': muteSel(); break;
             case 'b': case 'B': startBlur(); break;
             case 'u': undo(); break;
@@ -2260,6 +2811,8 @@
                     st.sel = null;
                     st.markIn = null;
                     renderSelection();
+                } else if (st.selPiece) {
+                    selectPiece(null);
                 } else if (st.selBlur) {
                     st.selBlur = null;
                     renderBlurList();
@@ -2283,14 +2836,14 @@
         $('#reMakeSub').text(sub || '');
     }
     async function makeCopy() {
-        if (st.rendering || !st.d || !st.d.video) return;
+        if (st.rendering || !st.ready || !st.d || !st.d.video) return;
         const why = await X.unsupported();
         if (why) {
             toast('error', X.NO_BROWSER, 'This browser cannot make the copy');
             return;
         }
-        if (!st.edit.cuts.length && !st.edit.mutes.length && !st.edit.blurs.length) {
-            toast('info', 'Nothing is changed yet: cut, mute or blur something first.');
+        if (X.untouched(st.edit.pieces, fullEnd()) && !st.edit.mutes.length && !st.edit.blurs.length) {
+            toast('info', 'Nothing is changed yet: split, remove or move pieces, or mute or blur something first.');
             return;
         }
         st.dirty = true;
@@ -2469,8 +3022,6 @@
         }
         st.nominal = Number(d.lengthSec) || (d.recording.durationMs || d.video.durationMs || 0) / 1000;
         st.dur = st.nominal;
-        st.maxT = st.nominal + ((C.limits && C.limits.slack) || 0.5) - 0.05;
-        st.edit = X.normalize(d.edit || {}, st.maxT);
         if (d.recording.width && d.recording.height) els.stage.style.aspectRatio = d.recording.width + ' / ' + d.recording.height;
         video.src = X.sameOrigin(d.video.url);
         if (d.video.thumb) video.poster = d.video.thumb;
@@ -2495,12 +3046,18 @@
             $('#reStageMsg').removeClass('d-none').text('The video could not be played here.');
         }
         if (isFinite(video.duration) && video.duration > 0) st.dur = video.duration;
-        if (!st.nominal) {
-            st.nominal = st.dur;
-            st.maxT = st.dur;
-        }
-        st.edit = X.normalize(st.edit, st.maxT);
+        if (!st.nominal) st.nominal = st.dur;
+        st.maxT = st.nominal + ((C.limits && C.limits.slack) || 0.5) - 0.05;
+        // the draft (an older one with cuts only reads as pieces): times of the original, pieces in the copy's order
+        st.edit = X.normalize(d.edit || {}, st.maxT, st.nominal);
+        if (!st.edit.pieces.length) st.edit.pieces = [{ id: 'p1', s: 0, e: r3(st.nominal) }];
+        refresh();
+        st.ready = true;
         setZoom(fitPps(), 0);
+        if (st.seq.length) {
+            st.curId = st.seq[0].id;
+            if (st.seq[0].s > 0.05) video.currentTime = st.seq[0].s; // open where the copy starts
+        }
         renderTranscript();
         renderAll();
         renderSaved();

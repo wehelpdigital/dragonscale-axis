@@ -67,7 +67,7 @@
                             <span class="small text-secondary" id="reClockOut"></span>
                         </div>
                         <div class="d-flex align-items-center gap-3 ms-auto">
-                            <div class="form-check form-switch mb-0" title="Jump over cuts and silence muted parts while playing">
+                            <div class="form-check form-switch mb-0" title="Play the pieces in the copy's order and silence muted parts">
                                 <input class="form-check-input" type="checkbox" id="reAsEdited" checked>
                                 <label class="form-check-label small text-dark" for="reAsEdited">Play as edited</label>
                             </div>
@@ -80,22 +80,24 @@
                             <button type="button" class="btn btn-outline-secondary" id="reIn" title="Mark the start of a part (I)"><i class="bx bx-log-in me-1"></i>In <kbd>I</kbd></button>
                             <button type="button" class="btn btn-outline-secondary" id="reOut" title="Mark the end of a part (O)"><i class="bx bx-log-out me-1"></i>Out <kbd>O</kbd></button>
                         </div>
-                        <button type="button" class="btn btn-danger btn-sm" id="reCut" title="Cut the chosen part out of the copy (X or Delete)"><i class="bx bx-cut me-1"></i>Cut <kbd>X</kbd></button>
+                        <button type="button" class="btn btn-dark btn-sm" id="reSplit" title="Split the piece at the player into two pieces (S)"><i class="bx bx-columns me-1"></i>Split <kbd>S</kbd></button>
+                        <button type="button" class="btn btn-danger btn-sm" id="reCut" title="Remove the chosen part or the chosen piece from the copy (X or Delete)"><i class="bx bx-cut me-1"></i>Cut <kbd>X</kbd></button>
                         <button type="button" class="btn btn-warning btn-sm text-dark" id="reMute" title="Silence the chosen part (M)"><i class="bx bx-volume-mute me-1"></i>Mute <kbd>M</kbd></button>
                         <button type="button" class="btn btn-purple btn-sm" id="reBlur" title="Drag a box over the picture to blur it (B)"><i class="bx bx-shape-square me-1"></i>Blur <kbd>B</kbd></button>
                         <div class="btn-group btn-group-sm" role="group" aria-label="Trim">
-                            <button type="button" class="btn btn-outline-secondary" id="reTrimStart" title="Cut everything before the player's position"><i class="bx bx-arrow-to-left me-1"></i>Trim start</button>
-                            <button type="button" class="btn btn-outline-secondary" id="reTrimEnd" title="Cut everything after the player's position">Trim end<i class="bx bx-arrow-to-right ms-1"></i></button>
+                            <button type="button" class="btn btn-outline-secondary" id="reTrimStart" title="Remove everything of the copy before the player"><i class="bx bx-arrow-to-left me-1"></i>Trim start</button>
+                            <button type="button" class="btn btn-outline-secondary" id="reTrimEnd" title="Remove everything of the copy after the player">Trim end<i class="bx bx-arrow-to-right ms-1"></i></button>
                         </div>
                         <div class="btn-group btn-group-sm" role="group" aria-label="Undo">
                             <button type="button" class="btn btn-outline-secondary" id="reUndo" title="Undo (U or Ctrl+Z)"><i class="bx bx-undo"></i></button>
                             <button type="button" class="btn btn-outline-secondary" id="reRedo" title="Redo (Shift+U)"><i class="bx bx-redo"></i></button>
                         </div>
                         <div class="dropdown">
-                            <button type="button" class="btn btn-outline-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bx bx-magic-wand me-1"></i>Helpers</button>
+                            <button type="button" class="btn btn-outline-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bx bx-customize me-1"></i>Helpers</button>
                             <div class="dropdown-menu">
                                 <button type="button" class="dropdown-item" id="reScreens"><i class="bx bx-desktop me-2"></i>Blur every screen share</button>
                                 <button type="button" class="dropdown-item" id="reSilence"><i class="bx bx-volume-low me-2"></i>Remove the silent start and end</button>
+                                <button type="button" class="dropdown-item" id="reOrder"><i class="bx bx-sort me-2"></i>Put the pieces back in the recording's order</button>
                             </div>
                         </div>
                         <div class="small text-secondary w-100 mt-1" id="reSel"></div>
@@ -113,9 +115,14 @@
                     <div class="tab-content re-side-body">
                         <div class="tab-pane active" id="reEditsTab" role="tabpanel">
                             <div id="reEdits">
+                                <p class="small text-body-secondary mb-3"><i class="bx bx-time-five me-1"></i>Times in this list are times of the original recording.</p>
                                 <section class="re-sec">
-                                    <h6 class="re-sec-h text-dark"><span class="re-chip re-chip-cuts"></span>Cuts <span class="badge bg-light text-dark" id="reCutsN">0</span></h6>
-                                    <div id="reCuts"></div>
+                                    <h6 class="re-sec-h text-dark"><span class="re-chip re-chip-piece"></span>Pieces, in the copy's order <span class="badge bg-light text-dark" id="rePiecesN">0</span></h6>
+                                    <div id="rePieces"></div>
+                                </section>
+                                <section class="re-sec">
+                                    <h6 class="re-sec-h text-dark"><span class="re-chip re-chip-cuts"></span>Removed <span class="badge bg-light text-dark" id="reRemovedN">0</span></h6>
+                                    <div id="reRemoved"></div>
                                 </section>
                                 <section class="re-sec">
                                     <h6 class="re-sec-h text-dark"><span class="re-chip re-chip-mutes"></span>Muted <span class="badge bg-light text-dark" id="reMutesN">0</span></h6>
@@ -130,7 +137,8 @@
                                     <div class="small text-dark mt-2">
                                         <div><kbd>Space</kbd> play / pause · <kbd>J</kbd> <kbd>L</kbd> 5 s back / on · <kbd>K</kbd> pause</div>
                                         <div><kbd>←</kbd> <kbd>→</kbd> 1 s (<kbd>Shift</kbd> 5 s) · <kbd>,</kbd> <kbd>.</kbd> one frame</div>
-                                        <div><kbd>I</kbd> <kbd>O</kbd> mark in / out · <kbd>X</kbd> or <kbd>Delete</kbd> cut · <kbd>M</kbd> mute · <kbd>B</kbd> blur</div>
+                                        <div><kbd>S</kbd> split at the player · <kbd>Delete</kbd> remove the chosen piece or part · <kbd>[</kbd> <kbd>]</kbd> move the chosen piece</div>
+                                        <div><kbd>I</kbd> <kbd>O</kbd> mark in / out · <kbd>X</kbd> cut · <kbd>M</kbd> mute · <kbd>B</kbd> blur</div>
                                         <div><kbd>U</kbd> undo · <kbd>Shift</kbd>+<kbd>U</kbd> redo · <kbd>+</kbd> <kbd>-</kbd> <kbd>0</kbd> zoom · <kbd>Esc</kbd> clear</div>
                                     </div>
                                 </details>
@@ -156,16 +164,16 @@
             <div class="card-body">
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                     <div class="d-flex flex-wrap align-items-center gap-3 small text-secondary">
-                        <span class="fw-semibold text-dark"><i class="bx bx-film me-1"></i>Timeline</span>
-                        <span><span class="re-chip re-chip-cuts"></span>Cut</span>
+                        <span class="fw-semibold text-dark"><i class="bx bx-film me-1"></i>The copy</span>
+                        <span><span class="re-chip re-chip-piece"></span>Piece</span>
                         <span><span class="re-chip re-chip-mutes"></span>Muted</span>
                         <span><span class="re-chip re-chip-blur"></span>Blur</span>
                         <span><span class="re-chip re-chip-pix"></span>Pixelate</span>
-                        <span>Drag to choose a part · drag the edges of a cut to move them · Ctrl + wheel to zoom</span>
+                        <span>Click a piece to choose it · drag it to move it · drag its edges to trim · drag along the time ruler to choose a part · Ctrl + wheel to zoom</span>
                     </div>
                     <div class="btn-group btn-group-sm" role="group" aria-label="Zoom">
                         <button type="button" class="btn btn-light" id="reZoomOut" title="Zoom out (-)"><i class="bx bx-zoom-out"></i></button>
-                        <button type="button" class="btn btn-light" id="reZoomFit" title="The whole recording (0)"><i class="bx bx-expand-horizontal"></i></button>
+                        <button type="button" class="btn btn-light" id="reZoomFit" title="The whole copy (0)"><i class="bx bx-expand-horizontal"></i></button>
                         <button type="button" class="btn btn-light" id="reZoomIn" title="Zoom in (+)"><i class="bx bx-zoom-in"></i></button>
                     </div>
                 </div>

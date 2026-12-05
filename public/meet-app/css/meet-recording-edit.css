@@ -16,6 +16,8 @@
     --re-tick: #9aa1b6;
     --re-text: #3d4459;
     --re-wave: #556ee6;
+    --re-piece-edge: rgba(20, 22, 41, .38);
+    --re-bg: var(--bs-body-bg, #fff);
 }
 [data-bs-theme="dark"] #meetEdit {
     --re-lane: #262b3a;
@@ -23,6 +25,7 @@
     --re-text: #c5cbe0;
     --re-wave: #8ea2ff;
     --re-sel: #8ea2ff;
+    --re-piece-edge: rgba(255, 255, 255, .35);
 }
 
 #meetEdit.re-loading .re-main,
@@ -82,6 +85,13 @@
 #meetEdit .re-chip-mutes { background: repeating-linear-gradient(135deg, var(--re-mute) 0 3px, rgba(226, 160, 63, .3) 3px 6px); }
 #meetEdit .re-chip-blur { background: var(--re-blurbar); }
 #meetEdit .re-chip-pix { background: var(--re-pixbar); }
+#meetEdit .re-chip-piece { background: var(--re-lane); border: 2px solid var(--re-sel); }
+#meetEdit .re-piece { cursor: pointer; }
+#meetEdit .re-piece.is-sel { border-color: var(--re-sel); box-shadow: 0 0 0 2px rgba(85, 110, 230, .2); }
+#meetEdit .re-pnum { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 6px; background: #1f2335; color: #fff; font-size: 11px; font-weight: 700; }
+#meetEdit .re-piece.is-sel .re-pnum { background: var(--re-sel); }
+#meetEdit .re-acts { display: inline-flex; gap: 4px; margin-left: auto; }
+#meetEdit .re-rrange { font-variant-numeric: tabular-nums; font-size: 13px; }
 #meetEdit .re-item { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid var(--bs-border-color); border-radius: 8px; background: var(--bs-body-bg); }
 #meetEdit .re-item + .re-item { margin-top: 6px; }
 #meetEdit .re-item .re-t { width: 86px; font-variant-numeric: tabular-nums; }

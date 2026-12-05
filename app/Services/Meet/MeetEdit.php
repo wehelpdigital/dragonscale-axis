@@ -7,28 +7,37 @@ use App\Models\StudioMedia;
 use RuntimeException;
 
 /**
- * "Edit a copy" of a meeting recording (2026-12-05).
+ * "Edit a copy" of a meeting recording (2026-12-05; pieces 2026-12-06).
  *
- * The draft lives in meet_recordings.edit as JSON (version 1); every time is
+ * The draft lives in meet_recordings.edit as JSON (version 2); every time is
  * in seconds of the ORIGINAL recording, boxes are fractions (0..1) of the frame:
  *
- *   {version: 1,
- *    cuts:  [{s, e}],                 left out of the copy
+ *   {version: 2,
+ *    pieces: [{id, s, e}],            what the copy keeps, IN THE COPY'S ORDER: the
+ *                                     editor splits the recording into pieces, removes
+ *                                     some, drags others to a new place, trims their ends;
+ *                                     no moment of the original is in two pieces
+ *    cuts:  [{s, e}],                 derived: what no piece keeps (sorted, merged)
  *    mutes: [{s, e}],                 silent in the copy
  *    blurs: [{id, s, e, x, y, w, h, style: blur|pixelate, strength: 0..1, label?}],
  *    updatedAt}
  *
+ * A version 1 draft (cuts only, before pieces) reads as the recording minus
+ * the cuts, in order.
+ *
  * The copy is made in the admin's browser (public/meet-app/js/meet-recording-edit.js:
- * Mediabunny streams the original by HTTP ranges, draws each kept frame with
- * its blur boxes, re-encodes, writes to the browser's private disk and uploads
- * it to the Studio library). The original file is never changed.
+ * Mediabunny streams the original by HTTP ranges, decodes each piece in the
+ * copy's order with its blur boxes, re-encodes, writes to the browser's private
+ * disk and uploads it to the Studio library). The original file is never changed.
  *
  * The public episode page can play the copy: its chapter, transcript and
- * quote times are moved through the cuts here (mapTime, snapTime,
+ * quote times are moved through the pieces here (mapTime, snapTime,
  * mapTranscript, mapNotes).
  */
 final class MeetEdit
 {
+    public const VERSION = 2;
+
     public const MAX_ITEMS = 500;
 
     /** Seconds an end may pass the recording's length (the file and the clock rarely agree to the frame). */
@@ -37,28 +46,45 @@ final class MeetEdit
     /** The smallest box side, as a fraction of the frame. */
     public const MIN_BOX = 0.02;
 
-    /** What the cuts must leave, in seconds. */
+    /** What the edit must keep, in seconds. */
     public const MIN_KEEP = 1.0;
 
     public const STYLES = ['blur', 'pixelate'];
 
     public static function blank(): array
     {
-        return ['version' => 1, 'cuts' => [], 'mutes' => [], 'blurs' => [], 'updatedAt' => null];
+        return ['version' => self::VERSION, 'pieces' => [], 'cuts' => [], 'mutes' => [], 'blurs' => [], 'updatedAt' => null];
     }
 
-    /** The recording's draft edit, or null. */
+    /** The recording's draft edit (a version 1 draft read as pieces), or null. */
     public static function of(MeetRecording $rec): ?array
     {
         $edit = $rec->json('edit');
+        if (! $edit) {
+            return null;
+        }
+        $edit = array_merge(self::blank(), $edit);
+        if (! $edit['pieces']) {
+            $edit['pieces'] = self::piecesFromCuts((array) $edit['cuts'], self::lengthOf($rec));
+            $edit['version'] = self::VERSION;
+        }
 
-        return $edit ? array_merge(self::blank(), $edit) : null;
+        return $edit;
+    }
+
+    /** The recording's length in seconds (the longer of its clock and its video), 0 when unknown. */
+    public static function lengthOf(MeetRecording $rec): float
+    {
+        $media = $rec->media;
+
+        return max((int) $rec->durationMs, (int) ($media ? $media->durationMs : 0)) / 1000;
     }
 
     /**
      * The edit as sent (JSON text or an array), checked and tidied: times
-     * rounded, overlapping cuts and mutes merged, blurs sorted. Throws a
-     * RuntimeException whose message is fit for the screen.
+     * rounded, overlapping mutes merged, blurs sorted, the cuts worked out
+     * from the pieces. An edit with no pieces is read from its cuts (version 1).
+     * Throws a RuntimeException whose message is fit for the screen.
      *
      * $duration: the recording's length in seconds (0 when unknown).
      */
@@ -71,7 +97,8 @@ final class MeetEdit
             throw new RuntimeException('The edit is not in the right shape.');
         }
         $limit = $duration > 0 ? $duration + self::SLACK : 86400.0;
-        $names = ['cuts' => 'cut', 'mutes' => 'muted part', 'blurs' => 'blur'];
+        $end = $duration > 0 ? $duration : $limit;
+        $names = ['pieces' => 'piece', 'cuts' => 'cut', 'mutes' => 'muted part', 'blurs' => 'blur'];
         foreach ($names as $key => $one) {
             $list = $input[$key] ?? [];
             if (! is_array($list) || ($list !== [] && ! array_is_list($list))) {
@@ -82,7 +109,14 @@ final class MeetEdit
             }
         }
 
-        $cuts = self::merge(self::ranges($input['cuts'] ?? [], $limit, 'Cut'));
+        $sent = $input['pieces'] ?? [];
+        if ($sent) {
+            $pieces = self::pieces($sent, $limit);
+            $none = 'The edit leaves less than a second of the recording. Keep at least a second.';
+        } else {
+            $pieces = self::piecesFromCuts(self::merge(self::ranges($input['cuts'] ?? [], $limit, 'Cut')), $end);
+            $none = 'The cuts leave nothing of the recording. Keep at least a second.';
+        }
         $mutes = self::merge(self::ranges($input['mutes'] ?? [], $limit, 'Muted part'));
 
         $blurs = [];
@@ -120,16 +154,8 @@ final class MeetEdit
                 throw new RuntimeException('Blur ' . $n . '\'s strength has to be between 0 and 1.');
             }
 
-            $id = isset($b['id']) && is_scalar($b['id']) ? trim((string) $b['id']) : '';
-            if (! preg_match('/^[A-Za-z0-9_-]{1,40}$/', $id) || isset($ids[$id])) {
-                do {
-                    $id = 'b' . substr(md5($n . '|' . $s . '|' . microtime() . '|' . mt_rand()), 0, 10);
-                } while (isset($ids[$id]));
-            }
-            $ids[$id] = true;
-
             $row = [
-                'id' => $id,
+                'id' => self::id($b['id'] ?? null, 'b', $n . '|' . $s, $ids),
                 's' => $s,
                 'e' => $e,
                 'x' => round($x, 4),
@@ -147,13 +173,14 @@ final class MeetEdit
         }
         usort($blurs, fn ($a, $b) => [$a['s'], $a['e']] <=> [$b['s'], $b['e']]);
 
-        if ($duration > 0 && self::keptLength($cuts, $duration) < self::MIN_KEEP) {
-            throw new RuntimeException('The cuts leave nothing of the recording. Keep at least a second.');
+        if (! $pieces || ($duration > 0 && self::keptLength($pieces, $duration) < self::MIN_KEEP)) {
+            throw new RuntimeException($none);
         }
 
         return [
-            'version' => 1,
-            'cuts' => $cuts,
+            'version' => self::VERSION,
+            'pieces' => $pieces,
+            'cuts' => self::cutsFrom($pieces, $end),
             'mutes' => $mutes,
             'blurs' => $blurs,
             'updatedAt' => now()->format('Y-m-d H:i:s'),
@@ -177,84 +204,157 @@ final class MeetEdit
         return $out;
     }
 
-    /** Seconds the copy keeps of a $duration-long recording. */
-    public static function keptLength(array $cuts, float $duration): float
+    /**
+     * The recording ($end seconds long) minus the cuts, as pieces in order
+     * ([{id: p1.., s, e}]); [] when the length is unknown.
+     */
+    public static function piecesFromCuts(array $cuts, float $end): array
     {
-        $gone = 0.0;
+        if ($end <= 0) {
+            return [];
+        }
+        $cuts = self::merge(array_values(array_filter($cuts, fn ($c) => is_array($c) && isset($c['s'], $c['e']) && is_numeric($c['s']) && is_numeric($c['e']) && $c['e'] > $c['s'])));
+        $out = [];
+        $t = 0.0;
         foreach ($cuts as $c) {
             $s = max(0.0, (float) $c['s']);
-            $e = min($duration, (float) $c['e']);
+            if ($s >= $end) {
+                break;
+            }
+            if ($s - $t >= 0.02) {
+                $out[] = ['s' => round($t, 3), 'e' => round(min($s, $end), 3)];
+            }
+            $t = max($t, (float) $c['e']);
+        }
+        if ($end - $t >= 0.02) {
+            $out[] = ['s' => round($t, 3), 'e' => round($end, 3)];
+        }
+
+        return array_map(fn ($p, $i) => ['id' => 'p' . ($i + 1), 's' => $p['s'], 'e' => $p['e']], $out, array_keys($out));
+    }
+
+    /** What no piece keeps of [0, $end]: [{s, e}] sorted. */
+    public static function cutsFrom(array $pieces, float $end): array
+    {
+        $out = [];
+        $t = 0.0;
+        foreach (self::merge(array_map(fn ($p) => ['s' => (float) $p['s'], 'e' => (float) $p['e']], $pieces)) as $u) {
+            if ($u['s'] - $t >= 0.001) {
+                $out[] = ['s' => round($t, 3), 'e' => round(min($u['s'], $end), 3)];
+            }
+            $t = max($t, $u['e']);
+            if ($t >= $end) {
+                break;
+            }
+        }
+        if ($end - $t >= 0.001) {
+            $out[] = ['s' => round($t, 3), 'e' => round($end, 3)];
+        }
+
+        return array_values(array_filter($out, fn ($c) => $c['e'] > $c['s']));
+    }
+
+    /** Seconds the copy keeps of a $duration-long recording ([] keeps all of it). */
+    public static function keptLength(array $pieces, float $duration): float
+    {
+        if (! $pieces) {
+            return max(0.0, $duration);
+        }
+        $kept = 0.0;
+        foreach ($pieces as $p) {
+            $s = max(0.0, (float) $p['s']);
+            $e = $duration > 0 ? min($duration, (float) $p['e']) : (float) $p['e'];
             if ($e > $s) {
-                $gone += $e - $s;
+                $kept += $e - $s;
             }
         }
 
-        return max(0.0, $duration - $gone);
+        return $kept;
     }
 
     // ------------------------------------------------------------------
-    // Original time → time on the copy
+    // Original time → time on the copy ([] pieces: the copy is the original)
     // ------------------------------------------------------------------
 
-    /** $t of the original on the copy (cut time before it taken off); null when $t is inside a cut. */
-    public static function mapTime(float $t, array $cuts): ?float
+    /** $t of the original on the copy; null when no piece keeps it. */
+    public static function mapTime(float $t, array $pieces): ?float
     {
-        $gone = 0.0;
-        foreach ($cuts as $c) {
-            if ($t < $c['s']) {
-                break;
+        if (! $pieces) {
+            return round($t, 3);
+        }
+        $laid = self::laid($pieces);
+        foreach ($laid as $p) {
+            if ($t >= $p['s'] && $t < $p['e']) {
+                return round($p['o'] + $t - $p['s'], 3);
             }
-            if ($t < $c['e']) {
-                return null;
+        }
+        foreach ($laid as $p) { // the very end of a piece
+            if (abs($t - $p['e']) < 1e-6) {
+                return round($p['o'] + $p['e'] - $p['s'], 3);
             }
-            $gone += $c['e'] - $c['s'];
         }
 
-        return round(max(0.0, $t - $gone), 3);
+        return null;
     }
 
-    /** Like mapTime, but a time inside a cut lands where the cut was (its start on the copy). */
-    public static function snapTime(float $t, array $cuts): float
+    /**
+     * Like mapTime, but a removed moment lands where the next kept moment of
+     * the original starts on the copy (after the last one: where that ends).
+     */
+    public static function snapTime(float $t, array $pieces): float
     {
-        $gone = 0.0;
-        foreach ($cuts as $c) {
-            if ($t < $c['s']) {
-                break;
+        $at = self::mapTime($t, $pieces);
+        if ($at !== null) {
+            return $at;
+        }
+        $next = null;
+        $last = null;
+        foreach (self::laid($pieces) as $p) {
+            if ($p['s'] >= $t && (! $next || $p['s'] < $next['s'])) {
+                $next = $p;
             }
-            if ($t < $c['e']) {
-                return round(max(0.0, $c['s'] - $gone), 3);
+            if ($p['e'] <= $t && (! $last || $p['e'] > $last['e'])) {
+                $last = $p;
             }
-            $gone += $c['e'] - $c['s'];
+        }
+        if ($next) {
+            return round($next['o'], 3);
         }
 
-        return round(max(0.0, $t - $gone), 3);
+        return $last ? round($last['o'] + $last['e'] - $last['s'], 3) : 0.0;
     }
 
-    /** Seconds of [s, e] that are not cut. */
-    public static function keptOf(float $s, float $e, array $cuts): float
+    /** Seconds of [s, e] some piece keeps. */
+    public static function keptOf(float $s, float $e, array $pieces): float
     {
-        $kept = max(0.0, $e - $s);
-        foreach ($cuts as $c) {
-            $a = max($s, (float) $c['s']);
-            $b = min($e, (float) $c['e']);
+        if (! $pieces) {
+            return max(0.0, $e - $s);
+        }
+        $kept = 0.0;
+        foreach ($pieces as $p) {
+            $a = max($s, (float) $p['s']);
+            $b = min($e, (float) $p['e']);
             if ($b > $a) {
-                $kept -= $b - $a;
+                $kept += $b - $a;
             }
         }
 
-        return max(0.0, $kept);
+        return $kept;
     }
 
     /**
      * Transcript lines ({s, e, text, speaker?, words?: [[s, e, w]]}) on the
-     * copy: a line entirely inside cuts is dropped, the others move; words
-     * that were cut are dropped.
+     * copy, in the copy's order: a line no piece keeps is dropped, the others
+     * move; words that were removed are dropped. A line whose kept bits are
+     * apart on the copy (pieces moved) becomes one line per bit, each with its
+     * own words (no words: only the longest bit is kept, with the whole text).
      */
-    public static function mapTranscript(array $lines, array $cuts): array
+    public static function mapTranscript(array $lines, array $pieces): array
     {
-        if (! $cuts) {
+        if (! $pieces) {
             return array_values($lines);
         }
+        $laid = self::laid($pieces);
         $out = [];
         foreach ($lines as $line) {
             if (! is_array($line) || ! isset($line['s']) || ! is_numeric($line['s'])) {
@@ -262,43 +362,91 @@ final class MeetEdit
             }
             $s = (float) $line['s'];
             $e = isset($line['e']) && is_numeric($line['e']) ? max($s, (float) $line['e']) : $s;
-            $kept = $e > $s ? self::keptOf($s, $e, $cuts) : (self::mapTime($s, $cuts) === null ? 0.0 : 1.0);
-            if ($kept <= 0.05) {
+
+            // the line's bits on the copy, a run of bits that follow each other there as one stretch
+            $stretches = [];
+            foreach ($laid as $p) {
+                if ($e > $s) {
+                    $a = max($s, $p['s']);
+                    $b = min($e, $p['e']);
+                    if ($b - $a <= 0.0005) {
+                        continue;
+                    }
+                } elseif ($s >= $p['s'] && $s < $p['e']) {
+                    $a = $b = $s;
+                } else {
+                    continue;
+                }
+                $oa = $p['o'] + $a - $p['s'];
+                $ob = $p['o'] + $b - $p['s'];
+                $k = count($stretches) - 1;
+                if ($k >= 0 && abs($stretches[$k]['ob'] - $oa) < 0.01) {
+                    $stretches[$k]['ob'] = $ob;
+                    $stretches[$k]['kept'] += $b - $a;
+                    $stretches[$k]['bits'][] = [$p, $a, $b];
+                } else {
+                    $stretches[] = ['oa' => $oa, 'ob' => $ob, 'kept' => $b - $a, 'bits' => [[$p, $a, $b]]];
+                }
+            }
+            if ($e > $s) {
+                $stretches = array_values(array_filter($stretches, fn ($x) => $x['kept'] > 0.05));
+            }
+            if (! $stretches) {
                 continue;
             }
-            $line['s'] = self::snapTime($s, $cuts);
-            $line['e'] = max($line['s'], self::snapTime($e, $cuts));
-            if (isset($line['words']) && is_array($line['words'])) {
-                $words = [];
-                foreach ($line['words'] as $w) {
-                    if (! is_array($w) || ! isset($w[0]) || ! is_numeric($w[0])) {
-                        continue;
-                    }
-                    $at = self::mapTime((float) $w[0], $cuts);
-                    if ($at === null) {
-                        continue;
-                    }
-                    $w[0] = $at;
-                    if (isset($w[1]) && is_numeric($w[1])) {
-                        $w[1] = max($at, self::snapTime((float) $w[1], $cuts));
-                    }
-                    $words[] = $w;
-                }
-                $line['words'] = $words;
+            $hasWords = isset($line['words']) && is_array($line['words']) && $line['words'];
+            if (count($stretches) > 1 && ! $hasWords) {
+                usort($stretches, fn ($x, $y) => $y['kept'] <=> $x['kept']);
+                $stretches = [$stretches[0]];
             }
-            $out[] = $line;
+            foreach ($stretches as $x) {
+                $row = $line;
+                $row['s'] = round($x['oa'], 3);
+                $row['e'] = round(max($x['oa'], $x['ob']), 3);
+                if (isset($line['words']) && is_array($line['words'])) {
+                    $words = [];
+                    foreach ($line['words'] as $w) {
+                        if (! is_array($w) || ! isset($w[0]) || ! is_numeric($w[0])) {
+                            continue;
+                        }
+                        $ws = (float) $w[0];
+                        foreach ($x['bits'] as [$p, $a, $b]) {
+                            if ($ws >= $a - 1e-6 && ($ws < $b || ($ws <= $b && $b === $a))) {
+                                $at = round($p['o'] + $ws - $p['s'], 3);
+                                $w[0] = $at;
+                                if (isset($w[1]) && is_numeric($w[1])) {
+                                    $w[1] = max($at, round($p['o'] + min((float) $w[1], $b) - $p['s'], 3));
+                                }
+                                $words[] = $w;
+                                break;
+                            }
+                        }
+                    }
+                    $row['words'] = $words;
+                    if (count($stretches) > 1) {
+                        $text = trim(implode(' ', array_map(fn ($w) => isset($w[2]) && is_scalar($w[2]) ? trim((string) $w[2]) : '', $words)));
+                        if ($text === '') {
+                            continue;
+                        }
+                        $row['text'] = $text;
+                    }
+                }
+                $out[] = $row;
+            }
         }
+        usort($out, fn ($a, $b) => (float) $a['s'] <=> (float) $b['s']);
 
         return $out;
     }
 
     /**
-     * Show notes on the copy: chapters move (one inside a cut moves to where
-     * the cut was), quotes said inside a cut are left out, the rest move.
+     * Show notes on the copy: chapters move (one in a removed part moves to
+     * where the next kept part starts), quotes said in a removed part are left
+     * out, the rest move.
      */
-    public static function mapNotes(array $notes, array $cuts): array
+    public static function mapNotes(array $notes, array $pieces): array
     {
-        if (! $cuts) {
+        if (! $pieces) {
             return $notes;
         }
         if (isset($notes['chapters']) && is_array($notes['chapters'])) {
@@ -308,7 +456,7 @@ final class MeetEdit
                     continue;
                 }
                 if (isset($c['t']) && is_numeric($c['t'])) {
-                    $c['t'] = self::snapTime((float) $c['t'], $cuts);
+                    $c['t'] = self::snapTime((float) $c['t'], $pieces);
                 }
                 $chapters[] = $c;
             }
@@ -322,7 +470,7 @@ final class MeetEdit
                     continue;
                 }
                 if (isset($q['t']) && is_numeric($q['t'])) {
-                    $at = self::mapTime((float) $q['t'], $cuts);
+                    $at = self::mapTime((float) $q['t'], $pieces);
                     if ($at === null) {
                         continue;
                     }
@@ -337,21 +485,83 @@ final class MeetEdit
     }
 
     /**
-     * The cuts the copy was made with (kept in the copy's library meta when
-     * it was linked), else the draft's.
+     * The pieces the copy was made with (kept in the copy's library meta when
+     * it was linked; a copy made before pieces kept its cuts), else the draft's.
      */
-    public static function cutsOf(MeetRecording $rec, ?StudioMedia $copy): array
+    public static function piecesOf(MeetRecording $rec, ?StudioMedia $copy): array
     {
         $meta = $copy ? (array) $copy->meta : [];
+        if (! empty($meta['meetPieces']) && is_array($meta['meetPieces'])) {
+            return array_values(array_filter($meta['meetPieces'], fn ($p) => is_array($p) && isset($p['s'], $p['e']) && is_numeric($p['s']) && is_numeric($p['e']) && $p['e'] > $p['s']));
+        }
         if (isset($meta['meetCuts']) && is_array($meta['meetCuts'])) {
-            return self::merge(array_values(array_filter($meta['meetCuts'], fn ($c) => is_array($c) && isset($c['s'], $c['e']) && is_numeric($c['s']) && is_numeric($c['e']) && $c['e'] > $c['s'])));
+            return self::piecesFromCuts($meta['meetCuts'], self::lengthOf($rec));
         }
         $edit = self::of($rec);
 
-        return $edit ? (array) $edit['cuts'] : [];
+        return $edit ? (array) $edit['pieces'] : [];
     }
 
     // ------------------------------------------------------------------
+
+    /** Pieces with where each starts on the copy: [{s, e, o}]. */
+    private static function laid(array $pieces): array
+    {
+        $o = 0.0;
+        $out = [];
+        foreach ($pieces as $p) {
+            if (! is_array($p) || ! isset($p['s'], $p['e']) || ! is_numeric($p['s']) || ! is_numeric($p['e'])) {
+                continue;
+            }
+            $s = (float) $p['s'];
+            $e = (float) $p['e'];
+            if ($e <= $s) {
+                continue;
+            }
+            $out[] = ['s' => $s, 'e' => $e, 'o' => $o];
+            $o += $e - $s;
+        }
+
+        return $out;
+    }
+
+    /** The pieces as sent, checked: each inside the recording, no moment of it in two pieces. */
+    private static function pieces(array $list, float $limit): array
+    {
+        $out = [];
+        $ids = [];
+        foreach ($list as $i => $p) {
+            $n = $i + 1;
+            if (! is_array($p)) {
+                throw new RuntimeException('Piece ' . $n . ' is not in the right shape.');
+            }
+            [$s, $e] = self::range($p, $limit, 'Piece ' . $n);
+            $out[] = ['id' => self::id($p['id'] ?? null, 'p', $n . '|' . $s, $ids), 's' => $s, 'e' => $e];
+        }
+        $sorted = $out;
+        usort($sorted, fn ($a, $b) => $a['s'] <=> $b['s']);
+        for ($k = 1; $k < count($sorted); $k++) {
+            if ($sorted[$k]['s'] < $sorted[$k - 1]['e'] - 0.001) {
+                throw new RuntimeException('Two pieces use the same part of the recording (at ' . MeetTranscriber::clock($sorted[$k]['s']) . '). Trim one of them.');
+            }
+        }
+
+        return $out;
+    }
+
+    /** The id as sent when it is a plain, unused one, else a new one; marks it used. */
+    private static function id($raw, string $prefix, string $seed, array &$used): string
+    {
+        $id = is_scalar($raw) ? trim((string) $raw) : '';
+        if (! preg_match('/^[A-Za-z0-9_-]{1,40}$/', $id) || isset($used[$id])) {
+            do {
+                $id = $prefix . substr(md5($seed . '|' . microtime() . '|' . mt_rand()), 0, 10);
+            } while (isset($used[$id]));
+        }
+        $used[$id] = true;
+
+        return $id;
+    }
 
     /** @return array<int, array{s: float, e: float}> */
     private static function ranges(array $list, float $limit, string $what): array

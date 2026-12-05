@@ -84,7 +84,9 @@ class MeetRecordingEditTest extends MeetTestCase
         $this->assertSame('Their screen', $edit['blurs'][1]['label']);
         $this->assertSame('pixelate', $edit['blurs'][1]['style']);
         $this->assertArrayNotHasKey('label', $edit['blurs'][0]);
-        $this->assertSame(1, $edit['version']);
+        $this->assertSame(2, $edit['version']);
+        // cuts only (an edit from before pieces): the recording minus the cuts, in order
+        $this->assertSame([['id' => 'p1', 's' => 0, 'e' => 10.123], ['id' => 'p2', 's' => 31, 'e' => 50], ['id' => 'p3', 's' => 60, 'e' => 200]], $edit['pieces']);
         $this->assertSame('2026-11-25 10:00:00', $edit['updatedAt']);
         $this->assertEqualsWithDelta(200 - 20.877 - 10, $res->json('data.keptSec'), 0.001);
         $this->assertSame($edit, $rec->fresh()->json('edit'));
@@ -173,6 +175,7 @@ class MeetRecordingEditTest extends MeetTestCase
         $this->assertNotNull($fresh->editedAt);
         $this->assertFalse($fresh->episodeUsesEdit);
         $this->assertSame([['s' => 10, 'e' => 20]], $copy->fresh()->meta['meetCuts']); // the cuts it was made with
+        $this->assertSame([['id' => 'p1', 's' => 0, 'e' => 10], ['id' => 'p2', 's' => 20, 'e' => 200]], $copy->fresh()->meta['meetPieces']); // and its pieces
         $this->assertSame($rec->id, $copy->fresh()->meta['meetRecordingId']);
         $this->assertSame(['id', 'url', 'downloadUrl', 'durationMs', 'thumb', 'sizeBytes', 'name', 'width', 'height'], array_keys($made['editedMedia']));
         $this->assertSame([$copy->id, route('studio-media.file', ['id' => $copy->id]), route('studio-media.file', ['id' => $copy->id, 'download' => 1]), 190000, 1200],
@@ -213,7 +216,8 @@ class MeetRecordingEditTest extends MeetTestCase
 
     public function test_times_of_the_original_map_onto_the_copy(): void
     {
-        $cuts = [['s' => 10.0, 'e' => 20.0], ['s' => 50.0, 'e' => 55.0]];
+        $cuts = MeetEdit::piecesFromCuts([['s' => 10.0, 'e' => 20.0], ['s' => 50.0, 'e' => 55.0]], 200);
+        $this->assertSame([['id' => 'p1', 's' => 0.0, 'e' => 10.0], ['id' => 'p2', 's' => 20.0, 'e' => 50.0], ['id' => 'p3', 's' => 55.0, 'e' => 200.0]], $cuts);
 
         $this->assertSame(5.0, MeetEdit::mapTime(5, $cuts));
         $this->assertNull(MeetEdit::mapTime(12, $cuts));
@@ -256,6 +260,81 @@ class MeetRecordingEditTest extends MeetTestCase
         $this->assertSame(['x'], $notes['tags']);
     }
 
+    public function test_pieces_in_a_new_order_are_saved_and_checked(): void
+    {
+        $rec = $this->recording(); // 200 s
+        $res = $this->save($rec, [
+            'version' => 2,
+            'pieces' => [['id' => 'later', 's' => 50, 'e' => 60], ['id' => 'first', 's' => 0, 'e' => 10.12345], ['id' => 'later', 's' => 100, 'e' => 200]],
+            'cuts' => [['s' => 1, 'e' => 2]], // ignored: the pieces say what is kept
+        ])->assertOk();
+        $edit = $res->json('data.edit');
+        $this->assertSame(['later', 'first'], array_slice(array_column($edit['pieces'], 'id'), 0, 2)); // the copy's order is kept
+        $this->assertNotSame('later', $edit['pieces'][2]['id']); // a repeated id is replaced
+        $this->assertSame([[50, 60], [0, 10.123], [100, 200]], array_map(fn ($p) => [$p['s'], $p['e']], $edit['pieces']));
+        $this->assertSame([['s' => 10.123, 'e' => 50], ['s' => 60, 'e' => 100]], $edit['cuts']); // what no piece keeps
+        $this->assertEqualsWithDelta(120.123, $res->json('data.keptSec'), 0.001);
+
+        $cases = [
+            [['pieces' => [['s' => 0, 'e' => 30], ['s' => 20, 'e' => 40]]], 'Two pieces use the same part of the recording (at 00:20). Trim one of them.'],
+            [['pieces' => [['s' => 0, 'e' => 30], ['s' => 190, 'e' => 201]]], 'Piece 2 ends after the recording does (03:20).'],
+            [['pieces' => [['s' => 5]]], 'Piece 1 needs a start and an end.'],
+            [['pieces' => ['all']], 'Piece 1 is not in the right shape.'],
+            [['pieces' => [['s' => 3, 'e' => 3.5]]], 'The edit leaves less than a second of the recording. Keep at least a second.'],
+            [['pieces' => 'all'], 'The edit\'s pieces must be a list.'],
+            [['pieces' => array_fill(0, 501, ['s' => 1, 'e' => 2])], 'An edit can have at most 500 of each kind (501 pieces were sent).'],
+        ];
+        foreach ($cases as [$bad, $message]) {
+            $this->save($rec, $bad)->assertStatus(422)->assertJsonPath('message', $message);
+        }
+        $this->assertSame(['later', 'first'], array_slice(array_column($rec->fresh()->json('edit')['pieces'], 'id'), 0, 2)); // the good draft stays
+
+        // touching pieces are fine (a split that was not moved)
+        $this->save($rec, ['pieces' => [['s' => 0, 'e' => 100], ['s' => 100, 'e' => 200]]])->assertOk()->assertJsonPath('data.edit.cuts', []);
+    }
+
+    public function test_a_draft_from_before_pieces_reads_as_pieces(): void
+    {
+        $rec = $this->recording(['edit' => json_encode(['version' => 1, 'cuts' => [['s' => 0, 'e' => 5], ['s' => 150, 'e' => 200]], 'mutes' => [], 'blurs' => [], 'updatedAt' => null])]);
+        $d = $this->actingAs($this->admin())->getJson(route('meet-recording.data', ['id' => $rec->id]))->assertOk()->json('data');
+        $this->assertSame(2, $d['edit']['version']);
+        $this->assertSame([['id' => 'p1', 's' => 5, 'e' => 150]], $d['edit']['pieces']);
+        $this->assertSame([['s' => 0, 'e' => 5], ['s' => 150, 'e' => 200]], $d['edit']['cuts']);
+    }
+
+    public function test_moved_pieces_move_the_transcript_and_notes(): void
+    {
+        // the copy: 20-30 of the original first, then 0-10
+        $pieces = [['id' => 'a', 's' => 20.0, 'e' => 30.0], ['id' => 'b', 's' => 0.0, 'e' => 10.0]];
+        $this->assertSame(5.0, MeetEdit::mapTime(25, $pieces));
+        $this->assertSame(15.0, MeetEdit::mapTime(5, $pieces));
+        $this->assertNull(MeetEdit::mapTime(15, $pieces));
+        $this->assertSame(0.0, MeetEdit::snapTime(15, $pieces)); // removed: where the next kept moment (20) is on the copy
+        $this->assertSame(10.0, MeetEdit::snapTime(35, $pieces)); // after every piece: where the last one (20-30) ends
+        $this->assertSame(20.0, MeetEdit::keptLength($pieces, 200));
+        $this->assertSame(4.0, MeetEdit::keptOf(8, 22, $pieces));
+
+        $lines = [
+            ['s' => 8.0, 'e' => 22.0, 'text' => 'one two', 'words' => [[8.0, 9.0, 'one'], [12.0, 13.0, 'gone'], [21.0, 22.0, 'two']]],
+            ['s' => 7.0, 'e' => 22.0, 'text' => 'No words here'],
+            ['s' => 24.0, 'e' => 26.0, 'text' => 'Inside the first piece'],
+        ];
+        $mapped = MeetEdit::mapTranscript($lines, $pieces);
+        // in the copy's order; a line split by the move becomes one line per bit with its own words
+        $this->assertSame(['two', 'Inside the first piece', 'No words here', 'one'], array_column($mapped, 'text'));
+        $this->assertSame([[0.0, 2.0], [4.0, 6.0], [17.0, 20.0], [18.0, 20.0]], array_map(fn ($l) => [$l['s'], $l['e']], $mapped));
+        $this->assertSame([[1.0, 2.0, 'two']], $mapped[0]['words']);
+        $this->assertSame([[18.0, 19.0, 'one']], $mapped[3]['words']);
+
+        // a split that was not moved keeps a line whole
+        $split = [['id' => 'a', 's' => 0.0, 'e' => 10.0], ['id' => 'b', 's' => 10.0, 'e' => 20.0]];
+        $this->assertSame([['s' => 8.0, 'e' => 12.0, 'text' => 'Across the split']], MeetEdit::mapTranscript([['s' => 8.0, 'e' => 12.0, 'text' => 'Across the split']], $split));
+
+        $notes = MeetEdit::mapNotes(['chapters' => [['t' => 5, 'title' => 'Intro'], ['t' => 25, 'title' => 'Moved first']], 'quotes' => [['t' => 15, 'text' => 'Removed'], ['t' => 21, 'text' => 'Kept']]], $pieces);
+        $this->assertSame([[5.0, 'Moved first'], [15.0, 'Intro']], array_map(fn ($c) => [$c['t'], $c['title']], $notes['chapters']));
+        $this->assertSame([[1.0, 'Kept']], array_map(fn ($q) => [$q['t'], $q['text']], $notes['quotes']));
+    }
+
     public function test_the_episode_page_plays_the_copy_with_moved_times_when_chosen(): void
     {
         $rec = $this->recording([
@@ -294,6 +373,15 @@ class MeetRecordingEditTest extends MeetTestCase
         $this->assertStringContainsString('/studio-public/' . $copy->id . '/', $this->get(route('meet-public.media', ['e' => $token]))->headers->get('Location'));
         $thumb = $this->get(route('meet-public.media', ['e' => $token, 'part' => 'thumb']))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->assertSame('copy.jpg', $thumb->baseResponse->getFile()->getFilename()); // the copy's poster
+
+        // a copy made with moved pieces (40-50 of the original first, then 0-10): the times follow the pieces
+        $copy->update(['meta' => ['meetPieces' => [['id' => 'a', 's' => 40, 'e' => 50], ['id' => 'b', 's' => 0, 'e' => 10]], 'meetCuts' => [['s' => 10, 'e' => 40], ['s' => 50, 'e' => 200]]]]);
+        $html = $this->get(route('meet-public.episode', ['e' => $token]))->assertOk()->getContent();
+        $this->assertStringContainsString('data-t="12"', $html); // "Welcome" (2 s) now plays after the moved piece
+        $this->assertStringNotContainsString('data-t="2"', $html);
+        $this->assertStringContainsString('data-t="1"', $html); // the quote at 41 s
+        $this->assertStringNotContainsString('Something to leave out entirely.', $html);
+        $copy->update(['meta' => ['meetCuts' => [['s' => 10, 'e' => 20], ['s' => 100, 'e' => 165]]]]);
 
         // a copy that is gone from the library: the original again
         $copy->update(['delete_status' => 'deleted']);

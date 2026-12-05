@@ -70,7 +70,7 @@ class MeetRecordingController extends Controller
     }
 
     /**
-     * "Edit a copy": the editor page (cuts, muted parts, blurred boxes), the
+     * "Edit a copy": the editor page (pieces split, removed and moved, muted parts, blurred boxes), the
      * copy made in this browser (public/meet-app/js/meet-recording-edit.js).
      * It loads the recording through `data` like the recording page.
      */
@@ -115,7 +115,7 @@ class MeetRecordingController extends Controller
 
         return $this->ok([
             'edit' => $edit,
-            'keptSec' => round(MeetEdit::keptLength($edit['cuts'], $this->lengthOf($rec)), 3),
+            'keptSec' => round(MeetEdit::keptLength($edit['pieces'], $this->lengthOf($rec)), 3),
         ], 'Saved');
     }
 
@@ -235,8 +235,11 @@ class MeetRecordingController extends Controller
                     return $this->fail(StudioErrors::say($e, 'The edit could not be saved. Try again.'));
                 }
             }
-            // the cuts it was made with: the episode page moves chapter and transcript times through them
-            $media->forceFill(['meta' => array_merge((array) $media->meta, ['meetRecordingId' => $rec->id, 'meetCuts' => $edit['cuts']])])->save();
+            // the pieces it was made with: the episode page moves chapter and transcript times through them
+            if (! $edit['pieces']) {
+                $edit['pieces'] = MeetEdit::piecesFromCuts($edit['cuts'], $this->lengthOf($rec));
+            }
+            $media->forceFill(['meta' => array_merge((array) $media->meta, ['meetRecordingId' => $rec->id, 'meetPieces' => $edit['pieces'], 'meetCuts' => $edit['cuts']])])->save();
             $rec->forceFill([
                 'edit' => json_encode($edit, JSON_UNESCAPED_UNICODE),
                 'editedMediaId' => $media->id,

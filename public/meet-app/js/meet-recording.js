@@ -1022,7 +1022,9 @@
         if (!edit) return '';
         const n = (list) => (list || []).length;
         const bits = [];
-        if (n(edit.cuts)) bits.push(n(edit.cuts) + ' cut' + (n(edit.cuts) === 1 ? '' : 's'));
+        const pieces = edit.pieces || [];
+        if (n(edit.cuts)) bits.push(n(edit.cuts) + ' part' + (n(edit.cuts) === 1 ? '' : 's') + ' removed');
+        if (pieces.some((p, i) => i > 0 && p.s < pieces[i - 1].s)) bits.push('pieces moved');
         if (n(edit.mutes)) bits.push(n(edit.mutes) + ' muted');
         if (n(edit.blurs)) bits.push(n(edit.blurs) + ' blur' + (n(edit.blurs) === 1 ? '' : 's'));
         return bits.join(', ');
@@ -1036,7 +1038,7 @@
             const counts = editCounts(d.edit);
             $('#mrEdited').html(counts
                 ? '<div class="text-dark mb-1"><i class="bx bx-edit-alt me-1"></i>An edit is in progress (' + esc(counts) + ').</div><small class="text-secondary">Open it and press Make the copy to get a video you can download, schedule or show on the episode page.</small>'
-                : '<small class="text-secondary">Cut parts out, mute or blur parts before you publish or download. The original stays as it is.</small>');
+                : '<small class="text-secondary">Split it into pieces, cut or move them, mute or blur parts before you publish or download. The original stays as it is.</small>');
             return;
         }
         const bits = [];
@@ -1056,7 +1058,7 @@
             + '<input class="form-check-input" type="checkbox" id="mrUseEdit"' + (d.episodeUsesEdit ? ' checked' : '') + '>'
             + '<label class="form-check-label text-dark" for="mrUseEdit">Use this copy on the episode page</label>'
             + '</div>'
-            + '<small class="text-secondary">' + (d.episodeUsesEdit ? 'The episode page plays the copy; its chapters and transcript follow the cuts.' : 'The episode page plays the original.') + ' Reels are cut from the original.</small>');
+            + '<small class="text-secondary">' + (d.episodeUsesEdit ? 'The episode page plays the copy; its chapters and transcript follow the edit.' : 'The episode page plays the original.') + ' Reels are cut from the original.</small>');
     }
 
     $('#mrEdited').on('change', '#mrUseEdit', async function () {
