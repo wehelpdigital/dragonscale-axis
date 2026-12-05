@@ -444,23 +444,48 @@
         ctx.restore();
     }
 
-    /** Pixelates [x, y, w, h] of the frame on `canvas` in place. */
-    function pixelBox(ctx, canvas, x, y, w, h, px, pool) {
-        const tw = Math.max(1, Math.round(w / px)), th = Math.max(1, Math.round(h / px));
-        let t = pool.tiny;
-        if (!t) t = pool.tiny = document.createElement('canvas');
-        if (t.width !== tw || t.height !== th) {
-            t.width = tw;
-            t.height = th;
+    /**
+     * A mosaic in place: every px x px block of the RGBA pixels (w x h) takes
+     * the block's average colour (a real average, not one sampled pixel: a
+     * scaled-down canvas samples, and fine patterns came out as sharp stripes).
+     */
+    X.mosaic = function (rgba, w, h, px) {
+        px = Math.max(2, Math.round(px));
+        for (let by = 0; by < h; by += px) {
+            const bh = Math.min(px, h - by);
+            for (let bx = 0; bx < w; bx += px) {
+                const bw = Math.min(px, w - bx);
+                let r = 0, g = 0, b = 0;
+                for (let y = by; y < by + bh; y++) {
+                    let i = (y * w + bx) * 4;
+                    for (let x = 0; x < bw; x++, i += 4) {
+                        r += rgba[i];
+                        g += rgba[i + 1];
+                        b += rgba[i + 2];
+                    }
+                }
+                const n = bw * bh;
+                r = r / n;
+                g = g / n;
+                b = b / n;
+                for (let y = by; y < by + bh; y++) {
+                    let i = (y * w + bx) * 4;
+                    for (let x = 0; x < bw; x++, i += 4) {
+                        rgba[i] = r;
+                        rgba[i + 1] = g;
+                        rgba[i + 2] = b;
+                    }
+                }
+            }
         }
-        const tg = t.getContext('2d');
-        tg.imageSmoothingEnabled = true;
-        tg.imageSmoothingQuality = 'high';
-        tg.drawImage(canvas, x, y, w, h, 0, 0, tw, th);
-        ctx.save();
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(t, 0, 0, tw, th, x, y, w, h);
-        ctx.restore();
+        return rgba;
+    };
+
+    /** Pixelates [x, y, w, h] of the frame on `canvas` in place. */
+    function pixelBox(ctx, x, y, w, h, px) {
+        const img = ctx.getImageData(x, y, w, h);
+        X.mosaic(img.data, w, h, px);
+        ctx.putImageData(img, x, y);
     }
 
     /** Every blur in `blurs` drawn over the frame on `canvas` (W x H). */
@@ -469,10 +494,125 @@
         for (const b of blurs) {
             const x = clamp(Math.round(b.x * W), 0, W - 2), y = clamp(Math.round(b.y * H), 0, H - 2);
             const w = clamp(Math.round(b.w * W), 2, W - x), h = clamp(Math.round(b.h * H), 2, H - y);
-            if (b.style === 'pixelate') pixelBox(ctx, canvas, x, y, w, h, X.pixelPx(b.strength, H), pool);
+            if (b.style === 'pixelate') pixelBox(ctx, x, y, w, h, X.pixelPx(b.strength, H));
             else blurBox(ctx, canvas, W, H, x, y, w, h, X.blurPx(b.strength, H), pool);
         }
     };
+
+    // ------------------------------------------------------------------
+    // Blur boxes written into a decoded frame's own planes (the render)
+    //
+    // The decoded picture goes to the encoder as it is (YUV in, YUV out: no
+    // colour change, and faster); only the boxes are drawn on small canvases
+    // and written back into the frame's Y/U/V planes with the frame's own
+    // matrix and range. Drawing whole frames on a canvas instead lets the
+    // browser turn RGB back into YUV its own way: in Chrome on Windows the
+    // levels came out stretched (full range marked as limited), so blacks and
+    // whites of the whole copy looked harsher than the original.
+    // ------------------------------------------------------------------
+
+    X.YUV_FORMATS = ['I420', 'NV12'];
+
+    /** [kr, kb] of the frame's matrix (BT.601 when the file says nothing, as the browser assumes when it draws it). */
+    function matrixOf(cs) {
+        const m = cs && cs.matrix;
+        if (m === 'bt709') return [0.2126, 0.0722];
+        if (m === 'bt2020-ncl') return [0.2627, 0.0593];
+        return [0.299, 0.114];
+    }
+
+    /** A box of the frame (even-aligned, for the half-size colour planes) as RGBA, blurred or pixelated. */
+    function boxRgba(sample, W, H, b, pool) {
+        const x = clamp(Math.round(b.x * W / 2) * 2, 0, W - 2), y = clamp(Math.round(b.y * H / 2) * 2, 0, H - 2);
+        const w = clamp(Math.round(b.w * W / 2) * 2, 2, W - x), h = clamp(Math.round(b.h * H / 2) * 2, 2, H - y);
+        let out = pool.out;
+        if (!out) {
+            out = pool.out = document.createElement('canvas');
+            pool.outCtx = out.getContext('2d', { willReadFrequently: true });
+        }
+        if (out.width !== w || out.height !== h) {
+            out.width = w;
+            out.height = h;
+        }
+        const og = pool.outCtx;
+        og.clearRect(0, 0, w, h);
+        if (b.style === 'pixelate') {
+            sample.draw(og, x, y, w, h, 0, 0, w, h);
+            const img = og.getImageData(0, 0, w, h);
+            return { x, y, w, h, rgba: X.mosaic(img.data, w, h, X.pixelPx(b.strength, H)) };
+        } else {
+            const r = X.blurPx(b.strength, H), pad = Math.ceil(r * 2.5);
+            const cw = w + 2 * pad, ch = h + 2 * pad;
+            const sc = scratch(pool, 'region', cw, ch);
+            const sg = sc.getContext('2d');
+            const sx0 = Math.max(0, x - pad), sy0 = Math.max(0, y - pad);
+            const sx1 = Math.min(W, x + w + pad), sy1 = Math.min(H, y + h + pad);
+            const ox = sx0 - (x - pad), oy = sy0 - (y - pad), iw = sx1 - sx0, ih = sy1 - sy0;
+            sg.clearRect(0, 0, cw, ch);
+            sample.draw(sg, sx0, sy0, iw, ih, ox, oy, iw, ih);
+            if (ox > 0) sg.drawImage(sc, ox, oy, 1, ih, 0, oy, ox, ih);
+            if (ox + iw < cw) sg.drawImage(sc, ox + iw - 1, oy, 1, ih, ox + iw, oy, cw - ox - iw, ih);
+            if (oy > 0) sg.drawImage(sc, 0, oy, cw, 1, 0, 0, cw, oy);
+            if (oy + ih < ch) sg.drawImage(sc, 0, oy + ih - 1, cw, 1, 0, oy + ih, cw, ch - oy - ih);
+            og.filter = 'blur(' + r + 'px)';
+            og.drawImage(sc, 0, 0, cw, ch, -pad, -pad, cw, ch);
+            og.filter = 'none';
+        }
+        return { x, y, w, h, rgba: og.getImageData(0, 0, w, h).data };
+    }
+
+    /** RGBA (w x h) written into I420 / NV12 planes at (x, y), with the frame's matrix and range. */
+    X.writeYuv = function (buf, layout, format, box, cs) {
+        const { x, y, w, h, rgba } = box;
+        const [kr, kb] = matrixOf(cs);
+        const kg = 1 - kr - kb, full = !!(cs && cs.fullRange);
+        const ys = (full ? 255 : 219) / 255, yo = full ? 0 : 16, cs2 = (full ? 255 : 224) / 255;
+        const ub = cs2 / (2 * (1 - kb)), vr = cs2 / (2 * (1 - kr));
+        const P = layout[0];
+        for (let j = 0; j < h; j++) {
+            let o = P.offset + (y + j) * P.stride + x, i = j * w * 4;
+            for (let k = 0; k < w; k++, i += 4) {
+                const v = yo + ys * (kr * rgba[i] + kg * rgba[i + 1] + kb * rgba[i + 2]) + 0.5;
+                buf[o++] = v < 0 ? 0 : v > 255 ? 255 : v;
+            }
+        }
+        const nv12 = format === 'NV12';
+        const U = layout[1], V = nv12 ? layout[1] : layout[2];
+        for (let j = 0; j < h; j += 2) {
+            const cy = (y + j) >> 1;
+            for (let k = 0; k < w; k += 2) {
+                const i = (j * w + k) * 4, n = i + w * 4;
+                const r = (rgba[i] + rgba[i + 4] + rgba[n] + rgba[n + 4]) / 4;
+                const g = (rgba[i + 1] + rgba[i + 5] + rgba[n + 1] + rgba[n + 5]) / 4;
+                const bb = (rgba[i + 2] + rgba[i + 6] + rgba[n + 2] + rgba[n + 6]) / 4;
+                const l = kr * r + kg * g + kb * bb;
+                const u = 128 + ub * (bb - l) + 0.5, v = 128 + vr * (r - l) + 0.5;
+                const cx = (x + k) >> 1;
+                if (nv12) {
+                    const o = U.offset + cy * U.stride + cx * 2;
+                    buf[o] = u < 0 ? 0 : u > 255 ? 255 : u;
+                    buf[o + 1] = v < 0 ? 0 : v > 255 ? 255 : v;
+                } else {
+                    buf[U.offset + cy * U.stride + cx] = u < 0 ? 0 : u > 255 ? 255 : u;
+                    buf[V.offset + cy * V.stride + cx] = v < 0 ? 0 : v > 255 ? 255 : v;
+                }
+            }
+        }
+    };
+
+    /** The decoded frame with the blurs written in: a new VideoSample at tOut (the caller closes both). */
+    async function blurredSample(MB, sample, W, H, blurs, pool, tOut, len) {
+        const buf = new Uint8Array(sample.allocationSize());
+        const layout = await sample.copyTo(buf);
+        const c = sample.colorSpace || {};
+        const cs = { primaries: c.primaries || null, transfer: c.transfer || null, matrix: c.matrix || null, fullRange: c.fullRange === true };
+        for (const b of blurs) X.writeYuv(buf, layout, sample.format, boxRgba(sample, W, H, b, pool), cs);
+        const frame = new VideoFrame(buf, {
+            format: sample.format, codedWidth: W, codedHeight: H, layout,
+            timestamp: Math.round(tOut * 1e6), duration: Math.round(len * 1e6), colorSpace: cs,
+        });
+        return new MB.VideoSample(frame);
+    }
 
     // ------------------------------------------------------------------
     // Making the copy (Mediabunny, in this browser)
@@ -609,15 +749,18 @@
             }
             if (at) await ensureAac(MB, channels, rate);
 
+            // the picture: decoded frames straight to the encoder (blur boxes written into their planes);
+            // a canvas only for an odd size or a frame the browser will not hand over as I420/NV12
             const canvas = document.createElement('canvas');
             canvas.width = W;
             canvas.height = H;
             const ctx = canvas.getContext('2d', { alpha: false });
+            const direct = W === sw && H === sh;
             await disk('open', name);
             opened = true;
             const ws = new WritableStream({ write: (chunk) => disk('writeAt', name, chunk.data.slice().buffer, chunk.position) });
             output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: false }), target: new MB.StreamTarget(ws, { chunked: true, chunkSize: 8 * 1024 * 1024 }) });
-            const vsrc = new MB.CanvasSource(canvas, { codec: 'avc', bitrate, keyFrameInterval: 2 });
+            const vsrc = new MB.VideoSampleSource({ codec: 'avc', bitrate, keyFrameInterval: 2 });
             output.addVideoTrack(vsrc);
             let asrc = null;
             if (at) {
@@ -649,11 +792,11 @@
             const vsink = new MB.VideoSampleSink(vt);
             const pool = {};
             const thumbAt = Math.min(1, outDur / 3);
-            let thumb = null, last = -1, frames = 0, told = 0;
+            let thumb = null, last = -1, frames = 0, told = 0, viaCanvas = 0;
             const started = performance.now();
             for (const g of segs) {
                 for await (const sample of vsink.samples(g.a, g.b)) {
-                    let tOut = 0, len = 0;
+                    let tOut = 0, len = 0, out = null;
                     try {
                         if (signal.aborted) throw new Stop('Stopped');
                         const ts = sample.timestamp;
@@ -662,15 +805,29 @@
                         tOut = g.o + (from - g.a);
                         if (tOut <= last + 1e-4) continue; // a frame that would not move the copy forward
                         len = Math.max(0.001, Math.min(g.b, ts + (sample.duration > 0 ? sample.duration : 1 / 30)) - from);
-                        sample.draw(ctx, 0, 0, W, H);
                         const on = edit.blurs.length ? X.blursAt(from, edit.blurs) : [];
-                        if (on.length) X.drawBlurs(ctx, canvas, W, H, on, pool);
+                        if (direct && !on.length) {
+                            sample.setTimestamp(tOut);
+                            sample.setDuration(len);
+                            out = sample;
+                        } else if (direct && X.YUV_FORMATS.includes(sample.format) && sample.codedWidth === W && sample.codedHeight === H) {
+                            out = await blurredSample(MB, sample, W, H, on, pool, tOut, len);
+                        } else {
+                            sample.draw(ctx, 0, 0, W, H);
+                            if (on.length) X.drawBlurs(ctx, canvas, W, H, on, pool);
+                            out = new MB.VideoSample(canvas, { timestamp: tOut, duration: len });
+                            viaCanvas++;
+                        }
+                        if (!thumb && tOut >= thumbAt && Studio.snapshot) {
+                            const img = out.toCanvasImageSource();
+                            thumb = Studio.snapshot(img, W, H, 480);
+                        }
+                        await feedSound(tOut + 0.5);
+                        await vsrc.add(out);
                     } finally {
+                        if (out && out !== sample) out.close();
                         sample.close();
                     }
-                    if (!thumb && tOut >= thumbAt && Studio.snapshot) thumb = Studio.snapshot(canvas, W, H, 480);
-                    await feedSound(tOut + 0.5);
-                    await vsrc.add(tOut, len);
                     last = tOut;
                     frames++;
                     const now = performance.now();
@@ -689,8 +846,7 @@
             await disk('close', name);
             opened = false;
             const elapsed = (performance.now() - started) / 1000;
-            if (!thumb && Studio.snapshot) thumb = Studio.snapshot(canvas, W, H, 480);
-            return { file: await X.opfsFile(name), name, width: W, height: H, duration: r3(outDur), thumb, frames, elapsed, speed: outDur / Math.max(0.001, elapsed), bitrate };
+            return { file: await X.opfsFile(name), name, width: W, height: H, duration: r3(outDur), thumb, frames, viaCanvas, elapsed, speed: outDur / Math.max(0.001, elapsed), bitrate };
         } catch (e) {
             if (output && !finished) {
                 try {
@@ -2148,6 +2304,7 @@
         // nothing on the page moves while the copy is made: live blur boxes and
         // animations would keep the graphics busy that the copy needs
         els.root.classList.add('is-rendering');
+        document.body.classList.add('re-busy');
         const ctl = new AbortController();
         st.rendering = { ctl, phase: 'render' };
         $('#reMakeError').addClass('d-none').text('');
@@ -2188,6 +2345,7 @@
             makeStep('Done', 1, 'The edited copy is in the library.', '');
             st.rendering = null;
             els.root.classList.remove('is-rendering');
+            document.body.classList.remove('re-busy');
             window.removeEventListener('beforeunload', warnUnload);
             toast('success', 'The edited copy is saved.', 'Done');
             setTimeout(() => {
@@ -2198,6 +2356,7 @@
             const stopped = e instanceof Stop || ctl.signal.aborted;
             st.rendering = null;
             els.root.classList.remove('is-rendering');
+            document.body.classList.remove('re-busy');
             if (stopped) {
                 modal().hide();
                 toast('info', 'Stopped. Nothing was saved; the draft is kept.');

@@ -74,6 +74,9 @@ return [
         'chunk_bytes' => 5 * 1024 * 1024,
         'max_bytes' => [
             'video' => 2 * 1024 * 1024 * 1024,
+            // Meet recordings and their edited copies (source "meet"): an hour of 1080p is ~2.7 GB.
+            // 16 GB stays far inside S3/R2's 10,000 parts at 5 MiB (about 48 GB).
+            'meet_video' => 16 * 1024 * 1024 * 1024,
             'image' => 40 * 1024 * 1024,
             'audio' => 200 * 1024 * 1024,
         ],

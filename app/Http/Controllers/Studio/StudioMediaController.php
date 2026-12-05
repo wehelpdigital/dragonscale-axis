@@ -53,7 +53,8 @@ class StudioMediaController extends StudioBaseController
         if (! in_array($mime, self::MIMES[$kind], true)) {
             return $this->fail('This kind of file cannot be used as ' . ($kind === 'image' ? 'a photo' : 'a ' . $kind) . ' (' . $mime . ').');
         }
-        $max = (int) config('studio.upload.max_bytes.' . $kind);
+        // meeting recordings (and their edited copies) run long: they get their own, larger limit
+        $max = (int) config('studio.upload.max_bytes.' . ($kind === 'video' && $request->input('source') === 'meet' ? 'meet_video' : $kind));
         if ((int) $request->input('size') > $max) {
             return $this->fail('That file is too big: the most a ' . ($kind === 'image' ? 'photo' : $kind) . ' can be is ' . round($max / 1048576) . ' MB.');
         }

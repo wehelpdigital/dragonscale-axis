@@ -113,6 +113,9 @@
 
 #reMakeModal .re-make-progress { height: 12px; }
 
-/* while the copy is made: no live blur (backdrop-filter repaints) and nothing animating */
+/* while the copy is made: no live blur (backdrop-filter repaints) and nothing animating anywhere on
+   the page (the top bar's spinning cog alone kept the compositor redrawing every frame, which took
+   the graphics time the copy needs: 13x slower with software rendering) */
+body.re-busy *, body.re-busy *::before, body.re-busy *::after { animation-play-state: paused !important; transition: none !important; }
 #meetEdit.is-rendering .re-boxes, #meetEdit.is-rendering .re-badge { display: none; }
 #meetEdit.is-rendering .re-stage video { visibility: hidden; }

@@ -94,7 +94,7 @@ class MeetRecordingController extends Controller
                 ],
                 'studio' => $this->studio(),
                 // maxBytes: the library's video limit; a long copy gets a lower bitrate so it still fits
-                'limits' => ['items' => MeetEdit::MAX_ITEMS, 'minBox' => MeetEdit::MIN_BOX, 'slack' => MeetEdit::SLACK, 'maxBytes' => (int) config('studio.upload.max_bytes.video')],
+                'limits' => ['items' => MeetEdit::MAX_ITEMS, 'minBox' => MeetEdit::MIN_BOX, 'slack' => MeetEdit::SLACK, 'maxBytes' => (int) config('studio.upload.max_bytes.meet_video', config('studio.upload.max_bytes.video'))],
             ],
         ]);
     }
