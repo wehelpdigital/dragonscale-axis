@@ -28,6 +28,7 @@
                             <div class="d-flex flex-wrap gap-2">
                                 <a class="btn btn-primary btn-sm" id="mrSchedule" href="#" target="_blank" rel="noopener"><i class="bx bx-calendar-plus me-1"></i>Schedule the full episode</a>
                                 <a class="btn btn-outline-secondary btn-sm" id="mrDownload" href="#"><i class="bx bx-download me-1"></i>Download</a>
+                                <a class="btn btn-outline-primary btn-sm" id="mrEditCopy" href="{{ route('meet-recording-edit.index', ['id' => $rec->id]) }}" title="Cut parts out, mute or blur parts, in a copy (the original stays as it is)"><i class="bx bx-cut me-1"></i>Edit a copy</a>
                                 <button type="button" class="btn btn-outline-danger btn-sm" id="mrDelete"><i class="bx bx-trash me-1"></i>Remove</button>
                             </div>
                         </div>
@@ -99,6 +100,17 @@
             </div>
 
             <div class="col-xl-5">
+                {{-- the edited copy (cuts, muted parts, blurs: meet-recording-edit) --}}
+                <div class="card" id="mrEditedCard">
+                    <div class="card-body">
+                        <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                            <h4 class="card-title mb-0"><i class="bx bx-cut me-1"></i>Edited copy</h4>
+                            <a class="btn btn-outline-primary btn-sm" id="mrEditAgain" href="{{ route('meet-recording-edit.index', ['id' => $rec->id]) }}"><i class="bx bx-edit me-1"></i>Edit a copy</a>
+                        </div>
+                        <div id="mrEdited"><small class="text-secondary">Cut parts out, mute or blur parts before you publish or download. The original stays as it is.</small></div>
+                    </div>
+                </div>
+
                 {{-- publishing --}}
                 <div class="card">
                     <div class="card-body">

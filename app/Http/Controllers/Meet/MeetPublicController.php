@@ -7,6 +7,7 @@ use App\Models\MeetRecording;
 use App\Models\MeetRoom;
 use App\Models\StudioBrand;
 use App\Models\StudioMedia;
+use App\Services\Meet\MeetEdit;
 use App\Services\Studio\StudioStorage;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -18,6 +19,11 @@ use Illuminate\Http\Request;
  * (/talk-series?s=TOKEN), and the video itself (/talk-media?e=TOKEN: a 302
  * to a fresh signed link; `&part=thumb` the poster, `&part=logo` the
  * company logo). Anything private, deleted or unknown is a 404.
+ *
+ * When the owner made an edited copy and switched "Use this copy on the
+ * episode page" on (episodeUsesEdit), the page plays the copy, and its
+ * chapter, transcript and quote times are moved through the cuts
+ * (App\Services\Meet\MeetEdit).
  */
 class MeetPublicController extends Controller
 {
@@ -30,8 +36,17 @@ class MeetPublicController extends Controller
         $room = $rec->room && $rec->room->delete_status === 'active' ? $rec->room : null;
         $brand = self::brand($room);
         $notes = $rec->json('notes') ?: [];
+        $transcript = array_values(array_filter((array) ($rec->json('transcript') ?: []), 'is_array'));
         $token = $rec->publicToken;
         $series = $room && $room->seriesToken && $room->settingsArray()['publicSeries'] ? route('meet-public.series', ['s' => $room->seriesToken]) : null;
+        // the edited copy, when the owner chose it for this page: times move through its cuts
+        $copy = self::editedCopy($rec);
+        if ($copy) {
+            $cuts = MeetEdit::cutsOf($rec, $copy);
+            $notes = MeetEdit::mapNotes($notes, $cuts);
+            $transcript = MeetEdit::mapTranscript($transcript, $cuts);
+        }
+        $media = $copy ?: $rec->media;
 
         return response()->view('meet.episode', [
             'missing' => false,
@@ -42,9 +57,10 @@ class MeetPublicController extends Controller
             'logoUrl' => $brand && self::hasLogo($brand) ? route('meet-public.media', ['e' => $token, 'part' => 'logo']) : null,
             'notes' => $notes,
             'about' => self::about($notes),
-            'transcript' => array_values(array_filter((array) ($rec->json('transcript') ?: []), 'is_array')),
+            'transcript' => $transcript,
             'videoUrl' => route('meet-public.media', ['e' => $token]),
-            'posterUrl' => $rec->media && $rec->media->thumbPath ? route('meet-public.media', ['e' => $token, 'part' => 'thumb']) : null,
+            'posterUrl' => $media && $media->thumbPath ? route('meet-public.media', ['e' => $token, 'part' => 'thumb']) : null,
+            'lengthSec' => $copy && $copy->durationMs > 0 ? $copy->durationMs / 1000 : $rec->durationMs / 1000,
             'pageUrl' => route('meet-public.episode', ['e' => $token]),
             'seriesUrl' => $series,
             'date' => self::date($rec),
@@ -68,10 +84,13 @@ class MeetPublicController extends Controller
             ->map(function (MeetRecording $r) {
                 $notes = $r->json('notes') ?: [];
 
+                $copy = self::editedCopy($r);
+                $ms = $copy && $copy->durationMs > 0 ? (int) $copy->durationMs : (int) $r->durationMs;
+
                 return [
                     'title' => $r->title,
                     'date' => self::date($r),
-                    'length' => $r->durationMs > 0 ? self::length($r->durationMs / 1000) : null,
+                    'length' => $ms > 0 ? self::length($ms / 1000) : null,
                     'summary' => (string) ($notes['summary'] ?? ''),
                     'url' => route('meet-public.episode', ['e' => $r->publicToken]),
                     'thumb' => $r->media->thumbPath ? route('meet-public.media', ['e' => $r->publicToken, 'part' => 'thumb']) : null,
@@ -94,12 +113,13 @@ class MeetPublicController extends Controller
             abort(404);
         }
         $part = (string) $request->query('part');
+        $media = self::editedCopy($rec) ?: $rec->media;
         if ($part === 'thumb') {
-            if (! $rec->media->thumbPath) {
+            if (! $media->thumbPath) {
                 abort(404);
             }
 
-            return self::nosniff(StudioStorage::serve($request, $rec->media->thumbPath, 'image/jpeg', null, 'public, max-age=3600'));
+            return self::nosniff(StudioStorage::serve($request, $media->thumbPath, 'image/jpeg', null, 'public, max-age=3600'));
         }
         if ($part === 'logo') {
             $brand = self::brand($rec->room);
@@ -107,7 +127,7 @@ class MeetPublicController extends Controller
             return $brand ? self::logo($request, $brand) : abort(404);
         }
 
-        $go = redirect()->away($rec->media->publicUrl(6), 302);
+        $go = redirect()->away($media->publicUrl(6), 302);
         $go->headers->set('Cache-Control', 'no-store');
 
         return $go;
@@ -127,6 +147,17 @@ class MeetPublicController extends Controller
         }
 
         return $rec;
+    }
+
+    /** The edited copy the owner chose for the episode page (a ready file in their library), else null. */
+    public static function editedCopy(MeetRecording $rec): ?StudioMedia
+    {
+        if (! $rec->episodeUsesEdit || ! $rec->editedMediaId) {
+            return null;
+        }
+        $copy = StudioMedia::active()->where('id', $rec->editedMediaId)->where('usersId', $rec->usersId)->where('status', 'ready')->first();
+
+        return $copy && $copy->path && $copy->kind === 'video' ? $copy : null;
     }
 
     private static function seriesRoom($token): ?MeetRoom

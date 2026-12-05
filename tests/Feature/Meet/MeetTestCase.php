@@ -190,5 +190,6 @@ abstract class MeetTestCase extends TestCase
             $table->rememberToken();
             $table->timestamps();
         });
+        (require base_path('database/migrations/2026_12_05_100000_add_edit_to_meet_recordings.php'))->up();
     }
 }

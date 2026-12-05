@@ -51,3 +51,8 @@
 #meetRec .mr-empty { text-align: center; padding: 28px 12px; }
 #meetRec .mr-empty i { font-size: 2.4rem; }
 #meetRec .mr-opts { background: var(--bs-tertiary-bg); border-radius: 8px; padding: 10px 12px; }
+
+/* ---------- the edited copy ---------- */
+#meetRec #mrEditedCard { transition: box-shadow .4s ease; }
+#meetRec #mrEditedCard.is-new { box-shadow: 0 0 0 3px rgba(85, 110, 230, .45); }
+#meetRec #mrEdited .mr-player video { max-height: 260px; }

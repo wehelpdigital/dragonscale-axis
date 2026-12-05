@@ -9,6 +9,7 @@ use App\Models\StudioBrand;
 use App\Models\StudioMedia;
 use App\Models\StudioProject;
 use App\Services\Meet\MeetClipFinder;
+use App\Services\Meet\MeetEdit;
 use App\Services\Meet\MeetTranscriber;
 use App\Services\Studio\StudioErrors;
 use App\Services\Studio\StudioText;
@@ -68,6 +69,56 @@ class MeetRecordingController extends Controller
         ]);
     }
 
+    /**
+     * "Edit a copy": the editor page (cuts, muted parts, blurred boxes), the
+     * copy made in this browser (public/meet-app/js/meet-recording-edit.js).
+     * It loads the recording through `data` like the recording page.
+     */
+    public function editor(Request $request)
+    {
+        $rec = $this->own($request->query('id'));
+        if (! $rec) {
+            return redirect()->route('meet-recordings.index')->with('error', 'That recording was not found.');
+        }
+
+        return view('meet.recording-edit', [
+            'rec' => $rec,
+            'config' => [
+                'id' => $rec->id,
+                'routes' => [
+                    'data' => route('meet-recording.data'),
+                    'save' => route('meet-recording-edit.save'),
+                    'action' => route('meet-recording.action'),
+                    'back' => route('meet-recording.show', ['id' => $rec->id]),
+                    'list' => route('meet-recordings.index'),
+                ],
+                'studio' => $this->studio(),
+                // maxBytes: the library's video limit; a long copy gets a lower bitrate so it still fits
+                'limits' => ['items' => MeetEdit::MAX_ITEMS, 'minBox' => MeetEdit::MIN_BOX, 'slack' => MeetEdit::SLACK, 'maxBytes' => (int) config('studio.upload.max_bytes.video')],
+            ],
+        ]);
+    }
+
+    /** {id, edit}: saves the draft edit (the editor autosaves). */
+    public function editSave(Request $request)
+    {
+        $rec = $this->own($request->input('id'));
+        if (! $rec) {
+            return $this->fail('That recording was not found.', 404);
+        }
+        try {
+            $edit = MeetEdit::clean($request->input('edit'), $this->lengthOf($rec));
+        } catch (\Throwable $e) {
+            return $this->fail(StudioErrors::say($e, 'The edit could not be saved. Try again.'));
+        }
+        $rec->forceFill(['edit' => json_encode($edit, JSON_UNESCAPED_UNICODE)])->save();
+
+        return $this->ok([
+            'edit' => $edit,
+            'keptSec' => round(MeetEdit::keptLength($edit['cuts'], $this->lengthOf($rec)), 3),
+        ], 'Saved');
+    }
+
     /** JSON: everything the recording page shows and needs. */
     public function data(Request $request)
     {
@@ -79,7 +130,10 @@ class MeetRecordingController extends Controller
         return $this->ok($this->payload($rec));
     }
 
-    /** {id, action: transcribe|findClips|notes|rename|public|private|delete, title?} */
+    /**
+     * {id, action: transcribe|findClips|notes|rename|public|private|delete
+     *  |edited (mediaId, edit?)|useEdit (on)|dropEdit, title?}
+     */
     public function action(Request $request)
     {
         $rec = $this->own($request->input('id'));
@@ -163,6 +217,50 @@ class MeetRecordingController extends Controller
             $rec->forceFill(['isPublic' => false])->save();
 
             return $this->ok($this->publicInfo($rec), 'The episode page is private again');
+        }
+
+        if ($action === 'edited') {
+            // the copy made in the editor: an own, ready video in the library
+            $media = $request->filled('mediaId')
+                ? StudioMedia::active()->forUser($this->uid())->where('id', (int) $request->input('mediaId'))->where('status', 'ready')->first()
+                : null;
+            if (! $media || $media->kind !== 'video') {
+                return $this->fail('That file is not in your library.', 404);
+            }
+            $edit = MeetEdit::of($rec) ?: MeetEdit::blank();
+            if ($request->has('edit')) {
+                try {
+                    $edit = MeetEdit::clean($request->input('edit'), $this->lengthOf($rec));
+                } catch (\Throwable $e) {
+                    return $this->fail(StudioErrors::say($e, 'The edit could not be saved. Try again.'));
+                }
+            }
+            // the cuts it was made with: the episode page moves chapter and transcript times through them
+            $media->forceFill(['meta' => array_merge((array) $media->meta, ['meetRecordingId' => $rec->id, 'meetCuts' => $edit['cuts']])])->save();
+            $rec->forceFill([
+                'edit' => json_encode($edit, JSON_UNESCAPED_UNICODE),
+                'editedMediaId' => $media->id,
+                'editedAt' => now(),
+            ])->save();
+
+            return $this->ok($this->editInfo($rec), 'The edited copy is saved');
+        }
+
+        if ($action === 'useEdit') {
+            $on = $request->boolean('on');
+            if ($on && ! $this->editedVideo($rec)) {
+                return $this->fail('Make the edited copy first.');
+            }
+            $rec->forceFill(['episodeUsesEdit' => $on])->save();
+
+            return $this->ok($this->editInfo($rec), $on ? 'The episode page plays the edited copy' : 'The episode page plays the original again');
+        }
+
+        if ($action === 'dropEdit') {
+            // unlinks the copy only: it stays in the Studio library, the original is untouched, the draft stays
+            $rec->forceFill(['editedMediaId' => null, 'editedAt' => null, 'episodeUsesEdit' => false])->save();
+
+            return $this->ok($this->editInfo($rec), 'The copy was removed from this recording (it stays in the Studio library)');
         }
 
         if ($action === 'delete') {
@@ -311,6 +409,57 @@ class MeetRecordingController extends Controller
         return $rec->mediaId ? StudioMedia::active()->where('id', $rec->mediaId)->where('status', 'ready')->first() : null;
     }
 
+    /** The edited copy, while it is still a ready file in the owner's library. */
+    private function editedVideo(MeetRecording $rec): ?StudioMedia
+    {
+        return $rec->editedMediaId
+            ? StudioMedia::active()->where('usersId', $rec->usersId)->where('id', $rec->editedMediaId)->where('status', 'ready')->first()
+            : null;
+    }
+
+    /** The recording's length in seconds (the longer of the clock and the file; edits are checked against it). */
+    private function lengthOf(MeetRecording $rec): float
+    {
+        $video = $this->video($rec);
+
+        return max((int) $rec->durationMs, (int) ($video ? $video->durationMs : 0)) / 1000;
+    }
+
+    /** The draft edit and the copy, for the recording page and the editor. */
+    private function editInfo(MeetRecording $rec, ?StudioBrand $brand = null): array
+    {
+        $copy = $this->editedVideo($rec);
+        if (! $brand) {
+            $room = $rec->room;
+            $brand = $room && $room->brandId ? StudioBrand::active()->find($room->brandId) : null;
+        }
+        $row = null;
+        if ($copy) {
+            $row = [
+                'id' => $copy->id,
+                'url' => $copy->fileUrl(),
+                'downloadUrl' => route('studio-media.file', ['id' => $copy->id, 'download' => 1]),
+                'durationMs' => (int) $copy->durationMs,
+                'thumb' => $copy->thumbUrl(),
+                'sizeBytes' => (int) $copy->sizeBytes,
+                'name' => $copy->name,
+                'width' => $copy->width,
+                'height' => $copy->height,
+            ];
+        }
+
+        return [
+            'edit' => MeetEdit::of($rec),
+            'editedMedia' => $row,
+            'editedAt' => $copy && $rec->editedAt ? $rec->editedAt->timezone('Asia/Manila')->format('M j, Y g:i A') : null,
+            'episodeUsesEdit' => (bool) $rec->episodeUsesEdit && (bool) $copy,
+            'editLinks' => [
+                'edit' => route('meet-recording-edit.index', ['id' => $rec->id]),
+                'editedScheduler' => $copy ? route('studio-scheduler.index', array_filter(['media' => $copy->id, 'brand' => $brand?->id])) : null,
+            ],
+        ];
+    }
+
     /** The list rows, newest first. */
     private function rows(?int $roomId = null): array
     {
@@ -442,6 +591,7 @@ class MeetRecordingController extends Controller
         $audio = $rec->audioMediaId ? StudioMedia::active()->where('id', $rec->audioMediaId)->where('status', 'ready')->first() : null;
         $speakers = $rec->json('speakers') ?: [];
         $clips = MeetClip::active()->where('recordingId', $rec->id)->orderBy('startSec')->get();
+        $edit = $this->editInfo($rec, $brand);
 
         return [
             'recording' => array_merge([
@@ -472,7 +622,15 @@ class MeetRecordingController extends Controller
                 'projectCreate' => route('studio-project.create'),
                 'editorSave' => route('studio-editor.save'),
                 'list' => route('meet-recordings.index'),
+                'edit' => $edit['editLinks']['edit'],
+                'editedScheduler' => $edit['editLinks']['editedScheduler'],
             ],
+            // "Edit a copy": the draft (times of the original) and the copy made from it
+            'edit' => $edit['edit'],
+            'editedMedia' => $edit['editedMedia'],
+            'editedAt' => $edit['editedAt'],
+            'episodeUsesEdit' => $edit['episodeUsesEdit'],
+            'lengthSec' => $this->lengthOf($rec),
             'studio' => $this->studio(),
             'reel' => ['presetKey' => 'reels', 'maxSeconds' => config('studio.presets.reels.maxSeconds')],
             'ai' => [

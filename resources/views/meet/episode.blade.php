@@ -108,7 +108,8 @@
         </header>
 
         <h1>{{ $rec->title }}</h1>
-        <div class="meta">{{ $date }}@if ($rec->durationMs > 0) · {{ \App\Http\Controllers\Meet\MeetPublicController::length($rec->durationMs / 1000) }}@endif</div>
+        @php $lengthSec = isset($lengthSec) ? (float) $lengthSec : $rec->durationMs / 1000; @endphp
+        <div class="meta">{{ $date }}@if ($lengthSec > 0) · {{ \App\Http\Controllers\Meet\MeetPublicController::length($lengthSec) }}@endif</div>
 
         <div class="player">
             <video id="ep" src="{{ $videoUrl }}" controls playsinline preload="metadata" @if ($posterUrl) poster="{{ $posterUrl }}" @endif></video>

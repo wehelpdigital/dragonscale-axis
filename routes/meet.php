@@ -44,3 +44,7 @@ Route::get('/meet-recording-data', [MeetRecordingController::class, 'data'])->na
 Route::post('/meet-recording-action', [MeetRecordingController::class, 'action'])->name('meet-recording.action')->middleware('auth');
 Route::post('/meet-clip-save', [MeetRecordingController::class, 'clipSave'])->name('meet-clip.save')->middleware('auth');
 Route::post('/meet-clip-action', [MeetRecordingController::class, 'clipAction'])->name('meet-clip.action')->middleware('auth');
+
+// "Edit a copy" (2026-12-05): cut, mute and blur a copy of a recording in the browser; the draft autosaves here
+Route::get('/meet-recording-edit', [MeetRecordingController::class, 'editor'])->name('meet-recording-edit.index')->middleware('auth');
+Route::post('/meet-recording-edit-save', [MeetRecordingController::class, 'editSave'])->name('meet-recording-edit.save')->middleware('auth');

@@ -15,6 +15,8 @@ class MeetRecording extends BaseModel
         'roomId', 'usersId', 'title', 'status', 'startedAtMs', 'durationMs', 'width', 'height', 'mediaId',
         'audioMediaId', 'speakers', 'layout', 'transcriptStatus', 'transcriptSource', 'transcript',
         'transcriptError', 'aiStatus', 'aiError', 'notes', 'isPublic', 'publicToken', 'error', 'delete_status',
+        // "Edit a copy" (2026-12-05): the draft edit (JSON, App\Services\Meet\MeetEdit) and the copy made from it
+        'edit', 'editedMediaId', 'editedAt', 'episodeUsesEdit',
     ];
 
     protected $casts = [
@@ -26,6 +28,9 @@ class MeetRecording extends BaseModel
         'mediaId' => 'integer',
         'audioMediaId' => 'integer',
         'isPublic' => 'boolean',
+        'editedMediaId' => 'integer',
+        'editedAt' => 'datetime',
+        'episodeUsesEdit' => 'boolean',
     ];
 
     public function scopeActive($query)

@@ -5,7 +5,10 @@
  * transcript (click a line to seek, search, copy), AI clip ideas (preview,
  * edit, add from the player, find with AI), show notes and the public
  * episode page. Statuses refresh every 5 s while a transcript or the AI is on
- * its way (meet:run does the work).
+ * its way (meet:run does the work). "Edit a copy" opens the editor
+ * (meet-recording-edit.js); the "Edited copy" card plays, downloads,
+ * schedules or unlinks the copy and can put it on the episode page. Reels
+ * are always cut from the ORIGINAL, with the original's times.
  *
  * "Make reel", all in this browser:
  *   1. cut [start - 0.4, end + 0.4] out of the recording with Mediabunny,
@@ -604,6 +607,16 @@
         const nKey = (x) => (x ? x.recording.aiStatus + '|' + JSON.stringify(x.notes) : '');
         if (first || nKey(before) !== nKey(d)) renderNotes();
         if (first || !before.video !== !d.video) renderPublic();
+        const eKey = (x) => (x ? JSON.stringify([x.editedMedia, x.episodeUsesEdit, x.editedAt, x.edit && x.edit.updatedAt]) : '');
+        if (first || eKey(before) !== eKey(d)) renderEdited();
+        if (first && location.hash === '#edited') {
+            const card = document.getElementById('mrEditedCard');
+            if (card) {
+                card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                card.classList.add('is-new');
+                setTimeout(() => card.classList.remove('is-new'), 2600);
+            }
+        }
         schedulePoll();
     }
 
@@ -1002,6 +1015,72 @@
             + '<textarea class="form-control form-control-sm mr-embed mb-1" rows="3" readonly aria-label="Embed code">' + esc(r.embed || '') + '</textarea>'
             + '<button type="button" class="btn btn-link btn-sm p-0" data-copy-text="' + esc(r.embed || '') + '" data-what="Embed code"><i class="bx bx-copy me-1"></i>Copy embed code</button>');
     }
+
+    // ---------------- the edited copy ----------------
+
+    function editCounts(edit) {
+        if (!edit) return '';
+        const n = (list) => (list || []).length;
+        const bits = [];
+        if (n(edit.cuts)) bits.push(n(edit.cuts) + ' cut' + (n(edit.cuts) === 1 ? '' : 's'));
+        if (n(edit.mutes)) bits.push(n(edit.mutes) + ' muted');
+        if (n(edit.blurs)) bits.push(n(edit.blurs) + ' blur' + (n(edit.blurs) === 1 ? '' : 's'));
+        return bits.join(', ');
+    }
+
+    function renderEdited() {
+        const d = st.d, m = d.editedMedia, links = d.links || {};
+        const editUrl = links.edit || $('#mrEditCopy').attr('href');
+        $('#mrEditAgain').attr('href', editUrl).html('<i class="bx bx-edit me-1"></i>' + (m || editCounts(d.edit) ? 'Edit again' : 'Edit a copy'));
+        if (!m) {
+            const counts = editCounts(d.edit);
+            $('#mrEdited').html(counts
+                ? '<div class="text-dark mb-1"><i class="bx bx-edit-alt me-1"></i>An edit is in progress (' + esc(counts) + ').</div><small class="text-secondary">Open it and press Make the copy to get a video you can download, schedule or show on the episode page.</small>'
+                : '<small class="text-secondary">Cut parts out, mute or blur parts before you publish or download. The original stays as it is.</small>');
+            return;
+        }
+        const bits = [];
+        if (d.editedAt) bits.push('Made ' + esc(d.editedAt));
+        if (m.durationMs) bits.push(esc(M.fmt(m.durationMs / 1000)) + (d.recording.durationMs ? ' (was ' + esc(M.fmt(d.recording.durationMs / 1000)) + ')' : ''));
+        if (m.sizeBytes) bits.push(esc(Studio.bytes(m.sizeBytes)));
+        const counts = editCounts(d.edit);
+        $('#mrEdited').html(
+            '<div class="mr-player mb-2"><video id="mrEditedVideo" controls playsinline preload="none"' + (m.thumb ? ' poster="' + esc(m.thumb) + '"' : '') + ' src="' + esc(M.sameOrigin(m.url)) + '"></video></div>'
+            + '<div class="small text-secondary mb-2">' + bits.join(' · ') + (counts ? '<br>' + esc(counts) : '') + '</div>'
+            + '<div class="d-flex flex-wrap gap-2 mb-3">'
+            + '<a class="btn btn-outline-secondary btn-sm" href="' + esc(m.downloadUrl) + '"><i class="bx bx-download me-1"></i>Download</a>'
+            + (links.editedScheduler ? '<a class="btn btn-primary btn-sm" href="' + esc(links.editedScheduler) + '" target="_blank" rel="noopener"><i class="bx bx-calendar-plus me-1"></i>Schedule this</a>' : '')
+            + '<button type="button" class="btn btn-outline-danger btn-sm" id="mrDropEdit"><i class="bx bx-unlink me-1"></i>Remove the copy</button>'
+            + '</div>'
+            + '<div class="form-check form-switch mb-0">'
+            + '<input class="form-check-input" type="checkbox" id="mrUseEdit"' + (d.episodeUsesEdit ? ' checked' : '') + '>'
+            + '<label class="form-check-label text-dark" for="mrUseEdit">Use this copy on the episode page</label>'
+            + '</div>'
+            + '<small class="text-secondary">' + (d.episodeUsesEdit ? 'The episode page plays the copy; its chapters and transcript follow the cuts.' : 'The episode page plays the original.') + ' Reels are cut from the original.</small>');
+    }
+
+    $('#mrEdited').on('change', '#mrUseEdit', async function () {
+        const on = this.checked;
+        const $s = $(this).prop('disabled', true);
+        try {
+            const res = await act('useEdit', { on: on ? 1 : 0 });
+            st.d.episodeUsesEdit = !!res.data.episodeUsesEdit;
+            renderEdited();
+            toast('success', res.message);
+        } catch (e) {
+            this.checked = !on;
+            $s.prop('disabled', false);
+            toast('error', e.message, 'Error!');
+        }
+    });
+    $('#mrEdited').on('click', '#mrDropEdit', function () {
+        confirmAsk('Remove the copy', 'Take the edited copy off this recording? The file stays in the Studio library, the original is not touched, and the edit stays so you can make it again.', 'Remove', async () => {
+            const res = await act('dropEdit');
+            Object.assign(st.d, { editedMedia: res.data.editedMedia, editedAt: res.data.editedAt, episodeUsesEdit: res.data.episodeUsesEdit, edit: res.data.edit });
+            renderEdited();
+            toast('success', res.message);
+        });
+    });
 
     // ---------------- events ----------------
 
