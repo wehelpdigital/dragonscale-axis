@@ -1508,5 +1508,8 @@ require __DIR__ . '/studio-links.php';
 require __DIR__ . '/studio-groups.php';
 require __DIR__ . '/studio-flows.php';
 
+// Meetly, 2026-12-07: the video-meeting SaaS's clients, plans, payments and support (routes/meetly.php).
+require __DIR__ . '/meetly.php';
+
 // Catch-all route - must be last
 Route::get('{any}', [App\Http\Controllers\HomeController::class, 'index'])->name('index');

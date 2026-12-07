@@ -75,6 +75,7 @@ DS AXIS is the **main centralized admin system** for Dragon Scale Web Company. I
 | **Streamr** | Streamr (livestream-selling SaaS, its own app) | Sales in /ecom-orders, client registry, payment reviews, support desk, link status — a signed API both ways | `streamr_*` | `App\Http\Controllers\Streamr\*`, `Api\StreamrApiController` |
 | **LinkedIn** | Cross-venture (the admin's own LinkedIn) | Outreach campaigns (search → connect → message on accept), saved messages with merge fields, comment auto-replies, Engage comments on prospects' posts, reports — LinkedIn steps done by a Chrome extension (posts are made in Studio) | `linkedin_*` | `App\Http\Controllers\Linkedin\*`, `Api\LinkedinAgentController` |
 | **Studio** | Cross-venture (anee.io, John Tugare, Dragon Scale Games) | Record/upload/AI media, browser video editor with brand-themed trivia texts, MP4 export, multi-platform scheduler (Facebook, Instagram, YouTube, TikTok, LinkedIn, X) | `studio_*` | `App\Http\Controllers\Studio\*` |
+| **Meetly** | Meetly (video-meeting SaaS, its own app) | Client registry with live usage, plan / hour-pack checkouts priced here (GCash + AI receipt check, PayPal), payment reviews, signed events back to Meetly, support desk | `meetly_*` | `App\Http\Controllers\Meetly\*`, `Api\MeetlyApiController` |
 | **User Management** | Core DS AXIS | Admin user accounts | `users` | `App\Http\Controllers\UsersController` |
 
 ### 1.4 Growth & Evolution Principles
@@ -985,6 +986,64 @@ The following views are Skote template demos and should NOT be modified:
 **Command & schedule**: `meet:run` every minute (`withoutOverlapping(30)->runInBackground()`): prunes signals older than 10 min, marks people silent for 2 min as left, rooms idle after 10 min empty (their stuck 'recording' rows → failed), then `MeetPost::run`.
 
 **Tests**: `tests/Feature/Meet/*` with `phpunit.meet.xml` (72 tests, in-memory SQLite, every outside call faked). Browser side checked on 2026-12-02 in headless Chrome against a local `php -S` server on a throwaway SQLite DB (env overrides need `php -d variables_order=EGPCS`, and a guard router refusing to boot unless `$_ENV` shows the SQLite file — without it the server silently uses .env's production DB): host + guest in separate Chrome processes (one process shares one fake camera), `--use-gl=angle --use-angle=swiftshader` (else the fake camera dies after ~1 s); lobby → admit → connect → chat → scene sync → screen share → blur → record → re-pack → upload → reel → Studio editor all passed. Not yet tried: real networks/TURN, real AI keys, phones.
+
+### 10.10 Meetly Module (2026-12-07)
+
+**Purpose**: Meetly (wehelpdigital/meetly) is a separate video-meeting SaaS with its own database. DS AXIS is its "mother": it holds the client registry, prices and takes payments for plans (Starter / Pro / Business, 1 or 12 months) and large-room hour packs (50 h for ₱399, valid 90 days, Pro/Business only), and tells Meetly what changed. Meetly calls AXIS at `/api/meetly/v1`; AXIS calls Meetly at `{MEETLY_APP_URL}/api/axis/v1/*`. Both directions are signed with one shared secret (Meetly `MOTHER_API_TOKEN` == AXIS `MEETLY_API_TOKEN`). Meetly never decides an amount or a status: AXIS computes amounts from Meetly > Settings and owns every payment's state. Paid payments land in `/ecom-orders` (store **"Meetly"**, order numbers `MLY-000123`).
+
+**Signature** (`App\Services\Meetly\MeetlySignature`, the Streamr scheme with `X-Meetly-*` headers): `Authorization: Bearer {secret}`, `X-Meetly-Timestamp` (refused when more than 300 s off), `X-Meetly-Signature` = lowercase hex HMAC-SHA256(secret, "{ts}.{canonical}"), optional `X-Meetly-Request-Id`. The canonical string is the raw JSON body; for multipart, the `payload` form field; for GET/DELETE, `"{METHOD} {path}"` plus `"?{q}"` (top-level ksort, RFC 3986).
+
+**Tables** (one migration, `2026_12_07_200000_create_meetly_tables.php`, every table behind `hasTable`): `meetly_clients` (ref unique, plan, planEndsAt, status active|suspended, statusReason, stats json, admin notes), `meetly_payments` (40-char token, item plan|hours, amount, status pending|review|paid|rejected|cancelled|expired, GCash proof/reference/referenceKey/sender, aiVerdict json, PayPal order/capture/payer, callback* mirror of the latest payment.updated, ecomOrderId), `meetly_settings` (key/value json), `meetly_events` (every event to Meetly: eventId `evt_<uuid>`, exact body, attempts, nextAttemptAt, attemptLog), `meetly_support_tickets` (number `MTL-000123`), `meetly_api_requests` (path and status only, 30 days). Models are `App\Models\Meetly*` (they extend `BaseModel`, with `delete_status` + `scopeActive()`).
+
+**API** (`routes/api.php`, `App\Http\Middleware\MeetlyApiToken` + `throttle:240,1,meetly`, with the group's `throttle:api` excluded; route names `meetly-api.*`):
+- `GET site`
+- `POST clients` (upsert; status and notes are never changed by it)
+- `POST checkouts`
+- `GET checkouts/{token}`
+- `POST checkouts/{token}/gcash` (multipart `proof` + `payload`)
+- `POST checkouts/{token}/paypal`
+- `POST checkouts/{token}/paypal/capture`
+- `POST checkouts/{token}/cancel`
+- `GET clients/{ref}/payments` (newest first, max 50)
+- `POST support`
+
+Responses are `{data: …}` on success and `{message, errors?}` on failure. The Payment object comes from `MeetlyPayments::view()`; its dates are ISO 8601 with +08:00.
+
+**Services** (`app/Services/Meetly/`):
+- `MeetlyPayments` handles the whole checkout:
+  - Create: validates and prices from settings; 12 months costs `yearlyPrice`, or 12 × monthly when that is 0. A suspended client gets 403. Pending payments expire after 72 h.
+  - GCash: a lock, then a duplicate-reference check (`MeetlyReceiptCheck::referenceUsed` across `meetly_payments`, `games_payments` and `as_orders`), then the proof is stored on the public disk at `meetly/payments/Y/m/`. The AI check follows: pass with auto-approve → paid, else review with a note.
+  - PayPal: an order in PHP, with custom_id `meetly_payments:{id}` and invoice `MEETLY-{token}`. The approve link must be paypal.com, else 502. A completed capture of the right amount → paid, with reference = capture id. PayPal holding the money or a wrong amount → review.
+  - Also `cancel` (pending only, idempotent), admin `approve` / `reject` / `recheck`, and `sweep`.
+- `MeetlyReceiptCheck` is the twin of `GamesReceiptCheck` (same guide, `GamesReceiptAi`, `AniSensoAiClient`).
+- `MeetlyPaypal` is the twin of `GamesPaypal`. Credentials come from `MEETLY_PAYPAL_*`, else the Games > Website company account.
+- `MeetlyCallbacks` sends signed `POST /api/axis/v1/events`: payment.updated (on paid/rejected/review), client.plan, client.status, client.hours.
+  - Every event is a row first.
+  - Events triggered by Meetly's own requests go out after the response; admin actions send them at once.
+  - Retries at 1, 5, 30, 120, 720 min, then `failed`. A retry keeps the same id. Resend creates a new event.
+- `MeetlyApp` makes signed `GET /health` and `GET /clients/{ref}` calls (Test connection, live usage).
+- `MeetlyClients`, `MeetlySettings` (plans, hour pack, GCash, AI, PayPal on/off, support email), `MeetlyEcomOrderLogger` (query-builder inserts; the "Meetly" store row is made if missing), `MeetlyBadges`, `MeetlyApiLog`, `MeetlyTime`.
+
+**Pages** (`App\Http\Controllers\Meetly\*`, all `->middleware('auth')`, in `routes/meetly.php`, which is required from `routes/web.php` before the catch-all). URLs start with `/saas-meetly`, never `/meetly`, because Meet's sidebar matches `meet*`. They use single segments, with ids after `?`:
+- `/saas-meetly` (dashboard)
+- `/saas-meetly-clients` (+ `-data` Yajra), `/saas-meetly-client?ref=` (+ `-live`, POST `-action` plan/suspend/activate/hours/notes)
+- `/saas-meetly-payments`, `/saas-meetly-payment?id=` (+ `-proof`, POST `-approve`, `-reject`, `-recheck`, `-resend`), POST `/saas-meetly-event-retry`
+- `/saas-meetly-settings` (+ POST `-plans`, `-pay`, `-test`)
+- `/saas-meetly-support`, `/saas-meetly-ticket?id=` (+ POST `-save`)
+
+Views are in `resources/views/meetly/` (styles scoped under `#ml`). The sidebar has a "Meetly" entry with review and support badges.
+
+**Command & schedule**: `meetly:run` runs every minute (`withoutOverlapping(10)`). It expires pending checkouts past 72 h, follows up PayPal orders nobody came back from, and delivers due event retries.
+
+**Config & env**: `config/meetly.php` holds the plan defaults, the hour pack, the expiry and retry schedule, and the support categories. Env keys:
+- `MEETLY_API_TOKEN` (empty → the API answers 503 and no event is sent)
+- `MEETLY_APP_URL`
+- optional `MEETLY_STORE_NAME` (default `Meetly`, a permanent match key)
+- optional `MEETLY_PAYPAL_CLIENT_ID` / `_SECRET` / `_MODE`
+
+Secrets live only in the environment.
+
+**Tests**: `tests/Feature/Meetly/*` with `phpunit.meetly.xml`. They run on in-memory SQLite with the real migration. Meetly (`meetly.test`), PayPal's sandbox and the AI (`api.anthropic.com`) are faked with one `Http::fake`, and stray requests are refused. `MeetlyTestCase` refuses to run on anything but SQLite in memory. Run: `vendor/bin/phpunit -c phpunit.meetly.xml`. Never run the default suite, migrations or tinker against `.env` (production).
 
 ---
 

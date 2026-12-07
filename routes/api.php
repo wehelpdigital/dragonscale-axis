@@ -148,6 +148,33 @@ Route::middleware([App\Http\Middleware\StreamrApiToken::class, 'throttle:120,1,s
     });
 
 /*
+ * Meetly (wehelpdigital/meetly) — the video-meeting SaaS. Called by Meetly
+ * only: Authorization: Bearer MEETLY_API_TOKEN + X-Meetly-Timestamp +
+ * X-Meetly-Signature (MeetlyApiToken). 503 until the token is set.
+ * Its own 240/min counter ("meetly" prefix), never shared with another venture's.
+ */
+Route::middleware([App\Http\Middleware\MeetlyApiToken::class, 'throttle:240,1,meetly'])
+    ->withoutMiddleware('throttle:api')
+    ->prefix('meetly/v1')->name('meetly-api.')->group(function () {
+        Route::get('/site', [App\Http\Controllers\Api\MeetlyApiController::class, 'site'])->name('site');
+        Route::post('/clients', [App\Http\Controllers\Api\MeetlyApiController::class, 'upsertClient'])->name('clients.upsert');
+        Route::get('/clients/{ref}/payments', [App\Http\Controllers\Api\MeetlyApiController::class, 'clientPayments'])->name('clients.payments')
+            ->where('ref', '[A-Za-z0-9_.:\-]{1,64}');
+        Route::post('/checkouts', [App\Http\Controllers\Api\MeetlyApiController::class, 'createCheckout'])->name('checkouts.store');
+        Route::get('/checkouts/{token}', [App\Http\Controllers\Api\MeetlyApiController::class, 'showCheckout'])->name('checkouts.show')
+            ->where('token', '[A-Za-z0-9]{40}');
+        Route::post('/checkouts/{token}/gcash', [App\Http\Controllers\Api\MeetlyApiController::class, 'gcash'])->name('checkouts.gcash')
+            ->where('token', '[A-Za-z0-9]{40}');
+        Route::post('/checkouts/{token}/paypal', [App\Http\Controllers\Api\MeetlyApiController::class, 'paypal'])->name('checkouts.paypal')
+            ->where('token', '[A-Za-z0-9]{40}');
+        Route::post('/checkouts/{token}/paypal/capture', [App\Http\Controllers\Api\MeetlyApiController::class, 'paypalCapture'])->name('checkouts.paypal-capture')
+            ->where('token', '[A-Za-z0-9]{40}');
+        Route::post('/checkouts/{token}/cancel', [App\Http\Controllers\Api\MeetlyApiController::class, 'cancel'])->name('checkouts.cancel')
+            ->where('token', '[A-Za-z0-9]{40}');
+        Route::post('/support', [App\Http\Controllers\Api\MeetlyApiController::class, 'support'])->name('support');
+    });
+
+/*
  * LinkedIn module — the "DS AXIS LinkedIn Assistant" Chrome extension asks for
  * its next step and reports how it went. Authorization: Bearer lia_... (the key
  * from LinkedIn > Settings; LinkedinAgentToken). Its own counter ("linkedin").

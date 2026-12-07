@@ -1,0 +1,655 @@
+<?php
+
+namespace App\Services\Meetly;
+
+use App\Models\MeetlyPayment;
+use App\Services\Games\GamesReceipt;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+
+/**
+ * Meetly checkouts (the contract's Meetly → AXIS §3-§9). Modelled on the web
+ * games' checkout (App\Services\Games\GamePayments), with Meetly's statuses:
+ *
+ *   1. create()          Meetly asks for a plan (1 or 12 months) or hour packs.
+ *                        The amount is computed HERE from Meetly > Settings
+ *                        (never from what Meetly sends); the payment is
+ *                        "pending" for 72 hours under a 40-character token.
+ *
+ *   GCash
+ *   2. submitGcash()     the receipt, the reference and the number that paid.
+ *                        A reference already used elsewhere is refused (422).
+ *   3. check()           the AI reads the receipt (MeetlyReceiptCheck): every
+ *                        check passed and auto-approve on → "paid"; otherwise
+ *                        "review" for a person, who approves or rejects.
+ *
+ *   PayPal
+ *   2. startPaypal()     a PayPal order (company account, PHP) and its page.
+ *   3. capturePaypal()   the buyer came back: the order must be this payment's,
+ *                        it is captured, and a completed capture of the right
+ *                        amount makes the payment "paid". PayPal holding the
+ *                        money, or a wrong amount, goes to "review".
+ *
+ *   cancel()             a pending payment Meetly gives up ("cancelled").
+ *   sweep()              meetly:run: pending payments past 72 h → "expired";
+ *                        PayPal orders a buyer approved but never came back from.
+ *
+ * Every change of status to paid, rejected or review is sent to Meetly as a
+ * payment.updated event (MeetlyCallbacks); a paid payment is logged into
+ * /ecom-orders (MeetlyEcomOrderLogger).
+ */
+class MeetlyPayments
+{
+    public function __construct(
+        private MeetlyReceiptCheck $receipts,
+        private MeetlyPaypal $paypal,
+        private MeetlyCallbacks $callbacks,
+        private MeetlyEcomOrderLogger $ecom,
+        private MeetlyClients $clients,
+    ) {}
+
+    /**
+     * POST /checkouts: {ref, name, email, item, ip}. Validated shape (MeetlyApiController);
+     * the business rules are here.
+     *
+     * @throws MeetlyPaymentException
+     */
+    public function create(string $ref, ?string $name, ?string $email, array $item, ?string $ip): MeetlyPayment
+    {
+        $client = $this->clients->ensure($ref, $name, $email);
+        if ($client->isSuspended()) {
+            throw new MeetlyPaymentException('This account is suspended. Please contact Meetly support.', 403);
+        }
+
+        $type = (string) ($item['type'] ?? '');
+        if ($type === 'plan') {
+            $plan = MeetlySettings::plan((string) ($item['plan'] ?? ''));
+            $months = (int) ($item['months'] ?? 0);
+            if (! $plan || $plan['key'] === 'free') {
+                throw new MeetlyPaymentException('That plan cannot be bought.', 422, ['item.plan' => ['That plan cannot be bought.']]);
+            }
+            if (! $plan['active']) {
+                throw new MeetlyPaymentException('The '.$plan['name'].' plan is not on sale just now.', 422, ['item.plan' => ['That plan is not on sale just now.']]);
+            }
+            if (! in_array($months, [1, 12], true)) {
+                throw new MeetlyPaymentException('A plan is bought for 1 or 12 months.', 422, ['item.months' => ['A plan is bought for 1 or 12 months.']]);
+            }
+            $amount = MeetlySettings::planAmount($plan, $months);
+            if ($amount <= 0) {
+                throw new MeetlyPaymentException('The '.$plan['name'].' plan has no price set.', 422, ['item.plan' => ['That plan has no price set.']]);
+            }
+            $fields = ['itemType' => 'plan', 'plan' => $plan['key'], 'months' => $months, 'title' => self::planTitle($plan['name'], $months)];
+        } elseif ($type === 'hours') {
+            $packs = (int) ($item['packs'] ?? 0);
+            if ($packs < 1 || $packs > MeetlySettings::maxPacks()) {
+                throw new MeetlyPaymentException('Choose 1 to '.MeetlySettings::maxPacks().' hour packs.', 422, ['item.packs' => ['Choose 1 to '.MeetlySettings::maxPacks().' hour packs.']]);
+            }
+            $current = $client->effectivePlan();
+            if (! in_array($current, MeetlySettings::hourPlans(), true)) {
+                throw new MeetlyPaymentException('Large-room hour packs are for Pro and Business plans.', 422, ['item.type' => ['Hour packs are for Pro and Business plans.']]);
+            }
+            $pack = MeetlySettings::hourPack();
+            $amount = round($packs * (float) $pack['price'], 2);
+            if ($amount <= 0) {
+                throw new MeetlyPaymentException('Hour packs have no price set.', 422, ['item.packs' => ['Hour packs have no price set.']]);
+            }
+            $hours = $packs * (int) $pack['hours'];
+            $fields = ['itemType' => 'hours', 'packs' => $packs, 'hours' => $hours, 'validDays' => (int) $pack['validDays'], 'title' => self::hoursTitle($packs, $hours)];
+        } else {
+            throw new MeetlyPaymentException('Choose a plan or hour packs.', 422, ['item.type' => ['Choose a plan or hour packs.']]);
+        }
+
+        for ($try = 0; $try < 3; $try++) {
+            try {
+                return MeetlyPayment::create($fields + [
+                    'token' => self::newToken(),
+                    'clientId' => $client->id,
+                    'ref' => $client->ref,
+                    'name' => $name !== null && trim($name) !== '' ? mb_substr(trim($name), 0, 150) : $client->name,
+                    'email' => $email !== null && trim($email) !== '' ? mb_substr(trim($email), 0, 191) : $client->email,
+                    'amount' => $amount,
+                    'currency' => (string) config('meetly.currency', 'PHP'),
+                    'status' => MeetlyPayment::PENDING,
+                    'ip' => $ip,
+                    'expiresAt' => MeetlyTime::now()->addHours(max(1, (int) config('meetly.pending_expiry_hours', 72))),
+                    'callbackAttempts' => 0,
+                    'delete_status' => 'active',
+                ]);
+            } catch (QueryException $e) {
+                if ($try === 2) {
+                    throw $e;  // Three token collisions in a row: something else is wrong.
+                }
+            }
+        }
+
+        throw new MeetlyPaymentException('The checkout could not be made just now.', 500);
+    }
+
+    /** A payment by its token (a pending one past its time is marked expired first). */
+    public function find(string $token): ?MeetlyPayment
+    {
+        if (! preg_match('/^[A-Za-z0-9]{40}$/', $token)) {
+            return null;
+        }
+        $payment = MeetlyPayment::active()->where('token', $token)->first();
+
+        return $payment ? $this->expireIfDue($payment) : null;
+    }
+
+    /**
+     * The buyer's GCash receipt, then the AI check (in this request: the answer
+     * is already "paid" or "review").
+     *
+     * @throws MeetlyPaymentException
+     */
+    public function submitGcash(MeetlyPayment $payment, UploadedFile $file, string $reference, string $senderNumber, ?string $senderName, ?string $ip): MeetlyPayment
+    {
+        $payment = Cache::lock('meetly-payment-'.$payment->id, 120)->block(30, function () use ($payment, $file, $reference, $senderNumber, $senderName, $ip) {
+            $payment = $this->expireIfDue($payment->fresh());
+            $this->assertPending($payment);
+            if (! MeetlySettings::gcashReady()) {
+                throw new MeetlyPaymentException('GCash payments are not open just now. Please try again later or pay with PayPal.', 503);
+            }
+
+            $key = GamesReceipt::refKey($reference);
+            if ($key === '') {
+                throw new MeetlyPaymentException('Type the reference number from your receipt.', 422, ['reference' => ['Type the reference number from your receipt.']]);
+            }
+            if (MeetlyReceiptCheck::referenceUsed($key, $payment->id)) {
+                throw new MeetlyPaymentException('That reference number was already used for another payment. Check the number on your receipt.', 422,
+                    ['reference' => ['That reference number was already used for another payment.']]);
+            }
+
+            $bytes = (string) file_get_contents($file->getRealPath());
+            $mime = (string) $file->getMimeType();
+            $ext = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'][$mime] ?? null;
+            if ($ext === null || $bytes === '') {
+                throw new MeetlyPaymentException('Upload the receipt as a picture (JPG, PNG or WebP).', 422, ['proof' => ['Upload the receipt as a picture (JPG, PNG or WebP).']]);
+            }
+
+            $path = 'meetly/payments/'.now()->format('Y/m').'/'.Str::random(40).'.'.$ext;
+            Storage::disk('public')->put($path, $bytes);
+
+            $payment->update([
+                'method' => 'gcash',
+                'reference' => mb_substr(trim($reference), 0, 64),
+                'referenceKey' => mb_substr($key, 0, 64),
+                'senderNumber' => self::mobile($senderNumber) ?? mb_substr(trim($senderNumber), 0, 20),
+                'senderName' => $senderName !== null && trim($senderName) !== '' ? mb_substr(trim($senderName), 0, 100) : null,
+                'proofPath' => $path,
+                'proofMime' => $mime,
+                'proofSha' => hash('sha256', $bytes),
+                'aiStatus' => 'running',
+                'aiVerdict' => null,
+                'ip' => $ip ?? $payment->ip,
+            ]);
+
+            return $payment->fresh();
+        });
+
+        return $this->check($payment, true);
+    }
+
+    /** The AI reads the receipt; the payment becomes paid (all passed, auto-approve on) or review. */
+    public function check(MeetlyPayment $payment, bool $defer = false, ?int $by = null): MeetlyPayment
+    {
+        $pay = MeetlySettings::pay();
+        try {
+            $report = $pay['aiCheck']
+                ? $this->receipts->run($payment)
+                : ['verdict' => 'skipped', 'summary' => 'The AI check is switched off: a person checks every payment.', 'at' => now()->toDateTimeString()];
+        } catch (\Throwable $e) {
+            report($e);
+            $report = ['verdict' => 'error', 'summary' => 'The check stopped with an error. A person will look.', 'at' => now()->toDateTimeString()];
+        }
+
+        $payment->update(['aiVerdict' => $report, 'aiStatus' => mb_substr((string) $report['verdict'], 0, 12)]);
+
+        if ($report['verdict'] === 'pass' && $pay['aiCheck'] && $pay['aiAutoApprove']) {
+            return $this->transition($payment, [
+                'status' => MeetlyPayment::PAID,
+                'paidAt' => MeetlyTime::now(),
+                'note' => null,
+                'adminNote' => 'Approved by the AI: every check passed.',
+            ], $defer, $by);
+        }
+
+        return $this->transition($payment, [
+            'status' => MeetlyPayment::REVIEW,
+            'note' => 'Thank you! A person is checking your payment. This usually takes up to '.$pay['reviewHours'].' hours.',
+        ], $defer, $by);
+    }
+
+    /**
+     * PayPal: an order for this payment's amount (pesos) and the paypal.com page
+     * the buyer approves it on.
+     *
+     * @return array{payment: MeetlyPayment, approveUrl: string}
+     *
+     * @throws MeetlyPaymentException
+     */
+    public function startPaypal(MeetlyPayment $payment, string $returnUrl, string $cancelUrl, ?string $ip): array
+    {
+        $payment = $this->expireIfDue($payment);
+        $this->assertPending($payment);
+        if (! MeetlySettings::paypalReady()) {
+            throw new MeetlyPaymentException('PayPal payments are not open just now. Please pay with GCash, or try again later.', 503);
+        }
+
+        $money = ['currency_code' => (string) $payment->currency, 'value' => number_format((float) $payment->amount, 2, '.', '')];
+        $answer = $this->paypal->createOrder([
+            'intent' => 'CAPTURE',
+            'purchase_units' => [[
+                'reference_id' => 'meetly',
+                'custom_id' => self::paypalRef($payment),
+                // One invoice per payment: PayPal refuses a second capture with the same invoice id.
+                'invoice_id' => 'MEETLY-'.$payment->token,
+                'description' => mb_substr((string) $payment->title, 0, 127),
+                'amount' => $money + ['breakdown' => ['item_total' => $money]],
+                'items' => [[
+                    'name' => mb_substr((string) $payment->title, 0, 127),
+                    'quantity' => '1',
+                    'unit_amount' => $money,
+                    'category' => 'DIGITAL_GOODS',
+                    'sku' => $payment->itemType === 'hours' ? 'meetly-hours-'.$payment->packs : 'meetly-'.$payment->plan.'-'.$payment->months,
+                ]],
+            ]],
+            'payment_source' => ['paypal' => ['experience_context' => [
+                'brand_name' => 'Meetly',
+                'shipping_preference' => 'NO_SHIPPING',
+                'user_action' => 'PAY_NOW',
+                'landing_page' => 'NO_PREFERENCE',
+                'return_url' => $returnUrl,
+                'cancel_url' => $cancelUrl,
+            ]]],
+        ], 'meetly-'.$payment->id.'-'.Str::random(12));
+
+        $approve = $answer['ok'] ? MeetlyPaypal::approveUrl($answer['json']) : null;
+        if (! $answer['ok'] || $approve === null || empty($answer['json']['id'])) {
+            report(new \RuntimeException('PayPal order for Meetly payment '.$payment->id.' failed: '.($answer['issue'] ?? 'no paypal.com approve link')));
+
+            throw new MeetlyPaymentException('PayPal could not start the payment just now. Please try again in a moment, or pay with GCash.', 502);
+        }
+
+        $payment->update([
+            'paypalOrderId' => mb_substr((string) $answer['json']['id'], 0, 40),
+            'paypalCheckedAt' => null,
+            'ip' => $ip ?? $payment->ip,
+        ]);
+
+        return ['payment' => $payment->fresh(), 'approveUrl' => $approve];
+    }
+
+    /**
+     * The buyer came back from PayPal (or meetly:run asks after them): the order
+     * must be this payment's; an approved one is captured; a completed capture
+     * of the right amount pays it. Asked again, it answers the payment as it is.
+     *
+     * @throws MeetlyPaymentException
+     */
+    public function capturePaypal(MeetlyPayment $payment, string $orderId, bool $defer = true): MeetlyPayment
+    {
+        if (! preg_match('/^[A-Z0-9]{5,40}$/', $orderId)) {
+            throw new MeetlyPaymentException('That PayPal payment was not found.', 404);
+        }
+
+        return Cache::lock('meetly-payment-'.$payment->id, 60)->block(20, function () use ($payment, $orderId, $defer) {
+            $payment = $payment->fresh();
+            if ($payment->status === MeetlyPayment::PAID) {
+                return $payment;
+            }
+
+            $read = $this->paypal->order($orderId);
+            if (! $read['ok']) {
+                if ($read['status'] === 404) {
+                    throw new MeetlyPaymentException('That PayPal payment was not found.', 404);
+                }
+
+                throw new MeetlyPaymentException('PayPal could not be reached just now. If you paid, it will show here in a few minutes.', 503);
+            }
+            $order = $read['json'];
+            if (($order['purchase_units'][0]['custom_id'] ?? null) !== self::paypalRef($payment)) {
+                throw new MeetlyPaymentException('That PayPal payment is not for this checkout.', 404);
+            }
+
+            $status = (string) ($order['status'] ?? '');
+            if ($status === 'APPROVED') {
+                $payment = $this->expireIfDue($payment);
+                $this->assertPending($payment);
+                $captured = $this->paypal->capture($orderId);
+                if (! $captured['ok'] && $captured['issue'] !== 'ORDER_ALREADY_CAPTURED') {
+                    if (in_array($captured['issue'], ['INSTRUMENT_DECLINED', 'PAYER_ACTION_REQUIRED', 'PAYER_CANNOT_PAY', 'TRANSACTION_REFUSED'], true)) {
+                        throw new MeetlyPaymentException('PayPal declined that way of paying. Choose PayPal again and pick another card or balance, or pay with GCash.', 402);
+                    }
+                    if ($captured['issue'] === 'DUPLICATE_INVOICE_ID') {
+                        throw new MeetlyPaymentException('This checkout was already paid with PayPal. If your plan has not changed yet, write to us.', 409);
+                    }
+                    report(new \RuntimeException('PayPal capture for Meetly payment '.$payment->id.' failed: '.$captured['issue']));
+
+                    throw new MeetlyPaymentException('PayPal could not finish the payment just now. If you were charged, it will show here in a few minutes.', 503);
+                }
+                $order = $captured['ok'] && isset($captured['json']['status']) ? $captured['json'] : ($this->paypal->order($orderId)['json'] ?: $order);
+                $status = (string) ($order['status'] ?? '');
+            }
+
+            return match ($status) {
+                'COMPLETED' => $this->settlePaypal($payment, $order, $defer),
+                'VOIDED' => throw new MeetlyPaymentException('That PayPal payment was cancelled. Choose a way to pay again.', 410),
+                default => throw new MeetlyPaymentException('The payment is not approved on PayPal yet. Finish it there, or choose a way to pay again.', 409),
+            };
+        });
+    }
+
+    /**
+     * A pending payment Meetly gives up on. Asked again once cancelled, it answers it as it is.
+     *
+     * @throws MeetlyPaymentException
+     */
+    public function cancel(MeetlyPayment $payment): MeetlyPayment
+    {
+        return Cache::lock('meetly-payment-'.$payment->id, 30)->block(15, function () use ($payment) {
+            $payment = $this->expireIfDue($payment->fresh());
+            if ($payment->status === MeetlyPayment::CANCELLED) {
+                return $payment;
+            }
+            if ($payment->status !== MeetlyPayment::PENDING) {
+                throw new MeetlyPaymentException('Only a payment that is still waiting can be cancelled (this one is '.strtolower($payment->statusLabel()).').', 409);
+            }
+            $payment->update(['status' => MeetlyPayment::CANCELLED]);
+
+            return $payment->fresh();
+        });
+    }
+
+    /**
+     * A person accepts a payment (Meetly > Payments).
+     *
+     * @throws MeetlyPaymentException
+     */
+    public function approve(MeetlyPayment $payment, int $by, ?string $note = null, ?string $adminNote = null): MeetlyPayment
+    {
+        $payment = $payment->fresh();
+        $hasProof = $payment->proofPath || $payment->paypalCaptureId;
+        $allowed = in_array($payment->status, [MeetlyPayment::REVIEW, MeetlyPayment::REJECTED], true)
+            || ($payment->status === MeetlyPayment::PENDING && $hasProof);
+        if (! $allowed) {
+            throw new MeetlyPaymentException('A payment that is '.strtolower($payment->statusLabel()).' cannot be approved here.', 409);
+        }
+
+        return $this->transition($payment, [
+            'status' => MeetlyPayment::PAID,
+            'paidAt' => MeetlyTime::now(),
+            'reviewedAt' => MeetlyTime::now(),
+            'reviewedBy' => $by,
+            'note' => self::clean($note, 1000),
+            'adminNote' => self::clean($adminNote, 5000) ?? $payment->adminNote,
+        ], false, $by);
+    }
+
+    /**
+     * A person turns a payment down, with a reason the buyer reads.
+     *
+     * @throws MeetlyPaymentException
+     */
+    public function reject(MeetlyPayment $payment, int $by, string $note, ?string $adminNote = null): MeetlyPayment
+    {
+        $payment = $payment->fresh();
+        if (! in_array($payment->status, [MeetlyPayment::PENDING, MeetlyPayment::REVIEW], true)) {
+            throw new MeetlyPaymentException('A payment that is '.strtolower($payment->statusLabel()).' cannot be rejected here.', 409);
+        }
+        if (trim($note) === '') {
+            throw new MeetlyPaymentException('Say why, in words the buyer will read.', 422);
+        }
+
+        return $this->transition($payment, [
+            'status' => MeetlyPayment::REJECTED,
+            'reviewedAt' => MeetlyTime::now(),
+            'reviewedBy' => $by,
+            'note' => self::clean($note, 1000),
+            'adminNote' => self::clean($adminNote, 5000) ?? $payment->adminNote,
+        ], false, $by);
+    }
+
+    /** Read the receipt again (a person's request). */
+    public function recheck(MeetlyPayment $payment, int $by): MeetlyPayment
+    {
+        $payment = $payment->fresh();
+        if ($payment->status !== MeetlyPayment::REVIEW || $payment->method !== 'gcash' || ! $payment->proofPath) {
+            throw new MeetlyPaymentException('Only a GCash payment waiting for a person can be read again.', 409);
+        }
+
+        return $this->check($payment, false, $by);
+    }
+
+    /** meetly:run: expire pending checkouts past their time; follow PayPal orders up. */
+    public function sweep(): array
+    {
+        $done = ['expired' => 0, 'paypal' => 0];
+
+        $done['expired'] = MeetlyPayment::active()->where('status', MeetlyPayment::PENDING)
+            ->whereNotNull('expiresAt')->where('expiresAt', '<', MeetlyTime::now())
+            ->update(['status' => MeetlyPayment::EXPIRED, 'updated_at' => MeetlyTime::now()]);
+
+        if (! MeetlySettings::paypalReady()) {
+            return $done;
+        }
+
+        // Orders a buyer approved but never came back from, and payments PayPal was holding:
+        // asked about at most every two minutes.
+        MeetlyPayment::active()->whereNotNull('paypalOrderId')
+            ->where(fn ($q) => $q->where(fn ($q) => $q->where('status', MeetlyPayment::PENDING)->where('updated_at', '>', MeetlyTime::now()->subHours(6)))
+                ->orWhere(fn ($q) => $q->where('status', MeetlyPayment::REVIEW)->where('aiStatus', 'paypal_hold')->where('updated_at', '>', MeetlyTime::now()->subDays(30))))
+            ->where(fn ($q) => $q->whereNull('paypalCheckedAt')->orWhere('paypalCheckedAt', '<', MeetlyTime::now()->subMinutes(2)))
+            ->orderBy('id')->limit(10)->get()
+            ->each(function (MeetlyPayment $p) use (&$done) {
+                MeetlyPayment::whereKey($p->id)->toBase()->update(['paypalCheckedAt' => MeetlyTime::now()->format('Y-m-d H:i:s')]);
+                try {
+                    if ($this->capturePaypal($p, (string) $p->paypalOrderId, false)->status === MeetlyPayment::PAID) {
+                        $done['paypal']++;
+                    }
+                } catch (MeetlyPaymentException $e) {
+                    // Not approved yet, declined or cancelled: the buyer can try again.
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            });
+
+        return $done;
+    }
+
+    /**
+     * The Payment object of the contract:
+     * {token, ref, status, item, title, amount, currency, method, reference, note,
+     *  gcash|null, paypalEnabled, createdAt, paidAt|null, reviewedAt|null, expiresAt|null}
+     */
+    public static function view(MeetlyPayment $payment): array
+    {
+        $item = $payment->itemType === 'hours'
+            ? ['type' => 'hours', 'packs' => (int) $payment->packs, 'hours' => (int) $payment->hours]
+            : ['type' => 'plan', 'plan' => (string) $payment->plan, 'months' => (int) $payment->months];
+
+        return [
+            'token' => $payment->token,
+            'ref' => $payment->ref,
+            'status' => $payment->status,
+            'item' => $item,
+            'title' => $payment->title,
+            'amount' => round((float) $payment->amount, 2),
+            'currency' => (string) ($payment->currency ?: 'PHP'),
+            'method' => $payment->method,
+            'reference' => $payment->reference,
+            'note' => $payment->note,
+            'gcash' => MeetlySettings::gcash(),
+            'paypalEnabled' => MeetlySettings::paypalReady(),
+            'createdAt' => MeetlyTime::iso($payment->created_at),
+            'paidAt' => MeetlyTime::iso($payment->paidAt),
+            'reviewedAt' => MeetlyTime::iso($payment->reviewedAt),
+            'expiresAt' => MeetlyTime::iso($payment->expiresAt),
+        ];
+    }
+
+    public static function planTitle(string $planName, int $months): string
+    {
+        return 'Meetly '.$planName.' — '.($months === 12 ? '1 year' : $months.' month'.($months === 1 ? '' : 's'));
+    }
+
+    public static function hoursTitle(int $packs, int $hours): string
+    {
+        return 'Meetly large-room hours — '.number_format($hours).' h ('.$packs.' pack'.($packs === 1 ? '' : 's').')';
+    }
+
+    /** How a PayPal order names its payment (custom_id): set here, never by the buyer. */
+    public static function paypalRef(MeetlyPayment $payment): string
+    {
+        return 'meetly_payments:'.$payment->id;
+    }
+
+    /** '+63 917 123 4567', '0917-123-4567' -> '09171234567'; anything else -> null. */
+    public static function mobile(?string $number): ?string
+    {
+        $d = (string) preg_replace('/\D/', '', (string) $number);
+        if (str_starts_with($d, '639') && strlen($d) === 12) {
+            $d = '0'.substr($d, 2);
+        }
+
+        return preg_match('/^09\d{9}$/', $d) ? $d : null;
+    }
+
+    public static function newToken(): string
+    {
+        do {
+            $token = Str::random(40);
+        } while (MeetlyPayment::where('token', $token)->exists());
+
+        return $token;
+    }
+
+    // ------------------------------------------------------------------
+
+    /** A completed PayPal order: its capture decides. */
+    private function settlePaypal(MeetlyPayment $payment, array $order, bool $defer): MeetlyPayment
+    {
+        $captures = (array) ($order['purchase_units'][0]['payments']['captures'] ?? []);
+        $capture = (array) (end($captures) ?: []);
+        $state = strtoupper((string) ($capture['status'] ?? ''));
+        $amount = round((float) ($capture['amount']['value'] ?? 0), 2);
+        $currency = strtoupper((string) ($capture['amount']['currency_code'] ?? ''));
+        $payer = trim((string) ($order['payer']['email_address'] ?? ''));
+        $name = trim(((string) ($order['payer']['name']['given_name'] ?? '')).' '.((string) ($order['payer']['name']['surname'] ?? '')));
+
+        $seen = [
+            'method' => 'paypal',
+            'paypalOrderId' => mb_substr((string) ($order['id'] ?? $payment->paypalOrderId), 0, 40),
+            'paypalCaptureId' => isset($capture['id']) ? mb_substr((string) $capture['id'], 0, 40) : $payment->paypalCaptureId,
+            'paypalPayer' => $payer !== '' ? mb_substr($payer.($name !== '' ? ' ('.$name.')' : ''), 0, 255) : $payment->paypalPayer,
+            'reference' => isset($capture['id']) ? mb_substr((string) $capture['id'], 0, 64) : $payment->reference,
+            'paypalCheckedAt' => MeetlyTime::now(),
+        ];
+
+        if ($state === 'PENDING') {
+            $reason = (string) ($capture['status_details']['reason'] ?? 'PENDING_REVIEW');
+
+            return $this->transition($payment, $seen + [
+                'status' => MeetlyPayment::REVIEW,
+                'aiStatus' => 'paypal_hold',
+                'note' => 'PayPal is still confirming your payment. It shows here as soon as PayPal releases it.',
+                'adminNote' => 'PayPal is holding this payment ('.$reason.'). It is asked again every few minutes.',
+            ], $defer);
+        }
+        if ($state !== 'COMPLETED') {
+            $payment->update(array_diff_key($seen, ['method' => 1, 'reference' => 1]));
+
+            throw new MeetlyPaymentException('PayPal did not take the payment ('.strtolower($state ?: 'declined').'). Choose a way to pay again.', 402);
+        }
+
+        $want = round((float) $payment->amount, 2);
+        if (abs($amount - $want) >= 0.005 || $currency !== strtoupper((string) $payment->currency)) {
+            return $this->transition($payment, $seen + [
+                'status' => MeetlyPayment::REVIEW,
+                'aiStatus' => null,
+                'note' => 'Thank you! A person is checking your payment.',
+                'adminNote' => 'PayPal took '.$currency.' '.number_format($amount, 2).', the checkout asked '
+                    .$payment->currency.' '.number_format($want, 2).'. Check it in PayPal before approving.',
+            ], $defer);
+        }
+
+        if (! in_array($payment->status, [MeetlyPayment::PENDING, MeetlyPayment::REVIEW], true)) {
+            // The money is in, but the checkout was cancelled, expired or rejected meanwhile: a person decides.
+            return $this->transition($payment, $seen + [
+                'status' => MeetlyPayment::REVIEW,
+                'aiStatus' => null,
+                'note' => 'Thank you! A person is checking your payment.',
+                'adminNote' => 'PayPal took the money ('.$currency.' '.number_format($amount, 2).') after this checkout was '
+                    .strtolower($payment->statusLabel()).'. Approve it, or refund it in PayPal and reject it.',
+            ], $defer);
+        }
+
+        return $this->transition($payment, $seen + [
+            'status' => MeetlyPayment::PAID,
+            'aiStatus' => null,
+            'paidAt' => MeetlyTime::now(),
+            'note' => null,
+            'adminNote' => 'Paid with PayPal: '.$currency.' '.number_format($amount, 2).($payer !== '' ? ' from '.$payer : '').'.',
+        ], $defer);
+    }
+
+    /** Save a change; when the status moved, log a sale and tell Meetly. */
+    private function transition(MeetlyPayment $payment, array $changes, bool $defer, ?int $by = null): MeetlyPayment
+    {
+        $before = $payment->status;
+        $payment->update($changes);
+        $payment = $payment->fresh();
+
+        if ($payment->status !== $before) {
+            if ($payment->status === MeetlyPayment::PAID) {
+                $this->ecom->log($payment);
+                $payment = $payment->fresh();
+            }
+            if (in_array($payment->status, MeetlyPayment::NOTIFY, true)) {
+                $this->callbacks->paymentUpdated($payment, $defer, $by);
+                $payment = $payment->fresh();
+            }
+            MeetlyBadges::forget();
+        }
+
+        return $payment;
+    }
+
+    /** @throws MeetlyPaymentException when the payment no longer takes a payment. */
+    private function assertPending(MeetlyPayment $payment): void
+    {
+        if ($payment->status === MeetlyPayment::PENDING) {
+            return;
+        }
+
+        throw new MeetlyPaymentException(match ($payment->status) {
+            MeetlyPayment::PAID => 'This checkout is already paid.',
+            MeetlyPayment::REVIEW => 'A person is already checking the payment for this checkout.',
+            MeetlyPayment::EXPIRED => 'This checkout has run out. Start a new one in Meetly.',
+            MeetlyPayment::CANCELLED => 'This checkout was cancelled. Start a new one in Meetly.',
+            MeetlyPayment::REJECTED => 'This payment was not accepted. Start a new checkout in Meetly.',
+            default => 'This checkout does not take a payment now.',
+        }, 409);
+    }
+
+    private function expireIfDue(MeetlyPayment $payment): MeetlyPayment
+    {
+        if ($payment->isDue()) {
+            $payment->update(['status' => MeetlyPayment::EXPIRED]);
+
+            return $payment->fresh();
+        }
+
+        return $payment;
+    }
+
+    private static function clean(?string $text, int $max): ?string
+    {
+        $text = trim((string) $text);
+
+        return $text === '' ? null : mb_substr($text, 0, $max);
+    }
+}

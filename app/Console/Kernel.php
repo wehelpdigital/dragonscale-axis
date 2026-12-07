@@ -79,6 +79,9 @@ class Kernel extends ConsoleKernel
         // marked gone, and recordings are transcribed and searched for reel
         // clips by AI (a long transcription must not hold up the rest).
         $schedule->command('meet:run')->everyMinute()->withoutOverlapping(30)->runInBackground();
+        // Meetly: unpaid checkouts expire after 72 h, PayPal orders are followed up,
+        // and events Meetly did not take are sent again (1 min, 5 min, 30 min, 2 h, 12 h).
+        $schedule->command('meetly:run')->everyMinute()->withoutOverlapping(10);
     }
 
     /**

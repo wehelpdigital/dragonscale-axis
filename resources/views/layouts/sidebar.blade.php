@@ -629,6 +629,55 @@
                 <!-- Divider -->
                 <li class="menu-title">─</li>
 
+                <!-- Meetly Navigation: the video-meeting SaaS (dashboard, clients, payments, support, settings). URLs start /saas-meetly (never /meetly: Meet's entry matches meet*) -->
+                @php
+                    $meetlyBadges = \App\Services\Meetly\MeetlyBadges::counts();
+                @endphp
+                <li class="{{ request()->is('saas-meetly*') ? 'mm-active' : '' }}">
+                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('saas-meetly*') ? 'mm-active' : '' }}">
+                        <i class="bx bx-video"></i>
+                        <span key="t-meetly">Meetly</span>
+                        @if ($meetlyBadges['total'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto me-2">{{ $meetlyBadges['total'] }}</span>@endif
+                    </a>
+                    <ul class="sub-menu {{ request()->is('saas-meetly*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('saas-meetly*') ? 'true' : 'false' }}">
+                        <li class="{{ request()->is('saas-meetly') ? 'mm-active' : '' }}">
+                            <a href="{{ route('meetly.dashboard') }}" class="waves-effect {{ request()->is('saas-meetly') ? 'active' : '' }}">
+                                <i class="bx bx-line-chart"></i>
+                                <span key="t-meetly-dashboard">Dashboard</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('saas-meetly-client*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('meetly-clients.index') }}" class="waves-effect {{ request()->is('saas-meetly-client*') ? 'active' : '' }}">
+                                <i class="bx bx-group"></i>
+                                <span key="t-meetly-clients">Clients</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('saas-meetly-payment*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('meetly-payments.index') }}" class="waves-effect {{ request()->is('saas-meetly-payment*') ? 'active' : '' }}">
+                                <i class="bx bx-receipt"></i>
+                                <span key="t-meetly-payments">Payments</span>
+                                @if ($meetlyBadges['reviews'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $meetlyBadges['reviews'] }}</span>@endif
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('saas-meetly-support*', 'saas-meetly-ticket*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('meetly-support.index') }}" class="waves-effect {{ request()->is('saas-meetly-support*', 'saas-meetly-ticket*') ? 'active' : '' }}">
+                                <i class="bx bx-help-circle"></i>
+                                <span key="t-meetly-support">Support</span>
+                                @if ($meetlyBadges['support'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $meetlyBadges['support'] }}</span>@endif
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('saas-meetly-settings*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('meetly-settings.index') }}" class="waves-effect {{ request()->is('saas-meetly-settings*') ? 'active' : '' }}">
+                                <i class="bx bx-cog"></i>
+                                <span key="t-meetly-settings">Settings</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+
+                <!-- Divider -->
+                <li class="menu-title">─</li>
+
                 <!-- LinkedIn Navigation: the admin's own LinkedIn marketing (outreach, posts, comment replies, reports) -->
                 @php
                     $linkedinBadges = \App\Services\Linkedin\LinkedinBadges::counts();
