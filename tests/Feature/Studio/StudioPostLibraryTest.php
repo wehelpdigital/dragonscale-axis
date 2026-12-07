@@ -97,6 +97,24 @@ class StudioPostLibraryTest extends StudioTestCase
         $this->actingAs($admin)->postJson(route('studio-posts.starter'), ['brandId' => $this->brand('johntugare')->id])->assertStatus(422)->assertJsonPath('message', 'There are no ready-made posts for John Tugare yet.');
     }
 
+    public function test_opening_a_company_the_first_time_adds_its_ready_made_posts(): void
+    {
+        $admin = $this->admin();
+        $data = $this->actingAs($admin)->getJson(route('studio-posts.data', ['brandId' => $this->brand()->id]))->assertOk()->json('data');
+        $this->assertSame([4, 4, 4], [$data['total'], $data['loaded'], $data['photos']['waiting']]);
+        $this->assertSame(16, StudioLibraryFile::count());
+
+        // only the first time: deleted ones stay deleted
+        StudioLibraryPost::query()->update(['delete_status' => 'deleted']);
+        $data = $this->actingAs($admin)->getJson(route('studio-posts.data', ['brandId' => $this->brand()->id]))->assertOk()->json('data');
+        $this->assertSame([0, 4], [$data['total'], $data['loaded']]);
+        $this->assertSame(4, StudioLibraryPost::count());
+
+        // a company with no ready-made posts stays empty
+        $data = $this->actingAs($admin)->getJson(route('studio-posts.data', ['brandId' => $this->brand('johntugare')->id]))->assertOk()->json('data');
+        $this->assertSame([0, 0], [$data['total'], $data['loaded']]);
+    }
+
     public function test_a_caption_names_the_companys_current_website(): void
     {
         $caps = ['linkedin' => "Fix the first screen.\n\nMore on my site: {website}\n\nDoes yours pass?", 'x' => 'No link here.'];
@@ -199,8 +217,10 @@ class StudioPostLibraryTest extends StudioTestCase
         $this->assertSame(1, $this->actingAs($admin)->getJson(route('studio-posts.data', ['brandId' => $this->brand()->id, 'q' => 'quick']))->json('data.total'));
         $this->assertSame(2, $this->actingAs($admin)->getJson(route('studio-posts.data', ['brandId' => $this->brand()->id, 'pillarId' => $edu->id]))->json('data.total'));
         $this->assertSame(0, $this->actingAs($admin)->getJson(route('studio-posts.data', ['brandId' => $this->brand()->id, 'filter' => 'scheduled']))->json('data.total'));
-        // another admin sees none of them
-        $this->assertSame(0, $this->actingAs($this->admin('other@example.test'))->getJson(route('studio-posts.data', ['brandId' => $this->brand()->id]))->json('data.total'));
+        // another admin sees none of them: opening the company adds their own copies
+        $other = $this->admin('other@example.test');
+        $this->assertSame(4, $this->actingAs($other)->getJson(route('studio-posts.data', ['brandId' => $this->brand()->id]))->json('data.total'));
+        $this->assertSame([4, 4], [StudioLibraryPost::forUser($admin->id)->count(), StudioLibraryPost::forUser($other->id)->count()]);
 
         $post = StudioLibraryPost::where('seedKey', 'aneeio-edu-001')->first();
         $this->actingAs($admin)->get(route('studio-posts.item', ['id' => $post->id]))->assertOk()->assertSee('studio-post-item.js?v=', false)->assertSee('Test the *soil* first');

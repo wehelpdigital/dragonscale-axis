@@ -175,7 +175,9 @@
         const params = { brandId: st.brandId, filter: st.filter, page: st.page };
         if (st.pillarId) params.pillarId = st.pillarId;
         if (st.q) params.q = st.q;
-        if (!append) $id('plGrid').innerHTML = '<div class="st-empty"><i class="bx bx-loader-alt bx-spin"></i><p class="text-dark mb-0">Loading posts…</p></div>';
+        const first = company();
+        const adding = !append && !first.loaded && (first.starters || 0) > 0; // the server adds the ready-made posts on the first visit
+        if (!append) $id('plGrid').innerHTML = '<div class="st-empty"><i class="bx bx-loader-alt bx-spin"></i><p class="text-dark mb-0">' + (adding ? 'Adding ' + first.starters + ' ready-made posts for ' + esc(first.name) + '…' : 'Loading posts…') + '</p></div>';
         try {
             const res = await Studio.get(R.postsData, params);
             if (seq !== st.loadSeq) return;
@@ -187,6 +189,7 @@
             st.photos = d.photos || { waiting: 0, failed: 0 };
             const c = company();
             c.posts = st.counts.all || 0;
+            if (typeof d.loaded === 'number') c.loaded = d.loaded;
             renderTabs();
             renderStarter();
             renderPillars();

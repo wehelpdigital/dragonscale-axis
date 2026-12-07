@@ -1134,7 +1134,7 @@ Streamr is a separate app with its own database. Every call between it and AXIS 
 
 ```
 Ready-made JSON (database/data/studio-library/<brandKey>/batch-NN.json)
-   │  "Add them to the library" (POST studio-posts-starter)
+   │  first visit to a company (studio-posts-data, none ever added) or "Add them to the library" (POST studio-posts-starter)
    ▼
 StudioPostLibrary::loadStarter ── studio_library_posts (seedKey, template by pillar)
    │                               + studio_library_files (facebook, instagram, linkedin, x + captions)

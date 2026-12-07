@@ -72,6 +72,7 @@ class StudioPostsController extends StudioBaseController
         }
         $uid = $this->uid();
         $brandId = (int) $request->query('brandId');
+        $this->addStarterOnFirstVisit($uid, $brandId);
         $base = StudioLibraryPost::active()->forUser($uid)->where('brandId', $brandId);
         $q = (clone $base);
         if ($request->filled('pillarId')) {
@@ -108,7 +109,35 @@ class StudioPostsController extends StudioBaseController
                 'waiting' => (int) (($photos['pending'] ?? 0) + ($photos['fetching'] ?? 0)),
                 'failed' => (int) ($photos['failed'] ?? 0),
             ],
+            // ready-made posts ever added for this company (deleted ones too), so the page's banner stays right
+            'loaded' => StudioLibraryPost::forUser($uid)->where('brandId', $brandId)->whereNotNull('seedKey')->count(),
         ]);
+    }
+
+    /**
+     * The first time an admin opens a company here, its ready-made posts are
+     * added on their own (2026-12-08: an empty library behind an "Add them"
+     * banner read as "the library is empty"). Only while none were ever added
+     * for that company, so deleted ones stay deleted; ready-made posts that
+     * arrive later still wait behind the banner.
+     */
+    private function addStarterOnFirstVisit(int $uid, int $brandId): void
+    {
+        $brand = StudioBrand::active()->find($brandId);
+        if (! $brand || empty(StudioPostLibrary::starterCounts()[$brand->brandKey])
+            || StudioLibraryPost::forUser($uid)->where('brandId', $brandId)->whereNotNull('seedKey')->exists()) {
+            return;
+        }
+        $lock = cache()->lock('studio-library-first-visit-' . $uid . '-' . $brandId, 180);
+        if (! $lock->get()) {
+            return; // another tab is adding them right now
+        }
+        try {
+            @set_time_limit(180);
+            StudioPostLibrary::loadStarter($uid, $brand);
+        } finally {
+            $lock->release();
+        }
     }
 
     /** GET ?id=: the post's own page (its files, captions, design, schedule). */
