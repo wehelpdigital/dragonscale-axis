@@ -1,0 +1,320 @@
+[
+  {
+    "key": "dragonscalegames-edu-012",
+    "pillar": "educational",
+    "title": "Nash equilibrium in plain words",
+    "words": {
+      "label": "GAME THEORY",
+      "headline": "Nash equilibrium: walang *panalo sa pagbabago* nang mag-isa",
+      "sub": "A situation where no player gains by changing only their own strategy. John Nash proved in 1950 that such points exist."
+    },
+    "thinking": "For curious players who hear 'game theory' and think it is only for economists. The insight: one simple idea explains why predictable play gets punished and why mixing your choices protects you. True, from Wikipedia's Nash equilibrium article: a Nash equilibrium is a situation where no player could gain more by changing their own strategy; in 1950 Nash proved that every n-person normal form game has a Nash equilibrium in mixed strategies; in matching pennies the equilibrium is for each player to choose heads or tails at random with probability 1/2. Our Salpakan application is advice. Different from opi-002 (an opinion about Shuffle): this one explains the theory. The photo is a tug of war on a field: two sides in a balanced standoff. We want saves.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Nash_equilibrium"
+    ],
+    "image": {
+      "ref": "wc:182472",
+      "why": "A tug of war at a standstill: two sides pulling, and neither gains by changing alone.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "182472",
+      "title": "Tug of war 2",
+      "creator": "Ryan Child",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Tug_of_war_2.jpg/1920px-Tug_of_war_2.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Tug_of_war_2.jpg",
+      "width": 1920,
+      "height": 1245,
+      "credit": "Photo: Ryan Child / Wikimedia Commons (public domain)",
+      "attribution": "\"Tug of war 2\" by Ryan Child, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Tug_of_war_2.jpg"
+    },
+    "alt": "Two teams of soldiers in uniform pulling hard on a long rope across a grassy field, with trees and floodlights behind them.",
+    "captions": {
+      "facebook": "Narinig mo na ba ang \"Nash equilibrium\"? 🧠\n\nMukhang pang-economist lang. Pero simple ang ideya.\n\nIto ay sitwasyon kung saan walang player na makikinabang kung siya lang ang magbabago ng diskarte.\n\nKung babaguhin mo ang plano mo habang pareho pa rin ang sa kalaban, hindi ka gagaling. Kaya walang dahilan para gumalaw.\n\nSi John Nash, ang mathematician, ang nagpatunay noong 1950 na laging may ganitong punto sa ganitong klase ng laro, basta puwedeng maghalo ng diskarte ang mga player.\n\nHalimbawa: \"matching pennies.\" Pareho kayong maglalabas ng barya. Kapag nagtugma, panalo ka. Kapag hindi, panalo siya.\n\nAno ang pinakamagandang diskarte?\n\nHindi \"laging heads.\" Mababasa ka agad.\n\nAng equilibrium: 50/50, random. Walang pattern na puwede niyang samantalahin. 🪙\n\nSa Salpakan, ganito rin ang lohika. Kapag laging pareho ang ginagawa mo, may dahilan ang kalaban na mag-adjust laban sa'yo.\n\nAng paghahalo ng diskarte ay hindi kawalan ng plano.\n\nIto mismo ang plano.\n\nMay natutunan ka bang bagong term ngayon? I-save mo 'to! 👇",
+      "instagram": "Nash equilibrium, in simple terms: 🧠\n\nSitwasyon kung saan walang player na gagaling kung siya lang ang magbabago ng diskarte.\n\nSa \"matching pennies,\" ang best play ay 50/50 at random. Kapag \"laging heads\" ka, mababasa ka.\n\nAng paghahalo ng diskarte ay hindi kawalan ng plano. Ito mismo ang plano.\n\nSave this! 🪙\n\n#salpakan #gaming #indiegame #gametheory #strategy #math #learning #strategygames",
+      "linkedin": "A Nash equilibrium is a situation where no player could gain more by changing only their own strategy.\n\nIn 1950, John Nash proved that every game of a certain broad kind has at least one such equilibrium, as long as players are allowed to mix their strategies.\n\nA simple example is matching pennies. Two players each show a coin. If the coins match, one player wins; if not, the other does. Any fixed pattern (\"always heads\") can be exploited. The equilibrium is for each player to choose heads or tails at random, half the time each.\n\nThat idea explains something every strategy player learns the hard way. Predictability is a weakness, because it gives the other side a reason to adjust against you. Mixing your choices is not indecision. It is the strategy.\n\nIn Salpakan, that means varying where your important pieces stand and how you open. In business, it can mean not letting competitors predict your every move.\n\nWhere has being predictable cost you, in games or at work?\n\n#gametheory #strategy #decisionmaking",
+      "x": "Nash equilibrium: walang player na gagaling kung siya lang ang magbabago ng diskarte. Kaya sa matching pennies, 50/50 ang best play. 🪙 #salpakan"
+    }
+  },
+  {
+    "key": "dragonscalegames-opi-012",
+    "pillar": "critical_opinion",
+    "title": "Casual games build skill too",
+    "words": {
+      "label": "HOT TAKE",
+      "headline": "Hindi lang ranked ang nagpapagaling. Ang casual game ay *laboratoryo mo*.",
+      "sub": "Casual games are where you can test a new setup or a risky idea without worrying about your rank."
+    },
+    "thinking": "For players who think only ranked games count. Our view: casual games are where real improvement often happens, because you can experiment, take risks and learn from them without pressure. Product facts only from our site: Salpakan Tactics! has quick matches and ranked seasons. No studies claimed; this is a defended opinion. The photo shows dominoes laid out mid-game on a yellow table: a relaxed, casual game. We want comments on how people practise; the site link is a soft call to action.",
+    "sources": [
+      "https://dragonscalegames.digital/games/salpakan-tactics"
+    ],
+    "image": {
+      "ref": "wc:50373644",
+      "why": "Dominoes laid out mid-game: a relaxed, casual game where ideas get tested.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "50373644",
+      "title": "Chicken Foot domino game 2",
+      "creator": "yoppy",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Chicken_Foot_domino_game_2.jpg/1920px-Chicken_Foot_domino_game_2.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Chicken_Foot_domino_game_2.jpg",
+      "width": 1920,
+      "height": 1275,
+      "credit": "Photo: yoppy / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Chicken Foot domino game 2\" by yoppy, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Chicken_Foot_domino_game_2.jpg"
+    },
+    "alt": "White dominoes with coloured dots laid out in branching lines on a bright yellow table.",
+    "captions": {
+      "facebook": "Hot take: hindi lang ranked ang nagpapagaling sa'yo. 🧪\n\nAlam namin. Masarap umakyat sa ranking. Masarap makita ang pangalan mo sa itaas.\n\nPero isipin mo...\n\nSa ranked, takot kang sumubok ng bago. Bawat talo, masakit. Kaya inuulit mo lang ang alam mo nang gumagana.\n\nSa casual game? Laboratoryo mo 'yan.\n\nPuwede mong subukan ang Flag sa gitna. Puwede mong isugod ang Spy nang maaga para makita kung ano ang mangyayari. Puwede kang matalo nang hindi nasisira ang araw mo.\n\nAt doon ka natututo.\n\nAng mga ideyang sinubukan mo sa casual, 'yan ang dadalhin mo sa ranked kapag handa na.\n\nKaya kung puro ranked ka lang, subukan mong mag-quick match paminsan-minsan. Hindi para manalo. Para mag-eksperimento.\n\nSa Salpakan Tactics!, may quick matches at ranked seasons: dragonscalegames.digital\n\nIkaw, mas marami ka bang natutunan sa casual o sa ranked? 👇",
+      "instagram": "Hot take: hindi lang ranked ang nagpapagaling sa'yo. 🧪\n\nSa ranked, takot kang sumubok.\nSa casual, laboratoryo mo ang board.\n\nSubukan ang bagong setup. Isugod ang Spy nang maaga. Matalo nang walang pressure.\n\nDoon ka natututo.\n\nComment: casual o ranked, saan ka mas natuto?\n\n#salpakan #gaming #indiegame #hottake #strategy #practice #pinoygamer",
+      "linkedin": "Many competitive players treat casual games as wasted time. Only ranked games \"count\".\n\nWe disagree.\n\nRanked play rewards what already works, so players repeat their safest patterns. That is good for results and bad for growth. Every loss feels expensive, so experimentation stops.\n\nCasual games remove that pressure. They are where you can test a new setup, try a risky opening, or see what happens when you use a piece differently. Losing costs nothing except a little pride, and the lessons carry over.\n\nSalpakan Tactics! has both quick matches and ranked seasons, and we think they do different jobs. One measures. The other develops.\n\nThe same is true at work. Teams that only ever \"play for keeps\" stop experimenting. Low-stakes spaces, pilots, prototypes and side projects, are often where the next good idea is found.\n\nWhere do you give yourself room to experiment without pressure?\n\n#learning #growthmindset #gaming",
+      "x": "Hot take: hindi lang ranked ang nagpapagaling. Sa casual, puwede kang sumubok at matalo nang walang pressure. Doon ka natututo. 🧪 #salpakan"
+    }
+  },
+  {
+    "key": "dragonscalegames-wow-012",
+    "pillar": "amazing_share",
+    "title": "Hnefatafl: the Viking game where the king is outnumbered",
+    "words": {
+      "label": "VIKING GAME",
+      "headline": "Ang lumang board game kung saan *dehado ang hari*",
+      "sub": "In tafl games, the king's side was outnumbered about 2 to 1 and had to escape. The rules were never written down."
+    },
+    "thinking": "For board game and history fans. The wonder: an old Northern European game family where the sides are deliberately unequal, and the rules had to be reconstructed. True, from Wikipedia's Tafl games article: tafl games were played in Norway, Sweden, Denmark, Iceland, Britain, Ireland and Sapmi (infobox: 4th to 12th centuries); all involved a 2:1 ratio of pieces, with the smaller side's king starting in the centre and trying to escape to the edge or corners, while the larger side tried to capture him; tafl was supplanted by chess in the 12th century; the rules were never explicitly recorded; Linnaeus wrote down the rules of tablut, a Sami variant, in 1732, and later reconstructions draw on it. The photo is an archaeological tafl board from Trondheim with a few pieces. We want shares and comments.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Tafl_games"
+    ],
+    "image": {
+      "ref": "wc:58911283",
+      "why": "A real tafl board from Trondheim: the game the post is about.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "58911283",
+      "title": "Nefatafl fra Trondheim (19896084560)",
+      "creator": "NTNU Vitenskapsmuseet",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Nefatafl_fra_Trondheim_%2819896084560%29.jpg/1920px-Nefatafl_fra_Trondheim_%2819896084560%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Nefatafl_fra_Trondheim_(19896084560).jpg",
+      "width": 1920,
+      "height": 1260,
+      "credit": "Photo: NTNU Vitenskapsmuseet / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Nefatafl fra Trondheim (19896084560)\" by NTNU Vitenskapsmuseet, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Nefatafl_fra_Trondheim_(19896084560).jpg"
+    },
+    "alt": "An old weathered wooden game board with a carved grid and a few small round playing pieces resting on it.",
+    "captions": {
+      "facebook": "Isipin mo ang isang board game kung saan sinadyang dehado ang isang panig. 👑\n\nIto ang tafl, o hnefatafl, mga lumang strategy game sa Northern Europe. Nilaro ito sa Norway, Sweden, Denmark, Iceland, Britain at Ireland.\n\nAng setup:\n\nNasa gitna ang hari, kasama ang maliit niyang hukbo.\n\nSa paligid nila, ang kalaban. Mga doble ang dami. 2 laban sa 1.\n\nAng layunin ng hari? Makatakas papunta sa gilid o sa sulok ng board.\n\nAng layunin ng kalaban? Mahuli siya.\n\nPero ito ang mas nakakagulat...\n\nHindi kailanman isinulat nang malinaw ang rules nito. Napalitan ito ng chess noong ika-12 siglo.\n\nPaano natin nalaman kung paano ito nilalaro?\n\nNoong 1732, isinulat ng naturalist na si Linnaeus ang rules ng tablut, isang bersyon na nilalaro ng mga Sámi. Mula roon, binuo ulit ng mga eksperto ang mga patakaran. 🤯\n\nIsang laro na halos nawala, binuhay mula sa notes ng isang naturalist.\n\nKung ikaw ang maglalaro: ang hari na tatakas, o ang hukbong manghuhuli? 👇",
+      "instagram": "Isang lumang board game kung saan sinadyang dehado ang hari. 👑\n\nTafl games, Northern Europe. 2 laban sa 1. Tatakas ang hari papunta sa gilid o sulok. Huhulihin siya ng kalaban.\n\nHindi isinulat ang rules. Binuo ulit mula sa notes ni Linnaeus noong 1732. 🤯\n\nIkaw: hari o manghuhuli?\n\n#salpakan #gaming #indiegame #boardgames #history #vikings #gamehistory #strategy",
+      "linkedin": "Most strategy games start with equal armies. The tafl family did not.\n\nThese games were played across Northern Europe, in Norway, Sweden, Denmark, Iceland, Britain, Ireland and Sápmi. In every version, one side outnumbered the other about 2 to 1. The smaller side had a king in the centre, whose goal was to escape to the edge or the corners of the board. The larger side tried to capture him.\n\nTafl was supplanted by chess in the 12th century, and its rules were never explicitly recorded. What we know comes largely from the naturalist Carl Linnaeus, who wrote down the rules of tablut, a Sámi variant, in 1732. Modern rules are reconstructions built on his notes.\n\nTwo ideas are worth taking from it. Asymmetric contests can be fair if each side has a different path to victory. And knowledge that is never written down can disappear within a few generations.\n\nWhat knowledge in your organisation lives only in people's heads?\n\n#history #gamedesign #knowledgemanagement",
+      "x": "Tafl games: lumang board game sa Northern Europe kung saan 2 laban sa 1, at tatakas ang hari. Hindi isinulat ang rules, binuo ulit mula 1732 notes. 👑"
+    }
+  },
+  {
+    "key": "dragonscalegames-quo-012",
+    "pillar": "quotes",
+    "title": "Win the game, not every clash",
+    "words": {
+      "quote": "Hindi mo kailangang manalo sa bawat salpukan. Kailangan mo lang manalo sa laro.",
+      "name": "Dragon Scale Games",
+      "quoteType": "original"
+    },
+    "thinking": "For players who panic after losing a clash or two. The tension: people judge a game by its worst moment, when what matters is the final result. ORIGINAL line by Dragon Scale Games (not attributed to anyone). In Salpakan, losing pieces is normal and even useful (clashes reveal information); the win is capturing the Flag or walking your own Flag home, per our site. The photo is a trail climbing a bare hill to a summit: the long game, not every step. We want saves and shares.",
+    "sources": [],
+    "image": {
+      "ref": "wc:158157664",
+      "why": "A trail climbing toward a rocky summit: keep moving toward the real goal.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "158157664",
+      "title": "Hiking trail at Námafjall Mountain, Iceland, 20240716 1126 1334",
+      "creator": "Jakub Hałun",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Hiking_trail_at_N%C3%A1mafjall_Mountain%2C_Iceland%2C_20240716_1126_1334.jpg/1920px-Hiking_trail_at_N%C3%A1mafjall_Mountain%2C_Iceland%2C_20240716_1126_1334.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hiking_trail_at_N%C3%A1mafjall_Mountain,_Iceland,_20240716_1126_1334.jpg",
+      "width": 1920,
+      "height": 1273,
+      "credit": "Photo: Jakub Hałun / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Hiking trail at Námafjall Mountain, Iceland, 20240716 1126 1334\" by Jakub Hałun, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Hiking_trail_at_N%C3%A1mafjall_Mountain,_Iceland,_20240716_1126_1334.jpg"
+    },
+    "alt": "A dusty dirt trail climbing a bare brown hill toward a rocky outcrop at the top, under a cloudy sky.",
+    "captions": {
+      "facebook": "\"Hindi mo kailangang manalo sa bawat salpukan. Kailangan mo lang manalo sa laro.\"\nDragon Scale Games\n\nNatalo ang Colonel mo sa unang salpukan.\n\nTapos isa pang heneral.\n\nAng tendency? Panic. \"Talo na 'ko.\"\n\nPero teka lang...\n\nSa Salpakan, hindi bilang ng natalong piyesa ang nagpapasya ng laro.\n\nAng Flag.\n\nBawat salpukan, kahit talo, may sinasabi. Alam mo na ngayon kung nasaan ang malakas nilang piyesa. Alam mo kung saan sila galing at saan papunta.\n\nMinsan, ang talo mo sa isang salpukan ang nagbibigay sa'yo ng panalo sa laro.\n\nGanun din sa buhay, 'di ba? Hindi mo kailangang manalo sa bawat araw. Kailangan mo lang tuloy-tuloy na umusad.\n\nKaya sa susunod na matalo ang heneral mo...\n\nHuminga. Mag-isip. Tuloy ang laban. 💪\n\nSino ang kailangang makabasa nito ngayon? I-tag mo! 👇",
+      "instagram": "\"Hindi mo kailangang manalo sa bawat salpukan. Kailangan mo lang manalo sa laro.\" 💪\n\nNatalo ang heneral mo? Normal 'yan.\n\nBawat salpukan, may clue. At hindi bilang ng piyesa ang nagpapanalo. Ang Flag.\n\nSave mo 'to para sa susunod na mahirap na laro.\n\n#salpakan #gaming #indiegame #quotes #mindset #motivation #strategy #pinoygamer",
+      "linkedin": "\"You do not need to win every clash. You only need to win the game.\"\nDragon Scale Games\n\nIn Salpakan, players often lose heart after a bad exchange or two. Losing a strong piece feels like losing the match.\n\nBut the game is decided by the Flag, not by the count of lost pieces. And every clash, even a lost one, reveals something: where the opponent's strong pieces are, where they came from, where they are heading. Sometimes the clash you lose is what shows you how to win.\n\nThe same applies to long projects and careers. Individual setbacks feel decisive in the moment. Rarely are they. What matters is whether you keep moving toward the actual goal, and whether you learn something from each exchange along the way.\n\nWhat setback taught you something you could not have learned any other way?\n\n#resilience #mindset #leadership",
+      "x": "\"Hindi mo kailangang manalo sa bawat salpukan. Kailangan mo lang manalo sa laro.\" 💪 #salpakan"
+    }
+  },
+  {
+    "key": "dragonscalegames-tip-012",
+    "pillar": "tips",
+    "title": "Three ways to defend against a rushing General",
+    "words": {
+      "label": "DEFENSE TIPS",
+      "headline": "May sumusugod na heneral? *Ganito* ang depensa",
+      "points": [
+        "Subukin muna ito ng mababang ranggo bago ang Spy",
+        "Abangan ito ng Spy sa daraanan, hindi sa harapan",
+        "Huwag ilipat ang Flag nang halata habang papalapit ito"
+      ]
+    },
+    "thinking": "For players who get flattened by an early aggressive piece. The insight: a piece that charges deep is probably strong, but it could be a bluffing Private, so test it with a low piece first; once it beats any non-Spy piece it cannot be a Private, and the Spy can meet it safely. (Fixed in review: the old opening said it had already won several clashes yet could still be a Private, which the rules rule out.) Tips are strategy advice based on our site's rules (the Spy beats every rank above Private, a Private catches the Spy; the referee only reveals who stays). No facts to source beyond the rules. The photo is the gate of Fort Santiago in Intramuros, Manila: defense, and a Filipino setting. We want saves and comments.",
+    "sources": [
+      "https://dragonscalegames.digital/games/salpakan-tactics"
+    ],
+    "image": {
+      "ref": "wc:114473447",
+      "why": "The gate of Fort Santiago in Intramuros: a Filipino picture of holding the line.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "114473447",
+      "title": "Manila, Fort Santiago, Walled city of Intramuros, Philippines",
+      "creator": "Vyacheslav Argenberg",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Manila%2C_Fort_Santiago%2C_Walled_city_of_Intramuros%2C_Philippines.jpg/1920px-Manila%2C_Fort_Santiago%2C_Walled_city_of_Intramuros%2C_Philippines.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Manila,_Fort_Santiago,_Walled_city_of_Intramuros,_Philippines.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Vyacheslav Argenberg / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Manila, Fort Santiago, Walled city of Intramuros, Philippines\" by Vyacheslav Argenberg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Manila,_Fort_Santiago,_Walled_city_of_Intramuros,_Philippines.jpg"
+    },
+    "alt": "The old stone gate of Fort Santiago in Intramuros, Manila, with thick walls and trees on either side under a pale sky.",
+    "captions": {
+      "facebook": "May piyesang sumusugod nang diretso sa teritoryo mo. Mabilis. Walang takot. 😰\n\nMalamang heneral 'yan. Malamang.\n\nIto ang tatlong paraan para depensahan ito:\n\n1. Subukin muna ito ng mababang ranggo bago ang Spy.\nKung Private pala na nagba-bluff, sayang ang Spy mo kapag siya ang isinalubong mo. Tandaan: huli ng Private ang Spy. Kapag tinalo nito ang kahit isang piyesa mong hindi Spy, hindi na ito Private. Doon, ligtas nang isalubong ang Spy.\n\n2. Abangan ito ng Spy sa daraanan nito, hindi sa harapan.\nKapag halatang inilabas mo ang isang piyesa para salubungin ito, baka iwasan niya. Mas maganda kung nasa daan na ang Spy mo bago pa siya dumating.\n\n3. Huwag ilipat ang Flag nang halata habang papalapit ito.\nAng biglang paggalaw sa bahaging iyon ng board ay nagsasabi sa kalaban kung ano ang pinoprotektahan mo.\n\nHindi ka kailangang mag-panic.\n\nKailangan mo lang ng plano. 🛡️\n\nSave mo 'to bago ang susunod mong laro! 👇",
+      "instagram": "May sumusugod na heneral? Ganito ang depensa: 🛡️\n\n1. Subukin muna ng mababang ranggo bago ang Spy\n2. Abangan ng Spy sa daraanan, hindi sa harapan\n3. Huwag ilipat ang Flag nang halata\n\nHindi ka kailangang mag-panic. Plano lang.\n\nSave this! 👇\n\n#salpakan #gaming #indiegame #strategy #tips #boardgames #defense #pinoygamer",
+      "linkedin": "Every Salpakan player meets this situation: one enemy piece charges straight into your territory, fast and fearless.\n\nIt is probably a high-ranking General. Probably. Three habits help.\n\n1. Test it with low ranks before committing your Spy. If the attacker is actually a bluffing Private, sending your Spy is a disaster, because a Private catches the Spy. Once it beats any of your pieces other than the Spy, it cannot be a Private, and your Spy can meet it safely.\n\n2. Place your Spy in its path rather than directly in front of it. A defender that visibly steps out to meet the attacker invites it to change course.\n\n3. Do not move your Flag area in obvious ways while it approaches. Sudden activity around one part of the board tells the opponent what you are protecting.\n\nThe underlying principle applies far beyond games: when something aggressive comes at you, verify before you commit your most valuable resources.\n\nHow do you respond when a competitor or problem comes at you fast?\n\n#strategy #riskmanagement #leadership",
+      "x": "May sumusugod na heneral? Subukin muna ng mababang ranggo, abangan ng Spy sa daraanan, at huwag ilipat ang Flag nang halata. 🛡️ #salpakan"
+    }
+  },
+  {
+    "key": "dragonscalegames-sto-012",
+    "pillar": "stories",
+    "title": "The ear-reddening move of 1846",
+    "words": {
+      "label": "JAPAN, 1846",
+      "headline": "Ang galaw na *nagpapula sa tainga* ng isang Go master",
+      "sub": "A doctor watching Shusaku's famous 1846 game saw his opponent's ears flush red after one quiet move."
+    },
+    "thinking": "For Go, history and strategy fans. The story: in 1846 the 17-year-old Honinbo Shusaku played a much higher-ranked master, Inoue Genan Inseki; a doctor watching noticed Genan's ears flush red when Shusaku played one move, and Shusaku went on to win by 2 points. True, from Wikipedia's Ear-reddening game article: played on 11 September 1846; Shusaku was 17 and 4-dan, Genan 8-dan; a doctor who had been watching took note as Genan's ears flushed red when Shusaku played the move; Shusaku won by 2 points. We do not give the move number (the article does not). Lesson: a quiet move can change a game, and bodies leak information. The photo is a bowl of white shell Go stones. We want shares.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Ear-reddening_game"
+    ],
+    "image": {
+      "ref": "wc:18021832",
+      "why": "Shell Go stones in a wooden bowl: the game of the ear-reddening move.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "18021832",
+      "title": "Shell go pieces sc",
+      "creator": "liz west",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/6/62/Shell_go_pieces_sc.jpg/1280px-Shell_go_pieces_sc.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Shell_go_pieces_sc.jpg",
+      "width": 1280,
+      "height": 1279,
+      "credit": "Photo: liz west / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Shell go pieces sc\" by liz west, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Shell_go_pieces_sc.jpg"
+    },
+    "alt": "A round wooden bowl filled with smooth white shell Go stones, seen from above.",
+    "captions": {
+      "facebook": "Japan, 1846. Isang laro ng Go na hanggang ngayon ay pinag-uusapan. 🔴\n\nSa isang panig: si Honinbo Shusaku. 17 taong gulang. 4-dan.\n\nSa kabila: si Inoue Genan Inseki. 8-dan. Isang beteranong master.\n\nSa papel, malinaw kung sino ang lamang.\n\nHabang tumatagal ang laro, may isang doktor na nanonood. At may napansin siya.\n\nNang ilapag ni Shusaku ang isang partikular na galaw, biglang namula ang mga tainga ni Genan. 👂\n\nWalang sinabi si Genan. Pero nagsalita ang katawan niya.\n\nPara sa doktor, malinaw: may naramdaman ang master na hindi pa nakikita ng iba.\n\nNanalo si Shusaku nang 2 points. At ang laro ay tinawag na \"ear-reddening game.\"\n\nDalawang aral dito:\n\nUna, minsan ang pinakamalakas na galaw ay 'yung tahimik, hindi 'yung maingay.\n\nPangalawa... kahit gaano ka kahusay magtago, may paraan ang katawan para magsalita. 😅\n\nSa Salpakan, bantayan mo ang sarili mong \"tainga.\"\n\nNakaranas ka na bang mahalata ng kalaban dahil sa reaksyon mo? 👇",
+      "instagram": "Japan, 1846. Isang 17-anyos na 4-dan laban sa isang 8-dan master. 🔴\n\nSa isang tahimik na galaw ni Shusaku, may doktor na nakapansin: namula ang tainga ni Genan.\n\nNanalo si Shusaku nang 2 points.\n\nAng pinakamalakas na galaw, minsan, tahimik. At ang katawan, laging may sinasabi. 👂\n\nI-share sa kapwa strategy fan!\n\n#salpakan #gaming #indiegame #go #baduk #history #strategy #boardgames",
+      "linkedin": "On 11 September 1846, a 17-year-old Go player named Honinbo Shusaku, ranked 4-dan, sat down against Inoue Genan Inseki, an 8-dan master.\n\nA doctor was watching the game. When Shusaku played one particular move, the doctor noticed something: Genan's ears flushed red. Genan said nothing, but his body had already reacted. Shusaku went on to win by 2 points, and the game has been known ever since as the \"ear-reddening game\".\n\nTwo lessons stand out.\n\nFirst, the most decisive moves are often quiet ones. They do not look dramatic, and their impact is felt before it is understood.\n\nSecond, experts leak information too. Even a master's composure has limits, and attentive observers notice.\n\nIn hidden-information games like Salpakan, both lessons matter: make the quiet move, and keep your own \"ears\" in check.\n\nWhat quiet decision in your career turned out to matter far more than it looked at the time?\n\n#history #strategy #leadership",
+      "x": "1846: isang tahimik na galaw ni Shusaku, 17, at namula ang tainga ng 8-dan master na kalaban niya. Nanalo si Shusaku. 🔴 #go #salpakan"
+    }
+  },
+  {
+    "key": "dragonscalegames-ask-012",
+    "pillar": "questions",
+    "title": "Silent or chatty opponent?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "Mas nakakakaba ang kalaban na: *tahimik* o madaldal?",
+      "points": [
+        "A: Tahimik, wala kang mabasa",
+        "B: Madaldal, puro asar at hula"
+      ]
+    },
+    "thinking": "For players who have faced both types across the table or in chat. The tension: silence makes you guess, chatter gets in your head; everyone has a preference and a story. No facts needed. The photo is a burrowing owl staring silently, the quiet opponent. We want A or B comments and stories.",
+    "sources": [],
+    "image": {
+      "ref": "wc:22739545",
+      "why": "A burrowing owl staring silently: the quiet opponent you cannot read.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "22739545",
+      "title": "Athene cunicularia 1 edited",
+      "creator": "Wagner Machado Carlos Lemes",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e5/Athene_cunicularia_1_edited.JPG/1920px-Athene_cunicularia_1_edited.JPG",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Athene_cunicularia_1_edited.JPG",
+      "width": 1920,
+      "height": 1461,
+      "credit": "Photo: Wagner Machado Carlos Lemes / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Athene cunicularia 1 edited\" by Wagner Machado Carlos Lemes, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Athene_cunicularia_1_edited.JPG"
+    },
+    "alt": "A small brown and white spotted owl perched on a branch, staring straight ahead with bright yellow eyes.",
+    "captions": {
+      "facebook": "Tanong para sa lahat ng Salpakan player... 🤔\n\nSino ang mas nakakakabang kalaban?\n\nA: 'Yung tahimik. Walang reaksyon. Walang salita. Hindi mo alam kung natutuwa siya o kinakabahan. Parang kuwago na nakatitig lang. 🦉\n\nB: 'Yung madaldal. \"Heneral 'yan, 'no?\" \"Sigurado ka diyan?\" \"Uy, delikado 'yang galaw mo.\" Puro asar, puro hula, at minsan... tama siya. 😅\n\nPareho silang may epekto.\n\nAng tahimik, pinapahula ka.\n\nAng madaldal, pinapasok ang isip mo.\n\nWalang tamang sagot dito. Kaya gusto naming malaman ang sa'yo.\n\nA o B? At ikuwento mo ang pinaka-memorable mong kalaban! 👇",
+      "instagram": "Mas nakakakaba ang kalaban na... 🤔\n\nA: Tahimik. Walang reaksyon, walang mabasa. 🦉\nB: Madaldal. Puro asar at hula, at minsan tama pa. 😅\n\nComment: A o B? Ikuwento ang pinaka-memorable mong kalaban!\n\n#salpakan #gaming #indiegame #boardgames #gamenight #pinoygamer #yourturn",
+      "linkedin": "A question for anyone who plays competitive games: which opponent unsettles you more?\n\nThe silent one gives you nothing to read. No reactions, no comments, no signals. You end up guessing, and guessing is tiring.\n\nThe talkative one gives you too much. Every comment is a probe or a distraction: \"That's your General, isn't it?\" Some of it is noise. Some of it lands.\n\nBoth are strategies, whether deliberate or not. One withholds information; the other floods the channel.\n\nThe same two types show up in negotiations and meetings. Some people say almost nothing and let you fill the silence. Others talk constantly to steer the conversation.\n\nWhich type do you find harder to deal with, and how do you handle them?\n\n#negotiation #communication #strategy",
+      "x": "Mas nakakakaba ang kalaban na: A) tahimik, walang mabasa 🦉 o B) madaldal, puro asar at hula? 😅 #salpakan"
+    }
+  },
+  {
+    "key": "dragonscalegames-myt-012",
+    "pillar": "myth_fact",
+    "title": "Ninjas did not dress in all black",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Laging naka-all black ba ang *mga ninja*?",
+      "points": [
+        "Naka-all black ang mga ninja para hindi makita sa dilim.",
+        "Galing sa teatro ang all-black. Ang tunay na ninja, madalas nagkukunwaring ordinaryong tao."
+      ]
+    },
+    "thinking": "For fans of spies and Japanese history. The myth: ninjas dressed head to toe in black. The fact, from Wikipedia's Ninja article: in Japanese theatre ninja were often dressed as kuroko, stagehands in black suits, and this gave rise to the stereotypical black outfit; in peacetime they typically wore work clothes like farmers, dyed dark indigo; their combat garments were likely dark brown rather than black; for infiltration they disguised themselves as merchants and entertainers, among others; espionage was the chief role of the ninja. Salpakan link: the best spy looks ordinary, like our Spy piece, which looks like every other piece. The photo is Matsumoto Castle in Japan, the kind of place spies gathered intelligence on (no costumed ninja, to avoid repeating the stereotype). We want shares.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Ninja"
+    ],
+    "image": {
+      "ref": "wc:11249106",
+      "why": "Matsumoto Castle, a Japanese castle of the era when spies gathered information on such places.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "11249106",
+      "title": "Matsumoto Castle05s5s4592",
+      "creator": "663highland",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.5",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.5",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Matsumoto_Castle05s5s4592.jpg/1920px-Matsumoto_Castle05s5s4592.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Matsumoto_Castle05s5s4592.jpg",
+      "width": 1920,
+      "height": 1278,
+      "credit": "Photo: 663highland / Wikimedia Commons, CC BY 2.5",
+      "attribution": "\"Matsumoto Castle05s5s4592\" by 663highland, CC BY 2.5 (https://creativecommons.org/licenses/by/2.5). Source: https://commons.wikimedia.org/wiki/File:Matsumoto_Castle05s5s4592.jpg"
+    },
+    "alt": "A tall black and white Japanese castle with layered roofs standing above its stone base and moat under a blue sky.",
+    "captions": {
+      "facebook": "Myth: laging naka-all black ang mga ninja. 🥷\n\nFact: galing 'yan sa teatro.\n\nSa Japanese theatre, madalas bihisan ang ninja na parang \"kuroko,\" ang mga stagehand na naka-itim. Doon nagsimula ang imahe ng ninja na nakaitim mula ulo hanggang paa.\n\nAng totoong ninja?\n\nSa panahon ng kapayapaan, nakasuot sila ng damit-pantrabaho na parang magsasaka, kulay dark indigo. Kapag may misyon sa gabi, malamang dark brown, hindi itim.\n\nAt kapag kailangang pumasok sa teritoryo ng kalaban? Nagkukunwari silang mangangalakal o manlilibang.\n\nKasi ang pangunahing trabaho ng ninja ay espionage. Pagkuha ng impormasyon.\n\nAt ang magaling na espiya ay hindi mukhang espiya. Mukha siyang ordinaryo. 😏\n\nParang Spy sa Salpakan. Kamukha lang siya ng bawat piyesa sa board, hanggang sa huli na ang lahat.\n\nAno pang \"fact\" tungkol sa ninja ang pinaniwalaan mo dati? 👇",
+      "instagram": "Myth: laging naka-all black ang mga ninja. 🥷\nFact: galing 'yan sa teatro. Ang tunay na ninja, madalas naka-damit pantrabaho o nagkukunwaring mangangalakal.\n\nAng magaling na espiya, hindi mukhang espiya. Parang Spy sa Salpakan. 😏\n\nI-share sa barkada mong mahilig sa anime!\n\n#salpakan #gaming #indiegame #mythvsfact #ninja #japan #history #funfacts",
+      "linkedin": "The black-clad ninja is one of the most recognisable images in popular culture. It is also mostly theatre.\n\nIn Japanese theatre, ninja were often dressed as kuroko, the stagehands who wear black suits, and this practice gave rise to the stereotypical outfit. Historically, ninja in peacetime typically wore work clothes similar to those of farmers, dyed dark indigo. Their combat garments were likely dark brown rather than black. For infiltration, they disguised themselves as merchants, entertainers and others.\n\nThe reason is simple: espionage was the chief role of the ninja, and a spy who looks like a spy is not much use.\n\nThe best intelligence work looks ordinary. In Salpakan, our Spy looks exactly like every other piece until the moment it strikes.\n\nThere is a lesson here for anyone who equates visibility with effectiveness. Some of the most valuable work in an organisation is quiet and unremarkable to look at.\n\nWhose quiet work in your team deserves more credit?\n\n#history #strategy #leadership",
+      "x": "Myth: naka-all black ang ninja. Fact: galing sa teatro 'yan; ang tunay na ninja, madalas nagkukunwaring ordinaryong tao. 🥷 #mythvsfact"
+    }
+  }
+]

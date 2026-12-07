@@ -1,0 +1,673 @@
+<?php
+
+namespace App\Http\Controllers\Studio;
+
+use App\Models\StudioAccount;
+use App\Models\StudioBrand;
+use App\Models\StudioLibraryFile;
+use App\Models\StudioLibraryPost;
+use App\Models\StudioMedia;
+use App\Models\StudioPost;
+use App\Models\StudioPostPillar;
+use App\Models\StudioProject;
+use App\Services\Studio\StudioPostLibrary;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
+
+/**
+ * The Post library (/studio-posts, 2026-12-07): every post an admin has made
+ * or taken from the ready-made ones, by company and by pillar. A post is a
+ * small project: its words, photo, thinking and sources, and one file per
+ * platform with its own caption. A file opens in the Post designer (a design
+ * project is made from it the first time) and is scheduled from the post's
+ * page: the browser draws each file, saves it to the library and hands it to
+ * the Scheduler (studio-scheduler-save).
+ */
+class StudioPostsController extends StudioBaseController
+{
+    private const PAGE = 36;
+
+    private function ready(): bool
+    {
+        return $this->installed() && Schema::hasTable('studio_library_posts') && Schema::hasColumn('studio_projects', 'kind');
+    }
+
+    public function index(Request $request)
+    {
+        if (! $this->ready()) {
+            return view('studio.not-installed');
+        }
+        $uid = $this->uid();
+        $brands = $this->brands();
+        $starters = StudioPostLibrary::starterCounts();
+        $counts = StudioLibraryPost::active()->forUser($uid)->select('brandId', DB::raw('count(*) as n'))->groupBy('brandId')->pluck('n', 'brandId');
+        $seeded = StudioLibraryPost::forUser($uid)->whereNotNull('seedKey')->select('brandId', DB::raw('count(*) as n'))->groupBy('brandId')->pluck('n', 'brandId');
+
+        $config = $this->designConfig() + [
+            'companies' => $brands->map(fn (StudioBrand $b) => [
+                'id' => $b->id,
+                'key' => $b->brandKey,
+                'name' => $b->name,
+                'posts' => (int) ($counts[$b->id] ?? 0),
+                'starters' => (int) ($starters[$b->brandKey] ?? 0),
+                'loaded' => (int) ($seeded[$b->id] ?? 0),
+            ])->values(),
+            'pillars' => $this->pillars(),
+            'preBrand' => $request->filled('brand') ? (int) $request->query('brand') : null,
+            'prePillar' => $request->filled('pillar') ? (int) $request->query('pillar') : null,
+        ];
+        $config['routes'] += $this->postRoutes();
+
+        return view('studio.posts', ['config' => $config]);
+    }
+
+    /** GET ?brandId&pillarId&filter=all|new|scheduled|edited&q&page: a page of posts, the pillar counts, the photo progress. */
+    public function data(Request $request)
+    {
+        if (! $this->ready()) {
+            return $this->fail('The Post library is not installed (php artisan migrate).');
+        }
+        $uid = $this->uid();
+        $brandId = (int) $request->query('brandId');
+        $base = StudioLibraryPost::active()->forUser($uid)->where('brandId', $brandId);
+        $q = (clone $base);
+        if ($request->filled('pillarId')) {
+            $q->where('pillarId', (int) $request->query('pillarId'));
+        }
+        $filter = (string) $request->query('filter', 'all');
+        if ($filter === 'new') {
+            $q->where('timesScheduled', 0);
+        } elseif ($filter === 'scheduled') {
+            $q->where('timesScheduled', '>', 0);
+        } elseif ($filter === 'edited') {
+            $q->whereIn('id', StudioLibraryFile::active()->forUser($uid)->whereNotNull('projectId')->select('postId'));
+        }
+        if ($request->filled('q')) {
+            $term = '%' . str_replace(['%', '_'], ['\%', '\_'], mb_substr(trim((string) $request->query('q')), 0, 80)) . '%';
+            $q->where(fn ($w) => $w->where('title', 'like', $term)->orWhere('words', 'like', $term));
+        }
+        $page = max(1, (int) $request->query('page', 1));
+        $total = (clone $q)->count();
+        $posts = $q->with(['files.project', 'photoMedia'])->orderByRaw('timesScheduled > 0')->orderBy('id')
+            ->skip(($page - 1) * self::PAGE)->take(self::PAGE)->get();
+
+        $pillarCounts = (clone $base)->select('pillarId', DB::raw('count(*) as n'))->groupBy('pillarId')->pluck('n', 'pillarId');
+        $photos = (clone $base)->whereNull('photoMediaId')->whereNotNull('photo')->get(['id', 'photo'])
+            ->groupBy(fn ($p) => (string) (((array) $p->photo)['status'] ?? 'none'))->map->count();
+
+        return $this->ok([
+            'posts' => $posts->map(fn ($p) => $this->card($p))->values(),
+            'total' => $total,
+            'page' => $page,
+            'more' => $page * self::PAGE < $total,
+            'counts' => ['all' => (int) $pillarCounts->sum()] + $pillarCounts->mapWithKeys(fn ($n, $id) => [(string) $id => (int) $n])->all(),
+            'photos' => [
+                'waiting' => (int) (($photos['pending'] ?? 0) + ($photos['fetching'] ?? 0)),
+                'failed' => (int) ($photos['failed'] ?? 0),
+            ],
+        ]);
+    }
+
+    /** GET ?id=: the post's own page (its files, captions, design, schedule). */
+    public function item(Request $request)
+    {
+        if (! $this->ready()) {
+            return view('studio.not-installed');
+        }
+        $post = $this->ownPost($request->query('id'));
+        if (! $post) {
+            return redirect()->route('studio-posts.index')->with('error', 'That post was not found.');
+        }
+        $post->load(['files.project', 'photoMedia', 'brand', 'pillar']);
+        $design = $this->designConfig($post);
+        if ($request->boolean('json')) {
+            // the page asks again when it gets the focus back (a design edited in another tab)
+            return $this->ok(['post' => $this->full($post), 'photos' => $design['photos']]);
+        }
+        $accounts = StudioAccount::active()->where('brandId', $post->brandId)->get()
+            ->filter(fn (StudioAccount $a) => (bool) ($a->platformInfo()['image'] ?? false))
+            ->map(fn (StudioAccount $a) => [
+                'id' => $a->id,
+                'platform' => $a->platform,
+                'name' => $a->displayName(),
+                'connected' => $a->status === 'connected',
+            ])->values();
+
+        $config = $design + [
+            'post' => $this->full($post),
+            'pillars' => $this->pillars(),
+            'accounts' => $accounts,
+            'platforms' => collect(config('studio.platforms'))->only(array_keys(StudioPostLibrary::platforms()))
+                ->map(fn ($p) => ['label' => $p['label'], 'icon' => $p['icon'], 'color' => $p['color'], 'captionMax' => $p['captionMax']])->all(),
+            'fileSizes' => StudioPostLibrary::platforms(),
+        ];
+        $config['routes'] += $this->postRoutes() + ['schedulerSave' => route('studio-scheduler.save'), 'schedulerShow' => route('studio-scheduler.show')];
+
+        return view('studio.post-item', ['config' => $config, 'post' => $post]);
+    }
+
+    /** {id, title, pillarId, words{}, thinking, sources[], alt, files: [{id, caption}]} */
+    public function save(Request $request)
+    {
+        $post = $this->ownPost($request->input('id'));
+        if (! $post) {
+            return $this->fail('Post not found.', 404);
+        }
+        $v = Validator::make($request->all(), [
+            'title' => 'required|string|max:150',
+            'pillarId' => 'required|integer',
+            'words' => 'nullable|array',
+            'thinking' => 'nullable|string|max:4000',
+            'sources' => 'nullable|array|max:12',
+            'sources.*' => 'nullable|string|max:500',
+            'alt' => 'nullable|string|max:300',
+            'files' => 'nullable|array',
+            'files.*.id' => 'required|integer',
+            'files.*.caption' => 'nullable|string|max:65000',
+        ], ['title.required' => 'Give the post a title (only you see it).']);
+        if ($v->fails()) {
+            return $this->fail($v->errors()->first());
+        }
+        if (! StudioPostPillar::active()->where('id', (int) $request->input('pillarId'))->exists()) {
+            return $this->fail('Pick one of the pillars.');
+        }
+        $words = StudioPostLibrary::cleanWords($request->input('words'));
+        if (empty($words['headline']) && empty($words['quote'])) {
+            return $this->fail('The post needs a headline (or a quote) on its picture.');
+        }
+        DB::transaction(function () use ($post, $request, $words) {
+            $post->update([
+                'title' => trim((string) $request->input('title')),
+                'pillarId' => (int) $request->input('pillarId'),
+                'words' => $words,
+                'thinking' => trim((string) $request->input('thinking')) ?: null,
+                'sources' => array_values(array_filter(array_map(fn ($s) => trim((string) $s), (array) $request->input('sources', [])))),
+                'alt' => trim((string) $request->input('alt')) ?: null,
+            ]);
+            foreach ((array) $request->input('files', []) as $f) {
+                StudioLibraryFile::active()->forUser($this->uid())->where('postId', $post->id)->where('id', (int) $f['id'])
+                    ->update(['caption' => trim((string) ($f['caption'] ?? '')) ?: null, 'updated_at' => now('Asia/Manila')]);
+            }
+        });
+
+        return $this->ok($this->full($post->fresh(['files.project', 'photoMedia', 'pillar'])), 'Saved');
+    }
+
+    /** {brandId, pillarId, title?, headline?, platforms[]?}: a new post of your own. */
+    public function create(Request $request)
+    {
+        $v = Validator::make($request->all(), [
+            'brandId' => 'required|integer',
+            'pillarId' => 'required|integer',
+            'title' => 'nullable|string|max:150',
+            'headline' => 'nullable|string|max:240',
+            'platforms' => 'nullable|array',
+            'platforms.*' => 'string|max:20',
+        ], ['brandId.required' => 'Pick the company.', 'pillarId.required' => 'Pick the pillar.']);
+        if ($v->fails()) {
+            return $this->fail($v->errors()->first());
+        }
+        $brand = StudioBrand::active()->find((int) $request->input('brandId'));
+        $pillar = StudioPostPillar::active()->find((int) $request->input('pillarId'));
+        if (! $brand || ! $pillar) {
+            return $this->fail('Pick the company and the pillar.');
+        }
+        $platforms = array_values(array_intersect((array) $request->input('platforms', array_keys(StudioPostLibrary::platforms())), array_keys(StudioPostLibrary::platforms())));
+        if (! $platforms) {
+            return $this->fail('Tick at least one platform.');
+        }
+        $headline = trim((string) $request->input('headline'));
+        $isQuote = $pillar->pillarKey === 'quotes';
+        $n = StudioLibraryPost::forUser($this->uid())->where('brandId', $brand->id)->where('pillarId', $pillar->id)->count() + 1;
+        $post = DB::transaction(function () use ($brand, $pillar, $platforms, $headline, $isQuote, $request, $n) {
+            $post = StudioLibraryPost::create([
+                'usersId' => $this->uid(),
+                'brandId' => $brand->id,
+                'pillarId' => $pillar->id,
+                'title' => mb_substr(trim((string) $request->input('title')) ?: ($headline !== '' ? str_replace('*', '', $headline) : $pillar->name . ' post'), 0, 150),
+                'template' => StudioPostLibrary::templateFor($pillar->pillarKey, $n),
+                'words' => $isQuote ? ['quote' => $headline ?: 'A line worth saving.', 'name' => $brand->name] : ['headline' => $headline ?: 'Your *headline* here'],
+                'source' => 'manual',
+                'delete_status' => 'active',
+            ]);
+            StudioPostLibrary::makeFiles($post, [], $platforms);
+
+            return $post;
+        });
+
+        return $this->ok(['id' => $post->id, 'url' => route('studio-posts.item', ['id' => $post->id])], 'Post created');
+    }
+
+    /**
+     * delete | duplicate | design (fileId, doc) | resetDesign (fileId) |
+     * scheduled (media {fileId: mediaId}, postFor {fileId: studio post id}) | retryPhoto |
+     * setPhoto (mediaId) | template (template) | addFile (platform) | removeFile (fileId)
+     */
+    public function action(Request $request)
+    {
+        $post = $this->ownPost($request->input('id'));
+        if (! $post) {
+            return $this->fail('Post not found.', 404);
+        }
+        $action = (string) $request->input('action');
+        switch ($action) {
+            case 'delete':
+                $post->update(['delete_status' => 'deleted']);
+
+                return $this->ok(null, 'Post deleted. Its designs stay in your Studio projects.');
+
+            case 'duplicate':
+                $copy = DB::transaction(function () use ($post) {
+                    $copy = $post->replicate(['seedKey', 'timesScheduled', 'lastScheduledAt']);
+                    $copy->fill(['title' => mb_substr('Copy of ' . $post->title, 0, 150), 'source' => 'copy', 'timesScheduled' => 0, 'seedKey' => null])->save();
+                    foreach ($post->files as $f) {
+                        StudioLibraryFile::create([
+                            'usersId' => $copy->usersId, 'postId' => $copy->id, 'platform' => $f->platform, 'sizeKey' => $f->sizeKey,
+                            'caption' => $f->caption, 'sortOrder' => $f->sortOrder, 'delete_status' => 'active',
+                        ]);
+                    }
+
+                    return $copy;
+                });
+
+                return $this->ok(['id' => $copy->id, 'url' => route('studio-posts.item', ['id' => $copy->id])], 'Copied. The copy has its own words, captions and designs.');
+
+            case 'design':
+                $file = $this->ownFile($post, $request->input('fileId'));
+                if (! $file) {
+                    return $this->fail('That file was not found.', 404);
+                }
+                $project = $file->projectId ? $this->ownProject($file->projectId) : null;
+                if (! $project) {
+                    $size = config('studio.design_sizes.' . $file->sizeKey);
+                    $doc = json_decode((string) $request->input('doc'), true);
+                    if (! $size || ! is_array($doc) || ! is_array($doc['layers'] ?? null) || strlen((string) $request->input('doc')) > StudioProject::MAX_TIMELINE_BYTES) {
+                        return $this->fail('The design could not be made. Reload the page and try again.');
+                    }
+                    $label = config('studio.platforms.' . $file->platform . '.label', $file->platform);
+                    $project = StudioProject::create([
+                        'usersId' => $this->uid(),
+                        'kind' => 'design',
+                        'brandId' => $post->brandId,
+                        'themeId' => $post->brand?->themeId,
+                        'name' => mb_substr($post->title . ' · ' . $label, 0, 150),
+                        'presetKey' => $file->sizeKey,
+                        'width' => $size['width'],
+                        'height' => $size['height'],
+                        'fps' => 30,
+                        'timeline' => json_encode($doc),
+                        'durationMs' => 0,
+                        'delete_status' => 'active',
+                    ]);
+                    $file->update(['projectId' => $project->id]);
+                }
+
+                return $this->ok(['projectId' => $project->id, 'url' => $project->openUrl()], 'Opening the Post designer');
+
+            case 'resetDesign':
+                $file = $this->ownFile($post, $request->input('fileId'));
+                if (! $file) {
+                    return $this->fail('That file was not found.', 404);
+                }
+                $file->update(['projectId' => null]);
+
+                return $this->ok(null, 'This file is drawn from the post\'s words again. The edited design stays in your Studio projects.');
+
+            case 'scheduled':
+                // after the browser handed the files to the Scheduler: media {fileId: mediaId}, postFor {fileId: studio post id}
+                $media = (array) $request->input('media', []);
+                $postFor = (array) $request->input('postFor', []);
+                $now = now('Asia/Manila');
+                $n = 0;
+                foreach ($post->files as $f) {
+                    if (! isset($postFor[$f->id])) {
+                        continue;
+                    }
+                    $mediaId = (int) ($media[$f->id] ?? 0);
+                    $sp = StudioPost::active()->forUser($this->uid())->find((int) $postFor[$f->id]);
+                    $f->update([
+                        'mediaId' => $mediaId && $this->ownMedia($mediaId) ? $mediaId : $f->mediaId,
+                        'lastPostId' => $sp?->id ?: $f->lastPostId,
+                        'lastScheduledAt' => $now,
+                    ]);
+                    $n++;
+                }
+                if ($n) {
+                    $post->forceFill(['timesScheduled' => (int) $post->timesScheduled + 1, 'lastScheduledAt' => $now])->save();
+                }
+
+                return $this->ok($this->full($post->fresh(['files.project', 'photoMedia', 'pillar'])), 'Scheduled');
+
+            case 'retryPhoto':
+                $photo = (array) $post->photo;
+                if (! $photo || empty($photo['url'])) {
+                    return $this->fail('This post has no free photo to copy. Choose one from your library.');
+                }
+                $photo['status'] = 'pending';
+                $photo['tries'] = 0;
+                unset($photo['nextAt'], $photo['error'], $photo['busy']);
+                $post->update(['photo' => $photo, 'photoMediaId' => null]);
+                $result = StudioPostLibrary::fetchPhotos(1, $this->uid());
+
+                return $this->ok($this->full($post->fresh(['files.project', 'photoMedia', 'pillar'])), $result['done'] ? 'Photo copied into your library.' : 'Trying again in a few minutes.');
+
+            case 'setPhoto':
+                $media = $this->ownMedia($request->input('mediaId'));
+                if (! $media || $media->kind !== 'image' || $media->status !== 'ready') {
+                    return $this->fail('Pick a photo from your library.');
+                }
+                $photo = (array) $post->photo;
+                // a photo of your own: the free photo's credit no longer applies
+                $post->update(['photoMediaId' => $media->id, 'photo' => $photo ? ['status' => 'replaced', 'was' => $photo] : null]);
+
+                return $this->ok($this->full($post->fresh(['files.project', 'photoMedia', 'pillar'])), 'Photo changed');
+
+            case 'template':
+                $tpl = (string) $request->input('template');
+                if (! preg_match('/^[a-z0-9_]{2,40}$/', $tpl)) {
+                    return $this->fail('Pick one of the layouts.');
+                }
+                $post->update(['template' => $tpl]);
+
+                return $this->ok($this->full($post->fresh(['files.project', 'photoMedia', 'pillar'])), 'Layout changed');
+
+            case 'addFile':
+                $platform = (string) $request->input('platform');
+                if (! array_key_exists($platform, StudioPostLibrary::platforms())) {
+                    return $this->fail('Pick one of the platforms.');
+                }
+                if ($post->files->contains('platform', $platform)) {
+                    return $this->fail('This post already has a file for that platform.');
+                }
+                StudioPostLibrary::makeFiles($post, [], [$platform]);
+
+                return $this->ok($this->full($post->fresh(['files.project', 'photoMedia', 'pillar'])), 'File added');
+
+            case 'removeFile':
+                $file = $this->ownFile($post, $request->input('fileId'));
+                if (! $file) {
+                    return $this->fail('That file was not found.', 404);
+                }
+                if ($post->files->count() <= 1) {
+                    return $this->fail('A post keeps at least one file.');
+                }
+                $file->update(['delete_status' => 'deleted']);
+
+                return $this->ok($this->full($post->fresh(['files.project', 'photoMedia', 'pillar'])), 'File removed');
+        }
+
+        return $this->fail('Unknown action.');
+    }
+
+    /** {brandId}: the company's ready-made posts into your library. */
+    public function starter(Request $request)
+    {
+        $brand = StudioBrand::active()->find((int) $request->input('brandId'));
+        if (! $brand) {
+            return $this->fail('Pick the company.', 404);
+        }
+        @set_time_limit(180);
+        $result = StudioPostLibrary::loadStarter($this->uid(), $brand);
+        if (! $result['added']) {
+            return $this->fail($result['skipped'] ? 'These posts are already in your library.' : 'There are no ready-made posts for ' . $brand->name . ' yet.');
+        }
+
+        return $this->ok($result, $result['added'] . ' posts added for ' . $brand->name . '. Their photos are being copied into your library.');
+    }
+
+    /** A few waiting photos into the library (the page calls this while it is open). */
+    public function photos(Request $request)
+    {
+        @set_time_limit(150);
+
+        return $this->ok(StudioPostLibrary::fetchPhotos(max(1, (int) config('studio.library.photo_batch', 6)), $this->uid()));
+    }
+
+    /** {op: add | rename | delete, id?, name?, color?, icon?, description?}: the pillars (shared by every admin). */
+    public function pillar(Request $request)
+    {
+        $op = (string) $request->input('op');
+        $v = Validator::make($request->all(), [
+            'name' => 'required_unless:op,delete|nullable|string|max:60',
+            'description' => 'nullable|string|max:255',
+            'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'icon' => ['nullable', 'regex:/^bxs?-[a-z0-9-]{1,36}$/'],
+        ], ['name.required_unless' => 'Name the pillar.']);
+        if ($v->fails() || ! in_array($op, ['add', 'rename', 'delete'], true)) {
+            return $this->fail($v->errors()->first() ?: 'Unknown change.');
+        }
+        if ($op === 'add') {
+            $key = Str::slug((string) $request->input('name'), '_') ?: 'pillar';
+            $key = mb_substr($key, 0, 30);
+            $base = $key;
+            $i = 2;
+            while (StudioPostPillar::where('pillarKey', $key)->exists()) {
+                $key = $base . '_' . $i++;
+            }
+            StudioPostPillar::create([
+                'usersId' => $this->uid(),
+                'pillarKey' => $key,
+                'name' => trim((string) $request->input('name')),
+                'description' => trim((string) $request->input('description')) ?: null,
+                'icon' => $request->input('icon') ?: 'bx-purchase-tag',
+                'color' => $request->input('color') ?: '#556ee6',
+                'sortOrder' => (int) StudioPostPillar::max('sortOrder') + 1,
+                'delete_status' => 'active',
+            ]);
+
+            return $this->ok($this->pillars(), 'Pillar added');
+        }
+        $pillar = StudioPostPillar::active()->find((int) $request->input('id'));
+        if (! $pillar) {
+            return $this->fail('That pillar was not found.', 404);
+        }
+        if ($op === 'rename') {
+            $fields = ['name' => trim((string) $request->input('name'))];
+            if ($request->has('description')) {
+                $fields['description'] = trim((string) $request->input('description')) ?: null;
+            }
+            if ($request->filled('color')) {
+                $fields['color'] = $request->input('color');
+            }
+            if ($request->filled('icon')) {
+                $fields['icon'] = $request->input('icon');
+            }
+            $pillar->update($fields);
+
+            return $this->ok($this->pillars(), 'Pillar saved');
+        }
+        if (StudioLibraryPost::active()->where('pillarId', $pillar->id)->exists()) {
+            return $this->fail('Posts are filed under this pillar. Move or delete them first.');
+        }
+        $pillar->update(['delete_status' => 'deleted']);
+
+        return $this->ok($this->pillars(), 'Pillar deleted');
+    }
+
+    // ------------------------------------------------------------------
+
+    private function ownPost($id): ?StudioLibraryPost
+    {
+        return $id ? StudioLibraryPost::active()->forUser($this->uid())->where('id', (int) $id)->first() : null;
+    }
+
+    private function ownFile(StudioLibraryPost $post, $id): ?StudioLibraryFile
+    {
+        return $id ? StudioLibraryFile::active()->forUser($this->uid())->where('postId', $post->id)->where('id', (int) $id)->first() : null;
+    }
+
+    private function pillars(): array
+    {
+        return StudioPostPillar::active()->ordered()->get()->map->toClient()->values()->all();
+    }
+
+    private function postRoutes(): array
+    {
+        return [
+            'posts' => route('studio-posts.index'),
+            'postsData' => route('studio-posts.data'),
+            'postsItem' => route('studio-posts.item'),
+            'postsSave' => route('studio-posts.save'),
+            'postsCreate' => route('studio-posts.create'),
+            'postsAction' => route('studio-posts.action'),
+            'postsStarter' => route('studio-posts.starter'),
+            'postsPhotos' => route('studio-posts.photos'),
+            'postsPillar' => route('studio-posts.pillar'),
+            'design' => route('studio-design.index'),
+        ];
+    }
+
+    /**
+     * What the Post designer's drawing code needs (the companies' looks, the
+     * fonts, the photos in use). With a post: its photo and the photos its
+     * edited designs use, at full size.
+     */
+    private function designConfig(?StudioLibraryPost $post = null): array
+    {
+        $brands = StudioBrand::active()->ordered()->with('theme')->get()->map(fn (StudioBrand $b) => [
+            'id' => $b->id,
+            'name' => $b->name,
+            'website' => $b->website ? preg_replace('#^https?://(www\.)?#', '', rtrim($b->website, '/')) : '',
+            'hashtags' => (string) $b->defaultHashtags,
+            'themeId' => $b->themeId,
+            'logoUrl' => $b->logoUrl(),
+            'initials' => $b->initials(),
+        ])->values();
+        $photos = [];
+        if ($post) {
+            $ids = array_filter([$post->photoMediaId]);
+            foreach ($post->files as $f) {
+                if ($f->project) {
+                    $ids = array_merge($ids, self::docMedia($f->project->timelineArray()));
+                }
+            }
+            $photos = StudioMedia::active()->forUser($this->uid())->whereIn('id', array_unique($ids))->get()->map->toLibrary()->values()->all();
+        }
+
+        return array_merge($this->vendor(), [
+            'project' => null,
+            'brands' => $brands,
+            'themes' => $this->themes()->map->toEditor()->values(),
+            'sizes' => config('studio.design_sizes'),
+            'fonts' => config('studio.fonts'),
+            'photos' => $photos,
+            'routes' => $this->routes() + ['design' => route('studio-design.index')],
+            'ai' => ['image' => [], 'text' => false],
+        ]);
+    }
+
+    /** The media ids a design document uses (its background and photo boxes). */
+    public static function docMedia(array $doc): array
+    {
+        $ids = [];
+        if (! empty($doc['bg']['mediaId'])) {
+            $ids[] = (int) $doc['bg']['mediaId'];
+        }
+        foreach ((array) ($doc['layers'] ?? []) as $L) {
+            if (is_array($L) && ! empty($L['mediaId'])) {
+                $ids[] = (int) $L['mediaId'];
+            }
+        }
+
+        return array_values(array_unique(array_filter($ids)));
+    }
+
+    /** A post on the grid. */
+    private function card(StudioLibraryPost $p): array
+    {
+        $first = $p->files->first();
+        $edited = $p->files->first(fn ($f) => $f->project && $f->project->delete_status === 'active');
+
+        return [
+            'id' => $p->id,
+            'pillarId' => $p->pillarId,
+            'title' => $p->title,
+            'template' => $p->template,
+            'words' => (array) $p->words,
+            'source' => $p->source,
+            'photo' => $this->photo($p, true),
+            'platforms' => $p->files->pluck('platform')->values(),
+            'sizeKey' => $first?->sizeKey ?: 'ig_portrait',
+            'editedThumb' => $first && $first->project && $first->project->delete_status === 'active' ? $first->project->thumbUrl() : null,
+            'edited' => (bool) $edited,
+            'timesScheduled' => (int) $p->timesScheduled,
+            'lastScheduledAt' => optional($p->lastScheduledAt)->format('M j, Y'),
+            'url' => route('studio-posts.item', ['id' => $p->id]),
+        ];
+    }
+
+    /** Everything about a post, for its page. */
+    private function full(StudioLibraryPost $p): array
+    {
+        $postIds = $p->files->pluck('lastPostId')->filter()->unique()->values();
+        $statuses = $postIds->isEmpty() ? collect() : StudioPost::whereIn('id', $postIds)->get(['id', 'status', 'scheduledAt'])->keyBy('id');
+
+        return [
+            'id' => $p->id,
+            'brandId' => $p->brandId,
+            'pillarId' => $p->pillarId,
+            'title' => $p->title,
+            'template' => $p->template ?: 'libtop',
+            'words' => (array) $p->words,
+            'thinking' => (string) $p->thinking,
+            'sources' => array_values((array) $p->sources),
+            'alt' => (string) $p->alt,
+            'source' => $p->source,
+            'seedKey' => $p->seedKey,
+            'photo' => $this->photo($p, false),
+            'timesScheduled' => (int) $p->timesScheduled,
+            'lastScheduledAt' => optional($p->lastScheduledAt)->format('M j, Y g:i A'),
+            'files' => $p->files->map(function (StudioLibraryFile $f) use ($statuses) {
+                $project = $f->project && $f->project->delete_status === 'active' ? $f->project : null;
+                $last = $f->lastPostId ? $statuses->get($f->lastPostId) : null;
+
+                return [
+                    'id' => $f->id,
+                    'platform' => $f->platform,
+                    'sizeKey' => $f->sizeKey,
+                    'caption' => (string) $f->caption,
+                    'projectId' => $project?->id,
+                    'projectUrl' => $project?->openUrl(),
+                    'doc' => $project ? ($project->timelineArray() ?: null) : null,
+                    'mediaId' => $f->mediaId,
+                    'lastPost' => $last ? [
+                        'id' => $last->id,
+                        'status' => $last->status,
+                        'at' => optional($last->scheduledAt)->format('M j, Y g:i A'),
+                        'url' => route('studio-scheduler.show', ['id' => $last->id]),
+                    ] : null,
+                    'lastScheduledAt' => optional($f->lastScheduledAt)->format('M j, Y g:i A'),
+                ];
+            })->values(),
+        ];
+    }
+
+    /** The post's photo: its library copy, where it came from and its credit. */
+    private function photo(StudioLibraryPost $p, bool $small): array
+    {
+        $info = (array) $p->photo;
+        if (($info['status'] ?? '') === 'replaced') {
+            $info = [];
+        }
+        $m = $p->photoMedia && $p->photoMedia->delete_status === 'active' && $p->photoMedia->status === 'ready' ? $p->photoMedia : null;
+
+        return [
+            'status' => $m ? 'ready' : (string) ($info['status'] ?? 'none'),
+            'mediaId' => $m?->id,
+            'url' => $m ? ($small ? ($m->thumbUrl() ?: $m->fileUrl()) : $m->fileUrl()) : null,
+            'thumb' => $m?->thumbUrl(),
+            'provider' => $info['provider'] ?? null,
+            'title' => $info['title'] ?? null,
+            'creator' => $info['creator'] ?? null,
+            'pageUrl' => $info['pageUrl'] ?? null,
+            'license' => $info ? StudioPostLibrary::licenseLabel($info) : null,
+            'licenseUrl' => $info['licenseUrl'] ?? null,
+            'credit' => $info['credit'] ?? null,
+            'needsCredit' => $info ? StudioPostLibrary::needsCredit($info) : false,
+            'error' => $info['error'] ?? null,
+        ];
+    }
+}

@@ -109,4 +109,40 @@ return [
         'openverse_url' => 'https://api.openverse.org/v1/audio/',
         'user_agent' => 'DS-AXIS-Studio/1.0 (social video editor)',
     ],
+
+    // 2026-12-07: the Post library (/studio-posts). Each post has one file per
+    // platform, in the design size that platform takes best (Facebook and
+    // Instagram share the 4:5 portrait; TikTok and YouTube take no photos).
+    // Ready-made posts: database/data/studio-library/<brandKey>/*.json; their
+    // photos are free-licence (CC0, public domain, CC BY) and are copied into
+    // the admin's library from these hosts only.
+    'library' => [
+        'files' => [
+            'facebook' => 'ig_portrait',
+            'instagram' => 'ig_portrait',
+            'linkedin' => 'li_square',
+            'x' => 'x',
+        ],
+        // the design template for each pillar (the Nth post takes the Nth, round)
+        'templates' => [
+            'educational' => ['libtop', 'libsplit', 'libfull'],
+            'critical_opinion' => ['libbold', 'libtop', 'libfull'],
+            'amazing_share' => ['libfull', 'libsplit', 'libtop'],
+            'quotes' => ['libquote', 'libquote2'],
+            'tips' => ['libtips'],
+            'stories' => ['libfull', 'libsplit', 'libtop'],
+            'questions' => ['libask'],
+            'myth_fact' => ['libmyth'],
+            '*' => ['libtop', 'libsplit', 'libfull'],
+        ],
+        // where ready-made posts' photos may be downloaded from (Openverse results point at these)
+        'photo_hosts' => ['wikimedia.org', 'staticflickr.com', 'flickr.com', 'rawpixel.com', 'stocksnap.io', 'nappy.co', 'openverse.org', 'inaturalist-open-data.s3.amazonaws.com'],
+        'photo_max_bytes' => 25 * 1024 * 1024,
+        // photos copied per page call / per studio:run --ai minute, and the pause between two downloads
+        // (Wikimedia answers 429 to quick bursts; a 429 pauses every copy, see StudioPostLibrary::fetchPhotos)
+        'photo_batch' => 6,
+        'photo_batch_cron' => 20,
+        'photo_gap_ms' => 1500,
+        'user_agent' => 'DS-Axis-Studio/1.0 (content library; free-licence photo search)',
+    ],
 ];

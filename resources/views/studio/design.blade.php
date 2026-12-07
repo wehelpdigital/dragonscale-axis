@@ -24,5 +24,5 @@
 <script>
     window.STUDIO_DESIGN = @json($config);
 </script>
-@include('studio._scripts', ['files' => ['studio-render', 'studio-calendar', 'studio-design', 'studio-design-blocks', 'studio-design-pack1', 'studio-design-pack2', 'studio-design-pack3', 'studio-design-ph', 'studio-design-ui']])
+@include('studio._scripts', ['files' => ['studio-render', 'studio-calendar', 'studio-design', 'studio-design-blocks', 'studio-design-pack1', 'studio-design-pack2', 'studio-design-pack3', 'studio-design-ph', 'studio-design-library', 'studio-design-ui']])
 @endsection

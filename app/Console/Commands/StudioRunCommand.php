@@ -6,6 +6,7 @@ use App\Services\Studio\StudioAi;
 use App\Services\Studio\StudioGroupShares;
 use App\Services\Studio\StudioInsights;
 use App\Services\Studio\StudioProfileShares;
+use App\Services\Studio\StudioPostLibrary;
 use App\Services\Studio\StudioPublisher;
 use App\Services\Studio\StudioUploads;
 use Illuminate\Console\Command;
@@ -23,7 +24,8 @@ use Illuminate\Support\Facades\Schema;
  *                       and published posts' views/likes are read back;
  *   studio:run --ai     AI pictures/videos whose page closed before they were
  *                       made get made (a separate run: a video can take minutes,
- *                       and must not hold up the posts).
+ *                       and must not hold up the posts), and the Post library's
+ *                       free photos are copied into the library.
  */
 class StudioRunCommand extends Command
 {
@@ -42,6 +44,15 @@ class StudioRunCommand extends Command
         if ($this->option('ai')) {
             $made = StudioAi::runPending(2);
             $this->info('Made ' . $made . ' AI file(s).');
+            // 2026-12-07: the Post library's free photos, copied into the library a few at a time
+            if (Schema::hasTable('studio_library_posts')) {
+                try {
+                    $photos = StudioPostLibrary::fetchPhotos(max(1, (int) config('studio.library.photo_batch_cron', 20)));
+                    $this->info('Post library photos: copied ' . $photos['done'] . ', failed ' . $photos['failed'] . ', ' . $photos['left'] . ' waiting.');
+                } catch (\Throwable $e) {
+                    report($e);
+                }
+            }
 
             return self::SUCCESS;
         }

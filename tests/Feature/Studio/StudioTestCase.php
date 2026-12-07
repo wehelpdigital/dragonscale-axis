@@ -172,6 +172,7 @@ abstract class StudioTestCase extends TestCase
         (require base_path('database/migrations/2026_12_02_800000_create_studio_profile_shares.php'))->up();
         (require base_path('database/migrations/2026_12_02_810000_add_metrics_to_studio_post_targets.php'))->up();
         (require base_path('database/migrations/2026_12_04_100000_create_studio_groups_and_links.php'))->up();
+        (require base_path('database/migrations/2026_12_07_100000_create_studio_post_library.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

@@ -1,0 +1,318 @@
+[
+  {
+    "key": "johntugare-edu-015",
+    "pillar": "educational",
+    "title": "Know your break-even point before you set sales targets",
+    "words": {
+      "label": "CASH FLOW",
+      "headline": "Know your *break-even point* before you set targets",
+      "sub": "Fixed costs ÷ (price − cost per piece) = how many you must sell just to cover costs. Profit starts after that."
+    },
+    "thinking": "For small food sellers, makers and new shop owners who set sales targets by feel (\"sana makabenta ng marami\") without knowing the number that keeps the lights on. The concept and formula come from the U.S. Small Business Administration's break-even calculator page: the break-even point is where total cost and total revenue are equal, and break-even units = fixed costs / (sales price per unit - variable cost per unit). The worked example in the captions (P30,000 fixed costs a month, a P150 price, P90 cost per piece, so 500 pieces) is clearly labelled as an example with round numbers, not anyone's real business. The captions note that profit comes only after break-even and that taxes and other costs still apply. The photo is a hand holding a small brass balance: costs on one side, sales on the other. We want readers to compute their own number this week and save the post.",
+    "sources": [
+      "https://www.sba.gov/breakevenpointcalculator"
+    ],
+    "image": {
+      "ref": "wc:36212827",
+      "why": "A hand holding a small balance scale: costs on one side, sales on the other, which is exactly what break-even means.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "36212827",
+      "title": "Apothecary's balance with steel beam and brass pans in woode",
+      "creator": "Wellcome Collection",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/14/Apothecary%27s_balance_with_steel_beam_and_brass_pans_in_woode_Wellcome_L0058880.jpg/1920px-Apothecary%27s_balance_with_steel_beam_and_brass_pans_in_woode_Wellcome_L0058880.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Apothecary%27s_balance_with_steel_beam_and_brass_pans_in_woode_Wellcome_L0058880.jpg",
+      "width": 1920,
+      "height": 1278,
+      "credit": "Photo: Wellcome Collection / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Apothecary's balance with steel beam and brass pans in woode\" by Wellcome Collection, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Apothecary%27s_balance_with_steel_beam_and_brass_pans_in_woode_Wellcome_L0058880.jpg"
+    },
+    "alt": "A hand holds up a small brass apothecary balance with two pans above a wooden case of tiny weights on a grey background.",
+    "captions": {
+      "facebook": "Ilang piraso ang kailangan mong mabenta bawat buwan para lang hindi ka malugi?\n\nKung hindi mo alam ang sagot, hindi ka nag-iisa.\n\nPero may simpleng paraan para malaman. Tinatawag itong break-even point.\n\nIto ang formula:\n\nFixed costs ÷ (presyo − gastos kada piraso)\n\nHalimbawa lang 'to:\n- Fixed costs mo kada buwan: P30,000 (renta, sweldo, kuryente, internet)\n- Presyo ng isang order: P150\n- Gastos sa sangkap at packaging kada order: P90\n\nKada order, P60 ang natitira para pambayad sa fixed costs.\n\nP30,000 ÷ P60 = 500 orders kada buwan.\n\n'Yan ang break-even mo. Mga 17 orders kada araw.\n\nSa order number 501 pa lang magsisimula ang kita mo. (Bago pa ang buwis at iba pang gastos, ha.)\n\nBakit mahalaga 'to?\n1. Alam mo na kung realistic ang target mo.\n2. Makikita mo agad ang epekto ng pagtaas ng presyo o pagbaba ng gastos.\n3. Hindi ka na manghuhula kung kumikita ka ba o hindi.\n\nAlam mo na ba ang break-even point ng negosyo mo?",
+      "instagram": "How many do you need to sell just to cover your costs?\n\nBreak-even = Fixed costs ÷ (price − cost per piece)\n\nExample lang:\nP30,000 fixed costs, P150 price, P90 cost per piece\nP30,000 ÷ P60 = 500 orders a month\n\nProfit starts at order 501.\n\nSave this and compute yours tonight.\n\n#cashflow #breakeven #smallbusinessph #negosyotips #foodbusinessph #entrepreneurph #businessmath #pricing",
+      "linkedin": "Many small businesses set sales targets by instinct. A simpler starting point is the break-even point: the level of sales where total costs and total revenue are equal.\n\nThe U.S. Small Business Administration describes the formula this way:\nBreak-even units = fixed costs ÷ (price per unit − variable cost per unit)\n\nA round-number example:\n- Fixed costs: P30,000 a month (rent, salaries, utilities)\n- Price per order: P150\n- Variable cost per order: P90\n\nEach order contributes P60 toward fixed costs. P30,000 ÷ P60 = 500 orders a month, roughly 17 a day. Profit only begins after that, and taxes and other costs still apply.\n\nWhy it is worth ten minutes:\n1. It tells you whether a target is realistic.\n2. It shows the effect of a price change or a cost cut immediately.\n3. It replaces \"I think we're doing okay\" with a number.\n\nDo you know the break-even point of your business, or your biggest product?\n\n#cashflow #smallbusiness #pricing",
+      "x": "Break-even = fixed costs ÷ (price − cost per piece).\n\nP30,000 ÷ P60 = 500 orders a month before you earn a peso. Know your number."
+    }
+  },
+  {
+    "key": "johntugare-opi-015",
+    "pillar": "critical_opinion",
+    "title": "Let AI draft and let a person decide",
+    "words": {
+      "label": "MY TAKE",
+      "headline": "Let AI draft. Let *a person decide*.",
+      "sub": "Replies, quotations, refunds, anything with your name on it: a human checks it before it goes out."
+    },
+    "thinking": "For small-business owners who are starting to use AI for customer replies, quotations or posts, and are tempted to let it run on its own. This is an opinion and matches the site's stated approach of human-in-the-loop systems and guardrails; no study or result is claimed. The stance: AI is good at first drafts, summaries and sorting, but the decisions that carry the business's name (prices, refunds, promises, sensitive replies) should be checked by a person before they go out. The captions give a simple rule: let AI do the first 80% of the typing, and keep the final yes with a human, especially for anything involving money, promises or upset customers. The \"80%\" is a figure of speech, not a statistic, and is written so. The photo is an aircraft cockpit with the pilot's shoulder in the frame: instruments and autopilot help, a pilot stays in charge. We want readers to decide which tasks always need a human check.",
+    "sources": [],
+    "image": {
+      "ref": "wc:72389372",
+      "why": "A cockpit full of instruments with the pilot at the controls: the machines help, but a person stays in charge.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "72389372",
+      "title": "Cockpit & controls (Pineapple Air - Beechcraft 1900C airplane) (14 June 2012) (Bahamas) (24460866167)",
+      "creator": "James St. John",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Cockpit_%26_controls_%28Pineapple_Air_-_Beechcraft_1900C_airplane%29_%2814_June_2012%29_%28Bahamas%29_%2824460866167%29.jpg/1920px-Cockpit_%26_controls_%28Pineapple_Air_-_Beechcraft_1900C_airplane%29_%2814_June_2012%29_%28Bahamas%29_%2824460866167%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Cockpit_%26_controls_(Pineapple_Air_-_Beechcraft_1900C_airplane)_(14_June_2012)_(Bahamas)_(24460866167).jpg",
+      "width": 1920,
+      "height": 1275,
+      "credit": "Photo: James St. John / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Cockpit & controls (Pineapple Air - Beechcraft 1900C airplane) (14 June 2012) (Bahamas) (24460866167)\" by James St. John, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Cockpit_%26_controls_(Pineapple_Air_-_Beechcraft_1900C_airplane)_(14_June_2012)_(Bahamas)_(24460866167).jpg"
+    },
+    "alt": "Close-up of a small airplane's cockpit panel with dials and digital displays, the pilot's white shirt sleeve at the edge.",
+    "captions": {
+      "facebook": "Gumagamit ka na ba ng AI sa pagsagot sa customers?\n\nMaganda 'yan. Pero may isang tanong ako:\n\nSino ang huling tumitingin bago ma-send?\n\nIto ang paniniwala ko:\n\nHayaan mong ang AI ang gumawa ng draft.\nPero tao pa rin ang magde-decide.\n\nMahusay ang AI sa unang bersyon. Sa pag-summarize ng mahabang message. Sa pag-aayos ng gulo-gulong notes.\n\nPero ang mga bagay na may pangalan mo, dapat dumaan sa'yo o sa tao mo:\n- presyo at quotation,\n- refund at palitan,\n- pangako ng delivery date,\n- sagot sa galit na customer.\n\nIsipin mo ang eroplano. May autopilot. Pero may piloto pa rin sa upuan.\n\nKaya kung magse-set up ka ng AI sa negosyo:\n1. Ilista kung aling sagot ang puwedeng diretso.\n2. Ilista kung alin ang kailangang i-check muna.\n3. Siguraduhing may tao na may huling \"oo.\"\n\nSa negosyo mo, anong klaseng message ang hindi mo ipapaubaya sa AI?",
+      "instagram": "Let AI draft. Let a person decide.\n\nAI is great at first drafts and summaries. But anything with your name on it, check muna bago i-send:\n- Prices and quotations\n- Refunds\n- Delivery promises\n- Replies to upset customers\n\nMay autopilot ang eroplano, pero may piloto pa rin.\n\nWhat would you never leave to AI? Comment below.\n\n#ai #aitools #smallbusinessph #customerservice #negosyotips #automation #entrepreneurph",
+      "linkedin": "A simple rule I recommend for any small business adopting AI: let the AI draft, and let a person decide.\n\nAI tools are genuinely useful for first drafts, summaries and sorting. They can take most of the typing off your plate. But some outputs carry the business's name and commitments:\n- Prices and quotations\n- Refunds and exchanges\n- Delivery dates and promises\n- Replies to customers who are upset\n\nThese are decisions, not drafts. A person should see them before they go out.\n\nThis is what people mean by \"human in the loop\", and it is not a sign of distrust in the tool. Aircraft have autopilot, and there is still a pilot in the seat.\n\nA practical way to set it up:\n1. List the replies that can go out automatically.\n2. List the ones that need a human check.\n3. Make sure someone owns the final yes.\n\nWhich messages in your business would you never let AI send on its own?\n\n#ai #humanintheloop #smallbusiness",
+      "x": "Let AI write the draft. Let a person make the decision.\n\nAnything with a price, a promise or a refund in it gets a human check."
+    }
+  },
+  {
+    "key": "johntugare-wow-015",
+    "pillar": "amazing_share",
+    "title": "For 250 years, galleons linked Manila and Acapulco",
+    "words": {
+      "label": "PH HISTORY",
+      "headline": "For 250 years, *Manila traded with Mexico* by galleon",
+      "sub": "From 1565 to 1815, ships carried Asian silk, porcelain and spices to Acapulco and came back with silver."
+    },
+    "thinking": "For Filipino small-business owners who feel that selling beyond their town or abroad is new and intimidating. The fact, from Wikipedia's Manila galleon article: Spanish galleons sailed between Manila and Acapulco from 1565 to 1815, usually one or two round trips a year; they carried Asian goods such as Chinese silk and porcelain and spices to New Spain in exchange for New World silver; the crossing from Manila to Acapulco took at least four months; and the article calls the route an early instance of globalization (citing Flynn and Giraldez, 2010). No colonial politics or judgement is added; the post stays on trade. The lesson: Manila was a global trading hub centuries ago, and today a small seller can reach buyers abroad in seconds instead of months. The photo is a galleon model at the Royal Ontario Museum, with no flags in view (the Ayala Museum model used before flew small flags, which the library avoids). We want readers to share it and think bigger about their market.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Manila_galleon"
+    ],
+    "image": {
+      "ref": "wc:130498808",
+      "why": "A detailed model of a galleon under full sail at the Royal Ontario Museum: the kind of big sailing ship that made the months-long Manila to Acapulco crossing.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "130498808",
+      "title": "Model of a galleon (52637037826)",
+      "creator": "Thomas Quine",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Model_of_a_galleon_%2852637037826%29.jpg/1920px-Model_of_a_galleon_%2852637037826%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Model_of_a_galleon_(52637037826).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Thomas Quine / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Model of a galleon (52637037826)\" by Thomas Quine, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Model_of_a_galleon_(52637037826).jpg"
+    },
+    "alt": "A small, detailed wooden model of a three-masted sailing ship with cream sails, on a metal stand against a warm orange background.",
+    "captions": {
+      "facebook": "Bago pa may Shopee, Lazada o international shipping...\n\nMay mga barko nang bumibiyahe mula Maynila papuntang Mexico.\n\nAng tawag: Manila galleons.\n\nMula 1565 hanggang 1815, halos 250 taon, bumibiyahe ang mga galleon sa pagitan ng Manila at Acapulco. Isa o dalawang biyahe balikan kada taon.\n\nAng dala mula Maynila: silk at porcelain mula China, at mga pampalasa.\nAng dala pabalik: pilak.\n\nIlang buwan ang biyahe? Hindi bababa sa apat na buwan, mula Manila papuntang Acapulco.\n\nItinuturing ito ng mga historian na isa sa mga unang halimbawa ng globalization.\n\nIsipin mo 'yon.\n\nNoon pa man, ang Maynila ay isa nang daanan ng kalakalan sa pagitan ng Asia at Amerika.\n\nAt ngayon? Ang isang maliit na negosyo sa probinsya, puwedeng makita ng buyer sa ibang bansa sa loob ng ilang segundo.\n\nHindi na apat na buwan. Isang click na lang.\n\nNaisip mo na bang magbenta sa labas ng bayan mo, o sa labas ng bansa?",
+      "instagram": "For almost 250 years (1565 to 1815), galleons sailed between Manila and Acapulco.\n\nSilk, porcelain and spices going out. Silver coming back. At least four months per crossing.\n\nAn early example of globalization, starting from Manila.\n\nToday, your buyer abroad is one click away. Ano pa'ng hinihintay mo?\n\nShare this with a fellow seller.\n\n#philippinehistory #manilagalleon #pinoyhistory #tradehistory #smallbusinessph #exportph #didyouknow #entrepreneurph",
+      "linkedin": "From 1565 to 1815, Spanish galleons sailed between Manila and Acapulco, usually one or two round trips a year.\n\nThey carried Asian goods, such as Chinese silk, porcelain and spices, across the Pacific in exchange for silver from the Americas. The crossing from Manila to Acapulco took at least four months. Historians describe the route as an early instance of globalization, and Manila sat at its center.\n\nIt is a useful piece of history for Filipino businesses today. Reaching buyers in other countries is not a new idea for this part of the world. What has changed is the cost and the speed. A small producer in a province can now be found by a buyer abroad in seconds, through a website, a marketplace or a search result.\n\nThe question is no longer whether you can reach a wider market. It is whether you are ready to be found when someone looks.\n\nHave you considered selling beyond your city, or beyond the country?\n\n#philippines #trade #smallbusiness",
+      "x": "1565 to 1815: galleons sailed Manila to Acapulco, at least four months each way.\n\nToday your buyer abroad is one click away."
+    }
+  },
+  {
+    "key": "johntugare-quo-015",
+    "pillar": "quotes",
+    "title": "A clear no is kinder than a slow maybe",
+    "words": {
+      "quote": "A clear no is kinder than a slow maybe.",
+      "name": "John Tugare",
+      "quoteType": "original"
+    },
+    "thinking": "For business owners and freelancers who leave clients, suppliers or job applicants waiting because saying no feels rude. An original line signed John Tugare, not attributed to anyone else. The insight: a slow maybe keeps the other person waiting, unable to plan or look elsewhere, while a quick, polite no lets them move on, and it protects your own time too. The captions give a short, kind way to say no and apply it to both sides: customers asking for a discount you cannot give, a supplier pitch you will not take, a project you cannot fit. No study is claimed. The photo is an empty red bench in the sun: someone's place to wait, empty. We want readers to send that pending reply today.",
+    "sources": [],
+    "image": {
+      "ref": "wc:152645031",
+      "why": "A lone empty bench in the sun: a place for waiting, which is what a slow maybe makes people do.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "152645031",
+      "title": "Empty Bench, Springfield, Ohio",
+      "creator": "Cindy Funk",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Empty_Bench%2C_Springfield%2C_Ohio.jpg/1920px-Empty_Bench%2C_Springfield%2C_Ohio.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Empty_Bench,_Springfield,_Ohio.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Cindy Funk / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Empty Bench, Springfield, Ohio\" by Cindy Funk, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Empty_Bench,_Springfield,_Ohio.jpg"
+    },
+    "alt": "A single red wooden park bench sits empty in warm sunlight beside a brick wall and young trees.",
+    "captions": {
+      "facebook": "\"A clear no is kinder than a slow maybe.\"\n- John Tugare\n\nIlang message na ba ang hindi mo pa sinasagot dahil ayaw mong tumanggi?\n\nAng client na humihingi ng discount na hindi mo kaya.\nAng supplier na nag-o-offer ng hindi mo kailangan.\nAng project na hindi mo na kayang isingit.\n\nAkala natin, mas mabait ang \"Sige, pag-iisipan ko.\"\n\nPero habang naghihintay sila, hindi sila makapagplano. Hindi sila makahanap ng iba.\n\nAng mabilis at magalang na \"hindi\" ay regalo rin. Pinapalaya mo sila. At pinapalaya mo rin ang sarili mo.\n\nPuwede mong sabihin nang simple:\n\"Salamat sa pag-offer. Hindi ko ito kayang tanggapin ngayon, pero sana makatrabaho kita sa susunod.\"\n\nTapos.\n\nMay \"maybe\" ka bang kailangang gawing malinaw na sagot ngayong araw?",
+      "instagram": "\"A clear no is kinder than a slow maybe.\"\n- John Tugare\n\nHabang naghihintay sila sa sagot mo, hindi sila makapagplano.\n\nA quick, polite no lets everyone move on. Including you.\n\nSend that pending reply today.\n\n#businessmindset #smallbusinessph #freelancerph #communication #negosyotips #entrepreneurph #boundaries",
+      "linkedin": "\"A clear no is kinder than a slow maybe.\"\n\nMost of us delay difficult replies because saying no feels unkind. The client asking for a discount we cannot give. The supplier pitching something we do not need. The project we simply cannot fit.\n\nBut a slow maybe has a cost. The other person waits, cannot plan, and does not look elsewhere. Meanwhile the unanswered message keeps taking up space in our own heads.\n\nA prompt, polite no is often the more respectful answer:\n\"Thank you for thinking of us. We can't take this on right now, but I hope we can work together another time.\"\n\nIt closes the loop for both sides, and it tends to preserve the relationship better than silence does.\n\nIs there a maybe in your inbox that should become a clear answer today?\n\n#communication #leadership #smallbusiness",
+      "x": "A clear no is kinder than a slow maybe.\n\nSend the reply you've been putting off."
+    }
+  },
+  {
+    "key": "johntugare-tip-015",
+    "pillar": "tips",
+    "title": "Three rules to avoid scam texts about your bank account",
+    "words": {
+      "label": "SCAM ALERT",
+      "headline": "Three rules against *scam texts*",
+      "points": [
+        "Don't click links in texts about your account",
+        "Never share your OTP. Banks won't ask for it",
+        "Call your bank using its official app or card"
+      ]
+    },
+    "thinking": "For small-business owners, sellers and their staff who handle bank and e-wallet accounts on their phones and get texts saying an account is locked or a transaction needs confirming. The rules come from the Bangko Sentral ng Pilipinas advisory reported by Philstar in November 2023: banks and e-money providers will not text, call or email to ask for an OTP or to update information; do not share your OTP and do not click the link; contact your bank or e-money provider through its official channels; scammers can be reported to the DICT's Cybercrime Investigation and Coordinating Center or the PNP Anti-Cybercrime Group. The third tip (use the number on the official app or card) follows from \"official channels\". No figures on losses are claimed. The photo is three fishing hooks: phishing is fishing for your details. We want readers to share this with staff and family.",
+    "sources": [
+      "https://www.philstar.com/business/2023/11/23/2313440/public-warned-vs-fake-transaction-notices"
+    ],
+    "image": {
+      "ref": "wc:1703896",
+      "why": "Three bare fishing hooks: a scam text is bait, fishing for your OTP and account details.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "1703896",
+      "title": "FishHooks",
+      "creator": "own work",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/FishHooks.JPG/1920px-FishHooks.JPG",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:FishHooks.JPG",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: own work / Wikimedia Commons (public domain)",
+      "attribution": "\"FishHooks\" by own work, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:FishHooks.JPG"
+    },
+    "alt": "Three steel fishing hooks of different sizes lying on a plain grey surface.",
+    "captions": {
+      "facebook": "\"Your account has been locked. Click here to verify.\"\n\nPamilyar ba 'tong text na 'to?\n\nKung may negosyo ka at hawak mo ang bank o e-wallet account sa phone mo, siguradong nakatanggap ka na ng ganito.\n\nNakakakaba. 'Yan mismo ang gusto nila. Para magmadali ka.\n\nAyon sa advisory ng BSP, hindi magte-text, tatawag o mag-e-email ang bangko o e-wallet mo para hingin ang OTP mo o para ipa-update ang info mo.\n\nKaya tandaan ang tatlong 'to:\n\n1. 'Wag i-click ang link sa text tungkol sa account mo. Kahit mukhang totoo.\n2. 'Wag ibigay ang OTP mo kahit kanino. Walang totoong bangko na hihingi nito.\n3. Kung nag-aalala ka, tawagan ang bangko gamit ang number sa official app o sa likod ng card mo. Hindi ang number na nasa text.\n\nAt kung may staff kang humahawak ng pera o account, ituro mo rin sa kanila.\n\nAng scam text ay pain. Ang OTP mo ang huli nila.\n\nI-share mo 'to sa staff at pamilya mo. Sino ang kilala mong muntik nang mabiktima?",
+      "instagram": "\"Your account has been locked. Click here.\"\n\nScam 'yan. Three rules:\n- Don't click links in texts about your account\n- Never share your OTP. Banks won't ask for it (BSP)\n- Call your bank using its official app or card\n\nShare this with your staff and family.\n\n#scamalert #cybersecurity #onlinesafety #smallbusinessph #negosyotips #bankingph #ewallet #staysafe",
+      "linkedin": "Most small businesses in the Philippines now run part of their cash through bank apps and e-wallets on a phone. That makes every staff member who handles those accounts a target for scam texts.\n\nThe messages follow a familiar pattern: your account is locked, a transaction needs confirming, click this link. The goal is to create panic so you act before you think.\n\nThe Bangko Sentral ng Pilipinas has been clear in its advisories: banks and e-money providers will not text, call or email to ask for your OTP or to update your information.\n\nThree rules worth teaching your team:\n1. Do not click links in texts about your account.\n2. Never share an OTP. No legitimate bank will ask for it.\n3. If something worries you, contact the bank through its official app or the number on your card, never through the number in the message.\n\nScammers can be reported to the DICT's Cybercrime Investigation and Coordinating Center or the PNP Anti-Cybercrime Group.\n\nHas your team been briefed on this?\n\n#cybersecurity #scamawareness #smallbusiness",
+      "x": "Your bank will not text you for your OTP. Ever.\n\nDon't click the link. Call the number on your card."
+    }
+  },
+  {
+    "key": "johntugare-sto-015",
+    "pillar": "stories",
+    "title": "Instagram began as a check-in app called Burbn",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "Instagram started as *a different app* called Burbn",
+      "sub": "Its makers saw users loved one feature, photo sharing, and cut the rest. It had 1 million users in two months."
+    },
+    "thinking": "For founders, freelancers and small-business owners who keep adding products, services or features, hoping something sticks. The true story, from Wikipedia's Instagram article: Kevin Systrom and Mike Krieger first built Burbn, a mobile check-in app, in San Francisco; they refocused on photo sharing, which had become a popular feature among its users, and dropped the location concept partly because it resembled Foursquare; Instagram launched on iOS on 6 October 2010 and reached 1 million registered users in two months; Facebook agreed to buy it in April 2012 for about $1 billion in cash and stock. The captions say \"agreed to buy\" because the final value at closing was reported differently. The lesson: watch what customers actually use and love, and have the courage to cut the rest. The photo is a pair of pruning shears with garden gloves: cutting back so the strong part grows. We want readers to name one product or service they could cut.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Instagram"
+    ],
+    "image": {
+      "ref": "wc:82990534",
+      "why": "Pruning shears and gardening gloves: cutting back what doesn't grow, the way Burbn was cut down to photo sharing.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "82990534",
+      "title": "My trusty gardening gloves & secateurs which need a good clean by the look of them (8711272274)",
+      "creator": "shrinkin'violet",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/My_trusty_gardening_gloves_%26_secateurs_which_need_a_good_clean_by_the_look_of_them_%288711272274%29.jpg/1920px-My_trusty_gardening_gloves_%26_secateurs_which_need_a_good_clean_by_the_look_of_them_%288711272274%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:My_trusty_gardening_gloves_%26_secateurs_which_need_a_good_clean_by_the_look_of_them_(8711272274).jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: shrinkin'violet / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"My trusty gardening gloves & secateurs which need a good clean by the look of them (8711272274)\" by shrinkin'violet, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:My_trusty_gardening_gloves_%26_secateurs_which_need_a_good_clean_by_the_look_of_them_(8711272274).jpg"
+    },
+    "alt": "A pair of metal pruning shears lying on two bright blue gardening gloves on a dark metal garden table.",
+    "captions": {
+      "facebook": "Alam mo ba na ang Instagram ay hindi nagsimula bilang photo app?\n\nAng una nitong pangalan: Burbn.\n\nIsa itong check-in app. Ginawa nina Kevin Systrom at Mike Krieger sa San Francisco. Maraming features.\n\nPero may napansin sila.\n\nSa dami ng puwedeng gawin sa app, isa lang ang talagang gustong-gusto ng users: ang pag-share ng photos.\n\nKaya gumawa sila ng mahirap na desisyon.\n\nTinanggal nila ang halos lahat. Itinira lang ang photo sharing.\n\nNoong October 6, 2010, inilabas nila ang bagong app: Instagram.\n\nSa loob ng dalawang buwan, 1 million users na.\n\nNoong 2012, pumayag ang Facebook na bilhin ito sa halagang mga $1 billion.\n\nAng aral para sa ating mga negosyante:\n\nHindi laging dagdag ang sagot. Minsan, bawas.\n\nTingnan mo kung ano ang talagang binabalik-balikan ng customers mo. 'Yun ang palakihin mo.\n\nKung tatanggalin mo ang isang produkto o serbisyo sa negosyo mo ngayon, alin ang una?",
+      "instagram": "Instagram didn't start as a photo app.\n\nIt was Burbn, a check-in app with lots of features. The founders noticed users loved just one: photo sharing. So they cut the rest.\n\nLaunched October 2010. 1 million users in two months.\n\nHindi laging dagdag ang sagot. Minsan, bawas.\n\nWhat would you cut from your business?\n\n#startupstory #instagramhistory #techhistory #smallbusinessph #entrepreneurph #focus #businesslessons",
+      "linkedin": "Instagram did not begin as Instagram.\n\nKevin Systrom and Mike Krieger first built Burbn, a location check-in app with a long list of features. Watching how people used it, they noticed that one feature stood out: sharing photos.\n\nSo they refocused the app on photo sharing and dropped most of the rest. Instagram launched on iOS on October 6, 2010, and reached one million registered users within two months. In April 2012, Facebook agreed to acquire it for about $1 billion in cash and stock.\n\nThe lesson for small businesses is less about tech and more about focus. Many of us respond to slow growth by adding: another product, another service, another platform. Sometimes the better move is subtraction.\n\nLook at what customers actually come back for. Make that excellent. Consider letting go of the rest.\n\nIf you had to cut one product or service tomorrow, which would it be?\n\n#focus #startups #smallbusiness",
+      "x": "Instagram started as Burbn, a check-in app full of features. Users loved one: photos. They cut the rest.\n\nSometimes the answer is less."
+    }
+  },
+  {
+    "key": "johntugare-ask-015",
+    "pillar": "questions",
+    "title": "Should a first consultation be free or paid?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "Should a first consultation be *free or paid*?",
+      "points": [
+        "A: Free, para makilala ka muna",
+        "B: Paid, para seryoso ang client"
+      ]
+    },
+    "thinking": "For freelancers, consultants, coaches, designers and agencies who are asked for a free call before every project and are not sure whether to charge. A real debate with good arguments on both sides: a free first call lowers the barrier and builds trust, while a paid one filters out people who only want free advice and values the expert's time. Many settle in between (a short free call to check fit, a paid session for actual advice), which the caption mentions as a third option. No statistics are claimed and the brand does not reveal its own pricing (the site states no prices). The photo shows two people's hands around coffee cups at a small round table, the classic first meeting. We want people to comment A or B and explain why.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61708305",
+      "why": "Two people's hands around coffee cups at a small table: what a first consultation often looks like.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61708305",
+      "title": "Coffee Talks (Unsplash)",
+      "creator": "Joshua Ness theexplorerdad",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Coffee_Talks_%28Unsplash%29.jpg/1920px-Coffee_Talks_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Coffee_Talks_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1281,
+      "credit": "Photo: Joshua Ness theexplorerdad / Wikimedia Commons (CC0)",
+      "attribution": "\"Coffee Talks (Unsplash)\" by Joshua Ness theexplorerdad, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Coffee_Talks_(Unsplash).jpg"
+    },
+    "alt": "Seen from above, two people sit at a round grey marble table, each holding a cup of black coffee.",
+    "captions": {
+      "facebook": "Para sa mga freelancer, consultant, coach, designer at may service business:\n\nMay nag-message. \"Puwede ba tayong mag-usap muna? Free consultation lang.\"\n\nAno ang sagot mo?\n\nA: Free. Para makilala ka muna nila at makita kung bagay kayo.\nB: Paid. Para seryoso ang client at mapahalagahan ang oras mo.\n\nParehong may punto.\n\nAng libre, mas madaling pasukin. Pero minsan, napapasa lang ang buong payo nang walang kapalit.\n\nAng may bayad, mas seryoso ang dating. Pero baka may umatras na sana'y magandang client.\n\nMay iba na nasa gitna: maikling free call para malaman kung fit, tapos may bayad na kapag payo na talaga ang hinihingi.\n\nIkaw, A o B? O may sarili kang paraan? Comment ka.",
+      "instagram": "Freelancers and service businesses, tanong lang:\n\nFirst consultation:\nA: Free, para makilala ka muna\nB: Paid, para seryoso ang client\n\nOr somewhere in between?\n\nComment your answer and why.\n\n#freelancerph #consulting #servicebusiness #smallbusinessph #negosyotips #pricing #tanonglang",
+      "linkedin": "A question for freelancers, consultants and anyone selling expertise.\n\nShould the first consultation be free or paid?\n\nA: Free. It lowers the barrier, builds trust and lets both sides check the fit.\nB: Paid. It filters for serious clients and treats expert time as valuable.\n\nBoth positions have merit. A free call can turn into hours of unpaid advice. A paid call can discourage a prospect who would have become a good long-term client.\n\nMany professionals land somewhere in between: a short free conversation to understand the problem and the fit, and a paid session once actual advice or a plan is being delivered.\n\nWhere do you stand, and what made you choose that approach?\n\n#consulting #freelancing #pricing",
+      "x": "First consultation:\n\nA: Free\nB: Paid\n\nWhere do you stand, and why?"
+    }
+  },
+  {
+    "key": "johntugare-myt-015",
+    "pillar": "myth_fact",
+    "title": "Most new businesses do not fail in their first year",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Do most new businesses *fail in year one*?",
+      "points": [
+        "9 out of 10 new businesses close in their first year.",
+        "US data: about 4 in 5 new businesses survive year one, half reach year five, a third year ten."
+      ]
+    },
+    "thinking": "For aspiring and new business owners who have heard that nine out of ten businesses fail in the first year and either feel doomed or shrug off planning. The fact comes from the U.S. Bureau of Labor Statistics Business Employment Dynamics survival table for private-sector establishments: of those born in the year to March 2014, 79.7% survived one year, 50.8% five years and 34.9% ten years; the 2012 and 2013 cohorts are almost the same. The post says clearly that this is US data and that it counts establishments; other countries will differ. The lesson cuts both ways: year one is not a cliff, but closures keep happening for years, so cash reserves and steady improvement matter more than a strong launch. The photo shows marathon runners strung out along a long road: a long race, not a sprint. We want readers to plan beyond year one.",
+    "sources": [
+      "https://www.bls.gov/bdm/us_age_naics_00_table7.txt"
+    ],
+    "image": {
+      "ref": "wc:155373015",
+      "why": "Marathon runners spread along a long road: business survival is a long race, not a first-year sprint.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "155373015",
+      "title": "Runners exiting a road tunnel during the 2024 Sofia Marathon",
+      "creator": "DemieK07",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Runners_exiting_a_road_tunnel_during_the_2024_Sofia_Marathon.jpg/1920px-Runners_exiting_a_road_tunnel_during_the_2024_Sofia_Marathon.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Runners_exiting_a_road_tunnel_during_the_2024_Sofia_Marathon.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: DemieK07 / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Runners exiting a road tunnel during the 2024 Sofia Marathon\" by DemieK07, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Runners_exiting_a_road_tunnel_during_the_2024_Sofia_Marathon.jpg"
+    },
+    "alt": "Dozens of marathon runners in colourful shirts run along a wide city road lined with cones, coming out of a tunnel.",
+    "captions": {
+      "facebook": "\"9 out of 10 na negosyo, nagsasara sa unang taon.\"\n\nNarinig mo na siguro 'yan. Baka nga 'yan ang dahilan kung bakit natatakot kang magsimula.\n\nPero tingnan natin ang data.\n\nAyon sa U.S. Bureau of Labor Statistics, sa mga bagong business establishment sa Amerika na nagbukas mula April 2013 hanggang March 2014:\n- mga 4 sa 5 ang bukas pa rin pagkalipas ng isang taon,\n- mga kalahati ang umabot ng limang taon,\n- mga isang-katlo ang umabot ng sampung taon.\n\n(US data 'to. Iba ang sitwasyon sa bawat bansa, pero malinaw ang punto.)\n\nKaya hindi totoo ang 9 out of 10 sa unang taon.\n\nPero may dalawang aral dito:\n\n1. Hindi bangin ang unang taon. Kaya mo 'yan.\n2. Pero tuloy-tuloy ang pagsasara sa mga sumunod na taon. Kaya hindi sapat ang magandang launch.\n\nAng negosyo ay parang marathon. Hindi sprint.\n\nMag-ipon ng reserba. Ayusin ang maliliit na bagay kada buwan. At planuhin ang year 2, year 3, year 5.\n\nIlang taon na ang negosyo mo, o kailan mo balak magsimula?",
+      "instagram": "Myth: 9 out of 10 businesses close in year one.\n\nFact (US Bureau of Labor Statistics): about 4 in 5 new establishments survive year one. About half reach year five. About a third reach year ten.\n\nHindi bangin ang year one. Pero marathon ang negosyo, hindi sprint.\n\nSave this for the days you doubt yourself.\n\n#entrepreneurph #smallbusinessph #startupph #mythvsfact #negosyotips #businessmindset #newbusiness",
+      "linkedin": "\"Nine out of ten businesses fail in their first year\" is repeated so often that it shapes how people feel about starting one. The data says something different.\n\nThe U.S. Bureau of Labor Statistics tracks how long new private-sector establishments survive. Of those that opened in the year to March 2014:\n- 79.7% were still operating after one year\n- 50.8% after five years\n- 34.9% after ten years\n\nEarlier cohorts show nearly the same pattern. This is US data on establishments, and other countries will differ, but the shape of the curve is the point.\n\nTwo takeaways:\n1. The first year is not a cliff. Most new businesses get through it.\n2. Closures continue steadily for years after that. A strong launch is not enough; the business has to keep working in year three and year seven.\n\nThat argues for building cash reserves, improving steadily and planning beyond the first twelve months.\n\nWhat has helped your business last beyond its first few years?\n\n#entrepreneurship #smallbusiness #startups",
+      "x": "Not 9 in 10 in year one. US data: about 4 in 5 new establishments survive year one, half reach year five.\n\nIt's a marathon."
+    }
+  }
+]

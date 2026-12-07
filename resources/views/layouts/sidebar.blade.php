@@ -765,6 +765,12 @@
                                 <span key="t-studio-design">Design a post</span>
                             </a>
                         </li>
+                        <li class="{{ request()->is('studio-posts*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-posts.index') }}" class="waves-effect {{ request()->is('studio-posts*') ? 'active' : '' }}">
+                                <i class="bx bx-collection"></i>
+                                <span key="t-studio-posts">Post library</span>
+                            </a>
+                        </li>
                         <li class="{{ request()->is('studio-scheduler*') ? 'mm-active' : '' }}">
                             <a href="{{ route('studio-scheduler.index') }}" class="waves-effect {{ request()->is('studio-scheduler*') ? 'active' : '' }}">
                                 <i class="bx bx-calendar-event"></i>

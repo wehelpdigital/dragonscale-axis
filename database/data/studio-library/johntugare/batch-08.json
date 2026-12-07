@@ -1,0 +1,321 @@
+[
+  {
+    "key": "johntugare-edu-008",
+    "pillar": "educational",
+    "title": "Every extra second of loading loses visitors",
+    "words": {
+      "label": "WEBSITE SPEED",
+      "headline": "Every extra second of loading, the BBC lost *10% more users*",
+      "sub": "Test your site on a phone, on mobile data, then run it through Google's free PageSpeed Insights."
+    },
+    "thinking": "For small business owners who check their website on office WiFi and a big screen, while their customers open it on a phone on mobile data. The tension: a slow page loses people before they read a word, and owners rarely notice because their own connection is fast. The fact: Google's web.dev page on why speed matters cites the BBC finding that it lost an additional 10% of users for every additional second its site took to load. The post names the BBC so the number is not presented as a universal law. PageSpeed Insights is Google's free testing tool. The photo is a finger tapping a phone: where the page has to load. We want owners to test their own site on mobile data this week and fix the obvious things (oversized photos first).",
+    "sources": [
+      "https://web.dev/articles/why-speed-matters",
+      "https://pagespeed.web.dev/"
+    ],
+    "image": {
+      "ref": "wc:69023035",
+      "why": "A finger tapping a smartphone screen: the place your website has to load fast, usually on mobile data.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "69023035",
+      "title": "Smartphone-mobile-hand-technology-internet-finger",
+      "creator": "Unknown authorUnknown author",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Smartphone-mobile-hand-technology-internet-finger.jpg/1920px-Smartphone-mobile-hand-technology-internet-finger.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Smartphone-mobile-hand-technology-internet-finger.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Unknown authorUnknown author / Wikimedia Commons (CC0)",
+      "attribution": "\"Smartphone-mobile-hand-technology-internet-finger\" by Unknown authorUnknown author, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Smartphone-mobile-hand-technology-internet-finger.jpg"
+    },
+    "alt": "A hand tapping the screen of a white smartphone lying on a white table, with a green apple at the top corner.",
+    "captions": {
+      "facebook": "Ilang segundo bago bumukas ang website mo sa phone?\n\nHindi sa office WiFi. Sa mobile data. Habang nasa jeep ang customer mo.\n\nSa web.dev ng Google, may binanggit silang finding ng BBC: sa bawat dagdag na segundo ng loading ng site nila, nawawalan sila ng dagdag na 10% ng users.\n\nSampung porsyento. Kada segundo.\n\nBBC 'yan, kilalang pangalan na. Kung ganun kabilis umalis ang tao sa kanila, mas lalo nang dapat bantayan ng negosyong hindi pa kilala ng bisita.\n\nGawin mo 'to ngayong linggo:\n1. Buksan ang site mo sa sarili mong phone, naka-mobile data, hindi WiFi.\n2. I-test sa PageSpeed Insights (libre, gawa ng Google). Tingnan ang mobile result at ang listahan ng dapat ayusin.\n3. Simulan sa madalas na salarin: malalaking litrato. I-resize at i-compress muna bago i-upload.\n\nHindi kailangang perfect ang score. Basta hindi umaalis ang tao bago pa nila makita ang inaalok mo.\n\nIlang segundo ang site mo? Try mo ngayon.",
+      "instagram": "Every extra second your site takes to load costs you people.\n\nThe BBC found it lost an additional 10% of users for every additional second its site took to load (cited on Google's web.dev).\n\nThis week:\n1. Open your site on your phone, on mobile data.\n2. Run it through PageSpeed Insights. It's free.\n3. Resize and compress big photos first.\n\nSave this for your next website check.\n\n#websitetips #pagespeed #webdesign #seo #smallbusinessph #digitalmarketingph #entrepreneurph",
+      "linkedin": "Most business owners look at their website on a fast office connection and a big screen. Most of their customers see it on a phone, often on mobile data.\n\nThat gap matters. Google's web.dev page on why speed matters cites the BBC finding that it lost an additional 10% of users for every additional second its site took to load. If a well-known publisher loses people that quickly, a business visitors have never heard of has even less patience to work with.\n\nA simple speed routine:\n1. Open your site on your own phone, on mobile data, and notice how long it takes before you can read or tap anything.\n2. Run the page through PageSpeed Insights, Google's free tool, and look at the mobile results and the suggested fixes.\n3. Start with the common culprits: oversized images, plugins and scripts you no longer use, and heavy sliders at the top of the page.\n\nSpeed is not only a technical score. It is the first impression a customer gets, before they read a single word.\n\nWhen did you last open your own website on mobile data?\n\nMore on how I approach websites and search on my site: {website}\n\n#webperformance #seo #smallbusiness",
+      "x": "The BBC lost an additional 10% of users for every extra second its site took to load.\n\nOpen your website on your phone, on mobile data. How long did it take?"
+    }
+  },
+  {
+    "key": "johntugare-opi-008",
+    "pillar": "critical_opinion",
+    "title": "Saying no to bad-fit clients is a business decision",
+    "words": {
+      "label": "MY TAKE",
+      "headline": "Saying no to a bad-fit client is *a business decision*, not arrogance",
+      "sub": "The wrong client costs more than their fee: your time, your energy and the slot a good client could have filled."
+    },
+    "thinking": "For freelancers, agencies and service businesses who accept every inquiry out of fear of a slow month, then get stuck with endless revisions, constant haggling and late payments. The opinion: a bad fit is not a bad person, just someone whose needs, budget or timeline do not match what you do, and declining politely (and referring them elsewhere) protects your capacity for clients you can actually help. It matches the site's consultative approach (discovery first, scoped estimates). No statistics claimed. The photo is a single red puzzle piece on a pile of green ones: a piece that does not fit the picture. We want people to write down who their ideal and non-ideal clients are, and to share their own experience in the comments.",
+    "sources": [],
+    "image": {
+      "ref": "wc:186061756",
+      "why": "One red jigsaw piece lying on a pile of green pieces: a piece that simply does not fit this puzzle.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "186061756",
+      "title": "Red jigsaw puzzle piece on green pieces",
+      "creator": "Profpcde",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/Red_jigsaw_puzzle_piece_on_green_pieces.jpg/1920px-Red_jigsaw_puzzle_piece_on_green_pieces.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Red_jigsaw_puzzle_piece_on_green_pieces.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Profpcde / Wikimedia Commons (CC0)",
+      "attribution": "\"Red jigsaw puzzle piece on green pieces\" by Profpcde, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Red_jigsaw_puzzle_piece_on_green_pieces.jpg"
+    },
+    "alt": "A single red corner jigsaw puzzle piece lying on top of a scattered pile of green puzzle pieces on a wooden table.",
+    "captions": {
+      "facebook": "Hindi lahat ng inquiry ay dapat i-oo.\n\nAlam ko, mahirap pakinggan 'yan lalo na kung tahimik ang buwan. Kahit sino na lang, tatanggapin mo.\n\nPero ito ang madalas mangyari sa maling client:\n- Paulit-ulit na revision na wala sa usapan.\n- Laging tawad, laging late magbayad.\n- Gusto ng resulta na hindi kaya ng budget o ng timeline.\n\nAng ending? Ubos ang oras at lakas mo sa isang project. Wala ka nang natira para sa mga client na talagang bagay sa'yo.\n\nHindi masamang tao ang bad-fit client. Iba lang talaga ang kailangan nila sa kaya o sa ginagawa mo.\n\nPaano mo makikita agad?\n1. Magtanong muna bago mag-quote: ano ang problema, ano ang budget, kailan kailangan.\n2. Isulat kung sino ang ideal client mo, at kung sino ang hindi.\n3. Kapag hindi bagay, sabihin nang maayos. Kung kaya, i-refer sa iba na mas fit.\n\nAng \"no\" sa maling client ay \"yes\" sa tamang client.\n\nNakatanggap ka na ba ng client na sana tinanggihan mo na lang?",
+      "instagram": "Saying no to a bad-fit client isn't arrogance. It's a business decision.\n\nThe wrong client costs more than their fee: endless revisions, constant haggling, late payments, and the slot a good client could have filled.\n\nBefore you quote, ask about the problem, the budget and the timeline.\nIf it's not a fit, say so kindly, and refer them to someone better suited.\n\nA \"no\" to the wrong client is a \"yes\" to the right one.\n\n#freelancerph #clientmanagement #smallbusinessph #entrepreneurph #businesstips #negosyo #servicebusiness",
+      "linkedin": "Saying no to a bad-fit client is a business decision, not arrogance.\n\nWhen work is slow, every inquiry looks like an opportunity. But most service businesses can name at least one project that cost far more than it paid: scope that kept growing, revisions outside the agreement, constant renegotiation, invoices paid late.\n\nA bad-fit client is not a bad person. Their needs, budget or timeline simply do not match what you do well. Taking the work anyway usually hurts both sides.\n\nThree habits that help:\n1. Diagnose before you quote. Ask about the problem, the budget range and the deadline before you send a number.\n2. Write down who you serve best, and the warning signs of a poor fit.\n3. Decline clearly and kindly, and refer the person to someone who suits them better when you can.\n\nEvery slot you give to the wrong project is a slot you cannot give to the right one.\n\nWhat warning sign has taught you the most about client fit?\n\n#freelancing #consulting #smallbusiness",
+      "x": "Saying no to a bad-fit client isn't arrogance.\n\nIt's protecting the time a good client needs from you."
+    }
+  },
+  {
+    "key": "johntugare-wow-008",
+    "pillar": "amazing_share",
+    "title": "In 1947 engineers found a real bug inside a computer",
+    "words": {
+      "label": "TECH HISTORY",
+      "headline": "In 1947, engineers found *a real bug* inside a computer",
+      "sub": "A moth stuck in the Harvard Mark II. They taped it in the logbook: \"First actual case of bug being found.\""
+    },
+    "thinking": "For business owners and tech-curious followers who enjoy a fun piece of history with a practical lesson. The fact: on September 9, 1947, the team working on the Harvard Mark II found a moth caught in a relay and taped it into their logbook with the note 'First actual case of bug being found' (Computer History Museum). JSTOR Daily notes that 'bug' was already engineering slang (Edison used it in 1878), so the post says the joke was finding a REAL bug, not that the word started here, and avoids crediting Grace Hopper, since sources say she probably was not the one who found it. The logbook is now at the Smithsonian. The lesson: the team kept a log, so the problem was traceable; owners should keep a simple log of complaints, errors and fixes. The photo is the actual logbook page with the moth. We want people to share the story and start a problem log.",
+    "sources": [
+      "https://www.computerhistory.org/tdih/September/9/",
+      "https://daily.jstor.org/the-bug-in-the-computer-bug-story",
+      "https://commons.wikimedia.org/wiki/File:First_Computer_Bug,_1947.jpg"
+    ],
+    "image": {
+      "ref": "wc:165211",
+      "why": "The actual 1947 Harvard Mark II logbook page with the moth taped on it: the post is about this very page.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "165211",
+      "title": "First Computer Bug, 1947",
+      "creator": "Courtesy of the Naval Surface Warfare Center et al.",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e7/First_Computer_Bug%2C_1947.jpg/1920px-First_Computer_Bug%2C_1947.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:First_Computer_Bug,_1947.jpg",
+      "width": 1920,
+      "height": 1519,
+      "credit": "Photo: Courtesy of the Naval Surface Warfare Center et al. / Wikimedia Commons (public domain)",
+      "attribution": "\"First Computer Bug, 1947\" by Courtesy of the Naval Surface Warfare Center et al., Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:First_Computer_Bug,_1947.jpg"
+    },
+    "alt": "A page of a 1947 computer logbook with handwritten entries and times, with a small dead moth taped in the middle.",
+    "captions": {
+      "facebook": "September 9, 1947. Harvard University.\n\nHabang tine-test ang Mark II, isang higanteng computer noon, may nakita ang team na kakaiba sa loob ng makina...\n\nIsang gamu-gamo. Literal. Isang moth na naipit sa isang relay.\n\nTinanggal nila ito, idinikit sa logbook, at sinulatan sa tabi: \"First actual case of bug being found.\"\n\nFun fact: hindi dito nagsimula ang salitang \"bug.\" Ginagamit na 'yan ng mga engineer para sa mga sira at aberya, kahit si Thomas Edison noong 1878 pa. Kaya nakakatawa ang note nila: sa wakas, totoong bug na.\n\nPero ito ang gusto kong mapansin mo: may logbook sila. Nakasulat ang mga test, ang oras at ang nangyari. Kaya kapag may problema, may babalikan.\n\nSa negosyo mo, may \"logbook\" ka ba?\n- Listahan ng mga reklamo at paano naayos.\n- Mga mali sa order at saan nanggaling.\n- Mga tanong ng customer na paulit-ulit.\n\nKapag nakasulat, nakikita mo ang pattern. Kapag nasa isip lang, paulit-ulit mo lang itong haharapin.\n\nAng logbook na 'yon? Nasa Smithsonian na ngayon, kasama pa rin ang moth.\n\nSaan mo isinusulat ang mga problema sa negosyo mo?",
+      "instagram": "In 1947, engineers found a real bug inside a computer.\n\nA moth was stuck in a relay of the Harvard Mark II. The team taped it into their logbook with the note: \"First actual case of bug being found.\"\n\nThe word \"bug\" was already engineering slang (Edison used it in 1878). The joke was that this one was real. The logbook, moth included, is now at the Smithsonian.\n\nLesson: write your problems down. A log turns a repeat headache into a pattern you can fix.\n\nShare this with your favorite techie.\n\n#techhistory #didyouknow #computerhistory #smallbusinessph #operations #entrepreneurph #negosyotips",
+      "linkedin": "On September 9, 1947, the team testing the Harvard Mark II found a moth caught in one of its relays. They taped it into the logbook with a dry note: \"First actual case of bug being found.\" The page, moth still attached, is now in the Smithsonian's collection.\n\nThe story is often told as the origin of the word \"bug,\" but it is not. Engineers were already using the term for faults, and Thomas Edison wrote about \"bugs\" in 1878. The joke in the note was that, for once, the bug was literal.\n\nThe detail I find more useful is the logbook itself. The team recorded tests, times and failures as they happened, so when something went wrong there was a record to trace it back to.\n\nMost small businesses do not keep anything like it. Complaints, order errors, delivery problems and repeated customer questions live in people's memories and chat threads. A simple shared log, a spreadsheet with the date, what happened, the cause and the fix, is often the first step before any automation or AI makes sense. It shows you which problems repeat and which processes need attention.\n\nWhere does your team record problems today?\n\n#operations #techhistory #smallbusiness",
+      "x": "1947: a moth jammed the Harvard Mark II. The team taped it in the logbook: \"First actual case of bug being found.\"\n\nWrite your problems down. Patterns hide in memory."
+    }
+  },
+  {
+    "key": "johntugare-quo-008",
+    "pillar": "quotes",
+    "title": "Followers belong to the platform, your list belongs to you",
+    "words": {
+      "quote": "Followers belong to the platform. Your customer list belongs to you.",
+      "name": "John Tugare",
+      "quoteType": "original"
+    },
+    "thinking": "For online sellers and small businesses who run everything through a Facebook page or a marketplace shop and have no way to reach their customers if the page is hacked, restricted or the reach drops. The insight: platforms decide who sees your posts; a list of customers who agreed to hear from you (email, SMS or Viber, with permission) is an asset you control. An original line in John's voice, consistent with his Grow work; no statistics. The caption says to ask permission, which fits Philippine data privacy expectations without giving legal advice. The photo is a blank paper address book: the old-school customer list. We want owners to start collecting contacts with permission and to save the post.",
+    "sources": [],
+    "image": {
+      "ref": "wc:42726656",
+      "why": "A blank paper address book with name and phone fields: the original customer list, owned by the business, not a platform.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "42726656",
+      "title": "Address book 1",
+      "creator": "Mx. Granger",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/15/Address_book_1.jpg/1920px-Address_book_1.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Address_book_1.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Mx. Granger / Wikimedia Commons (CC0)",
+      "attribution": "\"Address book 1\" by Mx. Granger, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Address_book_1.jpg"
+    },
+    "alt": "An open spiral-bound paper address book with blank lines for names, addresses, phone numbers and emails.",
+    "captions": {
+      "facebook": "\"Followers belong to the platform. Your customer list belongs to you.\"\n\nIsipin mo 'to...\n\nKung bukas, ma-hack o ma-restrict ang FB page mo, paano mo makokontak ang mga suki mo?\n\nKung ang sagot ay \"hindi ko alam,\" delikado ka.\n\nHindi masama ang Facebook, TikTok o Shopee. Malaking tulong sila. Pero sila ang nagdedesisyon kung sino ang makakakita ng post mo, at kailan. Pwede silang magbago ng rules anytime.\n\nAng customer list mo, sa'yo. Email, number o Viber ng mga customer na pumayag na makatanggap ng update mula sa'yo.\n\nSimple lang magsimula:\n1. Sa bawat order, magtanong: \"Pwede ka ba naming i-message kapag may bagong stock o promo?\"\n2. Isulat sa isang spreadsheet: pangalan, contact, ano ang binili, kailan.\n3. Mag-send lang ng may silbi. Hindi spam. Kapag may ayaw na, tanggalin agad.\n\nHindi kailangang malaki. 100 na suki na pwede mong i-message ay mas maaasahan kaysa 10,000 followers na hindi mo makontak.\n\nMay sarili ka na bang customer list?",
+      "instagram": "\"Followers belong to the platform. Your customer list belongs to you.\"\n\nIf your page got hacked or restricted tomorrow, could you still reach your regulars?\n\nStart simple:\nAsk each customer if you can message them about new stock or promos.\nKeep their name, contact and orders in one sheet.\nSend only useful updates. Remove anyone who opts out.\n\nSave this as your reminder.\n\n#customerlist #emailmarketing #smallbusinessph #onlineseller #negosyotips #entrepreneurph #digitalmarketingph",
+      "linkedin": "\"Followers belong to the platform. Your customer list belongs to you.\"\n\nMany small businesses run almost entirely on borrowed ground: a Facebook page, a marketplace store, a TikTok account. These platforms are useful, but they control who sees your posts, they change their rules, and accounts can be hacked or restricted with little warning.\n\nA list of customers who have agreed to hear from you, by email, SMS or messaging app, is different. You decide when to reach them and what to say.\n\nThree ways to start:\n1. Ask at the point of purchase: may we message you about new stock, schedules or offers?\n2. Keep a simple record of name, contact, what they bought and when.\n3. Send only what is genuinely useful, and remove anyone who asks to stop.\n\nA few hundred customers you can reach directly are often worth more than a large following you cannot.\n\nIf your main platform disappeared tomorrow, how would you reach your customers?\n\n#marketing #customerretention #smallbusiness",
+      "x": "Followers belong to the platform. Your customer list belongs to you.\n\nAsk permission. Keep the list. Send only what's useful."
+    }
+  },
+  {
+    "key": "johntugare-tip-008",
+    "pillar": "tips",
+    "title": "Keep business and personal money apart",
+    "words": {
+      "label": "MONEY TIPS",
+      "headline": "Keep *business and personal money* apart",
+      "points": [
+        "Open a separate account just for the business",
+        "Pay yourself a fixed amount on a set day",
+        "Record every withdrawal, even the small ones"
+      ]
+    },
+    "thinking": "For sari-sari store owners, online sellers and freelancers who keep sales and household money in one wallet or one e-wallet, then cannot tell if the business is actually earning. The insight: mixing money hides the real numbers, so owners think they are profitable when the business is being slowly emptied by small personal withdrawals. Three practical habits: a separate account, a fixed owner's pay, and recording every withdrawal. Standard small business bookkeeping practice; no statistics or promises. The photo is an old cash box with its key in the lock: business money kept in its own box (it replaces a savings jar that showed a US dollar note). We want owners to try the three habits for one month and save the post.",
+    "sources": [],
+    "image": {
+      "ref": "wc:145603243",
+      "why": "An old locked cash box with its key: business money kept in its own place, apart from household money.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "145603243",
+      "title": "19th century money box",
+      "creator": "Prolete",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/19th_century_money_box.jpg/1920px-19th_century_money_box.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:19th_century_money_box.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Prolete / Wikimedia Commons (CC0)",
+      "attribution": "\"19th century money box\" by Prolete, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:19th_century_money_box.jpg"
+    },
+    "alt": "A worn black metal cash box with a handle on its lid and a key in the lock, on a white surface.",
+    "captions": {
+      "facebook": "Kumikita ba talaga ang negosyo mo, o pakiramdam mo lang?\n\nKung iisa ang wallet o e-wallet ng benta at ng pambahay, mahirap sagutin 'yan.\n\nKuha ng konti pang-ulam. Kuha ng konti pambayad ng kuryente. Konti para sa load. Tapos sa katapusan, nagtataka ka kung bakit walang natitira.\n\nHindi dahil lugi ka. Baka hindi mo lang nakikita kung saan napupunta.\n\nTatlong habit na makakatulong:\n\n1. Magbukas ng hiwalay na account para sa negosyo lang.\nLahat ng benta, doon pumapasok. Lahat ng gastos ng negosyo, doon kinukuha.\n\n2. Bigyan ang sarili ng fixed na sahod sa takdang araw.\nHalimbawa, tuwing 15 at 30. Kahit maliit muna. Pero hindi ka kukuha kung kailan mo lang gusto.\n\n3. Isulat ang bawat withdrawal, kahit maliit.\nNotebook o spreadsheet. Petsa, magkano, para saan.\n\nTry mo for one month. Malalaman mo na kung magkano talaga ang kinikita ng negosyo mo.\n\nI-save mo 'to at i-share sa kakilala mong may negosyo.",
+      "instagram": "Is your business really earning, or does it just feel like it?\n\nKeep business and personal money apart:\n1. Open a separate account just for the business.\n2. Pay yourself a fixed amount on a set day.\n3. Record every withdrawal, even the small ones.\n\nTry it for one month. You'll finally see your real numbers.\n\nSave this and tag a friend with a negosyo.\n\n#negosyotips #cashflow #smallbusinessph #entrepreneurph #moneytips #onlineseller #bookkeeping",
+      "linkedin": "One of the most common reasons small business owners do not know whether they are profitable is simple: business and personal money live in the same place.\n\nA little is taken out for groceries, a bill, a load top-up. None of it is recorded. At the end of the month the account is lower than expected, and it is impossible to tell whether the business lost money or was just quietly emptied.\n\nThree habits fix most of this:\n\n1. A separate account for the business. All sales go in, all business expenses come out.\n2. A fixed owner's pay on a set schedule. Even if it is small at first, it replaces random withdrawals with a number you can plan around.\n3. A record of every withdrawal. Date, amount, purpose. A notebook or spreadsheet is enough.\n\nAfter a month or two, you have something many owners never see: an honest picture of what the business earns and what it costs to run your household.\n\nClean numbers are also the first thing you need before any software, automation or loan application can help you.\n\nWhich of these three habits is hardest for you?\n\n#cashflow #smallbusiness #entrepreneurship",
+      "x": "Same wallet for sales and household? You'll never know if the business is earning.\n\nSeparate account. Fixed pay for yourself. Record every withdrawal."
+    }
+  },
+  {
+    "key": "johntugare-sto-008",
+    "pillar": "stories",
+    "title": "National Book Store survived the war selling soap and slippers",
+    "words": {
+      "label": "PINOY BUSINESS STORY",
+      "headline": "National Book Store survived a war by *selling soap and slippers*",
+      "sub": "When the war stopped book sales, Socorro and Jose Ramos sold what people needed, then went back to books."
+    },
+    "thinking": "For Filipino small business owners facing a slow season or a sudden change that hurts their main product. The true story: Socorro and Jose Ramos ran a small bookstore in Escolta, Manila, in the early 1940s; during the Japanese occupation, with books censored and hidden, they sold goods like soap and slippers; the store burned in the Battle of Manila in 1945, they restarted with their hidden books at a stall timed for the first postwar school year, a typhoon later destroyed the rebuilt store, and they rebuilt again; by the 2010s the chain had about 145 branches (Wikipedia, Philstar). Sources disagree on 1940 vs 1942 as the start, so the post says 'early 1940s'. The lesson: adapt what you sell to what people need right now, without losing your core. The photo is shelves of old books in warm light. We want people to share the story and think about how they would adapt.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Socorro_Ramos",
+      "https://philstar.com/lifestyle/sunday-life/2012/12/16/886429/70-years-national-book-store-tradition"
+    ],
+    "image": {
+      "ref": "wc:62141772",
+      "why": "Old books on wooden shelves in warm light: the stock that was hidden during the war and brought back after it.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62141772",
+      "title": "Old books on a shelf (Unsplash)",
+      "creator": "Roman Kraft romankraft",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Old_books_on_a_shelf_%28Unsplash%29.jpg/1920px-Old_books_on_a_shelf_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Old_books_on_a_shelf_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Roman Kraft romankraft / Wikimedia Commons (CC0)",
+      "attribution": "\"Old books on a shelf (Unsplash)\" by Roman Kraft romankraft, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Old_books_on_a_shelf_(Unsplash).jpg"
+    },
+    "alt": "Wooden bookshelves filled with old books in a dim room lit by warm light, with a blurred background.",
+    "captions": {
+      "facebook": "Bago naging household name ang National Book Store, halos maubos ito. Hindi lang isang beses.\n\nEarly 1940s. Sina Socorro at Jose Ramos ay may maliit na bookstore sa Escolta, Manila. School supplies, textbooks, mga libro.\n\nTapos dumating ang Japanese occupation. Hindi na pwedeng ibenta nang malaya ang maraming libro. Itinago nila ang mga ito.\n\nAno ang ginawa nila? Nagbenta sila ng kailangan ng tao noon: sabon, tsinelas at iba pang paninda.\n\n1945, Battle of Manila. Nasunog ang tindahan nila kasama ng malaking bahagi ng Maynila.\n\nNagsimula ulit sila, gamit ang mga librong naitago, sa isang maliit na pwesto sa Avenida Rizal, sakto sa pagbubukas ng unang school year pagkatapos ng giyera.\n\nMakalipas ang ilang taon, isang bagyo naman ang sumira sa naitayo nilang tindahan. Itinayo ulit nila.\n\nPagdating ng 2010s, umabot na sa mga 145 ang branches ng National Book Store.\n\nAng aral para sa akin:\n\nKapag hindi mabenta ang dati mong produkto, hindi ibig sabihin tapos ka na. Tanungin mo: ano ang kailangan ng tao ngayon? Ibigay mo 'yon, habang inaalagaan mo ang core mo.\n\nKung ikaw sila, ano ang ibebenta mo noong panahong 'yon?\n\n#pinoybusiness #negosyo",
+      "instagram": "National Book Store survived a war by selling soap and slippers.\n\nEarly 1940s: Socorro and Jose Ramos run a small bookstore in Escolta, Manila.\nWar comes. Books are hidden. They sell what people need instead.\n1945: the store burns in the Battle of Manila. They restart with their hidden books, in time for the first postwar school year.\nA typhoon wrecks the rebuilt store. They rebuild again.\nBy the 2010s: about 145 branches.\n\nWhen your main product stops selling, ask what people need right now.\n\n#pinoybusiness #nationalbookstore #negosyo #entrepreneurph #smallbusinessph #businessstory #filipinoentrepreneur",
+      "linkedin": "National Book Store's early history is one of the clearest Filipino examples of adapting without giving up.\n\nIn the early 1940s, Socorro and Jose Ramos ran a small bookstore on Escolta Street in Manila. During the Japanese occupation, book sales were restricted, so they hid much of their stock and sold everyday goods such as soap and slippers instead.\n\nIn 1945, during the Battle of Manila, the store burned. They started again with the books they had hidden, at a small stall on Avenida Rizal timed for the first postwar school year. A few years later, a typhoon destroyed the rebuilt store, and they rebuilt once more. By the 2010s, the chain had grown to about 145 branches.\n\nTwo lessons stand out for me:\n1. When your core product cannot sell, serve the need that exists right now, and protect the core for when conditions change. They hid the books; they did not throw them away.\n2. Timing matters. Reopening for the first school year after the war matched their offer to the moment customers needed it most.\n\nWhat would your business sell if your main product could not be sold for a year?\n\n#entrepreneurship #resilience #philippines",
+      "x": "During the war, National Book Store hid its books and sold soap and slippers. After the war, it went back to books.\n\nServe today's need. Protect your core."
+    }
+  },
+  {
+    "key": "johntugare-ask-008",
+    "pillar": "questions",
+    "title": "Price posted or PM for price",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "As a customer, which do you prefer: *price posted* or \"PM for price\"?",
+      "points": [
+        "A: Price posted, I decide faster",
+        "B: PM is fine, I like to ask first"
+      ]
+    },
+    "thinking": "For Filipino online sellers and service businesses who debate whether to show prices or reply 'PM for price' to every comment. Asking people to answer as customers makes it easy to join, and the replies give sellers honest feedback from buyers. It sets up later posts about pricing pages and quick replies. No facts or numbers claimed. The photo is a Manila palengke stall with produce laid out in open piles, the offline version of the same choice (it replaces an Italian market photo with a euro price card). We want people to comment A or B and their reason, and sellers to read the replies.",
+    "sources": [],
+    "image": {
+      "ref": "wc:56665111",
+      "why": "A Manila palengke stall with produce laid out in the open: the everyday place where Filipinos see the goods and the price, or simply ask.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "56665111",
+      "title": "0241jfNew Pritil Public Market Juan Luna Herbosa Street Tondo, Manilafvf 08",
+      "creator": "Judgefloro",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/0241jfNew_Pritil_Public_Market_Juan_Luna_Herbosa_Street_Tondo%2C_Manilafvf_08.jpg/1920px-0241jfNew_Pritil_Public_Market_Juan_Luna_Herbosa_Street_Tondo%2C_Manilafvf_08.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:0241jfNew_Pritil_Public_Market_Juan_Luna_Herbosa_Street_Tondo,_Manilafvf_08.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Judgefloro / Wikimedia Commons (CC0)",
+      "attribution": "\"0241jfNew Pritil Public Market Juan Luna Herbosa Street Tondo, Manilafvf 08\" by Judgefloro, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:0241jfNew_Pritil_Public_Market_Juan_Luna_Herbosa_Street_Tondo,_Manilafvf_08.jpg"
+    },
+    "alt": "A public market vegetable stall in Tondo, Manila, with tomatoes on plates, cucumbers, squash and leafy greens in white crates.",
+    "captions": {
+      "facebook": "Customer ka muna ngayon, hindi seller.\n\nNakakita ka ng produktong gusto mo sa FB o IG. Alin ang mas gusto mo?\n\nA: Nakalagay na agad ang presyo. Mas mabilis akong makapagdesisyon.\nB: \"PM for price\" ay okay lang. Gusto kong magtanong muna.\n\nComment A or B, at bakit.\n\nSa mga seller: basahin niyo ang mga sagot. Galing 'yan sa mga mismong bumibili.",
+      "instagram": "You see a product you like online. Which do you prefer?\n\nA: Price posted, I decide faster\nB: \"PM for price\" is fine, I like to ask first\n\nComment A or B and tell us why. Sellers, read the replies.\n\n#onlineseller #pricing #smallbusinessph #negosyo #entrepreneurph #customerexperience #onlineshopping",
+      "linkedin": "A question for buyers, not sellers.\n\nWhen you find a product or service you like online, which do you prefer?\n\nA: The price is posted, so you can decide quickly\nB: \"Message us for the price\" is fine, because you like to ask questions first\n\nMany businesses choose one approach out of habit. Hearing from buyers directly is a better guide.\n\nReply with A or B, and whether your answer changes for bigger purchases.\n\n#pricing #customerexperience",
+      "x": "You see a product you like online. Which do you prefer?\n\nA: Price posted\nB: \"PM for price\"\n\nReply A or B."
+    }
+  },
+  {
+    "key": "johntugare-myt-008",
+    "pillar": "myth_fact",
+    "title": "AI tools can make up facts that sound real",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "If AI says it, *is it true*?",
+      "points": [
+        "If an AI tool sounds confident, you can copy its answer as is.",
+        "In 2023, a US court fined two lawyers and their firm $5,000 over six fake cases from ChatGPT."
+      ]
+    },
+    "thinking": "For business owners and staff who use AI tools for research, emails, product descriptions or answers to customers and paste the output without checking. The fact: in Mata v. Avianca (2023), a US federal judge sanctioned two New York lawyers and their firm with a $5,000 fine after they filed a brief with six fictitious case citations generated by ChatGPT, which had assured them the cases were real (Reuters, Wikipedia). Per Reuters, one lawyer (Schwartz) did the ChatGPT research and the other (LoDuca) signed the brief, so the Facebook caption says one used ChatGPT and both plus the firm were fined. The myth is phrased as the real habit: trusting an answer because it sounds confident. The judge also said using AI for help is not improper in itself; the duty to check stays with the person. The lesson matches John's human-in-the-loop view: AI drafts, a person verifies facts, names, numbers and links. The photo is shelves of old law books: where the real cases live. We want people to adopt a check-before-sending habit and share the post with their team.",
+    "sources": [
+      "https://malaysia.news.yahoo.com/york-lawyers-sanctioned-using-fake-220310213.html",
+      "https://en.wikipedia.org/wiki/Mata_v._Avianca,_Inc."
+    ],
+    "image": {
+      "ref": "wc:152264851",
+      "why": "Shelves of old law books in a court library: where real cases are found, not invented.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "152264851",
+      "title": "Indiana Supreme Court Law Library rare books shelf",
+      "creator": "Dominic",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Indiana_Supreme_Court_Law_Library_rare_books_shelf.jpg/1920px-Indiana_Supreme_Court_Law_Library_rare_books_shelf.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Indiana_Supreme_Court_Law_Library_rare_books_shelf.jpg",
+      "width": 1920,
+      "height": 2560,
+      "credit": "Photo: Dominic / Wikimedia Commons (CC0)",
+      "attribution": "\"Indiana Supreme Court Law Library rare books shelf\" by Dominic, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Indiana_Supreme_Court_Law_Library_rare_books_shelf.jpg"
+    },
+    "alt": "Tall dark wooden shelves holding rows of old leather-bound law books in a library.",
+    "captions": {
+      "facebook": "\"Sabi ni ChatGPT, totoo raw.\"\n\nOkay. Pero na-check mo ba?\n\n2023, sa New York. Isang abogado ang gumamit ng ChatGPT para mag-research para sa isang kaso. Nagbigay ito ng mga court case na susuporta sa argumento nila.\n\nAng problema: anim sa mga kasong 'yon ay hindi totoo. Gawa-gawa lang. At nung tinanong pa niya kung totoo ang mga kaso, sinabi ng ChatGPT na totoo raw.\n\nAng resulta? Pinagmulta ng korte ng $5,000 ang abogado, ang kasama niyang abogado na pumirma sa brief, at ang law firm nila.\n\nSabi ng judge, walang masama sa paggamit ng AI bilang tulong. Pero ang responsibilidad na i-check ang tama ay nasa tao pa rin.\n\nGanito rin sa negosyo:\n- Product description na may maling detalye.\n- Sagot sa customer na may policy na wala naman.\n- Post na may statistic na hindi mo alam kung saan galing.\n\nAng AI ay magaling gumawa ng draft. Pero kayang-kaya rin nitong magsalita nang buong kumpiyansa kahit mali.\n\nHabit na dapat meron ka: bago i-send o i-post, i-check ang mga pangalan, numero, presyo at link.\n\nAI drafts. Tao ang nagche-check.\n\nI-share mo sa team mo.",
+      "instagram": "Myth: If an AI tool sounds confident, you can copy its answer as is.\n\nFact: In 2023, a US court fined two lawyers and their firm $5,000 over a brief citing six cases ChatGPT had made up. It had even told them the cases were real.\n\nBefore you send or post anything AI wrote, check the names, numbers, prices and links.\n\nAI drafts. People check.\n\n#ai #chatgpt #aitips #smallbusinessph #entrepreneurph #digitalliteracy #negosyotips",
+      "linkedin": "AI tools can produce confident, well-written answers that are simply wrong.\n\nIn 2023, in Mata v. Avianca, a US federal judge sanctioned two New York lawyers and their firm with a $5,000 fine. Their brief cited six court cases that did not exist; ChatGPT had generated them, and when asked, had assured the lawyers the cases were real. The judge noted that there is nothing inherently improper about using a reliable AI tool for assistance. The problem was that no one verified the output before filing it.\n\nThe same risk applies in ordinary business use: product descriptions with invented specifications, customer replies that quote a policy you do not have, posts that cite statistics with no source.\n\nA simple rule for any team using AI:\n1. Treat every output as a draft.\n2. Verify names, numbers, prices, dates, quotes and links against a primary source before sending.\n3. Make one person accountable for what goes out, especially anything customer-facing.\n\nThis is the human-in-the-loop principle in practice. AI can make good work faster; it does not take responsibility for it.\n\nWhat does your team check before AI-assisted content goes out?\n\n#ai #riskmanagement #smallbusiness",
+      "x": "In 2023, two lawyers and their firm were fined $5,000 over a brief citing six court cases ChatGPT made up.\n\nAI drafts. People check. Every time."
+    }
+  }
+]

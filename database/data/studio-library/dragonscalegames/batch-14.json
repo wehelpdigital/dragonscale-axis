@@ -1,0 +1,321 @@
+[
+  {
+    "key": "dragonscalegames-edu-014",
+    "pillar": "educational",
+    "title": "Opportunity cost: every move costs another move",
+    "words": {
+      "label": "ECON 101",
+      "headline": "Bawat galaw mo, may *galaw kang hindi nagawa*",
+      "sub": "Opportunity cost is the value of the best alternative you give up. In Salpakan, every turn has one."
+    },
+    "thinking": "For players who judge a move only by what it does, not by what it prevents them from doing. The insight: an economics idea, opportunity cost, explains why a 'safe' move can still be a bad one. True, from Wikipedia's Opportunity cost article: the opportunity cost of a choice is the value of the best alternative forgone when a choice must be made between mutually exclusive alternatives. Our Salpakan application (one move per turn, so each move spends a turn) is reasoning from the rules on our site (you move one square per turn), not a claim from the source. The photo is a fork in a country road: choosing one path gives up the other. We want saves.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Opportunity_cost",
+      "https://dragonscalegames.digital/games/salpakan-tactics"
+    ],
+    "image": {
+      "ref": "wc:127792568",
+      "why": "A gravel road splitting in two: choosing one path means giving up the other.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "127792568",
+      "title": "Weggabelung zwischen Hof-Pirk und Hof-Krötenbruck 20220710 HOF06007 20230110000850",
+      "creator": "PantheraLeo1359531",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/34/Weggabelung_zwischen_Hof-Pirk_und_Hof-Kr%C3%B6tenbruck_20220710_HOF06007_20230110000850.png/1920px-Weggabelung_zwischen_Hof-Pirk_und_Hof-Kr%C3%B6tenbruck_20220710_HOF06007_20230110000850.png",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Weggabelung_zwischen_Hof-Pirk_und_Hof-Kr%C3%B6tenbruck_20220710_HOF06007_20230110000850.png",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: PantheraLeo1359531 / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Weggabelung zwischen Hof-Pirk und Hof-Krötenbruck 20220710 HOF06007 20230110000850\" by PantheraLeo1359531, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Weggabelung_zwischen_Hof-Pirk_und_Hof-Kr%C3%B6tenbruck_20220710_HOF06007_20230110000850.png"
+    },
+    "alt": "A gravel country road forking into two paths between green fields, with a forest under grey clouds.",
+    "captions": {
+      "facebook": "Narinig mo na ba ang \"opportunity cost\"? 💡\n\nTerm ito sa economics. Pero araw-araw mo itong ginagawa.\n\nAng opportunity cost ng isang desisyon ay ang halaga ng pinakamagandang alternatibong binitawan mo.\n\nHalimbawa: nag-taxi ka imbes na mag-jeep. Ang \"cost\" ay hindi lang ang pamasahe. Kasama ang ibang magagawa mo sana sa perang 'yon.\n\nNgayon, sa Salpakan...\n\nIsang square, isang piyesa, bawat turn. 'Yun lang.\n\nKaya bawat galaw mo ay may kapalit: lahat ng ibang galaw na hindi mo nagawa sa turn na 'yon.\n\nInilipat mo ang Private sa kaliwa para \"safe\"? Okay. Pero habang ginagawa mo 'yan, hindi mo naprotektahan ang Flag sa kanan. Hindi mo naabangan ang sumusugod nilang heneral.\n\nAng tanong ay hindi lang \"maganda ba ang galaw na 'to?\"\n\nAng tanong: \"Ito ba ang PINAKAMAGANDANG magagawa ko ngayong turn?\"\n\nBago ka gumalaw, isipin mo ang dalawa o tatlong alternatibo. Kahit sandali lang.\n\nAno ang pinakamahal na \"safe move\" na nagawa mo sa isang laro? 👇",
+      "instagram": "Bawat galaw mo, may galaw kang hindi nagawa. 💡\n\nOpportunity cost: ang halaga ng pinakamagandang alternatibong binitawan mo.\n\nSa Salpakan, isang galaw lang bawat turn. Kaya ang tanong ay hindi \"maganda ba 'to?\" kundi \"ito ba ang PINAKAMAGANDA ngayon?\"\n\nSave mo 'to!\n\n#salpakan #gaming #indiegame #economics #strategy #decisionmaking #learning #strategygames",
+      "linkedin": "Economists use a simple idea that strategy players apply every turn: opportunity cost.\n\nThe opportunity cost of a choice is the value of the best alternative given up when you have to choose between options that exclude each other.\n\nIn Salpakan, you move one piece one square per turn. That makes every move a trade-off. Moving a piece to \"safety\" might feel responsible, but it also means you did not defend the other flank, did not set up your Spy, did not answer the enemy's advance. A move can be good in isolation and still be the wrong choice.\n\nThe better question is not \"is this move good?\" It is \"is this the best use of this turn?\"\n\nThe same applies to time, money and attention at work. Every project you say yes to is a project you cannot do. The cost of a safe, mediocre choice is the better option it crowded out.\n\nWhat \"safe\" choice has cost you the most in hindsight?\n\n#economics #decisionmaking #strategy",
+      "x": "Opportunity cost: bawat galaw mo, may galaw kang hindi nagawa. Ang tanong: ito ba ang PINAKAMAGANDANG gamit ng turn na 'to? 💡 #salpakan"
+    }
+  },
+  {
+    "key": "dragonscalegames-opi-014",
+    "pillar": "critical_opinion",
+    "title": "Stop over-protecting your Generals",
+    "words": {
+      "label": "HOT TAKE",
+      "headline": "Ang heneral na hindi ginagamit ay *walang silbi*, gaano man kataas",
+      "sub": "Pieces that never leave the back row are not safe. They are idle, and the game is decided without them."
+    },
+    "thinking": "For cautious players who keep their highest ranks hidden at the back all game for fear of the Spy. Our view: an unused General is wasted strength; risk is part of using a strong piece, and the Spy threat can be managed (test with low ranks, watch for the Spy) rather than avoided. Strategy opinion from the rules on our site (Spy beats ranks above Private; a Private catches the Spy). No statistics claimed. Different from opi-001 (Privates underrated) and edu-004 (General unstoppable once Spies gone). The photo is toy tanks sitting idle in the dirt: strength that is not being used. We want comments.",
+    "sources": [
+      "https://dragonscalegames.digital/games/salpakan-tactics"
+    ],
+    "image": {
+      "ref": "wc:130442268",
+      "why": "Toy tanks waiting in the dirt: strong pieces that never join the fight.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "130442268",
+      "title": "Tanks Traversing Treacherous Terrain",
+      "creator": "Coyote in a MiG",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Tanks_Traversing_Treacherous_Terrain.png/1920px-Tanks_Traversing_Treacherous_Terrain.png",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Tanks_Traversing_Treacherous_Terrain.png",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Coyote in a MiG / Wikimedia Commons (CC0)",
+      "attribution": "\"Tanks Traversing Treacherous Terrain\" by Coyote in a MiG, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Tanks_Traversing_Treacherous_Terrain.png"
+    },
+    "alt": "Small blue toy tanks sitting in dark soil and roots, one in focus in the foreground and others blurred behind.",
+    "captions": {
+      "facebook": "Hot take: ang heneral na hindi ginagamit ay walang silbi. 🪖\n\nKilala mo ang ganitong player?\n\nBuong laro, nakatago ang Five-Star General niya sa likod. Hindi gumagalaw. Hindi lumalaban.\n\nBakit? \"Baka ma-Spy.\"\n\nNaiintindihan namin. Masakit mawalan ng pinakamalakas na piyesa.\n\nPero isipin mo...\n\nHabang nakatago siya, ang mga Private at mababang ranggo mo ang lumalaban mag-isa. Natatalo sila. Lumalapit ang kalaban sa Flag mo.\n\nAt sa dulo ng laro, buhay pa nga ang heneral mo. Pero talo ka pa rin.\n\nAng lakas na hindi ginagamit ay hindi lakas.\n\nHindi naman ibig sabihin ay isugod mo nang walang isip. May paraan para bawasan ang panganib: subukin muna ng mababang piyesa ang daan, bantayan kung saan posibleng nakatago ang Spy nila, at piliin ang tamang oras.\n\nPero sa huli, kailangan mong tanggapin na may panganib ang paggamit ng malakas na piyesa.\n\nMas malaking panganib ang hindi ito gamitin.\n\nIkaw, ilalabas mo ba ang heneral mo nang maaga, o itatago hanggang dulo? 👇",
+      "instagram": "Hot take: ang heneral na hindi ginagamit ay walang silbi. 🪖\n\n\"Baka ma-Spy\" kaya buong laro nakatago?\n\nHabang nakatago siya, ang mababang piyesa mo ang lumalaban mag-isa.\n\nBawasan ang panganib, oo. Pero gamitin mo ang lakas mo.\n\nComment: maaga mo bang ilalabas ang heneral mo?\n\n#salpakan #gaming #indiegame #hottake #strategy #boardgames #pinoygamer",
+      "linkedin": "Some Salpakan players keep their highest-ranking General hidden at the back for the entire game. The reason is understandable: the enemy Spy beats it, and losing your strongest piece hurts.\n\nWe think this caution usually costs more than it saves.\n\nWhile the General waits, lower-ranked pieces do all the fighting and lose. The opponent gains ground. The game is often decided while your strongest piece is still standing safely, doing nothing.\n\nRisk can be managed rather than avoided: test the path with lower ranks first, keep track of where the enemy Spy could be, and choose the moment. But some risk is unavoidable if a strong piece is going to matter.\n\nStrength that is never used is not strength.\n\nOrganisations do this with their best people too, keeping them away from difficult problems to protect them, or to protect a record. The cost is the work that never gets done.\n\nWhere are you holding back your strongest resource out of fear of losing it?\n\n#strategy #leadership #riskmanagement",
+      "x": "Hot take: ang heneral na hindi ginagamit ay walang silbi, gaano man kataas. Bawasan ang panganib, pero gamitin ang lakas mo. 🪖 #salpakan"
+    }
+  },
+  {
+    "key": "dragonscalegames-wow-014",
+    "pillar": "amazing_share",
+    "title": "The mimic octopus impersonates other animals",
+    "words": {
+      "label": "NATURE'S SPY",
+      "headline": "Ang octopus na *nagpapanggap* bilang ibang hayop",
+      "sub": "The mimic octopus imitates lionfish, sea snakes and other animals. It has been reported in the Philippines too."
+    },
+    "thinking": "For nature lovers and fans of bluffing. The wonder: an octopus that pretends to be several dangerous animals, and it lives in our part of the world. True, from Wikipedia's Mimic octopus article: Thaumoctopus mimicus is from the Indo-Pacific; first discovered off Sulawesi, Indonesia in 1998; reported north to the Gulf of Thailand and the Philippines; animals mimicked include lionfish, sea snakes, jellyfish and zebra sole; it and the wunderpus are the only ones known to actively imitate several animals in order to elude predators. Different from edu-007 (eyespots that scare predators): this is active impersonation, like a Spy in disguise. The photo is a real mimic octopus on dark sand, its striped arms spread. We want shares.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Mimic_octopus"
+    ],
+    "image": {
+      "ref": "wc:15867129",
+      "why": "A real mimic octopus on the sea floor: the animal the post is about.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "15867129",
+      "title": "Mimic Octopus 7",
+      "creator": "Steve Childs",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Mimic_Octopus_7.jpg/1920px-Mimic_Octopus_7.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Mimic_Octopus_7.jpg",
+      "width": 1920,
+      "height": 1404,
+      "credit": "Photo: Steve Childs / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Mimic Octopus 7\" by Steve Childs, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Mimic_Octopus_7.jpg"
+    },
+    "alt": "A mimic octopus with brown and cream striped arms spread across dark sand on the sea floor.",
+    "captions": {
+      "facebook": "May octopus na kayang magpanggap bilang ibang hayop. Hindi isa. Marami. 🐙\n\nAng tawag: mimic octopus.\n\nAyon sa Wikipedia, kabilang sa mga ginagaya nito ang lionfish, sea snake, jellyfish at zebra sole.\n\nIsipin mo: isang malambot na octopus, biglang mukhang makamandag na isda. Tapos ahas sa dagat. Tapos ibang hayop ulit.\n\nPara saan? Para iwasan ang mga predator.\n\nAng mimic octopus at ang kamag-anak nitong wunderpus ang tanging kilalang hayop na aktibong gumagaya sa iba't ibang hayop para makaiwas sa kalaban. 🤯\n\nAt ang mas nakakatuwa...\n\nUnang natuklasan ito sa Sulawesi, Indonesia noong 1998. Pero naiulat na rin ito hanggang sa Gulf of Thailand at sa Pilipinas.\n\nKapitbahay natin ang pinakamagaling na actor sa dagat!\n\nSa Salpakan, ang Spy mo ay ganyan din. Kamukha ng kahit anong piyesa hanggang sa tamang sandali.\n\nI-share mo 'to sa kaibigan mong mahilig sa dagat! 👇",
+      "instagram": "Ang octopus na nagpapanggap bilang ibang hayop. 🐙\n\nGinagaya ng mimic octopus ang lionfish, sea snake, jellyfish at zebra sole para makaiwas sa predator.\n\nUnang natuklasan sa Sulawesi noong 1998. Naiulat na rin sa Pilipinas!\n\nNature's Spy. 🤯\n\n#salpakan #gaming #indiegame #nature #ocean #marinelife #funfacts #philippines",
+      "linkedin": "The mimic octopus does something almost no other animal is known to do: it impersonates several different animals.\n\nAmong those it mimics are lionfish, sea snakes, jellyfish and the zebra sole. The mimic octopus and its close relative, the wunderpus, are the only ones known to actively imitate several animals in order to elude predators.\n\nIt was first discovered off the coast of Sulawesi, Indonesia, in 1998, and has been reported as far north as the Gulf of Thailand and the Philippines.\n\nWhat makes it remarkable is not camouflage, which many animals use to disappear. It is impersonation: choosing which threat to resemble.\n\nStrategy games prize the same skill. In Salpakan, the Spy looks like any other piece until the moment it matters. The power is not in being invisible but in being mistaken for something else.\n\nWhere have you seen positioning or \"looking like\" something matter as much as the substance itself?\n\n#nature #strategy #marketing",
+      "x": "Ang mimic octopus: ginagaya ang lionfish, sea snake at iba pa para makaiwas sa predator. Naiulat na rin sa Pilipinas! 🐙 #nature"
+    }
+  },
+  {
+    "key": "dragonscalegames-quo-014",
+    "pillar": "quotes",
+    "title": "Lose well, and you are hard to beat twice",
+    "words": {
+      "quote": "Ang marunong matalo nang maayos ay mahirap talunin nang dalawang beses.",
+      "name": "Dragon Scale Games",
+      "quoteType": "original"
+    },
+    "thinking": "For competitive players who take losses badly. The insight: losing well (staying calm, learning, adjusting) is what makes you hard to beat the next time. ORIGINAL line by Dragon Scale Games, not attributed to anyone else. No facts to source. The photo is a sunrise over the sea: a new day after a loss handled well. We want saves and shares.",
+    "sources": [],
+    "image": {
+      "ref": "wc:57205663",
+      "why": "The sun rising over the sea: after a loss handled well, a new day and a new game.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "57205663",
+      "title": "Sunrise over the Black Sea at Cap Aurora (AP4M2812-1PSP) (8001014206)",
+      "creator": "Alexandru Panoiu",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Sunrise_over_the_Black_Sea_at_Cap_Aurora_%28AP4M2812-1PSP%29_%288001014206%29.jpg/1920px-Sunrise_over_the_Black_Sea_at_Cap_Aurora_%28AP4M2812-1PSP%29_%288001014206%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Sunrise_over_the_Black_Sea_at_Cap_Aurora_(AP4M2812-1PSP)_(8001014206).jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Alexandru Panoiu / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Sunrise over the Black Sea at Cap Aurora (AP4M2812-1PSP) (8001014206)\" by Alexandru Panoiu, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Sunrise_over_the_Black_Sea_at_Cap_Aurora_(AP4M2812-1PSP)_(8001014206).jpg"
+    },
+    "alt": "The sun rising as a red disc over a calm sea at dawn, with dark rocks along the shore and a gull in flight.",
+    "captions": {
+      "facebook": "\"Ang marunong matalo nang maayos ay mahirap talunin nang dalawang beses.\"\nDragon Scale Games\n\nLahat tayo natatalo.\n\nAng pinagkaiba ay kung ano ang ginagawa natin pagkatapos.\n\nMay player na pagkatapos matalo, galit. Sinisisi ang swerte, ang internet, ang kalaban. Tapos pareho ang laro sa susunod.\n\nMay player na pagkatapos matalo, tahimik muna. Iniisip: \"Paano niya ako natalo?\" Tapos sa susunod... iba na siya maglaro. 🧠\n\nSino sa dalawa ang mas mahirap talunin ulit?\n\nAng matalo nang maayos ay hindi ibig sabihing hindi ka nasasaktan.\n\nIbig sabihin, ginagawa mong aral ang sakit.\n\nKaya sa susunod na matalo ka, magsabi ng \"GG,\" huminga, at alamin kung ano ang natutunan mo.\n\nAng kalaban na tumalo sa'yo ngayon? Mas mahihirapan na siya sa susunod. 😉\n\nSino ang kilala mong marunong matalo nang maayos? I-tag mo! 👇",
+      "instagram": "\"Ang marunong matalo nang maayos ay mahirap talunin nang dalawang beses.\" 🧠\n\nHindi ibig sabihing hindi ka nasasaktan.\n\nIbig sabihin, ginagawa mong aral ang sakit.\n\nSave mo 'to at i-tag ang kaibigan mong marunong matalo nang maayos.\n\n#salpakan #gaming #indiegame #quotes #mindset #sportsmanship #growthmindset #pinoygamer",
+      "linkedin": "\"Someone who knows how to lose well is hard to beat twice.\"\nDragon Scale Games\n\nEvery competitive player loses. What separates players over time is what happens next.\n\nSome respond to a loss by blaming luck, the connection or the opponent, and then play the same way again. Others take a moment to ask how they were beaten, and come back with a different approach.\n\nThe second type is much harder to beat a second time.\n\nLosing well does not mean not caring. It means turning the sting into information.\n\nThe same is true in business. Companies and people that study their losses honestly, a lost deal, a failed launch, a rejected proposal, tend to improve faster than those that explain them away.\n\nWhat loss taught you the most, and how did it change your approach?\n\n#resilience #growthmindset #leadership",
+      "x": "\"Ang marunong matalo nang maayos ay mahirap talunin nang dalawang beses.\" Hindi ka manhid. Ginagawa mo lang aral ang sakit. 🧠 #salpakan"
+    }
+  },
+  {
+    "key": "dragonscalegames-tip-014",
+    "pillar": "tips",
+    "title": "Three ways to walk your Flag home safely",
+    "words": {
+      "label": "WIN CONDITION",
+      "headline": "3 paraan para *maiuwi ang Flag* mo nang ligtas",
+      "points": [
+        "Maghintay hanggang kaunti na ang piyesa ng kalaban",
+        "Linisin muna ang daan gamit ang ibang piyesa",
+        "Huwag ilakad nang halata: ihalo sa ibang galaw"
+      ]
+    },
+    "thinking": "For players who know (from our site) that walking your own Flag to the far side is a win, but never try it. Different from opi-003, which argued the Flag march is underrated: this gives three practical habits for doing it. Facts only from our site: you win by capturing the enemy Flag or walking your own Flag to the far side; pieces move one square; the Flag loses to everything. Strategy tips are advice. The site link is the soft call to action. The photo is stepping stones across the Kamo River in Kyoto: one careful step at a time. We want saves.",
+    "sources": [
+      "https://dragonscalegames.digital/games/salpakan-tactics"
+    ],
+    "image": {
+      "ref": "wc:178999271",
+      "why": "Stepping stones across a river: crossing one careful step at a time, like walking the Flag home.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "178999271",
+      "title": "Stepping stones in Kamo River, Kyoto",
+      "creator": "Yoshi Canopus",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Stepping_stones_in_Kamo_River%2C_Kyoto.jpg/1920px-Stepping_stones_in_Kamo_River%2C_Kyoto.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Stepping_stones_in_Kamo_River,_Kyoto.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Yoshi Canopus / Wikimedia Commons (CC0)",
+      "attribution": "\"Stepping stones in Kamo River, Kyoto\" by Yoshi Canopus, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Stepping_stones_in_Kamo_River,_Kyoto.jpg"
+    },
+    "alt": "A line of stepping stones crossing a wide shallow river in a city, with a bridge and buildings in the background.",
+    "captions": {
+      "facebook": "Alam mo bang puwede kang manalo sa Salpakan nang hindi hinahanap ang Flag ng kalaban? 🚶\n\nIlakad mo lang ang sarili mong Flag papunta sa kabilang dulo ng board.\n\nPero mag-ingat. Talo ang Flag sa kahit anong piyesa. Isang salpukan lang, tapos ang laro.\n\nKaya ito ang tatlong paraan para gawin ito nang ligtas:\n\n1. Maghintay hanggang kaunti na ang piyesa ng kalaban.\nMas kaunti ang piyesa nila, mas kaunti ang puwedeng humarang. Kadalasan, pang-endgame ang galaw na ito.\n\n2. Linisin muna ang daan gamit ang ibang piyesa.\nGamitin ang mga heneral mo para alisin ang mga humaharang sa ruta bago dumaan ang Flag.\n\n3. Huwag ilakad nang halata.\nKapag isang piyesa lang ang palaging gumagalaw papunta sa dulo, mapapansin nila. Ihalo ang galaw ng Flag sa ibang galaw.\n\nIsang square lang bawat turn. Pasensya ang kailangan. 😌\n\nGusto mong subukan? Libreng laruin ang Salpakan Tactics! sa browser: dragonscalegames.digital\n\nNanalo ka na ba sa pamamagitan ng pag-uwi ng Flag? 👇",
+      "instagram": "3 paraan para maiuwi ang Flag mo nang ligtas: 🚶\n\n1. Maghintay hanggang kaunti na ang piyesa ng kalaban\n2. Linisin muna ang daan gamit ang ibang piyesa\n3. Huwag ilakad nang halata, ihalo sa ibang galaw\n\nTalo ang Flag sa kahit anong piyesa. Pasensya ang susi. 😌\n\nSave this!\n\n#salpakan #gaming #indiegame #strategy #tips #boardgames #endgame #pinoygamer",
+      "linkedin": "In Salpakan you can win without ever finding the enemy Flag: walk your own Flag to the far side of the board.\n\nIt is risky. The Flag loses to every piece, so a single clash ends the game. Three habits make it work.\n\n1. Wait until the opponent has few pieces left. Fewer defenders mean fewer pieces that can block or intercept. This is usually an endgame plan.\n\n2. Clear the route first. Use your stronger pieces to remove blockers before the Flag travels.\n\n3. Do not make it obvious. If one piece keeps moving steadily toward the far side, your opponent will notice. Mix the Flag's moves in with others.\n\nThe Flag moves one square per turn, so the plan rewards patience more than speed.\n\nThe broader lesson: the less obvious path to a goal is often less defended. But it only works if you prepare the route and do not announce your intentions.\n\nHave you ever reached a goal by taking the path nobody was watching?\n\n#strategy #gaming #leadership",
+      "x": "Para maiuwi ang Flag: maghintay na kaunti na ang kalaban, linisin muna ang daan, at huwag ilakad nang halata. 🚶 #salpakan"
+    }
+  },
+  {
+    "key": "dragonscalegames-sto-014",
+    "pillar": "stories",
+    "title": "Turochamp: Alan Turing's chess program on paper",
+    "words": {
+      "label": "ENGLAND, 1948",
+      "headline": "Ang chess program na *pinatakbo gamit ang lapis at papel*",
+      "sub": "Turing and Champernowne wrote Turochamp in 1948. No computer could run it, so Turing worked it out by hand."
+    },
+    "thinking": "For tech and game history fans. The story: Alan Turing and David Champernowne wrote one of the first chess programs, but no computer of the time could run it, so in 1952 Turing executed it by hand, taking up to 30 minutes per move; it lost to Alick Glennie in 29 moves; in 2012 a reconstruction played Garry Kasparov, who won in 16 moves. True, from Wikipedia's Turochamp article. Lesson: build the idea before the tools exist; doing it by hand is still doing it. The photo is a sharpened pencil tip: the tool Turing used to run the program by hand. No portrait of Turing. We want shares.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Turochamp"
+    ],
+    "image": {
+      "ref": "wc:15320755",
+      "why": "A freshly sharpened pencil: Turochamp was run with pencil and paper.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "15320755",
+      "title": "Pencil sharpened",
+      "creator": "Thomas Wydra",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Pencil_sharpened.jpg/1920px-Pencil_sharpened.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Pencil_sharpened.jpg",
+      "width": 1920,
+      "height": 1336,
+      "credit": "Photo: Thomas Wydra / Wikimedia Commons (public domain)",
+      "attribution": "\"Pencil sharpened\" by Thomas Wydra, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Pencil_sharpened.jpg"
+    },
+    "alt": "Extreme close-up of the sharpened graphite tip of a wooden pencil against a white background.",
+    "captions": {
+      "facebook": "1948. Gumawa ng chess program ang dalawang mathematician sa England. Problema? Walang computer na kayang magpatakbo nito. 🖋️\n\nSina Alan Turing at David Champernowne ang gumawa ng \"Turochamp.\"\n\nMasyadong komplikado ang algorithm para sa mga unang computer noong panahong iyon.\n\nKaya ano ang ginawa ni Turing?\n\nPinatakbo niya ito... gamit ang sariling kamay.\n\nNoong 1952, nakipaglaro ang programa kay Alick Glennie. Si Turing mismo ang sumusunod sa bawat hakbang ng algorithm sa papel, parang siya ang computer. Bawat galaw, inaabot ng hanggang 30 minuto para kalkulahin.\n\nNatalo ang programa sa 29 na galaw. 😅\n\nPero hindi doon nagtatapos ang kwento.\n\nNoong 2012, binuo ulit ang programa at pinaharap kay Garry Kasparov. Nanalo si Kasparov sa 16 na galaw.\n\nNatalo nga. Pero isipin mo ang ideya: isang chess program na isinulat bago pa magkaroon ng makinang makakapagpatakbo nito.\n\nMinsan, hindi mo kailangang hintayin ang perpektong tools.\n\nSimulan mo na, kahit lapis at papel lang ang hawak mo.\n\nAno ang proyektong gusto mong simulan kahit kulang pa ang gamit mo? 👇",
+      "instagram": "1948: isang chess program na walang computer na kayang magpatakbo. 🖋️\n\nKaya si Alan Turing mismo ang nagpatakbo nito sa papel. Hanggang 30 minuto bawat galaw.\n\nNatalo ito. Pero nauna ang ideya bago pa ang makina.\n\nSimulan mo na, kahit lapis at papel lang ang hawak mo.\n\n#salpakan #gaming #indiegame #history #chess #technology #computing #gamehistory",
+      "linkedin": "In 1948, Alan Turing and David Champernowne designed one of the earliest chess programs, Turochamp. There was one problem: its algorithm was too complex for the computers of the time.\n\nSo in 1952, Turing ran it by hand. Against his colleague Alick Glennie, he executed the program step by step on paper, with each move taking up to 30 minutes to evaluate. The program lost in 29 moves.\n\nThe story has an epilogue. In 2012, a reconstruction of Turochamp played Garry Kasparov at the Alan Turing Centenary Conference. Kasparov won in 16 moves.\n\nThe result is not the point. A working chess program was designed before any machine could run it, and tested anyway, with a pencil.\n\nMany of us wait for the right tools, budget or platform before testing an idea. Turing's approach suggests another path: simulate it manually, learn what you can, and let the tools catch up.\n\nWhat idea could you test by hand this week, before building anything?\n\n#innovation #history #technology",
+      "x": "1948: Turochamp, isang chess program na walang computer na kayang magpatakbo. Kaya si Turing mismo ang nagpatakbo nito sa papel. 🖋️ #history"
+    }
+  },
+  {
+    "key": "dragonscalegames-ask-014",
+    "pillar": "questions",
+    "title": "Which street game do you miss most?",
+    "words": {
+      "label": "THROWBACK",
+      "headline": "Anong *larong kalye* ang pinaka-miss mo?",
+      "points": [
+        "A: Patintero",
+        "B: Tumbang preso"
+      ]
+    },
+    "thinking": "For Filipino adults who grew up playing outdoor street games. The tension: nostalgia; everyone has a favourite and a story, and it links to the strategy in simple games (patintero is about reading and blocking, tumbang preso about timing). No facts claimed beyond common knowledge of the games' names. No children in the photo. The photo is a pair of rubber flip-flops (tsinelas) on dusty ground, the slipper thrown in tumbang preso: no people and no brand names (the review replaced a market photo with readable brand labels and children's shoes). We want comments with memories.",
+    "sources": [],
+    "image": {
+      "ref": "wc:58144420",
+      "why": "A pair of rubber tsinelas left on dusty ground: the slipper every tumbang preso player threw.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "58144420",
+      "title": "Gone Barefootin' free creative commons (4615287172) (cropped)",
+      "creator": "Pink Sherbet Photography",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Gone_Barefootin%27_free_creative_commons_%284615287172%29_%28cropped%29.jpg/1920px-Gone_Barefootin%27_free_creative_commons_%284615287172%29_%28cropped%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Gone_Barefootin%27_free_creative_commons_(4615287172)_(cropped).jpg",
+      "width": 1920,
+      "height": 1926,
+      "credit": "Photo: Pink Sherbet Photography / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Gone Barefootin' free creative commons (4615287172) (cropped)\" by Pink Sherbet Photography, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Gone_Barefootin%27_free_creative_commons_(4615287172)_(cropped).jpg"
+    },
+    "alt": "A pair of black rubber flip-flops printed with small colourful peace symbols, lying on dusty sandy ground in the sun.",
+    "captions": {
+      "facebook": "Throwback tayo saglit... 🥫\n\nBago pa ang mga phone at console, ang kalye ang playground natin.\n\nAt dalawang laro ang laging laman ng hapon:\n\nA: Patintero. Mga linyang guhit sa lupa o kalsada, mga bantay na nakaharang, at ikaw na naghahanap ng butas para makalusot. Puro basa, puro timing.\n\nB: Tumbang preso. Isang lata, isang tsinelas, at isang taya na bantay. Tamaan ang lata, tapos takbo para kunin ang tsinelas mo bago ka mahuli! 😂\n\nParehong walang gastos. Parehong may diskarte.\n\nAt parehong tinatawag ka ng nanay mo pauwi bago ka pa matapos. 😅\n\nKaya gusto naming malaman...\n\nA o B? At ano ang pinaka-memorable mong eksena sa larong kalye? 👇",
+      "instagram": "Anong larong kalye ang pinaka-miss mo? 🥫\n\nA: Patintero. Hanapin ang butas, lumusot sa bantay.\nB: Tumbang preso. Isang lata, isang tsinelas, takbo!\n\nWalang gastos, puro diskarte. Comment ang memory mo! 👇\n\n#salpakan #gaming #indiegame #larongpinoy #throwback #pinoy #nostalgia #batang90s",
+      "linkedin": "Before phones and consoles, many Filipino childhoods were spent playing in the street.\n\nTwo games came up again and again. Patintero, where you try to slip past defenders guarding lines drawn on the ground. And tumbang preso, where you knock down a tin can with your slipper and race to retrieve it before the \"it\" player tags you.\n\nNeither cost anything. Both were full of strategy: reading defenders, timing a run, faking one way and going the other.\n\nIt is a reminder that good game design does not require expensive equipment. A few clear rules, a goal, and room for creativity can keep people playing for hours.\n\nWhich childhood game taught you the most about strategy without you realising it?\n\n#culture #gamedesign #philippines",
+      "x": "Anong larong kalye ang pinaka-miss mo? A) Patintero o B) Tumbang preso? 🥫 #larongpinoy #salpakan"
+    }
+  },
+  {
+    "key": "dragonscalegames-myt-014",
+    "pillar": "myth_fact",
+    "title": "Lemmings do not jump off cliffs on purpose",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Sumusunod ba ang lemmings *hanggang sa bangin*?",
+      "points": [
+        "Sabay-sabay tumatalon sa bangin ang lemmings, sumusunod lang sa grupo.",
+        "Myth 'yan. Kumakalat sila kapag dumami. Ang sikat na eksena sa pelikula noong 1958 ay staged."
+      ]
+    },
+    "thinking": "For anyone who has heard 'parang lemmings' used for people who follow the crowd. The myth: lemmings commit mass suicide by following each other off cliffs. The fact, from Wikipedia's Lemming article: the misconception dates back to at least the late 19th century; the 1958 Disney film White Wilderness was its most influential presentation, and its scenes were staged; lemmings have periodic population booms and then disperse, some may migrate in groups, and some drown crossing water as a result of migration, not deliberate suicide. We mention the staging without graphic detail. Link: before you copy what everyone does, check if it is even true (fits opi-007 theme without repeating it). The photo is a real lemming peeking through grass. We want shares.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Lemming"
+    ],
+    "image": {
+      "ref": "wc:1490016",
+      "why": "A real lemming in the grass: the animal behind the famous myth.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "1490016",
+      "title": "Lemming",
+      "creator": "Frode Inge Helland",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.5",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.5",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Lemming.jpg/1920px-Lemming.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Lemming.jpg",
+      "width": 1920,
+      "height": 1753,
+      "credit": "Photo: Frode Inge Helland / Wikimedia Commons, CC BY 2.5",
+      "attribution": "\"Lemming\" by Frode Inge Helland, CC BY 2.5 (https://creativecommons.org/licenses/by/2.5). Source: https://commons.wikimedia.org/wiki/File:Lemming.jpg"
+    },
+    "alt": "Close-up of a small furry brown lemming peeking out between blades of green grass.",
+    "captions": {
+      "facebook": "Myth: sabay-sabay tumatalon sa bangin ang lemmings, sumusunod lang sa grupo. 🐹\n\nFact: hindi totoo 'yan.\n\nAyon sa Wikipedia, matagal nang kumakalat ang paniniwalang ito, mula pa noong late 1800s.\n\nPero ang pinakasikat na \"patunay\" ay isang pelikula noong 1958, ang \"White Wilderness.\" Ang problema? Staged ang mga eksena.\n\nAno ang totoo?\n\nTulad ng ibang rodents, may mga panahon na biglang dumarami ang lemmings. Kapag masikip na, kumakalat sila sa iba't ibang direksyon. May mga lumilipat nang grupo-grupo. At oo, may nalulunod kapag tumatawid ng tubig, pero bahagi 'yon ng paglipat nila, hindi sinasadya.\n\nKaya ang \"parang lemmings\" na ginagamit natin para sa mga basta sumusunod sa grupo?\n\nIronically... tayo ang basta sumunod sa kwentong hindi totoo. 😅\n\nSa Salpakan, ganito rin. Bago ka sumunod sa \"laging ganito ang setup\" ng lahat, alamin mo muna kung totoo ngang gumagana.\n\nAnong \"common knowledge\" ang huli mong nalaman na hindi pala totoo? 👇",
+      "instagram": "Myth: sumusunod ang lemmings sa grupo hanggang tumalon sa bangin. 🐹\nFact: kumakalat sila kapag dumami. Ang sikat na eksena sa isang 1958 film? Staged.\n\nIronically, tayo ang basta sumunod sa kwentong hindi totoo. 😅\n\nI-share sa kaibigan mo!\n\n#salpakan #gaming #indiegame #mythvsfact #animals #nature #funfacts #criticalthinking",
+      "linkedin": "\"Like lemmings\" is a common way to describe people who follow the crowd without thinking. The phrase rests on a myth.\n\nLemmings do not commit mass suicide by following each other off cliffs. The belief dates back to at least the late 19th century, and its most influential presentation was the 1958 Disney film White Wilderness, whose scenes were staged.\n\nWhat actually happens is less dramatic. Like many rodents, lemmings have periodic population booms and then disperse in all directions. Some migrate in large groups when density gets too high, and some drown crossing water as a result of that migration, not by choice.\n\nThe irony is hard to miss. The story about blindly following the crowd spread because people repeated it without checking.\n\nIn strategy games and in business, \"everyone does it this way\" is a reason to look closer, not a reason to copy.\n\nWhat widely repeated \"fact\" in your industry deserves a second look?\n\n#criticalthinking #leadership #nature",
+      "x": "Myth: sumusunod ang lemmings hanggang tumalon sa bangin. Fact: kumakalat sila kapag dumami; staged ang sikat na eksena sa 1958 film. 🐹"
+    }
+  }
+]

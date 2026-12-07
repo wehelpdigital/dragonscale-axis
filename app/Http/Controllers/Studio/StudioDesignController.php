@@ -47,7 +47,13 @@ class StudioDesignController extends StudioBaseController
             'initials' => $b->initials(),
         ])->values();
         $photos = StudioMedia::active()->forUser($this->uid())->where('status', 'ready')->where('kind', 'image')
-            ->orderByDesc('id')->limit(120)->get()->map->toLibrary()->values();
+            ->orderByDesc('id')->limit(120)->get();
+        // and the photos the design itself uses, however old (a Post library photo, say)
+        $used = array_diff($project ? StudioPostsController::docMedia($project->timelineArray()) : [], $photos->pluck('id')->all());
+        if ($used) {
+            $photos = $photos->concat(StudioMedia::active()->forUser($this->uid())->where('status', 'ready')->where('kind', 'image')->whereIn('id', $used)->get());
+        }
+        $photos = $photos->map->toLibrary()->values();
         $offer = StudioAi::offer();
 
         $config = array_merge($this->vendor(), [

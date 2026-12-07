@@ -1,0 +1,322 @@
+[
+  {
+    "key": "johntugare-edu-009",
+    "pillar": "educational",
+    "title": "RAG explained: AI that looks up your documents first",
+    "words": {
+      "label": "AI, EXPLAINED",
+      "headline": "RAG: the AI *looks up your documents* before it answers",
+      "sub": "It finds the right pages first (your FAQ, price list, policies), then writes the answer from them."
+    },
+    "thinking": "For business owners who hear 'train an AI on our data' and imagine something expensive and mysterious, or who tried a general chatbot that answered their customers with made-up details. The insight: most business AI assistants do not need retraining; retrieval-augmented generation (RAG) has the model search a chosen set of documents first and answer from what it finds. The 2020 paper by Lewis et al. introduced the term and reported more specific and factual output than a model answering from memory alone; AWS's explainer describes RAG as consulting an authoritative knowledge base before responding, cheaper than retraining, and able to cite sources. RAG is on the site's list of what John builds. The post avoids saying RAG removes all errors. The photo is a long aisle of library stacks: the AI walks to the right shelf before answering. We want owners to understand the idea and check whether their own documents are ready.",
+    "sources": [
+      "https://arxiv.org/abs/2005.11401",
+      "https://aws.amazon.com/what-is/retrieval-augmented-generation/"
+    ],
+    "image": {
+      "ref": "wc:103327462",
+      "why": "A long aisle of library stacks: like RAG, the answer starts by going to the right shelf.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "103327462",
+      "title": "UIUC Library Main Stacks",
+      "creator": "Chevsapher",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d1/UIUC_Library_Main_Stacks.jpg/1920px-UIUC_Library_Main_Stacks.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:UIUC_Library_Main_Stacks.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Chevsapher / Wikimedia Commons (CC0)",
+      "attribution": "\"UIUC Library Main Stacks\" by Chevsapher, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:UIUC_Library_Main_Stacks.jpg"
+    },
+    "alt": "A long, narrow aisle between tall library shelves full of books, lit by ceiling lights, with a small desk on the left.",
+    "captions": {
+      "facebook": "Narinig mo na ba ang \"RAG\" sa usapang AI? Hindi 'yan basahan. (Sorry, kailangan kong sabihin.)\n\nRAG means retrieval-augmented generation. Simple lang ang idea:\n\nBago sumagot ang AI, hahanapin muna nito ang tamang pahina sa mga dokumentong binigay mo. Tapos doon nito ibabase ang sagot.\n\nIsipin mo ang dalawang staff:\n- Si A, sumasagot sa customer base lang sa naaalala niya. Minsan tama, minsan hula.\n- Si B, binubuksan muna ang price list at FAQ bago sumagot.\n\nSi B ang RAG.\n\nKaya hindi mo kailangang \"i-train\" ang AI mula sa umpisa para malaman nito ang presyo, schedule o policy mo. Kailangan lang nitong mabasa ang tamang dokumento sa tamang oras. At pwede pa nitong ituro kung saang pahina galing ang sagot.\n\nPero tandaan: kung luma o magulo ang dokumento mo, luma o magulo rin ang sagot. Hindi rin perpekto ang RAG, kaya kailangan pa rin ng taong nagche-check.\n\nUnang hakbang bago ang kahit anong AI project: ayusin ang FAQ, price list at policies mo.\n\nUpdated ba ang mga dokumento ng negosyo mo ngayon?",
+      "instagram": "RAG, explained in one line: the AI looks up your documents before it answers.\n\nStaff A answers from memory. Sometimes right, sometimes a guess.\nStaff B opens the price list and FAQ first.\nRAG works like Staff B.\n\nBut if your documents are outdated or messy, so are the answers. Fix those first.\n\nSave this for the next time someone says \"train an AI on our data.\"\n\n#ai #rag #artificialintelligence #smallbusinessph #aitools #entrepreneurph #techexplained",
+      "linkedin": "When business owners hear \"we'll train an AI on your data,\" many imagine an expensive, months-long project. For most customer-facing assistants, that is not what is needed.\n\nThe common approach is retrieval-augmented generation, or RAG. The term comes from a 2020 research paper by Patrick Lewis and colleagues, which combined a language model with a searchable document index and found the outputs were more specific and factual than the model answering from memory alone.\n\nIn plain terms: before the AI answers, it searches a chosen set of documents (your FAQ, price list, service descriptions, policies), pulls the relevant passages, and writes its answer from them. Because new information is added by updating documents rather than retraining the model, it is cheaper to maintain, and the answer can point to the source it used.\n\nTwo caveats matter:\n1. The quality of the answers depends on the quality of the documents. Outdated or contradictory files produce outdated or contradictory answers.\n2. RAG reduces guessing; it does not eliminate errors. Keep a person reviewing, especially at the start.\n\nThe most useful preparation for an AI assistant is often unglamorous: cleaning up the documents it will read.\n\nWhich of your business documents would an AI need to read first?\n\nMore on how I build AI on a business's own documents on my site: {website}\n\n#ai #rag #smallbusiness",
+      "x": "RAG in one line: the AI looks up your documents before it answers.\n\nWhich means your documents had better be up to date."
+    }
+  },
+  {
+    "key": "johntugare-opi-009",
+    "pillar": "critical_opinion",
+    "title": "Most status meetings should be a written update",
+    "words": {
+      "label": "UNPOPULAR OPINION",
+      "headline": "Most status meetings should be *a written update*",
+      "sub": "Meet to decide, solve a problem or connect. For updates, a short message respects everyone's time."
+    },
+    "thinking": "For owners and team leads of small businesses who hold regular meetings where people take turns reading updates, then wonder why there is no time left for real work. The opinion: meetings are worth it for decisions, problem-solving and relationships; routine status updates are better as a short written message (what I did, what's next, where I'm stuck), which people can read in a minute, and which leave a record. A view, not a statistic; it fits John's process-first approach. The photo is an empty, tidy meeting room: the room you might not need to book. We want people to try replacing one status meeting with a written update this week, and to say in the comments whether they agree.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61732421",
+      "why": "A tidy, empty meeting room with chairs around a table: the meeting that could have been a message.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61732421",
+      "title": "Quiet meeting room (Unsplash)",
+      "creator": "Breather breather",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/Quiet_meeting_room_%28Unsplash%29.jpg/1920px-Quiet_meeting_room_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Quiet_meeting_room_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Breather breather / Wikimedia Commons (CC0)",
+      "attribution": "\"Quiet meeting room (Unsplash)\" by Breather breather, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Quiet_meeting_room_(Unsplash).jpg"
+    },
+    "alt": "An empty modern meeting room with a long white table, grey chairs, a wall screen and a potted plant by the window.",
+    "captions": {
+      "facebook": "Unpopular opinion: karamihan ng status meeting, pwede nang message na lang.\n\nAlam mo 'yung meeting na isa-isang nagbabasa ng update? \"Tapos ko na 'yung ganito. Gagawin ko 'yung ganyan.\"\n\nIsang oras. Lima kayo. Limang oras ng trabaho ang nawala, para sa impormasyon na mababasa sana sa loob ng dalawang minuto.\n\nHindi ako kontra sa meeting. Kailangan pa rin ito kapag:\n- May kailangang pagdesisyunan.\n- May problemang kailangang pag-usapan nang sabay-sabay.\n- Kailangan ng team na mag-connect bilang tao.\n\nPero para sa updates? Try mo 'tong format, sa group chat o email:\n1. Ano ang natapos ko.\n2. Ano ang susunod.\n3. Saan ako stuck o kailangan ng tulong.\n\nTatlong linya. Mababasa ng lahat kahit kailan. At may record pa.\n\nAng matitipid mong oras, ilaan mo sa meeting na talagang kailangan.\n\nAgree o disagree? Sabihin mo sa comments.",
+      "instagram": "Unpopular opinion: most status meetings should be a written update.\n\nMeet when you need to decide, solve a problem together, or connect as a team.\n\nFor updates, send three lines:\n1. What I finished.\n2. What's next.\n3. Where I'm stuck.\n\nAgree or disagree? Tell us below.\n\n#productivity #teamwork #smallbusinessph #remotework #entrepreneurph #worksmarter #leadership",
+      "linkedin": "Most status meetings should be a written update.\n\nA common pattern in small teams: everyone joins a call and takes turns reporting what they did and what they will do next. Five people, one hour, five hours of combined work time spent sharing information that could have been read in two minutes.\n\nMeetings earn their place when people need to:\n- Make a decision together.\n- Work through a problem that benefits from real-time discussion.\n- Build trust and connection, especially in remote teams.\n\nStatus updates rarely need any of that. A short written format does the job better:\n1. What I completed.\n2. What I am working on next.\n3. Where I am blocked or need help.\n\nWritten updates can be read when convenient, they create a record, and they leave meeting time for the conversations that actually need it. They also tend to surface the third point, the blockers, more honestly than a quick round-robin does.\n\nWhich recurring meeting on your calendar could become a written update?\n\n#productivity #leadership #remotework",
+      "x": "Most status meetings should be a written update.\n\nDone. Next. Stuck. Three lines, read in a minute. Save meetings for decisions."
+    }
+  },
+  {
+    "key": "johntugare-wow-009",
+    "pillar": "amazing_share",
+    "title": "The Philippines went online in 1994 on one 64 kbps link",
+    "words": {
+      "label": "PH INTERNET HISTORY",
+      "headline": "The Philippines went online in 1994 on *one 64 kbps link*",
+      "sub": "March 29, 1994: the country's first internet connection, set up through PHNet to Sprint in the US."
+    },
+    "thinking": "For Filipino business owners and professionals who now run their sales, payments and marketing online, and may not realise how recent the Philippine internet is. The fact: on March 29, 1994, the Philippines first connected to the internet through the Philippine Network Foundation (PHNet), with engineer Benjie Tan setting up a 64 kbps link to Sprint in the United States (Wikipedia, Philstar 2014, Inquirer 2024). Sources differ on the hour, so the post gives only the date. The 64 kbps illustration (about 8 kilobytes per second, so a 2 MB photo needs roughly four minutes) is simple arithmetic. The lesson: everything online started small and slow; a small digital start is still a start. The photo is a bundle of yellow network cables: the physical side of the internet. We want people to share the story and reflect on how far things have come.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Internet_in_the_Philippines",
+      "https://www.philstar.com/business/technology/2014/04/14/1312233/ateneans-connect-world",
+      "https://newsinfo.inquirer.net/1923984/ph-celebrates-30-years-of-internet-use-says-dict"
+    ],
+    "image": {
+      "ref": "wc:154786658",
+      "why": "Bundles of yellow network cables plugged into a patch panel: the physical wires behind every connection.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "154786658",
+      "title": "Yellow Network Cables Patchpanel rear",
+      "creator": "Matthäus Wander",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/70/Yellow_Network_Cables_Patchpanel_rear.jpg/1920px-Yellow_Network_Cables_Patchpanel_rear.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Yellow_Network_Cables_Patchpanel_rear.jpg",
+      "width": 1920,
+      "height": 2560,
+      "credit": "Photo: Matthäus Wander / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Yellow Network Cables Patchpanel rear\" by Matthäus Wander, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Yellow_Network_Cables_Patchpanel_rear.jpg"
+    },
+    "alt": "Dozens of yellow network cables looping down neatly from the back of a patch panel in a server rack.",
+    "captions": {
+      "facebook": "Alam mo ba kung kailan unang nakakonekta sa internet ang Pilipinas?\n\nMarch 29, 1994.\n\nSa pamamagitan ng PHNet (Philippine Network Foundation), si Benjie Tan, isang engineer, ang nag-set up ng unang link mula Makati papunta sa Sprint sa United States.\n\nAng bilis? 64 kbps. Para sa buong bansa sa umpisa.\n\nPara may idea ka: ang 64 kbps ay mga 8 kilobytes per second. Isang 2 MB na litrato mula sa phone mo, aabutin ng mga apat na minuto bago ma-send. Isa lang 'yan.\n\nNgayon, nagbebenta tayo online, nagbabayad gamit ang phone, nagla-live selling, nag-o-online class. Lahat 'yan, nagsimula sa isang mabagal na linya.\n\nAng aral dito:\n\nLahat ng malaki online, nagsimula sa maliit at mabagal. Kung naghihintay ka ng perfect na setup bago mo simulan ang online presence ng negosyo mo, tandaan mo ang 64 kbps.\n\nMagsimula ka sa kung ano ang meron ka.\n\nAno ang naaalala mo sa una mong internet connection?",
+      "instagram": "The Philippines went online on March 29, 1994, through one 64 kbps link set up via PHNet to Sprint in the US.\n\n64 kbps is about 8 kilobytes per second. One 2 MB phone photo would take around four minutes to send.\n\nEverything we do online today started from that one slow line.\n\nShare this with someone who remembers dial-up.\n\n#philippines #internethistory #techhistory #didyouknow #pinoytech #digitalph #entrepreneurph",
+      "linkedin": "On March 29, 1994, the Philippines connected to the internet for the first time. The link was set up through the Philippine Network Foundation (PHNet), with engineer Benjie Tan establishing a 64 kbps connection to Sprint in the United States.\n\nTo put 64 kbps in perspective: it is roughly 8 kilobytes per second. A single 2 MB photo from a modern phone would take around four minutes to transfer at that speed.\n\nFrom that one link came everything Filipino businesses now rely on: online stores, digital payments, live selling, remote work, customer service in chat.\n\nI find it a useful reminder for anyone hesitating to start something digital because the setup is not perfect yet. Every large system online began small, slow and imperfect, and improved because people kept using and building on it.\n\nWhat is one digital step your business has been waiting to take until conditions are \"right\"?\n\n#philippines #digitaltransformation #techhistory",
+      "x": "The Philippines went online on March 29, 1994, through a single 64 kbps link.\n\nEverything big online started small and slow."
+    }
+  },
+  {
+    "key": "johntugare-quo-009",
+    "pillar": "quotes",
+    "title": "Paul Graham on doing things that don't scale",
+    "words": {
+      "quote": "One of the most common types of advice we give at Y Combinator is to do things that don't scale.",
+      "name": "Paul Graham, essay, 2013",
+      "quoteType": "verified"
+    },
+    "thinking": "For new business owners and side hustlers who think they need automation, ads and systems before they have their first steady customers. The verified line is the opening sentence of Paul Graham's July 2013 essay 'Do Things that Don't Scale' on his own site (paulgraham.com/ds.html). In the essay he describes Airbnb's founders going door to door in New York to recruit and help hosts, and Stripe's founders setting users up on the spot. The lesson for small businesses: personal, manual effort (calling customers, visiting, onboarding by hand) is how you learn what works before you automate it, which matches John's 'pilot first, then scale' view. The photo is a front door with a letter box and knocker: going door to door. We want people to pick one unscalable thing to do this week.",
+    "sources": [
+      "https://paulgraham.com/ds.html"
+    ],
+    "image": {
+      "ref": "wc:352277",
+      "why": "A front door with a letter box and knocker: going door to door, the kind of unscalable effort the essay describes.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "352277",
+      "title": "Door lock",
+      "creator": "Dave&Lynne Slater",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Door_lock.jpg/1920px-Door_lock.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Door_lock.jpg",
+      "width": 1920,
+      "height": 1479,
+      "credit": "Photo: Dave&Lynne Slater / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Door lock\" by Dave&Lynne Slater, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Door_lock.jpg"
+    },
+    "alt": "Close view of a painted wooden front door with a metal letter box, an ornate door knocker and a lock.",
+    "captions": {
+      "facebook": "\"One of the most common types of advice we give at Y Combinator is to do things that don't scale.\" - Paul Graham, 2013\n\nSi Paul Graham ay co-founder ng Y Combinator, isang kilalang startup accelerator. Sa essay niyang 'yan, kinuwento niya kung paano nagsimula ang ilang malalaking kumpanya ngayon.\n\nAng founders ng Airbnb? Nag-door to door sa New York para kumuha ng hosts at tulungan silang ayusin ang listings nila.\n\nAng founders ng Stripe? Imbes na \"i-email ko na lang sa'yo ang link,\" sinasabi nila: \"Akin na laptop mo,\" at sila na mismo ang nagse-set up.\n\nHindi 'yan efficient. Hindi 'yan automated. Pero doon nila natutunan kung ano ang kailangan ng tao.\n\nSa maliit na negosyo, ganito rin:\n- Tawagan ang unang mga customer at tanungin kung kumusta.\n- Personal na i-onboard ang bagong client.\n- Ihatid mismo ang order paminsan-minsan para makita mo ang experience.\n\nSaka mo na i-automate kapag alam mo na kung ano talaga ang gumagana.\n\nAno ang isang \"hindi scalable\" na bagay na gagawin mo ngayong linggo?",
+      "instagram": "\"One of the most common types of advice we give at Y Combinator is to do things that don't scale.\" - Paul Graham, 2013\n\nAirbnb's founders went door to door to recruit hosts.\nStripe's founders set up users on the spot.\n\nCall your first customers. Onboard clients personally. Learn what works, then automate.\n\nSave this if you're just starting out.\n\n#startups #smallbusinessph #entrepreneurph #businesstips #customerexperience #negosyo #growth",
+      "linkedin": "\"One of the most common types of advice we give at Y Combinator is to do things that don't scale.\" - Paul Graham, Do Things that Don't Scale (2013)\n\nThe essay is worth reading in full. Graham describes Airbnb's founders going door to door in New York to recruit hosts and improve their listings, and Stripe's founders installing their product on users' laptops on the spot instead of sending a link later.\n\nThe point is not that manual work is good forever. It is that early, hands-on effort teaches you what customers actually need, which is exactly the knowledge you need before you automate anything.\n\nFor small businesses, unscalable work might look like:\n- Calling your first customers personally to ask how it went.\n- Onboarding every new client yourself for the first months.\n- Answering inquiries personally until you know which questions repeat.\n\nThat last one matters if you are considering AI or automation. In my view, the best automations are built on top of a process someone first ran by hand and understood well.\n\nWhat is one thing you do by hand today that taught you something automation would have missed?\n\n#startups #entrepreneurship #customerexperience",
+      "x": "\"Do things that don't scale.\" - Paul Graham, 2013\n\nCall your first customers. Onboard them yourself. Automate later, once you know what works."
+    }
+  },
+  {
+    "key": "johntugare-tip-009",
+    "pillar": "tips",
+    "title": "Three ways to reduce no-shows on bookings",
+    "words": {
+      "label": "BOOKING TIPS",
+      "headline": "Cut *no-shows* on your bookings",
+      "points": [
+        "Send a reminder the day before",
+        "Ask them to reply YES to confirm",
+        "Take a small deposit to hold the slot"
+      ]
+    },
+    "thinking": "For clinics, salons, tutors, photographers, resorts and other appointment-based businesses that lose income when customers book and do not show up. The insight: most no-shows are forgetfulness or low commitment, so a timely reminder, an easy one-word confirmation and a small deposit each address one cause. A practical habit, easily automated with simple tools (a natural fit for John's 'automate the boring parts' theme); no statistics claimed. The photo is a closed planner notebook on a wooden desk: where bookings live. We want owners to try at least the reminder-and-confirm step this week and save the post.",
+    "sources": [],
+    "image": {
+      "ref": "wc:62295599",
+      "why": "A closed planner notebook on a wooden desk: the booking calendar that no-shows leave full of holes.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62295599",
+      "title": "Life Planner (Unsplash Y-8VPGLW86A)",
+      "creator": "Annie Spratt anniespratt",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Life_Planner_%28Unsplash_Y-8VPGLW86A%29.jpg/1920px-Life_Planner_%28Unsplash_Y-8VPGLW86A%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Life_Planner_(Unsplash_Y-8VPGLW86A).jpg",
+      "width": 1920,
+      "height": 1237,
+      "credit": "Photo: Annie Spratt anniespratt / Wikimedia Commons (CC0)",
+      "attribution": "\"Life Planner (Unsplash Y-8VPGLW86A)\" by Annie Spratt anniespratt, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Life_Planner_(Unsplash_Y-8VPGLW86A).jpg"
+    },
+    "alt": "A light blue spiral planner notebook lying on a weathered wooden desk, next to a white keyboard and green leaves.",
+    "captions": {
+      "facebook": "Naka-book siya. Hinintay mo. Hindi dumating. Walang text.\n\nKung clinic, salon, tutorial, studio o resort ang negosyo mo, alam mo ang sakit nito. Sayang ang oras, at sayang ang slot na pwede sanang sa iba.\n\nMadalas, hindi naman masama ang loob ng customer. Nakalimutan lang. O hindi pa talaga sila committed.\n\nTatlong simpleng gawin:\n\n1. Mag-send ng reminder isang araw bago.\n\"Hi! Reminder lang po ng appointment niyo bukas, 2 PM.\"\n\n2. Pa-reply ng YES para mag-confirm.\nIsang salita lang. Kapag walang reply, tawagan o i-offer ang slot sa naka-waitlist.\n\n3. Kumuha ng maliit na deposit para sa slot.\nKahit maliit, nagiging seryoso ang booking. Sabihin nang malinaw kung ibabawas ito sa bayad at ano ang policy kapag nag-cancel.\n\nBonus: pwedeng i-automate ang reminder at confirmation. Isang beses mo lang i-set up.\n\nAno ang pinakamalaking problema mo sa bookings?",
+      "instagram": "Cut no-shows on your bookings:\n\n1. Send a reminder the day before.\n2. Ask them to reply YES to confirm.\n3. Take a small deposit to hold the slot, with a clear cancellation policy.\n\nBonus: reminders and confirmations can be automated. Set it up once.\n\nSave this and share it with a friend who runs a clinic or salon.\n\n#appointments #smallbusinessph #customerservice #negosyotips #entrepreneurph #salonbusiness #automation",
+      "linkedin": "For appointment-based businesses, a no-show is lost revenue that cannot be recovered. The hour is gone, and so is the chance to give it to someone else.\n\nMost no-shows are not hostile. People forget, or the booking never felt like a real commitment. Three simple practices address both causes:\n\n1. Send a reminder the day before. A short, friendly message with the date and time.\n2. Ask for a one-word confirmation. \"Reply YES to confirm.\" If there is no reply by a set time, follow up or release the slot to a waitlist.\n3. Take a small deposit to hold the slot. State clearly whether it is deducted from the final bill and what happens on cancellation.\n\nNone of this needs expensive software. The first two steps can be automated with basic scheduling or messaging tools, which is exactly the kind of repetitive task worth taking off a person's plate.\n\nHow does your business handle no-shows today?\n\n#customerexperience #automation #smallbusiness",
+      "x": "Fewer no-shows:\n1. Reminder the day before\n2. Ask for a YES to confirm\n3. Small deposit to hold the slot"
+    }
+  },
+  {
+    "key": "johntugare-sto-009",
+    "pillar": "stories",
+    "title": "Mang Inasal went from one Iloilo store to 303 in seven years",
+    "words": {
+      "label": "PINOY BUSINESS STORY",
+      "headline": "Mang Inasal grew from one Iloilo branch to *303 stores in 7 years*",
+      "sub": "Founded in December 2003 by Edgar \"Injap\" Sia II. In 2010, Jollibee bought 70% of it for P3 billion."
+    },
+    "thinking": "For Filipino entrepreneurs dreaming of growing a food business or franchise. The true story: Edgar 'Injap' Sia II opened the first Mang Inasal in Iloilo City in December 2003; it became known for chicken inasal and unli-rice; by October 2010 it had 303 stores (24 company-owned, 279 franchised) when Jollibee Foods Corporation agreed to buy 70% for P3 billion (Philstar 2010, Wikipedia). The lesson: a simple, focused offer that can be repeated the same way in every store is what makes fast growth possible, and franchising at that scale depends on systems. The photo is a plate of Iloilo-style chicken inasal with rice. We want people to share it and think about what makes their own offer repeatable.",
+    "sources": [
+      "https://philstar.com/business/2010/10/19/621779/jollibee-acquires-mang-inasal-p3-billion",
+      "https://en.wikipedia.org/wiki/Mang_Inasal"
+    ],
+    "image": {
+      "ref": "wc:184238075",
+      "why": "A plate of Iloilo-style chicken inasal with rice and calamansi: the one dish the whole chain was built around.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "184238075",
+      "title": "Iloilo's Chicken Inasal",
+      "creator": "CharMel Creations",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Iloilo%27s_Chicken_Inasal.jpg/1920px-Iloilo%27s_Chicken_Inasal.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Iloilo%27s_Chicken_Inasal.jpg",
+      "width": 1920,
+      "height": 1371,
+      "credit": "Photo: CharMel Creations / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Iloilo's Chicken Inasal\" by CharMel Creations, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Iloilo%27s_Chicken_Inasal.jpg"
+    },
+    "alt": "A grilled chicken inasal leg on a bamboo skewer beside a mound of rice and a calamansi on a white plate.",
+    "captions": {
+      "facebook": "December 2003. Iloilo City.\n\nBinuksan ni Edgar \"Injap\" Sia II ang unang branch ng Mang Inasal. Ang bida: chicken inasal. At unli-rice.\n\nFast forward sa October 2010, mga pitong taon lang ang lumipas: 303 stores na sila sa buong bansa. 24 ang company-owned. 279 ang franchised.\n\nSa taon ding 'yon, binili ng Jollibee Foods Corporation ang 70% ng Mang Inasal sa halagang P3 billion.\n\nAno ang mapupulot natin dito?\n\nHindi sila nagsimula sa 50 klase ng ulam. Malinaw ang offer: inihaw na manok, kanin na unli. Madaling tandaan. Madaling sabihin sa kaibigan.\n\nAt dahil simple, kaya itong gawin nang pareho sa bawat branch. Kasi ang franchise na 279 ang branches, hindi tatakbo sa \"tantya-tantya lang.\" Kailangan ng sistema: pareho ang lasa, pareho ang proseso, pareho ang serbisyo.\n\nPara sa negosyo mo:\n- Ano ang ISANG bagay na kilala ka?\n- Kaya mo bang ituro ito sa iba nang hindi ka nandiyan?\n\nKung oo, may pundasyon ka nang lumaki.\n\nAno ang \"chicken inasal\" ng negosyo mo?",
+      "instagram": "December 2003: one Mang Inasal branch in Iloilo City.\nOctober 2010: 303 stores, 279 of them franchised.\nThat year, Jollibee bought 70% of the chain for P3 billion.\n\nThe offer was simple: chicken inasal and unli-rice. Simple enough to remember, recommend, and repeat the same way in every branch.\n\nWhat's the one thing your business is known for?\n\n#pinoybusiness #manginasal #franchise #negosyo #entrepreneurph #smallbusinessph #filipinoentrepreneur",
+      "linkedin": "In December 2003, Edgar \"Injap\" Sia II opened the first Mang Inasal in Iloilo City. By October 2010, the chain had 303 stores, 24 company-owned and 279 franchised, and Jollibee Foods Corporation agreed to acquire 70% of it for P3 billion.\n\nTwo things stand out to me.\n\nFirst, focus. The brand was built around one clear offer: chicken inasal, with unlimited rice. A customer can describe it in five words, which makes it easy to remember and easy to recommend.\n\nSecond, repeatability. Nearly 280 franchised stores cannot run on one founder's instincts. Growth at that speed requires the same recipe, the same process and the same service standard in every branch, written down and taught.\n\nFor smaller businesses the lesson scales down well. Before thinking about expansion, a second branch or even automation, it helps to answer two questions:\n1. What is the one thing customers know you for?\n2. Could someone else deliver it exactly the same way without you there?\n\nWhich of those two questions is harder for your business to answer?\n\n#entrepreneurship #franchising #philippines",
+      "x": "Mang Inasal: one Iloilo branch in December 2003, 303 stores by October 2010.\n\nOne clear offer, repeated the same way everywhere."
+    }
+  },
+  {
+    "key": "johntugare-ask-009",
+    "pillar": "questions",
+    "title": "First hour of the workday: messages or the big task",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "First hour of your workday: what do you *do first*?",
+      "points": [
+        "A: Reply to messages and emails",
+        "B: Work on my most important task"
+      ]
+    },
+    "thinking": "For business owners and freelancers who start the day in their inbox and never get to the work that grows the business. A simple this-or-that about daily habits that almost everyone has an opinion on, and both answers are defensible (customers expect fast replies; deep work needs fresh focus). It sets up later posts on focus and response time. No facts claimed. The photo is a bright desk with a laptop, coffee and flowers: the start of a workday. We want people to answer A or B and share their routine.",
+    "sources": [],
+    "image": {
+      "ref": "wc:51439338",
+      "why": "A bright, tidy desk with a closed-screen laptop, a coffee cup and fresh flowers: the start of a workday, before the inbox takes over.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "51439338",
+      "title": "Coffee-desk-laptop-notebook (24244320481)",
+      "creator": "www.Pixel.la Free Stock Photos",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Coffee-desk-laptop-notebook_%2824244320481%29.jpg/1920px-Coffee-desk-laptop-notebook_%2824244320481%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Coffee-desk-laptop-notebook_(24244320481).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: www.Pixel.la Free Stock Photos / Wikimedia Commons (CC0)",
+      "attribution": "\"Coffee-desk-laptop-notebook (24244320481)\" by www.Pixel.la Free Stock Photos, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Coffee-desk-laptop-notebook_(24244320481).jpg"
+    },
+    "alt": "A white laptop on a bright white desk beside a paper coffee cup, a small plant and yellow flowers in a glass jar.",
+    "captions": {
+      "facebook": "Tanong lang...\n\nPagbukas ng workday mo, ano ang una mong ginagawa sa unang isang oras?\n\nA: Sagutin ang messages at emails\nB: Trabahuhin ang pinakaimportanteng task ko\n\nWalang maling sagot. May mga negosyo na kailangan talaga ng mabilis na reply. May mga trabaho naman na kailangan ng fresh na utak.\n\nComment A or B, at ano ang routine mo.",
+      "instagram": "First hour of your workday: what do you do first?\n\nA: Reply to messages and emails\nB: Work on my most important task\n\nComment A or B and share your morning routine.\n\n#productivity #morningroutine #smallbusinessph #entrepreneurph #freelancerph #worklife #timemanagement",
+      "linkedin": "A simple question about how you start the day.\n\nIn the first hour of your workday, what do you usually do?\n\nA: Reply to messages and emails\nB: Work on your most important task\n\nThere is a case for both. Some businesses live on response time, and a customer left waiting until noon may buy elsewhere. Other work, like planning, writing or building, needs a fresh mind before the inbox takes over.\n\nReply with A or B, and tell me what kind of work you do.\n\n#productivity #timemanagement",
+      "x": "First hour of your workday:\n\nA: Reply to messages and emails\nB: Work on your most important task\n\nReply A or B."
+    }
+  },
+  {
+    "key": "johntugare-myt-009",
+    "pillar": "myth_fact",
+    "title": "Google ignores the keywords meta tag",
+    "words": {
+      "label": "SEO MYTH",
+      "headline": "Do meta keywords *help you rank* on Google?",
+      "points": [
+        "Fill your site's meta keywords tag and Google will rank you higher.",
+        "Google said in 2009 it doesn't use the keywords meta tag in web search ranking."
+      ]
+    },
+    "thinking": "For small business owners who were told by a web developer or a plugin to fill in 'meta keywords', or who pay for SEO packages that list it as a deliverable. The fact: in a September 2009 Google Webmaster Central post, Matt Cutts wrote that Google does not use the keywords meta tag in web search ranking; the same post says the description meta tag is sometimes used for result snippets but not for ranking (Google Search Central blog). The useful redirect: write clear titles, helpful page content that answers real questions, and descriptions that earn the click. The photo is a wall of old library card catalog drawers: an old way of indexing by keywords. We want owners to stop paying for meta keywords and focus on content.",
+    "sources": [
+      "https://developers.google.com/search/blog/2009/09/google-does-not-use-keywords-meta-tag"
+    ],
+    "image": {
+      "ref": "wc:22101052",
+      "why": "Rows of old library card catalog drawers: an old way of indexing by keywords that search has long moved past.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "22101052",
+      "title": "Card Catalog 2",
+      "creator": "mamsy (Flickr)",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Card_Catalog_2.jpg/1920px-Card_Catalog_2.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Card_Catalog_2.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: mamsy (Flickr) / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Card Catalog 2\" by mamsy (Flickr), CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Card_Catalog_2.jpg"
+    },
+    "alt": "Rows of wooden library card catalog drawers with brass handles and small handwritten label cards.",
+    "captions": {
+      "facebook": "\"Sir, nilagyan na po namin ng meta keywords ang website niyo para mag-rank sa Google.\"\n\nHmm. Sana hindi 'yan ang binayaran mo.\n\nNoong September 2009 pa, sinabi na ng Google sa sarili nilang blog: hindi nila ginagamit ang keywords meta tag sa ranking ng web search. Wala itong epekto.\n\nBakit? Kasi noon, inaabuso ito. Nilalagyan ng kung anu-anong keywords kahit walang kinalaman sa page.\n\nAng meta description naman? Minsan ginagamit ng Google bilang text na lumalabas sa search results. Pero ayon din sa parehong post, hindi rin ito ginagamit sa ranking. Ang silbi niya: makumbinsi ang tao na i-click ka.\n\nSo saan ka dapat mag-focus?\n1. Malinaw na page title: ano ang inaalok mo at saan.\n2. Content na sumasagot sa totoong tanong ng customers mo.\n3. Description na nakakaengganyong i-click.\n\nKung may SEO package kang binabayaran, tingnan mo ang listahan. Nandoon pa ba ang \"meta keywords\"?",
+      "instagram": "Myth: Fill your meta keywords tag and Google will rank you higher.\n\nFact: Google said back in 2009 that it doesn't use the keywords meta tag in web search ranking.\n\nFocus on what matters:\n1. Clear page titles.\n2. Content that answers real customer questions.\n3. Descriptions that make people want to click.\n\nSave this before you pay for your next SEO package.\n\n#seo #seotips #googlesearch #smallbusinessph #websitetips #digitalmarketingph #entrepreneurph",
+      "linkedin": "Some SEO packages still list \"meta keywords optimization\" as a deliverable. It is worth knowing that Google publicly stopped using them for ranking a long time ago.\n\nIn September 2009, Matt Cutts of Google's search quality team wrote on the official Webmaster Central blog that Google does not use the keywords meta tag in web search ranking. The same post noted that the description meta tag is sometimes shown as the snippet in search results, but is not used for ranking either.\n\nWhere that effort is better spent:\n1. Page titles that clearly state what you offer and, for local businesses, where.\n2. Content that answers the real questions customers ask before buying.\n3. Meta descriptions written for people, to earn the click from the results page.\n\nIf you are paying for SEO, a quick review of what is actually being delivered is a good habit.\n\nWhat is one SEO practice you were told about that turned out to be outdated?\n\n#seo #digitalmarketing #smallbusiness",
+      "x": "Still paying for \"meta keywords\"? Google said in 2009 it doesn't use them for ranking.\n\nClear titles and useful content matter far more."
+    }
+  }
+]

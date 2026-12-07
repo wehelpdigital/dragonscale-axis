@@ -1,0 +1,319 @@
+[
+  {
+    "key": "johntugare-edu-025",
+    "pillar": "educational",
+    "title": "AI workflow or AI agent? Start with the simpler one",
+    "words": {
+      "label": "AI BASICS",
+      "headline": "AI workflow or AI agent? *Start with the simpler one*",
+      "sub": "Workflows follow steps you set in advance. Agents decide their own steps. Agents can cost more and stack up errors."
+    },
+    "thinking": "For owners who hear \"AI agents\" everywhere and wonder whether they need one. The source is Anthropic's engineering guide \"Building effective agents\" (19 December 2024): workflows are systems where LLMs and tools are orchestrated through predefined code paths; agents are systems where LLMs dynamically direct their own processes and tool usage; it recommends finding the simplest solution possible and only increasing complexity when needed, which might mean not building agentic systems at all; agentic systems often trade latency and cost for better task performance, and their autonomy means higher costs and the potential for compounding errors. This matches the site's narrow-pilot theme. The inquiry example in the captions is illustrative. The photo shows railway tracks running through switches: paths laid down in advance, like a workflow. We want readers to name one repeated process they could map as a workflow first.",
+    "sources": [
+      "https://www.anthropic.com/engineering/building-effective-agents"
+    ],
+    "image": {
+      "ref": "wc:24990724",
+      "why": "Railway tracks running through a set of switches: routes fixed in advance, the way a workflow's steps are.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "24990724",
+      "title": "Railroad switch from Sumiyoshi Koen DSCN0578 20050927",
+      "creator": "Ogiyoshisan",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Railroad_switch_from_Sumiyoshi_Koen_DSCN0578_20050927.JPG/1920px-Railroad_switch_from_Sumiyoshi_Koen_DSCN0578_20050927.JPG",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Railroad_switch_from_Sumiyoshi_Koen_DSCN0578_20050927.JPG",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Ogiyoshisan / Wikimedia Commons (public domain)",
+      "attribution": "\"Railroad switch from Sumiyoshi Koen DSCN0578 20050927\" by Ogiyoshisan, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Railroad_switch_from_Sumiyoshi_Koen_DSCN0578_20050927.JPG"
+    },
+    "alt": "Several railway tracks crossing and branching through a set of switches near a station, with a green fence along one side.",
+    "captions": {
+      "facebook": "Puro \"AI agent\" ang naririnig mo ngayon.\n\nPero bago ka magpagawa ng isa, alamin muna ang pagkakaiba ng dalawa:\n\nAI WORKFLOW\nIkaw ang nagtakda ng mga hakbang. Halimbawa: may pumasok na inquiry, gagawa ang AI ng draft na sagot, titingnan ng tao, saka ipapadala. Pare-pareho ang daan, parang riles ng tren.\n\nAI AGENT\nAng AI mismo ang nagdedesisyon kung ano ang susunod na gagawin at anong tool ang gagamitin. Mas malaya, pero mas mahirap hulaan.\n\nAyon sa Anthropic, ang kumpanya sa likod ng Claude, hanapin ang pinakasimpleng solusyon at dagdagan lang ang complexity kapag kailangan. Minsan, ibig sabihin noon ay hindi na kailangan ng agent.\n\nBakit? Ayon din sa kanila, kadalasang mas mabagal at mas magastos ang agents kapalit ng mas magandang resulta. At dahil malaya sila, puwedeng magpatong-patong ang mali.\n\nKaya kung nagsisimula ka pa lang, subukan muna ang isang malinaw na workflow para sa isang paulit-ulit na gawain.\n\nAnong gawain sa negosyo mo ang paulit-ulit at may malinaw na hakbang?",
+      "instagram": "AI workflow vs AI agent:\n\nWorkflow: you set the steps. Same path every time.\nAgent: the AI decides its own steps and tools.\n\nAgents can cost more, run slower and stack up errors. Start with the simplest thing that works, and add complexity only when needed.\n\n#ai #aiforbusiness #automation #smallbusinessph #aiagents #digitaltransformation #techtips #businesstips",
+      "linkedin": "Before asking \"Do we need an AI agent?\", it helps to separate two ideas that often get blended together.\n\nIn its guide \"Building effective agents\" (December 2024), Anthropic draws the line clearly:\n- Workflows are systems where LLMs and tools are orchestrated through predefined code paths.\n- Agents are systems where LLMs dynamically direct their own processes and tool usage.\n\nThe same guide recommends \"finding the simplest solution possible, and only increasing complexity when needed,\" noting that this might mean not building agentic systems at all. Agentic systems often trade latency and cost for better task performance, and their autonomy brings higher costs and the potential for compounding errors.\n\nFor a small business, a practical path is to map one repeated process (an inquiry, a quote, a booking), automate the predictable steps as a workflow with a person reviewing the output, and consider an agent only when the steps genuinely cannot be fixed in advance.\n\nWhich process in your business has steps clear enough to map this week?\n\n#ai #automation #smallbusiness",
+      "x": "AI workflow: you set the steps. AI agent: the AI picks its own. Agents can cost more and stack up errors. Start with the simplest that works."
+    }
+  },
+  {
+    "key": "johntugare-opi-025",
+    "pillar": "critical_opinion",
+    "title": "Customers don't buy AI, they buy the result",
+    "words": {
+      "label": "MY TAKE",
+      "headline": "Customers don't buy AI. *They buy the result*",
+      "sub": "Nobody wakes up wanting a chatbot. They want inquiries answered and hours back. Lead with that, explain the tool later."
+    },
+    "thinking": "For freelancers, agencies and tech-minded owners, including AI and web service providers, who describe their offer by its tools: AI, chatbot, automation, platform names. This is an opinion with no statistic claimed: customers think in outcomes in their own words (inquiries answered at night, fewer no-shows, hours back each week), and tool names mostly matter to the seller; the tool can be explained once the customer sees the result. It fits the site's stated approach of starting with the process and the problem, with AI as the next layer. The before-and-after one-liner in the captions is clearly marked as an example, framed as a made-up chatbot freelancer so it is not read as John's own clients. It differs from the earlier post that AI won't fix an unclear offer, which was about having a clear offer at all; this one is about how to describe it. The photo is a row of drill bits, a nod to the old marketing line that people want the hole, not the drill. The LinkedIn caption has a soft {website} line. We want readers to rewrite their one-line offer in the comments.",
+    "sources": [],
+    "image": {
+      "ref": "wc:57015223",
+      "why": "A row of drill bits: the old marketing line that people want the hole, not the drill.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "57015223",
+      "title": "Drill bits 2017 G1",
+      "creator": "George Chernilevsky",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Drill_bits_2017_G1.jpg/1920px-Drill_bits_2017_G1.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Drill_bits_2017_G1.jpg",
+      "width": 1920,
+      "height": 1200,
+      "credit": "Photo: George Chernilevsky / Wikimedia Commons (public domain)",
+      "attribution": "\"Drill bits 2017 G1\" by George Chernilevsky, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Drill_bits_2017_G1.jpg"
+    },
+    "alt": "A row of large black spiral drill bits laid side by side on a workshop surface.",
+    "captions": {
+      "facebook": "Isang tanong para sa mga nagbebenta ng serbisyo, lalo na sa tech:\n\nPaano mo inilalarawan ang ginagawa mo?\n\n\"Gumagawa ako ng AI chatbot.\"\n\"Nag-a-automate ako ng workflows.\"\n\"Gumagamit kami ng pinakabagong AI tools.\"\n\nTotoo lahat. Pero ang tanong ng customer: \"So ano'ng mangyayari sa negosyo ko?\"\n\nWalang gumigising na gusto ng chatbot. Ang gusto nila:\n- Masagot agad ang inquiries kahit tulog sila\n- Mabawasan ang hindi sumisipot sa booking\n- Mabawi ang ilang oras kada linggo\n\nMay lumang kasabihan sa marketing: hindi drill ang gusto ng tao, kundi ang butas.\n\nKaya subukan ito: kunin ang one-liner ng negosyo mo. Palitan ang pangalan ng tool ng kung ano ang magbabago para sa customer.\n\nHalimbawa, para sa isang freelancer na gumagawa ng chatbot:\nBago: \"Gumagawa ako ng AI chatbot para sa Facebook page.\"\nPagkatapos: \"Tinutulungan ko ang mga resort na masagot ang inquiries kahit hatinggabi.\"\n\nAng tool, ipaliwanag mo pagkatapos, kapag interesado na sila.\n\nAno ang bago mong one-liner? I-comment mo.",
+      "instagram": "Nobody wakes up wanting a chatbot.\n\nThey want:\n- Inquiries answered fast\n- Fewer no-shows\n- A few hours back each week\n\nLead with the result. Explain the tool later.\n\nTry it: rewrite your one-liner without naming any tool.\n\n#marketingtips #salestips #ai #smallbusinessph #freelancerph #negosyotips #copywriting #entrepreneurph",
+      "linkedin": "Many service providers in tech lead with the tool: AI, automation, chatbots, the latest model. It is understandable. The tool is what we work with every day.\n\nBut customers rarely buy the tool. They buy what changes for them: inquiries answered while they sleep, fewer no-shows, hours returned to their week. The tool becomes relevant once they can see that result.\n\nA simple exercise: take your one-line offer and remove every tool name. What is left should describe the customer and the change.\n\nAn example, for a made-up chatbot freelancer:\nBefore: \"I build AI chatbots for Facebook pages.\"\nAfter: \"I help resorts answer inquiries even at midnight.\"\n\nThe second version invites a conversation. The first invites a comparison of tools and prices.\n\nI start AI projects from the problem and the result, then choose the tool. More on that here:\n{website}\n\n#ai #sales #marketing",
+      "x": "Nobody wakes up wanting a chatbot. They want inquiries answered and hours back. Lead with the result. Explain the tool later."
+    }
+  },
+  {
+    "key": "johntugare-wow-025",
+    "pillar": "amazing_share",
+    "title": "The oldest surviving camera photo took hours, maybe days",
+    "words": {
+      "label": "TECH HISTORY",
+      "headline": "The oldest surviving camera photo *took hours, maybe days*",
+      "sub": "Niepce made it in 1827 from a window in France. The usual estimate is 8 hours of exposure; a recreation suggests days."
+    },
+    "thinking": "For tech lovers, and for creators and owners frustrated that their first attempts look rough. The facts, from Wikipedia's View from the Window at Le Gras article: the oldest surviving camera photograph, made by French inventor Nicephore Niepce between June and July 1827 (first dated 1826) at Saint-Loup-de-Varennes, from a high window of his estate; his heliography process projected a camera obscura image onto a pewter plate thinly coated with bitumen of Judea, which hardens in light; the traditional exposure estimate is about eight hours, but a researcher who recreated his process concluded it must have continued for several days; Helmut and Alison Gernsheim tracked it down in 1952; it is displayed at the Harry Ransom Center, University of Texas at Austin. Both exposure estimates are given. The lesson: first versions are slow and rough, and they make the next ones possible. The photo is Helmut Gernsheim's enhanced copy (about 1952), public domain; the article says he heavily retouched it, so the captions and alt call it an enhanced copy. We want readers to share their own first version.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/View_from_the_Window_at_Le_Gras"
+    ],
+    "image": {
+      "ref": "wc:107221",
+      "why": "An enhanced copy (about 1952) of the oldest surviving camera photograph: grainy and rough, and the start of everything after it.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "107221",
+      "title": "View from the Window at Le Gras, Joseph Nicéphore Niépce, uncompressed UMN source",
+      "creator": "Joseph Nicéphore Niépce",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0e/View_from_the_Window_at_Le_Gras%2C_Joseph_Nic%C3%A9phore_Ni%C3%A9pce%2C_uncompressed_UMN_source.png/1920px-View_from_the_Window_at_Le_Gras%2C_Joseph_Nic%C3%A9phore_Ni%C3%A9pce%2C_uncompressed_UMN_source.png",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:View_from_the_Window_at_Le_Gras,_Joseph_Nic%C3%A9phore_Ni%C3%A9pce,_uncompressed_UMN_source.png",
+      "width": 1920,
+      "height": 1334,
+      "credit": "Photo: Joseph Nicéphore Niépce / Wikimedia Commons (public domain)",
+      "attribution": "\"View from the Window at Le Gras, Joseph Nicéphore Niépce, uncompressed UMN source\" by Joseph Nicéphore Niépce, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:View_from_the_Window_at_Le_Gras,_Joseph_Nic%C3%A9phore_Ni%C3%A9pce,_uncompressed_UMN_source.png"
+    },
+    "alt": "A grainy black-and-white image of rooftops and buildings seen from a high window: an enhanced copy, made around 1952, of Niépce's 1827 photograph.",
+    "captions": {
+      "facebook": "Ito ang pinakalumang camera photograph na nananatili hanggang ngayon.\n\nMalabo. Madilim. Halos hindi mo makilala.\n\nAt pinalinaw na kopya pa 'yan, ginawa noong 1950s. Mas mahirap pang makita ang larawan sa orihinal na plate.\n\nKuha ito ng Pranses na imbentor na si Nicéphore Niépce noong 1827, mula sa mataas na bintana ng bahay niya sa France.\n\nWalang film. Walang digital. Gumamit siya ng pewter plate na pinahiran ng bitumen, isang uri ng natural na aspalto na tumitigas kapag tinamaan ng liwanag.\n\nGaano katagal bago nabuo ang larawan?\n\nAng tradisyonal na tantiya: mga walong oras.\nPero may researcher na ginaya ang proseso niya, at ang konklusyon: malamang inabot pa ng ilang araw.\n\nNgayon, isang pindot lang sa phone.\n\nAng aral:\nAng unang bersyon ng kahit ano, mabagal, magaspang, at malayo sa perpekto. Pero kung wala ang unang bersyon, walang susunod.\n\nAno ang \"unang bersyon\" mo na nakakahiya noon pero nagdala sa'yo kung nasaan ka ngayon?",
+      "instagram": "This is the oldest surviving camera photograph (an enhanced copy from the 1950s).\n\nNicéphore Niépce, France, 1827. A pewter plate coated with bitumen, exposed through a camera.\n\nExposure time? About 8 hours by the traditional estimate. Possibly several days.\n\nToday it takes a tap.\n\nEvery first version is slow and rough. Make it anyway.\n\n#techhistory #photography #history #innovation #funfacts #smallbusinessph #entrepreneurph #firstversion",
+      "linkedin": "This is the oldest surviving camera photograph, in the enhanced copy made around 1952.\n\nFrench inventor Nicéphore Niépce made it in 1827 from a high window at his estate in Saint-Loup-de-Varennes. His process, heliography, projected the image from a camera obscura onto a pewter plate thinly coated with bitumen of Judea, which hardens where light falls on it.\n\nThe exposure time is still discussed. The traditional estimate is about eight hours. A modern researcher who recreated Niépce's process concluded that it must have continued for several days.\n\nThe plate dropped out of public view for decades until historians Helmut and Alison Gernsheim tracked it down in 1952. Today it is displayed at the Harry Ransom Center at the University of Texas at Austin.\n\nWhat strikes me is how unimpressive it looks, and how much it started. First versions of anything, whether a product, a website or a service, are usually slow and rough. The point is that they exist.\n\nWhat was your business's first version, and how different is it today?\n\n#innovation #history #entrepreneurship",
+      "x": "The oldest surviving camera photo (Niépce, 1827) needed about 8 hours of exposure, maybe days. Today: a tap. First versions are slow. Make them anyway."
+    }
+  },
+  {
+    "key": "johntugare-quo-025",
+    "pillar": "quotes",
+    "title": "Arthur C. Clarke on technology that looks like magic",
+    "words": {
+      "quote": "Any sufficiently advanced technology is indistinguishable from magic.",
+      "name": "Arthur C. Clarke, Profiles of the Future (1973)",
+      "quoteType": "verified"
+    },
+    "thinking": "For owners who either fear AI because it feels like magic or trust it too much for the same reason. Verified: Wikiquote lists the line as Clarke's Third Law, citing Profiles of the Future (revised edition, 1973); Wikipedia's Clarke's three laws article gives the same wording and says it was added to the 1973 revision of his essay \"Hazards of Prophecy: The Failure of Imagination\" in that book, after Clarke first stated it in a 1968 letter to Science. The name line uses the 1973 book edition, which both sources agree on. The caption's point: treating AI as magic leads to avoidance or over-trust; knowing the basics (it produces likely output from patterns, is strong at drafting and summarising, and can be confidently wrong, as earlier posts explained) lets a team use it with review. The photo is a glowing plasma globe: real physics that looks like magic. We want readers to name a technology that felt like magic the first time.",
+    "sources": [
+      "https://en.wikiquote.org/wiki/Arthur_C._Clarke",
+      "https://en.wikipedia.org/wiki/Clarke%27s_three_laws"
+    ],
+    "image": {
+      "ref": "wc:9003289",
+      "why": "A glowing plasma globe: ordinary physics that still looks like magic to anyone who doesn't know how it works.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "9003289",
+      "title": "Plasma globe 2009-16-1",
+      "creator": "Supportstorm",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Plasma_globe_2009-16-1.JPG/1920px-Plasma_globe_2009-16-1.JPG",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Plasma_globe_2009-16-1.JPG",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Supportstorm / Wikimedia Commons (public domain)",
+      "attribution": "\"Plasma globe 2009-16-1\" by Supportstorm, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Plasma_globe_2009-16-1.JPG"
+    },
+    "alt": "A glowing plasma globe with pink and purple filaments of light reaching from the central sphere to the glass, against a black background.",
+    "captions": {
+      "facebook": "\"Any sufficiently advanced technology is indistinguishable from magic.\"\n- Arthur C. Clarke, Profiles of the Future (1973)\n\nIto ang tinatawag na Clarke's Third Law.\n\nNaaalala mo ba ang unang beses mong nakakita ng video call? O ng phone na sumasagot kapag kinausap mo?\n\nParang magic, 'di ba?\n\nGanyan din ngayon ang AI para sa marami. Sumusulat. Sumasagot. Gumagawa ng larawan.\n\nPero hindi ito magic. Teknolohiya ito na may paraan ng paggana, may limitasyon, at puwedeng magkamali.\n\nDalawang panganib kapag tinrato natin itong magic:\n1. Matatakot tayong gamitin, kasi hindi natin naiintindihan.\n2. O sobra tayong magtitiwala, at hindi na natin tsine-check ang resulta.\n\nHindi mo kailangang maging engineer. Sapat nang alam mo ang basics: paano ito gumagana, saan ito magaling, at saan ito nagkakamali.\n\nAnong teknolohiya ang parang magic sa'yo noong una mo itong nakita?",
+      "instagram": "\"Any sufficiently advanced technology is indistinguishable from magic.\"\n- Arthur C. Clarke, Profiles of the Future (1973)\n\nAI can feel like magic. It isn't.\n\nLearn the basics: how it works, where it's strong, where it fails.\n\nThen you won't fear it, and you won't over-trust it.\n\n#ai #technology #quotes #arthurcclarke #aiforbusiness #smallbusinessph #techquotes #innovation",
+      "linkedin": "\"Any sufficiently advanced technology is indistinguishable from magic.\"\nArthur C. Clarke, Profiles of the Future (1973)\n\nClarke's Third Law describes how many people experience AI today. A tool drafts a proposal, answers a customer or summarises a meeting, and it feels like magic.\n\nTreating it as magic creates two opposite risks for a business:\n1. Avoidance. If nobody understands it, nobody wants to be responsible for using it.\n2. Over-trust. If it seems magical, its output stops being checked.\n\nThe remedy is not becoming an engineer. It is knowing the basics well enough to explain them: these tools generate likely output based on patterns, they are strong at drafting and summarising, and they can be confidently wrong, so a person should review anything that matters.\n\nOnce a team can explain the trick, it stops being magic and becomes a tool they can manage.\n\nWhat technology felt like magic to you the first time you used it?\n\n#ai #technology #leadership",
+      "x": "\"Any sufficiently advanced technology is indistinguishable from magic.\" Arthur C. Clarke. AI isn't magic: learn the basics so you neither fear it nor over-trust it."
+    }
+  },
+  {
+    "key": "johntugare-tip-025",
+    "pillar": "tips",
+    "title": "Write an away message that still helps the customer",
+    "words": {
+      "label": "CUSTOMER SERVICE TIPS",
+      "headline": "An away message that *still helps the customer*",
+      "points": [
+        "Say when you'll reply, with a real day and time",
+        "Answer the top questions: prices, hours, location",
+        "Give a next step: order form, booking link, urgent contact"
+      ]
+    },
+    "thinking": "For owners who are away on evenings, weekends and holidays, and whose automatic reply only says thanks and \"we'll get back to you soon\". The tip: make the away message useful by stating when you will reply with a real day and time, answering the most common questions up front (prices, hours, location, how to order) with a link where possible, and giving a next step (order form, booking link, or an urgent contact if the business needs one), then replying within the stated time. No platform feature is named, to avoid claims about specific apps. The sample message is clearly marked as an example. It builds on the earlier day-off question and the kept-promise quote by giving the how. No numbers are claimed. The photo is a smiley-face service bell on a shop counter: a friendly way to say someone will be with you soon. We want readers to rewrite their away message today.",
+    "sources": [],
+    "image": {
+      "ref": "wc:157046666",
+      "why": "A smiley-face service bell on a counter: a friendly sign that someone will be with you, even when nobody is at the desk.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "157046666",
+      "title": "Smiley face service bell",
+      "creator": "Funknendai",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/Smiley_face_service_bell.png/1920px-Smiley_face_service_bell.png",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Smiley_face_service_bell.png",
+      "width": 1920,
+      "height": 2560,
+      "credit": "Photo: Funknendai / Wikimedia Commons (CC0)",
+      "attribution": "\"Smiley face service bell\" by Funknendai, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Smiley_face_service_bell.png"
+    },
+    "alt": "A yellow service bell with a smiley face on a shop counter, beside a stack of paper napkins.",
+    "captions": {
+      "facebook": "Ano ang auto-reply ng page mo kapag wala ka?\n\nKung \"Thank you for your message! We'll get back to you soon.\" lang, sayang.\n\nKasi ang nag-message, may tanong. At kung walang sagot, baka sa iba na siya bumili.\n\nGawin mong may silbi ang away message mo:\n\n1. SABIHIN KUNG KAILAN KA SASAGOT\nHindi \"soon.\" Totoong araw at oras. Halimbawa: \"Sasagot kami bukas, 9 AM.\"\n\n2. SAGUTIN NA ANG MGA KARANIWANG TANONG\nPresyo, oras ng bukas, lokasyon, paano umorder. Ilagay ang link o maikling sagot.\n\n3. MAGBIGAY NG SUSUNOD NA HAKBANG\nOrder form, booking link, o number para sa urgent.\n\nHalimbawa lang:\n\"Hi! Salamat sa message. Sarado kami ngayong Linggo at sasagot kami bukas ng 9 AM. Price list at paano umorder: [link]. Para sa urgent na order, i-text ang [number].\"\n\nAt pinakamahalaga: sumagot ka sa oras na sinabi mo.\n\nAno ang nakalagay sa away message mo ngayon?",
+      "instagram": "Your away message can do more than say thanks.\n\n1. Say when you'll reply (a real day and time)\n2. Answer the common questions: prices, hours, location\n3. Give a next step: order form, booking link or urgent contact\n\nThen reply when you said you would.\n\nSave this and update yours today.\n\n#customerservice #smallbusinessph #businesstips #negosyotips #onlineselling #customerexperience #entrepreneurph",
+      "linkedin": "An automatic reply that only says \"Thanks, we'll get back to you soon\" wastes a moment when the customer is paying attention.\n\nA more useful away message does three things:\n\n1. It sets an expectation. A real day and time (\"We'll reply Monday by 10 AM\"), not \"soon\".\n2. It answers the most common questions up front: prices, hours, location, how to order, with a link where possible.\n3. It offers a next step: an order form, a booking link, or an urgent contact if your business needs one.\n\nThen comes the part that builds trust: replying within the time you stated.\n\nIt is a small rewrite, and it keeps working every evening, weekend and holiday you are away.\n\nWhat does your current away message say?\n\n#customerservice #customerexperience #smallbusiness",
+      "x": "An away message should say when you'll reply, answer the common questions and give a next step. Then reply when you said you would."
+    }
+  },
+  {
+    "key": "johntugare-sto-025",
+    "pillar": "stories",
+    "title": "WD-40 is named after its 40th attempt",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "WD-40 is named after *its 40th attempt*",
+      "sub": "In 1953, a three-person company in San Diego worked on a water-displacing formula. They got it right on the 40th try."
+    },
+    "thinking": "For owners discouraged by failed first attempts, and for anyone who thinks a product must be right the first time. The facts, from WD-40 Company's own history page: in 1953 Rocket Chemical Company and its staff of three, in a small lab in San Diego, set out to create rust-prevention solvents and degreasers for the aerospace industry; WD-40 stands for Water Displacement, perfected on the 40th try; aerospace contractor Convair first used it to protect the outer skin of the Atlas missile from rust and corrosion; employees liked it so much that some took cans home; founder Norm Larsen put it in aerosol cans and it first appeared on store shelves in San Diego in 1958; in 1960 the company had seven people selling from the trunks of their cars to hardware and sporting goods stores. Lessons: noticing how people use your product (made for missile skins, carried home by staff, then sold in stores) and starting small; the reviewer moved the moral away from persistence because sto-020 (Dyson's 5,127 prototypes) already makes that point. No sales figures are claimed. The photo is a 1958 Atlas missile launch, public domain. We want readers to share an unexpected way customers use what they sell.",
+    "sources": [
+      "https://www.wd40.com/history/"
+    ],
+    "image": {
+      "ref": "wc:613574",
+      "why": "An Atlas missile launch in 1958: WD-40's first use was protecting the skin of Atlas missiles from rust.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "613574",
+      "title": "Atlas missile launch",
+      "creator": "US Air Force",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/Atlas_missile_launch.jpg/1920px-Atlas_missile_launch.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Atlas_missile_launch.jpg",
+      "width": 1920,
+      "height": 2795,
+      "credit": "Photo: US Air Force / Wikimedia Commons (public domain)",
+      "attribution": "\"Atlas missile launch\" by US Air Force, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Atlas_missile_launch.jpg"
+    },
+    "alt": "An Atlas missile lifting off from a launch pad in 1958, with white exhaust clouds billowing below it against a blue sky.",
+    "captions": {
+      "facebook": "Alam mo ba kung ano ang ibig sabihin ng \"WD-40\"?\n\n1953, San Diego. Isang maliit na kumpanya, tatlo lang ang staff: Rocket Chemical Company.\n\nAng gusto nilang gawin: mga produktong pangontra sa kalawang para sa aerospace industry.\n\nHindi nila nakuha agad.\n\nHindi sa una. Hindi sa ikasampu. Hindi sa ikatatlumpu.\n\nSa ika-40 na subok, saka nila na-perfect ang formula.\n\nKaya ang pangalan: WD-40. WD para sa \"Water Displacement.\" 40 para sa ika-40 na subok.\n\nAng unang gumamit? Ang Convair, isang aerospace contractor, para protektahan ang labas ng Atlas missile laban sa kalawang.\n\nAyon sa kumpanya, nagustuhan ito ng mga empleyado kaya may ilang palihim na nag-uwi ng lata para gamitin sa bahay.\n\nInilagay ito ng founder na si Norm Larsen sa aerosol can, at noong 1958, lumabas na ito sa mga tindahan sa San Diego.\n\nNoong 1960? Pito na sila, nagbebenta mula sa trunk ng mga kotse nila sa mga hardware store.\n\nAng aral:\n1. Pansinin kung paano ginagamit ng tao ang produkto mo. Ginawa ito para sa missile. Pero ang mga empleyado mismo, iniuwi para sa bahay. Doon nasilip ang mas malaking merkado.\n2. Lahat ng malaking brand, nagsimula sa maliit. Tatlong tao sa isang lab. Pito, nagbebenta mula sa trunk ng kotse.\n\nIkaw, may customer ka bang gumagamit ng produkto mo sa paraang hindi mo inaasahan?",
+      "instagram": "WD-40 = Water Displacement, 40th try.\n\n1953: a three-person company in San Diego works on a rust-fighting formula.\n40 attempts later, it works.\nFirst user: an aerospace contractor protecting Atlas missiles.\nThen employees started sneaking cans home.\n1958: on store shelves in San Diego.\n\nMade for missiles. Wanted at home. Watch how people actually use what you make.\n\n#businessstory #entrepreneurship #productdevelopment #smallbusinessph #negosyotips #entrepreneurph #customerinsight #startupstory",
+      "linkedin": "WD-40 carries its origin story in its name.\n\nIn 1953, Rocket Chemical Company, a staff of three in a small San Diego lab, set out to create rust-prevention solvents and degreasers for the aerospace industry. According to the company's own history, the water-displacing formula was perfected on the 40th try. Hence the name: Water Displacement, 40th attempt.\n\nIts first user was aerospace contractor Convair, which used it to protect the outer skin of the Atlas missile from rust and corrosion. The company says several employees liked it so much that they snuck cans out to use at home. Founder Norm Larsen then put it in aerosol cans, and it reached store shelves in San Diego in 1958. By 1960, seven people were selling it from the trunks of their cars to local hardware and sporting goods stores.\n\nTwo lessons I take from it:\n1. Watch how people actually use your product. It was made for missile skins, and employees carrying cans home pointed to a much bigger market.\n2. Every established brand once had a staff of three and a car trunk.\n\nHave your customers ever used your product in a way you did not plan for?\n\n#entrepreneurship #innovation #smallbusiness",
+      "x": "WD-40: Water Displacement, perfected on the 40th try in 1953. Made for missiles, then employees took cans home. Watch how people use what you make."
+    }
+  },
+  {
+    "key": "johntugare-ask-025",
+    "pillar": "questions",
+    "title": "What's harder for you: getting started or staying consistent?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "What's harder for you: *getting started* or staying consistent?",
+      "points": [
+        "A: Getting started",
+        "B: Staying consistent"
+      ]
+    },
+    "thinking": "For aspiring and current owners, freelancers and content creators. A simple A or B question with no statistics claimed: some people struggle to begin (waiting until they feel ready, always one more thing to prepare), while others start easily but lose momentum after a few weeks (posting, follow-ups, bookkeeping, a new habit). The captions treat both as normal and ask what helped, so the comments become peer advice. The LinkedIn version adds an opinion that the two need different fixes (a smaller first step, or a simpler routine). It is a mindset question, different from earlier ones about money, time, quitting a job or hiring. The photo is the start line of an empty running track with numbered lanes: the start, and the long run after it. We want many A or B comments, each with one thing that helped.",
+    "sources": [],
+    "image": {
+      "ref": "wc:204319224",
+      "why": "The start line of an empty running track: the moment of starting, and the long run that follows.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "204319224",
+      "title": "Kilbogget Running Track (Oct 2026)",
+      "creator": "Alan Grant",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e6/Kilbogget_Running_Track_%28Oct_2026%29.jpg/1920px-Kilbogget_Running_Track_%28Oct_2026%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Kilbogget_Running_Track_(Oct_2026).jpg",
+      "width": 1920,
+      "height": 1441,
+      "credit": "Photo: Alan Grant / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Kilbogget Running Track (Oct 2026)\" by Alan Grant, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Kilbogget_Running_Track_(Oct_2026).jpg"
+    },
+    "alt": "The start line of an empty red running track, with white lane numbers 1, 2 and 3 painted on the lanes under a blue sky.",
+    "captions": {
+      "facebook": "Tapat na tanong:\n\nAlin ang mas mahirap para sa'yo?\n\nA: Ang magsimula\nB: Ang ituloy-tuloy\n\nMay mga taong ang hirap mag-umpisa. Laging \"kapag handa na ako.\" Laging may kulang pa.\n\nMay iba naman na madaling magsimula. Bagong page, bagong plano, bagong habit. Pero pagdating ng ikatlong linggo, tahimik na.\n\nParehong totoo. Parehong normal.\n\nIkaw, A o B?\n\nAt kung nalampasan mo na ito, ano ang nakatulong sa'yo?",
+      "instagram": "Be honest. Which is harder for you?\n\nA: Getting started\nB: Staying consistent\n\nComment A or B, plus one thing that helped you.\n\n#tanonglang #mindset #smallbusinessph #entrepreneurph #negosyo #consistency #productivity",
+      "linkedin": "A question that applies to businesses, content, fitness and most goals worth pursuing.\n\nWhich is harder for you?\n\nA: Getting started\nB: Staying consistent\n\nSome people struggle to begin. There is always one more thing to prepare, one more course to take, one more detail to fix before launch.\n\nOthers start easily, with a new page, a new plan or a new system, but momentum fades after a few weeks.\n\nBoth are real, and in my view they need different fixes: the first usually needs a smaller first step, the second a simpler routine that survives busy weeks.\n\nWhich one is yours, and what has helped you?\n\n#mindset #entrepreneurship #productivity",
+      "x": "Which is harder for you?\n\nA: Getting started\nB: Staying consistent\n\nAnd what helped you?"
+    }
+  },
+  {
+    "key": "johntugare-myt-025",
+    "pillar": "myth_fact",
+    "title": "Price changes how people experience a product",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Does price change *how good something tastes*?",
+      "points": [
+        "Customers judge a product only by the product itself, not its price.",
+        "In a 2008 study, people rated the same wine higher when told it cost $90 instead of $10."
+      ]
+    },
+    "thinking": "For small sellers who price low believing quality will speak for itself, and owners who skimp on presentation. The facts, from Caltech's news release on the study published in PNAS in January 2008 (\"Marketing actions can modulate neural representations of experienced pleasantness\", Antonio Rangel and colleagues at Caltech and Stanford): 20 volunteers were told they would taste five wines priced from $5 to $90 but sampled only three; two wines were served twice under different prices, for example the $90 wine also presented as a $10 wine; subjects liked it more at $90; fMRI showed higher activity in the medial orbitofrontal cortex, an area linked to pleasure, for wines they found more pleasant. The captions say it is a small lab study about wine, and that it is not a licence to overcharge. The lesson: price, packaging and presentation are part of how people experience a product, so underpricing can undersell quality. The photo shows red wine poured from an unlabelled bottle. We want readers to rethink a price that is too low.",
+    "sources": [
+      "https://www.caltech.edu/about/news/wine-study-shows-price-influences-perception-1374"
+    ],
+    "image": {
+      "ref": "wc:25757130",
+      "why": "Red wine poured from a bottle with no visible label: the same wine, judged differently once a price is attached.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "25757130",
+      "title": "Wine being poured into a glass",
+      "creator": "Fabio Ingrosso",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Wine_being_poured_into_a_glass.jpg/1920px-Wine_being_poured_into_a_glass.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Wine_being_poured_into_a_glass.jpg",
+      "width": 1920,
+      "height": 1277,
+      "credit": "Photo: Fabio Ingrosso / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Wine being poured into a glass\" by Fabio Ingrosso, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Wine_being_poured_into_a_glass.jpg"
+    },
+    "alt": "Hands pouring red wine from a dark bottle into a wine glass.",
+    "captions": {
+      "facebook": "Myth: \"Kung maganda ang produkto ko, hindi na mahalaga ang presyo. Ang kalidad ang magsasalita.\"\n\nTingnan natin ang isang eksperimento.\n\n2008, Caltech at Stanford. 20 volunteers ang pinatikim ng wine. Sinabihan silang limang klase ang titikman nila, may presyong mula $5 hanggang $90.\n\nAng totoo: tatlong wine lang. Inulit ang dalawa, pero iba ang presyong nakalagay.\n\nHalimbawa, ang isang wine, ipinakilala bilang $90. Mamaya, ang parehong wine, ipinakilala bilang $10.\n\nAng resulta? Mas nagustuhan nila ito noong akala nila $90 ang halaga.\n\nAt sa brain scan, mas aktibo ang bahagi ng utak na konektado sa pleasure kapag mas nagustuhan nila ang wine.\n\nMaliit lang na pag-aaral ito, 20 tao, at wine lang ang sinubukan. Pero may aral:\n\nHindi lang produkto ang binibili ng customer. Kasama ang presyo, ang packaging, at kung paano mo ito ipinapakita.\n\nKaya kung sobrang baba ng presyo mo, baka hindi lang kita ang nababawasan. Baka pati ang tingin ng tao sa kalidad.\n\nHindi ito lisensya para mag-overprice. Dapat totoo pa rin ang value.\n\nNaranasan mo na bang hindi pansinin ang produkto mo dahil \"masyadong mura\"?",
+      "instagram": "Myth: price doesn't change how people experience a product.\n\nIn a 2008 Caltech and Stanford study, people rated the same wine higher when told it cost $90 instead of $10.\n\nSmall study, 20 people. But a real lesson: price and presentation are part of the product.\n\nDon't underprice good work.\n\n#pricing #pricingstrategy #marketingpsychology #smallbusinessph #negosyotips #mythvsfact #entrepreneurph #consumerbehavior",
+      "linkedin": "A common belief among small sellers: \"If my product is good, customers will judge it on quality alone. Price is just a number.\"\n\nA well-known study suggests otherwise.\n\nIn research published in PNAS in January 2008, Antonio Rangel of Caltech and colleagues had 20 volunteers taste what they were told were five wines, priced from $5 to $90. In fact there were only three. Two were served twice under different prices: one wine, for example, was presented both as a $90 bottle and as a $10 bottle. Participants liked it more when they believed it cost $90, and brain scans showed higher activity in the medial orbitofrontal cortex, an area linked to pleasure, for the wines they rated as more pleasant.\n\nIt is a small lab study about wine, so it should not be stretched too far. But it supports a practical point: price, packaging and presentation are part of how people experience what they buy.\n\nFor a small business, that means underpricing can do more than cut your margin. It can also lower how people perceive your quality. It does not mean overcharging. The value still has to be real.\n\nHow do you decide when a price is too low for the quality you deliver?\n\n#pricing #marketing #smallbusiness",
+      "x": "In a 2008 study, people rated the same wine higher when told it cost $90 instead of $10. Price is part of the product. Don't underprice good work."
+    }
+  }
+]

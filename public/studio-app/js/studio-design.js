@@ -642,10 +642,12 @@
             ctx.fill();
             text(x + sp.lead, cy + s * 0.04, k.labelInk);
         } else if (k.look === 'pro') {
-            ctx.fillStyle = k.labelInk;
+            // L.ink: a label on a dark photo (the Post library's photo templates) takes a lighter colour
+            const ink = L.ink ? color(doc, L.ink) : k.labelInk;
+            ctx.fillStyle = ink;
             rr(ctx, x, cy - s * 0.07, s * 1.1, s * 0.14, s * 0.07);
             ctx.fill();
-            text(x + sp.lead, cy + s * 0.04, k.labelInk);
+            text(x + sp.lead, cy + s * 0.04, ink);
         } else if (k.look === 'arcade') {
             const tail = s * 0.8, bx = x + tail * 0.7, bw = w - tail * 1.4;
             ctx.lineWidth = 5 * u;

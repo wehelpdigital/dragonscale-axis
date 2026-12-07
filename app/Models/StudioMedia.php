@@ -21,7 +21,7 @@ class StudioMedia extends BaseModel
 
     public const SOURCES = [
         'record' => 'Recorded', 'upload' => 'Uploaded', 'ai' => 'AI', 'export' => 'Export',
-        'library' => 'Music library', 'voiceover' => 'Voiceover', 'meet' => 'Meeting',
+        'library' => 'Music library', 'voiceover' => 'Voiceover', 'meet' => 'Meeting', 'stock' => 'Free photo',
     ];
 
     protected $fillable = [

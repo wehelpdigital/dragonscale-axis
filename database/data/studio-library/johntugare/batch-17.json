@@ -1,0 +1,320 @@
+[
+  {
+    "key": "johntugare-edu-017",
+    "pillar": "educational",
+    "title": "Structured data tells Google what your page is about",
+    "words": {
+      "label": "WEBSITE BASICS",
+      "headline": "Structured data tells Google *what your page is about*",
+      "sub": "A small block of code labels your business name, hours, prices or recipe steps so search engines read them correctly."
+    },
+    "thinking": "For small-business owners with a website (restaurants, shops, clinics, resorts) who have heard the word \"schema\" but do not know what it does. The facts come from Google Search Central's introduction to structured data: structured data is a standardized format for providing information about a page and classifying its content; Google uses it to understand the content of the page; most of it uses the schema.org vocabulary; Google recommends JSON-LD; and correct markup can make a page eligible for richer search results if it follows the guidelines. The same page lists case studies, including Rotten Tomatoes measuring a 25% higher click-through rate on pages with structured data; the captions attribute this to Google's published case study and avoid promising results. Structured data is part of the SEO work the site describes, so {website} goes in the LinkedIn caption. The photo is book spines with call-number labels: labels that let anyone find the right book. We want readers to check whether their site has it.",
+    "sources": [
+      "https://developers.google.com/search/docs/appearance/structured-data/intro-structured-data"
+    ],
+    "image": {
+      "ref": "wc:58896776",
+      "why": "Library book spines with call-number labels: small labels that tell anyone exactly what each book is, like structured data does for a page.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "58896776",
+      "title": "Call numbers (8291679455)",
+      "creator": "University of Illinois Library",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/21/Call_numbers_%288291679455%29.jpg/1920px-Call_numbers_%288291679455%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Call_numbers_(8291679455).jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: University of Illinois Library / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Call numbers (8291679455)\" by University of Illinois Library, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Call_numbers_(8291679455).jpg"
+    },
+    "alt": "Library shelves of books with small white call-number labels on their spines, a reading area blurred in the background.",
+    "captions": {
+      "facebook": "Nababasa ng tao ang website mo.\n\nPero paano naman ito \"binabasa\" ng Google?\n\nHalimbawa: may nakasulat sa page mo na \"Open 8 to 5, Monday to Saturday.\"\n\nSa tao, malinaw 'yan. Pero para sa search engine, isa lang 'yang linya ng text sa gitna ng iba pang text.\n\nDito pumapasok ang structured data.\n\nIsa itong maliit na bloke ng code sa likod ng page mo. Hindi ito nakikita ng bisita. Pero sinasabi nito sa search engine:\n\"Ito ang pangalan ng negosyo.\"\n\"Ito ang oras ng bukas.\"\n\"Ito ang address.\"\n\"Ito ang presyo.\"\n\nAyon sa Google Search Central, ginagamit nila ang structured data para maintindihan ang laman ng isang page. At kapag tama ang pagkakagawa at sumusunod sa guidelines nila, puwedeng maging eligible ang page sa mas detalyadong search results.\n\nSa isang case study na inilathala ng Google, nakita ng Rotten Tomatoes na 25% na mas mataas ang click-through rate ng mga page na may structured data.\n\nHindi ito garantiya. Pero isa itong maliit na hakbang na madalas makaligtaan.\n\nAlam mo ba kung may structured data ang website mo?",
+      "instagram": "Your website speaks to people. Structured data speaks to search engines.\n\nIt's a small block of code that labels your name, hours, address and prices so Google reads them correctly.\n\nGoogle's own case study: Rotten Tomatoes saw a 25% higher click-through rate on pages with it.\n\nHindi garantiya, pero madalas makaligtaan.\n\nSave this and ask your web person.\n\n#seo #structureddata #websitetips #localseo #smallbusinessph #digitalmarketing #googlesearch #negosyotips",
+      "linkedin": "Your website is written for people. Search engines need a little more help.\n\nStructured data is a standardized format, usually added as a small block of code, that labels the information on a page: the business name, opening hours, address, prices, reviews, recipe steps and so on. Visitors never see it. Search engines read it.\n\nAccording to Google Search Central, Google uses structured data to understand the content of a page. Most markup uses the schema.org vocabulary, and Google recommends the JSON-LD format. When it is implemented correctly and follows the guidelines, a page can become eligible for richer search results.\n\nGoogle has published case studies on this. Rotten Tomatoes, for example, measured a 25% higher click-through rate on pages enhanced with structured data. Results vary, and nothing is guaranteed, but it is a basic worth checking, not an advanced tactic.\n\nDoes your website use structured data yet, or is it still on the to-do list?\n\nStructured data is part of the SEO work I do:\n{website}\n\n#seo #structureddata #website",
+      "x": "Structured data is a small block of code that tells search engines what your page is: hours, prices, address.\n\nDoes your site have it? Ask your web person."
+    }
+  },
+  {
+    "key": "johntugare-opi-017",
+    "pillar": "critical_opinion",
+    "title": "One real testimonial beats ten adjectives",
+    "words": {
+      "label": "HOT TAKE",
+      "headline": "One real testimonial *beats ten adjectives*",
+      "sub": "\"Best quality, affordable\" is what everyone says. A real customer's own words are what people believe."
+    },
+    "thinking": "For small-business owners whose posts and pages are full of self-praise (best quality, affordable, trusted, premium) that customers have learned to skip. This is an opinion, with no study or number claimed: adjectives a business uses about itself sound the same everywhere, while a specific line from a real customer (what they bought, what happened, in their own words) is believable because it is concrete and comes from someone else. The captions give a simple way to collect better testimonials (ask a specific question, ask permission to post, use their words with first name and town) label the sample testimonial (Liza, Dagupan) as an example, and add an honesty rule: only real feedback, never invented or edited into something else. The photo is a concert crowd with raised hands: other people's reaction is the proof. We want readers to replace one adjective on their page with a real customer quote.",
+    "sources": [],
+    "image": {
+      "ref": "wc:97650031",
+      "why": "A crowd with hands raised under stage lights: the reaction of other people, which is what a real testimonial shows.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "97650031",
+      "title": "Applause, applause! (cc) (10674184556)",
+      "creator": "Martin Fisch",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Applause%2C_applause%21_%28cc%29_%2810674184556%29.jpg/1920px-Applause%2C_applause%21_%28cc%29_%2810674184556%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Applause,_applause!_(cc)_(10674184556).jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Martin Fisch / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Applause, applause! (cc) (10674184556)\" by Martin Fisch, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Applause,_applause!_(cc)_(10674184556).jpg"
+    },
+    "alt": "Silhouettes of a crowd raising their hands toward bright purple and white stage lights at a concert.",
+    "captions": {
+      "facebook": "\"Best quality.\"\n\"Affordable.\"\n\"Trusted.\"\n\"Premium.\"\n\nTingnan mo ang page ng sampung negosyo. Halos pare-pareho ang sinasabi nila tungkol sa sarili nila.\n\nKaya ganito ang paniniwala ko:\n\nIsang totoong testimonial ang mas malakas kaysa sampung adjective.\n\nIkumpara mo (halimbawa lang 'to):\n\"Best quality cakes in town!\"\nvs.\n\"Umorder ako ng cake para sa 7th birthday ng anak ko. Dumating on time, at ubos agad. - Liza, Dagupan\"\n\nAlin ang mas paniniwalaan mo?\n\nKasi kapag tayo ang pumupuri sa sarili natin, sales talk 'yan. Pero kapag customer ang nagsalita, sa sarili niyang salita, ebidensya 'yan.\n\nPaano kumuha ng ganito?\n1. Magtanong ng specific: \"Ano ang nagustuhan mo? Para saan mo ginamit?\"\n2. Magpaalam bago i-post.\n3. Gamitin ang mismong salita nila, kasama ang first name at lugar kung pumayag sila.\n\nAt siyempre: totoo lang. Bawal ang gawa-gawang review.\n\nAno ang pinakamagandang feedback na natanggap mo mula sa customer?",
+      "instagram": "Hot take: one real testimonial beats ten adjectives.\n\nHalimbawa: \"Best quality cakes!\" vs \"Dumating on time, at ubos agad sa party ng anak ko. - Liza, Dagupan\"\n\nAlin ang paniniwalaan mo?\n\nAsk specific questions. Ask permission. Use their exact words. Totoo lang, always.\n\nWhat's the best feedback you've received?\n\n#testimonials #socialproof #marketingtips #smallbusinessph #negosyotips #copywriting #onlineseller",
+      "linkedin": "A view I hold firmly: one specific, real testimonial is worth more than ten adjectives a business uses about itself.\n\n\"Best quality.\" \"Affordable.\" \"Trusted.\" Every competitor says the same, so customers have learned to skip it.\n\nCompare that with a short line from an actual customer, in their own words: what they bought, what happened, and why it mattered to them. It is concrete, it comes from someone else, and that is why people believe it.\n\nCollecting good testimonials is simple:\n1. Ask a specific question: what did you like, and what did you use it for?\n2. Ask permission before you post it.\n3. Use their exact words, with their first name and town if they agree.\n\nAnd one firm rule: only real feedback. Invented or heavily edited reviews damage trust, and they are not worth the risk.\n\nWhat is one adjective on your website that a customer quote could replace?\n\n#marketing #socialproof #smallbusiness",
+      "x": "\"Best quality, affordable, trusted\" is what everyone says about themselves.\n\nOne real customer quote beats ten adjectives."
+    }
+  },
+  {
+    "key": "johntugare-wow-017",
+    "pillar": "amazing_share",
+    "title": "A Filipino from Ilocos started America's yo-yo craze",
+    "words": {
+      "label": "PINOY HISTORY",
+      "headline": "An Ilocano *turned the yo-yo into a craze* in America",
+      "sub": "In the 1920s, Pedro Flores of Vintar, Ilocos Norte, started making yo-yos in California. Duncan later bought him out."
+    },
+    "thinking": "For Filipino small-business owners, OFWs and hobbyists who think a skill or game from home is too ordinary to sell. The facts: Wikipedia's article on Pedro Flores (inventor) says he was born in Vintar, Ilocos Norte, came to the United States in 1915, and founded a yo-yo manufacturing company in California in 1928; the Strong National Museum of Play says the modern yo-yo story began in the 1920s with a Filipino bellhop who played with the toy on his lunch breaks at a Southern California hotel, drew the guests' attention, began manufacturing yo-yos, and that Donald Duncan first saw a yo-yo in 1928 and bought him out. Sources differ on the exact year and price of the sale and on his hotel job, so the post says only \"later bought him out\" and leaves the price out; it also avoids the disputed claims that the yo-yo was an old Filipino weapon or that the word means \"come back\". The photo is a plain green yo-yo. We want readers to share it and think about what they already do that others find interesting.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Pedro_Flores_(inventor)",
+      "https://www.museumofplay.org/toys/duncan-yo-yo/"
+    ],
+    "image": {
+      "ref": "wc:71323755",
+      "why": "A simple green yo-yo with its string: the toy Pedro Flores turned into a business in California.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "71323755",
+      "title": "Yo-Yo-Plastic-Toy-Green",
+      "creator": "Evan-Amos",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/24/Yo-Yo-Plastic-Toy-Green.jpg/1920px-Yo-Yo-Plastic-Toy-Green.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Yo-Yo-Plastic-Toy-Green.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Evan-Amos / Wikimedia Commons (public domain)",
+      "attribution": "\"Yo-Yo-Plastic-Toy-Green\" by Evan-Amos, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Yo-Yo-Plastic-Toy-Green.jpg"
+    },
+    "alt": "A bright green plastic yo-yo with a looped white string against a plain white background.",
+    "captions": {
+      "facebook": "Alam mo ba na isang Ilocano ang nagpasikat ng yo-yo sa Amerika?\n\nSi Pedro Flores. Taga-Vintar, Ilocos Norte.\n\nPumunta siya sa Amerika noong 1915.\n\nNoong 1920s, nagtatrabaho siya sa isang hotel sa Southern California. Tuwing break, naglalaro siya ng yo-yo.\n\nNapansin ito ng mga guest. Na-curious. Gusto rin nilang subukan.\n\nKaya ano ang ginawa niya?\n\nNagsimula siyang gumawa at magbenta ng yo-yo. Noong 1928, nagtayo siya ng sariling yo-yo company sa California.\n\nKalaunan, binili ng negosyanteng si Donald Duncan ang negosyo niya. At kumalat ang yo-yo craze sa buong Amerika.\n\nAng aral para sa atin:\n\nMinsan, ang bagay na ordinaryo sa'yo ay bago at kakaiba sa iba.\n\nAng kakanin ng lola mo. Ang paraan mo ng paghahabi. Ang laro noong bata ka.\n\nPansinin mo kung saan na-curious ang mga tao sa'yo. Baka nandoon ang susunod mong negosyo.\n\nAno ang alam o kaya mong gawin na madalas pagtakhan ng ibang tao?",
+      "instagram": "An Ilocano made the yo-yo a craze in America.\n\nPedro Flores from Vintar, Ilocos Norte, played yo-yo on his breaks at a California hotel in the 1920s. Guests got curious. He started making them, founded a company in 1928, and Donald Duncan later bought him out.\n\nWhat's ordinary to you might be new to someone else.\n\nShare this with a proud Ilocano.\n\n#pinoyhistory #ilocosnorte #filipinoamerican #yoyo #pinoypride #smallbusinessph #didyouknow #entrepreneurph",
+      "linkedin": "In the 1920s, a Filipino named Pedro Flores, from Vintar, Ilocos Norte, was working at a hotel in Southern California. He played with a yo-yo during his breaks, and guests kept stopping to watch and ask about it.\n\nHe saw the interest for what it was. He began making and selling yo-yos, and in 1928 founded his own yo-yo company in California. Businessman Donald Duncan later bought him out, and the yo-yo became a nationwide craze in the United States.\n\nThe business lesson is a quiet one. Flores did not invent demand from nothing. He noticed what people were already curious about, something that was ordinary to him, and turned it into a product.\n\nMany of us carry skills, recipes or crafts that feel too familiar to be valuable. The best signal is often other people's curiosity.\n\nWhat do people regularly ask you about that you have never thought of offering?\n\n#entrepreneurship #philippines #history",
+      "x": "In the 1920s, Pedro Flores of Ilocos Norte played yo-yo on hotel breaks in California. Guests got curious. He started a yo-yo company.\n\nNotice what people ask you about."
+    }
+  },
+  {
+    "key": "johntugare-quo-017",
+    "pillar": "quotes",
+    "title": "You can't buy a suki, you keep one",
+    "words": {
+      "quote": "You can't buy a suki. You keep one.",
+      "name": "John Tugare",
+      "quoteType": "original"
+    },
+    "thinking": "For market vendors, online sellers and service businesses who spend most of their energy on promos to attract new buyers and little on the regulars they already have. An original line signed John Tugare, not attributed to anyone else. The insight: discounts and ads can bring a first purchase, but a suki (a loyal regular) is the result of being consistent: same quality, remembering the person, fair weighing or pricing, a small kindness now and then. It ties to earlier posts on repeat customers and lifetime value without repeating their numbers; no figures are claimed here. The photo is a pile of fresh fish at the Batac City public market in Ilocos Norte, the kind of place where suki relationships are built every morning. We want readers to tag their own suki or thank one today.",
+    "sources": [],
+    "image": {
+      "ref": "wc:70222807",
+      "why": "Fresh fish at a Philippine public market in Batac City: the everyday place where suki relationships are made and kept.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "70222807",
+      "title": "Fish market Batac City. (15416371904)",
+      "creator": "Bernard Spragg. NZ",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Fish_market_Batac_City._%2815416371904%29.jpg/1920px-Fish_market_Batac_City._%2815416371904%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Fish_market_Batac_City._(15416371904).jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Bernard Spragg. NZ / Wikimedia Commons (CC0)",
+      "attribution": "\"Fish market Batac City. (15416371904)\" by Bernard Spragg. NZ, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Fish_market_Batac_City._(15416371904).jpg"
+    },
+    "alt": "A close-up of a pile of fresh silver and red fish with bright eyes on a market stall.",
+    "captions": {
+      "facebook": "\"You can't buy a suki. You keep one.\"\n- John Tugare\n\nMay suki ka bang tindera sa palengke?\n\n'Yung alam na niya ang bibilhin mo bago ka pa magsalita. 'Yung nagtatabi ng pinakamagandang isda para sa'yo. 'Yung minsan, may dagdag na isang piraso.\n\nHindi mo siya naging suki dahil sa isang malaking discount.\n\nNaging suki mo siya dahil paulit-ulit siyang maayos.\n\nPareho rin sa negosyo mo.\n\nAng promo at ads, puwedeng magdala ng unang bili.\nPero ang suki? Inaalagaan 'yan.\n\n1. Pare-pareho ang kalidad, araw-araw.\n2. Tandaan ang pangalan at ang gusto nila.\n3. Maliit na malasakit paminsan-minsan. Isang \"salamat\" na may kasamang ngiti, isang libreng sample, isang mabilis na sagot.\n\nSino ang suki mo, at bakit siya ang binabalikan mo?",
+      "instagram": "\"You can't buy a suki. You keep one.\"\n- John Tugare\n\nPromos bring the first sale. Consistency brings them back.\n\nSame quality. Remember their name. A small kindness now and then.\n\nTag your favorite suki!\n\n#suki #smallbusinessph #customerloyalty #negosyotips #palengke #pinoybusiness #entrepreneurph",
+      "linkedin": "\"You can't buy a suki. You keep one.\"\n\nIn the Philippines, a suki is a loyal regular: the customer a vendor knows by name, who keeps coming back to the same stall or shop.\n\nMost of us did not become someone's suki because of a big discount. We stayed because the experience was reliably good: consistent quality, being remembered, fair treatment, and the occasional small extra.\n\nMany small businesses invert this. They spend most of their energy and budget on attracting new buyers with promotions, and very little on the customers who already chose them.\n\nA few habits that keep regulars:\n1. Consistent quality, every time.\n2. Remember names and preferences.\n3. Small, genuine gestures: a quick reply, a thank-you note, a sample of something new.\n\nAdvertising can buy attention. Loyalty is earned over many ordinary transactions.\n\nWhat keeps you going back to your own favourite suppliers?\n\n#customerloyalty #smallbusiness #philippines",
+      "x": "You can't buy a suki. You keep one.\n\nPromos bring the first sale. Consistency brings them back."
+    }
+  },
+  {
+    "key": "johntugare-tip-017",
+    "pillar": "tips",
+    "title": "Follow up on overdue payments without burning the relationship",
+    "words": {
+      "label": "CASH FLOW TIPS",
+      "headline": "Follow up on *late payments* the polite way",
+      "points": [
+        "Send a friendly reminder before the due date",
+        "On the due date, state the amount and how to pay",
+        "After it, follow up on a set schedule, calmly"
+      ]
+    },
+    "thinking": "For freelancers, suppliers and small businesses who extend credit (pautang, terms, pay-after-delivery) and then avoid chasing late payments because it feels awkward or rude. Practical advice with no statistics: remind before the due date so it is a courtesy rather than a complaint, on the due date state the exact amount, the reference and how to pay (account details, e-wallet) so paying is easy, and after the due date follow up on a fixed schedule in a calm, factual tone, assuming good faith first. The sample messages are generic examples. The post gives no legal advice; it mentions only that terms should be agreed in writing beforehand, which links to the earlier downpayment post without repeating it. The photo is an old iron door knocker: a polite knock, not banging on the door. We want readers to set up their reminder schedule and share the post with other freelancers.",
+    "sources": [],
+    "image": {
+      "ref": "wc:157592787",
+      "why": "An old iron door knocker on a wooden door: a polite, firm knock, which is how a good payment reminder should feel.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "157592787",
+      "title": "Door knocker in Palermo",
+      "creator": "Bernard Gagnon",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/31/Door_knocker_in_Palermo.jpg/1920px-Door_knocker_in_Palermo.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Door_knocker_in_Palermo.jpg",
+      "width": 1920,
+      "height": 1920,
+      "credit": "Photo: Bernard Gagnon / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Door knocker in Palermo\" by Bernard Gagnon, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Door_knocker_in_Palermo.jpg"
+    },
+    "alt": "An old iron door knocker shaped like a hand gripping a ring, mounted on a round plate on a weathered wooden door.",
+    "captions": {
+      "facebook": "Tapos na ang trabaho. Na-deliver na ang order.\n\nPero ang bayad? Wala pa rin.\n\nAt ang pinakamahirap: nahihiya kang maningil.\n\nNormal 'yan. Pero tandaan mo: hindi pakiusap ang paniningil. Bahagi 'yan ng usapan ninyo.\n\nGanito ang simpleng sistema:\n\n1. Bago ang due date, magpaalala nang magaan.\n\"Hi po! Paalala lang, sa Biyernes po ang due ng invoice. Salamat!\"\n\n2. Sa mismong due date, malinaw at madali.\nSabihin ang eksaktong halaga, ang reference, at kung paano magbayad. Ilagay na ang account details o e-wallet number para isang click na lang.\n\n3. Pagkalipas ng due date, mag-follow up sa takdang schedule.\nHalimbawa, after 3 days, after 7 days, after 14 days. Kalmado. Walang drama. Isipin munang baka nakalimutan lang.\n\nAng susi: hindi ito galit. Sistema lang.\n\nAt para sa susunod: isulat na ang terms bago pa magsimula ang trabaho.\n\nPaano mo karaniwang sinisingil ang mga late na bayad?",
+      "instagram": "Nahihiya kang maningil? Gawin mong sistema, hindi drama.\n\n- Before the due date: a friendly reminder\n- On the due date: exact amount + how to pay\n- After: follow up on a set schedule, calmly\n\nHindi pakiusap ang paniningil. Bahagi 'yan ng usapan.\n\nSave this and share with a freelancer friend.\n\n#cashflow #freelancerph #smallbusinessph #invoicing #negosyotips #getpaid #entrepreneurph #businesstips",
+      "linkedin": "Late payments are one of the most common cash flow problems for freelancers and small suppliers, and one of the most avoided conversations.\n\nIt helps to treat collection as a routine process rather than a confrontation:\n1. Before the due date, send a short, friendly reminder. At that point it reads as a courtesy, not a complaint.\n2. On the due date, state the exact amount, the reference number and how to pay, with account details included. Make paying the easiest thing to do.\n3. After the due date, follow up on a fixed schedule, for example after 3, 7 and 14 days. Keep the tone calm and factual, and assume an honest delay first.\n\nTwo things make this easier over time: payment terms agreed in writing before the work starts, and the same process applied to every client.\n\nCollecting what you are owed is not asking for a favour. It is completing the agreement.\n\nHow do you handle payments that come in late?\n\n#cashflow #freelancing #smallbusiness",
+      "x": "Collecting payment isn't asking a favour. It's finishing the deal.\n\nRemind before the due date. Make paying easy. Follow up on a schedule."
+    }
+  },
+  {
+    "key": "johntugare-sto-017",
+    "pillar": "stories",
+    "title": "Kodak built a digital camera in 1975, then filed for bankruptcy",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "Kodak built a digital camera *in 1975*",
+      "sub": "It weighed 8 pounds and took 23 seconds per photo. Kodak was slow to go digital and filed for bankruptcy in 2012."
+    },
+    "thinking": "For established small-business owners whose current bestseller makes them reluctant to try what customers are moving toward (online ordering, digital payments, AI tools). The true story: Wikipedia's article on Steven Sasson says his 1975 prototype digital camera at Kodak weighed 8 pounds, used a 100 by 100 pixel sensor (0.01 megapixels) and recorded each image to a cassette tape in 23 seconds; Wikipedia's Kodak article says Sasson developed it in late 1975 at age 25, that management was lukewarm, that executives were reluctant to pivot strongly to digital (citing the heavy investment, a limited market and competition with computer hardware firms), that Kodak filed for Chapter 11 bankruptcy on 19 January 2012, and that it emerged in September 2013. The post stays fair: their reasons made sense at the time. It does not use the unverified \"that's cute\" quote. The photo is a cassette tape, what the first digital camera recorded onto. We want readers to name one shift they have been avoiding.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Steven_Sasson",
+      "https://en.wikipedia.org/wiki/Kodak"
+    ],
+    "image": {
+      "ref": "wc:89918319",
+      "why": "A blank cassette tape with loose tape spilling out: Kodak's 1975 digital camera recorded its pictures onto a cassette.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "89918319",
+      "title": "Noname blank compact cassette, loose tape (1)",
+      "creator": "Tim Reckmann",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Noname_blank_compact_cassette%2C_loose_tape_%281%29.jpg/1920px-Noname_blank_compact_cassette%2C_loose_tape_%281%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Noname_blank_compact_cassette,_loose_tape_(1).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Tim Reckmann / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Noname blank compact cassette, loose tape (1)\" by Tim Reckmann, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Noname_blank_compact_cassette,_loose_tape_(1).jpg"
+    },
+    "alt": "A plain black compact cassette tape with a light blue label, its brown magnetic tape pulled out in loose loops.",
+    "captions": {
+      "facebook": "Alam mo ba kung sino ang gumawa ng kauna-unahang handheld digital camera?\n\nHindi Sony. Hindi Canon.\n\nKodak. Ang kumpanyang pinakakilala sa film.\n\nNoong 1975, isang 25-anyos na engineer nila, si Steven Sasson, ang gumawa ng prototype.\n\n8 pounds ang bigat. 0.01 megapixels lang ang resolution. At 23 seconds bago ma-record ang isang litrato... sa cassette tape.\n\nPero hindi masyadong na-excite ang management.\n\nBakit? Malaki ang kita nila sa film. Malaking puhunan ang kailangan sa digital, maliit pa ang market noon, at makakalaban pa nila ang mga computer company.\n\nMay katwiran naman sila noon.\n\nPero lumipas ang mga taon. Lumipat ang mundo sa digital.\n\nNoong January 2012, nag-file ng bankruptcy ang Kodak. Nakabangon sila noong 2013, pero ibang kumpanya na sila pagkatapos.\n\nAng aral:\n\nHindi sapat na ikaw ang unang nakakita ng pagbabago. Kailangan mo ring kumilos, kahit nakakatakot para sa kasalukuyang kinikita mo.\n\nAnong pagbabago sa industriya mo ang iniiwasan mo pa?",
+      "instagram": "1975: a Kodak engineer built one of the first digital cameras. 8 pounds. 0.01 megapixels. 23 seconds per photo, saved on cassette tape.\n\nManagement was lukewarm. Film was making money.\n\n2012: Kodak filed for bankruptcy.\n\nBeing first to see the change isn't enough. You have to act on it.\n\nWhat shift are you still avoiding?\n\n#kodak #techhistory #businesslessons #innovation #smallbusinessph #entrepreneurph #digitaltransformation",
+      "linkedin": "In late 1975, a 25-year-old Kodak engineer named Steven Sasson built an early handheld digital camera. It weighed about 8 pounds, captured images at 0.01 megapixels, and took 23 seconds to record each one onto a cassette tape.\n\nKodak's management was reportedly lukewarm. The reasons were not foolish: film was enormously profitable, digital required heavy investment for a small market at the time, and it meant competing with established computer hardware firms.\n\nOver the following decades, the market moved to digital anyway. On January 19, 2012, Kodak filed for Chapter 11 bankruptcy. It emerged in 2013 as a much smaller company focused on imaging for business.\n\nThe lesson is not that Kodak missed the technology. They built it. The lesson is that seeing a shift early is worth little if your current success keeps you from acting on it.\n\nSmall businesses face smaller versions of this all the time: online ordering, digital payments, AI tools.\n\nWhat change in your industry are you watching but not yet acting on?\n\n#innovation #strategy #smallbusiness",
+      "x": "Kodak built a digital camera in 1975, but film was making the money. In 2012, Kodak filed for bankruptcy.\n\nSeeing the change first isn't enough."
+    }
+  },
+  {
+    "key": "johntugare-ask-017",
+    "pillar": "questions",
+    "title": "Paying at a small store: cash or e-wallet?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "At a small store, how do you *usually pay*?",
+      "points": [
+        "A: Cash pa rin, mas sigurado",
+        "B: E-wallet or QR, mas mabilis"
+      ]
+    },
+    "thinking": "For small store owners, market vendors and food sellers deciding whether to accept e-wallets or QR payments, and for their customers. A simple A or B question about everyday habits; no statistics are claimed. The caption shows both sides from the owner's view (cash needs change and counting, digital needs a signal and checking that the payment came in) and suggests offering both if possible, which most owners can relate to. Comments give owners a real read of their local market. No payment brand is named. The photo is an orange leather coin purse with coins spilling out, the cash side of the question. We want people to comment A or B, and owners to share what their customers prefer.",
+    "sources": [],
+    "image": {
+      "ref": "wc:71794715",
+      "why": "An open coin purse with coins spilling out: the familiar cash side of the cash-or-digital question.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "71794715",
+      "title": "Loose Change",
+      "creator": "Ravi Kumar",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/20/Loose_Change_%2867916265%29.jpeg/1920px-Loose_Change_%2867916265%29.jpeg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Loose_Change_(67916265).jpeg",
+      "width": 1920,
+      "height": 1279,
+      "credit": "Photo: Ravi Kumar / Wikimedia Commons, CC BY 3.0",
+      "attribution": "\"Loose Change\" by Ravi Kumar, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0). Source: https://commons.wikimedia.org/wiki/File:Loose_Change_(67916265).jpeg"
+    },
+    "alt": "An orange leather drawstring coin purse lying on its side with gold and silver coins spilling onto a white surface.",
+    "captions": {
+      "facebook": "Sa sari-sari store, karinderya o palengke, paano ka karaniwang nagbabayad?\n\nA: Cash pa rin. Mas sigurado.\nB: E-wallet o QR. Mas mabilis, walang barya.\n\nPara sa mga may tindahan, mahalaga 'tong tanong.\n\nSa cash: kailangan ng panukli, kailangang magbilang, at may risk na mawala.\nSa digital: kailangan ng signal, at kailangang i-check kung pumasok talaga ang bayad bago ibigay ang order.\n\nKaya maraming tindahan ang tumatanggap na ng pareho.\n\nIkaw, A o B? At kung may tindahan ka, ano ang mas gusto ng customers mo?",
+      "instagram": "Sa maliit na tindahan, paano ka nagbabayad?\n\nA: Cash pa rin, mas sigurado\nB: E-wallet or QR, mas mabilis\n\nStore owners, ano ang mas gusto ng customers n'yo?\n\nComment A or B!\n\n#sarisaristore #smallbusinessph #cashless #ewallet #negosyotips #pinoybusiness #tanonglang",
+      "linkedin": "A practical question for anyone running or buying from small stores in the Philippines.\n\nWhen you pay at a sari-sari store, carinderia or market stall, which do you usually use?\n\nA: Cash, because it feels more certain\nB: E-wallet or QR, because it is faster and needs no change\n\nFor owners, each has trade-offs. Cash needs change on hand, counting and safekeeping. Digital payments need a signal and a quick check that the money actually arrived before the order goes out.\n\nMany small stores now accept both, and the mix depends heavily on the neighbourhood and the customers.\n\nWhich do you prefer? And if you run a store, what do most of your customers use?\n\n#payments #smallbusiness #philippines",
+      "x": "At a small store, how do you pay?\n\nA: Cash pa rin\nB: E-wallet or QR\n\nStore owners, what do your customers prefer?"
+    }
+  },
+  {
+    "key": "johntugare-myt-017",
+    "pillar": "myth_fact",
+    "title": "Agapito Flores did not invent the fluorescent lamp",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Did a Filipino invent the *fluorescent lamp*?",
+      "points": [
+        "Agapito Flores invented the fluorescent lamp, so it was named after him.",
+        "Stokes coined \"fluorescence\" in 1852, from fluorspar. Europeans patented the lamp in 1927."
+      ]
+    },
+    "thinking": "For Filipinos who learned in school or saw on social media that Agapito Flores invented the fluorescent lamp, and for anyone who shares such facts in their marketing or posts. The fact: Philstar's Interaksyon fact-check (2022) calls the claim a myth and says the lamp was co-patented in 1927 by Edmund Germer, Friedrich Meyer and Hans Spanner; Wikipedia's Fluorescent lamp article gives the 1927 Meyer, Spanner and Germer lamp and earlier work by Becquerel, Moore and Hewitt; Wikipedia's Fluorescence article says George Gabriel Stokes coined the word in 1852, naming it after fluorspar (fluorite). The tone is respectful: real Filipino inventors deserve credit for what they actually did, and the business lesson is to check a claim before you repeat it, since a business that shares false facts loses trust. No politics. The photo is a fluorescent tube light glowing on a dark wall. We want readers to share it and check facts before posting.",
+    "sources": [
+      "https://interaksyon.philstar.com/rumor-cop/2022/05/23/217859/filipino-inventions-myths/",
+      "https://en.wikipedia.org/wiki/Fluorescence",
+      "https://en.wikipedia.org/wiki/Fluorescent_lamp"
+    ],
+    "image": {
+      "ref": "wc:203140900",
+      "why": "A fluorescent tube light glowing on a dark wall: the invention at the centre of the myth.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "203140900",
+      "title": "Fluorescent Light",
+      "creator": "uetchy",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Fluorescent_Light.jpg/1920px-Fluorescent_Light.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Fluorescent_Light.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: uetchy / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Fluorescent Light\" by uetchy, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Fluorescent_Light.jpg"
+    },
+    "alt": "A rectangular fluorescent tube light glowing white on a dark wall, with a second warm lamp shining above it.",
+    "captions": {
+      "facebook": "\"Ang fluorescent lamp ay imbento ng Pilipinong si Agapito Flores. Kaya nga 'fluorescent' ang tawag.\"\n\nNarinig mo na ba 'yan? Baka sa school pa natin natutunan.\n\nPero mito ito.\n\nIto ang mga totoong detalye:\n\nAng salitang \"fluorescence\" ay inimbento ng scientist na si George Gabriel Stokes noong 1852. Hango ito sa mineral na fluorspar. Hindi sa apelyidong Flores.\n\nAng lamp mismo ay produkto ng maraming taon ng trabaho ng iba't ibang inventor. Noong 1927, nag-patent ng fluorescent lamp ang tatlong European: sina Friedrich Meyer, Hans Spanner at Edmund Germer. Kalaunan, ibinenta ito nang malawakan sa Amerika.\n\nMasakit tanggapin, alam ko. Gusto natin ng kuwentong maipagmamalaki.\n\nPero marami tayong totoong Pilipinong imbentor at scientist na mas karapat-dapat ikuwento.\n\nAt may aral din dito para sa negosyo: bago mo i-post ang isang \"fact,\" i-check muna. Ang negosyong nagkakalat ng maling impormasyon, nawawalan ng tiwala.\n\nKanino mo unang narinig ang kuwento ni Agapito Flores?",
+      "instagram": "Myth: Agapito Flores invented the fluorescent lamp, kaya \"fluorescent\" ang tawag.\n\nFact: George Stokes coined \"fluorescence\" in 1852, from the mineral fluorspar. The lamp was patented in 1927 by three Europeans: Meyer, Spanner and Germer.\n\nMaraming totoong Pinoy inventors na mas dapat ikuwento.\n\nShare this, and always check before you post.\n\n#mythvsfact #pinoytrivia #factcheck #didyouknow #philippinehistory #smallbusinessph #learnsomethingnew",
+      "linkedin": "Many Filipinos grew up hearing that the fluorescent lamp was invented by a Filipino named Agapito Flores, and that the lamp was named after him.\n\nIt is a myth. A Philstar Interaksyon fact-check notes that the fluorescent lamp was co-patented in 1927 by Friedrich Meyer, Hans Spanner and Edmund Germer, building on decades of earlier work by other inventors. The word itself is older still: physicist George Gabriel Stokes coined \"fluorescence\" in 1852, naming it after the mineral fluorspar.\n\nIt is understandable why the story spread. It is a proud story, and it has a neat explanation for the name. But neat stories are exactly the ones worth checking.\n\nThere is a business lesson here too. Brands share \"did you know\" facts all the time to fill their content calendars. Each false one costs a little credibility, and real Filipino inventors and scientists deserve the attention instead.\n\nWhere did you first hear the Agapito Flores story?\n\n#factcheck #philippines #contentmarketing",
+      "x": "Agapito Flores did not invent the fluorescent lamp. \"Fluorescence\" was coined in 1852 from fluorspar; the lamp was patented in 1927.\n\nCheck before you share."
+    }
+  }
+]

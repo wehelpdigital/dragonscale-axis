@@ -1,0 +1,316 @@
+[
+  {
+    "key": "johntugare-edu-024",
+    "pillar": "educational",
+    "title": "Google ranks your website using its mobile version",
+    "words": {
+      "label": "SEO BASICS",
+      "headline": "Google judges your website by *its mobile version*",
+      "sub": "Mobile-first indexing: Google crawls with a smartphone agent. Content missing on mobile may not count."
+    },
+    "thinking": "For owners whose website looks fine on a laptop but was never properly checked on a phone, or whose mobile layout hides sections to look clean. The facts, from Google Search Central's mobile-first indexing best practices: Google uses the mobile version of a site's content, crawled with the smartphone agent, for indexing and ranking; Google asks that the mobile site contain the same content as the desktop site, the same structured data, equivalent title elements and meta descriptions, and the same image alt text; it says not to lazy-load primary content upon user interaction, because Google won't load content that needs swiping, clicking or typing. The post turns this into a side-by-side phone check. It differs from the earlier page-speed post: this one is about content parity, not speed. The photo shows a hand holding up a smartphone, its screen glowing with soft coloured lights. The LinkedIn caption has a soft {website} line. We want readers to open their own site on a phone today and compare.",
+    "sources": [
+      "https://developers.google.com/search/docs/crawling-indexing/mobile/mobile-sites-mobile-first-indexing"
+    ],
+    "image": {
+      "ref": "wc:62154565",
+      "why": "A hand holding a smartphone, its screen catching soft coloured lights: the screen Google now uses first to judge a website.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62154565",
+      "title": "Cellphone (Unsplash)",
+      "creator": "Rodion Kutsaev frostroomhead",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/60/Cellphone_%28Unsplash%29.jpg/1920px-Cellphone_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Cellphone_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Rodion Kutsaev frostroomhead / Wikimedia Commons (CC0)",
+      "attribution": "\"Cellphone (Unsplash)\" by Rodion Kutsaev frostroomhead, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Cellphone_(Unsplash).jpg"
+    },
+    "alt": "A hand holds up a smartphone in a dim room, its glossy screen reflecting soft pink, orange and blue lights against a purple blur.",
+    "captions": {
+      "facebook": "Maganda ang website mo sa laptop.\n\nPero nasubukan mo na bang buksan sa phone?\n\nIto ang dapat mong malaman: ayon sa Google, ang mobile version ng website mo ang ginagamit nila para i-index at i-rank ito. Tinatawag itong mobile-first indexing.\n\nKaya kung may nawawala sa phone version mo, puwedeng hindi rin iyon makita ng Google.\n\nMga paalala mula mismo sa Google:\n1. Dapat pareho ang laman ng mobile at desktop. Huwag itago sa phone ang mahahalagang text o section.\n2. Pareho dapat ang title at meta description.\n3. Pareho ang alt text ng mga larawan.\n4. Huwag ipa-load ang pangunahing content kapag may i-swipe, i-click o i-type pa ang tao. Hindi ito ilo-load ng Google.\n\nSimpleng check ngayong araw:\nBuksan ang website mo sa phone at sa laptop. Pagtabihin. May nawawala ba sa phone?\n\nAno'ng nakita mo?",
+      "instagram": "Google looks at the mobile version of your website to index and rank it.\n\nThat's mobile-first indexing.\n\nQuick check:\n- Same content on phone and laptop?\n- Same titles and descriptions?\n- Same image alt text?\n- Main content visible without extra taps?\n\nOpen your site on your phone today and compare.\n\n#seo #seotips #websitetips #mobilefirst #smallbusinessph #digitalmarketingph #webdesign #googlesearch",
+      "linkedin": "If your website looks great on a laptop but has never been properly checked on a phone, it is worth knowing how Google sees it.\n\nGoogle's own documentation is direct: it \"uses the mobile version of a site's content, crawled with the smartphone agent for indexing and ranking.\" This is called mobile-first indexing.\n\nThat has practical consequences. Google's guidance includes:\n1. Make sure the mobile site contains the same content as the desktop site.\n2. Keep the title element and meta description equivalent across both versions.\n3. Use the same structured data and the same image alt text.\n4. Don't lazy-load primary content upon user interaction. Google won't load content that needs swiping, clicking or typing to appear.\n\nSome mobile layouts trim sections to keep the screen clean. If that removes real content, it may also remove it from what Google evaluates.\n\nA simple test: open your site on a phone and a laptop side by side, and compare page by page.\n\nBuilding sites that work for both people and search engines is part of the SEO work I do:\n{website}\n\n#seo #webdevelopment #smallbusiness",
+      "x": "Google indexes and ranks the mobile version of your website. If something is missing on your phone version, it may not count. Check it today."
+    }
+  },
+  {
+    "key": "johntugare-opi-024",
+    "pillar": "critical_opinion",
+    "title": "If one client pays most of your bills, spread the risk",
+    "words": {
+      "label": "MY TAKE",
+      "headline": "If one client pays most of your bills, *you have a boss*",
+      "sub": "One big client feels safe until they leave, pay late or push your price down. Spread the risk while things are good."
+    },
+    "thinking": "For freelancers, small agencies and suppliers who rely on one large client for most of their income. This is an opinion with no statistic claimed: when one client is most of your income, losing them becomes a crisis, their late payment becomes your cash-flow problem, and saying no to scope changes or price cuts gets very hard, so the business starts to behave like a job. The post does not tell anyone to drop a good client; it says to spread the risk while things are going well: keep marketing even when busy, set a personal ceiling for any one client's share and check it monthly, add smaller recurring clients, and keep a business emergency fund. It differs from earlier posts on bad-fit clients, overdue payments and separating money. The photo is eggs in a wire basket, the old saying about putting all your eggs in one basket. We want readers to check what share of last month's income came from their biggest client.",
+    "sources": [],
+    "image": {
+      "ref": "wc:62091661",
+      "why": "Eggs piled in one wire basket: the old warning about putting all your eggs in one basket.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62091661",
+      "title": "Basket Eggs Colors (Unsplash)",
+      "creator": "Autumn Mott autumnmott",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/96/Basket_Eggs_Colors_%28Unsplash%29.jpg/1920px-Basket_Eggs_Colors_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Basket_Eggs_Colors_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1917,
+      "credit": "Photo: Autumn Mott autumnmott / Wikimedia Commons (CC0)",
+      "attribution": "\"Basket Eggs Colors (Unsplash)\" by Autumn Mott autumnmott, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Basket_Eggs_Colors_(Unsplash).jpg"
+    },
+    "alt": "Pastel blue, white and light brown eggs piled in a black wire basket on a wooden floor, seen from above.",
+    "captions": {
+      "facebook": "May isang malaking client ka ba na halos lahat ng kita mo ay galing sa kanya?\n\nMasarap sa pakiramdam. Siguradong bayad. Tuloy-tuloy ang trabaho.\n\nPero isipin mo ito:\n\nKapag umalis siya, ano'ng matitira?\nKapag na-late ang bayad niya, kaya ba ng cash mo?\nKapag humingi siya ng mas mababang presyo, kaya mo bang tumanggi?\n\nKung hindi, hindi na siya client lang. Parang boss mo na siya.\n\nHindi ko sinasabing iwan mo siya. Alagaan mo ang magandang client.\n\nPero habang maganda pa ang takbo:\n1. Huwag tumigil sa marketing kahit busy.\n2. Magtakda ng limit: gaano kalaking bahagi ng kita ang puwedeng manggaling sa iisang client. Tingnan buwan-buwan.\n3. Magdagdag ng maliliit pero regular na clients.\n4. Mag-ipon ng emergency fund para sa negosyo.\n\nMas madaling gawin ito habang may pumapasok pa, kaysa kapag nawala na.\n\nIlang porsyento ng kita mo last month ang galing sa pinakamalaki mong client?",
+      "instagram": "One big client paying most of your bills feels safe.\n\nUntil they leave. Or pay late. Or ask for a lower price.\n\nKeep the big client, but protect yourself:\n- Keep marketing even when busy\n- Set a limit for any one client's share\n- Add smaller regular clients\n- Build an emergency fund\n\nSpread the eggs while things are good.\n\n#freelancerph #smallbusinessph #businesstips #clientmanagement #negosyotips #entrepreneurph #cashflow",
+      "linkedin": "Many freelancers and small agencies have one client who pays most of the bills. It feels like stability. In my view, it is closer to employment without the benefits.\n\nWhen one client is most of your income:\n- Losing them is a crisis, not a setback.\n- Their late payment becomes your cash-flow problem.\n- Saying no to scope changes or price cuts gets very hard.\n\nNone of this means dropping a good client. It means spreading the risk while things are going well, because that is when you have the time and cash to do it:\n\n1. Keep marketing, even in your busiest months.\n2. Decide on a ceiling for how much of your income any one client should be, and track it monthly.\n3. Add smaller, recurring clients who together make up a real share.\n4. Keep a business emergency fund for the months in between.\n\nWhat share of your income does your largest client represent today?\n\n#freelancing #smallbusiness #entrepreneurship",
+      "x": "If one client pays most of your bills, they're closer to a boss than a client. Keep them, but spread the risk while things are good."
+    }
+  },
+  {
+    "key": "johntugare-wow-024",
+    "pillar": "amazing_share",
+    "title": "The jeepney began as a leftover army jeep",
+    "words": {
+      "label": "PINOY INGENUITY",
+      "headline": "The jeepney started as *a leftover army jeep*",
+      "sub": "After WWII, surplus US military jeeps got metal roofs, long benches and bright paint, and became everyday transport."
+    },
+    "thinking": "For Filipino followers, and for owners who think they need new, expensive equipment before they can start. The facts, from Wikipedia's Jeepney article: the first jeepneys were based on the Willys MB military jeep; after World War II, departing American forces left hundreds of surplus jeeps that were sold or given to Filipinos; these were modified with metal roofs, bright paint, chrome ornaments and two long benches facing each other for passengers; the name is a blend of \"jeep\" and \"jitney\"; a Sarao jeepney was shown at the 1964 New York World's Fair. The post stays away from the current modernization debate and makes no claim about numbers on the road today. The lesson: start with what is available, adapt it to what local customers need, and make it recognisably yours. The photo is a colourful vintage jeepney with chrome trim. We want readers to share it and say what they started with what they already had.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Jeepney"
+    ],
+    "image": {
+      "ref": "wc:81848676",
+      "why": "A colourful vintage jeepney with chrome trim: an army surplus jeep turned into a Filipino original.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "81848676",
+      "title": "1988 Jeepney (47410757451)",
+      "creator": "Sicnag",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/1988_Jeepney_%2847410757451%29.jpg/1920px-1988_Jeepney_%2847410757451%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:1988_Jeepney_(47410757451).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Sicnag / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"1988 Jeepney (47410757451)\" by Sicnag, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:1988_Jeepney_(47410757451).jpg"
+    },
+    "alt": "A brightly painted vintage jeepney with chrome trim, side mirrors and a MABUHAY sign above the windshield, parked indoors on display.",
+    "captions": {
+      "facebook": "Alam mo ba kung saan nagsimula ang jeepney?\n\nPagkatapos ng World War II, nang umalis ang mga sundalong Amerikano, daan-daang military jeep ang naiwan dito. Ibinenta o ibinigay ang mga ito sa mga Pilipino.\n\nHindi ito itinabi lang.\n\nNilagyan ng bubong na bakal. Nilagyan ng dalawang mahabang upuan na magkaharap para sa pasahero. Pininturahan ng matitingkad na kulay. Dinagdagan ng chrome na palamuti.\n\nMula sa tirang sasakyang pang-militar, naging sasakyan ng bayan.\n\nAng pangalan? Pinagsamang \"jeep\" at \"jitney.\"\n\nAt noong 1964, may jeepney na gawa ng Sarao na ipinakita sa New York World's Fair.\n\nAng aral para sa negosyo:\nHindi mo kailangang hintayin ang perpektong gamit bago magsimula. Tingnan kung ano ang meron ka na, at iakma sa pangangailangan ng mga tao sa paligid mo.\n\nAno ang nasimulan mo gamit lang ang kung ano'ng meron ka?",
+      "instagram": "The jeepney started as a leftover.\n\nAfter World War II, surplus US military jeeps were sold or given to Filipinos. They added metal roofs, two long facing benches, bright paint and chrome.\n\nAn army vehicle became everyday transport.\n\nStart with what you have. Make it fit the people around you.\n\n#jeepney #pinoyingenuity #philippinehistory #proudpinoy #smallbusinessph #negosyotips #entrepreneurph #filipinoculture",
+      "linkedin": "The Philippine jeepney is one of the clearest examples of resourcefulness I can think of.\n\nAfter World War II, departing American forces left hundreds of surplus military jeeps, which were sold or given to Filipinos. The first jeepneys were built on these Willys MB jeeps. Instead of waiting for purpose-built buses, people adapted what was there: metal roofs for shade, two long benches facing each other to carry passengers, bright paint and chrome ornaments. The name itself blends \"jeep\" and \"jitney\". By 1964, a Sarao jeepney was on display at the New York World's Fair.\n\nFor anyone building a business, the lesson is practical:\n- Start with the resources you already have.\n- Adapt them to what local customers actually need.\n- Make the result recognisably yours.\n\nWhat is something in your business that began as a workaround and became part of your identity?\n\n#innovation #entrepreneurship #philippines",
+      "x": "Jeepneys began as surplus WWII army jeeps. Filipinos added roofs, long benches and bright paint. Start with what you have, then make it fit."
+    }
+  },
+  {
+    "key": "johntugare-quo-024",
+    "pillar": "quotes",
+    "title": "Trust is built one kept promise at a time",
+    "words": {
+      "quote": "Trust is built one kept promise at a time.",
+      "name": "John Tugare",
+      "quoteType": "original"
+    },
+    "thinking": "For small-business owners and freelancers who invest in big gestures (promos, branding) while small everyday commitments slip: the reply promised for later, the delivery date, the call back after lunch. An original line signed John Tugare, not attributed to anyone else. The insight: customers judge reliability from small, ordinary promises; each one kept adds a little trust, each one forgotten takes some away. The caption gives simple habits: promise only what you control, give realistic times, warn before a deadline is missed, and write commitments down. It differs from the earlier quote about price as a promise, which was about pricing and service quality; this one is about everyday small commitments. No numbers or results are claimed. The photo shows two hands in a pinky swear. We want readers to share it and name the small promise businesses most often forget.",
+    "sources": [],
+    "image": {
+      "ref": "wc:34843347",
+      "why": "Two hands hooked in a pinky swear: a small promise, the kind trust is built from.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "34843347",
+      "title": "Pinky swear closeup",
+      "creator": "Oreo Priest",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f5/Pinky_swear_closeup.JPG/1920px-Pinky_swear_closeup.JPG",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Pinky_swear_closeup.JPG",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Oreo Priest / Wikimedia Commons (public domain)",
+      "attribution": "\"Pinky swear closeup\" by Oreo Priest, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Pinky_swear_closeup.JPG"
+    },
+    "alt": "Close-up of two hands hooking their little fingers together in a pinky swear.",
+    "captions": {
+      "facebook": "\"Trust is built one kept promise at a time.\"\n- John Tugare\n\n\"Sige po, i-chat ko kayo mamaya.\"\n\"Ma-deliver po 'yan bukas.\"\n\"Tatawagan ko po kayo pagkatapos ng lunch.\"\n\nMaliit na pangako lang, 'di ba?\n\nPero para sa customer, dito ka niya sinusukat.\n\nBawat natupad, dagdag tiwala.\nBawat nakalimutan, bawas.\n\nHindi kailangan ng malaking promo para pagkatiwalaan ka. Tuparin mo lang ang maliliit.\n\nIlang paraan:\n1. Mangako lang sa kaya mong kontrolin.\n2. Magbigay ng makatotohanang oras. Mas okay ang \"bukas ng hapon\" na natupad kaysa \"mamaya\" na hindi.\n3. Kapag male-late, magsabi bago dumating ang deadline, hindi pagkatapos.\n4. Isulat ang mga pinangako mo para hindi makalimutan.\n\nAnong maliit na pangako ang madalas makalimutan sa negosyo?",
+      "instagram": "\"Trust is built one kept promise at a time.\"\n- John Tugare\n\nThe reply you said you'd send.\nThe delivery date you gave.\nThe call back after lunch.\n\nSmall promises. Big signals.\n\nPromise only what you control, and if you'll be late, say so early.\n\n#trust #customerservice #smallbusinessph #businesstips #negosyotips #entrepreneurph #reliability #quotes",
+      "linkedin": "\"Trust is built one kept promise at a time.\"\n\nMost businesses think about trust in big terms: branding, reviews, guarantees. Those matter. But customers also form their judgment from much smaller moments.\n\n\"I'll send the quote this afternoon.\"\n\"It will arrive on Thursday.\"\n\"I'll call you back after lunch.\"\n\nEach kept promise adds a little. Each forgotten one takes a little away.\n\nA few habits help:\n1. Promise only what is within your control.\n2. Give realistic times, not hopeful ones.\n3. If you will miss a commitment, say so before the deadline, not after.\n4. Write your commitments down so nothing depends on memory.\n\nWhich small promise does your business find hardest to keep consistently?\n\n#trust #customerexperience #smallbusiness",
+      "x": "Trust is built one kept promise at a time. Promise only what you control, and if you'll be late, say so early."
+    }
+  },
+  {
+    "key": "johntugare-tip-024",
+    "pillar": "tips",
+    "title": "Make a week of posts in one sitting",
+    "words": {
+      "label": "CONTENT TIPS",
+      "headline": "Make a week of posts *in one sitting*",
+      "points": [
+        "Plan: list the week's topics before opening any app",
+        "Create: write and shoot them all in one block of time",
+        "Schedule: queue them so they post while you work"
+      ]
+    },
+    "thinking": "For owners who post only when they remember, and lose a bit of every day deciding what to post, taking a photo and writing a caption between other work. The method is batching: grouping the same kind of task into one block instead of switching back and forth (related to the earlier multitasking post, without repeating its numbers). Three steps: plan the week's topics first (customer questions, products, how things are made), create all the posts in one sitting, and schedule them with the platform's scheduler or a scheduling tool. The caption adds the limit: posts can be scheduled, but replies to comments and messages still need a person. It differs from the earlier keepable-schedule opinion by giving the how. No numbers or results are claimed, and no tool is named. The photo is a tray of turtle-shaped buns baked as one batch. We want readers to block one hour this week and try it.",
+    "sources": [],
+    "image": {
+      "ref": "wc:39235053",
+      "why": "A tray of identical buns baked together: making a whole batch at once instead of one at a time.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "39235053",
+      "title": "Japanese bakery (3925769379)",
+      "creator": "buyalex",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dc/Japanese_bakery_%283925769379%29.jpg/1920px-Japanese_bakery_%283925769379%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Japanese_bakery_(3925769379).jpg",
+      "width": 1920,
+      "height": 1285,
+      "credit": "Photo: buyalex / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Japanese bakery (3925769379)\" by buyalex, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Japanese_bakery_(3925769379).jpg"
+    },
+    "alt": "Rows of freshly baked turtle-shaped sweet buns with crisscross tops on a wooden tray.",
+    "captions": {
+      "facebook": "Araw-araw ka bang nag-iisip kung ano'ng ipo-post?\n\nBubuksan ang phone. Titingin sa produkto. Kukuha ng picture. Mag-iisip ng caption. Babalik sa trabaho. Bukas, ganoon ulit.\n\nSubukan mo ang batching. Parang panadero: hindi siya nagluluto ng isang tinapay kada oras. Isang salang, isang buong tray.\n\nGanito:\n\n1. PLANUHIN\nBago buksan ang kahit anong app, ilista ang mga topic para sa buong linggo. Puwedeng galing sa mga tanong ng customer, bagong produkto, o kung paano ginagawa ang produkto mo.\n\n2. GAWIN NANG SABAY-SABAY\nIsang upuan lang. Isulat lahat ng caption, kunan lahat ng picture.\n\n3. I-SCHEDULE\nGamitin ang scheduler ng platform mo para kusa silang lumabas habang nagtatrabaho ka.\n\nIsang paalala: ang post, puwedeng i-schedule. Ang pagsagot sa comments at messages, hindi. Maglaan pa rin ng oras doon.\n\nKailan ka puwedeng maglaan ng isang oras ngayong linggo para dito?",
+      "instagram": "Stop deciding what to post every single day.\n\nBatch it:\n1. Plan the week's topics first\n2. Create all the posts in one sitting\n3. Schedule them to go out on their own\n\nThen spend your daily time where it matters: replying to comments and messages.\n\nSave this and block one hour this week.\n\n#contentcreation #socialmediatips #smallbusinessph #contentplanning #negosyotips #productivity #marketingtips #entrepreneurph",
+      "linkedin": "If posting for your business feels like a daily chore, the problem may be the method, not the content.\n\nMany owners create posts one at a time: open the app, take a photo, think of a caption, go back to work, repeat tomorrow. Every post means switching context.\n\nBatching is a simpler way:\n\n1. Plan. List the week's topics before opening any app. Customer questions, new products, how things are made and common mistakes are reliable sources of ideas.\n2. Create. Write the captions and take the photos in one focused block.\n3. Schedule. Use your platform's scheduler or a scheduling tool so posts go out while you work.\n\nWhat batching does not cover is conversation. Comments and messages still need a person, in real time.\n\nHow do you plan your business content today: daily, weekly, or whenever there is time?\n\n#contentmarketing #productivity #smallbusiness",
+      "x": "Don't decide what to post every day. Plan the week's topics, create them in one sitting, schedule them. Then spend daily time replying."
+    }
+  },
+  {
+    "key": "johntugare-sto-024",
+    "pillar": "stories",
+    "title": "Nutella began with a cocoa shortage",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "Nutella began as a way *to stretch scarce cocoa*",
+      "sub": "In post-war Italy, a baker in a hazelnut town used what was plentiful. Three names and 17 years later: Nutella."
+    },
+    "thinking": "For small food sellers and makers who see shortages and limits as reasons not to start. The facts, from Wikipedia's Nutella article: Pietro Ferrero owned a bakery in Alba, a town known for the production of hazelnuts; Nutella was developed in Piedmont due to a lack of cocoa beans after post-war rationing reduced supply; in 1946 Ferrero sold an initial 300 kg batch of Pasta Giandujot, originally a solid block; in 1951 a creamy, spreadable version was sold as Supercrema gianduja; in 1963 Michele Ferrero, with Francesco Rivella, revamped it and renamed it Nutella; the first jar left the factory in Alba on 20 April 1964. From 1946 to 1963 is 17 years. Lessons: a constraint can point to a local advantage, first versions evolve, and names can change. No claims about today's sales or company size. The photo is green hazelnuts on the branch. We want readers to name a resource that is plentiful where they live.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Nutella"
+    ],
+    "image": {
+      "ref": "wc:107599302",
+      "why": "Green hazelnuts growing on the branch: the local, plentiful ingredient that stood in for scarce cocoa.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "107599302",
+      "title": "Hazelnut (51283027793)",
+      "creator": "Guilhem Vellut",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/42/Hazelnut_%2851283027793%29.jpg/1920px-Hazelnut_%2851283027793%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hazelnut_(51283027793).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Guilhem Vellut / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Hazelnut (51283027793)\" by Guilhem Vellut, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Hazelnut_(51283027793).jpg"
+    },
+    "alt": "A cluster of green hazelnuts in their leafy husks growing on a branch among broad green leaves.",
+    "captions": {
+      "facebook": "1946. Alba, isang bayan sa Italy.\n\nKakatapos lang ng giyera. Kulang ang cocoa dahil sa rasyon.\n\nMay bakery doon si Pietro Ferrero. At ang bayan nila, kilala sa isang bagay: hazelnuts.\n\nKaya ginamit niya ang sagana sa paligid nila.\n\nAng unang bersyon? \"Pasta Giandujot.\" Solid na block, hindi pa pinapahid. Unang batch: 300 kilos.\n\n1951, nagbenta sila ng creamy na bersyon na puwedeng ipahid. Pangalan: \"Supercrema.\"\n\n1963, binago ito ni Michele Ferrero, kasama si Francesco Rivella, at pinalitan ang pangalan:\n\nNutella.\n\nAbril 20, 1964, lumabas ang unang garapon mula sa factory sa Alba.\n\nAng aral:\n1. Ang kakulangan, puwedeng maging simula. Kulang sa cocoa, kaya ginamit ang sagana sa paligid.\n2. Hindi perpekto ang unang bersyon. Solid block muna bago naging spread.\n3. Ang pangalan at anyo, puwedeng ayusin habang natututo ka. 17 taon bago naging \"Nutella.\"\n\nAno ang sagana sa lugar ninyo na puwedeng maging produkto?",
+      "instagram": "Nutella started with a shortage.\n\nPost-war Italy. Cocoa was scarce. A baker in Alba, a town known for hazelnuts, used what was plentiful.\n\n1946: a solid block called Pasta Giandujot\n1951: a spreadable Supercrema\n1963: renamed Nutella\n\nUse what's plentiful around you. Then keep improving.\n\n#businessstory #brandstory #entrepreneurship #smallbusinessph #negosyotips #foodbusiness #entrepreneurph #productdevelopment",
+      "linkedin": "Nutella began as a workaround for a shortage.\n\nIn post-war Italy, rationing had reduced the supply of cocoa beans. Pietro Ferrero owned a bakery in Alba, in Piedmont, a town known for producing hazelnuts. He used what was plentiful locally.\n\nThe first version, sold in 1946, was \"Pasta Giandujot\", a solid block. In 1951 a creamy, spreadable version went on sale as \"Supercrema\". In 1963, Michele Ferrero, with Francesco Rivella, revamped the product and renamed it Nutella. The first jar left the factory in Alba on 20 April 1964.\n\nThree lessons for small businesses:\n1. A constraint can point you to your advantage. Cocoa was scarce, hazelnuts were not.\n2. The first version is rarely the final one. It went from a block to a spread.\n3. Names and formats can change as you learn. It took 17 years to become Nutella.\n\nWhat resource is plentiful where you are that others might be overlooking?\n\n#entrepreneurship #innovation #smallbusiness",
+      "x": "Nutella began in post-war Italy when cocoa was scarce. A baker in a hazelnut town used what was plentiful. Your constraint may be your edge."
+    }
+  },
+  {
+    "key": "johntugare-ask-024",
+    "pillar": "questions",
+    "title": "On your business page: show your face or just the products?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "On your business page: *show your face*, or just the products?",
+      "points": [
+        "A: Show my face and my story",
+        "B: Products only, I stay behind the scenes"
+      ]
+    },
+    "thinking": "For home sellers, freelancers and small service businesses who are shy about appearing online, and for owners who already do it. A simple A or B question with no statistics claimed: showing the owner can make a small business feel personal and easier to trust, while others value privacy or want a brand that does not depend on one person's face, which may be easier to grow, hand over or sell. The captions present both sides fairly as arguments, not findings, and do not say one works better. It differs from earlier questions (website vs Facebook page, price posted vs PM). The photo is faceless mannequins in dresses in a shop: products shown with no face, the B side of the question. We want many A or B comments with the reason behind each choice.",
+    "sources": [],
+    "image": {
+      "ref": "wc:3214087",
+      "why": "Faceless mannequins showing dresses in a shop: products on display with no face, one side of the question.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "3214087",
+      "title": "Holt Renfrew Mannequins",
+      "creator": "Colin Rose",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Holt_Renfrew_Mannequins.jpg/1920px-Holt_Renfrew_Mannequins.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Holt_Renfrew_Mannequins.jpg",
+      "width": 1920,
+      "height": 1888,
+      "credit": "Photo: Colin Rose / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Holt Renfrew Mannequins\" by Colin Rose, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Holt_Renfrew_Mannequins.jpg"
+    },
+    "alt": "White faceless mannequins wearing dresses in an elegant shop lit by crystal chandeliers.",
+    "captions": {
+      "facebook": "Tanong para sa mga may online business:\n\nSa page ng negosyo mo, ipinapakita mo ba ang sarili mo?\n\nA: Oo. Mukha ko, kuwento ko, pati behind the scenes.\nB: Produkto lang. Ako, nasa likod ng camera.\n\nMay nagsasabing mas madaling magtiwala ang tao kapag kilala nila kung sino ang kausap nila.\n\nMay iba namang mas pinapahalagahan ang privacy. O gusto nilang tumakbo ang brand kahit hindi sila ang nasa harap.\n\nWalang maling sagot dito.\n\nIkaw, A o B? At bakit?",
+      "instagram": "Your business page: do you show your face?\n\nA: Yes, my face and my story\nB: Products only, I stay behind the scenes\n\nComment A or B and tell us why.\n\n#tanonglang #smallbusinessph #onlinebusinessph #personalbranding #negosyo #entrepreneurph #socialmediatips",
+      "linkedin": "A question many small-business owners wrestle with, especially when starting out.\n\nOn your business page, do you show yourself?\n\nA: Yes, my face and my story are part of the brand\nB: Products only, I prefer to stay behind the scenes\n\nThe case for A: people may find it easier to trust a business when they can see who is behind it, and a founder's story is hard to copy.\n\nThe case for B: privacy matters, and a brand that does not depend on one person's face may be easier to grow, hand over or sell.\n\nNeither is wrong. The right answer depends on your business, your customers and how comfortable you are on camera.\n\nWhich do you choose, and why?\n\n#personalbranding #smallbusiness #entrepreneurship",
+      "x": "Your business page: A) show your face and your story, or B) products only, you stay behind the scenes? Which, and why?"
+    }
+  },
+  {
+    "key": "johntugare-myt-024",
+    "pillar": "myth_fact",
+    "title": "QWERTY was not designed to slow typists down",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Was QWERTY made to *slow typists down*?",
+      "points": [
+        "QWERTY was designed to slow typists down so the keys wouldn't jam.",
+        "Not designed to slow typists. Its origin is debated: fewer jams, or telegraph operators' input."
+      ]
+    },
+    "thinking": "For anyone who repeats tech fun facts in talks, classes or posts, and for owners who build content on catchy stories. The facts, from Wikipedia's QWERTY article: Christopher Latham Sholes devised the layout in the early 1870s; the manufacturing rights were sold to E. Remington and Sons in 1873 and the typewriter was sold from 1874; the article states that the layout was not designed to slow the typist down but rather to speed up typing; it calls the typebar-jamming explanation popular but possibly invented, and notes another view that the letter groupings evolved from American Morse telegraph operators' feedback. The post says the origin is debated and does not pick a side. The lesson: check where a catchy story comes from before you repeat it. The photo is an 1870s Remington No. 1 (Sholes and Glidden) typewriter, whose keyboard grew into QWERTY. We want readers to share the fun fact they believed longest.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/QWERTY"
+    ],
+    "image": {
+      "ref": "wc:30867244",
+      "why": "An 1870s Remington No. 1 typewriter, the Sholes and Glidden machine whose keyboard grew into today's QWERTY.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "30867244",
+      "title": "Remington No. 1 typewriter, made by Remington & Songs, Ilion, NY, 1873-1878, the first Sholes & Glidden model typewriter made by Remington - Wisconsin Historical Museum - DSC02806",
+      "creator": "Daderot",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Remington_No._1_typewriter%2C_made_by_Remington_%26_Songs%2C_Ilion%2C_NY%2C_1873-1878%2C_the_first_Sholes_%26_Glidden_model_typewriter_made_by_Remington_-_Wisconsin_Historical_Museum_-_DSC02806.JPG/1920px-thumbnail.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Remington_No._1_typewriter,_made_by_Remington_%26_Songs,_Ilion,_NY,_1873-1878,_the_first_Sholes_%26_Glidden_model_typewriter_made_by_Remington_-_Wisconsin_Historical_Museum_-_DSC02806.JPG",
+      "width": 1920,
+      "height": 2262,
+      "credit": "Photo: Daderot / Wikimedia Commons (CC0)",
+      "attribution": "\"Remington No. 1 typewriter, made by Remington & Songs, Ilion, NY, 1873-1878, the first Sholes & Glidden model typewriter made by Remington - Wisconsin Historical Museum - DSC02806\" by Daderot, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Remington_No._1_typewriter,_made_by_Remington_%26_Songs,_Ilion,_NY,_1873-1878,_the_first_Sholes_%26_Glidden_model_typewriter_made_by_Remington_-_Wisconsin_Historical_Museum_-_DSC02806.JPG"
+    },
+    "alt": "An ornate black 1870s Remington No. 1 typewriter painted with flowers, its rows of round white keys at the front, in a museum display.",
+    "captions": {
+      "facebook": "Narinig mo na siguro ito:\n\n\"Ang QWERTY keyboard, sinadyang gawing mabagal para hindi magka-jam ang typewriter.\"\n\nAng dami nang nag-share nito. Pero hindi ito ganoon kasimple.\n\nAng QWERTY ay binuo ni Christopher Latham Sholes noong early 1870s. Naibenta ang karapatang gawin ito sa E. Remington and Sons noong 1873, at naibenta na ang typewriter simula 1874.\n\nAyon sa mga nag-aral ng kasaysayan nito, hindi ito dinisenyo para pabagalin ang nagta-type. Ang layunin ay mapabilis ang pag-type.\n\nAt ang kuwento tungkol sa jam? Sikat ito, pero posibleng gawa-gawa lang. May iba pang paliwanag: na ang ayos ng mga letra ay nabuo mula sa feedback ng mga telegraph operator na gumagamit ng Morse code.\n\nHanggang ngayon, pinagtatalunan pa rin kung alin ang totoo.\n\nAng aral para sa content mo:\nBago mag-share ng \"fun fact,\" alamin muna kung saan ito galing. Mas madaling kumalat ang kuwentong maayos pakinggan kaysa sa totoong magulo.\n\nAnong \"fun fact\" ang matagal mong pinaniwalaan bago mo nalamang mali pala?",
+      "instagram": "Myth: QWERTY was designed to slow typists down.\n\nFact: it wasn't. The layout dates to Christopher Latham Sholes in the early 1870s, and its exact origin is still debated: avoiding jams, or feedback from telegraph operators.\n\nCheck a fun fact before you share it.\n\n#mythvsfact #techhistory #funfacts #typewriter #keyboard #contentcreation #factcheck",
+      "linkedin": "\"QWERTY was designed to slow typists down so the machines wouldn't jam.\"\n\nIt is one of the most repeated stories in tech history, and it does not hold up well.\n\nThe layout was devised by Christopher Latham Sholes in the early 1870s. The manufacturing rights were sold to E. Remington and Sons in 1873, and the typewriter was sold from 1874. Typewriter historians point out that the layout was not designed to slow the typist down, but rather to speed up typing.\n\nThe jamming explanation itself is popular but possibly invented. Another view holds that the letter groupings evolved from the feedback of American Morse telegraph operators. The honest summary: the exact origin is debated.\n\nThere is a lesson here for anyone who creates content. A tidy story spreads faster than a messy truth, and once it is repeated enough, it starts to sound like fact. Checking the origin of a claim before sharing it is a small habit that protects your credibility.\n\nWhat business or tech \"fact\" did you believe for years before learning it was wrong?\n\n#techhistory #criticalthinking #contentmarketing",
+      "x": "QWERTY wasn't designed to slow typists down. Its exact origin is still debated. Check a fun fact before you share it."
+    }
+  }
+]

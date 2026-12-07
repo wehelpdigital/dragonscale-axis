@@ -1,0 +1,615 @@
+<?php
+
+namespace App\Services\Studio;
+
+use App\Models\StudioBrand;
+use App\Models\StudioLibraryFile;
+use App\Models\StudioLibraryPost;
+use App\Models\StudioMedia;
+use App\Models\StudioPostPillar;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
+use RuntimeException;
+
+/**
+ * The Post library (2026-12-07): ready-made posts per company, sorted by
+ * pillar, each a small project with one file per platform.
+ *
+ *   starter files   database/data/studio-library/<brandKey>/batch-NN.json:
+ *                   arrays of { key, pillar, title, words, thinking, sources,
+ *                   image (a free-licence photo, credit resolved), alt,
+ *                   captions { facebook, instagram, linkedin, x } }; a caption
+ *                   writes the company's site as {website} (the brand's Website)
+ *   loadStarter     adds a company's ready-made posts to an admin's library
+ *                   (seedKey: never twice, not even after one was deleted)
+ *   fetchPhotos     copies the posts' photos into the admin's Studio library
+ *                   (source "stock"), a few at a time: from the page while it
+ *                   is open, and from studio:run --ai every minute
+ *
+ * The designs themselves are built in the browser from the words, the photo
+ * and the template (public/studio-app/js/studio-design-library.js).
+ */
+class StudioPostLibrary
+{
+    public const PILLAR_CODES = [
+        'edu' => 'educational', 'opi' => 'critical_opinion', 'wow' => 'amazing_share', 'quo' => 'quotes',
+        'tip' => 'tips', 'sto' => 'stories', 'ask' => 'questions', 'myt' => 'myth_fact',
+    ];
+
+    /** The error code of a photo that will never copy (moved, gone, not allowed): not tried again. */
+    private const REFUSED = 410;
+
+    /** The error code of "the photo site is busy" (429/503): all copies pause, the post keeps its tries. */
+    private const BUSY = 429;
+
+    private const BUSY_KEY = 'studio-library-photos-paused';
+
+    /** The words a post can put on its picture. */
+    public const WORDS = ['label', 'headline', 'sub', 'quote', 'name', 'quoteType', 'points'];
+
+    public static function dir(?string $brandKey = null): string
+    {
+        $base = rtrim((string) (config('studio.library.starter_dir') ?: database_path('data/studio-library')), '\/');
+
+        return $brandKey === null ? $base : $base . DIRECTORY_SEPARATOR . preg_replace('/[^a-z0-9_-]/', '', strtolower($brandKey));
+    }
+
+    /** Every ready-made post of a company, in file order. */
+    public static function starterPosts(string $brandKey): array
+    {
+        $dir = self::dir($brandKey);
+        if (! is_dir($dir)) {
+            return [];
+        }
+        $files = glob($dir . DIRECTORY_SEPARATOR . '*.json') ?: [];
+        sort($files, SORT_NATURAL);
+        $out = [];
+        $seen = [];
+        foreach ($files as $file) {
+            $rows = json_decode((string) file_get_contents($file), true);
+            if (! is_array($rows)) {
+                Log::warning('Studio post library: ' . basename($file) . ' is not a JSON list.');
+                continue;
+            }
+            foreach ($rows as $row) {
+                $key = is_array($row) ? trim((string) ($row['key'] ?? '')) : '';
+                if ($key === '' || isset($seen[$key]) || empty($row['pillar']) || ! is_array($row['words'] ?? null)) {
+                    continue;
+                }
+                $seen[$key] = true;
+                $out[] = $row;
+            }
+        }
+
+        return $out;
+    }
+
+    /** How many ready-made posts each company has, by brandKey (cached until a file changes). */
+    public static function starterCounts(): array
+    {
+        $dirs = glob(self::dir() . DIRECTORY_SEPARATOR . '*', GLOB_ONLYDIR) ?: [];
+        $stamp = '';
+        foreach ($dirs as $d) {
+            foreach (glob($d . DIRECTORY_SEPARATOR . '*.json') ?: [] as $f) {
+                $stamp .= $f . filemtime($f) . filesize($f);
+            }
+        }
+
+        return cache()->remember('studio-library-starters-' . md5($stamp), 86400, function () use ($dirs) {
+            $out = [];
+            foreach ($dirs as $d) {
+                $out[basename($d)] = count(self::starterPosts(basename($d)));
+            }
+
+            return $out;
+        });
+    }
+
+    /** The design template of the Nth post (1-based) of a pillar. */
+    public static function templateFor(string $pillarKey, int $n): string
+    {
+        $all = (array) config('studio.library.templates', []);
+        $list = array_values((array) ($all[$pillarKey] ?? $all['*'] ?? ['libtop']));
+
+        return (string) ($list[max(0, $n - 1) % max(1, count($list))] ?? 'libtop');
+    }
+
+    /** platform => sizeKey, the files a new post gets. */
+    public static function platforms(): array
+    {
+        return (array) config('studio.library.files', []);
+    }
+
+    /** Only the known word fields, trimmed (points: a list of up to 6 short lines). */
+    public static function cleanWords($words): array
+    {
+        $words = is_array($words) ? $words : [];
+        $out = [];
+        foreach (self::WORDS as $k) {
+            if (! array_key_exists($k, $words)) {
+                continue;
+            }
+            if ($k === 'points') {
+                $pts = array_values(array_filter(array_map(fn ($p) => mb_substr(trim((string) $p), 0, 200), (array) $words['points']), fn ($p) => $p !== ''));
+                if ($pts) {
+                    $out['points'] = array_slice($pts, 0, 6);
+                }
+                continue;
+            }
+            $v = mb_substr(trim((string) $words[$k]), 0, $k === 'quote' ? 400 : 240);
+            if ($v !== '') {
+                $out[$k] = $v;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * A company's ready-made posts into an admin's library.
+     *
+     * @return array{added: int, skipped: int}
+     */
+    public static function loadStarter(int $userId, StudioBrand $brand): array
+    {
+        $rows = self::starterPosts((string) $brand->brandKey);
+        $pillars = StudioPostPillar::query()->get()->keyBy('pillarKey');
+        $have = StudioLibraryPost::forUser($userId)->whereNotNull('seedKey')->pluck('seedKey')->flip();
+        $added = 0;
+        $skipped = 0;
+        foreach (array_chunk($rows, 25) as $chunk) {
+            DB::transaction(function () use ($chunk, $userId, $brand, $pillars, &$have, &$added, &$skipped) {
+                foreach ($chunk as $row) {
+                    $key = mb_substr((string) $row['key'], 0, 60);
+                    $pillar = $pillars->get((string) $row['pillar']);
+                    if (isset($have[$key]) || ! $pillar) {
+                        $skipped++;
+                        continue;
+                    }
+                    $n = preg_match('/-(\d+)$/', $key, $m) ? (int) $m[1] : 1;
+                    $words = self::cleanWords($row['words']);
+                    $template = self::templateFor($pillar->pillarKey, $n);
+                    $image = is_array($row['image'] ?? null) ? $row['image'] : null;
+                    $photo = $image && ! empty($image['url']) ? self::photoFromImage($image) : null;
+                    $post = StudioLibraryPost::create([
+                        'usersId' => $userId,
+                        'brandId' => $brand->id,
+                        'pillarId' => $pillar->id,
+                        'title' => mb_substr(trim((string) ($row['title'] ?? '')) ?: Str::limit(strip_tags(str_replace('*', '', (string) ($words['headline'] ?? $words['quote'] ?? 'Post'))), 140), 0, 150),
+                        'template' => $template,
+                        'words' => $words,
+                        'thinking' => trim((string) ($row['thinking'] ?? '')) ?: null,
+                        'sources' => array_values(array_filter(array_map('strval', (array) ($row['sources'] ?? [])))),
+                        'alt' => mb_substr(trim((string) ($row['alt'] ?? '')), 0, 300) ?: null,
+                        'photo' => $photo,
+                        'source' => 'starter',
+                        'seedKey' => $key,
+                        'delete_status' => 'active',
+                    ]);
+                    self::makeFiles($post, self::withWebsite((array) ($row['captions'] ?? []), (string) $brand->website));
+                    $have[$key] = true;
+                    $added++;
+                }
+            });
+        }
+
+        return ['added' => $added, 'skipped' => $skipped];
+    }
+
+    /**
+     * Starter captions write the company's site as {website}, so a new domain
+     * only needs the brand's Website field changed. No website: the lines that
+     * name it are left out.
+     */
+    public static function withWebsite(array $captions, string $website): array
+    {
+        $site = rtrim(trim($website), '/');
+        foreach ($captions as $platform => $text) {
+            $text = (string) $text;
+            if (! str_contains($text, '{website}')) {
+                continue;
+            }
+            $captions[$platform] = $site !== ''
+                ? str_replace('{website}', $site, $text)
+                : trim(preg_replace("/\n{3,}/", "\n\n", implode("\n", array_filter(explode("\n", $text), fn ($l) => ! str_contains($l, '{website}')))));
+        }
+
+        return $captions;
+    }
+
+    /** The photo record kept on a post (from a starter file's resolved image). */
+    public static function photoFromImage(array $image): array
+    {
+        $keep = ['ref', 'provider', 'sourceId', 'title', 'creator', 'creatorUrl', 'license', 'licenseVersion', 'licenseUrl', 'url', 'pageUrl', 'width', 'height', 'credit', 'attribution'];
+        $photo = [];
+        foreach ($keep as $k) {
+            if (isset($image[$k]) && $image[$k] !== '') {
+                $photo[$k] = is_scalar($image[$k]) ? (is_string($image[$k]) ? mb_substr($image[$k], 0, 600) : $image[$k]) : null;
+            }
+        }
+        $photo['status'] = 'pending';
+        $photo['tries'] = 0;
+
+        return $photo;
+    }
+
+    /** A post's files: one per platform, with its caption. */
+    public static function makeFiles(StudioLibraryPost $post, array $captions, ?array $platforms = null): void
+    {
+        $order = 0;
+        foreach (self::platforms() as $platform => $sizeKey) {
+            if ($platforms !== null && ! in_array($platform, $platforms, true)) {
+                continue;
+            }
+            StudioLibraryFile::create([
+                'usersId' => $post->usersId,
+                'postId' => $post->id,
+                'platform' => $platform,
+                'sizeKey' => $sizeKey,
+                'caption' => trim((string) ($captions[$platform] ?? '')) ?: null,
+                'sortOrder' => $order++,
+                'delete_status' => 'active',
+            ]);
+        }
+    }
+
+    /** True when a photo licence asks for a credit (CC BY). */
+    public static function needsCredit(array $photo): bool
+    {
+        return strtolower((string) ($photo['license'] ?? '')) === 'by';
+    }
+
+    // ------------------------------------------------------------------
+    // Photos into the library
+    // ------------------------------------------------------------------
+
+    /**
+     * Copies waiting photos into their admins' libraries.
+     *
+     * @return array{done: int, failed: int, left: int}
+     */
+    public static function fetchPhotos(int $limit, ?int $userId = null): array
+    {
+        $done = 0;
+        $failed = 0;
+        $now = now('Asia/Manila');
+        $q = StudioLibraryPost::active()->whereNull('photoMediaId')->where('photo', 'like', '%"status":"pending"%');
+        if ($userId) {
+            $q->forUser($userId);
+        }
+        // a copy that died half-way (the request was killed) is tried again after 10 minutes
+        $stale = StudioLibraryPost::active()->whereNull('photoMediaId')->where('photo', 'like', '%"status":"fetching"%')
+            ->where('updated_at', '<', $now->copy()->subMinutes(10));
+        if ($userId) {
+            $stale->forUser($userId);
+        }
+        foreach ($stale->limit(20)->get() as $p) {
+            $photo = (array) $p->photo;
+            $photo['status'] = 'pending';
+            $p->forceFill(['photo' => $photo])->save();
+        }
+
+        $posts = cache()->has(self::BUSY_KEY) ? collect() : $q->orderBy('id')->limit($limit * 3)->get();
+        foreach ($posts as $post) {
+            if ($done + $failed >= $limit) {
+                break;
+            }
+            $photo = (array) $post->photo;
+            if (($photo['status'] ?? '') !== 'pending' || (! empty($photo['nextAt']) && strtotime((string) $photo['nextAt']) > $now->getTimestamp())) {
+                continue;
+            }
+            if (! self::claim($post)) {
+                continue;
+            }
+            if ($done + $failed > 0 && ($gap = (int) config('studio.library.photo_gap_ms', 0)) > 0) {
+                usleep(min($gap, 10000) * 1000); // not in bursts
+            }
+            try {
+                $media = self::copyPhoto($post->usersId, (array) $post->photo, $post);
+                $photo = (array) $post->photo;
+                $photo['status'] = 'ready';
+                unset($photo['error'], $photo['nextAt']);
+                $post->forceFill(['photoMediaId' => $media->id, 'photo' => $photo])->save();
+                $done++;
+            } catch (\Throwable $e) {
+                $photo = (array) $post->photo;
+                if ($e->getCode() === self::BUSY) {
+                    // not this photo's fault: it waits with the rest (gives up only after many pauses)
+                    $photo['busy'] = (int) ($photo['busy'] ?? 0) + 1;
+                    $photo['status'] = $photo['busy'] < 20 ? 'pending' : 'failed';
+                    $photo['error'] = mb_substr($e->getMessage(), 0, 240);
+                    $failed += $photo['status'] === 'failed' ? 1 : 0;
+                    $post->forceFill(['photo' => $photo])->save();
+                    break;
+                }
+                $tries = (int) ($photo['tries'] ?? 0) + 1;
+                $photo['tries'] = $tries;
+                $photo['error'] = mb_substr($e->getMessage(), 0, 240);
+                if ($tries < 3 && $e->getCode() !== self::REFUSED) {
+                    $photo['status'] = 'pending';
+                    $photo['nextAt'] = $now->copy()->addMinutes(5 * $tries)->format('Y-m-d H:i:s');
+                } else {
+                    $photo['status'] = 'failed';
+                    $failed++;
+                }
+                $post->forceFill(['photo' => $photo])->save();
+                if ($e->getCode() !== self::REFUSED) {
+                    Log::info('Studio post library: photo for post ' . $post->id . ' not copied: ' . $e->getMessage());
+                }
+            }
+        }
+
+        $left = StudioLibraryPost::active()->whereNull('photoMediaId')
+            ->where(fn ($w) => $w->where('photo', 'like', '%"status":"pending"%')->orWhere('photo', 'like', '%"status":"fetching"%'));
+        if ($userId) {
+            $left->forUser($userId);
+        }
+
+        return ['done' => $done, 'failed' => $failed, 'left' => $left->count()];
+    }
+
+    /** Marks a post's photo "fetching" unless another run got there first. */
+    private static function claim(StudioLibraryPost $post): bool
+    {
+        $raw = $post->getRawOriginal('photo');
+        $photo = (array) $post->photo;
+        $photo['status'] = 'fetching';
+        $new = json_encode($photo);
+        $n = DB::table('studio_library_posts')->where('id', $post->id)->where('photo', $raw)
+            ->update(['photo' => $new, 'updated_at' => now('Asia/Manila')]);
+        if ($n !== 1) {
+            return false;
+        }
+        $post->refresh();
+
+        return true;
+    }
+
+    /** One photo into the admin's library (the same address is copied once). */
+    public static function copyPhoto(int $userId, array $photo, ?StudioLibraryPost $post = null): StudioMedia
+    {
+        $url = (string) ($photo['url'] ?? '');
+        if (! self::allowedUrl($url)) {
+            throw new RuntimeException('That photo is stored somewhere this server does not download from.', self::REFUSED);
+        }
+        // meta.sourceHash: md5 of the address, so the lookup needs no JSON path
+        $hash = md5($url);
+        $existing = StudioMedia::active()->forUser($userId)->where('source', 'stock')->where('status', 'ready')
+            ->where('meta', 'like', '%' . $hash . '%')->get()
+            ->first(fn (StudioMedia $m) => (((array) $m->meta)['sourceUrl'] ?? null) === $url);
+        if ($existing) {
+            return $existing;
+        }
+
+        $tmp = tempnam(sys_get_temp_dir(), 'stp');
+        $paths = [];
+        try {
+            $res = Http::withHeaders(['User-Agent' => (string) config('studio.library.user_agent'), 'Accept' => 'image/*'])
+                ->timeout(90)
+                ->withOptions([
+                    'sink' => $tmp,
+                    'allow_redirects' => [
+                        'max' => 3,
+                        'protocols' => ['https'],
+                        'on_redirect' => function ($request, $response, $uri) {
+                            if (! self::allowedUrl((string) $uri)) {
+                                throw new RuntimeException('The photo moved somewhere this server does not download from.', self::REFUSED);
+                            }
+                        },
+                    ],
+                ])->get($url);
+            if ($res->status() === 429 || $res->status() === 503) {
+                // the photo site asks us to slow down: every copy pauses (Retry-After, 1 to 30 minutes)
+                $wait = (int) $res->header('Retry-After');
+                cache()->put(self::BUSY_KEY, true, max(60, min(1800, $wait > 0 ? $wait : 120)));
+                throw new RuntimeException('The photo site asked us to slow down (' . $res->status() . '); copying again in a few minutes.', self::BUSY);
+            }
+            if ($res->status() === 404 || $res->status() === 410) {
+                throw new RuntimeException('The photo is not there any more (' . $res->status() . ').', self::REFUSED);
+            }
+            if (! $res->successful()) {
+                throw new RuntimeException('The photo could not be downloaded (' . $res->status() . ').');
+            }
+            $size = (int) filesize($tmp);
+            if ($size <= 0 || $size > (int) config('studio.library.photo_max_bytes', 25 * 1024 * 1024)) {
+                throw new RuntimeException('The photo file is empty or too big.', self::REFUSED);
+            }
+            $info = @getimagesize($tmp);
+            if (! $info || ! in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
+                throw new RuntimeException('The download is not a JPEG, PNG or WEBP photo.', self::REFUSED);
+            }
+            [$file, $mime, $w, $h] = self::normalise($tmp, $info, $size);
+            $ext = $mime === 'image/png' ? 'png' : 'jpg';
+            $path = StudioStorage::newPath($userId, $ext);
+            StudioStorage::putLocalFile($path, $file, $mime);
+            $paths[] = $path;
+            $thumbPath = null;
+            if ($thumb = self::thumb($file, $mime)) {
+                $thumbPath = StudioStorage::newPath($userId, 'jpg', 'thumbs');
+                StudioStorage::putBytes($thumbPath, $thumb, 'image/jpeg');
+                $paths[] = $thumbPath;
+            }
+            if ($file !== $tmp) {
+                @unlink($file);
+            }
+            $name = trim((string) ($photo['title'] ?? '')) ?: ($post ? $post->title : 'Free photo');
+
+            $media = StudioMedia::create([
+                'usersId' => $userId,
+                'kind' => 'image',
+                'source' => 'stock',
+                'name' => mb_substr(preg_replace('/\s+/', ' ', $name), 0, 180) . '.' . $ext,
+                'path' => $path,
+                'mime' => $mime,
+                'sizeBytes' => StudioStorage::size($path),
+                'width' => $w,
+                'height' => $h,
+                'thumbPath' => $thumbPath,
+                'status' => 'ready',
+                'meta' => [
+                    'sourceUrl' => $url,
+                    'sourceHash' => $hash,
+                    'provider' => $photo['provider'] ?? null,
+                    'sourceId' => $photo['sourceId'] ?? null,
+                    'pageUrl' => $photo['pageUrl'] ?? null,
+                    'title' => $photo['title'] ?? null,
+                    'creator' => $photo['creator'] ?? null,
+                    'creatorUrl' => $photo['creatorUrl'] ?? null,
+                    'license' => self::licenseLabel($photo),
+                    'licenseUrl' => $photo['licenseUrl'] ?? null,
+                    'credit' => $photo['credit'] ?? null,
+                    // a CC BY photo asks for a credit wherever it is posted
+                    'attribution' => self::needsCredit($photo) ? ($photo['credit'] ?? $photo['attribution'] ?? null) : null,
+                ],
+                'delete_status' => 'active',
+            ]);
+            $paths = [];
+
+            return $media;
+        } finally {
+            @unlink($tmp);
+            foreach ($paths as $p) {
+                StudioStorage::delete($p);
+            }
+        }
+    }
+
+    public static function licenseLabel(array $photo): string
+    {
+        return match (strtolower((string) ($photo['license'] ?? ''))) {
+            'by' => trim('CC BY ' . ($photo['licenseVersion'] ?? '')),
+            'cc0' => 'CC0',
+            'pdm', 'pd' => 'Public domain',
+            default => strtoupper((string) ($photo['license'] ?? '')),
+        };
+    }
+
+    public static function allowedUrl(string $url): bool
+    {
+        if (! str_starts_with($url, 'https://')) {
+            return false;
+        }
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+        if ($host === '') {
+            return false;
+        }
+        foreach ((array) config('studio.library.photo_hosts', []) as $h) {
+            if ($host === $h || str_ends_with($host, '.' . $h)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * A photo fit to post: a JPEG at most 2048 px on its long side (a PNG with
+     * see-through parts stays a PNG). Turned upright by its EXIF orientation.
+     *
+     * @return array{0: string, 1: string, 2: int, 3: int} [file, mime, width, height]
+     */
+    private static function normalise(string $file, array $info, int $size): array
+    {
+        [$w, $h, $type] = $info;
+        $mime = image_type_to_mime_type($type);
+        $orientation = 1;
+        if ($type === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+            $exif = @exif_read_data($file);
+            $orientation = (int) ($exif['Orientation'] ?? 1);
+        }
+        $big = max($w, $h) > 2048;
+        if ($type === IMAGETYPE_JPEG && ! $big && $orientation === 1 && $size <= 6 * 1024 * 1024) {
+            return [$file, 'image/jpeg', $w, $h];
+        }
+        if (! function_exists('imagecreatetruecolor')) {
+            return [$file, $mime, $w, $h];
+        }
+        $src = match ($type) {
+            IMAGETYPE_JPEG => @imagecreatefromjpeg($file),
+            IMAGETYPE_PNG => @imagecreatefrompng($file),
+            IMAGETYPE_WEBP => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($file) : false,
+            default => false,
+        };
+        if (! $src) {
+            if ($type === IMAGETYPE_WEBP) {
+                throw new RuntimeException('This server cannot read WEBP photos.', self::REFUSED);
+            }
+
+            return [$file, $mime, $w, $h];
+        }
+        if (in_array($orientation, [3, 6, 8], true)) {
+            $rot = imagerotate($src, [3 => 180, 6 => -90, 8 => 90][$orientation], 0);
+            if ($rot) {
+                imagedestroy($src);
+                $src = $rot;
+                [$w, $h] = [imagesx($src), imagesy($src)];
+            }
+        }
+        $scale = min(1, 2048 / max($w, $h));
+        $nw = max(1, (int) round($w * $scale));
+        $nh = max(1, (int) round($h * $scale));
+        $dst = imagecreatetruecolor($nw, $nh);
+        $alpha = $type === IMAGETYPE_PNG && self::hasAlpha($src, $w, $h);
+        if ($alpha) {
+            imagealphablending($dst, false);
+            imagesavealpha($dst, true);
+        } else {
+            imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+        }
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        imagedestroy($src);
+        $out = tempnam(sys_get_temp_dir(), 'stn');
+        $ok = $alpha ? imagepng($dst, $out, 7) : imagejpeg($dst, $out, 86);
+        imagedestroy($dst);
+        if (! $ok) {
+            @unlink($out);
+
+            return [$file, $mime, $w, $h];
+        }
+
+        return [$out, $alpha ? 'image/png' : 'image/jpeg', $nw, $nh];
+    }
+
+    private static function hasAlpha($im, int $w, int $h): bool
+    {
+        $step = max(1, (int) floor(max($w, $h) / 60));
+        for ($x = 0; $x < $w; $x += $step) {
+            for ($y = 0; $y < $h; $y += $step) {
+                if (((imagecolorat($im, $x, $y) >> 24) & 0x7F) > 0) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** A 640 px JPEG for the grids (null when GD cannot read it). */
+    private static function thumb(string $file, string $mime): ?string
+    {
+        if (! function_exists('imagecreatetruecolor')) {
+            return null;
+        }
+        $src = $mime === 'image/png' ? @imagecreatefrompng($file) : @imagecreatefromjpeg($file);
+        if (! $src) {
+            return null;
+        }
+        $w = imagesx($src);
+        $h = imagesy($src);
+        $scale = min(1, 640 / max($w, $h));
+        $nw = max(1, (int) round($w * $scale));
+        $nh = max(1, (int) round($h * $scale));
+        $dst = imagecreatetruecolor($nw, $nh);
+        imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255));
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+        ob_start();
+        imagejpeg($dst, null, 80);
+        $bytes = (string) ob_get_clean();
+        imagedestroy($src);
+        imagedestroy($dst);
+
+        return $bytes !== '' ? $bytes : null;
+    }
+}
