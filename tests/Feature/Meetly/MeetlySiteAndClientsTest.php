@@ -29,7 +29,7 @@ class MeetlySiteAndClientsTest extends MeetlyTestCase
 
         $this->assertSame('PHP', $data['currency']);
         $this->assertSame(['free', 'starter', 'pro', 'business'], array_keys($data['plans']));
-        $this->assertEquals(['key' => 'free', 'name' => 'Free', 'price' => 0, 'yearlyPrice' => 0, 'maxParticipants' => 3, 'maxMeetingMinutes' => 45,
+        $this->assertEquals(['key' => 'free', 'name' => 'Free', 'price' => 0, 'yearlyPrice' => 0, 'maxParticipants' => 3, 'maxMeetingMinutes' => 90,
             'largeRoomMinutes' => 0, 'storageMb' => 1024, 'transcriptionMinutes' => 30, 'aiClips' => false, 'watermark' => true, 'active' => true], $data['plans']['free']);
         $this->assertEquals(['key' => 'starter', 'name' => 'Starter', 'price' => 200, 'yearlyPrice' => 2000, 'maxParticipants' => 10, 'maxMeetingMinutes' => 240,
             'largeRoomMinutes' => 0, 'storageMb' => 10240, 'transcriptionMinutes' => 120, 'aiClips' => true, 'watermark' => false, 'active' => true], $data['plans']['starter']);

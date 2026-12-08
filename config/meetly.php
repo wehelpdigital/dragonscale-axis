@@ -43,7 +43,7 @@ return [
     // Plan defaults (Meetly's config/plans.php). Prices in pesos; storage in MB; minutes are attendee-minutes.
     'plans' => [
         'free' => [
-            'name' => 'Free', 'price' => 0, 'yearlyPrice' => 0, 'maxParticipants' => 3, 'maxMeetingMinutes' => 45,
+            'name' => 'Free', 'price' => 0, 'yearlyPrice' => 0, 'maxParticipants' => 3, 'maxMeetingMinutes' => 90,
             'largeRoomMinutes' => 0, 'storageMb' => 1024, 'transcriptionMinutes' => 30, 'aiClips' => false, 'watermark' => true, 'active' => true,
         ],
         'starter' => [
