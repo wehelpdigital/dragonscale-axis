@@ -10,9 +10,9 @@ class StudioBrand extends BaseModel
 {
     protected $table = 'studio_brands';
 
-    protected $fillable = ['usersId', 'brandKey', 'name', 'website', 'themeId', 'logoPath', 'description', 'defaultHashtags', 'sortOrder', 'delete_status'];
+    protected $fillable = ['usersId', 'brandKey', 'name', 'website', 'themeId', 'logoPath', 'description', 'defaultHashtags', 'platforms', 'sortOrder', 'delete_status'];
 
-    protected $casts = ['themeId' => 'integer', 'sortOrder' => 'integer'];
+    protected $casts = ['themeId' => 'integer', 'sortOrder' => 'integer', 'platforms' => 'array'];
 
     public function scopeActive($query)
     {
@@ -37,6 +37,42 @@ class StudioBrand extends BaseModel
     public function accounts()
     {
         return $this->hasMany(StudioAccount::class, 'brandId')->where('delete_status', 'active');
+    }
+
+    /**
+     * The platforms this company posts to (2026-12-09), in the order of
+     * config('studio.platforms'): its own choice (Studio > Settings), else the
+     * personal or company defaults (config('studio.brand_platforms')). Platforms
+     * that are turned off (X) are never in it.
+     *
+     * @return list<string>
+     */
+    public function platformKeys(): array
+    {
+        $chosen = is_array($this->platforms) ? $this->platforms : self::defaultPlatforms((string) $this->brandKey);
+        $offered = \App\Services\Studio\Platforms\StudioPlatforms::offered();
+
+        return array_values(array_filter(array_keys($offered), fn ($p) => in_array($p, $chosen, true)));
+    }
+
+    public function usesPlatform(string $platform): bool
+    {
+        return in_array($platform, $this->platformKeys(), true);
+    }
+
+    /** True for a personal brand (posts on the admin's own profiles): John Tugare. */
+    public function isPersonal(): bool
+    {
+        return in_array((string) $this->brandKey, (array) config('studio.brand_platforms.personal_keys', []), true);
+    }
+
+    /** @return list<string> */
+    public static function defaultPlatforms(string $brandKey): array
+    {
+        $cfg = (array) config('studio.brand_platforms', []);
+        $personal = in_array($brandKey, (array) ($cfg['personal_keys'] ?? []), true);
+
+        return array_values((array) ($cfg[$personal ? 'personal' : 'company'] ?? []));
     }
 
     /** "JT" for John Tugare; one letter for a one-word name ("anee.io" is "A", not "AI"). */

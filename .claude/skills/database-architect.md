@@ -730,11 +730,19 @@ studio_themes        ← themeKey unique (anee, dragonscale, salpakan, johntugar
                        (anee = glass, Instrument Sans/Nunito Sans: migration 2026_11_30_200000_anee_glass_theme;
                        logoPath may name a file shipped in public/, "studio-app/brands/anee-mark.png": 2026_11_30_300000/400000)
 studio_brands        ← brandKey unique (aneeio, johntugare, dragonscalegames), name, website, themeId, logoPath, description (for
-                       the AI), defaultHashtags, sortOrder
-studio_accounts      ← brandId + platform facebook|instagram|youtube|tiktok|linkedin|x, externalId (Page id, IG user id, channel id,
-                       open_id, member sub, X user id), name/username/avatarUrl/profileUrl, accessToken + refreshToken ENCRYPTED,
-                       tokenExpiresAt / refreshExpiresAt, scopes, meta JSON (IG/FB: pageId, pageName), status connected|expired|error,
-                       lastError, lastUsedAt, connectedAt
+                       the AI), defaultHashtags, sortOrder, platforms JSON (2026-12-09: the platforms the company posts to; null =
+                       config studio.brand_platforms: personal_keys [johntugare] → fbprofile, instagram, linkedin; others → facebook,
+                       instagram, youtube, tiktok, linkedin_page, pinterest, reddit; read with StudioBrand::platformKeys(), which
+                       drops platforms turned off, X). Migration 2026_12_09_300000_studio_platforms_per_company (also cancels X's
+                       scheduled/draft targets, and posts left with nothing else)
+studio_accounts      ← brandId + platform facebook|instagram|youtube|tiktok|linkedin (profile)|linkedin_page|pinterest (one row per
+                       board)|fbprofile|reddit (one row per subreddit; these two have no token: the Sharer extension posts them)|x
+                       (off), externalId (Page id, IG user id, channel id, open_id, member sub, organization id, board id, X user
+                       id), name/username/avatarUrl/profileUrl, accessToken + refreshToken ENCRYPTED, tokenExpiresAt /
+                       refreshExpiresAt, scopes, meta JSON (IG/FB: pageId, pageName; app = the app that signed it in when not
+                       its platform's own, e.g. "instagram" for Instagram Login; Pinterest: boardName, privacy, public, userId,
+                       sandbox, boardOwner, note; reddit: subreddit, username, postAs, gapDays, flair, notes), status connected|expired|error,
+                       lastError, lastUsedAt, connectedAt. A fbprofile/reddit target waits in processing {via: extension, step, tries}
 studio_media         ← kind video|image|audio, source record|upload|ai|export|library|voiceover, name, path (public disk,
                        studio/{usersId}/Y/m/<random>.<ext>), mime, sizeBytes, width/height/durationMs, thumbPath, status
                        uploading|ready|generating|failed, projectId (exports/voiceovers), meta JSON (prompt, provider, model,

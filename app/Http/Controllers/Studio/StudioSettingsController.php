@@ -22,13 +22,16 @@ use Illuminate\Support\Str;
  */
 class StudioSettingsController extends StudioBaseController
 {
+    /** Apps whose sign-in brings several accounts (Pages, boards): the admin ticks the company's own. */
+    public const PICK_APPS = ['meta', 'linkedin_pages', 'pinterest'];
+
     public function index(Request $request)
     {
         if (! $this->installed()) {
             return view('studio.not-installed');
         }
         $apps = [];
-        foreach ((array) config('studio.apps') as $key => $app) {
+        foreach (StudioPlatforms::offeredApps() as $key => $app) {
             $apps[$key] = $app + [
                 'id' => StudioSetting::get('app.' . $key . '.id'),
                 'secret' => StudioSetting::masked('app.' . $key . '.secret'),
@@ -48,7 +51,7 @@ class StudioSettingsController extends StudioBaseController
             'brands' => StudioBrand::active()->ordered()->with(['accounts', 'theme'])->get(),
             'themes' => $this->themes(),
             'apps' => $apps,
-            'platforms' => config('studio.platforms'),
+            'platforms' => StudioPlatforms::offered(),
             'redirect' => route('studio-oauth.callback'),
             'ai' => [
                 'openai' => StudioSetting::masked('ai.openai.key'),
@@ -63,6 +66,7 @@ class StudioSettingsController extends StudioBaseController
             'versions' => ['meta' => StudioSetting::get('app.meta.version'), 'linkedin' => StudioSetting::get('app.linkedin.version')],
             'metaConfigId' => StudioSetting::get('app.meta.configId'),
             'stats' => ['meta' => (bool) StudioSetting::get('app.meta.insights'), 'tiktok' => (bool) StudioSetting::get('app.tiktok.stats')],
+            'pinterestSandbox' => (bool) StudioSetting::get('app.pinterest.sandbox'),
             'share' => \App\Services\Studio\StudioProfileShares::installed() ? \App\Models\StudioShareSetting::for($this->uid()) : null,
             'shareVersion' => \App\Services\Studio\StudioShareExtension::version(),
             'fonts' => config('studio.fonts'),
@@ -78,7 +82,7 @@ class StudioSettingsController extends StudioBaseController
         $uid = $this->uid();
         if ($section === 'apps') {
             $app = (string) $request->input('app');
-            if (! array_key_exists($app, (array) config('studio.apps'))) {
+            if (! array_key_exists($app, StudioPlatforms::offeredApps())) {
                 return $this->fail('Unknown platform app.');
             }
             $v = Validator::make($request->all(), ['clientId' => 'nullable|string|max:255', 'clientSecret' => 'nullable|string|max:500', 'version' => 'nullable|string|max:12',
@@ -101,6 +105,10 @@ class StudioSettingsController extends StudioBaseController
                     return $this->fail($app === 'meta' ? 'The Graph API version looks like v27.0.' : 'The LinkedIn API version is a month, like 202611 (LinkedIn makes none in December).');
                 }
                 StudioSetting::put('app.' . $app . '.version', $version, false, $uid);
+            }
+            // 2026-12-09: a Pinterest app with Trial access writes to Pinterest's sandbox
+            if ($app === 'pinterest' && $request->has('sandboxField')) {
+                StudioSetting::put('app.pinterest.sandbox', $request->boolean('sandbox') ? '1' : null, false, $uid);
             }
             // Post results: Meta's views and reach (read_insights, instagram_manage_insights), TikTok's counts (video.list)
             $statsKey = ['meta' => 'app.meta.insights', 'tiktok' => 'app.tiktok.stats'][$app] ?? null;
@@ -170,8 +178,11 @@ class StudioSettingsController extends StudioBaseController
             'description' => 'nullable|string|max:1500',
             'defaultHashtags' => 'nullable|string|max:500',
             'logo' => 'nullable|image|mimes:jpeg,png,webp|max:2048',
+            'platforms' => 'nullable|array',
+            'platforms.*' => 'string|in:' . implode(',', array_keys(StudioPlatforms::offered())),
         ], [
             'name.required' => 'Give the company a name.',
+            'platforms.*.in' => 'That platform is not offered.',
             'logo.max' => 'The logo can be 2 MB at most.',
             'logo.image' => 'The logo must be a PNG, JPG or WebP picture.',
             'logo.mimes' => 'The logo must be a PNG, JPG or WebP picture.',
@@ -187,6 +198,14 @@ class StudioSettingsController extends StudioBaseController
             'description' => $request->input('description'),
             'defaultHashtags' => $request->input('defaultHashtags'),
         ];
+        // 2026-12-09: which platforms the company posts to (the form always sends platformsField)
+        if ($request->has('platformsField')) {
+            $chosen = array_values(array_intersect(array_keys(StudioPlatforms::offered()), (array) $request->input('platforms', [])));
+            if (! $chosen) {
+                return $this->fail('Tick at least one platform the company posts to.');
+            }
+            $fields['platforms'] = $chosen;
+        }
         $oldLogo = $brand ? $brand->logoPath : null;
         if ($request->hasFile('logo')) {
             $fields['logoPath'] = $this->storeImage($request->file('logo'), 'brands');
@@ -289,9 +308,26 @@ class StudioSettingsController extends StudioBaseController
         return $this->ok(['id' => $theme->id, 'theme' => $theme->fresh()->toEditor()], 'Theme saved.');
     }
 
-    /** action=disconnect */
+    /**
+     * action=disconnect (id) | add (brand, platform fbprofile|reddit, ...): accounts the
+     * Sharer extension posts to have no sign-in; they are added here (2026-12-09).
+     */
     public function account(Request $request)
     {
+        if ($request->input('action') === 'add') {
+            $brand = StudioBrand::active()->find((int) $request->input('brand'));
+            $platform = (string) $request->input('platform');
+            if (! $brand || ! StudioPlatforms::viaExtension($platform) || StudioPlatforms::isOff($platform)) {
+                return $this->fail('Pick a company and a platform the extension posts to.');
+            }
+            try {
+                $account = \App\Services\Studio\StudioExtensionPosts::addAccount($brand, $platform, $request->only(['subreddit', 'username', 'postAs', 'gapDays', 'flair', 'notes']), $this->uid());
+            } catch (\InvalidArgumentException $e) {
+                return $this->fail($e->getMessage());
+            }
+
+            return $this->ok(['id' => $account->id], $account->platformInfo()['label'] . ' ' . $account->displayName() . ' added to ' . $brand->name . '.');
+        }
         $account = StudioAccount::active()->find((int) $request->input('id'));
         if (! $account) {
             return $this->fail('Account not found.', 404);
@@ -314,7 +350,7 @@ class StudioSettingsController extends StudioBaseController
     {
         $appKey = (string) $request->query('app');
         $brand = StudioBrand::active()->find((int) $request->query('brand'));
-        if (! $brand || ! array_key_exists($appKey, (array) config('studio.apps'))) {
+        if (! $brand || ! array_key_exists($appKey, StudioPlatforms::offeredApps())) {
             return redirect()->route('studio-settings.index')->with('error', 'Pick a company and a platform to connect.');
         }
         $platform = StudioPlatforms::forApp($appKey);
@@ -357,9 +393,9 @@ class StudioSettingsController extends StudioBaseController
                 ? 'Facebook gave no Pages. Sign in with the Facebook account that manages ' . $brand->name . '\'s Page, and tick that Page (and its Instagram) when Facebook asks.'
                 : 'The platform did not say which account signed in. Try again.');
         }
-        if ($saved['app'] === 'meta') {
-            // Several Pages may come back: the admin picks the brand's own.
-            $request->session()->put('studio_meta_pick', Crypt::encrypt(['brand' => $brand->id, 'brandName' => $brand->name, 'candidates' => array_values($candidates)]));
+        if (in_array($saved['app'], self::PICK_APPS, true)) {
+            // Several Pages / boards may come back: the admin picks the brand's own.
+            $request->session()->put('studio_meta_pick', Crypt::encrypt(['brand' => $brand->id, 'brandName' => $brand->name, 'app' => $saved['app'], 'candidates' => array_values($candidates)]));
 
             return redirect()->to(route('studio-settings.index') . '#pick');
         }
@@ -392,11 +428,20 @@ class StudioSettingsController extends StudioBaseController
             return $back->with('error', 'That company was removed meanwhile.');
         }
         $names = [];
+        $saved = null;
         foreach ((array) $request->input('picks', []) as $i) {
             $c = $pick['candidates'][(int) $i] ?? null;
             if ($c) {
-                $account = StudioPlatforms::saveAccount($brand, $c, $this->uid());
+                $saved = $account = StudioPlatforms::saveAccount($brand, $c, $this->uid());
                 $names[] = $account->platformInfo()['label'] . ' ' . $account->displayName();
+            }
+        }
+        // Pinterest: every board of one Pinterest user shares one sign-in, so boards ticked before get the new one too
+        if ($saved && $saved->platform === 'pinterest') {
+            try {
+                (new \App\Services\Studio\Platforms\PinterestPlatform())->shareTokens($saved);
+            } catch (\Throwable $e) {
+                report($e);
             }
         }
 

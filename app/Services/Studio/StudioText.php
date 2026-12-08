@@ -102,9 +102,24 @@ class StudioText
         foreach ($platforms as $p) {
             $limit = min($limit, (int) config('studio.platforms.' . $p . '.captionMax', 2200));
         }
+        // 2026-12-09: Reddit wants no hashtags or ad tone; Pinterest a searchable description; a person's brand speaks as the person
+        $onlyReddit = $platforms && ! array_diff($platforms, ['reddit']);
+        $notes = '';
+        if (in_array('pinterest', $platforms, true)) {
+            $notes .= "\nFor Pinterest: the words people would search for, at most 450 characters, 2 or 3 hashtags at most.";
+        }
+        if (in_array('reddit', $platforms, true) && ! $onlyReddit) {
+            $notes .= "\nReddit gets the same words without hashtags, so the text must read well without them.";
+        }
+        if (($brand && $brand->isPersonal()) || array_intersect($platforms, ['fbprofile'])) {
+            $notes .= "\nThis is a person's own profile: write in the first person, in their own voice, not as a company.";
+        }
+        $style = $onlyReddit
+            ? "\nPlain text for a Reddit post: write like a member of the community sharing something useful, honest and specific. No hashtags, no emoji, no sales talk or call to action. At most 1200 characters."
+            : "\nPlain text. A hook in the first line, one or two short lines after, a clear call to action, then 3 to 6 relevant hashtags on the last line. At most " . min($limit, 600) . ' characters in all.';
         $system = 'You write social media captions for short videos and photos.'
-            . ($brand ? "\nThe brand: " . $brand->name . '. ' . trim((string) $brand->description) . ($brand->defaultHashtags ? "\nIts usual hashtags: " . $brand->defaultHashtags : '') : '')
-            . "\nPlain text. A hook in the first line, one or two short lines after, a clear call to action, then 3 to 6 relevant hashtags on the last line. At most " . min($limit, 600) . ' characters in all. Never invent facts the brief does not give. Answer with the caption only.';
+            . ($brand ? "\nThe brand: " . $brand->name . '. ' . trim((string) $brand->description) . ($brand->defaultHashtags && ! $onlyReddit ? "\nIts usual hashtags: " . $brand->defaultHashtags : '') : '')
+            . $style . $notes . "\nNever invent facts the brief does not give. Answer with the caption only.";
         $text = trim(self::complete($system, 'What the post is about: ' . trim($about) . "\nPlatforms: " . implode(', ', $platforms), 500, 0.8));
         $text = trim((string) preg_replace('/^"(.*)"$/su', '$1', $text));
 

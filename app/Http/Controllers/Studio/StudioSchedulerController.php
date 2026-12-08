@@ -8,6 +8,8 @@ use App\Models\StudioMedia;
 use App\Models\StudioPost;
 use App\Models\StudioPostTarget;
 use App\Models\StudioProject;
+use App\Services\Studio\Platforms\StudioPlatforms;
+use App\Services\Studio\StudioExtensionPosts;
 use App\Services\Studio\StudioPublisher;
 use App\Services\Studio\StudioText;
 use Carbon\Carbon;
@@ -31,7 +33,15 @@ class StudioSchedulerController extends StudioBaseController
             'disableComment' => 'bool', 'disableDuet' => 'bool', 'disableStitch' => 'bool', 'aiGenerated' => 'bool', 'consent' => 'bool'],
         'linkedin' => ['title' => null],
         'x' => [],
+        // 2026-12-09
+        'fbprofile' => [],
+        'linkedin_page' => ['title' => null],
+        'pinterest' => ['title' => null, 'link' => null, 'alt' => null],
+        'reddit' => ['title' => null],
     ];
+
+    /** The longest a free-text option may be (others: 150). */
+    private const OPTION_MAX = ['title' => 300, 'link' => 500, 'alt' => 500];
 
     public function index(Request $request)
     {
@@ -74,7 +84,7 @@ class StudioSchedulerController extends StudioBaseController
             'posts' => $list,
             'preMedia' => $pre,
             'preBrand' => $request->filled('brand') ? (int) $request->query('brand') : null,
-            'platforms' => config('studio.platforms'),
+            'platforms' => StudioPlatforms::offered() + ['x' => config('studio.platforms.x')], // X only to draw old posts
             'routes' => $this->routes() + [
                 'data' => route('studio-scheduler.data'),
                 'show' => route('studio-scheduler.show'),
@@ -86,6 +96,10 @@ class StudioSchedulerController extends StudioBaseController
             'textAi' => StudioText::available(),
             // shares to the profile or groups waiting for the admin: handled in Flows
             'waitingShares' => \App\Services\Studio\StudioBadges::counts()['review'] + \App\Services\Studio\StudioGroupShares::reviewCount($this->uid()),
+            // Facebook profile / Reddit accounts need the Sharer extension running (2026-12-09)
+            'extensionNotes' => collect(StudioExtensionPosts::PLATFORMS)
+                ->filter(fn ($p) => StudioAccount::active()->where('platform', $p)->exists())
+                ->map(fn ($p) => StudioExtensionPosts::extensionNote($this->uid(), $p))->filter()->unique()->values()->all(),
         ]);
     }
 
@@ -219,6 +233,44 @@ class StudioSchedulerController extends StudioBaseController
             $own = trim((string) ($t['caption'] ?? ''));
             $text = $own !== '' ? $own : $caption;
             $options = $this->options($account->platform, (array) ($t['options'] ?? []));
+            if (StudioPlatforms::isOff($account->platform)) {
+                $errors[] = $info['label'] . ' is turned off in Studio.';
+                continue;
+            }
+            if (! $brand->usesPlatform($account->platform)) {
+                $errors[] = $label . ' is not one of ' . $brand->name . '\'s platforms. Tick it under the company in Studio > Settings first.';
+                continue;
+            }
+            $firstLine = mb_substr(trim((string) strtok($text !== '' ? $text : ($request->input('title') ?: (string) $request->input('caption')), "\n")), 0, 300);
+            if ($account->platform === 'pinterest') {
+                $title = trim((string) ($options['title'] ?? ''));
+                if ($title === '') {
+                    $options['title'] = mb_substr(trim((string) ($request->input('title') ?: $firstLine)), 0, 100);
+                } elseif (mb_strlen($title) > 100) {
+                    $errors[] = $label . ': the pin title can be 100 characters at most.';
+                }
+                if (! empty($options['link']) && ! filter_var($options['link'], FILTER_VALIDATE_URL)) {
+                    $errors[] = $label . ': the pin\'s link must be a full address starting with https://.';
+                }
+                if ($media->kind === 'video' && ! empty(((array) $account->meta)['sandbox'])) {
+                    $errors[] = $label . ': this board is in Pinterest\'s sandbox (the app has Trial access), which takes photos only. Post a photo, or wait for Standard access.';
+                }
+            }
+            if ($account->platform === 'reddit') {
+                $title = trim((string) ($options['title'] ?? ''));
+                if ($title === '') {
+                    $title = $options['title'] = mb_substr(trim((string) ($request->input('title') ?: $firstLine)), 0, 300);
+                }
+                if ($title === '') {
+                    $errors[] = $label . ': Reddit posts need a title. Write one in its box.';
+                } elseif (mb_strlen($title) > 300) {
+                    $errors[] = $label . ': the title can be 300 characters at most.';
+                }
+                // Reddit bans brand accounts that post too often: one post per subreddit every few days, 2 a day per company
+                if ($when !== 'draft' && ($why = StudioExtensionPosts::redditHold($account, $at ?? now('Asia/Manila'), $post?->id))) {
+                    $errors[] = $label . ': ' . $why;
+                }
+            }
 
             if (! ($info[$media->kind] ?? false)) {
                 $errors[] = $label . ' does not take ' . ($media->kind === 'image' ? 'photos' : 'videos') . ' from the Studio.';
@@ -330,6 +382,7 @@ class StudioSchedulerController extends StudioBaseController
         $action = (string) $request->input('action');
         switch ($action) {
             case 'cancel':
+                $this->stopExtensionPosts($post);
                 $post->targets()->whereIn('status', ['scheduled', 'draft'])->update(['status' => 'canceled']);
                 $post->update(['status' => $post->targets()->where('status', 'published')->exists() ? 'partial' : 'canceled']);
 
@@ -372,7 +425,31 @@ class StudioSchedulerController extends StudioBaseController
                 }
 
                 return $this->ok(['id' => $copy->id], 'Copied as a draft.');
+            case 'stopTarget':
+            case 'markPosted':
+                // a Facebook profile / Reddit post the Sharer extension makes (2026-12-09)
+                $target = $post->targets()->where('id', (int) $request->input('targetId'))->first();
+                if (! $target || ! in_array($target->platform, StudioExtensionPosts::PLATFORMS, true)) {
+                    return $this->fail('That platform of the post was not found.', 404);
+                }
+                if ($action === 'stopTarget') {
+                    if (! StudioExtensionPosts::cancel($target)) {
+                        return $this->fail('The extension has already taken it (or it is not waiting any more).');
+                    }
+                    $post->refreshStatus();
+
+                    return $this->ok(null, 'Stopped: the extension will not post it.');
+                }
+                try {
+                    $msg = StudioExtensionPosts::markPosted($target, $request->filled('url') ? (string) $request->input('url') : null);
+                } catch (\RuntimeException $e) {
+                    return $this->fail($e->getMessage());
+                }
+                $post->refreshStatus();
+
+                return $this->ok(null, $msg);
             case 'delete':
+                $this->stopExtensionPosts($post);
                 if ($post->targets()->whereIn('status', ['publishing', 'processing'])->exists()) {
                     return $this->fail('This post is going out right now. Wait a minute, then delete it.');
                 }
@@ -383,6 +460,13 @@ class StudioSchedulerController extends StudioBaseController
         }
 
         return $this->fail('Unknown action.');
+    }
+
+    /** Waiting Facebook profile / Reddit posts taken back before the extension gets them (not the one it is posting). */
+    private function stopExtensionPosts(StudioPost $post): void
+    {
+        $post->targets()->where('status', 'processing')->whereIn('platform', StudioExtensionPosts::PLATFORMS)->get()
+            ->each(fn ($t) => StudioExtensionPosts::cancel($t));
     }
 
     /** ?account= — TikTok's own word on what this account may post (nickname, privacy choices). */
@@ -417,7 +501,7 @@ class StudioSchedulerController extends StudioBaseController
                     $out[$key] = (string) $value;
                 }
             } else {
-                $out[$key] = mb_substr(trim((string) $value), 0, 150);
+                $out[$key] = mb_substr(trim((string) $value), 0, self::OPTION_MAX[$key] ?? 150);
             }
         }
 

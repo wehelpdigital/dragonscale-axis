@@ -30,7 +30,7 @@ class StudioGrowthController extends StudioBaseController
 
         return view('studio.growth', [
             'brands' => StudioBrand::active()->ordered()->get(),
-            'platforms' => config('studio.platforms'),
+            'platforms' => \App\Services\Studio\Platforms\StudioPlatforms::offered(),
             'installed' => StudioAccountStats::installed(),
             'metaInsights' => StudioInsights::metaInsightsOn(),
             'readAfter' => StudioAccountStats::READ_AFTER,
@@ -59,7 +59,7 @@ class StudioGrowthController extends StudioBaseController
 
         return $this->ok(['read' => $n], $n > 0
             ? 'Read the numbers of ' . $n . ' account' . ($n === 1 ? '' : 's') . ' again.'
-            : 'No account to read (X accounts are read at most every ' . StudioAccountStats::X_MIN_HOURS . ' hours: each read costs X credits).');
+            : 'No account to read: connect each company\'s accounts in Studio > Settings first.');
     }
 
     private function build(Request $request): array

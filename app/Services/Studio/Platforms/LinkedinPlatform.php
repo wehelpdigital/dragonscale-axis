@@ -20,6 +20,9 @@ use RuntimeException;
  * AVAILABLE. Photos are uploaded and posted at once.
  *
  * Target options: `title` (the video or photo's title on the post).
+ *
+ * LinkedinPagesPlatform (2026-12-09) posts the same way for company Pages:
+ * it overrides owner(), place(), scopes(), connect() and refreshIfNeeded().
  */
 class LinkedinPlatform extends StudioPlatform
 {
@@ -63,6 +66,24 @@ class LinkedinPlatform extends StudioPlatform
         return (string) StudioSetting::get('app.linkedin.version', self::VERSION);
     }
 
+    /** The permissions the sign-in asks for. */
+    public function scopes(): string
+    {
+        return self::SCOPES;
+    }
+
+    /** Who a post and its photo or video belong to: the member who signed in (a Page for LinkedinPagesPlatform). */
+    protected function owner(StudioAccount $a): string
+    {
+        return 'urn:li:person:' . $a->externalId;
+    }
+
+    /** Where the admin looks for the post in an error message: "profile" (a Page for LinkedinPagesPlatform). */
+    protected function place(): string
+    {
+        return 'profile';
+    }
+
     public function authorizeUrl(string $state, string $redirect, ?string $codeChallenge = null): string
     {
         $this->requireConfigured();
@@ -72,24 +93,13 @@ class LinkedinPlatform extends StudioPlatform
             'client_id' => $this->clientId(),
             'redirect_uri' => $redirect,
             'state' => $state,
-            'scope' => self::SCOPES,
+            'scope' => $this->scopes(),
         ]);
     }
 
     public function connect(string $code, string $redirect, ?string $verifier = null): array
     {
-        $this->requireConfigured();
-
-        $res = $this->http()->asForm()->post(self::TOKEN_URL, [
-            'grant_type' => 'authorization_code',
-            'code' => $code,
-            'redirect_uri' => $redirect,
-            'client_id' => $this->clientId(),
-            'client_secret' => $this->clientSecret(),
-        ]);
-        if (! $res->successful() || ! $res->json('access_token')) {
-            throw $this->linkedinError($res, 'LinkedIn did not give a sign-in token');
-        }
+        $res = $this->exchangeCode($code, $redirect);
         $token = (string) $res->json('access_token');
 
         $me = $this->http()->withToken($token)->get(self::API . '/v2/userinfo');
@@ -108,6 +118,25 @@ class LinkedinPlatform extends StudioPlatform
         ])];
     }
 
+    /** Trades the callback's code for LinkedIn's token answer (access_token, expires_in, scope; refresh_token for approved apps). */
+    protected function exchangeCode(string $code, string $redirect): Response
+    {
+        $this->requireConfigured();
+
+        $res = $this->http()->asForm()->post(self::TOKEN_URL, [
+            'grant_type' => 'authorization_code',
+            'code' => $code,
+            'redirect_uri' => $redirect,
+            'client_id' => $this->clientId(),
+            'client_secret' => $this->clientSecret(),
+        ]);
+        if (! $res->successful() || ! $res->json('access_token')) {
+            throw $this->linkedinError($res, 'LinkedIn did not give a sign-in token');
+        }
+
+        return $res;
+    }
+
     /** No refresh tokens for a self-serve app: a sign-in that runs out has to be done again. */
     public function refreshIfNeeded(StudioAccount $a): void
     {
@@ -119,7 +148,7 @@ class LinkedinPlatform extends StudioPlatform
     public function publish(StudioPostTarget $t, StudioMedia $m): PublishResult
     {
         $token = $this->token($t->account);
-        $owner = 'urn:li:person:' . $t->account->externalId;
+        $owner = $this->owner($t->account);
 
         if ($m->kind === 'image') {
             $init = $this->rest($token)->post(self::API . '/rest/images?action=initializeUpload', ['initializeUploadRequest' => ['owner' => $owner]]);
@@ -184,7 +213,7 @@ class LinkedinPlatform extends StudioPlatform
         $state = (array) $t->processing;
         $video = (string) ($state['video'] ?? '');
         if ($video === '') {
-            throw new RuntimeException('The Studio lost track of this LinkedIn video. Check the profile, then retry if it is not there.');
+            throw new RuntimeException('The Studio lost track of this LinkedIn video. Check the ' . $this->place() . ', then retry if it is not there.');
         }
         $token = $this->token($t->account);
 
@@ -209,7 +238,7 @@ class LinkedinPlatform extends StudioPlatform
             return PublishResult::processing($state, 20);
         }
 
-        $urn = $this->post($t, $token, (string) (($state['author'] ?? null) ?: 'urn:li:person:' . $t->account->externalId), $video);
+        $urn = $this->post($t, $token, (string) (($state['author'] ?? null) ?: $this->owner($t->account)), $video);
 
         return PublishResult::done($urn, self::postUrl($urn));
     }
@@ -225,7 +254,7 @@ class LinkedinPlatform extends StudioPlatform
         }
         $tries = (int) ($state['blindTries'] ?? 0);
         try {
-            $urn = $this->post($t, $token, (string) (($state['author'] ?? null) ?: 'urn:li:person:' . $t->account->externalId), $video);
+            $urn = $this->post($t, $token, (string) (($state['author'] ?? null) ?: $this->owner($t->account)), $video);
         } catch (RuntimeException $e) {
             $notYet = $e->getCode() !== self::SIGNED_OUT
                 && preg_match('/process|not\s+(yet\s+)?(ready|available)|WAITING_UPLOAD|MEDIA_ASSET|AVAILABLE|upload/i', $e->getMessage());
@@ -244,7 +273,7 @@ class LinkedinPlatform extends StudioPlatform
      *
      * @return array{0: string, 1: string} bytes and type
      */
-    private function photo(StudioMedia $m): array
+    protected function photo(StudioMedia $m): array
     {
         $bytes = $this->bytes($m, 0, $this->fileSize($m));
         $info = @getimagesizefromstring($bytes);
@@ -269,7 +298,7 @@ class LinkedinPlatform extends StudioPlatform
     }
 
     /** Makes the post itself; returns its urn (urn:li:share:... or urn:li:ugcPost:...). */
-    private function post(StudioPostTarget $t, string $token, string $author, string $mediaUrn): string
+    protected function post(StudioPostTarget $t, string $token, string $author, string $mediaUrn): string
     {
         $media = ['id' => $mediaUrn];
         $title = trim((string) $this->option($t, 'title', ''));
@@ -290,25 +319,31 @@ class LinkedinPlatform extends StudioPlatform
         }
         $urn = (string) ($res->header('x-restli-id') ?: $res->header('x-linkedin-id') ?: $res->json('id'));
         if ($urn === '') {
-            throw new RuntimeException('LinkedIn accepted the post but did not say its id. Check the profile before retrying.');
+            throw new RuntimeException('LinkedIn accepted the post but did not say its id. Check the ' . $this->place() . ' before retrying.');
         }
 
         return $urn;
     }
 
-    private static function postUrl(string $urn): string
+    protected static function postUrl(string $urn): string
     {
         return 'https://www.linkedin.com/feed/update/' . $urn . '/';
     }
 
-    private function rest(string $token)
+    protected function rest(string $token)
     {
         return $this->http()->withToken($token)
             ->withHeaders(['LinkedIn-Version' => $this->version(), 'X-Restli-Protocol-Version' => '2.0.0'])
             ->acceptJson()->asJson();
     }
 
-    private function linkedinError(Response $res, string $what): RuntimeException
+    /** More to say about a refusal (LinkedinPagesPlatform: the Page role). */
+    protected function refusalHint(Response $res): string
+    {
+        return '';
+    }
+
+    protected function linkedinError(Response $res, string $what): RuntimeException
     {
         $message = (string) ($res->json('message') ?: $res->json('error_description') ?: (is_string($res->json('error')) ? $res->json('error') : '') ?: self::snippet($res->body()));
         $kind = 0;
@@ -327,6 +362,8 @@ class LinkedinPlatform extends StudioPlatform
             }
             $hint = ' LinkedIn no longer takes API version ' . $this->version() . ': save a newer month (e.g. '
                 . $month->format('Ym') . ') as the LinkedIn API version in Studio > Settings, or leave the box empty.';
+        } else {
+            $hint = $this->refusalHint($res);
         }
 
         return new RuntimeException($what . ' (' . $res->status() . ($message !== '' ? ': ' . $message : '') . ').' . $hint, $kind);

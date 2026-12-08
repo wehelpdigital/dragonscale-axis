@@ -533,6 +533,7 @@ class StudioModuleTest extends StudioTestCase
 
     public function test_scheduling_checks_each_platform_then_creates_a_target_per_account(): void
     {
+        $this->xOn();
         $video = $this->media('video');
         $x = $this->account('x');
         $tiktok = $this->account('tiktok');
@@ -650,11 +651,13 @@ class StudioModuleTest extends StudioTestCase
 
     public function test_settings_keep_a_saved_secret_when_the_box_is_left_empty(): void
     {
-        $this->as()->postJson(route('studio-settings.save'), ['section' => 'apps', 'app' => 'x', 'clientId' => 'xid', 'clientSecret' => 'xsecret'])->assertOk();
-        $this->as()->postJson(route('studio-settings.save'), ['section' => 'apps', 'app' => 'x', 'clientId' => 'xid2', 'clientSecret' => ''])->assertOk();
+        $this->as()->postJson(route('studio-settings.save'), ['section' => 'apps', 'app' => 'tiktok', 'clientId' => 'tid', 'clientSecret' => 'tsecret'])->assertOk();
+        $this->as()->postJson(route('studio-settings.save'), ['section' => 'apps', 'app' => 'tiktok', 'clientId' => 'tid2', 'clientSecret' => ''])->assertOk();
         StudioSetting::forget();
-        $this->assertSame(['xid2', 'xsecret'], [StudioSetting::get('app.x.id'), StudioSetting::get('app.x.secret')]);
-        $this->assertNotSame('xsecret', StudioSetting::where('settingKey', 'app.x.secret')->first()->getRawOriginal('settingValue'));
+        $this->assertSame(['tid2', 'tsecret'], [StudioSetting::get('app.tiktok.id'), StudioSetting::get('app.tiktok.secret')]);
+        $this->assertNotSame('tsecret', StudioSetting::where('settingKey', 'app.tiktok.secret')->first()->getRawOriginal('settingValue'));
+        // X is turned off (2026-12-09): its app is not taken any more
+        $this->as()->postJson(route('studio-settings.save'), ['section' => 'apps', 'app' => 'x', 'clientId' => 'xid', 'clientSecret' => 'xsecret'])->assertStatus(422);
 
         $this->as()->postJson(route('studio-settings.save'), ['section' => 'ai', 'openaiKey' => 'sk-test-123456', 'textProvider' => 'openai'])->assertOk();
         StudioSetting::forget();

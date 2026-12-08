@@ -15,7 +15,8 @@
         'icon' => $b->iconUrl(),
         'initials' => $b->initials(),
         'tile' => $b->tileColors(),
-        'accounts' => $b->accounts->map(fn ($a) => [
+        // 2026-12-09: only the company's own platforms (never X)
+        'accounts' => $b->accounts->filter(fn ($a) => $b->usesPlatform($a->platform))->map(fn ($a) => [
             'id' => $a->id, 'platform' => $a->platform, 'name' => $a->displayName(), 'avatar' => $a->avatarUrl,
             'status' => $a->status, 'daysLeft' => $a->daysLeft(), 'error' => $a->lastError,
         ])->values(),
@@ -58,9 +59,12 @@
         </div>
 
         @if ($brands->every(fn ($b) => $b->accounts->isEmpty()))
-            <div class="alert alert-warning text-dark"><i class="bx bx-info-circle me-1"></i>No social accounts are connected yet. Connect each company's Facebook, Instagram, YouTube, TikTok, LinkedIn or X in <a href="{{ route('studio-settings.index') }}">Studio &gt; Settings</a>, then schedule here.</div>
+            <div class="alert alert-warning text-dark"><i class="bx bx-info-circle me-1"></i>No social accounts are connected yet. Connect each company's accounts in <a href="{{ route('studio-settings.index') }}">Studio &gt; Settings</a>, then schedule here.</div>
         @endif
 
+        @foreach ($extensionNotes ?? [] as $note)
+            <div class="alert alert-warning text-dark d-flex align-items-center gap-2"><i class="bx bx-extension fs-5"></i><span class="flex-fill">{{ $note }}</span><a href="{{ route('studio-settings.index') }}#share" class="btn btn-sm btn-dark">Settings</a></div>
+        @endforeach
         @if ($waitingShares > 0)
             <div class="alert alert-warning text-dark d-flex align-items-center gap-2"><i class="bx bx-check-shield fs-5"></i><span class="flex-fill">{{ $waitingShares }} {{ $waitingShares === 1 ? 'share' : 'shares' }} to your Facebook profile or groups {{ $waitingShares === 1 ? 'waits' : 'wait' }} for you. Where each post went, and what still needs your OK, is in Flows.</span><a href="{{ route('studio-flows.index') }}" class="btn btn-sm btn-dark"><i class="bx bx-git-branch me-1"></i>Open Flows</a></div>
         @endif
@@ -410,10 +414,18 @@ $(function () {
                 + (info && info.maxSeconds ? '<div class="form-text">This account can post videos up to ' + Studio.time(info.maxSeconds) + '.</div>' : '')
                 + '<div class="form-text">Until TikTok audits the app, it can only post "Only me" videos.</div></div>'
                 + '<div class="form-text st-tt-inbox"' + (o.mode === 'inbox' ? '' : ' hidden') + '>TikTok sends it to your inbox; you finish the post in the TikTok app.</div>';
-        } else if (acc.platform === 'linkedin') {
+        } else if (acc.platform === 'linkedin' || acc.platform === 'linkedin_page') {
             h += '<input class="form-control form-control-sm mb-2" data-opt="title" maxlength="150" placeholder="Video title (optional)" value="' + esc(o.title || '') + '">';
-        } else if (acc.platform === 'x') {
-            h += '<div class="form-text">X counts 280 characters. Posting costs a few cents a post on X\'s pay-per-use plan.</div>';
+        } else if (acc.platform === 'pinterest') {
+            h += '<input class="form-control form-control-sm mb-2" data-opt="title" maxlength="100" placeholder="Pin title (the caption\'s first line if empty)" value="' + esc(o.title || '') + '">'
+                + '<input class="form-control form-control-sm mb-2" data-opt="link" maxlength="500" placeholder="Link the pin opens (the caption\'s first link, else the website)" value="' + esc(o.link || '') + '">'
+                + '<input class="form-control form-control-sm mb-2" data-opt="alt" maxlength="500" placeholder="Picture description for screen readers (optional)" value="' + esc(o.alt || '') + '">'
+                + '<div class="form-text">The caption is the pin\'s description (500 characters). Tall 2:3 pictures do best.</div>';
+        } else if (acc.platform === 'reddit') {
+            h += '<input class="form-control form-control-sm mb-2" data-opt="title" maxlength="300" placeholder="Post title (the caption\'s first line if empty)" value="' + esc(o.title || '') + '">'
+                + '<div class="form-text">Posted by the DS AXIS Facebook Sharer extension, signed in to Reddit in your Chrome. Hashtags are left out; write it the way people talk in that subreddit.</div>';
+        } else if (acc.platform === 'fbprofile') {
+            h += '<div class="form-text">Posted on your own Facebook profile by the DS AXIS Facebook Sharer extension in your Chrome, at the time you pick.</div>';
         }
         h += '<div class="form-check form-switch mt-2"><input class="form-check-input" type="checkbox" data-own id="' + id + 'own"' + (t.own ? ' checked' : '') + '><label class="form-check-label text-dark" for="' + id + 'own">Its own caption</label></div>'
             + '<textarea class="form-control form-control-sm mt-1" data-cap rows="3"' + (t.own ? '' : ' hidden') + ' placeholder="Caption for ' + esc(P[acc.platform].label) + ' only">' + esc(t.caption || '') + '</textarea>';
@@ -589,6 +601,7 @@ $(function () {
     });
 
     // ---------------- a post ----------------
+    const EXT = ['fbprofile', 'reddit'];
     async function showPost(id) {
         try {
             const p = (await Studio.get(C.routes.show, { id })).data;
@@ -603,7 +616,12 @@ $(function () {
                 + '<div class="flex-fill" style="min-width:0"><b class="text-dark">' + esc((P[t.platform] || {}).label || t.platform) + '</b> <span class="text-secondary small">' + esc(t.account) + '</span>'
                 + '<div class="small"><span class="text-dark">' + esc(t.statusLabel) + '</span>' + (t.publishedAt ? ' · ' + esc(t.publishedAt) : '') + (t.externalUrl ? ' · <a href="' + esc(t.externalUrl) + '" target="_blank" rel="noopener">Open post <i class="bx bx-link-external"></i></a>' : '') + '</div>'
                 + (t.lastError ? '<div class="small text-danger">' + esc(t.lastError) + '</div>' : '') + '</div>'
-                + (t.status === 'failed' ? '<button type="button" class="btn btn-sm btn-warning" data-retry="' + t.id + '"><i class="bx bx-revision"></i> Retry</button>' : '') + '</div>').join('');
+                + '<div class="d-flex flex-column gap-1">'
+                + (t.status === 'failed' ? '<button type="button" class="btn btn-sm btn-warning" data-retry="' + t.id + '"><i class="bx bx-revision"></i> Retry</button>' : '')
+                // Facebook profile / Reddit: the Sharer extension posts them; a waiting one can be stopped, one finished by hand marked
+                + (EXT.includes(t.platform) && t.status === 'processing' ? '<button type="button" class="btn btn-sm btn-light" data-stop="' + t.id + '" title="Take it back before the extension posts it"><i class="bx bx-block"></i> Stop</button>' : '')
+                + (EXT.includes(t.platform) && ['processing', 'failed'].includes(t.status) ? '<button type="button" class="btn btn-sm btn-light" data-posted="' + t.id + '" title="You posted it yourself in Chrome (e.g. after a captcha)"><i class="bx bx-check"></i> It went out</button>' : '')
+                + '</div></div>').join('');
             html += '</div></div>';
             $('#schShowBody').html(html);
             const editable = ['draft', 'scheduled', 'failed', 'canceled'].includes(p.status);
@@ -623,6 +641,12 @@ $(function () {
             });
             $('#schShowBody').off('click').on('click', '[data-retry]', function () {
                 doAction({ id: p.id, action: 'retry', targetId: Number($(this).data('retry')) });
+            }).on('click', '[data-stop]', function () {
+                doAction({ id: p.id, action: 'stopTarget', targetId: Number($(this).data('stop')) });
+            }).on('click', '[data-posted]', function () {
+                const url = window.prompt('The post's address, to link it (optional):', '');
+                if (url === null) return;
+                doAction({ id: p.id, action: 'markPosted', targetId: Number($(this).data('posted')), url: url.trim() });
             });
             bootstrap.Modal.getOrCreateInstance(document.getElementById('schShow')).show();
         } catch (e) {

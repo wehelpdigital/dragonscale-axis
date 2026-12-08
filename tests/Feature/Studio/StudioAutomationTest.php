@@ -62,6 +62,7 @@ class StudioAutomationTest extends StudioTestCase
         $this->app('google', 'g-client', 'g-secret');
         $this->app('tiktok', 'tt-key', 'tt-secret');
         $this->app('x', 'x-client', 'x-secret');
+        $this->xOn(); // the X driver still works when turned back on
         $now = now('Asia/Manila');
         $accounts = [
             'facebook' => $this->account('facebook', ['externalId' => '111', 'accessToken' => 'page-token', 'meta' => ['pageId' => '111']]),

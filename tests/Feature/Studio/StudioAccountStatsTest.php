@@ -51,7 +51,6 @@ class StudioAccountStatsTest extends StudioTestCase
             'instagram' => $this->account('instagram', ['externalId' => 'ig-user', 'name' => 'anee.io IG']),
             'youtube' => $this->account('youtube', ['externalId' => 'yt-chan'] + $later),
             'tiktok' => $this->account('tiktok', ['externalId' => 'tt-open', 'scopes' => 'user.info.basic,user.info.stats,video.publish'] + $later),
-            'x' => $this->account('x', ['externalId' => '4455'] + $later),
             'linkedin' => $this->account('linkedin', ['externalId' => 'li-member']),
         ];
     }
@@ -65,7 +64,7 @@ class StudioAccountStatsTest extends StudioTestCase
         $this->travelTo(Carbon::parse('2026-11-25 05:30:00', 'Asia/Manila'));
         $this->assertSame(0, StudioAccountStats::snapshotDue(10), 'not before 6 AM');
         $this->travelTo(Carbon::parse('2026-11-25 06:05:00', 'Asia/Manila'));
-        $this->assertSame(6, StudioAccountStats::snapshotDue(10));
+        $this->assertSame(5, StudioAccountStats::snapshotDue(10));
         $this->assertSame(0, StudioAccountStats::snapshotDue(10), 'once a day');
 
         $row = fn (string $p) => StudioAccountStat::where('accountId', $a[$p]->id)->whereDate('statDate', '2026-11-25')->first();
@@ -77,8 +76,6 @@ class StudioAccountStatsTest extends StudioTestCase
         $this->assertSame([2100, 98000, 41], [$yt->followers, $yt->totalViews, $yt->posts]);
         $tt = $row('tiktok');
         $this->assertSame([5100, 40200, 88], [$tt->followers, $tt->pageLikes, $tt->posts]);
-        $x = $row('x');
-        $this->assertSame([310, 90, 1200], [$x->followers, $x->following, $x->posts]);
         $li = $row('linkedin');
         $this->assertFalse($li->hasNumbers());
         $this->assertStringContainsString('no follower count for a personal profile', $li->note);
@@ -87,12 +84,11 @@ class StudioAccountStatsTest extends StudioTestCase
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'fb-page/insights') && $r['period'] === 'day'
             && (int) $r['since'] === Carbon::parse('2026-11-24 00:00:00', 'Asia/Manila')->getTimestamp() && (int) $r['until'] === Carbon::parse('2026-11-25 00:00:00', 'Asia/Manila')->getTimestamp());
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'ig-user/insights') && $r['metric_type'] === 'total_value');
-        Http::assertSent(fn (Request $r) => str_contains($r->url(), 'api.x.com/2/users/4455') && str_contains(urldecode($r->url()), 'user.fields=public_metrics'));
 
         // The next day, a new row.
         $this->travelTo(Carbon::parse('2026-11-26 07:00:00', 'Asia/Manila'));
-        $this->assertSame(6, StudioAccountStats::snapshotDue(10));
-        $this->assertSame(12, StudioAccountStat::count());
+        $this->assertSame(5, StudioAccountStats::snapshotDue(10));
+        $this->assertSame(10, StudioAccountStat::count());
     }
 
     public function test_without_the_permissions_it_says_what_is_missing(): void
@@ -199,15 +195,18 @@ class StudioAccountStatsTest extends StudioTestCase
         $this->assertNotContains('youtube', collect($d['accounts'])->pluck('platform')->all());
     }
 
-    public function test_read_now_leaves_x_alone_when_read_lately(): void
+    /** 2026-12-09: "we can remove X or twitter on all": an X account left connected is never read. */
+    public function test_x_is_turned_off_so_it_is_never_read(): void
     {
         $this->app('x');
         $x = $this->account('x', ['externalId' => '4455', 'tokenExpiresAt' => now('Asia/Manila')->addDay()]);
         $this->fakePlatforms();
-        $this->actingAs($this->admin())->postJson(route('studio-growth.refresh'))->assertOk()->assertJsonPath('data.read', 1);
-        $this->travel(2)->hours();
-        $this->actingAs($this->admin())->postJson(route('studio-growth.refresh'))->assertOk()->assertJsonPath('data.read', 0)->assertSee('costs X credits');
-        Http::assertSentCount(1);
-        $this->assertSame(310, StudioAccountStat::where('accountId', $x->id)->value('followers'));
+        $this->travelTo(Carbon::parse('2026-11-25 07:00:00', 'Asia/Manila'));
+
+        $this->assertSame(0, StudioAccountStats::snapshotDue(10));
+        $this->actingAs($this->admin())->postJson(route('studio-growth.refresh'))->assertOk()->assertJsonPath('data.read', 0);
+        Http::assertNothingSent();
+        $this->assertSame(0, StudioAccountStat::where('accountId', $x->id)->count());
+        $this->actingAs($this->admin())->getJson(route('studio-growth.data', ['days' => 30]))->assertOk()->assertJsonPath('data.accounts', []);
     }
 }

@@ -33,7 +33,7 @@ class StudioAnalyticsController extends StudioBaseController
 
         return view('studio.analytics', [
             'brands' => StudioBrand::active()->ordered()->get(),
-            'platforms' => config('studio.platforms'),
+            'platforms' => \App\Services\Studio\Platforms\StudioPlatforms::offered(),
             'installed' => StudioInsights::installed(),
             'textAi' => StudioText::available(),
             'metaInsights' => StudioInsights::metaInsightsOn(),

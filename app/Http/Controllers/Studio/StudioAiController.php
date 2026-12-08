@@ -115,7 +115,7 @@ class StudioAiController extends StudioBaseController
             if ($about === '') {
                 return $this->fail('Say in a few words what the post is about.');
             }
-            $platforms = array_values(array_intersect((array) $request->input('platforms', []), array_keys((array) config('studio.platforms'))));
+            $platforms = array_values(array_intersect((array) $request->input('platforms', []), array_keys(\App\Services\Studio\Platforms\StudioPlatforms::offered())));
 
             return $this->ok(['caption' => StudioText::caption($about, $brand, $platforms ?: ['instagram'])]);
         } catch (\Throwable $e) {

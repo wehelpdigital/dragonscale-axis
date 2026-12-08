@@ -400,17 +400,18 @@
     function renderSchedule() {
         const at = tomorrowAt(19);
         const rows = ORDER.filter((k) => post.files.some((f) => f.platform === k)).map((k) => {
-            const accs = (C.accounts || []).filter((a) => a.platform === k);
+            // an account posts its own platform's file, or the one it shares (a Facebook profile: the Facebook file)
+            const accs = (C.accounts || []).filter((a) => (a.file || a.platform) === k);
             const p = plat(k);
             if (!accs.length) {
                 // saving the platform's app in Settings connects nothing: the company's own Connect button does
-                const button = (k === 'facebook' || k === 'instagram') ? 'Facebook + Instagram' : p.label;
+                const button = (C.connect || {})[k] || ((k === 'facebook' || k === 'instagram') ? 'Facebook + Instagram' : p.label);
                 const who = brand().name || 'this company';
                 return '<div class="pi-acc is-off"><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i><span class="text-secondary small">No ' + esc(p.label) + ' connected for ' + esc(who) + ' yet. In <a href="' + esc(R.settings) + '" target="_blank" rel="noopener">Settings</a>, press <b>' + esc(button) + '</b> under ' + esc(who) + ' and tick its account.</span></div>';
             }
             return accs.map((a) => '<label class="pi-acc' + (a.connected ? '' : ' is-off') + '" for="piAcc_' + a.id + '">'
                 + '<input class="form-check-input mt-0" type="checkbox" id="piAcc_' + a.id + '" data-acc="' + a.id + '" data-platform="' + esc(k) + '"' + (a.connected ? ' checked' : '') + '>'
-                + '<i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i><span class="text-dark">' + esc(a.name) + '</span>'
+                + '<i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i><span class="text-dark">' + esc(a.name) + (a.label && a.platform !== k ? ' <small class="text-secondary">(' + esc(a.label) + ')</small>' : '') + '</span>'
                 + (a.connected ? '' : '<span class="badge bg-warning text-dark ms-auto">Reconnect</span>') + '</label>').join('');
         }).join('');
         $id('piSchedule').innerHTML = '<div class="row g-2 mb-3"><div class="col-7"><label class="form-label small" for="piDate">Date</label><input type="date" class="form-control" id="piDate" value="' + at.date + '"></div>'
@@ -420,6 +421,15 @@
             + '<button type="button" class="btn btn-outline-primary" data-when="now"><i class="bx bx-send me-1"></i>Post now</button>'
             + '<button type="button" class="btn btn-light" data-when="draft"><i class="bx bx-edit me-1"></i>Save as drafts</button></div>'
             + '<div class="pi-progress mt-2" id="piProgress"></div>';
+    }
+
+    /** Pinterest pins and Reddit posts carry their own title: the post's title, not "title · platform" (2026-12-09). */
+    function targetOptions(f, accountId) {
+        const acc = (C.accounts || []).find((a) => Number(a.id) === Number(accountId)) || {};
+        const max = { pinterest: 100, reddit: 300 }[acc.platform];
+        if (!max) return {};
+        const title = String(post.title || '').replace(/\*/g, '').trim();
+        return title ? { title: title.length > max ? title.slice(0, max - 1).replace(/\s+\S*$/, '') + '…' : title } : {};
     }
 
     async function schedule(when) {
@@ -476,7 +486,7 @@
                         caption: captionFor(f),
                         when,
                         scheduledAt,
-                        targets: picked.filter((a) => a.platform === f.platform).map((a) => ({ accountId: a.id })),
+                        targets: picked.filter((a) => a.platform === f.platform).map((a) => ({ accountId: a.id, options: targetOptions(f, a.id) })),
                     });
                     media[f.id] = m.id;
                     postFor[f.id] = res.data.id;

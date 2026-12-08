@@ -20,6 +20,9 @@ use Illuminate\Http\Request;
  *   {id: 'pm-g<shareId>' | 'pm-p<profileShareId>', type: 'post_metrics', url, kind: group|profile}
  *   {id: 'gf-<searchId>', type: 'group_search', url, term, max}          Facebook's group search (2026-12-08)
  *   {id: 'gj-<groupId>', type: 'group_join', url, groupName, minMembers, maxMembers, privacy, minPostsWeek, answer}
+ *   {id: 'pp-<targetId>', type: 'profile_post', url, caption, mediaUrl, ...}   a scheduled Studio post on the admin's profile (1.4.0)
+ *   {id: 'rp-<targetId>', type: 'reddit_post', url, subreddit, username, title, body, kind, flair, ...}   one to Reddit (1.4.0)
+ *   (both: StudioExtensionPosts::dueTask / report)
  * While a group_join runs, the tab asks for the answers to the group's questions (POST /answers).
  * Every answer: {success, data} or {success: false, error: {code, message}}.
  */

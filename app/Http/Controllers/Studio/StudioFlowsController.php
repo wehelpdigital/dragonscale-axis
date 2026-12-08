@@ -47,6 +47,8 @@ class StudioFlowsController extends StudioBaseController
     public const CHANNELS = [
         'facebook' => 'Facebook Page', 'instagram' => 'Instagram', 'youtube' => 'YouTube', 'tiktok' => 'TikTok',
         'linkedin' => 'LinkedIn', 'x' => 'X', 'group' => 'Facebook Groups', 'profile' => 'My Facebook profile',
+        // 2026-12-09
+        'fbprofile' => 'Facebook profile', 'linkedin_page' => 'LinkedIn Page', 'pinterest' => 'Pinterest', 'reddit' => 'Reddit',
     ];
 
     /** Badge classes for a group share (CLAUDE.md §12: readable text on every fill). */

@@ -17,6 +17,12 @@
  *   group_search  Facebook's group search for some words: the groups it shows (1.2.0)
  *   group_join    a group's page: Join, and the group's questions answered with
  *                 the words DS AXIS's AI writes for them (POST /answers) (1.2.0)
+ *   profile_post  a scheduled Studio post on your own Facebook profile: the photo or
+ *                 video (downloaded here, from DS AXIS), "What's on your mind?", the
+ *                 caption, Post (1.4.0)
+ *   reddit_post   a scheduled Studio post to a subreddit (or your Reddit profile), on
+ *                 old.reddit.com's submit form, as the Reddit account DS AXIS names;
+ *                 a picture post's words go in its first comment (reddit.js, 1.4.0)
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -44,14 +50,24 @@ const TIMEOUTS = {
   group_search: 3 * MINUTE,
   // the group's questions: DS AXIS's AI writes the answers, then they are typed
   group_join: 5 * MINUTE,
+  // the file is downloaded first, and Facebook may take a while with a video
+  profile_post: 8 * MINUTE,
+  reddit_post: 5 * MINUTE,
 };
 /** Steps that press something that cannot be taken back (Post, Join): a time-out before it is safe to retry, after it is "unsure". */
-const SHARES = ['share', 'group_share', 'group_join'];
-const PRESS_WORD = { group_join: 'Join' };
+const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post'];
+const PRESS_WORD = { group_join: 'Join', reddit_post: 'Submit' };
 const LOG_SIZE = 40;
 const FACEBOOK = /^https:\/\/(www|web|m)\.facebook\.com\//;
 const FACEBOOK_URL = /^https:\/\/(www\.|web\.|m\.)?facebook\.com\//;
 const GROUP_URL = /^https:\/\/(www\.|web\.|m\.)?facebook\.com\/groups\/[^/?#]+/;
+const REDDIT = /^https:\/\/(old|www)\.reddit\.com\//;
+/** The new Reddit post's address in the tab once Reddit took it (old.reddit moves to it). */
+const REDDIT_POST = /^https:\/\/(old|www)\.reddit\.com\/(r|user|u)\/[^/]+\/comments\/[a-z0-9]+/i;
+/** Largest files the worker downloads and hands to the tab. */
+const MAX_BYTES = { video: 200 * 1024 * 1024, image: 20 * 1024 * 1024 };
+/** A file goes to the tab in pieces this big (as base64: messages carry text). */
+const FILE_PART = 2 * 1024 * 1024;
 const WHAT = {
   share: 'Sharing a Page post to your profile',
   group_share: 'Sharing a Page post to a group',
@@ -60,6 +76,8 @@ const WHAT = {
   post_metrics: 'Reading a post’s numbers',
   group_search: 'Searching Facebook for groups',
   group_join: 'Joining a group',
+  profile_post: 'Posting on your Facebook profile',
+  reddit_post: 'Posting to Reddit',
 };
 
 // ---------------------------------------------------------------------------
@@ -142,33 +160,35 @@ const fail = (code, message, extra) => Object.assign(new Error(message), { code 
 async function waitLoaded(tabId, opts = {}) {
   const started = Date.now();
   let moved = !opts.fromUrl;
+  const site = opts.site || FACEBOOK;
+  const name = site === REDDIT ? 'Reddit' : 'Facebook';
   while (Date.now() - started < 45 * 1000) {
     await sleep(500);
     const t = await chrome.tabs.get(tabId).catch(() => null);
-    if (!t) throw fail('no_tab', 'The Facebook tab was closed.');
+    if (!t) throw fail('no_tab', 'The ' + name + ' tab was closed.');
     if (t.status === 'loading' || (opts.fromUrl && t.url !== opts.fromUrl) || Date.now() - started > 5000) moved = true;
-    if (moved && t.status === 'complete' && FACEBOOK.test(String(t.url || ''))) {
+    if (moved && t.status === 'complete' && site.test(String(t.url || ''))) {
       const [a, b] = opts.dwell || [3000, 8000];
       await sleep(rand(a, b));
       return t;
     }
   }
-  throw fail('page_not_loaded', 'The Facebook page did not finish loading.', { tabId });
+  throw fail('page_not_loaded', 'The ' + name + ' page did not finish loading.', { tabId });
 }
 
-/** The address opened in a new background tab, once Facebook has drawn it. */
-async function openTab(url, onTab) {
+/** The address opened in a new background tab, once Facebook (or Reddit: `site`) has drawn it. */
+async function openTab(url, onTab, site) {
   const tab = await chrome.tabs.create({ url, active: false });
   onTab(tab.id);
-  return waitLoaded(tab.id);
+  return waitLoaded(tab.id, { site });
 }
 
 /** The same tab moved on to another address (the next list of a group check). */
-async function navigate(tabId, url) {
+async function navigate(tabId, url, site) {
   const now = await chrome.tabs.get(tabId).catch(() => null);
-  if (!now) throw fail('no_tab', 'The Facebook tab was closed.');
+  if (!now) throw fail('no_tab', 'The tab was closed.');
   await chrome.tabs.update(tabId, { url });
-  return waitLoaded(tabId, { fromUrl: now.url, dwell: [2000, 4000] });
+  return waitLoaded(tabId, { fromUrl: now.url, dwell: [2000, 4000], site });
 }
 
 /**
@@ -206,11 +226,13 @@ async function runInTab(tabId, task) {
   try {
     await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: frameShim });
   } catch (e) { /* the step still runs */ }
-  await chrome.scripting.executeScript({ target: { tabId }, files: ['facebook.js'] });
+  // Reddit's steps live in reddit.js (1.4.0), Facebook's in facebook.js
+  const reddit = task.type === 'reddit_post';
+  await chrome.scripting.executeScript({ target: { tabId }, files: [reddit ? 'reddit.js' : 'facebook.js'] });
   const [injection] = await chrome.scripting.executeScript({
     target: { tabId },
-    func: (t) => globalThis.__axisFacebook.run(t),
-    args: [task],
+    func: (t, r) => (r ? globalThis.__axisReddit : globalThis.__axisFacebook).run(t),
+    args: [task, reddit],
   });
   return injection ? injection.result : null;
 }
@@ -276,12 +298,201 @@ function badTask(task) {
   if (type === 'group_search') {
     return FACEBOOK_URL.test(url) && String(task.term || '').trim() ? null : { code: 'bad_task', message: 'The search address is not a Facebook one.' };
   }
+  if (type === 'profile_post') {
+    if (!FACEBOOK_URL.test(url)) return { code: 'bad_task', message: 'The profile address is not a Facebook one.' };
+    return /^https?:\/\//i.test(String(task.mediaUrl || '')) ? null : { code: 'bad_task', message: 'The post has no photo or video to download.' };
+  }
+  if (type === 'reddit_post') {
+    if (!REDDIT.test(url)) return { code: 'bad_task', message: 'The submit address is not a Reddit one.' };
+    if (!String(task.title || '').trim() || !String(task.username || '').trim()) return { code: 'bad_task', message: 'The Reddit post needs a title and the Reddit account to post as.' };
+    if (task.kind === 'image' && !/^https?:\/\//i.test(String(task.mediaUrl || ''))) return { code: 'bad_task', message: 'The Reddit picture post has no picture to download.' };
+    return null;
+  }
   if (!GROUP_URL.test(url)) return { code: 'bad_task', message: 'The group address is not a Facebook group one.' };
   if (type === 'group_share' && !String(task.text || '').trim()) return { code: 'bad_task', message: 'There are no words to post.' };
   if (type === 'group_share' && task.mode === 'share' && (!FACEBOOK_URL.test(String(task.postUrl || '')) || !String(task.groupName || '').trim())) {
     return { code: 'bad_task', message: 'Sharing from the Page post needs the post’s Facebook address and the group’s name.' };
   }
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Scheduled posts (1.4.0): the file, and a post left half-way by a worker that died
+// ---------------------------------------------------------------------------
+
+/** The file of the post running now, by task id; the tab asks for it in pieces (cmd "file"). */
+const files = {};
+const POSTS = ['profile_post', 'reddit_post'];
+const mb = (n) => (Number(n) / 1048576).toFixed(Number(n) < 10485760 ? 1 : 0) + ' MB';
+
+/**
+ * Downloads the post's photo or video from DS AXIS here, in the worker: the tab's own
+ * requests count as facebook.com / reddit.com ones, which DS AXIS's file links do not
+ * answer. Kept in memory for the step only.
+ */
+async function download(task) {
+  const url = String(task.mediaUrl || '');
+  const kind = task.mediaKind === 'video' ? 'video' : 'image';
+  const word = kind === 'video' ? 'video' : 'picture';
+  const max = Math.min(Number(task.maxBytes) || MAX_BYTES[kind], MAX_BYTES[kind]);
+  const tooBig = (n) => fail('media_too_big', 'The ' + word + ' is ' + mb(n) + '; the extension posts ' + word + 's of up to ' + mb(max) + '. Export a smaller one in Studio, then press Retry.');
+  if (Number(task.sizeBytes) > max) throw tooBig(task.sizeBytes);
+  let origin = '';
+  try { origin = new URL(url).origin; } catch (e) { throw fail('bad_task', 'The file address is not valid.'); }
+  let allowed = true;
+  try { allowed = !chrome.permissions || await chrome.permissions.contains({ origins: [origin + '/*'] }); } catch (e) { allowed = true; }
+  if (!allowed) throw fail('no_media', 'The extension may not download from ' + origin + ' yet: open the extension, press Connect again and allow it to reach DS AXIS.');
+  let res;
+  try {
+    res = await fetch(url, { cache: 'no-store', credentials: 'omit' });
+  } catch (e) {
+    throw fail('no_media', 'The ' + word + ' could not be downloaded from DS AXIS (' + String((e && e.message) || e).slice(0, 80) + ').');
+  }
+  if (!res.ok) throw fail('no_media', 'DS AXIS answered ' + res.status + ' for the ' + word + ' (its link may have run out).');
+  if (Number(res.headers.get('content-length') || 0) > max) throw tooBig(res.headers.get('content-length'));
+  const buf = await res.arrayBuffer();
+  if (!buf.byteLength) throw fail('no_media', 'The ' + word + ' downloaded from DS AXIS was empty.');
+  if (buf.byteLength > max) throw tooBig(buf.byteLength);
+  const mime = String(task.mime || res.headers.get('content-type') || 'application/octet-stream').split(';')[0].trim();
+  files[String(task.id)] = { buf, mime, name: String(task.fileName || (kind === 'video' ? 'post.mp4' : 'post.jpg')) };
+  return buf.byteLength;
+}
+
+function base64(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) out += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(out);
+}
+
+/**
+ * A scheduled post left by a worker that died mid-step (Chrome closed): its report goes in
+ * the outbox now, so DS AXIS never hands it out blind again ("unsure" once Post was pressed).
+ * Called only between runs.
+ */
+async function recoverPostTask() {
+  const { postTask } = await chrome.storage.local.get('postTask');
+  if (!postTask || !postTask.taskId) return;
+  const reddit = postTask.type === 'reddit_post';
+  const error = postTask.pressed
+    ? { code: 'unsure', message: (reddit ? 'Submit' : 'Post') + ' was pressed, then Chrome or the extension stopped. Look at ' + (reddit ? 'the subreddit on Reddit.' : 'your Facebook profile.') }
+    : { code: 'no_tab', message: 'Chrome or the extension stopped before anything was posted.' };
+  const { outbox } = await getState();
+  await chrome.storage.local.set({ outbox: outbox.concat([{ taskId: postTask.taskId, ok: false, result: {}, error }]) });
+  await chrome.storage.local.remove('postTask');
+}
+
+/** Where the tab is once Reddit took the post (old.reddit moves to the new post), or null after `ms`. */
+async function landed(tabId, ms) {
+  const until = Date.now() + ms;
+  while (Date.now() < until) {
+    const t = await chrome.tabs.get(tabId).catch(() => null);
+    if (!t) return null;
+    if (REDDIT_POST.test(String(t.url || ''))) return String(t.url);
+    await sleep(500);
+  }
+  return null;
+}
+
+/**
+ * reddit.js in the tab until it answers or the tab moves on (old.reddit opens the new post
+ * after submit): Chrome never settles a script whose page went away, so waiting for it alone
+ * would run into the step's time limit. null when the tab moved on.
+ */
+async function runUntilMoved(tabId, task) {
+  const id = String(task.id);
+  const page = (t) => String((t && t.url) || '').split('#')[0];
+  const from = page(await chrome.tabs.get(tabId).catch(() => null));
+  let settled = false;
+  const run = runInTab(tabId, task).then((answer) => ({ answer }), (error) => ({ error }));
+  run.then(() => { settled = true; });
+  const watch = (async () => {
+    while (!settled) {
+      await sleep(1000);
+      if (settled) break;
+      const t = await chrome.tabs.get(tabId).catch(() => null);
+      if (!t) return { error: fail('no_tab', 'The Reddit tab was closed.') };
+      // (before submit too: a redirect, e.g. to Reddit's sign-in, is run once more by redditRun)
+      if ((pressed[id] && REDDIT_POST.test(String(t.url || ''))) || (from && page(t) !== from)) return { moved: true };
+    }
+    return null;
+  })();
+  const out = await Promise.race([run, watch.then((w) => w || run)]);
+  if (out.error) throw out.error;
+  return out.moved ? null : out.answer;
+}
+
+/** reddit.js in the tab; once more if the page moved on before anything was pressed (a redirect), never after. */
+async function redditRun(tabId, task) {
+  const id = String(task.id);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const answer = await runUntilMoved(tabId, task);
+      if (answer || pressed[id]) return answer;
+    } catch (e) {
+      if (pressed[id] || attempt > 0) throw e;
+    }
+    await sleep(3000);
+    for (let i = 0; i < 30; i++) {
+      const t = await chrome.tabs.get(tabId).catch(() => null);
+      if (!t) throw fail('no_tab', 'The Reddit tab was closed.');
+      if (t.status === 'complete') break;
+      await sleep(500);
+    }
+  }
+  return null;
+}
+
+/**
+ * reddit_post: the submit form (reddit.js). When Reddit takes the post, old.reddit moves the
+ * tab to it, which ends the script there: the post's address is read from the tab. A picture
+ * post's words then go in its first comment (reddit.js again, on the new post); a comment
+ * that fails never makes the post itself fail.
+ */
+async function redditStep(tabId, task, deadline) {
+  const id = String(task.id);
+  let answer = null;
+  let broke = null;
+  try { answer = await redditRun(tabId, task); } catch (e) { broke = e; }
+  const code = answer && answer.error && answer.error.code;
+  let result = null;
+  if (answer && typeof answer === 'object' && answer.ok) {
+    // found from an earlier try, or a test run: nothing more to do; otherwise the new post (comment below)
+    if (!answer.result || !answer.result.posted || answer.result.already) return answer;
+    result = answer.result;
+  } else if (answer && typeof answer === 'object' && !['unsure', 'page_not_loaded', 'extension_error'].includes(code)) {
+    return answer;
+  } else if (pressed[id]) {
+    const url = await landed(tabId, 20000);
+    if (url) {
+      const steps = ((answer && answer.result && answer.result.steps) || []).concat(['Reddit opened the new post']);
+      result = { posted: true, permalink: url.replace(/^https:\/\/old\./, 'https://www.').split(/[?#]/)[0], steps };
+    }
+  }
+  if (result) {
+    const steps = result.steps = result.steps || [];
+    if (task.bodyAsComment && String(task.body || '').trim()) {
+      if (deadline - Date.now() < 45000) {
+        result.commentError = 'There was no time left to add the words as a comment.';
+      } else {
+        try {
+          await waitLoaded(tabId, { site: REDDIT, dwell: [2000, 4000] });
+          const c = await runInTab(tabId, Object.assign({}, task, { phase: 'comment' }));
+          if (c && c.ok) steps.push('Added the words as the first comment');
+          else result.commentError = (c && c.error && c.error.message) || 'The comment box did not answer.';
+        } catch (e) {
+          result.commentError = String((e && e.message) || e).slice(0, 160);
+        }
+      }
+    }
+    return { ok: true, result };
+  }
+  if (broke) throw broke;
+  return answer && typeof answer === 'object' ? answer : {
+    ok: false,
+    error: pressed[id]
+      ? { code: 'unsure', message: 'Submit was pressed but Reddit did not open the new post. Look at the subreddit.' }
+      : { code: 'page_not_loaded', message: 'The Reddit tab did not answer.' },
+  };
 }
 
 async function closeTab(tabId, now) {
@@ -344,7 +555,26 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || !sender || sender.id !== chrome.runtime.id) return undefined;
   if (msg.cmd === 'pressed') {
     pressed[String(msg.taskId)] = true;
-    reply(true);
+    // a scheduled post: kept in storage too, so a worker that dies now reports "unsure" later (recoverPostTask)
+    chrome.storage.local.get('postTask')
+      .then(({ postTask }) => (postTask && postTask.taskId === String(msg.taskId) ? chrome.storage.local.set({ postTask: Object.assign({}, postTask, { pressed: true }) }) : null))
+      .catch(() => null)
+      .finally(() => { try { reply(true); } catch (e) { /* the tab is gone */ } });
+    return true;
+  }
+  if (msg.cmd === 'file') {
+    // the post's photo or video, a piece at a time, for the step running now only
+    const taskId = String(msg.taskId || '');
+    const f = files[taskId];
+    if (!f || runningTask !== taskId) {
+      reply({ ok: false, error: 'No file for this step.' });
+      return false;
+    }
+    const parts = Math.max(1, Math.ceil(f.buf.byteLength / FILE_PART));
+    const part = Math.max(0, Math.min(parts - 1, Number(msg.part) || 0));
+    const start = part * FILE_PART;
+    const bytes = new Uint8Array(f.buf, start, Math.min(FILE_PART, f.buf.byteLength - start));
+    reply({ ok: true, part, parts, size: f.buf.byteLength, mime: f.mime, name: f.name, data: base64(bytes) });
     return false;
   }
   if (msg.cmd === 'answers') {
@@ -375,6 +605,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 async function runTask(task) {
   const id = String(task.id);
   const type = String(task.type || '');
+  const reddit = type === 'reddit_post';
   pressed[id] = false;
   runningTask = id;
   let tabId = null;
@@ -386,16 +617,21 @@ async function runTask(task) {
     try {
       const bad = badTask(task);
       if (bad) return { ok: false, error: bad };
+      if (POSTS.includes(type)) {
+        await chrome.storage.local.set({ postTask: { taskId: id, type, pressed: false, at: Date.now() } });
+        if (type === 'profile_post' || task.kind === 'image') await download(task);
+      }
       // a group share from the Page post itself (Share > Group) starts on the post
       const first = type === 'group_share' && task.mode === 'share' ? task.postUrl : task.url;
-      await openTab(first, (t) => { tabId = t; rememberTab(t, task); });
+      await openTab(first, (t) => { tabId = t; rememberTab(t, task); }, reddit ? REDDIT : FACEBOOK);
       if (type === 'group_check') return await groupCheck(tabId, task, deadline);
+      if (reddit) return await redditStep(tabId, task, deadline);
       return await runStep(tabId, task);
     } catch (e) {
       const message = String((e && e.message) || e);
       if (e && e.tabId) tabId = e.tabId;
       // after Post was pressed nothing may be tried again: whatever broke, look at Facebook
-      if (pressed[id]) return { ok: false, error: { code: 'unsure', message: (PRESS_WORD[type] || 'Post') + ' was pressed, then the step broke (' + message.slice(0, 120) + '). Look at Facebook.' } };
+      if (pressed[id]) return { ok: false, error: { code: 'unsure', message: (PRESS_WORD[type] || 'Post') + ' was pressed, then the step broke (' + message.slice(0, 120) + '). Look at ' + (reddit ? 'the subreddit on Reddit.' : 'Facebook.') } };
       const code = (e && e.code) || (/Cannot access|cannot be scripted|No tab/i.test(message) ? 'no_tab' : 'extension_error');
       return { ok: false, error: { code, message } };
     }
@@ -407,7 +643,8 @@ async function runTask(task) {
   const timedOut = !outcome;
   if (!outcome) {
     if (pressed[id]) {
-      outcome = { ok: false, error: { code: 'unsure', message: (PRESS_WORD[type] || 'Post') + ' was pressed, then the step ran out of time. Look at ' + (type === 'share' ? 'your Facebook profile.' : 'the Facebook group.') } };
+      const lookAt = { share: 'your Facebook profile.', profile_post: 'your Facebook profile.', reddit_post: 'the subreddit on Reddit.' }[type] || 'the Facebook group.';
+      outcome = { ok: false, error: { code: 'unsure', message: (PRESS_WORD[type] || 'Post') + ' was pressed, then the step ran out of time. Look at ' + lookAt } };
     } else if (SHARES.includes(type)) {
       outcome = { ok: false, error: { code: 'timeout_before_post', message: type === 'group_join' ? 'The step took too long (Join was not pressed).' : 'The step took too long (nothing was posted).' } };
     } else {
@@ -426,6 +663,10 @@ async function runTask(task) {
         : (outcome.error && outcome.error.message) || 'See DS AXIS.');
     } else if (type === 'group_join') {
       await notify(tabId, 'Facebook group join needs you', (outcome.error && outcome.error.message) || 'Finish it in the Facebook tab.');
+    } else if (reddit) {
+      await notify(tabId, code === 'unsure' ? 'Check Reddit' : 'Reddit post needs you', (outcome.error && outcome.error.message) || 'Finish it in the Reddit tab.');
+    } else if (type === 'profile_post') {
+      await notify(tabId, code === 'unsure' ? 'Check your Facebook profile' : 'Facebook post needs you', (outcome.error && outcome.error.message) || 'Finish it in the Facebook tab.');
     } else {
       await notify(tabId, code === 'unsure' ? (where === 'group' ? 'Check the Facebook group' : 'Check your Facebook profile') : (where === 'group' ? 'Facebook group post needs you' : 'Facebook share needs you'),
         (outcome.error && outcome.error.message) || 'Finish it in the Facebook tab.');
@@ -437,6 +678,7 @@ async function runTask(task) {
   stopKeepAlive();
   await chrome.storage.local.remove('taskTab');
   delete pressed[id];
+  delete files[id];
   runningTask = null;
   return outcome;
 }
@@ -458,6 +700,10 @@ function doneText(task, outcome, label) {
       return label + ' — ' + ({ published: 'published', pending: 'still waiting for the admins', declined: 'declined by the admins', not_found: 'not found' }[r.state] || String(r.state));
     case 'group_search':
       return label + ' — ' + ((r.groups || []).length) + ' group(s) in the results';
+    case 'profile_post':
+      return label + ' — ' + (r.already ? 'it was already there from an earlier try' : 'posted');
+    case 'reddit_post':
+      return label + ' — ' + (r.already ? 'it was already there from an earlier try' : 'posted') + (r.commentError ? ' (its words could not be added as a comment)' : '');
     case 'group_join':
       return label + ' — ' + (r.joined ? 'joined' : r.requested ? 'asked to join; it waits for the group’s admins' : 'Join pressed') + (r.answered ? ' (' + r.answered + ' question(s) answered)' : '');
     case 'post_metrics': {
@@ -493,7 +739,8 @@ async function tickOnce(reason) {
 
   try {
     await closeStaleTab();
-    const flushed = await flushOutbox(state);
+    await recoverPostTask();
+    const flushed = await flushOutbox(await getState());
     if (flushed.left > 0) {
       await addLog('warn', 'Could not reach DS AXIS; will try again.');
       return { skipped: 'offline' };
@@ -513,13 +760,15 @@ async function tickOnce(reason) {
     const outcome = await runTask(task);
     const report = { taskId: task.id, ok: !!outcome.ok, result: outcome.result || {}, error: outcome.ok ? undefined : (outcome.error || { code: 'error', message: 'Failed.' }) };
     await chrome.storage.local.set({ outbox: (await getState()).outbox.concat([report]) });
+    await chrome.storage.local.remove('postTask');
     await flushOutbox(await getState());
 
     if (outcome.ok) {
       await addLog('ok', doneText(task, outcome, label));
     } else {
       await addLog('error', (task.dryRun ? 'Test' : label) + ': ' + ((outcome.error && outcome.error.message) || 'failed'));
-      if (outcome.error && ['logged_out', 'challenge'].includes(outcome.error.code)) {
+      // (Facebook's sign-in only: a Reddit step signed out of Reddit says nothing about Facebook)
+      if (outcome.error && ['logged_out', 'challenge'].includes(outcome.error.code) && task.type !== 'reddit_post') {
         try { await axis(await getState(), 'POST', '/state', { state: outcome.error.code, message: outcome.error.message }); } catch (e) { /* reported with the step anyway */ }
       }
     }

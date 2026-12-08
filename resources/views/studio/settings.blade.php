@@ -7,12 +7,15 @@
 @endsection
 
 @php
+    // app => [label, icon, colour, the company platforms it signs in] (2026-12-09: only a company's own platforms are offered)
     $connectApps = [
-        'meta' => ['Facebook + Instagram', 'bxl-meta', '#1877f2'],
-        'google' => ['YouTube', 'bxl-youtube', '#ff0000'],
-        'tiktok' => ['TikTok', 'bxl-tiktok', '#111111'],
-        'linkedin' => ['LinkedIn', 'bxl-linkedin-square', '#0a66c2'],
-        'x' => ['X', 'bx-x-logo', '#000000'],
+        'meta' => ['Facebook + Instagram', 'bxl-meta', '#1877f2', ['facebook', 'instagram']],
+        'instagram' => ['Instagram (no Page)', 'bxl-instagram', '#e1306c', ['instagram']],
+        'google' => ['YouTube', 'bxl-youtube', '#ff0000', ['youtube']],
+        'tiktok' => ['TikTok', 'bxl-tiktok', '#111111', ['tiktok']],
+        'linkedin' => ['LinkedIn profile', 'bxl-linkedin-square', '#0a66c2', ['linkedin']],
+        'linkedin_pages' => ['LinkedIn Page', 'bxl-linkedin', '#004182', ['linkedin_page']],
+        'pinterest' => ['Pinterest', 'bxl-pinterest', '#e60023', ['pinterest']],
     ];
     $steps = [
         'meta' => [
@@ -44,17 +47,37 @@
             'Under <b>Auth</b>, add the redirect address below to <b>Authorized redirect URLs</b>.',
             'Copy the <b>Client ID</b> and <b>Client Secret</b> here. Posts go out on the profile that signs in; the sign-in lasts 60 days.',
         ],
-        'x' => [
-            'At <a href="https://console.x.com" target="_blank" rel="noopener">console.x.com</a>, create an App.',
-            'Set up its <b>OAuth 2.0</b> sign-in: type <b>Web App</b>, with the callback address below (exactly, https).',
-            'Copy the <b>Client ID</b> and <b>Client Secret</b> here. X shows them only once; making new ones stops the old ones.',
-            'X charges pay-per-use credits: about $0.015 a post, $0.20 when the caption has a link. Buy credits in the console first (you can set a spending limit).',
+        'linkedin_pages' => [
+            'At <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener">linkedin.com/developers/apps</a>, create a <b>new</b> app just for company Pages (not the profile app): LinkedIn only gives the Community Management API to an app that has no other products. Pick the company\'s LinkedIn Page as the app\'s Page, and give the app a name without "LinkedIn" or "In" in it.',
+            'On the app\'s <b>Settings</b> tab press <b>Verify</b> next to the Page and send the link to a <b>Super admin</b> of that Page. LinkedIn only reviews verified apps.',
+            'On <b>Products</b>, request <b>Community Management API</b>. LinkedIn asks for the company\'s registered legal name and address, its website, a privacy policy link, and a <b>business email</b> on the company\'s own domain (it sends a code to it; Gmail or Yahoo addresses fail). For the use case pick <b>Page Management</b> (and <b>Page Analytics</b> for the numbers). Only registered businesses are approved.',
+            'LinkedIn reviews the request by hand and gives no time; expect a few days to a few weeks. The first level, <b>Development tier</b>, allows 500 calls a day for the app and 100 per person, which is plenty for the Studio. The app has to be upgraded to <b>Standard tier</b> within 12 months: in Products, fill in the Standard tier form with a screen recording of Connect &gt; LinkedIn Page, a post going out to the Page, and the post\'s numbers on Results.',
+            'Under <b>Auth</b>, add the redirect address below to <b>Authorized redirect URLs</b>. The Studio asks for <code>w_organization_social</code>, <code>r_organization_social</code> and <code>rw_organization_admin</code>; once approved, they should be listed under OAuth 2.0 scopes.',
+            'Copy the <b>Client ID</b> and <b>Client Secret</b> here. Then press <b>Connect &gt; LinkedIn Page</b> on each company, sign in as a <b>Super admin</b> (or Content admin) of that company\'s Page, and tick the company\'s own Page. Followers and post numbers need a Super admin. The LinkedIn API version box on the profile app is used for this app too.',
+            'The sign-in lasts 60 days. If LinkedIn gives the app refresh tokens (approved Community Management apps usually get them), the Studio renews it by itself for up to a year; after that, connect the Page again. Until the app is approved, a company can still post to your own profile: tick <b>LinkedIn profile</b> under the company (Edit).',
+        ],
+        'instagram' => [
+            'First make the Instagram account a professional one: in the Instagram app open <b>Settings &gt; Account type and tools &gt; Switch to professional account</b> and pick <b>Creator</b>. No Facebook Page is needed. Apps cannot post to personal accounts.',
+            'At <a href="https://developers.facebook.com/apps" target="_blank" rel="noopener">developers.facebook.com/apps</a>, open your Meta app (the Facebook one works) or create a <b>Business</b> app, and add the use case <b>Manage messaging &amp; content on Instagram</b>.',
+            'In that use case open <b>API setup with Instagram login</b> and add the permissions <code>instagram_business_basic</code> and <code>instagram_business_content_publish</code>, plus <code>instagram_business_manage_insights</code> if "Read views and reach" (on the Facebook + Instagram app) is on.',
+            'Under <b>3. Set up Instagram business login &gt; Business login settings</b>, put the redirect address below in <b>OAuth redirect URIs</b> and save. The same screen shows the <b>Instagram app ID</b> and <b>Instagram app secret</b>: copy those here. Do not use the App ID from App settings &gt; Basic; that one is for Facebook.',
+            'While the app is in Development mode, the Instagram account needs a role on it: <b>App roles &gt; Roles &gt; Add People &gt; Instagram Tester</b>, type the username, then accept the invite in Instagram (on instagram.com on a computer: <b>Settings &gt; Apps and websites &gt; Tester invites</b>). Alternatively, use <b>Generate access tokens &gt; Add account</b> in the use case. Accounts you own need no App Review.',
+            'Then press <b>Connect &gt; Instagram (no Page)</b> on John Tugare and sign in with that Instagram account\'s own username and password. The sign-in lasts 60 days and the Studio renews it by itself (Page growth reads the account every day).',
+        ],
+        'pinterest' => [
+            'Pinterest apps need a <b>business account</b>: sign in to Pinterest as the account that owns the company\'s boards and switch it to a free business account (<a href="https://www.pinterest.com/business/convert/" target="_blank" rel="noopener">pinterest.com/business/convert</a>, or Settings &gt; Account management &gt; Convert to a business account). Make at least one <b>board</b> there for the company\'s pins.',
+            'At <a href="https://developers.pinterest.com/apps/" target="_blank" rel="noopener">developers.pinterest.com/apps</a>, press <b>Connect app</b>. Fill in the app name (it may not contain "Pinterest"), a short description, the company website and its <b>privacy policy</b> address, then submit. Pinterest reviews it and emails you when the app has <b>Trial access</b> (this can take a few days).',
+            'Open the app (<b>Manage</b>) and under <b>Configure &gt; Redirect URIs</b> add the redirect address below, exactly, then save. There are no permissions to tick in the console: when you connect, the Studio asks for <code>user_accounts:read</code>, <code>boards:read</code>, <code>boards:read_secret</code>, <code>boards:write</code>, <code>pins:read</code>, <code>pins:read_secret</code>, <code>pins:write</code> and <code>pins:write_secret</code>.',
+            'Copy the <b>App ID</b> and the <b>App secret key</b> (press <b>Show</b> on the app page) here. Then press <b>Connect &gt; Pinterest</b> on a company and tick the boards its pins go to. Secret and protected boards are offered too, but their pins are not public.',
+            'While the app has <b>Trial access</b>, tick <b>My app has Trial access</b> below <b>before</b> you connect. Pins are then made in Pinterest\'s sandbox: only you see them, the sandbox does not show the boards you made on pinterest.com (the Studio makes a board called "Studio test pins" there), it takes photos but no videos, and it gives no numbers. A Trial app may make about 300 pins and 1,000 reads a day.',
+            'To post for real, ask for <b>Standard access</b>: on <a href="https://developers.pinterest.com/apps/" target="_blank" rel="noopener">My apps</a> press <b>Upgrade</b> on the app\'s card, check the use case and privacy policy, and upload a <b>screen recording</b> of the app at work: press <b>Connect &gt; Pinterest</b> here, show Pinterest\'s sign-in and permission screen, tick a board, then post a photo pin with <b>Post now</b> and open the pin. Pinterest wants the whole sign-in in the video, even when you are the only user, and emails its decision.',
+            'Once the app has Standard access, untick <b>My app has Trial access</b>, press <b>Connect &gt; Pinterest</b> on each company again and tick its real boards, then remove the old "Studio test pins" boards. The sign-in renews itself as long as the Studio uses it at least once every 60 days (Page growth reads it daily).',
         ],
     ];
     $pageData = ['themes' => $themeData, 'routes' => ['save' => route('studio-settings.save'), 'brand' => route('studio-settings.brand'), 'theme' => route('studio-settings.theme'), 'account' => route('studio-settings.account'),
         'shareSave' => route('studio-share.save'), 'shareToken' => route('studio-share.token'), 'shareTest' => route('studio-share.test'), 'shareStatus' => route('studio-share.status')]];
     $brandRows = $brands->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'website' => $b->website, 'themeId' => $b->themeId, 'description' => $b->description, 'defaultHashtags' => $b->defaultHashtags,
-        'logoUrl' => $b->logoUrl()])->keyBy('id');
+        'logoUrl' => $b->logoUrl(), 'platforms' => $b->platformKeys()])->keyBy('id');
     $themeMarks = $themes->mapWithKeys(fn ($t) => [$t->id => $t->logoUrl()]);
 @endphp
 
@@ -81,8 +104,13 @@
         @if ($pick)
             <div class="card border-primary" id="pick">
                 <div class="card-body">
-                    <h5 class="card-title text-dark"><i class="bx bxl-meta me-1"></i>Which of these belong to {{ $pick['brandName'] }}?</h5>
-                    <p class="text-secondary small">Facebook gave the Pages (and their Instagram accounts) you manage. Tick the ones that post for {{ $pick['brandName'] }}.</p>
+                    @php $pickApp = $pick['app'] ?? 'meta'; @endphp
+                    <h5 class="card-title text-dark"><i class="bx {{ config('studio.apps.' . $pickApp . '.icon', 'bxl-meta') }} me-1"></i>Which of these belong to {{ $pick['brandName'] }}?</h5>
+                    <p class="text-secondary small">
+                        @if ($pickApp === 'pinterest') Pinterest gave your boards. Tick the boards {{ $pick['brandName'] }}'s pins go to (each ticked board gets the pins you schedule to it).
+                        @elseif ($pickApp === 'linkedin_pages') LinkedIn gave the Pages you are an admin of. Tick {{ $pick['brandName'] }}'s own Page.
+                        @else Facebook gave the Pages (and their Instagram accounts) you manage. Tick the ones that post for {{ $pick['brandName'] }}.@endif
+                    </p>
                     <form method="POST" action="{{ route('studio-oauth.pick') }}">
                         @csrf
                         <div class="row g-2">
@@ -92,7 +120,7 @@
                                         <input type="checkbox" class="form-check-input mt-0" name="picks[]" value="{{ $i }}">
                                         <span class="ic" style="background: {{ config('studio.platforms.' . $c['platform'] . '.color') }}"><i class="bx {{ config('studio.platforms.' . $c['platform'] . '.icon') }}"></i></span>
                                         @if (! empty($c['avatarUrl']))<img class="ava" src="{{ $c['avatarUrl'] }}" alt="" referrerpolicy="no-referrer">@endif
-                                        <span class="who"><b>{{ $c['name'] ?? $c['username'] ?? $c['externalId'] }}</b><small>{{ config('studio.platforms.' . $c['platform'] . '.label') }}@if (! empty($c['username'])) · {{ '@' . ltrim($c['username'], '@') }}@endif @if (! empty($c['meta']['pageName'])) · through {{ $c['meta']['pageName'] }}@endif</small></span>
+                                        <span class="who"><b>{{ $c['name'] ?? $c['username'] ?? $c['externalId'] }}</b><small>{{ config('studio.platforms.' . $c['platform'] . '.label') }}@if (! empty($c['username'])) · {{ '@' . ltrim($c['username'], '@') }}@endif @if (! empty($c['meta']['pageName'])) · through {{ $c['meta']['pageName'] }}@endif @if (! empty($c['meta']['role'])) · your role: {{ ['ADMINISTRATOR' => 'Super admin', 'CONTENT_ADMINISTRATOR' => 'Content admin', 'CONTENT_ADMIN' => 'Content admin', 'DIRECT_SPONSORED_CONTENT_POSTER' => 'Sponsored content poster'][$c['meta']['role']] ?? strtolower((string) $c['meta']['role']) }}@if ($c['meta']['role'] !== 'ADMINISTRATOR') <span class="text-warning">(followers and post numbers need a Super admin)</span>@endif @endif @if (! empty($c['meta']['boardOwner'])) · a group board of {{ $c['meta']['boardOwner'] }}@endif @if (! empty($c['meta']['note'])) · <span class="text-warning">{{ $c['meta']['note'] }}</span>@endif</small></span>
                                     </label>
                                 </div>
                             @endforeach
@@ -135,6 +163,7 @@
                                             @if ($a->status !== 'connected') · <span class="text-danger">needs reconnecting</span>
                                             @elseif ($days !== null && $days <= 10) · <span class="text-warning">sign-in ends in {{ max(0, $days) }} day(s)</span>
                                             @else · <span class="text-success">connected</span>@endif
+                                            @if (! empty($a->meta['sandbox'])) <span class="badge bg-warning text-dark" title="Made with a Trial-access app: its pins go to Pinterest's sandbox, seen only by you">Sandbox</span>@endif
                                         </small>
                                         @if ($a->lastError)<small class="d-block text-danger" title="{{ $a->lastError }}">{{ \Illuminate\Support\Str::limit($a->lastError, 90) }}</small>@endif
                                     </span>
@@ -144,13 +173,41 @@
                             @empty
                                 <p class="text-secondary small">No accounts connected yet.</p>
                             @endforelse
-                            <div class="st-sub mt-3 mb-1">Connect</div>
+                            @php
+                                $uses = $b->platformKeys();
+                                $hasProfile = $b->accounts->contains(fn ($a) => $a->platform === 'fbprofile');
+                            @endphp
+                            <div class="st-sub mt-3 mb-1">Posts to</div>
+                            <div class="d-flex flex-wrap gap-1 mb-2">
+                                @foreach ($uses as $pk)
+                                    <span class="badge bg-light text-dark border"><i class="bx {{ $platforms[$pk]['icon'] ?? 'bx-globe' }} me-1" style="color: {{ $platforms[$pk]['color'] ?? '#777' }}"></i>{{ $platforms[$pk]['label'] ?? $pk }}</span>
+                                @endforeach
+                                <button type="button" class="btn btn-link btn-sm p-0 ms-1" data-brand-edit="{{ $b->id }}">change</button>
+                            </div>
+                            <div class="st-sub mt-2 mb-1">Connect</div>
                             <div class="st-connect">
-                                @foreach ($connectApps as $app => [$label, $icon, $color])
+                                @foreach ($connectApps as $app => [$label, $icon, $color, $needs])
+                                    @continue(! isset($apps[$app]) || ! array_intersect($needs, $uses))
+                                    @continue($app === 'instagram' && in_array('facebook', $uses, true)) {{-- a company with a Page connects its Instagram through it --}}
+                                    @php $label = $app === 'meta' && ! in_array('facebook', $uses, true) ? 'Instagram (through a Page)' : $label; @endphp
                                     <a class="btn btn-sm {{ $apps[$app]['configured'] ? 'btn-outline-primary' : 'btn-outline-secondary' }}" href="{{ route('studio-oauth.start', ['app' => $app, 'brand' => $b->id]) }}"
                                        title="{{ $apps[$app]['configured'] ? 'Sign in with ' . $label : 'Set up the ' . $apps[$app]['label'] . ' app below first' }}"><i class="bx {{ $icon }}"></i>{{ $label }}</a>
                                 @endforeach
+                                @if (in_array('fbprofile', $uses, true) && ! $hasProfile)
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-ext-add="fbprofile" data-brand="{{ $b->id }}" title="Posts go on your own Facebook profile through the DS AXIS Facebook Sharer extension"><i class="bx bxl-facebook-square"></i>My Facebook profile</button>
+                                @endif
+                                @if (in_array('reddit', $uses, true))
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-ext-add="reddit" data-brand="{{ $b->id }}" data-brand-name="{{ $b->name }}" title="Reddit posts go out through the DS AXIS Facebook Sharer extension, signed in to Reddit in your Chrome"><i class="bx bxl-reddit"></i>Add a subreddit</button>
+                                @endif
                             </div>
+                            @if (array_intersect(['fbprofile', 'reddit'], $uses))
+                                <small class="text-body-secondary d-block mt-1">{{ implode(' and ', array_map(fn ($pk) => $platforms[$pk]['label'], array_values(array_intersect(['fbprofile', 'reddit'], $uses)))) }} posts go out through the <a href="#share">DS AXIS Facebook Sharer</a> extension in your Chrome (no app needed).</small>
+                                @php
+                                    $extUsed = array_values(array_filter(['fbprofile', 'reddit'], fn ($pk) => in_array($pk, $uses, true) && $b->accounts->contains('platform', $pk)));
+                                    $extNote = $extUsed ? \App\Services\Studio\StudioExtensionPosts::extensionNote((int) auth()->id(), $extUsed[0]) : null;
+                                @endphp
+                                @if ($extNote)<small class="text-dark d-block mt-1"><i class="bx bx-error-circle text-danger me-1"></i>{{ $extNote }}</small>@endif
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -176,7 +233,7 @@
                                     </h2>
                                     <div id="app-{{ $key }}" class="accordion-collapse collapse" data-bs-parent="#stApps">
                                         <div class="accordion-body">
-                                            <ol class="st-steps mb-3">@foreach ($steps[$key] as $s)<li>{!! $s !!}</li>@endforeach</ol>
+                                            <ol class="st-steps mb-3">@foreach ($steps[$key] ?? [] as $s)<li>{!! $s !!}</li>@endforeach</ol>
                                             <form class="st-app-form" data-app="{{ $key }}">
                                                 <div class="row g-2">
                                                     <div class="col-md-6">
@@ -189,7 +246,7 @@
                                                     </div>
                                                     @if (in_array($key, ['meta', 'linkedin'], true))
                                                         <div class="col-md-6">
-                                                            <label class="form-label text-dark small mb-1">{{ $key === 'meta' ? 'Graph API version' : 'LinkedIn API version' }} <span class="text-secondary">(optional)</span></label>
+                                                            <label class="form-label text-dark small mb-1">{{ $key === 'meta' ? 'Graph API version' : 'LinkedIn API version (the Pages app uses it too)' }} <span class="text-secondary">(optional)</span></label>
                                                             <input type="text" class="form-control form-control-sm" name="version" value="{{ $versions[$key] }}" placeholder="{{ $key === 'meta' ? 'v27.0' : '202611' }}">
                                                         </div>
                                                     @endif
@@ -197,6 +254,15 @@
                                                         <div class="col-md-6">
                                                             <label class="form-label text-dark small mb-1">Login configuration ID <span class="text-secondary">(optional)</span></label>
                                                             <input type="text" class="form-control form-control-sm" name="configId" value="{{ $metaConfigId }}" inputmode="numeric" autocomplete="off" placeholder="only if Connect fails">
+                                                        </div>
+                                                    @endif
+                                                    @if ($key === 'pinterest')
+                                                        <div class="col-12">
+                                                            <input type="hidden" name="sandboxField" value="1">
+                                                            <label class="form-check mb-0">
+                                                                <input class="form-check-input" type="checkbox" name="sandbox" value="1" @checked($pinterestSandbox)>
+                                                                <span class="form-check-label text-dark small"><b>My app has Trial access</b> (Pinterest's sandbox): pins are made in Pinterest's test space that only you can see. Untick it once Pinterest gives the app Standard access.</span>
+                                                            </label>
                                                         </div>
                                                     @endif
                                                     @if (in_array($key, ['meta', 'tiktok'], true))
@@ -285,6 +351,7 @@
                     @endif
                 </div>
                 <p class="text-secondary small">When a company's Facebook Page post goes live, the <b>DS AXIS Facebook Sharer</b> Chrome extension shares it to your own Facebook profile with a few words the AI writes in your voice. It does it in your own signed-in Chrome, the way you would by hand (Facebook lets apps post only to Pages, never to a personal profile): it waits a random time after the Page post, shares only in your sharing hours, and never more than your daily limit.</p>
+                <p class="text-secondary small">The same extension also posts what you schedule to a <b>Facebook profile</b> account (John Tugare's own posts) and to your <b>subreddits</b>, at the scheduled time while Chrome is open. It needs no app from Facebook or Reddit: keep Chrome signed in to both.</p>
                 @if (! $share)
                     <div class="alert alert-warning text-dark mb-0"><i class="bx bx-info-circle me-1"></i>Not installed on this server yet (php artisan migrate).</div>
                 @else
@@ -426,6 +493,18 @@
                     <div class="mb-2"><label class="form-label text-dark">Theme</label><select class="form-select" name="themeId"><option value="">None</option>@foreach ($themes as $t)<option value="{{ $t->id }}">{{ $t->name }}</option>@endforeach</select></div>
                     <div class="mb-2"><label class="form-label text-dark">About (for the AI that writes trivia and captions)</label><textarea class="form-control" name="description" rows="3" maxlength="1500"></textarea></div>
                     <div class="mb-2"><label class="form-label text-dark">Usual hashtags</label><input type="text" class="form-control" name="defaultHashtags" maxlength="500" placeholder="#anee #farming"></div>
+                    <div class="mb-2">
+                        <label class="form-label text-dark mb-1">Posts to</label>
+                        <input type="hidden" name="platformsField" value="1">
+                        <div class="row g-1">
+                            @foreach ($platforms as $pk => $pl)
+                                <div class="col-6">
+                                    <label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="platforms[]" value="{{ $pk }}"> <span class="form-check-label text-dark small"><i class="bx {{ $pl['icon'] }}" style="color: {{ $pl['color'] }}"></i> {{ $pl['label'] }}</span></label>
+                                </div>
+                            @endforeach
+                        </div>
+                        <div class="form-text text-body-secondary">The Scheduler, the Post library and Page growth show only these. A person's brand posts on your own profiles (Facebook profile, LinkedIn profile); a company on its Pages.</div>
+                    </div>
                     <div>
                         <label class="form-label text-dark">Logo</label>
                         <div class="st-brand mb-2">
@@ -441,6 +520,50 @@
                     <button type="button" class="btn btn-outline-danger me-auto" id="stBrandDelete">Remove</button>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                     <button type="submit" class="btn btn-primary"><i class="bx bx-save me-1"></i>Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {{-- A subreddit (2026-12-09): Reddit posts go out through the Sharer extension --}}
+    <div class="modal fade st-modal" id="stRedditModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" id="stRedditForm">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bx bxl-reddit me-2" style="color:#ff4500"></i>Add a subreddit for <span id="stRedditBrand"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="brand">
+                    <div class="alert alert-warning small py-2 text-dark">
+                        Reddit removes or bans accounts that post ads. Pick your company's own subreddit or profile, and only communities whose rules allow posts like yours; write their rules below so the AI follows them.
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label text-dark">Subreddit <span class="text-danger">*</span></label>
+                        <div class="input-group"><span class="input-group-text">r/</span><input type="text" class="form-control" name="subreddit" maxlength="40" placeholder="aneeio, or u_yourname for your profile" required></div>
+                        <div class="form-text text-body-secondary">To post on the Reddit account's own profile, write <code>u_</code> and the username.</div>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label text-dark">Reddit account that posts <span class="text-danger">*</span></label>
+                        <div class="input-group"><span class="input-group-text">u/</span><input type="text" class="form-control" name="username" maxlength="40" required></div>
+                        <div class="form-text text-body-secondary">Chrome must be signed in to Reddit as this account; if it is not, the post waits and says so.</div>
+                    </div>
+                    <div class="row g-2 mb-2">
+                        <div class="col-6">
+                            <label class="form-label text-dark">Post as</label>
+                            <select class="form-select" name="postAs"><option value="image">Picture + title</option><option value="text">Text post</option></select>
+                        </div>
+                        <div class="col-6">
+                            <label class="form-label text-dark">Days between posts</label>
+                            <input type="number" class="form-control" name="gapDays" min="1" max="60" value="7">
+                        </div>
+                    </div>
+                    <div class="mb-2"><label class="form-label text-dark">Flair <span class="text-secondary">(optional)</span></label><input type="text" class="form-control" name="flair" maxlength="64" placeholder="as the subreddit names it"></div>
+                    <div class="mb-0"><label class="form-label text-dark">The subreddit's rules, for the AI <span class="text-secondary">(optional)</span></label><textarea class="form-control" name="notes" rows="3" maxlength="500" placeholder="e.g. No links in the title. Self-promotion only on Saturdays. Questions must end with a question mark."></textarea></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary"><i class="bx bx-plus me-1"></i>Add</button>
                 </div>
             </form>
         </div>
@@ -496,7 +619,7 @@
 @endsection
 
 @section('script')
-<script>window.STUDIO_SETTINGS = @json($pageData); window.STUDIO_BRANDS = @json($brandRows); window.STUDIO_THEME_MARKS = @json($themeMarks);</script>
+<script>window.STUDIO_SETTINGS = @json($pageData); window.STUDIO_BRANDS = @json($brandRows); window.STUDIO_THEME_MARKS = @json($themeMarks); window.STUDIO_DEFAULT_PLATFORMS = @json(\App\Models\StudioBrand::defaultPlatforms(''));</script>
 @include('studio._scripts', ['files' => ['studio-render', 'studio-links']])
 <script>
 $(function () {
@@ -582,6 +705,24 @@ $(function () {
         try { await send(C.routes.save, $(this).serialize() + '&section=ai', $(this).find('[type=submit]')); setTimeout(() => location.reload(), 600); } catch (x) { /* shown */ }
     });
 
+    // accounts the Sharer extension posts to (2026-12-09): my Facebook profile, a subreddit
+    $('[data-ext-add]').on('click', async function () {
+        const platform = $(this).data('ext-add');
+        if (platform === 'reddit') {
+            const f = document.getElementById('stRedditForm');
+            f.reset();
+            f.elements.brand.value = $(this).data('brand');
+            $('#stRedditBrand').text($(this).data('brand-name'));
+            $('#stRedditModal').modal('show');
+            return;
+        }
+        try { await send(C.routes.account, { action: 'add', brand: $(this).data('brand'), platform: platform }, $(this)); location.reload(); } catch (x) { /* shown */ }
+    });
+    $('#stRedditForm').on('submit', async function (e) {
+        e.preventDefault();
+        try { await send(C.routes.account, $(this).serialize() + '&action=add&platform=reddit', $(this).find('[type=submit]')); location.reload(); } catch (x) { /* shown */ }
+    });
+
     $('[data-disconnect]').on('click', async function () {
         if (!window.confirm('Disconnect ' + $(this).data('name') + '?')) return;
         try { await send(C.routes.account, { id: $(this).data('disconnect'), action: 'disconnect' }, $(this)); location.reload(); } catch (x) { /* shown */ }
@@ -619,6 +760,8 @@ $(function () {
         const f = document.getElementById('stBrandForm');
         f.reset();
         ['id', 'name', 'website', 'themeId', 'description', 'defaultHashtags'].forEach((k) => (f.elements[k].value = b[k] || ''));
+        const using = id ? (b.platforms || []) : (window.STUDIO_DEFAULT_PLATFORMS || []);
+        $(f).find('[name="platforms[]"]').each(function () { this.checked = using.indexOf(this.value) !== -1; });
         $('#stBrandTitle').text(id ? 'Edit ' + b.name : 'Add a company');
         $('#stBrandDelete').toggle(!!id);
         paintBrandLogo();

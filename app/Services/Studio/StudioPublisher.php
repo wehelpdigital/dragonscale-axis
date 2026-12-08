@@ -130,10 +130,13 @@ class StudioPublisher
                 throw new RuntimeException('The account this was going to was removed. Connect it again and add it to the post.');
             }
             $media = $post->media;
+            if (StudioPlatforms::isOff((string) $t->platform)) {
+                throw new RuntimeException(self::label($t->platform) . ' is turned off in Studio, so this was not posted.');
+            }
             self::trackLinks($t);
             self::validate($t, $media);
 
-            $platform = StudioPlatforms::forPlatform($t->platform);
+            $platform = StudioPlatforms::forAccount($account);
             $reached = true;
             $platform->refreshIfNeeded($account);
             $result = $platform->publish($t, $media);
@@ -158,7 +161,9 @@ class StudioPublisher
             return false;
         }
         $now = self::now();
-        $overdue = self::since($t)->lte($now->copy()->subMinutes(self::PROCESSING_MINUTES));
+        // 2026-12-09: a Facebook profile / Reddit post waits for the Chrome extension (Chrome may be closed): 12 hours, not 2
+        $extension = StudioExtensionPosts::isTarget($t);
+        $overdue = $extension ? StudioExtensionPosts::overdue($t, $now) : self::since($t)->lte($now->copy()->subMinutes(self::PROCESSING_MINUTES));
         $account = $t->account;
         $label = self::label($t->platform);
 
@@ -166,7 +171,7 @@ class StudioPublisher
             if (! $account || $account->delete_status !== 'active') {
                 throw new RuntimeException('The account was removed while ' . $label . ' was still processing the post. Check ' . $label . ' to see whether it went out.');
             }
-            $platform = StudioPlatforms::forPlatform($t->platform);
+            $platform = StudioPlatforms::forAccount($account);
             $platform->refreshIfNeeded($account);
             $result = $platform->check($t);
 
@@ -177,8 +182,14 @@ class StudioPublisher
                 return true;
             }
             if ($overdue) {
-                throw new RuntimeException($label . ' was still processing the video after ' . (self::PROCESSING_MINUTES / 60)
+                throw new RuntimeException($extension ? StudioExtensionPosts::overdueMessage($t) : $label . ' was still processing the video after ' . (self::PROCESSING_MINUTES / 60)
                     . ' hours, so the Studio stopped waiting. Check ' . $label . ' (it may still appear) before retrying.');
+            }
+            if ($extension) {
+                // its state is the extension's (StudioExtensionPosts): never written back from here; what the last try said is shown
+                $t->forceFill(['nextCheckAt' => $now->copy()->addSeconds($result->checkInSeconds), 'lastError' => self::cut(StudioExtensionPosts::note($t))])->save();
+
+                return false;
             }
             $t->forceFill([
                 'processing' => array_merge((array) $t->processing, $result->state),

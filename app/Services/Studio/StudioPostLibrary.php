@@ -22,6 +22,10 @@ use RuntimeException;
  *                   image (a free-licence photo, credit resolved), alt,
  *                   captions { facebook, instagram, linkedin, x } }; a caption
  *                   writes the company's site as {website} (the brand's Website)
+ *   files           one per platform the company posts to (filePlatforms:
+ *                   2026-12-09 per company; X is off, so its captions are
+ *                   ignored); Pinterest and Reddit captions are made from the
+ *                   others (derivedCaptions) and follow them while untouched
  *   loadStarter     adds a company's ready-made posts to an admin's library
  *                   (seedKey: never twice, not even after one was deleted)
  *   refreshStarter  when the files are rewritten (2026-12-08: easier Taglish),
@@ -163,10 +167,111 @@ class StudioPostLibrary
         return (string) ($list[max(0, $n - 1) % max(1, count($list))] ?? 'libtop');
     }
 
-    /** platform => sizeKey, the files a new post gets. */
+    /** platform => sizeKey, every kind of file a post can have (platforms turned off, X since 2026-12-09, never). */
     public static function platforms(): array
     {
-        return (array) config('studio.library.files', []);
+        return array_filter((array) config('studio.library.files', []),
+            fn ($size, $platform) => ! \App\Services\Studio\Platforms\StudioPlatforms::isOff((string) $platform), ARRAY_FILTER_USE_BOTH);
+    }
+
+    /**
+     * The files a company's posts have (2026-12-09): one per platform it posts
+     * to that takes photos, an account platform that posts another one's file
+     * mapped through config('studio.library.file_for') (a Facebook profile
+     * posts the Facebook file, a LinkedIn Page the LinkedIn one). In the order
+     * of config('studio.library.files').
+     *
+     * @return list<string>
+     */
+    public static function filePlatforms(StudioBrand $brand): array
+    {
+        $map = (array) config('studio.library.file_for', []);
+        $want = array_map(fn ($p) => (string) ($map[$p] ?? $p), $brand->platformKeys());
+
+        return array_values(array_filter(array_keys(self::platforms()), fn ($k) => in_array($k, $want, true)));
+    }
+
+    /** The file platform an account posts (its own, or the one it shares: fbprofile → facebook). */
+    public static function fileFor(string $accountPlatform): string
+    {
+        return (string) (((array) config('studio.library.file_for', []))[$accountPlatform] ?? $accountPlatform);
+    }
+
+    /**
+     * Gives a post the files its company's platforms need and it does not have
+     * yet (Pinterest and Reddit came 2026-12-09), their captions made from its
+     * other captions. Returns how many were added.
+     */
+    public static function ensureFiles(StudioLibraryPost $post, StudioBrand $brand): int
+    {
+        $post->loadMissing('files');
+        $missing = array_values(array_diff(self::filePlatforms($brand), $post->files->pluck('platform')->all()));
+        if (! $missing) {
+            return 0;
+        }
+        $captions = $post->files->mapWithKeys(fn (StudioLibraryFile $f) => [$f->platform => (string) $f->caption])->all();
+        self::makeFiles($post, self::derivedCaptions($captions, $missing, (string) $post->title), $missing, $post->files->count());
+        $post->unsetRelation('files');
+
+        return count($missing);
+    }
+
+    /**
+     * Captions for platforms a post has none for, made from the ones it has
+     * (Facebook's first, then Instagram's, then LinkedIn's): Pinterest's is the
+     * pin description (500 characters, at most 3 hashtags); Reddit's has no
+     * hashtags or emoji-only lines (Reddit frowns on them) and starts with the
+     * words, the title going in the post's own title box.
+     *
+     * @param  array<string, string>  $captions
+     * @return array<string, string>
+     */
+    public static function derivedCaptions(array $captions, array $platforms, string $title = ''): array
+    {
+        $base = '';
+        foreach (['facebook', 'instagram', 'linkedin', 'x'] as $from) {
+            if (trim((string) ($captions[$from] ?? '')) !== '') {
+                $base = trim((string) $captions[$from]);
+                break;
+            }
+        }
+        $out = [];
+        foreach ($platforms as $p) {
+            if (trim((string) ($captions[$p] ?? '')) !== '' || $base === '') {
+                continue;
+            }
+            if ($p === 'pinterest') {
+                $tags = [];
+                $text = preg_replace_callback('/(^|\s)#[\p{L}\p{N}_]+/u', function ($m) use (&$tags) {
+                    $tags[] = trim($m[0]);
+
+                    return $m[1];
+                }, $base);
+                $text = trim((string) preg_replace("/[ \t]+\n/", "\n", (string) preg_replace("/\n{3,}/", "\n\n", (string) $text)));
+                $tail = $tags ? "\n\n" . implode(' ', array_slice(array_unique($tags), 0, 3)) : '';
+                $out[$p] = self::cutWords($text, 500 - mb_strlen($tail)) . $tail;
+            } elseif ($p === 'reddit') {
+                $lines = array_filter(array_map('rtrim', explode("\n", (string) preg_replace('/(^|\s)#[\p{L}\p{N}_]+/u', '$1', $base))),
+                    fn ($l) => trim($l) === '' || preg_match('/[\p{L}\p{N}]/u', $l));
+                $out[$p] = trim((string) preg_replace("/\n{3,}/", "\n\n", implode("\n", $lines)));
+            } else {
+                $out[$p] = $base;
+            }
+        }
+
+        return $out;
+    }
+
+    /** $text cut to $max characters at a word, with "…". */
+    private static function cutWords(string $text, int $max): string
+    {
+        if (mb_strlen($text) <= $max) {
+            return $text;
+        }
+        $cut = mb_substr($text, 0, max(1, $max - 1));
+        $at = mb_strrpos($cut, ' ');
+
+        return rtrim($at !== false && $at > $max * 0.6 ? mb_substr($cut, 0, $at) : $cut, " ,.;:-\n") . '…';
     }
 
     /** Only the known word fields, trimmed (points: a list of up to 6 short lines). */
@@ -236,7 +341,9 @@ class StudioPostLibrary
                         'occasion' => self::occasion($row['occasion'] ?? null) ? (string) $row['occasion'] : null,
                         'delete_status' => 'active',
                     ]);
-                    self::makeFiles($post, self::withWebsite((array) ($row['captions'] ?? []), (string) $brand->website));
+                    $captions = self::withWebsite((array) ($row['captions'] ?? []), (string) $brand->website);
+                    $files = self::filePlatforms($brand);
+                    self::makeFiles($post, $captions + self::derivedCaptions($captions, $files, (string) $post->title), $files);
                     $have[$key] = true;
                     $added++;
                 }
@@ -284,9 +391,8 @@ class StudioPostLibrary
     }
 
     /** A post's files: one per platform, with its caption. */
-    public static function makeFiles(StudioLibraryPost $post, array $captions, ?array $platforms = null): void
+    public static function makeFiles(StudioLibraryPost $post, array $captions, ?array $platforms = null, int $order = 0): void
     {
-        $order = 0;
         foreach (self::platforms() as $platform => $sizeKey) {
             if ($platforms !== null && ! in_array($platform, $platforms, true)) {
                 continue;
@@ -418,6 +524,7 @@ class StudioPostLibrary
                             $changed = true;
                         }
                         $captions = self::withWebsite((array) ($row['captions'] ?? []), $site);
+                        $before = $post->files->mapWithKeys(fn (StudioLibraryFile $f) => [$f->platform => trim((string) $f->caption)])->all();
                         foreach ($post->files as $file) {
                             $new = trim((string) ($captions[$file->platform] ?? ''));
                             $now = trim((string) $file->caption);
@@ -432,6 +539,23 @@ class StudioPostLibrary
                                 $file->caption = $new;
                                 $file->save();
                                 $changed = true;
+                            }
+                        }
+                        // captions made from the others (Pinterest, Reddit: the files have none of their own) follow them while untouched
+                        $after = $post->files->mapWithKeys(fn (StudioLibraryFile $f) => [$f->platform => trim((string) $f->caption)])->all();
+                        if ($after !== $before) {
+                            foreach ($post->files as $file) {
+                                if (trim((string) ($captions[$file->platform] ?? '')) !== '' || $file->lastScheduledAt) {
+                                    continue;
+                                }
+                                $others = fn (array $all) => array_diff_key($all, [$file->platform => true]);
+                                $old = self::derivedCaptions($others($before), [$file->platform], (string) $post->title)[$file->platform] ?? null;
+                                $new = self::derivedCaptions($others($after), [$file->platform], (string) $post->title)[$file->platform] ?? null;
+                                if ($old !== null && $new !== null && $new !== $old && trim((string) $file->caption) === $old) {
+                                    $file->caption = $new;
+                                    $file->save();
+                                    $changed = true;
+                                }
                             }
                         }
                         $updated += $changed ? 1 : 0;

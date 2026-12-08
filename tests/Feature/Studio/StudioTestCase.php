@@ -118,8 +118,27 @@ abstract class StudioTestCase extends TestCase
         StudioSetting::put('app.' . $app . '.secret', $secret, true);
     }
 
+    /**
+     * X is turned off in Studio since 2026-12-09 (config studio.platforms.x.off);
+     * the tests of its driver turn it back on, as one would to use it again.
+     */
+    protected function xOn(): void
+    {
+        config(['studio.platforms.x.off' => false, 'studio.apps.x.off' => false]);
+    }
+
+    /**
+     * A connected account. Since 2026-12-09 each company posts only to its
+     * own platforms (studio_brands.platforms): the account's platform is
+     * ticked for its company too, as the admin would in Settings.
+     */
     protected function account(string $platform, array $over = []): StudioAccount
     {
+        $brand = StudioBrand::find($over['brandId'] ?? $this->brand()->id);
+        if ($brand && ! in_array($platform, $brand->platformKeys(), true)) {
+            $brand->update(['platforms' => array_values(array_unique(array_merge($brand->platformKeys(), [$platform])))]);
+        }
+
         return StudioAccount::create(array_merge([
             'usersId' => $this->admin()->id,
             'brandId' => $this->brand()->id,
@@ -176,6 +195,7 @@ abstract class StudioTestCase extends TestCase
         (require base_path('database/migrations/2026_12_08_100000_add_studio_post_celebrations.php'))->up();
         (require base_path('database/migrations/2026_12_08_300000_create_studio_group_finder.php'))->up();
         (require base_path('database/migrations/2026_12_09_100000_create_studio_account_stats.php'))->up();
+        (require base_path('database/migrations/2026_12_09_300000_studio_platforms_per_company.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

@@ -17,9 +17,9 @@
     const $id = (id) => document.getElementById(id);
     if (!$id('plGrid')) return;
 
-    const PLATFORM = {
-        facebook: ['bxl-facebook-circle', 'Facebook'], instagram: ['bxl-instagram', 'Instagram'],
-        linkedin: ['bxl-linkedin-square', 'LinkedIn'], x: ['bx-x-logo', 'X'],
+    // [icon, label] per kind of file (2026-12-09: + Pinterest, Reddit; X is off)
+    const PLATFORM = C.filePlatforms || {
+        facebook: ['bxl-facebook-circle', 'Facebook'], instagram: ['bxl-instagram', 'Instagram'], linkedin: ['bxl-linkedin-square', 'LinkedIn'],
     };
     const SIZES = C.sizes || {};
     const companies = C.companies || [];
@@ -285,10 +285,18 @@
     function openNew() {
         $id('plNewBrand').innerHTML = companies.map((c) => '<option value="' + c.id + '"' + (c.id === st.brandId ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('');
         $id('plNewPillar').innerHTML = pillars.map((p) => '<option value="' + p.id + '"' + (Number(p.id) === Number(st.pillarId) ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
-        $id('plNewPlatforms').innerHTML = Object.keys(PLATFORM).map((k) => '<div class="form-check"><input class="form-check-input" type="checkbox" id="plNewP_' + k + '" value="' + k + '" checked>'
-            + '<label class="form-check-label text-dark" for="plNewP_' + k + '"><i class="bx ' + PLATFORM[k][0] + ' me-1"></i>' + PLATFORM[k][1] + '</label></div>').join('');
+        paintNewPlatforms();
+        $id('plNewBrand').onchange = paintNewPlatforms;
         $id('plNewHead').value = '';
         bootstrap.Modal.getOrCreateInstance($id('plNewModal')).show();
+    }
+
+    /** The new post's files: the picked company's platforms (2026-12-09). */
+    function paintNewPlatforms() {
+        const c = companies.find((x) => Number(x.id) === Number($id('plNewBrand').value)) || {};
+        const keys = (c.files && c.files.length ? c.files : Object.keys(PLATFORM)).filter((k) => PLATFORM[k]);
+        $id('plNewPlatforms').innerHTML = keys.map((k) => '<div class="form-check"><input class="form-check-input" type="checkbox" id="plNewP_' + k + '" value="' + k + '" checked>'
+            + '<label class="form-check-label text-dark" for="plNewP_' + k + '"><i class="bx ' + PLATFORM[k][0] + ' me-1"></i>' + esc(PLATFORM[k][1]) + '</label></div>').join('');
     }
 
     async function createPost() {

@@ -747,6 +747,7 @@ class StudioGroupShares
         $now = self::now();
         $groups = self::installed();
         StudioProfileShares::expireStale($s, $now);
+        StudioExtensionPosts::expireStale($s, $now);
         $finder = $groups && StudioGroupFinder::installed();
         if ($groups) {
             self::expireStale($s, $now);
@@ -763,11 +764,25 @@ class StudioGroupShares
             || ($groups && StudioGroupShare::active()->forUser($s->usersId)->where('status', 'sharing')->exists())) {
             return ['task' => null, 'wait' => 120, 'message' => 'A share is still going.'];
         }
+        if (StudioExtensionPosts::going((int) $s->usersId, $now)) {
+            return ['task' => null, 'wait' => 120, 'message' => 'A scheduled post is still going.'];
+        }
         if ($finder && StudioGroupFinder::joining((int) $s->usersId, $now)) {
             return ['task' => null, 'wait' => 120, 'message' => 'A group join is still going.'];
         }
         if ($groups && Cache::get(self::key($s, 'busy'))) {
             return ['task' => null, 'wait' => 60, 'message' => 'A check is still going.'];
+        }
+
+        // 2026-12-09: scheduled posts on the Facebook profile and Reddit (StudioExtensionPosts). Their time is the
+        // admin's, so they come before everything planned here; a few minutes after the last step ('block': nothing
+        // else goes meanwhile, so the post is next)
+        $posts = StudioExtensionPosts::dueTask($s, $now);
+        if ($posts['task']) {
+            return self::handed($s, $posts, $now);
+        }
+        if (! empty($posts['block'])) {
+            return ['task' => null, 'wait' => (int) $posts['wait'], 'message' => $posts['message']];
         }
 
         // "Share now" on a profile share: it goes at this check (not held by the hours, the day's count or the gap after a group share)
@@ -781,9 +796,14 @@ class StudioGroupShares
             return self::handed($s, $profile, $now);
         }
         if (! $groups) {
-            return ['task' => null, 'wait' => (int) $profile['wait'], 'message' => $profile['message']];
+            $why = ! empty($posts['held']) ? $posts : $profile;
+
+            return ['task' => null, 'wait' => (int) $why['wait'], 'message' => $why['message']];
         }
         $waits = [$profile];
+        if ($posts['message'] !== null) {
+            $waits[] = $posts;
+        }
         // Group steps need extension 1.1.0+: an older one fails them as "bad_task".
         if (! self::agentCanGroups($s) && StudioFbGroup::active()->forUser($s->usersId)->where('status', 'active')->exists()) {
             $waits[] = ['task' => null, 'wait' => 900, 'held' => true, 'message' => 'Download the extension again (Studio > Settings) and reload it: version ' . self::MIN_AGENT . ' is needed for Facebook Groups.'];
@@ -859,7 +879,8 @@ class StudioGroupShares
             } elseif (in_array($type, ['group_check', 'post_metrics'], true)) {
                 Cache::put(self::key($s, 'reads:' . $day), (int) Cache::get(self::key($s, 'reads:' . $day), 0) + 1, $now->copy()->addDays(2));
             }
-            if (! in_array($type, ['share', 'group_share', 'group_join'], true)) {
+            // (scheduled posts on the profile / Reddit say they are going themselves: StudioExtensionPosts::going)
+            if (! in_array($type, ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post'], true)) {
                 Cache::put(self::key($s, 'busy'), (string) $answer['task']['id'], $now->copy()->addMinutes(self::BUSY_MINUTES));
             }
         } catch (\Throwable $e) {
@@ -1143,7 +1164,7 @@ class StudioGroupShares
     // Reports
     // ------------------------------------------------------------------
 
-    /** Task ids the extension may report: test, a profile share's number, gv-/gs-/gc-N, pm-gN / pm-pN. */
+    /** Task ids the extension may report: test, a profile share's number, gv-/gs-/gc-/gf-/gj-N, pm-gN / pm-pN, pp-/rp-N (scheduled posts, 2026-12-09). */
     public static function validTaskId($taskId): bool
     {
         if (! is_scalar($taskId) || is_bool($taskId)) {
@@ -1151,7 +1172,7 @@ class StudioGroupShares
         }
         $id = (string) $taskId;
 
-        return $id === 'test' || ctype_digit($id) || (bool) preg_match('/^(gv|gs|gc|gf|gj)-\d{1,18}$/', $id) || (bool) preg_match('/^pm-[gp]\d{1,18}$/', $id);
+        return $id === 'test' || ctype_digit($id) || (bool) preg_match('/^(gv|gs|gc|gf|gj|pp|rp)-\d{1,18}$/', $id) || (bool) preg_match('/^pm-[gp]\d{1,18}$/', $id);
     }
 
     /**
@@ -1170,6 +1191,9 @@ class StudioGroupShares
         }
         if ($id === 'test' || ctype_digit($id)) {
             return StudioProfileShares::report($s, $taskId, $ok, $error, $result);
+        }
+        if (StudioExtensionPosts::ownsTaskId($id)) {
+            return StudioExtensionPosts::report($s, $id, $ok, $error, $result);
         }
         if (! self::installed()) {
             return null;

@@ -19,7 +19,9 @@ return [
         'square' => ['label' => 'Square post', 'icon' => 'bx-square', 'width' => 1080, 'height' => 1080, 'ratio' => '1:1', 'maxSeconds' => 60, 'ideal' => '15–60 s'],
         'linkedin' => ['label' => 'LinkedIn', 'icon' => 'bxl-linkedin-square', 'width' => 1080, 'height' => 1350, 'ratio' => '4:5', 'maxSeconds' => 600, 'ideal' => '30–90 s'],
         'youtube' => ['label' => 'YouTube (landscape)', 'icon' => 'bx-tv', 'width' => 1920, 'height' => 1080, 'ratio' => '16:9', 'maxSeconds' => 3600, 'ideal' => '3–12 min'],
-        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-x-logo', 'width' => 1280, 'height' => 720, 'ratio' => '16:9', 'maxSeconds' => 140, 'ideal' => '15–45 s'],
+        'pinterest' => ['label' => 'Pinterest video pin', 'icon' => 'bxl-pinterest', 'width' => 1000, 'height' => 1500, 'ratio' => '2:3', 'maxSeconds' => 900, 'ideal' => '6–15 s'],
+        // was "X (Twitter)" (X is off since 2026-12-09); the key stays for projects made with it
+        'x' => ['label' => 'Landscape 720p', 'icon' => 'bx-rectangle', 'width' => 1280, 'height' => 720, 'ratio' => '16:9', 'maxSeconds' => 600, 'ideal' => '15–60 s'],
     ],
 
     // The Post designer's sizes (still images). Instagram feed photos must be
@@ -30,29 +32,52 @@ return [
         'story' => ['label' => 'Story (IG / FB / TikTok)', 'icon' => 'bx-mobile', 'width' => 1080, 'height' => 1920, 'ratio' => '9:16'],
         'link' => ['label' => 'Facebook / LinkedIn link image', 'icon' => 'bxl-facebook-circle', 'width' => 1200, 'height' => 628, 'ratio' => '1.91:1'],
         'li_square' => ['label' => 'LinkedIn post', 'icon' => 'bxl-linkedin-square', 'width' => 1200, 'height' => 1200, 'ratio' => '1:1'],
-        'x' => ['label' => 'X (Twitter) post', 'icon' => 'bx-x-logo', 'width' => 1600, 'height' => 900, 'ratio' => '16:9'],
+        'x' => ['label' => 'Landscape post', 'icon' => 'bx-rectangle', 'width' => 1600, 'height' => 900, 'ratio' => '16:9'], // was "X (Twitter) post"; the key stays for designs made with it
         'yt_thumb' => ['label' => 'YouTube thumbnail', 'icon' => 'bxl-youtube', 'width' => 1280, 'height' => 720, 'ratio' => '16:9'],
         'pin' => ['label' => 'Pinterest pin', 'icon' => 'bxl-pinterest', 'width' => 1000, 'height' => 1500, 'ratio' => '2:3'],
     ],
 
     // The social platforms a brand can connect, and what each one takes.
-    // app: which developer app (Studio > Settings > Platform apps) signs it in.
+    // app: which developer app (Studio > Settings > Platform apps) signs it in;
+    //   "extension" = no app: the DS AXIS Facebook Sharer Chrome extension posts
+    //   it in the admin's own signed-in Chrome (no API exists for it).
+    // off: true = turned off (2026-12-09: "remove X or twitter on all"): not
+    //   offered anywhere, due posts are canceled; kept so it can come back.
+    // Instagram accounts connect through Meta (a Page's linked account) or,
+    // since 2026-12-09, through Instagram's own login (Creator accounts with no
+    // Page): that account's meta.app is "instagram" (StudioPlatforms::forAccount).
     'platforms' => [
         'facebook' => ['label' => 'Facebook Page', 'icon' => 'bxl-facebook-circle', 'color' => '#1877f2', 'app' => 'meta', 'video' => true, 'image' => true, 'captionMax' => 5000, 'maxSeconds' => 900],
+        'fbprofile' => ['label' => 'Facebook profile', 'icon' => 'bxl-facebook-square', 'color' => '#1659c7', 'app' => 'extension', 'video' => true, 'image' => true, 'captionMax' => 5000, 'maxSeconds' => 900],
         'instagram' => ['label' => 'Instagram', 'icon' => 'bxl-instagram', 'color' => '#e1306c', 'app' => 'meta', 'video' => true, 'image' => true, 'captionMax' => 2200, 'maxSeconds' => 900],
         'youtube' => ['label' => 'YouTube', 'icon' => 'bxl-youtube', 'color' => '#ff0000', 'app' => 'google', 'video' => true, 'image' => false, 'captionMax' => 5000, 'titleMax' => 100, 'maxSeconds' => 43200],
         'tiktok' => ['label' => 'TikTok', 'icon' => 'bxl-tiktok', 'color' => '#111111', 'app' => 'tiktok', 'video' => true, 'image' => false, 'captionMax' => 2200, 'maxSeconds' => 600],
-        'linkedin' => ['label' => 'LinkedIn', 'icon' => 'bxl-linkedin-square', 'color' => '#0a66c2', 'app' => 'linkedin', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800],
-        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-x-logo', 'color' => '#000000', 'app' => 'x', 'video' => true, 'image' => true, 'captionMax' => 280, 'maxSeconds' => 140],
+        'linkedin' => ['label' => 'LinkedIn profile', 'icon' => 'bxl-linkedin-square', 'color' => '#0a66c2', 'app' => 'linkedin', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800],
+        'linkedin_page' => ['label' => 'LinkedIn Page', 'icon' => 'bxl-linkedin', 'color' => '#004182', 'app' => 'linkedin_pages', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800],
+        'pinterest' => ['label' => 'Pinterest', 'icon' => 'bxl-pinterest', 'color' => '#e60023', 'app' => 'pinterest', 'video' => true, 'image' => true, 'captionMax' => 500, 'titleMax' => 100, 'maxSeconds' => 900],
+        'reddit' => ['label' => 'Reddit', 'icon' => 'bxl-reddit', 'color' => '#ff4500', 'app' => 'extension', 'video' => false, 'image' => true, 'captionMax' => 10000, 'titleMax' => 300, 'maxSeconds' => 0],
+        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-x-logo', 'color' => '#000000', 'app' => 'x', 'video' => true, 'image' => true, 'captionMax' => 280, 'maxSeconds' => 140, 'off' => true],
+    ],
+
+    // 2026-12-09: which platforms a company posts to (studio_brands.platforms;
+    // null = these defaults). A personal brand (John Tugare) posts on the
+    // admin's own profiles; companies on their Pages.
+    'brand_platforms' => [
+        'personal' => ['fbprofile', 'instagram', 'linkedin'],
+        'company' => ['facebook', 'instagram', 'youtube', 'tiktok', 'linkedin_page', 'pinterest', 'reddit'],
+        'personal_keys' => ['johntugare'],
     ],
 
     // The developer apps the Settings page asks for, with where to make them.
     'apps' => [
         'meta' => ['label' => 'Meta (Facebook + Instagram)', 'icon' => 'bxl-meta', 'idLabel' => 'App ID', 'secretLabel' => 'App Secret', 'console' => 'https://developers.facebook.com/apps'],
+        'instagram' => ['label' => 'Instagram (Instagram login)', 'icon' => 'bxl-instagram', 'idLabel' => 'Instagram app ID', 'secretLabel' => 'Instagram app secret', 'console' => 'https://developers.facebook.com/apps'],
         'google' => ['label' => 'Google (YouTube)', 'icon' => 'bxl-google', 'idLabel' => 'OAuth Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://console.cloud.google.com/auth/clients'],
         'tiktok' => ['label' => 'TikTok', 'icon' => 'bxl-tiktok', 'idLabel' => 'Client Key', 'secretLabel' => 'Client Secret', 'console' => 'https://developers.tiktok.com/apps'],
-        'linkedin' => ['label' => 'LinkedIn', 'icon' => 'bxl-linkedin-square', 'idLabel' => 'Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://www.linkedin.com/developers/apps'],
-        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-x-logo', 'idLabel' => 'OAuth 2.0 Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://console.x.com'],
+        'linkedin' => ['label' => 'LinkedIn (your profile)', 'icon' => 'bxl-linkedin-square', 'idLabel' => 'Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://www.linkedin.com/developers/apps'],
+        'linkedin_pages' => ['label' => 'LinkedIn Pages (companies)', 'icon' => 'bxl-linkedin', 'idLabel' => 'Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://www.linkedin.com/developers/apps'],
+        'pinterest' => ['label' => 'Pinterest', 'icon' => 'bxl-pinterest', 'idLabel' => 'App ID', 'secretLabel' => 'App secret key', 'console' => 'https://developers.pinterest.com/apps/'],
+        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-x-logo', 'idLabel' => 'OAuth 2.0 Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://console.x.com', 'off' => true],
     ],
 
     // Google Fonts the editor loads (canvas text needs them loaded first).
@@ -121,7 +146,14 @@ return [
             'facebook' => 'ig_portrait',
             'instagram' => 'ig_portrait',
             'linkedin' => 'li_square',
-            'x' => 'x',
+            'pinterest' => 'pin',
+            'reddit' => 'ig_portrait',
+            'x' => 'x', // X is off (2026-12-09): its files are kept but not shown or made
+        ],
+        // account platforms that post a file made for another one (same picture and caption)
+        'file_for' => [
+            'fbprofile' => 'facebook',
+            'linkedin_page' => 'linkedin',
         ],
         // the design template for each pillar (the Nth post takes the Nth, round)
         'templates' => [

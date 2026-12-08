@@ -177,6 +177,20 @@ class StudioInsights
         if ($id === '') {
             return [[], 'The platform gave no post id to read numbers for.'];
         }
+        // 2026-12-09: Pinterest, LinkedIn Pages, Instagram login... read their own numbers.
+        $acc = $t->account;
+        if ($acc && $acc->delete_status === 'active') {
+            $driver = StudioPlatforms::forAccount($acc);
+            if ($driver instanceof \App\Services\Studio\Platforms\ReadsPostMetrics) {
+                $driver->refreshIfNeeded($acc);
+                $acc->refresh();
+
+                return $driver->postMetrics($t);
+            }
+        }
+        if (StudioPlatforms::viaExtension((string) $t->platform)) {
+            return [[], 'Posted by the Chrome extension: this platform gives Studio no numbers.'];
+        }
         if ($t->platform === 'linkedin') {
             return self::linkedin($t);
         }

@@ -30,6 +30,9 @@ class StudioPostsController extends StudioBaseController
 {
     private const PAGE = 36;
 
+    /** A file's name on the post page: the platform it is made for (a Facebook file also goes to a Facebook profile). */
+    private const FILE_LABELS = ['facebook' => 'Facebook', 'linkedin' => 'LinkedIn'];
+
     private function ready(): bool
     {
         return $this->installed() && Schema::hasTable('studio_library_posts') && Schema::hasColumn('studio_projects', 'kind');
@@ -54,7 +57,9 @@ class StudioPostsController extends StudioBaseController
                 'posts' => (int) ($counts[$b->id] ?? 0),
                 'starters' => (int) ($starters[$b->brandKey] ?? 0),
                 'loaded' => (int) ($seeded[$b->id] ?? 0),
+                'files' => StudioPostLibrary::filePlatforms($b), // 2026-12-09: the files this company's posts have
             ])->values(),
+            'filePlatforms' => collect(StudioPostLibrary::platforms())->map(fn ($size, $k) => [config('studio.platforms.' . $k . '.icon', 'bx-globe'), self::FILE_LABELS[$k] ?? config('studio.platforms.' . $k . '.label', $k)])->all(),
             'pillars' => $this->pillars(),
             'preBrand' => $request->filled('brand') ? (int) $request->query('brand') : null,
             'prePillar' => $request->filled('pillar') ? (int) $request->query('pillar') : null,
@@ -169,27 +174,49 @@ class StudioPostsController extends StudioBaseController
             return redirect()->route('studio-posts.index')->with('error', 'That post was not found.');
         }
         $post->load(['files.project', 'photoMedia', 'brand', 'pillar']);
+        // 2026-12-09: Pinterest / Reddit files for posts made before those came
+        if ($post->brand && StudioPostLibrary::ensureFiles($post, $post->brand)) {
+            $post->load(['files.project']);
+        }
         $design = $this->designConfig($post);
         if ($request->boolean('json')) {
             // the page asks again when it gets the focus back (a design edited in another tab)
             return $this->ok(['post' => $this->full($post), 'photos' => $design['photos']]);
         }
+        $brand = $post->brand;
         $accounts = StudioAccount::active()->where('brandId', $post->brandId)->get()
-            ->filter(fn (StudioAccount $a) => (bool) ($a->platformInfo()['image'] ?? false))
+            ->filter(fn (StudioAccount $a) => (bool) ($a->platformInfo()['image'] ?? false) && (! $brand || $brand->usesPlatform($a->platform)))
             ->map(fn (StudioAccount $a) => [
                 'id' => $a->id,
                 'platform' => $a->platform,
+                'file' => StudioPostLibrary::fileFor($a->platform), // the file it posts (a Facebook profile posts the Facebook file)
+                'label' => $a->platformInfo()['label'],
                 'name' => $a->displayName(),
                 'connected' => $a->status === 'connected',
             ])->values();
+        $filePlatforms = $brand ? StudioPostLibrary::filePlatforms($brand) : array_keys(StudioPostLibrary::platforms());
+        // the button under the company in Settings that connects each file's account
+        $connect = [];
+        foreach ($filePlatforms as $fp) {
+            $uses = $brand ? array_values(array_filter($brand->platformKeys(), fn ($pk) => StudioPostLibrary::fileFor($pk) === $fp)) : [$fp];
+            $connect[$fp] = match ($uses[0] ?? $fp) {
+                'fbprofile' => 'My Facebook profile',
+                'facebook', 'instagram' => in_array('facebook', $uses, true) || ! $brand || $brand->usesPlatform('facebook') ? 'Facebook + Instagram' : 'Instagram',
+                'linkedin_page' => 'LinkedIn Page',
+                'linkedin' => 'LinkedIn profile',
+                'reddit' => 'Add a subreddit',
+                default => (string) config('studio.platforms.' . ($uses[0] ?? $fp) . '.label', $fp),
+            };
+        }
 
         $config = $design + [
             'post' => $this->full($post),
             'pillars' => $this->pillars(),
             'accounts' => $accounts,
-            'platforms' => collect(config('studio.platforms'))->only(array_keys(StudioPostLibrary::platforms()))
-                ->map(fn ($p) => ['label' => $p['label'], 'icon' => $p['icon'], 'color' => $p['color'], 'captionMax' => $p['captionMax']])->all(),
-            'fileSizes' => StudioPostLibrary::platforms(),
+            'platforms' => collect(config('studio.platforms'))->only($filePlatforms)
+                ->map(fn ($p, $k) => ['label' => self::FILE_LABELS[$k] ?? $p['label'], 'icon' => $p['icon'], 'color' => $p['color'], 'captionMax' => $p['captionMax'], 'titleMax' => $p['titleMax'] ?? null])->all(),
+            'fileSizes' => collect(StudioPostLibrary::platforms())->only($filePlatforms)->all(),
+            'connect' => $connect,
         ];
         $config['routes'] += $this->postRoutes() + ['schedulerSave' => route('studio-scheduler.save'), 'schedulerShow' => route('studio-scheduler.show')];
 
@@ -262,7 +289,8 @@ class StudioPostsController extends StudioBaseController
         if (! $brand || ! $pillar) {
             return $this->fail('Pick the company and the pillar.');
         }
-        $platforms = array_values(array_intersect((array) $request->input('platforms', array_keys(StudioPostLibrary::platforms())), array_keys(StudioPostLibrary::platforms())));
+        $offered = StudioPostLibrary::filePlatforms($brand);
+        $platforms = array_values(array_intersect((array) $request->input('platforms', $offered), $offered));
         if (! $platforms) {
             return $this->fail('Tick at least one platform.');
         }
@@ -423,8 +451,8 @@ class StudioPostsController extends StudioBaseController
 
             case 'addFile':
                 $platform = (string) $request->input('platform');
-                if (! array_key_exists($platform, StudioPostLibrary::platforms())) {
-                    return $this->fail('Pick one of the platforms.');
+                if (! in_array($platform, $post->brand ? StudioPostLibrary::filePlatforms($post->brand) : array_keys(StudioPostLibrary::platforms()), true)) {
+                    return $this->fail('Pick one of the company\'s platforms.');
                 }
                 if ($post->files->contains('platform', $platform)) {
                     return $this->fail('This post already has a file for that platform.');
@@ -636,7 +664,7 @@ class StudioPostsController extends StudioBaseController
             'words' => (array) $p->words,
             'source' => $p->source,
             'photo' => $this->photo($p, true),
-            'platforms' => $p->files->pluck('platform')->values(),
+            'platforms' => $p->files->pluck('platform')->filter(fn ($k) => array_key_exists($k, StudioPostLibrary::platforms()))->values(),
             'sizeKey' => $first?->sizeKey ?: 'ig_portrait',
             'editedThumb' => $first && $first->project && $first->project->delete_status === 'active' ? $first->project->thumbUrl() : null,
             'edited' => (bool) $edited,
@@ -669,7 +697,7 @@ class StudioPostsController extends StudioBaseController
             'photo' => $this->photo($p, false),
             'timesScheduled' => (int) $p->timesScheduled,
             'lastScheduledAt' => optional($p->lastScheduledAt)->format('M j, Y g:i A'),
-            'files' => $p->files->map(function (StudioLibraryFile $f) use ($statuses) {
+            'files' => $p->files->filter(fn (StudioLibraryFile $f) => in_array($f->platform, $p->brand ? StudioPostLibrary::filePlatforms($p->brand) : array_keys(StudioPostLibrary::platforms()), true))->map(function (StudioLibraryFile $f) use ($statuses) {
                 $project = $f->project && $f->project->delete_status === 'active' ? $f->project : null;
                 $last = $f->lastPostId ? $statuses->get($f->lastPostId) : null;
 

@@ -48,7 +48,7 @@ final class StudioAccountStats
     /** "Read now" leaves an X account read within this many hours alone (reads cost credits). */
     public const X_MIN_HOURS = 12;
 
-    public const PLATFORMS = ['facebook', 'instagram', 'youtube', 'tiktok', 'x', 'linkedin'];
+    public const PLATFORMS = ['facebook', 'instagram', 'youtube', 'tiktok', 'linkedin', 'linkedin_page', 'pinterest']; // X off since 2026-12-09
 
     private const TIMEOUT = 30;
 
@@ -123,9 +123,12 @@ final class StudioAccountStats
     /** @return \Illuminate\Support\Collection<int, StudioAccount> */
     public static function accounts(?int $brandId = null)
     {
+        // only the platforms each company posts to (2026-12-09: per company; X is off)
         return StudioAccount::active()->whereIn('platform', self::PLATFORMS)
             ->when($brandId, fn ($q) => $q->where('brandId', $brandId))
-            ->orderBy('brandId')->orderBy('platform')->orderBy('id')->get();
+            ->with('brand')
+            ->orderBy('brandId')->orderBy('platform')->orderBy('id')->get()
+            ->filter(fn (StudioAccount $a) => ! $a->brand || $a->brand->usesPlatform((string) $a->platform))->values();
     }
 
     /** Reads one account's numbers into today's row (a number the platform did not give keeps today's earlier value). */
@@ -170,6 +173,20 @@ final class StudioAccountStats
      */
     public static function read(StudioAccount $a): array
     {
+        if ($a->status === 'expired' && ! StudioPlatforms::viaExtension((string) $a->platform)) {
+            throw new RuntimeException('The sign-in has ended: reconnect the account in Studio > Settings.', StudioPlatform::SIGNED_OUT);
+        }
+        // 2026-12-09: Pinterest, LinkedIn Pages, Instagram login... read their own numbers.
+        $driver = StudioPlatforms::forAccount($a);
+        if ($driver instanceof \App\Services\Studio\Platforms\ReadsAccountStats) {
+            $driver->refreshIfNeeded($a);
+            $a->refresh();
+
+            return $driver->accountStats($a);
+        }
+        if (StudioPlatforms::viaExtension((string) $a->platform)) {
+            return [[], 'Posted by the Chrome extension: this platform gives Studio no numbers.'];
+        }
         if ($a->platform === 'linkedin') {
             return [[], 'LinkedIn gives apps no follower count for a personal profile. Your LinkedIn numbers are on LinkedIn > Dashboard.'];
         }
@@ -177,7 +194,7 @@ final class StudioAccountStats
             throw new RuntimeException('The sign-in has ended: reconnect the account in Studio > Settings.', StudioPlatform::SIGNED_OUT);
         }
         if (in_array($a->platform, ['youtube', 'tiktok', 'x'], true)) {
-            StudioPlatforms::forPlatform($a->platform)->refreshIfNeeded($a);
+            StudioPlatforms::forAccount($a)->refreshIfNeeded($a);
             $a->refresh();
         }
         $token = (string) $a->accessToken;

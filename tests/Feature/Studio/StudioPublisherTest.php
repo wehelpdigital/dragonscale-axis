@@ -330,6 +330,7 @@ class StudioPublisherTest extends StudioTestCase
 
     public function test_an_x_video_is_appended_in_segments_and_posted_after_processing(): void
     {
+        $this->xOn();
         $x = $this->account('x', ['accessToken' => 'x-token']);
         $post = $this->schedule($this->media('video', 2500), [[$x, []]], 'Salpakan Tactics! is out');
         Http::fake([
@@ -367,6 +368,7 @@ class StudioPublisherTest extends StudioTestCase
 
     public function test_x_without_credits_says_so_in_plain_words(): void
     {
+        $this->xOn();
         $x = $this->account('x');
         $post = $this->schedule($this->media('image', 600), [[$x, []]], 'New card');
         Http::fake([
@@ -569,6 +571,7 @@ class StudioPublisherTest extends StudioTestCase
 
     public function test_a_caption_over_the_platform_limit_fails_before_anything_is_sent(): void
     {
+        $this->xOn();
         $post = $this->schedule($this->media('video', 800), [[$this->account('x'), []]], str_repeat('Long caption. ', 25));
         Http::fake();
 
@@ -577,6 +580,21 @@ class StudioPublisherTest extends StudioTestCase
         $target = $this->target($post, 'x');
         $this->assertSame('failed', $target->status);
         $this->assertStringContainsString('X (Twitter) takes at most 280', $target->lastError);
+        Http::assertNothingSent();
+    }
+
+    /** 2026-12-09: "we can remove X or twitter on all": a post still due to X is not sent. */
+    public function test_x_is_turned_off_so_a_post_due_to_it_is_not_sent(): void
+    {
+        $this->app('x');
+        $post = $this->schedule($this->media('image', 600), [[$this->account('x'), []]], 'New card');
+        Http::fake();
+
+        StudioPublisher::publishDue();
+
+        $target = $this->target($post, 'x');
+        $this->assertSame('failed', $target->status);
+        $this->assertStringContainsString('turned off in Studio', $target->lastError);
         Http::assertNothingSent();
     }
 

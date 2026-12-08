@@ -51,6 +51,11 @@ class StudioLinks
         'tiktok' => ['TikTok', 'bxl-tiktok', '#111111'],
         'linkedin' => ['LinkedIn', 'bxl-linkedin-square', '#0a66c2'],
         'x' => ['X', 'bx-x-logo', '#000000'],
+        // 2026-12-09
+        'fbprofile' => ['Facebook profile', 'bxl-facebook-square', '#1659c7'],
+        'linkedin_page' => ['LinkedIn Page', 'bxl-linkedin', '#004182'],
+        'pinterest' => ['Pinterest', 'bxl-pinterest', '#e60023'],
+        'reddit' => ['Reddit', 'bxl-reddit', '#ff4500'],
         'group' => ['Facebook groups', 'bx-group', '#4267b2'],
         'profile' => ['My Facebook profile', 'bx-user-circle', '#5b7bd5'],
     ];

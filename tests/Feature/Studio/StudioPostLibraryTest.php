@@ -80,9 +80,10 @@ class StudioPostLibraryTest extends StudioTestCase
         $post = StudioLibraryPost::where('seedKey', 'aneeio-edu-001')->firstOrFail();
         $this->assertSame(['starter', 'educational', 'libtop', 'Test the *soil* first'], [$post->source, $post->pillar->pillarKey, $post->template, $post->words['headline']]);
         $this->assertSame('pending', $post->photo['status']);
-        $this->assertSame(['facebook', 'instagram', 'linkedin', 'x'], $post->files->pluck('platform')->all());
-        $this->assertSame(['ig_portrait', 'ig_portrait', 'li_square', 'x'], $post->files->pluck('sizeKey')->all());
-        $this->assertSame('X aneeio-edu-001', $post->files->firstWhere('platform', 'x')->caption);
+        // a file per platform the company posts to (2026-12-09: X is off, Pinterest and Reddit came; their captions are made from Facebook's)
+        $this->assertSame(['facebook', 'instagram', 'linkedin', 'pinterest', 'reddit'], $post->files->pluck('platform')->all());
+        $this->assertSame(['ig_portrait', 'ig_portrait', 'li_square', 'pin', 'ig_portrait'], $post->files->pluck('sizeKey')->all());
+        $this->assertSame(['FB aneeio-edu-001', 'FB aneeio-edu-001'], [$post->files->firstWhere('platform', 'pinterest')->caption, $post->files->firstWhere('platform', 'reddit')->caption]);
         $this->assertSame(['One', 'Two', 'Three'], StudioLibraryPost::where('seedKey', 'aneeio-tip-001')->first()->words['points']);
         $this->assertSame('libtop', StudioPostLibrary::templateFor('educational', 1));
         $this->assertSame('libsplit', StudioPostLibrary::templateFor('educational', 2));
@@ -103,7 +104,7 @@ class StudioPostLibraryTest extends StudioTestCase
         $admin = $this->admin();
         $data = $this->actingAs($admin)->getJson(route('studio-posts.data', ['brandId' => $this->brand()->id]))->assertOk()->json('data');
         $this->assertSame([4, 4, 4], [$data['total'], $data['loaded'], $data['photos']['waiting']]);
-        $this->assertSame(16, StudioLibraryFile::count());
+        $this->assertSame(20, StudioLibraryFile::count());
 
         // deleted ones stay deleted
         StudioLibraryPost::query()->update(['delete_status' => 'deleted']);
@@ -185,7 +186,7 @@ class StudioPostLibraryTest extends StudioTestCase
         $tip = StudioLibraryPost::where('seedKey', 'aneeio-tip-001')->first();
         $tip->files->firstWhere('platform', 'instagram')->update(['projectId' => 999]);
         $quo = StudioLibraryPost::where('seedKey', 'aneeio-quo-001')->first();
-        $quo->files->firstWhere('platform', 'x')->update(['lastScheduledAt' => now('Asia/Manila')]);
+        $quo->files->firstWhere('platform', 'linkedin')->update(['lastScheduledAt' => now('Asia/Manila')]);
 
         $this->actingAs($admin)->getJson($url)->assertOk();
         $caption = fn (string $key, string $platform) => StudioLibraryPost::where('seedKey', $key)->first()->files->firstWhere('platform', $platform)->caption;
@@ -193,7 +194,10 @@ class StudioPostLibraryTest extends StudioTestCase
         $this->assertSame(['My own words', 'New IG aneeio-edu-001'], [$caption('aneeio-edu-001', 'facebook'), $caption('aneeio-edu-001', 'instagram')]);
         $this->assertSame('Three *quick* checks', $tip->fresh()->words['headline']); // a design keeps the words it was made with
         $this->assertSame('New IG aneeio-tip-001', $caption('aneeio-tip-001', 'instagram')); // its captions still update
-        $this->assertSame(['New line.', 'X aneeio-quo-001', 'New FB aneeio-quo-001'], [$quo->fresh()->words['quote'], $caption('aneeio-quo-001', 'x'), $caption('aneeio-quo-001', 'facebook')]);
+        $this->assertSame(['New line.', 'LI aneeio-quo-001', 'New FB aneeio-quo-001'], [$quo->fresh()->words['quote'], $caption('aneeio-quo-001', 'linkedin'), $caption('aneeio-quo-001', 'facebook')]);
+        // Pinterest and Reddit follow the new Facebook caption, unless Facebook's was edited
+        $this->assertSame(['New FB aneeio-quo-001', 'New FB aneeio-quo-001'], [$caption('aneeio-quo-001', 'pinterest'), $caption('aneeio-quo-001', 'reddit')]);
+        $this->assertSame(['FB aneeio-edu-001', 'FB aneeio-edu-001'], [$caption('aneeio-edu-001', 'pinterest'), $caption('aneeio-edu-001', 'reddit')]);
         $this->assertSame("More here: https://anee.io\n\nAsk us.", $caption('aneeio-edu-002', 'linkedin')); // {website} matched through the brand's site
 
         // once per change of the files: an edit made after it is left alone
@@ -356,7 +360,7 @@ class StudioPostLibraryTest extends StudioTestCase
         // the second time it opens the same design
         $this->actingAs($admin)->postJson(route('studio-posts.action'), ['id' => $post->id, 'action' => 'design', 'fileId' => $ig->id, 'doc' => $doc])->assertJsonPath('data.projectId', $project->id);
         $this->assertSame(1, StudioProject::where('kind', 'design')->count());
-        $this->actingAs($admin)->postJson(route('studio-posts.action'), ['id' => $post->id, 'action' => 'design', 'fileId' => $post->files->firstWhere('platform', 'x')->id, 'doc' => '{"no":1}'])->assertStatus(422);
+        $this->actingAs($admin)->postJson(route('studio-posts.action'), ['id' => $post->id, 'action' => 'design', 'fileId' => $post->files->firstWhere('platform', 'pinterest')->id, 'doc' => '{"no":1}'])->assertStatus(422);
 
         // the grid marks it edited
         $this->assertSame(1, $this->actingAs($admin)->getJson(route('studio-posts.data', ['brandId' => $this->brand()->id, 'filter' => 'edited']))->json('data.total'));
@@ -394,15 +398,15 @@ class StudioPostLibraryTest extends StudioTestCase
     {
         $admin = $this->admin();
         $quotes = StudioPostPillar::where('pillarKey', 'quotes')->first();
-        $res = $this->actingAs($admin)->postJson(route('studio-posts.create'), ['brandId' => $this->brand()->id, 'pillarId' => $quotes->id, 'headline' => 'Plant early.', 'platforms' => ['facebook', 'x', 'tiktok']])->assertOk();
+        $res = $this->actingAs($admin)->postJson(route('studio-posts.create'), ['brandId' => $this->brand()->id, 'pillarId' => $quotes->id, 'headline' => 'Plant early.', 'platforms' => ['facebook', 'pinterest', 'x', 'tiktok']])->assertOk();
         $post = StudioLibraryPost::findOrFail($res->json('data.id'));
         $this->assertSame(['manual', ['quote' => 'Plant early.', 'name' => 'anee.io'], 'libquote'], [$post->source, $post->words, $post->template]);
-        $this->assertSame(['facebook', 'x'], $post->files->pluck('platform')->all());
+        $this->assertSame(['facebook', 'pinterest'], $post->files->pluck('platform')->all());
 
         $this->actingAs($admin)->postJson(route('studio-posts.action'), ['id' => $post->id, 'action' => 'addFile', 'platform' => 'linkedin'])->assertOk();
         $this->actingAs($admin)->postJson(route('studio-posts.action'), ['id' => $post->id, 'action' => 'addFile', 'platform' => 'linkedin'])->assertStatus(422);
         $this->assertSame(3, $post->files()->count());
-        $this->actingAs($admin)->postJson(route('studio-posts.action'), ['id' => $post->id, 'action' => 'removeFile', 'fileId' => $post->files()->where('platform', 'x')->first()->id])->assertOk();
+        $this->actingAs($admin)->postJson(route('studio-posts.action'), ['id' => $post->id, 'action' => 'removeFile', 'fileId' => $post->files()->where('platform', 'pinterest')->first()->id])->assertOk();
         $this->assertSame(['facebook', 'linkedin'], $post->files()->pluck('platform')->all());
 
         $copy = $this->actingAs($admin)->postJson(route('studio-posts.action'), ['id' => $post->id, 'action' => 'duplicate'])->assertOk()->json('data.id');

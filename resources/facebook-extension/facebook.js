@@ -22,6 +22,11 @@
  *                dialog agreed to, the group's questions answered with the words DS
  *                AXIS's AI writes (asked through the worker: cmd "answers"), Submit;
  *                tells joined from "asked to join" (it waits for the group's admins).
+ *  profile_post  (1.4.0) a scheduled Studio post on your own profile: "What's on your mind?",
+ *                the photo or video (handed over by the worker, which downloaded it from DS
+ *                AXIS: cmd "file") through the box's own file input, the caption, Post; then
+ *                the new post's address when it shows. A post handed out again after a try
+ *                that never reported (task.again) is first looked for on the profile: never twice.
  *
  * It acts like a person: looks around (scrolls down with pauses, sometimes back up),
  * waits a little before every press, types the words a few letters at a time
@@ -38,7 +43,7 @@
  * to the page's own timer when the worker cannot answer.
  */
 (() => {
-  const V = 6;
+  const V = 7;
   if (globalThis.__axisFacebook && globalThis.__axisFacebook.v >= V) return;
 
   // ---- time ----
@@ -1844,9 +1849,240 @@
     throw new FbError('unsure', 'Join was pressed but Facebook did not show "Joined" or "Cancel request". The group is checked soon.');
   }
 
+  // ---- profile_post (1.4.0): a scheduled Studio post on your own profile ----
+
+  const PHOTO_BUTTON = /^(photo\/video|photos?\/videos?|photo|photos|add photos\/videos|add photos or videos|larawan\/video|mga larawan\/video|larawan|magdagdag ng (mga )?larawan(\/video)?)$/i;
+  const MEDIA_ACCEPT = /image|video/i;
+
+  /**
+   * The post's photo or video from the extension's worker, a piece at a time (the worker
+   * downloaded it from DS AXIS; this tab's own requests would count as facebook.com ones).
+   */
+  async function fileFromWorker(task) {
+    // stand-in pages only (the page cannot reach this isolated world)
+    if (typeof globalThis.__axisTestFile === 'function') return globalThis.__axisTestFile(task);
+    if (!extension()) throw new FbError('no_media', 'The photo or video could not be handed to the tab (the extension is not running).');
+    const pieces = [];
+    let info = null;
+    for (let part = 0; part < 1000; part++) {
+      let a = null;
+      try { a = await chrome.runtime.sendMessage({ cmd: 'file', taskId: task.id, part }); } catch (e) { a = null; }
+      if (!a || !a.ok || typeof a.data !== 'string') throw new FbError('no_media', 'The photo or video did not reach the Facebook tab' + (a && a.error ? ' (' + a.error + ')' : '') + '.');
+      const bin = atob(a.data);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      pieces.push(bytes);
+      info = a;
+      if (part + 1 >= a.parts) break;
+    }
+    return new File(pieces, info.name || task.fileName || 'post', { type: info.mime || task.mime || '' });
+  }
+
+  /** The post box's file input for photos and videos (hidden ones too: they are what its button opens). */
+  function fileInput(scope) {
+    const all = Array.from((scope || document).querySelectorAll('input[type="file"]')).filter((el) => !el.disabled);
+    return all.find((el) => MEDIA_ACCEPT.test(el.getAttribute('accept') || '')) || all.find((el) => !el.getAttribute('accept')) || null;
+  }
+
+  /** The file "chosen" in the input, the way a file picker would (DataTransfer → files, then input/change). */
+  function setFiles(input, file) {
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    input.files = dt.files;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  /** Pictures in the box: the file's own preview (blob:/data: images, a video, a blob background) and big images. */
+  function mediaState(dialog) {
+    const blobs = dialog.querySelectorAll('img[src^="blob:"], img[src^="data:image"], video, [style*="blob:"]').length;
+    const imgs = Array.from(dialog.querySelectorAll('img, [role="img"]'))
+      .filter((el) => { const r = el.getBoundingClientRect(); return r.width >= 60 && r.height >= 40; }).length;
+    return { blobs, imgs };
+  }
+  const mediaShown = (dialog, base) => { const n = mediaState(dialog); return n.blobs > base.blobs || n.imgs > base.imgs; };
+
+  /** The place to type in this dialog (Facebook may draw a new one once the picture is in). */
+  function composerIn(dialog) {
+    if (!dialog || !dialog.isConnected) return null;
+    const box = Array.from(dialog.querySelectorAll('[contenteditable="true"]')).filter(visible)
+      .find((el) => !before.has(el) && !COMMENT_BOX.test(ariaOf(el) + ' ' + norm(el.getAttribute('aria-placeholder'))));
+    return box ? { dialog, box } : null;
+  }
+
+  /** What a box or the page showed, for an error: its buttons' words. */
+  function labelsIn(scope, n = 8) {
+    const seen = [];
+    for (const el of clickables(scope)) {
+      const t = said(el).slice(0, 25);
+      if (t && !seen.includes(t)) seen.push(t);
+      if (seen.length >= n) break;
+    }
+    return seen.length ? 'saw ' + seen.map((t) => '"' + t + '"').join(', ') : 'no buttons';
+  }
+  const pageDiag = () => 'page ' + location.pathname.slice(0, 40) + ', tab ' + document.visibilityState + ', ' + labelsIn(mainEl());
+
+  /** A post of yours: /posts/, permalink.php, a photo (/photo/?fbid=), a video or a reel; never a comment. */
+  function ownPostLink(href) {
+    const plain = profilePostLink(href);
+    if (plain) return plain;
+    let u;
+    try { u = new URL(href, location.href); } catch (e) { return null; }
+    if (!/(^|\.)facebook\.com$/i.test(u.hostname) || u.searchParams.has('comment_id')) return null;
+    const fbid = u.searchParams.get('fbid');
+    if (/^\/photo(\.php)?\/?$/.test(u.pathname) && fbid) return 'https://www.facebook.com/photo/?fbid=' + encodeURIComponent(fbid);
+    const v = u.pathname.match(/^\/([^/]+\/videos|reel)\/(\d+)/);
+    if (v) return 'https://www.facebook.com/' + v[1] + '/' + v[2];
+    if (/^\/watch\/?$/.test(u.pathname) && u.searchParams.get('v')) return 'https://www.facebook.com/watch/?v=' + encodeURIComponent(u.searchParams.get('v'));
+    return null;
+  }
+
+  /** A post's own address: its /posts/ (or permalink) link first, else its photo or video; the time link is hovered for it. */
+  async function ownPostLinkIn(container) {
+    const now = () => {
+      const anchors = Array.from(container.querySelectorAll('a[href]')).filter((a) => !nestedIn(a, container));
+      for (const a of anchors) { const u = profilePostLink(a.getAttribute('href')); if (u) return u; }
+      for (const a of anchors) { const u = ownPostLink(a.getAttribute('href')); if (u) return u; }
+      return null;
+    };
+    if (now()) return now();
+    const anchors = Array.from(container.querySelectorAll('a')).filter((a) => !nestedIn(a, container));
+    const timeish = anchors.filter((a) => { const h = a.getAttribute('href'); return !h || h === '#' || TIME_TEXT.test(ariaOf(a)) || TIME_TEXT.test(textOf(a)); });
+    for (const a of (timeish.length ? timeish : anchors).slice(0, 10)) {
+      hover(a);
+      a.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+      await sleep(rand(150, 350));
+    }
+    await pause(500, 900);
+    return now();
+  }
+
+  /** Facebook's "Your post is published · View" note, when it links to the post. */
+  function toastLink() {
+    for (const r of Array.from(document.querySelectorAll('[role="alert"], [role="status"], [aria-live]')).filter(shown)) {
+      for (const a of r.querySelectorAll('a[href]')) {
+        const u = ownPostLink(a.getAttribute('href'));
+        if (u) return u;
+      }
+    }
+    return null;
+  }
+
+  async function profilePost(task, steps) {
+    const step = (t) => steps.push(t);
+    const caption = String(task.caption || '').trim();
+    const want = matchKeyOf(caption);
+    const video = task.mediaKind === 'video';
+    const what = video ? 'video' : 'photo';
+    gate();
+    step('Signed in to Facebook');
+    await pageReady();
+
+    if (task.again) {
+      // an earlier try never said how it went: it may have posted it, so look first (never twice)
+      if (want.length < 8) {
+        throw new FbError('unsure', 'An earlier try may have posted this (the extension stopped half-way), and it has too few words to look for on your profile. Look at your profile; press Retry only if it is not there.');
+      }
+      const found = findPost(want, []) || await lookAround(1, 3, () => findPost(want, []));
+      if (found) {
+        const permalink = await ownPostLinkIn(found);
+        step('It is already on your profile (an earlier try posted it)');
+        return { ok: true, result: { posted: true, already: true, permalink, steps } };
+      }
+      await backToTop();
+      step('Not on your profile yet: posting it');
+    } else {
+      await lookAround(1, 2);
+      await backToTop();
+      step('Looked through your profile');
+    }
+
+    const file = await fileFromWorker(task);
+    step('Got the ' + what + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' KB)');
+
+    const trigger = await waitFor(() => composerTrigger(), 10000, 500);
+    if (!trigger) {
+      gate();
+      throw new FbError('no_composer', 'The "What’s on your mind?" box was not found (' + pageDiag() + '). Is Facebook set to English? (Facebook > Settings > Language)');
+    }
+    step('Found the "' + said(trigger).slice(0, 40) + '" box');
+    before = new Set(editors());
+    await humanPress(trigger);
+    let c = await waitFor(() => composer(), 12000);
+    if (!c) throw new FbError('no_composer', 'Facebook’s post box did not open after pressing "' + said(trigger).slice(0, 40) + '".');
+    const dialog = c.dialog;
+    step('The post box opened');
+    await pause(700, 1500);
+
+    // the file, through the box's own input (behind its "Photo/video" button when it is not there yet)
+    let input = fileInput(dialog);
+    if (!input) {
+      const photo = deepest(clickables(dialog).filter((el) => PHOTO_BUTTON.test(ariaOf(el)) || PHOTO_BUTTON.test(textOf(el))))[0];
+      if (photo) {
+        step('Pressed "' + said(photo).slice(0, 30) + '"');
+        await humanPress(photo);
+        input = await waitFor(() => fileInput(dialog), 8000, 400);
+      }
+    }
+    if (!input) throw new FbError('no_file_input', 'Facebook’s post box had no place to add a photo or video (' + labelsIn(dialog) + '). Nothing was posted.');
+    const base = mediaState(dialog);
+    setFiles(input, file);
+    step('Added the ' + what);
+    await waitFor(() => !dialog.isConnected || mediaShown(dialog, base), video ? 60000 : 30000, 500);
+    if (!dialog.isConnected || !mediaShown(dialog, base)) {
+      const err = dialog.isConnected ? errorIn(dialog) : '';
+      throw new FbError('upload_not_shown', 'Facebook did not show the ' + what + ' in the post box after adding it'
+        + (err ? ': ' + err.slice(0, 160) : ' (' + (dialog.isConnected ? labelsIn(dialog) : 'the box closed') + ')') + '. Nothing was posted.');
+    }
+    step('Facebook shows the ' + what);
+    await pause(800, 1600);
+
+    // the caption (in the place to type Facebook shows now)
+    c = composerIn(dialog) || c;
+    if (caption) {
+      if (norm(c.box.innerText)) clearBox(c.box);
+      caretAtEnd(c.box);
+      if (!await putWords(c.box, caption, caption)) {
+        throw new FbError('needs_you', 'The caption could not be typed into Facebook’s post box. It is left open in Chrome with the ' + what + ': type or paste the caption and press Post.');
+      }
+      step('Typed the caption');
+    }
+
+    // Post (some boxes ask "Next" first); a video can keep it off while it uploads
+    let box = dialog;
+    let post = await waitFor(() => buttonIn(box, POST_WORD) || buttonIn(box, NEXT_WORD), video ? 120000 : 45000, 1000);
+    if (post && NEXT_WORD.test(said(post))) {
+      step('Pressed "' + said(post).slice(0, 20) + '"');
+      await humanPress(post);
+      post = await waitFor(() => {
+        box = dialogs().pop() || box;
+        return buttonIn(box, POST_WORD);
+      }, video ? 60000 : 15000, 1000);
+    }
+    if (!post) {
+      throw new FbError('needs_you', 'Facebook’s Post button did not turn on' + (video ? ' (the video may still be uploading)' : '') + '. The post box is left open in Chrome: press Post there once it turns on.');
+    }
+    step('Found the "' + said(post).slice(0, 30) + '" button');
+    if (task.dryRun) {
+      step('Test run: stopped before pressing it (nothing was posted)');
+      return { ok: true, result: { posted: false, dryRun: true, permalink: null, steps } };
+    }
+
+    const outcome = await postAndWatch(task, c, box, post, caption, step, 'your profile');
+    step(outcome.took ? 'Facebook took the post: ' + outcome.took : 'Facebook closed the post box');
+
+    // the new post's own address, when it shows on the profile (or in Facebook's note)
+    const mine = want.length >= 8 ? await waitFor(() => findPost(want, []), 10000, 700) : null;
+    let permalink = mine ? await ownPostLinkIn(mine) : null;
+    if (!permalink) permalink = await waitFor(() => toastLink(), 3000, 500);
+    step(permalink ? 'Saw the new post’s link' : 'The new post’s link did not show yet');
+    return { ok: true, result: { posted: true, permalink: permalink || null, steps } };
+  }
+
   // ---- the step ----
 
-  const STEPS = { share, group_verify: groupVerify, group_share: groupShare, group_check: groupCheck, post_metrics: postMetrics, group_search: groupSearch, group_join: groupJoin };
+  const STEPS = { share, group_verify: groupVerify, group_share: groupShare, group_check: groupCheck, post_metrics: postMetrics, group_search: groupSearch, group_join: groupJoin,
+    profile_post: profilePost };
 
   async function run(task) {
     const steps = [];
@@ -1860,5 +2096,5 @@
     }
   }
 
-  globalThis.__axisFacebook = { v: V, run, parseCount, postKeys, matchKeyOf, postsWeekOf, groupKeyOf };
+  globalThis.__axisFacebook = { v: V, run, parseCount, postKeys, matchKeyOf, postsWeekOf, groupKeyOf, ownPostLink };
 })();
