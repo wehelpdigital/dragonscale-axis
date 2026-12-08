@@ -20,6 +20,9 @@ class StudioShareSetting extends BaseModel
         'testUrl', 'testRequestedAt', 'testStartedAt', 'testResult', 'delete_status',
         // Facebook Groups (2026-12-04)
         'groupsEnabled', 'groupsDailyMax', 'groupsGapDays', 'groupsReviewFirst', 'groupsLink', 'groupsMinGapMinutes', 'metricsDays',
+        // Finding and joining groups (2026-12-08)
+        'joinEnabled', 'joinDailyMax', 'joinSearchesPerDay', 'joinGapMin', 'joinGapMax', 'joinMinMembers', 'joinMaxMembers', 'joinPrivacy',
+        'joinMinPostsWeek', 'joinSkipWords', 'joinAnswer', 'joinAbout', 'joinNextAt',
     ];
 
     protected $hidden = ['agentTokenHash'];
@@ -33,6 +36,16 @@ class StudioShareSetting extends BaseModel
         'groupsReviewFirst' => 'boolean',
         'groupsLink' => 'boolean',
         'groupsMinGapMinutes' => 'integer',
+        'joinEnabled' => 'boolean',
+        'joinDailyMax' => 'integer',
+        'joinSearchesPerDay' => 'integer',
+        'joinGapMin' => 'integer',
+        'joinGapMax' => 'integer',
+        'joinMinMembers' => 'integer',
+        'joinMaxMembers' => 'integer',
+        'joinMinPostsWeek' => 'integer',
+        'joinAnswer' => 'boolean',
+        'joinNextAt' => 'datetime',
         'reviewFirst' => 'boolean',
         'brandIds' => 'array',
         'delayMin' => 'integer',

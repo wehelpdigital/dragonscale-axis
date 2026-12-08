@@ -14,6 +14,16 @@
 #studio.sg-page .sf-row .txt > small + small { margin-top: .1rem; }
 #studio.sg-page .sf-row textarea { white-space: pre-wrap; }
 #studio.sg-page input.is-warn { border-color: var(--bs-warning); box-shadow: 0 0 0 .15rem rgba(241, 180, 76, .25); }
+#studio.sg-page .sg-term-input { flex: 1 1 16rem; max-width: 28rem; }
+#studio.sg-page .sg-terms { display: flex; flex-wrap: wrap; gap: .4rem; }
+#studio.sg-page .sg-term { display: inline-flex; align-items: center; gap: .4rem; padding: .3rem .6rem; border: 1px solid var(--bs-border-color); border-radius: 2rem; background: var(--bs-tertiary-bg, var(--bs-light)); max-width: 100%; }
+#studio.sg-page .sg-term b { overflow-wrap: anywhere; }
+#studio.sg-page .sg-term.is-paused { opacity: .7; border-style: dashed; }
+#studio.sg-page .sg-term .btn-link { line-height: 1; font-size: 1.05rem; text-decoration: none; }
+#studio.sg-page .sg-answers summary { cursor: pointer; }
+#studio.sg-page .sg-answers > div { padding-left: .6rem; border-left: 2px solid var(--bs-border-color); }
+#studio.sg-page .sg-join-settings { border-top: 1px solid var(--bs-border-color); padding-top: 1rem; }
 @media (max-width: 575.98px) {
   #studio.sg-page .sg-table .sg-name { min-width: 12rem; }
+  #studio.sg-page .sg-term-input { max-width: none; }
 }

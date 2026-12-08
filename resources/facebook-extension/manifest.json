@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "DS AXIS Facebook Sharer",
-  "version": "1.1.0",
-  "description": "Shares your companies' Facebook Page posts to your profile and your groups, and reads how they do, in your signed-in Chrome.",
+  "version": "1.2.0",
+  "description": "Shares your companies' Facebook Page posts to your profile and your groups, finds and joins groups, and reads how posts do, in your signed-in Chrome.",
   "minimum_chrome_version": "116",
   "permissions": ["alarms", "storage", "scripting", "tabs", "notifications"],
   "host_permissions": ["https://www.facebook.com/*", "https://web.facebook.com/*", "https://m.facebook.com/*"],

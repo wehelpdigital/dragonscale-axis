@@ -222,6 +222,7 @@ Route::middleware([App\Http\Middleware\StudioShareAgentToken::class, 'throttle:3
         Route::post('/next', [App\Http\Controllers\Api\StudioShareAgentController::class, 'next'])->name('next');
         Route::post('/report', [App\Http\Controllers\Api\StudioShareAgentController::class, 'report'])->name('report');
         Route::post('/state', [App\Http\Controllers\Api\StudioShareAgentController::class, 'state'])->name('state');
+        Route::post('/answers', [App\Http\Controllers\Api\StudioShareAgentController::class, 'answers'])->name('answers'); // the join questions (2026-12-08)
     });
 
 /*

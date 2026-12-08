@@ -13,12 +13,18 @@
  *  group_check   your post in the group's "your content" lists (published / pending /
  *                declined), found by its first words or by the Page post it links to.
  *  post_metrics  a post's reactions, comments, shares and views (1.2K, 3M, "1,234").
+ *  group_search  Facebook's group search results: each group's address, name, public or
+ *                private, members, posts a week, joined / asked already (scrolls for more).
+ *  group_join    a group's page: the requirements read again, "Join group", a rules
+ *                dialog agreed to, the group's questions answered with the words DS
+ *                AXIS's AI writes (asked through the worker: cmd "answers"), Submit;
+ *                tells joined from "asked to join" (it waits for the group's admins).
  *
  * It acts like a person: looks around (scrolls down with pauses, sometimes back up),
  * waits a little before every press, types the words a few letters at a time
  * (40–140 ms per letter). A test run (dryRun) stops before the last press and
  * leaves the box open. It only ever presses the post's Share button / the group's
- * post box, and buttons inside the box that opened from it.
+ * post box / the group's Join button, and buttons inside the box that opened from it.
  *
  * Facebook's page code is scrambled, so things are found by what they say (their
  * aria-label or text), in English and common Filipino wording. Each failure says
@@ -29,7 +35,7 @@
  * to the page's own timer when the worker cannot answer.
  */
 (() => {
-  const V = 2;
+  const V = 3;
   if (globalThis.__axisFacebook && globalThis.__axisFacebook.v >= V) return;
 
   // ---- time ----
@@ -1073,9 +1079,486 @@
     return { ok: true, result: Object.assign(counts, { steps }) };
   }
 
+  // ---- posts a week (search results, a group's About) ----
+
+  const POSTS_PER = new RegExp(NUM + '\\+?\\s+(?:na\\s+|mga\\s+|new\\s+|bagong\\s+)?posts?\\s+(?:a|per|each|every|sa\\s+isang|kada|bawat|isang)\\s+(day|week|month|year|araw|linggo|buwan|taon)\\b', 'i');
+  const POSTS_TODAY = new RegExp(NUM + '\\+?\\s+(?:new\\s+|bagong\\s+)?posts?\\s+(?:today|ngayong araw|ngayon)\\b', 'i');
+  const POSTS_MONTH = new RegExp(NUM + '\\+?\\s+(?:new\\s+)?posts?\\s+(?:in the (?:last|past) (?:month|30 days)|last month|nitong nakaraang buwan|noong nakaraang buwan)', 'i');
+  const PER_WEEK = { day: 7, araw: 7, week: 1, linggo: 1, month: 7 / 30, buwan: 7 / 30, year: 7 / 365, taon: 7 / 365 };
+  const tenths = (n) => Math.round(n * 10) / 10;
+
+  /** "10+ posts a day" → 70, "5 posts a week" → 5, "3 new posts today" → 21, "120 posts in the last month" → 28; null when not shown. */
+  function postsWeekOf(text) {
+    let m = String(text || '').match(POSTS_PER);
+    if (m) {
+      const n = parseCount(m[1]);
+      return n === null ? null : tenths(n * PER_WEEK[m[2].toLowerCase()]);
+    }
+    m = String(text || '').match(POSTS_TODAY);
+    if (m) {
+      const n = parseCount(m[1]);
+      return n === null ? null : n * 7;
+    }
+    m = String(text || '').match(POSTS_MONTH);
+    if (m) {
+      const n = parseCount(m[1]);
+      return n === null ? null : tenths((n * 7) / 30);
+    }
+    return null;
+  }
+
+  // ---- group_search ----
+
+  const VISIT = /^(visit|visit group|view group|go to group|bisitahin|bisitahin ang grupo|tingnan ang grupo|pumunta sa grupo)$/i;
+  const NO_RESULTS = /(no results found|we didn.t find any results|didn.t find anything|walang nakitang resulta|walang resulta)/i;
+  const NOT_GROUP = /^(feed|discover|joins|create|search|notifications|your_groups|categories|browse|invites|suggested|explore|settings|requests)$/i;
+
+  /** The group's id or vanity name from a link to it (/groups/<key>/...), null for Facebook's own group pages. */
+  function groupKeyOf(href) {
+    const m = String(href || '').match(/^(?:https?:\/\/(?:www\.|web\.|m\.)?facebook\.com)?\/groups\/([^/?#]+)/i);
+    const k = m ? safeDecode(m[1]).trim() : '';
+    return k && !NOT_GROUP.test(k) ? k : null;
+  }
+
+  const groupLinks = (scope) => Array.from(scope.querySelectorAll('a[href*="/groups/"]')).filter(outsideChrome);
+  const resultButton = (el) => clickables(el).some((b) => says(b, JOIN) || says(b, JOINED) || says(b, VISIT) || says(b, REQUESTED));
+
+  /** One search result around a link: the biggest block that holds no other group, or the first that tells members or privacy and has its button. */
+  function resultBlock(a) {
+    let el = a;
+    let best = null;
+    for (let i = 0; i < 14 && el.parentElement && el.parentElement !== document.body; i++) {
+      el = el.parentElement;
+      const keys = new Set(groupLinks(el).map((x) => (groupKeyOf(x.href) || '').toLowerCase()).filter(Boolean));
+      if (keys.size > 1) break;
+      best = el;
+      const t = textOf(el);
+      if ((MEMBERS.test(t) || privacyOf(t)) && resultButton(el)) break;
+    }
+    return best;
+  }
+
+  /** The result's title: the longest words of a link to the group that are not a button's. */
+  function resultName(block, k) {
+    const names = groupLinks(block).filter((a) => (groupKeyOf(a.href) || '').toLowerCase() === k)
+      .map((a) => textOf(a) || ariaOf(a)).filter((t) => t && !VISIT.test(t) && !JOIN.test(t) && !MEMBERS.test(t) && t.length <= 190);
+    return names.sort((x, y) => y.length - x.length)[0] || null;
+  }
+
+  /** A block's words, its buttons' and its title left out. */
+  function wordsOutside(block, skip) {
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const t = norm(n.textContent);
+      if (!t || t === skip || (n.parentElement && n.parentElement.closest('[role="button"], button'))) continue;
+      parts.push(t);
+    }
+    return parts.join(' ');
+  }
+
+  /** Reads the results on the page now into `found` (key → result). */
+  function searchResults(found) {
+    for (const a of groupLinks(mainEl())) {
+      const raw = groupKeyOf(a.href);
+      const k = raw ? raw.toLowerCase() : null;
+      if (!k || found.has(k)) continue;
+      const block = resultBlock(a);
+      if (!block) continue;
+      const t = textOf(block);
+      if (!MEMBERS.test(t) && !privacyOf(t)) continue;
+      const buttons = clickables(block);
+      const name = resultName(block, k);
+      const about = wordsOutside(block, name);
+      found.set(k, {
+        url: 'https://www.facebook.com/groups/' + encodeURIComponent(raw) + '/',
+        name,
+        privacy: privacyOf(t),
+        memberCount: memberCountOf(t),
+        postsWeek: postsWeekOf(t),
+        joined: buttons.some((b) => says(b, JOINED) || says(b, VISIT)),
+        requested: buttons.some((b) => says(b, REQUESTED)),
+        about: norm(about).slice(0, 400),
+      });
+    }
+  }
+
+  async function groupSearch(task, steps) {
+    const step = (t) => steps.push(t);
+    const max = Math.max(5, Math.min(60, Number(task.max) || 40));
+    gate();
+    step('Signed in to Facebook');
+    await pageReady();
+    const found = new Map();
+    await waitFor(() => {
+      searchResults(found);
+      return found.size > 0 || NO_RESULTS.test(textOf(mainEl()).slice(0, 3000));
+    }, 12000, 600);
+    step('Searched for "' + String(task.term || '').slice(0, 60) + '"');
+    // more results load while scrolling, like a person reading down the list
+    let still = 0;
+    for (let i = 0; i < 14 && found.size < max && still < 3 && found.size > 0; i++) {
+      const before = found.size;
+      await glide(randInt(500, 1100));
+      await pause(1200, 3000);
+      searchResults(found);
+      still = found.size > before ? 0 : still + 1;
+      if (i > 1 && Math.random() < 0.2) {
+        await glide(-randInt(150, 400));
+        await pause(700, 1600);
+      }
+    }
+    step('Read ' + found.size + ' group' + (found.size === 1 ? '' : 's') + ' in the results');
+    return { ok: true, result: { groups: Array.from(found.values()).slice(0, max), steps } };
+  }
+
+  // ---- group_join ----
+
+  const JOIN_REFUSED = /(you can.t join (this group|groups|more groups|any more groups)|can.t join (groups|this group|more groups) right now|join limit|you.ve (reached|hit) (the|your) (limit|maximum)|reached the limit|temporarily blocked|we limit how often|hindi ka (maaaring|puwedeng|makakasali|makasali)|pansamantalang na-?block)/i;
+  const AGREE = /(i agree|agree to (the )?(group.s |group |these |our )?rules|accept (the )?(group.s |group )?rules|sumasang-?ayon ako|sang-?ayon ako|tinatanggap ko|pumapayag ako)/i;
+  const AGREE_BUTTON = /^(i agree|agree|agree to rules|accept|sumasang-?ayon( ako)?|sang-?ayon( ako)?|tanggapin)$/i;
+  const SUBMIT = /^(submit|send|send request|submit answers|join group|isumite|ipadala|ipasa|sumali)$/i;
+  const CLOSE = /^(close|cancel|isara|kanselahin)$/i;
+  const HINT = /^(write an answer\.*|write your answer\.*|answer\.*|sumulat ng sagot\.*|isulat ang (iyong )?sagot\.*|required|kailangan|\*|\d+\s*\/\s*\d+|optional|opsyonal)$/i;
+  const CONTROL = 'textarea, input[type="text"], input:not([type]), [role="textbox"], [contenteditable="true"], input[type="radio"], [role="radio"], input[type="checkbox"], [role="checkbox"]';
+
+  /** Facebook draws its round and square boxes over hidden inputs: here "on the page" is enough (no opacity check). */
+  const present = (el) => {
+    if (!el || !el.isConnected || el.closest('[aria-hidden="true"]')) return false;
+    const r = el.getBoundingClientRect();
+    const p = el.parentElement ? el.parentElement.getBoundingClientRect() : r;
+    return (r.width > 0 && r.height > 0) || (p.width > 0 && p.height > 0);
+  };
+  const controlsIn = (d) => {
+    const all = Array.from(d.querySelectorAll(CONTROL)).filter(present);
+    return all.filter((c) => !all.some((o) => o !== c && o.contains(c)));
+  };
+  const kindOf = (c) => {
+    const role = (c.getAttribute('role') || '').toLowerCase();
+    const type = (c.getAttribute('type') || '').toLowerCase();
+    if (role === 'radio' || type === 'radio') return 'radio';
+    if (role === 'checkbox' || type === 'checkbox') return 'checkbox';
+    return 'text';
+  };
+  const isChecked = (c) => c.checked === true || c.getAttribute('aria-checked') === 'true';
+
+  /** A control's own block: the biggest one around it that holds no other control (an option's row). */
+  function ownBlock(c, all) {
+    let el = c;
+    while (el.parentElement && el.parentElement !== document.body) {
+      const p = el.parentElement;
+      if (all.some((o) => o !== c && p.contains(o))) break;
+      el = p;
+    }
+    return el;
+  }
+
+  const optionLabel = (c, all) => ariaOf(c) || (c.labels && c.labels[0] ? textOf(c.labels[0]) : '') || textOf(ownBlock(c, all));
+
+  /** The controls as questions: a text box each; the round or square boxes of one list together. */
+  function groupControls(all) {
+    const groups = [];
+    let last = null;
+    for (const c of all) {
+      const kind = kindOf(c);
+      if (kind === 'text') {
+        groups.push(last = { kind, controls: [c] });
+        continue;
+      }
+      const name = c.getAttribute('name');
+      const list = c.closest('[role="radiogroup"], [role="group"], fieldset');
+      const prev = last && last.kind === kind ? last.controls[last.controls.length - 1] : null;
+      const together = prev && (
+        (name && prev.getAttribute('name') === name)
+        || (list && prev.closest('[role="radiogroup"], [role="group"], fieldset') === list)
+        || ownBlock(c, all).previousElementSibling === ownBlock(prev, all)
+      );
+      if (together) last.controls.push(c);
+      else groups.push(last = { kind, controls: [c] });
+    }
+    return groups;
+  }
+
+  /** The words just before a question's first box (after the previous question): its question. */
+  function questionText(dialog, from, to) {
+    const walker = document.createTreeWalker(dialog, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      if (from && !(from.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+      if (from && from.contains(n)) continue;
+      if (!(to.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_PRECEDING) || to.contains(n)) break;
+      const el = n.parentElement;
+      if (!el || el.closest('[role="button"], button, [aria-hidden="true"], [role="heading"] [role="link"]') || !visible(el)) continue;
+      const t = norm(n.textContent);
+      if (t && !HINT.test(t)) parts.push(t);
+    }
+    // the nearest words, not the dialog's title above them
+    const kept = [];
+    let len = 0;
+    for (let i = parts.length - 1; i >= 0 && kept.length < 3 && len < 12; i--) {
+      kept.unshift(parts[i]);
+      len += parts[i].length;
+    }
+    return kept.join(' ').slice(0, 500);
+  }
+
+  /** What the dialog asks: [{i, type, q, options, controls, kind, rules}]. */
+  function readQuestions(dialog) {
+    const all = controlsIn(dialog);
+    const groups = groupControls(all);
+    let from = null;
+    return groups.map((g, i) => {
+      const first = g.kind === 'text' ? g.controls[0] : ownBlock(g.controls[0], all);
+      const q = questionText(dialog, from, first);
+      from = g.kind === 'text' ? g.controls[0] : ownBlock(g.controls[g.controls.length - 1], all);
+      const options = g.kind === 'text' ? [] : g.controls.map((c) => optionLabel(c, all).slice(0, 200));
+      const rules = g.kind === 'checkbox' && g.controls.length === 1 && (AGREE.test(options[0]) || AGREE.test(q));
+      return { i, type: g.kind === 'text' ? 'text' : g.kind === 'radio' ? 'choice' : 'multi', q, options, controls: g.controls, kind: g.kind, rules };
+    });
+  }
+
+  function setValue(el, v) {
+    const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  /** Types an answer into a question's box, a few letters at a time. */
+  async function fillText(el, text) {
+    const limit = Number(el.getAttribute('maxlength')) || 0;
+    const words = limit > 0 ? String(text).slice(0, limit) : String(text);
+    await humanPress(el);
+    await pause(200, 500);
+    el.focus();
+    if (el.tagName !== 'TEXTAREA' && el.tagName !== 'INPUT') return putWords(el, words, words);
+    const g = graphemes(words);
+    for (let i = 0; i < g.length;) {
+      const n = Math.min(g.length - i, randInt(2, 6));
+      const chunk = g.slice(i, i + n).join('');
+      i += n;
+      if (document.activeElement !== el) el.focus();
+      const was = el.value;
+      if (!document.execCommand('insertText', false, chunk) || el.value === was) setValue(el, was + chunk);
+      let wait = 0;
+      for (let k = 0; k < n; k++) wait += rand(35, 110);
+      await sleep(wait);
+    }
+    await pause(300, 700);
+    if (letters(el.value).includes(letters(words))) return true;
+    setValue(el, words);
+    await pause(300, 600);
+    return letters(el.value).includes(letters(words));
+  }
+
+  /** Ticks (or picks) a box like a person, and checks that it took. */
+  async function setBox(c, all, want) {
+    if (isChecked(c) === want) return true;
+    await humanPress(c);
+    await pause(250, 600);
+    if (isChecked(c) !== want) {
+      press(ownBlock(c, all));
+      await pause(250, 600);
+    }
+    return isChecked(c) === want;
+  }
+
+  /** The worker asks DS AXIS's AI for the answers: {answers: [...] | null, message}. */
+  async function askAnswers(task, questions) {
+    try {
+      const res = await chrome.runtime.sendMessage({ cmd: 'answers', taskId: task.id, questions });
+      if (res && res.ok && res.data) return res.data;
+      return { answers: null, message: (res && res.error) || 'DS AXIS did not answer.' };
+    } catch (e) {
+      return { answers: null, message: 'The extension could not ask DS AXIS: ' + String((e && e.message) || e) };
+    }
+  }
+
+  const freshDialogs = (before) => dialogs().filter((d) => !before.has(d));
+  const refusalIn = (els) => {
+    const t = els.map(textOf).join(' \n ') + ' \n ' + notices().map(textOf).join(' \n ');
+    const m = t.match(JOIN_REFUSED);
+    if (!m) return null;
+    const at = Math.max(0, m.index - 80);
+    return norm(t.slice(at, m.index + m[0].length + 120));
+  };
+  const closeButton = (d) => clickables(d).find((el) => CLOSE.test(ariaOf(el))) || clickables(d).find((el) => CLOSE.test(textOf(el))) || null;
+
+  function groupInfo() {
+    const top = headerText();
+    const side = sideText();
+    const m = memberCountOf(top);
+    return {
+      name: groupName(),
+      privacy: privacyOf(top) || privacyOf(side),
+      memberCount: m !== null ? m : memberCountOf(side),
+      postsWeek: postsWeekOf(top + ' ' + side),
+    };
+  }
+
+  /** Why the group does not fit the admin's requirements (read again on its own page), or null. */
+  function joinMisfit(task, info) {
+    const fmt = (n) => Number(n).toLocaleString('en-US');
+    const min = Number(task.minMembers) || 0;
+    const max = Number(task.maxMembers) || 0;
+    if (info.memberCount !== null && info.memberCount < min) return fmt(info.memberCount) + ' members (fewer than ' + fmt(min) + ').';
+    if (max > 0 && info.memberCount !== null && info.memberCount > max) return fmt(info.memberCount) + ' members (more than ' + fmt(max) + ').';
+    if ((task.privacy === 'public' || task.privacy === 'private') && info.privacy && info.privacy !== task.privacy) return 'It is a ' + info.privacy + ' group (only ' + task.privacy + ' ones are joined).';
+    const posts = Number(task.minPostsWeek) || 0;
+    if (posts > 0 && info.postsWeek !== null && info.postsWeek < posts) return 'About ' + info.postsWeek + ' posts a week (fewer than ' + posts + ').';
+    return null;
+  }
+
+  function joinButton() {
+    return deepest(headerClickables().filter((el) => !disabled(el) && says(el, JOIN)))[0] || null;
+  }
+
+  /** After a press: the questions, a refusal, the new membership, or a rules dialog to agree to (15 s at most). */
+  function afterPress(before) {
+    return waitFor(() => {
+      const fresh = freshDialogs(before);
+      const asks = fresh.find((d) => controlsIn(d).length > 0);
+      if (asks) return { dialog: asks };
+      const refused = refusalIn(fresh);
+      if (refused) return { refused };
+      const m = membership();
+      if (m === 'member' || m === 'requested') return { state: m };
+      const agree = fresh.map((d) => buttonIn(d, AGREE_BUTTON)).find(Boolean);
+      if (agree) return { agree };
+      return null;
+    }, 15000, 500);
+  }
+
+  /** Fills the group's questions in (the rules box ticked, the rest as the AI answered) and presses Submit. */
+  async function answerQuestions(task, dialog, step) {
+    const qs = readQuestions(dialog);
+    const all = controlsIn(dialog);
+    const ask = qs.filter((q) => !q.rules);
+    step('The group asks ' + ask.length + ' question' + (ask.length === 1 ? '' : 's') + (qs.length > ask.length ? ' and to agree to its rules' : ''));
+    let answers = [];
+    if (ask.length) {
+      if (!task.answer) return { skipped: 'AI answers to join questions are off, or no AI key is set up.' };
+      const got = await askAnswers(task, ask.map((q) => ({ i: q.i, type: q.type, q: q.q, options: q.options })));
+      if (!Array.isArray(got.answers)) return { skipped: got.message || 'The questions were not answered.' };
+      answers = got.answers;
+      step('DS AXIS’s AI answered ' + answers.length + ' of them');
+    }
+    await lookAround(1, 2);
+    let filled = 0;
+    for (const q of qs) {
+      if (!dialog.isConnected) break;
+      if (q.rules) {
+        if (await setBox(q.controls[0], all, true)) step('Agreed to the group’s rules');
+        continue;
+      }
+      const a = answers.find((x) => Number(x.i) === q.i);
+      if (!a) continue;
+      if (q.kind === 'text' && typeof a.text === 'string') {
+        if (await fillText(q.controls[0], a.text)) filled++;
+      } else if (Array.isArray(a.choose)) {
+        let ok = true;
+        for (const k of a.choose) {
+          const c = q.controls[Number(k)];
+          if (c) ok = (await setBox(c, all, true)) && ok;
+        }
+        if (ok) filled++;
+      }
+      await pause(500, 1400);
+    }
+    step('Filled in ' + filled + ' answer' + (filled === 1 ? '' : 's'));
+    return { filled, asked: ask.length };
+  }
+
+  async function groupJoin(task, steps) {
+    const step = (t) => steps.push(t);
+    gate();
+    step('Signed in to Facebook');
+    await pageReady();
+    if (groupMissing()) throw new FbError('group_missing', 'Facebook says this group is not available (deleted, or the address is wrong).');
+    await lookAround(1, 3);
+    await backToTop();
+    step('Looked through the group');
+
+    const info = groupInfo();
+    const state = membership();
+    if (state === 'member' || (state === 'unknown' && composerTrigger())) {
+      step('You are already a member');
+      return { ok: true, result: Object.assign(info, { joined: true, requested: false, steps }) };
+    }
+    if (state === 'requested') {
+      step('Your request to join is already waiting');
+      return { ok: true, result: Object.assign(info, { joined: false, requested: true, steps }) };
+    }
+    const misfit = joinMisfit(task, info);
+    if (misfit) throw new FbError('requirements', misfit);
+    const btn = joinButton();
+    if (!btn) throw new FbError('no_join_button', 'The group’s "Join group" button was not found. Is Facebook set to English? (Facebook > Settings > Language)');
+
+    // from here on the step is never retried: Facebook may have taken the request
+    try { await chrome.runtime.sendMessage({ cmd: 'pressed', taskId: task.id }); } catch (e) { /* the step still reports */ }
+    let before = new Set(dialogs());
+    await humanPress(btn);
+    step('Pressed "' + said(btn).slice(0, 30) + '"');
+
+    let answered = 0;
+    for (let round = 0; round < 3; round++) {
+      const seen = await afterPress(before);
+      if (!seen) break;
+      if (seen.refused) throw new FbError('fb_refused', seen.refused.slice(0, 200));
+      if (seen.state) break;
+      before = new Set(dialogs());
+      if (seen.agree) {
+        await humanPress(seen.agree);
+        step('Agreed to the group’s rules');
+        continue;
+      }
+      const dialog = seen.dialog;
+      const done = await answerQuestions(task, dialog, step);
+      if (done.skipped) {
+        const close = closeButton(dialog);
+        if (close) await humanPress(close);
+        else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+        await pause(1500, 3000);
+        if (membership() === 'requested') {
+          step('Closed the questions; Facebook sent the request anyway');
+          return { ok: true, result: Object.assign(info, { joined: false, requested: true, answered: 0, steps }) };
+        }
+        throw new FbError('questions', done.skipped);
+      }
+      answered = done.filled;
+      const submit = await waitFor(() => {
+        const b = deepest(clickables(dialog).filter((el) => says(el, SUBMIT)))[0];
+        return b && !disabled(b) ? b : null;
+      }, 6000, 400);
+      if (!submit) {
+        throw new FbError('needs_you', 'The group’s questions are filled in as far as possible, but its Submit button did not turn on. The questions are left open in Chrome: finish them and press Submit.');
+      }
+      await humanPress(submit);
+      step('Pressed "' + said(submit).slice(0, 30) + '"');
+      const gone = await waitFor(() => !dialog.isConnected || !visible(dialog) || ['member', 'requested'].includes(membership()) || refusalIn([dialog]), 15000, 500);
+      const refused = refusalIn(freshDialogs(new Set()));
+      if (refused) throw new FbError('fb_refused', refused.slice(0, 200));
+      if (!gone && dialog.isConnected && visible(dialog)) {
+        const note = norm(dialog.innerText).match(/(please (answer|complete)[^.]{0,80}|required[^.]{0,60}|kailangan[^.]{0,60})/i);
+        throw new FbError('needs_you', 'Submit was pressed but the questions are still open' + (note ? ' (' + note[0] + ')' : '') + '. Finish them in Chrome.');
+      }
+      break;
+    }
+
+    await pause(1500, 3000);
+    const now = membership();
+    if (now === 'member' || now === 'requested') {
+      step(now === 'member' ? 'Joined' : 'Asked to join; it waits for the group’s admins');
+      return { ok: true, result: Object.assign(info, { joined: now === 'member', requested: now === 'requested', answered, steps }) };
+    }
+    const refused = refusalIn(dialogs());
+    if (refused) throw new FbError('fb_refused', refused.slice(0, 200));
+    throw new FbError('unsure', 'Join was pressed but Facebook did not show "Joined" or "Cancel request". The group is checked soon.');
+  }
+
   // ---- the step ----
 
-  const STEPS = { share, group_verify: groupVerify, group_share: groupShare, group_check: groupCheck, post_metrics: postMetrics };
+  const STEPS = { share, group_verify: groupVerify, group_share: groupShare, group_check: groupCheck, post_metrics: postMetrics, group_search: groupSearch, group_join: groupJoin };
 
   async function run(task) {
     const steps = [];
@@ -1089,5 +1572,5 @@
     }
   }
 
-  globalThis.__axisFacebook = { v: V, run, parseCount, postKeys, matchKeyOf };
+  globalThis.__axisFacebook = { v: V, run, parseCount, postKeys, matchKeyOf, postsWeekOf, groupKeyOf };
 })();

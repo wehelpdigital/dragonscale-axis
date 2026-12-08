@@ -16,6 +16,14 @@ class StudioFbGroup extends BaseModel
     protected $fillable = [
         'usersId', 'brandId', 'name', 'url', 'fbGroupId', 'notes', 'status', 'membership', 'needsApproval', 'privacy',
         'memberCount', 'checkedAt', 'checkError', 'lastSharedAt', 'sharesCount', 'sortOrder', 'delete_status',
+        // found and joined by the extension (2026-12-08, StudioGroupFinder)
+        'source', 'searchId', 'postsWeek', 'joinStatus', 'joinStartedAt', 'joinRequestedAt', 'joinAttempts', 'joinError', 'joinAnswers', 'unjoinableAt',
+    ];
+
+    /** How joining a found group went (null: added by hand). */
+    public const JOIN = [
+        'queued' => 'Waiting to join', 'joining' => 'Joining now', 'unsure' => 'Joined? Checking', 'requested' => 'Join requested',
+        'joined' => 'Joined', 'skipped' => 'Not joined', 'failed' => 'Could not join', 'unjoinable' => 'Unjoinable',
     ];
 
     protected $casts = [
@@ -26,6 +34,13 @@ class StudioFbGroup extends BaseModel
         'lastSharedAt' => 'datetime',
         'sharesCount' => 'integer',
         'sortOrder' => 'integer',
+        'searchId' => 'integer',
+        'postsWeek' => 'integer',
+        'joinStartedAt' => 'datetime',
+        'joinRequestedAt' => 'datetime',
+        'joinAttempts' => 'integer',
+        'joinAnswers' => 'array',
+        'unjoinableAt' => 'datetime',
     ];
 
     public function scopeActive($query)
@@ -41,6 +56,11 @@ class StudioFbGroup extends BaseModel
     public function brand()
     {
         return $this->belongsTo(StudioBrand::class, 'brandId');
+    }
+
+    public function search()
+    {
+        return $this->belongsTo(StudioGroupSearch::class, 'searchId');
     }
 
     public function shares()

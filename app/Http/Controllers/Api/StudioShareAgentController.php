@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\StudioShareSetting;
 use App\Models\User;
+use App\Services\Studio\StudioErrors;
+use App\Services\Studio\StudioGroupFinder;
 use App\Services\Studio\StudioGroupShares;
 use Illuminate\Http\Request;
 
@@ -16,6 +18,9 @@ use Illuminate\Http\Request;
  *   {id: 'gs-<shareId>', type: 'group_share', url, postUrl, text, dryRun, groupName}
  *   {id: 'gc-<shareId>', type: 'group_check', url, pendingUrl, match, postUrl}
  *   {id: 'pm-g<shareId>' | 'pm-p<profileShareId>', type: 'post_metrics', url, kind: group|profile}
+ *   {id: 'gf-<searchId>', type: 'group_search', url, term, max}          Facebook's group search (2026-12-08)
+ *   {id: 'gj-<groupId>', type: 'group_join', url, groupName, minMembers, maxMembers, privacy, minPostsWeek, answer}
+ * While a group_join runs, the tab asks for the answers to the group's questions (POST /answers).
  * Every answer: {success, data} or {success: false, error: {code, message}}.
  */
 class StudioShareAgentController extends Controller
@@ -40,6 +45,8 @@ class StudioShareAgentController extends Controller
             // 2026-12-04 (optional): Facebook Groups
             'groupsEnabled' => $groups ? $groups['enabled'] : false,
             'groupsDailyMax' => $groups ? $groups['dailyMax'] : 0,
+            // 2026-12-08 (optional): finding and joining groups
+            'joinEnabled' => StudioGroupFinder::installed() ? StudioGroupFinder::cfg($s)['enabled'] : false,
         ]]);
     }
 
@@ -62,6 +69,18 @@ class StudioShareAgentController extends Controller
         }
 
         return response()->json(['success' => true, 'data' => ['message' => $message, 'wait' => 60]]);
+    }
+
+    /** {taskId: gj-N, questions: [{i, type: text|choice|multi, q, options}]} → {answers, message} */
+    public function answers(Request $request)
+    {
+        try {
+            $data = StudioGroupFinder::answers($this->setting($request), $request->input('taskId'), (array) $request->input('questions', []));
+        } catch (\Throwable $e) {
+            return response()->json(['success' => false, 'error' => ['code' => 'not_found', 'message' => StudioErrors::say($e, 'DS AXIS could not answer.')]], 404);
+        }
+
+        return response()->json(['success' => true, 'data' => $data]);
     }
 
     /** {state: logged_out|challenge|ok, message} */

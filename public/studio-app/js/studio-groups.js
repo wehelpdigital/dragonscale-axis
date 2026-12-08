@@ -5,6 +5,10 @@
  * numbers, clicks; edit, pause, remove), adding one by its address, and the
  * queue of group shares with their words (approve, share now, save, write
  * again, skip). Settings for all companies are a plain form below.
+ * 2026-12-08: "Find and join groups": the company's search words (add, pause,
+ * remove), how joining is going, the joining settings; found groups show how
+ * joining them went (waiting, requested, joined, unjoinable) and the answers
+ * the AI gave to the group's questions.
  * Data: window.STUDIO_GROUPS (routes, brands, the picked brand) and
  * GET routes.data, refreshed every 30 s (not while words are being edited).
  */
@@ -37,6 +41,7 @@
         renderAgent();
         renderTabs();
         renderGroups();
+        renderJoin();
         renderQueue();
     }
 
@@ -76,7 +81,8 @@
         if (g.privacy) facts.push(g.privacy === 'private' ? 'Private group' : 'Public group');
         if (g.memberCount) facts.push(num(g.memberCount) + ' members');
         if (g.status === 'paused') facts.push('<span class="badge bg-secondary">Paused</span>');
-        const check = g.checkWaiting
+        const joining = ['queued', 'joining', 'skipped', 'failed', 'unjoinable'].includes(g.joinStatus);
+        const check = joining ? '' : g.checkWaiting
             ? '<div class="small text-secondary"><i class="bx bx-time-five"></i> Check waiting for the extension</div>'
             : '<div class="small text-secondary">' + (g.checkedAt ? 'Checked ' + esc(g.checkedAt) : 'Not checked yet') + ' · <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-gact="check">Check now</button></div>';
         const approval = g.needsApproval === true ? ' <span class="badge bg-info text-white" title="The group\'s admins approve each post">Admins approve posts</span>'
@@ -93,16 +99,64 @@
                 ? '<button type="button" class="btn btn-sm btn-light" data-gact="resume" title="Resume"><i class="bx bx-play"></i></button>'
                 : '<button type="button" class="btn btn-sm btn-light" data-gact="pause" title="Pause"><i class="bx bx-pause"></i></button>')
             + '<button type="button" class="btn btn-sm btn-light text-danger" data-gact="delete" title="Remove"><i class="bx bx-trash"></i></button>';
-        return '<tr data-group="' + g.id + '" class="' + (g.status === 'paused' || g.membership === 'not_member' ? 'sg-dim' : '') + '">'
+        return '<tr data-group="' + g.id + '" class="' + (g.status === 'paused' || (g.membership === 'not_member' && g.joinStatus !== 'queued') ? 'sg-dim' : '') + '">'
             + '<td class="sg-name"><a href="' + esc(g.url) + '" target="_blank" rel="noopener" class="fw-semibold text-dark">' + esc(g.title) + ' <i class="bx bx-link-external small text-secondary"></i></a>'
             + (facts.length ? '<div class="small text-secondary">' + facts.join(' · ') + '</div>' : '')
             + (g.notes ? '<div class="small text-secondary sg-notes" title="' + esc(g.notes) + '"><i class="bx bx-note"></i> ' + esc(g.notes) + '</div>' : '')
             + (g.checkError ? '<div class="small text-danger">' + esc(g.checkError) + '</div>' : '')
-            + (g.membership === 'not_member' ? '<div class="small text-danger">Join this group with your personal Facebook, then press Check now. Nothing is shared to it until then.</div>' : '')
+            + (g.membership === 'not_member' && !joining ? '<div class="small text-danger">Join this group with your personal Facebook, then press Check now. Nothing is shared to it until then.' + (C.finder ? ' Or <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-gact="join">let the extension join it</button>.' : '') + '</div>' : '')
+            + joinInfo(g)
             + '</td>'
-            + '<td><span class="badge ' + (MEMBER_CLASS[g.membership] || 'bg-light text-dark') + '">' + esc(g.membershipLabel) + '</span>' + approval + check + '</td>'
+            + '<td>' + (joining ? '' : '<span class="badge ' + (MEMBER_CLASS[g.membership] || 'bg-light text-dark') + '">' + esc(g.membershipLabel) + '</span>')
+            + (g.joinStatus && g.joinStatus !== 'joined' && !(g.joinStatus === 'requested' && g.membership === 'requested') ? ' <span class="badge ' + esc(g.joinClass || 'bg-secondary') + '">' + esc(g.joinLabel) + '</span>' : '')
+            + approval + check + '</td>'
             + '<td>' + shares + '</td><td>' + numbers + '</td><td>' + clicks + '</td>'
             + '<td class="text-end text-nowrap"><div class="btn-group">' + acts + '</div></td></tr>';
+    }
+
+    /** Where a found group came from, how joining it went, and the answers the AI gave. */
+    function joinInfo(g) {
+        if (!g.joinStatus && g.source !== 'finder') return '';
+        let h = '';
+        if (g.searchTerm) h += '<div class="small text-secondary"><i class="bx bx-search-alt"></i> Found by “' + esc(g.searchTerm) + '”' + (g.postsWeek !== null && g.postsWeek !== undefined ? ' · about ' + num(g.postsWeek) + ' posts a week' : '') + '</div>';
+        if (g.joinStatus === 'requested' && g.joinRequestedAt) h += '<div class="small text-secondary">Asked to join ' + esc(g.joinRequestedAt) + '; unjoinable if not let in within 30 days.</div>';
+        if (g.joinError) h += '<div class="small ' + (['failed', 'unjoinable'].includes(g.joinStatus) ? 'text-danger' : 'text-secondary') + '">' + esc(g.joinError) + '</div>';
+        if (g.joinStatus === 'queued') h += '<div class="small"><button type="button" class="btn btn-link btn-sm p-0 align-baseline text-danger" data-gact="nojoin">Don’t join it</button></div>';
+        if (g.joinStatus === 'skipped' || g.joinStatus === 'failed') h += '<div class="small"><button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-gact="join">Try to join it</button></div>';
+        if ((g.joinAnswers || []).length) {
+            h += '<details class="small sg-answers"><summary class="text-primary">The group’s questions and the AI’s answers (' + g.joinAnswers.length + ')</summary>'
+                + g.joinAnswers.map((x) => '<div class="mt-1"><b class="text-dark">' + esc(x.q) + '</b><div class="text-secondary">' + esc(x.a) + '</div></div>').join('') + '</details>';
+        }
+        return h;
+    }
+
+    // ---------------- finding and joining ----------------
+    function renderJoin() {
+        const j = S.data.join;
+        if (!j || !document.getElementById('sgTerms')) return;
+        const c = j.cfg || {};
+        let st = '';
+        if (!c.enabled) st = '<span class="badge bg-secondary">Off</span> ';
+        else if (!j.agentCan && (S.data.agent || {}).paired) st = '<span class="badge bg-warning text-dark">Extension ' + esc(j.minAgent) + ' needed</span> ';
+        st += 'Today: <b class="text-dark">' + num(j.joinsToday) + '</b> of ' + num(c.dailyMax) + ' joins, ' + num(j.searchesToday) + ' of ' + num(c.searchesPerDay) + ' searches'
+            + ' · ' + num(j.queued) + ' waiting to join · ' + num(j.waiting) + ' request' + (j.waiting === 1 ? '' : 's') + ' waiting for admins'
+            + (j.next && c.enabled ? ' · next around ' + esc(j.next) : '');
+        $('#sgJoinStatus').html(st);
+        const terms = (j.terms || []).filter((t) => t.brandId === S.brand);
+        if (!terms.length) {
+            $('#sgTerms').html('<div class="small text-secondary"><i class="bx bx-info-circle"></i> No search words for ' + esc(brandName(S.brand)) + ' yet. Add the topics its groups are about, like “rice farming” or “agriculture Philippines”.</div>');
+            return;
+        }
+        $('#sgTerms').html(terms.map((t) => {
+            const facts = t.lastSearchedAt ? 'searched ' + t.lastSearchedAt + ' · ' + num(t.found) + ' added in all' : 'not searched yet';
+            return '<div class="sg-term' + (t.status === 'paused' ? ' is-paused' : '') + '" data-term="' + t.id + '">'
+                + '<i class="bx bx-search-alt"></i><b class="text-dark">' + esc(t.term) + '</b>'
+                + '<small class="text-secondary">' + esc(facts) + (t.status === 'paused' ? ' · paused' : '') + '</small>'
+                + (t.lastError ? '<small class="text-secondary sg-term-note" title="' + esc(t.lastError) + '"><i class="bx bx-info-circle"></i></small>' : '')
+                + '<button type="button" class="btn btn-sm btn-link p-0" data-tact="' + (t.status === 'paused' ? 'resume' : 'pause') + '" title="' + (t.status === 'paused' ? 'Resume' : 'Pause') + '"><i class="bx ' + (t.status === 'paused' ? 'bx-play' : 'bx-pause') + '"></i></button>'
+                + '<button type="button" class="btn btn-sm btn-link p-0 text-danger" data-tact="delete" title="Remove"><i class="bx bx-x"></i></button>'
+                + '</div>';
+        }).join(''));
     }
 
     function renderGroups() {
@@ -216,6 +270,7 @@
         }
         if (act === 'delete' && !window.confirm('Remove "' + g.title + '" from ' + brandName(g.brandId) + '\'s groups? Its planned shares are skipped; past shares and their numbers stay.')) return;
         if (act === 'pause' && !window.confirm('Pause "' + g.title + '"? Nothing is shared to it, and its planned shares are skipped.')) return;
+        if (act === 'join' && !window.confirm('Let the extension join "' + g.title + '" with your personal Facebook? It goes at its next join turn, inside your hours and today\'s limit.')) return;
         const $b = $(this).prop('disabled', true);
         try {
             const res = await Studio.api('POST', C.routes.action, { id, action: act });
@@ -226,6 +281,74 @@
             $b.prop('disabled', false);
         }
     });
+
+    $('#sgTermAdd').on('submit', async function (e) {
+        e.preventDefault();
+        const input = field(this, 'term');
+        const term = input.value.trim();
+        if (!term) return;
+        const $btn = $(this).find('[type=submit]').prop('disabled', true);
+        try {
+            const res = await Studio.api('POST', C.routes.terms, { brandId: S.brand, term });
+            toastr.success(res.message, 'Added');
+            input.value = '';
+            await load(true);
+        } catch (x) {
+            toastr.error(x.message, 'Error!');
+        } finally {
+            $btn.prop('disabled', false);
+        }
+    });
+
+    $('#sgTerms').on('click', '[data-tact]', async function () {
+        const act = String($(this).data('tact'));
+        const id = Number($(this).closest('[data-term]').data('term'));
+        const t = ((S.data.join || {}).terms || []).find((x) => x.id === id);
+        if (act === 'delete' && !window.confirm('Remove the search words "' + (t ? t.term : '') + '"? The groups they found stay on the list.')) return;
+        $(this).prop('disabled', true);
+        try {
+            const res = await Studio.api('POST', C.routes.terms, { id, action: act });
+            toastr.success(res.message);
+            await load(true);
+        } catch (x) {
+            toastr.error(x.message, 'Error!');
+            $(this).prop('disabled', false);
+        }
+    });
+
+    $('#sgJoinSettings').on('submit', async function (e) {
+        e.preventDefault();
+        const f = this;
+        const $btn = $(f).find('[type=submit]');
+        const html = $btn.html();
+        $btn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin"></i> Saving…');
+        try {
+            const res = await Studio.api('POST', C.routes.joinSettings, {
+                joinEnabled: field(f, 'joinEnabled').checked ? 1 : 0,
+                joinAnswer: field(f, 'joinAnswer').checked ? 1 : 0,
+                joinDailyMax: Number(field(f, 'joinDailyMax').value),
+                joinSearchesPerDay: Number(field(f, 'joinSearchesPerDay').value),
+                joinGapMin: Number(field(f, 'joinGapMin').value),
+                joinGapMax: Number(field(f, 'joinGapMax').value),
+                joinMinMembers: Number(field(f, 'joinMinMembers').value),
+                joinMaxMembers: field(f, 'joinMaxMembers').value.trim() === '' ? '' : Number(field(f, 'joinMaxMembers').value),
+                joinPrivacy: field(f, 'joinPrivacy').value,
+                joinMinPostsWeek: Number(field(f, 'joinMinPostsWeek').value),
+                joinSkipWords: field(f, 'joinSkipWords').value.trim(),
+                joinAbout: field(f, 'joinAbout').value.trim(),
+            });
+            toastr.success(res.message, 'Saved');
+            if (res.data && Array.isArray(res.data.skipWords)) field(f, 'joinSkipWords').value = res.data.skipWords.join(', ');
+            await load(true);
+        } catch (x) {
+            toastr.error(x.message, 'Error!');
+        } finally {
+            $btn.prop('disabled', false).html(html);
+        }
+    });
+    $('#sgJoinDaily').on('input', function () {
+        $(this).toggleClass('is-warn', Number(this.value) > 3);
+    }).trigger('input');
 
     $('#sgEditForm').on('submit', async function (e) {
         e.preventDefault();
@@ -296,7 +419,7 @@
     load();
     // live: every 30 s, but never while words are typed or a box is open
     setInterval(() => {
-        if (document.hidden || $('#sgQueue textarea:focus, #sgAdd input:focus').length || $('#sgEditModal').hasClass('show')) return;
+        if (document.hidden || $('#sgQueue textarea:focus, #sgAdd input:focus, #sgTermAdd input:focus').length || $('#sgEditModal').hasClass('show')) return;
         if ($('#sgQueue [data-text]').filter(function () { return $(this).data('dirty'); }).length) return;
         load(true);
     }, 30000);

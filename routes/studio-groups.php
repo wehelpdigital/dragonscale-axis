@@ -14,3 +14,6 @@ Route::post('/studio-groups-save', [StudioGroupsController::class, 'save'])->nam
 Route::post('/studio-groups-action', [StudioGroupsController::class, 'action'])->name('studio-groups.action')->middleware('auth');
 Route::post('/studio-groups-settings', [StudioGroupsController::class, 'settingsSave'])->name('studio-groups.settings')->middleware('auth');
 Route::post('/studio-groups-share', [StudioGroupsController::class, 'share'])->name('studio-groups.share')->middleware('auth');
+// 2026-12-08: finding and joining groups (search words per company, the joining settings)
+Route::post('/studio-groups-terms', [StudioGroupsController::class, 'terms'])->name('studio-groups.terms')->middleware('auth');
+Route::post('/studio-groups-join-settings', [StudioGroupsController::class, 'joinSettingsSave'])->name('studio-groups.join-settings')->middleware('auth');

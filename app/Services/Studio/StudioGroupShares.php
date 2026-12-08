@@ -236,7 +236,10 @@ class StudioGroupShares
             return 0;
         }
 
-        $groups = StudioFbGroup::active()->forUser($uid)->where('status', 'active')->where('membership', 'member')->get();
+        $groups = StudioFbGroup::active()->forUser($uid)->where('status', 'active')->where('membership', 'member')
+            // never one marked unjoinable (asked to join, not let in for 30 days), even if it was switched back on
+            ->when(StudioGroupFinder::installed(), fn ($q) => $q->where(fn ($q) => $q->whereNull('joinStatus')->orWhere('joinStatus', '!=', 'unjoinable')))
+            ->get();
         if ($groups->isEmpty()) {
             return 0;
         }
@@ -644,24 +647,24 @@ class StudioGroupShares
     // The extension's queue
     // ------------------------------------------------------------------
 
-    private static function key(StudioShareSetting $s, string $what): string
+    public static function key(StudioShareSetting $s, string $what): string
     {
         return 'studio-share-agent:' . $s->usersId . ':' . $what;
     }
 
-    private static function none(): array
+    public static function none(): array
     {
         return ['task' => null, 'wait' => null, 'message' => null];
     }
 
     /** Nothing to hand out until $at. $held: something is due but held back (its message wins). */
-    private static function waitUntil(Carbon $at, Carbon $now, string $message, bool $held = false): array
+    public static function waitUntil(Carbon $at, Carbon $now, string $message, bool $held = false): array
     {
         return ['task' => null, 'wait' => (int) max(60, min(900, $now->diffInSeconds($at, false))), 'message' => $message, 'held' => $held];
     }
 
     /** Something is due, but it is outside the hours: wait for their next start. */
-    private static function waitForHours(StudioShareSetting $s, Carbon $now, string $message): array
+    public static function waitForHours(StudioShareSetting $s, Carbon $now, string $message): array
     {
         [$start] = $s->window($now);
         $next = $now->lt($start) ? $start : $s->window($now->copy()->addDay())[0];
@@ -688,8 +691,12 @@ class StudioGroupShares
         $now = self::now();
         $groups = self::installed();
         StudioProfileShares::expireStale($s, $now);
+        $finder = $groups && StudioGroupFinder::installed();
         if ($groups) {
             self::expireStale($s, $now);
+        }
+        if ($finder) {
+            StudioGroupFinder::expireStale($s, $now);
         }
 
         $test = StudioProfileShares::testTask($s, $now);
@@ -699,6 +706,9 @@ class StudioGroupShares
         if (StudioProfileShares::sharing((int) $s->usersId)
             || ($groups && StudioGroupShare::active()->forUser($s->usersId)->where('status', 'sharing')->exists())) {
             return ['task' => null, 'wait' => 120, 'message' => 'A share is still going.'];
+        }
+        if ($finder && StudioGroupFinder::joining((int) $s->usersId, $now)) {
+            return ['task' => null, 'wait' => 120, 'message' => 'A group join is still going.'];
         }
         if ($groups && Cache::get(self::key($s, 'busy'))) {
             return ['task' => null, 'wait' => 60, 'message' => 'A check is still going.'];
@@ -723,6 +733,22 @@ class StudioGroupShares
             }
             if ($r['message'] !== null) {
                 $waits[] = $r;
+            }
+        }
+        // 2026-12-08: finding and joining groups (extension 1.2.0+), after everything else
+        if ($finder && StudioGroupFinder::hasWork($s)) {
+            if (! StudioGroupFinder::agentCan($s)) {
+                $waits[] = ['task' => null, 'wait' => 900, 'held' => true, 'message' => 'Download the extension again (Studio > Settings) and reload it: version ' . StudioGroupFinder::MIN_AGENT . ' is needed to find and join groups.'];
+            } else {
+                foreach (['joinTask', 'searchTask'] as $step) {
+                    $r = StudioGroupFinder::$step($s, $now);
+                    if ($r['task']) {
+                        return self::handed($s, $r, $now);
+                    }
+                    if ($r['message'] !== null) {
+                        $waits[] = $r;
+                    }
+                }
             }
         }
         // why nothing goes now: work that is due but held back (hours, limits, gaps) first, then what comes next
@@ -771,7 +797,7 @@ class StudioGroupShares
             } elseif (in_array($type, ['group_check', 'post_metrics'], true)) {
                 Cache::put(self::key($s, 'reads:' . $day), (int) Cache::get(self::key($s, 'reads:' . $day), 0) + 1, $now->copy()->addDays(2));
             }
-            if (! in_array($type, ['share', 'group_share'], true)) {
+            if (! in_array($type, ['share', 'group_share', 'group_join'], true)) {
                 Cache::put(self::key($s, 'busy'), (string) $answer['task']['id'], $now->copy()->addMinutes(self::BUSY_MINUTES));
             }
         } catch (\Throwable $e) {
@@ -812,16 +838,28 @@ class StudioGroupShares
     /** group_verify: a new group, one whose check was asked for, or a member not checked for 14 days. */
     public static function verifyTask(StudioShareSetting $s, Carbon $now): array
     {
-        if (! self::cfg($s)['enabled']) {
+        $finder = StudioGroupFinder::installed();
+        $sharing = (bool) self::cfg($s)['enabled'];
+        if (! $sharing && ! ($finder && StudioGroupFinder::cfg($s)['enabled'])) {
             return self::none();
         }
         $g = StudioFbGroup::active()->forUser($s->usersId)
-            ->where(function ($q) use ($now) {
+            // group sharing off, joining on: only the groups the extension found or asked to join
+            ->when(! $sharing, fn ($q) => $q->whereNotNull('joinStatus'))
+            ->where(function ($q) use ($now, $finder) {
                 $q->whereNull('checkedAt')
                     ->orWhere(fn ($q) => $q->where('membership', 'unknown')->whereNull('checkError')->where('checkedAt', '<', $now->copy()->subMinutes(self::LEASE_MINUTES)))
                     ->orWhere(fn ($q) => $q->where('membership', 'unknown')->whereNotNull('checkError')->where('checkedAt', '<', $now->copy()->subHours(self::VERIFY_RETRY_HOURS)))
-                    ->orWhere(fn ($q) => $q->where('status', 'active')->where('membership', 'member')->where('checkedAt', '<', $now->copy()->subDays(self::VERIFY_DAYS)))
-                    ->orWhere(fn ($q) => $q->where('status', 'active')->where('membership', 'requested')->where('checkedAt', '<', $now->copy()->subDays(self::REQUESTED_DAYS)));
+                    ->orWhere(fn ($q) => $q->where('status', 'active')->where('membership', 'member')->where('checkedAt', '<', $now->copy()->subDays(self::VERIFY_DAYS)));
+                if ($finder) {
+                    // a group added by hand and waiting: every 2 days; one the extension asked to join: every 3 days (joined, still waiting, or unjoinable after 30)
+                    $q->orWhere(fn ($q) => $q->where('status', 'active')->where('membership', 'requested')->where(fn ($q) => $q->whereNull('joinStatus')->orWhere('joinStatus', '!=', 'requested'))
+                        ->where('checkedAt', '<', $now->copy()->subDays(self::REQUESTED_DAYS)))
+                        ->orWhere(fn ($q) => $q->where('status', 'active')->where('joinStatus', 'requested')
+                            ->where('checkedAt', '<', $now->copy()->subDays(StudioGroupFinder::REQUEST_CHECK_DAYS)));
+                } else {
+                    $q->orWhere(fn ($q) => $q->where('status', 'active')->where('membership', 'requested')->where('checkedAt', '<', $now->copy()->subDays(self::REQUESTED_DAYS)));
+                }
             })
             ->orderBy('checkedAt')->orderBy('id')->first();
         if (! $g) {
@@ -1042,7 +1080,7 @@ class StudioGroupShares
         }
         $id = (string) $taskId;
 
-        return $id === 'test' || ctype_digit($id) || (bool) preg_match('/^(gv|gs|gc)-\d{1,18}$/', $id) || (bool) preg_match('/^pm-[gp]\d{1,18}$/', $id);
+        return $id === 'test' || ctype_digit($id) || (bool) preg_match('/^(gv|gs|gc|gf|gj)-\d{1,18}$/', $id) || (bool) preg_match('/^pm-[gp]\d{1,18}$/', $id);
     }
 
     /**
@@ -1086,6 +1124,9 @@ class StudioGroupShares
 
             return $m[1] === 'gs' ? self::reportShare($s, $share, $ok, $code, $said, $result) : self::reportCheck($s, $share, $ok, $code, $said, $result);
         }
+        if (preg_match('/^(gf|gj)-\d+$/', $id)) {
+            return StudioGroupFinder::report($s, $id, $ok, $code, $said, $result);
+        }
         if (preg_match('/^pm-([gp])(\d+)$/', $id, $m)) {
             $row = $m[1] === 'g' ? StudioGroupShare::active()->forUser($uid)->find((int) $m[2]) : StudioProfileShare::active()->forUser($uid)->find((int) $m[2]);
 
@@ -1126,6 +1167,11 @@ class StudioGroupShares
         $g->forceFill($fill)->save();
         if ($fill['membership'] !== 'member' || ($fill['status'] ?? null) === 'paused') {
             self::skipPlanned($g, $fill['membership'] !== 'member' ? 'Your Facebook is not a member of this group.' : 'The group was paused: Facebook shows no box to post in it.');
+        }
+        // a group the extension found or asked to join: joined, still waiting, or unjoinable after 30 days
+        $joinNote = StudioGroupFinder::afterVerify($g, $now);
+        if ($joinNote) {
+            return $joinNote;
         }
 
         return $member ? (($fill['status'] ?? null) === 'paused' ? 'You are a member, but cannot post there; the group is paused.' : 'You are a member of this group.')

@@ -12,15 +12,19 @@
  *   group_share   a company Page post → a group (its "Write something..." box)
  *   group_check   your group post: published, waiting for the admins, or declined
  *   post_metrics  a post's reactions, comments, shares and views
+ *   group_search  Facebook's group search for some words: the groups it shows (1.2.0)
+ *   group_join    a group's page: Join, and the group's questions answered with
+ *                 the words DS AXIS's AI writes for them (POST /answers) (1.2.0)
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
  * at a time. Then the tab stays a few seconds more and is closed, and the result
  * is reported (POST /report).
  *
- * A share is never done twice: a report that cannot be delivered waits in an
- * outbox and goes first next time, and once Post has been pressed a step that
- * runs out of time (or breaks) is reported as "unsure" (check Facebook), not retried.
+ * A share (or a join) is never done twice: a report that cannot be delivered waits
+ * in an outbox and goes first next time, and once Post (or Join) has been pressed a
+ * step that runs out of time (or breaks) is reported as "unsure" (check Facebook),
+ * not retried.
  */
 importScripts('config.js');
 
@@ -35,8 +39,13 @@ const TIMEOUTS = {
   group_verify: 2 * MINUTE,
   group_check: 2 * MINUTE,
   post_metrics: 2 * MINUTE,
+  group_search: 3 * MINUTE,
+  // the group's questions: DS AXIS's AI writes the answers, then they are typed
+  group_join: 5 * MINUTE,
 };
-const SHARES = ['share', 'group_share'];
+/** Steps that press something that cannot be taken back (Post, Join): a time-out before it is safe to retry, after it is "unsure". */
+const SHARES = ['share', 'group_share', 'group_join'];
+const PRESS_WORD = { group_join: 'Join' };
 const LOG_SIZE = 40;
 const FACEBOOK = /^https:\/\/(www|web|m)\.facebook\.com\//;
 const FACEBOOK_URL = /^https:\/\/(www\.|web\.|m\.)?facebook\.com\//;
@@ -47,6 +56,8 @@ const WHAT = {
   group_verify: 'Checking a group',
   group_check: 'Checking a group post',
   post_metrics: 'Reading a post’s numbers',
+  group_search: 'Searching Facebook for groups',
+  group_join: 'Joining a group',
 };
 
 // ---------------------------------------------------------------------------
@@ -226,6 +237,9 @@ function badTask(task) {
   if (type === 'share' || type === 'post_metrics') {
     return FACEBOOK_URL.test(url) ? null : { code: 'post_missing', message: 'The post address is not a Facebook one.' };
   }
+  if (type === 'group_search') {
+    return FACEBOOK_URL.test(url) && String(task.term || '').trim() ? null : { code: 'bad_task', message: 'The search address is not a Facebook one.' };
+  }
   if (!GROUP_URL.test(url)) return { code: 'bad_task', message: 'The group address is not a Facebook group one.' };
   if (type === 'group_share' && !String(task.text || '').trim()) return { code: 'bad_task', message: 'There are no words to post.' };
   return null;
@@ -282,15 +296,33 @@ chrome.notifications.onClicked.addListener(async (id) => {
   chrome.notifications.clear(id);
 });
 
-// From facebook.js: "Post was pressed" (a time-out after it is never retried), and its
-// waits ("sleep": a background tab's own timers wake at most once a second, this worker's do not).
+// From facebook.js: "Post was pressed" (a time-out after it is never retried), its
+// waits ("sleep": a background tab's own timers wake at most once a second, this worker's do not),
+// and a group's join questions ("answers": DS AXIS's AI answers them, for the join running now only).
 let pressed = {};
+let runningTask = null;
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || !sender || sender.id !== chrome.runtime.id) return undefined;
   if (msg.cmd === 'pressed') {
     pressed[String(msg.taskId)] = true;
     reply(true);
     return false;
+  }
+  if (msg.cmd === 'answers') {
+    const taskId = String(msg.taskId || '');
+    if (!runningTask || runningTask !== taskId || !/^gj-\d+$/.test(taskId) || !Array.isArray(msg.questions)) {
+      reply({ ok: false, error: 'No group join is running.' });
+      return false;
+    }
+    (async () => {
+      try {
+        const data = await axis(await getState(), 'POST', '/answers', { taskId, questions: msg.questions.slice(0, 12) });
+        reply({ ok: true, data });
+      } catch (e) {
+        reply({ ok: false, error: String((e && e.message) || e) });
+      }
+    })();
+    return true;
   }
   if (msg.cmd === 'sleep') {
     const ms = Math.max(0, Math.min(30000, Number(msg.ms) || 0));
@@ -305,6 +337,7 @@ async function runTask(task) {
   const id = String(task.id);
   const type = String(task.type || '');
   pressed[id] = false;
+  runningTask = id;
   let tabId = null;
   let keepOpen = !!task.dryRun;
   const limit = TIMEOUTS[type] || 2 * MINUTE;
@@ -321,7 +354,7 @@ async function runTask(task) {
       const message = String((e && e.message) || e);
       if (e && e.tabId) tabId = e.tabId;
       // after Post was pressed nothing may be tried again: whatever broke, look at Facebook
-      if (pressed[id]) return { ok: false, error: { code: 'unsure', message: 'Post was pressed, then the step broke (' + message.slice(0, 120) + '). Look at Facebook.' } };
+      if (pressed[id]) return { ok: false, error: { code: 'unsure', message: (PRESS_WORD[type] || 'Post') + ' was pressed, then the step broke (' + message.slice(0, 120) + '). Look at Facebook.' } };
       const code = (e && e.code) || (/Cannot access|cannot be scripted|No tab/i.test(message) ? 'no_tab' : 'extension_error');
       return { ok: false, error: { code, message } };
     }
@@ -333,22 +366,25 @@ async function runTask(task) {
   const timedOut = !outcome;
   if (!outcome) {
     if (pressed[id]) {
-      outcome = { ok: false, error: { code: 'unsure', message: 'Post was pressed, then the step ran out of time. Look at ' + (type === 'group_share' ? 'the Facebook group.' : 'your Facebook profile.') } };
+      outcome = { ok: false, error: { code: 'unsure', message: (PRESS_WORD[type] || 'Post') + ' was pressed, then the step ran out of time. Look at ' + (type === 'share' ? 'your Facebook profile.' : 'the Facebook group.') } };
     } else if (SHARES.includes(type)) {
-      outcome = { ok: false, error: { code: 'timeout_before_post', message: 'The step took too long (nothing was posted).' } };
+      outcome = { ok: false, error: { code: 'timeout_before_post', message: type === 'group_join' ? 'The step took too long (Join was not pressed).' : 'The step took too long (nothing was posted).' } };
     } else {
       outcome = { ok: false, error: { code: 'timeout', message: 'The step took too long.' } };
     }
   }
   const code = outcome.error && outcome.error.code;
   // the admin finishes (or checks) it in the tab: the box is left open there
-  if (['needs_you', 'unsure', 'fb_refused'].includes(code)) keepOpen = true;
+  // (a join only when its questions are filled in and wait for Submit; the membership check follows the rest)
+  if (type === 'group_join' ? code === 'needs_you' : ['needs_you', 'unsure', 'fb_refused'].includes(code)) keepOpen = true;
   const where = type === 'group_share' ? 'group' : 'profile';
   if (keepOpen && tabId) {
     if (task.dryRun) {
       await notify(tabId, outcome.ok ? 'Test done: nothing was posted' : 'Test stopped', outcome.ok
         ? 'The ' + (where === 'group' ? 'group’s post' : 'share') + ' box is filled in, in the Facebook tab. Close it, or press Post yourself if you want it posted.'
         : (outcome.error && outcome.error.message) || 'See DS AXIS.');
+    } else if (type === 'group_join') {
+      await notify(tabId, 'Facebook group join needs you', (outcome.error && outcome.error.message) || 'Finish it in the Facebook tab.');
     } else {
       await notify(tabId, code === 'unsure' ? (where === 'group' ? 'Check the Facebook group' : 'Check your Facebook profile') : (where === 'group' ? 'Facebook group post needs you' : 'Facebook share needs you'),
         (outcome.error && outcome.error.message) || 'Finish it in the Facebook tab.');
@@ -360,6 +396,7 @@ async function runTask(task) {
   stopKeepAlive();
   await chrome.storage.local.remove('taskTab');
   delete pressed[id];
+  runningTask = null;
   return outcome;
 }
 
@@ -378,6 +415,10 @@ function doneText(task, outcome, label) {
       return label + ' — ' + (r.member ? 'you are a member' : r.requested ? 'your request to join is waiting' : 'not a member') + (r.name ? ': ' + r.name : '');
     case 'group_check':
       return label + ' — ' + ({ published: 'published', pending: 'still waiting for the admins', declined: 'declined by the admins', not_found: 'not found' }[r.state] || String(r.state));
+    case 'group_search':
+      return label + ' — ' + ((r.groups || []).length) + ' group(s) in the results';
+    case 'group_join':
+      return label + ' — ' + (r.joined ? 'joined' : r.requested ? 'asked to join; it waits for the group’s admins' : 'Join pressed') + (r.answered ? ' (' + r.answered + ' question(s) answered)' : '');
     case 'post_metrics': {
       const parts = [['reactions', 'reactions'], ['comments', 'comments'], ['shares', 'shares'], ['views', 'views']]
         .filter(([k]) => typeof r[k] === 'number').map(([k, w]) => r[k] + ' ' + w);
