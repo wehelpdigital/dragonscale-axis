@@ -9,9 +9,9 @@
  *                private, members, "admins review posts", whether you can post.
  *  group_share   (mode "share", 1.3.0) Facebook's own Share on the Page post > "Group" > the
  *                group picked by its name > the words > Post, so the post keeps its photo;
- *                (mode "compose") the group's "Write something..." box: the Page post's
- *                address first (for its preview), then the words, then Post. Tells a post
- *                that waits for the group's admins from one that went up.
+ *                (mode "compose") the group's "Write something..." box: the words, a blank
+ *                line, then the Page post's address at the bottom (for its preview), then
+ *                Post. Tells a post that waits for the group's admins from one that went up.
  *  group_check   your post in the group's "your content" lists (published / pending /
  *                declined), found by its first words or by the Page post it links to.
  *  post_metrics  a post's reactions, comments, shares and views (1.2K, 3M, "1,234").
@@ -37,7 +37,7 @@
  * to the page's own timer when the worker cannot answer.
  */
 (() => {
-  const V = 4;
+  const V = 5;
   if (globalThis.__axisFacebook && globalThis.__axisFacebook.v >= V) return;
 
   // ---- time ----
@@ -874,6 +874,14 @@
     return now.remove || now.imgs > base.imgs || now.links > base.links;
   }
 
+  /** All the words are in the box and the address comes after them (letters and digits compared). */
+  function linkAtBottom(box, words, url) {
+    const t = letters(box.innerText);
+    const w = letters(words);
+    const at = t.indexOf(w);
+    return at >= 0 && t.indexOf(letters(url).slice(0, 30), at + w.length) >= 0;
+  }
+
   /** Pastes the address at the end (an ordinary insert when the paste was ignored). */
   async function putLink(box, url) {
     caretAtEnd(box);
@@ -1011,45 +1019,32 @@
     const expectPending = PENDING.test(noticesText(c)) || APPROVAL.test(noticesText(c));
     await pause(800, 1800);
 
-    // The Page post's address first, so Facebook draws its preview (a link in the words
-    // themselves would otherwise take the preview); then the address itself is removed:
-    // the preview stays. If Facebook drew no preview, the address stays after the words.
-    let linkLast = false;
-    if (postUrl) {
-      const base = previewState(c);
-      await putLink(c.box, postUrl);
-      const shown = await waitFor(() => previewShown(c, base), 12000, 500);
-      if (shown) {
-        step('Facebook drew the post’s preview');
-        await pause(600, 1400);
-        clearBox(c.box);
-        await pause(900, 1500);
-        if (previewShown(c, base)) {
-          step('Took the address out of the words (the preview stays)');
-        } else {
-          linkLast = true;
-          clearBox(c.box);
-          step('The preview went with the address: the address goes after the words');
-        }
-      } else {
-        linkLast = true;
-        clearBox(c.box);
-        step('No preview appeared: the address goes after the words');
-      }
-    } else if (norm(c.box.innerText)) {
+    // The words first, then a blank line, then the Page post's address at the bottom
+    // (Facebook draws the post's preview from it). Never the address first: a box that
+    // would not clear glued the words onto it.
+    if (norm(c.box.innerText)) {
       clearBox(c.box);
+      await pause(400, 900);
+      if (norm(c.box.innerText)) throw new FbError('needs_you', 'The group’s post box already had words in it that could not be cleared. It is left open in Chrome: clear it, type the words and press Post.');
     }
 
     await pause(500, 1200);
     caretAtEnd(c.box);
-    const typed = linkLast ? words + '\n\n' : words;
-    let ok = await putWords(c.box, words, typed);
-    if (ok && linkLast) {
+    let ok = await putWords(c.box, words, postUrl ? words + '\n\n' : words);
+    if (ok && postUrl) {
       const base = previewState(c);
       await putLink(c.box, postUrl);
-      if (await waitFor(() => previewShown(c, base), 8000, 500)) step('Facebook drew the post’s preview');
+      if (!linkAtBottom(c.box, words, postUrl)) {
+        // The address landed somewhere else: everything again, in one go, in order.
+        clearBox(c.box);
+        await pause(400, 900);
+        caretAtEnd(c.box);
+        ok = await putWords(c.box, words, words + '\n\n' + postUrl);
+      }
+      if (ok && await waitFor(() => previewShown(c, base), 10000, 500)) step('Facebook drew the post’s preview');
+      ok = ok && linkAtBottom(c.box, words, postUrl);
+      if (ok) step('The Page post’s address is at the bottom, after a blank line');
     }
-    if (ok && postUrl && linkLast) ok = typedFully(c.box, words);
     if (!ok) throw new FbError('needs_you', 'The words could not be typed into the group’s post box. It is left open in Chrome: type or paste them and press Post.');
     step('Typed the words');
 
