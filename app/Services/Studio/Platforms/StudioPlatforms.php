@@ -48,6 +48,67 @@ final class StudioPlatforms
         return array_filter((array) config('studio.apps', []), fn ($a) => empty($a['off']));
     }
 
+    /**
+     * True for a platform whose one account posts for every company that uses it
+     * (config oneForAll: the admin's LinkedIn profile since 2026-12-09).
+     */
+    public static function oneForAll(string $platform): bool
+    {
+        return ! empty(config('studio.platforms.' . $platform . '.oneForAll'));
+    }
+
+    /**
+     * Puts a one-for-all account (the LinkedIn profile) on every other company
+     * that posts to its platform: the same sign-in, a row per company, since the
+     * scheduler, the Post library and Results all work per company. A company
+     * that already has an account of its own on the platform keeps it; one that
+     * has this same account gets its sign-in renewed.
+     */
+    public static function shareAccount(StudioAccount $account): void
+    {
+        if (! self::oneForAll((string) $account->platform) || $account->delete_status !== 'active') {
+            return;
+        }
+        foreach (StudioBrand::active()->get() as $brand) {
+            if ((int) $brand->id === (int) $account->brandId || ! $brand->usesPlatform((string) $account->platform)) {
+                continue;
+            }
+            $rows = StudioAccount::active()->where('brandId', $brand->id)->where('platform', $account->platform)->get();
+            $copy = $rows->firstWhere('externalId', $account->externalId);
+            if (! $copy && $rows->isNotEmpty()) {
+                continue;
+            }
+            $copy ??= new StudioAccount([
+                'usersId' => $account->usersId,
+                'brandId' => $brand->id,
+                'platform' => $account->platform,
+                'externalId' => $account->externalId,
+                'delete_status' => 'active',
+            ]);
+            foreach (['name', 'username', 'avatarUrl', 'profileUrl', 'accessToken', 'refreshToken', 'tokenExpiresAt', 'refreshExpiresAt',
+                'scopes', 'meta', 'status', 'lastError', 'connectedAt'] as $field) {
+                $copy->{$field} = $account->{$field};
+            }
+            $copy->save();
+        }
+    }
+
+    /** A company that starts posting to a one-for-all platform gets the account already connected on another company. */
+    public static function shareTo(StudioBrand $brand): void
+    {
+        foreach (array_keys(self::offered()) as $platform) {
+            if (! self::oneForAll($platform) || ! $brand->usesPlatform($platform)
+                || StudioAccount::active()->where('brandId', $brand->id)->where('platform', $platform)->exists()) {
+                continue;
+            }
+            $source = StudioAccount::active()->where('platform', $platform)
+                ->orderByRaw("case when status = 'connected' then 0 else 1 end")->orderByDesc('connectedAt')->orderByDesc('id')->first();
+            if ($source) {
+                self::shareAccount($source);
+            }
+        }
+    }
+
     /** True for a platform the Sharer extension posts (no API): Facebook profile, Reddit. */
     public static function viaExtension(string $platform): bool
     {
@@ -148,6 +209,7 @@ final class StudioPlatforms
             $fields['refreshExpiresAt'] = $candidate['refreshExpiresAt'] ?? null;
         }
         $account->forceFill($fields)->save();
+        self::shareAccount($account); // the LinkedIn profile: the same sign-in on every company that posts to LinkedIn
 
         return $account;
     }

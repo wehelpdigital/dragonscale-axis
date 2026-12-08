@@ -100,10 +100,11 @@ class StudioModuleTest extends StudioTestCase
         $this->as()->get('/studio-create')->assertOk()->assertSee('Projects');
     }
 
-    public function test_the_migration_seeds_three_companies_and_four_themes(): void
+    public function test_the_migrations_seed_the_companies_and_their_themes(): void
     {
-        $this->assertSame(['aneeio', 'johntugare', 'dragonscalegames'], \App\Models\StudioBrand::ordered()->pluck('brandKey')->all());
-        $this->assertSame(['anee', 'dragonscale', 'salpakan', 'johntugare'], \App\Models\StudioTheme::ordered()->pluck('themeKey')->all());
+        // three companies at first; Friday Tech Tambayan came 2026-12-09
+        $this->assertSame(['aneeio', 'johntugare', 'dragonscalegames', 'fridaytechtambayan'], \App\Models\StudioBrand::ordered()->pluck('brandKey')->all());
+        $this->assertSame(['anee', 'dragonscale', 'salpakan', 'johntugare', 'fridaytech'], \App\Models\StudioTheme::ordered()->pluck('themeKey')->all());
         $this->assertNotNull($this->brand('dragonscalegames')->theme);
     }
 

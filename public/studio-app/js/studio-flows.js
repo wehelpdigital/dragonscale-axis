@@ -409,9 +409,22 @@ $(function () {
         else if (!g.paired) note = '<div class="alert alert-info text-dark py-2 mb-2"><i class="bx bx-info-circle me-1"></i>The Chrome extension does the sharing into groups. <a href="' + esc(L.share) + '">Set it up in Studio > Settings</a>.</div>';
         if (g.groups.notJoined) note += '<div class="alert alert-warning text-dark py-2 mb-2"><i class="bx bx-error me-1"></i>' + esc(plural(g.groups.notJoined, 'group') + ' ' + (g.groups.notJoined === 1 ? 'has' : 'have') + ' not been joined by your Facebook account, so nothing is shared there. Join ' + (g.groups.notJoined === 1 ? 'it' : 'them') + ' on Facebook first.') + '</div>';
 
+        // 2026-12-09: "a pending tab ... together with shares and groups": the shares waiting for the group admins
+        const waiting = g.items.filter((s) => s.status === 'pending');
         const tabs = '<div class="st-chips mb-2" role="tablist">'
             + '<button type="button" class="st-chip' + (S.gtab === 'shares' ? ' is-on' : '') + '" data-gtab="shares">Shares (' + g.items.length + ')</button>'
+            + '<button type="button" class="st-chip' + (S.gtab === 'pending' ? ' is-on' : '') + '" data-gtab="pending">Pending (' + waiting.length + ')</button>'
             + '<button type="button" class="st-chip' + (S.gtab === 'list' ? ' is-on' : '') + '" data-gtab="list">Groups (' + g.list.length + ')</button></div>';
+        const shareRows = (items) => items.map((s) => {
+            const when = s.status === 'published' ? (s.publishedAt ? 'in the group since ' + s.publishedAt : 'in the group')
+                : s.status === 'pending' ? (s.sharedAt ? 'shared ' + s.sharedAt + ', ' : '') + 'waiting for the group admins'
+                    : ['ready', 'review', 'writing'].includes(s.status) && s.dueAt ? (s.overdue ? 'due since ' : 'around ') + s.dueAt
+                        : s.sharedAt ? 'shared ' + s.sharedAt : '';
+            const edit = s.editable && C.routes.groupShare;
+            return shareRow('group', s.id, row(thumb(s), esc(s.group), badge(s.statusClass, s.statusLabel) + (when ? ' · ' + esc(when) : ''),
+                '<div class="fl-line small text-secondary">' + esc(s.excerpt) + '</div>' + held(s) + (edit ? editWords(s, 'What you say in the group when sharing it') : words(s.text)) + nums(s.metrics, s.clicks) + err(s.error)
+                + acts((edit ? shareButtons('group', s.status) : '') + ext(s.permalink, 'Group post') + ext(s.groupUrl, 'Group', 'bxl-facebook-circle') + ext(s.postUrl, 'Page post'))));
+        });
         const summary = '<div class="fl-line small mb-2 text-dark">' + esc([
             g.planned ? g.planned + ' planned' + (g.review ? ' (' + g.review + ' waiting for your OK)' : '') : '',
             g.pending ? g.pending + ' waiting for the group admins' : '',
@@ -436,17 +449,12 @@ $(function () {
                     + acts(ext(x.url, 'Open on Facebook', 'bxl-facebook-circle') + inApp(L.groups, 'Edit in DS AXIS', 'bx-edit')));
             });
             body = list.length ? rows(list) : empty('bx-group', 'No groups for ' + name + ' yet' + (L.groups ? ' — add them.' : '.'), '', inApp(L.groups, 'Add groups for ' + name, 'bx-plus', 'btn-primary'));
+        } else if (S.gtab === 'pending') {
+            const list = shareRows(waiting);
+            body = list.length ? rows(list) : empty('bx-time-five', 'Nothing is waiting for the group admins.',
+                'A share into a group whose admins approve posts waits here until they let it in (it then moves to “In the group”) or decline it.', manage);
         } else {
-            const list = g.items.map((s) => {
-                const when = s.status === 'published' ? (s.publishedAt ? 'in the group since ' + s.publishedAt : 'in the group')
-                    : s.status === 'pending' ? (s.sharedAt ? 'shared ' + s.sharedAt + ', ' : '') + 'waiting for the group admins'
-                        : ['ready', 'review', 'writing'].includes(s.status) && s.dueAt ? (s.overdue ? 'due since ' : 'around ') + s.dueAt
-                            : s.sharedAt ? 'shared ' + s.sharedAt : '';
-                const edit = s.editable && C.routes.groupShare;
-                return shareRow('group', s.id, row(thumb(s), esc(s.group), badge(s.statusClass, s.statusLabel) + (when ? ' · ' + esc(when) : ''),
-                    '<div class="fl-line small text-secondary">' + esc(s.excerpt) + '</div>' + held(s) + (edit ? editWords(s, 'What you say in the group when sharing it') : words(s.text)) + nums(s.metrics, s.clicks) + err(s.error)
-                    + acts((edit ? shareButtons('group', s.status) : '') + ext(s.permalink, 'Group post') + ext(s.groupUrl, 'Group', 'bxl-facebook-circle') + ext(s.postUrl, 'Page post'))));
-            });
+            const list = shareRows(g.items);
             body = list.length ? rows(list) : empty('bx-share-alt', 'No shares into ' + name + '’s groups in the last ' + d.days + ' days.', 'The extension shares the Page’s newest posts into your joined groups, a few a day, each with its own words.', manage);
         }
         return { icon: 'bx-group', title: 'Facebook Groups', count: '', links: manage, body: note + summary + tabs + body };

@@ -29,7 +29,7 @@ class StudioPlatformsPerCompanyTest extends StudioTestCase
     {
         $this->assertSame(['fbprofile', 'instagram', 'linkedin'], $this->brand('johntugare')->platformKeys());
         $this->assertTrue($this->brand('johntugare')->isPersonal());
-        $this->assertSame(['facebook', 'instagram', 'youtube', 'tiktok', 'linkedin_page', 'pinterest', 'reddit'], $this->brand()->platformKeys());
+        $this->assertSame(['facebook', 'instagram', 'youtube', 'tiktok', 'linkedin', 'pinterest', 'reddit'], $this->brand()->platformKeys(), 'LinkedIn on your own profile (2026-12-09)');
         $this->assertSame($this->brand()->platformKeys(), $this->brand('dragonscalegames')->platformKeys());
         $this->assertFalse($this->brand()->usesPlatform('x'));
 
@@ -40,6 +40,25 @@ class StudioPlatformsPerCompanyTest extends StudioTestCase
         $this->assertSame(['facebook'], $this->brand()->fresh()->platformKeys());
         $this->assertTrue(StudioPlatforms::viaExtension('fbprofile') && StudioPlatforms::viaExtension('reddit'));
         $this->assertFalse(StudioPlatforms::viaExtension('pinterest'));
+    }
+
+    /** 2026-12-09: "create me a company for the friday tech tambayan which is more of a personal podcast i am building". */
+    public function test_friday_tech_tambayan_is_a_company_with_its_own_look(): void
+    {
+        $ftt = $this->brand('fridaytechtambayan');
+        $this->assertSame(['Friday Tech Tambayan', ['facebook', 'instagram', 'youtube', 'tiktok', 'linkedin']], [$ftt->name, $ftt->platformKeys()]);
+        $theme = $ftt->theme;
+        $this->assertSame(['fridaytech', 'glass', 'Montserrat', '#ff6a3a'], [$theme->themeKey, $theme->style['card'], $theme->headingFont, $theme->colors['accent']]);
+        foreach ([$theme->logoPath, $theme->style['longLogo'], $theme->style['longLogoOnLight']] as $file) {
+            $this->assertFileExists(public_path($file));
+        }
+        $this->assertNotNull($ftt->iconUrl(), 'its tile shows the mark');
+        $this->assertSame(['facebook', 'instagram', 'linkedin'], StudioPostLibrary::filePlatforms($ftt), 'its photo posts: Facebook, Instagram and LinkedIn files');
+
+        // added once: running it again changes nothing
+        (require base_path('database/migrations/2026_12_09_400000_studio_friday_tech_tambayan.php'))->up();
+        $this->assertSame(1, StudioBrand::where('brandKey', 'fridaytechtambayan')->count());
+        $this->as()->get(route('studio-settings.index'))->assertOk()->assertSee('Friday Tech Tambayan');
     }
 
     public function test_settings_save_a_companys_platforms_and_show_only_its_own(): void
@@ -138,7 +157,7 @@ class StudioPlatformsPerCompanyTest extends StudioTestCase
     {
         $jt = $this->brand('johntugare');
         $this->assertSame(['facebook', 'instagram', 'linkedin'], StudioPostLibrary::filePlatforms($jt), 'the Facebook profile posts the Facebook file');
-        $this->assertSame(['facebook', 'instagram', 'linkedin', 'pinterest', 'reddit'], StudioPostLibrary::filePlatforms($this->brand()), 'the LinkedIn Page posts the LinkedIn file; YouTube and TikTok take no photo posts');
+        $this->assertSame(['facebook', 'instagram', 'linkedin', 'pinterest', 'reddit'], StudioPostLibrary::filePlatforms($this->brand()), 'YouTube and TikTok take no photo posts');
         $this->assertSame(['facebook', 'linkedin'], [StudioPostLibrary::fileFor('fbprofile'), StudioPostLibrary::fileFor('linkedin_page')]);
         $this->assertArrayNotHasKey('x', StudioPostLibrary::platforms());
 

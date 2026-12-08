@@ -43,6 +43,11 @@ return [
     //   it in the admin's own signed-in Chrome (no API exists for it).
     // off: true = turned off (2026-12-09: "remove X or twitter on all"): not
     //   offered anywhere, due posts are canceled; kept so it can come back.
+    // oneForAll: true = one account posts for every company that uses the
+    //   platform (2026-12-09, the LinkedIn profile: "it should be posted for
+    //   linkedin in my own profile account regardless of the company"):
+    //   connecting it on one company puts the same sign-in on all of them
+    //   (StudioPlatforms::shareAccount; a row per company).
     // Instagram accounts connect through Meta (a Page's linked account) or,
     // since 2026-12-09, through Instagram's own login (Creator accounts with no
     // Page): that account's meta.app is "instagram" (StudioPlatforms::forAccount).
@@ -52,8 +57,8 @@ return [
         'instagram' => ['label' => 'Instagram', 'icon' => 'bxl-instagram', 'color' => '#e1306c', 'app' => 'meta', 'video' => true, 'image' => true, 'captionMax' => 2200, 'maxSeconds' => 900],
         'youtube' => ['label' => 'YouTube', 'icon' => 'bxl-youtube', 'color' => '#ff0000', 'app' => 'google', 'video' => true, 'image' => false, 'captionMax' => 5000, 'titleMax' => 100, 'maxSeconds' => 43200],
         'tiktok' => ['label' => 'TikTok', 'icon' => 'bxl-tiktok', 'color' => '#111111', 'app' => 'tiktok', 'video' => true, 'image' => false, 'captionMax' => 2200, 'maxSeconds' => 600],
-        'linkedin' => ['label' => 'LinkedIn profile', 'icon' => 'bxl-linkedin-square', 'color' => '#0a66c2', 'app' => 'linkedin', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800],
-        'linkedin_page' => ['label' => 'LinkedIn Page', 'icon' => 'bxl-linkedin', 'color' => '#004182', 'app' => 'linkedin_pages', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800],
+        'linkedin' => ['label' => 'LinkedIn profile', 'icon' => 'bxl-linkedin-square', 'color' => '#0a66c2', 'app' => 'linkedin', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800, 'oneForAll' => true],
+        'linkedin_page' => ['label' => 'LinkedIn Page', 'icon' => 'bxl-linkedin', 'color' => '#004182', 'app' => 'linkedin_pages', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800, 'off' => true], // off 2026-12-09: LinkedIn posts go on the admin's own profile
         'pinterest' => ['label' => 'Pinterest', 'icon' => 'bxl-pinterest', 'color' => '#e60023', 'app' => 'pinterest', 'video' => true, 'image' => true, 'captionMax' => 500, 'titleMax' => 100, 'maxSeconds' => 900],
         'reddit' => ['label' => 'Reddit', 'icon' => 'bxl-reddit', 'color' => '#ff4500', 'app' => 'extension', 'video' => false, 'image' => true, 'captionMax' => 10000, 'titleMax' => 300, 'maxSeconds' => 0],
         'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-x-logo', 'color' => '#000000', 'app' => 'x', 'video' => true, 'image' => true, 'captionMax' => 280, 'maxSeconds' => 140, 'off' => true],
@@ -61,10 +66,11 @@ return [
 
     // 2026-12-09: which platforms a company posts to (studio_brands.platforms;
     // null = these defaults). A personal brand (John Tugare) posts on the
-    // admin's own profiles; companies on their Pages.
+    // admin's own profiles; companies on their Pages, and on LinkedIn on the
+    // admin's own profile too (2026-12-09: not the companies' LinkedIn Pages).
     'brand_platforms' => [
         'personal' => ['fbprofile', 'instagram', 'linkedin'],
-        'company' => ['facebook', 'instagram', 'youtube', 'tiktok', 'linkedin_page', 'pinterest', 'reddit'],
+        'company' => ['facebook', 'instagram', 'youtube', 'tiktok', 'linkedin', 'pinterest', 'reddit'],
         'personal_keys' => ['johntugare'],
     ],
 
@@ -75,7 +81,7 @@ return [
         'google' => ['label' => 'Google (YouTube)', 'icon' => 'bxl-google', 'idLabel' => 'OAuth Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://console.cloud.google.com/auth/clients'],
         'tiktok' => ['label' => 'TikTok', 'icon' => 'bxl-tiktok', 'idLabel' => 'Client Key', 'secretLabel' => 'Client Secret', 'console' => 'https://developers.tiktok.com/apps'],
         'linkedin' => ['label' => 'LinkedIn (your profile)', 'icon' => 'bxl-linkedin-square', 'idLabel' => 'Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://www.linkedin.com/developers/apps'],
-        'linkedin_pages' => ['label' => 'LinkedIn Pages (companies)', 'icon' => 'bxl-linkedin', 'idLabel' => 'Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://www.linkedin.com/developers/apps'],
+        'linkedin_pages' => ['label' => 'LinkedIn Pages (companies)', 'icon' => 'bxl-linkedin', 'idLabel' => 'Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://www.linkedin.com/developers/apps', 'off' => true],
         'pinterest' => ['label' => 'Pinterest', 'icon' => 'bxl-pinterest', 'idLabel' => 'App ID', 'secretLabel' => 'App secret key', 'console' => 'https://developers.pinterest.com/apps/'],
         'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-x-logo', 'idLabel' => 'OAuth 2.0 Client ID', 'secretLabel' => 'Client Secret', 'console' => 'https://console.x.com', 'off' => true],
     ],

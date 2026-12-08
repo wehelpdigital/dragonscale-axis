@@ -46,6 +46,7 @@
             'Add the products <b>Share on LinkedIn</b> and <b>Sign In with LinkedIn using OpenID Connect</b>.',
             'Under <b>Auth</b>, add the redirect address below to <b>Authorized redirect URLs</b>.',
             'Copy the <b>Client ID</b> and <b>Client Secret</b> here. Posts go out on the profile that signs in; the sign-in lasts 60 days.',
+            'Every company posts to LinkedIn on <b>your own profile</b>. Press <b>Connect &gt; LinkedIn profile</b> once, on any company: the same profile is then connected on every company that posts to LinkedIn (and a company you tick LinkedIn for later gets it too). Reconnecting it renews it everywhere; disconnecting it removes it from all of them.',
         ],
         'linkedin_pages' => [
             'At <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener">linkedin.com/developers/apps</a>, create a <b>new</b> app just for company Pages (not the profile app): LinkedIn only gives the Community Management API to an app that has no other products. Pick the company\'s LinkedIn Page as the app\'s Page, and give the app a name without "LinkedIn" or "In" in it.',
@@ -164,11 +165,12 @@
                                             @elseif ($days !== null && $days <= 10) · <span class="text-warning">sign-in ends in {{ max(0, $days) }} day(s)</span>
                                             @else · <span class="text-success">connected</span>@endif
                                             @if (! empty($a->meta['sandbox'])) <span class="badge bg-warning text-dark" title="Made with a Trial-access app: its pins go to Pinterest's sandbox, seen only by you">Sandbox</span>@endif
+                                            @if (\App\Services\Studio\Platforms\StudioPlatforms::oneForAll((string) $a->platform)) <span class="badge bg-light text-dark border" title="Your one LinkedIn profile posts for every company that posts to LinkedIn">all companies</span>@endif
                                         </small>
                                         @if ($a->lastError)<small class="d-block text-danger" title="{{ $a->lastError }}">{{ \Illuminate\Support\Str::limit($a->lastError, 90) }}</small>@endif
                                     </span>
                                     @if ($a->profileUrl)<a class="btn btn-sm btn-light" href="{{ $a->profileUrl }}" target="_blank" rel="noopener" title="Open"><i class="bx bx-link-external"></i></a>@endif
-                                    <button type="button" class="btn btn-sm btn-light text-danger" data-disconnect="{{ $a->id }}" data-name="{{ $info['label'] ?? '' }} {{ $a->displayName() }}" title="Disconnect"><i class="bx bx-unlink"></i></button>
+                                    <button type="button" class="btn btn-sm btn-light text-danger" data-disconnect="{{ $a->id }}" data-name="{{ $info['label'] ?? '' }} {{ $a->displayName() }}{{ \App\Services\Studio\Platforms\StudioPlatforms::oneForAll((string) $a->platform) ? ' from every company' : '' }}" title="Disconnect"><i class="bx bx-unlink"></i></button>
                                 </div>
                             @empty
                                 <p class="text-secondary small">No accounts connected yet.</p>
@@ -191,7 +193,7 @@
                                     @continue($app === 'instagram' && in_array('facebook', $uses, true)) {{-- a company with a Page connects its Instagram through it --}}
                                     @php $label = $app === 'meta' && ! in_array('facebook', $uses, true) ? 'Instagram (through a Page)' : $label; @endphp
                                     <a class="btn btn-sm {{ $apps[$app]['configured'] ? 'btn-outline-primary' : 'btn-outline-secondary' }}" href="{{ route('studio-oauth.start', ['app' => $app, 'brand' => $b->id]) }}"
-                                       title="{{ $apps[$app]['configured'] ? 'Sign in with ' . $label : 'Set up the ' . $apps[$app]['label'] . ' app below first' }}"><i class="bx {{ $icon }}"></i>{{ $label }}</a>
+                                       title="{{ $apps[$app]['configured'] ? ($app === 'linkedin' ? 'Your own LinkedIn profile: connect it once and it posts for every company that posts to LinkedIn' : 'Sign in with ' . $label) : 'Set up the ' . $apps[$app]['label'] . ' app below first' }}"><i class="bx {{ $icon }}"></i>{{ $label }}</a>
                                 @endforeach
                                 @if (in_array('fbprofile', $uses, true) && ! $hasProfile)
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-ext-add="fbprofile" data-brand="{{ $b->id }}" title="Posts go on your own Facebook profile through the DS AXIS Facebook Sharer extension"><i class="bx bxl-facebook-square"></i>My Facebook profile</button>

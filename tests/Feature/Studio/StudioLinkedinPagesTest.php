@@ -26,10 +26,20 @@ use RuntimeException;
  * one candidate per Page the member may post for; posts carry the Page's urn;
  * the token is renewed with LinkedIn's refresh token; Page growth and
  * Results read LinkedIn's share statistics.
+ *
+ * Later on 2026-12-09 LinkedIn Pages were turned off ("it should be posted
+ * for linkedin in my own profile account regardless of the company"): these
+ * tests turn them back on, as one would to use them again.
  */
 class StudioLinkedinPagesTest extends StudioTestCase
 {
     private const REDIRECT = 'https://axis.test/studio-oauth-callback';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->pagesOn(); // turned off since 2026-12-09: the driver is kept, as X's is
+    }
 
     private function page(array $over = []): StudioAccount
     {

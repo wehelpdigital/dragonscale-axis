@@ -127,6 +127,12 @@ abstract class StudioTestCase extends TestCase
         config(['studio.platforms.x.off' => false, 'studio.apps.x.off' => false]);
     }
 
+    /** LinkedIn Pages are turned off too since 2026-12-09 (LinkedIn posts go on the admin's own profile); their driver's tests turn them on. */
+    protected function pagesOn(): void
+    {
+        config(['studio.platforms.linkedin_page.off' => false, 'studio.apps.linkedin_pages.off' => false]);
+    }
+
     /**
      * A connected account. Since 2026-12-09 each company posts only to its
      * own platforms (studio_brands.platforms): the account's platform is
@@ -196,6 +202,8 @@ abstract class StudioTestCase extends TestCase
         (require base_path('database/migrations/2026_12_08_300000_create_studio_group_finder.php'))->up();
         (require base_path('database/migrations/2026_12_09_100000_create_studio_account_stats.php'))->up();
         (require base_path('database/migrations/2026_12_09_300000_studio_platforms_per_company.php'))->up();
+        (require base_path('database/migrations/2026_12_09_400000_studio_friday_tech_tambayan.php'))->up();
+        (require base_path('database/migrations/2026_12_09_500000_studio_linkedin_profile_for_all.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

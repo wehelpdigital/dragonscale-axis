@@ -729,13 +729,16 @@ studio_themes        ← themeKey unique (anee, dragonscale, salpakan, johntugar
                        (dragonscale = pop, Lilita One/Fredoka, logo studio-app/brands/dsg-mark.png: 2026_11_30_500000)
                        (anee = glass, Instrument Sans/Nunito Sans: migration 2026_11_30_200000_anee_glass_theme;
                        logoPath may name a file shipped in public/, "studio-app/brands/anee-mark.png": 2026_11_30_300000/400000)
-studio_brands        ← brandKey unique (aneeio, johntugare, dragonscalegames), name, website, themeId, logoPath, description (for
+studio_brands        ← brandKey unique (aneeio, johntugare, dragonscalegames; fridaytechtambayan 2026_12_09_400000), name, website, themeId, logoPath, description (for
                        the AI), defaultHashtags, sortOrder, platforms JSON (2026-12-09: the platforms the company posts to; null =
                        config studio.brand_platforms: personal_keys [johntugare] → fbprofile, instagram, linkedin; others → facebook,
-                       instagram, youtube, tiktok, linkedin_page, pinterest, reddit; read with StudioBrand::platformKeys(), which
-                       drops platforms turned off, X). Migration 2026_12_09_300000_studio_platforms_per_company (also cancels X's
-                       scheduled/draft targets, and posts left with nothing else)
-studio_accounts      ← brandId + platform facebook|instagram|youtube|tiktok|linkedin (profile)|linkedin_page|pinterest (one row per
+                       instagram, youtube, tiktok, linkedin (the admin's own profile, since 2026_12_09_500000), pinterest, reddit;
+                       read with StudioBrand::platformKeys(), which drops platforms turned off, X and linkedin_page). Migration
+                       2026_12_09_300000_studio_platforms_per_company (also cancels X's scheduled/draft targets, and posts left with
+                       nothing else); 2026_12_09_500000_studio_linkedin_profile_for_all (linkedin_page -> linkedin in own lists,
+                       cancels waiting LinkedIn Page targets, copies the connected profile to every company on LinkedIn)
+studio_accounts      ← brandId + platform facebook|instagram|youtube|tiktok|linkedin (profile; the SAME sign-in copied to a row per
+                       company, StudioPlatforms::shareAccount)|linkedin_page (off)|pinterest (one row per
                        board)|fbprofile|reddit (one row per subreddit; these two have no token: the Sharer extension posts them)|x
                        (off), externalId (Page id, IG user id, channel id, open_id, member sub, organization id, board id, X user
                        id), name/username/avatarUrl/profileUrl, accessToken + refreshToken ENCRYPTED, tokenExpiresAt /

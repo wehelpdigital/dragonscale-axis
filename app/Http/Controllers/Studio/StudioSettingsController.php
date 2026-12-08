@@ -226,6 +226,7 @@ class StudioSettingsController extends StudioBaseController
             }
             $brand = StudioBrand::create($fields + ['brandKey' => mb_substr($key, 0, 40), 'usersId' => $this->uid(), 'sortOrder' => (int) StudioBrand::max('sortOrder') + 1, 'delete_status' => 'active']);
         }
+        StudioPlatforms::shareTo($brand->fresh()); // ticked LinkedIn: your profile, if it is connected on another company
 
         return $this->ok(['id' => $brand->id], $brand->name . ' saved.');
     }
@@ -333,9 +334,16 @@ class StudioSettingsController extends StudioBaseController
             return $this->fail('Account not found.', 404);
         }
         if ($request->input('action') === 'disconnect') {
-            $account->forceFill(['delete_status' => 'deleted', 'accessToken' => null, 'refreshToken' => null, 'status' => 'expired'])->save();
+            // the LinkedIn profile is one sign-in for every company: it goes from all of them
+            $rows = StudioPlatforms::oneForAll((string) $account->platform)
+                ? StudioAccount::active()->where('platform', $account->platform)->where('externalId', $account->externalId)->get()
+                : collect([$account]);
+            foreach ($rows as $row) {
+                $row->forceFill(['delete_status' => 'deleted', 'accessToken' => null, 'refreshToken' => null, 'status' => 'expired'])->save();
+            }
 
-            return $this->ok(null, $account->platformInfo()['label'] . ' ' . $account->displayName() . ' disconnected. Scheduled posts to it will fail until it is connected again.');
+            return $this->ok(null, $account->platformInfo()['label'] . ' ' . $account->displayName() . ' disconnected' . ($rows->count() > 1 ? ' from every company' : '')
+                . '. Scheduled posts to it will fail until it is connected again.');
         }
 
         return $this->fail('Unknown action.');
@@ -400,12 +408,15 @@ class StudioSettingsController extends StudioBaseController
             return redirect()->to(route('studio-settings.index') . '#pick');
         }
         $names = [];
+        $shared = false;
         foreach ($candidates as $c) {
             $account = StudioPlatforms::saveAccount($brand, $c, $this->uid());
             $names[] = $account->platformInfo()['label'] . ' ' . $account->displayName();
+            $shared = $shared || StudioPlatforms::oneForAll((string) $account->platform);
         }
 
-        return $back->with('success', implode(', ', $names) . ' connected to ' . $brand->name . '.');
+        return $back->with('success', implode(', ', $names) . ' connected to ' . $brand->name
+            . ($shared ? ', and to every other company that posts to LinkedIn (one profile for all).' : '.'));
     }
 
     /** The Pages / Instagram accounts the admin ticked after signing in with Facebook: picks[] = candidate index. */
