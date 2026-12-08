@@ -20,9 +20,9 @@ use Illuminate\Support\Facades\Validator;
  * v1, Meetly → AXIS), signed (MeetlyApiToken). Answers {"data": …} on success
  * and {"message": "...", "errors"?: {...}} on failure.
  *
- *   GET  /site                              plans, hour pack, GCash, PayPal, support email
+ *   GET  /site                              plans, credits, hour pack (retired), GCash, PayPal, support email
  *   POST /clients                           upsert one client → {ref, status, note}
- *   POST /checkouts                         a plan or hour packs, priced here → Payment
+ *   POST /checkouts                         a plan or credits (legacy: hour packs), priced here → Payment
  *   GET  /checkouts/{token}                 the Payment as it stands
  *   POST /checkouts/{token}/gcash           multipart: proof + payload {reference, senderNumber, senderName, ip}
  *   POST /checkouts/{token}/paypal          {returnUrl, cancelUrl, ip} → Payment + approveUrl
@@ -78,13 +78,15 @@ class MeetlyApiController extends Controller
             'name' => ['nullable', 'string', 'max:150'],
             'email' => ['nullable', 'string', 'email', 'max:191'],
             'item' => ['required', 'array'],
-            'item.type' => ['required', 'string', 'in:plan,hours'],
+            'item.type' => ['required', 'string', 'in:plan,credits,hours'],
             'item.plan' => ['required_if:item.type,plan', 'nullable', 'string', 'max:20'],
             'item.months' => ['required_if:item.type,plan', 'nullable', 'integer', 'in:1,12'],
             'item.packs' => ['required_if:item.type,hours', 'nullable', 'integer', 'min:1', 'max:'.MeetlySettings::maxPacks()],
+            'item.credits' => ['required_if:item.type,credits', 'nullable', 'integer', 'min:1'],
             'ip' => ['nullable', 'string', 'max:45'],
         ], [
-            'item.type.in' => 'Choose a plan or hour packs.',
+            'item.type.in' => 'Choose a plan or credits.',
+            'item.credits.required_if' => 'Say how many credits.',
             'item.months.in' => 'A plan is bought for 1 or 12 months.',
         ]);
         if ($validator->fails()) {

@@ -22,11 +22,12 @@ use Yajra\DataTables\Facades\DataTables;
  * page with their live usage (read from Meetly's GET /clients/{ref}, Meetly
  * being down never breaks the page), their payments and the events sent, and
  * the actions: set a plan and end date (client.plan), suspend / reactivate
- * (client.status), grant large-room hours (client.hours), admin notes.
+ * (client.status), add or take away credits (client.credits), admin notes.
+ * Granting large-room hours (client.hours) is still accepted for old forms.
  */
 class MeetlyClientsController extends MeetlyController
 {
-    public const ACTIONS = ['plan', 'suspend', 'activate', 'hours', 'notes'];
+    public const ACTIONS = ['plan', 'suspend', 'activate', 'credits', 'hours', 'notes'];
 
     public function __construct(private MeetlyClients $clients) {}
 
@@ -111,7 +112,7 @@ class MeetlyClientsController extends MeetlyController
         return view('meetly.client', [
             'client' => $client,
             'plans' => MeetlySettings::plans(),
-            'hourPack' => MeetlySettings::hourPack(),
+            'credits' => MeetlySettings::credits(),
             'payments' => MeetlyPayment::active()->where('ref', $client->ref)->orderByDesc('id')->limit(50)->get(),
             'events' => MeetlyEvent::active()->where('clientRef', $client->ref)->orderByDesc('id')->limit(20)->get(),
             'tickets' => MeetlySupportTicket::active()->where('ref', $client->ref)->orderByDesc('id')->limit(10)->get(),
@@ -146,6 +147,7 @@ class MeetlyClientsController extends MeetlyController
             'storage' => ['used' => self::bytes((int) ($u['storageBytes'] ?? 0)), 'cap' => self::bytes((int) ($u['storageCapBytes'] ?? 0)),
                 'pct' => (int) ($u['storageCapBytes'] ?? 0) > 0 ? min(100, (int) round(100 * (int) ($u['storageBytes'] ?? 0) / (int) $u['storageCapBytes'])) : 0],
             'transcription' => ['used' => (int) ($u['transcriptionMinutes'] ?? 0), 'cap' => (int) ($u['transcriptionCapMinutes'] ?? 0)],
+            'credits' => self::liveCredits(is_array($d['credits'] ?? null) ? $d['credits'] : []),
             'recordings' => is_array($d['recordings'] ?? null) ? count($d['recordings']) : (int) ($d['recordings'] ?? 0),
             'meetings' => array_map(fn ($m) => [
                 'title' => (string) ($m['title'] ?? 'Meeting'),
@@ -181,6 +183,12 @@ class MeetlyClientsController extends MeetlyController
                 'reason' => ['required', 'string', 'max:500'],
             ],
             'suspend', 'activate' => ['reason' => ['required', 'string', 'max:500']],
+            'credits' => [
+                'direction' => ['required', 'in:add,remove'],
+                'credits' => ['required', 'integer', 'min:1', 'max:100000'],
+                'validDays' => ['nullable', 'required_if:direction,add', 'integer', 'min:1', 'max:3650'],
+                'reason' => ['required', 'string', 'max:500'],
+            ],
             'hours' => [
                 'hours' => ['required', 'integer', 'min:1', 'max:10000'],
                 'validDays' => ['required', 'integer', 'min:1', 'max:3650'],
@@ -195,6 +203,8 @@ class MeetlyClientsController extends MeetlyController
             'endsAt.required_unless' => 'A paid plan needs an end date.',
             'endsAt.after' => 'The end date must be after today.',
             'reason.required' => 'Say why (Meetly keeps the reason).',
+            'credits.min' => 'Add or take away at least 1 credit.',
+            'validDays.required_if' => 'Say how many days the credits are valid.',
         ]);
         if ($validator->fails()) {
             return $back->withErrors($validator)->withInput()->with('error', $validator->errors()->first());
@@ -206,6 +216,9 @@ class MeetlyClientsController extends MeetlyController
                 $request->filled('endsAt') ? Carbon::parse((string) $request->input('endsAt'), MeetlyTime::ZONE)->endOfDay() : null, $reason, $by),
             'suspend' => $this->clients->setStatus($client, MeetlyClient::SUSPENDED, $reason, $by),
             'activate' => $this->clients->setStatus($client, MeetlyClient::ACTIVE, $reason, $by),
+            'credits' => $this->clients->addCredits($client,
+                ($request->input('direction') === 'remove' ? -1 : 1) * (int) $request->input('credits'),
+                (int) ($request->input('validDays') ?: MeetlySettings::credits()['validDays']), $reason, $by),
             'hours' => $this->clients->grantHours($client, (int) $request->input('hours'), (int) $request->input('validDays'), $reason, $by),
         };
 
@@ -213,6 +226,7 @@ class MeetlyClientsController extends MeetlyController
             'plan' => 'Plan set.',
             'suspend' => 'Client suspended.',
             'activate' => 'Client active again.',
+            'credits' => $request->input('direction') === 'remove' ? 'Credits taken away.' : 'Credits added.',
             'hours' => 'Hours granted.',
         };
         if (! $event) {
@@ -224,5 +238,27 @@ class MeetlyClientsController extends MeetlyController
 
         return $back->with('warning', $done.' Saved here; Meetly did not take it yet ('.($event->lastError ?: 'no answer')
             .'). It is sent again automatically'.($event->nextAttemptAt ? ' at '.MeetlyTime::show($event->nextAttemptAt, '', 'g:i A') : '').'.');
+    }
+
+    /**
+     * Meetly's credits block ({left, usedThisCycle, lots: [{credits, left, expiresAt, source, note}]}) for the page.
+     *
+     * @return array{left: float, usedThisCycle: float, lots: list<array{credits: float, left: float, expiresAt: string, source: string, note: string}>}
+     */
+    private static function liveCredits(array $credits): array
+    {
+        $lots = array_values(array_filter((array) ($credits['lots'] ?? []), 'is_array'));
+
+        return [
+            'left' => round((float) ($credits['left'] ?? 0), 1),
+            'usedThisCycle' => round((float) ($credits['usedThisCycle'] ?? 0), 1),
+            'lots' => array_map(fn (array $lot) => [
+                'credits' => round((float) ($lot['credits'] ?? 0), 1),
+                'left' => round((float) ($lot['left'] ?? 0), 1),
+                'expiresAt' => MeetlyTime::show($lot['expiresAt'] ?? null, '', 'M j, Y'),
+                'source' => ($lot['source'] ?? '') === 'payment' ? 'Bought' : 'Added by support',
+                'note' => (string) ($lot['note'] ?? ''),
+            ], array_slice($lots, 0, 20)),
+        ];
     }
 }

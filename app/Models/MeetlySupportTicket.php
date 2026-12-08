@@ -4,8 +4,9 @@ namespace App\Models;
 
 /**
  * A ticket from Meetly's support form (meetly_support_tickets), numbered
- * MTL-000123 from its id. Answered by email; its status and internal notes
- * are kept here (Meetly > Support).
+ * MTL-000123 from its id. Its status and internal notes are kept here
+ * (Meetly > Support); the replies after the first message are
+ * meetly_support_messages (App\Services\Meetly\MeetlySupport).
  */
 class MeetlySupportTicket extends BaseModel
 {
@@ -56,6 +57,12 @@ class MeetlySupportTicket extends BaseModel
     public function client()
     {
         return $this->belongsTo(MeetlyClient::class, 'clientId');
+    }
+
+    /** The replies after the first message (meetly_support_messages). */
+    public function messages()
+    {
+        return $this->hasMany(MeetlySupportMessage::class, 'ticketId');
     }
 
     public function statusLabel(): string

@@ -172,6 +172,27 @@ Route::middleware([App\Http\Middleware\MeetlyApiToken::class, 'throttle:240,1,me
         Route::post('/checkouts/{token}/cancel', [App\Http\Controllers\Api\MeetlyApiController::class, 'cancel'])->name('checkouts.cancel')
             ->where('token', '[A-Za-z0-9]{40}');
         Route::post('/support', [App\Http\Controllers\Api\MeetlyApiController::class, 'support'])->name('support');
+
+        // Support threads (2026-12-08): the customer answers on their ticket from Meetly.
+        Route::post('/support/{number}/messages', [App\Http\Controllers\Api\MeetlySupportApiController::class, 'message'])->name('support.messages')
+            ->where('number', '[A-Z]{2,5}-[0-9]{1,12}');
+
+        // Meetly's own /admin (2026-12-08): payments, tickets, sales and suspensions, read and done here.
+        Route::prefix('admin')->name('admin.')->controller(App\Http\Controllers\Api\MeetlyAdminApiController::class)->group(function () {
+            Route::get('/overview', 'overview')->name('overview');
+            Route::get('/payments', 'payments')->name('payments');
+            Route::get('/payments/{token}', 'payment')->name('payments.show')->where('token', '[A-Za-z0-9]{40}');
+            Route::get('/payments/{token}/proof', 'proof')->name('payments.proof')->where('token', '[A-Za-z0-9]{40}');
+            Route::post('/payments/{token}/approve', 'approve')->name('payments.approve')->where('token', '[A-Za-z0-9]{40}');
+            Route::post('/payments/{token}/reject', 'reject')->name('payments.reject')->where('token', '[A-Za-z0-9]{40}');
+            Route::post('/payments/{token}/recheck', 'recheck')->name('payments.recheck')->where('token', '[A-Za-z0-9]{40}');
+            Route::get('/tickets', 'tickets')->name('tickets');
+            Route::get('/tickets/{id}', 'ticket')->name('tickets.show')->whereNumber('id');
+            Route::post('/tickets/{id}/reply', 'reply')->name('tickets.reply')->whereNumber('id');
+            Route::post('/tickets/{id}/status', 'status')->name('tickets.status')->whereNumber('id');
+            Route::get('/sales', 'sales')->name('sales');
+            Route::post('/clients/{ref}/status', 'clientStatus')->name('clients.status')->where('ref', '[A-Za-z0-9_.:\-]{1,64}');
+        });
     });
 
 /*

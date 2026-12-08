@@ -35,6 +35,9 @@ class MeetlyEvent extends BaseModel
         'client.plan' => 'Plan set',
         'client.status' => 'Status changed',
         'client.hours' => 'Hours granted',
+        'client.credits' => 'Credits changed',
+        'ticket.message' => 'Support reply',
+        'ticket.status' => 'Ticket status',
     ];
 
     protected $fillable = [

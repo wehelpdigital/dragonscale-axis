@@ -3,19 +3,21 @@
 namespace App\Http\Controllers\Meetly;
 
 use App\Models\MeetlyClient;
+use App\Models\MeetlyEvent;
 use App\Models\MeetlySupportTicket;
 use App\Models\User;
-use App\Services\Meetly\MeetlyBadges;
-use App\Services\Meetly\MeetlyTime;
+use App\Services\Meetly\MeetlySupport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Validator;
 
 /**
  * Meetly > Support: the tickets Meetly's support form sends (POST /support),
- * open ones first, with filters; a ticket's page shows the message and the
+ * open ones first, with filters; a ticket's page shows the thread and the
  * client, and keeps its status (open / answered / closed) and internal notes.
- * Answers go out by email (the Reply by email button).
+ * A reply written here goes to Meetly (ticket.message), which shows it on the
+ * customer's Help & support page and e-mails them; their answer comes back
+ * into the thread (MeetlySupport). A new status is sent as ticket.status.
  */
 class MeetlySupportController extends MeetlyController
 {
@@ -58,6 +60,8 @@ class MeetlySupportController extends MeetlyController
 
         return view('meetly.ticket', [
             'ticket' => $ticket,
+            'messages' => MeetlySupport::messages($ticket),
+            'threads' => MeetlySupport::installed(),
             'client' => $ticket->ref ? MeetlyClient::active()->where('ref', $ticket->ref)->first() : null,
             'handler' => $ticket->handledBy ? User::find($ticket->handledBy) : null,
         ]);
@@ -77,16 +81,37 @@ class MeetlySupportController extends MeetlyController
             return redirect()->route('meetly-support.show', ['id' => $ticket->id])->withErrors($validator)->with('error', $validator->errors()->first());
         }
 
-        $status = (string) $request->input('status');
-        $ticket->update([
-            'status' => $status,
-            'internalNotes' => trim((string) $request->input('internalNotes', '')) ?: null,
-            'answeredAt' => $status === MeetlySupportTicket::ANSWERED && ! $ticket->answeredAt ? MeetlyTime::now() : $ticket->answeredAt,
-            'closedAt' => $status === MeetlySupportTicket::CLOSED ? ($ticket->closedAt ?? MeetlyTime::now()) : null,
-            'handledBy' => (int) Auth::id(),
-        ]);
-        MeetlyBadges::forget();
+        app(MeetlySupport::class)->setStatus($ticket, (string) $request->input('status'), $request->input('internalNotes'), true, (int) Auth::id());
 
         return redirect()->route('meetly-support.show', ['id' => $ticket->id])->with('success', 'Ticket saved.');
+    }
+
+    /** Staff answer on the thread: Meetly shows it to the customer and e-mails them. */
+    public function reply(Request $request, MeetlySupport $support)
+    {
+        $ticket = MeetlySupportTicket::active()->find($this->id($request->input('id')));
+        if (! $ticket) {
+            return redirect()->route('meetly-support.index')->with('error', 'That ticket was not found.');
+        }
+        $back = redirect()->route('meetly-support.show', ['id' => $ticket->id]);
+        if (! MeetlySupport::installed()) {
+            return $back->with('error', 'Replies need the latest migration (meetly_support_messages).');
+        }
+        $validator = Validator::make($request->all(), ['body' => ['required', 'string', 'min:2', 'max:10000']], [
+            'body.required' => 'Write the reply first.',
+        ]);
+        if ($validator->fails()) {
+            return $back->withErrors($validator, 'reply')->withInput()->with('error', $validator->errors()->first());
+        }
+
+        $user = Auth::user();
+        $event = $support->staffReply($ticket, (string) $request->input('body'), (string) ($user->name ?? 'Meetly support'), $user->email ?? null, (int) Auth::id())['event'];
+
+        if ($event && $event->status === MeetlyEvent::DELIVERED) {
+            return $back->with('success', 'Reply sent. The client sees it in Meetly and gets an e-mail.');
+        }
+
+        return $back->with('warning', 'Reply saved. Meetly did not take it yet ('.($event?->lastError ?: 'no answer')
+            .'); it is sent again automatically.');
     }
 }

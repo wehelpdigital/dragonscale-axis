@@ -659,6 +659,18 @@
                                 @if ($meetlyBadges['reviews'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $meetlyBadges['reviews'] }}</span>@endif
                             </a>
                         </li>
+                        <li class="{{ request()->is('saas-meetly-subscriptions*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('meetly-subscriptions.index') }}" class="waves-effect {{ request()->is('saas-meetly-subscriptions*') ? 'active' : '' }}">
+                                <i class="bx bx-refresh"></i>
+                                <span key="t-meetly-subscriptions">Subscriptions</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('saas-meetly-sales*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('meetly-reports.sales') }}" class="waves-effect {{ request()->is('saas-meetly-sales*') ? 'active' : '' }}">
+                                <i class="bx bx-line-chart"></i>
+                                <span key="t-meetly-sales">Sales report</span>
+                            </a>
+                        </li>
                         <li class="{{ request()->is('saas-meetly-support*', 'saas-meetly-ticket*') ? 'mm-active' : '' }}">
                             <a href="{{ route('meetly-support.index') }}" class="waves-effect {{ request()->is('saas-meetly-support*', 'saas-meetly-ticket*') ? 'active' : '' }}">
                                 <i class="bx bx-help-circle"></i>

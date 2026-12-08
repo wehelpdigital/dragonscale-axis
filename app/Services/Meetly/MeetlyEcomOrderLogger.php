@@ -89,10 +89,17 @@ class MeetlyEcomOrderLogger
         $name = mb_substr(trim((string) $payment->name) ?: 'Meetly user '.$payment->ref, 0, 100);
         $email = $payment->email ? mb_substr((string) $payment->email, 0, 255) : null;
         $gcash = $payment->method === 'gcash';
-        $variant = $payment->itemType === 'hours'
-            ? $payment->packs.' × hour pack ('.$payment->hours.' large-room hours)'
-            : ucfirst((string) $payment->plan).' · '.($payment->months === 12 ? '12 months' : $payment->months.' month'.($payment->months === 1 ? '' : 's'));
-        $sku = $payment->itemType === 'hours' ? 'meetly:hours:'.$payment->packs : 'meetly:plan:'.$payment->plan.':'.$payment->months;
+        $variant = match ($payment->itemType) {
+            'credits' => number_format((int) $payment->credits).' credits (valid '.(int) $payment->validDays.' days)',
+            'hours' => $payment->packs.' × hour pack ('.$payment->hours.' large-room hours)',
+            default => ucfirst((string) $payment->plan).' · '.($payment->months === 12 ? '12 months' : $payment->months.' month'.($payment->months === 1 ? '' : 's')),
+        };
+        $sku = match ($payment->itemType) {
+            'credits' => 'meetly:credits:'.(int) $payment->credits,
+            'hours' => 'meetly:hours:'.$payment->packs,
+            default => 'meetly:plan:'.$payment->plan.':'.$payment->months,
+        };
+        $kind = ['credits' => 'credits', 'hours' => 'hour pack'][$payment->itemType] ?? 'subscription';
 
         $id = (int) DB::table('ecom_orders')->insertGetId([
             'usersId' => 0,
@@ -108,7 +115,7 @@ class MeetlyEcomOrderLogger
             'grandTotal' => $amount,
             'affiliateCommissionTotal' => 0,
             'netRevenue' => $amount,
-            'orderNotes' => mb_substr('Meetly '.($payment->itemType === 'hours' ? 'hour pack' : 'subscription').' checkout. '.$payment->title
+            'orderNotes' => mb_substr('Meetly '.$kind.' checkout. '.$payment->title
                 .'. Meetly account '.$payment->ref.'. Paid with '.($payment->methodLabel() ?? 'unknown')
                 .($payment->reference ? ' (ref '.$payment->reference.')' : '').'. Payment '.$payment->token.'.', 0, 2000),
             'isPackage' => false,
@@ -174,7 +181,7 @@ class MeetlyEcomOrderLogger
         $now = now()->format('Y-m-d H:i:s');
         DB::table('ecom_product_stores')->insert([
             'storeName' => $store,
-            'storeDescription' => 'Meetly plans and hour packs, logged automatically from Meetly > Payments.',
+            'storeDescription' => 'Meetly plans and credits, logged automatically from Meetly > Payments.',
             'storeLogo' => null,
             'isActive' => 1,
             'deleteStatus' => 1,

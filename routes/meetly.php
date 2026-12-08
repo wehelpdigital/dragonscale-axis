@@ -1,9 +1,12 @@
 <?php
 
+use App\Http\Controllers\Meetly\MeetlyAccountController;
 use App\Http\Controllers\Meetly\MeetlyClientsController;
 use App\Http\Controllers\Meetly\MeetlyDashboardController;
 use App\Http\Controllers\Meetly\MeetlyPaymentsController;
+use App\Http\Controllers\Meetly\MeetlyReportsController;
 use App\Http\Controllers\Meetly\MeetlySettingsController;
+use App\Http\Controllers\Meetly\MeetlySubscriptionsController;
 use App\Http\Controllers\Meetly\MeetlySupportController;
 use Illuminate\Support\Facades\Route;
 
@@ -46,3 +49,12 @@ Route::post('/saas-meetly-settings-test', [MeetlySettingsController::class, 'tes
 Route::get('/saas-meetly-support', [MeetlySupportController::class, 'index'])->name('meetly-support.index')->middleware('auth');
 Route::get('/saas-meetly-ticket', [MeetlySupportController::class, 'show'])->name('meetly-support.show')->middleware('auth');
 Route::post('/saas-meetly-ticket-save', [MeetlySupportController::class, 'save'])->name('meetly-support.save')->middleware('auth');
+Route::post('/saas-meetly-ticket-reply', [MeetlySupportController::class, 'reply'])->name('meetly-support.reply')->middleware('auth');
+
+// Account actions on a Meetly user (2026-12-08): a signed call to Meetly, never stored.
+Route::post('/saas-meetly-client-account', [MeetlyAccountController::class, 'action'])->name('meetly-clients.account')->middleware(['auth', 'throttle:30,1']);
+
+// Subscriptions and the sales report (2026-12-08)
+Route::get('/saas-meetly-subscriptions', [MeetlySubscriptionsController::class, 'index'])->name('meetly-subscriptions.index')->middleware('auth');
+Route::get('/saas-meetly-sales', [MeetlyReportsController::class, 'sales'])->name('meetly-reports.sales')->middleware('auth');
+Route::get('/saas-meetly-sales-export', [MeetlyReportsController::class, 'export'])->name('meetly-reports.sales-export')->middleware('auth');

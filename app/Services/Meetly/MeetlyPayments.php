@@ -14,7 +14,8 @@ use Illuminate\Support\Str;
  * Meetly checkouts (the contract's Meetly → AXIS §3-§9). Modelled on the web
  * games' checkout (App\Services\Games\GamePayments), with Meetly's statuses:
  *
- *   1. create()          Meetly asks for a plan (1 or 12 months) or hour packs.
+ *   1. create()          Meetly asks for a plan (1 or 12 months) or credits
+ *                        (legacy: hour packs, no longer offered by Meetly).
  *                        The amount is computed HERE from Meetly > Settings
  *                        (never from what Meetly sends); the payment is
  *                        "pending" for 72 hours under a 40-character token.
@@ -98,8 +99,21 @@ class MeetlyPayments
             }
             $hours = $packs * (int) $pack['hours'];
             $fields = ['itemType' => 'hours', 'packs' => $packs, 'hours' => $hours, 'validDays' => (int) $pack['validDays'], 'title' => self::hoursTitle($packs, $hours)];
+        } elseif ($type === 'credits') {
+            // Meetly checks the paid plan (it knows first when one starts); AXIS prices the credits.
+            $settings = MeetlySettings::credits();
+            $credits = (int) ($item['credits'] ?? 0);
+            if (! $settings['enabled']) {
+                throw new MeetlyPaymentException('Credits are not on sale just now.', 422, ['item.type' => ['Credits are not on sale just now.']]);
+            }
+            if ($credits < $settings['min'] || $credits > $settings['max']) {
+                $range = 'Choose '.number_format($settings['min']).' to '.number_format($settings['max']).' credits.';
+                throw new MeetlyPaymentException($range, 422, ['item.credits' => [$range]]);
+            }
+            $amount = MeetlySettings::creditsAmount($credits, $settings);
+            $fields = ['itemType' => 'credits', 'credits' => $credits, 'validDays' => (int) $settings['validDays'], 'title' => self::creditsTitle($credits)];
         } else {
-            throw new MeetlyPaymentException('Choose a plan or hour packs.', 422, ['item.type' => ['Choose a plan or hour packs.']]);
+            throw new MeetlyPaymentException('Choose a plan or credits.', 422, ['item.type' => ['Choose a plan or credits.']]);
         }
 
         for ($try = 0; $try < 3; $try++) {
@@ -254,7 +268,7 @@ class MeetlyPayments
                     'quantity' => '1',
                     'unit_amount' => $money,
                     'category' => 'DIGITAL_GOODS',
-                    'sku' => $payment->itemType === 'hours' ? 'meetly-hours-'.$payment->packs : 'meetly-'.$payment->plan.'-'.$payment->months,
+                    'sku' => self::sku($payment),
                 ]],
             ]],
             'payment_source' => ['paypal' => ['experience_context' => [
@@ -365,11 +379,11 @@ class MeetlyPayments
     }
 
     /**
-     * A person accepts a payment (Meetly > Payments).
+     * A person accepts a payment (Meetly > Payments, or Meetly's /admin with $defer).
      *
      * @throws MeetlyPaymentException
      */
-    public function approve(MeetlyPayment $payment, int $by, ?string $note = null, ?string $adminNote = null): MeetlyPayment
+    public function approve(MeetlyPayment $payment, int $by, ?string $note = null, ?string $adminNote = null, bool $defer = false): MeetlyPayment
     {
         $payment = $payment->fresh();
         $hasProof = $payment->proofPath || $payment->paypalCaptureId;
@@ -386,7 +400,7 @@ class MeetlyPayments
             'reviewedBy' => $by,
             'note' => self::clean($note, 1000),
             'adminNote' => self::clean($adminNote, 5000) ?? $payment->adminNote,
-        ], false, $by);
+        ], $defer, $by);
     }
 
     /**
@@ -394,7 +408,7 @@ class MeetlyPayments
      *
      * @throws MeetlyPaymentException
      */
-    public function reject(MeetlyPayment $payment, int $by, string $note, ?string $adminNote = null): MeetlyPayment
+    public function reject(MeetlyPayment $payment, int $by, string $note, ?string $adminNote = null, bool $defer = false): MeetlyPayment
     {
         $payment = $payment->fresh();
         if (! in_array($payment->status, [MeetlyPayment::PENDING, MeetlyPayment::REVIEW], true)) {
@@ -410,18 +424,18 @@ class MeetlyPayments
             'reviewedBy' => $by,
             'note' => self::clean($note, 1000),
             'adminNote' => self::clean($adminNote, 5000) ?? $payment->adminNote,
-        ], false, $by);
+        ], $defer, $by);
     }
 
     /** Read the receipt again (a person's request). */
-    public function recheck(MeetlyPayment $payment, int $by): MeetlyPayment
+    public function recheck(MeetlyPayment $payment, int $by, bool $defer = false): MeetlyPayment
     {
         $payment = $payment->fresh();
         if ($payment->status !== MeetlyPayment::REVIEW || $payment->method !== 'gcash' || ! $payment->proofPath) {
             throw new MeetlyPaymentException('Only a GCash payment waiting for a person can be read again.', 409);
         }
 
-        return $this->check($payment, false, $by);
+        return $this->check($payment, $defer, $by);
     }
 
     /** meetly:run: expire pending checkouts past their time; follow PayPal orders up. */
@@ -464,12 +478,16 @@ class MeetlyPayments
      * The Payment object of the contract:
      * {token, ref, status, item, title, amount, currency, method, reference, note,
      *  gcash|null, paypalEnabled, createdAt, paidAt|null, reviewedAt|null, expiresAt|null}
+     *
+     * item: {type: plan, plan, months} | {type: credits, credits, validDays} | {type: hours, packs, hours} (legacy)
      */
     public static function view(MeetlyPayment $payment): array
     {
-        $item = $payment->itemType === 'hours'
-            ? ['type' => 'hours', 'packs' => (int) $payment->packs, 'hours' => (int) $payment->hours]
-            : ['type' => 'plan', 'plan' => (string) $payment->plan, 'months' => (int) $payment->months];
+        $item = match ($payment->itemType) {
+            'hours' => ['type' => 'hours', 'packs' => (int) $payment->packs, 'hours' => (int) $payment->hours],
+            'credits' => ['type' => 'credits', 'credits' => (int) $payment->credits, 'validDays' => (int) $payment->validDays],
+            default => ['type' => 'plan', 'plan' => (string) $payment->plan, 'months' => (int) $payment->months],
+        };
 
         return [
             'token' => $payment->token,
@@ -499,6 +517,32 @@ class MeetlyPayments
     public static function hoursTitle(int $packs, int $hours): string
     {
         return 'Meetly large-room hours — '.number_format($hours).' h ('.$packs.' pack'.($packs === 1 ? '' : 's').')';
+    }
+
+    /** "Meetly credits × 120". */
+    public static function creditsTitle(int $credits): string
+    {
+        return 'Meetly credits × '.number_format($credits);
+    }
+
+    /** What a payment is, in a few words: "Starter · 1 month", "120 credits · 365 days", "2 hour packs · 100 h". */
+    public static function itemLabel(MeetlyPayment $payment): string
+    {
+        return match ($payment->itemType) {
+            'credits' => number_format((int) $payment->credits).' credit'.((int) $payment->credits === 1 ? '' : 's').' · '.(int) $payment->validDays.' days',
+            'hours' => (int) $payment->packs.' hour pack'.((int) $payment->packs === 1 ? '' : 's').' · '.number_format((int) $payment->hours).' h · '.(int) $payment->validDays.' days',
+            default => ucfirst((string) $payment->plan).' · '.((int) $payment->months === 12 ? '12 months' : (int) $payment->months.' month'.((int) $payment->months === 1 ? '' : 's')),
+        };
+    }
+
+    /** The item's code for PayPal: meetly-starter-1, meetly-credits-120, meetly-hours-2. */
+    public static function sku(MeetlyPayment $payment): string
+    {
+        return match ($payment->itemType) {
+            'credits' => 'meetly-credits-'.(int) $payment->credits,
+            'hours' => 'meetly-hours-'.$payment->packs,
+            default => 'meetly-'.$payment->plan.'-'.$payment->months,
+        };
     }
 
     /** How a PayPal order names its payment (custom_id): set here, never by the buyer. */

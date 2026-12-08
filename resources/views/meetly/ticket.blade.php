@@ -6,6 +6,13 @@
 
 @section('css')
 @include('meetly._styles', ['tables' => false])
+<style>
+    #ml .thread { display: grid; gap: .75rem; }
+    #ml .thread .msg { max-width: 92%; }
+    #ml .thread .msg.is-staff { margin-left: auto; }
+    #ml .thread .msg.is-staff pre.notes { background: var(--bs-primary-bg-subtle); }
+    #ml .thread .who { font-size: .8rem; font-weight: 600; color: var(--bs-emphasis-color); margin-bottom: .25rem; }
+</style>
 @endsection
 
 @section('content')
@@ -29,9 +36,37 @@
             <div class="col-xl-7">
                 <div class="card">
                     <div class="card-body">
-                        <div class="sec-title">Message</div>
-                        <pre class="notes">{{ $ticket->message }}</pre>
-                        <a href="mailto:{{ $ticket->email }}?subject={{ rawurlencode('Re: [' . $ticket->number . '] ' . $ticket->subject) }}" class="btn btn-primary mt-3"><i class="bx bx-envelope me-1"></i>Reply by email</a>
+                        <div class="sec-title">Conversation</div>
+                        <div class="thread">
+                            <div class="msg is-customer">
+                                <div class="who">{{ $ticket->name }} <span class="sub">· {{ MeetlyTime::show($ticket->created_at) }}</span></div>
+                                <pre class="notes">{{ $ticket->message }}</pre>
+                            </div>
+                            @foreach ($messages as $m)
+                                <div class="msg {{ $m->isStaff() ? 'is-staff' : 'is-customer' }}">
+                                    <div class="who">{{ $m->authorName ?: ($m->isStaff() ? 'Support' : $ticket->name) }}
+                                        <span class="sub">· {{ $m->isStaff() ? 'Staff' . ($m->via === 'meetly' ? ', from Meetly admin' : '') : 'Client' }} · {{ MeetlyTime::show($m->created_at) }}</span></div>
+                                    <pre class="notes">{{ $m->body }}</pre>
+                                </div>
+                            @endforeach
+                        </div>
+
+                        @if ($threads)
+                            <form method="POST" action="{{ route('meetly-support.reply') }}" class="mt-3">
+                                @csrf
+                                <input type="hidden" name="id" value="{{ $ticket->id }}">
+                                <label class="form-label text-dark" for="tReply">Reply to {{ $ticket->name }}</label>
+                                <textarea class="form-control" id="tReply" name="body" rows="5" maxlength="10000" required placeholder="Write in plain, friendly words. The client sees it in Meetly and gets an e-mail with a link.">{{ $errors->reply->any() ? old('body') : '' }}</textarea>
+                                @if ($errors->reply->has('body'))<div class="text-danger small mt-1">{{ $errors->reply->first('body') }}</div>@endif
+                                <div class="d-flex flex-wrap gap-2 mt-2">
+                                    <button type="submit" class="btn btn-primary"><i class="bx bx-send me-1"></i>Send reply</button>
+                                    <a href="mailto:{{ $ticket->email }}?subject={{ rawurlencode('Re: [' . $ticket->number . '] ' . $ticket->subject) }}" class="btn btn-outline-secondary"><i class="bx bx-envelope me-1"></i>Reply by email instead</a>
+                                </div>
+                                <p class="sub mt-2 mb-0">Sending marks the ticket answered. Your first name is shown to the client.</p>
+                            </form>
+                        @else
+                            <a href="mailto:{{ $ticket->email }}?subject={{ rawurlencode('Re: [' . $ticket->number . '] ' . $ticket->subject) }}" class="btn btn-primary mt-3"><i class="bx bx-envelope me-1"></i>Reply by email</a>
+                        @endif
                     </div>
                 </div>
             </div>

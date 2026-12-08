@@ -20,7 +20,7 @@
         <div class="card">
             <div class="card-body">
                 <h4 class="card-title mb-1 text-dark">Support tickets</h4>
-                <p class="text-secondary small mb-3">What Meetly's support form sends. Answer by email, then mark the ticket answered or closed.</p>
+                <p class="text-secondary small mb-3">What Meetly's support form sends. Open a ticket to reply: the client sees your answer in Meetly and gets an e-mail. Close it when it's done.</p>
 
                 <div class="chips mb-3">
                     @foreach (MeetlySupportTicket::STATUSES as $key => $label)

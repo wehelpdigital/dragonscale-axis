@@ -22,7 +22,7 @@
         <div class="row g-3 mb-3">
             <div class="col-6 col-md-4 col-xl-2"><div class="stat"><i class="bx bx-badge-check"></i><div><b>{{ number_format($payingTotal) }}</b><span>Paying clients</span></div></div></div>
             <div class="col-6 col-md-4 col-xl-2"><div class="stat"><i class="bx bx-trending-up"></i><div><b>₱{{ number_format($mrr, 2) }}</b><span>MRR estimate</span></div></div></div>
-            <div class="col-6 col-md-4 col-xl-2"><div class="stat"><i class="bx bx-wallet"></i><div><b>₱{{ number_format($revenueMonth, 2) }}</b><span>Revenue this month ({{ $paidMonth }} paid)</span></div></div></div>
+            <div class="col-6 col-md-4 col-xl-2"><div class="stat"><i class="bx bx-wallet"></i><div><b>₱{{ number_format($revenueMonth, 2) }}</b><span>Revenue this month ({{ $paidMonth }} paid · {{ number_format($creditsMonth) }} credits)</span></div></div></div>
             <div class="col-6 col-md-4 col-xl-2">
                 <a href="{{ route('meetly-payments.index', ['status' => 'review']) }}" class="d-block h-100">
                     <div class="stat {{ $reviews > 0 ? 'is-hot' : '' }}"><i class="bx bx-receipt"></i><div><b>{{ number_format($reviews) }} @if ($reviews > 0)<span class="badge bg-danger align-middle">review</span>@endif</b><span>Awaiting review</span></div></div>
@@ -57,7 +57,8 @@
                                 <tfoot><tr><th class="text-dark">Total</th><th class="text-end text-dark">{{ number_format($payingTotal) }}</th><th></th><th class="text-end text-dark">₱{{ number_format($mrr, 2) }}</th></tr></tfoot>
                             </table>
                         </div>
-                        <p class="text-secondary small mt-3 mb-0">All-time paid: <b class="text-dark">₱{{ number_format($revenueAll, 2) }}</b> · Checkouts waiting for payment: <b class="text-dark">{{ number_format($pending) }}</b> · Open tickets: <a href="{{ route('meetly-support.index') }}" class="fw-semibold">{{ number_format($openTickets) }}</a></p>
+                        <p class="text-secondary small mt-3 mb-1">Credits sold this month: <b class="text-dark">{{ number_format($creditsMonth) }}</b> for <b class="text-dark">₱{{ number_format($creditsRevenueMonth, 2) }}</b> (1 credit = 1 person for 1 hour in a room of more than 10 people).</p>
+                        <p class="text-secondary small mb-0">All-time paid: <b class="text-dark">₱{{ number_format($revenueAll, 2) }}</b> · Checkouts waiting for payment: <b class="text-dark">{{ number_format($pending) }}</b> · Open tickets: <a href="{{ route('meetly-support.index') }}" class="fw-semibold">{{ number_format($openTickets) }}</a></p>
                     </div>
                 </div>
             </div>

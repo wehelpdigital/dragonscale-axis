@@ -10,8 +10,14 @@
  * MOTHER_API_TOKEN). Secrets live only in the environment; nothing here is
  * ever shown on a page.
  *
- * The plans and the hour pack below are the defaults; Meetly > Settings saves
- * overrides in meetly_settings, and GET /site always answers the merged values.
+ * The plans, the credits and the hour pack below are the defaults; Meetly >
+ * Settings saves overrides in meetly_settings, and GET /site always answers
+ * the merged values.
+ *
+ * Meetly v2 sells Free, Starter and credits. Pro and Business are retired
+ * (active false: never shown or sold; the keys stay so old clients still read),
+ * and so is the hour pack (a legacy "hours" checkout is still priced and
+ * accepted, but Meetly no longer offers it).
  */
 return [
 
@@ -40,17 +46,35 @@ return [
             'name' => 'Starter', 'price' => 200, 'yearlyPrice' => 2000, 'maxParticipants' => 10, 'maxMeetingMinutes' => 240,
             'largeRoomMinutes' => 0, 'storageMb' => 10240, 'transcriptionMinutes' => 120, 'aiClips' => true, 'watermark' => false, 'active' => true,
         ],
+        // Retired: not on sale unless switched on in Meetly > Settings.
         'pro' => [
             'name' => 'Pro', 'price' => 899, 'yearlyPrice' => 8990, 'maxParticipants' => 50, 'maxMeetingMinutes' => 480,
-            'largeRoomMinutes' => 6000, 'storageMb' => 51200, 'transcriptionMinutes' => 600, 'aiClips' => true, 'watermark' => false, 'active' => true,
+            'largeRoomMinutes' => 6000, 'storageMb' => 51200, 'transcriptionMinutes' => 600, 'aiClips' => true, 'watermark' => false, 'active' => false,
         ],
+        // Retired: not on sale unless switched on in Meetly > Settings.
         'business' => [
             'name' => 'Business', 'price' => 2499, 'yearlyPrice' => 24990, 'maxParticipants' => 100, 'maxMeetingMinutes' => 720,
-            'largeRoomMinutes' => 18000, 'storageMb' => 204800, 'transcriptionMinutes' => 1500, 'aiClips' => true, 'watermark' => false, 'active' => true,
+            'largeRoomMinutes' => 18000, 'storageMb' => 204800, 'transcriptionMinutes' => 1500, 'aiClips' => true, 'watermark' => false, 'active' => false,
         ],
     ],
 
-    // The large-room hour pack add-on: +50 attendee-hours for ₱399, valid 90 days, for these plans only.
+    // Credits (Meetly's config/plans.php "credits", same numbers): 1 credit = 1 person for 1 hour in a room of more
+    // than 10 people. ₱10 each; from 200 credits ₱9 each, from 1,000 ₱8 each (the tier reached prices the whole
+    // checkout). 20 to 10,000 per checkout, valid 365 days. Only Meetly clients with a paid plan may buy (Meetly checks).
+    'credits' => [
+        'enabled' => true,
+        'price' => 10,
+        'tiers' => [
+            ['from' => 200, 'price' => 9],
+            ['from' => 1000, 'price' => 8],
+        ],
+        'min' => 20,
+        'max' => 10000,
+        'validDays' => 365,
+    ],
+
+    // Retired: the large-room hour pack (+50 attendee-hours for ₱399, valid 90 days, for these plans only).
+    // Kept so a legacy "hours" checkout is still priced; Meetly no longer offers it.
     'hour_pack' => [
         'hours' => 50,
         'price' => 399,

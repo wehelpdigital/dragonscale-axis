@@ -9,8 +9,8 @@ use App\Services\Meetly\MeetlySettings;
 /**
  * POST /checkouts and GET /checkouts/{token}: the amount is computed here from
  * Meetly > Settings (monthly price, yearly price for 12 months, packs × pack
- * price), hour packs only for Pro / Business clients, and the Payment object
- * has the contract's shape.
+ * price), hour packs only for Pro / Business clients (legacy), and the Payment
+ * object has the contract's shape. Credits checkouts: MeetlyCreditsTest.
  */
 class MeetlyCheckoutTest extends MeetlyTestCase
 {
@@ -100,7 +100,9 @@ class MeetlyCheckoutTest extends MeetlyTestCase
         $this->postCheckout(['type' => 'plan', 'plan' => 'free', 'months' => 1])->assertStatus(422)->assertJsonStructure(['message', 'errors' => ['item.plan']]);
         $this->postCheckout(['type' => 'plan', 'plan' => 'platinum', 'months' => 1])->assertStatus(422);
         $this->postCheckout(['type' => 'plan', 'plan' => 'pro', 'months' => 3])->assertStatus(422)->assertJsonStructure(['errors' => ['item.months']]);
-        $this->postCheckout(['type' => 'credits'])->assertStatus(422)->assertJsonStructure(['errors' => ['item.type']]);
+        $gift = $this->postCheckout(['type' => 'gift'])->assertStatus(422)->assertJsonStructure(['errors' => ['item.type']]);
+        $this->assertSame('Choose a plan or credits.', $gift->json('errors')['item.type'][0]);
+        $this->postCheckout(['type' => 'credits'])->assertStatus(422)->assertJsonStructure(['errors' => ['item.credits']]);
         $this->postCheckout(['type' => 'plan', 'plan' => 'pro', 'months' => 1], 'not a ref')->assertStatus(422)->assertJsonStructure(['errors' => ['ref']]);
 
         MeetlySettings::savePlans(['business' => ['active' => false], 'starter' => ['price' => 0]]);

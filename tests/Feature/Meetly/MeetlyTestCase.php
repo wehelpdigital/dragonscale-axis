@@ -53,6 +53,9 @@ abstract class MeetlyTestCase extends TestCase
     /** What Meetly's /api/axis/v1/events answers. */
     protected int $meetlyStatus = 200;
 
+    /** What Meetly's account actions (POST /api/axis/v1/clients/{ref}/{action}) answer. */
+    protected int $accountStatus = 200;
+
     /** What the faked AI says it read on the next receipt. */
     protected array $reading = [];
 
@@ -108,6 +111,9 @@ abstract class MeetlyTestCase extends TestCase
         $config->set('meetly.store_name', 'Meetly');
         $config->set('meetly.paypal', ['client_id' => self::PAYPAL_CLIENT, 'secret' => self::PAYPAL_SECRET, 'mode' => 'sandbox']);
         $config->set('anisystem.ai_key_secret', 'test-ai-secret');
+        // Most tests here sell Pro and Business; config/meetly.php retires them (MeetlyCreditsTest checks the real defaults).
+        $config->set('meetly.plans.pro.active', true);
+        $config->set('meetly.plans.business.active', true);
 
         $app['db']->purge();
 
@@ -308,6 +314,12 @@ abstract class MeetlyTestCase extends TestCase
             return Http::response(['data' => ['app' => 'meetly', 'version' => '1.0.0', 'time' => now('Asia/Manila')->toIso8601String(),
                 'users' => 120, 'payingUsers' => 17, 'livekit' => true, 'mother' => true]]);
         }
+        if ($request->method() === 'POST' && preg_match('#^/api/axis/v1/clients/([^/]+)/([a-z-]+)$#', $path, $m)) {
+            return $this->accountStatus < 300
+                ? Http::response(['data' => ['ref' => rawurldecode($m[1]), 'action' => $m[2], 'message' => 'Done in Meetly ('.$m[2].').',
+                    'account' => ['isAdmin' => false, 'emailVerified' => true, 'deleted' => $m[2] === 'delete']]], $this->accountStatus)
+                : Http::response(['message' => 'Meetly said no.'], $this->accountStatus);
+        }
         if (str_starts_with($path, '/api/axis/v1/clients/')) {
             $ref = rawurldecode(substr($path, strlen('/api/axis/v1/clients/')));
             if ($ref === 'u_missing') {
@@ -321,6 +333,8 @@ abstract class MeetlyTestCase extends TestCase
                 'usage' => ['periodStart' => now('Asia/Manila')->startOfMonth()->toIso8601String(), 'periodEnd' => now('Asia/Manila')->endOfMonth()->toIso8601String(),
                     'largeRoomMinutes' => 1200, 'largeRoomCapMinutes' => 6000, 'extraMinutes' => 0,
                     'storageBytes' => 5368709120, 'storageCapBytes' => 53687091200, 'transcriptionMinutes' => 90, 'transcriptionCapMinutes' => 600],
+                'credits' => ['left' => 42.5, 'usedThisCycle' => 7.5, 'lots' => [['credits' => 50, 'left' => 42.5,
+                    'expiresAt' => now('Asia/Manila')->addYear()->toIso8601String(), 'source' => 'payment', 'note' => 'Meetly credits × 50']]],
                 'meetings' => [['title' => 'Weekly sync', 'startedAt' => now('Asia/Manila')->subDay()->toIso8601String(), 'minutes' => 47, 'peak' => 14, 'engine' => 'livekit']],
                 'recordings' => 4,
             ]]);
@@ -414,6 +428,8 @@ abstract class MeetlyTestCase extends TestCase
         // This module's own tables, exactly as they will be made in production.
         $migration = require base_path('database/migrations/2026_12_07_200000_create_meetly_tables.php');
         $migration->up();
+        (require base_path('database/migrations/2026_12_08_110500_create_meetly_support_messages_table.php'))->up();
+        (require base_path('database/migrations/2026_12_08_120000_add_credits_to_meetly_payments_table.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

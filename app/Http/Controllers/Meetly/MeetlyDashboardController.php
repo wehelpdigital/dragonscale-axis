@@ -11,8 +11,9 @@ use App\Services\Meetly\MeetlySettings;
 use App\Services\Meetly\MeetlyTime;
 
 /**
- * Meetly > Dashboard: paying clients by plan, an MRR estimate (paying clients
- * × the plan's monthly list price), revenue this month (paid payments),
+ * Meetly > Dashboard: paying clients by plan (retired plans only while someone
+ * still holds one), an MRR estimate (paying clients × the plan's monthly list
+ * price), revenue this month (paid payments), credits sold this month,
  * payments waiting for a person, new sign-ups, and the link to Meetly (its
  * health, asked by the page, and the last event delivery).
  */
@@ -32,16 +33,17 @@ class MeetlyDashboardController extends MeetlyController
         $paying = [];
         $mrr = 0.0;
         foreach ($plans as $key => $plan) {
-            if ($key === 'free') {
+            $n = (int) ($byPlan[$key] ?? 0);
+            if ($key === 'free' || (! $plan['active'] && $n === 0)) {
                 continue;
             }
-            $n = (int) ($byPlan[$key] ?? 0);
             $paying[$key] = ['name' => $plan['name'], 'count' => $n, 'price' => (float) $plan['price'], 'mrr' => $n * (float) $plan['price']];
             $mrr += $n * (float) $plan['price'];
         }
         $otherPaying = array_sum(array_diff_key($byPlan, $plans));
 
         $paid = MeetlyPayment::active()->where('status', MeetlyPayment::PAID);
+        $creditsMonth = (clone $paid)->where('itemType', 'credits')->where('paidAt', '>=', $now->copy()->startOfMonth());
         $lastEvent = MeetlyEvent::active()->orderByDesc('id')->first();
         $lastDelivered = MeetlyEvent::active()->where('status', MeetlyEvent::DELIVERED)->orderByDesc('deliveredAt')->first();
 
@@ -53,6 +55,8 @@ class MeetlyDashboardController extends MeetlyController
             'revenueMonth' => (float) (clone $paid)->where('paidAt', '>=', $now->copy()->startOfMonth())->sum('amount'),
             'paidMonth' => (clone $paid)->where('paidAt', '>=', $now->copy()->startOfMonth())->count(),
             'revenueAll' => (float) (clone $paid)->sum('amount'),
+            'creditsMonth' => (int) (clone $creditsMonth)->sum('credits'),
+            'creditsRevenueMonth' => (float) (clone $creditsMonth)->sum('amount'),
             'reviews' => MeetlyPayment::active()->where('status', MeetlyPayment::REVIEW)->count(),
             'pending' => MeetlyPayment::active()->where('status', MeetlyPayment::PENDING)->count(),
             'clients' => MeetlyClient::active()->count(),

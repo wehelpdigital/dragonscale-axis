@@ -12,7 +12,10 @@ use Illuminate\Support\Facades\Storage;
  *   plans     per plan key, overrides of config('meetly.plans'): name, price, yearlyPrice,
  *             maxParticipants, maxMeetingMinutes, largeRoomMinutes, storageMb,
  *             transcriptionMinutes, aiClips, watermark, active
- *   hourPack  hours, price, validDays (defaults config('meetly.hour_pack'))
+ *   credits   enabled, price (per credit), tiers [{from, price}], min, max, validDays
+ *             (defaults config('meetly.credits')): what a credits checkout costs
+ *   hourPack  hours, price, validDays (defaults config('meetly.hour_pack')); retired,
+ *             kept so a legacy "hours" checkout is still priced
  *   pay       the GCash account buyers send money to (name, number, the name as
  *             receipts print it, QR on the public disk, a note for the buyer),
  *             the AI receipt check (on, may approve on its own, review hours,
@@ -106,7 +109,71 @@ final class MeetlySettings
     }
 
     // ------------------------------------------------------------------
-    // Hour pack
+    // Credits
+
+    /** At most this many price tiers. */
+    public const MAX_TIERS = 5;
+
+    /**
+     * The credits on sale, defaults merged with the saved overrides: tiers sorted
+     * by "from", each tier with a positive "from" and price.
+     *
+     * @return array{enabled: bool, price: float, tiers: list<array{from: int, price: float}>, min: int, max: int, validDays: int}
+     */
+    public static function credits(): array
+    {
+        $default = (array) config('meetly.credits', []);
+        $c = array_replace($default, array_intersect_key(self::json('credits'), array_flip(['enabled', 'price', 'tiers', 'min', 'max', 'validDays'])));
+
+        $tiers = [];
+        foreach ((array) ($c['tiers'] ?? []) as $tier) {
+            $from = (int) ($tier['from'] ?? 0);
+            $price = round((float) ($tier['price'] ?? 0), 2);
+            if ($from > 1 && $price > 0) {
+                $tiers[$from] = ['from' => $from, 'price' => $price];
+            }
+        }
+        ksort($tiers);
+        $min = max(1, (int) ($c['min'] ?? 20));
+
+        return [
+            'enabled' => filter_var($c['enabled'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'price' => max(0.01, round((float) ($c['price'] ?? 10), 2)),
+            'tiers' => array_slice(array_values($tiers), 0, self::MAX_TIERS),
+            'min' => $min,
+            'max' => max($min, (int) ($c['max'] ?? 10000)),
+            'validDays' => max(1, (int) ($c['validDays'] ?? 365)),
+        ];
+    }
+
+    public static function saveCredits(array $values, ?int $by = null): void
+    {
+        $keep = array_flip(['enabled', 'price', 'tiers', 'min', 'max', 'validDays']);
+        MeetlySetting::setJson('credits', array_intersect_key(array_replace(self::credits(), $values), $keep), $by);
+    }
+
+    /** The price of one credit when $credits are bought at once (the highest tier reached prices them all). */
+    public static function creditUnitPrice(int $credits, ?array $settings = null): float
+    {
+        $c = $settings ?? self::credits();
+        $price = (float) $c['price'];
+        foreach ($c['tiers'] as $tier) {
+            if ($credits >= $tier['from']) {
+                $price = (float) $tier['price'];
+            }
+        }
+
+        return $price;
+    }
+
+    /** What $credits cost at once. */
+    public static function creditsAmount(int $credits, ?array $settings = null): float
+    {
+        return round(max(0, $credits) * self::creditUnitPrice($credits, $settings), 2);
+    }
+
+    // ------------------------------------------------------------------
+    // Hour pack (retired)
 
     public static function hourPack(): array
     {
@@ -259,6 +326,7 @@ final class MeetlySettings
         return [
             'currency' => (string) config('meetly.currency', 'PHP'),
             'plans' => self::plans(),
+            'credits' => self::credits(),
             'hourPack' => self::hourPack(),
             'gcash' => [
                 'enabled' => $gcash !== null,

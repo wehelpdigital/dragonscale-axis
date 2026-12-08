@@ -17,7 +17,8 @@ use Illuminate\Support\Carbon;
  *   ensure()      the row for a ref, made from a checkout when Meetly has not sent it yet
  *   setPlan()     an admin sets / extends / comps a plan     → client.plan
  *   setStatus()   an admin suspends or reactivates           → client.status
- *   grantHours()  an admin grants large-room hours           → client.hours
+ *   grantHours()  an admin grants large-room hours (legacy)  → client.hours
+ *   addCredits()  an admin adds or takes away credits        → client.credits
  *
  * The local row changes at once; the event goes to Meetly signed, with retries.
  */
@@ -133,6 +134,12 @@ class MeetlyClients
     public function grantHours(MeetlyClient $client, int $hours, int $validDays, string $reason, ?int $by = null): ?MeetlyEvent
     {
         return $this->callbacks->clientHours($client->ref, $hours, $validDays, $reason, $by);
+    }
+
+    /** $credits > 0 adds them (valid $validDays days); $credits < 0 takes unused ones away in Meetly. */
+    public function addCredits(MeetlyClient $client, int $credits, int $validDays, string $reason, ?int $by = null): ?MeetlyEvent
+    {
+        return $this->callbacks->clientCredits($client->ref, $credits, $validDays, $reason, $by);
     }
 
     /** What a client has paid in total (paid payments). */

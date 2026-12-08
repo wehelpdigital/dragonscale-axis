@@ -38,7 +38,7 @@
                             <div><span>Client</span><b>@if ($client)<a href="{{ route('meetly-clients.show', ['ref' => $client->ref]) }}">{{ $payment->name ?: $client->name ?: $payment->ref }}</a>@else{{ $payment->name ?: $payment->ref }}@endif</b></div>
                             <div><span>Email</span><b>{{ $payment->email ?: '—' }}</b></div>
                             <div><span>Meetly ref</span><b class="mono">{{ $payment->ref }}</b></div>
-                            <div><span>Item</span><b>@if ($payment->itemType === 'hours'){{ $payment->packs }} pack{{ $payment->packs === 1 ? '' : 's' }} · {{ $payment->hours }} h · {{ $payment->validDays }} days @else{{ ucfirst((string) $payment->plan) }} · {{ $payment->months === 12 ? '12 months' : $payment->months . ' month' }}@endif</b></div>
+                            <div><span>Item</span><b>{{ \App\Services\Meetly\MeetlyPayments::itemLabel($payment) }}</b></div>
                             <div><span>Amount</span><b>₱{{ number_format((float) $payment->amount, 2) }} {{ $payment->currency }}</b></div>
                             <div><span>Created</span><b>{{ MeetlyTime::show($payment->created_at) }}</b></div>
                             <div><span>Expires</span><b>{{ MeetlyTime::show($payment->expiresAt) }}</b></div>
@@ -164,7 +164,7 @@
                     <div class="card">
                         <div class="card-body">
                             <div class="sec-title">Approve</div>
-                            <p class="text-secondary small">The payment becomes paid, is logged in /ecom-orders, and Meetly applies it (plan or hours).</p>
+                            <p class="text-secondary small">The payment becomes paid, is logged in /ecom-orders, and Meetly applies it (plan or credits).</p>
                             <form method="POST" action="{{ route('meetly-payments.approve') }}" onsubmit="return confirm('Approve this payment of ₱{{ number_format((float) $payment->amount, 2) }}?');">
                                 @csrf
                                 <input type="hidden" name="id" value="{{ $payment->id }}">
