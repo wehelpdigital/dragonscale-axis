@@ -7,9 +7,11 @@
  *                instant "Share now" that adds no words), the words, Post / Share now.
  *  group_verify  a group's page: its name, whether you joined (or asked to), public or
  *                private, members, "admins review posts", whether you can post.
- *  group_share   a group's "Write something..." box: the Page post's address first (so
- *                Facebook draws the post's preview), then the words, then Post; tells a
- *                post that waits for the group's admins from one that went up.
+ *  group_share   (mode "share", 1.3.0) Facebook's own Share on the Page post > "Group" > the
+ *                group picked by its name > the words > Post, so the post keeps its photo;
+ *                (mode "compose") the group's "Write something..." box: the Page post's
+ *                address first (for its preview), then the words, then Post. Tells a post
+ *                that waits for the group's admins from one that went up.
  *  group_check   your post in the group's "your content" lists (published / pending /
  *                declined), found by its first words or by the Page post it links to.
  *  post_metrics  a post's reactions, comments, shares and views (1.2K, 3M, "1,234").
@@ -35,7 +37,7 @@
  * to the page's own timer when the worker cannot answer.
  */
 (() => {
-  const V = 3;
+  const V = 4;
   if (globalThis.__axisFacebook && globalThis.__axisFacebook.v >= V) return;
 
   // ---- time ----
@@ -88,6 +90,17 @@
     if (r.width < 2 || r.height < 2) return false;
     const st = getComputedStyle(el);
     return st.visibility !== 'hidden' && st.display !== 'none' && Number(st.opacity) > 0.05;
+  };
+  /**
+   * On the page with a size, opacity left out: a background tab draws no frames, so a
+   * button Facebook fades in can stay at opacity 0 there although it works.
+   */
+  const shown = (el) => {
+    if (!el || !el.isConnected) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    const st = getComputedStyle(el);
+    return st.visibility !== 'hidden' && st.display !== 'none';
   };
   const ariaOf = (el) => norm(el.getAttribute('aria-label'));
   const textOf = (el) => norm(el.innerText || el.textContent);
@@ -355,18 +368,29 @@
 
   // ---- the profile share (Page post → your profile) ----
 
-  const SHARE_ARIA = /^(share|send this to friends or post it on your profile\.?|ibahagi|i-share)$/i;
-  const SHARE_TEXT = /^(share|ibahagi|i-share)$/i;
+  const SHARE_ARIA = /^(share|ibahagi|i-share)$|^send this to friends|^ipadala ito sa mga kaibigan/i;
+  // (a reel's button shows its count under the word: "Share 12")
+  const SHARE_TEXT = /^(share|ibahagi|i-share)(\s+[\d.,]+\s*[KkMm]?)?$/i;
+  const SHARE_CANDIDATES = '[role="button"], button, [role="link"], a[href="#"]';
 
   /** The post's own Share button: in the main area (or the photo/video viewer), not the top bar. */
   function shareButton() {
-    const all = clickables(document).filter(outsideChrome).filter((el) => SHARE_ARIA.test(ariaOf(el)) || SHARE_TEXT.test(textOf(el)));
+    const all = Array.from(document.querySelectorAll(SHARE_CANDIDATES)).filter(shown).filter(outsideChrome)
+      .filter((el) => SHARE_ARIA.test(ariaOf(el)) || SHARE_TEXT.test(textOf(el)));
     const zones = ['[role="dialog"]', '[role="main"]', '[role="complementary"]'];
     for (const z of zones) {
       const inZone = all.filter((el) => el.closest(z));
       if (inZone.length) return inZone[0];
     }
     return all[0] || null;
+  }
+
+  /** What the page showed instead, for the error: where it was, and anything that mentions sharing. */
+  function shareDiag() {
+    const like = Array.from(document.querySelectorAll('[aria-label], ' + SHARE_CANDIDATES))
+      .filter((el) => /share|ibahagi|send this to friends/i.test(ariaOf(el) || (el.matches(SHARE_CANDIDATES) ? textOf(el).slice(0, 40) : '')));
+    const seen = like.slice(0, 5).map((el) => '"' + (ariaOf(el) || textOf(el)).slice(0, 40) + '"' + (shown(el) ? (outsideChrome(el) ? '' : ' (top bar)') : ' (not drawn)'));
+    return 'page ' + location.pathname.slice(0, 40) + ', tab ' + document.visibilityState + ', ' + (seen.length ? 'saw ' + seen.join(', ') : 'nothing that says Share');
   }
 
   const COMMENT_BOX = /comment|reply|magkomento|komento|tumugon/i;
@@ -387,6 +411,7 @@
     return null;
   }
 
+  const SHARED_NOTE = /(shared to (your )?(profile|feed|timeline)|shared on your (profile|timeline)|naibahagi( na)? sa|ibinahagi sa iyong)/i;
   const FEED_ITEM = /^(share to feed|share to your feed|share to news feed|write post|share with a post|ibahagi sa feed|ibahagi sa iyong feed|sumulat ng post)\b/i;
   const INSTANT = /^(share now|ibahagi ngayon)/i;
 
@@ -449,11 +474,17 @@
     gate();
     step('Signed in to Facebook');
 
-    const button = await waitFor(() => shareButton(), 15000, 500);
+    let button = await waitFor(() => shareButton(), 10000, 500);
+    if (!button) {
+      // Facebook draws some of a post's buttons once it has been looked at
+      await lookAround(1, 2, () => shareButton());
+      await backToTop();
+      button = await waitFor(() => shareButton(), 12000, 500);
+    }
     if (!button) {
       if (postMissing()) throw new FbError('post_missing', 'Facebook says this post is not available (deleted, or not public yet).');
       if (signedOut()) throw new FbError('logged_out', 'Chrome is not signed in to Facebook.');
-      throw new FbError('no_share_button', 'The post’s Share button was not found. Is Facebook set to English? (Facebook > Settings > Language)');
+      throw new FbError('no_share_button', 'The post’s Share button was not found (' + shareDiag() + '). Is Facebook set to English? (Facebook > Settings > Language)');
     }
     step('Found the Share button');
     await pause(900, 2200);
@@ -492,13 +523,17 @@
       return { ok: true, result: { steps, dryRun: true }, summary: 'test passed' };
     }
 
+    const hadWords = letters(box.box.innerText).length > 0;
     await pause(1200, 2600);
     try { await chrome.runtime.sendMessage({ cmd: 'pressed', taskId: task.id }); } catch (e) { /* the step still reports */ }
     press(post);
     step('Pressed it');
 
-    // Done when the box goes away; Facebook's own error stays in it.
-    const gone = await waitFor(() => !box.dialog.isConnected || !visible(box.dialog) || !box.box.isConnected, 20000, 500);
+    // Done when the box goes away (or, in a background tab where Facebook's box may never
+    // finish closing, when the words left it or Facebook's note says it was shared); its own error stays in it.
+    const sharedNote = () => Array.from(document.querySelectorAll('[role="alert"], [role="status"], [aria-live]')).filter(shown).some((el) => SHARED_NOTE.test(textOf(el)));
+    const gone = await waitFor(() => !box.dialog.isConnected || !visible(box.dialog) || !box.box.isConnected
+      || (hadWords && !letters(box.box.innerText)) || sharedNote(), 30000, 500);
     if (!gone) {
       const err = errorIn(box.dialog);
       throw new FbError(err ? 'fb_refused' : 'unsure', err
@@ -870,7 +905,81 @@
 
   const countOf = (re, s) => (s.match(new RegExp(re.source, 'gi')) || []).length;
 
+  /**
+   * Presses Post in a group post box and waits for Facebook's answer: refused (thrown),
+   * waiting for the admins, or taken (the box closed, the words left it, or the post shows).
+   * Throws "unsure" when it cannot tell. `where` is for the message ("the group").
+   */
+  async function postAndWatch(task, c, dialog, post, words, step, where) {
+    // What Facebook already said before Post (a note in the box about admins reviewing
+    // posts) is not its answer: only new words count.
+    // (notices with no opacity check: in a background tab Facebook's notes may never finish fading in)
+    const noticesNow = () => Array.from(document.querySelectorAll(NOTICE)).filter(shown);
+    const oldNotes = new Set(noticesNow().filter((el) => PENDING.test(noticeText(el, c)) || REFUSED.test(noticeText(el, c))));
+    const pendingBefore = countOf(PENDING, outsideDialog(dialog));
+    const want = matchKeyOf(words);
+    const inFeedBefore = want.length >= 8 && !!findPost(want, []);
+    const hadWords = letters(c.box.innerText).length > 0;
+    await pause(1200, 2600);
+    try { await chrome.runtime.sendMessage({ cmd: 'pressed', taskId: task.id }); } catch (e) { /* the step still reports */ }
+    hover(post);
+    await pause(150, 400);
+    press(post);
+    step('Pressed Post');
+
+    const seen = () => {
+      // (the box's own dialog counts again once Facebook swapped the box for its answer)
+      const fresh = noticesNow().filter((el) => !oldNotes.has(el) || (el === dialog && !c.box.isConnected)).map((el) => noticeText(el, c));
+      // the smallest notice saying so (the alert, not the whole dialog around it)
+      const refusal = fresh.filter((t) => REFUSED.test(t)).sort((a, b) => a.length - b.length)[0];
+      if (refusal) return { refused: refusal };
+      if (fresh.some((t) => PENDING.test(t)) || countOf(PENDING, outsideDialog(dialog)) > pendingBefore) return { pending: true };
+      return null;
+    };
+    // Signs that need no animation: a background tab draws no frames, so Facebook's box can
+    // stay on the page after it took the post.
+    const took = () => {
+      if (!c.box.isConnected) return 'it cleared the post box away';
+      if (hadWords && !letters(c.box.innerText)) return 'the words left the post box';
+      if (!inFeedBefore && want.length >= 8 && findPost(want, [])) return 'the post shows in the group';
+      return null;
+    };
+    const posting = () => !post.isConnected || disabled(post) || /posting|nagpo-?post|ipinopost/i.test(said(post))
+      || !!dialog.querySelector('[role="progressbar"], [aria-busy="true"]') || c.box.getAttribute('contenteditable') === 'false';
+    const settled = () => {
+      const s = seen();
+      if (s) return s;
+      if (!dialog.isConnected || !visible(dialog)) return { closed: true };
+      const t = took();
+      return t ? { took: t } : null;
+    };
+    let outcome = await waitFor(settled, 8000, 500);
+    if (!outcome && !posting()) {
+      // Facebook did nothing at all (Post still on, the words still in the box): Post once more, from the keyboard
+      step('Facebook did not react to Post: pressed it again with Enter');
+      const enter = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true, composed: true };
+      post.focus();
+      post.dispatchEvent(new KeyboardEvent('keydown', enter));
+      post.dispatchEvent(new KeyboardEvent('keyup', enter));
+    }
+    if (!outcome) outcome = await waitFor(settled, 30000, 500);
+    if (outcome && (outcome.closed || outcome.took)) outcome = (await waitFor(seen, 6000, 500)) || outcome;
+
+    if (!outcome) {
+      const err = errorIn(dialog);
+      if (err) throw new FbError('fb_refused', 'Facebook did not post it: ' + err.slice(0, 200));
+      throw new FbError('unsure', posting()
+        ? 'Post was pressed and Facebook was still posting after 40 seconds (its box did not close). Look at ' + where + '; the box is left open in Chrome.'
+        : 'Post was pressed but Facebook did not react (the Post button stayed on and the words stayed in the box). Look at ' + where + '; the box is left open in Chrome.');
+    }
+    if (outcome.refused) {
+      throw new FbError('fb_refused', 'Facebook did not post it: ' + norm(outcome.refused).slice(0, 200));
+    }
+    return outcome;
+  }
+
   async function groupShare(task, steps) {
+    if (task.mode === 'share') return groupShareNative(task, steps);
     const step = (t) => steps.push(t);
     const words = String(task.text || '').trim();
     const postUrl = /^https:\/\/(www\.|web\.|m\.)?facebook\.com\/\S+$/i.test(String(task.postUrl || '').trim()) ? String(task.postUrl).trim() : '';
@@ -967,47 +1076,196 @@
       return { ok: true, result: { posted: false, pending: false, permalink: null, dryRun: true, steps } };
     }
 
-    // What Facebook already said before Post (a note in the box about admins reviewing
-    // posts) is not its answer: only new words count.
-    const oldNotes = new Set(notices().filter((el) => PENDING.test(noticeText(el, c)) || REFUSED.test(noticeText(el, c))));
-    const pendingBefore = countOf(PENDING, outsideDialog(dialog));
-    await pause(1200, 2600);
-    try { await chrome.runtime.sendMessage({ cmd: 'pressed', taskId: task.id }); } catch (e) { /* the step still reports */ }
-    hover(post);
-    await pause(150, 400);
-    press(post);
-    step('Pressed Post');
-
-    const seen = () => {
-      // (the box's own dialog counts again once Facebook swapped the box for its answer)
-      const fresh = notices().filter((el) => !oldNotes.has(el) || (el === dialog && !c.box.isConnected)).map((el) => noticeText(el, c));
-      // the smallest notice saying so (the alert, not the whole dialog around it)
-      const refusal = fresh.filter((t) => REFUSED.test(t)).sort((a, b) => a.length - b.length)[0];
-      if (refusal) return { refused: refusal };
-      if (fresh.some((t) => PENDING.test(t)) || countOf(PENDING, outsideDialog(dialog)) > pendingBefore) return { pending: true };
-      return null;
-    };
-    let outcome = await waitFor(() => seen() || ((!dialog.isConnected || !visible(dialog)) ? { closed: true } : null), 25000, 500);
-    if (outcome && outcome.closed) outcome = (await waitFor(seen, 6000, 500)) || outcome;
-
-    if (!outcome) {
-      const err = errorIn(dialog);
-      if (err) throw new FbError('fb_refused', 'Facebook did not post it: ' + err.slice(0, 200));
-      throw new FbError('unsure', 'Post was pressed but Facebook’s post box is still open. Look at the group; the box is left open in Chrome.');
-    }
-    if (outcome.refused) {
-      throw new FbError('fb_refused', 'Facebook did not post it: ' + norm(outcome.refused).slice(0, 200));
-    }
+    const outcome = await postAndWatch(task, c, dialog, post, words, step, 'the group');
     if (outcome.pending) {
       step('Facebook says the post waits for the group’s admins');
       return { ok: true, result: { posted: true, pending: true, permalink: null, steps } };
     }
-    step('Facebook closed the post box');
+    step(outcome.took ? 'Facebook took the post: ' + outcome.took : 'Facebook closed the post box');
     const mine = await waitFor(() => findPost(matchKeyOf(words), []), 8000, 700);
     const permalink = mine ? await permalinkIn(mine) : null;
     if (permalink) step('Found the new post’s link');
     else if (!mine) step('The new post did not show in the group yet');
     return { ok: true, result: { posted: true, pending: !mine && expectPending, permalink, steps } };
+  }
+
+  // ---- group_share with Facebook's own Share (the Page post > Share > Group > the group) ----
+
+  const GROUP_CHOICE = /^(share to a group|share in a group|share to group|post in a group|group|groups|ibahagi sa (isang )?(grupo|group)|grupo|mga grupo)$/i;
+  const DESTINATION = /^(feed|news feed|your feed|share to feed|ibahagi sa feed)$/i;
+  const GROUP_SEARCH = /(search (for )?groups|search groups|find a group|hanapin ang (mga )?grupo|maghanap ng (mga )?grupo|search|hanapin|maghanap)/i;
+  const CHOICE_ITEMS = SHARE_CANDIDATES + ', [role="menuitem"], [role="option"], [role="listitem"]';
+  const PICK_ITEMS = '[role="button"], [role="option"], [role="listitem"], [role="radio"], [role="link"], [role="menuitem"], [role="row"], [role="gridcell"]';
+  /** Dialogs on the page (opacity left out, see `shown`). */
+  const dialogsNow = () => Array.from(document.querySelectorAll('[role="dialog"]')).filter(shown);
+  const freshScopes = (before) => dialogsNow().filter((d) => !before.has(d))
+    .concat(Array.from(document.querySelectorAll('[role="menu"], [role="listbox"]')).filter(shown));
+  const pressEscape = () => (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+
+  /** "Group" in the share box or menu Facebook opened after `before`. */
+  function groupChoice(before) {
+    for (const sc of freshScopes(before).reverse()) {
+      const hit = deepest(Array.from(sc.querySelectorAll(CHOICE_ITEMS)).filter(shown).filter((el) => GROUP_CHOICE.test(said(el))))[0];
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  /** A newer share box hides "Group" behind its "Feed" picker. */
+  function destinationPicker(before) {
+    for (const sc of freshScopes(before).reverse()) {
+      const hit = deepest(Array.from(sc.querySelectorAll(CHOICE_ITEMS)).filter(shown).filter((el) => DESTINATION.test(said(el))))[0];
+      if (hit) return hit;
+    }
+    return null;
+  }
+
+  /** What the share box offered instead, for the error. */
+  function choicesDiag(before) {
+    const seen = [];
+    for (const sc of freshScopes(before)) {
+      for (const el of sc.querySelectorAll(CHOICE_ITEMS)) {
+        const t = shown(el) ? said(el).slice(0, 25) : '';
+        if (t && !seen.includes(t)) seen.push(t);
+        if (seen.length >= 10) break;
+      }
+    }
+    return seen.length ? 'it showed ' + seen.map((t) => '"' + t + '"').join(', ') : 'no share box or menu opened';
+  }
+
+  /** A line that is the group's name (Facebook may cut a long one with "…"). */
+  function sameName(line, want) {
+    const raw = norm(line);
+    const cut = /(…|\.\.\.)$/.test(raw);
+    const k = key(raw.replace(/(…|\.\.\.)$/, ''));
+    return !!k && (k === want || (cut && k.length >= 12 && want.startsWith(k)));
+  }
+
+  /** The group in Facebook's list of groups: the smallest item with a line that is its name. */
+  function groupOption(scope, want) {
+    const hits = Array.from(scope.querySelectorAll(PICK_ITEMS)).filter(shown)
+      .filter((el) => String(el.innerText || '').split('\n').some((l) => sameName(l, want)));
+    return deepest(hits)[0] || null;
+  }
+
+  function pickerSearch(scope) {
+    const inputs = Array.from(scope.querySelectorAll('input[type="search"], input[type="text"], input:not([type]), [role="combobox"], [role="searchbox"]')).filter(shown);
+    let el = inputs.find((x) => GROUP_SEARCH.test(ariaOf(x) + ' ' + norm(x.getAttribute('placeholder')))) || inputs[0] || null;
+    if (el && el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA') el = el.querySelector('input, textarea') || el;
+    return el;
+  }
+
+  /** The topmost post box, and whether its dialog names the group (never the share box for your own feed). */
+  function groupComposer(want) {
+    const probe = want.length > 20 ? want.slice(0, 16) : want;
+    const list = dialogsNow();
+    for (let i = list.length - 1; i >= 0; i--) {
+      const d = list[i];
+      const box = Array.from(d.querySelectorAll('[contenteditable="true"]')).filter(shown)
+        .find((el) => !COMMENT_BOX.test(ariaOf(el) + ' ' + norm(el.getAttribute('aria-placeholder'))));
+      if (box) return { dialog: d, box, named: key(d.innerText).includes(probe) };
+    }
+    return null;
+  }
+
+  async function groupShareNative(task, steps) {
+    const step = (t) => steps.push(t);
+    const words = String(task.text || '').trim();
+    const name = norm(task.groupName);
+    const want = key(name);
+    if (!want) throw new FbError('bad_task', 'The group has no name to look for in Facebook’s list.');
+    gate();
+    step('Signed in to Facebook');
+
+    let button = await waitFor(() => shareButton(), 10000, 500);
+    if (!button) {
+      await lookAround(1, 2, () => shareButton());
+      await backToTop();
+      button = await waitFor(() => shareButton(), 12000, 500);
+    }
+    if (!button) {
+      if (postMissing()) throw new FbError('post_missing', 'Facebook says the Page post is not available (deleted, or not public yet).');
+      throw new FbError('no_share_button', 'The Page post’s Share button was not found (' + shareDiag() + '). Is Facebook set to English? (Facebook > Settings > Language)');
+    }
+    step('Found the Page post’s Share button');
+    await pause(900, 2200);
+    const before = new Set(dialogsNow());
+    await humanPress(button);
+
+    // the share box or menu: its "Group" choice (in a newer box, behind its "Feed" picker)
+    let choice = await waitFor(() => groupChoice(before), 10000, 500);
+    if (!choice) {
+      const dest = destinationPicker(before);
+      if (dest) {
+        step('Opened the "' + said(dest).slice(0, 20) + '" picker');
+        await humanPress(dest);
+        choice = await waitFor(() => groupChoice(before), 6000, 500);
+      }
+    }
+    if (!choice) {
+      const diag = choicesDiag(before);
+      pressEscape();
+      throw new FbError('no_group_choice', 'Facebook’s share box showed no "Group" choice (' + diag + '). Nothing was shared.');
+    }
+    step('Picked "' + said(choice).slice(0, 30) + '"');
+    const beforePicker = new Set(dialogsNow());
+    await humanPress(choice);
+
+    // the list of your groups: the group by its name, searched for when it is not shown
+    const scope = () => {
+      const fresh = dialogsNow().filter((d) => !beforePicker.has(d));
+      return fresh[fresh.length - 1] || dialogsNow().pop() || document.body;
+    };
+    await waitFor(() => groupOption(scope(), want) || pickerSearch(scope()), 10000, 500);
+    let option = groupOption(scope(), want);
+    if (!option) {
+      const input = pickerSearch(scope());
+      if (input) {
+        await fillText(input, name.slice(0, 40));
+        step('Searched the list for "' + name.slice(0, 40) + '"');
+        option = await waitFor(() => groupOption(scope(), want), 10000, 500);
+      }
+    }
+    if (!option) {
+      pressEscape();
+      throw new FbError('group_not_found', '"' + name.slice(0, 80) + '" was not in Facebook’s list of your groups to share to. Nothing was shared.');
+    }
+    step('Picked the group');
+    await humanPress(option);
+
+    // the post box for that group, the Page post in it; never a box that does not name the group
+    const c = await waitFor(() => {
+      const g = groupComposer(want);
+      return g && g.named ? g : null;
+    }, 12000, 500);
+    if (!c) {
+      pressEscape();
+      throw new FbError('no_composer', 'Facebook’s post box for "' + name.slice(0, 80) + '" did not open (the open box does not name the group), so nothing was shared.');
+    }
+    step('The post box for the group opened');
+    const expectPending = PENDING.test(noticesText(c)) || APPROVAL.test(noticesText(c));
+    await pause(800, 1800);
+    if (norm(c.box.innerText)) clearBox(c.box);
+    caretAtEnd(c.box);
+    if (!await putWords(c.box, words, words)) throw new FbError('needs_you', 'The words could not be typed into Facebook’s post box. It is left open in Chrome: type or paste them and press Post.');
+    step('Typed the words');
+
+    const post = await waitFor(() => buttonIn(c.dialog, POST_WORD) || buttonIn(c.dialog, /^(share|ibahagi)$/i), 8000);
+    if (!post) throw new FbError('needs_you', 'Facebook’s Post button did not turn on. The post box is left open in Chrome with the words in it: press Post there.');
+    step('Found the "' + said(post).slice(0, 30) + '" button');
+    if (task.dryRun) {
+      step('Test run: stopped before pressing it (nothing was posted)');
+      return { ok: true, result: { posted: false, pending: false, permalink: null, dryRun: true, steps } };
+    }
+
+    const outcome = await postAndWatch(task, c, c.dialog, post, words, step, 'the group');
+    if (outcome.pending) {
+      step('Facebook says the post waits for the group’s admins');
+      return { ok: true, result: { posted: true, pending: true, permalink: null, steps } };
+    }
+    step(outcome.took ? 'Facebook took the post: ' + outcome.took : 'Facebook closed the post box');
+    // the group's lists are read later (group_check): published, waiting for the admins, or declined
+    return { ok: true, result: { posted: true, pending: expectPending, permalink: null, steps } };
   }
 
   // ---- group_check ----

@@ -91,7 +91,8 @@ class StudioGroupShares
     public const AI_MAX = 320;
 
     /** Failures where nothing was posted: worth another try later (at most MAX_ATTEMPTS). */
-    public const SAFE_RETRY = ['logged_out', 'challenge', 'no_tab', 'page_not_loaded', 'no_composer', 'timeout_before_post', 'extension_error'];
+    public const SAFE_RETRY = ['logged_out', 'challenge', 'no_tab', 'page_not_loaded', 'no_composer', 'timeout_before_post', 'extension_error',
+        'no_share_button', 'no_group_choice', 'group_not_found'];
 
     public const STATUS_CLASS = [
         'writing' => 'bg-info text-white', 'review' => 'bg-warning text-dark', 'ready' => 'bg-primary', 'sharing' => 'bg-primary',
@@ -131,7 +132,8 @@ class StudioGroupShares
             'dailyMax' => max(1, min(10, (int) ($s->groupsDailyMax ?? 3))),
             'gapDays' => max(1, (int) ($s->groupsGapDays ?? 7)),
             'reviewFirst' => (bool) $s->groupsReviewFirst,
-            'link' => $s->groupsLink === null ? true : (bool) $s->groupsLink,
+            // off by default since 2026-12-08: the Page post itself is shared (with its photo), no extra link
+            'link' => (bool) $s->groupsLink,
             'minGap' => max(1, (int) ($s->groupsMinGapMinutes ?? 60)),
             'metricsDays' => self::metricsDays($s->metricsDays ?? '1,3,7'),
         ];
@@ -551,6 +553,20 @@ class StudioGroupShares
         return trim($text);
     }
 
+    /** The words without the share's own tracked link (and the blank line before it). */
+    public static function withoutLink(StudioGroupShare $share, string $text): string
+    {
+        $link = $share->linkId ? StudioShortLink::find($share->linkId) : null;
+        $links = __NAMESPACE__ . '\StudioLinks';
+        if (! $link || ! class_exists($links)) {
+            return $text;
+        }
+        $url = (string) $links::shortUrl($link);
+        $out = trim((string) preg_replace('~\s*' . preg_quote($url, '~') . '\S*~u', '', $text));
+
+        return $out !== '' ? $out : $text;
+    }
+
     public static function stripLinks(string $text): string
     {
         return trim((string) preg_replace('~\s*(https?://|www\.)\S+~i', '', $text));
@@ -680,6 +696,13 @@ class StudioGroupShares
      */
     /** The extension version that knows the group steps (group_verify, group_share, group_check, post_metrics). */
     public const MIN_AGENT = '1.1.0';
+
+    /**
+     * The extension version that shares into a group with Facebook's own Share button on
+     * the Page post (Share > Group > the group), so the post comes with its photo. Older
+     * ones paste the post's address into the group's own post box.
+     */
+    public const NATIVE_AGENT = '1.3.0';
 
     public static function agentCanGroups(StudioShareSetting $s): bool
     {
@@ -968,12 +991,19 @@ class StudioGroupShares
                 $share->update(['dueAt' => self::slotSoon($s, $now, $c['minGap'], $lastHere->copy()->addDays($c['gapDays']))]);
                 continue;
             }
-            $share->update(['status' => 'sharing', 'startedAt' => $now, 'attempts' => (int) $share->attempts + 1]);
+            $text = (string) $share->text;
+            if (! $c['link'] && $share->linkId) {
+                // tracked links switched off: words written with one go without it
+                $text = self::withoutLink($share, $text);
+            }
+            $share->update(['status' => 'sharing', 'startedAt' => $now, 'attempts' => (int) $share->attempts + 1, 'text' => $text]);
             $brand = $share->brand;
+            // Facebook's own Share on the Page post (it keeps the photo); it finds the group by its name
+            $native = version_compare((string) ($s->agentVersion ?: '0'), self::NATIVE_AGENT, '>=') && trim((string) $g->name) !== '';
 
             return [
                 'task' => ['id' => 'gs-' . $share->id, 'type' => 'group_share', 'url' => self::groupUrl($g), 'postUrl' => (string) $share->postUrl,
-                    'text' => (string) $share->text, 'dryRun' => false, 'groupName' => (string) ($g->name ?? '')],
+                    'text' => $text, 'dryRun' => false, 'groupName' => (string) ($g->name ?? ''), 'mode' => $native ? 'share' : 'compose'],
                 'wait' => 60,
                 'message' => 'Sharing ' . ($brand ? $brand->name . '\'s' : 'a') . ' Page post to ' . ($g->name ?: 'a Facebook group'),
             ];

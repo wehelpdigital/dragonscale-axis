@@ -9,7 +9,9 @@
  *
  *   share         a company Page post → your profile (presses Share, types, Post)
  *   group_verify  a group's page: joined or not, public/private, members
- *   group_share   a company Page post → a group (its "Write something..." box)
+ *   group_share   a company Page post → a group: Facebook's own Share on the Page post >
+ *                 Group > the group, so it comes with its photo (1.3.0; before: the
+ *                 group's "Write something..." box with the post's address)
  *   group_check   your group post: published, waiting for the admins, or declined
  *   post_metrics  a post's reactions, comments, shares and views
  *   group_search  Facebook's group search for some words: the groups it shows (1.2.0)
@@ -169,7 +171,41 @@ async function navigate(tabId, url) {
   return waitLoaded(tabId, { fromUrl: now.url, dwell: [2000, 4000] });
 }
 
+/**
+ * Runs in the page itself (this tab only): Facebook waits for animation frames to close
+ * its boxes and draw some buttons, and a background tab gets none. While the tab is
+ * hidden, frames come from a timer instead; once it is shown, Chrome's own again.
+ */
+function frameShim() {
+  if (window.__axisFrames) return;
+  window.__axisFrames = true;
+  const nativeRaf = window.requestAnimationFrame.bind(window);
+  const nativeCancel = window.cancelAnimationFrame.bind(window);
+  const timers = new Map();
+  let next = 1000000000;
+  window.requestAnimationFrame = function (cb) {
+    if (document.visibilityState === 'visible') return nativeRaf(cb);
+    const id = next++;
+    timers.set(id, setTimeout(() => {
+      timers.delete(id);
+      cb(performance.now());
+    }, 16));
+    return id;
+  };
+  window.cancelAnimationFrame = function (id) {
+    if (timers.has(id)) {
+      clearTimeout(timers.get(id));
+      timers.delete(id);
+      return undefined;
+    }
+    return nativeCancel(id);
+  };
+}
+
 async function runInTab(tabId, task) {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: frameShim });
+  } catch (e) { /* the step still runs */ }
   await chrome.scripting.executeScript({ target: { tabId }, files: ['facebook.js'] });
   const [injection] = await chrome.scripting.executeScript({
     target: { tabId },
@@ -242,6 +278,9 @@ function badTask(task) {
   }
   if (!GROUP_URL.test(url)) return { code: 'bad_task', message: 'The group address is not a Facebook group one.' };
   if (type === 'group_share' && !String(task.text || '').trim()) return { code: 'bad_task', message: 'There are no words to post.' };
+  if (type === 'group_share' && task.mode === 'share' && (!FACEBOOK_URL.test(String(task.postUrl || '')) || !String(task.groupName || '').trim())) {
+    return { code: 'bad_task', message: 'Sharing from the Page post needs the post’s Facebook address and the group’s name.' };
+  }
   return null;
 }
 
@@ -347,7 +386,9 @@ async function runTask(task) {
     try {
       const bad = badTask(task);
       if (bad) return { ok: false, error: bad };
-      await openTab(task.url, (t) => { tabId = t; rememberTab(t, task); });
+      // a group share from the Page post itself (Share > Group) starts on the post
+      const first = type === 'group_share' && task.mode === 'share' ? task.postUrl : task.url;
+      await openTab(first, (t) => { tabId = t; rememberTab(t, task); });
       if (type === 'group_check') return await groupCheck(tabId, task, deadline);
       return await runStep(tabId, task);
     } catch (e) {

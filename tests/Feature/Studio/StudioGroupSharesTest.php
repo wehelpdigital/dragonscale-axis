@@ -29,6 +29,8 @@ class StudioGroupSharesTest extends StudioTestCase
 
     private int $n = 0;
 
+    private string $version = '1.1.0';
+
     private function paired(array $over = []): StudioShareSetting
     {
         $s = StudioShareSetting::for($this->admin()->id);
@@ -90,7 +92,7 @@ class StudioGroupSharesTest extends StudioTestCase
 
     private function api(string $method, string $path, array $body = [])
     {
-        return $this->withHeaders(['Authorization' => 'Bearer ' . $this->key, 'X-Agent-Version' => '1.1.0'])->json($method, '/api/studio-share/v1' . $path, $body);
+        return $this->withHeaders(['Authorization' => 'Bearer ' . $this->key, 'X-Agent-Version' => $this->version])->json($method, '/api/studio-share/v1' . $path, $body);
     }
 
     private function nextTask(): ?array
@@ -229,6 +231,46 @@ class StudioGroupSharesTest extends StudioTestCase
             ->assertJsonPath('data.text', 'Fresh words from the AI.')->assertJsonPath('data.status', 'ready');
     }
 
+    public function test_extension_1_3_shares_the_page_post_itself_and_tracked_links_are_off(): void
+    {
+        // 2026-12-08: "it did not include the photo ... turn off the custom link and directly share the post from the page"
+        $fresh = StudioShareSetting::for($this->admin('new@example.test')->id);
+        $this->assertFalse(StudioGroupShares::cfg($fresh)['link'], 'new admins start without the tracked link');
+        StudioShareSetting::query()->update(['groupsLink' => true]);
+        (require base_path('database/migrations/2026_12_08_400000_studio_group_shares_without_link.php'))->up();
+        $this->assertSame(0, StudioShareSetting::where('groupsLink', true)->count(), 'switched off for everyone');
+
+        $this->paired(['groupsLink' => true]);
+        $this->claude('Para sa mga nagtatanim: libreng tips tuwing Lunes.');
+        $t = $this->livePost(5);
+        $named = $this->group('member', ['name' => 'usapang mais,palay,abono atbp']);
+        $share = $this->shareFor($named, $t, ['status' => 'writing', 'text' => null]);
+        StudioGroupShares::writeCaptions();
+        $share->refresh();
+        $this->assertNotNull($share->linkId);
+        $this->assertStringContainsString('/go?c=', $share->text, 'written while links were on');
+
+        // then switched off: the words go without the link, from Facebook's own Share on the Page post
+        StudioShareSetting::query()->update(['groupsLink' => false]);
+        $this->version = '1.3.0';
+        $task = $this->nextTask();
+        $this->assertSame(['gs-' . $share->id, 'share', $t->externalUrl, 'usapang mais,palay,abono atbp', 'Para sa mga nagtatanim: libreng tips tuwing Lunes.'],
+            [$task['id'], $task['mode'], $task['postUrl'], $task['groupName'], $task['text']]);
+        $this->assertSame('Para sa mga nagtatanim: libreng tips tuwing Lunes.', $share->fresh()->text);
+
+        // a share that found no "Group" choice is tried again later; nothing was posted
+        $this->report($task['id'], false, [], ['code' => 'no_group_choice', 'message' => 'Facebook’s share box showed no "Group" choice.'])->assertOk();
+        $this->assertSame('ready', $share->fresh()->status);
+
+        // a group with no name yet (not checked): its own post box, as before
+        $unnamed = $this->group('member', ['name' => null]);
+        $other = $this->shareFor($unnamed, $this->livePost(10), ['dueAt' => now('Asia/Manila')->subMinute()]);
+        $share->update(['dueAt' => now('Asia/Manila')->addDay()]);
+        $this->travel(2)->hours();
+        $task = $this->nextTask();
+        $this->assertSame(['gs-' . $other->id, 'compose'], [$task['id'], $task['mode']]);
+    }
+
     public function test_the_words_end_with_a_tracked_link_to_the_company_website_when_links_are_on(): void
     {
         $this->paired(['groupsLink' => true]);
@@ -304,7 +346,7 @@ class StudioGroupSharesTest extends StudioTestCase
         $this->travelTo($this->at('2026-11-25 11:01:00'));
         $pending->update(['nextCheckAt' => now('Asia/Manila')->subMinute()]);
         $this->assertSame(['id' => 'gs-' . $share->id, 'type' => 'group_share', 'url' => 'https://www.facebook.com/groups/' . $member->fbGroupId . '/', 'postUrl' => $t->externalUrl,
-            'text' => 'Mga ka-farmer, baka makatulong ito sa inyo.', 'dryRun' => false, 'groupName' => 'Rice Hub'], $this->nextTask());
+            'text' => 'Mga ka-farmer, baka makatulong ito sa inyo.', 'dryRun' => false, 'groupName' => 'Rice Hub', 'mode' => 'compose'], $this->nextTask());
         $this->assertSame('sharing', $share->fresh()->status);
         $this->assertNull($this->nextTask(), 'nothing while a group share is going');
     }

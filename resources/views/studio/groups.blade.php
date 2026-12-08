@@ -210,7 +210,7 @@
                                     </label>
                                     <label class="form-check form-switch mb-0">
                                         <input class="form-check-input" type="checkbox" name="groupsLink" value="1" @checked($cfg['link'])>
-                                        <span class="form-check-label text-dark"><b>Add a tracked link</b> <span class="text-secondary small">(to the company website, so clicks are counted)</span></span>
+                                        <span class="form-check-label text-dark"><b>Add a tracked link</b> <span class="text-secondary small">(to the company website, so clicks are counted; off: only the Page post itself is shared, with its photo)</span></span>
                                     </label>
                                 </div>
                                 <div class="col-lg-8">

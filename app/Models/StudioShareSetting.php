@@ -76,9 +76,10 @@ class StudioShareSetting extends BaseModel
     /** The admin's row, made with the defaults the first time. */
     public static function for(int $userId): self
     {
-        // group shares go out without asking (the user's choice of 2026-12-08); profile shares still ask first
+        // group shares go out without asking (the user's choice of 2026-12-08); profile shares still ask first;
+        // no tracked link in group shares (2026-12-08: the Page post itself is shared, with its photo)
         return static::active()->forUser($userId)->first()
-            ?? static::create(['usersId' => $userId, 'groupsReviewFirst' => false, 'delete_status' => 'active']);
+            ?? static::create(['usersId' => $userId, 'groupsReviewFirst' => false, 'groupsLink' => false, 'delete_status' => 'active']);
     }
 
     public function issueAgentToken(): string
