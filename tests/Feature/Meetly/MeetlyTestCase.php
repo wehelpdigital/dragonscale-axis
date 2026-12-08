@@ -111,7 +111,9 @@ abstract class MeetlyTestCase extends TestCase
         $config->set('meetly.store_name', 'Meetly');
         $config->set('meetly.paypal', ['client_id' => self::PAYPAL_CLIENT, 'secret' => self::PAYPAL_SECRET, 'mode' => 'sandbox']);
         $config->set('anisystem.ai_key_secret', 'test-ai-secret');
-        // Most tests here sell Pro and Business; config/meetly.php retires them (MeetlyCreditsTest checks the real defaults).
+        // Most tests here sell Pro and Business as two more paid plans; config/meetly.php retires them for good
+        // (MeetlyCreditsTest and MeetlyRetiredPlansTest check the real defaults).
+        $config->set('meetly.retired_plans', []);
         $config->set('meetly.plans.pro.active', true);
         $config->set('meetly.plans.business.active', true);
 

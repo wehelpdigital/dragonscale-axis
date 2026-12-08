@@ -36,6 +36,10 @@ return [
 
     'currency' => 'PHP',
 
+    // Plans no longer sold (rooms of more than 10 people use credits). Always off, whatever Settings
+    // say; hidden from Settings and the client page; clients who still hold one keep it until it ends.
+    'retired_plans' => ['pro', 'business'],
+
     // Plan defaults (Meetly's config/plans.php). Prices in pesos; storage in MB; minutes are attendee-minutes.
     'plans' => [
         'free' => [

@@ -18,7 +18,7 @@
         <div class="card">
             <div class="card-body">
                 <h4 class="card-title text-dark mb-1">Plans</h4>
-                <p class="text-secondary small mb-3">What Meetly shows and sells (GET /site), and what every checkout is priced from: monthly price × 1, or the yearly price for 12 months. Storage in MB. A plan that is not on sale cannot be bought; Free cannot be switched off. Pro and Business are retired (off by default): clients who still hold one keep it until it ends. Large-room minutes only matter for those old plans; rooms of more than 10 people now use credits.</p>
+                <p class="text-secondary small mb-3">What Meetly shows and sells (GET /site), and what every checkout is priced from: monthly price × 1, or the yearly price for 12 months. Storage in MB. A plan that is not on sale cannot be bought; Free cannot be switched off. Pro and Business are retired for good and not listed: rooms of more than 10 people use credits (below). Clients who still hold an old plan keep it until it ends.</p>
                 <form method="POST" action="{{ route('meetly-settings.plans') }}">
                     @csrf
                     <div class="table-responsive">
@@ -31,6 +31,7 @@
                             </thead>
                             <tbody>
                                 @foreach ($plans as $key => $plan)
+                                    @continue(\App\Services\Meetly\MeetlySettings::isRetired($key))
                                     <tr>
                                         <td class="mono text-dark">{{ $key }}</td>
                                         <td><input type="text" class="form-control form-control-sm" name="plans[{{ $key }}][name]" value="{{ old("plans.$key.name", $plan['name']) }}" maxlength="40" required></td>

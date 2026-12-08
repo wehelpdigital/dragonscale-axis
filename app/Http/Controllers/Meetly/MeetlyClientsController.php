@@ -178,7 +178,7 @@ class MeetlyClientsController extends MeetlyController
 
         $rules = match ($action) {
             'plan' => [
-                'plan' => ['required', 'in:'.implode(',', MeetlySettings::PLAN_KEYS)],
+                'plan' => ['required', 'in:'.implode(',', MeetlySettings::livePlanKeys())],
                 'endsAt' => ['nullable', 'required_unless:plan,free', 'date', 'after:today'],
                 'reason' => ['required', 'string', 'max:500'],
             ],
@@ -200,6 +200,7 @@ class MeetlyClientsController extends MeetlyController
             return $back->with('error', 'Unknown action.');
         }
         $validator = Validator::make($request->all(), $rules, [
+            'plan.in' => 'Choose Free or Starter. Pro and Business are retired; rooms of more than 10 people use credits.',
             'endsAt.required_unless' => 'A paid plan needs an end date.',
             'endsAt.after' => 'The end date must be after today.',
             'reason.required' => 'Say why (Meetly keeps the reason).',

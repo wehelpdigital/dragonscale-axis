@@ -75,10 +75,25 @@ final class MeetlySettings
             if ($key === 'free') {
                 $plan['active'] = true;  // Everyone falls back to Free: it cannot be switched off.
             }
+            if (self::isRetired($key)) {
+                $plan['active'] = false; // Retired for good (config meetly.retired_plans): Settings can't switch it back on.
+            }
             $out[$key] = $plan;
         }
 
         return $out;
+    }
+
+    /** Plans no longer sold (config meetly.retired_plans): rooms of more than 10 people use credits. */
+    public static function isRetired(string $key): bool
+    {
+        return in_array($key, (array) config('meetly.retired_plans', []), true);
+    }
+
+    /** The plans staff can still set or edit: every plan except the retired ones. */
+    public static function livePlanKeys(): array
+    {
+        return array_values(array_filter(self::PLAN_KEYS, fn (string $key) => ! self::isRetired($key)));
     }
 
     public static function plan(?string $key): ?array
@@ -99,7 +114,7 @@ final class MeetlySettings
     public static function savePlans(array $plans, ?int $by = null): void
     {
         $clean = [];
-        foreach (self::PLAN_KEYS as $key) {
+        foreach (self::livePlanKeys() as $key) {
             if (! is_array($plans[$key] ?? null)) {
                 continue;
             }

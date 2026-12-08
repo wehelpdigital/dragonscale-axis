@@ -156,6 +156,7 @@
                                     <label class="form-label text-dark" for="mlPlan">Plan</label>
                                     <select class="form-select" id="mlPlan" name="plan">
                                         @foreach ($plans as $key => $plan)
+                                            @continue(\App\Services\Meetly\MeetlySettings::isRetired($key))
                                             <option value="{{ $key }}" @selected(old('plan', $client->plan) === $key)>{{ $plan['name'] }}</option>
                                         @endforeach
                                     </select>
