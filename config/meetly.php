@@ -44,11 +44,11 @@ return [
     'plans' => [
         'free' => [
             'name' => 'Free', 'price' => 0, 'yearlyPrice' => 0, 'maxParticipants' => 3, 'maxMeetingMinutes' => 90,
-            'largeRoomMinutes' => 0, 'storageMb' => 1024, 'transcriptionMinutes' => 30, 'aiClips' => false, 'watermark' => true, 'active' => true,
+            'largeRoomMinutes' => 0, 'storageMb' => 500, 'transcriptionMinutes' => 30, 'aiClips' => false, 'watermark' => true, 'active' => true,
         ],
         'starter' => [
             'name' => 'Starter', 'price' => 200, 'yearlyPrice' => 2000, 'maxParticipants' => 10, 'maxMeetingMinutes' => 240,
-            'largeRoomMinutes' => 0, 'storageMb' => 10240, 'transcriptionMinutes' => 120, 'aiClips' => true, 'watermark' => false, 'active' => true,
+            'largeRoomMinutes' => 0, 'storageMb' => 1024, 'transcriptionMinutes' => 120, 'aiClips' => true, 'watermark' => false, 'active' => true,
         ],
         // Retired: not on sale unless switched on in Meetly > Settings.
         'pro' => [

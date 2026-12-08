@@ -30,9 +30,9 @@ class MeetlySiteAndClientsTest extends MeetlyTestCase
         $this->assertSame('PHP', $data['currency']);
         $this->assertSame(['free', 'starter', 'pro', 'business'], array_keys($data['plans']));
         $this->assertEquals(['key' => 'free', 'name' => 'Free', 'price' => 0, 'yearlyPrice' => 0, 'maxParticipants' => 3, 'maxMeetingMinutes' => 90,
-            'largeRoomMinutes' => 0, 'storageMb' => 1024, 'transcriptionMinutes' => 30, 'aiClips' => false, 'watermark' => true, 'active' => true], $data['plans']['free']);
+            'largeRoomMinutes' => 0, 'storageMb' => 500, 'transcriptionMinutes' => 30, 'aiClips' => false, 'watermark' => true, 'active' => true], $data['plans']['free']);
         $this->assertEquals(['key' => 'starter', 'name' => 'Starter', 'price' => 200, 'yearlyPrice' => 2000, 'maxParticipants' => 10, 'maxMeetingMinutes' => 240,
-            'largeRoomMinutes' => 0, 'storageMb' => 10240, 'transcriptionMinutes' => 120, 'aiClips' => true, 'watermark' => false, 'active' => true], $data['plans']['starter']);
+            'largeRoomMinutes' => 0, 'storageMb' => 1024, 'transcriptionMinutes' => 120, 'aiClips' => true, 'watermark' => false, 'active' => true], $data['plans']['starter']);
         $this->assertEquals(['key' => 'pro', 'name' => 'Pro', 'price' => 899, 'yearlyPrice' => 8990, 'maxParticipants' => 50, 'maxMeetingMinutes' => 480,
             'largeRoomMinutes' => 6000, 'storageMb' => 51200, 'transcriptionMinutes' => 600, 'aiClips' => true, 'watermark' => false, 'active' => true], $data['plans']['pro']);
         $this->assertEquals(['key' => 'business', 'name' => 'Business', 'price' => 2499, 'yearlyPrice' => 24990, 'maxParticipants' => 100, 'maxMeetingMinutes' => 720,
