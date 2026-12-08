@@ -279,4 +279,37 @@ class StudioFlowsTest extends StudioTestCase
         $this->actingAs($this->admin())->get(route('studio-flows.index'))->assertOk()->assertSee('No companies yet.');
         $this->assertNull($this->flow([])['brand']);
     }
+
+    /** 2026-12-08: Flows is the one place to see and OK the shares (the Scheduler's own flow was removed). */
+    public function test_shares_waiting_for_the_ok_are_approved_in_flows_and_the_page_opens_on_their_company(): void
+    {
+        $u = $this->admin();
+        $this->brand('johntugare');
+        $seed = $this->seedAnee($u);
+        $this->actingAs($u)->get(route('studio-flows.index'))->assertOk()->assertSee('studio-share-action', false)->assertSee('studio-groups-share', false);
+
+        $d = $this->flow(['brand' => $seed['anee']->id]);
+        $profile = collect($d['profile']['items'])->firstWhere('status', 'review');
+        $this->assertSame([true, 'Look at this'], [$profile['editable'], $profile['full']]);
+        $this->assertFalse(collect($d['profile']['items'])->firstWhere('status', 'shared')['editable']);
+        $group = collect($d['groups']['items'])->firstWhere('status', 'review');
+        $this->assertSame([true, 'Sharing this with the group'], [$group['editable'], $group['full']]);
+        $this->assertNull(collect($d['groups']['items'])->firstWhere('status', 'published')['full']);
+
+        // the buttons post to the same endpoints the Groups page and the old Scheduler flow used
+        $this->actingAs($u)->postJson(route('studio-groups.share'), ['id' => $group['id'], 'action' => 'approve', 'text' => 'Para sa mga ka-farmer.'])->assertOk();
+        $this->assertSame('ready', StudioGroupShare::find($group['id'])->status);
+        $this->actingAs($u)->postJson(route('studio-share.action'), ['id' => $profile['id'], 'action' => 'approve', 'caption' => 'Proud of this.'])->assertOk();
+        $this->assertSame(['ready', 'Proud of this.'], [StudioProfileShare::find($profile['id'])->status, StudioProfileShare::find($profile['id'])->caption]);
+
+        // anee.io has nothing waiting now; a share of John Tugare's waits: his tab opens (not the first company's)
+        $jt = $this->brand('johntugare');
+        $jtPost = $this->makePost($u, $jt);
+        $jtTarget = $this->fbTarget($jtPost, $this->account('facebook', ['brandId' => $jt->id, 'name' => 'John Tugare Page', 'externalId' => 'jt-page']));
+        StudioProfileShare::create(['usersId' => $u->id, 'postId' => $jtPost->id, 'targetId' => $jtTarget->id, 'brandId' => $jt->id, 'postUrl' => $jtTarget->externalUrl,
+            'caption' => 'Worth a read', 'status' => 'review', 'dueAt' => $this->at('+1 hour'), 'delete_status' => 'active']);
+        $html = $this->actingAs($u)->get(route('studio-flows.index'))->getContent();
+        $this->assertMatchesRegularExpression('/class="fl-tab is-on"[^>]*data-brand="' . $jt->id . '"/', $html);
+        $this->assertMatchesRegularExpression('/class="fl-tab is-on"[^>]*data-brand="' . $seed['anee']->id . '"/', $this->actingAs($u)->get(route('studio-flows.index', ['brand' => $seed['anee']->id]))->getContent(), 'an asked-for company still wins');
+    }
 }

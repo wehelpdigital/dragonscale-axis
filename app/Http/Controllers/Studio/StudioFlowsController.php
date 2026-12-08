@@ -63,7 +63,11 @@ class StudioFlowsController extends StudioBaseController
             return view('studio.not-installed');
         }
         $brands = StudioBrand::active()->ordered()->with('theme')->get();
-        $pick = $brands->firstWhere('id', (int) $request->query('brand')) ?? $brands->first();
+        $pick = $brands->firstWhere('id', (int) $request->query('brand'));
+        if (! $pick) {
+            $waiting = collect($this->tabs($brands))->first(fn ($t) => $t['review'] > 0);
+            $pick = ($waiting ? $brands->firstWhere('id', $waiting['id']) : null) ?? $brands->first();
+        }
 
         return view('studio.flows', [
             'brands' => $brands,
@@ -76,6 +80,9 @@ class StudioFlowsController extends StudioBaseController
                 'flows' => route('studio-flows.index'),
                 'analytics' => route('studio-analytics.index'),
                 'groups' => Route::has('studio-groups.index') ? route('studio-groups.index') : null,
+                // the share buttons: profile shares (approve | now | rewrite | skip | done) and group shares (+ save)
+                'shareAction' => route('studio-share.action'),
+                'groupShare' => Route::has('studio-groups.share') ? route('studio-groups.share') : null,
             ],
         ]);
     }
@@ -327,6 +334,8 @@ class StudioFlowsController extends StudioBaseController
                     'statusLabel' => $s->statusLabel(),
                     'statusClass' => $s->statusClass(),
                     'text' => Str::limit((string) $s->caption, 280),
+                    'editable' => in_array($s->status, ['review', 'ready', 'failed', 'unsure', 'skipped'], true),
+                    'full' => in_array($s->status, ['review', 'ready', 'failed', 'unsure', 'skipped'], true) ? (string) $s->caption : null,
                     'dueAt' => optional($s->dueAt)->format('M j, g:i A'),
                     'sharedAt' => optional($s->sharedAt)->format('M j, g:i A'),
                     'postUrl' => $s->postUrl,
@@ -395,6 +404,8 @@ class StudioFlowsController extends StudioBaseController
                 'statusLabel' => StudioGroupShare::STATUSES[$s->status] ?? $s->status,
                 'statusClass' => self::GROUP_BADGES[$s->status] ?? 'bg-secondary',
                 'text' => Str::limit((string) $s->text, 240),
+                'editable' => in_array($s->status, ['review', 'ready', 'failed', 'unsure', 'skipped'], true),
+                'full' => in_array($s->status, ['review', 'ready', 'failed', 'unsure', 'skipped'], true) ? (string) $s->text : null,
                 'dueAt' => optional($s->dueAt)->format('M j, g:i A'),
                 'sharedAt' => optional($s->sharedAt)->format('M j, g:i A'),
                 'publishedAt' => optional($s->publishedAt)->format('M j, g:i A'),

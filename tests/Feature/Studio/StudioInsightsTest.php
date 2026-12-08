@@ -118,19 +118,17 @@ class StudioInsightsTest extends StudioTestCase
         Http::assertSent(fn (Request $r) => str_contains((string) $r['messages'][0]['content'], 'Best posts:') && str_contains((string) $r['system'], 'From the numbers given ONLY'));
     }
 
-    public function test_the_scheduler_flow_shows_each_post_its_platforms_numbers_and_share(): void
+    /** 2026-12-08: one report, in Flows. The Scheduler only points to it when shares wait for the admin. */
+    public function test_the_scheduler_has_no_flow_of_its_own_and_points_to_flows_when_shares_wait(): void
     {
-        $t = $this->live('facebook', '111_444', [], ['metrics' => ['views' => 300, 'likes' => 12, 'comments' => 3], 'metricsAt' => now('Asia/Manila')]);
-        $failed = $this->live('instagram', '', ['status' => 'failed'], ['status' => 'failed', 'externalId' => null, 'lastError' => 'Instagram takes JPEG photos only.']);
+        $t = $this->live('facebook', '111_444');
+        $page = $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk()->assertDontSee('Post flow')->assertDontSee('sfCols', false)->assertDontSee('Open Flows');
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('studio-scheduler.flow'));
+
         StudioProfileShare::create(['usersId' => $this->admin()->id, 'postId' => $t->postId, 'targetId' => $t->id, 'brandId' => $this->brand()->id, 'postUrl' => $t->externalUrl,
             'caption' => 'Proud of this!', 'status' => 'review', 'dueAt' => now('Asia/Manila')->addHour(), 'delete_status' => 'active']);
-
-        $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk()->assertSee('Post flow')->assertSee('sfCols', false);
-        $d = $this->actingAs($this->admin())->getJson(route('studio-scheduler.flow', ['days' => 7]))->assertOk()->json('data');
-        $row = collect($d['posts'])->firstWhere('id', $t->postId);
-        $this->assertSame(['facebook', 'published', 300, 15], [$row['targets'][0]['platform'], $row['targets'][0]['status'], $row['targets'][0]['metrics']['views'], $row['targets'][0]['metrics']['engagements']]);
-        $this->assertSame(['review', 'Proud of this!'], [$row['share']['status'], $row['share']['caption']]);
-        $this->assertSame('Instagram takes JPEG photos only.', collect($d['posts'])->firstWhere('id', $failed->postId)['targets'][0]['error']);
-        $this->assertSame([true, false], [$d['share']['installed'], $d['share']['paired']]);
+        \Illuminate\Support\Facades\Cache::flush();
+        $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk()
+            ->assertSee('1 share to your Facebook profile or groups waits for you.')->assertSee('Open Flows');
     }
 }

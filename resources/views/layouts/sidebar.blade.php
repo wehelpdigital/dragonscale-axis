@@ -788,7 +788,6 @@
                                 <i class="bx bx-calendar-event"></i>
                                 <span key="t-studio-scheduler">Scheduler</span>
                                 @if ($studioBadges['failed'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $studioBadges['failed'] }}</span>@endif
-                                @if (($studioBadges['review'] ?? 0) > 0)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto me-1" title="Shares to your Facebook profile waiting for your OK">{{ $studioBadges['review'] }}</span>@endif
                             </a>
                         </li>
                         @if (Route::has('studio-groups.index'))
@@ -796,14 +795,6 @@
                             <a href="{{ route('studio-groups.index') }}" class="waves-effect {{ request()->is('studio-groups*') ? 'active' : '' }}">
                                 <i class="bx bx-group"></i>
                                 <span key="t-studio-groups">FB Groups</span>
-                                @php
-                                    try {
-                                        $groupReview = \App\Services\Studio\StudioGroupShares::reviewCount((int) auth()->id());
-                                    } catch (\Throwable $e) {
-                                        $groupReview = 0;
-                                    }
-                                @endphp
-                                @if ($groupReview > 0)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto" title="Group shares waiting for your OK">{{ $groupReview }}</span>@endif
                             </a>
                         </li>
                         @endif
@@ -812,6 +803,15 @@
                             <a href="{{ route('studio-flows.index') }}" class="waves-effect {{ request()->is('studio-flows*') ? 'active' : '' }}">
                                 <i class="bx bx-git-branch"></i>
                                 <span key="t-studio-flows">Flows</span>
+                                @php
+                                    // shares to the profile and into groups waiting for the admin: approved in Flows
+                                    try {
+                                        $shareReview = ($studioBadges['review'] ?? 0) + \App\Services\Studio\StudioGroupShares::reviewCount((int) auth()->id());
+                                    } catch (\Throwable $e) {
+                                        $shareReview = (int) ($studioBadges['review'] ?? 0);
+                                    }
+                                @endphp
+                                @if ($shareReview > 0)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto" title="Shares to your profile or groups waiting for your OK">{{ $shareReview }}</span>@endif
                             </a>
                         </li>
                         @endif

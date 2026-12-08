@@ -289,6 +289,7 @@ $(function () {
         const d = S.data;
         const sig = JSON.stringify([S.sel, S.gtab, S.metric, d.brand.id, d.days, d[S.sel], d.links, d.parts]);
         if (refresh && sig === S.sig) return; // nothing changed: keep the charts as they are
+        if (refresh && editing()) return; // words are being changed: keep them
         S.sig = sig;
         S.charts.forEach((c) => { try { c.destroy(); } catch (e) { /* gone */ } });
         S.charts = [];
@@ -303,6 +304,18 @@ $(function () {
     const acts = (html) => (html ? '<div class="acts">' + html + '</div>' : '');
     const err = (e) => (e ? '<div class="err">' + esc(e) + '</div>' : '');
     const words = (t) => (t ? '<div class="mt text-dark">“' + esc(t) + '”</div>' : '');
+    // a share still waiting can be changed here: its words in a box, and the buttons
+    const editWords = (s, placeholder) => '<textarea class="form-control mt-1" rows="3" maxlength="2000" data-text placeholder="' + esc(placeholder) + '">' + esc(s.full || s.text || '') + '</textarea>';
+    const sbtn = (act, label, cls, icon) => '<button type="button" class="btn btn-sm ' + cls + '" data-act="' + act + '"><i class="bx ' + icon + '"></i> ' + esc(label) + '</button>';
+    /** kind: profile | group. The same buttons as on the Groups page and the old Scheduler flow. */
+    function shareButtons(kind, status) {
+        if (status === 'review') return sbtn('approve', 'Approve', 'btn-primary', 'bx-check') + sbtn('now', 'Share now', 'btn-light', 'bx-send') + sbtn('rewrite', 'Write again', 'btn-light', 'bx-bot') + sbtn('skip', 'Skip', 'btn-light text-danger', 'bx-x');
+        if (status === 'ready') return sbtn(kind === 'group' ? 'save' : 'approve', 'Save words', 'btn-light', 'bx-save') + sbtn('now', 'Share now', 'btn-light', 'bx-send') + (kind === 'group' ? sbtn('rewrite', 'Write again', 'btn-light', 'bx-bot') : '') + sbtn('skip', 'Skip', 'btn-light text-danger', 'bx-x');
+        if (status === 'failed' || status === 'unsure') return sbtn(kind === 'group' ? 'approve' : 'now', 'Share again', 'btn-primary', 'bx-revision') + sbtn('done', kind === 'group' ? 'It is in the group' : 'It was shared', 'btn-light', 'bx-check') + sbtn('skip', 'Skip', 'btn-light text-danger', 'bx-x');
+        if (status === 'skipped') return sbtn('approve', 'Share after all', 'btn-light', 'bx-undo');
+        return '';
+    }
+    const shareRow = (kind, id, html) => html.replace('<div class="sf-row">', '<div class="sf-row" data-share="' + kind + ':' + id + '">');
 
     function vScheduled(d) {
         const s = d.scheduled;
@@ -336,6 +349,10 @@ $(function () {
         };
     }
 
+    function editing() {
+        return $('#flDetail [data-text]').toArray().some((el) => el === document.activeElement || $(el).data('dirty'));
+    }
+
     function kpi(big, label, sub) {
         return '<div class="fl-kpi"><b>' + esc(big) + '</b><small>' + esc(label) + '</small>' + (sub ? '<small class="d-block">' + esc(sub) + '</small>' : '') + '</div>';
     }
@@ -344,7 +361,7 @@ $(function () {
         const pr = d.profile;
         const L = d.links;
         const st = pr.setup;
-        const links = inApp(L.scheduler, 'Review in the Scheduler', 'bx-calendar') + inApp(L.share, 'Sharing settings', 'bx-cog');
+        const links = inApp(L.share, 'Sharing settings', 'bx-cog');
         if (!st.installed) {
             return { icon: 'bx-user-circle', title: 'My Facebook profile', links: '', body: empty('bx-user-circle', 'Sharing to your profile is not installed on this server yet.', 'It arrives with the next update (php artisan migrate).') };
         }
@@ -357,8 +374,10 @@ $(function () {
         else if (st.on && !st.online) note = '<div class="alert alert-warning text-dark py-2 mb-2"><i class="bx bx-error me-1"></i>The Chrome extension has not checked in for a few minutes: is Chrome open and signed in to Facebook?</div>';
         const list = pr.items.map((s) => {
             const when = s.status === 'shared' ? (s.sharedAt ? 'shared ' + s.sharedAt : '') : (['ready', 'review'].includes(s.status) && s.dueAt ? 'around ' + s.dueAt : '');
-            return row(thumb(s), esc(s.excerpt), badge(s.statusClass, s.statusLabel) + (when ? ' · ' + esc(when) : ''),
-                words(s.text) + nums(s.metrics, s.clicks) + err(s.error) + acts(ext(s.permalink, 'My post', 'bx-user') + ext(s.postUrl, 'Page post')));
+            const edit = s.editable && C.routes.shareAction;
+            return shareRow('profile', s.id, row(thumb(s), esc(s.excerpt), badge(s.statusClass, s.statusLabel) + (when ? ' · ' + esc(when) : ''),
+                (edit ? editWords(s, 'What you say when sharing it to your profile') : words(s.text)) + nums(s.metrics, s.clicks) + err(s.error)
+                + acts((edit ? shareButtons('profile', s.status) : '') + ext(s.permalink, 'My post', 'bx-user') + ext(s.postUrl, 'Page post'))));
         });
         return {
             icon: 'bx-user-circle', title: 'My Facebook profile', count: list.length ? plural(list.length, 'share') : '', links,
@@ -420,9 +439,10 @@ $(function () {
                     : s.status === 'pending' ? (s.sharedAt ? 'shared ' + s.sharedAt + ', ' : '') + 'waiting for the group admins'
                         : ['ready', 'review', 'writing'].includes(s.status) && s.dueAt ? 'around ' + s.dueAt
                             : s.sharedAt ? 'shared ' + s.sharedAt : '';
-                return row(thumb(s), esc(s.group), badge(s.statusClass, s.statusLabel) + (when ? ' · ' + esc(when) : ''),
-                    '<div class="fl-line small text-secondary">' + esc(s.excerpt) + '</div>' + words(s.text) + nums(s.metrics, s.clicks) + err(s.error)
-                    + acts(ext(s.permalink, 'Group post') + ext(s.groupUrl, 'Group', 'bxl-facebook-circle') + ext(s.postUrl, 'Page post')));
+                const edit = s.editable && C.routes.groupShare;
+                return shareRow('group', s.id, row(thumb(s), esc(s.group), badge(s.statusClass, s.statusLabel) + (when ? ' · ' + esc(when) : ''),
+                    '<div class="fl-line small text-secondary">' + esc(s.excerpt) + '</div>' + (edit ? editWords(s, 'What you say in the group when sharing it') : words(s.text)) + nums(s.metrics, s.clicks) + err(s.error)
+                    + acts((edit ? shareButtons('group', s.status) : '') + ext(s.permalink, 'Group post') + ext(s.groupUrl, 'Group', 'bxl-facebook-circle') + ext(s.postUrl, 'Page post'))));
             });
             body = list.length ? rows(list) : empty('bx-share-alt', 'No shares into ' + name + '’s groups in the last ' + d.days + ' days.', 'The extension shares the Page’s newest posts into your joined groups, a few a day, each with its own words.', manage);
         }
@@ -579,6 +599,30 @@ $(function () {
         render(false);
         remember();
         if (fromBanner) document.getElementById('flDetail').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    });
+    $('#flDetail').on('input', '[data-text]', function () { $(this).data('dirty', true); });
+    $('#flDetail').on('click', '[data-act]', async function () {
+        const $row = $(this).closest('[data-share]');
+        const [kind, id] = String($row.data('share')).split(':');
+        const act = String($(this).data('act'));
+        const body = { id: Number(id), action: act };
+        const $text = $row.find('[data-text]');
+        if ($text.length) body[kind === 'group' ? 'text' : 'caption'] = $text.val();
+        if (act === 'skip' && !window.confirm(kind === 'group' ? 'Skip this group share? It will not be shared.' : 'Skip this share? It will not go to your profile.')) return;
+        const $b = $row.find('button').prop('disabled', true);
+        const html = $(this).html();
+        if (act === 'rewrite') $(this).html('<i class="bx bx-loader-alt bx-spin"></i> Writing…');
+        try {
+            const res = await Studio.api('POST', kind === 'group' ? C.routes.groupShare : C.routes.shareAction, body);
+            toastr.success(res.message);
+            $text.data('dirty', false);
+            S.sig = '';
+            await load(true);
+        } catch (e) {
+            toastr.error(e.message, 'Error!');
+            $b.prop('disabled', false);
+            $(this).html(html);
+        }
     });
     $('#flDetail').on('click', '[data-gtab]', function () {
         S.gtab = String($(this).data('gtab'));

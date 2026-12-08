@@ -337,7 +337,7 @@
                                 </label>
                                 <label class="form-check form-switch mb-3">
                                     <input class="form-check-input" type="checkbox" name="reviewFirst" value="1" @checked($share->reviewFirst)>
-                                    <span class="form-check-label text-dark"><b>Let me approve the words first</b> <span class="text-secondary small">(on the Scheduler; recommended for the first weeks)</span></span>
+                                    <span class="form-check-label text-dark"><b>Let me approve the words first</b> <span class="text-secondary small">(in Studio &gt; Flows; recommended for the first weeks)</span></span>
                                 </label>
 
                                 <label class="form-label text-dark small mb-1">Companies whose Page posts are shared</label>

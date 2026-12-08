@@ -1486,7 +1486,6 @@ Route::get('/studio-oauth-start', [App\Http\Controllers\Studio\StudioSettingsCon
 Route::get('/studio-oauth-callback', [App\Http\Controllers\Studio\StudioSettingsController::class, 'oauthCallback'])->name('studio-oauth.callback')->middleware('auth');
 Route::post('/studio-oauth-pick', [App\Http\Controllers\Studio\StudioSettingsController::class, 'oauthPick'])->name('studio-oauth.pick')->middleware('auth');
 // The scheduler's flow picture (posts → platforms → live → shared to the profile), refreshed by the page.
-Route::get('/studio-scheduler-flow', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'flow'])->name('studio-scheduler.flow')->middleware('auth');
 // Share to my Facebook profile (the "DS AXIS Facebook Sharer" extension calls /api/studio-share/v1).
 Route::post('/studio-share-save', [App\Http\Controllers\Studio\StudioShareController::class, 'save'])->name('studio-share.save')->middleware('auth');
 Route::post('/studio-share-token', [App\Http\Controllers\Studio\StudioShareController::class, 'token'])->name('studio-share.token')->middleware('auth');
