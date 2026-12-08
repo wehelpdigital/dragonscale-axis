@@ -7,9 +7,11 @@ use App\Models\StudioPostTarget;
 use App\Models\StudioProfileShare;
 use App\Models\StudioSetting;
 use App\Models\StudioShareSetting;
+use App\Services\Studio\StudioGroupShares;
 use App\Services\Studio\StudioProfileShares;
 use Carbon\Carbon;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -95,6 +97,8 @@ class StudioProfileSharesTest extends StudioTestCase
 
         $task = $this->api('POST', '/next')->assertOk()->json('data.task');
         $this->assertSame([$share->id, 'share', false, $fb->externalUrl, 'Proud of this one! Share mo sa farmer friends mo.'], [$task['id'], $task['type'], $task['dryRun'], $task['url'], $task['text']]);
+        // whose post it is (Facebook's Share buttons say "Share Anee.io's post"): the Page's name, the company's name
+        $this->assertSame([$fb->account->name, $this->brand()->name], $task['owner']);
         $this->assertSame('sharing', $share->fresh()->status);
         $this->api('POST', '/next')->assertOk()->assertJsonPath('data.task', null); // one at a time
 
@@ -125,6 +129,49 @@ class StudioProfileSharesTest extends StudioTestCase
         $this->travelTo(Carbon::parse('2026-11-25 22:30:00', 'Asia/Manila'));
         $this->assertNull($this->api('POST', '/next')->json('data.task'));
         $this->assertSame(1, StudioProfileShare::where('status', 'shared')->count());
+    }
+
+    /**
+     * 2026-12-08, the user: a profile share said "Waiting for its time" "but nothing is
+     * shared". "Share now" goes at the next check (not held by the day's limit or the
+     * hours), and Flows says why a share that is due has not gone yet.
+     */
+    public function test_share_now_goes_at_the_next_check_and_flows_says_why_a_due_share_waits(): void
+    {
+        $this->paired(['reviewFirst' => false, 'dailyMax' => 1]);
+        $this->claude('First words.', 'Second words.');
+        $this->livePost(10);
+        $this->livePost(8);
+        StudioProfileShares::run();
+        StudioProfileShare::query()->update(['dueAt' => now('Asia/Manila')->subMinute()]);
+        $first = $this->api('POST', '/next')->json('data.task');
+        $this->api('POST', '/report', ['taskId' => $first['id'], 'ok' => true])->assertOk();
+        // the day's one share is done: the other moves to tomorrow (its row says when)
+        $this->assertNull($this->api('POST', '/next')->json('data.task'));
+        $other = StudioProfileShare::where('status', 'ready')->sole();
+        $this->assertTrue($other->dueAt->isTomorrow());
+
+        // due, but held back (a check still going): Flows says what the extension was told
+        $s = StudioShareSetting::for($this->admin()->id);
+        $other->update(['dueAt' => now('Asia/Manila')->subMinutes(5)]);
+        Cache::put(StudioGroupShares::key($s, 'busy'), 'gv-1', now()->addMinutes(5));
+        $this->assertNull($this->api('POST', '/next')->json('data.task'));
+        $flows = $this->actingAs($this->admin())->getJson(route('studio-flows.data', ['brand' => $this->brand()->id]))->assertOk();
+        $row = collect($flows->json('data.profile.items'))->firstWhere('id', $other->id);
+        $this->assertTrue($row['overdue']);
+        $this->assertSame('A check is still going.', $row['held']);
+        Cache::forget(StudioGroupShares::key($s, 'busy'));
+
+        // "Share now": it goes at the next check, past the day's limit
+        $other->update(['dueAt' => now('Asia/Manila')->addDay()]);
+        $this->actingAs($this->admin())->postJson(route('studio-share.action'), ['id' => $other->id, 'action' => 'now'])->assertOk()
+            ->assertJsonFragment(['message' => "Shares at the extension's next check (within a minute)."]);
+        $task = $this->api('POST', '/next')->json('data.task');
+        $this->assertSame($other->id, $task['id']);
+        $this->assertSame('sharing', $other->fresh()->status);
+        // only once
+        $this->api('POST', '/report', ['taskId' => $task['id'], 'ok' => true])->assertOk();
+        $this->assertNull($this->api('POST', '/next')->json('data.task'));
     }
 
     public function test_failures_before_post_are_tried_again_but_never_after_post_was_pressed(): void
@@ -178,6 +225,12 @@ class StudioProfileSharesTest extends StudioTestCase
         $this->actingAs($this->admin())->getJson(route('studio-share.status'))->assertOk()
             ->assertJsonPath('data.test.ok', true)->assertJsonPath('data.testWaiting', false)->assertJsonPath('data.test.steps.1', 'Typed the words');
         $this->assertSame(0, StudioProfileShare::count());
+        $this->assertSame([], $task['owner']); // any post: the extension goes by the tab's title
+
+        // on the latest Page post (the address left empty): whose post it is goes along
+        $fb = $this->livePost(30);
+        $this->actingAs($this->admin())->postJson(route('studio-share.test'), [])->assertOk();
+        $this->assertSame([$fb->account->name, $this->brand()->name], $this->api('POST', '/next')->json('data.task.owner'));
     }
 
     public function test_the_settings_page_saves_makes_a_key_and_hands_out_the_extension(): void

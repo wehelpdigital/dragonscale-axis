@@ -12,6 +12,7 @@ use App\Models\StudioPostTarget;
 use App\Models\StudioProfileShare;
 use App\Models\StudioShareSetting;
 use App\Models\StudioShortLink;
+use App\Services\Studio\StudioGroupShares;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -165,6 +166,10 @@ class StudioFlowsController extends StudioBaseController
             'next' => $next ? $next->scheduledAt->format('M j, g:i A') : null,
             'items' => $queued->take(40)->map(fn (StudioPost $p) => $this->postRow($p))->values(),
         ];
+
+        // why a share that is due has not gone yet: what the extension was told at its last check
+        $held = $setting && class_exists(StudioGroupShares::class) ? StudioGroupShares::heldBecause($setting) : null;
+        $late = fn ($s) => $s->status === 'ready' && $s->dueAt && $s->dueAt->lte($now);
 
         // ---------------- Profile shares (read before the Page, whose rows show them) ----------------
         $pShares = collect();
@@ -339,6 +344,8 @@ class StudioFlowsController extends StudioBaseController
                     'editable' => in_array($s->status, ['review', 'ready', 'failed', 'unsure', 'skipped'], true),
                     'full' => in_array($s->status, ['review', 'ready', 'failed', 'unsure', 'skipped'], true) ? (string) $s->caption : null,
                     'dueAt' => optional($s->dueAt)->format('M j, g:i A'),
+                    'overdue' => $late($s),
+                    'held' => $late($s) ? $held : null,
                     'sharedAt' => optional($s->sharedAt)->format('M j, g:i A'),
                     'postUrl' => $s->postUrl,
                     'permalink' => $s->permalink,
@@ -409,6 +416,8 @@ class StudioFlowsController extends StudioBaseController
                 'editable' => in_array($s->status, ['review', 'ready', 'failed', 'unsure', 'skipped'], true),
                 'full' => in_array($s->status, ['review', 'ready', 'failed', 'unsure', 'skipped'], true) ? (string) $s->text : null,
                 'dueAt' => optional($s->dueAt)->format('M j, g:i A'),
+                'overdue' => $late($s),
+                'held' => $late($s) ? $held : null,
                 'sharedAt' => optional($s->sharedAt)->format('M j, g:i A'),
                 'publishedAt' => optional($s->publishedAt)->format('M j, g:i A'),
                 'permalink' => $s->permalink,

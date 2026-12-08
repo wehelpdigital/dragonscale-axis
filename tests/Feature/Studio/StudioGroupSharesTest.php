@@ -346,7 +346,8 @@ class StudioGroupSharesTest extends StudioTestCase
         $this->travelTo($this->at('2026-11-25 11:01:00'));
         $pending->update(['nextCheckAt' => now('Asia/Manila')->subMinute()]);
         $this->assertSame(['id' => 'gs-' . $share->id, 'type' => 'group_share', 'url' => 'https://www.facebook.com/groups/' . $member->fbGroupId . '/', 'postUrl' => $t->externalUrl,
-            'text' => 'Mga ka-farmer, baka makatulong ito sa inyo.', 'dryRun' => false, 'groupName' => 'Rice Hub', 'mode' => 'compose'], $this->nextTask());
+            'text' => 'Mga ka-farmer, baka makatulong ito sa inyo.', 'dryRun' => false, 'groupName' => 'Rice Hub', 'mode' => 'compose',
+            'owner' => ['Facebook Account', 'anee.io']], $this->nextTask()); // whose post it is: the Page's name, the company's name
         $this->assertSame('sharing', $share->fresh()->status);
         $this->assertNull($this->nextTask(), 'nothing while a group share is going');
     }

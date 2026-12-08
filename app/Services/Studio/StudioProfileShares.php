@@ -6,6 +6,7 @@ use App\Models\StudioPostTarget;
 use App\Models\StudioProfileShare;
 use App\Models\StudioShareSetting;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -202,6 +203,25 @@ class StudioProfileShares
         return StudioGroupShares::next($s);
     }
 
+    /**
+     * Who posted the Page post (the Facebook Page's name, the company's name), so the extension
+     * presses that post's Share button and never another one on the page (Facebook's buttons
+     * say "Share Anee.io's post, 2 shares").
+     */
+    public static function owners(?StudioPostTarget $target, $brand = null): array
+    {
+        $names = [];
+        if ($target && $target->account) {
+            $names[] = (string) $target->account->name;
+        }
+        if ($brand) {
+            $names[] = (string) $brand->name;
+        }
+        $names = array_map(fn ($n) => mb_substr(trim($n), 0, 120), $names);
+
+        return array_values(array_unique(array_filter($names, fn ($n) => $n !== '')));
+    }
+
     /** A share whose run never reported back: it may have gone out, so it is not tried again. */
     public static function expireStale(StudioShareSetting $s, ?Carbon $now = null): void
     {
@@ -220,10 +240,12 @@ class StudioProfileShares
         }
         $s->forceFill(['testStartedAt' => $now])->save();
         $sample = StudioProfileShare::active()->forUser($s->usersId)->whereNotNull('caption')->orderByDesc('id')->value('caption');
+        $target = StudioPostTarget::active()->forUser($s->usersId)->with('post.brand', 'account')->where('externalUrl', $s->testUrl)->first();
 
         return [
             'task' => ['id' => 'test', 'type' => 'share', 'dryRun' => true, 'url' => $s->testUrl,
-                'text' => $sample ?: 'This is only a test from DS AXIS: it is typed in but never posted.'],
+                'text' => $sample ?: 'This is only a test from DS AXIS: it is typed in but never posted.',
+                'owner' => self::owners($target, $target && $target->post ? $target->post->brand : null)],
             'wait' => 60,
             'message' => 'Trying the share steps without posting',
         ];
@@ -265,11 +287,36 @@ class StudioProfileShares
             return ['task' => null, 'wait' => 900, 'message' => 'Today\'s ' . $s->dailyMax . ' share(s) are done; the next one is tomorrow.', 'held' => true];
         }
 
+        return self::start($share, $now);
+    }
+
+    /**
+     * The share the admin pressed "Share now" on, as {task, wait, message}, or null.
+     * It goes at this check: not held back by the sharing hours, the day's limit or
+     * the gap after a group share (the admin asked for it).
+     */
+    public static function nowTask(StudioShareSetting $s, ?Carbon $now = null): ?array
+    {
+        $now = $now ?: self::now();
+        $key = StudioGroupShares::key($s, 'now');
+        $id = (int) Cache::get($key, 0);
+        if (! $id) {
+            return null;
+        }
+        Cache::forget($key);
+        $share = StudioProfileShare::active()->forUser($s->usersId)->where('status', 'ready')->find($id);
+
+        return $share && trim((string) $share->caption) !== '' ? self::start($share, $now) : null;
+    }
+
+    private static function start(StudioProfileShare $share, Carbon $now): array
+    {
         $share->update(['status' => 'sharing', 'startedAt' => $now, 'attempts' => (int) $share->attempts + 1]);
         $brand = $share->brand;
 
         return [
-            'task' => ['id' => $share->id, 'type' => 'share', 'dryRun' => false, 'url' => $share->postUrl, 'text' => (string) $share->caption],
+            'task' => ['id' => $share->id, 'type' => 'share', 'dryRun' => false, 'url' => $share->postUrl, 'text' => (string) $share->caption,
+                'owner' => self::owners($share->target, $brand)],
             'wait' => 60,
             'message' => 'Sharing ' . ($brand ? $brand->name . '\'s' : 'a') . ' Page post to your profile',
         ];
@@ -353,10 +400,18 @@ class StudioProfileShares
                 $due = $action === 'now' ? $now : ($share->dueAt && $share->dueAt->gt($now) ? $share->dueAt : $now);
                 $share->update(['caption' => $text, 'status' => 'ready', 'dueAt' => $action === 'now' ? $due : self::intoWindow($s, $due), 'lastError' => null,
                     'attempts' => in_array($share->status, ['failed', 'unsure'], true) ? 0 : $share->attempts]);
+                if ($action !== 'now') {
+                    return 'Approved. It shares around ' . $share->dueAt->format('M j, g:i A') . '.';
+                }
+                // 2026-12-08: "Share now" means now: the next check hands this one out first (nowTask)
+                Cache::put(StudioGroupShares::key($s, 'now'), $share->id, $now->copy()->addHours(6));
+                if (! $s->enabled) {
+                    return 'Saved. Sharing to your profile is switched off (Studio > Settings), so it goes once you turn it on.';
+                }
 
-                return $action === 'now'
-                    ? 'Shares at the extension\'s next check (within a minute, inside your sharing hours).'
-                    : 'Approved. It shares around ' . $share->dueAt->format('M j, g:i A') . '.';
+                return $s->agentOnline()
+                    ? 'Shares at the extension\'s next check (within a minute).'
+                    : 'Shares at the extension\'s next check. It has not checked in for a while: open Chrome (signed in to Facebook).';
             case 'skip':
                 if ($share->status === 'sharing') {
                     throw new \RuntimeException('It is being shared right now.');

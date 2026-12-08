@@ -2,7 +2,8 @@
  * DS AXIS Facebook Sharer — the steps inside the Facebook tab (injected into
  * the page's isolated world by background.js, one step per background tab).
  *
- *  share         a company Page post → your own profile: the post's Share button,
+ *  share         a company Page post → your own profile: the post's Share button (when
+ *                Facebook's buttons say whose post they share, the one naming the Page: task.owner),
  *                "Share to Feed" / "Write post" when Facebook shows a menu (never the
  *                instant "Share now" that adds no words), the words, Post / Share now.
  *  group_verify  a group's page: its name, whether you joined (or asked to), public or
@@ -37,7 +38,7 @@
  * to the page's own timer when the worker cannot answer.
  */
 (() => {
-  const V = 5;
+  const V = 6;
   if (globalThis.__axisFacebook && globalThis.__axisFacebook.v >= V) return;
 
   // ---- time ----
@@ -368,29 +369,62 @@
 
   // ---- the profile share (Page post → your profile) ----
 
-  const SHARE_ARIA = /^(share|ibahagi|i-share)$|^send this to friends|^ipadala ito sa mga kaibigan/i;
+  // 2026-12-08: Facebook's newer action bar shows only icons and counts; the Share button
+  // says whose post it is: "Share Anee.io's post, 2 shares" ("Ibahagi ang post ni ...")
+  const SHARE_ARIA = /^(share|ibahagi|i-share)$|^send this to friends|^ipadala ito sa mga kaibigan|^(share|ibahagi|i-share)\b.{0,160}\bpost\b/i;
   // (a reel's button shows its count under the word: "Share 12")
   const SHARE_TEXT = /^(share|ibahagi|i-share)(\s+[\d.,]+\s*[KkMm]?)?$/i;
   const SHARE_CANDIDATES = '[role="button"], button, [role="link"], a[href="#"]';
 
-  /** The post's own Share button: in the main area (or the photo/video viewer), not the top bar. */
-  function shareButton() {
+  /** Who posted it, as letters: the names DS AXIS sent (the Page's name) and the tab's title ("Anee.io - ... | Facebook"). */
+  function ownerKeys(task) {
+    const names = [].concat((task && task.owner) || []);
+    const title = norm(document.title).replace(/^\(\d+\+?\)\s*/, '').split(/\s+[|·–-]\s+/)[0];
+    if (title && !/^(facebook|log in|mag-log in)/i.test(title)) names.push(title);
+    return names.map((n) => letters(n)).filter((k) => k.length >= 3);
+  }
+
+  /** The owner a Share button names ("Share X's post", "Ibahagi ang post ni X"), as letters; '' when it names no one. */
+  const namedOwner = (el) => {
+    const a = norm(ariaOf(el));
+    const m = a.match(/^(?:share|ibahagi|i-share)\s+ang\s+post\s+ni\s+(.{1,120}?)(?:,|$)/i)
+      || a.match(/^(?:share|ibahagi|i-share)\s+(.{1,120}?)['’]s?\s+post\b/i);
+    return m ? letters(m[1]) : '';
+  };
+
+  /**
+   * The post's own Share button: in the main area (or the photo/video viewer), not the top bar.
+   * When buttons say whose post they share, the one naming the post's owner: never another
+   * person's post on the same page (one shared in the comments, a suggested post).
+   */
+  function shareButton(task) {
     const all = Array.from(document.querySelectorAll(SHARE_CANDIDATES)).filter(shown).filter(outsideChrome)
       .filter((el) => SHARE_ARIA.test(ariaOf(el)) || SHARE_TEXT.test(textOf(el)));
+    if (!all.length) return null;
+    let pool = all;
+    if (all.some((el) => namedOwner(el))) {
+      const owners = ownerKeys(task);
+      const mine = all.filter((el) => { const n = namedOwner(el); return n && owners.some((o) => n.includes(o) || o.includes(n)); });
+      const plain = all.filter((el) => !namedOwner(el));
+      // with no owner to go by, a lone named button is the post's own
+      pool = mine.length ? mine : plain.length ? plain : (!owners.length && all.length === 1 ? all : []);
+    }
     const zones = ['[role="dialog"]', '[role="main"]', '[role="complementary"]'];
     for (const z of zones) {
-      const inZone = all.filter((el) => el.closest(z));
+      const inZone = pool.filter((el) => el.closest(z));
       if (inZone.length) return inZone[0];
     }
-    return all[0] || null;
+    return pool[0] || null;
   }
 
   /** What the page showed instead, for the error: where it was, and anything that mentions sharing. */
-  function shareDiag() {
+  function shareDiag(task) {
     const like = Array.from(document.querySelectorAll('[aria-label], ' + SHARE_CANDIDATES))
       .filter((el) => /share|ibahagi|send this to friends/i.test(ariaOf(el) || (el.matches(SHARE_CANDIDATES) ? textOf(el).slice(0, 40) : '')));
     const seen = like.slice(0, 5).map((el) => '"' + (ariaOf(el) || textOf(el)).slice(0, 40) + '"' + (shown(el) ? (outsideChrome(el) ? '' : ' (top bar)') : ' (not drawn)'));
-    return 'page ' + location.pathname.slice(0, 40) + ', tab ' + document.visibilityState + ', ' + (seen.length ? 'saw ' + seen.join(', ') : 'nothing that says Share');
+    const owner = [].concat((task && task.owner) || [])[0];
+    return 'page ' + location.pathname.slice(0, 40) + ', tab ' + document.visibilityState + (owner ? ', looked for the post of "' + String(owner).slice(0, 60) + '"' : '')
+      + ', ' + (seen.length ? 'saw ' + seen.join(', ') : 'nothing that says Share');
   }
 
   const COMMENT_BOX = /comment|reply|magkomento|komento|tumugon/i;
@@ -474,17 +508,17 @@
     gate();
     step('Signed in to Facebook');
 
-    let button = await waitFor(() => shareButton(), 10000, 500);
+    let button = await waitFor(() => shareButton(task), 10000, 500);
     if (!button) {
       // Facebook draws some of a post's buttons once it has been looked at
-      await lookAround(1, 2, () => shareButton());
+      await lookAround(1, 2, () => shareButton(task));
       await backToTop();
-      button = await waitFor(() => shareButton(), 12000, 500);
+      button = await waitFor(() => shareButton(task), 12000, 500);
     }
     if (!button) {
       if (postMissing()) throw new FbError('post_missing', 'Facebook says this post is not available (deleted, or not public yet).');
       if (signedOut()) throw new FbError('logged_out', 'Chrome is not signed in to Facebook.');
-      throw new FbError('no_share_button', 'The post’s Share button was not found (' + shareDiag() + '). Is Facebook set to English? (Facebook > Settings > Language)');
+      throw new FbError('no_share_button', 'The post’s Share button was not found (' + shareDiag(task) + '). Is Facebook set to English? (Facebook > Settings > Language)');
     }
     step('Found the Share button');
     await pause(900, 2200);
@@ -642,8 +676,9 @@
       new RegExp('^(?:all reactions|lahat ng (?:mga )?(?:reaksyon|reaksiyon|reaction))\\s*:?\\s*' + NUM + '$', 'i'),
       new RegExp('^' + NUM + '\\s+(?:reactions?|(?:na |mga )?(?:reaksyon|reaksiyon))$', 'i'),
     ],
-    comments: [new RegExp('^' + NUM + '\\s+(?:comments?|(?:na |mga )?(?:komento|puna))$', 'i')],
-    shares: [new RegExp('^' + NUM + '\\s+(?:shares?|(?:na |mga )?(?:pagbabahagi|share|beses na ibinahagi|ibinahagi))$', 'i')],
+    // (also at the end of a button's label: "Leave a comment, 3 comments", "Share Anee.io's post, 2 shares")
+    comments: [new RegExp('(?:^|,\\s*)' + NUM + '\\s+(?:comments?|(?:na |mga )?(?:komento|puna))$', 'i')],
+    shares: [new RegExp('(?:^|,\\s*)' + NUM + '\\s+(?:shares?|(?:na |mga )?(?:pagbabahagi|share|beses na ibinahagi|ibinahagi))$', 'i')],
     views: [
       new RegExp('^' + NUM + '\\s+(?:views?|plays?|(?:na |mga )?(?:panonood|view|pagtingin|play))$', 'i'),
       new RegExp('^(?:seen by|nakita ng|nakita ni|views?:)\\s*' + NUM + '$', 'i'),
@@ -1172,15 +1207,15 @@
     gate();
     step('Signed in to Facebook');
 
-    let button = await waitFor(() => shareButton(), 10000, 500);
+    let button = await waitFor(() => shareButton(task), 10000, 500);
     if (!button) {
-      await lookAround(1, 2, () => shareButton());
+      await lookAround(1, 2, () => shareButton(task));
       await backToTop();
-      button = await waitFor(() => shareButton(), 12000, 500);
+      button = await waitFor(() => shareButton(task), 12000, 500);
     }
     if (!button) {
       if (postMissing()) throw new FbError('post_missing', 'Facebook says the Page post is not available (deleted, or not public yet).');
-      throw new FbError('no_share_button', 'The Page post’s Share button was not found (' + shareDiag() + '). Is Facebook set to English? (Facebook > Settings > Language)');
+      throw new FbError('no_share_button', 'The Page post’s Share button was not found (' + shareDiag(task) + '). Is Facebook set to English? (Facebook > Settings > Language)');
     }
     step('Found the Page post’s Share button');
     await pause(900, 2200);

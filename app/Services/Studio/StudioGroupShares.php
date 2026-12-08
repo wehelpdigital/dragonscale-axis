@@ -709,7 +709,40 @@ class StudioGroupShares
         return version_compare((string) ($s->agentVersion ?: '0'), self::MIN_AGENT, '>=');
     }
 
+    /**
+     * The extension's next step (pick()). What it was told is kept for an hour, so the
+     * Flows page can say why a share that is due has not gone yet.
+     */
     public static function next(StudioShareSetting $s): array
+    {
+        $answer = self::pick($s);
+        try {
+            Cache::put(self::key($s, 'said'), ['at' => self::now()->getTimestamp(), 'task' => ! empty($answer['task']),
+                'message' => mb_substr((string) ($answer['message'] ?? ''), 0, 300)], self::now()->addHour());
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return $answer;
+    }
+
+    /** What the extension was told at its last check, when it was in the last 10 minutes and no step went: the message, or null. */
+    public static function heldBecause(StudioShareSetting $s): ?string
+    {
+        try {
+            $said = Cache::get(self::key($s, 'said'));
+        } catch (\Throwable $e) {
+            return null;
+        }
+        if (! is_array($said) || ! empty($said['task']) || (int) ($said['at'] ?? 0) < self::now()->getTimestamp() - 600) {
+            return null;
+        }
+        $m = trim((string) ($said['message'] ?? ''));
+
+        return $m !== '' ? $m : null;
+    }
+
+    private static function pick(StudioShareSetting $s): array
     {
         $now = self::now();
         $groups = self::installed();
@@ -735,6 +768,12 @@ class StudioGroupShares
         }
         if ($groups && Cache::get(self::key($s, 'busy'))) {
             return ['task' => null, 'wait' => 60, 'message' => 'A check is still going.'];
+        }
+
+        // "Share now" on a profile share: it goes at this check (not held by the hours, the day's count or the gap after a group share)
+        $asked = $s->enabled ? StudioProfileShares::nowTask($s, $now) : null;
+        if ($asked) {
+            return self::handed($s, $asked, $now);
         }
 
         $profile = ($groups ? self::profileHold($s, $now) : null) ?? StudioProfileShares::dueTask($s, $now);
@@ -1003,7 +1042,9 @@ class StudioGroupShares
 
             return [
                 'task' => ['id' => 'gs-' . $share->id, 'type' => 'group_share', 'url' => self::groupUrl($g), 'postUrl' => (string) $share->postUrl,
-                    'text' => $text, 'dryRun' => false, 'groupName' => (string) ($g->name ?? ''), 'mode' => $native ? 'share' : 'compose'],
+                    'text' => $text, 'dryRun' => false, 'groupName' => (string) ($g->name ?? ''), 'mode' => $native ? 'share' : 'compose',
+                    // whose post it is, to tell its Share button from others on the page (extension 1.3.2)
+                    'owner' => StudioProfileShares::owners($share->targetId ? StudioPostTarget::find($share->targetId) : null, $brand)],
                 'wait' => 60,
                 'message' => 'Sharing ' . ($brand ? $brand->name . '\'s' : 'a') . ' Page post to ' . ($g->name ?: 'a Facebook group'),
             ];

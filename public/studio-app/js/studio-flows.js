@@ -308,6 +308,9 @@ $(function () {
     const editWords = (s, placeholder) => '<textarea class="form-control mt-1" rows="3" maxlength="2000" data-text placeholder="' + esc(placeholder) + '">' + esc(s.full || s.text || '') + '</textarea>';
     const sbtn = (act, label, cls, icon) => '<button type="button" class="btn btn-sm ' + cls + '" data-act="' + act + '"><i class="bx ' + icon + '"></i> ' + esc(label) + '</button>';
     /** kind: profile | group. The same buttons as on the Groups page and the old Scheduler flow. */
+    /** A due share that has not gone yet: what the extension was told at its last check. */
+    const held = (s) => (s.overdue && s.held ? '<div class="fl-line small text-dark"><i class="bx bx-time-five me-1 text-warning"></i>Not gone yet: ' + esc(s.held) + '</div>' : '');
+
     function shareButtons(kind, status) {
         if (status === 'review') return sbtn('approve', 'Approve', 'btn-primary', 'bx-check') + sbtn('now', 'Share now', 'btn-light', 'bx-send') + sbtn('rewrite', 'Write again', 'btn-light', 'bx-bot') + sbtn('skip', 'Skip', 'btn-light text-danger', 'bx-x');
         if (status === 'ready') return sbtn(kind === 'group' ? 'save' : 'approve', 'Save words', 'btn-light', 'bx-save') + sbtn('now', 'Share now', 'btn-light', 'bx-send') + (kind === 'group' ? sbtn('rewrite', 'Write again', 'btn-light', 'bx-bot') : '') + sbtn('skip', 'Skip', 'btn-light text-danger', 'bx-x');
@@ -373,10 +376,10 @@ $(function () {
         else if (st.paired && !st.on) note = '<div class="alert alert-info text-dark py-2 mb-2"><i class="bx bx-info-circle me-1"></i>Sharing to your profile is switched off. <a href="' + esc(L.share) + '">Turn it on in the sharing settings</a>.</div>';
         else if (st.on && !st.online) note = '<div class="alert alert-warning text-dark py-2 mb-2"><i class="bx bx-error me-1"></i>The Chrome extension has not checked in for a few minutes: is Chrome open and signed in to Facebook?</div>';
         const list = pr.items.map((s) => {
-            const when = s.status === 'shared' ? (s.sharedAt ? 'shared ' + s.sharedAt : '') : (['ready', 'review'].includes(s.status) && s.dueAt ? 'around ' + s.dueAt : '');
+            const when = s.status === 'shared' ? (s.sharedAt ? 'shared ' + s.sharedAt : '') : (['ready', 'review'].includes(s.status) && s.dueAt ? (s.overdue ? 'due since ' : 'around ') + s.dueAt : '');
             const edit = s.editable && C.routes.shareAction;
             return shareRow('profile', s.id, row(thumb(s), esc(s.excerpt), badge(s.statusClass, s.statusLabel) + (when ? ' · ' + esc(when) : ''),
-                (edit ? editWords(s, 'What you say when sharing it to your profile') : words(s.text)) + nums(s.metrics, s.clicks) + err(s.error)
+                held(s) + (edit ? editWords(s, 'What you say when sharing it to your profile') : words(s.text)) + nums(s.metrics, s.clicks) + err(s.error)
                 + acts((edit ? shareButtons('profile', s.status) : '') + ext(s.permalink, 'My post', 'bx-user') + ext(s.postUrl, 'Page post'))));
         });
         return {
@@ -437,11 +440,11 @@ $(function () {
             const list = g.items.map((s) => {
                 const when = s.status === 'published' ? (s.publishedAt ? 'in the group since ' + s.publishedAt : 'in the group')
                     : s.status === 'pending' ? (s.sharedAt ? 'shared ' + s.sharedAt + ', ' : '') + 'waiting for the group admins'
-                        : ['ready', 'review', 'writing'].includes(s.status) && s.dueAt ? 'around ' + s.dueAt
+                        : ['ready', 'review', 'writing'].includes(s.status) && s.dueAt ? (s.overdue ? 'due since ' : 'around ') + s.dueAt
                             : s.sharedAt ? 'shared ' + s.sharedAt : '';
                 const edit = s.editable && C.routes.groupShare;
                 return shareRow('group', s.id, row(thumb(s), esc(s.group), badge(s.statusClass, s.statusLabel) + (when ? ' · ' + esc(when) : ''),
-                    '<div class="fl-line small text-secondary">' + esc(s.excerpt) + '</div>' + (edit ? editWords(s, 'What you say in the group when sharing it') : words(s.text)) + nums(s.metrics, s.clicks) + err(s.error)
+                    '<div class="fl-line small text-secondary">' + esc(s.excerpt) + '</div>' + held(s) + (edit ? editWords(s, 'What you say in the group when sharing it') : words(s.text)) + nums(s.metrics, s.clicks) + err(s.error)
                     + acts((edit ? shareButtons('group', s.status) : '') + ext(s.permalink, 'Group post') + ext(s.groupUrl, 'Group', 'bxl-facebook-circle') + ext(s.postUrl, 'Page post'))));
             });
             body = list.length ? rows(list) : empty('bx-share-alt', 'No shares into ' + name + '’s groups in the last ' + d.days + ' days.', 'The extension shares the Page’s newest posts into your joined groups, a few a day, each with its own words.', manage);
