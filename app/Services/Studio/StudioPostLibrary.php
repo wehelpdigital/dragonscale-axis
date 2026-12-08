@@ -24,6 +24,15 @@ use RuntimeException;
  *                   writes the company's site as {website} (the brand's Website)
  *   loadStarter     adds a company's ready-made posts to an admin's library
  *                   (seedKey: never twice, not even after one was deleted)
+ *   refreshStarter  when the files are rewritten (2026-12-08: easier Taglish),
+ *                   brings the admin's copies up to date, but only the words
+ *                   and captions still exactly as an earlier version had them
+ *                   (fingerprints in database/data/studio-library-history,
+ *                   made by `php artisan studio:library-history` BEFORE the
+ *                   files are replaced); anything the admin edited, a design
+ *                   already made, a file already scheduled stays as it is
+ *   PH celebrations a pillar of one post per celebration; such a post names
+ *                   its `occasion` (config studio.library.occasions)
  *   fetchPhotos     copies the posts' photos into the admin's Studio library
  *                   (source "stock"), a few at a time: from the page while it
  *                   is open, and from studio:run --ai every minute
@@ -35,7 +44,7 @@ class StudioPostLibrary
 {
     public const PILLAR_CODES = [
         'edu' => 'educational', 'opi' => 'critical_opinion', 'wow' => 'amazing_share', 'quo' => 'quotes',
-        'tip' => 'tips', 'sto' => 'stories', 'ask' => 'questions', 'myt' => 'myth_fact',
+        'tip' => 'tips', 'sto' => 'stories', 'ask' => 'questions', 'myt' => 'myth_fact', 'cel' => 'ph_celebrations',
     ];
 
     /** The error code of a photo that will never copy (moved, gone, not allowed): not tried again. */
@@ -105,6 +114,44 @@ class StudioPostLibrary
 
             return $out;
         });
+    }
+
+    /** A company's ready-made files, as a short fingerprint (changes when one is added, removed or rewritten). */
+    public static function stamp(string $brandKey): string
+    {
+        $parts = [];
+        foreach (glob(self::dir($brandKey) . DIRECTORY_SEPARATOR . '*.json') ?: [] as $f) {
+            $parts[] = basename($f) . ':' . filesize($f);
+        }
+        $history = self::historyFile($brandKey);
+        if (is_file($history)) {
+            $parts[] = 'history:' . filesize($history);
+        }
+        sort($parts);
+
+        return substr(md5(implode('|', $parts)), 0, 16);
+    }
+
+    /**
+     * A celebration of the PH celebrations pillar: {key, name, when, tone, span, approx}
+     * ("when" is a studio-calendar.js rule; null = any day), or null when unknown.
+     */
+    public static function occasion($key): ?array
+    {
+        $key = is_string($key) ? $key : '';
+        $o = $key !== '' ? (config('studio.library.occasions')[$key] ?? null) : null;
+        if (! is_array($o)) {
+            return null;
+        }
+
+        return [
+            'key' => $key,
+            'name' => (string) ($o[0] ?? $key),
+            'when' => $o[1] ?? null,
+            'tone' => (string) ($o[2] ?? 'festive'),
+            'span' => (int) ($o[3] ?? 1),
+            'approx' => (bool) ($o[4] ?? false),
+        ];
     }
 
     /** The design template of the Nth post (1-based) of a pillar. */
@@ -186,6 +233,7 @@ class StudioPostLibrary
                         'photo' => $photo,
                         'source' => 'starter',
                         'seedKey' => $key,
+                        'occasion' => self::occasion($row['occasion'] ?? null) ? (string) $row['occasion'] : null,
                         'delete_status' => 'active',
                     ]);
                     self::makeFiles($post, self::withWebsite((array) ($row['captions'] ?? []), (string) $brand->website));
@@ -253,6 +301,145 @@ class StudioPostLibrary
                 'delete_status' => 'active',
             ]);
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Rewritten ready-made posts
+    // ------------------------------------------------------------------
+
+    public static function historyFile(string $brandKey): string
+    {
+        $base = rtrim((string) (config('studio.library.history_dir') ?: database_path('data/studio-library-history')), '\/');
+
+        return $base . DIRECTORY_SEPARATOR . preg_replace('/[^a-z0-9_-]/', '', strtolower($brandKey)) . '.json';
+    }
+
+    public static function wordsHash($words): string
+    {
+        return md5((string) json_encode(self::cleanWords($words), JSON_UNESCAPED_UNICODE));
+    }
+
+    /** A caption as it was loaded: as written, and with the {website} lines left out (a brand with no website). */
+    public static function captionHashes(string $platform, string $raw): array
+    {
+        $plain = self::withWebsite([$platform => $raw], '')[$platform];
+
+        return array_values(array_unique([md5(trim($raw)), md5(trim($plain))]));
+    }
+
+    /**
+     * Adds the fingerprints of the ready-made posts in $fromDir (another copy of
+     * the starter folder; default: the current files) to each company's history,
+     * so their admins' untouched copies can be brought up to date once the files
+     * are rewritten. Run it BEFORE replacing the files.
+     *
+     * @return array<string, int> brandKey => posts remembered
+     */
+    public static function remember(?string $fromDir = null): array
+    {
+        $old = config('studio.library.starter_dir');
+        if ($fromDir) {
+            config(['studio.library.starter_dir' => $fromDir]);
+        }
+        try {
+            $out = [];
+            foreach (glob(self::dir() . DIRECTORY_SEPARATOR . '*', GLOB_ONLYDIR) ?: [] as $d) {
+                $brandKey = basename($d);
+                $history = self::history($brandKey);
+                $n = 0;
+                foreach (self::starterPosts($brandKey) as $row) {
+                    $key = mb_substr((string) $row['key'], 0, 60);
+                    $h = $history[$key] ?? ['words' => [], 'captions' => []];
+                    $h['words'] = array_values(array_unique(array_merge((array) ($h['words'] ?? []), [self::wordsHash($row['words'])])));
+                    foreach ((array) ($row['captions'] ?? []) as $platform => $text) {
+                        $h['captions'][$platform] = array_values(array_unique(array_merge((array) ($h['captions'][$platform] ?? []), self::captionHashes((string) $platform, (string) $text))));
+                    }
+                    $history[$key] = $h;
+                    $n++;
+                }
+                $file = self::historyFile($brandKey);
+                if (! is_dir(dirname($file))) {
+                    mkdir(dirname($file), 0775, true);
+                }
+                ksort($history);
+                file_put_contents($file, json_encode(['about' => 'Fingerprints (md5) of earlier versions of the ready-made posts: StudioPostLibrary::refreshStarter updates a copy only while it still matches one.', 'posts' => $history], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n");
+                $out[$brandKey] = $n;
+            }
+
+            return $out;
+        } finally {
+            config(['studio.library.starter_dir' => $old]);
+        }
+    }
+
+    /** key => {words: [md5], captions: {platform: [md5]}} of a company's earlier versions. */
+    public static function history(string $brandKey): array
+    {
+        $file = self::historyFile($brandKey);
+        $data = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+
+        return is_array($data['posts'] ?? null) ? $data['posts'] : [];
+    }
+
+    /**
+     * Brings an admin's ready-made posts of a company up to the current files:
+     * the words while they are exactly an earlier version's and no file was made
+     * into a design yet, each caption while it is exactly an earlier version's
+     * and that file was never scheduled.
+     *
+     * @return int posts updated
+     */
+    public static function refreshStarter(int $userId, StudioBrand $brand): int
+    {
+        $history = self::history((string) $brand->brandKey);
+        if (! $history) {
+            return 0;
+        }
+        $rows = [];
+        foreach (self::starterPosts((string) $brand->brandKey) as $row) {
+            $rows[mb_substr((string) $row['key'], 0, 60)] = $row;
+        }
+        $site = rtrim(trim((string) $brand->website), '/');
+        $updated = 0;
+        StudioLibraryPost::active()->forUser($userId)->where('brandId', $brand->id)->where('source', 'starter')
+            ->whereIn('seedKey', array_keys(array_intersect_key($rows, $history)))
+            ->with('files')->chunkById(100, function ($posts) use ($rows, $history, $site, &$updated) {
+                DB::transaction(function () use ($posts, $rows, $history, $site, &$updated) {
+                    foreach ($posts as $post) {
+                        $row = $rows[$post->seedKey];
+                        $was = $history[$post->seedKey];
+                        $changed = false;
+                        $words = self::cleanWords($row['words']);
+                        $designed = $post->files->contains(fn (StudioLibraryFile $f) => (bool) $f->projectId);
+                        if (! $designed && self::wordsHash($post->words) !== self::wordsHash($words)
+                            && in_array(self::wordsHash($post->words), (array) ($was['words'] ?? []), true)) {
+                            $post->words = $words;
+                            $post->save();
+                            $changed = true;
+                        }
+                        $captions = self::withWebsite((array) ($row['captions'] ?? []), $site);
+                        foreach ($post->files as $file) {
+                            $new = trim((string) ($captions[$file->platform] ?? ''));
+                            $now = trim((string) $file->caption);
+                            if ($new === '' || $new === $now || $file->lastScheduledAt) {
+                                continue;
+                            }
+                            $seen = [md5($now)];
+                            if ($site !== '' && str_contains($now, $site)) {
+                                $seen[] = md5(trim(str_replace($site, '{website}', $now)));
+                            }
+                            if (array_intersect($seen, (array) ($was['captions'][$file->platform] ?? []))) {
+                                $file->caption = $new;
+                                $file->save();
+                                $changed = true;
+                            }
+                        }
+                        $updated += $changed ? 1 : 0;
+                    }
+                });
+            });
+
+        return $updated;
     }
 
     /** True when a photo licence asks for a credit (CC BY). */

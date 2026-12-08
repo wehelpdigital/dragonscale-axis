@@ -19,6 +19,7 @@
             <a href="{{ route('studio-posts.index', ['brand' => $post->brandId]) }}" class="btn btn-light btn-sm"><i class="bx bx-arrow-back me-1"></i>{{ $post->brand?->name }} posts</a>
             <input type="text" class="form-control pi-title" id="piTitle" maxlength="150" aria-label="Post title (only you see it)">
             <select class="form-select w-auto" id="piPillar" aria-label="Pillar"></select>
+            <span class="pi-occasion" id="piOccasion" hidden></span>
             <button type="button" class="btn btn-primary" id="piSave"><i class="bx bx-save me-1"></i>Save</button>
             <div class="dropdown">
                 <button type="button" class="btn btn-light" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More"><i class="bx bx-dots-horizontal-rounded"></i></button>

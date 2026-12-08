@@ -248,8 +248,22 @@
         $id('piSourceLinks').innerHTML = links.map((u) => '<div><i class="bx bx-link-external me-1"></i><a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(u) + '</a></div>').join('');
     }
 
+    /** A PH celebrations post: the celebration and when it next falls (studio-calendar.js). */
+    function renderOccasion() {
+        const o = post.occasion;
+        const box = $id('piOccasion');
+        if (!box) return;
+        box.hidden = !o;
+        if (!o) return;
+        const d = o.when && Studio.Cal ? Studio.Cal.nextOf({ when: o.when, span: o.span || 1 }) : null;
+        const w = d ? Studio.Cal.whenText(d, o.span || 1, o.approx) : null;
+        box.innerHTML = '<i class="bx bx-calendar-event"></i>' + esc(o.name) + ' · ' + esc(w ? w.text : 'any day');
+        box.title = o.tone === 'quiet' ? 'A quiet day: keep it calm and respectful, no selling.' : 'Schedule it a little before the day.';
+    }
+
     function fillForm() {
         $id('piTitle').value = post.title;
+        renderOccasion();
         $id('piPillar').innerHTML = pillars.map((p) => '<option value="' + p.id + '"' + (Number(p.id) === Number(post.pillarId) ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
         const tpls = Object.keys(D.TEMPLATES).filter((k) => /^lib/.test(k));
         $id('piTemplate').innerHTML = tpls.map((k) => '<option value="' + k + '"' + (k === post.template ? ' selected' : '') + '>' + esc(D.TEMPLATES[k].label) + '</option>').join('');

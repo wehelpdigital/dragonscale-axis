@@ -1,0 +1,743 @@
+[
+  {
+    "key": "dragonscalegames-cel-019",
+    "pillar": "ph_celebrations",
+    "occasion": "kagitingan",
+    "title": "Araw ng Kagitingan: on the board, ranks; in 1942, real soldiers",
+    "words": {
+      "label": "ARAW NG KAGITINGAN",
+      "headline": "In the game, ranks. In 1942, *real soldiers*.",
+      "sub": "April 9 is Bataan and Corregidor Day. On a board, a lost piece comes back. For them, there was no next game."
+    },
+    "thinking": "For Salpakan players, barkadas and families. Proud tone: remembrance, no \"play now\", no selling. The angle: our game is built on military ranks (Private, Spy, General are site facts), so on Araw ng Kagitingan we point players to the real soldiers behind such ranks. True: the Battle of Bataan ran January 7 to April 9, 1942 (Wikipedia); many defenders were reservists with about six months of training, and the Death March went about 100 km from Mariveles to San Fernando, Pampanga, then to Camp O'Donnell, Capas (GMA News); the holiday is Araw ng Kagitingan (Bataan and Corregidor Day) in RA 9492 (lawphil). Photo: the war ruins of the barracks on Corregidor, the other half of the day's name, no flag. We want shares and comments on what players know of the story.",
+    "sources": [
+      "https://www.gmanetwork.com/news/lifestyle/artandculture/783142/why-is-the-fall-of-bataan-commemorated-as-araw-ng-kagitingan/story",
+      "https://en.wikipedia.org/wiki/Battle_of_Bataan",
+      "https://lawphil.net/statutes/repacts/ra2007/ra_9492_2007.html"
+    ],
+    "image": {
+      "ref": "wc:24523292",
+      "why": "The war-damaged barracks of Corregidor: Araw ng Kagitingan is Bataan and Corregidor Day, and the ruins still stand.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "24523292",
+      "title": "Barracks, Corregidor, Philippines (181770867)",
+      "creator": "yeowatzup",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/3/3e/Barracks%2C_Corregidor%2C_Philippines_%28181770867%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Barracks,_Corregidor,_Philippines_(181770867).jpg",
+      "width": 1024,
+      "height": 1544,
+      "credit": "Photo: yeowatzup / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Barracks, Corregidor, Philippines (181770867)\" by yeowatzup, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Barracks,_Corregidor,_Philippines_(181770867).jpg"
+    },
+    "alt": "The roofless concrete ruins of the old barracks on Corregidor Island, with trees growing around them.",
+    "captions": {
+      "facebook": "Sa Salpakan, may Private, may Spy, may General.\n\nOn the board, pieces lang sila. Talo ngayon, balik ulit sa next game.\n\nPero noong April 9, 1942, sa Bataan... those ranks were real people.\n\nAfter three months of fighting, bumagsak ang Bataan. Sumuko ang Filipino and American soldiers. Marami sa kanila, reservists na mga six months lang ang training.\n\nThen came the Death March. Around 100 kilometers na lakad, from Mariveles to San Fernando, Pampanga, tapos Camp O'Donnell sa Capas, Tarlac.\n\nWalang \"next game\" para sa kanila.\n\nKaya every April 9, Araw ng Kagitingan, also called Bataan and Corregidor Day, we pause.\n\nTake a minute today. Basahin ang kuwento nila. Share it with the barkada, lalo na sa mga mas bata.\n\nAno ang alam mong story ng Bataan o Corregidor?",
+      "instagram": "Sa Salpakan, ranks lang sila on the board. Private, Spy, General.\n\nApril 9, 1942, sa Bataan, real soldiers ang mga ranggo. After three months of fighting, bumagsak ang Bataan. Then the Death March, around 100 km na lakad.\n\nWalang next game para sa kanila.\n\nAraw ng Kagitingan today. Take a minute to remember, at i-share sa barkada.\n\n#salpakan #ArawNgKagitingan #DayOfValor #Bataan #Corregidor #PhilippineHistory #pinoygamer",
+      "linkedin": "At Dragon Scale Games we make a strategy game built on military ranks. On April 9, those ranks feel different.\n\nApril 9 is Araw ng Kagitingan, the Day of Valor, also called Bataan and Corregidor Day. On April 9, 1942, Bataan fell after three months of fighting. Many of its Filipino defenders were reservists who had trained for only about six months. After the surrender, prisoners were made to walk about 100 kilometres from Mariveles to San Fernando, Pampanga, and were then taken to Camp O'Donnell in Capas, Tarlac.\n\nOn a board, a lost piece comes back next game. In Bataan, there was no next game.\n\nWe think game makers carry a small responsibility here. Games borrow the language of war: ranks, battles, strategy. The least we can do is remember the people who lived the real thing, and point our players to their story.\n\nHow do you help younger people connect with our history?\n\n#ArawNgKagitingan #PhilippineHistory #gamedev",
+      "x": "Sa laro, ranks lang sila. April 9, 1942, sa Bataan, real soldiers sila. After the fall came the Death March. Walang next game para sa kanila. #ArawNgKagitingan"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-020",
+    "pillar": "ph_celebrations",
+    "occasion": "labor",
+    "title": "Labor Day: like the Private, underrated but essential",
+    "words": {
+      "label": "LABOR DAY",
+      "headline": "Like the Private: *underrated*, but nothing works without them",
+      "sub": "Happy Labor Day sa lahat ng manggagawang Pilipino. Salamat sa trabaho ninyo."
+    },
+    "thinking": "For Salpakan players, barkadas and families. Proud tone: honour workers, light game tie-in, no \"play now\", no political demands. The insight: in Salpakan the Private is the lowest rank, yet it is the only piece that can catch the Spy (a site fact), just like everyday workers who are rarely noticed but keep everything running. True: the first Labor Day in the Philippines was May 1, 1903, when workers marched from Tondo to Malacañang (Manila Bulletin, citing the Official Gazette); May 1 is a regular holiday (Proclamation 727). Photo: a jeepney driver at work in Metro Manila, seen from behind, one of the everyday workers named in the caption. We want players to thank one everyday worker and comment with the unsung hero of their day.",
+    "sources": [
+      "https://mb.com.ph/2023/5/1/ph-s-121st-labor-day-how-the-day-for-workers-was-established",
+      "https://lawphil.net/executive/proc/proc2024/proc_727_2024.html"
+    ],
+    "image": {
+      "ref": "wc:112451565",
+      "why": "A jeepney driver at the wheel in Metro Manila, seen from behind: one of the everyday workers the post thanks.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "112451565",
+      "title": "Jeepney inside (38809445921)",
+      "creator": "Andy Nobes",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Jeepney_inside_%2838809445921%29.jpg/1920px-Jeepney_inside_%2838809445921%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Jeepney_inside_(38809445921).jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Andy Nobes / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Jeepney inside (38809445921)\" by Andy Nobes, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Jeepney_inside_(38809445921).jpg"
+    },
+    "alt": "Inside a jeepney in Metro Manila: the driver seen from behind at the wheel, with the road and other vehicles through the windshield.",
+    "captions": {
+      "facebook": "Sa Salpakan, the most underrated piece? The Private.\n\nLowest rank. Madalas, siya pa ang unang nauubos.\n\nBut here's the thing: siya lang ang nakakahuli ng Spy. Once your Privates are gone, kaya nang talunin ng Spy ng kalaban ang lahat ng officers mo.\n\nSame with workers in real life.\n\nThe jeepney driver who took you to work. The guard who greeted you. The tindera, the construction worker, the nurse, the farmer, the rider who brought your food.\n\nHindi sila laging napapansin. But without them, nothing works.\n\nHappy Labor Day to every Filipino worker. We've celebrated it since May 1, 1903, when workers marched from Tondo to Malacañang.\n\nToday, say \"salamat\" to one worker you see every day but rarely thank.\n\nSino ang unsung hero ng araw mo?",
+      "instagram": "Sa Salpakan, the Private has the lowest rank. Pero siya lang ang nakakahuli ng Spy.\n\nSame with workers. Driver, guard, tindera, nurse, farmer, rider. Not always noticed, but without them nothing works.\n\nHappy Labor Day to every Filipino worker. Salamat po!\n\nTag the unsung hero of your day.\n\n#salpakan #LaborDay #MayDay #pinoygamer #Filipino #salamat #workers",
+      "linkedin": "Happy Labor Day to every Filipino worker.\n\nIn Salpakan Tactics!, the Private is the lowest rank on the board, and new players often throw their Privates away first. Then they learn the rule that changes everything: only a Private can catch the enemy Spy. Lose all your Privates and the opponent's Spy can walk through your highest ranks.\n\nWe think about that rule every May 1.\n\nEvery organisation has its Privates: the people whose work is rarely noticed until it stops. Drivers, guards, cleaners, encoders, riders, farm workers, support staff. Strategy decks rarely mention them. Nothing runs without them.\n\nThe Philippines first marked Labor Day on May 1, 1903, when workers marched from Tondo to Malacañang. More than a century later, the simplest way to honour that history is still to notice the people doing the work, and thank them.\n\nWho is the unsung worker your team could not function without?\n\n#LaborDay #Leadership #gamedev",
+      "x": "Sa Salpakan, the Private is the lowest rank, pero siya lang ang nakakahuli ng Spy. Same with workers: not always noticed, but nothing works without them. Happy Labor Day! #LaborDay"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-021",
+    "pillar": "ph_celebrations",
+    "occasion": "farmers",
+    "title": "Farmers' and Fisherfolk Month: the real MVPs of game night",
+    "words": {
+      "label": "FARMERS & FISHERFOLK",
+      "headline": "Every game night snack *started on a farm*",
+      "sub": "May is Farmers' and Fisherfolk Month. Shoutout sa tunay na MVP: salamat po!"
+    },
+    "thinking": "For Salpakan players, barkadas and families who know game nights come with food. Proud but warm tone; no selling, no \"play now\". The insight: every snack on the game night table (chicharon, mani, turon, pancit, kanin at ulam) started on a farm or at sea, so the month is a chance to thank the people far from the table. True: May has been Farmers' and Fishermen's Month since a 1989 presidential proclamation (lawphil), and the DA celebrates it every May (da.gov.ph). Photo: turon na mani (peanut turon) on a plate, two of the snacks the post names, with no person in the frame (the fishers photo first chosen was too close to John Tugare's post for the same month). We want comments about everyone's go-to game night snack, and a little gratitude for farmers and fishers.",
+    "sources": [
+      "https://lawphil.net/executive/proc/proc1989/proc_393_1989.html",
+      "https://www.da.gov.ph/da-kicks-off-nffm-celebration-honoring-agri-fishery-heroes-advocating-modernization/"
+    ],
+    "image": {
+      "ref": "wc:163578490",
+      "why": "Turon na mani, Filipino peanut turon, on a plate: two game night snacks in one (turon and mani), both of which started on a farm.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "163578490",
+      "title": "Turon na mani (peanut turon) from the Philippines 02",
+      "creator": "Obsidian Soul",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/81/Turon_na_mani_%28peanut_turon%29_from_the_Philippines_02.jpg/1920px-Turon_na_mani_%28peanut_turon%29_from_the_Philippines_02.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Turon_na_mani_(peanut_turon)_from_the_Philippines_02.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Obsidian Soul / Wikimedia Commons (CC0)",
+      "attribution": "\"Turon na mani (peanut turon) from the Philippines 02\" by Obsidian Soul, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Turon_na_mani_(peanut_turon)_from_the_Philippines_02.jpg"
+    },
+    "alt": "Several golden-brown turon na mani, crisp fried rolls filled with peanuts, on a white plate.",
+    "captions": {
+      "facebook": "Game night with the barkada. What's always on the table?\n\nChicharon. Mani. Turon. Pancit. Kanin at ulam if the game gets serious.\n\nAll of that started on a farm or at sea.\n\nTuron? The saging was planted by a farmer. Mani? Farmer din. Pancit? The vegetables and the hipon came from them too.\n\nThis May is Farmers' and Fisherfolk Month in the Philippines. Since 1989 pa.\n\nKaya bago ang next game night, shoutout muna sa mga magsasaka at mangingisda.\n\nYou're the real MVPs. No game lasts long kung gutom ang lahat.\n\nSalamat po!\n\nWhat's your barkada's go-to snack every game night? Comment mo!",
+      "instagram": "Chicharon, mani, turon, pancit. Every game night snack started on a farm or at sea.\n\nThis May is Farmers' and Fisherfolk Month in the Philippines. Shoutout sa real MVPs: ang mga magsasaka at mangingisda natin. Salamat po!\n\nAno ang go-to game night snack n'yo?\n\n#salpakan #FarmersMonth #gamenight #pinoygamer #boardgames #Filipino #supportlocal",
+      "linkedin": "May is Farmers' and Fisherfolk Month in the Philippines, recognised every year since a 1989 presidential proclamation.\n\nAt a game studio, we spend a lot of time thinking about game nights: who comes, what gets played, how long it lasts. One thing every good game night has in common has nothing to do with games. It is the food on the table.\n\nChicharon, mani, turon, pancit, rice and ulam when the match gets serious. Every one of those started on a farm or a boat, with someone who worked a full season so the rest of us could snack between moves.\n\nIt is easy to forget the people at the start of the chain because they are so far from the table. This month is a good reminder to close that distance: buy from local farmers and fishers when you can, and teach younger players where their food comes from.\n\nTo every Filipino farmer and fisher: salamat. You make the long nights possible.\n\nWhat is the one snack your game nights cannot do without?\n\n#FarmersMonth #Philippines #gamedev",
+      "x": "Chicharon, mani, turon, pancit: every game night snack started on a farm or at sea. Happy Farmers' and Fisherfolk Month! Salamat sa real MVPs. #FarmersMonth"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-022",
+    "pillar": "ph_celebrations",
+    "occasion": "flores",
+    "title": "Santacruzan roles: which one are you in the barkada?",
+    "words": {
+      "label": "FLORES DE MAYO",
+      "headline": "Santacruzan roles: *which one are you*?",
+      "sub": "Sagala, escort, arch carrier, photographer, or the Tita who organized everything?"
+    },
+    "thinking": "For Salpakan players, barkadas and families who grew up with Flores de Mayo. Festive and light, but respectful of the faith tradition (the joke is about the barkada roles, never the devotion); no selling. The angle: every Santacruzan has familiar roles, and like pieces on a board, each one is needed; readers comment their number. True: Flores de Mayo is a month of flower offerings to the Virgin Mary, ending in the Santacruzan that retells Reyna Elena's finding of the True Cross, with decorated arches carried over the sagalas (Philstar explainer; Wikipedia). Photo: the image of the Virgin Mary on a carroza full of flowers at a Flores de Mayo procession in Baliuag, Bulacan (Judgefloro, CC0), with no person in the frame; it replaces a photo of a young sagala whose face was fully visible. We want lots of comments with each reader's number, and tags of the barkada.",
+    "sources": [
+      "https://philstar.com/lifestyle/arts-and-culture/2024/05/22/2357072/explainer-santacruzan-flores-de-mayo-whats-difference",
+      "https://en.wikipedia.org/wiki/Flores_de_Mayo"
+    ],
+    "image": {
+      "ref": "wc:59109892",
+      "why": "The image of the Virgin Mary on a carroza heaped with fresh flowers under the trees, at a Flores de Mayo procession in Baliuag, Bulacan: the flowers of May that every Santacruzan role works for.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "59109892",
+      "title": "03129jfFlores de Mayo Our Lady of Lourdes Chapel Subic Baliuag, Bulacanfvf 01",
+      "creator": "Judgefloro",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/03129jfFlores_de_Mayo_Our_Lady_of_Lourdes_Chapel_Subic_Baliuag%2C_Bulacanfvf_01.jpg/1920px-03129jfFlores_de_Mayo_Our_Lady_of_Lourdes_Chapel_Subic_Baliuag%2C_Bulacanfvf_01.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:03129jfFlores_de_Mayo_Our_Lady_of_Lourdes_Chapel_Subic_Baliuag,_Bulacanfvf_01.jpg",
+      "width": 1920,
+      "height": 2560,
+      "credit": "Photo: Judgefloro / Wikimedia Commons (CC0)",
+      "attribution": "\"03129jfFlores de Mayo Our Lady of Lourdes Chapel Subic Baliuag, Bulacanfvf 01\" by Judgefloro, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:03129jfFlores_de_Mayo_Our_Lady_of_Lourdes_Chapel_Subic_Baliuag,_Bulacanfvf_01.jpg"
+    },
+    "alt": "A statue of the Virgin Mary with a crown and a blue and white gown stands on a carroza full of pink, yellow and white flowers and white lily-shaped lamps, under green trees.",
+    "captions": {
+      "facebook": "Flores de Mayo season na!\n\nAll May long, people offer flowers to Mama Mary. And at the end comes the Santacruzan, the procession that tells the story of Reyna Elena and her search for the True Cross.\n\nPero aminin natin, sa bawat barangay, may mga classic roles:\n\n1. The sagala in a gown and heels kahit lubak ang daan\n2. The nervous escort\n3. The arch carrier, ang pinakapagod\n4. The photographer who's always in front\n5. The banda that never gets tired\n6. And Tita who organized everything, may hawak pang listahan\n\nParang Salpakan din. Iba-iba ang piece, pero kailangan lahat para gumana ang laro.\n\nSa Santacruzan ng barkada mo, ikaw ang alin? Comment your number!",
+      "instagram": "Santacruzan roles: which one are you?\n\n1. Sagala in heels kahit lubak ang daan\n2. The nervous escort\n3. Arch carrier, ang pinakapagod\n4. Photographer sa harap\n5. Tita who organized everything\n\nComment your number! Happy Flores de Mayo!\n\n#salpakan #FloresDeMayo #Santacruzan #barkada #pinoygamer #Filipino #May",
+      "linkedin": "May in the Philippines means Flores de Mayo: a month of flower offerings to the Virgin Mary, ending in the Santacruzan procession that retells Queen Helena's finding of the True Cross.\n\nWatch one closely and you see a well-run team. Each sagala represents a figure in the story. Escorts walk beside them. Helpers carry the flower arches the whole route. A band keeps the pace. And somewhere, a tita with a list has planned it all for weeks.\n\nEvery role is different. Every role is needed. Take one away and the procession stumbles.\n\nStrategy games teach the same thing. In Salpakan Tactics!, the board is full of pieces with different jobs, and the players who win are the ones who use every piece for what it does best, not only the highest rank.\n\nWhat is your role on your team: the visible one, or the one who makes it all work?\n\n#FloresDeMayo #Teamwork #gamedev",
+      "x": "Santacruzan roles: sagala, escort, arch carrier, photographer, or Tita na nag-organize ng lahat? Which one are you? Happy Flores de Mayo! #FloresDeMayo"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-023",
+    "pillar": "ph_celebrations",
+    "occasion": "mothers",
+    "title": "Mother's Day: Nanay is the real strategist at home",
+    "words": {
+      "label": "HAPPY MOTHER'S DAY",
+      "headline": "Plot twist: *Nanay* is the real strategist",
+      "sub": "She always knows who ate the last slice of cake. Happy Mother's Day!"
+    },
+    "thinking": "For Salpakan players and families; a light, festive Mother's Day greeting that every Filipino child will recognise. No hard selling; a gentle family game night idea at most. The angle: the skills that win at Salpakan (reading your opponent, a poker face, planning moves ahead) are the ones every nanay seems to have: she knows who ate the cake, knows when you are lying about studying, budgets a week like a grandmaster. Clearly humorous, not a claim about real people. True: a 1988 presidential proclamation set the second Sunday of May as Mother's Day, \"Araw ng mga Ina\" (lawphil). Photo: a single slice of cake on a plate, the joke in the words, with no person in the frame. We want tags of the most competitive nanay readers know, and comments on who wins at home, Nanay or Tatay.",
+    "sources": [
+      "https://lawphil.net/executive/proc/proc1988/proc_266_1988.html"
+    ],
+    "image": {
+      "ref": "wc:104101424",
+      "why": "A slice of layered cake on a white plate: the last slice of cake that Nanay always knows about.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "104101424",
+      "title": "Piece of chocolate cake on a white plate decorated with chocolate sauce",
+      "creator": "Daria YakovlevaMinor edits made by Subsidiary account",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Piece_of_chocolate_cake_on_a_white_plate_decorated_with_chocolate_sauce.jpg/1920px-Piece_of_chocolate_cake_on_a_white_plate_decorated_with_chocolate_sauce.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Piece_of_chocolate_cake_on_a_white_plate_decorated_with_chocolate_sauce.jpg",
+      "width": 1920,
+      "height": 1306,
+      "credit": "Photo: Daria YakovlevaMinor edits made by Subsidiary account / Wikimedia Commons (CC0)",
+      "attribution": "\"Piece of chocolate cake on a white plate decorated with chocolate sauce\" by Daria YakovlevaMinor edits made by Subsidiary account, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Piece_of_chocolate_cake_on_a_white_plate_decorated_with_chocolate_sauce.jpg"
+    },
+    "alt": "A slice of layered chocolate and cream cake dusted with cocoa on a white plate decorated with chocolate sauce lines.",
+    "captions": {
+      "facebook": "Plot twist: the best strategist in the house? Si Nanay.\n\nThink about it:\n\nShe instantly knows who ate the last slice of cake. (Kahit walang nakakita.)\n\nShe knows when you're lying about \"nag-aaral po ako.\"\n\nShe budgets a whole week like a chess grandmaster.\n\nAnd she has a poker face that nobody can beat.\n\nIn Salpakan, the winner is the one who can read the opponent and hide their own plan.\n\nSo it's no surprise kung si Nanay ang pinakamahirap talunin sa family game night. Haha!\n\nHappy Mother's Day to all the nanays, lolas, titas and ates who stepped up as nanay. Salamat sa pag-aalaga, and for letting us win sometimes just to make us happy.\n\nWho's better at board games sa inyo, si Nanay o si Tatay?",
+      "instagram": "Plot twist: si Nanay ang real strategist sa bahay.\n\nShe knows who ate the last cake. She knows when you're lying. And her poker face? Walang makakatalo.\n\nHappy Mother's Day to all the nanays, lolas and titas! Tag the most competitive nanay you know.\n\n#salpakan #MothersDay #ArawNgMgaIna #familygamenight #pinoygamer #boardgames #nanay",
+      "linkedin": "Happy Mother's Day to every mother, lola, tita and ate who raised someone.\n\nA light observation from a strategy game studio: many of the sharpest strategists people know are their mothers.\n\nReading the room before anyone speaks. Knowing exactly who is bluffing. Planning a week's budget several moves ahead. Keeping a perfect poker face when it matters.\n\nThose are the same skills that win at Salpakan, a game built on hidden ranks, reading your opponent and protecting your plan.\n\nSo if you are planning a family game night this Mother's Day, consider letting Nanay pick the game. Just do not expect an easy win.\n\nWho taught you to read people better than anyone else?\n\n#MothersDay #FamilyTime #gamedev",
+      "x": "Plot twist: si Nanay ang real strategist. She knows who ate the last cake, kahit walang nakakita. Happy Mother's Day! #MothersDay"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-024",
+    "pillar": "ph_celebrations",
+    "occasion": "pahiyas",
+    "title": "Pahiyas trivia: the decoration you can actually eat",
+    "words": {
+      "label": "PAHIYAS FESTIVAL",
+      "headline": "The decoration you can *actually eat*: kiping",
+      "sub": "Every May 15, Lucban hangs colourful rice wafers on its homes to say thanks for the harvest."
+    },
+    "thinking": "For Salpakan players, barkadas and families who like trivia and road trips. Festive and playful; no selling. The angle: a fun fact that makes people say \"talaga?\": at Pahiyas, the decorations are edible. True (IRRI Rice Today, \"Kiping the faith\"): Pahiyas is held every May 15 in Lucban, Quezon, to thank San Isidro Labrador, patron saint of farmers, for the harvest; kiping are leaf-shaped wafers of rice dough dyed with food colouring, strung into lanterns, chandeliers, flowers and butterflies, and eaten fried or grilled, best with sugar. Photo: strings of bright kiping being hung on a Lucban house, the edible decoration itself, with no text in the frame. We want comments on whether readers have tasted kiping, and tags of barkada who want to go.",
+    "sources": [
+      "https://ricetoday.irri.org/kiping-the-faith/"
+    ],
+    "image": {
+      "ref": "wc:192078466",
+      "why": "Rows of colourful kiping being hung on a Lucban house for Pahiyas: the edible decoration the post is about.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "192078466",
+      "title": "Pahiyas Festival Lucban, Quezon May 14 2026 Kiping Decoration Preparation",
+      "creator": "Magicsdcar",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Pahiyas_Festival_Lucban%2C_Quezon_May_14_2026_Kiping_Decoration_Preparation.jpg/1920px-Pahiyas_Festival_Lucban%2C_Quezon_May_14_2026_Kiping_Decoration_Preparation.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Pahiyas_Festival_Lucban,_Quezon_May_14_2026_Kiping_Decoration_Preparation.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Magicsdcar / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Pahiyas Festival Lucban, Quezon May 14 2026 Kiping Decoration Preparation\" by Magicsdcar, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Pahiyas_Festival_Lucban,_Quezon_May_14_2026_Kiping_Decoration_Preparation.jpg"
+    },
+    "alt": "Strings of bright green, blue, pink, yellow and orange leaf-shaped kiping wafers hung on a house, with a man on a scaffold putting up more.",
+    "captions": {
+      "facebook": "Trivia time!\n\nAt the Pahiyas Festival in Lucban, Quezon, every May 15, there's a decoration you can actually eat.\n\nAno 'yon?\n\nKiping!\n\nA thin, leaf-shaped wafer made from rice dough and dyed with food colouring. It's turned into lanterns, chandeliers, flowers and butterflies that hang on the houses.\n\nAnd you can fry it or grill it. Masarap daw lalo na with sugar.\n\nBakit nila ginagawa? Thanksgiving ito kay San Isidro Labrador, patron saint ng mga magsasaka, para sa ani ng taon.\n\nKaya kung pupunta kayo ng barkada sa Lucban, may challenge na kayo: find the most creative kiping design. Haha!\n\nHave you tasted kiping? Tag the barkada who wants to come along!",
+      "instagram": "Trivia: at Pahiyas in Lucban, Quezon, may decoration na pwedeng kainin. Kiping!\n\nA colourful, leaf-shaped rice wafer, made into lanterns, chandeliers and flowers. You can fry it or grill it.\n\nEvery May 15, it's a thanksgiving to San Isidro Labrador for the harvest.\n\nNakatikim ka na ba? Tag the barkada who wants to go!\n\n#salpakan #Pahiyas #Lucban #kiping #Quezon #barkada #PhilippineFestivals #pinoygamer",
+      "linkedin": "A bit of Filipino festival trivia from our team: the Pahiyas Festival in Lucban, Quezon, every May 15, is decorated with something you can eat.\n\nIt is called kiping: thin, leaf-shaped wafers made from rice dough and dyed in bright colours. Households string them into lanterns, chandeliers, flowers and butterflies, alongside fruits, vegetables and rice panicles. Afterwards, kiping can be fried or grilled, and IRRI's Rice Today says it is best eaten with sugar.\n\nThe reason behind it is gratitude. Pahiyas honours San Isidro Labrador, the patron saint of farmers, and gives thanks for the year's harvest. Rice Today traces the tradition back to a harvest ritual older than the Spanish era.\n\nAs game makers, we love details like this. The best traditions, like the best games, mix meaning with play.\n\nWhat Filipino festival tradition would you love to see in a game someday?\n\n#Pahiyas #PhilippineCulture #gamedev",
+      "x": "Trivia: at Pahiyas in Lucban every May 15, there's a decoration you can eat: kiping, colourful leaf-shaped rice wafers. Nakatikim ka na ba? #Pahiyas"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-025",
+    "pillar": "ph_celebrations",
+    "occasion": "independence",
+    "title": "Independence Day: proud of games invented in the Philippines",
+    "words": {
+      "label": "ARAW NG KALAYAAN",
+      "headline": "Proud of the games *born in the Philippines*",
+      "sub": "June 12, 1898, Kawit. Patintero, sungka, piko, Salpakan: alin ang paborito mo?"
+    },
+    "thinking": "For Salpakan players, barkadas and families. Proud tone, no \"play now\", no flag. The angle: on Araw ng Kalayaan we take pride in what is ours, including our games; Salpakan was invented in the Philippines in 1970 by Sofronio H. Pasola Jr. (our site's history), and Salpakan Tactics! is made in the Philippines (site). Then a question about favourite Filipino games (patintero, sungka, piko, tumbang preso). True: independence was proclaimed on June 12, 1898, at Aguinaldo's ancestral home in Kawit, Cavite, with Julián Felipe's march played by the San Francisco de Malabon band; June 12 by RA 4166 in 1964 (Wikipedia). Photo: painted sungka boards at Museo Pambata, a Filipino game named in the post, with no flag in the frame. We want comments naming favourite Filipino games, and shares among barkadas.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Philippine_Declaration_of_Independence",
+      "https://dragonscalegames.digital/games/salpakan-tactics"
+    ],
+    "image": {
+      "ref": "wc:201881993",
+      "why": "Painted wooden sungka boards at Museo Pambata: one of the Filipino games the post celebrates, with no flag in the frame.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "201881993",
+      "title": "Wood carving Octobler 4 2026 games board 01",
+      "creator": "P1898",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a8/Wood_carving_Octobler_4_2026_games_board_01.jpg/1920px-Wood_carving_Octobler_4_2026_games_board_01.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Wood_carving_Octobler_4_2026_games_board_01.jpg",
+      "width": 1920,
+      "height": 2028,
+      "credit": "Photo: P1898 / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Wood carving Octobler 4 2026 games board 01\" by P1898, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Wood_carving_Octobler_4_2026_games_board_01.jpg"
+    },
+    "alt": "Three long wooden sungka boards painted blue, green and white, with rows of round pits, displayed on a wooden stand.",
+    "captions": {
+      "facebook": "Maligayang Araw ng Kalayaan, mga ka-Salpakan!\n\nJune 12, 1898. Kawit, Cavite. At the house of Emilio Aguinaldo, Philippine independence was proclaimed. And the band of San Francisco de Malabon played the march by Julián Felipe that became our national anthem.\n\nNgayong araw, proud tayo sa lahat ng atin.\n\nKasama na diyan ang mga laro natin.\n\nPatintero. Sungka. Piko. Tumbang preso. Luksong tinik.\n\nAnd Salpakan. Invented in the Philippines in 1970 by Sofronio H. Pasola Jr. A game of strategy, bluffing, and nerve. Pinoy na Pinoy.\n\nKaya kami sa Dragon Scale Games, proud na gumawa ng larong Made in the Philippines.\n\nThis Independence Day, kuwentuhan tayo:\n\nWhat was your favourite larong Pinoy as a kid? At sino ang lagi mong kalaro?",
+      "instagram": "Maligayang Araw ng Kalayaan!\n\nJune 12, 1898, Kawit, Cavite. Today, proud tayo sa lahat ng atin, pati sa mga laro natin.\n\nPatintero. Sungka. Piko. Tumbang preso. And Salpakan, invented in the Philippines in 1970.\n\nWhat's your favourite larong Pinoy? Comment mo!\n\n#salpakan #ArawNgKalayaan #IndependenceDay #larongpinoy #MadeInThePhilippines #pinoygamer #ProudFilipino",
+      "linkedin": "Maligayang Araw ng Kalayaan.\n\nOn June 12, 1898, Philippine independence was proclaimed at the ancestral home of Emilio Aguinaldo in Kawit, Cavite, while the band of San Francisco de Malabon played the march by Julián Felipe that became our national anthem.\n\nOn a day about what is ours, we think about Filipino play. Patintero, sungka, piko, tumbang preso: games passed from one generation to the next, mostly without rulebooks.\n\nSalpakan belongs on that list. It was invented in the Philippines in 1970 by Sofronio H. Pasola Jr., a strategy game of hidden ranks, bluffing and nerve. Salpakan Tactics! is our own take on that tradition, made in the Philippines.\n\nIndependence is also cultural. Keeping our own games alive, and building new ones here, is a small part of that.\n\nWhich Filipino game shaped your childhood?\n\n#IndependenceDay #PhilippineCulture #gamedev",
+      "x": "Maligayang Araw ng Kalayaan! Patintero, sungka, piko, tumbang preso, Salpakan: what's your favourite larong Pinoy? #ArawNgKalayaan"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-026",
+    "pillar": "ph_celebrations",
+    "occasion": "rainy",
+    "title": "Tag-ulan at home: a calm brownout and rainy-day kit",
+    "words": {
+      "label": "TAG-ULAN",
+      "headline": "Rainy season is coming: *is your home ready*?",
+      "sub": "Flashlight, power bank, water, and a game for the brownout. Follow PAGASA advisories."
+    },
+    "thinking": "For players and families at home as the rainy season starts. Quiet tone: calm practical safety, no selling, no \"play now\", no disaster photo. The angle: a simple rainy-day and brownout kit (flashlight, charged power bank, drinking water, important papers in a plastic bag, and an offline game like a deck of cards for the kids when the lights go out), plus following PAGASA advisories and staying home when told. Common-sense advice, presented as such. True: PAGASA declares the rainy season when enough stations record five straight days of rain and the winds shift to the southwest monsoon, usually between the second half of May and the first half of June (Manila Bulletin quoting PAGASA). Photo: a clear umbrella on a wet floor on a rainy day, calm with no flooding or damage. We want families to share what is in their own rainy-day kit.",
+    "sources": [
+      "https://mb.com.ph/2025/05/15/how-pagasa-declares-the-arrival-of-rainy-season-in-the-philippines"
+    ],
+    "image": {
+      "ref": "wc:34083201",
+      "why": "A clear umbrella standing on a wet floor on a rainy day in Imus, Cavite: calm, rainy, nothing alarming.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "34083201",
+      "title": "Umbrella - Josh James",
+      "creator": "josh james",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Umbrella_-_Josh_James.jpg/1920px-Umbrella_-_Josh_James.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Umbrella_-_Josh_James.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: josh james / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Umbrella - Josh James\" by josh james, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Umbrella_-_Josh_James.jpg"
+    },
+    "alt": "A clear plastic umbrella open on a dark wet floor against a plain wall on a rainy day.",
+    "captions": {
+      "facebook": "Tag-ulan na naman soon.\n\nIt usually starts between the second half of May and the first half of June, once PAGASA declares it.\n\nSo while it's still sunny, let's check if the house is ready:\n\n1. A flashlight or rechargeable light, plus extra batteries.\n2. A charged power bank, para makatawag at makabasa ng advisories.\n3. Clean drinking water na nakaimbak.\n4. Important documents inside a plastic or zip bag.\n5. And an offline game: baraha, sungka, or a board game. So when there's a brownout, may bonding pa rin ang pamilya.\n\nFollow PAGASA advisories. When you're told to stay home, stay home.\n\nIngat po tayong lahat.\n\nWhat's always in your family's rainy-day kit?",
+      "instagram": "Tag-ulan na soon. Is the house ready?\n\n1. Flashlight and extra batteries\n2. Charged power bank\n3. Clean drinking water\n4. Documents in a plastic bag\n5. Baraha or a board game for brownout bonding\n\nFollow PAGASA advisories. Ingat po tayo!\n\n#salpakan #tagulan #rainyseason #staysafe #familytime #Pilipinas",
+      "linkedin": "The rainy season in the Philippines usually begins between the second half of May and the first half of June, once PAGASA confirms several straight days of rain across its stations and a shift to the southwest monsoon.\n\nAs a games company, our advice for this week has little to do with games. A simple household kit goes a long way:\n\n1. A flashlight or rechargeable lamp, with spare batteries.\n2. Charged power banks, so phones stay on for calls and advisories.\n3. Stored drinking water.\n4. Important documents sealed in plastic bags.\n5. Something to do offline when the power goes out: cards, sungka, a board game. Brownouts are long, and a shared game keeps a family calm and together.\n\nFollow PAGASA advisories, and when you are told to stay home, stay home.\n\nWhat is always in your family's rainy-day kit?\n\n#RainySeason #Preparedness #Philippines",
+      "x": "Tag-ulan checklist: flashlight, charged power bank, water, documents in plastic, at baraha o board game for the brownout. Follow PAGASA. Ingat po! #tagulan"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-027",
+    "pillar": "ph_celebrations",
+    "occasion": "school",
+    "title": "Back to school: Salpakan went to school as early as 1974",
+    "words": {
+      "label": "BACK TO SCHOOL",
+      "headline": "Salpakan went to school *as early as 1974*",
+      "sub": "On July 7, 1974, the University of Santo Tomas held its first tournament, open from grade school to college."
+    },
+    "thinking": "For students, alumni and families starting a new school year. Festive and playful, with a \"study first\" nudge; no hard selling. The angle: a true piece of our own history that ties Salpakan to school life: after the game's public release on 28 February 1973, the University of Santo Tomas held its first tournament on 7 July 1974, open to students from grade school to college, and schools across Metro Manila joined a yearly inter-school meet (Dragon Scale Games site, Salpakan Tactics! page). The posts say UST's first tournament, in the site's words, and never claim it was the game's first tournament ever. No school opening date is given (it moves). Photo: the University of Santo Tomas main building seen from the Plaza Mayor, the school in the trivia, with students only small and far away (it replaces a smaller copy with a watermark). We want comments naming the Salpakan champ of each barkada's school days, and shares among classmates.",
+    "sources": [
+      "https://dragonscalegames.digital/games/salpakan-tactics",
+      "https://mb.com.ph/2026/04/20/back-to-school-deped-sets-june-8-opening-of-classes-for-sy-20262027"
+    ],
+    "image": {
+      "ref": "wc:186410028",
+      "why": "The main building of the University of Santo Tomas in Manila, whose first Salpakan tournament was held in 1974; students only small and far away.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "186410028",
+      "title": "USTMainBuilding03182026",
+      "creator": "GCB1109",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/USTMainBuilding03182026.jpg/1920px-USTMainBuilding03182026.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:USTMainBuilding03182026.jpg",
+      "width": 1920,
+      "height": 1085,
+      "credit": "Photo: GCB1109 / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"USTMainBuilding03182026\" by GCB1109, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:USTMainBuilding03182026.jpg"
+    },
+    "alt": "The stone main building of the University of Santo Tomas with its central clock tower and cross, seen from the plaza, with small figures of students walking in front.",
+    "captions": {
+      "facebook": "Back to school na!\n\nBagong notebook, bagong schedule, bagong classmates... at bagong kalaban sa breaktime? Haha!\n\nTrivia: kailan unang pumasok sa school ang Salpakan?\n\nNoong 1974 pa!\n\nOn July 7, 1974, the University of Santo Tomas held its first Salpakan tournament, open to students from grade school to college. Just a year after the game was released to the public on February 28, 1973.\n\nSchools across Metro Manila also joined a yearly inter-school meet.\n\nKaya ang Salpakan, matagal nang laro ng mga estudyante. A game of strategy, bluffing, and nerve. Sa breaktime, sa dorm, sa tambayan.\n\nGood luck this school year to all the students, and to the teachers and parents behind them!\n\nUnahin ang aral, ha. Saka na ang laban pagkatapos ng klase.\n\nWho was the Salpakan champ of your barkada back in school?",
+      "instagram": "Back to school na!\n\nTrivia: in 1974, the University of Santo Tomas held its first Salpakan tournament, open from grade school to college.\n\nMatagal nang laro ng mga estudyante ang Salpakan: sa breaktime, sa dorm, sa tambayan.\n\nGood luck this school year! Who's the Salpakan champ of your barkada?\n\n#salpakan #BackToSchool #UST #boardgames #pinoygamer #studentlife #barkada",
+      "linkedin": "Back-to-school season always reminds us of a piece of Salpakan history.\n\nThe game was invented in the Philippines in 1970 and released to the public on 28 February 1973. The next year, the University of Santo Tomas held its first tournament, open to students from grade school to college.\n\nSalpakan has long been a school game too: played in classrooms and dorms, and schools across Metro Manila joined a yearly inter-school meet. It suits students well. It is quick to learn, it rewards patience and reading people, and every match is different.\n\nTo every student starting a new school year, and to the teachers and parents behind them: good luck. Study first. The board can wait until after class.\n\nDid a game ever teach you something school did not?\n\n#BackToSchool #PhilippineHistory #gamedev",
+      "x": "Trivia: noong 1974, nag-host ang University of Santo Tomas ng first Salpakan tournament nito, open from grade school to college. Good luck sa bagong school year! #BackToSchool"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-028",
+    "pillar": "ph_celebrations",
+    "occasion": "fathers",
+    "title": "Father's Day: for many of us, Tatay was the first Salpakan opponent",
+    "words": {
+      "label": "HAPPY FATHER'S DAY",
+      "headline": "Was Tatay *your first Salpakan opponent*?",
+      "sub": "He taught you the rules, and he never let you win. Happy Father's Day to every tatay!"
+    },
+    "thinking": "For Salpakan players, barkadas and families. Festive and playful; a family-night nudge at most, no hard selling. The angle: Salpakan has always been taught at home (\"taught by parents and older cousins\", our site), so for many players Tatay was the first opponent: the one who taught the rules, the one who never let you win, and the one whose Flag you could never find. Clearly playful, not a claim about real people; we include lolos, titos and moms who taught the game too. True: a 1988 presidential proclamation set the third Sunday of June as Father's Day, \"Araw ng mga Ama\" (lawphil, Proclamation 266); the game was dreamed up in 1970 by a Filipino dad with ideas from his son (site). No date in the words because it moves. Photo: two older men playing a board game on a sidewalk in Pasay, a tatay-and-lolo moment, with no child in the frame. We want readers to tag their tatay and say who wins at home.",
+    "sources": [
+      "https://lawphil.net/executive/proc/proc1988/proc_266_1988.html",
+      "https://dragonscalegames.digital/games/salpakan-tactics"
+    ],
+    "image": {
+      "ref": "wc:61737648",
+      "why": "Two older men playing chess on a sidewalk in Pasay: the tatays and lolos who taught many of us our first board game, and never let us win.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61737648",
+      "title": "Chess on the Run (Unsplash)",
+      "creator": "Yanni Panesa yannipanini",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Chess_on_the_Run_%28Unsplash%29.jpg/1920px-Chess_on_the_Run_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Chess_on_the_Run_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Yanni Panesa yannipanini / Wikimedia Commons (CC0)",
+      "attribution": "\"Chess on the Run (Unsplash)\" by Yanni Panesa yannipanini, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Chess_on_the_Run_(Unsplash).jpg"
+    },
+    "alt": "Two older men crouched on a sidewalk in Pasay, playing chess on a small board in front of a closed orange metal shutter, beside a parked bike cart.",
+    "captions": {
+      "facebook": "Who first taught you Salpakan?\n\nPara sa marami sa atin, si Tatay.\n\nHe explained the ranks. He said \"Hide your Flag well.\" And he never let you win, kahit bata ka pa. Haha!\n\nFun fact: Salpakan itself came from a dad. In 1970, a Filipino dad dreamed up this game, with ideas from his son. Kaya bagay talaga ito sa Father's Day.\n\nHappy Father's Day to all the tatays, lolos and titos who taught us diskarte, patience, and the perfect poker face.\n\nLater, after dinner, maybe one round with Tatay?\n\nWho's better at your house: ikaw o si Tatay? Tag him!",
+      "instagram": "Happy Father's Day!\n\nSi Tatay ba ang unang nagturo sa'yo ng Salpakan? He explained the ranks, at siya rin ang hindi nagpatalo. Haha!\n\nFun fact: Salpakan was invented by a Filipino dad in 1970, with ideas from his son.\n\nWho wins at your house? Tag Tatay!\n\n#salpakan #FathersDay #ArawNgMgaAma #familygamenight #boardgames #pinoygamer #tatay",
+      "linkedin": "Happy Father's Day from Dragon Scale Games.\n\nSalpakan has always been passed on at home, taught by parents and older cousins and played at family get-togethers. For many players, the first opponent was a father: the one who explained the ranks, warned you to hide your Flag well, and never quite let you win.\n\nIt fits the day in another way too. The game itself began with a father. In 1970, a Filipino dad dreamed up a new battle game with ideas from his son, and it became a game whole families grew up with.\n\nTo every father, grandfather and uncle who taught a child patience and strategy over a board game: thank you.\n\nWho taught you your first strategy game?\n\n#FathersDay #BoardGames #Family",
+      "x": "Was Tatay your first Salpakan opponent? He taught you the rules, and he never let you win. Happy Father's Day sa lahat ng tatay! #FathersDay"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-029",
+    "pillar": "ph_celebrations",
+    "occasion": "wika",
+    "title": "Buwan ng Wika: how do you say \"panalo\" in your language?",
+    "words": {
+      "label": "BUWAN NG WIKA",
+      "headline": "How do you say *\"I won!\"* in your language?",
+      "sub": "Salpakan is a Filipino name for the clash of two hidden pieces. This August, our languages take the spotlight."
+    },
+    "thinking": "For Salpakan players, barkadas and families from every region. Proud tone, light and inclusive; no selling. The angle: the game's own name is Filipino (\"Salpakan\" is all about the clash, two hidden pieces head to head, our site), so for Buwan ng Wika we ask players to write \"Panalo ako!\" in their own language, which shows off the country's many languages and invites friendly comments. True: Proclamation 1041 (1997) declares August 1-31 as Buwan ng Wikang Pambansa, honouring Manuel L. Quezon as the Ama ng Wikang Pambansa (lawphil); the Komisyon sa Wikang Filipino reports 135 languages used in the Philippines (GMA News). Photo: a public-domain NASA (MODIS) satellite photo of the Philippine islands, a picture of one country of many islands and many languages (it replaces a baybayin chart, which was full of text and too close to John Tugare's baybayin card for the same month). We want many comments, each with \"Panalo ako!\" in a different language.",
+    "sources": [
+      "https://lawphil.net/executive/proc/proc1997/proc_1041_1997.html",
+      "https://www.gmanetwork.com/news/balitambayan/trending/999567/mga-wika-sa-pilipinas-na-nanganganib-maglaho-paano-sinisikap-na-maisalba/story/",
+      "https://dragonscalegames.digital/games/salpakan-tactics"
+    ],
+    "image": {
+      "ref": "wc:196328937",
+      "why": "A NASA satellite photo of the Philippine islands from space: one country of many islands, and many languages, for a post asking players to answer in their own.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "196328937",
+      "title": "The Philippines (MODIS 2026-03-06)",
+      "creator": "MODIS Land Rapid Response Team, NASA GSFC",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/The_Philippines_%28MODIS_2026-03-06%29.jpg/1920px-The_Philippines_%28MODIS_2026-03-06%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:The_Philippines_(MODIS_2026-03-06).jpg",
+      "width": 1920,
+      "height": 1541,
+      "credit": "Photo: MODIS Land Rapid Response Team, NASA GSFC / Wikimedia Commons (public domain)",
+      "attribution": "\"The Philippines (MODIS 2026-03-06)\" by MODIS Land Rapid Response Team, NASA GSFC, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:The_Philippines_(MODIS_2026-03-06).jpg"
+    },
+    "alt": "A satellite photo of the central Philippines from space: green islands of the Visayas and southern Luzon in a dark blue sea, with white clouds.",
+    "captions": {
+      "facebook": "Maligayang Buwan ng Wikang Pambansa, mga ka-Salpakan!\n\nAlam mo ba na ang pangalang \"Salpakan\" mismo ay salitang Filipino? It's all about the clash: two hidden pieces, head to head. Sino ang matitira?\n\nAnd according to the Komisyon sa Wikang Filipino, 135 languages are used in the Philippines.\n\nKaya ngayong Agosto, challenge tayo:\n\nHow do you say \"Panalo ako!\" in your province's language?\n\nIlokano? Bisaya? Kapampangan? Hiligaynon? Pangasinan? Bikol? Waray? Iba pa?\n\nWrite it in the comments, with the name of the language. Tingnan natin kung ilang wika ang aabot dito!",
+      "instagram": "Maligayang Buwan ng Wika!\n\nAng \"Salpakan\" ay salitang Filipino: the clash of two hidden pieces. At ayon sa KWF, 135 ang wika sa Pilipinas.\n\nChallenge: how do you say \"Panalo ako!\" in your language? Comment it, with the name of the language!\n\n#salpakan #BuwanNgWika #WikangFilipino #pinoygamer #boardgames #Pilipinas #larongpinoy",
+      "linkedin": "August is Buwan ng Wikang Pambansa, National Language Month in the Philippines, declared by Proclamation 1041 of 1997.\n\nOur game carries a Filipino name. \"Salpakan\" is all about the clash: two hidden pieces, head to head, and only one stays on the board. It is one small example of how play and language travel together through families and barkadas.\n\nThe Komisyon sa Wikang Filipino reports that 135 languages are used in the country. This month we are asking our players a simple question: how do you say \"I won!\" in your own language?\n\nIt is a light question, but every answer is a reminder of how many voices make up one country.\n\n#BuwanNgWika #PhilippineCulture #gamedev",
+      "x": "Buwan ng Wika challenge: how do you say \"Panalo ako!\" in your language? The Philippines has 135 languages, says the KWF. Comment below! #BuwanNgWika"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-030",
+    "pillar": "ph_celebrations",
+    "occasion": "kadayawan",
+    "title": "Kadayawan trivia: the old name of the festival",
+    "words": {
+      "label": "KADAYAWAN FESTIVAL",
+      "headline": "Trivia: Kadayawan used to be called *Apo Duwaling*",
+      "sub": "Apo for Mount Apo, Duwaling for durian and the waling-waling orchid. Madayaw!"
+    },
+    "thinking": "For Salpakan players, barkadas and families who like trivia, especially in Mindanao. Festive and playful; no selling. The angle: a fun fact most people do not know: when Davao's tribal festivals were united in 1986, the festival was named Apo Duwaling (SunStar; Philstar), a name made from Davao's icons Mount Apo, durian and the waling-waling orchid (Wikipedia; Philstar lists the three icons; SunStar names Mount Apo and the waling-waling), before it became Kadayawan. We add the meaning of the name and ask readers to guess or share their favourite part. True: \"Kadayawan\" comes from the Mandaya word \"madayaw\" (goodness, beauty, value); it honours Davao's 11 ethnolinguistic groups and the region's harvest, with a floral float parade and street dancing (Manila Bulletin; Philstar). No date in the words (the week moves). Photo: Mount Apo, the 'Apo' in Apo Duwaling, with no person in the frame. We want comments on readers' favourite Kadayawan event or fruit, and tags of friends from Davao.",
+    "sources": [
+      "https://www.sunstar.com.ph/davao/feature/kadayawan-how-it-began",
+      "https://www.philstar.com/lifestyle/travel-and-tourism/2014/08/06/1354531/kadayawan-festival-davao-citys-biggest-and-grandest-festival",
+      "https://mb.com.ph/2025/09/01/kadayawan-festival-honors-11-ethnolinguistic-groups",
+      "https://en.wikipedia.org/wiki/Kadayawan_Festival"
+    ],
+    "image": {
+      "ref": "wc:43209387",
+      "why": "Mount Apo above the forest with mist on its slopes: the mountain behind the old festival name Apo Duwaling.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "43209387",
+      "title": "The Ring of Mt. Apo",
+      "creator": "Bro. Jeffrey Pioquinto, SJ",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1d/The_Ring_of_Mt._Apo.jpg/1920px-The_Ring_of_Mt._Apo.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:The_Ring_of_Mt._Apo.jpg",
+      "width": 1920,
+      "height": 1081,
+      "credit": "Photo: Bro. Jeffrey Pioquinto, SJ / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"The Ring of Mt. Apo\" by Bro. Jeffrey Pioquinto, SJ, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:The_Ring_of_Mt._Apo.jpg"
+    },
+    "alt": "The bare peak of Mount Apo rising above green forested ridges, with white mist drifting up the slope under a soft golden sky.",
+    "captions": {
+      "facebook": "Kadayawan trivia time!\n\nDo you know the old name of Davao's Kadayawan Festival?\n\nA. Apo Duwaling\nB. Pista sa Dabaw\nC. Durian Festival\n\n...\n\nAnswer: A. Apo Duwaling! (Kung C ang sagot mo, malapit ka na. May durian sa pangalan!)\n\nIn 1986, Davao's different tribal festivals were combined into one festival, called \"Apo Duwaling.\" The name comes from three Davao icons: Mount Apo, durian (the king of fruits) and the waling-waling (the queen of orchids).\n\nNow it's called Kadayawan, from the Mandaya word \"madayaw\": goodness, beauty, and value.\n\nIt celebrates the harvest and the culture of Davao's 11 ethnolinguistic groups, with a floral float parade and street dancing.\n\nMadayaw! Happy Kadayawan, mga ka-Salpakan sa Davao!\n\nNakuha mo ba ang tamang sagot? And what's your favourite part of Kadayawan?",
+      "instagram": "Kadayawan trivia!\n\nThe festival's old name: Apo Duwaling. Apo for Mount Apo, Duwaling for durian and the waling-waling orchid.\n\nNgayon, Kadayawan na, from the Mandaya word \"madayaw\": goodness, beauty and value.\n\nMadayaw! Happy Kadayawan! Tag your friend from Davao.\n\n#salpakan #Kadayawan #Davao #trivia #pinoygamer #Mindanao #festival",
+      "linkedin": "A bit of festival trivia from Davao City.\n\nWhen the city's tribal festivals were brought together into one in 1986, the celebration was called Apo Duwaling, after three of Davao's icons: Mount Apo, the durian and the waling-waling orchid. Today it is known as Kadayawan, from the Mandaya word \"madayaw\", meaning goodness, beauty and value.\n\nKadayawan honours the region's 11 ethnolinguistic groups and its abundant harvest, with a floral float parade and street dancing that draw locals and visitors every August.\n\nWe love stories like this because they show how traditions grow and change while keeping their roots, much like the games families pass on.\n\nMadayaw, and happy Kadayawan to everyone in Davao.\n\n#Kadayawan #PhilippineCulture #Davao",
+      "x": "Trivia: Kadayawan used to be called \"Apo Duwaling,\" from Mount Apo, durian and the waling-waling orchid. Madayaw! Happy Kadayawan, Davao! #Kadayawan"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-031",
+    "pillar": "ph_celebrations",
+    "occasion": "ninoy",
+    "title": "Ninoy Aquino Day: remembering, calmly, as a family",
+    "words": {
+      "label": "NINOY AQUINO DAY",
+      "headline": "A day to *remember* our history, calmly",
+      "sub": "Ninoy Aquino Day: set by Republic Act 9256 to remember the passing of a former senator on August 21, 1983."
+    },
+    "thinking": "For our players and their families on Ninoy Aquino Day. Quiet tone: calm, strictly non-partisan, no political message, no game, no \"play now\", no joke, no emoji; no photo of any person. The post only states what the law says the day is for and one neutral fact (the airport bears his name), and wishes everyone a peaceful day with family. True: Republic Act 9256 (2004) declares August 21 of every year Ninoy Aquino Day, a nonworking holiday, to commemorate the death anniversary of former Senator Benigno \"Ninoy\" S. Aquino Jr. (lawphil); Republic Act 6639 (1987) renamed the Manila International Airport as Ninoy Aquino International Airport (lawphil). Photo: a still, blue Manila Bay at dusk, calm and neutral, with no person and no symbol of any group (a candle was first chosen, but John Tugare's post for the day already uses one). No engagement is asked for.",
+    "sources": [
+      "https://lawphil.net/statutes/repacts/ra2004/ra_9256_2004.html",
+      "https://lawphil.net/statutes/repacts/ra1987/ra_6639_1987.html"
+    ],
+    "image": {
+      "ref": "wc:24522268",
+      "why": "A still, blue Manila Bay at dusk with ships far out: a calm image for a day of remembrance, with no person and no symbol of any group.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "24522268",
+      "title": "Manila Bay (2052898728)",
+      "creator": "yeowatzup",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Manila_Bay_%282052898728%29.jpg/1920px-Manila_Bay_%282052898728%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Manila_Bay_(2052898728).jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: yeowatzup / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Manila Bay (2052898728)\" by yeowatzup, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Manila_Bay_(2052898728).jpg"
+    },
+    "alt": "Still blue water of Manila Bay at dusk under a pale sky with a few thin clouds, and small ships far out on the horizon.",
+    "captions": {
+      "facebook": "Today is Ninoy Aquino Day.\n\nUnder Republic Act 9256, passed in 2004, August 21 of every year is Ninoy Aquino Day, para alalahanin ang death anniversary ni dating Senador Benigno \"Ninoy\" S. Aquino Jr., who passed away on August 21, 1983.\n\nIf you've ever traveled through NAIA, that airport was named after him in 1987, under Republic Act 6639.\n\nFor many, it's a day of rest with the family.\n\nWe hope your day is peaceful, at magkaroon tayo ng oras to remember and learn our history calmly.\n\nIngat po tayong lahat.",
+      "instagram": "Today is Ninoy Aquino Day.\n\nRepublic Act 9256 set August 21 of every year para alalahanin ang death anniversary ni dating Senador Benigno \"Ninoy\" S. Aquino Jr., who passed away in 1983.\n\nPayapang araw sa inyo at sa inyong pamilya.\n\n#salpakan #NinoyAquinoDay #August21 #PhilippineHistory #kasaysayan #Pilipinas",
+      "linkedin": "Today is Ninoy Aquino Day in the Philippines.\n\nRepublic Act 9256, approved in 2004, declares August 21 of every year as Ninoy Aquino Day, a nonworking holiday, to commemorate the death anniversary of former Senator Benigno \"Ninoy\" S. Aquino Jr., who died on August 21, 1983. The country's main international airport has carried his name since 1987, when Republic Act 6639 renamed the Manila International Airport.\n\nFor many families, it is a day of rest together. We hope it is a peaceful one, with a little time to remember and to learn our history calmly.\n\nFrom all of us at Dragon Scale Games, a quiet and safe day to everyone.\n\n#NinoyAquinoDay #PhilippineHistory",
+      "x": "Today is Ninoy Aquino Day, para alalahanin ang death anniversary of former Senator Benigno \"Ninoy\" S. Aquino Jr., August 21, 1983. Payapang araw sa lahat."
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-032",
+    "pillar": "ph_celebrations",
+    "occasion": "heroes",
+    "title": "National Heroes Day: most who fought were never named",
+    "words": {
+      "label": "NATIONAL HEROES DAY",
+      "headline": "For the heroes *whose names we never knew*",
+      "sub": "Like these Filipino soldiers photographed in 1899: the day honours every hero, known and unknown."
+    },
+    "thinking": "For Salpakan players, barkadas and families. Proud tone: respect, never party-like, no \"play now\", no joke about war. The angle: on our board, Privates are many and brave (our site's own words), and in real history most of the people who fought for the country were never named, which is exactly who National Heroes Day honours along with the famous names; we keep the game reference brief and respectful, then ask readers to share a lesser-known hero from their province. True: the day was first set by Act No. 3827 (1931), moved to the last Monday of August by Republic Act 9492 (2007), traces its roots to the Cry of Pugad Lawin in August 1896, the start of the Philippine Revolution, and names no specific hero (Wikipedia; RA 9492 on lawphil). No date in the words (it moves). Photo: a squad of Filipino revolutionary soldiers photographed in 1899, during the Philippine-American War (a US souvenir book of that year, public domain), none of them named, with no flag in view; the on-image sub, the Facebook and LinkedIn captions and the alt say it is 1899, so nobody takes it for 1896. We want comments naming lesser-known heroes from readers' provinces.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/National_Heroes%27_Day_(Philippines)",
+      "https://lawphil.net/statutes/repacts/ra2007/ra_9492_2007.html",
+      "https://dragonscalegames.digital/games/salpakan-tactics"
+    ],
+    "image": {
+      "ref": "wc:5994973",
+      "why": "A squad of Filipino soldiers photographed in 1899, not one of them named in the original caption: the many, like Privates, whose names history did not keep.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "5994973",
+      "title": "Squad of Filipino troops, 1899",
+      "creator": "Unknown authorUnknown author",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Squad_of_Filipino_troops%2C_1899.jpg/1920px-Squad_of_Filipino_troops%2C_1899.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Squad_of_Filipino_troops,_1899.jpg",
+      "width": 1920,
+      "height": 1289,
+      "credit": "Photo: Unknown authorUnknown author / Wikimedia Commons (public domain)",
+      "attribution": "\"Squad of Filipino troops, 1899\" by Unknown authorUnknown author, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Squad_of_Filipino_troops,_1899.jpg"
+    },
+    "alt": "An 1899 black-and-white photo of a row of Filipino soldiers in light clothes and wide hats standing in front of a nipa hut and trees.",
+    "captions": {
+      "facebook": "Happy National Heroes Day, mga ka-Salpakan.\n\nIn Salpakan, we like to say \"Privates are many and brave.\" Marami sila, matapang, and they're often the first to face the other side.\n\nSa totoong kasaysayan, ganoon din.\n\nNational Heroes Day traces its roots to the Cry of Pugad Lawin in August 1896, the start of the Philippine Revolution. We know some of the names. But most of the people who fought back then, hindi na natin alam kung sino sila.\n\n(Sa photo: a squad of Filipino soldiers in 1899, a few years after Pugad Lawin. Walang nakasulat na pangalan nila.)\n\nAt walang isang pangalan na nakasulat sa batas para sa araw na ito. Para ito sa lahat ng bayani, known or unknown.\n\nNgayong araw, alalahanin natin sila nang may respeto.\n\nAnd kuwentuhan tayo: is there a lesser-known hero from your province or town? Share their story in the comments.",
+      "instagram": "Happy National Heroes Day.\n\nThis day traces its roots to the Cry of Pugad Lawin in August 1896. We know some names, pero karamihan sa mga lumaban noon ay hindi na natin kilala.\n\nThis day is for all of them.\n\nIs there a lesser-known hero from your province? Share mo!\n\n#salpakan #NationalHeroesDay #bayani #PhilippineHistory #kasaysayan #Pilipinas",
+      "linkedin": "National Heroes Day in the Philippines was first set by Act No. 3827 in 1931 and, since Republic Act 9492 in 2007, is held on the last Monday of August. The law names no single hero. It honours them all, known and unknown.\n\nIts roots are in the Cry of Pugad Lawin in August 1896, the start of the Philippine Revolution. A few names from that time are famous. Most of the people who fought were never recorded. The photo shows one such squad of Filipino soldiers in 1899, during the war that followed; its original caption names none of them.\n\nOn our game board, we like to say that Privates are many and brave. It is a small, playful line, but it points to something true about history: the outcome usually rests on many people whose names nobody remembers.\n\nToday we honour them with respect.\n\nIs there a lesser-known hero from your province whose story more people should know?\n\n#NationalHeroesDay #PhilippineHistory",
+      "x": "Happy National Heroes Day. Para sa lahat ng bayani, known or unknown, since the Cry of Pugad Lawin in 1896. #NationalHeroesDay"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-033",
+    "pillar": "ph_celebrations",
+    "occasion": "ber",
+    "title": "Ber months: the longest Christmas season starts today",
+    "words": {
+      "label": "BER MONTHS NA",
+      "headline": "Ber months na! *The Pinoy Christmas* starts now",
+      "sub": "September to the first week of January: the longest Christmas season in the world, sabi nga nila."
+    },
+    "thinking": "For Salpakan players, barkadas and families. Festive and fun; a soft mention that the game is free in the browser (site fact) with the one dragonscalegames.digital link in this stretch. The angle: September 1 starts the Filipino Christmas season, so we celebrate the countdown with a short true fact about the parol and a fun question (when does your family put up the parol?), plus the idea of holiday game nights with family. True: \"Christmas fever starts on Sept. 1 and ends the first week of January,\" says a UP Diliman professor of Philippine studies; the \"ber\" months run September to December; the Philippines is said to have the longest Christmas celebration in the world; parols are Christmas lanterns of paper and bamboo shaped like the Star of Bethlehem (CNBC). Photo: glowing parols in Mabalacat, Pampanga, the classic sign of the season, with no people and no flag. We want comments on when each family puts up its parol.",
+    "sources": [
+      "https://www.cnbc.com/2021/12/21/philippines-the-longest-christmas-celebrations-in-the-world-.html",
+      "https://dragonscalegames.digital/games/salpakan-tactics"
+    ],
+    "image": {
+      "ref": "wc:26765743",
+      "why": "Glowing parols lit up for Christmas in Mabalacat, Pampanga: the first sign that the Pinoy Christmas season has started.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "26765743",
+      "title": "Christmas 2012 at the Mabalacat City Hall in Xevera, Mabalacat City, Pampanga, Philippines",
+      "creator": "Pancit Canton Media",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Christmas_2012_at_the_Mabalacat_City_Hall_in_Xevera%2C_Mabalacat_City%2C_Pampanga%2C_Philippines.jpg/1920px-Christmas_2012_at_the_Mabalacat_City_Hall_in_Xevera%2C_Mabalacat_City%2C_Pampanga%2C_Philippines.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Christmas_2012_at_the_Mabalacat_City_Hall_in_Xevera,_Mabalacat_City,_Pampanga,_Philippines.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Pancit Canton Media / Wikimedia Commons (CC0)",
+      "attribution": "\"Christmas 2012 at the Mabalacat City Hall in Xevera, Mabalacat City, Pampanga, Philippines\" by Pancit Canton Media, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Christmas_2012_at_the_Mabalacat_City_Hall_in_Xevera,_Mabalacat_City,_Pampanga,_Philippines.jpg"
+    },
+    "alt": "A close-up of many glowing star-shaped parols with red, pink and green petals and bright white centres, shining against a dark night sky.",
+    "captions": {
+      "facebook": "September 1 na. You know what that means...\n\nBER MONTHS NA!\n\nSimula na ng Paskong Pinoy. Mula September hanggang first week ng January. Sabi nga nila, tayo ang may pinakamahabang Christmas season sa buong mundo.\n\nFun fact: the traditional parol is made of paper and bamboo, and it's shaped like the Star of Bethlehem.\n\nKaya tanong namin:\n\nWhen does your family put up the parol?\nA. September 1 agad!\nB. Pagdating ng November\nC. December na, chill lang\n\nAt habang hinihintay ang Pasko, simulan na rin ang mga family game night. Salpakan Tactics! is free in the browser: dragonscalegames.digital\n\nComment your answer: A, B or C?",
+      "instagram": "BER MONTHS NA!\n\nSimula na ng Paskong Pinoy, the longest Christmas season in the world, sabi nga nila.\n\nFun fact: the traditional parol is made of paper and bamboo, shaped like the Star of Bethlehem.\n\nWhen do you put up your parol? A. September 1, B. November, or C. December na? Comment mo!\n\n#salpakan #BerMonths #PaskongPinoy #parol #Pasko #pinoygamer #familygamenight",
+      "linkedin": "September 1 is when Christmas begins in the Philippines.\n\nA University of the Philippines professor of Philippine studies described it to CNBC simply: Christmas fever starts on September 1 and ends in the first week of January. The \"ber\" months, September to December, are full of carols, parols and plans, and the Philippines is often said to have the longest Christmas season in the world.\n\nOne of our favourite details: the traditional parol is made of paper and bamboo and shaped like the Star of Bethlehem.\n\nFor us, the season also means more family time and more game nights, the kind of evenings when a board game brings three generations to one table.\n\nWhen does your family put up its parol?\n\n#BerMonths #PaskongPinoy #Philippines",
+      "x": "Ber months na! Simula na ng Paskong Pinoy. When do you put up your parol: September 1 agad, November, o December na? #BerMonths"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-034",
+    "pillar": "ph_celebrations",
+    "occasion": "teachers",
+    "title": "Teachers' Day: the teacher you will never forget",
+    "words": {
+      "label": "HAPPY TEACHERS' DAY",
+      "headline": "Who's the teacher *you'll never forget*?",
+      "sub": "October 5 is National Teachers' Day. Thank you for the patience, the lessons, and the extra chance."
+    },
+    "thinking": "For Salpakan players, students, alumni and families. Festive and warm, with a light, kind touch of humour about school days; no selling. The angle: everyone has a teacher they will never forget, the one who gave an extra chance, who made a hard lesson easy, or who caught you playing during class (Salpakan has long been played in classrooms and dorms, our site); we ask readers to tag that teacher. True: Republic Act 10743 (2016) declares October 5 of every year National Teachers' Day (lawphil); Proclamation 242 (2011) declares September 5 to October 5 National Teachers' Month and notes UNESCO's World Teachers' Day on October 5 (lawphil). Photo: an empty Philippine university classroom, school memories, with no person in the frame. We want readers to tag and thank a teacher they will never forget.",
+    "sources": [
+      "https://lawphil.net/statutes/repacts/ra2016/ra_10743_2016.html",
+      "https://lawphil.net/executive/proc/proc2011/proc_242_2011.html",
+      "https://dragonscalegames.digital/games/salpakan-tactics"
+    ],
+    "image": {
+      "ref": "wc:141102623",
+      "why": "An empty classroom at De La Salle University-Dasmarinas, desks waiting for students: school memories, with no person in the frame.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "141102623",
+      "title": "De La Salle University – Dasmariñas (DLSU-D) Julian Felipe Hall room 403 classroom — fisheye view",
+      "creator": "UndueMarmot",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ea/De_La_Salle_University_%E2%80%93_Dasmari%C3%B1as_%28DLSU-D%29_Julian_Felipe_Hall_room_403_classroom_%E2%80%94_fisheye_view.jpg/1920px-De_La_Salle_University_%E2%80%93_Dasmari%C3%B1as_%28DLSU-D%29_Julian_Felipe_Hall_room_403_classroom_%E2%80%94_fisheye_view.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:De_La_Salle_University_%E2%80%93_Dasmari%C3%B1as_(DLSU-D)_Julian_Felipe_Hall_room_403_classroom_%E2%80%94_fisheye_view.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: UndueMarmot / Wikimedia Commons (CC0)",
+      "attribution": "\"De La Salle University – Dasmariñas (DLSU-D) Julian Felipe Hall room 403 classroom — fisheye view\" by UndueMarmot, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:De_La_Salle_University_%E2%80%93_Dasmari%C3%B1as_(DLSU-D)_Julian_Felipe_Hall_room_403_classroom_%E2%80%94_fisheye_view.jpg"
+    },
+    "alt": "A wide fisheye view of an empty classroom with rows of armchairs, a whiteboard, windows and ceiling lights.",
+    "captions": {
+      "facebook": "Happy National Teachers' Day! October 5 ngayon.\n\nMay isang teacher ka bang hindi malilimutan?\n\nMaybe the one who gave you an extra chance when you failed a quiz.\nOr the one who explained math like it was just a story.\nOr the one who caught your barkada playing Salpakan at the back of the classroom. Haha!\n\nMatagal nang nilalaro ang Salpakan sa classrooms at dorms. At madalas, our teachers were the first to teach us real diskarte: patience, thinking before acting, and getting back up after a loss.\n\nSalamat sa lahat ng guro, noon at ngayon.\n\nTag the teacher you'll never forget, at sabihin kung bakit!",
+      "instagram": "Happy National Teachers' Day!\n\nWho's the teacher you'll never forget? The one who gave you an extra chance, the one who explained it clearly, o 'yung nakahuli sa inyong naglalaro sa likod ng classroom? Haha!\n\nSalamat sa lahat ng guro! Tag them.\n\n#salpakan #TeachersDay #salamatguro #studentlife #pinoygamer #throwback #Pilipinas",
+      "linkedin": "October 5 is National Teachers' Day in the Philippines, set by Republic Act 10743, closing a National Teachers' Month that runs from September 5. It falls on the same day as UNESCO's World Teachers' Day.\n\nMany of us remember one teacher above the rest: the one who gave a second chance, who made a hard subject finally make sense, or who taught us to think before we act.\n\nSalpakan has long been played in classrooms and dorms, and we suspect more than a few teachers confiscated a board or two. Even so, the habits good teachers build, patience, planning ahead, and getting back up after a loss, are the same ones that make someone good at any strategy game, and at life.\n\nTo every teacher, past and present: thank you.\n\nWhich teacher do you still think about?\n\n#TeachersDay #Education #Philippines",
+      "x": "Happy National Teachers' Day! Who's the teacher you'll never forget? Tag them at pasalamatan mo! #TeachersDay"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-035",
+    "pillar": "ph_celebrations",
+    "occasion": "masskara",
+    "title": "MassKara: many faces, every one of them smiling",
+    "words": {
+      "label": "MASSKARA FESTIVAL",
+      "headline": "MassKara: *many faces*, all of them smiling",
+      "sub": "\"Mass\" for the crowd, \"kara\" for the face. In Salpakan, your poker face is your mask."
+    },
+    "thinking": "For Salpakan players, barkadas and families. Festive and playful; no selling. The angle: the meaning of the name (mass = crowd, kara = face: many faces) plus a light link to Salpakan, where your face is your mask (hidden ranks, bluffing, every quiet piece might be the Spy, our site), and a fun question: what is your best poker face? We include the festival's origin respectfully in one line (born in 1980 to lift the city in a hard year), without jokes about it. True (Philstar): MassKara began in 1980 during an economic crisis in Bacolod; \"mass\" means crowd and \"kara\" means face; participants wear smiling masks and colourful costumes and dance in street parades every October in Bacolod City. No date in the words (it moves). Photo: a row of MassKara dancers in smiling masks and feathered costumes in Bacolod (Wiki Takes Bacolod, CC BY), the faces in the name, with every real face hidden; it replaces a mask photo where a private person smiled right in the centre of the crop. We want readers to share their best poker-face stories and tag friends from Bacolod.",
+    "sources": [
+      "https://www.philstar.com/lifestyle/travel-and-tourism/2014/10/07/1377476/history-bacolods-festival-smiles",
+      "https://dragonscalegames.digital/games/salpakan-tactics"
+    ],
+    "image": {
+      "ref": "wc:154866328",
+      "why": "A row of MassKara dancers in Bacolod, every one in a smiling mask under pink and green feathers: many faces, all smiling, and no real face shown, like a poker face.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "154866328",
+      "title": "Wiki Takes Bacolod 9384",
+      "creator": "Nepox123",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e2/Wiki_Takes_Bacolod_9384.jpg/1920px-Wiki_Takes_Bacolod_9384.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Wiki_Takes_Bacolod_9384.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Nepox123 / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Wiki Takes Bacolod 9384\" by Nepox123, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Wiki_Takes_Bacolod_9384.jpg"
+    },
+    "alt": "A row of MassKara street dancers in Bacolod in pink, green and gold feathered costumes, their faces covered by smiling masks with open grins.",
+    "captions": {
+      "facebook": "Maligayang MassKara Festival, mga ka-Salpakan sa Bacolod!\n\nDo you know what the name MassKara means?\n\n\"Mass\" = a crowd of people\n\"Kara\" = face\n\nMany faces, all smiling. That's why the streets of Bacolod fill up with colourful, smiling masks every October.\n\nThe festival started in 1980, in a hard time for the city, to help people smile and get back up.\n\nIn Salpakan, may sarili rin tayong maskara: the poker face. Your ranks are hidden. Ang tahimik mong piece, baka Spy pala. Ang kinakabahan mong mukha, baka bluff lang.\n\nSo here's the question:\n\nHow good is your poker face, 1 to 10?\n\nAnd tag your friend from Bacolod!",
+      "instagram": "Maligayang MassKara!\n\n\"Mass\" = a crowd, \"kara\" = face. Many faces, all smiling!\n\nSa Salpakan, poker face ang maskara mo. Ang tahimik mong piece? Baka Spy pala.\n\nHow good is your poker face, 1 to 10? Comment mo!\n\n#salpakan #MassKara #Bacolod #pokerface #boardgames #pinoygamer #festival",
+      "linkedin": "Every October, Bacolod City fills its streets with smiling masks, colourful costumes and dancing for MassKara.\n\nThe name is a small piece of wordplay: \"mass\" for a crowd and \"kara\" for face. Many faces, all smiling. The festival began in 1980, in a hard year for the city, as a way to help people endure, and it has become one of the country's best-known celebrations.\n\nMasks have a place in our world too. In Salpakan, every rank is hidden, and your face is part of the game. A calm expression might be hiding a Spy, and a nervous one might be a bluff.\n\nMaligayang MassKara to everyone in Bacolod.\n\nWho has the best poker face you know?\n\n#MassKara #PhilippineCulture #boardgames",
+      "x": "MassKara: \"mass\" = crowd, \"kara\" = face. Many faces, all smiling! Sa Salpakan, poker face ang maskara mo. #MassKara"
+    }
+  },
+  {
+    "key": "dragonscalegames-cel-054",
+    "pillar": "ph_celebrations",
+    "occasion": "harvest",
+    "title": "Harvest trivia: when is palay ready to harvest?",
+    "words": {
+      "label": "HARVEST TIME",
+      "headline": "When is palay ready to harvest? *Trivia time!*",
+      "sub": "Thank you, farmers. In the field and in Salpakan, the patient one wins."
+    },
+    "thinking": "For Salpakan players, barkadas and families, most of whom eat rice every day but have never harvested it. Festive and grateful; no selling. The angle: a trivia question about rice farming that most players will not know (when is palay ready?), then a sincere thank you to farmers, and a light link to strategy: in the field and on the board, timing and patience win. True (PhilRice PalayCheck, Harvest Management): harvest when 85-90% of the grains are golden yellow if harvesting by hand (90-95% for a combine harvester); harvesting too early gives immature grains, too late causes shattering. Our site describes Salpakan as a game of hidden ranks and reading your rival. Photo: the Banaue Rice Terraces, where generations of farmers grow palay, with no person in focus. We want comments with answers to the trivia and thanks to farmers readers know.",
+    "sources": [
+      "https://www.pinoyrice.com/palaycheck/harvest-management/",
+      "https://dragonscalegames.digital/games/salpakan-tactics"
+    ],
+    "image": {
+      "ref": "wc:16294351",
+      "why": "The Banaue Rice Terraces in green layers: where generations of Filipino farmers have grown palay.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "16294351",
+      "title": "Banaue Rice Terraces",
+      "creator": "Bangaliboy at English Wikipedia",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Banaue_Rice_Terraces.jpg/1920px-Banaue_Rice_Terraces.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Banaue_Rice_Terraces.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Bangaliboy at English Wikipedia / Wikimedia Commons (public domain)",
+      "attribution": "\"Banaue Rice Terraces\" by Bangaliboy at English Wikipedia, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Banaue_Rice_Terraces.jpg"
+    },
+    "alt": "Green stepped rice terraces climbing a mountain valley in Banaue, with forest and mountains behind.",
+    "captions": {
+      "facebook": "Trivia time for harvest season!\n\nWhen should palay be harvested, if it's harvested by hand?\n\nA. When 50% of the grains are golden yellow\nB. When 85-90% of the grains are golden yellow\nC. When all the leaves are dry\n\n...\n\nAnswer: B! According to PhilRice's PalayCheck, harvest when 85-90% of the grains are golden yellow. Too early, hilaw ang butil. Too late, nalalaglag naman.\n\nKaya ang mga magsasaka, experts sa tamang timing. Parang sa Salpakan: you don't just attack. You wait for the right moment.\n\nSa lahat ng magsasaka na nagpapakain sa ating lahat, maraming salamat po. Bawat kanin sa plato namin, before and after game night, galing sa inyong pagod.\n\nNakuha mo ba ang tamang sagot? And which farmer in your family do you want to thank?",
+      "instagram": "Trivia: when should palay be harvested by hand?\n\nAnswer: when 85-90% of the grains are golden yellow, according to PhilRice PalayCheck!\n\nIn the field and in Salpakan, panalo ang marunong maghintay ng tamang oras.\n\nSalamat po sa lahat ng magsasaka!\n\n#salpakan #anihan #harvest #thankafarmer #trivia #pinoygamer #palay",
+      "linkedin": "A bit of harvest-season trivia: when is rice ready to harvest?\n\nAccording to PhilRice's PalayCheck guidance, when 85-90% of the grains have turned golden yellow if harvesting by hand, or 90-95% with a combine harvester. Harvest too early and the grains are immature; too late and they shatter and are lost.\n\nFarmers are experts in timing. It is the same skill that wins strategy games: knowing when to wait and when to move.\n\nMost of our players eat rice every day without ever seeing a harvest. So today we simply want to say thank you to the farmers whose patience and work fill our plates, before and after every game night.\n\n#Harvest #Agriculture #Philippines",
+      "x": "Trivia: when is palay ready to harvest? When 85-90% of the grains are golden yellow (PhilRice PalayCheck). Salamat po sa lahat ng magsasaka! #anihan"
+    }
+  }
+]

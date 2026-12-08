@@ -22,7 +22,7 @@ class StudioPostLibraryTest extends StudioTestCase
     {
         parent::setUp();
         $this->dir = storage_path('framework/testing/studio-library-' . uniqid());
-        config(['studio.library.starter_dir' => $this->dir, 'studio.library.photo_gap_ms' => 0]);
+        config(['studio.library.starter_dir' => $this->dir, 'studio.library.history_dir' => $this->dir . '-history', 'studio.library.photo_gap_ms' => 0]);
         File::ensureDirectoryExists($this->dir . '/aneeio');
         File::put($this->dir . '/aneeio/batch-01.json', json_encode([
             $this->row('aneeio-edu-001', 'educational', ['label' => 'FARM LESSON', 'headline' => 'Test the *soil* first', 'sub' => 'Buy only what it needs.'], 'by'),
@@ -39,6 +39,7 @@ class StudioPostLibraryTest extends StudioTestCase
     protected function tearDown(): void
     {
         File::deleteDirectory($this->dir);
+        File::deleteDirectory($this->dir . '-history');
         parent::tearDown();
     }
 
@@ -104,7 +105,7 @@ class StudioPostLibraryTest extends StudioTestCase
         $this->assertSame([4, 4, 4], [$data['total'], $data['loaded'], $data['photos']['waiting']]);
         $this->assertSame(16, StudioLibraryFile::count());
 
-        // only the first time: deleted ones stay deleted
+        // deleted ones stay deleted
         StudioLibraryPost::query()->update(['delete_status' => 'deleted']);
         $data = $this->actingAs($admin)->getJson(route('studio-posts.data', ['brandId' => $this->brand()->id]))->assertOk()->json('data');
         $this->assertSame([0, 4], [$data['total'], $data['loaded']]);
@@ -113,6 +114,94 @@ class StudioPostLibraryTest extends StudioTestCase
         // a company with no ready-made posts stays empty
         $data = $this->actingAs($admin)->getJson(route('studio-posts.data', ['brandId' => $this->brand('johntugare')->id]))->assertOk()->json('data');
         $this->assertSame([0, 0], [$data['total'], $data['loaded']]);
+    }
+
+    public function test_new_ready_made_posts_arrive_on_the_next_visit_without_bringing_deleted_ones_back(): void
+    {
+        $admin = $this->admin();
+        $url = route('studio-posts.data', ['brandId' => $this->brand()->id]);
+        $this->actingAs($admin)->getJson($url)->assertOk()->assertJsonPath('data.total', 4);
+        StudioLibraryPost::where('seedKey', 'aneeio-tip-001')->update(['delete_status' => 'deleted']);
+
+        $row = $this->row('aneeio-cel-025', 'ph_celebrations', ['label' => 'ARAW NG KALAYAAN', 'headline' => 'Happy *Independence* Day'], 'cc0');
+        File::put($this->dir . '/aneeio/celebrations-2.json', json_encode([$row + ['occasion' => 'independence']]));
+        $data = $this->actingAs($admin)->getJson($url)->assertOk()->json('data');
+        $this->assertSame([4, 5], [$data['total'], $data['loaded']]);
+        $this->assertSame(['deleted'], StudioLibraryPost::where('seedKey', 'aneeio-tip-001')->pluck('delete_status')->all());
+    }
+
+    public function test_ph_celebration_posts_know_their_celebration_and_come_in_one_list(): void
+    {
+        $this->assertSame('ph_celebrations', StudioPostLibrary::PILLAR_CODES['cel']);
+        $pillar = StudioPostPillar::where('pillarKey', 'ph_celebrations')->firstOrFail();
+        $this->assertSame(['PH celebrations', 'bx-party'], [$pillar->name, $pillar->icon]);
+        File::put($this->dir . '/aneeio/celebrations-1.json', json_encode([
+            $this->row('aneeio-cel-001', 'ph_celebrations', ['label' => 'HAPPY NEW YEAR', 'headline' => 'A *fresh* season'], 'cc0') + ['occasion' => 'newyear'],
+            $this->row('aneeio-cel-048', 'ph_celebrations', ['label' => 'EID MUBARAK', 'headline' => 'Eid *Mubarak*'], 'cc0') + ['occasion' => 'eidfitr'],
+            $this->row('aneeio-cel-053', 'ph_celebrations', ['label' => 'FIESTA', 'headline' => 'Happy *fiesta*'], 'cc0') + ['occasion' => 'no-such-day'],
+        ]));
+        $admin = $this->admin();
+        $data = $this->actingAs($admin)->getJson(route('studio-posts.data', ['brandId' => $this->brand()->id, 'pillarId' => $pillar->id]))->assertOk()->json('data');
+        $this->assertSame(3, $data['total']);
+        $this->assertSame(['key' => 'newyear', 'name' => "New Year's Day", 'when' => ['md' => [1, 1]], 'tone' => 'festive', 'span' => 1, 'approx' => false], $data['posts'][0]['occasion']);
+        $this->assertSame(['hijri' => [10, 1]], $data['posts'][1]['occasion']['when']);
+        $this->assertTrue($data['posts'][1]['occasion']['approx']);
+        $this->assertNull($data['posts'][2]['occasion']); // an unknown celebration is not kept
+        $post = StudioLibraryPost::where('seedKey', 'aneeio-cel-001')->firstOrFail();
+        $this->assertSame(['newyear', 'libfull'], [$post->occasion, $post->template]);
+        $this->actingAs($admin)->get(route('studio-posts.item', ['id' => $post->id]))->assertOk()->assertSee('piOccasion');
+        $this->assertNull(StudioPostLibrary::occasion('no-such-day'));
+        $this->assertNull(StudioPostLibrary::occasion('fiesta')['when']);
+    }
+
+    public function test_a_rewrite_updates_only_the_copies_nobody_touched(): void
+    {
+        $brand = $this->brand();
+        $brand->update(['website' => 'https://anee.io/']);
+        $first = $this->row('aneeio-edu-002', 'educational', ['headline' => 'Second *lesson*'], 'by');
+        $first['captions']['linkedin'] = "Read more: {website}\n\nAsk us.";
+        File::put($this->dir . '/aneeio/batch-02.json', json_encode([$first]));
+        $admin = $this->admin();
+        $url = route('studio-posts.data', ['brandId' => $brand->id]);
+        $this->actingAs($admin)->getJson($url)->assertOk()->assertJsonPath('data.total', 4);
+        $this->assertSame("Read more: https://anee.io\n\nAsk us.", StudioLibraryPost::where('seedKey', 'aneeio-edu-002')->first()->files->firstWhere('platform', 'linkedin')->caption);
+
+        // the version admins have is remembered, then the files are rewritten
+        $this->assertSame(['aneeio' => 4], StudioPostLibrary::remember());
+        $rows = [];
+        foreach (['aneeio-edu-001', 'aneeio-tip-001', 'aneeio-quo-001'] as $key) {
+            $post = StudioLibraryPost::where('seedKey', $key)->first();
+            $rows[] = ['key' => $key, 'pillar' => $post->pillar->pillarKey, 'title' => $post->title,
+                'words' => ['headline' => 'New *words* ' . $key] + ($key === 'aneeio-tip-001' ? ['points' => ['A', 'B', 'C']] : []) + ($key === 'aneeio-quo-001' ? ['quote' => 'New line.', 'name' => 'anee.io', 'quoteType' => 'original'] : []),
+                'captions' => ['facebook' => 'New FB ' . $key, 'instagram' => 'New IG ' . $key, 'linkedin' => 'New LI ' . $key, 'x' => 'New X ' . $key]];
+        }
+        File::put($this->dir . '/aneeio/batch-01.json', json_encode($rows));
+        $first['captions']['linkedin'] = "More here: {website}\n\nAsk us.";
+        File::put($this->dir . '/aneeio/batch-02.json', json_encode([$first]));
+
+        // what the admin changed: a caption edited, a file made into a design, a file scheduled
+        $edu = StudioLibraryPost::where('seedKey', 'aneeio-edu-001')->first();
+        $edu->files->firstWhere('platform', 'facebook')->update(['caption' => 'My own words']);
+        $tip = StudioLibraryPost::where('seedKey', 'aneeio-tip-001')->first();
+        $tip->files->firstWhere('platform', 'instagram')->update(['projectId' => 999]);
+        $quo = StudioLibraryPost::where('seedKey', 'aneeio-quo-001')->first();
+        $quo->files->firstWhere('platform', 'x')->update(['lastScheduledAt' => now('Asia/Manila')]);
+
+        $this->actingAs($admin)->getJson($url)->assertOk();
+        $caption = fn (string $key, string $platform) => StudioLibraryPost::where('seedKey', $key)->first()->files->firstWhere('platform', $platform)->caption;
+        $this->assertSame('New *words* aneeio-edu-001', $edu->fresh()->words['headline']);
+        $this->assertSame(['My own words', 'New IG aneeio-edu-001'], [$caption('aneeio-edu-001', 'facebook'), $caption('aneeio-edu-001', 'instagram')]);
+        $this->assertSame('Three *quick* checks', $tip->fresh()->words['headline']); // a design keeps the words it was made with
+        $this->assertSame('New IG aneeio-tip-001', $caption('aneeio-tip-001', 'instagram')); // its captions still update
+        $this->assertSame(['New line.', 'X aneeio-quo-001', 'New FB aneeio-quo-001'], [$quo->fresh()->words['quote'], $caption('aneeio-quo-001', 'x'), $caption('aneeio-quo-001', 'facebook')]);
+        $this->assertSame("More here: https://anee.io\n\nAsk us.", $caption('aneeio-edu-002', 'linkedin')); // {website} matched through the brand's site
+
+        // once per change of the files: an edit made after it is left alone
+        $edu->files->firstWhere('platform', 'instagram')->update(['caption' => 'Mine again']);
+        $this->actingAs($admin)->getJson($url)->assertOk();
+        $this->assertSame('Mine again', $caption('aneeio-edu-001', 'instagram'));
+        // other admins' copies are their own
+        $this->assertSame(0, StudioPostLibrary::refreshStarter($this->admin('other@example.test')->id, $brand));
     }
 
     public function test_a_caption_names_the_companys_current_website(): void
@@ -333,7 +422,7 @@ class StudioPostLibraryTest extends StudioTestCase
     public function test_pillars_can_be_added_renamed_and_only_deleted_when_empty(): void
     {
         $admin = $this->admin();
-        $this->assertSame(8, StudioPostPillar::count());
+        $this->assertSame(9, StudioPostPillar::count()); // the 8 pillars of 2026-12-07 + PH celebrations
         $list = $this->actingAs($admin)->postJson(route('studio-posts.pillar'), ['op' => 'add', 'name' => 'Behind the scenes', 'color' => '#123456'])->assertOk()->json('data');
         $new = collect($list)->firstWhere('name', 'Behind the scenes');
         $this->assertSame(['behind_the_scenes', '#123456'], [$new['key'], $new['color']]);

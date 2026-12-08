@@ -3,7 +3,8 @@
  * pillar chips, a grid of posts drawn the way the Post designer draws them
  * (studio-design-library.js), the ready-made posts banner, and the photo
  * copier that runs while the page is open (the server also copies a few
- * every minute).
+ * every minute). A PH celebrations post shows when its celebration next
+ * falls (studio-calendar.js), and that pillar lists the next ones first.
  */
 (function () {
     'use strict';
@@ -92,6 +93,22 @@
     // The grid
     // ------------------------------------------------------------------
 
+    /** When a post's celebration next falls: { date, days, text } (Studio.Cal.whenText), or null for any day. */
+    function whenOf(o) {
+        if (!o || !o.when || !Studio.Cal) return null;
+        const d = Studio.Cal.nextOf({ when: o.when, span: o.span || 1 });
+        return d ? Studio.Cal.whenText(d, o.span || 1, o.approx) : null;
+    }
+
+    /** The celebrations pillar: the next ones first, the any-day ones last. */
+    function byNext(posts) {
+        const at = (p) => {
+            const w = whenOf(p.occasion);
+            return w ? w.date.getTime() : (p.occasion ? 8.64e15 : 8.64e15 + 1);
+        };
+        return posts.map((p, i) => [at(p), i, p]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
+    }
+
     function cardHtml(p) {
         const pl = pillarOf(p.pillarId) || { name: 'No pillar', color: '#6c757d', icon: 'bx-purchase-tag' };
         const size = SIZES[p.sizeKey] || SIZES.ig_portrait || { width: 1080, height: 1350 };
@@ -99,13 +116,15 @@
         const flag = status === 'pending' || status === 'fetching' ? '<span class="pl-flag" title="The photo is being copied into your library"><i class="bx bx-loader-alt bx-spin"></i> Photo</span>'
             : status === 'failed' ? '<span class="pl-flag is-bad" title="' + esc(p.photo.error || 'The photo could not be copied') + '"><i class="bx bx-error-circle"></i> Photo</span>' : '';
         const sched = p.timesScheduled ? '<span class="pl-sched"><i class="bx bx-calendar-check"></i> Scheduled ' + (p.timesScheduled > 1 ? p.timesScheduled + '×' : '') + '</span>' : '';
+        const w = p.occasion ? whenOf(p.occasion) : null;
+        const when = p.occasion ? '<span class="pl-when' + (w && w.days >= 0 && w.days <= 14 ? ' is-soon' : '') + '" title="' + esc(p.occasion.name + (w ? ': ' + w.text : ': any day')) + '"><i class="bx bx-calendar-event"></i>' + esc(w ? w.text : 'Any day') + '</span>' : '';
         return '<a class="st-card pl-card" href="' + esc(p.url) + '" data-id="' + p.id + '">'
             + '<div class="pl-pic" style="aspect-ratio:' + size.width + '/' + size.height + '">'
             + (p.editedThumb ? '<img src="' + esc(p.editedThumb) + '" alt="" loading="lazy">' : '<canvas aria-hidden="true"></canvas>')
             + flag + (p.edited ? '<span class="pl-edited" title="A file of this post was edited in the Post designer"><i class="bx bx-palette"></i></span>' : '') + '</div>'
             + '<div class="body"><span class="pl-pillar" style="--pc:' + esc(pl.color) + '"><i class="bx ' + esc(pl.icon) + '"></i>' + esc(pl.name) + '</span>'
             + '<b title="' + esc(p.title) + '">' + esc(p.title) + '</b>'
-            + '<small class="pl-meta">' + p.platforms.map((k) => '<i class="bx ' + (PLATFORM[k] || ['bx-globe'])[0] + '" title="' + esc((PLATFORM[k] || [k, k])[1]) + '"></i>').join('') + sched + '</small></div></a>';
+            + '<small class="pl-meta">' + p.platforms.map((k) => '<i class="bx ' + (PLATFORM[k] || ['bx-globe'])[0] + '" title="' + esc((PLATFORM[k] || [k, k])[1]) + '"></i>').join('') + when + sched + '</small></div></a>';
     }
 
     // drawn when it scrolls into view, one at a time
@@ -176,13 +195,14 @@
         if (st.pillarId) params.pillarId = st.pillarId;
         if (st.q) params.q = st.q;
         const first = company();
-        const adding = !append && !first.loaded && (first.starters || 0) > 0; // the server adds the ready-made posts on the first visit
-        if (!append) $id('plGrid').innerHTML = '<div class="st-empty"><i class="bx bx-loader-alt bx-spin"></i><p class="text-dark mb-0">' + (adding ? 'Adding ' + first.starters + ' ready-made posts for ' + esc(first.name) + '…' : 'Loading posts…') + '</p></div>';
+        const waiting = Math.max(0, (first.starters || 0) - (first.loaded || 0)); // the server adds new ready-made posts on the visit
+        if (!append) $id('plGrid').innerHTML = '<div class="st-empty"><i class="bx bx-loader-alt bx-spin"></i><p class="text-dark mb-0">' + (waiting ? 'Adding ' + waiting + ' ready-made posts for ' + esc(first.name) + '…' : 'Loading posts…') + '</p></div>';
         try {
             const res = await Studio.get(R.postsData, params);
             if (seq !== st.loadSeq) return;
             const d = res.data;
             st.posts = append ? st.posts.concat(d.posts) : d.posts;
+            if (!append && (pillarOf(st.pillarId) || {}).key === 'ph_celebrations') st.posts = byNext(st.posts);
             st.more = d.more;
             st.total = d.total;
             st.counts = d.counts || {};

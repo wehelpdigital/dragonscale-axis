@@ -72,11 +72,16 @@ class StudioPostsController extends StudioBaseController
         }
         $uid = $this->uid();
         $brandId = (int) $request->query('brandId');
-        $this->addStarterOnFirstVisit($uid, $brandId);
+        $this->syncStarter($uid, $brandId);
         $base = StudioLibraryPost::active()->forUser($uid)->where('brandId', $brandId);
         $q = (clone $base);
+        $per = self::PAGE;
         if ($request->filled('pillarId')) {
             $q->where('pillarId', (int) $request->query('pillarId'));
+            // the celebrations come in one go, so the page can put the next ones first
+            if (StudioPostPillar::where('id', (int) $request->query('pillarId'))->value('pillarKey') === 'ph_celebrations') {
+                $per = 120;
+            }
         }
         $filter = (string) $request->query('filter', 'all');
         if ($filter === 'new') {
@@ -93,7 +98,7 @@ class StudioPostsController extends StudioBaseController
         $page = max(1, (int) $request->query('page', 1));
         $total = (clone $q)->count();
         $posts = $q->with(['files.project', 'photoMedia'])->orderByRaw('timesScheduled > 0')->orderBy('id')
-            ->skip(($page - 1) * self::PAGE)->take(self::PAGE)->get();
+            ->skip(($page - 1) * $per)->take($per)->get();
 
         $pillarCounts = (clone $base)->select('pillarId', DB::raw('count(*) as n'))->groupBy('pillarId')->pluck('n', 'pillarId');
         $photos = (clone $base)->whereNull('photoMediaId')->whereNotNull('photo')->get(['id', 'photo'])
@@ -103,7 +108,7 @@ class StudioPostsController extends StudioBaseController
             'posts' => $posts->map(fn ($p) => $this->card($p))->values(),
             'total' => $total,
             'page' => $page,
-            'more' => $page * self::PAGE < $total,
+            'more' => $page * $per < $total,
             'counts' => ['all' => (int) $pillarCounts->sum()] + $pillarCounts->mapWithKeys(fn ($n, $id) => [(string) $id => (int) $n])->all(),
             'photos' => [
                 'waiting' => (int) (($photos['pending'] ?? 0) + ($photos['fetching'] ?? 0)),
@@ -115,26 +120,39 @@ class StudioPostsController extends StudioBaseController
     }
 
     /**
-     * The first time an admin opens a company here, its ready-made posts are
-     * added on their own (2026-12-08: an empty library behind an "Add them"
-     * banner read as "the library is empty"). Only while none were ever added
-     * for that company, so deleted ones stay deleted; ready-made posts that
-     * arrive later still wait behind the banner.
+     * Opening a company here keeps the admin's ready-made posts in step with
+     * the files (2026-12-08): new ready-made posts are added on their own (an
+     * empty library behind an "Add them" banner read as "the library is
+     * empty"; deleted ones never come back), and once per change of the files
+     * the untouched copies get the rewritten words and captions
+     * (StudioPostLibrary::refreshStarter).
      */
-    private function addStarterOnFirstVisit(int $uid, int $brandId): void
+    private function syncStarter(int $uid, int $brandId): void
     {
         $brand = StudioBrand::active()->find($brandId);
-        if (! $brand || empty(StudioPostLibrary::starterCounts()[$brand->brandKey])
-            || StudioLibraryPost::forUser($uid)->where('brandId', $brandId)->whereNotNull('seedKey')->exists()) {
+        $count = $brand ? (int) (StudioPostLibrary::starterCounts()[$brand->brandKey] ?? 0) : 0;
+        if (! $count) {
             return;
         }
-        $lock = cache()->lock('studio-library-first-visit-' . $uid . '-' . $brandId, 180);
+        $have = StudioLibraryPost::forUser($uid)->where('brandId', $brandId)->whereNotNull('seedKey')->count();
+        $synced = 'studio-library-synced-' . $uid . '-' . $brandId . '-' . StudioPostLibrary::stamp((string) $brand->brandKey);
+        $refresh = $have > 0 && ! cache()->has($synced);
+        if ($have >= $count && ! $refresh) {
+            return;
+        }
+        $lock = cache()->lock('studio-library-sync-' . $uid . '-' . $brandId, 180);
         if (! $lock->get()) {
-            return; // another tab is adding them right now
+            return; // another tab is on it right now
         }
         try {
             @set_time_limit(180);
-            StudioPostLibrary::loadStarter($uid, $brand);
+            if ($refresh) {
+                StudioPostLibrary::refreshStarter($uid, $brand);
+            }
+            if ($have < $count) {
+                StudioPostLibrary::loadStarter($uid, $brand);
+            }
+            cache()->forever($synced, true);
         } finally {
             $lock->release();
         }
@@ -624,6 +642,7 @@ class StudioPostsController extends StudioBaseController
             'edited' => (bool) $edited,
             'timesScheduled' => (int) $p->timesScheduled,
             'lastScheduledAt' => optional($p->lastScheduledAt)->format('M j, Y'),
+            'occasion' => StudioPostLibrary::occasion($p->occasion),
             'url' => route('studio-posts.item', ['id' => $p->id]),
         ];
     }
@@ -646,6 +665,7 @@ class StudioPostsController extends StudioBaseController
             'alt' => (string) $p->alt,
             'source' => $p->source,
             'seedKey' => $p->seedKey,
+            'occasion' => StudioPostLibrary::occasion($p->occasion),
             'photo' => $this->photo($p, false),
             'timesScheduled' => (int) $p->timesScheduled,
             'lastScheduledAt' => optional($p->lastScheduledAt)->format('M j, Y g:i A'),

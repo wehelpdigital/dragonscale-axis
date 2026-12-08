@@ -1133,10 +1133,14 @@ Streamr is a separate app with its own database. Every call between it and AXIS 
 ### 8d+. Studio Post library (2026-12-07)
 
 ```
-Ready-made JSON (database/data/studio-library/<brandKey>/batch-NN.json)
-   │  first visit to a company (studio-posts-data, none ever added) or "Add them to the library" (POST studio-posts-starter)
+Ready-made JSON (database/data/studio-library/<brandKey>/batch-NN.json, celebrations-N.json)
+   │  each visit to a company (studio-posts-data → syncStarter, lock; new ones only, deleted never back)
+   │  or "Add them to the library" (POST studio-posts-starter)
+   │  files rewritten? (stamp changed) → refreshStarter: untouched words/captions (md5 matches an earlier
+   │  version in studio-library-history/<brandKey>.json) take the new text; designed posts keep their words,
+   │  scheduled files their captions
    ▼
-StudioPostLibrary::loadStarter ── studio_library_posts (seedKey, template by pillar)
+StudioPostLibrary::loadStarter ── studio_library_posts (seedKey, template by pillar, occasion for PH celebrations)
    │                               + studio_library_files (facebook, instagram, linkedin, x + captions)
    ▼
 photo.status pending ── fetchPhotos (page: studio-posts-photos; cron: studio:run --ai)
