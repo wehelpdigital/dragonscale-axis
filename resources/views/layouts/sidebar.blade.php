@@ -829,6 +829,14 @@
                                 <span key="t-studio-analytics">Results</span>
                             </a>
                         </li>
+                        @if (Route::has('studio-growth.index'))
+                        <li class="{{ request()->is('studio-growth*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-growth.index') }}" class="waves-effect {{ request()->is('studio-growth*') ? 'active' : '' }}">
+                                <i class="bx bx-line-chart"></i>
+                                <span key="t-studio-growth">Page growth</span>
+                            </a>
+                        </li>
+                        @endif
                         <li class="{{ request()->is('studio-settings*', 'studio-oauth*') ? 'mm-active' : '' }}">
                             <a href="{{ route('studio-settings.index') }}" class="waves-effect {{ request()->is('studio-settings*', 'studio-oauth*') ? 'active' : '' }}">
                                 <i class="bx bx-cog"></i>

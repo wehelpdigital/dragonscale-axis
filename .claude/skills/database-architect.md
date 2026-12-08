@@ -699,7 +699,12 @@ linkedin_comments      ← unique (usersId, commentUrn); status new|held|queued|
                          likeIt, dmText/dmStatus (queued|sent|skipped|failed)
 linkedin_engagements   ← Engage: unique (usersId, activityUrn); a target customer's post (postText, postedAt, authorName) and the
                          comment made on it; status held|queued|commented|skipped|failed, commentText, commentUrn, likeIt/liked;
-                         prospectId (a campaign person) or contactId (one of the admin's connections, 2026-12-02)
+                         prospectId (a campaign person) or contactId (one of the admin's connections, 2026-12-02);
+                         2026-12-08 replies under the comment: repliesCheckAt, repliesCheckedAt, repliesChecks, repliesMissed, replyCount
+linkedin_engage_replies← 2026-12-08: a reply under the admin's Engage comment; engagementId, commentUrn, threadUrn, author
+                         (ProfileId/PublicId/Name/Headline), body, repliedAt; status held|queued|replied|skipped|failed, statusNote,
+                         replyText (the answer), likeOnly (emoji), likeIt/liked, dueAt, answeredAt, answerUrn, attempts, lastError,
+                         lockedUntil. Settings: engageReplies (default on)
 linkedin_contacts      ← 2026-12-02: the admin's own 1st-degree connections read by the extension; unique (usersId, profileId);
                          publicId, firstName, lastName, headline, connectedAt, postsCheckedAt, lastEngagedAt, lockedUntil, delete_status.
                          Settings: engageContacts (default on), contactsStart (next page offset), contactsSyncedAt
@@ -750,6 +755,10 @@ studio_post_targets  ← postId + accountId + platform, status draft|scheduled|p
                        (what an unfinished publish waits on), attempts, lastError, nextCheckAt, publishedAt,
                        metrics JSON {views, reach, likes, comments, shares, saves} + metricsAt, metricsNextAt, metricsNote
                        (migration 2026_12_02_810000; read back by StudioInsights)
+studio_account_stats ← 2026-12-09 Page growth: one row per account per statDate (unique accountId+statDate); usersId, brandId,
+                       platform, followers, pageLikes (FB Page likes / TikTok likes received), following, posts, totalViews
+                       (YouTube), insightsDate + dayViews/dayReach/dayEngagements (the day before), note, attempts, readAt,
+                       nextTryAt, delete_status. Migration 2026_12_09_100000_create_studio_account_stats
 studio_share_settings ← one per admin (usersId unique): enabled, reviewFirst, brandIds JSON (null = all), delayMin/delayMax
                        (minutes after the Page post), dayStart/dayEnd ('HH:MM' Manila), dailyMax, voice (for the AI),
                        activeSince (older Page posts are never shared), agentTokenHash (sha256 of fbs_…)/Hint, agentSeenAt,

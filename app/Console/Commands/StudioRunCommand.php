@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Services\Studio\StudioAi;
 use App\Services\Studio\StudioGroupShares;
+use App\Services\Studio\StudioAccountStats;
 use App\Services\Studio\StudioInsights;
 use App\Services\Studio\StudioProfileShares;
 use App\Services\Studio\StudioPostLibrary;
@@ -21,7 +22,9 @@ use Illuminate\Support\Facades\Schema;
  *                       the admin's profile planned (and its words written),
  *                       the day's shares into the companies' Facebook Groups
  *                       planned (and their words written),
- *                       and published posts' views/likes are read back;
+ *                       published posts' views/likes are read back,
+ *                       and each connected account's followers and daily
+ *                       numbers are read once a day (Page growth);
  *   studio:run --ai     AI pictures/videos whose page closed before they were
  *                       made get made (a separate run: a video can take minutes,
  *                       and must not hold up the posts), and the Post library's
@@ -79,6 +82,12 @@ class StudioRunCommand extends Command
         }
         try {
             $this->info('Stats read for ' . StudioInsights::refreshDue(8) . ' post target(s).');
+        } catch (\Throwable $e) {
+            report($e);
+        }
+        // 2026-12-09: Page growth, each connected account's followers and daily numbers, once a day
+        try {
+            $this->info('Page numbers read for ' . StudioAccountStats::snapshotDue(3) . ' account(s).');
         } catch (\Throwable $e) {
             report($e);
         }

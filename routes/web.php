@@ -1500,6 +1500,10 @@ Route::get('/studio-analytics', [App\Http\Controllers\Studio\StudioAnalyticsCont
 Route::get('/studio-analytics-data', [App\Http\Controllers\Studio\StudioAnalyticsController::class, 'data'])->name('studio-analytics.data')->middleware('auth');
 Route::post('/studio-analytics-refresh', [App\Http\Controllers\Studio\StudioAnalyticsController::class, 'refresh'])->name('studio-analytics.refresh')->middleware('auth');
 Route::post('/studio-analytics-ai', [App\Http\Controllers\Studio\StudioAnalyticsController::class, 'ai'])->name('studio-analytics.ai')->middleware('auth');
+// Studio > Page growth (2026-12-09): each connected account's followers, likes and daily views over time
+Route::get('/studio-growth', [App\Http\Controllers\Studio\StudioGrowthController::class, 'index'])->name('studio-growth.index')->middleware('auth');
+Route::get('/studio-growth-data', [App\Http\Controllers\Studio\StudioGrowthController::class, 'data'])->name('studio-growth.data')->middleware('auth');
+Route::post('/studio-growth-refresh', [App\Http\Controllers\Studio\StudioGrowthController::class, 'refresh'])->name('studio-growth.refresh')->middleware('auth');
 
 // Meet: video meetings by link, recorded as episodes, AI clips for reels (routes/meet.php).
 require __DIR__ . '/meet.php';
