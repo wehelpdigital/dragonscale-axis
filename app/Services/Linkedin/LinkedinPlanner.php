@@ -7,6 +7,7 @@ use App\Models\LinkedinAgentTask;
 use App\Models\LinkedinCampaign;
 use App\Models\LinkedinComment;
 use App\Models\LinkedinContact;
+use App\Models\LinkedinEngageReply;
 use App\Models\LinkedinEngagement;
 use App\Models\LinkedinPost;
 use App\Models\LinkedinProspect;
@@ -121,6 +122,11 @@ class LinkedinPlanner
                 return $this->leaseComment($e);
             }
         }
+        // "Reply now" on a reply to one of the admin's Engage comments, and "Check replies now" on a
+        // comment: at the next step, whatever the hours and today's plan.
+        if ($task = $this->engageRepliesNow()) {
+            return $task;
+        }
         // "Check posts now" on Engage: a few target customers' recent posts, one per step at the
         // usual pause, whatever the hours and today's plan (it only reads; comments still wait for their times).
         $engageNowKey = self::engageNowKey($this->s->usersId);
@@ -158,6 +164,11 @@ class LinkedinPlanner
         $steps = [];
         if ($this->s->commentsEnabled) {
             $steps[] = fn () => $this->replyToComment();
+        }
+        if (LinkedinEngageReplies::on($this->s)) {
+            $steps[] = fn () => $this->answerEngageReply();
+        }
+        if ($this->s->commentsEnabled) {
             if ($this->messagesOn()) {
                 $steps[] = fn () => $this->messageCommenter();
             }
@@ -175,6 +186,9 @@ class LinkedinPlanner
         }
         if ($this->s->engageEnabled) {
             $steps[] = fn () => $this->commentOnPost();
+            if (LinkedinEngageReplies::on($this->s)) {
+                $steps[] = fn () => $this->checkEngageReplies();
+            }
             $steps[] = fn () => $this->findPostToComment();
         }
         if ($this->s->outreachEnabled) {
@@ -205,7 +219,8 @@ class LinkedinPlanner
             'invitesToday' => LinkedinActivity::countSince($id, ['invite_sent'], $today),
             'invitesWeek' => LinkedinActivity::countSince($id, ['invite_sent'], LinkedinDailyPlan::weekStart($now)),
             'messagesToday' => LinkedinActivity::countSince($id, ['message_sent', 'followup_sent', 'comment_dm_sent'], $today),
-            'repliesToday' => LinkedinActivity::countSince($id, ['comment_replied'], $today),
+            // replies to comments on the admin's posts, and answers to replies under the admin's Engage comments
+            'repliesToday' => LinkedinActivity::countSince($id, ['comment_replied', 'engage_replied'], $today),
             // Every search page asked for today, read or not, so a search that keeps failing cannot run all day.
             'searchesToday' => LinkedinAgentTask::active()->forUser($id)->where('type', 'search')->where('leasedAt', '>=', $today)->count(),
             'withdrawsToday' => LinkedinActivity::countSince($id, ['invite_withdrawn'], $today),
@@ -213,6 +228,7 @@ class LinkedinPlanner
             'postChecksToday' => LinkedinAgentTask::active()->forUser($id)->where('type', 'fetch_profile_posts')->where('leasedAt', '>=', $today)->count(),
             'contactPagesToday' => LinkedinAgentTask::active()->forUser($id)->where('type', 'read_contacts')->where('leasedAt', '>=', $today)->count(),
             'feedReadsToday' => LinkedinAgentTask::active()->forUser($id)->where('type', 'read_feed')->where('leasedAt', '>=', $today)->count(),
+            'replyChecksToday' => LinkedinAgentTask::active()->forUser($id)->where('type', 'engage_replies')->where('leasedAt', '>=', $today)->count(),
         ];
     }
 
@@ -236,6 +252,8 @@ class LinkedinPlanner
             LinkedinComment::where('id', $task->subjectId)->update(['lockedUntil' => null]);
         } elseif ($task->subjectType === 'engagement' && $task->subjectId) {
             LinkedinEngagement::where('id', $task->subjectId)->update(['lockedUntil' => null]);
+        } elseif ($task->subjectType === 'engage_reply' && $task->subjectId) {
+            LinkedinEngageReply::where('id', $task->subjectId)->update(['lockedUntil' => null]);
         }
     }
 
@@ -386,6 +404,128 @@ class LinkedinPlanner
     public static function commentNowKey(int $userId): string
     {
         return 'linkedin-comment-now-' . $userId;
+    }
+
+    // ------------------------------------------------------------------
+    // Engage: replies under the admin's comments (LinkedinEngageReplies)
+    // ------------------------------------------------------------------
+
+    /** "Reply now" (one reply) and "Check replies now" (one comment), asked for on the Engage page. */
+    private function engageRepliesNow(): ?array
+    {
+        $replyKey = self::engageReplyNowKey($this->s->usersId);
+        $checkKey = self::engageRepliesNowKey($this->s->usersId);
+        if (! Cache::has($replyKey) && ! Cache::has($checkKey)) {
+            return null;
+        }
+        if (! LinkedinEngageReplies::supported($this->s)) {
+            Cache::forget($replyKey);
+            Cache::forget($checkKey);
+
+            return null;
+        }
+        if ($this->needsWhoami()) {
+            return $this->lease('whoami', []);
+        }
+        if ($this->s->nextActionAt && $this->s->nextActionAt->gt($this->now)) {
+            return $this->wait(max(30, (int) $this->now->diffInSeconds($this->s->nextActionAt)), 'Pausing between steps.');
+        }
+        if (Cache::has($replyKey)) {
+            $r = LinkedinEngageReply::active()->forUser($this->s->usersId)->where('status', 'queued')->unlocked()->find((int) Cache::pull($replyKey));
+            if ($r && ($r->likeOnly || trim((string) $r->replyText) !== '')) {
+                return $this->leaseEngageReply($r);
+            }
+        }
+        if (Cache::has($checkKey)) {
+            $e = LinkedinEngagement::active()->forUser($this->s->usersId)->where('status', 'commented')->unlocked()->find((int) Cache::pull($checkKey));
+            if ($e) {
+                return $this->leaseRepliesCheck($e);
+            }
+        }
+
+        return null;
+    }
+
+    /** An answer to a reply under the admin's comment, once written and its little wait is over. */
+    private function answerEngageReply(): ?array
+    {
+        if ($this->usageNow()['repliesToday'] >= (int) $this->s->dailyReplyLimit) {
+            return null;
+        }
+        $r = LinkedinEngageReply::active()->forUser($this->s->usersId)->where('status', 'queued')
+            ->where(fn ($q) => $q->where('likeOnly', true)->orWhere(fn ($w) => $w->whereNotNull('replyText')->where('replyText', '!=', '')))
+            ->where(fn ($q) => $q->whereNull('dueAt')->orWhere('dueAt', '<=', $this->now))
+            ->unlocked()->orderBy('dueAt')->orderBy('id')->first();
+
+        return $r ? $this->leaseEngageReply($r) : null;
+    }
+
+    private function leaseEngageReply(LinkedinEngageReply $r): ?array
+    {
+        $e = LinkedinEngagement::active()->forUser($this->s->usersId)->find($r->engagementId);
+        if (! $e || ! $e->activityUrn) {
+            $r->update(['status' => 'failed', 'lastError' => 'The comment this reply was under is no longer known.']);
+
+            return null;
+        }
+        $r->update(['lockedUntil' => $this->lockMinutes()]);
+
+        return $this->lease('engage_reply', [
+            'replyId' => $r->id,
+            'engagementId' => $e->id,
+            'activityUrn' => $e->activityUrn,
+            'postUrl' => $e->postUrl,
+            'myText' => $e->commentText,
+            'myCommentUrn' => $e->commentUrn ?: $r->threadUrn,
+            'myName' => $this->s->myName(),
+            'replyUrn' => $r->commentUrn,
+            'replyAuthor' => $r->authorName,
+            'replyAuthorId' => $r->authorProfileId,
+            'replyText' => $r->body,
+            'text' => $r->likeOnly ? '' : (string) $r->replyText,
+            'like' => (bool) $r->likeIt,
+            'authorName' => $e->authorName,
+        ], 'engage_reply', $r->id);
+    }
+
+    /** One commented post whose next look for replies has come. */
+    private function checkEngageReplies(): ?array
+    {
+        if ($this->usageNow()['replyChecksToday'] >= LinkedinEngageReplies::CHECKS_A_DAY) {
+            return null;
+        }
+        $e = LinkedinEngagement::active()->forUser($this->s->usersId)->where('status', 'commented')
+            ->whereNotNull('repliesCheckAt')->where('repliesCheckAt', '<=', $this->now)
+            ->where('commentedAt', '>=', $this->now->copy()->subDays(LinkedinEngageReplies::WATCH_DAYS + 2))
+            ->unlocked()->orderBy('repliesCheckAt')->first();
+
+        return $e ? $this->leaseRepliesCheck($e) : null;
+    }
+
+    private function leaseRepliesCheck(LinkedinEngagement $e): array
+    {
+        $e->update(['lockedUntil' => $this->lockMinutes()]);
+
+        return $this->lease('engage_replies', [
+            'engagementId' => $e->id,
+            'activityUrn' => $e->activityUrn,
+            'postUrl' => $e->postUrl,
+            'myText' => $e->commentText,
+            'myCommentUrn' => $e->commentUrn,
+            'myName' => $this->s->myName(),
+            'since' => $e->commentedAt?->toIso8601String(),
+            'authorName' => $e->authorName,
+        ], 'engagement', $e->id);
+    }
+
+    public static function engageReplyNowKey(int $userId): string
+    {
+        return 'linkedin-engage-reply-now-' . $userId;
+    }
+
+    public static function engageRepliesNowKey(int $userId): string
+    {
+        return 'linkedin-engage-replies-now-' . $userId;
     }
 
     /**

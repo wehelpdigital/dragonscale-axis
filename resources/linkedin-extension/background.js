@@ -280,10 +280,50 @@ async function inviteTask(state, task, onTab, isOver) {
   return { ok: false, error: { code: limited ? 'rate_limited' : 'page_unusable', message: problems.join(' ') } };
 }
 
+/** "urn:li:comment:(activity:1,2)" -> "urn:li:fsd_comment:(2,urn:li:activity:1)" (how LinkedIn's notification links name a comment). */
+function dashComment(urn) {
+  const m = String(urn || '').match(/comment:\((?:urn:li:)?(activity|ugcPost|share):(\d+),(\d+)\)/);
+  return m ? 'urn:li:fsd_comment:(' + m[3] + ',urn:li:' + m[1] + ':' + m[2] + ')' : null;
+}
+
+/**
+ * A post's own page, opened at my comment (and at one reply under it) the way LinkedIn's
+ * notifications link to it: LinkedIn then shows that comment, and that reply, first.
+ */
+function postPage(p, replyUrn) {
+  const q = [];
+  const add = (key, urn) => {
+    const dash = dashComment(urn);
+    if (!dash) return;
+    q.push(key + 'Urn=' + encodeURIComponent(String(urn)));
+    q.push('dash' + key.charAt(0).toUpperCase() + key.slice(1) + 'Urn=' + encodeURIComponent(dash));
+  };
+  add('comment', p.myCommentUrn);
+  if (q.length) add('reply', replyUrn);
+  return 'https://www.linkedin.com/feed/update/' + p.activityUrn + '/' + (q.length ? '?' + q.join('&') : '');
+}
+
+/**
+ * The replies under my comment on someone's post (Engage). First LinkedIn's comments API, in any
+ * LinkedIn tab; when that cannot be read, or does not show my comment, the post's own page is
+ * opened in the extension's own tab and read there (runTask closes the tab afterwards).
+ */
+async function engageRepliesTask(state, task, onTab, isOver) {
+  const first = await runInTab((await linkedinTab(state, false)).id, task);
+  if (!(first && !first.ok && first.error && first.error.code === 'api_unreadable') || isOver()) return first;
+  const tab = await openInWorker(state, postPage(task.payload || {}));
+  onTab(tab.id);
+  if (isOver()) return { ok: false, error: { code: 'timeout', message: 'The step took too long.' } };
+  const answer = await runInTab(tab.id, Object.assign({}, task, { payload: Object.assign({}, task.payload, { fromPage: true }) }));
+  if (answer && !answer.ok && answer.error) answer.error.message = 'From the post page: ' + answer.error.message + ' (LinkedIn’s comments API first: ' + first.error.message + ')';
+  return answer;
+}
+
 /** Runs one step from DS AXIS; always answers {ok, result, error}. */
 async function runTask(state, task) {
   const timeout = new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: { code: 'timeout', message: 'The step took too long.' } }), TASK_TIMEOUT_MS));
-  // The tab a comment (or a connect request from a profile page) opened, closed once the step is over (done, refused or timed out).
+  // The tab a comment, an answer to a reply, a post read for its replies or a connect request from a profile page
+  // opened, closed once the step is over (done, refused or timed out).
   let closeAfter = null;
   let over = false;
   const work = (async () => {
@@ -291,6 +331,10 @@ async function runTask(state, task) {
       let tab;
       if (task.type === 'invite') {
         const answer = await inviteTask(state, task, (id) => { closeAfter = id; if (over) closeWorkerTab(id); }, () => over);
+        return answer && typeof answer === 'object' ? answer : { ok: false, error: { code: 'no_answer', message: 'The LinkedIn tab did not answer.' } };
+      }
+      if (task.type === 'engage_replies' && /^urn:li:activity:\d+$/.test(String(task.payload && task.payload.activityUrn))) {
+        const answer = await engageRepliesTask(state, task, (id) => { closeAfter = id; if (over) closeWorkerTab(id); }, () => over);
         return answer && typeof answer === 'object' ? answer : { ok: false, error: { code: 'no_answer', message: 'The LinkedIn tab did not answer.' } };
       }
       if (task.type === 'search') {
@@ -302,6 +346,12 @@ async function runTask(state, task) {
       } else if (task.type === 'comment_post' && /^urn:li:activity:\d+$/.test(String(task.payload && task.payload.activityUrn))) {
         // The post's own page: the comment is typed into LinkedIn's own comment box, as a person would.
         tab = await openInWorker(state, 'https://www.linkedin.com/feed/update/' + task.payload.activityUrn + '/');
+        closeAfter = tab.id;
+        // the step already timed out while the page was opening: nothing more happens in it
+        if (over) { closeWorkerTab(closeAfter); return { ok: false, error: { code: 'timeout', message: 'The step took too long.' } }; }
+      } else if (task.type === 'engage_reply' && /^urn:li:activity:\d+$/.test(String(task.payload && task.payload.activityUrn))) {
+        // The post's own page, opened at their reply under my comment: liked and answered there, as a person would.
+        tab = await openInWorker(state, postPage(task.payload, task.payload.replyUrn));
         closeAfter = tab.id;
         // the step already timed out while the page was opening: nothing more happens in it
         if (over) { closeWorkerTab(closeAfter); return { ok: false, error: { code: 'timeout', message: 'The step took too long.' } }; }

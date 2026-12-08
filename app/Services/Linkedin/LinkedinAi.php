@@ -132,6 +132,63 @@ class LinkedinAi
         return collect($lines)->map(fn ($v, $k) => '- ' . $k . ': ' . mb_substr(trim((string) $v), 0, 300))->implode("\n");
     }
 
+    /** The longest answer to a reply under the admin's comment. */
+    public const ANSWER_MAX = 600;
+
+    /**
+     * The admin's answer to someone who replied under their comment on another
+     * person's post (LinkedIn > Engage), or SKIP (spam, hostile, sensitive). The
+     * AI reads the post, the admin's comment, the conversation so far and the
+     * reply, and answers what the reply actually says. LinkedIn tags the person
+     * at the start of a reply by itself, so the answer never opens with their name.
+     */
+    public function answerReply(\App\Models\LinkedinEngageReply $r, \App\Models\LinkedinEngagement $e, ?string $instructions = null): string
+    {
+        $system = $this->voice() . "\n\nThis person commented on someone's LinkedIn post, and someone replied to that comment. You write their answer to the reply, as them, in the same thread."
+            . ' Read the reply carefully and answer what it actually says: a question gets a simple, honest answer; a point of theirs gets a response to that point; thanks or agreement gets a warm acknowledgement in your own words, maybe with one small follow-up thought.'
+            . ' One to three short sentences, under 60 words, conversational, like a person talking. Write in the language of their reply.'
+            . ' LinkedIn already puts their name at the start of the reply, so never start with their name or a greeting that uses it; use their first name later only if it reads naturally.'
+            . ' No hashtags, no links, no @mentions, at most one emoji and only if they used one. Never a sales pitch: bring up your work only if they ask about it or how you could help, then say in one sentence how it helps and offer to continue in a message.'
+            . ' Never invent facts, numbers or experiences beyond what is given, never promise anything, never quote prices, and do not repeat what the comment already said.'
+            . "\n\nIf the reply is spam, an ad, hostile or abusive, or about something sensitive (death, illness, tragedy, politics, religion) where an answer would not be welcome, answer exactly SKIP. Otherwise answer with the reply text only.";
+        $user = 'The post, by ' . ($e->authorName ?: 'a LinkedIn member') . ($e->authorHeadline ? ' (' . mb_substr($e->authorHeadline, 0, 200) . ')' : '') . ":\n"
+            . mb_substr(trim((string) $e->postText), 0, 1500)
+            . "\n\nMy comment on it:\n" . mb_substr(trim((string) $e->commentText), 0, 1250);
+        $earlier = LinkedinEngageReplies::conversation($r);
+        if ($earlier !== []) {
+            $user .= "\n\nThe conversation under my comment so far (oldest first):\n"
+                . collect($earlier)->map(fn ($m) => '- ' . $m[0] . ': ' . str_replace("\n", ' ', mb_substr(trim($m[1]), 0, 500)))->implode("\n");
+        }
+        $user .= "\n\nThe reply to answer now, by " . ($r->authorName ?: 'a LinkedIn member') . ($r->authorHeadline ? ' (' . mb_substr($r->authorHeadline, 0, 200) . ')' : '') . ":\n"
+            . mb_substr(trim((string) $r->body), 0, 1500);
+        if (trim((string) $instructions) !== '') {
+            $user .= "\n\nHow I like to comment:\n" . trim((string) $instructions);
+        }
+        $offer = trim((string) $this->settings->engageServices);
+        if ($offer !== '') {
+            $user .= "\n\nWhat I do (only if they ask about it):\n" . mb_substr($offer, 0, 600);
+        }
+
+        $text = $this->clean($this->complete($system, $user, 300, 0.7));
+        if (preg_match('/^\W*SKIP\W*$/i', $text)) {
+            return self::SKIP;
+        }
+        // Their name at the start anyway: taken off, since LinkedIn's tag already says it.
+        $first = $r->firstName();
+        if ($first !== '' && mb_strlen($first) > 1) {
+            $full = preg_quote(trim((string) $r->authorName), '/');
+            $text = (string) preg_replace('/^@?(?:(?:hi|hello|hey)\s+)?(?:' . $full . '|' . preg_quote($first, '/') . ')\s*[,!:\x{2014}\x{2013}-]\s*/iu', '', $text);
+            $text = mb_strtoupper(mb_substr($text, 0, 1)) . mb_substr($text, 1);
+        }
+        if (mb_strlen($text) > self::ANSWER_MAX) {
+            $cut = mb_substr($text, 0, self::ANSWER_MAX);
+            $end = max(mb_strrpos($cut, '. ') ?: 0, mb_strrpos($cut, '! ') ?: 0, mb_strrpos($cut, '? ') ?: 0);
+            $text = $end > 80 ? mb_substr($cut, 0, $end + 1) : LinkedinMerge::fit($text, self::ANSWER_MAX);
+        }
+
+        return trim($text);
+    }
+
     /** The longest connect note written: what LinkedIn takes from a free account (Premium takes 300). */
     public const NOTE_MAX = 200;
 
@@ -253,7 +310,8 @@ class LinkedinAi
         $blank = fn (string $column) => fn ($q) => $q->whereNull($column)->orWhere($column, '');
         $n = 0;
         foreach ([[\App\Models\LinkedinEngagement::class, 'commentText', 'The AI could not write a comment; write one here'],
-            [LinkedinComment::class, 'replyText', 'The AI could not write a reply; write one here']] as [$model, $column, $note]) {
+            [LinkedinComment::class, 'replyText', 'The AI could not write a reply; write one here'],
+            [\App\Models\LinkedinEngageReply::class, 'replyText', 'The AI could not write an answer; write one here']] as [$model, $column, $note]) {
             $rows = $model::active()->forUser($userId)->whereIn('status', ['held', 'queued'])->where($blank($column))->where('attempts', '>', 0);
             $n += (clone $rows)->where('statusNote', $note)->update(['attempts' => 0, 'lastError' => null, 'statusNote' => null]);
             $n += $rows->update(['attempts' => 0, 'lastError' => null]);

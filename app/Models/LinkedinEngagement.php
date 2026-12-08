@@ -9,7 +9,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * extension found on a campaign prospect's profile (prospectId) or, when they
  * had nothing, on one of the admin's connections' (contactId), and the comment
  * made on it. held (waiting for approval) | queued | commented | skipped | failed.
- * One row per post per admin, so no post is ever commented on twice.
+ * One row per post per admin, so no post is ever commented on twice. Once
+ * commented, the post is looked at again for a week (repliesCheckAt) for replies
+ * under the comment (LinkedinEngageReply, LinkedinEngageReplies).
  */
 class LinkedinEngagement extends BaseModel
 {
@@ -34,11 +36,17 @@ class LinkedinEngagement extends BaseModel
     protected $fillable = [
         'usersId', 'campaignId', 'prospectId', 'contactId', 'activityUrn', 'postUrl', 'postText', 'postedAt', 'authorName', 'authorHeadline',
         'status', 'statusNote', 'commentText', 'commentUrn', 'likeIt', 'liked', 'commentedAt', 'attempts', 'lastError', 'lockedUntil', 'delete_status',
+        'repliesCheckAt', 'repliesCheckedAt', 'repliesChecks', 'repliesMissed', 'replyCount',
     ];
 
     protected $casts = [
         'postedAt' => 'datetime',
         'commentedAt' => 'datetime',
+        'repliesCheckAt' => 'datetime',
+        'repliesCheckedAt' => 'datetime',
+        'repliesChecks' => 'integer',
+        'repliesMissed' => 'integer',
+        'replyCount' => 'integer',
         'lockedUntil' => 'datetime',
         'likeIt' => 'boolean',
         'liked' => 'boolean',

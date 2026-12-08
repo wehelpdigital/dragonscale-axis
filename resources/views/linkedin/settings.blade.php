@@ -29,7 +29,7 @@
             'withdrawAfterDays' => ['Withdraw unanswered requests after (days)', '0 = never (the default). Experimental: LinkedIn\'s withdraw call is the least reliable one; a request it will not withdraw is left for you to withdraw on LinkedIn.', null],
         ],
         'Comments' => [
-            'dailyReplyLimit' => ['Comment replies a day', 'Replies to comments on your posts.', 'repliesToday'],
+            'dailyReplyLimit' => ['Comment replies a day', 'Replies to comments on your posts, and answers to replies under your Engage comments.', 'repliesToday'],
             'commentLookbackDays' => ['Watch comments on posts from the last (days)', 'Older posts are left alone.', null],
             'postsCheckMinutes' => ['Look for new comments every (minutes)', null, null],
         ],

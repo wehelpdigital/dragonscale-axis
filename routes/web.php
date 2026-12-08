@@ -1429,6 +1429,8 @@ Route::get('/linkedin-engage-data', [App\Http\Controllers\Linkedin\LinkedinEngag
 Route::post('/linkedin-engage-action', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'action'])->name('linkedin-engage.action')->middleware('auth');
 Route::post('/linkedin-engage-check-now', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'checkNow'])->name('linkedin-engage.check-now')->middleware('auth');
 Route::post('/linkedin-engage-check-stop', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'checkStop'])->name('linkedin-engage.check-stop')->middleware('auth');
+Route::post('/linkedin-engage-reply-action', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'replyAction'])->name('linkedin-engage.reply-action')->middleware('auth');
+Route::post('/linkedin-engage-check-replies', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'checkReplies'])->name('linkedin-engage.check-replies')->middleware('auth');
 Route::get('/linkedin-settings', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'index'])->name('linkedin-settings.index')->middleware('auth');
 Route::post('/linkedin-settings-save', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'save'])->name('linkedin-settings.save')->middleware('auth');
 Route::post('/linkedin-settings-token', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'token'])->name('linkedin-settings.token')->middleware('auth');

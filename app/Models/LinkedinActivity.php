@@ -22,6 +22,8 @@ class LinkedinActivity extends BaseModel
         'comment_replied' => 'Comment replied to',
         'comment_dm_sent' => 'Message sent to a commenter',
         'post_commented' => 'Commented on a prospect\'s post',
+        'engage_reply_found' => 'Reply to your comment found',
+        'engage_replied' => 'Answered a reply to your comment',
         'post_published' => 'Post published',
         'post_failed' => 'Post failed',
         'paused' => 'Paused',
@@ -32,6 +34,7 @@ class LinkedinActivity extends BaseModel
         'search' => 'bx-search', 'invite_sent' => 'bx-user-plus', 'invite_accepted' => 'bx-user-check', 'invite_withdrawn' => 'bx-user-minus',
         'message_sent' => 'bx-message-square-dots', 'followup_sent' => 'bx-message-square-add', 'reply_received' => 'bx-message-rounded-check',
         'comment_found' => 'bx-comment', 'comment_replied' => 'bx-comment-check', 'comment_dm_sent' => 'bx-send', 'post_commented' => 'bx-conversation',
+        'engage_reply_found' => 'bx-message-rounded-dots', 'engage_replied' => 'bx-message-rounded-check',
         'post_published' => 'bx-news', 'post_failed' => 'bx-error', 'paused' => 'bx-pause-circle', 'error' => 'bx-error-circle',
     ];
 

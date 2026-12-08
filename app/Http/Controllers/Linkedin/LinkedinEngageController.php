@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Linkedin;
 use App\Models\LinkedinAgentTask;
 use App\Models\LinkedinCampaign;
 use App\Models\LinkedinContact;
+use App\Models\LinkedinEngageReply;
 use App\Models\LinkedinEngagement;
 use App\Models\LinkedinProspect;
 use App\Models\LinkedinSetting;
@@ -12,6 +13,7 @@ use App\Models\LinkedinTemplate;
 use App\Services\Linkedin\LinkedinAi;
 use App\Services\Linkedin\LinkedinDailyPlan;
 use App\Services\Linkedin\LinkedinEngage;
+use App\Services\Linkedin\LinkedinEngageReplies;
 use App\Services\Linkedin\LinkedinPlanner;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -23,6 +25,8 @@ use Illuminate\Support\Str;
  * campaign prospects' recent posts at random, and when they have nothing, the
  * admin's own connections' (LinkedinContact); the AI writes a comment specific
  * to the post and the person; they go out at random times through the day (LinkedinDailyPlan).
+ * Replies people write under those comments are found, liked and answered
+ * (LinkedinEngageReplies; the "Replies to you" tab).
  * Settings for it are saved through LinkedinSettingsController (section engage).
  */
 class LinkedinEngageController extends LinkedinController
@@ -50,6 +54,8 @@ class LinkedinEngageController extends LinkedinController
             'refusedComments' => LinkedinEngagement::active()->forUser($this->userId())->whereIn('status', ['skipped', 'failed'])
                 ->where('lastError', 'like', '%would not take a comment%')->count(),
             'extensionVersion' => \App\Services\Linkedin\LinkedinExtension::version(),
+            'repliesSupported' => LinkedinEngageReplies::supported($settings),
+            'repliesVersion' => LinkedinEngageReplies::VERSION,
         ]);
     }
 
@@ -59,6 +65,14 @@ class LinkedinEngageController extends LinkedinController
             return $this->fail('The LinkedIn tables are not installed yet.', 503);
         }
         $tab = (string) $request->query('tab', 'review');
+        $replyCounts = LinkedinEngageReply::active()->forUser($this->userId())->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status');
+        if ($tab === 'replies') {
+            return $this->json([
+                'replies' => $this->replies(),
+                'round' => $this->round($this->settings()),
+                'counts' => $this->counts($replyCounts),
+            ]);
+        }
         $query = LinkedinEngagement::active()->forUser($this->userId());
         match ($tab) {
             'queued' => $query->where('status', 'queued'),
@@ -90,15 +104,172 @@ class LinkedinEngageController extends LinkedinController
                 'liked' => (bool) $e->liked,
                 'lastError' => $e->lastError,
                 'editable' => in_array($e->status, ['held', 'queued', 'failed', 'skipped'], true),
+                // replies under the comment (LinkedinEngageReplies)
+                'replyCount' => (int) $e->replyCount,
+                'repliesChecked' => $e->repliesCheckedAt ? $e->repliesCheckedAt->format('M j, g:i A') : null,
+                'repliesNext' => $e->repliesCheckAt ? $e->repliesCheckAt->format('M j, g:i A') : null,
             ])->values(),
             'round' => $this->round($this->settings()),
-            'counts' => [
-                'review' => (int) ($counts['held'] ?? 0),
-                'queued' => (int) ($counts['queued'] ?? 0),
-                'commented' => (int) ($counts['commented'] ?? 0),
-                'other' => (int) (($counts['skipped'] ?? 0) + ($counts['failed'] ?? 0)),
-            ],
+            'counts' => $this->counts($replyCounts, $counts),
         ]);
+    }
+
+    /** The tabs' numbers. "replies" are the answers still to go out; "repliesHeld" the ones waiting for the admin. */
+    private function counts($replyCounts, $counts = null): array
+    {
+        $counts ??= LinkedinEngagement::active()->forUser($this->userId())->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status');
+
+        return [
+            'review' => (int) ($counts['held'] ?? 0),
+            'queued' => (int) ($counts['queued'] ?? 0),
+            'commented' => (int) ($counts['commented'] ?? 0),
+            'other' => (int) (($counts['skipped'] ?? 0) + ($counts['failed'] ?? 0)),
+            'replies' => (int) (($replyCounts['held'] ?? 0) + ($replyCounts['queued'] ?? 0)),
+            'repliesHeld' => (int) ($replyCounts['held'] ?? 0),
+        ];
+    }
+
+    /** The replies under the admin's comments, those needing the admin first, then the newest. */
+    private function replies(): array
+    {
+        $rows = LinkedinEngageReply::active()->forUser($this->userId())
+            ->orderByRaw("CASE status WHEN 'held' THEN 0 WHEN 'queued' THEN 1 WHEN 'failed' THEN 2 ELSE 3 END")->orderByDesc('id')->limit(100)->get();
+        $engagements = LinkedinEngagement::whereIn('id', $rows->pluck('engagementId')->unique()->values())->get()->keyBy('id');
+
+        return $rows->map(function (LinkedinEngageReply $r) use ($engagements) {
+            $e = $engagements[$r->engagementId] ?? null;
+
+            return [
+                'id' => $r->id,
+                'status' => $r->status,
+                'statusLabel' => $r->likeOnly && $r->status === 'replied' ? 'Liked' : (LinkedinEngageReply::STATUSES[$r->status] ?? $r->status),
+                'statusBadge' => LinkedinEngageReply::STATUS_BADGES[$r->status] ?? 'bg-secondary',
+                'statusNote' => $r->statusNote,
+                'authorName' => $r->authorName ?: 'LinkedIn member',
+                'authorHeadline' => $r->authorHeadline,
+                'body' => $r->body,
+                'written' => $r->repliedAt ? $r->repliedAt->format('M j, g:i A') : null,
+                'found' => $r->created_at ? $r->created_at->format('M j, g:i A') : null,
+                'replyText' => $r->replyText,
+                'likeOnly' => (bool) $r->likeOnly,
+                'likeIt' => (bool) $r->likeIt,
+                'liked' => (bool) $r->liked,
+                'answered' => $r->answeredAt ? $r->answeredAt->format('M j, g:i A') : null,
+                'due' => $r->dueAt && $r->dueAt->gt(LinkedinSetting::now()) ? $r->dueAt->format('g:i A') : null,
+                'lastError' => $r->lastError,
+                'editable' => in_array($r->status, ['held', 'queued', 'failed', 'skipped'], true),
+                'postAuthor' => $e?->authorName ?: 'someone',
+                'myComment' => $e?->commentText,
+                'link' => $e ? LinkedinEngageReplies::permalink($e, $r) : null,
+            ];
+        })->values()->all();
+    }
+
+    /**
+     * An answer to a reply under one of the admin's comments: approve (with the
+     * words as edited) | now (approve and send at the next step) | skip | draft
+     * (the AI writes it now; kept when the answer was still blank).
+     */
+    public function replyAction(Request $request)
+    {
+        $r = LinkedinEngageReply::active()->forUser($this->userId())->find((int) $request->input('id'));
+        if (! $r) {
+            return $this->fail('Not found.', 404);
+        }
+        $action = (string) $request->input('action');
+        $s = $this->settings();
+        if (in_array($action, ['approve', 'now', 'skip'], true) && $r->status === 'replied') {
+            return $this->fail('This reply was already answered.');
+        }
+
+        if ($action === 'approve' || $action === 'now') {
+            $text = trim(str_replace("\r\n", "\n", (string) $request->input('replyText', $r->replyText)));
+            if ($text === '' && ! $r->likeOnly) {
+                return $this->fail('Write the answer first.');
+            }
+            if (mb_strlen($text) > LinkedinTemplate::MAX_LENGTH['post_comment']) {
+                return $this->fail('An answer can be up to 1,250 characters.');
+            }
+            if ($action === 'now' && ! $s->agentTokenHash) {
+                return $this->fail('Connect the Chrome extension first (Settings > Chrome extension): it is what answers on LinkedIn.');
+            }
+            if ($action === 'now' && ! LinkedinEngageReplies::supported($s)) {
+                return $this->fail('Your Chrome extension is ' . ($s->agentVersion ? 'version ' . $s->agentVersion : 'an older version') . ': answering replies needs version '
+                    . LinkedinEngageReplies::VERSION . '. Download it again in Settings, copy it over the old folder, and press reload on it in chrome://extensions.');
+            }
+            $r->update([
+                'status' => 'queued', 'replyText' => $text !== '' ? $text : null, 'likeOnly' => $text === '',
+                'likeIt' => $request->has('like') ? $request->boolean('like') : $r->likeIt,
+                'attempts' => 0, 'lastError' => null, 'lockedUntil' => null,
+                'statusNote' => $action === 'now' ? 'Answering now, as you asked' : 'Approved by you',
+            ]);
+            if ($action === 'approve') {
+                $hint = ! LinkedinEngageReplies::on($s)
+                    ? ($s->engageEnabled && $s->engageReplies !== false ? ' It goes out once the Chrome extension is updated to version ' . LinkedinEngageReplies::VERSION . '.' : ' Engage (or answering replies) is switched off, so it waits until you switch it on.')
+                    : ' It goes out at the extension\'s next steps, inside your active hours.';
+
+                return $this->json(null, 'Answer queued.' . $hint);
+            }
+            Cache::put(LinkedinPlanner::engageReplyNowKey($this->userId()), $r->id, now()->addMinutes(30));
+            $paused = $s->pausedUntil && $s->pausedUntil->gt(LinkedinSetting::now());
+
+            return $this->json(['online' => $s->agentOnline()], $paused
+                ? 'Asked, but LinkedIn steps are paused until ' . $s->pausedUntil->format('M j, g:i A') . '. Resume in Settings and it goes out right after.'
+                : ($s->agentOnline()
+                    ? 'Answering at the extension\'s next step, within about a minute. It moves to "Answered" when done; this list refreshes by itself.'
+                    : 'Asked, but the extension has not checked in recently. It answers as soon as Chrome is open with the extension on.'));
+        }
+        if ($action === 'skip') {
+            $r->update(['status' => 'skipped', 'statusNote' => 'Skipped by you', 'lockedUntil' => null]);
+
+            return $this->json(null, 'Skipped.');
+        }
+        if ($action === 'draft') {
+            $e = LinkedinEngagement::find($r->engagementId);
+            if (! $e) {
+                return $this->fail('The comment this reply is under is no longer known.');
+            }
+            try {
+                $text = (new LinkedinAi($s))->answerReply($r, $e, $s->engageInstructions);
+            } catch (\RuntimeException $ex) {
+                return $this->fail($ex->getMessage(), 422);
+            }
+            if ($text === LinkedinAi::SKIP) {
+                return $this->fail('The AI thinks this reply is not one to answer (spam, hostile or sensitive). Skip it or write your own.');
+            }
+            $saved = false;
+            if (in_array($r->status, ['held', 'queued'], true) && trim((string) $r->replyText) === '' && ! $r->likeOnly) {
+                $r->update(['replyText' => $text, 'attempts' => 0, 'lastError' => null, 'statusNote' => $r->status === 'held' ? 'Written by the AI: check it, then approve' : $r->statusNote]);
+                $saved = true;
+            }
+
+            return $this->json(['text' => $text, 'saved' => $saved], 'Answer written; check it, then approve.');
+        }
+
+        return $this->fail('Unknown action.');
+    }
+
+    /** "Check replies now" on a commented post: the extension looks at its comments at its next step. */
+    public function checkReplies(Request $request)
+    {
+        $e = LinkedinEngagement::active()->forUser($this->userId())->where('status', 'commented')->find((int) $request->input('id'));
+        if (! $e) {
+            return $this->fail('Only a post you commented on can be checked for replies.', 404);
+        }
+        $s = $this->settings();
+        if (! $s->agentTokenHash) {
+            return $this->fail('Connect the Chrome extension first (Settings > Chrome extension): it is what reads LinkedIn.');
+        }
+        if (! LinkedinEngageReplies::supported($s)) {
+            return $this->fail('Your Chrome extension is ' . ($s->agentVersion ? 'version ' . $s->agentVersion : 'an older version') . ': looking for replies needs version '
+                . LinkedinEngageReplies::VERSION . '. Download it again in Settings, copy it over the old folder, and press reload on it in chrome://extensions.');
+        }
+        $e->update(['repliesMissed' => 0, 'lockedUntil' => null]);
+        Cache::put(LinkedinPlanner::engageRepliesNowKey($this->userId()), $e->id, now()->addMinutes(30));
+
+        return $this->json(['online' => $s->agentOnline()], $s->agentOnline()
+            ? 'Looking for replies under your comment at the extension\'s next step, within about a minute. New ones show in "Replies to you".'
+            : 'Asked, but the extension has not checked in recently. It looks as soon as Chrome is open with the extension on.');
     }
 
     /** approve (with the text as edited) | now (approve and comment at once) | skip | draft (ask the AI now) */

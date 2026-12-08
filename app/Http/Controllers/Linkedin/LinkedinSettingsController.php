@@ -104,6 +104,9 @@ class LinkedinSettingsController extends LinkedinController
             if ($request->has('engageContacts')) {
                 $s->engageContacts = $request->boolean('engageContacts');
             }
+            if ($request->has('engageReplies')) {
+                $s->engageReplies = $request->boolean('engageReplies');
+            }
             if ($request->has('engageInstructions')) {
                 $s->engageInstructions = trim((string) $request->input('engageInstructions')) ?: null;
             }

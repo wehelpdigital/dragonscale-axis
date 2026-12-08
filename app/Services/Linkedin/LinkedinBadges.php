@@ -29,6 +29,8 @@ final class LinkedinBadges
                 }
                 $replies = LinkedinComment::active()->forUser($userId)->where('status', 'held')->count();
                 $engage = Schema::hasTable('linkedin_engagements') ? LinkedinEngagement::active()->forUser($userId)->where('status', 'held')->count() : 0;
+                // answers to replies under the admin's Engage comments, waiting for approval
+                $engage += Schema::hasTable('linkedin_engage_replies') ? \App\Models\LinkedinEngageReply::active()->forUser($userId)->where('status', 'held')->count() : 0;
 
                 return ['review' => $replies + $engage, 'replies' => $replies, 'engage' => $engage];
             });

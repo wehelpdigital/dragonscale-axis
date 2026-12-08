@@ -205,6 +205,7 @@ abstract class LinkedinTestCase extends TestCase
         (require base_path('database/migrations/2026_12_02_600000_add_agent_comment_seen_to_linkedin_settings.php'))->up();
         (require base_path('database/migrations/2026_12_02_700000_add_message_ai_to_linkedin_campaigns.php'))->up();
         (require base_path('database/migrations/2026_12_03_100000_add_messages_enabled_to_linkedin_settings.php'))->up();
+        (require base_path('database/migrations/2026_12_08_100000_create_linkedin_engage_replies.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

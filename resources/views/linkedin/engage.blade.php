@@ -186,6 +186,21 @@
                                     </div>
                                 </div>
                                 <div class="col-12">
+                                    <div class="form-check form-switch mb-1">
+                                        <input class="form-check-input" type="checkbox" id="engageReplies" {{ $settings->engageReplies !== false ? 'checked' : '' }}>
+                                        <label class="form-check-label text-dark" for="engageReplies">When someone replies to my comment, like their reply and answer it</label>
+                                    </div>
+                                    <div class="form-text mt-0">
+                                        Each post you comment on is looked at again for {{ \App\Services\Linkedin\LinkedinEngageReplies::WATCH_DAYS }} days. The AI reads each reply and answers what it says, a little later, as a person would;
+                                        the answer waits for your OK when comments do ("Before a comment goes out"). At most {{ \App\Services\Linkedin\LinkedinEngageReplies::ANSWERS_PER_THREAD }} answers in one thread, then it is yours to carry on.
+                                        Answers count toward "Comment replies a day" in Settings.
+                                        @if (! $repliesSupported)
+                                            <span class="text-danger">Your Chrome extension is {{ $settings->agentVersion ? 'version ' . $settings->agentVersion : 'an older version' }}: it cannot look for replies yet.
+                                            Download version {{ $repliesVersion }} in <a href="{{ route('linkedin-settings.index') }}">Settings</a>, copy it over the old folder, and press reload on it in chrome://extensions.</span>
+                                        @endif
+                                    </div>
+                                </div>
+                                <div class="col-12">
                                     <label class="form-label text-dark" for="engageInstructions">How you like to comment</label>
                                     <textarea class="form-control" id="engageInstructions" name="engageInstructions" rows="3" maxlength="2000"
                                               placeholder="e.g. Share a quick tip from experience, or ask a question about what they wrote.">{{ $settings->engageInstructions }}</textarea>
@@ -238,13 +253,15 @@ $(document).ready(function () {
     const U = {
         data: @json(route('linkedin-engage.data')),
         action: @json(route('linkedin-engage.action')),
+        replyAction: @json(route('linkedin-engage.reply-action')),
+        checkReplies: @json(route('linkedin-engage.check-replies')),
         checkNow: @json(route('linkedin-engage.check-now')),
         checkStop: @json(route('linkedin-engage.check-stop')),
         save: @json(route('linkedin-settings.save')),
     };
     const HAS_AI = @json($hasAi);
     const MAX = 1250;
-    const TABS = [['review', 'Needs your OK'], ['queued', 'Queued'], ['commented', 'Commented'], ['other', 'Skipped / failed']];
+    const TABS = [['review', 'Needs your OK'], ['queued', 'Queued'], ['commented', 'Commented'], ['replies', 'Replies to you'], ['other', 'Skipped / failed']];
     let tab = 'review';
     let rows = [];
 
@@ -281,6 +298,7 @@ $(document).ready(function () {
             engageApproval: $('#engageApproval').val(),
             engageLike: $('#engageLike').is(':checked') ? 1 : 0,
             engageContacts: $('#engageContacts').is(':checked') ? 1 : 0,
+            engageReplies: $('#engageReplies').is(':checked') ? 1 : 0,
             engageInstructions: $('#engageInstructions').val(),
             engageMention: $('#engageMention').val(),
             engageServices: $('#engageServices').val(),
@@ -298,7 +316,7 @@ $(document).ready(function () {
         counts = counts || {};
         $('#liTabs').html(TABS.map(([key, label]) => {
             const n = counts[key] || 0;
-            const hot = key === 'review' && n > 0;
+            const hot = (key === 'review' && n > 0) || (key === 'replies' && (counts.repliesHeld || 0) > 0);
             return '<button type="button" class="chip' + (tab === key ? ' is-on' : '') + (hot ? ' is-hot' : '') + '" data-tab="' + esc(key) + '">' + esc(label) + ' <span class="n">' + esc(num(n)) + '</span></button>';
         }).join(''));
     }
@@ -321,8 +339,15 @@ $(document).ready(function () {
 
         let body = '';
         if (e.status === 'commented') {
+            const replies = e.replyCount > 0 ? num(e.replyCount) + (e.replyCount === 1 ? ' reply' : ' replies') + ' under it' : 'No replies yet';
+            const looked = e.repliesChecked ? ' · looked ' + esc(e.repliesChecked) : '';
+            const next = e.repliesNext ? ' · next look around ' + esc(e.repliesNext) : (e.repliesChecked ? ' · no longer watched' : '');
             body = '<div class="meta mt-2 mb-1">Commented' + (e.commented ? ' ' + esc(e.commented) : '') + (e.liked ? ' ' + badge('bg-info text-white', 'Liked') : '') + '</div>'
-                + '<div class="reply">' + esc(e.commentText || '') + '</div>';
+                + '<div class="reply">' + esc(e.commentText || '') + '</div>'
+                + '<div class="d-flex flex-wrap align-items-center gap-2 mt-2">'
+                +   '<span class="meta"><i class="bx bx-message-rounded-dots me-1"></i>' + esc(replies) + looked + next + '</span>'
+                +   '<button type="button" class="btn btn-sm btn-outline-primary" data-check-replies="' + esc(e.id) + '" title="Look under your comment for replies at the extension\'s next step"><i class="bx bx-search-alt me-1"></i>Check replies now</button>'
+                + '</div>';
         } else if (e.editable) {
             body = '<div class="d-flex justify-content-between align-items-end mt-3">'
                 +   '<label class="form-label text-dark small mb-1" for="c' + esc(e.id) + '">Your comment</label>'
@@ -345,6 +370,51 @@ $(document).ready(function () {
         return '<div class="item" data-engagement="' + esc(e.id) + '">' + head + quote + notes + body + '</div>';
     }
 
+    // A reply someone wrote under one of your comments, and your answer to it.
+    function replyCard(r) {
+        const key = 'r' + r.id;
+        const head = '<div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">'
+            + '<div class="min-w-0">'
+            +   '<h6>' + esc(r.authorName) + ' <span class="meta fw-normal">replied to your comment on ' + esc(r.postAuthor) + '\'s post</span></h6>'
+            +   (r.authorHeadline ? '<div class="meta text-truncate" style="max-width: 36rem;">' + esc(r.authorHeadline) + '</div>' : '')
+            +   '<div class="meta">' + (r.written ? 'Written ' + esc(r.written) : (r.found ? 'Found ' + esc(r.found) : ''))
+            +     (r.link ? ' · <a href="' + esc(r.link) + '" target="_blank" rel="noopener">Open on LinkedIn <i class="bx bx-link-external"></i></a>' : '') + '</div>'
+            + '</div>'
+            + '<div class="text-end">' + badge(r.statusBadge, r.statusLabel) + '</div>'
+            + '</div>';
+        const mine = r.myComment
+            ? '<div class="meta mb-1">Your comment</div><div class="quote clamp mb-2" style="max-height: 4.6rem;">' + esc(r.myComment) + '</div>' : '';
+        const theirs = '<div class="meta mb-1">Their reply</div><div class="reply">' + esc(r.body || '') + '</div>';
+        const notes = (r.statusNote ? '<div class="meta mt-2"><i class="bx bx-info-circle me-1"></i>' + esc(r.statusNote) + '</div>' : '')
+            + (r.lastError ? '<div class="small text-danger mt-1"><i class="bx bx-error-circle me-1"></i>' + esc(r.lastError) + '</div>' : '');
+
+        let body = '';
+        if (r.status === 'replied') {
+            body = '<div class="meta mt-3 mb-1">' + (r.likeOnly ? 'Liked' : 'Answered') + (r.answered ? ' ' + esc(r.answered) : '')
+                + (r.liked && !r.likeOnly ? ' ' + badge('bg-info text-white', 'Liked') : '') + '</div>'
+                + (r.replyText && !r.likeOnly ? '<div class="reply">' + esc(r.replyText) + '</div>' : '');
+        } else if (r.editable) {
+            const waiting = HAS_AI && !r.likeOnly && !String(r.replyText || '').trim() && (r.status === 'held' || r.status === 'queued');
+            body = '<div class="d-flex justify-content-between align-items-end mt-3">'
+                +   '<label class="form-label text-dark small mb-1" for="t' + esc(key) + '">Your answer</label>'
+                +   '<span class="counter" data-counter="' + esc(key) + '"></span>'
+                + '</div>'
+                + '<textarea class="form-control mb-2" id="t' + esc(key) + '" rows="3" maxlength="' + MAX + '" data-text="' + esc(key) + '" placeholder="'
+                +   (r.likeOnly ? 'Only a like goes out. Write here to answer too…' : (waiting ? 'The AI is reading their reply and writing your answer (within a minute)…' : 'Answer what they wrote…')) + '">'
+                +   esc(r.replyText || '') + '</textarea>'
+                + '<div class="d-flex flex-wrap align-items-center gap-2">'
+                +   '<button type="button" class="btn btn-sm btn-success" data-rapprove="' + esc(r.id) + '"><i class="bx bx-check me-1"></i>' + (r.status === 'queued' ? 'Save' : 'Approve') + '</button>'
+                +   '<button type="button" class="btn btn-sm btn-primary" data-rnow="' + esc(r.id) + '" title="Like their reply and answer it at the extension\'s next step, whatever the hours"><i class="bx bx-send me-1"></i>Reply now</button>'
+                +   '<button type="button" class="btn btn-sm btn-outline-primary" data-rdraft="' + esc(r.id) + '"' + (HAS_AI ? '' : ' disabled title="Set up the AI in Settings first"') + '><i class="bx bx-bot me-1"></i>Write with AI</button>'
+                +   (r.status !== 'skipped' ? '<button type="button" class="btn btn-sm btn-outline-secondary" data-rskip="' + esc(r.id) + '">Skip</button>' : '')
+                +   '<div class="form-check ms-sm-2 mb-0"><input class="form-check-input" type="checkbox" id="k' + esc(key) + '" data-rlike="' + esc(r.id) + '"' + (r.likeIt ? ' checked' : '') + '>'
+                +     '<label class="form-check-label small text-dark" for="k' + esc(key) + '">Like their reply too</label></div>'
+                + '</div>'
+                + (r.status === 'queued' ? '<div class="meta mt-2"><i class="bx bx-time-five me-1"></i>' + (r.due ? 'Goes out after ' + esc(r.due) + ' (a short pause, as a person would take).' : 'Goes out at the extension\'s next steps.') + '</div>' : '');
+        }
+        return '<div class="item" data-reply="' + esc(r.id) + '">' + head + mine + theirs + notes + body + '</div>';
+    }
+
     /* A comment still blank that the AI should write: it is written as the list opens. */
     const awaitsAi = (e) => HAS_AI && e.editable && !String(e.commentText || '').trim() && (e.status === 'held' || e.status === 'queued');
 
@@ -353,6 +423,7 @@ $(document).ready(function () {
         queued: ['bx-time-five', 'No comments waiting to go out.', 'Approved comments wait here for one of today\'s planned times.'],
         commented: ['bx-conversation', 'No comments made yet.', 'Comments on your target customers\' posts show up here once they are posted.'],
         other: ['bx-comment-x', 'Nothing here.', 'Posts you or the AI skipped, and comments that failed, show up here.'],
+        replies: ['bx-message-rounded-dots', 'No replies to your comments yet.', 'When someone replies under one of your comments, it shows here with the answer the AI wrote after reading it.'],
     };
 
     function refreshCounters() {
@@ -394,9 +465,18 @@ $(document).ready(function () {
     function load() {
         return $.get(U.data, { tab: tab }).done((r) => {
             const d = r.data || {};
-            rows = d.engagements || [];
             tabChips(d.counts);
             showRound(d.round);
+            if (tab === 'replies') {
+                const replies = d.replies || [];
+                rows = [];
+                $('#liList').html(replies.length ? replies.map(replyCard).join('') : emptyBox(...EMPTY.replies));
+                refreshCounters();
+                // answers the AI is still writing (linkedin:run, every minute): the list refreshes until they are in
+                if (HAS_AI && replies.some((x) => !x.likeOnly && !String(x.replyText || '').trim() && (x.status === 'held' || x.status === 'queued')) && !refresher) { watch(); }
+                return;
+            }
+            rows = d.engagements || [];
             $('#liList').html(rows.length ? rows.map(card).join('') : emptyBox(...EMPTY[tab]));
             refreshCounters();
             autoWrite();
@@ -532,6 +612,48 @@ $(document).ready(function () {
             .fail((x) => fail(x, 'The AI could not write a comment.'))
             .always(() => busy($btn, false));
     });
+    // ---- replies under your comments
+    $('#liList').on('click', '[data-check-replies]', function () {
+        const $btn = $(this);
+        busy($btn, true, 'Asking');
+        post(U.checkReplies, { id: $btn.data('check-replies') })
+            .done((r) => { toastr.success(r.message || 'Asked.', 'Check replies now', { timeOut: 9000 }); busy($btn, false); })
+            .fail((x) => { fail(x, 'The check could not be asked for.'); busy($btn, false); });
+    });
+    function replyText(id) { return ($('[data-text="r' + id + '"]').val() || '').trim(); }
+    function sendReply($btn, id, action, label) {
+        const text = replyText(id);
+        const row = $btn.closest('[data-reply]');
+        if (text.length > MAX) { toastr.warning('An answer can be up to 1,250 characters.', 'Too long'); return; }
+        busy($btn, true, label);
+        post(U.replyAction, { id: id, action: action, replyText: text, like: $('[data-rlike="' + id + '"]').is(':checked') ? 1 : 0 })
+            .done((r) => {
+                toastr.success(r.message || 'Done.', action === 'now' ? 'Reply now' : 'Approved', { timeOut: 9000 });
+                row.find('textarea').removeAttr('data-edited');
+                if (action === 'now') { watch(); }
+                load();
+            })
+            .fail((x) => { fail(x, 'The answer could not be queued.'); busy($btn, false); });
+    }
+    $('#liList').on('click', '[data-rapprove]', function () { sendReply($(this), $(this).data('rapprove'), 'approve', 'Saving'); });
+    $('#liList').on('click', '[data-rnow]', function () { sendReply($(this), $(this).data('rnow'), 'now', 'Asking'); });
+    $('#liList').on('click', '[data-rdraft]', function () {
+        const id = $(this).data('rdraft');
+        const $btn = $(this);
+        busy($btn, true, 'Writing');
+        post(U.replyAction, { id: id, action: 'draft' })
+            .done((r) => { $('[data-text="r' + id + '"]').val((r.data && r.data.text) || '').trigger('focus'); refreshCounters(); toastr.info(r.message || 'Answer written.', 'AI'); })
+            .fail((x) => fail(x, 'The AI could not write an answer.'))
+            .always(() => busy($btn, false));
+    });
+    $('#liList').on('click', '[data-rskip]', function () {
+        const $btn = $(this);
+        busy($btn, true, '');
+        post(U.replyAction, { id: $btn.data('rskip'), action: 'skip' })
+            .done((r) => { toastr.success(r.message || 'Skipped.', 'Done'); load(); })
+            .fail((x) => { fail(x, 'That could not be skipped.'); busy($btn, false); });
+    });
+
     $('#liList').on('click', '[data-skip]', function () {
         const $btn = $(this);
         busy($btn, true, '');

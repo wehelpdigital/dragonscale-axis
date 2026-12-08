@@ -68,7 +68,7 @@ class LinkedinSetting extends BaseModel
         'minDelaySeconds', 'maxDelaySeconds', 'activeDays', 'activeFrom', 'activeTo', 'withdrawAfterDays',
         'connectionsCheckMinutes', 'repliesCheckMinutes', 'postsCheckMinutes', 'commentLookbackDays',
         'engageEnabled', 'dailyCommentMin', 'dailyCommentMax', 'dailyPostChecks', 'engageMaxPostAgeDays', 'engageApproval', 'engageLike',
-        'engageInstructions', 'engageServices', 'engageMention', 'engageContacts', 'contactsStart', 'contactsSyncedAt', 'dayOffChance', 'dailyPlan',
+        'engageInstructions', 'engageServices', 'engageMention', 'engageContacts', 'engageReplies', 'contactsStart', 'contactsSyncedAt', 'dayOffChance', 'dailyPlan',
         'nextActionAt', 'pausedUntil', 'pauseReason', 'invitesPausedUntil', 'notesBlockedUntil',
         'lastConnectionsCheckAt', 'lastRepliesCheckAt', 'lastPostsSyncAt',
         'liClientId', 'liClientSecret', 'liAccessToken', 'liTokenExpiresAt', 'liMemberId', 'liMemberName', 'liConnectedAt', 'liApiVersion',
@@ -85,6 +85,7 @@ class LinkedinSetting extends BaseModel
         'engageEnabled' => 'boolean',
         'engageLike' => 'boolean',
         'engageContacts' => 'boolean',
+        'engageReplies' => 'boolean',
         'contactsSyncedAt' => 'datetime',
         'dailyPlan' => 'array',
         // what the extension saw of a comment posted by hand (LinkedinAgentController::seen)

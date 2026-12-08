@@ -17,11 +17,13 @@
  * Error codes DS AXIS understands: logged_out, challenge, rate_limited,
  * invite_limit, note_not_allowed, already_invited, already_connected, not_found,
  * cannot_invite, not_connected, cannot_comment, unsupported_search, search_unreadable, reply_check_failed,
+ * reply_not_found, no_reply_box, replies_unreadable (engage_reply / engage_replies, from the post's page),
  * write_unknown (a write whose outcome LinkedIn left unclear: never repeated).
- * page_unusable (invite_page only) never reaches DS AXIS: background.js then tries the other way.
+ * page_unusable (invite_page only) and api_unreadable (engage_replies only) never reach DS AXIS:
+ * background.js then tries the other way (the profile page; the post's page).
  */
 (() => {
-  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 14) return;
+  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 15) return;
 
   const API = 'https://www.linkedin.com/voyager/api';
   const NORMALIZED = 'application/vnd.linkedin.normalized+json+2.1';
@@ -1249,6 +1251,417 @@
     throw new LiError('write_unknown', 'Send was pressed in LinkedIn’s invite box on their profile, but it was not clear whether LinkedIn took it. Check their profile.');
   }
 
+  // ---- Replies under my comments on others' posts (Engage) ----------------
+  // DS AXIS looks at each post the admin commented on again for a week. engage_replies reads the
+  // replies under the admin's comment: LinkedIn's comments API first (from any LinkedIn tab);
+  // when that cannot be read, or does not show the comment, background.js opens the post's page
+  // and the page itself is read. engage_reply likes one reply and answers it in LinkedIn's own
+  // reply box on the post's page, as a person does.
+
+  const squash = (s) => String(s || '').replace(/\s+/g, ' ').trim();
+  /** Letters and digits only, lower case: how two copies of the same words are compared. */
+  const lettersOf = (s) => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+  const sameComment = (a, b) => !!a && !!b && shortComment(a) === shortComment(b);
+  /** Whether words start by naming someone (LinkedIn tags the person a reply answers at its start). */
+  function addressedTo(text, name) {
+    const words = lettersOf(text).slice(0, 60);
+    const full = lettersOf(name);
+    const first = lettersOf(String(name || '').trim().split(/\s+/)[0]);
+    return !!words && ((full.length > 2 && words.startsWith(full)) || (first.length > 2 && words.startsWith(first)));
+  }
+
+  function replyItem(c, mailbox) {
+    return { commentUrn: c.commentUrn, authorProfileId: c.authorProfileId, authorPublicId: c.authorPublicId, authorName: c.authorName,
+      authorHeadline: c.authorHeadline, text: c.text, createdAt: c.createdAt, isMine: !!mailbox && c.authorProfileId === mailbox };
+  }
+
+  /** My comment (by its id, else by its words) in a comments answer, with the replies LinkedIn sent under it. */
+  function myThreadIn(json, mailbox, p) {
+    const want = lettersOf(p.myText).slice(0, 40);
+    const idx = index(json);
+    for (const e of (json.included || []).filter((x) => /social\.Comment$/.test(x.$type || ''))) {
+      const c = commentFrom(e, idx);
+      if (!c || c.authorProfileId !== mailbox) continue;
+      if (!(p.myCommentUrn && sameComment(c.commentUrn, p.myCommentUrn)) && !(want.length >= 6 && lettersOf(c.text).indexOf(want) !== -1)) continue;
+      const sd = c.socialDetail || {};
+      const refs = (sd.comments && (sd.comments['*elements'] || sd.comments.elements)) || [];
+      const replies = refs.map((r) => (typeof r === 'string' ? idx.get(r) : r)).filter(Boolean).map((x) => commentFrom(x, idx))
+        .filter((x) => x && x.commentUrn !== c.commentUrn);
+      const counts = idx.get(sd['*totalSocialActivityCounts']) || sd.totalSocialActivityCounts || {};
+      return { mine: c, replies, total: Number(counts.numComments) || 0, sd: sd.entityUrn || sd.urn || e['*socialDetail'] || null };
+    }
+    return null;
+  }
+
+  /** My comment and the replies under it, through LinkedIn's comments API; null when the API could not be read. */
+  async function repliesFromApi(p, mailbox) {
+    const threads = await threadsFor(p.activityUrn, p.threadUrn);
+    let read = false;
+    for (const t of threads) {
+      const sd = 'urn:li:fsd_socialDetail:(' + p.activityUrn + ',' + t + ',urn:li:highlightedReply:-)';
+      let json = null;
+      try {
+        json = await graphql('/graphql', IDS.comments, { webMetadata: true, variables: `(count:50,numReplies:10,socialDetailUrn:${enc(sd)},sortOrder:REVERSE_CHRONOLOGICAL,start:0)` });
+      } catch (e) {
+        if (STOPPERS.includes(e.code)) throw e;
+        continue;
+      }
+      read = true;
+      const got = myThreadIn(json, mailbox, p);
+      if (!got) { await pause(800, 2000); continue; }
+      // More replies than LinkedIn sent with the comment: the comment's own list of replies.
+      if (got.total > got.replies.length && got.sd) {
+        try {
+          await pause(800, 2000);
+          const more = await graphql('/graphql', IDS.comments, { webMetadata: true, variables: `(count:30,numReplies:0,socialDetailUrn:${enc(got.sd)},sortOrder:REVERSE_CHRONOLOGICAL,start:0)` });
+          const idx = index(more);
+          for (const e of (more.included || []).filter((x) => /social\.Comment$/.test(x.$type || ''))) {
+            const c = commentFrom(e, idx);
+            if (c && c.commentUrn !== got.mine.commentUrn && !got.replies.some((r) => r.commentUrn === c.commentUrn)) got.replies.push(c);
+          }
+        } catch (e) {
+          if (STOPPERS.includes(e.code)) throw e;
+        }
+        // still short of what LinkedIn counts: its page shows them all
+        if (got.total > got.replies.length) throw new LiError('api_unreadable', 'LinkedIn’s API sent ' + got.replies.length + ' of the ' + got.total + ' replies');
+      }
+      got.replies.sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
+      return { found: true, commentUrn: got.mine.commentUrn, items: got.replies.map((c) => replyItem(c, mailbox)) };
+    }
+    return read ? { found: false } : null;
+  }
+
+  // -- the post's page --
+
+  const mainArea = () => document.querySelector('main') || document.body;
+  /** A comment's own "Reply" button (never the one that posts from LinkedIn's reply box). */
+  function isReplyAction(b) {
+    const a = ariaOf(b);
+    if (!(/^reply to\b/i.test(a) || /^reply$/i.test(a) || (!a && /^reply$/i.test(wordsOf(b))))) return false;
+    if (/submit/i.test(String(b.className || '')) || b.getAttribute('type') === 'submit' || b.closest('form')) return false;
+    for (let n = b.parentElement, up = 0; n && up < 3; n = n.parentElement, up++) {
+      if (n.querySelector('[contenteditable="true"], textarea')) return false;
+    }
+    return true;
+  }
+  const replyActions = () => clickables(mainArea()).filter(isReplyAction);
+  const leftOf = (el) => el.getBoundingClientRect().left;
+  const follows = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  /** The comment a Reply button belongs to: the largest part of the page around it with no other comment's Reply button. */
+  function unitOf(btn, actions) {
+    let best = btn.parentElement || btn;
+    for (let node = btn.parentElement, up = 0; node && up < 14; node = node.parentElement, up++) {
+      if (node.tagName === 'MAIN' || node === document.body) break;
+      if (actions.some((b) => b !== btn && node.contains(b))) break;
+      best = node;
+    }
+    return best;
+  }
+
+  /** LinkedIn's id of a comment, from its data-id (classic pages), when the page carries one. */
+  function urnIn(el) {
+    for (const x of [el].concat(Array.from(el.querySelectorAll('[data-id*="comment"], [data-urn*="comment"]')))) {
+      const v = String(x.getAttribute('data-id') || x.getAttribute('data-urn') || '');
+      const m = v.match(/urn:li:(?:fsd_)?comment:\(.+?\)\)?/);
+      if (m && /comment/.test(v)) { const s = shortComment(m[0].replace(/\)\)$/, ')')); if (/^urn:li:comment:\(/.test(s)) return s; }
+    }
+    return null;
+  }
+
+  /** "2h", "3d", "1w", "2mo", "1yr": when that was, in ms. */
+  function agoOf(word) {
+    const m = String(word || '').replace(/[•·]/g, '').trim().match(/^(\d+)\s*(s|sec|m|min|h|hr|d|w|mo|y|yr)s?\.?$/i);
+    if (!m) return null;
+    const per = { s: 1e3, sec: 1e3, m: 6e4, min: 6e4, h: 36e5, hr: 36e5, d: 864e5, w: 6048e5, mo: 2592e6, y: 31536e6, yr: 31536e6 }[m[2].toLowerCase()];
+    return Date.now() - Number(m[1]) * per;
+  }
+  const JUNK_LINE = /^(like|reply|repl(y|ies)|\d+\s+repl(y|ies)|\d+\s+reactions?|\d+|[•·|]|author|edited|\(edited\)|see translation|see more|…\s*more|more|load (previous|more) repl(y|ies)|open options|view .+ profile|[•·]?\s*(1st|2nd|3rd\+?)|follow|following|premium|verified|top (voice|commenter)s?|like\s*[•·|]\s*reply)$/i;
+
+  /** Who wrote a comment on the page and what (a reply under mine). */
+  function readUnit(btn, unit, p, mailbox) {
+    const aria = ariaOf(btn);
+    let name = squash((aria.match(/^reply to (.+?)['’]s? comment\b/i) || aria.match(/^reply to (.+?)$/i) || [])[1] || '');
+    const links = Array.from(unit.querySelectorAll('a[href*="/in/"]'));
+    const link = links.find((x) => squash(x.innerText || x.textContent)) || links[0] || null;
+    const vanity = link ? vanityOf(link.getAttribute('href')) : null;
+    if (!name && link) name = squash(String(link.innerText || link.textContent || '').split('\n')[0]);
+    const textEl = unit.querySelector('.comments-comment-item__main-content, .comments-comment-item-content-body, .comments-comment-entity__content .update-components-text, [class*="comment-item__main-content"], [class*="comment-item-content-body"]');
+    const headEl = unit.querySelector('.comments-comment-meta__description-subtitle, .comments-post-meta__headline, [class*="description-subtitle"]');
+    let text = textEl ? String(textEl.innerText || textEl.textContent || '').trim() : '';
+    let headline = headEl ? squash(headEl.innerText || headEl.textContent) : '';
+    let at = null;
+    const lines = String(unit.innerText || unit.textContent || '').split('\n').map(squash).filter(Boolean);
+    const rest = [];
+    for (const l of lines) {
+      const when = agoOf(l);
+      if (when) { at = at || when; continue; }
+      if (name && (l === name || l.startsWith(name + ' ') && l.length < name.length + 12)) continue;
+      if (JUNK_LINE.test(l) || (headline && l === headline)) continue;
+      rest.push(l);
+    }
+    if (!text) {
+      // the line after the name is their headline, when more than one is left
+      if (!headline && rest.length > 1) headline = rest.shift();
+      text = rest.join('\n');
+    }
+    const mine = (vanity && p.mePublicId && vanity.toLowerCase() === String(p.mePublicId).toLowerCase()) || (vanity && vanity === mailbox)
+      || (!!name && !!p.myName && squash(name).toLowerCase() === squash(p.myName).toLowerCase());
+    return { commentUrn: urnIn(unit), authorProfileId: vanity && /^ACoAA/.test(vanity) ? vanity : null, authorPublicId: vanity && !/^ACoAA/.test(vanity) ? vanity : null,
+      authorName: name || null, authorHeadline: headline || null, text: String(text || '').slice(0, 3000), createdAt: at, isMine: !!mine };
+  }
+
+  /** The element whose words hold the start of my comment, else null. */
+  function elementWithWords(want) {
+    if (want.length < 6) return null;
+    const head = want.slice(0, 12);
+    const walker = document.createTreeWalker(mainArea(), NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (lettersOf(node.nodeValue).indexOf(head) === -1 || (node.parentElement && node.parentElement.closest('[contenteditable="true"], textarea'))) continue;
+      for (let el = node.parentElement, up = 0; el && up < 8; el = el.parentElement, up++) {
+        if (lettersOf(el.textContent).indexOf(want) !== -1) return el;
+      }
+    }
+    return null;
+  }
+
+  /** My comment's own Reply button: the comment with my comment's id, else the first Reply button after my words. */
+  function myCommentButton(p, actions) {
+    if (p.myCommentUrn) {
+      const short = shortComment(p.myCommentUrn);
+      const box = Array.from(document.querySelectorAll('[data-id*="comment"], [data-urn*="comment"]'))
+        .find((x) => shortComment(x.getAttribute('data-id') || x.getAttribute('data-urn')) === short);
+      const own = box ? actions.find((b) => box.contains(b)) : null;
+      if (own) return own;
+    }
+    const el = elementWithWords(lettersOf(p.myText).slice(0, 40));
+    if (!el) return null;
+    return actions.find((b) => el.contains(b) || follows(el, b)) || null;
+  }
+
+  /** The Reply buttons of the replies under mine: after it, and further right (replies are indented), until the next comment. */
+  function threadAfter(mineBtn, actions) {
+    const base = leftOf(mineBtn);
+    const out = [];
+    for (const b of actions.slice(actions.indexOf(mineBtn) + 1)) {
+      if (leftOf(b) > base + 8) out.push(b); else break;
+    }
+    return out;
+  }
+
+  /** "Load previous replies" and the like under my comment, pressed until all show (a few rounds at most). */
+  async function openReplies(p) {
+    for (let round = 0; round < 4; round++) {
+      const actions = replyActions();
+      const mine = myCommentButton(p, actions);
+      if (!mine) return;
+      const base = leftOf(mine);
+      const next = actions.slice(actions.indexOf(mine) + 1).find((b) => leftOf(b) <= base + 8) || null;
+      const more = clickables(mainArea()).filter((b) => !isReplyAction(b) && says(b, /^(load|see|show|view)\b.{0,30}\brepl(y|ies)\b|^\d+\s+repl(y|ies)$/i)
+        && follows(mine, b) && (!next || follows(b, next)));
+      if (!more.length) return;
+      more[0].click();
+      await pause(1500, 3000);
+    }
+  }
+
+  async function onPostPage(p) {
+    const id = String(p.activityUrn).split(':').pop();
+    for (let i = 0; i < 20 && location.pathname.indexOf(id) === -1; i++) await sleep(500);
+    if (location.pathname.indexOf(id) === -1) throw new LiError('replies_unreadable', 'The post page did not open (the tab showed ' + location.pathname.slice(0, 60) + ').');
+  }
+
+  /** My comment on the post page (more comments loaded when it is not in sight yet); null when it is not there. */
+  async function findMyComment(p) {
+    for (let i = 0; i < 24 && !replyActions().length; i++) {
+      if (/this (post|content) (cannot be displayed|isn.t available|is no longer available)|page not found/i.test(document.title + ' ' + wordsOf(mainArea()).slice(0, 500))) {
+        throw new LiError('not_found', 'The post is gone from LinkedIn.');
+      }
+      if (i === 6) {
+        // the comments may be folded away under the post: its comment count opens them
+        const count = clickables(mainArea()).find((b) => says(b, /^\d[\d,.]*\s+comments?$/i));
+        if (count) count.click();
+      }
+      await sleep(500);
+    }
+    let mine = myCommentButton(p, replyActions());
+    for (let i = 0; i < 5 && !mine; i++) {
+      const more = clickables(mainArea()).find((b) => says(b, /^(load|show|see) (more|previous) comments?$|^load more$/i));
+      if (!more) break;
+      more.click();
+      await pause(1500, 3000);
+      mine = myCommentButton(p, replyActions());
+    }
+    return mine;
+  }
+
+  /** The replies under my comment, read from the post's page. */
+  async function repliesFromPage(p, mailbox) {
+    await onPostPage(p);
+    const first = await findMyComment(p);
+    if (!first) return { ok: true, result: { found: false, via: 'page' }, summary: 'your comment was not found on the post page' };
+    await openReplies(p);
+    const actions = replyActions();
+    const mine = myCommentButton(p, actions) || first;
+    const items = threadAfter(mine, actions).map((b) => readUnit(b, unitOf(b, actions), p, mailbox)).filter((x) => x.text);
+    const box = mine.closest('[data-id*="comment"], [data-urn*="comment"]');
+    const commentUrn = box ? urnIn(box) : null;
+    return { ok: true, result: { found: true, via: 'page', commentUrn, items },
+      summary: items.length + ' ' + (items.length === 1 ? 'reply' : 'replies') + ' under your comment (read from the post page)' };
+  }
+
+  async function engageReplies(task) {
+    const p = task.payload || {};
+    const mailbox = await me(task);
+    if (p.fromPage) return repliesFromPage(p, mailbox);
+    let problem = null;
+    try {
+      const got = await repliesFromApi(p, mailbox);
+      if (got && got.found) {
+        return { ok: true, result: { found: true, via: 'api', commentUrn: got.commentUrn, items: got.items }, summary: got.items.length + ' ' + (got.items.length === 1 ? 'reply' : 'replies') + ' under your comment' };
+      }
+      problem = got ? 'your comment was not in what LinkedIn’s API sent' : 'LinkedIn’s comments API could not be read';
+    } catch (e) {
+      if (STOPPERS.includes(e.code)) throw e;
+      problem = e.message;
+    }
+    // background.js reads the post's page next
+    throw new LiError('api_unreadable', String(problem).slice(0, 200));
+  }
+
+  const editors = () => deepAll('[contenteditable="true"], textarea').filter(visible);
+
+  /** The button that posts from LinkedIn's reply box: its submit button, else a Reply/Post button after the box. */
+  function replySubmit(editor) {
+    const usable = (b) => visible(b) && !b.disabled && b.getAttribute('aria-disabled') !== 'true' && !/^reply to\b/i.test(ariaOf(b));
+    let node = editor;
+    for (let up = 0; up < 8 && node; up++, node = node.parentElement) {
+      const found = Array.from(node.querySelectorAll('button')).filter(usable).find((b) => /submit-button/i.test(b.className || '') || b.getAttribute('type') === 'submit');
+      if (found) return found;
+    }
+    node = editor;
+    for (let up = 0; up < 6 && node; up++, node = node.parentElement) {
+      const found = Array.from(node.querySelectorAll('button')).filter(usable).find((b) => follows(editor, b) && /^(reply|post|comment)$/i.test(wordsOf(b) || ariaOf(b)));
+      if (found) return found;
+    }
+    return null;
+  }
+
+  /** The words typed at the end of what the box already holds (LinkedIn puts the person's name there). */
+  function typeAtEnd(editor, text) {
+    editor.focus();
+    if (editor.tagName === 'TEXTAREA') {
+      const at = editor.value.length;
+      editor.setSelectionRange(at, at);
+      let typed = false;
+      try { typed = document.execCommand('insertText', false, text); } catch (e) { typed = false; }
+      if (!typed) {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(editor, editor.value + text);
+        editor.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }));
+      }
+      return;
+    }
+    typeInto(editor, text);
+  }
+
+  /** One reply under my comment: liked, then answered in LinkedIn's own reply box under it. */
+  async function engageReply(task) {
+    const p = task.payload || {};
+    const mailbox = await me(task);
+    const who = p.replyAuthor || 'them';
+    await onPostPage(p);
+    if (!(await findMyComment(p))) throw new LiError('reply_not_found', 'Your comment was not found on the post page.');
+    await openReplies(p);
+    let actions = replyActions();
+    const mine = myCommentButton(p, actions);
+    const thread = mine ? threadAfter(mine, actions) : [];
+    // Their reply: by its id, else by who wrote it and its words.
+    const want = lettersOf(p.replyText).slice(0, 30);
+    let target = null;
+    for (const b of thread) {
+      const unit = unitOf(b, actions);
+      if (p.replyUrn && urnIn(unit) === shortComment(p.replyUrn)) { target = { b, unit, info: readUnit(b, unit, p, mailbox) }; break; }
+    }
+    if (!target) {
+      for (const b of thread) {
+        const unit = unitOf(b, actions);
+        const info = readUnit(b, unit, p, mailbox);
+        if (!info.isMine && want.length >= 2 && lettersOf(info.text).indexOf(want) !== -1) { target = { b, unit, info }; break; }
+      }
+    }
+    if (!target) throw new LiError('reply_not_found', 'Their reply was not found under your comment on the post page (' + thread.length + ' ' + (thread.length === 1 ? 'reply' : 'replies') + ' there).');
+
+    // Answered on LinkedIn since (by hand): an answer of mine after theirs that names them.
+    const after = thread.slice(thread.indexOf(target.b) + 1).map((b) => readUnit(b, unitOf(b, actions), p, mailbox));
+    const answered = String(p.text || '').trim() && after.some((x) => x.isMine && addressedTo(x.text, target.info.authorName || who));
+
+    let liked = false;
+    if (p.like) {
+      const like = clickables(target.unit).find((b) => /^(react )?like\b/i.test(ariaOf(b)) || /^like$/i.test(wordsOf(b)));
+      if (like) {
+        const pressed = like.getAttribute('aria-pressed') === 'true' || /unlike|remove .{0,20}reaction|reacted/i.test(ariaOf(like));
+        if (!pressed) {
+          like.scrollIntoView({ block: 'center' });
+          await pause(700, 1500);
+          like.click();
+          await pause(1500, 3000);
+        }
+        liked = true;
+      } else if (p.replyUrn) {
+        liked = await react(shortComment(p.replyUrn));
+        await pause(1500, 3000);
+      }
+    }
+    if (answered) return { ok: true, result: { liked, skipped: 'answered', via: 'page' }, summary: 'you had already answered ' + who + ' on LinkedIn' + (liked ? '; liked their reply' : '') };
+    const text = String(p.text || '').trim();
+    if (!text) return { ok: true, result: { liked, replyUrn: null, via: 'page' }, summary: (liked ? 'liked ' : 'could not like ') + who + '’s reply' };
+
+    // LinkedIn's reply box under their reply (with their name already in it).
+    const before = new Set(editors());
+    target.b.scrollIntoView({ block: 'center' });
+    await pause(700, 1500);
+    target.b.click();
+    let editor = null;
+    for (let i = 0; i < 16 && !editor; i++) {
+      await sleep(500);
+      const now = editors();
+      const active = document.activeElement;
+      editor = now.find((el) => !before.has(el)) || (active && now.includes(active) && !/^add a comment/i.test(labelOf(active)) ? active : null);
+    }
+    if (!editor) throw new LiError('no_reply_box', 'LinkedIn’s reply box did not open under ' + who + '’s reply.');
+    editor.scrollIntoView({ block: 'center' });
+    await pause(800, 1600);
+    const had = String(editor.isContentEditable ? editor.innerText : editor.value || '');
+    typeAtEnd(editor, (had.trim() && !/\s$/.test(had.replace(/\n$/, '')) ? ' ' : '') + text);
+    await pause(1200, 2600);
+    let button = null;
+    for (let i = 0; i < 12 && !button; i++) { button = replySubmit(editor); if (!button) await sleep(500); }
+    if (!button) throw new LiError('no_reply_box', 'LinkedIn’s Reply button did not turn on after typing.');
+
+    // LinkedIn's answer to its own request, as observe.js saw it; else the answer showing on the page.
+    const answer = await new Promise((resolve) => {
+      const done = (v) => { clearTimeout(timer); window.removeEventListener('message', on); resolve(v); };
+      const on = (e) => {
+        const d = e.data;
+        if (e.source === window && d && d.__axisLearn === 2 && d.seen && d.seen.typed && /^(POST|PUT)$/.test(d.seen.method || '')) done(d.seen);
+      };
+      const timer = setTimeout(() => done(null), 20000);
+      window.addEventListener('message', on);
+      button.click();
+    });
+    const sent = { ok: true, result: { liked, replyUrn: null, via: 'page' }, summary: 'answered ' + who + ' under your comment' + (liked ? ' and liked their reply' : '') };
+    if (answer && answer.status >= 200 && answer.status < 300) return sent;
+    if (answer) throw new LiError('cannot_comment', 'LinkedIn refused the answer even from its own reply box (' + answer.status + '). It may not accept these words: change them, then press Reply now.', answer.status);
+    const mineWords = lettersOf(text).slice(0, 30);
+    for (let i = 0; i < 10; i++) {
+      actions = replyActions();
+      const shown = actions.some((b) => { const u = unitOf(b, actions); return lettersOf(u.textContent).indexOf(mineWords) !== -1 && !u.querySelector('[contenteditable="true"]'); });
+      if (shown) return sent;
+      await sleep(800);
+    }
+    throw new LiError('write_unknown', 'Reply was pressed in LinkedIn’s own reply box, but it was not clear whether LinkedIn took it. Check the post.');
+  }
+
   // -------------------------------------------------------------------------
 
   const STEPS = {
@@ -1267,6 +1680,8 @@
     reply_comment: replyComment,
     fetch_profile_posts: fetchProfilePosts,
     comment_post: commentPost,
+    engage_replies: engageReplies,
+    engage_reply: engageReply,
   };
 
   async function run(task) {
@@ -1280,5 +1695,5 @@
     }
   }
 
-  globalThis.__axisLinkedin = { version: 14, run };
+  globalThis.__axisLinkedin = { version: 15, run };
 })();

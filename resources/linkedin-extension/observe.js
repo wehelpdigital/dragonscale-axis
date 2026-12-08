@@ -58,6 +58,8 @@
 
   /** The request's JSON body as a template; null when it is not a comment on a post. */
   function template(raw) {
+    // an answer under a comment (it names the comment it goes under) is not how a comment on a post is sent
+    if (/urn:li:(fsd_)?comment:/.test(String(raw || ''))) return null;
     let body;
     try { body = JSON.parse(raw); } catch (e) { return null; }
     if (!body || typeof body !== 'object') return null;

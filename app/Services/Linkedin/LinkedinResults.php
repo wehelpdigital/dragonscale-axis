@@ -7,6 +7,7 @@ use App\Models\LinkedinAgentTask;
 use App\Models\LinkedinCampaign;
 use App\Models\LinkedinComment;
 use App\Models\LinkedinContact;
+use App\Models\LinkedinEngageReply;
 use App\Models\LinkedinEngagement;
 use App\Models\LinkedinPost;
 use App\Models\LinkedinProspect;
@@ -522,6 +523,9 @@ class LinkedinResults
         $e->update([
             'status' => 'commented',
             'commentedAt' => $this->now,
+            // looked at again later for replies under the comment (LinkedinEngageReplies)
+            'repliesCheckAt' => LinkedinEngageReplies::firstCheck($this->now),
+            'repliesMissed' => 0,
             'commentUrn' => self::str($r['commentUrn'] ?? null, 255),
             'liked' => ! empty($r['liked']),
             'attempts' => 0,
@@ -536,6 +540,67 @@ class LinkedinResults
         }
         LinkedinActivity::log($this->s->usersId, 'post_commented', 'Commented on ' . ($e->authorName ?: 'a prospect') . '\'s post',
             ['campaignId' => $e->campaignId, 'prospectId' => $e->prospectId], ['liked' => ! empty($r['liked'])]);
+    }
+
+    /**
+     * The thread under the admin's comment on someone's post (engage_replies): new replies are
+     * kept to be answered; the next look is planned (less often as the comment gets older).
+     * A post where the comment was not found MAX_MISSED times in a row is no longer looked at.
+     */
+    private function onEngageReplies(LinkedinAgentTask $task, array $payload, array $r): void
+    {
+        $e = LinkedinEngagement::active()->forUser($this->s->usersId)->find((int) ($payload['engagementId'] ?? 0));
+        if (! $e) {
+            return;
+        }
+        $found = ! empty($r['found']);
+        $update = ['repliesCheckedAt' => $this->now, 'repliesChecks' => (int) $e->repliesChecks + 1, 'lockedUntil' => null];
+        if ($found) {
+            $mine = LinkedinEngageReplies::commentUrn($r['commentUrn'] ?? null);
+            if ($mine && ! $e->commentUrn) {
+                $e->commentUrn = $mine;
+                $update['commentUrn'] = $mine;
+            }
+            LinkedinEngageReplies::ingest($this->s, $e, is_array($r['items'] ?? null) ? $r['items'] : [], $mine);
+            $update['repliesMissed'] = 0;
+            $update['replyCount'] = LinkedinEngageReply::active()->where('engagementId', $e->id)->count();
+            $update['repliesCheckAt'] = LinkedinEngageReplies::nextCheck($e, $this->now);
+        } else {
+            $update['repliesMissed'] = (int) $e->repliesMissed + 1;
+            $update['repliesCheckAt'] = $update['repliesMissed'] >= LinkedinEngageReplies::MAX_MISSED ? null : LinkedinEngageReplies::nextCheck($e, $this->now);
+        }
+        $e->update($update);
+    }
+
+    /** An answer (and a like) on a reply under the admin's comment went out. */
+    private function onEngageReply(LinkedinAgentTask $task, array $payload, array $r): void
+    {
+        $row = LinkedinEngageReply::active()->forUser($this->s->usersId)->find((int) ($payload['replyId'] ?? 0));
+        if (! $row) {
+            return;
+        }
+        $liked = ! empty($r['liked']);
+        // The extension found an answer of yours under theirs already (written by hand on LinkedIn).
+        $byHand = ($r['skipped'] ?? null) === 'answered';
+        $row->update([
+            'status' => 'replied',
+            'answeredAt' => $this->now,
+            'answerUrn' => self::str($r['replyUrn'] ?? null, 255),
+            'liked' => $liked,
+            'statusNote' => $byHand ? 'You had already answered them on LinkedIn' . ($liked ? '; liked their reply' : '')
+                : ($row->likeOnly ? ($liked ? 'Liked' : 'Their reply could not be liked') : ($liked ? $row->statusNote : 'Answered; their reply could not be liked')),
+            'attempts' => 0,
+            'lastError' => null,
+            'lockedUntil' => null,
+        ]);
+        $e = LinkedinEngagement::find($row->engagementId);
+        if ($e) {
+            LinkedinEngageReplies::checkSoon($e, $this->now);
+        }
+        if (! $row->likeOnly) {
+            LinkedinActivity::log($this->s->usersId, 'engage_replied', 'Answered ' . ($row->authorName ?: 'a reply') . ' under your comment on '
+                . (($e?->authorName) ?: 'a') . '\'s post', ['campaignId' => $e?->campaignId, 'prospectId' => $e?->prospectId], ['replyId' => $row->id, 'liked' => $liked]);
+        }
     }
 
     private function onReplyComment(LinkedinAgentTask $task, array $payload, array $r): void
@@ -610,7 +675,7 @@ class LinkedinResults
 
         // A write LinkedIn answered unclearly (5xx, no readable answer) most likely went through:
         // LinkedIn's comment endpoint, for one, fails *after* creating the comment. Never sent twice.
-        if ($code === 'write_unknown' && in_array($task->type, ['message', 'reply_comment', 'comment_post'], true)) {
+        if ($code === 'write_unknown' && in_array($task->type, ['message', 'reply_comment', 'comment_post', 'engage_reply'], true)) {
             $this->unclearWrite($task, $payload, $message);
 
             return;
@@ -640,6 +705,24 @@ class LinkedinResults
                 default => 'LinkedIn would not take a comment on this post. Extension ' . LinkedinExtension::version() . ' types comments into LinkedIn\'s own comment box, as you do: update it in Settings, then press Comment now.',
             };
             $this->countFailure($e, $gone ? 'skipped' : null, $gone ? Str::limit($note, 250) : null, $message);
+
+            return;
+        }
+        if ($task->type === 'engage_reply' && ($row = LinkedinEngageReply::find((int) ($payload['replyId'] ?? 0)))) {
+            $gone = $code === 'not_found';
+            $this->countFailure($row, $gone ? 'skipped' : null, $gone ? 'Their reply (or your comment) is gone from LinkedIn' : null, $message);
+            if (! $gone && $row->fresh()->status === 'failed') {
+                $row->update(['statusNote' => 'Could not be answered after ' . self::MAX_ATTEMPTS . ' tries: answer it on LinkedIn, or press Reply now to try again']);
+            }
+
+            return;
+        }
+        if ($task->type === 'engage_replies' && ($e = LinkedinEngagement::find((int) ($payload['engagementId'] ?? 0)))) {
+            // Looked at again later; a post that keeps failing is let go like one where the comment is not found.
+            $missed = (int) $e->repliesMissed + 1;
+            $e->update(['lockedUntil' => null, 'repliesMissed' => $missed, 'repliesCheckedAt' => $this->now,
+                'repliesCheckAt' => $missed >= LinkedinEngageReplies::MAX_MISSED ? null : LinkedinEngageReplies::nextCheck($e, $this->now)]);
+            LinkedinActivity::log($this->s->usersId, 'error', Str::limit('Looking for replies to your comment failed: ' . $message, 250), [], ['code' => $code]);
 
             return;
         }
@@ -726,10 +809,12 @@ class LinkedinResults
     private function unclearWrite(LinkedinAgentTask $task, array $payload, string $message): void
     {
         $note = 'LinkedIn\'s answer was unclear; it most likely went through. Check on LinkedIn.';
-        $handler = ['reply_comment' => 'onReplyComment', 'comment_post' => 'onCommentPost'][$task->type] ?? 'onMessage';
+        $handler = ['reply_comment' => 'onReplyComment', 'comment_post' => 'onCommentPost', 'engage_reply' => 'onEngageReply'][$task->type] ?? 'onMessage';
         $this->{$handler}($task, $payload, []);
         if ($task->type === 'comment_post') {
             LinkedinEngagement::where('id', (int) ($payload['engagementId'] ?? 0))->update(['lastError' => $note]);
+        } elseif ($task->type === 'engage_reply') {
+            LinkedinEngageReply::where('id', (int) ($payload['replyId'] ?? 0))->update(['lastError' => $note]);
         } elseif ($task->type === 'reply_comment' || ($payload['kind'] ?? '') === 'comment') {
             LinkedinComment::where('id', (int) ($payload['commentId'] ?? 0))->update(['lastError' => $note]);
         } else {
@@ -781,6 +866,8 @@ class LinkedinResults
             LinkedinEngagement::where('id', $task->subjectId)->update(['lockedUntil' => null]);
         } elseif ($task->subjectType === 'contact') {
             LinkedinContact::where('id', $task->subjectId)->update(['lockedUntil' => null]);
+        } elseif ($task->subjectType === 'engage_reply') {
+            LinkedinEngageReply::where('id', $task->subjectId)->update(['lockedUntil' => null]);
         }
     }
 

@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Schema;
 /**
  * The LinkedIn module's server-side work, every minute (App\Console\Kernel):
  * writes the AI replies the comment rules asked for, the AI comments on
- * prospects' posts, and the AI's personal connect notes. Everything else is done by the Chrome extension. (It also
+ * prospects' posts, the AI's personal connect notes and welcome messages, and
+ * the answers to replies under the admin's Engage comments. Everything else is done by the Chrome extension. (It also
  * published scheduled posts until 2026-12-02; Studio's scheduler does that now.)
  */
 class LinkedinRunCommand extends Command
@@ -32,8 +33,10 @@ class LinkedinRunCommand extends Command
         $comments = LinkedinEngage::draftPending(max(0, (int) $this->option('drafts')));
         $notes = LinkedinInviteNotes::draftPending(max(0, (int) $this->option('drafts')));
         $welcomes = \App\Services\Linkedin\LinkedinWelcomeMessages::draftPending(max(0, (int) $this->option('drafts')));
+        $answers = \App\Services\Linkedin\LinkedinEngageReplies::draftPending(max(0, (int) $this->option('drafts')));
         $this->info('Wrote ' . $drafted . ' AI repl' . ($drafted === 1 ? 'y' : 'ies')
-            . ', ' . $comments . ' AI comment(s) on prospects\' posts, ' . $notes . ' AI connect note(s) and ' . $welcomes . ' AI welcome message(s).');
+            . ', ' . $comments . ' AI comment(s) on prospects\' posts, ' . $notes . ' AI connect note(s), ' . $welcomes . ' AI welcome message(s)'
+            . ' and ' . $answers . ' AI answer(s) to replies under your comments.');
 
         return self::SUCCESS;
     }
