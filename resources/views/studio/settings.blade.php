@@ -21,7 +21,8 @@
             'Under <b>Facebook Login for Business &gt; Settings</b> (add that product if it is not in the left menu), put the redirect address below in <b>Valid OAuth Redirect URIs</b> and press <b>Check URI</b>.',
             'Each Instagram account must be a <b>professional</b> (Business or Creator) account linked to its Facebook Page.',
             'Add everyone who will press Connect under <b>App roles</b>; your own Pages need no App Review. Fill in <b>App settings &gt; Basic</b> (privacy policy and data deletion addresses, icon, category) and <b>Publish</b> the app, or its posts may be seen only by people with a role on it.',
-            'Copy the <b>App ID</b> and <b>App Secret</b> (App settings &gt; Basic) here.',
+            'Copy the <b>App ID</b> and <b>App Secret</b> from <b>App settings &gt; Basic</b> here (not the "Instagram app ID" shown in the Instagram use case). Saving the app connects nothing yet: then press <b>Connect &gt; Facebook + Instagram</b> on each company above, sign in as yourself (an admin of its Page) on a computer, and tick its Page and Instagram.',
+            'If Facebook then shows "This content isn\'t available": open <b>Facebook Login for Business &gt; Configurations</b>, press <b>Create configuration</b> (token type <b>User access token</b>, the permissions above, your Pages and Instagram accounts), and paste its <b>Configuration ID</b> in the box below. The sign-in then uses it instead of the permission list.',
         ],
         'google' => [
             'At <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">console.cloud.google.com</a>, make a project and enable <b>YouTube Data API v3</b> (APIs &amp; Services &gt; Library).',
@@ -190,6 +191,12 @@
                                                         <div class="col-md-6">
                                                             <label class="form-label text-dark small mb-1">{{ $key === 'meta' ? 'Graph API version' : 'LinkedIn API version' }} <span class="text-secondary">(optional)</span></label>
                                                             <input type="text" class="form-control form-control-sm" name="version" value="{{ $versions[$key] }}" placeholder="{{ $key === 'meta' ? 'v27.0' : '202611' }}">
+                                                        </div>
+                                                    @endif
+                                                    @if ($key === 'meta')
+                                                        <div class="col-md-6">
+                                                            <label class="form-label text-dark small mb-1">Login configuration ID <span class="text-secondary">(optional)</span></label>
+                                                            <input type="text" class="form-control form-control-sm" name="configId" value="{{ $metaConfigId }}" inputmode="numeric" autocomplete="off" placeholder="only if Connect fails">
                                                         </div>
                                                     @endif
                                                     @if (in_array($key, ['meta', 'tiktok'], true))

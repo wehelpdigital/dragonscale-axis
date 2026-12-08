@@ -75,6 +75,15 @@ abstract class StudioPlatform
         return false;
     }
 
+    /**
+     * Checks the saved app with the platform before the admin is sent to sign
+     * in, and throws a RuntimeException saying what to fix. A platform whose
+     * sign-in page explains a wrong app well enough checks nothing.
+     */
+    public function checkApp(): void
+    {
+    }
+
     /** Where to send the admin to sign in; $state comes back on the callback. */
     abstract public function authorizeUrl(string $state, string $redirect, ?string $codeChallenge = null): string;
 

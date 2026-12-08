@@ -61,6 +61,7 @@ class StudioSettingsController extends StudioBaseController
                 'geminiVideoModel' => StudioSetting::get('ai.gemini.videoModel'),
             ],
             'versions' => ['meta' => StudioSetting::get('app.meta.version'), 'linkedin' => StudioSetting::get('app.linkedin.version')],
+            'metaConfigId' => StudioSetting::get('app.meta.configId'),
             'stats' => ['meta' => (bool) StudioSetting::get('app.meta.insights'), 'tiktok' => (bool) StudioSetting::get('app.tiktok.stats')],
             'share' => \App\Services\Studio\StudioProfileShares::installed() ? \App\Models\StudioShareSetting::for($this->uid()) : null,
             'shareVersion' => \App\Services\Studio\StudioShareExtension::version(),
@@ -80,9 +81,13 @@ class StudioSettingsController extends StudioBaseController
             if (! array_key_exists($app, (array) config('studio.apps'))) {
                 return $this->fail('Unknown platform app.');
             }
-            $v = Validator::make($request->all(), ['clientId' => 'nullable|string|max:255', 'clientSecret' => 'nullable|string|max:500', 'version' => 'nullable|string|max:12']);
+            $v = Validator::make($request->all(), ['clientId' => 'nullable|string|max:255', 'clientSecret' => 'nullable|string|max:500', 'version' => 'nullable|string|max:12',
+                'configId' => ['nullable', 'regex:/^\s*\d{5,30}\s*$/']], ['configId.regex' => 'The configuration ID is only numbers (Facebook Login for Business > Configurations).']);
             if ($v->fails()) {
                 return $this->fail($v->errors()->first());
+            }
+            if ($app === 'meta' && $request->has('configId')) {
+                StudioSetting::put('app.meta.configId', trim((string) $request->input('configId')), false, $uid);
             }
             StudioSetting::put('app.' . $app . '.id', trim((string) $request->input('clientId')), false, $uid);
             if ($request->boolean('clear')) {
@@ -107,7 +112,7 @@ class StudioSettingsController extends StudioBaseController
                 }
             }
 
-            return $this->ok(null, config('studio.apps.' . $app . '.label') . ' app saved.');
+            return $this->ok(null, config('studio.apps.' . $app . '.label') . ' app saved. Now press Connect on each company (above) to sign in its accounts.');
         }
         if ($section === 'ai') {
             $v = Validator::make($request->all(), [
@@ -315,6 +320,11 @@ class StudioSettingsController extends StudioBaseController
         $platform = StudioPlatforms::forApp($appKey);
         if (! $platform->configured()) {
             return redirect()->to(route('studio-settings.index') . '#apps')->with('error', 'Save the ' . config('studio.apps.' . $appKey . '.label') . ' app\'s ' . config('studio.apps.' . $appKey . '.idLabel') . ' and secret first (Platform apps, below).');
+        }
+        try {
+            $platform->checkApp();
+        } catch (\Throwable $e) {
+            return redirect()->to(route('studio-settings.index') . '#apps')->with('error', \App\Services\Studio\StudioErrors::say($e, 'The ' . config('studio.apps.' . $appKey . '.label') . ' app could not be checked (the error is in the server log). Press Connect again.'));
         }
         $state = Str::random(40);
         $verifier = $platform->usesPkce() ? StudioPlatform::pkceVerifier() : null;

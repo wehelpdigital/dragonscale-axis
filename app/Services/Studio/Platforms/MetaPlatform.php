@@ -6,6 +6,7 @@ use App\Models\StudioAccount;
 use App\Models\StudioMedia;
 use App\Models\StudioPostTarget;
 use App\Models\StudioSetting;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use RuntimeException;
 
@@ -66,17 +67,67 @@ class MetaPlatform extends StudioPlatform
         return 'https://graph.facebook.com/' . $this->version();
     }
 
+    /**
+     * A Facebook Login for Business configuration ID (Settings, optional). Apps
+     * made with a Page use case sign in through Login for Business, which
+     * prefers a configuration (its permissions and assets) over the scope list.
+     */
+    public function configId(): string
+    {
+        return trim((string) StudioSetting::get('app.meta.configId', ''));
+    }
+
     public function authorizeUrl(string $state, string $redirect, ?string $codeChallenge = null): string
     {
         $this->requireConfigured();
-
-        return 'https://www.facebook.com/' . $this->version() . '/dialog/oauth?' . self::query([
+        $params = [
             'client_id' => $this->clientId(),
             'redirect_uri' => $redirect,
             'state' => $state,
             'response_type' => 'code',
-            'scope' => self::scopes(),
-        ]);
+        ];
+        $params += $this->configId() !== ''
+            ? ['config_id' => $this->configId(), 'override_default_response_type' => 'true']
+            : ['scope' => self::scopes()];
+
+        return 'https://www.facebook.com/' . $this->version() . '/dialog/oauth?' . self::query($params);
+    }
+
+    /**
+     * Facebook's sign-in page answers a wrong App ID only with "This content
+     * isn't available", so the pair is tried first with an app token request.
+     * Only a clear refusal stops the sign-in: Facebook being slow or busy lets
+     * it go ahead.
+     */
+    public function checkApp(): void
+    {
+        $this->requireConfigured();
+        try {
+            $res = $this->http(15)->get($this->graph() . '/oauth/access_token', [
+                'client_id' => $this->clientId(),
+                'client_secret' => $this->clientSecret(),
+                'grant_type' => 'client_credentials',
+            ]);
+        } catch (ConnectionException $e) {
+            return;
+        }
+        if ($res->successful()) {
+            return;
+        }
+        $code = (int) $res->json('error.code');
+        $said = trim((string) $res->json('error.message'));
+        $copy = ' In your Meta app open App settings > Basic and copy the App ID and App Secret from there (not the "Instagram app ID" of the Instagram use case, and not a Business or Page ID). Save them under Platform apps below, then press Connect again.';
+        if ($code === 101) {
+            throw new RuntimeException('Facebook does not know the saved App ID (' . $this->clientId() . ').' . $copy);
+        }
+        if (stripos($said, 'client secret') !== false) {
+            throw new RuntimeException('The saved App Secret does not belong to App ID ' . $this->clientId() . '.' . $copy);
+        }
+        if ($res->status() >= 500 || $res->status() === 429 || in_array($code, self::TRANSIENT_CODES, true)) {
+            return;
+        }
+
+        throw new RuntimeException('Facebook refused the saved Meta app (' . $res->status() . ($said !== '' ? ': ' . $said : '') . ').' . $copy);
     }
 
     public function connect(string $code, string $redirect, ?string $verifier = null): array

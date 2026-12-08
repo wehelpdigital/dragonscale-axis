@@ -403,7 +403,10 @@
             const accs = (C.accounts || []).filter((a) => a.platform === k);
             const p = plat(k);
             if (!accs.length) {
-                return '<div class="pi-acc is-off"><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i><span class="text-secondary small">No ' + esc(p.label) + ' connected for ' + esc(brand().name || 'this company') + ' (<a href="' + esc(R.settings) + '" target="_blank" rel="noopener">Settings</a>)</span></div>';
+                // saving the platform's app in Settings connects nothing: the company's own Connect button does
+                const button = (k === 'facebook' || k === 'instagram') ? 'Facebook + Instagram' : p.label;
+                const who = brand().name || 'this company';
+                return '<div class="pi-acc is-off"><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i><span class="text-secondary small">No ' + esc(p.label) + ' connected for ' + esc(who) + ' yet. In <a href="' + esc(R.settings) + '" target="_blank" rel="noopener">Settings</a>, press <b>' + esc(button) + '</b> under ' + esc(who) + ' and tick its account.</span></div>';
             }
             return accs.map((a) => '<label class="pi-acc' + (a.connected ? '' : ' is-off') + '" for="piAcc_' + a.id + '">'
                 + '<input class="form-check-input mt-0" type="checkbox" id="piAcc_' + a.id + '" data-acc="' + a.id + '" data-platform="' + esc(k) + '"' + (a.connected ? ' checked' : '') + '>'

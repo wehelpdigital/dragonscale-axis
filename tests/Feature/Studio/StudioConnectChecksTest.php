@@ -191,6 +191,64 @@ class StudioConnectChecksTest extends StudioTestCase
     // Facebook
     // ------------------------------------------------------------------
 
+    /** Facebook's sign-in page answers a wrong App ID only with "This content isn't available". */
+    public function test_connect_stays_on_settings_and_says_so_when_facebook_does_not_know_the_app(): void
+    {
+        $this->app('meta', '1234567890123456', 'm-secret');
+        Http::fake(['graph.facebook.com/v27.0/oauth/access_token*' => Http::response(['error' => ['message' => 'Invalid Client ID', 'type' => 'OAuthException', 'code' => 101]], 400)]);
+
+        $this->actingAs($this->admin())->get(route('studio-oauth.start', ['app' => 'meta', 'brand' => $this->brand()->id]))
+            ->assertRedirect(route('studio-settings.index') . '#apps')
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'Facebook does not know the saved App ID (1234567890123456)') && str_contains($m, 'App settings > Basic'));
+        $this->assertNull(session('studio_oauth'));
+        Http::assertSent(fn (Request $r) => $r['grant_type'] === 'client_credentials' && $r['client_id'] === '1234567890123456' && $r['client_secret'] === 'm-secret');
+    }
+
+    public function test_connect_says_so_when_the_app_secret_belongs_to_another_app(): void
+    {
+        $this->app('meta', '1234567890123456', 'wrong-secret');
+        Http::fake(['graph.facebook.com/v27.0/oauth/access_token*' => Http::response(['error' => ['message' => 'Error validating client secret.', 'type' => 'OAuthException', 'code' => 1]], 400)]);
+
+        $this->actingAs($this->admin())->get(route('studio-oauth.start', ['app' => 'meta', 'brand' => $this->brand()->id]))
+            ->assertRedirect(route('studio-settings.index') . '#apps')
+            ->assertSessionHas('error', fn ($m) => str_contains($m, 'The saved App Secret does not belong to App ID 1234567890123456'));
+    }
+
+    public function test_connect_goes_on_to_facebook_when_the_app_is_right_or_facebook_is_busy(): void
+    {
+        $this->app('meta', '1234567890123456', 'm-secret');
+        Http::fake(['graph.facebook.com/v27.0/oauth/access_token*' => Http::sequence()
+            ->push(['access_token' => '1234567890123456|app-token', 'token_type' => 'bearer'])
+            ->push(['error' => ['message' => 'An unknown error occurred', 'type' => 'OAuthException', 'code' => 2, 'is_transient' => true]], 500)]);
+
+        foreach ([1, 2] as $round) {
+            $start = $this->actingAs($this->admin())->get(route('studio-oauth.start', ['app' => 'meta', 'brand' => $this->brand()->id]));
+            $this->assertStringStartsWith('https://www.facebook.com/v27.0/dialog/oauth?', (string) $start->headers->get('Location'), 'round ' . $round);
+            $this->assertNotEmpty(session('studio_oauth.state'));
+        }
+    }
+
+    public function test_a_saved_login_configuration_signs_in_with_it_instead_of_the_permission_list(): void
+    {
+        $this->app('meta', '1234567890123456', 'm-secret');
+        $meta = StudioPlatforms::forApp('meta');
+        $this->assertStringContainsString('scope=pages_show_list', $meta->authorizeUrl('st', self::REDIRECT));
+
+        $this->actingAs($this->admin())->postJson(route('studio-settings.save'), ['section' => 'apps', 'app' => 'meta', 'clientId' => '1234567890123456', 'configId' => 'abc'])
+            ->assertStatus(422)->assertJsonPath('message', 'The configuration ID is only numbers (Facebook Login for Business > Configurations).');
+        $this->actingAs($this->admin())->postJson(route('studio-settings.save'), ['section' => 'apps', 'app' => 'meta', 'clientId' => '1234567890123456', 'configId' => ' 987654321012345 '])->assertOk();
+
+        $url = StudioPlatforms::forApp('meta')->authorizeUrl('st', self::REDIRECT);
+        $this->assertStringContainsString('config_id=987654321012345', $url);
+        $this->assertStringContainsString('response_type=code', $url);
+        $this->assertStringNotContainsString('scope=', $url);
+        $this->actingAs($this->admin())->get(route('studio-settings.index'))->assertOk()->assertSee('value="987654321012345"', false);
+
+        // emptied again: back to the permission list
+        $this->actingAs($this->admin())->postJson(route('studio-settings.save'), ['section' => 'apps', 'app' => 'meta', 'clientId' => '1234567890123456', 'configId' => ''])->assertOk();
+        $this->assertStringContainsString('scope=pages_show_list', StudioPlatforms::forApp('meta')->authorizeUrl('st', self::REDIRECT));
+    }
+
     public function test_a_facebook_reel_marked_completed_is_seen_as_published(): void
     {
         $fb = $this->account('facebook', ['externalId' => '111', 'accessToken' => 'page-token', 'meta' => ['pageId' => '111']]);
