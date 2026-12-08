@@ -1,0 +1,330 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-002",
+    "pillar": "educational",
+    "title": "Your Report spam clicks teach the spam filter",
+    "words": {
+      "label": "AI IN YOUR INBOX",
+      "headline": "Every *Report spam* click teaches your email filter",
+      "sub": "Spam filters are AI that learn from examples. When you report spam instead of just deleting it, you help it learn."
+    },
+    "thinking": "For everyone with an email account, especially people who just delete spam or never check the Spam folder. The insight: the spam filter is one of the oldest everyday AIs, and the user is part of its training. Why it is true: Gmail Help says 'As you report more spam, Gmail identifies similar emails as spam more efficiently', and that removing a real email from Spam keeps that sender's future emails out of Spam; Google's 2019 Workspace blog (the captions give the year) says its machine learning models help block more than 99.9 percent of spam, phishing and malware, and TensorFlow added about 100 million more blocked spam messages a day; TechCrunch (2015) notes that marking spam or not spam trains the overall machine learning model. The photo is an automated letter-sorting machine: mail being sorted by a machine, like a filter. We want people to save it and start using Report spam and Not spam.",
+    "sources": [
+      "https://support.google.com/mail/answer/1366858?hl=en",
+      "https://workspace.google.com/blog/product-announcements/ridding-gmail-of-100-million-more-spam-messages-with-tensorflow",
+      "https://techcrunch.com/2015/07/09/google-improves-gmails-spam-filters-launches-new-analytics-tool-for-bulk-senders"
+    ],
+    "image": {
+      "ref": "wc:113866128",
+      "why": "Rows of automatic letter-sorting machines at a mail centre: a machine sorting mail into the right place, like a spam filter does.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "113866128",
+      "title": "Briefzentrum Härkingen 11",
+      "creator": "Hadi",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e3/Briefzentrum_H%C3%A4rkingen_11.jpg/1920px-Briefzentrum_H%C3%A4rkingen_11.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Briefzentrum_H%C3%A4rkingen_11.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Hadi / Wikimedia Commons (CC0)",
+      "attribution": "\"Briefzentrum Härkingen 11\" by Hadi, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Briefzentrum_H%C3%A4rkingen_11.jpg"
+    },
+    "alt": "Long rows of automated letter-sorting machines with stacked trays inside a large mail-processing hall.",
+    "captions": {
+      "facebook": "Kapag may spam sa inbox mo, ano ang ginagawa mo?\n\nDelete agad?\n\nOkay lang. Pero may mas magandang click.\n\nYour email's spam filter is AI. One of the oldest AIs na ginagamit mo araw-araw, at hindi mo lang napapansin.\n\nAnd like most AI, it learns from examples.\n\nKapag pinindot mo ang \"Report spam\" (not just delete), binibigyan mo siya ng example: \"Ganito ang itsura ng spam.\"\n\nGmail's own help page says it plainly: as you report more spam, Gmail gets better at catching similar emails.\n\nAt kapag may totoong email na napunta sa Spam folder?\nI-click mo ang \"Not spam.\" That's an example too. That helps keep that sender's next emails out of Spam.\n\nAnd it works. In 2019, Google said its machine learning helps block more than 99.9% of spam, phishing and malware from reaching Gmail inboxes.\n\nKaya ang dalawang click na dapat mong gamitin:\nReport spam.\nNot spam.\n\nHindi ka lang naglilinis ng inbox.\nTinuturuan mo ang AI.\n\nKailan mo huling binuksan ang Spam folder mo?",
+      "instagram": "Delete ka lang ba ng delete ng spam?\n\nTry \"Report spam\" instead.\n\nAng spam filter mo ay AI na natututo from examples. Every report teaches it what spam looks like.\n\nAt kapag may totoong email sa Spam folder, click \"Not spam.\" Example din 'yan.\n\nSave this, then go check your Spam folder.\n\n#FridayTechTambayan #TechTambayan #AI #EmailTips #Gmail #TechTips #InboxZero #PinoyTech",
+      "linkedin": "The spam filter is probably the AI you have relied on longest without thinking about it.\n\nLike most machine learning systems, it improves from examples. And users supply many of those examples. Gmail's help page states it directly: as you report more spam, Gmail identifies similar emails as spam more efficiently. Marking a legitimate message as \"Not spam\" works the other way and keeps that sender out of the Spam folder in future.\n\nThe results at scale are impressive. In 2019, Google said its machine learning models help block more than 99.9 percent of spam, phishing and malware from reaching Gmail inboxes.\n\nTwo small habits follow:\n1. Report spam instead of just deleting it.\n2. Check the Spam folder now and then, and mark anything legitimate as \"Not spam.\"\n\nThere is a bigger idea here too. Many AI tools we use daily get better because people give them feedback. Your clicks are part of the training data.\n\nWhen did you last check your Spam folder?\n\n#AI #Productivity #FridayTechTambayan",
+      "x": "Delete ka lang ng delete ng spam?\n\nClick \"Report spam\" instead. Your spam filter is AI that learns from your examples. And \"Not spam\" kapag may totoong email doon. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-002",
+    "pillar": "critical_opinion",
+    "title": "If you used AI for your work, say so",
+    "words": {
+      "label": "TOTOO LANG",
+      "headline": "If you used AI, *say so*",
+      "sub": "Using AI is fine. Hiding it is what breaks trust. And AI can't take responsibility for your work. You can."
+    },
+    "thinking": "For students, office workers and freelancers who use AI but feel they have to hide it, or who pass off AI output as fully their own. The stance: using AI is normal; hiding it is what damages trust, and the person who submits the work owns it. Why it is defensible: the International Committee of Medical Journal Editors (ICMJE) recommends that journals require authors to disclose AI-assisted technologies and says chatbots should not be listed as authors because they cannot take responsibility for the work's accuracy, integrity and originality. The post stays practical (one honest line is enough) and avoids moralising. The photo is a work desk with a laptop, notebook and pen: AI and your own work side by side. We want people to comment whether their school or office has an AI rule, and share it with their groupmates.",
+    "sources": [
+      "https://www.icmje.org/recommendations/browse/roles-and-responsibilities/defining-the-role-of-authors-and-contributors.html"
+    ],
+    "image": {
+      "ref": "wc:51439776",
+      "why": "A desk with a laptop, notebook, sticky notes and a pen: AI help and your own work side by side, which is what the post asks you to be open about.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "51439776",
+      "title": "Desk-laptop-notebook-pen (23958719819)",
+      "creator": "www.Pixel.la Free Stock Photos",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ef/Desk-laptop-notebook-pen_%2823958719819%29.jpg/1920px-Desk-laptop-notebook-pen_%2823958719819%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Desk-laptop-notebook-pen_(23958719819).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: www.Pixel.la Free Stock Photos / Wikimedia Commons (CC0)",
+      "attribution": "\"Desk-laptop-notebook-pen (23958719819)\" by www.Pixel.la Free Stock Photos, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Desk-laptop-notebook-pen_(23958719819).jpg"
+    },
+    "alt": "Top view of a wooden desk with a laptop keyboard, a spiral notebook, colourful sticky notes, a highlighter, a pen and a phone.",
+    "captions": {
+      "facebook": "Unpopular, pero totoo lang:\n\nIf you used AI for your work, say so.\n\nSchool report man, office presentation, o client project.\n\nHindi namin sinasabing bawal ang AI. Para sa amin, okay lang gamitin, smart pa nga.\n\nAng problema ay kapag tinatago.\n\nKasi kapag nalaman ng teacher, boss o client mo later, hindi na AI ang issue.\nTrust na.\n\nAnd here's the other thing...\n\nAI can't take responsibility for your work. Ikaw lang.\n\nEven medical journal editors agree on this. Their guidelines say authors should disclose if they used AI, and chatbots can't be listed as authors because they can't take responsibility for accuracy and originality.\n\nKung may mali sa report mo, hindi pwedeng \"Si AI kasi.\"\nPangalan mo ang nakalagay.\n\nSo one honest line is enough:\n\"I used AI to help outline and edit this. I checked the facts.\"\n\nTapos. Malinis.\n\nMay AI rule na ba sa school o office mo?",
+      "instagram": "Totoo lang: if you used AI, say so.\n\nOkay lang gamitin ang AI. Ang nakakasira ng tiwala ay 'yung pagtatago.\n\nAt tandaan: AI can't take responsibility for your work. Ikaw lang. Pangalan mo ang nakalagay.\n\nOne honest line lang: \"I used AI to help outline and edit this. I checked the facts.\"\n\nShare this with your groupmates.\n\n#FridayTechTambayan #TechTambayan #AI #AIEthics #StudentLife #WorkLife #DigitalCitizenship #PinoyTech",
+      "linkedin": "Our view: if you used AI on a piece of work, say so.\n\nNot because AI use is shameful. It is quickly becoming a normal part of how reports, presentations, code and proposals get made. The problem is concealment. When a manager, teacher or client finds out later, the conversation is no longer about the tool. It is about trust.\n\nThere is also a responsibility point. The International Committee of Medical Journal Editors recommends that journals require authors to disclose AI-assisted technologies, and states that chatbots should not be listed as authors because they cannot take responsibility for the accuracy, integrity and originality of the work.\n\nThat logic applies outside academia. Whatever the tool produced, the person who submits it owns it, errors included.\n\nDisclosure can be one line: \"AI helped with the outline and editing; I checked the facts and the final version.\"\n\nDoes your organisation have a clear rule on disclosing AI use yet?\n\n#AI #Ethics #FridayTechTambayan",
+      "x": "Totoo lang: if you used AI, say so.\n\nOkay lang gamitin. Ang nakakasira ng tiwala ay 'yung tinatago. And AI can't take responsibility for your work. Ikaw lang. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-002",
+    "pillar": "amazing_share",
+    "title": "In 1999, AI software took command of a NASA spacecraft",
+    "words": {
+      "label": "AI IN SPACE",
+      "headline": "1999: AI software *took command* of a NASA spacecraft",
+      "sub": "Nearly 120 million km from Earth, Remote Agent planned, ran and checked Deep Space 1's work on its own."
+    },
+    "thinking": "For space fans and anyone who thinks AI only started with chatbots. The 'grabe' moment: in May 1999, NASA let AI software run a real spacecraft far from Earth. Facts from JPL's 17 May 1999 release: 'Artificial intelligence software is in primary command of a spacecraft for the first time'; the Remote Agent software, built by NASA Ames and JPL, began operating Deep Space 1 at 11 a.m. PDT on 17 May, with the craft nearly 120 million km (75 million miles) from Earth; its Planner turns goals into detailed activities and it is designed to detect and recover from failures. JPL's 7 June 1999 release: it met 100 percent of its objectives over 29 hours from 17 May and six hours on 21 May; it once turned the ion engine on but failed to turn it off, a timing bug the team found and fixed. The photo is the real, fully assembled Deep Space 1 with a technician. We want people to share it and be amazed.",
+    "sources": [
+      "https://www.jpl.nasa.gov/news/computer-program-assumes-spacecraft-command/",
+      "https://www.jpl.nasa.gov/news/remote-agent-experiment-meets-all-objectives/"
+    ],
+    "image": {
+      "ref": "wc:973442",
+      "why": "The real Deep Space 1 spacecraft, fully assembled, with a technician beside it: the craft that AI software commanded in 1999.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "973442",
+      "title": "Deep Space 1 spacecraft",
+      "creator": "NASA",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/4/40/Deep_Space_1_spacecraft.jpg/1280px-Deep_Space_1_spacecraft.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Deep_Space_1_spacecraft.jpg",
+      "width": 1280,
+      "height": 1622,
+      "credit": "Photo: NASA / Wikimedia Commons (public domain)",
+      "attribution": "\"Deep Space 1 spacecraft\" by NASA, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Deep_Space_1_spacecraft.jpg"
+    },
+    "alt": "The gold-foil-wrapped Deep Space 1 spacecraft on a test stand in a clean room, with a technician in a white suit and cap beside it.",
+    "captions": {
+      "facebook": "May 17, 1999. 11 a.m. (California time).\n\nNASA's Deep Space 1 is nearly 120 million kilometers away from Earth.\n\nAnd for the first time, ang nag-uutos sa spacecraft ay hindi tao.\n\nIt's AI software called Remote Agent, built by NASA Ames and JPL.\n\nWhat did it do?\nIt was given goals. Then it planned the detailed steps, ran them, and watched for problems. Siya na lahat.\n\nThe team even tested it with fake problems para makita kung kaya niyang i-diagnose at ayusin.\n\nThe result? It met 100% of its test objectives.\n\nPero hindi perfect. At one point, binuksan niya ang ion engine pero hindi na-off. The team traced it to a timing bug in the software and fixed it.\n\nGrabe, diba? 1999 pa 'yan, years before the smartphones we use today.\n\nMatagal na palang may AI na nagtatrabaho nang mag-isa, milyon-milyong kilometro ang layo.\n\nAnd even then, may mga tao pa ring nagbabantay.\n\nAlam mo na ba ito dati?",
+      "instagram": "1999: AI software took command of a NASA spacecraft.\n\nRemote Agent ran Deep Space 1 nearly 120 million km from Earth. Binigyan lang ng goals, siya na ang nagplano, nagpatakbo at nagbantay.\n\nMet 100% of its test objectives. May isang bug pa nga: na-on ang ion engine pero hindi na-off. Na-fix naman ng team.\n\nYears before today's smartphones. Grabe.\n\nShare this with your space-loving friend.\n\n#FridayTechTambayan #TechTambayan #AI #NASA #Space #AIHistory #TechHistory #PinoyTech",
+      "linkedin": "On 17 May 1999, artificial intelligence software took primary command of a spacecraft for the first time.\n\nThe software, called Remote Agent, was developed by NASA Ames and JPL. It ran Deep Space 1 while the probe was nearly 120 million kilometres from Earth. Operators gave it goals; it planned the detailed activities, executed them and monitored for faults, with tests designed to see whether it could diagnose and recover from problems on its own.\n\nIt met 100 percent of its experiment objectives. It also produced a useful failure: at one point it turned the ion engine on but did not turn it off. The team traced this to a timing error between two parts of the program and fixed it.\n\nTwo lessons still hold. Autonomy has been possible in narrow, well-specified domains for decades. And even the best autonomous systems were deployed with people watching closely, ready to learn from the bugs.\n\nWhere in your work would narrow, well-supervised autonomy make sense?\n\n#AI #Space #FridayTechTambayan",
+      "x": "1999: AI software called Remote Agent took command of NASA's Deep Space 1, nearly 120 million km from Earth.\n\nYears before today's smartphones. #AIHistory"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-002",
+    "pillar": "quotes",
+    "title": "Alan Turing asks whether machines can think",
+    "words": {
+      "quote": "I propose to consider the question, 'Can machines think?'",
+      "name": "Alan Turing, 1950",
+      "quoteType": "verified"
+    },
+    "thinking": "For anyone curious about the big question behind AI: can a machine think? A VERIFIED quote: the opening sentence of Alan Turing's paper 'Computing Machinery and Intelligence', Mind, vol. LIX, no. 236 (October 1950), pp. 433-460, confirmed word for word on the Oxford Academic page of the paper; Wikiquote's sourced section lists the same passage. Turing then noted the words 'machine' and 'think' are hard to define and replaced the question with the imitation game, now called the Turing test. The captions say only that. It is a different Turing line from the one another company in the library uses. The photo is the Alan Turing Memorial statue in Manchester, a public sculpture. We want people to answer the question in the comments: can machines think?",
+    "sources": [
+      "https://academic.oup.com/mind/article/LIX/236/433/986238",
+      "https://en.wikiquote.org/wiki/Alan_Turing",
+      "https://en.wikipedia.org/wiki/Computing_Machinery_and_Intelligence"
+    ],
+    "image": {
+      "ref": "wc:3465540",
+      "why": "The Alan Turing Memorial statue in Manchester, holding an apple: a public tribute to the man who asked the question.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "3465540",
+      "title": "Alan Turing Memorial 2",
+      "creator": "KGGucwa",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/b/b1/Alan_Turing_Memorial_2.JPG",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Alan_Turing_Memorial_2.JPG",
+      "width": 1152,
+      "height": 1536,
+      "credit": "Photo: KGGucwa / Wikimedia Commons (public domain)",
+      "attribution": "\"Alan Turing Memorial 2\" by KGGucwa, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Alan_Turing_Memorial_2.JPG"
+    },
+    "alt": "Close-up of the bronze Alan Turing Memorial statue seated on a bench in Manchester, holding an apple, with red-brick buildings behind.",
+    "captions": {
+      "facebook": "\"I propose to consider the question, 'Can machines think?'\"\n- Alan Turing, 1950\n\nThat's the opening line of Alan Turing's famous paper, \"Computing Machinery and Intelligence.\"\n\nPero ang galing ng sumunod niyang ginawa.\n\nSabi niya, mahirap i-define ang \"machine\" at \"think.\" So instead of arguing about the words, he proposed a game.\n\nCan a machine chat so well that a person can't tell it's a machine?\n\nTawag natin diyan ngayon: the Turing test.\n\nMore than 75 years later, may mga chatbot na halos hindi mo na ma-distinguish sa tao.\n\nPero 'yung original question niya?\nPinagtatalunan pa rin hanggang ngayon.\n\nSo kayo naman sa tambayan:\nCan machines think? O magaling lang silang magmukhang nag-iisip?",
+      "instagram": "\"I propose to consider the question, 'Can machines think?'\"\n- Alan Turing, 1950\n\nThe first line of the paper that gave us the idea of the Turing test.\n\nMore than 75 years later, pinagtatalunan pa rin natin 'yan.\n\nIkaw, ano sa tingin mo? Comment below.\n\n#FridayTechTambayan #TechTambayan #AlanTuring #AI #TuringTest #AIHistory #TechQuotes #PinoyTech",
+      "linkedin": "\"I propose to consider the question, 'Can machines think?'\"\n- Alan Turing, 1950\n\nThat is the opening sentence of \"Computing Machinery and Intelligence,\" published in the journal Mind in October 1950.\n\nWhat Turing did next is the part worth remembering. He pointed out that \"machine\" and \"think\" are hard to define, and instead of debating definitions he proposed a practical test: an imitation game in which a person tries to tell a machine from a human through conversation. We now call it the Turing test.\n\nMore than 75 years later, chat systems can hold conversations that many people find hard to tell apart from a human's. Yet the original question is as debated as ever, because sounding intelligent and being intelligent may not be the same thing.\n\nTuring's move is useful well beyond AI: when a question is stuck on definitions, reframe it into something you can actually test.\n\nWhere do you land: can machines think?\n\n#AI #AIHistory #FridayTechTambayan",
+      "x": "\"I propose to consider the question, 'Can machines think?'\"\n- Alan Turing, 1950\n\nMore than 75 years later, pinagtatalunan pa rin. Ikaw, ano sa tingin mo?"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-002",
+    "pillar": "tips",
+    "title": "Reset what YouTube recommends to you",
+    "words": {
+      "label": "TECH TIPS",
+      "headline": "Puro *same videos* ang suggested? Reset it",
+      "points": [
+        "Tap the 3 dots on a video, then \"Not interested\"",
+        "Choose \"Don't recommend channel\" for whole channels",
+        "Remove videos from, or pause, your watch history"
+      ]
+    },
+    "thinking": "For YouTube users whose Home feed is stuck on one kind of video (one prank, one late-night rabbit hole, a kid's cartoons on the shared TV). The insight: recommendations are AI that learns from what you watch and click, so you can retrain it on purpose. Why it is true: YouTube Help's 'Manage your recommendations & search results' page lists exactly these controls: mark videos as 'Not interested', choose 'Don't recommend channel', remove specific videos from watch history, turn off (pause) watch history, or delete history to start fresh. The tips use the page's own wording, and the three-dot icon is shown as text. The photo is a remote control in a hand: taking control of what you watch. We want people to save it and try it on their own feed or the family TV.",
+    "sources": [
+      "https://support.google.com/youtube/answer/6342839?hl=en"
+    ],
+    "image": {
+      "ref": "ov:095909d3-276e-4ee4-bdbf-eb0a8924068a",
+      "why": "A TV remote up close: taking back control of what shows up on your screen.",
+      "provider": "Rawpixel",
+      "sourceId": "095909d3-276e-4ee4-bdbf-eb0a8924068a",
+      "title": "Remote Control Macro",
+      "creator": "Unknown",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvbnMxMTc4MS1pbWFnZS1rd3Z5ZGoxdS5qcGc.jpg",
+      "pageUrl": "https://www.rawpixel.com/image/5926715/photo-image-background-public-domain-black",
+      "width": 1024,
+      "height": 683,
+      "credit": "Photo: Unknown / Rawpixel (CC0)",
+      "attribution": "\"Remote Control Macro\" by Unknown, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://www.rawpixel.com/image/5926715/photo-image-background-public-domain-black"
+    },
+    "alt": "Close-up of a black TV streaming remote with a round navigation ring and small buttons on a light grey surface.",
+    "captions": {
+      "facebook": "Nanood ka lang ng isang video ng mukbang...\nNgayon puro mukbang na ang Home feed mo. Haha.\n\nNormal 'yan. YouTube recommendations are AI na natututo from what you watch, search and click.\n\nThe good news: you can retrain it.\n\nYouTube's own help page lists these:\n\n1. \"Not interested\"\nTap the three dots on a video, then \"Not interested.\" Sinasabi mo sa AI: hindi ko 'to gusto.\n\n2. \"Don't recommend channel\"\nPara sa buong channel na ayaw mo nang makita.\n\n3. Clean up your watch history\nRemove specific videos from your history, o i-pause muna ang watch history. (Perfect kapag ginamit ng pamangkin mo ang account mo sa TV.)\n\nPwede ka ring mag-delete ng history kung gusto mo talagang mag-start fresh.\n\nThe feed isn't fixed.\nIt's learning from you. Kaya turuan mo nang tama.\n\nAno ang pinaka-weird na video na na-recommend sa'yo?",
+      "instagram": "Puro same videos na lang ang suggested sa'yo?\n\nYouTube recommendations learn from what you watch. Kaya pwede mo siyang turuan ulit:\n\n1. 3 dots, then \"Not interested\"\n2. \"Don't recommend channel\"\n3. Remove videos from, or pause, your watch history\n\nSave this, then fix your feed tonight.\n\n#FridayTechTambayan #TechTambayan #YouTubeTips #TechTips #AI #Algorithm #LifeHacks #PinoyTech",
+      "linkedin": "A small, practical reminder about recommendation systems: they learn from your behaviour, so you can retrain them deliberately.\n\nYouTube's help centre lists the controls:\n1. Mark a video \"Not interested\" from its menu.\n2. Choose \"Don't recommend channel\" to hide a whole channel.\n3. Remove specific videos from your watch history, pause watch history, or delete it to start fresh.\n\nThis matters more than it seems. What we watch shapes what we are shown next, and what we are shown shapes what we watch. Ten minutes of curation can turn a feed full of noise back into something useful: talks, tutorials, news you actually want.\n\nThe broader point applies to most AI-driven feeds. They are not fixed. They respond to signals, and you are one of the signal sources.\n\nWhen did you last clean up the feeds you rely on for learning?\n\n#AI #DigitalWellbeing #FridayTechTambayan",
+      "x": "Nanood ka lang ng isang mukbang, now puro mukbang na ang feed mo?\n\nTap \"Not interested.\" \"Don't recommend channel.\" Clean your watch history. Retrain the AI."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-002",
+    "pillar": "stories",
+    "title": "Joy Buolamwini and the white mask",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "The face software saw *a white mask*, but not her face",
+      "sub": "An MIT student's discovery led to a study showing how much worse face AI did on darker-skinned women."
+    },
+    "thinking": "For people who think AI is objective because it is a computer. The story makes bias concrete and human. Facts: Google Arts & Culture (Barbican exhibit) quotes Joy Buolamwini that, as a last resort to get her project to work, she put on a white mask, which was 'a closer fit to what the system had learned was a face' than her own face; she spoke about it in a 2016 TED talk (TEDxBeaconStreet, November 2016, TED page). MIT News (11 Feb 2018): with Timnit Gebru she tested three commercial gender-classification systems; error rates were never worse than 0.8% for light-skinned men but rose to more than 34% (34.7%) for darker-skinned women. The lesson is defensive and hopeful: AI learns from its data, and gaps can be measured; the post claims nothing about later fixes. The photo is a plain white mask, no person shown. We want people to share it and talk about who is missing from AI's data.",
+    "sources": [
+      "https://artsandculture.google.com/story/BQWBaNKAVWQPJg",
+      "https://news.mit.edu/2018/study-finds-gender-skin-type-bias-artificial-intelligence-systems-0212",
+      "https://www.ted.com/talks/joy_buolamwini_how_i_m_fighting_bias_in_algorithms"
+    ],
+    "image": {
+      "ref": "ov:ed55d6fc-770f-49cf-96fe-161234a5be67",
+      "why": "A plain white mask hanging from a branch: the mask the face software recognised more readily than a real face, with no person shown.",
+      "provider": "Rawpixel",
+      "sourceId": "ed55d6fc-770f-49cf-96fe-161234a5be67",
+      "title": "White mask hanging tree",
+      "creator": "Unknown",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvZnJtYXNrX3N0cmFuZ2VuZXNzX2lsbHVzaW9uXzE2NzQxMDYtaW1hZ2Uta3liZDdjZXUuanBn.jpg",
+      "pageUrl": "https://www.rawpixel.com/image/6035015/photo-image-public-domain-tree-mask",
+      "width": 1024,
+      "height": 1024,
+      "credit": "Photo: Unknown / Rawpixel (CC0)",
+      "attribution": "\"White mask hanging tree\" by Unknown, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://www.rawpixel.com/image/6035015/photo-image-public-domain-tree-mask"
+    },
+    "alt": "A plain white full-face mask hanging from a bare dark tree branch against a pale grey sky.",
+    "captions": {
+      "facebook": "Picture this: you're building a project with face-tracking software.\n\nGumagana siya sa mga kasama mo.\nSa'yo, hindi.\n\nHindi niya makita ang mukha mo.\n\nThis really happened to Joy Buolamwini, a graduate student at MIT.\n\nAs a last resort, she put on a plain white mask.\nAnd the software detected it.\n\nAng mask, nakita. Ang totoong mukha niya, hindi.\n\nIn her own words, the white mask was \"a closer fit to what the system had learned was a face\" than her actual face.\n\nHindi siya tumigil doon.\n\nWith researcher Timnit Gebru, she tested three commercial face-analysis systems on guessing gender. The results, published in 2018:\n\nLight-skinned men: error rates no worse than 0.8%.\nDarker-skinned women: more than 34% in two of the three systems.\n\nBakit ganun?\nAI learns from examples. Kapag kulang ang isang grupo sa examples, mas mahina ang AI sa kanila.\n\nThe lesson isn't \"AI is evil.\"\nIt's this: AI is only as fair as the data and the testing behind it.\n\nAnd sometimes, it takes one person na nagtanong ng \"Bakit hindi ako nakikita?\" para magbago ang usapan.\n\nNa-experience mo na bang hindi ka \"makita\" ng isang app o camera?",
+      "instagram": "Hindi makita ng face software ang mukha ni Joy Buolamwini, an MIT grad student.\n\nPero nung nag-suot siya ng plain white mask? Na-detect agad.\n\nShe went on to test commercial face AI with Timnit Gebru. Errors for light-skinned men: up to 0.8%. For darker-skinned women: more than 34% in two of the three.\n\nAI learns from examples. Kapag kulang ang isang grupo sa data, mas mahina ang AI sa kanila.\n\nShare this so more people know.\n\n#FridayTechTambayan #TechTambayan #AI #AIBias #WomenInTech #TechForGood #ResponsibleAI #PinoyTech",
+      "linkedin": "As a graduate student at MIT, Joy Buolamwini was working on a project that used face-tracking software. It worked for others, but not reliably for her. As a last resort, she put on a plain white mask, and the software detected it. In her words, the mask was \"a closer fit to what the system had learned was a face\" than her own face.\n\nShe turned that moment into research. With Timnit Gebru, she tested three commercial gender-classification systems. Published in 2018, the results showed error rates no worse than 0.8 percent for light-skinned men, but more than 34 percent for darker-skinned women.\n\nThe lesson is not that AI is malicious. It is that a model learns the world its data shows it. If some groups are under-represented in training or testing, performance for them can be far worse, and nobody notices until someone measures.\n\nFor anyone deploying AI: ask who is in the data, test results across different groups of users, and take it seriously when someone says \"it doesn't work for me.\"\n\nHow does your team test AI tools across different kinds of users?\n\n#AI #ResponsibleAI #FridayTechTambayan",
+      "x": "Hindi makita ng face software ang mukha ng isang MIT student. But a white mask? Detected.\n\nAI learns from its examples. When the data has gaps, people get left out. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-002",
+    "pillar": "questions",
+    "title": "Would you let AI reply to your chats for you?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "Would you let AI *reply to your chats* for you?",
+      "points": [
+        "A: Oo, basta i-check ko muna",
+        "B: No, replies should come from me"
+      ]
+    },
+    "thinking": "For everyone who answers dozens of messages a day: family group chats, work threads, buyers asking 'available pa po?'. Many messaging and email apps now offer AI-suggested or AI-drafted replies, so the question is real and personal without needing any product claim. The tension: convenience versus the feeling that a reply should come from you. No facts are claimed. Two short answers make it easy to comment, and the captions invite stories about where people would or would never allow it (barkada vs boss vs nanay). The photo shows hands holding a phone over coffee: everyday chatting, face not shown. This is the batch's one coffee reference. We want many A/B comments and a few 'it depends' stories.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61716882",
+      "why": "Hands holding a smartphone over a table with coffee: the everyday moment of replying to messages, with no face or readable screen.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61716882",
+      "title": "Smartphone and coffee (Unsplash)",
+      "creator": "Maliha Mannan maliha",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Smartphone_and_coffee_%28Unsplash%29.jpg/1920px-Smartphone_and_coffee_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Smartphone_and_coffee_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Maliha Mannan maliha / Wikimedia Commons (CC0)",
+      "attribution": "\"Smartphone and coffee (Unsplash)\" by Maliha Mannan maliha, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Smartphone_and_coffee_(Unsplash).jpg"
+    },
+    "alt": "A person at a wooden table holding a smartphone in both hands, with a white coffee cup and a magazine in front of them.",
+    "captions": {
+      "facebook": "Kape muna, then reply to 47 unread messages. Sound familiar?\n\nMany apps now have AI that can suggest or even draft a reply for you.\n\nSo, tanong:\n\nWould you let AI reply to your chats for you?\n\nA: Oo, basta i-check ko muna bago i-send.\nB: No. Replies should come from me, even if late.\n\nAnd maybe it depends on who you're chatting with, diba?\n\nGroup chat ng barkada?\nYour boss?\nSi Nanay?\n\nComment your answer, and who you would NEVER let AI reply to. Haha.",
+      "instagram": "Would you let AI reply to your chats for you?\n\nA: Oo, basta i-check ko muna\nB: No, replies should come from me\n\nBonus question: who would you NEVER let AI reply to? Barkada, boss, o si Nanay?\n\nComment below!\n\n#FridayTechTambayan #TechTambayan #AI #Messaging #TechTalk #DigitalLife #PinoyTech",
+      "linkedin": "Many email and messaging tools now offer AI-suggested or AI-drafted replies. The question is less about whether the technology works and more about what we want our replies to mean.\n\nWould you let AI reply to your messages?\n\nA: Yes, as long as I review before sending.\nB: No, replies should come from me, even if they are slower.\n\nMany people's honest answer is \"it depends on who is asking.\" A scheduling confirmation feels different from a reply to a colleague who is struggling, or to a client who is upset.\n\nWhere do you draw the line, A or B, and for which kinds of messages?\n\n#AI #Communication #FridayTechTambayan",
+      "x": "Would you let AI reply to your chats for you?\n\nA: Oo, basta i-check ko muna\nB: Hindi, I should be the one replying\n\nAt kanino mo hindi ipapasa? Haha."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-002",
+    "pillar": "myth_fact",
+    "title": "AI chatbots don't automatically know today's news",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Does AI *know today's news*?",
+      "points": [
+        "AI chatbots always know what happened today.",
+        "They learn from data up to a cutoff date. Unless they search the web, newer events are missing."
+      ]
+    },
+    "thinking": "For people who ask a chatbot about a price, a schedule, a law or a news event and trust the answer as current. The myth is common because chatbots sound up to date. Why it is true: Wikipedia's 'Knowledge cutoff' article defines it as the point in time beyond which a large language model has not been trained on new data, and notes models are rarely retrained because it is costly; Brave's API glossary explains a model can address newer events only if post-cutoff information is supplied at query time (search or retrieval), and that without it a model may answer confidently from outdated information. The post stays product-neutral (some tools can search the web, some cannot) so it stays evergreen. The photo is a tied stack of old newspapers: the AI's knowledge is yesterday's papers. We want people to save it and check dates before trusting AI on anything current.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Knowledge_cutoff",
+      "https://brave.com/search/api/glossary/knowledge-cutoff/"
+    ],
+    "image": {
+      "ref": "ov:e178c646-4be4-4275-93d4-bf30b0cb29d4",
+      "why": "A tall stack of old newspapers tied with string: like a chatbot's knowledge, it stops at the last day it was collected.",
+      "provider": "Rawpixel",
+      "sourceId": "e178c646-4be4-4275-93d4-bf30b0cb29d4",
+      "title": "Free newspaper stack photo",
+      "creator": "Unknown",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvcHgxMTczODYxLWltYWdlLWt3dnk0djVlLmpwZw.jpg",
+      "pageUrl": "https://www.rawpixel.com/image/5925020/photo-image-paper-public-domain-newspaper",
+      "width": 1024,
+      "height": 683,
+      "credit": "Photo: Unknown / Rawpixel (CC0)",
+      "attribution": "\"Free newspaper stack photo\" by Unknown, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://www.rawpixel.com/image/5925020/photo-image-paper-public-domain-newspaper"
+    },
+    "alt": "Stacks of old, yellowing newspapers piled high and tied with twine, seen up close from the side.",
+    "captions": {
+      "facebook": "\"Tinanong ko kay AI, sabi niya...\"\n\nWait lang. Kailan ba 'yung info niya?\n\nMyth: AI chatbots always know what happened today.\n\nFact: Most AI models learn from a huge pile of data, pero may cutoff date 'yan. A last day.\n\nAfter that date, it simply doesn't know. Unless the tool can search the web or you give it the newer info.\n\nParang stack ng lumang diyaryo.\nSobrang dami ng laman. Pero hindi kasama ang balita ngayong araw.\n\nAng tricky part?\nMinsan sasagot pa rin siya nang confident, using old info. Walang warning na luma na pala.\n\nKaya for anything that changes fast...\nPrices. Schedules. Rules. Weather. News. Sino ang nanalo kagabi.\n\n1. Check if the tool actually searched the web (may sources ba?).\n2. Look at the dates.\n3. For important stuff, verify sa official site.\n\nAI knows a lot.\nPero hindi niya laging alam kung ano na ang bago.\n\nNa-experience mo na bang luma na pala ang sagot ng AI sa'yo?",
+      "instagram": "Myth: alam ng AI chatbots ang balita ngayon.\n\nFact: AI models learn from data up to a cutoff date. After that, it doesn't know what happened, unless it searches the web.\n\nAt minsan, confident pa rin siyang sumasagot gamit ang lumang info.\n\nPrices, schedules, rules, news? I-check ang date at ang source.\n\nI-save mo 'to as a reminder.\n\n#FridayTechTambayan #TechTambayan #AI #MythVsFact #ChatGPT #TechTips #MediaLiteracy #PinoyTech",
+      "linkedin": "A misconception that causes quiet errors at work: assuming an AI chatbot knows what is happening now.\n\nLarge language models are trained on data up to a point in time, usually called the knowledge cutoff. Retraining is expensive, so that date does not move often. Anything after it is unknown to the model unless the tool retrieves current information, for example through a web search, or you provide it.\n\nThe risk is not ignorance. It is confident answers built on outdated information, with no signal that anything is stale.\n\nThree habits help:\n1. For anything time-sensitive (prices, regulations, schedules, market news), check whether the tool actually searched and cited sources.\n2. Look at the dates on those sources.\n3. Verify important points against the official source.\n\nAI is a strong starting point for background and explanation. For what changed this week, treat it as unverified until checked.\n\nHave you caught an AI tool giving you outdated information?\n\n#AI #DigitalLiteracy #FridayTechTambayan",
+      "x": "Myth: alam ng AI ang balita ngayon.\n\nFact: AI learns from data up to a cutoff date. Unless it searches the web, luma ang alam niya. Check the date. #AI"
+    }
+  }
+]

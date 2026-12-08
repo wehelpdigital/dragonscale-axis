@@ -1,0 +1,323 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-001",
+    "pillar": "educational",
+    "title": "Machine learning learns from examples, not hand-written rules",
+    "words": {
+      "label": "AI BASICS",
+      "headline": "AI learns from *examples*, not from rules",
+      "sub": "Show it thousands of labelled examples and it finds the pattern itself, like how you learned to spot a ripe mango."
+    },
+    "thinking": "For the tito, tita, student or office worker who keeps hearing 'AI' and imagines a programmer typing millions of rules. The insight: modern AI is mostly machine learning, which works the other way around, and a Filipino analogy (learning to pick a ripe mango by seeing many) makes it click. Why it is true: IBM's machine learning explainer says models make predictions 'without explicit, hard-coded instructions' and that the logic is 'learned through experience', with the classic example of training a spam filter on a dataset of sample emails. The post also plants the key caveat (bad or missing examples, bad learning) without fear. The photo is a market shelf of many mango varieties: lots of examples to learn from. We want people to save it and answer the question about things they learned just by seeing many examples.",
+    "sources": [
+      "https://www.ibm.com/think/topics/machine-learning"
+    ],
+    "image": {
+      "ref": "wc:148747566",
+      "why": "A shop shelf stacked with mangoes of many kinds and colours: the many examples a person, or a machine, learns a pattern from.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "148747566",
+      "title": "Mangoes sold in India",
+      "creator": "SnapMeUp",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/44/Mangoes_sold_in_India.jpg/1920px-Mangoes_sold_in_India.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Mangoes_sold_in_India.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: SnapMeUp / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Mangoes sold in India\" by SnapMeUp, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Mangoes_sold_in_India.jpg"
+    },
+    "alt": "A shop display stacked high with rows of mangoes of many varieties, green, yellow, orange and red.",
+    "captions": {
+      "facebook": "Paano ka natutong pumili ng hinog na mangga?\n\nWalang nagbigay sa'yo ng rulebook.\nWalang \"Rule #7: kapag 63% yellow na, hinog na.\"\n\nYou just saw a LOT of mangoes.\nHinawakan, inamoy, kinain. Minsan maasim pa pala.\n\nThen one day... alam mo na lang.\n\nGanyan din, more or less, natututo ang AI.\n\nThe old way of programming: a person writes every rule by hand.\n\"If the email says this, it's spam.\"\n\nMachine learning flips it.\nYou give the computer thousands of examples na may label na: \"spam\" or \"not spam\", \"cat\" or \"not cat\".\nAnd it finds the pattern by itself.\n\nKaya magaling ang AI sa mga bagay na mahirap i-explain in rules. Faces. Voices. Handwriting.\n\nPero may catch...\n\nIt only knows what its examples taught it.\nKulang o mali ang examples? Kulang o mali rin ang matututunan niya.\n\nAI is only as good as the examples it learned from.\n\nAno ang natutunan mo dahil lang sa dami ng nakita mo, hindi dahil may nagturo?\n\n#FridayTechTambayan #AI",
+      "instagram": "Walang rulebook sa pagpili ng hinog na mangga.\nNakakita ka lang ng maraming mangga. Then one day, alam mo na.\n\nThat's machine learning in one line:\nInstead of writing rules, you show the computer thousands of labelled examples, and it finds the pattern itself.\n\nThe catch: it only learns what its examples teach it.\n\nSave this for the next time someone asks \"paano ba natututo ang AI?\"\n\n#FridayTechTambayan #TechTambayan #AI #MachineLearning #ArtificialIntelligence #TechExplained #LearnAI #PinoyTech",
+      "linkedin": "How do you know a mango is ripe?\n\nNobody handed you a rulebook. You saw, held and tasted hundreds of them until the pattern became obvious.\n\nThat is the simplest way to explain machine learning, the approach behind most of what we call AI today.\n\nTraditional software runs on rules a person writes by hand: if the email contains this phrase, mark it as spam. Machine learning works the other way around. You give a model a large set of labelled examples (spam and not spam, cat and not cat), and it learns the pattern itself. As IBM's explainer describes it, the logic is not hard-coded by a programmer; it is learned from experience.\n\nThat is why AI is good at things that are hard to write rules for: recognising faces, voices and handwriting.\n\nIt also explains the main limitation. A model only knows what its examples taught it. Gaps or errors in the data become gaps or errors in the model.\n\nThe practical takeaway: when you judge an AI tool, ask what it learned from, not just what it can do.\n\nWhat is something you learned purely from seeing many examples?\n\n#AI #MachineLearning #FridayTechTambayan",
+      "x": "Nobody gave you a rulebook for picking a ripe mango. You just saw a lot of them.\n\nThat's machine learning: examples, not rules. Kaya kung mali ang examples, mali rin ang natutunan. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-001",
+    "pillar": "critical_opinion",
+    "title": "Ask AI to explain, not just to hand over the answer",
+    "words": {
+      "label": "HOT TAKE",
+      "headline": "Use AI to *explain*, not just to give you the answer",
+      "sub": "In one study, students who got straight answers did worse on the real exam. Students guided with hints did not."
+    },
+    "thinking": "For students and anyone learning a new skill who uses AI to finish homework or tasks fast. The tension: AI makes practice feel easy, but the shortcut can quietly cost the learning. Why it is true: Bastani et al. (PNAS, 2025) gave nearly 1,000 Turkish high school math students AI help; the plain chat version raised practice scores 48% but lowered unassisted exam scores 17% versus the control group, while the tutor version that gave hints raised practice scores 127% and left exam scores about the same as the control group (Wharton summary). The stance is moderate: AI is not bad for learning, the way it is used decides. Three ready prompts make it practical. The photo is a hand working with a pencil in a notebook: the student still does the thinking. We want students and parents to comment how they use AI to study, and share it.",
+    "sources": [
+      "https://knowledge.wharton.upenn.edu/article/without-guardrails-generative-ai-can-harm-education",
+      "https://papers.ssrn.com/abstract=4895486"
+    ],
+    "image": {
+      "ref": "wc:61804277",
+      "why": "A hand working with a pencil in a notebook: doing the thinking yourself, with AI as the helper rather than the answer sheet.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61804277",
+      "title": "Taking notes with a pencil (Unsplash)",
+      "creator": "Thought Catalog thoughtcatalog",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Taking_notes_with_a_pencil_%28Unsplash%29.jpg/1920px-Taking_notes_with_a_pencil_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Taking_notes_with_a_pencil_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Thought Catalog thoughtcatalog / Wikimedia Commons (CC0)",
+      "attribution": "\"Taking notes with a pencil (Unsplash)\" by Thought Catalog thoughtcatalog, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Taking_notes_with_a_pencil_(Unsplash).jpg"
+    },
+    "alt": "A hand holding a yellow pencil over a spiral notebook with blank lined pages and a few pencil shavings.",
+    "captions": {
+      "facebook": "Kopya muna, intindi later?\n\nHere's our take sa tambayan:\nKung nag-aaral ka (school man o bagong skill), the worst way to use AI is as an answer machine.\n\nHindi dahil bawal.\nKundi dahil hindi ka natututo.\n\nMay study about this. Researchers gave nearly 1,000 high school math students in Turkey access to AI during practice.\n\nOne group used a plain chatbot. Tanong, sagot.\nTheir practice scores went up 48%. Ang galing, diba?\n\nPero nung exam na, walang AI...\nThey scored 17% LOWER than students who never had AI.\n\nAnother group used a version that gave hints and steps, not answers.\nTheir exam scores? About the same as the no-AI group. Hindi bumaba.\n\nSo the AI wasn't the problem.\nAng paraan ng paggamit ang nagdesisyon.\n\nNext time, try:\n\"Don't give me the answer. Give me a hint.\"\n\"Explain it like I'm 12.\"\n\"Check my solution and tell me where I went wrong.\"\n\nThe answer gets you through tonight's homework.\nThe explanation gets you through the exam.\n\nIkaw, paano mo ginagamit ang AI sa pag-aaral?",
+      "instagram": "Hot take: use AI to explain, hindi lang para sa sagot.\n\nSa isang study, students na gumamit ng plain chatbot did 48% better in practice... pero 17% worse sa exam na walang AI.\n\n'Yung mga binigyan ng hints imbes na sagot? Walang bagsak.\n\nTry mo 'to:\n\"Give me a hint, not the answer.\"\n\"Explain it like I'm 12.\"\n\"Check my work and show me my mistake.\"\n\nI-send mo sa study buddy mo.\n\n#FridayTechTambayan #TechTambayan #AI #StudyTips #StudentLife #AIforStudents #LearnAI #PinoyStudents",
+      "linkedin": "Our view: the most useful thing AI can do for a learner is explain, not answer.\n\nA field experiment published in PNAS in 2025 (Bastani et al.) tested this with nearly 1,000 high school math students in Turkey. One group practised with a standard chat interface. Their practice scores rose 48%. But on the exam, taken without AI, they scored 17% lower than students who never had access.\n\nA second group used a tutor version designed to give hints rather than answers. Their practice scores rose 127%, and their exam scores were about the same as the control group. No harm.\n\nSame technology, opposite outcomes. The difference was whether the tool did the thinking for the student or with them.\n\nThis applies well beyond school. Anyone learning a new tool, language or skill at work faces the same choice. A finished answer feels productive today. Understanding is what you still have tomorrow.\n\nThree prompts worth keeping:\n- \"Give me a hint, not the answer.\"\n- \"Explain this like I'm new to it.\"\n- \"Check my work and point out my mistake.\"\n\nHow do you use AI when you are learning something new?\n\n#AI #Learning #Education",
+      "x": "Hot take: use AI to explain, hindi para sumagot lang.\n\nIn one study, students given straight answers scored 17% lower sa exam. 'Yung binigyan ng hints? Hindi bumaba. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-001",
+    "pillar": "amazing_share",
+    "title": "The 1958 Perceptron and the promise it would walk and talk",
+    "words": {
+      "label": "AI HISTORY",
+      "headline": "1958: they said this machine would *walk, talk and be conscious*",
+      "sub": "The Perceptron really could learn simple patterns. The rest of the promise took decades, and is still being argued."
+    },
+    "thinking": "For anyone tired of AI hype, or worried by it. The striking thing: the hype is not new. In July 1958 the US Navy unveiled Frank Rosenblatt's Perceptron, and a New York Times story quoted the Navy expecting machines that 'will be able to walk, talk, see, write, reproduce itself and be conscious of its existence' (The Conversation via Popular Science). Cornell Chronicle: the demo fed punch cards to a 5-ton IBM 704, and after 50 trials it taught itself to tell cards marked on the left from cards marked on the right; the Mark I Perceptron now sits at the Smithsonian; it paved the way for today's neural networks. The Conversation also notes the first AI winter began in 1974. Lesson: real progress plus overpromising, then and now. The photo is the actual Mark I Perceptron in a US Navy photo. We want people to share it and say what AI promise they doubt today.",
+    "sources": [
+      "https://news.cornell.edu/stories/2019/09/professors-perceptron-paved-way-ai-60-years-too-soon",
+      "https://www.popsci.com/technology/ai-humanoid-robots-history/",
+      "https://www.nytimes.com/1958/07/08/archives/new-navy-device-learns-by-doing-psychologist-shows-embryo-of.html"
+    ],
+    "image": {
+      "ref": "wc:70710209",
+      "why": "The real Mark I Perceptron in a US Navy photo, with a letter card it was trained to recognise: the machine the 1958 promises were about.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "70710209",
+      "title": "330-PSA-80-60 (USN 710739) (20897323365)",
+      "creator": "National Museum of the U.S. Navy",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/330-PSA-80-60_%28USN_710739%29_%2820897323365%29.jpg/1920px-330-PSA-80-60_%28USN_710739%29_%2820897323365%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:330-PSA-80-60_(USN_710739)_(20897323365).jpg",
+      "width": 1920,
+      "height": 1503,
+      "credit": "Photo: National Museum of the U.S. Navy / Wikimedia Commons (public domain)",
+      "attribution": "\"330-PSA-80-60 (USN 710739) (20897323365)\" by National Museum of the U.S. Navy, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:330-PSA-80-60_(USN_710739)_(20897323365).jpg"
+    },
+    "alt": "Black-and-white photo of an engineer adjusting the Mark I Perceptron, a cabinet of wires and dials, with a large letter C card in front of its camera.",
+    "captions": {
+      "facebook": "July 1958.\n\nThe US Navy shows reporters a new machine called the Perceptron, built by psychologist Frank Rosenblatt.\n\nAng demo? Punch cards na pinasok sa isang 5-ton IBM computer.\nAfter 50 tries, it taught itself to tell cards marked on the left from cards marked on the right.\n\nSimple lang, pero totoo: it LEARNED from examples. Big deal 'yan noon.\n\nAnd then came the promise.\n\nA New York Times story quoted the Navy expecting machines that \"will be able to walk, talk, see, write, reproduce itself and be conscious of its existence.\"\n\nGrabe, 1958 pa 'yan.\n\nAno ang sumunod?\nLumamig ang hype. Pagdating ng 1970s, nagkaroon ng \"AI winter\", mga taon na halos naubos ang funding at excitement.\n\nPero hindi namatay ang idea ng Perceptron. Siya ang naging lolo sa tuhod ng neural networks na gamit ng AI ngayon.\n\nSo two things were true at the same time:\nThe progress was real.\nThe promises were way ahead of it.\n\nSound familiar?\n\nNext time may AI headline na sobrang laki ng promise, remember 1958. Be curious. Huwag lang magpadala.\n\nAnong AI promise ngayon ang tingin mo ay sobra?",
+      "instagram": "1958: the US Navy said the Perceptron would lead to machines that could \"walk, talk, see, write, reproduce itself and be conscious of its existence.\"\n\nAno talaga ang kaya niya noon? Learn to tell left-marked cards from right-marked cards after 50 tries.\n\nTotoo ang progress. Pero sobrang laki ng promise.\n\nIts idea lives on sa neural networks ngayon. 'Yung hype? We've been here before.\n\nI-share mo sa pinaka-AI-hyped mong kaibigan.\n\n#FridayTechTambayan #TechTambayan #AIHistory #AI #TechHistory #NeuralNetworks #Perceptron #PinoyTech",
+      "linkedin": "In July 1958, the US Navy unveiled the Perceptron, a learning machine designed by Cornell psychologist Frank Rosenblatt.\n\nThe demonstration was modest. Punch cards were fed into a 5-ton IBM 704, and after 50 trials the system taught itself to distinguish cards marked on the left from cards marked on the right. Genuinely new: a machine improving from examples rather than following fixed instructions.\n\nThe announcement was not modest. A New York Times story quoted the Navy expecting machines that \"will be able to walk, talk, see, write, reproduce itself and be conscious of its existence.\"\n\nWhat followed was a long cooling. Funding and enthusiasm faded, and the first so-called AI winter began in the 1970s. Yet the core idea survived and became the foundation of the neural networks behind modern AI. The Mark I Perceptron itself is now at the Smithsonian.\n\nThe lesson is not that AI claims are always empty. It is that real progress and inflated promises usually arrive together, and the useful skill is telling them apart: what can the system demonstrably do today, and what is a forecast?\n\nWhich AI claim today do you think will age like the 1958 one?\n\n#AI #TechHistory #FridayTechTambayan",
+      "x": "1958 pa lang, the Navy said the Perceptron would \"walk, talk, see, write\" and \"be conscious of its existence.\"\n\nAng kaya lang niya: left vs right on punch cards. Hype is not new. #AIHistory"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-001",
+    "pillar": "quotes",
+    "title": "A good prompt is a clear thought, typed out",
+    "words": {
+      "quote": "A good prompt is just a clear thought, typed out.",
+      "name": "Friday Tech Tambayan",
+      "quoteType": "original"
+    },
+    "thinking": "For people who blame the AI when the answer is vague, when the real gap is that they had not decided what they wanted. An original line signed Friday Tech Tambayan, not attributed to anyone else. The insight: prompting is less a secret technique than finishing your own thought first: what is it for, who is it for, what does 'good' look like. The caption gives a 30-second self-check instead of a list of magic phrases, so it does not repeat the usual 'give context, give examples' tips. No facts or numbers are claimed. The photo is a typewriter with a blank sheet: the thought has to come before the typing. We want people to save it and try the self-check on their next prompt.",
+    "sources": [],
+    "image": {
+      "ref": "wc:58787429",
+      "why": "A typewriter with a blank sheet of paper: the clear thought has to come before the typing.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "58787429",
+      "title": "Vintage typewriter (Unsplash)",
+      "creator": "Florian Klauer florianklauer",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Vintage_typewriter_%28Unsplash%29.jpg/1920px-Vintage_typewriter_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Vintage_typewriter_(Unsplash).jpg",
+      "width": 1920,
+      "height": 2816,
+      "credit": "Photo: Florian Klauer florianklauer / Wikimedia Commons (CC0)",
+      "attribution": "\"Vintage typewriter (Unsplash)\" by Florian Klauer florianklauer, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Vintage_typewriter_(Unsplash).jpg"
+    },
+    "alt": "A black vintage typewriter seen from above on a white surface, with a blank sheet of paper loaded in it.",
+    "captions": {
+      "facebook": "\"A good prompt is just a clear thought, typed out.\"\n- Friday Tech Tambayan\n\n\"Ang labo naman ng sagot ng AI.\"\n\nMinsan, totoo. Pero madalas...\nmalabo rin kasi ang tanong.\n\nKapag hindi mo pa alam kung ano talaga ang gusto mo, AI can only guess. And its guess is usually generic.\n\nKaya before you type, try this 30-second check:\n\nWhat is this for?\nWho will read or use it?\nWhat does \"good\" look like? Mahaba ba o maikli, formal o kwentuhan lang?\n\nKung kaya mong sagutin 'yan in your head, kaya mo na ring i-type.\nAt mas maganda na ang lalabas.\n\nThe prompt isn't magic words.\nIt's your thinking, made clear.\n\nI-try mo sa next na tanong mo sa AI, then balikan mo kami dito.",
+      "instagram": "\"A good prompt is just a clear thought, typed out.\"\n- Friday Tech Tambayan\n\nBefore you type, ask yourself:\nPara saan ba 'to?\nWho is it for?\nWhat does \"good\" look like?\n\nMalinaw sa isip, malinaw sa prompt.\n\nI-save mo para sa next AI chat mo.\n\n#FridayTechTambayan #TechTambayan #AI #PromptTips #AITips #ChatGPT #ProductivityTips #PinoyTech",
+      "linkedin": "\"A good prompt is just a clear thought, typed out.\"\n\nA lot of advice about prompting focuses on special phrases. In practice, most weak AI answers come from something simpler: the person asking had not yet decided what they wanted.\n\nWhen the request is vague, the model fills the gaps with the most generic version of the task. That is not a flaw in the tool so much as a mirror of the input.\n\nA quick self-check before typing:\n- What is this for?\n- Who will read or use it?\n- What does a good result look like: length, tone, format?\n\nIf you can answer those in your head, you can type them, and the output improves noticeably. Interestingly, the same three questions make briefs to colleagues, freelancers and agencies better too.\n\nPrompting is mostly clear thinking with a keyboard attached.\n\nWhat question do you wish people answered before sending you a request?\n\n#AI #Productivity #FridayTechTambayan",
+      "x": "\"A good prompt is just a clear thought, typed out.\"\n\nMalabo ang sagot ng AI? Baka malabo rin ang tanong.\n\n- Friday Tech Tambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-001",
+    "pillar": "tips",
+    "title": "Three follow-ups that fix a weak AI answer",
+    "words": {
+      "label": "AI TIPS",
+      "headline": "Weak AI answer? *Don't start over*. Follow up.",
+      "points": [
+        "Ask: \"What did you assume about me?\"",
+        "Say what's off: \"Too formal. Make it shorter.\"",
+        "Ask: \"What's the best argument against this?\""
+      ]
+    },
+    "thinking": "For everyday AI users who get a so-so answer, close the chat and start again from zero, losing everything the tool already knew. The insight: in a chat, the tool still sees the earlier conversation, so a short, specific follow-up usually fixes more than a brand-new prompt. The three follow-ups are practical and different from the common first-prompt tips: surface hidden assumptions, give concrete feedback like you would to a person, and ask for the counterargument to avoid one-sided answers. No statistics are claimed. The photo shows hands typing on a laptop: a conversation in progress. We want people to save the three lines and try them today.",
+    "sources": [],
+    "image": {
+      "ref": "ov:73c5c0f4-500d-4dda-ba91-def5598843ae",
+      "why": "Hands typing on a laptop: the back-and-forth conversation the tips are about, with no screen text or logo to distract.",
+      "provider": "Rawpixel",
+      "sourceId": "73c5c0f4-500d-4dda-ba91-def5598843ae",
+      "title": "person's hands typing laptop keyboard",
+      "creator": "Unknown",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDIyLTA0L3Vwd2s2MTY4NDMyNC13aWtpbWVkaWEtaW1hZ2Uta293cjhjazcuanBn.jpg",
+      "pageUrl": "https://www.rawpixel.com/image/3303886/free-photo-image-laptop-computer-cc0",
+      "width": 1024,
+      "height": 683,
+      "credit": "Photo: Unknown / Rawpixel (CC0)",
+      "attribution": "\"person's hands typing laptop keyboard\" by Unknown, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://www.rawpixel.com/image/3303886/free-photo-image-laptop-computer-cc0"
+    },
+    "alt": "Close-up of a person's hands typing on a silver laptop keyboard, the screen dark, on a dark table.",
+    "captions": {
+      "facebook": "Pangit ang unang sagot ng AI?\nMarami ang ginagawa: close, new chat, ulit from zero.\n\nPero sayang 'yon.\n\nSa loob ng isang chat, nakikita pa ng AI ang buong usapan ninyo. So a short follow-up often works better than a brand-new prompt.\n\nThree follow-ups worth memorising:\n\n1. \"What did you assume about me?\"\nMadalas, mali ang hula niya kung sino ka o para saan ito. Kapag nakita mo ang assumptions, isang line lang ang kailangan mong itama.\n\n2. Say exactly what's off.\n\"Too formal. Make it shorter. Taglish, parang nagkukwento lang.\"\nGaya ng feedback mo sa kaibigan. Specific, hindi \"ayusin mo.\"\n\n3. \"What's the best argument against this?\"\nAI often agrees with whatever you seem to want. This makes it show you the other side.\n\nThe first answer is a draft.\nThe follow-ups make it yours.\n\nAno ang go-to follow-up mo kapag sablay ang sagot?",
+      "instagram": "Weak AI answer? Don't start over. Follow up.\n\n1. \"What did you assume about me?\"\n2. \"Too formal. Make it shorter.\" (Be specific!)\n3. \"What's the best argument against this?\"\n\nNakikita pa ng AI ang buong chat. Gamitin mo 'yon.\n\nSave this and try it on your next chat.\n\n#FridayTechTambayan #TechTambayan #AITips #PromptTips #AI #ChatGPT #ProductivityHacks #TechTips",
+      "linkedin": "A habit worth breaking: getting a mediocre answer from an AI tool, closing the chat and starting again from scratch.\n\nWithin a conversation, the tool still has the earlier messages in view. That context is valuable, and a short, specific follow-up usually improves the result faster than a new prompt.\n\nThree follow-ups worth keeping on hand:\n\n1. \"What did you assume about me or this task?\" Weak answers often rest on a wrong guess about the audience or purpose. Seeing the assumptions lets you correct one line instead of rewriting everything.\n\n2. Specific feedback. \"Too formal, half the length, more concrete examples.\" Treat it like feedback to a colleague, not \"make it better.\"\n\n3. \"What is the strongest argument against this?\" Assistants tend to go along with the framing they are given. Asking for the counterargument gives a more balanced view before you decide.\n\nThe first answer is a draft. The follow-ups are where the useful work happens.\n\nWhat follow-up do you use most?\n\n#AI #Productivity #FridayTechTambayan",
+      "x": "Pangit ang unang sagot ng AI? Don't start over.\n\nAsk: \"What did you assume about me?\"\nThen: \"Too formal. Shorter.\"\nThen: \"Best argument against this?\" #AITips"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-001",
+    "pillar": "stories",
+    "title": "ELIZA, the 1960s chatbot people confided in",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "The 1960s chatbot people *opened up to*",
+      "sub": "ELIZA mostly turned your words back into questions. Still, its creator's secretary asked him to leave the room."
+    },
+    "thinking": "For people who chat with AI daily and feel it 'gets' them. The tension: a very simple program from the 1960s already made people feel understood. Facts from Wikipedia's ELIZA article: Joseph Weizenbaum built ELIZA at MIT between 1964 and 1967, one of the first chatbots; its DOCTOR script imitated a Rogerian psychotherapist who reflects the patient's words back; his secretary asked him to leave the room so she could have a real conversation with it; people attributed understanding to it (the ELIZA effect), and Weizenbaum later wrote that short exposure to a simple program could induce 'powerful delusional thinking in quite normal people'. Today's chatbots are far more capable, but the lesson holds: sounding caring is not the same as understanding you. The photo is a Teletype Model 33, the kind of typewriter-like terminal people typed to computers on. We want people to share it and talk about how they treat chatbots.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/ELIZA",
+      "https://en.wikipedia.org/wiki/ELIZA_effect"
+    ],
+    "image": {
+      "ref": "wc:112420856",
+      "why": "A Teletype Model 33, the typewriter-style terminal people used to type to computers in that era: how a 1960s chat with ELIZA looked.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "112420856",
+      "title": "Teletype Model 33 - 48930224272",
+      "creator": "stiefkind",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Teletype_Model_33_-_48930224272.jpg/1920px-Teletype_Model_33_-_48930224272.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Teletype_Model_33_-_48930224272.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: stiefkind / Wikimedia Commons (CC0)",
+      "attribution": "\"Teletype Model 33 - 48930224272\" by stiefkind, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Teletype_Model_33_-_48930224272.jpg"
+    },
+    "alt": "Close-up of a beige Teletype Model 33 terminal with its round grey keys and paper tape reader, shown at a vintage computer festival.",
+    "captions": {
+      "facebook": "Mid-1960s. MIT.\n\nComputer scientist Joseph Weizenbaum builds a program called ELIZA, one of the first chatbots ever.\n\nIts most famous script played a therapist.\nAng trick? Ibinabalik lang niya ang sinabi mo, as a question.\n\nYou: \"I'm unhappy.\"\nELIZA: parang \"Why do you say you are unhappy?\"\n\nWalang totoong pag-intindi. Pattern matching lang.\n\nPero ito ang nakakagulat...\n\nPeople opened up to it. Seriously.\n\nEven Weizenbaum's own secretary, who watched him build it and knew it was just a program, asked him to leave the room so she could talk to ELIZA in private.\n\nWeizenbaum was disturbed. Later he wrote that short exposure to a simple program could cause \"powerful delusional thinking in quite normal people.\"\n\nMay pangalan na ito ngayon: the ELIZA effect.\nOur habit of feeling understood by a machine na hindi naman talaga nakakaintindi.\n\nToday's chatbots are far, far smarter than ELIZA.\nPero same pa rin ang instinct natin.\n\nSounding caring is not the same as understanding you.\n\nNakaramdam ka na ba na parang \"gets\" ka ng isang chatbot?",
+      "instagram": "1960s, MIT: a chatbot called ELIZA basically turned your words back into questions.\n\n\"I'm sad.\" \"Why do you say you are sad?\"\n\n'Yun lang. Pero people opened up to it. Pati ang secretary ng gumawa, asked him to leave the room so she could talk to it alone.\n\nIt's called the ELIZA effect: 'yung feeling na naiintindihan ka ng makina.\n\nSounding caring is not the same as understanding you.\n\nI-tag mo ang kaibigan mong ka-bestie na ang AI.\n\n#FridayTechTambayan #TechTambayan #AIHistory #ELIZA #Chatbot #AI #TechHistory #PinoyTech",
+      "linkedin": "In the mid-1960s at MIT, Joseph Weizenbaum built ELIZA, one of the first chatbots. Its best-known script imitated a therapist by reflecting a person's words back as questions. There was no understanding involved, only simple pattern matching.\n\nPeople confided in it anyway. Weizenbaum's own secretary, who had watched him build the program, asked him to leave the room so she could have a real conversation with it.\n\nThe reaction troubled him. He later wrote that short exposure to a relatively simple program could induce \"powerful delusional thinking in quite normal people.\" The tendency now has a name: the ELIZA effect, our habit of attributing understanding to software that sounds human.\n\nModern AI systems are vastly more capable than ELIZA. That makes the lesson more relevant, not less. Fluent, warm, confident language triggers trust, whether or not the system has the knowledge or context to deserve it.\n\nFor teams adopting AI, this is worth designing around: judge tools by verified results, and keep people responsible for decisions that need real understanding of a situation.\n\nHave you noticed yourself trusting a chatbot more because of how it sounds?\n\n#AI #AIHistory #FridayTechTambayan",
+      "x": "1960s: the chatbot ELIZA just turned your words into questions.\n\nPero nag-open up pa rin ang mga tao sa kanya. Sounding caring is not the same as understanding you. #AIHistory"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-001",
+    "pillar": "questions",
+    "title": "Do you say please and thank you to AI?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "Honest lang: do you say *please and thank you* to AI?",
+      "points": [
+        "A: Oo naman, palagi",
+        "B: Hindi na, diretso utos agad"
+      ]
+    },
+    "thinking": "For everyone who chats with AI tools, which is a growing share of the page's followers. The tension is fun and harmless: some people type 'please' and 'thank you' to a chatbot out of habit or kindness, others find it pointless, and both groups are a little curious about the other. It is a pure opinion question with no facts claimed, easy to answer with one letter, and it invites stories in the comments. It carries this batch's one soft podcast call to action, at the end and not as the hook. The photo shows a thumb tapping on a smartphone: everyday app and AI use, no logos or readable text. We want lots of A/B comments and a few funny explanations.",
+    "sources": [],
+    "image": {
+      "ref": "wc:119015398",
+      "why": "A thumb tapping on a smartphone full of app icons: the everyday moment of asking an app or AI to do something for you.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "119015398",
+      "title": "Smartphone Use",
+      "creator": "Océanos y dados",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/5/57/Smartphone_Use.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Smartphone_Use.jpg",
+      "width": 1280,
+      "height": 853,
+      "credit": "Photo: Océanos y dados / Wikimedia Commons (CC0)",
+      "attribution": "\"Smartphone Use\" by Océanos y dados, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Smartphone_Use.jpg"
+    },
+    "alt": "A hand holding a smartphone with a red case, the thumb tapping one of the colourful app icons on the screen.",
+    "captions": {
+      "facebook": "Quick question, walang judgment...\n\nKapag may inuutos ka sa AI, do you say please?\n\nA: Oo naman, palagi. \"Please summarize this. Thank you!\"\nB: Hindi na. Straight to the point. \"Summarize.\"\n\nSome say it's just a good habit, kahit makina pa ang kausap.\nOthers say, \"Why bother? Sayang ang keystrokes.\"\n\nAnd some people say please \"just in case.\" Haha.\n\nSo, A or B? At bakit?\n\nPag-usapan natin 'yan sa tambayan this Friday.",
+      "instagram": "Honest lang: do you say please and thank you to AI?\n\nA: Oo naman, palagi\nB: Hindi na, diretso utos agad\n\nComment A or B, and your reason. Bonus points kung nakakatawa.\n\n#FridayTechTambayan #TechTambayan #AI #ChatGPT #TechTalk #AILife #PinoyTech",
+      "linkedin": "A light question for a Friday.\n\nWhen you use an AI assistant at work, do you write \"please\" and \"thank you\"?\n\nA: Yes, every time.\nB: No, straight to the instruction.\n\nSome people keep the courtesy as a matter of habit: the way you write to a tool may spill over into how you write to people. Others see it as noise in a prompt.\n\nThere is no wrong answer here. The interesting part is which camp is bigger, and whether people write differently to AI than they do to colleagues.\n\nWhich are you, A or B?\n\n#AI #WorkCulture #FridayTechTambayan",
+      "x": "Honest lang: do you say please and thank you to AI?\n\nA: Oo naman, palagi\nB: Hindi na, diretso utos\n\nA or B?"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-001",
+    "pillar": "myth_fact",
+    "title": "Robots and AI are not the same thing",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Are robots and AI *the same thing*?",
+      "points": [
+        "Every robot has AI, and AI always comes in a robot body.",
+        "Most factory robots just repeat programmed moves. Most AI is software with no body at all."
+      ]
+    },
+    "thinking": "For people whose picture of AI comes from movies, where AI equals a walking robot. The myth matters because it hides where AI really is (in apps, phones, email and maps) and makes ordinary robots seem smarter than they are. Why it is true: Robotiq's explainer (Alex Owen-Hill) says robotics and AI are 'almost entirely separate' fields, that most industrial robots are non-intelligent and until recently could only repeat a programmed series of movements, and that most AI programs do not control robots; Coursera's guide frames AI as the brain and robotics as the body. The post keeps the overlap honest (some robots do use AI). The photo is a factory of robotic welding arms: real robots that mostly follow a program. We want people to share it with the friend who thinks AI means Terminator.",
+    "sources": [
+      "https://blog.robotiq.com/whats-the-difference-between-robotics-and-artificial-intelligence",
+      "https://www.coursera.org/articles/ai-vs-robotics"
+    ],
+    "image": {
+      "ref": "wc:158417696",
+      "why": "Big robotic welding arms in a factory hall: real robots that mostly repeat programmed moves, which is the fact of the post.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "158417696",
+      "title": "Robotic Welding and Weld Monitoring Setup using a weld camera",
+      "creator": "WeldingWIP",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Robotic_Welding_and_Weld_Monitoring_Setup_using_a_weld_camera.jpg/1920px-Robotic_Welding_and_Weld_Monitoring_Setup_using_a_weld_camera.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Robotic_Welding_and_Weld_Monitoring_Setup_using_a_weld_camera.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: WeldingWIP / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Robotic Welding and Weld Monitoring Setup using a weld camera\" by WeldingWIP, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Robotic_Welding_and_Weld_Monitoring_Setup_using_a_weld_camera.jpg"
+    },
+    "alt": "Large white robotic arms hanging over a welding station in a bright factory hall with orange machines and steel frames.",
+    "captions": {
+      "facebook": "Kapag sinabing \"AI\", ano ang unang pumapasok sa isip mo?\n\nRobot na naglalakad? Terminator? 'Yung robot sa movies na may red eyes?\n\nMyth: Every robot has AI, and AI always comes in a robot body.\n\nFact: Magkaibang bagay sila. Minsan lang sila nagsasama.\n\nRobots are machines with a body. Many factory robots, like the welding arms sa photo, just repeat the same programmed movements all day. Walang \"pag-iisip\" na nangyayari. Precise lang talaga.\n\nAI is software. And most of it has no body at all.\nIt's in your email spam filter. Your maps app. The videos suggested to you. The chatbot you talked to this morning.\n\nOo, may robots na gumagamit ng AI, like robots that can see and adjust. Pero sila ang maliit na bahagi.\n\nSo the AI you use most today?\nWala siyang braso. Nasa phone mo lang siya.\n\nI-share mo sa barkada mong takot sa robot uprising.",
+      "instagram": "Myth: Every robot has AI, and AI always comes in a robot body.\n\nFact: Most factory robots just repeat programmed moves. Walang AI.\nAnd most AI is software na walang katawan: spam filters, maps, chatbots, video suggestions.\n\nSome robots do use AI. Pero magkaibang bagay sila.\n\nShare this with the friend who thinks AI = Terminator.\n\n#FridayTechTambayan #TechTambayan #AI #Robotics #MythVsFact #TechExplained #ArtificialIntelligence #PinoyTech",
+      "linkedin": "A common mix-up worth clearing: robots and AI are not the same thing.\n\nRobotics is about physical machines that sense and act in the world. Artificial intelligence is software that learns patterns, makes predictions or generates content. The two overlap, but less than films suggest.\n\nMost industrial robots are not intelligent in the AI sense. As robot maker Robotiq's explainer notes, until fairly recently industrial robots could only be programmed to repeat a series of movements, and most still do exactly that, very precisely.\n\nMeanwhile, most AI has no body at all. It filters your email, estimates your travel time, ranks what you see in your feeds and drafts text in chat tools.\n\nWhy it matters at work: when someone proposes \"AI\" or \"automation\" for a process, it helps to ask which one they mean. A programmed machine that repeats a task, and a model that learns from data, have very different costs, risks and maintenance needs.\n\nWhere do you see the two confused most often?\n\n#AI #Robotics #FridayTechTambayan",
+      "x": "Myth: AI = robots.\n\nFact: most factory robots just repeat programmed moves. At karamihan ng AI, software na walang katawan. Nasa phone mo, hindi naglalakad. #AI"
+    }
+  }
+]

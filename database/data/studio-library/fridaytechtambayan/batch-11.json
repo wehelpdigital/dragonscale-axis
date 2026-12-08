@@ -1,0 +1,324 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-011",
+    "pillar": "educational",
+    "title": "Night mode takes many photos, not one",
+    "words": {
+      "label": "PHONE CAMERA 101",
+      "headline": "Night mode doesn't take one photo. *It takes many.*",
+      "sub": "The phone shoots a quick burst, lines the frames up and merges them, so the grain fades and the details stay."
+    },
+    "thinking": "For phone users who wonder why night mode tells them to hold still. The insight: the phone is not taking one long photo but a burst that software combines. True: Google Research's 2018 post on Night Sight: it captures up to 15 frames of 1/15 second or less (or 6 frames of 1 second when steady), uses motion metering to limit blur, then aligns and merges the burst, averaging frames to reduce noise; the user must hold still for a short time after pressing the shutter; processing happens on the phone in a few seconds. We say other phones use 'similar multi-frame tricks' only in general terms. The photo shows hands raising a phone toward lights at night, the kind of scene night mode is for. We want saves and tries on their next night out.",
+    "sources": [
+      "https://research.google/blog/night-sight-seeing-in-the-dark-on-pixel-phones/"
+    ],
+    "image": {
+      "ref": "wc:62049347",
+      "why": "Two hands raise a phone to shoot glowing lights at night, the exact moment night mode is built for.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62049347",
+      "title": "Colored pen and smartphone on a table (Unsplash 36nRvt6EP2I)",
+      "creator": "Gabriel Santiago gabrielssantiago",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Colored_pen_and_smartphone_on_a_table_%28Unsplash_36nRvt6EP2I%29.jpg/1920px-Colored_pen_and_smartphone_on_a_table_%28Unsplash_36nRvt6EP2I%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Colored_pen_and_smartphone_on_a_table_(Unsplash_36nRvt6EP2I).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Gabriel Santiago gabrielssantiago / Wikimedia Commons (CC0)",
+      "attribution": "\"Colored pen and smartphone on a table (Unsplash 36nRvt6EP2I)\" by Gabriel Santiago gabrielssantiago, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Colored_pen_and_smartphone_on_a_table_(Unsplash_36nRvt6EP2I).jpg"
+    },
+    "alt": "Two hands hold up a smartphone in the dark, framing a photo of glowing lights while bright bokeh circles fill the background.",
+    "captions": {
+      "facebook": "Bakit kapag naka-night mode, sinasabi ng phone na \"Hold still\"?\n\nKasi hindi lang isang picture ang kinukuha niya.\n\nHere's what happens, based on how Google explained its own Night Sight feature:\n\nPagpindot mo ng shutter, kumukuha ang phone ng mabilis na sunod-sunod na photos. Up to 15 frames, depende sa kung gaano ka-steady ang kamay mo.\n\nBawat isang frame, madilim at grainy. 'Yung \"noise\" na parang buhangin sa dark photos.\n\nTapos, ina-align ng phone ang lahat ng frames at pinagsasama. The random noise averages out, while the real details (lights, faces, buildings) stay. Result: one brighter, clearer photo.\n\nKaya importante ang \"hold still\" part. If you move, mahirap i-align ang frames.\n\nTips:\n- Lean the phone on a wall, a post or a table.\n- Breathe, then hold for a few seconds after you tap.\n- Moving people? Mas mahirap. Night mode loves still scenes.\n\nYour phone isn't just a camera. It's a camera plus a very fast editor.\n\nNa-try mo na bang mag-night mode sa city lights?",
+      "instagram": "Night mode doesn't take one photo. It takes many.\n\nYour phone shoots a quick burst (Google's Night Sight uses up to 15 frames), aligns them, then merges them. Ang noise, nawawala. Ang details, naiiwan.\n\nKaya \"hold still\": isandal sa pader o mesa, tapos huwag munang gumalaw ng ilang segundo.\n\nSave this for your next night out.\n\n#FridayTechTambayan #TechTambayan #NightMode #PhoneCamera #MobilePhotography #TechExplained #PhotoTips",
+      "linkedin": "When a phone asks you to hold still in night mode, it is not taking one long photo. It is taking many.\n\nGoogle's research team explained how its Night Sight feature works: the phone captures a burst of up to 15 short frames (or fewer, longer ones when the phone is steady), aligns them, and merges them. Averaging many frames reduces the random noise that makes dark photos grainy, while real detail adds up. Motion metering helps the phone choose exposure times that limit blur, and the processing happens on the device in a few seconds.\n\nMany phones now use similar multi-frame techniques. The camera hardware is small; much of the quality comes from software that combines information intelligently.\n\nIt is a useful idea beyond photography: when any single measurement is noisy, combining many careful measurements usually gives a far clearer picture.\n\nWhere in your work does combining many imperfect signals beat waiting for one perfect one?\n\n#Photography #Technology #FridayTechTambayan",
+      "x": "Night mode doesn't take one photo. Burst siya: aligns the frames, then merges them. Kaya \"hold still\": isandal ang phone sa pader o mesa. #PhoneCamera"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-011",
+    "pillar": "critical_opinion",
+    "title": "The greenest phone is the one you already have",
+    "words": {
+      "label": "OUR TAKE",
+      "headline": "The greenest phone is *the one you already have*",
+      "sub": "The world made 62 million tonnes of e-waste in 2022. Using your phone longer is the simplest way to add less."
+    },
+    "thinking": "For gadget lovers, the eco-curious and anyone tempted to upgrade early. The insight: repair and longer use beat any 'eco' feature of a new phone. True: Global E-waste Monitor 2024 (UNITAR and ITU): 62 million tonnes of e-waste generated in 2022, up 82% from 2010; only 22.3% documented as properly collected and recycled; projected 82 million tonnes by 2030. Our stance: try a battery or screen replacement and a clean-up before replacing; when done, pass it on, sell it or bring it to a proper e-waste drop-off. No prices. The photo shows discarded electronics, the problem itself. We want comments on how long they keep a phone.",
+    "sources": [
+      "https://ewastemonitor.info/the-global-e-waste-monitor-2024/"
+    ],
+    "image": {
+      "ref": "wc:117773186",
+      "why": "A heap of discarded circuit boards, adapters and cables shows what e-waste actually looks like.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "117773186",
+      "title": "E-waste (2) - IMG 2290",
+      "creator": "Jemimus",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6b/E-waste_%282%29_-_IMG_2290.jpg/1920px-E-waste_%282%29_-_IMG_2290.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:E-waste_(2)_-_IMG_2290.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Jemimus / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"E-waste (2) - IMG 2290\" by Jemimus, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:E-waste_(2)_-_IMG_2290.jpg"
+    },
+    "alt": "A large pile of discarded electronics, with green circuit boards, power adapters, cables and plastic casings heaped together.",
+    "captions": {
+      "facebook": "Our take:\n\nThe greenest phone is the one you already have.\n\nHear us out.\n\nIn 2022, the world produced 62 million tonnes of e-waste, according to the Global E-waste Monitor 2024. Old phones, chargers, laptops, appliances.\n\nAt ilan doon ang documented na properly collected and recycled? About 22% lang.\n\nWe're not saying never buy a new one. Minsan kailangan talaga.\n\nBut before you upgrade, try these first:\n- Mabilis malowbat? A battery replacement might be enough.\n- Basag ang screen? Screen replacement.\n- Mabagal? Clean up storage, update, restart.\n\nAnd when it's really time to let go, ipamana mo, ibenta, or bring it to a proper e-waste drop-off. Huwag lang sa basurahan.\n\nUsing a phone longer means fewer phones made and thrown away over time.\n\nIlang taon mo usually ginagamit ang isang phone bago palitan?",
+      "instagram": "The greenest phone is the one you already have.\n\n62 million tonnes of e-waste in 2022 (Global E-waste Monitor 2024). About 22% lang ang documented na properly recycled.\n\nBago mag-upgrade: palitan ang battery, ipaayos ang screen, linisin ang storage.\nWhen it's really time: ipamana, ibenta, or dalhin sa proper e-waste drop-off.\n\nIlang taon na ang phone mo? Comment below.\n\n#FridayTechTambayan #TechTambayan #EWaste #Sustainability #RightToRepair #Smartphone #GreenTech",
+      "linkedin": "Our take: the greenest phone is the one you already own.\n\nAccording to the Global E-waste Monitor 2024, the world generated 62 million tonnes of e-waste in 2022, up 82% from 2010. Only 22.3% was documented as properly collected and recycled. The report projects 82 million tonnes by 2030.\n\nPhones are a small share of that weight, but they are the devices we replace most casually.\n\nBefore upgrading, it is worth asking whether a repair solves the actual problem: a new battery for poor battery life, a new screen for cracked glass, a storage clean-up and update for a sluggish phone. And when a device truly reaches the end, passing it on, selling it, or taking it to a proper e-waste collection point keeps it out of the bin.\n\nUsing what we own for longer is one of the few sustainability choices that also saves money.\n\nHow long do you usually keep a phone before replacing it?\n\n#Sustainability #EWaste #FridayTechTambayan",
+      "x": "The greenest phone is the one you already have. 62 million tonnes ng e-waste noong 2022. Bago mag-upgrade, try muna palitan ang battery o screen. #EWaste"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-011",
+    "pillar": "amazing_share",
+    "title": "The first commercial hard drive held 3.75 MB",
+    "words": {
+      "label": "GRABE NOON",
+      "headline": "The first commercial hard drive held *about 3.75 MB*",
+      "sub": "IBM's 1956 disk unit weighed about a ton and spun fifty 24-inch disks. One phone photo can be bigger today."
+    },
+    "thinking": "For anyone who complains about phone storage, and tech-history fans. The insight: the first commercial hard drive weighed a ton and held less than a single modern phone photo. True: Wikipedia's IBM 350 article: announced 14 September 1956 as part of the IBM 305 RAMAC; stored 5 million 6-bit characters (3.75 MB) on fifty 24-inch disks spinning at 1,200 rpm; weighed about one ton and was moved by forklift. IBM's own history page: the system could hold 5 million characters and weighed more than a ton. A 12-megapixel phone photo is commonly a few megabytes, so 'can be bigger' is fair. The photo shows the RAMAC disk unit in a museum. We want shares and comments about their storage.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/IBM_350",
+      "https://www.ibm.com/history/ramac"
+    ],
+    "image": {
+      "ref": "wc:97526687",
+      "why": "The real disk stack and access mechanism of a 1956 RAMAC drive on display: the first commercial hard drive itself.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "97526687",
+      "title": "IBM Almaden (145378554)",
+      "creator": "Steve Jurvetson",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/c6/IBM_Almaden_%28145378554%29.jpg/1280px-IBM_Almaden_%28145378554%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:IBM_Almaden_(145378554).jpg",
+      "width": 1280,
+      "height": 1313,
+      "credit": "Photo: Steve Jurvetson / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"IBM Almaden (145378554)\" by Steve Jurvetson, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:IBM_Almaden_(145378554).jpg"
+    },
+    "alt": "Inside a glass display case, a tall stack of large metal disks stands beside a vertical access mechanism of an IBM RAMAC disk drive.",
+    "captions": {
+      "facebook": "1956. This is what one of the very first hard drives looked like.\n\nThe IBM 350 disk storage unit.\n\n- It weighed about one ton. Kailangan ng forklift para ilipat.\n- Fifty disks, each 24 inches wide, spinning inside a cabinet na mas malaki pa sa ref.\n- Total storage? About 3.75 MB.\n\nOo. Megabytes.\n\nOne photo on your phone today can be bigger than that.\n\nAnd your phone holds tens or hundreds of gigabytes. Sa bulsa mo lang.\n\nPero ito ang nakakatuwa: the basic idea, data stored on spinning magnetic disks read by a moving arm, stayed in computers for decades after. Doon nagsimula.\n\nEvery big thing starts heavy, slow and expensive. Then people keep improving it.\n\nIlang GB ang phone mo, at ilan na lang ang natitira? 😅",
+      "instagram": "The first commercial hard drive, 1956:\n- About one ton\n- Fifty 24-inch disks\n- About 3.75 MB of storage\n\nOo, megabytes. Isang photo sa phone mo ngayon can be bigger than that. Grabe.\n\nShare this sa tropa na nagrereklamo sa 128 GB nila. 😄\n\n#FridayTechTambayan #TechTambayan #TechHistory #HardDrive #Storage #Throwback #ComputerHistory",
+      "linkedin": "In September 1956, IBM announced the 350 disk storage unit as part of its 305 RAMAC system, the first commercial computer to use a moving-head hard disk drive.\n\nIt stored about 5 million characters, roughly 3.75 MB, on fifty 24-inch disks spinning at 1,200 rpm. The cabinet weighed about a ton and had to be moved by forklift.\n\nToday, a single photo on a phone can be larger than that entire unit, and the phone itself holds thousands of times more.\n\nWhat stands out is less the size than how long the core idea lasted: data on spinning magnetic platters, read by a moving arm, remained a backbone of computer storage for decades.\n\nBreakthrough technologies often look absurd in their first form. The real question is whether the idea underneath is sound.\n\nWhat technology in your work today looks clunky but might be the start of something big?\n\n#TechHistory #Innovation #FridayTechTambayan",
+      "x": "1956: the first commercial hard drive. Isang tonelada ang bigat, pero 3.75 MB lang ang storage. One photo on your phone today can be bigger. #TechHistory"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-011",
+    "pillar": "quotes",
+    "title": "Ten minutes in your phone settings",
+    "words": {
+      "quote": "Spend ten minutes in your phone's settings. It's the cheapest upgrade you'll ever get.",
+      "name": "Friday Tech Tambayan",
+      "quoteType": "original"
+    },
+    "thinking": "For people who use their phone every day but have never opened most of its settings. The insight: battery, storage, notification, privacy and accessibility options already on the phone often fix the annoyances people think need a new device. An original line in the tambayan voice; no statistics or brand claims. The photo shows hands holding a phone, someone exploring their own device. We want saves and comments with the one setting that changed their phone life.",
+    "sources": [],
+    "image": {
+      "ref": "wc:58798280",
+      "why": "Hands holding a phone against a dark background: someone about to look closer at their own device.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "58798280",
+      "title": "Man on a smartphone (Unsplash)",
+      "creator": "Gilles Lambert gilleslambert",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/af/Man_on_a_smartphone_%28Unsplash%29.jpg/1920px-Man_on_a_smartphone_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Man_on_a_smartphone_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Gilles Lambert gilleslambert / Wikimedia Commons (CC0)",
+      "attribution": "\"Man on a smartphone (Unsplash)\" by Gilles Lambert gilleslambert, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Man_on_a_smartphone_(Unsplash).jpg"
+    },
+    "alt": "Close-up of two hands holding and tapping a smartphone against a dark background.",
+    "captions": {
+      "facebook": "Hot tip na libre:\n\nBuksan mo ang Settings ng phone mo. Hindi para mag-ayos ng Wi-Fi. Para mag-explore.\n\nAndaming nakatagong features doon na hindi natin ginagamit:\n\n- Battery settings that show which app drains the most.\n- Storage cleanup.\n- Notification controls per app.\n- Bigger text and display zoom (perfect para sa parents mo).\n- Screen time reports.\n- Privacy and location permissions.\n\nMadalas, the \"problem\" we want a new phone for can be fixed in five minutes sa Settings.\n\nSo this weekend, grab a coffee, open Settings, and just look around. 😄\n\nSpend ten minutes in your phone's settings. It's the cheapest upgrade you'll ever get.\n\nAnong setting ang pinaka-nakatulong sa'yo? Share mo para matuto rin ang iba.",
+      "instagram": "Spend ten minutes in your phone's settings. It's the cheapest upgrade you'll ever get.\n\nBattery usage. Storage cleanup. Notification controls. Bigger text. Privacy permissions.\n\nAndaming fixes na nandiyan na pala.\n\nSave this, then comment: anong setting ang pinaka-nakatulong sa'yo?\n\n#FridayTechTambayan #TechTambayan #PhoneTips #TechTips #Smartphone #LifeHacks #DigitalWellbeing",
+      "linkedin": "\"Spend ten minutes in your phone's settings. It's the cheapest upgrade you'll ever get.\"\n\nMost of us use our phones for hours a day, yet rarely open the settings except to fix the Wi-Fi.\n\nInside are tools that solve many everyday frustrations: battery usage by app, storage clean-up, per-app notification controls, larger text and display zoom, screen time reports, and privacy and location permissions.\n\nOften, the problem we think requires a new device can be solved with a setting we never looked at.\n\nThe same is true of most software at work. Teams pay for new tools while ignoring features already included in the ones they have.\n\nWhat is one setting or built-in feature that changed how you use a device?\n\n#Productivity #TechTips #FridayTechTambayan",
+      "x": "Spend ten minutes in your phone's settings. It's the cheapest upgrade you'll ever get.\n\nAndaming fixes na nandiyan na pala. #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-011",
+    "pillar": "tips",
+    "title": "Three habits for sharper phone photos",
+    "words": {
+      "label": "PHOTO TIPS",
+      "headline": "Three habits for *sharper phone photos*",
+      "points": [
+        "Wipe the lens first: a smudge makes everything hazy",
+        "Tap the subject to focus, then slide to adjust light",
+        "Walk closer instead of pinch-zooming too far"
+      ]
+    },
+    "thinking": "For everyday phone photographers (family events, food, travel, selfies with the barkada). Different from JT's product-photo tip (light, background, angles): these are camera-handling habits. True: Google's Pixel Camera help says if photos look hazy or the camera won't focus, clean the lens gently with a soft, clean cloth; Apple's iPhone guide says tap where you want to focus, then slide up or down to adjust exposure; Google's Super Res Zoom article explains that ordinary digital zoom crops and enlarges, which is why zoomed photos turn pixelated. We say 'too far' because many phones have optical zoom lenses. The photo shows a hand holding a phone up to take a picture. We want saves and a try at the next family gathering.",
+    "sources": [
+      "https://support.google.com/pixelcamera/answer/6306624",
+      "https://support.apple.com/guide/iphone/take-photos-iph263472f78/13/ios",
+      "https://store.google.com/intl/en/ideas/articles/pixel-super-res-zoom"
+    ],
+    "image": {
+      "ref": "wc:62129423",
+      "why": "A hand holds up a phone to take a street photo, the everyday shot these three habits make sharper.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62129423",
+      "title": "Smartphone photographer (Unsplash)",
+      "creator": "James Sutton jamessutton_photography",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Smartphone_photographer_%28Unsplash%29.jpg/1920px-Smartphone_photographer_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Smartphone_photographer_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: James Sutton jamessutton_photography / Wikimedia Commons (CC0)",
+      "attribution": "\"Smartphone photographer (Unsplash)\" by James Sutton jamessutton_photography, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Smartphone_photographer_(Unsplash).jpg"
+    },
+    "alt": "A person holds up a smartphone to photograph a street, the scene showing on the phone screen while the background stays blurred.",
+    "captions": {
+      "facebook": "Bakit parang malabo o \"hazy\" ang photos mo kahit maganda ang phone mo?\n\nBaka hindi ang camera ang problema. 😅\n\nTry these three habits:\n\n1. Wipe the lens first.\nAraw-araw nating hinahawakan ang phone, kaya ang lens, may fingerprints at alikabok. Google's own camera help says: if photos look hazy, clean the lens with a soft, clean cloth. Sampung segundo lang, laking difference.\n\n2. Tap to focus, then adjust the light.\nTap mo ang subject sa screen para doon mag-focus ang camera. Then slide up or down to make it brighter or darker. Perfect kapag madilim ang mukha dahil maliwanag ang background.\n\n3. Walk closer instead of pinch-zooming too far.\nWhen you zoom past your phone's real zoom lens, the phone just crops and enlarges the picture. Kaya nagiging pixelated. Lumapit ka na lang kung kaya.\n\nSimple habits. Mas magandang photos sa next family reunion.\n\nAno ang pinaka-madalas mong kunan ng picture?",
+      "instagram": "Three habits for sharper phone photos:\n\n1. Wipe the lens. Kapag may fingerprints, malabo ang photos.\n2. Tap the subject to focus, then slide to adjust brightness.\n3. Lumapit ka imbes na mag-pinch-zoom nang sobra. Digital zoom just crops and enlarges.\n\nSave this bago ang next lakad with the barkada. 📸\n\n#FridayTechTambayan #TechTambayan #PhoneCamera #PhotoTips #MobilePhotography #TechTips #Smartphone",
+      "linkedin": "Three small habits that noticeably improve everyday phone photos:\n\n1. Clean the lens. Phones live in pockets and hands, so the lens collects fingerprints and dust. Google's camera help notes that if photos look hazy or the camera will not focus, cleaning the lens with a soft, clean cloth is the first fix.\n\n2. Tap to focus, then adjust exposure. Tapping the subject tells the camera what matters; sliding up or down brightens or darkens the shot. This helps most when a face is in shadow against a bright background.\n\n3. Move closer instead of over-zooming. Beyond the phone's optical zoom, digital zoom simply crops and enlarges the image, which is why heavily zoomed photos look pixelated.\n\nNone of these require new equipment. Like most skills, better results often come from using the tools you have more deliberately.\n\nWhat simple habit improved your photos the most?\n\n#Photography #TechTips #FridayTechTambayan",
+      "x": "Malabo ang phone photos? Wipe the lens muna, tap to focus, at lumapit ka instead of pinch-zooming too far. Simple habits, sharper photos. #PhotoTips"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-011",
+    "pillar": "stories",
+    "title": "The first camera-phone photo was of a newborn",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "The first shared camera-phone photo was *a newborn's first picture*",
+      "sub": "In 1997, Philippe Kahn hacked a camera, a phone and a laptop together in a maternity ward to share it instantly."
+    },
+    "thinking": "For parents, builders and anyone who takes phone photos daily. The insight: the habit of instantly sharing photos started with a dad who wanted family to see his newborn right away, and built the tool on the spot. True: IEEE Spectrum: on 11 June 1997, at the Sutter Maternity Center in Santa Cruz, while his wife was in labour, Philippe Kahn hacked together a flip phone, a digital camera and a laptop; the camera triggered the phone to upload the 320 x 240 picture to his web server, which emailed friends and family; he founded LightSurf in 1998, and commercial camera phones followed (Japan 2000, US 2002). Wikipedia: the photo of his daughter Sophie; TIME included it among its 100 most influential photos in 2016. The photo shows the keypad of an old flip phone, the kind of phone in the story, not the baby. We want comments and shares.",
+    "sources": [
+      "https://spectrum.ieee.org/happy-birthday-camera-phone-your-papa-is-very-proud-of-you",
+      "https://en.wikipedia.org/wiki/Philippe_Kahn"
+    ],
+    "image": {
+      "ref": "wc:55547902",
+      "why": "The keypad of an old flip phone, the kind of phone Kahn wired to his camera and laptop.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "55547902",
+      "title": "Keypad Samsung flip phone",
+      "creator": "Redolta",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/80/Keypad_Samsung_flip_phone.jpg/1920px-Keypad_Samsung_flip_phone.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Keypad_Samsung_flip_phone.jpg",
+      "width": 1920,
+      "height": 1129,
+      "credit": "Photo: Redolta / Wikimedia Commons (CC0)",
+      "attribution": "\"Keypad Samsung flip phone\" by Redolta, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Keypad_Samsung_flip_phone.jpg"
+    },
+    "alt": "Close-up of the silver keypad of an old flip phone, its numbered buttons and call keys lit by warm light.",
+    "captions": {
+      "facebook": "June 11, 1997. Isang maternity ward sa Santa Cruz, California.\n\nPhilippe Kahn, a software entrepreneur, is waiting for his daughter to be born.\n\nHabang naghihintay, may naisip siya: paano kung makita agad ng family at friends ang photo ng baby, hindi na hihintayin na ma-develop pa ang film?\n\nKaya pinagsama-sama niya ang meron siya: a digital camera, his flip phone and a laptop. Wires everywhere. 😅\n\nPagkapanganak kay baby Sophie, kinunan niya ito ng picture. The camera sent it through the phone to his web server, and the server emailed friends and family.\n\nTiny lang ang picture: 320 by 240 pixels. Pero ito ang madalas tawaging first photo shared instantly from a phone.\n\nA year later, he started a company to make it real. A few years after, camera phones were in stores. In 2016, TIME included that photo in its list of the 100 most influential photos.\n\nThe lesson:\n\nSome of the best inventions start with a very personal reason. Build the thing you wish existed.\n\nNaaalala mo pa ba ang first camera phone mo?",
+      "instagram": "The first photo shared instantly from a phone? A newborn's first picture.\n\nJune 11, 1997. Sa isang maternity ward, pinagdugtong ni Philippe Kahn ang digital camera, flip phone at laptop niya para makita agad ng pamilya ang anak niya.\n\n320 x 240 pixels lang. Pero dito nagsimula ang \"picture, then share.\"\n\nBuild the thing you wish existed. Share this sa tropa na laging nagse-share ng photos. 😄\n\n#FridayTechTambayan #TechTambayan #TechHistory #CameraPhone #Innovation #Throwback #Photography",
+      "linkedin": "On 11 June 1997, Philippe Kahn was in a maternity ward in Santa Cruz, California, waiting for his daughter to be born.\n\nHe wanted family and friends to see her immediately, so he hacked together a flip phone, a digital camera and a laptop. When Sophie was born, the camera sent her picture through the phone to his web server, which emailed everyone on his list. The image was 320 by 240 pixels.\n\nIt is widely described as the first photo shared instantly from a phone. Kahn founded LightSurf in early 1998 to commercialise the idea, and camera phones reached stores in Japan in 2000 and the US in 2002. In 2016, TIME included the photo among its 100 most influential images.\n\nThe lesson for builders: some of the most useful products begin with a very personal problem and a rough prototype built from whatever is at hand.\n\nWhat tool have you built, or wished for, because of a personal need?\n\n#Innovation #TechHistory #FridayTechTambayan",
+      "x": "1997: Philippe Kahn hacked together a camera, flip phone and laptop sa maternity ward para i-share agad ang photo ng newborn niya. Often called the first photo shared from a phone. #TechHistory"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-011",
+    "pillar": "questions",
+    "title": "Phone at 20 percent: panic or chill",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "Your phone hits *20% battery*. What's your reaction?",
+      "points": [
+        "A: Panic mode. Need a charger now",
+        "B: Chill lang. It'll last until tonight"
+      ]
+    },
+    "thinking": "For every phone owner: students, commuters, workers on long shifts. The tension: some people treat 20% like an emergency while others happily ride it to 2%, and both sides find each other funny. No facts claimed. The photo shows phones charging from a power bank, the thing Team A runs to. We want comments with A or B and their lowest battery story.",
+    "sources": [],
+    "image": {
+      "ref": "ov:6db2b163-e7d2-4cf0-b02a-128bd49161a6",
+      "why": "Two phones plugged into a power bank on a wooden table: Team A's emergency kit at 20%.",
+      "provider": "Rawpixel",
+      "sourceId": "6db2b163-e7d2-4cf0-b02a-128bd49161a6",
+      "title": "Free phone charging power bank",
+      "creator": "Unknown",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvcHgxNTk1NjIwLWltYWdlLWt3dnZyZmdjLmpwZw.jpg",
+      "pageUrl": "https://www.rawpixel.com/image/5910321/image-background-phone-public-domain",
+      "width": 1024,
+      "height": 683,
+      "credit": "Photo: Unknown / Rawpixel (CC0)",
+      "attribution": "\"Free phone charging power bank\" by Unknown, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://www.rawpixel.com/image/5910321/image-background-phone-public-domain"
+    },
+    "alt": "Two smartphones charge from a black power bank on a rustic wooden table, cables running beside an open laptop.",
+    "captions": {
+      "facebook": "Tambayan question:\n\nNag-pop up ang \"20% battery remaining.\"\n\nAno'ng reaction mo?\n\nA: Panic mode.\nCharger, power bank, any outlet in the coffee shop. Kahit sa kapitbahay, makikisaksak ka. 😅\n\nB: Chill lang.\n\"Aabot pa 'yan hanggang gabi.\" Even at 3%, relaxed pa rin. Living dangerously.\n\nWalang judgment. (Okay, konti para sa Team B.)\n\nComment A or B, and share the lowest battery % you've ever survived.",
+      "instagram": "Your phone hits 20% battery. Reaction mo?\n\nA: Panic. Hanap agad ng charger.\nB: Chill. Aabot pa 'yan hanggang gabi.\n\nComment A or B, plus your lowest battery % na na-survive mo. 😄\n\n#FridayTechTambayan #TechTambayan #Battery #Smartphone #TechHumor #ThisOrThat #PhoneLife",
+      "linkedin": "A light one for the week: your phone hits 20% battery. What do you do?\n\nA: Find a charger immediately, just in case.\n\nB: Stay calm. It will last until tonight, probably.\n\nIt is a small thing, but it reflects how differently people handle risk and buffers. Some like a wide margin for everything: battery, deadlines, budgets. Others are comfortable running close to the line.\n\nBoth styles work, until the day they don't.\n\nWhich one are you, at 20% and at work?\n\n#WorkHabits #Technology #FridayTechTambayan",
+      "x": "Your phone hits 20% battery.\n\nA: panic mode, need a charger now\nB: chill, aabot pa 'yan\n\nComment mo! #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-011",
+    "pillar": "myth_fact",
+    "title": "Do not put a wet phone in rice",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Should you put a wet phone *in a bag of rice*?",
+      "points": [
+        "Basa ang phone? Ilagay sa bigas para matuyo.",
+        "Apple says don't: rice particles can damage it. Dry it in open air, connector facing down."
+      ]
+    },
+    "thinking": "For every Filipino whose phone has fallen in a balde, a puddle or the toilet, and whose first move is the rice container. The tension: rice is the classic remedy, but the phone maker says it can do harm. True: Apple's support page on liquid in an iPhone: tap the phone gently against your hand with the connector facing down, leave it in a dry area with some airflow, don't use an external heat source or compressed air, don't insert cotton swabs or paper towels into the connector, and don't put it in a bag of rice because small rice particles could damage it. For other phones we say to follow the maker's guide. The photo shows uncooked rice, the remedy in question. We want shares to family members who still reach for the bigas.",
+    "sources": [
+      "https://support.apple.com/en-us/102643"
+    ],
+    "image": {
+      "ref": "wc:203025955",
+      "why": "A basin of uncooked rice, the classic remedy the post asks people to stop using for wet phones.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "203025955",
+      "title": "Bowl of raw rice 01",
+      "creator": "Obasi Ogbeyialu Precious",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c0/Bowl_of_raw_rice_01.jpg/1920px-Bowl_of_raw_rice_01.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Bowl_of_raw_rice_01.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Obasi Ogbeyialu Precious / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Bowl of raw rice 01\" by Obasi Ogbeyialu Precious, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Bowl_of_raw_rice_01.jpg"
+    },
+    "alt": "A blue plastic basin filled with uncooked white rice grains, seen from above.",
+    "captions": {
+      "facebook": "Nahulog ang phone sa tubig. Ano'ng una mong gagawin?\n\n\"Ilagay sa bigas!\"\n\nClassic. Halos lahat tayo, 'yan ang natutunan.\n\nPero ito ang nakakagulat: Apple's own support page says, don't put your iPhone in a bag of rice. Small particles of rice could damage it.\n\nSo ano ang dapat gawin, according to Apple?\n\n1. Tap the phone gently against your hand, with the charging port facing down, to get the extra water out.\n2. Leave it in a dry area with some airflow.\n3. Don't use a hair dryer or any heat source. Don't blow compressed air into it.\n4. Don't stick cotton buds or tissue inside the charging port.\n\nPara sa ibang phones, check your phone maker's guide. Pero ang principle: air, patience, at huwag pilitin.\n\nAng bigas, pang-sinaing. Hindi pang-phone. 😄\n\nShare this sa tita na may nakahandang bigas para sa emergencies.",
+      "instagram": "Myth: basa ang phone? Ilagay sa bigas.\nFact: Apple says don't. Small rice particles could damage it.\n\nInstead:\n1. Tap gently, charging port facing down\n2. Leave it somewhere dry with airflow\n3. No hair dryer, no cotton buds sa port\n\nAng bigas, pang-sinaing. Hindi pang-phone. 😄\n\n#FridayTechTambayan #TechTambayan #MythVsFact #PhoneTips #TechTips #Smartphone #PhoneCare",
+      "linkedin": "Drop a phone in water, and many of us reach for the same remedy: a bag of rice.\n\nApple's support guidance explicitly says not to. Small particles of rice could damage the phone.\n\nInstead, Apple recommends tapping the phone gently against your hand with the connector facing down to remove excess liquid, then leaving it in a dry area with some airflow. It also advises against using an external heat source or compressed air, and against inserting cotton swabs or paper towels into the connector.\n\nFor other brands, the manufacturer's own guidance is the best reference, but the principle is similar: remove what water you can, let air do the rest, and be patient.\n\nIt is a good example of folk wisdom that spreads because it feels right, even when the people who build the device advise otherwise.\n\nWhat tech \"remedy\" did you grow up believing?\n\n#TechTips #Smartphones #FridayTechTambayan",
+      "x": "Myth: basa ang phone? Ilagay sa bigas.\nFact: Apple says don't. Rice particles could damage it. Air-dry, port facing down. #MythVsFact"
+    }
+  }
+]

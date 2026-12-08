@@ -1,0 +1,316 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-005",
+    "pillar": "educational",
+    "title": "Why AI gives a different answer when you ask again",
+    "words": {
+      "label": "AI BASICS",
+      "headline": "Same question, *different answer*: why AI does that",
+      "sub": "It picks each next word from likely options, like rolling weighted dice. A setting called temperature sets the variety."
+    },
+    "thinking": "For everyday AI users who notice that asking the same question twice gives a different reply and wonder if something is broken. The insight: variety is built in, because the model picks each next token from a probability list, and that has a practical use: re-asking is free brainstorming for creative tasks and a quick consistency check for facts. Why it is true: IBM's explainer 'What is LLM temperature?' (Joshua Noble, 16 Dec 2024, updated 2 Apr 2026) says LLMs 'generate text by predicting the next word (or rather, the next token) according to a probability distribution', that temperature 'controls the randomness', that lower temperature favours the most probable tokens and higher temperature makes less probable tokens more likely. The 'if it keeps changing, double-check it' advice is framed as a habit, not a scientific rule. The photo is dice, the weighted-dice picture used in the post. We want people to save it and try asking twice.",
+    "sources": [
+      "https://www.ibm.com/think/topics/llm-temperature"
+    ],
+    "image": {
+      "ref": "wc:185592557",
+      "why": "Two white dice mid-roll: the weighted-dice picture of how AI picks each next word from likely options.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "185592557",
+      "title": "Dice transparent background",
+      "creator": "Unmismoobjetivo",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d9/Dice_transparent_background.png/1920px-Dice_transparent_background.png",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Dice_transparent_background.png",
+      "width": 1920,
+      "height": 1415,
+      "credit": "Photo: Unmismoobjetivo / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Dice transparent background\" by Unmismoobjetivo, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Dice_transparent_background.png"
+    },
+    "alt": "Two white dice with black dots tumbling against a black background.",
+    "captions": {
+      "facebook": "Tinanong mo si AI.\nTapos tinanong mo ulit. Same exact question.\n\nIba ang sagot. Huh?\n\nHindi siya sira. This is how it works.\n\nAI writes one word at a time (technically, one \"token\"). For every next word, may listahan siya ng options, each with a probability.\n\nExample: \"My favourite Filipino dish is...\"\nadobo: very likely\nsinigang: likely\nkare-kare: possible\n\nHindi laging #1 ang pinipili. It's like rolling weighted dice. Most of the time, panalo ang pinaka-likely na word. Minsan, iba ang lumalabas.\n\nAnd once one word changes, the rest of the sentence can go in a totally different direction.\n\nMay setting pa nga para dito: temperature.\nLow temperature: more predictable, more consistent.\nHigh temperature: more varied, more surprising.\n\nSo paano mo magagamit 'to?\n\n1. For creative stuff like captions, names and ideas, ask again. Free extra options 'yan.\n2. For facts, kung paiba-iba ang sagot every time you ask, red flag 'yan. Double-check somewhere else.\n\nSame question, different answers.\nHindi glitch. Dice 'yan.\n\nNapansin mo na ba 'to sa AI na gamit mo?",
+      "instagram": "Same question, different answer. Bakit?\n\nAI writes one word at a time. For each next word, may listahan ng options with probabilities, at parang weighted dice ang pagpili.\n\nThere's a setting for it: temperature. Low = consistent. High = more varied.\n\nTip: for ideas, ask again for free extra options. For facts, kung paiba-iba ang sagot, double-check.\n\n#FridayTechTambayan #TechTambayan #AI #ChatGPT #TechExplained #AITips #LearnTech #PinoyTech",
+      "linkedin": "Ask an AI assistant the same question twice and you will often get two different answers. That is not a malfunction. It is how these systems generate text.\n\nAs IBM's explainer on LLM temperature puts it, language models generate text by predicting the next token according to a probability distribution. The model does not always take the single most likely word. It samples from the likely options, rather like rolling weighted dice, and once one word differs, the rest of the answer can take a different path.\n\nA setting called temperature controls how much variety you get. Lower temperature favours the most probable tokens and gives more consistent output. Higher temperature makes less likely tokens more likely and gives more varied output.\n\nTwo practical habits follow:\n1. For creative work such as headlines, names or campaign ideas, regenerate on purpose. Each run is another set of options.\n2. For factual answers, ask more than once. If the answer changes materially between runs, treat it as uncertain and verify it against a primary source.\n\nIf your team builds on these tools, consistency is something you can design for, not just hope for.\n\nHave you noticed answers changing when you ask again?\n\n#AI #GenerativeAI #FridayTechTambayan",
+      "x": "Same question, different answer? Normal lang 'yan. Pumipili ang AI ng next word mula sa likely options, parang weighted dice.\n\nFor ideas, ask again. For facts, kung paiba-iba, double-check. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-005",
+    "pillar": "critical_opinion",
+    "title": "AI can give you options. Choosing well is your job",
+    "words": {
+      "label": "HOT TAKE",
+      "headline": "AI can give you 50 options. *Choosing the right one* is your job",
+      "sub": "Making ideas is getting cheap. Knowing which one fits your audience, your goal and your values is the skill now."
+    },
+    "thinking": "For freelancers, small business owners and creators who now get dozens of AI-made logos, captions and names in seconds. The stance: generating is no longer the hard part; judgment and taste, choosing what fits, are the human skills that matter more now. Why it is defensible: it is an opinion grounded in how people already use these tools (asking for many options at once), and it makes no statistical claim. It does not say AI output is bad; it says the choosing is yours because the tool does not know your customers, brand or values the way you do, and it gives three concrete ways to build taste. This post carries the batch's one podcast invitation, placed at the end and not as the hook. The photo is a spread of fabric swatches, many options to choose from. We want people to comment how they pick the best option and to share it with a creative friend.",
+    "sources": [],
+    "image": {
+      "ref": "wc:35456763",
+      "why": "A fan of fabric swatches in many colours: plenty of options, and someone still has to choose the right one.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "35456763",
+      "title": "CSIRO ScienceImage 1853 Fabric Swatches",
+      "creator": "Textile and Fibre Technology, CSIRO",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/CSIRO_ScienceImage_1853_Fabric_Swatches.jpg/1920px-CSIRO_ScienceImage_1853_Fabric_Swatches.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:CSIRO_ScienceImage_1853_Fabric_Swatches.jpg",
+      "width": 1920,
+      "height": 1251,
+      "credit": "Photo: Textile and Fibre Technology, CSIRO / Wikimedia Commons, CC BY 3.0",
+      "attribution": "\"CSIRO ScienceImage 1853 Fabric Swatches\" by Textile and Fibre Technology, CSIRO, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0). Source: https://commons.wikimedia.org/wiki/File:CSIRO_ScienceImage_1853_Fabric_Swatches.jpg"
+    },
+    "alt": "Overlapping fabric samples fanned out in red, purple, pink, yellow, green and black.",
+    "captions": {
+      "facebook": "Logo ideas? AI can give you 50.\nCaptions? 100 in ten seconds.\nBusiness names? Until you get tired. Haha.\n\nPero ito ang hot take namin sa tambayan:\nThe hard part is no longer making options.\nThe hard part is choosing.\n\nAlin sa 50 ang bagay sa audience mo?\nAlin ang tugma sa goal mo?\nAlin ang hindi mo ikahihiya after one year?\n\nAI can't answer that for you. Hindi nito kilala ang customers mo, ang brand mo, o ang values mo the way you do.\n\nThat's called taste. At pwede itong i-develop:\n- Study good work, hindi lang scroll nang scroll.\n- Ask why something works.\n- Make, post, check the results, ulit.\n\nAI makes options cheap.\nGood judgment is what's rare.\n\nPag-usapan natin 'yan sa tambayan this Friday.\nIkaw, paano mo pinipili ang best sa dami ng options?",
+      "instagram": "AI can give you 50 options. Choosing the right one is your job.\n\nMadali na ang mag-generate. Ang mahirap: alin ang bagay sa audience mo, sa goal mo, sa values mo?\n\nThat's taste. Build it: study good work, ask why it works, make and check, ulit.\n\nAI makes options cheap. Good judgment is rare.\n\n#FridayTechTambayan #TechTambayan #AI #Creativity #ContentCreator #SmallBusiness #Branding #PinoyTech",
+      "linkedin": "Generative AI has made options cheap. Fifty logo directions, a hundred headlines or a page of product names now take seconds.\n\nOur view: this shifts where the value is. When producing options costs almost nothing, the scarce skill is choosing well.\n\nWhich option fits this audience? Which one serves the goal of this campaign? Which one will still feel right in a year? A tool cannot fully answer those questions, because it does not know your customers, your brand history or your values the way your team does.\n\nThat ability is usually called taste or judgment, and it can be trained:\n1. Study excellent work in your field closely, not just in passing.\n2. When something works, write down why.\n3. Ship, look at the results honestly, and adjust.\n\nTeams that treat AI as an option generator and invest in the judgment to choose will get far more from it than teams that simply publish the first output.\n\nHow does your team decide which AI-generated option to use?\n\n#AI #Creativity #FridayTechTambayan",
+      "x": "AI can give you 50 options in seconds. Ang mahirap na part ngayon: pagpili ng tama para sa audience mo.\n\nAI makes options cheap. Good judgment is rare."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-005",
+    "pillar": "amazing_share",
+    "title": "In 2011, a computer beat Jeopardy!'s best champions",
+    "words": {
+      "label": "AI HISTORY",
+      "headline": "In 2011, a computer beat *Jeopardy!'s best champions*",
+      "sub": "IBM's Watson won $77,147 against two all-time greats, offline. Then it guessed Toronto for a US city."
+    },
+    "thinking": "For people who think AI quiz-whizzes started with chatbots. The 'grabe' fact: in February 2011 a computer, offline, beat the two greatest Jeopardy! champions, and still made a mistake no human would. Why it is true: Wikipedia's IBM Watson article says the matches aired 14-15 February 2011; final totals were Watson $77,147, Ken Jennings $24,000, Brad Rutter $21,600; Watson was not connected to the internet and had 200 million pages of content on four terabytes, running on 90 IBM Power 750 servers; in Final Jeopardy (US Cities) it answered 'What is Toronto?????' and wagered $947; Jennings wrote 'I for one welcome our new computer overlords.' The Strong National Museum of Play blog confirms the scores, the taping and the 'overlords' line; IBM's history page confirms the win. Nothing negative is said about IBM. The photo is a rack of servers, the kind of hardware Watson ran on. We want people to share it and comment their funniest AI mistake.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/IBM_Watson",
+      "https://www.museumofplay.org/blog/when-watson-took-on-jeopardy/",
+      "https://www.ibm.com/history/watson-jeopardy"
+    ],
+    "image": {
+      "ref": "wc:156599611",
+      "why": "A rack of computer servers, the kind of hardware IBM's Watson ran on (90 servers) when it played Jeopardy! offline.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "156599611",
+      "title": "Server Rack (54126210834)",
+      "creator": "Tony Webster",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/Server_Rack_%2854126210834%29.jpg/1920px-Server_Rack_%2854126210834%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Server_Rack_(54126210834).jpg",
+      "width": 1920,
+      "height": 2909,
+      "credit": "Photo: Tony Webster / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Server Rack (54126210834)\" by Tony Webster, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Server_Rack_(54126210834).jpg"
+    },
+    "alt": "A black server rack with stacked computer units and cables, standing in a plain room next to a wall socket.",
+    "captions": {
+      "facebook": "February 2011. A computer joined Jeopardy!, the famous American quiz show.\n\nAng kalaban: Ken Jennings and Brad Rutter, two of the greatest players in the show's history.\n\nAng computer: IBM's Watson.\nHindi naka-connect sa internet. Everything it knew was stored inside: about 200 million pages of content, running on 90 servers.\n\nFinal score after two games:\nWatson: $77,147\nJennings: $24,000\nRutter: $21,600\n\nPanalo ang computer. Grabe.\n\nPero may isang sagot na hindi makakalimutan.\n\nCategory: U.S. Cities.\nWatson's answer: \"What is Toronto?????\"\n\nToronto. Nasa Canada. Haha.\n\nBut look at those five question marks. Hindi sigurado si Watson, kaya $947 lang ang tinaya niya.\n\nAt si Ken Jennings? On his final screen, he wrote: \"I for one welcome our new computer overlords.\"\n\nAng lesson, kahit 2011 pa:\nAI can beat champions and still make a mistake no human would make.\n\nAno ang pinaka-weird na AI mistake na nakita mo?",
+      "instagram": "2011: a computer beat the two greatest Jeopardy! champions.\n\nIBM's Watson, offline, with 200 million pages inside. Final: $77,147 vs $24,000 vs $21,600.\n\nPero sa category na U.S. Cities, ang sagot niya: \"What is Toronto?????\" Haha. Buti na lang $947 lang ang taya.\n\nAI can beat champions and still miss what any human would get.\n\n#FridayTechTambayan #TechTambayan #AI #TechHistory #Jeopardy #AIHistory #DidYouKnow #PinoyTech",
+      "linkedin": "In February 2011, a computer beat the two greatest champions in the history of the quiz show Jeopardy!.\n\nIBM's Watson played Ken Jennings and Brad Rutter over two games and finished with $77,147, against $24,000 and $21,600. It was not connected to the internet. Everything it used, about 200 million pages of content, was stored locally and processed on 90 servers.\n\nThe moment people remember, though, is a miss. In Final Jeopardy, under the category \"U.S. Cities,\" Watson answered \"What is Toronto?????\" The question marks reflected low confidence, and it had wagered only $947.\n\nTwo lessons from 2011 still apply to today's AI tools:\n1. A system can outperform experts overall and still make errors no expert would make. Overall accuracy and individual reliability are different things.\n2. Confidence signals matter. Watson's small wager limited the damage. Good AI deployments are designed so that low-confidence answers get flagged or checked.\n\nKen Jennings conceded with humour, writing \"I for one welcome our new computer overlords\" on his final screen.\n\nWhere in your work would a confidence signal from AI be most useful?\n\n#AI #TechHistory #FridayTechTambayan",
+      "x": "2011: IBM's Watson beat the two greatest Jeopardy! champions, offline.\n\nPero sa \"U.S. Cities,\" ang sagot niya: \"What is Toronto?????\" Haha. AI can be brilliant and still sablay. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-005",
+    "pillar": "quotes",
+    "title": "Treat AI like a brilliant new intern",
+    "words": {
+      "quote": "Treat AI like a brilliant new intern: fast, helpful, and always double-checked.",
+      "name": "Friday Tech Tambayan",
+      "quoteType": "original"
+    },
+    "thinking": "For students and workers deciding how much to trust AI output. The insight: the 'new intern' picture sets the right level of trust in one image: you give clear instructions, you are glad for the speed, and you still review the work before it goes out, because you are the one responsible. It is an original line signed by the brand, so no attribution is needed; it echoes earlier posts in this library about disclosing AI use and checking answers. No facts or statistics are claimed. The photo is a magnifying glass, the 'double-check' part of the line. We want people to share it with their team or classmates and comment what they always double-check.",
+    "sources": [],
+    "image": {
+      "ref": "wc:58728546",
+      "why": "An old brass magnifying glass on a plain background: the 'always double-checked' part of the line.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "58728546",
+      "title": "Magnifying Glass",
+      "creator": "Louis Comfort Tiffany / Tiffany Studios",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/2/2d/Magnifying_Glass_MET_ADA5941.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Magnifying_Glass_MET_ADA5941.jpg",
+      "width": 1036,
+      "height": 1552,
+      "credit": "Photo: Louis Comfort Tiffany / Tiffany Studios / Wikimedia Commons (CC0)",
+      "attribution": "\"Magnifying Glass\" by Louis Comfort Tiffany / Tiffany Studios, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Magnifying_Glass_MET_ADA5941.jpg"
+    },
+    "alt": "A round magnifying glass with an ornate gold handle lying on a pale beige surface.",
+    "captions": {
+      "facebook": "\"Treat AI like a brilliant new intern: fast, helpful, and always double-checked.\"\n- Friday Tech Tambayan\n\nImagine you have a new intern.\n\nFast. Hardworking. Ang dami niyang alam.\nBut still new. Hindi pa niya kilala ang boss mo, ang clients mo, o ang mga \"bawal\" sa trabaho niyo.\n\nHow would you treat them?\n\n- You'd give clear instructions.\n- You'd be happy with the speed.\n- But you'd read their work first before sending it to a client.\n\nSame with AI.\n\nNo need to be scared of it.\nPero hindi mo rin siya dapat pagkatiwalaan nang buo.\n\nBecause in the end, pangalan mo ang nakalagay sa output.\n\nIkaw, ano ang lagi mong dina-double-check sa gawa ng AI?",
+      "instagram": "\"Treat AI like a brilliant new intern: fast, helpful, and always double-checked.\"\n- Friday Tech Tambayan\n\nMabilis at masipag, pero bago pa lang. Give clear instructions, enjoy the speed, then check before you send. Pangalan mo ang nasa output.\n\n#FridayTechTambayan #TechTambayan #AI #TechQuotes #WorkSmart #AITips #Productivity #PinoyTech",
+      "linkedin": "\"Treat AI like a brilliant new intern: fast, helpful, and always double-checked.\"\n- Friday Tech Tambayan\n\nThe intern comparison is useful because it sets the right level of trust in a single picture.\n\nA capable new intern is quick, eager and surprisingly knowledgeable. They also do not yet know your clients, your standards or the unwritten rules of your organisation. So you give clear instructions, you appreciate the speed, and you review the work before it goes out under your name.\n\nThat is close to the right posture for AI tools at work:\n- Brief it properly, with context and examples.\n- Use it to get to a first version faster.\n- Review the output as if you will be accountable for it, because you will be.\n\nNeither fear nor blind trust works well. Supervision does.\n\nWhat do you always check before using AI output at work?\n\n#AI #FutureOfWork #FridayTechTambayan",
+      "x": "\"Treat AI like a brilliant new intern: fast, helpful, and always double-checked.\"\n\nMabilis siya. Pero pangalan mo ang nasa output. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-005",
+    "pillar": "tips",
+    "title": "Practise a hard conversation with AI first",
+    "words": {
+      "label": "AI TIPS",
+      "headline": "Nervous about a talk? *Practise it with AI* first",
+      "points": [
+        "Give it a role: \"Act as my strict boss\"",
+        "Tell it to push back, not to agree with everything",
+        "At the end, ask for 3 things to improve"
+      ]
+    },
+    "thinking": "For students, job seekers and workers dreading a hard conversation: a job interview, asking for a raise, saying no to a client, talking to a landlord. The insight: an AI chatbot can play the other person so you can rehearse out loud, and the useful part is telling it to push back and to give feedback afterwards. The three steps are practical and safe: assign a role with context, ask it not to be agreeable (chatbots tend to go easy unless told otherwise), and end with three improvements. The captions add two cautions: leave out real names and private details, and remember the real person will not react exactly like the AI. No statistics are claimed. The photo is a quiet, empty meeting room, where a hard conversation might happen. We want people to save it for their next nerve-wracking talk.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61684342",
+      "why": "A quiet, empty meeting room with a long table and chairs: the kind of room where a hard conversation happens.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61684342",
+      "title": "Minimalist meeting room (Unsplash)",
+      "creator": "Breather breather",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Minimalist_meeting_room_%28Unsplash%29.jpg/1920px-Minimalist_meeting_room_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Minimalist_meeting_room_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Breather breather / Wikimedia Commons (CC0)",
+      "attribution": "\"Minimalist meeting room (Unsplash)\" by Breather breather, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Minimalist_meeting_room_(Unsplash).jpg"
+    },
+    "alt": "A bright, empty meeting room with a long white table, black chairs on both sides and tall windows at the back.",
+    "captions": {
+      "facebook": "Job interview bukas.\nO kailangan mong mag-ask for a raise.\nO sabihin sa client na \"hindi po pwede.\"\n\nKinakabahan ka na agad, 'no?\n\nTry this: practise it with AI first.\n\n1. Give it a role.\n\"Act as my strict boss. I'm going to ask for a raise. Ask me tough questions.\"\n\n2. Tell it to push back.\nBy default, mabait masyado ang AI. Sabihin mo: \"Don't agree with me easily. Challenge my reasons.\"\n\n3. Ask for feedback at the end.\n\"Now give me 3 things I can improve in how I said it.\"\n\nUlitin mo hanggang mas kampante ka na.\n\nTwo reminders:\n- Huwag gumamit ng totoong pangalan o private details.\n- Practice lang 'to. Iba pa rin ang reaction ng totoong tao, kaya maging flexible.\n\nPractice in private. Confidence in public.\n\nAnong usapan ang gusto mong i-practise?",
+      "instagram": "Nervous about a talk? Practise it with AI first.\n\n1. Give it a role: \"Act as my strict boss\"\n2. Tell it to push back, hindi puro agree\n3. At the end, ask for 3 things to improve\n\nHuwag gumamit ng totoong names. At tandaan, iba pa rin ang totoong tao.\n\nPractice in private. Confidence in public.\n\n#FridayTechTambayan #TechTambayan #AI #AITips #CareerTips #Confidence #Communication #PinoyTech",
+      "linkedin": "One of the most practical uses of an AI assistant has nothing to do with writing: rehearsing a difficult conversation.\n\nA salary discussion, a performance review, a job interview, pushing back on a client's request. Most people prepare by thinking about what they will say. Very few practise saying it out loud to someone who answers back.\n\nA simple way to do it:\n1. Assign a role with context. \"Act as a demanding client who wants the project done two weeks early. I need to say no without losing the account.\"\n2. Ask it to push back. Assistants tend to be agreeable unless told otherwise, so be explicit: \"Don't accept my first answer. Challenge my reasons.\"\n3. End with feedback. \"Give me three specific things to improve in how I responded.\"\n\nTwo cautions: leave out real names and confidential details, and treat the rehearsal as practice, not a prediction. The real person will react differently, and that is fine. The point is that your words are no longer coming out for the first time.\n\nWhat conversation would you rehearse first?\n\n#AI #Communication #FridayTechTambayan",
+      "x": "Kinakabahan sa interview o salary talk? I-practise mo muna with AI: bigyan ng role, sabihing kontrahin ka, then ask for 3 things to improve.\n\nPractice in private, confidence in public."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-005",
+    "pillar": "stories",
+    "title": "Tay, the chatbot that learned from the internet for 16 hours",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "A chatbot learned from the internet. It lasted *16 hours*",
+      "sub": "In 2016, Microsoft's Tay learned from people on Twitter. Some users taught it offensive things, fast."
+    },
+    "thinking": "For anyone who assumes an AI that 'learns from people' will automatically get better. The insight: an AI learns whatever it is fed, and without guardrails the worst inputs win quickly. Why it is true: Wikipedia's Tay article says Microsoft released Tay on Twitter on 23 March 2016, suspended it within 16 hours, by which time it had tweeted more than 96,000 times, and that many offensive tweets exploited a 'repeat after me' capability; Microsoft's own blog post 'Learning from Tay's introduction' (Peter Lee, 25 March 2016) says Tay was aimed at 18 to 24-year-olds in the US, that 'a coordinated attack by a subset of people exploited a vulnerability', that Microsoft takes 'full responsibility', and that AI systems learn from both positive and negative interactions. The post repeats none of the offensive content and credits Microsoft's apology, so it is history, not brand bashing. The photo is parrots, birds famous for repeating what they hear. We want people to comment how they would have designed it.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Tay_(chatbot)",
+      "https://blogs.microsoft.com/blog/2016/03/25/learning-tays-introduction/"
+    ],
+    "image": {
+      "ref": "wc:145225092",
+      "why": "A green Amazon parrot and a grey parrot on a branch: birds famous for repeating whatever they hear, like Tay did.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "145225092",
+      "title": "Amazon parrot and gray parrot in Indonesia",
+      "creator": "Philip Nalangan",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Amazon_parrot_and_gray_parrot_in_Indonesia.jpg/1920px-Amazon_parrot_and_gray_parrot_in_Indonesia.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Amazon_parrot_and_gray_parrot_in_Indonesia.jpg",
+      "width": 1920,
+      "height": 1284,
+      "credit": "Photo: Philip Nalangan / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Amazon parrot and gray parrot in Indonesia\" by Philip Nalangan, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Amazon_parrot_and_gray_parrot_in_Indonesia.jpg"
+    },
+    "alt": "A bright green parrot with a blue-and-yellow face and a grey parrot perched side by side on a wooden branch.",
+    "captions": {
+      "facebook": "March 23, 2016. Microsoft launched Tay, a chatbot on Twitter made for 18 to 24-year-olds.\n\nAng idea: the more people chat with her, the smarter she gets.\n\nSounds good, 'di ba?\n\nPero hindi lahat ng kausap niya ay mabait.\n\nWithin hours, a group of users found a weak spot. Tinuruan nila si Tay ng offensive na mga salita, and she repeated them in public. Reports say a \"repeat after me\" feature was abused too.\n\nIn less than 16 hours, tinanggal na si Tay. By then, she had posted more than 96,000 tweets.\n\nTwo days later, Microsoft published an apology. They took \"full responsibility\" for not seeing the attack coming, and said AI systems learn from both positive and negative interactions.\n\nAng lesson:\nAI learns from what it's fed.\nWithout guardrails, pati ang pinakamasama sa internet, matututunan niya.\n\nIto ang isa sa mga dahilan kung bakit mahalaga ang testing at limits bago i-launch ang AI sa publiko.\n\nKung ikaw ang nag-design kay Tay, ano ang una mong babaguhin?",
+      "instagram": "2016: Microsoft launched Tay, a chatbot that learned from people on Twitter.\n\nBut a group of users taught it offensive words. In less than 16 hours, tinanggal na siya, after 96,000+ tweets.\n\nAI learns from what it's fed. That's why guardrails matter.\n\nKung ikaw ang designer, ano ang babaguhin mo?\n\n#FridayTechTambayan #TechTambayan #AI #TechHistory #Chatbots #ResponsibleAI #TechStories #PinoyTech",
+      "linkedin": "In March 2016, Microsoft launched Tay, a chatbot on Twitter designed for 18 to 24-year-olds. The idea was appealing: the more people talked to it, the more it would learn.\n\nWithin hours, a coordinated group of users found a weakness and taught it to repeat offensive content in public. Microsoft took Tay offline in less than 16 hours, by which point it had posted more than 96,000 tweets.\n\nTwo days later, Microsoft published a post titled \"Learning from Tay's introduction,\" taking full responsibility for not anticipating the attack and noting that AI systems learn from both positive and negative interactions.\n\nThe story is now a standard case study for anyone deploying AI that interacts with the public:\n- A system that learns from users will learn from the worst users too.\n- Abuse testing before launch has to assume people will try to break it on purpose.\n- Limits on what the system can repeat or learn are a feature, not a restriction.\n\nMicrosoft's willingness to explain publicly what went wrong is part of why the lesson is so well known.\n\nWhat safeguards would you insist on before launching a public-facing AI tool?\n\n#AI #ResponsibleAI #FridayTechTambayan",
+      "x": "2016: Microsoft's Tay chatbot learned from people on Twitter. Tinuruan siya ng offensive na salita, at in less than 16 hours, tinanggal na siya.\n\nAI learns from what it's fed. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-005",
+    "pillar": "questions",
+    "title": "What is one task you would never hand to AI?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "What's one task you would *never* hand over to AI?"
+    },
+    "thinking": "For the whole page: after many posts on what AI can do, an open question about what people want to keep doing themselves invites personal, warm answers. The tension: convenience versus meaning; some tasks are valuable precisely because a person does them. It is an open question with no answer choices and no factual claims. The examples (a birthday message for Nanay, cooking for the family, naming a child) are relatable Filipino moments, and the light coffee line is this batch's one coffee reference. The photo is a dish of home-cooked chicken adobo, cooking for the family being one of the personal tasks people keep for themselves. We want people to comment their answer and tag someone.",
+    "sources": [],
+    "image": {
+      "ref": "wc:8746775",
+      "why": "A dish of home-cooked chicken adobo: cooking ulam for the family, one of the tasks people keep for themselves.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "8746775",
+      "title": "Chicken adobo",
+      "creator": "dbgg1979 on flickr",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Chicken_adobo.jpg/1920px-Chicken_adobo.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Chicken_adobo.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: dbgg1979 on flickr / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Chicken adobo\" by dbgg1979 on flickr, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Chicken_adobo.jpg"
+    },
+    "alt": "Pieces of chicken adobo in a dark soy-vinegar sauce with bay leaves, served in a glass dish.",
+    "captions": {
+      "facebook": "AI can write, summarize, plan, translate, even make songs.\n\nPero may mga bagay na gusto mong ikaw pa rin ang gumawa.\n\nMaybe it's writing a birthday message for Nanay.\nOr cooking ulam for the whole family.\nOr choosing your child's name.\n\nAnd let's be honest: no AI can make your coffee exactly the way you like it. Haha.\n\nIkaw, ano ang isang task na hinding-hindi mo ipapagawa sa AI?\nAt bakit?\n\nComment below. Curious kami sa sagot mo.",
+      "instagram": "What's one task you would never hand over to AI?\n\nMaybe a birthday message for Nanay. Pagluluto for the family. Pagpili ng pangalan ng anak mo.\n\nComment your answer, at bakit!\n\n#FridayTechTambayan #TechTambayan #AI #YourTurn #TechTalk #HumanTouch #LetsTalk #PinoyTech",
+      "linkedin": "After all the talk about what AI can do, here is the opposite question.\n\nWhat is one task you would never hand over to AI, even if it could do it well?\n\nFor some people it is writing to a grieving colleague. For others it is giving difficult feedback, interviewing a candidate, or the first conversation with a new client. The answers usually say something about where people locate meaning and accountability in their work.\n\nWhat is yours, and why?\n\n#AI #FutureOfWork #FridayTechTambayan",
+      "x": "What's one task you would never hand over to AI?\n\nBirthday message for Nanay? Pagluluto for the family? Comment mo kung ano, at bakit."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-005",
+    "pillar": "myth_fact",
+    "title": "AI chatbots don't learn from your chat on the spot",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Does AI *learn from you* mid-chat?",
+      "points": [
+        "When you correct a chatbot, it learns on the spot and gets smarter for everyone.",
+        "The model doesn't change mid-chat. Some apps may use chats in later training: check your settings."
+      ]
+    },
+    "thinking": "For people who think correcting a chatbot 'teaches' it permanently, and for people who assume a closed chat is gone. The insight: the model's learned weights are fixed while you chat; what feels like learning is the chat itself, or a separate memory of notes; but chats can still be saved and may be used to train later versions, so settings matter. Why it is true: OpenAI's help article 'How ChatGPT and our foundation models are developed' says models are large sets of numbers called weights and 'When generating a response to a user request, the model uses these learned weights'; OpenAI's Memory FAQ says saved memories are stored separately, can be viewed and deleted in Settings, and that for personal accounts chats may be used to improve models when 'Improve the model for everyone' is on, which can be turned off. The post says 'some apps' to stay general. The photo is a row of printed books: fixed once printed, revised only in a new edition. We want people to check their settings.",
+    "sources": [
+      "https://help.openai.com/en/articles/7842364-how-chatgpt-and-our-foundation-models-are-developed",
+      "https://help.openai.com/en/articles/8590148-memory-faq"
+    ],
+    "image": {
+      "ref": "wc:37987847",
+      "why": "A stack of old printed books: fixed once printed and changed only in a new edition, like a model's weights.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "37987847",
+      "title": "Old Books 06",
+      "creator": "Ch. Maderthoner",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Old_Books_06.JPG/1920px-Old_Books_06.JPG",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Old_Books_06.JPG",
+      "width": 1920,
+      "height": 2129,
+      "credit": "Photo: Ch. Maderthoner / Wikimedia Commons (CC0)",
+      "attribution": "\"Old Books 06\" by Ch. Maderthoner, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Old_Books_06.JPG"
+    },
+    "alt": "A stack of four thick old books with worn leather and red covers, piled unevenly on a white table.",
+    "captions": {
+      "facebook": "\"Kinorrect ko si AI kanina. So next time, alam na niya 'yan, 'di ba?\"\n\nNot exactly.\n\nRemember the knobs (weights)? Those are set during training, bago mo pa nagamit ang app. When you chat, the AI uses those already-learned weights. Hindi sila nagbabago habang nag-uusap kayo.\n\nE bakit parang natuto siya sa correction mo?\nBecause within the same chat, nababasa pa niya ang mga naunang messages. New chat? Balik sa simula.\n\nSome apps now have a \"memory\" feature. It saves short notes about you, like \"vegetarian si user,\" to use in future chats. Notes 'yan, hindi bagong utak. And you can usually view and delete them in settings.\n\nPero eto ang important part:\nSome apps may use your chats to train future versions, unless you turn that off in data settings.\n\nSo:\n- Hindi siya natututo on the spot.\n- Pero hindi rin ibig sabihin na wala nang naka-save sa chat mo.\n\nCheck your settings. Alamin kung ano ang naka-on.\n\nAlam mo ba kung naka-on ang memory sa AI app mo?",
+      "instagram": "Kinorrect mo si AI. Natuto na ba siya forever?\n\nNot exactly. The model's \"knobs\" (weights) are set during training. Hindi sila nagbabago habang nag-uusap kayo.\n\nPero some apps save memory notes, and some may use chats to train future versions unless you turn it off.\n\nCheck your settings!\n\n#FridayTechTambayan #TechTambayan #AI #MythVsFact #DataPrivacy #ChatGPT #TechTips #PinoyTech",
+      "linkedin": "A common assumption: when you correct an AI chatbot, it learns on the spot and gets smarter for everyone. That is not how most of these systems work, and the real picture matters for privacy.\n\nAs OpenAI explains in its help documentation, a model is a large set of numbers called weights, and when it generates a response it uses those learned weights. They are not updated in the middle of your conversation. What feels like learning within a chat is the model reading the earlier messages in that same conversation.\n\nTwo things can persist beyond the chat, though:\n1. Memory features. Some assistants save short notes about you for future chats. These are stored separately and can usually be viewed and deleted in settings.\n2. Training data. Depending on the app and your settings, conversations may be used to train future versions of the model. On personal accounts this can often be switched off in data controls.\n\nSo the accurate summary is: it does not learn on the spot, but your conversation may not simply disappear either. For work use, that is a strong argument for approved tools with clear data terms.\n\nHave you checked the memory and data settings of the AI tools you use?\n\n#AI #DataPrivacy #FridayTechTambayan",
+      "x": "Kinorrect mo si AI. Natuto na ba siya forever? Hindi. The model doesn't change mid-chat.\n\nPero some apps save memory notes or use chats for later training. Check your settings. #AI"
+    }
+  }
+]

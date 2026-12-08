@@ -1,0 +1,326 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-003",
+    "pillar": "educational",
+    "title": "How a maps app predicts traffic before you leave",
+    "words": {
+      "label": "AI ON THE ROAD",
+      "headline": "How your maps app *guesses the traffic* ahead",
+      "sub": "It mixes live speeds from phones on the road with years of patterns for that road, at that hour, on that day."
+    },
+    "thinking": "For commuters, drivers and riders who check a maps app before leaving and wonder how it 'knows'. The insight: the arrival time is an AI prediction, not a measurement, built from two ingredients. Why it is true: DeepMind's 3 September 2020 post says 'Google Maps uses machine learning to combine live traffic conditions with historical traffic patterns', that its ETAs were already accurate for over 97% of trips, and that graph neural networks improved real-time ETA accuracy by up to 50% in places like Berlin, Jakarta, Sao Paulo, Sydney, Tokyo and Washington DC; Google's 'Google Maps 101' post (Johann Lau, same date) explains that aggregate location data shows current conditions and historical patterns show how each road usually behaves, and that early-2020 lockdowns cut worldwide traffic up to 50%, so models were changed to weigh recent weeks more. The photo is busy traffic on Shaw Boulevard, Metro Manila. We want people to save it and comment on their worst commute.",
+    "sources": [
+      "https://deepmind.google/discover/blog/traffic-prediction-with-advanced-graph-neural-networks/",
+      "https://blog.google/products/maps/google-maps-101-how-ai-helps-predict-traffic-and-determine-routes/"
+    ],
+    "image": {
+      "ref": "wc:154075165",
+      "why": "Cars, jeepneys, motorbikes and bicycles on Shaw Boulevard in Metro Manila: the everyday traffic a maps app tries to predict.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "154075165",
+      "title": "Shaw Acacia Lane Traffic",
+      "creator": "Ganmatthew",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e0/Shaw_Acacia_Lane_Traffic.jpg/1920px-Shaw_Acacia_Lane_Traffic.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Shaw_Acacia_Lane_Traffic.jpg",
+      "width": 1920,
+      "height": 1081,
+      "credit": "Photo: Ganmatthew / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Shaw Acacia Lane Traffic\" by Ganmatthew, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Shaw_Acacia_Lane_Traffic.jpg"
+    },
+    "alt": "Busy traffic on a Metro Manila street, with cars, motorbikes, cyclists and jeepneys, seen from inside a vehicle.",
+    "captions": {
+      "facebook": "\"ETA: 45 minutes.\"\n\nPaano nalaman ng maps app 'yan bago ka pa umalis?\n\nHindi siya nanghuhula lang. It's AI, and it uses two ingredients:\n\n1. Live traffic.\nPhones moving on the road share anonymous location data. Kapag mabagal ang galaw ng maraming phones sa isang kalsada... alam na: traffic.\n\n2. History.\nIlang taon nang data kung paano kumikilos ang kalsadang 'yan. Same road, same hour, same day of the week. Friday ng 6 PM? Alam na natin 'yan.\n\nMachine learning combines the two para hulaan kung ano ang mangyayari by the time you get there.\n\nAt gumagaling pa. In 2020, Google said its arrival times were already accurate for over 97% of trips, and newer AI from DeepMind improved accuracy by up to 50% in some cities.\n\nPero tandaan: prediction pa rin 'yan.\nMay biglang aksidente, baha, o road repair? Pwedeng sumablay.\n\nFun fact: when lockdowns started in 2020, worldwide traffic dropped by up to 50%. Biglang naging \"mali\" ang history, kaya kinailangan nilang turuan ang AI na mas pakinggan ang recent weeks.\n\nAI predicts from patterns. When the pattern breaks, it has to learn again.\n\nIlang minuto ang pinakamatinding \"sablay\" ng ETA sa'yo?",
+      "instagram": "Paano nalalaman ng maps app ang traffic bago ka pa umalis?\n\nTwo ingredients:\n1. Live speeds from phones on the road (anonymous location data)\n2. Years of patterns for that road, that hour, that day\n\nAI combines both para hulaan ang arrival time mo.\n\nPero prediction pa rin 'yan. Biglang baha o aksidente? Pwedeng sumablay.\n\nSave this, then tell us your worst commute.\n\n#FridayTechTambayan #TechTambayan #AI #GoogleMaps #Traffic #TechExplained #Commute #PinoyTech",
+      "linkedin": "Every arrival time in a maps app is a prediction, not a measurement. Knowing how it is made helps you judge when to trust it.\n\nAccording to Google and DeepMind (2020), Google Maps uses machine learning to combine two kinds of data:\n- Live conditions, from aggregate location data showing how fast traffic is moving now.\n- Historical patterns, showing how each road usually behaves at a given hour and day.\n\nThe system was already accurate for over 97% of trips, and DeepMind's graph neural networks improved real-time ETA accuracy by up to 50% in some cities, including Jakarta, Sydney and Tokyo.\n\nThe most instructive part is what happened in early 2020. Lockdowns cut worldwide traffic by up to 50%, and history suddenly stopped describing the present. Google had to change its models to give more weight to the most recent weeks.\n\nThat is a good general lesson about AI predictions: they are excellent while the world behaves like the data, and they need adjusting when it doesn't. The same applies to demand forecasts, risk scores and any model trained on the past.\n\nWhere in your work does a model quietly assume the future will look like the past?\n\n#AI #DataScience #FridayTechTambayan",
+      "x": "Paano alam ng maps app ang traffic? AI combines live speeds from phones on the road with years of patterns for that road and hour.\n\nPrediction pa rin, kaya minsan sablay. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-003",
+    "pillar": "critical_opinion",
+    "title": "Not everything labelled AI really is AI",
+    "words": {
+      "label": "UNPOPULAR OPINION",
+      "headline": "Pati toaster may *\"AI\"* na? Ask what it actually does",
+      "sub": "\"AI\" is often a marketing word. Before paying more for it, ask what the feature does and whether it really helps you."
+    },
+    "thinking": "For shoppers, office buyers and small business owners seeing 'AI' stickers on everything from apps to appliances. The stance: the label alone means little; ask what the feature actually does. Why it is defensible: in its February 2023 business blog 'Keep your AI claims in check' (Michael Atleson), the US Federal Trade Commission wrote of AI, 'One thing is for sure: it's a marketing term', and listed questions it would ask, including 'Are you exaggerating what your AI product can do?' and 'Does the product actually use AI at all?' (as quoted by TechCrunch, 27 Feb 2023). The post names no brand and does not say AI features are useless, only that buyers should ask. The photo is a toaster with bread: the everyday gadget that might have an 'AI' sticker someday. We want people to comment the funniest 'AI' product they have seen and share it.",
+    "sources": [
+      "https://techcrunch.com/2023/02/27/ftc-warns-tech-keep-your-ai-claims-in-check/",
+      "https://www.ftc.gov/business-guidance/blog/2023/02/keep-your-ai-claims-check"
+    ],
+    "image": {
+      "ref": "wc:134047200",
+      "why": "A plain toaster with a slice of bread: the kind of everyday gadget that now sometimes gets an \"AI\" label, which the opinion questions.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "134047200",
+      "title": "Bread in Toaster (51920214512)",
+      "creator": "Dejan Krsmanovic",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/84/Bread_in_Toaster_%2851920214512%29.jpg/1920px-Bread_in_Toaster_%2851920214512%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Bread_in_Toaster_(51920214512).jpg",
+      "width": 1920,
+      "height": 1293,
+      "credit": "Photo: Dejan Krsmanovic / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Bread in Toaster (51920214512)\" by Dejan Krsmanovic, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Bread_in_Toaster_(51920214512).jpg"
+    },
+    "alt": "A slice of bread sticking out of a silver toaster on a kitchen counter, lit softly against a brown tiled wall.",
+    "captions": {
+      "facebook": "Phone may AI.\nApp may AI.\nAircon may AI. Rice cooker may AI.\n\nKonti na lang, pati toaster. Haha.\n\nOur unpopular opinion sa tambayan:\nAn \"AI\" sticker is not an automatic reason to pay more.\n\nEven the US Federal Trade Commission said it: \"AI\" is a marketing term. And they warned companies not to exaggerate what their AI products can do, or claim AI when there's none.\n\nHindi namin sinasabing scam lahat. Many AI features are genuinely useful.\n\nPero bago ka bumili, ask three things:\n\n1. What does this feature actually do?\n2. Kailangan ko ba talaga 'yon?\n3. Is it really better than the version without \"AI\"?\n\nKung hindi masagot ng seller nang malinaw...\nsticker lang 'yan.\n\nPay for what it does, not for the label.\n\nAno ang pinaka-weird na \"AI\" product na nakita mo?",
+      "instagram": "Pati toaster may \"AI\" na? Haha.\n\nUnpopular opinion: \"AI\" on the box is not a reason to pay more. Even the US FTC called it a marketing term.\n\nBefore you buy, ask:\n1. Ano ang actual na ginagawa nito?\n2. Kailangan ko ba talaga?\n3. Better ba talaga kaysa sa walang \"AI\"?\n\nPay for what it does, not for the label.\n\nComment the weirdest \"AI\" product you've seen.\n\n#FridayTechTambayan #TechTambayan #AI #SmartShopping #TechTalk #ConsumerTips #Gadgets #PinoyTech",
+      "linkedin": "\"AI-powered\" has become one of the most common phrases on product pages, from software to home appliances. Our view: the label by itself tells you very little.\n\nThe US Federal Trade Commission said as much in a 2023 business guidance post. Of artificial intelligence, it wrote: \"One thing is for sure: it's a marketing term.\" It then warned companies against exaggerating what their AI products can do, promising superiority over non-AI products without proof, and claiming to use AI when the product does not.\n\nThis is not an argument against AI features. Many are genuinely useful. It is an argument for asking better questions before paying for them, whether you are buying a gadget or a software subscription for your team:\n1. What exactly does the feature do?\n2. Do we need that?\n3. Is it measurably better than the non-AI alternative?\n\nIf the vendor cannot answer clearly, you are paying for a sticker.\n\nWhat is the least convincing \"AI\" label you have seen on a product?\n\n#AI #Procurement #FridayTechTambayan",
+      "x": "Pati toaster may \"AI\" na? Haha.\n\nEven the US FTC called \"AI\" a marketing term. Before paying more, ask: ano ang actual na ginagawa nito? Pay for what it does, not the label."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-003",
+    "pillar": "amazing_share",
+    "title": "ImageNet: 14 million photos labelled by people taught AI to see",
+    "words": {
+      "label": "AI HISTORY",
+      "headline": "AI learned to see from *14 million photos* labelled by people",
+      "sub": "About 49,000 workers in 167 countries helped sort the pictures. In 2012, that data sparked today's AI boom."
+    },
+    "thinking": "For anyone who thinks AI 'teaches itself' from nothing. The 'grabe' fact: the image-recognition boom rests on a huge pile of photos sorted by people. From Wikipedia's ImageNet article: more than 14 million hand-annotated images in more than 20,000 categories; Fei-Fei Li began the idea in 2006 and it was first presented in 2009; labelling ran July 2008 to April 2010 through Amazon Mechanical Turk with about 49,000 workers in 167 countries filtering over 160 million candidate images; in 2012 AlexNet reached a 15.3% top-5 error, more than 10.8 points better than the runner-up, a key moment in the deep learning revolution. The post honours the human labour behind AI without drama. The photo shows dozens of small photo slides laid out on a light table to be sorted: patient human sorting of pictures, without making one person the subject. We want people to share it and see AI as a human project.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/ImageNet"
+    ],
+    "image": {
+      "ref": "wc:61575962",
+      "why": "Dozens of small photo slides and prints laid out on a light table to be sorted one by one: the patient human sorting of pictures that big image datasets like ImageNet needed.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61575962",
+      "title": "BAnQ Scan-A-Thon Examples - Sarah Stierch",
+      "creator": "Sarah Stierch",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a1/BAnQ_Scan-A-Thon_Examples_-_Sarah_Stierch.jpg/1920px-BAnQ_Scan-A-Thon_Examples_-_Sarah_Stierch.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:BAnQ_Scan-A-Thon_Examples_-_Sarah_Stierch.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Sarah Stierch / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"BAnQ Scan-A-Thon Examples - Sarah Stierch\" by Sarah Stierch, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:BAnQ_Scan-A-Thon_Examples_-_Sarah_Stierch.jpg"
+    },
+    "alt": "Dozens of small old photo slides and prints spread out on a glowing light table, with boxes of more slides beside it, waiting to be sorted.",
+    "captions": {
+      "facebook": "Paano natutong \"makakita\" ang AI?\n\nHindi siya biglang natuto mag-isa.\nTinuruan siya ng mga tao. Ng NAPAKARAMING tao.\n\nIn 2006, AI researcher Fei-Fei Li started a project called ImageNet. Ang goal: a giant collection of photos, each one labelled. \"Aso.\" \"Pusa.\" \"Mangga.\" \"Gitara.\"\n\nThe final count?\nMore than 14 million labelled images, in more than 20,000 categories.\n\nAt sino ang nag-label?\nAbout 49,000 online workers from 167 countries. Over almost two years, they sorted through more than 160 million candidate photos.\n\nGrabe, diba?\n\nThen in 2012, a neural network called AlexNet was trained on this data. It beat every other system in the ImageNet challenge by a huge margin.\n\nThat moment is often called the start of the deep learning boom, the same wave behind today's AI.\n\nSo next time na sabihin ng iba na \"AI learns by itself\"...\n\nRemember: behind every smart AI, may libo-libong tao na nagturo.\n\nAlam mo na ba 'to dati?",
+      "instagram": "AI learned to see from 14 million photos... na nilagyan ng label ng mga tao.\n\nImageNet: more than 14 million images, 20,000+ categories, labelled by about 49,000 workers in 167 countries.\n\nIn 2012, a neural network trained on it beat everyone, and the deep learning boom began.\n\nBehind every smart AI, may libo-libong taong nagturo.\n\nShare this with your friend na akala natututo mag-isa ang AI.\n\n#FridayTechTambayan #TechTambayan #AI #AIHistory #DeepLearning #ImageNet #TechHistory #PinoyTech",
+      "linkedin": "Modern AI did not learn to see on its own. People taught it, at enormous scale.\n\nIn 2006, researcher Fei-Fei Li began building ImageNet, a database of labelled images organised by category. The finished collection held more than 14 million hand-annotated images across more than 20,000 categories. Between 2008 and 2010, about 49,000 crowdsourced workers in 167 countries filtered and labelled more than 160 million candidate images.\n\nIn 2012, a neural network called AlexNet, trained on ImageNet data using graphics processors, reached a 15.3% top-5 error rate in the ImageNet challenge, more than 10.8 percentage points better than the runner-up. It is widely seen as a turning point for deep learning.\n\nTwo takeaways for anyone working with AI today:\n1. Data is not a side detail. Carefully labelled examples were the breakthrough as much as the algorithm.\n2. AI is a human project. Behind most capable systems is a great deal of human judgement, much of it invisible.\n\nWhat labelled data does your organisation have that nobody has organised yet?\n\n#AI #MachineLearning #FridayTechTambayan",
+      "x": "AI learned to see from 14 million photos na nilagyan ng label ng about 49,000 people in 167 countries (ImageNet).\n\nBehind every smart AI, may libo-libong taong nagturo. #AIHistory"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-003",
+    "pillar": "quotes",
+    "title": "If you wouldn't post it, don't paste it into a chatbot",
+    "words": {
+      "quote": "If you wouldn't post it on your wall, don't paste it into a chatbot.",
+      "name": "Friday Tech Tambayan",
+      "quoteType": "original"
+    },
+    "thinking": "For everyday AI users who paste anything into a chatbot: payslips, IDs, medical results, a friend's private messages, work files. An original line signed Friday Tech Tambayan. The insight: a chat feels private, but what you type is data that leaves your device. Why the caption's fact is true: Google's Gemini Apps Privacy Hub says human reviewers (including trained reviewers from service providers) review some of the data, and asks users: 'Please don't enter confidential information that you wouldn't want a reviewer to see.' The post is defensive and calm, names no rule beyond that, and does not repeat the business-data angle of another company's post (it is about personal and other people's information). The photo is a padlock: keep private things locked. We want people to save it and pause before pasting.",
+    "sources": [
+      "https://support.google.com/gemini/answer/13594961?hl=en"
+    ],
+    "image": {
+      "ref": "wc:161451856",
+      "why": "An old padlock on a wooden door: some things should stay locked away, including what you paste into a chatbot.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "161451856",
+      "title": "Padlock Valimokatu Oulu 20250307 02",
+      "creator": "Estormiz",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3f/Padlock_Valimokatu_Oulu_20250307_02.jpg/1920px-Padlock_Valimokatu_Oulu_20250307_02.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Padlock_Valimokatu_Oulu_20250307_02.jpg",
+      "width": 1920,
+      "height": 1442,
+      "credit": "Photo: Estormiz / Wikimedia Commons (CC0)",
+      "attribution": "\"Padlock Valimokatu Oulu 20250307 02\" by Estormiz, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Padlock_Valimokatu_Oulu_20250307_02.jpg"
+    },
+    "alt": "An old rusty padlock and hasp on a weathered red wooden storehouse door.",
+    "captions": {
+      "facebook": "\"If you wouldn't post it on your wall, don't paste it into a chatbot.\"\n- Friday Tech Tambayan\n\nAng sarap kasing kausap ng AI, diba?\nWalang judgment. Available 24/7.\n\nKaya minsan, nakakalimutan natin na hindi ito diary na naka-lock.\n\nWhat you type is data. It goes to a company's servers.\n\nAnd depending on the app and your settings, some chats may even be reviewed by people. Google's own Gemini privacy page says it directly: human reviewers look at some of the data, so \"don't enter confidential information that you wouldn't want a reviewer to see.\"\n\nKaya bago ka mag-paste, isipin mo muna:\n\nPassword o OTP? Never.\nID number, bank details, payslip? Huwag na.\nMedical results? Pag-isipan mo.\nScreenshot ng private chat ng kaibigan mo? Hindi sa'yo 'yan para i-share.\n\nPwede mo pa ring gamitin ang AI. Tanggalin mo lang muna ang mga pangalan at numbers.\n\nI-share mo sa kakilala mong lahat sinasabi kay AI.",
+      "instagram": "\"If you wouldn't post it on your wall, don't paste it into a chatbot.\"\n- Friday Tech Tambayan\n\nHindi locked diary ang AI chat. Sa ibang apps, may mga tao pang nagre-review ng ilang chats.\n\nPasswords, OTPs, IDs, bank details, private messages ng kaibigan mo? Huwag mo nang isama.\n\nI-save mo 'to as your reminder bago ka mag-paste.\n\n#FridayTechTambayan #TechTambayan #AI #Privacy #DataPrivacy #OnlineSafety #TechTips #PinoyTech",
+      "linkedin": "\"If you wouldn't post it on your wall, don't paste it into a chatbot.\"\n\nAI assistants feel like private conversations. They are patient, available at any hour and never judge. That feeling makes it easy to forget that whatever you type is data sent to a provider's servers.\n\nDepending on the service and your settings, some of it may also be read by people. Google's Gemini Apps Privacy Hub, for example, states that human reviewers review some of the data and asks users not to enter confidential information they would not want a reviewer to see.\n\nA simple personal rule covers most cases:\n- Never paste passwords or one-time codes.\n- Leave out ID numbers, bank details and payslips.\n- Think twice about health information.\n- Do not paste other people's private messages or details. They did not agree to share them.\n\nYou can still get excellent help by removing names and numbers first.\n\nWhat is your personal rule for what goes into an AI chat?\n\n#AI #Privacy #FridayTechTambayan",
+      "x": "\"If you wouldn't post it on your wall, don't paste it into a chatbot.\"\n\nHindi locked diary ang AI chat. Tanggalin muna ang names at numbers.\n\n- Friday Tech Tambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-003",
+    "pillar": "tips",
+    "title": "Turn your own notes into a quiz with AI",
+    "words": {
+      "label": "STUDY TIPS",
+      "headline": "Make AI your *quiz master*, not your answer key",
+      "points": [
+        "Paste your own notes, ask for 10 quiz questions",
+        "Answer first, then ask it to check you",
+        "Repeat the quiz in a few days, not just tonight"
+      ]
+    },
+    "thinking": "For students and reviewees (board exams, certifications, job tests) who reread and highlight their notes for hours. The insight: AI is most useful for studying when it tests you, and testing yourself is one of the best-supported study methods. Why it is true: Dunlosky et al. (2013), a review of ten learning techniques in Psychological Science in the Public Interest, rated practice testing and distributed practice (spreading study over time) as high utility, and rereading and highlighting as low utility (AFT summary by Dunlosky). Using your own notes as the source keeps the quiz on what your teacher actually taught and reduces made-up content. The photo is students studying in a library at exam time. We want students to save it and try it before their next exam.",
+    "sources": [
+      "https://www.aft.org/ae/fall2013/dunlosky",
+      "https://www.psychologicalscience.org/journals/pspi/1529100612453266/"
+    ],
+    "image": {
+      "ref": "wc:97078997",
+      "why": "Students studying at long tables in a library: exam-week review, where quizzing yourself beats rereading.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "97078997",
+      "title": "Sias Library - Students Studying 2017",
+      "creator": "Gary Todd",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a5/Sias_Library_-_Students_Studying_2017.jpg/1920px-Sias_Library_-_Students_Studying_2017.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Sias_Library_-_Students_Studying_2017.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Gary Todd / Wikimedia Commons (CC0)",
+      "attribution": "\"Sias Library - Students Studying 2017\" by Gary Todd, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Sias_Library_-_Students_Studying_2017.jpg"
+    },
+    "alt": "A large modern library with many students studying at long tables, shelves of books in the background.",
+    "captions": {
+      "facebook": "Exam week. Ilang beses mo nang binasa ang notes mo?\n\nThree times? Five? Naka-highlight na lahat ng page, kulay rainbow na. Haha.\n\nHere's the thing...\n\nRereading and highlighting feel productive. Pero sa isang malaking review of study techniques (Dunlosky and colleagues, 2013), low utility ang rating nila.\n\nAng high utility?\nTesting yourself. And spreading your study over several days.\n\nDito pumapasok ang AI. Not as your answer key, but as your quiz master:\n\n1. Paste your OWN notes.\n\"Make 10 quiz questions from these notes. Mix easy and hard.\" Sa notes mo galing, kaya on-topic at mas mababa ang chance ng gawa-gawang info.\n\n2. Answer first, bago tumingin.\nThen ask: \"Check my answers and explain what I got wrong.\"\n\n3. Ulitin after a few days.\n\"Quiz me again on the parts I got wrong.\"\n\nAng ginagawa mo: pinapaalala sa utak mo, hindi lang binabasa.\n\nReading feels like studying.\nRemembering IS studying.\n\nI-save mo para sa next exam week, at i-tag ang study buddy mo.",
+      "instagram": "Stop rereading. Start quizzing.\n\nGawin mong quiz master ang AI:\n1. I-paste ang sarili mong notes, ask for 10 questions\n2. Sagutin mo muna, then ask it to check you\n3. Ulitin after a few days\n\nSa isang malaking 2013 review of study techniques, high utility ang practice testing. Ang rereading at highlighting? Low.\n\nI-save mo 'to para sa exam week.\n\n#FridayTechTambayan #TechTambayan #StudyTips #AIforStudents #AI #StudentLife #ReviewTips #PinoyStudents",
+      "linkedin": "A practical way to use AI for learning that most people skip: let it test you.\n\nIn a widely cited 2013 review of ten study techniques (Dunlosky and colleagues, Psychological Science in the Public Interest), practice testing and distributed practice, meaning spreading study sessions over time, were rated high utility. Rereading and highlighting, the methods most people default to, were rated low utility.\n\nAI makes practice testing almost effortless:\n1. Paste your own notes or reading material and ask for ten quiz questions at mixed difficulty. Using your own material keeps the questions on topic and reduces the risk of invented content.\n2. Answer before looking anything up, then ask the tool to check your answers and explain mistakes.\n3. Come back a few days later and ask to be quizzed again on what you missed.\n\nThis works for certification exams and onboarding just as well as for school.\n\nHow do you usually prepare for an exam or certification?\n\n#Learning #AI #FridayTechTambayan",
+      "x": "Stop rereading. Start quizzing.\n\nI-paste ang notes mo, ask AI for 10 questions, sagutin mo muna, then let it check you. Ulitin after a few days. #StudyTips"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-003",
+    "pillar": "stories",
+    "title": "Clever Hans, the horse that seemed to do math",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "The horse that *seemed to do math*, and what it means for AI",
+      "sub": "Clever Hans tapped out the right answers. He was really reading tiny cues from the people asking. AI can do the same."
+    },
+    "thinking": "For anyone impressed by a correct AI answer without asking how it got there. The story is charming and the lesson is sharp. Facts from Wikipedia's Clever Hans article: a horse in Germany shown by his owner Wilhelm von Osten, a math teacher, that answered arithmetic by tapping a hoof; in 1907 psychologist Oskar Pfungst found Hans answered correctly about 89% of the time when he could see the questioner but about 6% when he could not, and only when the questioner knew the answer, because he was reading unintentional body language; the 'Clever Hans effect' now also names AI models that look accurate but rely on the wrong signals, such as an image classifier reading text in a photo instead of the subject. The lesson: right answer is not the same as right reasoning; test AI in new situations. The photo is a historical photo of Hans with von Osten. We want people to share it and think about how they test AI.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Clever_Hans"
+    ],
+    "image": {
+      "ref": "wc:9007623",
+      "why": "A real historical photo of Clever Hans with his owner Wilhelm von Osten: the horse at the centre of the story.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "9007623",
+      "title": "Hans mit Photographien",
+      "creator": "Karl Krall",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0d/Hans_mit_Photographien.jpg/1920px-Hans_mit_Photographien.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hans_mit_Photographien.jpg",
+      "width": 1920,
+      "height": 1271,
+      "credit": "Photo: Karl Krall / Wikimedia Commons (public domain)",
+      "attribution": "\"Hans mit Photographien\" by Karl Krall, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Hans_mit_Photographien.jpg"
+    },
+    "alt": "Old black-and-white photo of the horse Clever Hans standing in a courtyard beside his owner, an older man in a dark coat and hat.",
+    "captions": {
+      "facebook": "Early 1900s, Germany.\n\nMay isang kabayo na sikat na sikat: Clever Hans.\n\nTanungin mo siya ng math, like \"What is 3 plus 2?\"...\nat ita-tap niya ang paa niya: one, two, three, four, five. Stop.\n\nTama!\n\nPeople were amazed. A genius horse, they said.\n\nThen in 1907, a psychologist named Oskar Pfungst tested him properly.\n\nKapag nakikita ni Hans ang nagtatanong, tama siya about 89% of the time.\nKapag hindi niya makita? About 6% lang.\nAt kapag ang nagtatanong mismo ay hindi alam ang sagot? Wala rin.\n\nSo what was really happening?\n\nHindi nagma-math si Hans. He was reading tiny, unintentional cues. Kapag malapit na sa tamang number, nagbabago ang tension sa mukha at katawan ng tao. Doon siya humihinto.\n\nStill smart, in a way. Just a different skill.\n\nAnd here's why it matters today...\n\nAI can do the same thing. Researchers call it the \"Clever Hans effect\": a model that gets the right answers for the wrong reasons. Like an image AI na nagbabasa pala ng text sa photo, hindi ang mismong object.\n\nThe lesson:\nA right answer doesn't prove the right reasoning.\n\nKaya i-test ang AI sa bagong sitwasyon, hindi lang sa mga tanong na alam na nating sagot.\n\nNarinig mo na ba ang kwento ni Clever Hans?",
+      "instagram": "Clever Hans: the horse that \"did math\" in early-1900s Germany.\n\nTap, tap, tap... tama ang sagot!\n\nPero in 1907, a psychologist found out na nababasa lang pala ni Hans ang tiny body language ng nagtatanong. Kapag hindi niya makita ang tao, halos laging mali.\n\nAI can do this too: right answers for the wrong reasons. It's called the Clever Hans effect.\n\nShare this with your fellow AI users.\n\n#FridayTechTambayan #TechTambayan #AI #CleverHans #MachineLearning #CriticalThinking #TechHistory #PinoyTech",
+      "linkedin": "In early-1900s Germany, a horse called Clever Hans became famous for answering arithmetic questions by tapping his hoof. Audiences, and many experts, were convinced.\n\nIn 1907, psychologist Oskar Pfungst ran careful tests. When Hans could see the questioner, he answered correctly about 89% of the time. When he could not, about 6%. And he failed whenever the questioner did not know the answer. Hans was reading small, unintentional changes in the questioner's posture and face as the taps approached the right number.\n\nThe \"Clever Hans effect\" is now a term in machine learning too: a model that appears accurate but relies on the wrong signal, such as an image classifier keying on text in a photo instead of the object itself. Standard accuracy scores can miss this completely.\n\nThe practical lessons for anyone evaluating AI:\n1. A right answer is not proof of right reasoning.\n2. Test on new cases that differ from the examples, not only on familiar ones.\n3. Remove the hints you might be giving without realising it.\n\nHow do you check that an AI tool is right for the right reasons?\n\n#AI #MachineLearning #FridayTechTambayan",
+      "x": "Clever Hans \"did math\" by tapping his hoof. Pero he was really reading tiny cues from the people asking.\n\nAI can do this too: tamang sagot, maling dahilan. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-003",
+    "pillar": "questions",
+    "title": "Would you ride in a car with no driver?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "Would you ride in a car with *no driver*?",
+      "points": [
+        "A: Game! Sakay agad",
+        "B: Not yet, kakabahan ako"
+      ]
+    },
+    "thinking": "For the page's whole audience: driverless cars are one of the most visible kinds of AI, and almost everyone has an instant gut answer. The tension: curiosity versus trust in a machine making split-second decisions on real roads (and on Philippine roads, with jeepneys, tricycles and pedestrians everywhere). It is a pure opinion question with no factual claims about where such cars operate or how safe they are, so it stays evergreen and avoids naming companies. It carries this batch's soft podcast call to action at the end. The photo is a road seen through a car windscreen, steering wheel below. We want lots of A/B comments and reasons, especially 'saan ka unang magpapahatid?'.",
+    "sources": [],
+    "image": {
+      "ref": "wc:612731",
+      "why": "A country road seen through a car windscreen with the steering wheel below: the view you would have in a car that drives itself.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "612731",
+      "title": "Road in Northern Germany during springtime - 20050501",
+      "creator": "Susannesonja.",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9a/Road_in_Northern_Germany_during_springtime_-_20050501.jpg/1920px-Road_in_Northern_Germany_during_springtime_-_20050501.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Road_in_Northern_Germany_during_springtime_-_20050501.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Susannesonja. / Wikimedia Commons (public domain)",
+      "attribution": "\"Road in Northern Germany during springtime - 20050501\" by Susannesonja., Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Road_in_Northern_Germany_during_springtime_-_20050501.jpg"
+    },
+    "alt": "A country road lined with trees and yellow fields seen through a car windscreen, the top of the steering wheel visible below.",
+    "captions": {
+      "facebook": "Imagine this...\n\nYou book a ride. The car arrives.\nBinuksan mo ang pinto...\n\nWalang driver.\n\nAI does all the driving, all the way.\n\nSasakay ka ba?\n\nA: Game! Sakay agad. I want to experience it.\nB: Not yet. Kakabahan ako buong biyahe.\n\nAnd if you'd ride, where's your first trip?\nEDSA during rush hour? Haha. Good luck sa AI.\n\nComment A or B, and your reason.\n\nPag-usapan natin 'yan sa tambayan this Friday.",
+      "instagram": "Would you ride in a car with no driver?\n\nA: Game! Sakay agad\nB: Not yet, kakabahan ako\n\nBonus: saan ka unang magpapahatid? EDSA rush hour? Haha.\n\nComment A or B!\n\n#FridayTechTambayan #TechTambayan #AI #SelfDrivingCars #FutureTech #TechTalk #PinoyTech",
+      "linkedin": "A simple question with surprisingly strong opinions on both sides.\n\nIf a car arrived to pick you up with no one in the driver's seat, with AI doing all the driving, would you get in?\n\nA: Yes, I'd want to try it.\nB: Not yet. I'd be nervous the whole ride.\n\nPeople's answers usually say more about trust than technology: who is accountable when something goes wrong, how the system handles the unexpected, and whether it has proven itself on roads like the ones we drive every day.\n\nWhich are you, A or B, and what would change your mind?\n\n#AI #FutureOfMobility #FridayTechTambayan",
+      "x": "Would you ride in a car with no driver?\n\nA: Game! Sakay agad\nB: Not yet, kakabahan ako\n\nAt kung oo, EDSA rush hour ba ang first ride? Haha."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-003",
+    "pillar": "myth_fact",
+    "title": "AI is not a new idea: the name dates to 1955",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Is AI *a brand-new idea*?",
+      "points": [
+        "AI is a new invention from the last few years.",
+        "The name \"artificial intelligence\" comes from a 1955 proposal for a 1956 summer workshop."
+      ]
+    },
+    "thinking": "For people who first heard of AI with chatbots and assume it appeared overnight. The myth matters because it makes AI feel like magic instead of a long, human, step-by-step field. Why it is true: Wikipedia's Dartmouth workshop article says John McCarthy, Marvin Minsky, Nathaniel Rochester and Claude Shannon formally proposed the project in 1955, introducing the term 'artificial intelligence'; they asked for 'a 2-month, 10-man study of artificial intelligence' during summer 1956 at Dartmouth College, writing that 'a significant advance can be made' if scientists worked on it 'together for a summer'; the workshop is widely considered the founding event of AI. Dartmouth's own page calls the 1956 meeting 'a seminal event'. The fun twist: they expected big progress in one summer, and it took about 70 years of ups and downs. The photo is Dartmouth Hall at Dartmouth College. We want people to share it with the friend who says AI is brand new.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Dartmouth_workshop",
+      "https://home.dartmouth.edu/about/artificial-intelligence-ai-coined-dartmouth"
+    ],
+    "image": {
+      "ref": "wc:2289639",
+      "why": "Dartmouth Hall on the Dartmouth College campus, home of the 1956 summer workshop that named artificial intelligence.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "2289639",
+      "title": "Dartmouth College campus 2007-06-23 Dartmouth Hall 01",
+      "creator": "Kane5187",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/dd/Dartmouth_College_campus_2007-06-23_Dartmouth_Hall_01.JPG/1920px-Dartmouth_College_campus_2007-06-23_Dartmouth_Hall_01.JPG",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Dartmouth_College_campus_2007-06-23_Dartmouth_Hall_01.JPG",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Kane5187 / Wikimedia Commons (public domain)",
+      "attribution": "\"Dartmouth College campus 2007-06-23 Dartmouth Hall 01\" by Kane5187, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Dartmouth_College_campus_2007-06-23_Dartmouth_Hall_01.JPG"
+    },
+    "alt": "The white colonial-style Dartmouth Hall with rows of black-shuttered windows and a cupola, behind a green lawn under a blue sky.",
+    "captions": {
+      "facebook": "\"Bago lang 'yang AI, diba? Few years ago lang 'yan lumabas.\"\n\nHmm. Not quite.\n\nMyth: AI is a brand-new invention.\n\nFact: The name \"artificial intelligence\" is from 1955. Mas matanda pa 'yan sa karamihan ng tito at tita mo. Haha.\n\nIn 1955, four scientists (John McCarthy, Marvin Minsky, Nathaniel Rochester and Claude Shannon) wrote a proposal for a summer workshop at Dartmouth College in the US.\n\nThat proposal introduced the term \"artificial intelligence.\"\n\nAng plano nila? \"A 2-month, 10-man study\" in the summer of 1956. They believed \"a significant advance\" could be made in one summer.\n\nOne summer. Haha.\n\nIt took about 70 years of ups and downs, booms and \"AI winters\" para umabot tayo sa AI na gamit natin ngayon.\n\nSo the chatbot on your phone isn't magic that appeared overnight.\nIt's the latest chapter of a very long story.\n\nI-share mo sa kakilala mong akala bago lang ang AI.",
+      "instagram": "Myth: AI is a brand-new invention.\n\nFact: Ang term na \"artificial intelligence\" ay galing sa isang 1955 proposal for a 1956 summer workshop at Dartmouth College.\n\nAng akala nila, \"a significant advance\" in one summer. Umabot ng mga 70 years. Haha.\n\nShare this with your friend who thinks AI just appeared.\n\n#FridayTechTambayan #TechTambayan #AI #AIHistory #MythVsFact #TechHistory #ArtificialIntelligence #PinoyTech",
+      "linkedin": "A common assumption: artificial intelligence is a recent invention. In fact, the term is about 70 years old.\n\nIn 1955, John McCarthy, Marvin Minsky, Nathaniel Rochester and Claude Shannon proposed a summer research project at Dartmouth College, introducing the phrase \"artificial intelligence.\" They asked for \"a 2-month, 10-man study\" in the summer of 1956, and wrote that \"a significant advance can be made\" if a selected group of scientists worked on the problems together for a summer.\n\nThe 1956 workshop is widely considered the founding event of AI as a field.\n\nThe optimism is the instructive part. One summer became seven decades of progress, setbacks, funding winters and comebacks before today's tools arrived.\n\nThat history is a useful antidote to both hype and panic. Today's AI is not magic that appeared overnight; it is the current chapter of a long, incremental, very human effort. Expect the next chapters to arrive the same way: unevenly.\n\nWhen did you first hear the term \"artificial intelligence\"?\n\n#AI #AIHistory #FridayTechTambayan",
+      "x": "Myth: bago lang ang AI.\n\nFact: the term \"artificial intelligence\" comes from a 1955 proposal for a 1956 summer workshop. Akala nila one summer lang. Umabot ng mga 70 years. #AIHistory"
+    }
+  }
+]

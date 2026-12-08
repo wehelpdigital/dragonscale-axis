@@ -1,0 +1,318 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-025",
+    "pillar": "educational",
+    "title": "Bad audio makes people trust what you say less",
+    "words": {
+      "label": "CREATOR SCIENCE",
+      "headline": "Bad audio makes your message *sound less smart*",
+      "sub": "In a 2018 study, the same talks with poor sound made speakers seem less intelligent and their work less important."
+    },
+    "thinking": "For podcasters, creators, teachers and anyone who records videos or talks online. The tension: people spend on cameras while their sound is muddy, and listeners judge the speaker, not the microphone. True, from USC Dornsife's write-up of Newman and Schwarz, published in Science Communication (March 2018): Experiment 1 showed 97 participants two conference talks on engineering and physics, Experiment 2 showed 99 participants two NPR Science Friday interviews; when the audio quality was reduced, viewers thought the talk was worse, the speaker less intelligent and less likeable, and the research less important; the authors' advice: 'Your credibility depends on it.' Our inference, marked as likely, is that the same applies to online meetings and videos; the study tested talks and radio interviews only. This gives the 'why' behind our earlier home-audio tips. The photo is a classic steel microphone on a dark background. We want creators to save it and check their audio.",
+    "sources": [
+      "https://dornsife.usc.edu/news/stories/norbert-schwarz-research-links-sound-quality-belief/",
+      "https://www.sciencedaily.com/releases/2018/04/180413093842.htm"
+    ],
+    "image": {
+      "ref": "wc:61690028",
+      "why": "A classic microphone in the dark: the sound, not the picture, decides how listeners judge the speaker.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61690028",
+      "title": "Elegant steel microphone (Unsplash)",
+      "creator": "Claus Grünstäudl w18",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Elegant_steel_microphone_%28Unsplash%29.jpg/1920px-Elegant_steel_microphone_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Elegant_steel_microphone_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Claus Grünstäudl w18 / Wikimedia Commons (CC0)",
+      "attribution": "\"Elegant steel microphone (Unsplash)\" by Claus Grünstäudl w18, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Elegant_steel_microphone_(Unsplash).jpg"
+    },
+    "alt": "A shiny vintage steel microphone with a ribbed grille stands against a dark blue background.",
+    "captions": {
+      "facebook": "Same speaker. Same words. Pero iba ang tingin ng tao, dahil lang sa audio.\n\nResearchers Eryn Newman and Norbert Schwarz tested this in a study published in 2018.\n\nThey showed people real science talks and radio interviews. Ang binago lang: ang sound quality. Same content, either clear or hard to hear.\n\nThe result?\nWhen the audio was poor, viewers thought the talk was worse, the speaker less intelligent and less likeable, at ang research, less important.\n\nWalang binago sa sinabi. Ang tunog lang.\n\nMalamang ganito rin sa online meetings, videos at podcasts mo. Kung kailangan mong pumili kung saan mag-a-upgrade, unahin ang audio.\n\nAs the researchers put it: \"Your credibility depends on it.\"\n\nIkaw, mas napapansin mo ba ang bad audio o ang blurry video?",
+      "instagram": "Same words, same speaker. Iba ang tingin ng tao dahil lang sa audio. 🎙️\n\nIn a 2018 study, poor sound made speakers seem less intelligent at less likeable, and their work less important.\n\nFix your audio before your camera. 🎧\n\nSave this bago ka mag-record ulit.\n\n#FridayTechTambayan #TechTambayan #podcasting #contentcreator #audioquality #creatortips #podcastph #recording",
+      "linkedin": "Your audio quality may be shaping how smart people think you are.\n\nIn a study published in Science Communication in 2018, Eryn Newman and Norbert Schwarz showed participants real conference talks and NPR Science Friday interviews. The only thing they changed was the sound: clear or hard to hear.\n\nWhen the audio was poor, viewers judged the talk as worse, the speaker as less intelligent and less likeable, and the research as less important. The content was identical. The researchers' advice was direct: \"Your credibility depends on it.\"\n\nThe study tested talks and radio interviews, but the lesson likely carries over to webinars, online meetings, podcasts and video content. If you have a limited budget, spend it on sound before you spend it on a camera.\n\nWhat's the worst audio problem you've had to work around?\n\n#podcasting #communication #FridayTechTambayan",
+      "x": "Same words, same speaker. Pero sa 2018 study, kapag pangit ang audio, the speaker seemed less intelligent at less important ang research. Fix audio first. 🎙️"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-025",
+    "pillar": "critical_opinion",
+    "title": "Documentation is part of the work, not extra",
+    "words": {
+      "label": "HOT TAKE",
+      "headline": "If nobody can use it without asking you, *it isn't done*",
+      "sub": "A short README is part of the build: what it does, how to run it, how to use it."
+    },
+    "thinking": "For developers, freelancers, VAs and small teams who finish a project, hand it over and then get the same questions again and again. The tension: docs feel like extra work after the 'real' work. The stance: documentation is part of finishing; a short README (what it does, how to run it, how to use it, where things are) saves the builder and the next person time. Fair: docs do not need to be long or perfect, and too much outdated documentation is its own problem. No statistics. The photo shows architectural drawings on a desk: no builder works without plans, and the plans outlive the build. We want people to comment on the worst handover they inherited.",
+    "sources": [],
+    "image": {
+      "ref": "wc:58802700",
+      "why": "Architectural drawings on a desk: the plans that let the next person understand and keep the building, like good documentation.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "58802700",
+      "title": "Architectural drawings (Unsplash)",
+      "creator": "Sergey Zolkin szolkin",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9b/Architectural_drawings_%28Unsplash%29.jpg/1920px-Architectural_drawings_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Architectural_drawings_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Sergey Zolkin szolkin / Wikimedia Commons (CC0)",
+      "attribution": "\"Architectural drawings (Unsplash)\" by Sergey Zolkin szolkin, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Architectural_drawings_(Unsplash).jpg"
+    },
+    "alt": "Old architectural drawings spread across a desk with a protractor and drafting tools under soft light.",
+    "captions": {
+      "facebook": "Hot take...\n\nKung walang makagamit ng ginawa mo nang hindi ka tinatanong, hindi pa 'yan tapos.\n\nSounds harsh? Isipin mo:\nYou built a website for a client. Turned it over. Makalipas ang isang buwan: \"Paano ulit mag-update ng prices?\" \"Saan ang login?\" \"Bakit nag-error?\"\n\nPaulit-ulit. Because nothing was written down.\n\nDocumentation isn't extra work after the real work. It IS part of the work.\n\nHindi kailangang mahaba. A short README is often enough:\n- What it does\n- How to run or open it\n- How to use the main features\n- Where things are and who to ask\n\nTo be fair, sobrang haba at luma nang docs is a problem too. Keep it short and keep it updated.\n\nOur take: write it while it's fresh. Future you, and the next person, will thank you.\n\nAno ang pinakamahirap na project na pinasa sa'yo na walang kahit anong notes?",
+      "instagram": "Hot take: kung walang makagamit ng project mo nang hindi ka tinatanong, hindi pa 'yan tapos. 📝\n\nDocs are part of the work.\n\nShort README lang: what it does, how to run it, how to use it.\n\nFuture you will thank you. 🙏\n\n#FridayTechTambayan #TechTambayan #documentation #coding #developer #freelancerph #softwaredevelopment #codingtips",
+      "linkedin": "Our take: if nobody can use what you built without asking you, it isn't finished yet.\n\nMost of us have lived the handover cycle. A project ships, the builder moves on, and the questions start: how do I update this, where is the login, why did this fail? Every answer lives in one person's head.\n\nDocumentation isn't extra work after the real work. It's part of the work.\n\nIt doesn't need to be long. A short README covering what the project does, how to run or open it, how to use the main features and where things live solves most of the questions before they're asked.\n\nTo be fair, long and outdated documentation is its own problem. Short, current and close to the code beats a perfect manual nobody maintains.\n\nWrite it while the details are fresh. Your future self, and whoever comes next, will be grateful.\n\nWhat's the worst undocumented handover you've inherited?\n\n#documentation #softwaredevelopment #FridayTechTambayan",
+      "x": "Hot take: kung walang makagamit ng ginawa mo without asking you, it isn't done yet. Docs are part of the work. #coding"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-025",
+    "pillar": "amazing_share",
+    "title": "\"Hello, world\" first appeared in a 1972 tutorial",
+    "words": {
+      "label": "CODING HISTORY",
+      "headline": "*Hello, world* started in a 1972 tutorial",
+      "sub": "In the B language, a character constant held only four characters, so the greeting was split into pieces."
+    },
+    "thinking": "For anyone who has typed 'hello, world' as their first program, which is most people who learned to code. The wow: the most famous first program began as a side example in a 1972 Bell Labs tutorial, chopped into pieces. True, from Wikipedia's 'Hello, World!' program article: the first known version is in Brian Kernighan's 1972 'A Tutorial Introduction to the Language B', in an example used to illustrate external variables, and it was split across variables because in B a character constant is limited to four ASCII characters; the tradition was influenced by the 1978 book The C Programming Language, whose example came from Kernighan's 1974 Bell Labs memo 'Programming in C: A Tutorial'. The Jargon File's claim of a 1967 BCPL origin is noted as uncertain, so the post says 'first known'. Left out: the unverified chick-cartoon origin story. The photo is a Teletype ASR-33, the kind of printing terminal programmers used in that era. We want comments on people's first program.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/%22Hello,_World!%22_program"
+    ],
+    "image": {
+      "ref": "wc:195484837",
+      "why": "A Teletype ASR-33 printing terminal, the kind of machine early-1970s programmers typed and printed on.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "195484837",
+      "title": "Teletype ASR-33 at Classic Computing in Hof 20250914 (cropped)",
+      "creator": "PantheraLeo1359531",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Teletype_ASR-33_at_Classic_Computing_in_Hof_20250914_%28cropped%29.png/1920px-Teletype_ASR-33_at_Classic_Computing_in_Hof_20250914_%28cropped%29.png",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Teletype_ASR-33_at_Classic_Computing_in_Hof_20250914_(cropped).png",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: PantheraLeo1359531 / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Teletype ASR-33 at Classic Computing in Hof 20250914 (cropped)\" by PantheraLeo1359531, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Teletype_ASR-33_at_Classic_Computing_in_Hof_20250914_(cropped).png"
+    },
+    "alt": "A beige Teletype ASR-33 terminal with a round-key keyboard and a roll of printed paper, on display at a retro computing show.",
+    "captions": {
+      "facebook": "Ang \"hello, world\" na unang program ng napakaraming coder? Its first known version appeared in a 1972 tutorial at Bell Labs.\n\nBrian Kernighan wrote it in \"A Tutorial Introduction to the Language B.\" Hindi pa ito ang star ng tutorial. It was just an example to explain one feature.\n\nAt ang twist: kinailangan itong hatiin.\nIn B, one character constant could hold only four characters. So \"hello, world\" was split into pieces, then printed one after another.\n\nIn 1978, a similar example appeared in the book \"The C Programming Language.\" From there, \"hello, world\" became the classic first program, at hanggang ngayon ginagamit pa rin sa maraming languages.\n\nLesson: hindi mo alam kung aling maliit na example mo ang tatagal ng 50 years.\n\nAno ang unang program na sinulat mo? \"Hello, world\" din ba?",
+      "instagram": "\"Hello, world\" started in a 1972 tutorial. 👋\n\nBrian Kernighan, Bell Labs, B language.\nFour characters lang ang kasya sa isang constant, kaya hinati ang greeting.\n\nNgayon, first program na ito ng milyon-milyong coder. 💻\n\n#FridayTechTambayan #TechTambayan #helloworld #coding #programming #codinghistory #learntocode #developer",
+      "linkedin": "The most famous first program in computing started as a side example.\n\nThe first known version of \"hello, world\" appears in Brian Kernighan's 1972 Bell Labs document, \"A Tutorial Introduction to the Language B.\" It wasn't the point of the tutorial; it illustrated how external variables work. And because a character constant in B could hold only four characters, the greeting had to be split into pieces and printed one after another.\n\nA version later appeared in Kernighan's 1974 Bell Labs memo on C, and then in the 1978 book \"The C Programming Language,\" which helped make it the traditional first program in language after language.\n\nA small teaching example, written to explain one feature, became a ritual shared by millions of programmers. Good examples travel further than we expect.\n\nWhat was the first program you ever wrote?\n\n#programming #softwaredevelopment #FridayTechTambayan",
+      "x": "\"Hello, world\" started in a 1972 Bell Labs tutorial. Sa B language, four characters lang ang kasya sa isang constant, kaya hinati pa ang greeting. 👋"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-025",
+    "pillar": "quotes",
+    "title": "You just have to come back tomorrow",
+    "words": {
+      "quote": "You don't have to understand it today. You just have to come back tomorrow.",
+      "name": "Friday Tech Tambayan",
+      "quoteType": "original"
+    },
+    "thinking": "For beginners who hit a concept that will not click (recursion, async code, Git branches, formulas) and want to quit. The tension: the feeling that not getting it today means you never will. Original line, signed Friday Tech Tambayan. The captions normalise confusion and point to showing up again; they describe the common experience of things clicking after a break as a general observation, not a scientific claim. No sleep or memory science, to avoid unsourced claims. The photo shows a young man on a rooftop looking out at the morning light: a new day, another try. We want people to tag a friend who is learning something hard.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61847766",
+      "why": "A young man on a rooftop facing the morning light: tomorrow is another try.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61847766",
+      "title": "Rooftop Sunrise (Unsplash)",
+      "creator": "Luke Porter lukeporter",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Rooftop_Sunrise_%28Unsplash%29.jpg/1920px-Rooftop_Sunrise_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Rooftop_Sunrise_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Luke Porter lukeporter / Wikimedia Commons (CC0)",
+      "attribution": "\"Rooftop Sunrise (Unsplash)\" by Luke Porter lukeporter, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Rooftop_Sunrise_(Unsplash).jpg"
+    },
+    "alt": "Seen from behind, a young man in a hooded jacket stands on a rooftop looking at the warm morning light over the houses.",
+    "captions": {
+      "facebook": "\"You don't have to understand it today. You just have to come back tomorrow.\"\n\nMay topic ba na hanggang ngayon, hindi pa rin nagki-click sa'yo?\nRecursion. Git branches. Spreadsheet formulas. Kahit ano.\n\nNakakapanghina ng loob 'yon. Parang lahat gets na, ikaw na lang ang hindi.\n\nBut here's what a lot of learners notice: the thing that made zero sense on Monday sometimes makes sense on Thursday. Same tutorial. Same you. Kailangan mo lang bumalik.\n\nYou don't have to master it in one sitting. You just have to not quit.\n\nClose the laptop. Rest. Come back tomorrow.\n\nAno ang topic na matagal bago nag-click sa'yo?",
+      "instagram": "\"You don't have to understand it today. You just have to come back tomorrow.\" 🌅\n\nNot clicking yet? Okay lang 'yan.\n\nRest. Bumalik bukas. Ulitin. 💪\n\nTag mo ang kaibigan mong nag-aaral ng mahirap na topic. 👇\n\n#FridayTechTambayan #TechTambayan #learntocode #keeplearning #selftaught #motivation #techph #studytips",
+      "linkedin": "\"You don't have to understand it today. You just have to come back tomorrow.\"\n\nEvery learner hits a concept that refuses to click: recursion, asynchronous code, version control, a tricky formula. It's easy to read that moment as proof that you're not cut out for it.\n\nMany people notice the opposite pattern. The idea that made no sense on Monday starts to make sense later in the week. The material didn't change. You came back to it.\n\nMastery rarely happens in one sitting. It happens across many returns.\n\nIf something isn't clicking today, close the laptop, rest, and come back tomorrow.\n\nWhat concept took you the longest to understand?\n\n#learning #careerdevelopment #FridayTechTambayan",
+      "x": "\"You don't have to understand it today. You just have to come back tomorrow.\" Hindi pa nagki-click? Pahinga muna, balik bukas."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-025",
+    "pillar": "tips",
+    "title": "Three projects for a beginner tech portfolio",
+    "words": {
+      "label": "CAREER TIPS",
+      "headline": "Three projects for your *first portfolio*",
+      "points": [
+        "A tool that solves a small problem you really have",
+        "A rebuild of a simple app you use, done your way",
+        "A clear README for each: what, how, what you learned"
+      ]
+    },
+    "thinking": "For self-taught learners, bootcamp grads and career shifters who ask what to put in a first portfolio. The tension: beginners collect tutorial copies that all look the same. Three ideas: one project that solves a real small problem of your own (shows judgement), one rebuild of a simple app you use, done your way (shows you can build a familiar thing from scratch), and a clear README for each (what it does, how to run it, what you learned), which links to our documentation post. It is advice, not a fact claim, and makes no promises about jobs or pay: the captions say it shows what you can do, not that it gets you hired. The photo shows a hand sketching page layouts on paper, with no face in view: planning a small portfolio project. We want saves and comments listing project ideas.",
+    "sources": [],
+    "image": {
+      "ref": "wc:137894982",
+      "why": "A hand sketching page layouts on paper at a wooden table: planning a small project for a first portfolio.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "137894982",
+      "title": "Person writing on brown wooden table near white ceramic mug",
+      "creator": "Unseen Studio",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Person_writing_on_brown_wooden_table_near_white_ceramic_mug.jpg/1920px-Person_writing_on_brown_wooden_table_near_white_ceramic_mug.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Person_writing_on_brown_wooden_table_near_white_ceramic_mug.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Unseen Studio / Wikimedia Commons (CC0)",
+      "attribution": "\"Person writing on brown wooden table near white ceramic mug\" by Unseen Studio, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Person_writing_on_brown_wooden_table_near_white_ceramic_mug.jpg"
+    },
+    "alt": "A person in a knit sweater sketches website layout boxes on sheets of paper at a wooden table, with a notebook and a coffee mug nearby.",
+    "captions": {
+      "facebook": "Nag-aaral ka ng coding at hindi mo alam kung ano ang ilalagay sa portfolio mo? Start with three projects.\n\n1) A tool that solves a small problem you really have.\nExpense tracker para sa allowance mo. Reminder para sa bills. Simple, pero totoo. It shows you can spot a problem and solve it.\n\n2) A rebuild of a simple app you use, done your way.\nA to-do list, a weather page, a mini online menu. Gawin mo from scratch, hindi copy-paste ng tutorial.\n\n3) A clear README for each.\nWhat it does, how to run it, and what you learned. Dito makikita kung paano ka mag-isip.\n\nThree finished projects beat ten half-done ones.\n\nHindi ito guarantee ng trabaho. Pero mas madaling ipakita kung ano ang kaya mo kapag may maipapakita ka.\n\nAno ang unang project na ilalagay mo sa portfolio mo?",
+      "instagram": "First portfolio? Start with 3 projects. 📂\n\n1. A tool para sa totoong problema mo\n2. Rebuild ng simpleng app na gamit mo, gawa mo from scratch\n3. Clear README for each: what, how, what you learned\n\nThree finished > ten half-done. ✅\n\n#FridayTechTambayan #TechTambayan #portfolio #learntocode #webdeveloper #careershift #selftaught #techcareers",
+      "linkedin": "A common question from people learning to code: what should go in a first portfolio?\n\nA simple structure that shows more than a pile of tutorial copies:\n\n1. A tool that solves a small problem you actually have. An expense tracker, a bill reminder, a sign-up form for your barangay or school org. It shows you can notice a real problem and build something useful for it.\n\n2. A rebuild of a simple app you use, done your way. A to-do list, a weather page, a small menu site, built from scratch rather than copied line by line from a video.\n\n3. A clear README for each project: what it does, how to run it and what you learned building it. This is where people see how you think.\n\nThree finished projects say more than ten half-done ones. A portfolio won't guarantee a job, but it makes your skills visible.\n\nWhat was the first project you put in your portfolio?\n\n#careerdevelopment #webdevelopment #FridayTechTambayan",
+      "x": "First portfolio: 1) a tool para sa totoong problema mo, 2) rebuild ng simpleng app from scratch, 3) clear README for each. Three finished > ten half-done."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-025",
+    "pillar": "stories",
+    "title": "The first version of JavaScript was built in ten days",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "The first JavaScript was built in *ten days*",
+      "sub": "In May 1995, Brendan Eich had to prove Netscape could make a scripting language for the web. Fast."
+    },
+    "thinking": "For web developers, students and anyone under deadline pressure. The tension: a language now built into every major web browser started as a rushed ten-day demo. True, from 'JavaScript: The First 20 Years' by Allen Wirfs-Brock and Brendan Eich (Proc. ACM Program. Lang., HOPL, June 2020): JavaScript was initially designed and implemented in May 1995 at Netscape by Eich; Marc Andreessen proposed the code name Mocha; management required that it 'look like Java'; Eich prototyped the first Mocha implementation 'in ten contiguous days in May, 1995' for a feasibility demonstration; at the end of the ten days it was demonstrated to the full Netscape engineering staff and was a success; it was first exposed to the public as LiveScript in the September 1995 Navigator 2.0 beta, and the March 1996 Navigator 2.0 release supported JavaScript 1.0; the name JavaScript came from Netscape's partnership with Sun. No claims about market share. The photo is an open planner: ten days on a calendar. We want comments on the fastest thing people ever built.",
+    "sources": [
+      "https://doi.org/10.1145/3386327",
+      "https://www.cs.tufts.edu/~nr/cs257/archive/brendan-eich/js-hopl.pdf"
+    ],
+    "image": {
+      "ref": "wc:62047777",
+      "why": "An open planner with monthly pages: ten days on a calendar was all the first JavaScript prototype got.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62047777",
+      "title": "Monthly schedule (Unsplash)",
+      "creator": "Eric Rothermel erothermel",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bd/Monthly_schedule_%28Unsplash%29.jpg/1920px-Monthly_schedule_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Monthly_schedule_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1285,
+      "credit": "Photo: Eric Rothermel erothermel / Wikimedia Commons (CC0)",
+      "attribution": "\"Monthly schedule (Unsplash)\" by Eric Rothermel erothermel, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Monthly_schedule_(Unsplash).jpg"
+    },
+    "alt": "An open paper planner showing a monthly calendar grid lies on a wooden desk in soft light.",
+    "captions": {
+      "facebook": "Ten days. 'Yan lang ang oras para gumawa ng bagong programming language.\n\nMay 1995. Netscape, the company behind the Netscape Navigator browser, wanted a simple language na puwedeng isulat diretso sa web pages.\n\nPero may duda: kaya ba talaga nila? Brendan Eich's job was to prove it.\n\nThe rules from above: it had to \"look like Java,\" and it had to be easy enough for anyone to write a few lines in a web page.\n\nSo he built the first prototype, code-named Mocha, in ten straight days.\n\nAt the end of the ten days, he demoed it to Netscape's whole engineering team. It worked. Naging success ang demo.\n\nLater that year, the public first saw it as \"LiveScript\" in a test version of Netscape Navigator 2.0. Then it got the name we know: JavaScript.\n\nNgayon, built in na ito sa bawat major web browser.\n\nLesson: a working demo beats a perfect plan. Pero tandaan din: ang mabilisang desisyon, puwedeng tumagal nang ilang dekada.\n\nAno ang pinakamabilis na project na natapos mo?",
+      "instagram": "The first JavaScript was built in 10 days. ⏱️\n\nMay 1995, Netscape. Brendan Eich built the prototype, code-named Mocha, sa loob ng sampung araw.\n\nNgayon, nasa bawat major web browser na ito. 🌐\n\nShip the demo. 🚀\n\n#FridayTechTambayan #TechTambayan #javascript #webdevelopment #codinghistory #programming #developer #learntocode",
+      "linkedin": "A language that now runs in every major web browser started as a ten-day prototype.\n\nIn May 1995, Netscape wanted a simple scripting language that people could write directly into web pages. There were doubts about whether the company could build one in time for its next browser. Brendan Eich's assignment was to prove it could.\n\nThe constraints were clear: it had to \"look like Java,\" and it had to be easy enough for anyone to write a few lines inside an HTML page. According to Allen Wirfs-Brock and Eich's history of the language, he prototyped the first implementation, code-named Mocha, in ten contiguous days, and demonstrated it to Netscape's full engineering staff. The demo was a success.\n\nThe public first saw it as LiveScript in the September 1995 beta of Netscape Navigator 2.0. Navigator 2.0's full release in March 1996 shipped with JavaScript 1.0.\n\nTwo lessons: a working demo can settle a debate that months of planning can't. And decisions made under pressure can last for decades, so make them as thoughtfully as the deadline allows.\n\nWhat's the fastest thing you've ever built that ended up lasting?\n\n#javascript #softwareengineering #FridayTechTambayan",
+      "x": "May 1995: Brendan Eich built the first JavaScript prototype, code-named Mocha, in just 10 days. Ngayon nasa bawat major web browser na ito. ⏱️"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-025",
+    "pillar": "questions",
+    "title": "When do you learn best: late at night or early morning?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "When do you learn best: *late night or early morning*?",
+      "points": [
+        "A: Late night, tahimik na ang lahat",
+        "B: Early morning, fresh pa ang utak"
+      ]
+    },
+    "thinking": "For students, working learners and self-taught developers who squeeze study time around jobs and family. The tension: night owls versus early birds, a friendly debate with no right answer. A this-or-that question with no science claims about sleep or productivity, to avoid health claims. No coffee reference this time. The photo shows a laptop glowing on a bed in a dark room: the late-night side. We want A or B comments and study routines.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61739035",
+      "why": "A laptop glowing on a bed in a dark room: the late-night study session, one side of the question.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61739035",
+      "title": "Reading mail at night (Unsplash)",
+      "creator": "Jay Wennington jaywennington",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Reading_mail_at_night_%28Unsplash%29.jpg/1920px-Reading_mail_at_night_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Reading_mail_at_night_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Jay Wennington jaywennington / Wikimedia Commons (CC0)",
+      "attribution": "\"Reading mail at night (Unsplash)\" by Jay Wennington jaywennington, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Reading_mail_at_night_(Unsplash).jpg"
+    },
+    "alt": "An open laptop glows on a dark bed in a dim room at night, a jacket lying beside it.",
+    "captions": {
+      "facebook": "Tanong para sa mga nag-aaral habang may trabaho o klase: when do you learn best?\n\nA: Late night\nThe house is quiet, no more chats, no more interruptions. Pero minsan, antok na antok ka na.\n\nB: Early morning\nYour mind is fresh, bago pa magsimula ang gulo ng araw. But you have to wake up early.\n\nThere's no wrong answer. The best time is the one you can actually keep.\n\nA or B? At ano ang study routine mo?",
+      "instagram": "When do you learn best? 🌙☀️\n\nA: Late night, tahimik na ang lahat\nB: Early morning, fresh pa ang utak\n\nComment A or B! 👇\n\n#FridayTechTambayan #TechTambayan #studytips #learntocode #nightowl #earlybird #selftaught #techph",
+      "linkedin": "A question for everyone learning while working: when do you learn best?\n\nA: Late at night, when the house is quiet and notifications have stopped.\n\nB: Early in the morning, before the day's demands begin.\n\nBoth camps have strong opinions. In practice, the best study time is usually the one you can protect consistently, week after week.\n\nWhich one works for you, and what does your routine look like?\n\n#learning #careerdevelopment #FridayTechTambayan",
+      "x": "When do you learn best? A) late night, tahimik na ang lahat, or B) early morning, fresh pa ang utak? 🌙☀️"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-025",
+    "pillar": "myth_fact",
+    "title": "A website doesn't have to look identical in every browser",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Must a website look *the same in every browser*?",
+      "points": [
+        "A good website looks exactly the same in every browser.",
+        "It doesn't need the exact same look in every browser, as long as the core works for everyone."
+      ]
+    },
+    "thinking": "For beginner web builders, small business owners and clients who reject a site because it looks slightly different in another browser. The tension: chasing pixel-perfect sameness across browsers wastes time. True, from MDN's 'Introduction to cross-browser testing': a site doesn't need to deliver the exact same experience on all browsers and devices, as long as the core functionality is accessible in some way; a modern browser might show something animated while older browsers show a flat graphic with the same information; it is just about impossible to work on all browsers and devices, so developers should agree with the site owner on the range to support. Kept to browsers on purpose: screen sizes belong to our responsive design post, so this one leaves out the phone-versus-big-monitor point. The photo shows a tablet and a phone side by side: two devices, each with its own browser. We want people to comment which browser they use and the oddest thing a site did in it.",
+    "sources": [
+      "https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Testing/Introduction"
+    ],
+    "image": {
+      "ref": "wc:61803732",
+      "why": "A tablet and a phone side by side, each with its own browser: the same page will not look exactly alike on both.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61803732",
+      "title": "Lauren Mancke 2016-05-27 (Unsplash)",
+      "creator": "Lauren Mancke laurenmancke",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Lauren_Mancke_2016-05-27_%28Unsplash%29.jpg/1920px-Lauren_Mancke_2016-05-27_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Lauren_Mancke_2016-05-27_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Lauren Mancke laurenmancke / Wikimedia Commons (CC0)",
+      "attribution": "\"Lauren Mancke 2016-05-27 (Unsplash)\" by Lauren Mancke laurenmancke, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Lauren_Mancke_2016-05-27_(Unsplash).jpg"
+    },
+    "alt": "A white tablet and a white smartphone with dark screens lie side by side on a white marble surface.",
+    "captions": {
+      "facebook": "Myth: Ang magandang website ay pareho ang itsura sa lahat ng browser.\n\nFact: Hindi kailangang identical. Ang mahalaga, gumagana ang core para sa lahat.\n\nMDN, one of the main references for web developers, says it plainly: a site doesn't need to deliver the exact same experience on all browsers, as long as the core functionality is accessible.\n\nHalimbawa: sa bagong browser, may smooth animation. Sa luma, simpleng image lang, pero same info. Still fine, because the user gets what they came for.\n\nMDN also says it's nearly impossible to support every browser out there. So talk about it early.\n\nKung client ka: huwag i-reject ang site dahil lang medyo iba ang itsura sa ibang browser.\nKung developer ka: agree early on which browsers you'll support.\n\nAnong browser ang gamit mo, at may site bang nag-weird dito?",
+      "instagram": "Myth: a website must look the same in every browser. 🌐\nFact: hindi kailangang identical, as long as the core works for everyone. ✅\n\nBagong browser, may animation. Lumang browser, simpleng image. Same info pa rin.\n\n#FridayTechTambayan #TechTambayan #webdesign #webdevelopment #browsers #frontend #learntocode #codingph",
+      "linkedin": "\"It looks different in my browser\" is common feedback on a new website, and it isn't always a problem.\n\nMDN's guide to cross-browser testing is clear: a site doesn't need to deliver the exact same experience on all browsers, as long as the core functionality is accessible in some way. A modern browser might show an animation while an older one shows a flat image with the same information.\n\nMDN also notes it's nearly impossible to support every browser out there, so developers and site owners should agree early on the range of browsers they'll support.\n\nFor clients, that means judging a site on whether people can do what they came to do. For developers, it means setting that scope early instead of chasing pixel-perfect sameness.\n\nWhich browsers does your team agree to support, and how did you decide?\n\n#webdevelopment #webdesign #FridayTechTambayan",
+      "x": "Myth: a website must look the same in every browser. Fact: hindi kailangang identical, basta gumagana ang core para sa lahat. #webdesign"
+    }
+  }
+]

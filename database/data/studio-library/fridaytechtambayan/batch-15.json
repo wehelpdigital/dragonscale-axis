@@ -1,0 +1,320 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-015",
+    "pillar": "educational",
+    "title": "DNS: how your phone finds a website's real number",
+    "words": {
+      "label": "HOW IT WORKS",
+      "headline": "Every website has a number. *DNS* looks it up for you",
+      "sub": "Like tapping 'Mama' in your contacts: you pick the name, your phone dials the number behind it."
+    },
+    "thinking": "For students, office workers and curious titos who type website names every day without knowing what happens next. The tension: your phone does not actually know where a website is; it has to ask first, and almost nobody knows that step exists. True: MDN (Mozilla's web docs) describes DNS as an address book for websites, says real web addresses are numbers like 192.0.2.172 (IP addresses), that DNS servers match the name you type to that number before the page loads, and that big sites run on many servers so the number can differ by location. The contacts-list comparison is ours. The photo shows telephone operators at a 1940s switchboard: the old human version of looking up where a call should go. We want people to save it and comment which tech word they want explained next.",
+    "sources": [
+      "https://developer.mozilla.org/en-US/docs/Learn_web_development/Getting_started/Web_standards/How_the_web_works"
+    ],
+    "image": {
+      "ref": "wc:17062684",
+      "why": "Telephone operators at a switchboard: people once asked for a name and an operator found the line. DNS does that job for websites, automatically.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "17062684",
+      "title": "WAC telephone operators operate the Victory switchboard during the Potsdam Conference in their headquarters in Babelsburg, Germany, on the afternoon shift. L to R: PFC G. Vanhousen, Los Angeles, Calif",
+      "creator": "Unknown authorUnknown author or not provided",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/WAC_telephone_operators_operate_the_Victory_switchboard_during_the_Potsdam_Conference_in_their_headquarters_in..._-_NARA_-_199007.jpg/1920px-WAC_telephone_operators_operate_the_Victory_switchboard_during_the_Potsdam_Conference_in_their_headquarters_in..._-_NARA_-_199007.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:WAC_telephone_operators_operate_the_Victory_switchboard_during_the_Potsdam_Conference_in_their_headquarters_in..._-_NARA_-_199007.jpg",
+      "width": 1920,
+      "height": 2459,
+      "credit": "Photo: Unknown authorUnknown author or not provided / Wikimedia Commons (public domain)",
+      "attribution": "\"WAC telephone operators operate the Victory switchboard during the Potsdam Conference in their headquarters in Babelsburg, Germany, on the afternoon shift. L to R: PFC G. Vanhousen, Los Angeles, Calif\" by Unknown authorUnknown author or not provided, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:WAC_telephone_operators_operate_the_Victory_switchboard_during_the_Potsdam_Conference_in_their_headquarters_in..._-_NARA_-_199007.jpg"
+    },
+    "alt": "Black-and-white photo of women in uniform wearing headsets, working side by side at a long telephone switchboard.",
+    "captions": {
+      "facebook": "Alam mo ba na hindi talaga alam ng phone mo kung nasaan ang isang website?\n\nSeryoso.\n\nFor the internet, a website's real address is a number. Something like 192.0.2.172. That's called an IP address.\n\nPero sino'ng makakaalala ng ganyan, diba?\n\nThat's why we have DNS, the Domain Name System.\n\nThink of it like the contacts sa phone mo.\nHindi mo kabisado ang number ni Mama. You just tap \"Mama\" and your phone dials the number behind it.\n\nGanyan din ang DNS.\nYou type a website name.\nYour browser asks DNS, \"Ano'ng number nito?\"\nDNS answers, and your browser goes to that address.\n\nUsually it all happens so fast you never notice.\n\nFun fact: big websites run on many servers around the world, kaya puwedeng iba ang number na makukuha mo depende kung nasaan ka.\n\nSo next time na mag-type ka ng website, alam mo na. May mabilis na \"phone a friend\" sa likod.\n\nMay tech word ka bang gustong maintindihan nang ganito kasimple?",
+      "instagram": "Your phone doesn't know where a website is. It has to ask first.\n\nWebsites have real addresses made of numbers (like 192.0.2.172). DNS is the internet's contacts list: you type the name, it finds the number.\n\nParang pag-tap mo kay \"Mama\" sa contacts. Hindi mo kabisado ang number, pero natatawagan mo pa rin.\n\nSave this para may maipaliwanag ka sa tito mong curious.\n\n#FridayTechTambayan #TechTambayan #howitworks #internet #dns #techexplained #learntech",
+      "linkedin": "Your browser does not actually know where a website lives.\n\nOn the internet, a site's real address is a number, an IP address such as 192.0.2.172. People are bad at remembering numbers like that, so the Domain Name System (DNS) was invented. MDN, Mozilla's web documentation, describes it as an address book for websites: special servers match the name you type to the site's real IP address before your browser can load anything.\n\nA good everyday comparison is your phone's contacts. You do not memorise a colleague's number. You tap their name, and the phone dials the number behind it.\n\nOne detail that surprises people: large websites run on many servers worldwide, so the number you get back can differ depending on where you are.\n\nWhy should non-engineers care? Because the internet is a stack of simple steps, and knowing even one of them makes it easier to understand, explain and troubleshoot what you use every day.\n\nWhich tech term do you wish someone had explained this simply?\n\n#Internet #TechExplained",
+      "x": "Hindi kabisado ng phone mo ang address ng websites. DNS is the internet's contacts list: you type the name, it finds the number (IP address). Parang pag-tap kay \"Mama\". #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-015",
+    "pillar": "critical_opinion",
+    "title": "Teach your parents the tech fix instead of doing it for them",
+    "words": {
+      "label": "TOTOO LANG",
+      "headline": "Don't just fix Mama's phone. *Teach her* how.",
+      "sub": "Five patient minutes of teaching beat fifty quick fixes, and they help her when you're not around."
+    },
+    "thinking": "For the adult children, nieces and nephews who are the family's unofficial IT support. The tension: grabbing the phone and fixing it feels kind and fast, but it keeps parents dependent, and they face scam texts and updates alone when you are not there. This is an opinion, not a statistic: the reasoning is that people remember what they do with their own hands, steps written on paper can be repeated without calling you, and someone who knows the basics is better prepared for suspicious messages. The photo is a 1970s rotary phone, the phone many parents grew up with, which is why the smartphone feels like a new language. We want people to tag a sibling and share the habit, and to comment what their parents ask most.",
+    "sources": [],
+    "image": {
+      "ref": "ov:3d38b04e-3171-45a4-a541-e1c90e42ef1b",
+      "why": "A 1970s rotary phone: the kind of phone many of our parents grew up with, so today's smartphone is a new language worth teaching patiently.",
+      "provider": "Flickr",
+      "sourceId": "3d38b04e-3171-45a4-a541-e1c90e42ef1b",
+      "title": "Plastic rotary dial telephone circa 1970",
+      "creator": "NSW Schoolhouse Museum of Public Education",
+      "creatorUrl": "https://www.flickr.com/photos/60267897@N05",
+      "license": "cc0",
+      "licenseVersion": "1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://live.staticflickr.com/65535/55398721158_7e03af6c2f_b.jpg",
+      "pageUrl": "https://www.flickr.com/photos/60267897@N05/55398721158",
+      "width": 1024,
+      "height": 768,
+      "credit": "Photo: NSW Schoolhouse Museum of Public Education / Flickr (CC0)",
+      "attribution": "\"Plastic rotary dial telephone circa 1970\" by NSW Schoolhouse Museum of Public Education, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://www.flickr.com/photos/60267897@N05/55398721158"
+    },
+    "alt": "A beige plastic rotary dial telephone from around 1970 lying on a white cloth.",
+    "captions": {
+      "facebook": "\"Anak, paano ulit 'to?\"\n\nKung ikaw ang laging tinatawag kapag may problema ang phone sa bahay, kilala mo ang linyang 'yan.\n\nAnd usually, what do we do? We grab the phone, tap tap tap, then \"O, ayan na po.\"\n\nFast. Efficient. Pero next week, same question ulit.\n\nPara sa amin, mas okay ang ganito:\n\nLet them hold the phone.\nIkaw ang mag-guide, sila ang pumindot.\nWrite the steps on paper if needed.\nAt huwag mainis kahit pang-limang beses na.\n\nWhy is it worth it?\n\nKasi hindi ka laging nandiyan.\n\nA parent who knows how to update their phone, check a link, and ignore a suspicious text...\n\nIs much harder for a scammer to fool.\n\nHindi lang tech skill ang tinuturo mo. Confidence din.\n\nIkaw ba ang tinatawag tuwing may problema sa phone sa inyo? What do they ask you the most?",
+      "instagram": "\"Anak, paano ulit 'to?\"\n\nNext time, huwag mo agad kunin ang phone. Let them press the buttons while you guide.\n\nFive patient minutes > fifty quick fixes. And a parent who knows the basics is harder for scammers to fool.\n\nTag the kapatid na laging \"ako na lang\" ang sagot.\n\n#FridayTechTambayan #TechTambayan #techtips #family #onlinesafety #digitalliteracy #pinoyfamily",
+      "linkedin": "Many of us are the first person our parents call when their phone acts up. The usual move is to take the phone, tap quickly and hand it back. Problem solved, until next week.\n\nOur take: teaching beats fixing.\n\nWhen a parent presses the buttons while you guide, they remember. When you write the steps on paper, they can repeat them without calling you. And when they understand basics like updates, links and settings, they are better prepared when a suspicious message arrives and you are not around.\n\nThe same is true at work. The colleague who always \"just does it\" for everyone becomes a bottleneck. The one who teaches builds a team that can handle problems on its own.\n\nIt takes more patience up front. It saves far more time later.\n\nWho taught you the most about technology, and how did they do it?\n\n#DigitalLiteracy #Leadership",
+      "x": "\"Anak, paano ulit 'to?\" Next time, huwag mo agad kunin ang phone. Let them press, you guide. Five patient minutes > fifty quick fixes. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-015",
+    "pillar": "amazing_share",
+    "title": "The smiley :-) was proposed in 1982 to mark jokes",
+    "words": {
+      "label": "INTERNET HISTORY",
+      "headline": "The *:-)* smiley was born in 1982 to say 'joke lang'",
+      "sub": "A Carnegie Mellon scientist suggested it after readers kept missing sarcasm on an online bulletin board."
+    },
+    "thinking": "For everyone who uses emoji daily, especially people who argue in group chats over misread jokes. The tension: the smiley face was invented to solve the exact problem we still have, tone getting lost in text. True: Scott Fahlman's own Carnegie Mellon page says he proposed :-) on 19 September 1982 on the computer science department's online bulletin boards, because readers kept missing sarcastic remarks and long serious replies buried the threads; he also proposed :-(, which he says quickly became a marker for displeasure. The photo is a keyboard from a late-1970s computer terminal, the kind of machine people typed on in that era. We want people to share it and comment their most-used emoticon or emoji.",
+    "sources": [
+      "https://www.cs.cmu.edu/~sef/sefSmiley.htm"
+    ],
+    "image": {
+      "ref": "wc:115156941",
+      "why": "A keyboard from a classic 1970s-80s computer terminal: the kind of machine the first :-) was typed on.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "115156941",
+      "title": "DEC VT100 keyboard top",
+      "creator": "snuci",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/DEC_VT100_keyboard_top.jpg/1280px-DEC_VT100_keyboard_top.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:DEC_VT100_keyboard_top.jpg",
+      "width": 1280,
+      "height": 852,
+      "credit": "Photo: snuci / Wikimedia Commons (public domain)",
+      "attribution": "\"DEC VT100 keyboard top\" by snuci, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:DEC_VT100_keyboard_top.jpg"
+    },
+    "alt": "A beige and black vintage computer terminal keyboard with a coiled cable, photographed from above on a white background.",
+    "captions": {
+      "facebook": "Bago pa ang emoji, may ganito muna: :-)\n\nAlam mo ba kung saan galing 'yan?\n\nSeptember 19, 1982. At Carnegie Mellon University in the US, the computer science department had online bulletin boards. Parang group chat ng mga scientist noon.\n\nThe problem: kapag may nag-joke o nag-sarcasm, may mga hindi nakaka-gets. Then the thread turns into a long, serious debate about a joke.\n\nSound familiar? 😄\n\nSo computer scientist Scott Fahlman suggested: mark joke posts with :-) Tingnan mo nang patagilid. Nakangiti siya.\n\nHe also suggested :-( and according to him, it quickly became a sign of displeasure.\n\nFrom there, kumalat na ang smiley. Fast forward today: emoji na sa bawat chat.\n\nThe lesson that hasn't changed in 40+ years?\n\nMahirap basahin ang tono sa text. Kaya kung joke, sabihin mong joke. 🙂\n\nAno'ng emoticon o emoji ang pinaka-gamit mo?",
+      "instagram": "Before emoji, there was :-)\n\nSeptember 19, 1982. Sa Carnegie Mellon, people kept missing jokes on an online bulletin board. Scott Fahlman suggested marking jokes with :-) Tingnan mo nang patagilid.\n\n40+ years later, same problem pa rin sa GC. Mahirap basahin ang tono sa text.\n\nShare this sa barkada mong laging seryoso sa chat.\n\n#FridayTechTambayan #TechTambayan #internethistory #emoticon #techhistory #funfacts #emoji",
+      "linkedin": "The sideways smiley :-) is older than most of the internet we use today.\n\nOn 19 September 1982, on the computer science department's online bulletin boards at Carnegie Mellon University, people kept missing sarcastic remarks. A joke would be read literally, and long serious replies would bury the original thread. Scott Fahlman suggested a simple fix: mark non-serious posts with :-). He also proposed :-(, which he says quickly became a marker for displeasure.\n\nFour decades later, the problem is unchanged. Text strips out tone of voice and facial expression, so readers fill in the gaps, often with the least charitable reading.\n\nAt work, a short reply like \"Fine.\" can land very differently from how it was meant. A clarifying phrase, or a quick call when the topic is sensitive, still prevents more confusion than any emoji.\n\nHow do you make sure your tone comes through in written messages?\n\n#Communication #TechHistory",
+      "x": "The :-) smiley dates back to 1982. Sa Carnegie Mellon, people kept missing jokes online, so Scott Fahlman suggested adding :-) sa biro. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-015",
+    "pillar": "quotes",
+    "title": "The internet never runs out, your time does",
+    "words": {
+      "quote": "The internet never runs out. Your time does.",
+      "name": "Friday Tech Tambayan",
+      "quoteType": "original"
+    },
+    "thinking": "For anyone who opens an app for one video and looks up forty minutes later. The tension: feeds are endless by design, so they never offer a natural place to stop; the person has to bring the ending. An original line signed by the page; it claims no statistics and makes no health claims, only a practical habit (decide your stopping point before opening the app, such as 15 minutes or until the jeep arrives). Bedtime scrolling is already covered by another FTT quote post, so this one is about everyday scrolling and setting the end in advance. The photo is an hourglass with falling sand: time running out while the feed does not. We want people to save it as their reminder and comment their own stopping point.",
+    "sources": [],
+    "image": {
+      "ref": "wc:178866414",
+      "why": "A one-minute hourglass with sand running out: your time ends while the internet never does.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "178866414",
+      "title": "1 minute hourglass by the shore of Haerlanda Tjaern Gothenburg municipality Sweden on November 21 2025",
+      "creator": "R. Henrik Nilsson",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a9/1_minute_hourglass_by_the_shore_of_Haerlanda_Tjaern_Gothenburg_municipality_Sweden_on_November_21_2025.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:1_minute_hourglass_by_the_shore_of_Haerlanda_Tjaern_Gothenburg_municipality_Sweden_on_November_21_2025.jpg",
+      "width": 939,
+      "height": 2463,
+      "credit": "Photo: R. Henrik Nilsson / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"1 minute hourglass by the shore of Haerlanda Tjaern Gothenburg municipality Sweden on November 21 2025\" by R. Henrik Nilsson, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:1_minute_hourglass_by_the_shore_of_Haerlanda_Tjaern_Gothenburg_municipality_Sweden_on_November_21_2025.jpg"
+    },
+    "alt": "A slim glass hourglass with sand running through it, standing outdoors with a blurred lake shore behind.",
+    "captions": {
+      "facebook": "\"Isang video lang.\"\n\nTapos 40 minutes later, nag-i-scroll ka pa rin.\n\nHere's the thing...\n\nWalang ending ang feed. No last page, no \"The End.\" Every time you pull down, may bago.\n\n\"The internet never runs out. Your time does.\"\n\nKaya hindi ang feed ang dapat magsabi kung kailan ka titigil. Ikaw dapat.\n\nSimple trick: decide your stopping point BEFORE you open the app.\n\"Hanggang dumating ang jeep.\"\n\"Hanggang matapos ang lunch break.\"\n\"15 minutes lang, tapos close.\"\n\nHindi namin sinasabing mag-delete ka ng apps. Enjoy it. Just pick the ending yourself.\n\nAno ang stopping point mo today?",
+      "instagram": "\"The internet never runs out. Your time does.\"\n\nWalang ending ang feed, so pick your own. \"15 minutes lang.\" \"Hanggang dumating ang jeep.\" Decide before you open the app.\n\nI-save mo 'to bilang paalala.\n\n#FridayTechTambayan #TechTambayan #digitalwellbeing #screentime #quotes #mindfultech #pinoyquotes",
+      "linkedin": "\"The internet never runs out. Your time does.\"\n\nFeeds are built without an ending. There is no last page, so the feed will never tell you when to stop. That is not a personal failing; it is simply how infinite content works.\n\nA habit that helps: set your stopping point before you open the app. \"Until my break ends.\" \"Fifteen minutes.\" \"Until I reach my stop.\" A decision made in advance is easier to keep than one made halfway down the feed.\n\nOur take is not to quit platforms. It is to make sure you, not the feed, decide when you are done.\n\nWhat stopping point works for you?\n\n#DigitalWellbeing #Productivity",
+      "x": "\"The internet never runs out. Your time does.\" Walang ending ang feed, kaya ikaw ang pumili: \"15 minutes lang\" o \"hanggang dumating ang jeep.\" #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-015",
+    "pillar": "tips",
+    "title": "Three habits for using public Wi-Fi safely",
+    "words": {
+      "label": "SAFETY TIP",
+      "headline": "Using *free Wi-Fi*? Do these first",
+      "points": [
+        "Ask staff for the exact Wi-Fi name",
+        "Use mobile data for banking and payments",
+        "Keep your phone and apps updated"
+      ]
+    },
+    "thinking": "For students, freelancers and office workers who use cafe, mall and airport Wi-Fi. The tension: people either fear public Wi-Fi completely or trust any network with a friendly name; the real risk today is mostly fake hotspots and scam pages. True: the US FTC (Feb 2023) says public Wi-Fi is usually safe because most websites use encryption, and recommends keeping software updated; Canada's Get Cyber Safe warns about fake 'evil twin' hotspots with similar names, advises asking the venue for its Wi-Fi name, and says not to use public Wi-Fi for banking or purchases. The photo is a laptop and phone on a cafe table, where people connect to free Wi-Fi. We want people to save the three steps before their next cafe visit.",
+    "sources": [
+      "https://consumer.ftc.gov/articles/are-public-wi-fi-networks-safe-what-you-need-know",
+      "https://www.getcybersafe.gc.ca/en/secure-your-connections/public-wi-fi"
+    ],
+    "image": {
+      "ref": "ov:b442ba2d-fb05-472d-8a12-12254e870abd",
+      "why": "A laptop, phone and drink on a cafe table: exactly where people join free public Wi-Fi.",
+      "provider": "Rawpixel",
+      "sourceId": "b442ba2d-fb05-472d-8a12-12254e870abd",
+      "title": "Free laptop coffee shop photo",
+      "creator": "Unknown",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9zdGF0aWMvaW1hZ2Uvd2Vic2l0ZS8yMDIyLTA0L2xyL3B4NzY0NjgwLWltYWdlLWt3dnV6MDF2LmpwZw.jpg",
+      "pageUrl": "https://www.rawpixel.com/image/5905427/photo-image-public-domain-notebook-computer",
+      "width": 1024,
+      "height": 683,
+      "credit": "Photo: Unknown / Rawpixel (CC0)",
+      "attribution": "\"Free laptop coffee shop photo\" by Unknown, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://www.rawpixel.com/image/5905427/photo-image-public-domain-notebook-computer"
+    },
+    "alt": "An open laptop, a smartphone, a notebook and an iced drink on a dark wooden table in a cafe.",
+    "captions": {
+      "facebook": "Libreng Wi-Fi sa cafe, mall o airport? Sarap, diba?\n\nGood news first: according to the US FTC, public Wi-Fi is usually safe now because most websites already use encryption.\n\nPero may catch.\n\nAnyone can set up a hotspot. May mga scammer na gumagawa ng fake or \"evil twin\" Wi-Fi na halos kapareho ng pangalan ng totoo. That's a warning from Get Cyber Safe, Canada's online safety campaign.\n\nSo before you connect:\n\n1. Ask the staff for the exact Wi-Fi name. \"Cafe_Free_WiFi\" vs \"Cafe Free WiFi 2\"? Huwag manghula.\n2. For banking and payments, use your mobile data. Mas okay nang konting load kaysa malaking problema.\n3. Keep your phone and apps updated. Many updates include security fixes.\n\nEnjoy the free Wi-Fi. Just connect with your eyes open.\n\nSaan ka madalas maki-Wi-Fi? 😄",
+      "instagram": "Free Wi-Fi? Sige lang, pero gawin mo muna 'to:\n\n1. Ask staff for the exact Wi-Fi name. May fake hotspots na halos kapareho ng pangalan.\n2. Banking at payments? Mobile data muna.\n3. Keep your phone and apps updated.\n\nSave this bago ka pumunta sa next coffee date mo.\n\n#FridayTechTambayan #TechTambayan #wifi #publicwifi #onlinesafety #cybersecurity #techtips",
+      "linkedin": "Public Wi-Fi advice has shifted. The US FTC now says that connecting through a public network is usually safe, because most websites encrypt their traffic. That is good news for remote workers and frequent travellers.\n\nThe risks that remain are mostly about deception. Anyone can set up a hotspot, and Canada's Get Cyber Safe campaign warns about fake \"evil twin\" networks that copy the name of a legitimate one.\n\nThree habits cover most of it:\n1. Confirm the exact network name with staff before you connect.\n2. Use mobile data for banking and payments. Get Cyber Safe advises against using public Wi-Fi for those at all.\n3. Keep your devices and apps updated, as the FTC recommends.\n\nFor teams that work from cafes, co-working spaces and airports, this is a short checklist worth adding to onboarding.\n\nDoes your team have a simple rule for working on public Wi-Fi?\n\n#Cybersecurity #RemoteWork",
+      "x": "Free Wi-Fi? Ask staff for the exact network name, may fake hotspots na halos kapareho. Banking at payments? Mobile data muna. #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-015",
+    "pillar": "stories",
+    "title": "The first Atlantic cable worked for three weeks, then broke",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "The first cable across the Atlantic *lasted three weeks*",
+      "sub": "In 1858 it linked Europe and America, until a push for more speed helped burn it out."
+    },
+    "thinking": "For builders, students and office workers who have watched a project break because someone rushed it. The tension: a world-changing connection was lost not because it failed to work, but because someone pushed it too hard to go faster. True: Wikipedia's Transatlantic telegraph cable article says HMS Agamemnon and USS Niagara laid the 1858 cable, landed in early August; Queen Victoria sent a 98-word message to President Buchanan on 16 August; each character took about two minutes; Wildman Whitehouse drove up to 2,000 volts through it to speed it up, the insulation failed and it died after about three weeks, with poor manufacture possibly a factor; a lasting cable came in 1866 with the Great Eastern. The picture is a period drawing of HMS Agamemnon laying that 1858 cable. We want people to comment a first attempt that failed and what they learned.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Transatlantic_telegraph_cable"
+    ],
+    "image": {
+      "ref": "wc:60890835",
+      "why": "A drawing of HMS Agamemnon laying the Atlantic telegraph cable in 1858: the exact ship and moment in the story.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "60890835",
+      "title": "H.M.S. Agamemnon Laying the Atlantic Telegraph Cable in 1858: a Whale Crosses the Line",
+      "creator": "Robert Charles Dudley",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/H.M.S._Agamemnon_Laying_the_Atlantic_Telegraph_Cable_in_1858-_a_Whale_Crosses_the_Line_MET_DP801262.jpg/1920px-H.M.S._Agamemnon_Laying_the_Atlantic_Telegraph_Cable_in_1858-_a_Whale_Crosses_the_Line_MET_DP801262.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:H.M.S._Agamemnon_Laying_the_Atlantic_Telegraph_Cable_in_1858-_a_Whale_Crosses_the_Line_MET_DP801262.jpg",
+      "width": 1920,
+      "height": 1362,
+      "credit": "Photo: Robert Charles Dudley / Wikimedia Commons (CC0)",
+      "attribution": "\"H.M.S. Agamemnon Laying the Atlantic Telegraph Cable in 1858: a Whale Crosses the Line\" by Robert Charles Dudley, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:H.M.S._Agamemnon_Laying_the_Atlantic_Telegraph_Cable_in_1858-_a_Whale_Crosses_the_Line_MET_DP801262.jpg"
+    },
+    "alt": "A 19th-century painting of a large wooden warship, HMS Agamemnon, at sea in rough waves, with a whale surfacing nearby.",
+    "captions": {
+      "facebook": "Bago pa ang internet cables sa ilalim ng dagat, may nauna na: the telegraph.\n\nAugust 1858. Two warships, Britain's HMS Agamemnon and the USS Niagara, finally connected Ireland and Newfoundland with a cable under the Atlantic Ocean.\n\nFor the first time, Europe and America could exchange messages without waiting for a ship.\n\nOn August 16, Queen Victoria sent a 98-word message to US President James Buchanan.\n\nPero ang bagal. About two minutes per letter.\n\nDito pumasok ang problema. The chief electrician, Wildman Whitehouse, wanted it faster. Kaya nilakasan niya ang kuryente, reportedly up to 2,000 volts.\n\nThe result? Nasira ang insulation. After about three weeks, patay na ang cable. (Some also say poor manufacturing played a part.)\n\nPero hindi sila sumuko. In 1866, the ship Great Eastern laid a new cable. Since then, may permanent connection na between the two continents.\n\nThe lesson?\n\nKapag pinilit mong bumilis ang hindi pa handa, minsan nasisira mo ang buong bagay.\n\nFix the foundation first. Then go faster.\n\nAno'ng first attempt mo ang pumalpak, and what did it teach you?",
+      "instagram": "1858: the first cable across the Atlantic. Europe at America, connected na finally.\n\nPero ang bagal: about two minutes per letter. To speed it up, the chief electrician pushed up to 2,000 volts. After about three weeks, patay na ang cable.\n\n1866: a new cable worked, and the link has stayed since.\n\nLesson: huwag pilitin bumilis ang hindi pa handa.\n\n#FridayTechTambayan #TechTambayan #techhistory #telegraph #history #engineering #lessons",
+      "linkedin": "In August 1858, two converted warships, HMS Agamemnon and USS Niagara, completed the first telegraph cable across the Atlantic. For the first time, Europe and North America could exchange messages without waiting for a ship.\n\nIt was painfully slow. Each character took about two minutes. Queen Victoria's 98-word message to President James Buchanan on 16 August was a celebrated moment, but the line was struggling.\n\nThe chief electrician, Wildman Whitehouse, tried to speed it up by driving very high voltages, reportedly up to 2,000 volts, through the cable. The insulation deteriorated, and within about three weeks the cable was dead. Poor manufacture and handling probably played a part too.\n\nThe project did not end there. In 1866 the Great Eastern laid a new cable, and there has been a permanent connection between the continents ever since.\n\nThe lesson for anyone shipping new systems: forcing speed onto a fragile foundation can destroy the thing you are trying to improve. Stabilise first, then optimise.\n\nHave you seen a project break because someone pushed for speed too early?\n\n#Engineering #TechHistory",
+      "x": "1858: the first Atlantic cable. Ang bagal pa, about 2 minutes per letter. Kaya pinilit pabilisin with up to 2,000 volts. Ayun, patay na after three weeks. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-015",
+    "pillar": "questions",
+    "title": "Seen-zoned: rude or normal?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "Seen, no reply: *rude or normal*?",
+      "points": [
+        "A: Rude. At least reply 'ok'",
+        "B: Normal. Baka busy lang"
+      ]
+    },
+    "thinking": "For anyone who chats on Messenger, Viber or group chats, which is almost everyone. The tension: the 'Seen' label with no reply splits people into two camps, and both feel strongly. No facts to check: it is a digital-manners this-or-that, and it nudges people to think about how others read their silence. The photo is a smartphone lying on a table beside a coffee cup, the waiting-for-a-reply feeling. We want people to comment A or B and admit if they are the one who seen-zones.",
+    "sources": [],
+    "image": {
+      "ref": "ov:8bb34bbc-eeed-42b3-9277-51413c02dcaf",
+      "why": "A phone lying on the table next to a coffee: waiting for a reply that never comes.",
+      "provider": "Rawpixel",
+      "sourceId": "8bb34bbc-eeed-42b3-9277-51413c02dcaf",
+      "title": "White Phone on Table",
+      "creator": "Unknown",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://images.rawpixel.com/editor_1024/czNmcy1wcml2YXRlL3Jhd3BpeGVsX2ltYWdlcy93ZWJzaXRlX2NvbnRlbnQvbHIvaXMxNzc2NS1pbWFnZS1rd3lzYWl0eS5qcGc.jpg",
+      "pageUrl": "https://www.rawpixel.com/image/5969348/white-phone-table",
+      "width": 1024,
+      "height": 683,
+      "credit": "Photo: Unknown / Rawpixel (CC0)",
+      "attribution": "\"White Phone on Table\" by Unknown, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://www.rawpixel.com/image/5969348/white-phone-table"
+    },
+    "alt": "A white smartphone with a dark screen lying on a wooden table next to a white coffee cup.",
+    "captions": {
+      "facebook": "You sent a message.\n\nSeen 3:15 PM.\n\nTapos... wala.\n\nNo reply. No \"haha\". Not even a thumbs up.\n\nDito nahahati ang mundo. 😄\n\nSome people believe na kung nakita mo na, reply ka naman, kahit \"ok\" lang. Basic respect daw 'yon.\n\nOthers believe that not every message needs an instant reply. Baka nagtatrabaho, nagda-drive, or still thinking of what to say.\n\nSo ikaw, saan ka?\n\nA: Rude. Reply ka naman kahit \"ok\"\nB: Normal lang. Baka busy\n\nComment A or B. And be honest: ikaw ba ang madalas mang-seen? 👀",
+      "instagram": "Seen 3:15 PM. Tapos wala na.\n\nA: Rude. At least reply \"ok\"\nB: Normal. Baka busy lang\n\nComment A or B. Tag the friend na hari ng seen zone.\n\n#FridayTechTambayan #TechTambayan #seenzone #digitalmanners #relatable #pinoyhumor #chat",
+      "linkedin": "A small question about digital manners that sparks surprisingly strong opinions.\n\nYou send a message. It shows \"Seen.\" No reply.\n\nSome people read that as rude: if you saw it, acknowledge it, even with a quick \"ok.\" Others see it as normal: not every message needs an instant answer, and a thoughtful reply later beats a rushed one now.\n\nAt work, the gap between those two expectations causes real friction. Many teams solve it with simple norms, like reacting to show a message was received, or agreeing which channels need a same-day reply.\n\nWhere do you stand?\nA: Rude. A quick reply is basic courtesy.\nB: Normal. People are busy, and that is fine.\n\n#DigitalEtiquette #WorkplaceCommunication",
+      "x": "Seen 3:15 PM, then nothing.\nA: Rude, reply ka naman kahit \"ok\"\nB: Normal, baka busy lang\nWhich one are you? #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-015",
+    "pillar": "myth_fact",
+    "title": "Ordinary accounts get hacked too, not just famous people",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "\"Hindi naman ako *target* ng hackers\"",
+      "points": [
+        "Hackers only go after rich or famous people.",
+        "Microsoft's 2024 report: about 600 million identity attacks a day. Hacked accounts scam contacts."
+      ]
+    },
+    "thinking": "For ordinary Facebook, email and e-wallet users who skip security because they think they are not worth hacking. The tension: the belief feels humble and logical, but it is exactly what makes ordinary accounts easy. True: Microsoft's Digital Defense Report 2024 says password-based attacks make up over 99% of the 600 million daily identity attacks it sees, which only works at scale, not by picking victims one by one; the US FTC says some hackers take over accounts to spread malware or scam the owner's contacts, and friends may get messages with fake pleas for money. The photo is a fishing net: attackers cast a wide net and keep whatever they catch. We want people to share it to the family group chat and turn on basic protections.",
+    "sources": [
+      "https://www.microsoft.com/en-us/security/security-insider/intelligence-reports/microsoft-digital-defense-report-2024",
+      "https://consumer.ftc.gov/articles/how-recover-your-hacked-email-or-social-media-account"
+    ],
+    "image": {
+      "ref": "wc:39423330",
+      "why": "A pile of fishing nets: most account attacks are a wide net cast at everyone, not a hunt for famous people.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "39423330",
+      "title": "Fishing net 2 Heraklion",
+      "creator": "Jebulon",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Fishing_net_2_Heraklion.jpg/1920px-Fishing_net_2_Heraklion.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Fishing_net_2_Heraklion.jpg",
+      "width": 1920,
+      "height": 1375,
+      "credit": "Photo: Jebulon / Wikimedia Commons (CC0)",
+      "attribution": "\"Fishing net 2 Heraklion\" by Jebulon, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Fishing_net_2_Heraklion.jpg"
+    },
+    "alt": "A tangled heap of yellow and green fishing nets with red floats, piled at a harbour.",
+    "captions": {
+      "facebook": "\"Sino ba naman ako para i-hack? Wala naman akong pera.\"\n\nThis is one of the most dangerous beliefs online.\n\nHere's the thing...\n\nHindi mo kailangang maging sikat o mayaman para maging target.\n\nAccording to the Microsoft Digital Defense Report 2024, they see about 600 million identity attacks every day, and over 99% of them are password attacks. Hindi 'yan isa-isang pinipili ng hacker. It's like a fishing net thrown into the sea: kung sino ang mahuli, 'yun.\n\nAnd why would they want your account kahit \"wala kang pera\"?\n\nThe US FTC says some hackers take over accounts to spread malware or scam other people using your account. 'Yung friend mong biglang nag-message ng \"Pa-send muna, emergency lang\"? Minsan, hindi talaga siya 'yon.\n\nYour account has value. Kasi may tiwala sa'yo ang mga kakilala mo.\n\nSo protect it:\nA unique password for every account.\nTurn on two-step verification.\nUpdate your phone and apps.\n\nNa-message ka na ba ng \"friend\" na hacked pala?",
+      "instagram": "Myth: \"Hindi naman ako target. Wala akong pera.\"\n\nFact: Microsoft sees about 600 million identity attacks a day (2024 report). Parang lambat 'yan, kung sino ang mahuli.\n\nAnd your account has value: scammers use hacked accounts to message your friends and family.\n\nUnique passwords. Two-step verification. Updates. Share this sa family GC.\n\n#FridayTechTambayan #TechTambayan #cybersecurity #onlinesafety #hacked #scamalert #techtips",
+      "linkedin": "\"Why would anyone hack me? I'm not important.\"\n\nIt is one of the most common reasons people skip basic security, and it misunderstands how most account attacks work.\n\nMicrosoft's Digital Defense Report 2024 says password-based attacks make up over 99% of the roughly 600 million identity attacks it sees every day. At that scale, attackers are not choosing victims one by one. They cast a wide net and keep whatever they catch.\n\nAn ordinary account is still valuable. The US FTC notes that some hackers take over accounts to spread malware or scam the owner's contacts. Your colleagues, clients and family trust messages that come from you.\n\nSo the baseline is the same for everyone: a unique password for each account, two-step verification, and timely updates.\n\nHave you ever received a strange request from a colleague's account that turned out to be hacked?\n\n#Cybersecurity #SecurityAwareness",
+      "x": "\"Hindi naman ako target ng hackers.\" Microsoft's 2024 report: about 600 million identity attacks a day. Lambat 'yan, hindi sniper. Protect your account. #FridayTechTambayan"
+    }
+  }
+]

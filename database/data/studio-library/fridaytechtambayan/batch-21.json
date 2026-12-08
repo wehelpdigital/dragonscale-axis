@@ -1,0 +1,321 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-021",
+    "pillar": "educational",
+    "title": "Version control: save points for your code",
+    "words": {
+      "label": "CODING BASICS",
+      "headline": "Git works like *save points* for your code",
+      "sub": "Every save keeps a snapshot, so you can go back, compare and fix mistakes without losing work."
+    },
+    "thinking": "For coding beginners, students, freelancers, and anyone with files named 'final_final_v3'. The tension: everyone has lived the messy-file problem, and developers solved it long ago. True: the Pro Git book (git-scm.com) defines version control as a system that records changes to files over time so you can recall specific versions later, revert, compare changes and see who changed what; it also says Git was born in 2005 when the Linux kernel community, Linus Torvalds in particular, built their own tool after BitKeeper's free-of-charge status was revoked. We call Git 'the best-known' tool rather than claim a market share. The photo is a railroad switch where one track splits in two, like a Git branch that lets you try a new path without leaving the main line. We want people to save it, try Git on a small project and comment their funniest 'final' file name.",
+    "sources": [
+      "https://git-scm.com/book/en/v2/Getting-Started-About-Version-Control",
+      "https://git-scm.com/book/en/v2/Getting-Started-A-Short-History-of-Git"
+    ],
+    "image": {
+      "ref": "wc:53481885",
+      "why": "A railroad switch where one track splits into two: like a Git branch, a new path that doesn't touch the main line.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "53481885",
+      "title": "Hand-operated railroad switch",
+      "creator": "PIVISO",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7a/Hand-operated_railroad_switch.jpg/1920px-Hand-operated_railroad_switch.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hand-operated_railroad_switch.jpg",
+      "width": 1920,
+      "height": 1262,
+      "credit": "Photo: PIVISO / Wikimedia Commons (CC0)",
+      "attribution": "\"Hand-operated railroad switch\" by PIVISO, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Hand-operated_railroad_switch.jpg"
+    },
+    "alt": "A hand-operated railroad switch with a lever and lamp beside steel tracks that split into two on gravel.",
+    "captions": {
+      "facebook": "Aminin mo... may files ka bang ganito?\n\nthesis_final.docx\nthesis_final2.docx\nthesis_FINAL_talaga.docx\n\nGuilty tayong lahat. 😅\n\nMay mas magandang paraan ang mga developer. It's called version control, and the best-known tool for it is Git.\n\nThink of it like save points in a video game.\n\nEvery time you \"commit,\" Git saves a snapshot of your project. So you can:\n- go back to a version that worked,\n- see exactly what changed and when,\n- try a risky idea on a separate \"branch\" without breaking the main version.\n\nNasira mo ang code? Balik ka lang sa last save point. Walang drama.\n\nFun fact: Git was created in 2005 by the Linux community, especially Linus Torvalds, after the tool they were using stopped being free for them.\n\nAt hindi lang ito para sa programmers. Websites, docs, kahit writing projects, puwedeng i-track.\n\nAno ang pinaka-nakakatawang \"final\" file name mo?",
+      "instagram": "May \"final_final_v3\" file ka rin ba? 😅\n\nGit works like save points in a game. Every commit is a snapshot, so you can go back, compare changes, at mag-try ng bagong idea on a branch nang walang nasisira.\n\nSave this kung nagsisimula ka pa lang mag-code.\n\n#FridayTechTambayan #TechTambayan #git #versioncontrol #coding #learntocode #developer #codingph",
+      "linkedin": "Most of us have a folder with files named \"final\", \"final2\" and \"final_really_final\". Software teams solved this problem a long time ago with version control.\n\nThe Pro Git book defines it simply: a system that records changes to files over time so you can recall specific versions later. In practice, that means you can roll back to a version that worked, compare what changed, see who changed what and when, and recover when something goes wrong.\n\nGit, the best-known version control tool today, was created in 2005 by the Linux kernel community, Linus Torvalds in particular, after the proprietary tool they relied on stopped being free for them.\n\nTwo habits make it powerful: commit small changes often, so each save point is easy to understand, and try risky ideas on a branch so the main version stays safe.\n\nIt isn't only for programmers. Websites, documentation and even long writing projects benefit from the same discipline.\n\nWhat would change in your work if every version were saved and easy to compare?\n\n#git #softwaredevelopment #FridayTechTambayan",
+      "x": "Git = save points para sa code mo.\n\nEvery commit is a snapshot. Nasira? Balik lang sa last version that worked. Goodbye, final_final_v3. #git"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-021",
+    "pillar": "critical_opinion",
+    "title": "A certificate is not a portfolio",
+    "words": {
+      "label": "TOTOO LANG",
+      "headline": "A certificate says you studied. A *portfolio* shows you can build.",
+      "sub": "Take the course, then make something real with it, and show it."
+    },
+    "thinking": "For students, career shifters and new freelancers who collect online course certificates hoping they lead to work. The tension: certificates feel like progress and are nice to post, but clients and hiring managers usually want to see proof of skill. Why the stance holds: a certificate shows you finished a course; a working project shows you can apply it, gives an interviewer something concrete to ask about and gives a client something to click. The take is kind and fair: certificates are useful for structure and accountability, they are just stronger with a project behind each one. No income promises, no statistics. The photo shows hands working a piece of wood in a workshop: craftspeople are judged by what they make. We want readers to comment one project they could build from their last course and tag a friend who collects certificates.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61684689",
+      "why": "Hands working a piece of wood in a workshop: in any craft, people judge you by what you make.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61684689",
+      "title": "Woodworker in a workshop (Unsplash)",
+      "creator": "Ian Schneider goian",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Woodworker_in_a_workshop_%28Unsplash%29.jpg/1920px-Woodworker_in_a_workshop_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Woodworker_in_a_workshop_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1282,
+      "credit": "Photo: Ian Schneider goian / Wikimedia Commons (CC0)",
+      "attribution": "\"Woodworker in a workshop (Unsplash)\" by Ian Schneider goian, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Woodworker_in_a_workshop_(Unsplash).jpg"
+    },
+    "alt": "A woodworker's hands smooth a wooden board on a sawdust-covered workshop floor, seen from above.",
+    "captions": {
+      "facebook": "Totoo lang...\n\nCollecting certificates won't make you a developer.\n\nDon't get us wrong. Certificates are good. They give structure. They prove na tinapos mo ang course. And masarap din i-post. 😄\n\nPero isipin mo ito from the side of a client or a hiring manager.\n\nTen certificates tell them: \"Nag-aral ako.\"\nOne working project tells them: \"Kaya ko 'tong gawin.\"\n\nAnd that's the question they're really asking.\n\nSo after every course, try this:\nBuild one small thing with what you learned.\nA landing page for your tita's bakery. A simple budget tracker. Your own portfolio site.\nThen put it where people can see it, with a short note: what it does, how you built it, what you learned.\n\nCertificate: proof you studied.\nPortfolio: proof you can build.\n\nIlan na ang certificates mo, at ilan ang projects mo?",
+      "instagram": "A certificate says nag-aral ka.\nA portfolio shows kaya mong gumawa.\n\nAfter every course, build one small thing gamit ang natutunan mo. Then show it, with a short note on how you made it.\n\nTag a friend na certificate collector. 😄\n\n#FridayTechTambayan #TechTambayan #portfolio #techcareers #learntocode #freelancerph #careershift #codingph",
+      "linkedin": "Online certificates have never been easier to earn, and many people collect them hoping they will open doors.\n\nOur take: a certificate shows you studied. A portfolio shows you can build. When a client or hiring manager looks at a candidate, the real question is usually the second one.\n\nCertificates still have value. They give structure, keep you accountable and show you finish what you start. But they are strongest when each one leaves something behind: a small, working project that applies what the course taught.\n\nA simple habit: after every course, build one thing with it. Then publish it with a short note on what it does, how you built it and what you would do differently. That note often says as much about you as the work itself.\n\nTen certificates say \"I learned.\" One working project says \"I can do this.\"\n\nWhat is one project you could build from the last course you finished?\n\n#careers #portfolio #FridayTechTambayan",
+      "x": "A certificate says nag-aral ka.\nA portfolio shows kaya mong gumawa.\n\nAfter every course, build one small thing and show it."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-021",
+    "pillar": "amazing_share",
+    "title": "NASA fixed Voyager 1's code from 24 billion km away",
+    "words": {
+      "label": "SPACE TECH",
+      "headline": "Engineers fixed its code from *24 billion km* away",
+      "sub": "In 2024, NASA moved Voyager 1's software around a failed chip. Each command took about 22.5 hours to arrive."
+    },
+    "thinking": "For space fans, developers and IT support people who know how hard a remote fix can be. The 'grabe' moment: debugging a computer you can never touch, billions of kilometres away. True: NASA JPL (22 April 2024) says Voyager 1 stopped sending readable data on 14 November 2023 because a chip storing part of its flight data subsystem's memory, including some software code, failed; engineers split the affected code into sections, stored them elsewhere in that memory, sent the change on 18 April and got usable engineering data back on 20 April, the first in five months; Voyager 1 was over 24 billion km away and signals took about 22.5 hours one way. NASA's mission page gives the launch date, 5 September 1977. The photo is a real 1976 NASA photo of a Voyager spacecraft being tested at JPL (not an artist's render). We want people to share it and comment the hardest bug they ever fixed.",
+    "sources": [
+      "https://www.jpl.nasa.gov/news/nasas-voyager-1-resumes-sending-engineering-updates-to-earth/",
+      "https://science.nasa.gov/mission/voyager/voyager-1/"
+    ],
+    "image": {
+      "ref": "wc:147413338",
+      "why": "A real 1976 NASA photo of a Voyager spacecraft being tested at JPL: the machine whose code was fixed decades later.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "147413338",
+      "title": "Voyager testing at JPL",
+      "creator": "JOHN GREGOIRE, NASA/JPL",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/Voyager_testing_at_JPL.jpg/1920px-Voyager_testing_at_JPL.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Voyager_testing_at_JPL.jpg",
+      "width": 1920,
+      "height": 1920,
+      "credit": "Photo: JOHN GREGOIRE, NASA/JPL / Wikimedia Commons (public domain)",
+      "attribution": "\"Voyager testing at JPL\" by JOHN GREGOIRE, NASA/JPL, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Voyager_testing_at_JPL.jpg"
+    },
+    "alt": "A Voyager spacecraft with its large white dish antenna stands in a test room while two technicians in white work beside it.",
+    "captions": {
+      "facebook": "Imagine may bug ang code mo...\n\nPero ang computer? 24 billion kilometers away. 🤯\n\nThat's what happened to Voyager 1, the spacecraft NASA launched in 1977.\n\nIn November 2023, bigla itong nagpadala ng data na hindi na mabasa. The cause: a single chip holding part of one computer's memory, including some of its code, had stopped working.\n\nYou can't replace the chip. Walang technician na makakapunta roon.\n\nSo the engineers did something clever.\nThey split the affected code into smaller pieces and moved them to other spots in the memory. Then they made sure everything still worked together.\n\nThe catch: every command took about 22.5 hours to reach Voyager. Another 22.5 hours bago nila malaman kung gumana.\n\nOn April 20, 2024, after five months, nakatanggap ulit sila ng readable health data from the spacecraft.\n\nThe lesson for every developer and IT person?\nGood engineers don't give up just because they can't touch the problem. They find another way.\n\nAno ang pinakamahirap na bug na naayos mo?",
+      "instagram": "May bug ang code. Ang computer? 24 billion km away. 🤯\n\nIn 2024, NASA engineers fixed Voyager 1 by moving its code around a failed chip. Each command took about 22.5 hours para makarating.\n\nRemote fix, next level.\n\nShare this sa kaibigan mong IT. 😄\n\n#FridayTechTambayan #TechTambayan #voyager1 #nasa #space #coding #engineering #techph",
+      "linkedin": "Possibly the most remote software fix ever: in 2024, NASA engineers repaired Voyager 1 from more than 24 billion kilometres away.\n\nLaunched in 1977, Voyager 1 began sending back unreadable data in November 2023. The team traced it to a single failed chip that stored part of the memory of its flight data subsystem, including some of its software.\n\nReplacing hardware was impossible, so they changed the software instead: they split the affected code into sections, stored them in other parts of the memory, and adjusted everything so the pieces still worked together. Each command needed about 22.5 hours to reach the spacecraft, and the same again for an answer.\n\nOn 20 April 2024, Voyager 1 sent back usable engineering data for the first time in five months.\n\nA lesson for anyone who maintains systems: when you can't change the hardware, a careful, well-tested change in software can still save the mission. Patience and good records matter as much as clever code.\n\nWhat is the oldest system you have had to keep running?\n\n#engineering #softwaredevelopment #FridayTechTambayan",
+      "x": "In 2024, NASA fixed Voyager 1's code from 24 billion km away. Every command took about 22.5 hours para makarating. Grabe. #space"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-021",
+    "pillar": "quotes",
+    "title": "Senior developers still google the basics",
+    "words": {
+      "quote": "Senior developers still google the basics. They just stopped feeling bad about it.",
+      "name": "Friday Tech Tambayan",
+      "quoteType": "original"
+    },
+    "thinking": "For coding beginners and career shifters who feel like frauds every time they search for something simple. An original line in the tambayan's voice, light and a bit funny. The insight: nobody memorises everything; syntax is forgotten and tools change, so the real skill is knowing what to search, reading the official docs and checking that an answer fits before using it. That is a widely shared view among developers, stated here as our opinion, with no statistics. The photo is a magnifying glass on an open book next to a pen: looking things up, the honest everyday work behind the skill. We want beginners to save it for bad days and comment the most basic thing they searched this week.",
+    "sources": [],
+    "image": {
+      "ref": "wc:47576912",
+      "why": "A magnifying glass on an open book: looking things up, the everyday skill behind every developer.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "47576912",
+      "title": "Magnfying glass book globe",
+      "creator": "João Silas",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/Magnfying_glass_book_globe.jpg/1920px-Magnfying_glass_book_globe.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Magnfying_glass_book_globe.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: João Silas / Wikimedia Commons (public domain)",
+      "attribution": "\"Magnfying glass book globe\" by João Silas, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Magnfying_glass_book_globe.jpg"
+    },
+    "alt": "A magnifying glass and a fountain pen rest on an open book, with a small green globe glowing in the dark background.",
+    "captions": {
+      "facebook": "\"Senior developers still google the basics. They just stopped feeling bad about it.\"\n- Friday Tech Tambayan\n\nIf you're learning to code at nahihiya kang mag-search ng simple...\n\nRelax. Normal 'yan.\n\nDevelopers don't memorize everything. Walang ganun.\nSyntax gets forgotten. Tools change. May bagong version halos every year.\n\nThe real skill is not memorizing.\nIt's knowing what to search, reading the docs, at pag-check kung tama talaga ang sagot na nakita mo.\n\nSo next time na mag-search ka ng \"how to center text\"...\n\nHindi ka bobo. Developer ka lang talaga. 😄\n\nAno ang pinaka-basic na na-search mo this week?",
+      "instagram": "\"Senior developers still google the basics. They just stopped feeling bad about it.\"\n\nHindi kailangang kabisado mo lahat. The skill is knowing what to search, at pag-check kung tama ang nakita mo.\n\nSave this for the days na feeling mo hindi ka para sa coding.\n\n#FridayTechTambayan #TechTambayan #coding #developerlife #learntocode #impostorsyndrome #codingph",
+      "linkedin": "\"Senior developers still google the basics. They just stopped feeling bad about it.\"\n- Friday Tech Tambayan\n\nMany beginners feel like frauds every time they search for something simple. They imagine experienced developers have everything memorised.\n\nThey don't. Syntax gets forgotten, tools change, and every project brings something unfamiliar. What experience changes is not how much you remember, but how well you look things up: knowing the right words to search, reading the official documentation first, and checking that an answer actually fits your situation before you use it.\n\nThat is a learnable skill, and it matters more than memory.\n\nIf you are learning, searching is not a sign that you don't belong. It is part of the job.\n\nWhat's the most basic thing you looked up this week?\n\n#learntocode #softwaredevelopment #FridayTechTambayan",
+      "x": "Senior developers still google the basics. Hindi na lang sila nahihiya. 😄\n\nThe skill is knowing what to search, not memorizing everything."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-021",
+    "pillar": "tips",
+    "title": "Three ways to get clearer voice audio at home",
+    "words": {
+      "label": "CREATOR TIPS",
+      "headline": "Clearer *voice audio* at home, no studio needed",
+      "points": [
+        "Record in a small room with soft things around you",
+        "Keep the mic close and at the same distance",
+        "Record a 10-second test and check it with headphones"
+      ]
+    },
+    "thinking": "For new podcasters, YouTubers, online sellers who go live, teachers and VAs on calls, many of whom buy an expensive mic and still sound like they are in a bathroom. The tension: the room and habits matter more than the price of the gear. Practical, general audio advice with no brands or numbers to source: soft surfaces (curtains, a bed, a closet of clothes) absorb echo that hard walls and tiles bounce back; a close, steady mic makes your voice louder compared with the room, and angling it slightly off to the side softens popping p and b sounds; a short test with headphones catches echo, fans and street noise before the real take. The photo is a microphone in a home room with a guitar on the wall: recording at home, not in a studio. We want creators to save it and comment where they record now.",
+    "sources": [],
+    "image": {
+      "ref": "wc:62069177",
+      "why": "A microphone set up in a home room with a guitar on the wall: recording at home, not in a studio.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62069177",
+      "title": "Recording Mic (Unsplash)",
+      "creator": "Kelly Sikkema kelsikkema",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/Recording_Mic_%28Unsplash%29.jpg/1920px-Recording_Mic_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Recording_Mic_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1272,
+      "credit": "Photo: Kelly Sikkema kelsikkema / Wikimedia Commons (CC0)",
+      "attribution": "\"Recording Mic (Unsplash)\" by Kelly Sikkema kelsikkema, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Recording_Mic_(Unsplash).jpg"
+    },
+    "alt": "A blue and silver condenser microphone on a stand in a bright room, with a guitar hanging on the wall behind it.",
+    "captions": {
+      "facebook": "Before you buy an expensive mic...\n\nTry these first. Libre lang.\n\n1. Record in a small room with soft things.\nHard walls and tiles make your voice bounce, kaya parang nasa banyo ka. Curtains, a bed, a sofa, pillows, even a cabinet full of clothes: these soak up the echo. Iwasan ang empty room na puro pader.\n\n2. Keep the mic close, and keep the distance the same.\nThe closer the mic is to your mouth, the louder your voice is compared to the noise of the room. Point it at you, slightly to the side para hindi pumutok ang \"p\" at \"b.\" At huwag lumapit-lumayo habang nagsasalita.\n\n3. Do a 10-second test first.\nRecord, then listen with headphones. May echo? May electric fan? May tricycle sa labas? 😅 Mas madaling ayusin before you record than after.\n\nGood audio is mostly the room and the habit, not the price of the mic.\n\nSaan ka nagre-record ngayon?",
+      "instagram": "Clearer voice audio at home, walang studio:\n\n1. Small room, soft things around you (kurtina, kama, damit)\n2. Mic close, same distance the whole time\n3. 10-second test with headphones first\n\nMas mahalaga ang room kaysa sa presyo ng mic.\n\nSave this bago ka mag-record.\n\n#FridayTechTambayan #TechTambayan #podcasting #contentcreator #audiotips #creatortips #youtubeph #homestudio",
+      "linkedin": "Many people starting a podcast, a video series or simply aiming for better online meetings begin by buying an expensive microphone. The bigger improvement is usually free.\n\n1. Choose a small room with soft surfaces. Hard walls and tiles bounce sound back into the mic. Curtains, a bed, a sofa or a closet full of clothes absorb much of that echo.\n2. Keep the microphone close and at a consistent distance. The closer it is, the louder your voice is compared with the room around you. Angle it slightly off to the side to soften popping sounds.\n3. Record a short test and listen with headphones before the real take. Fans, echo and street noise are far easier to fix before recording than after.\n\nClear audio is mostly about the room and the habit, not the price of the gear.\n\nWhere do you usually record or take your calls?\n\n#podcasting #contentcreation #FridayTechTambayan",
+      "x": "Clearer audio at home:\n1. Small room, soft things\n2. Mic close, same distance\n3. 10-second test with headphones\n\nMas mahalaga ang room kaysa sa presyo ng mic."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-021",
+    "pillar": "stories",
+    "title": "Python began as a Christmas-week hobby project",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "Python started as a *Christmas hobby*",
+      "sub": "In December 1989, Guido van Rossum wanted something to do while his office was closed for the holidays."
+    },
+    "thinking": "For coding learners (Python is a common first language), students and anyone with a side-project itch. The tension: one of the world's most-used languages began as a holiday time-filler with a joke name. True, in Guido van Rossum's own words (foreword to Programming Python, on python.org): in December 1989 he looked for a 'hobby' programming project for the week around Christmas, his office at a government-run research lab in Amsterdam was closed, he had a home computer, and he picked 'Python' as a working title because he was a fan of Monty Python's Flying Circus. IEEE Spectrum's 2025 ranking again put Python at the top. The photo is an Amsterdam canal on a bare-tree winter day: the city and season where it began. We want readers to share it and comment the side project they would start on their next long weekend.",
+    "sources": [
+      "https://www.python.org/doc/essays/foreword/",
+      "https://spectrum.ieee.org/top-programming-languages-2025"
+    ],
+    "image": {
+      "ref": "wc:95086290",
+      "why": "An Amsterdam canal in winter: the city and the season where Python began as a holiday project.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "95086290",
+      "title": "View over the canal Nieuwe Keizersgracht in Amsterdam; photo of January 2020 by Fons HeijnsbroekWiki - View over the canal Nieuwe Keizersgracht in Amsterdam; photo of January 2020 by Fons Heijnsbroek",
+      "creator": "Fons Heijnbroek",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/View_over_the_canal_Nieuwe_Keizersgracht_in_Amsterdam%3B_photo_of_January_2020_by_Fons_HeijnsbroekWiki_-_View_over_the_canal_Nieuwe_Keizersgracht_in_Amsterdam%3B_photo_of_January_2020_by_Fons_Heijnsbroek.jpg/1920px-thumbnail.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:View_over_the_canal_Nieuwe_Keizersgracht_in_Amsterdam;_photo_of_January_2020_by_Fons_HeijnsbroekWiki_-_View_over_the_canal_Nieuwe_Keizersgracht_in_Amsterdam;_photo_of_January_2020_by_Fons_Heijnsbroek.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Fons Heijnbroek / Wikimedia Commons (CC0)",
+      "attribution": "\"View over the canal Nieuwe Keizersgracht in Amsterdam; photo of January 2020 by Fons HeijnsbroekWiki - View over the canal Nieuwe Keizersgracht in Amsterdam; photo of January 2020 by Fons Heijnsbroek\" by Fons Heijnbroek, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:View_over_the_canal_Nieuwe_Keizersgracht_in_Amsterdam;_photo_of_January_2020_by_Fons_HeijnsbroekWiki_-_View_over_the_canal_Nieuwe_Keizersgracht_in_Amsterdam;_photo_of_January_2020_by_Fons_Heijnsbroek.jpg"
+    },
+    "alt": "A quiet Amsterdam canal lined with bare winter trees, parked cars and old brick houses under a grey sky.",
+    "captions": {
+      "facebook": "December 1989. Amsterdam.\n\nChristmas is coming, and Guido van Rossum's office, a government-run research lab, is closed for the holidays.\n\nPero may computer siya sa bahay. At ayaw niyang mabagot.\n\nSo he looked for a \"hobby\" project to keep him busy during Christmas week.\n\nHis idea: a new programming language.\n\nKailangan niya ng pangalan, so he picked \"Python.\"\n\nHindi dahil sa ahas. 🐍\nFan kasi siya ng British comedy show na \"Monty Python's Flying Circus.\"\n\nThat holiday side project grew into one of the most used programming languages in the world. In IEEE Spectrum's 2025 ranking, Python took the top spot again. Gamit ito sa schools, websites, science at AI.\n\nHere's what we love about this story...\n\nIt didn't start with a big plan. It started with someone curious, with free time, who wanted to build something.\n\nAno ang gagawin mo sa susunod mong long weekend?",
+      "instagram": "December 1989. Sarado ang office for Christmas. Guido van Rossum looked for a \"hobby\" project para hindi mabagot.\n\nThe result: Python. Named after a comedy show, hindi sa ahas. 🐍\n\nBig things can start as small side projects.\n\nShare this sa kaibigan mong nag-aaral ng Python.\n\n#FridayTechTambayan #TechTambayan #python #programming #techhistory #coding #sideproject #codingph",
+      "linkedin": "In December 1989, Guido van Rossum was looking for a \"hobby\" programming project to keep him busy during the week around Christmas. His office, a government-run research lab in Amsterdam, was closed, but he had a computer at home.\n\nHe started work on a new language and chose \"Python\" as a working title, because he was a fan of Monty Python's Flying Circus.\n\nThat holiday project grew into one of the most widely used programming languages in the world. IEEE Spectrum's 2025 ranking once again put it in first place, and it is used everywhere from classrooms to web development, science and AI.\n\nTwo lessons worth keeping: projects started out of curiosity can grow far beyond the plan, and a playful working title is no obstacle to being taken seriously.\n\nWhat side project are you curious enough to start?\n\n#python #techhistory #FridayTechTambayan",
+      "x": "Python started as a hobby project during Christmas week 1989. Ang pangalan, galing sa comedy show na Monty Python, hindi sa ahas. 🐍 #python"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-021",
+    "pillar": "questions",
+    "title": "Where did you learn your tech skills: online or in class?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "Where did you *really* learn your tech skills?",
+      "points": [
+        "A: YouTube and free courses",
+        "B: School or a formal class"
+      ]
+    },
+    "thinking": "For students, IT and BPO workers, developers, designers and self-taught creators: almost everyone in tech has an opinion on this. The tension: school versus self-taught is a friendly debate, and most people's honest answer is a mix, which makes it easy and safe to comment. The captions describe both sides fairly (self-paced and free but needs discipline; structure, feedback and deadlines but costs more) with no statistics and no knock on schools. Asking for the one resource that helped most turns the comments into a useful list for beginners. The photo shows an empty school computer lab with rows of desks: the classroom side of the question, with no logos or readable screens. We want people to comment A or B with their best resource.",
+    "sources": [],
+    "image": {
+      "ref": "wc:137984996",
+      "why": "An empty school computer lab with rows of desks and chairs: the classroom side of the question.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "137984996",
+      "title": "Computer Lab Baraboo",
+      "creator": "JackFromWisconsin",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ce/Computer_Lab_Baraboo.jpg/1920px-Computer_Lab_Baraboo.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Computer_Lab_Baraboo.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: JackFromWisconsin / Wikimedia Commons (CC0)",
+      "attribution": "\"Computer Lab Baraboo\" by JackFromWisconsin, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Computer_Lab_Baraboo.jpg"
+    },
+    "alt": "An empty computer lab with rows of desktop computers on long white tables, office chairs and a whiteboard at the front.",
+    "captions": {
+      "facebook": "Tanong para sa tambayan...\n\nWhere did you really learn your tech skills?\n\nA: YouTube and free online courses\nSelf-paced, free, and puwede kahit 2 AM. Pero kailangan ng matinding discipline.\n\nB: School or a formal class\nMay teacher, may classmates, may deadline. But it costs more, at minsan mas mabagal.\n\nFor a lot of people, it's a mix. Natuto sa school, pero mas natuto sa practice at sa YouTube. 😄\n\nComment A or B, and share the one resource or teacher na pinaka-nakatulong sa'yo!",
+      "instagram": "Saan mo talaga natutunan ang tech skills mo?\n\nA: YouTube and free courses\nB: School or a formal class\n\nComment A or B, plus the one resource na pinaka-nakatulong. Baka makatulong din sa iba!\n\n#FridayTechTambayan #TechTambayan #learntocode #selftaught #techskills #onlinelearning #codingph #studentph",
+      "linkedin": "A question for anyone working in or around tech: where did you actually learn the skills you use every day?\n\nA: YouTube, documentation and free online courses\nB: School, a bootcamp or another formal class\n\nSelf-paced learning is flexible and often free, but it demands a lot of discipline. Formal classes give structure, feedback and deadlines, but cost more and can lag behind the tools people use at work.\n\nFor most people the honest answer is a mix: a foundation from school, then most of the practical skills from projects, colleagues and the internet.\n\nWhich was it for you, and what single resource helped you most?\n\n#learning #careers #FridayTechTambayan",
+      "x": "Saan mo talaga natutunan ang tech skills mo?\nA: YouTube and free courses\nB: School or a formal class"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-021",
+    "pillar": "myth_fact",
+    "title": "Masako Wakamiya released her first app at 81",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Are you ever *too old* to learn to code?",
+      "points": [
+        "Coding is only for young people. After 40, it's too late.",
+        "Masako Wakamiya bought her first PC at 58 and released her first iPhone game at 81."
+      ]
+    },
+    "thinking": "For career shifters in their 30s, 40s and beyond, and for titos and titas who think tech is 'para sa mga bata'. The tension: a common excuse against a real, cheerful counterexample. True: Tokyo's official Tokyo Updates says Masako Wakamiya bought her first computer at 58 and that her app Hinadan, a game about the Hina Matsuri doll festival, was approved on the App Store in February 2017; SoraNews24 (28 Feb 2017) reports her at 81, after six months of studying programming in regular contact with her teacher; AFP via the Taipei Times (Aug 2017) says she had retired from a bank job, made the game for people over 60 and was invited to Apple's developer conference that year. We say she had a teacher's help rather than 'taught herself'. The photo is a tiered Hina doll display, exactly what her game asks players to arrange. We want readers to share it with someone who says they are too old.",
+    "sources": [
+      "https://www.tokyoupdates.metro.tokyo.lg.jp/en/post-618/",
+      "https://soranews24.com/2017/02/28/81-year-old-japanese-woman-learns-programming-from-scratch-makes-cool-mobile-game/",
+      "https://www.taipeitimes.com/News/feat/archives/2017/08/08/2003676118"
+    ],
+    "image": {
+      "ref": "wc:85862662",
+      "why": "A seven-tiered Hina doll display: exactly what players arrange in her first game, Hinadan.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "85862662",
+      "title": "Ornamental dolls of Hinamatsuri 2020-01-12",
+      "creator": "Asanagi",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Ornamental_dolls_of_Hinamatsuri_2020-01-12.jpg/1920px-Ornamental_dolls_of_Hinamatsuri_2020-01-12.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Ornamental_dolls_of_Hinamatsuri_2020-01-12.jpg",
+      "width": 1920,
+      "height": 2537,
+      "credit": "Photo: Asanagi / Wikimedia Commons (CC0)",
+      "attribution": "\"Ornamental dolls of Hinamatsuri 2020-01-12\" by Asanagi, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Ornamental_dolls_of_Hinamatsuri_2020-01-12.jpg"
+    },
+    "alt": "A seven-tier display of traditional Japanese Hina dolls on bright red steps for the Hinamatsuri doll festival.",
+    "captions": {
+      "facebook": "\"Huli na ako. Ang tanda ko na para matuto mag-code.\"\n\nMeet Masako Wakamiya from Japan.\n\nShe worked at a bank for years. She bought her first computer at 58.\n\nThen at around 80, she spent about six months learning programming, with help from a teacher.\n\nIn February 2017, at 81, she released her first iPhone game: \"Hinadan.\"\n\nIt's based on Hina Matsuri, Japan's doll festival. You place the dolls on the right steps of a tiered display, like the one in the photo. She wanted a game made for seniors.\n\nThat same year, Apple invited her to its big developer conference.\n\nSo, too old ba?\n\nMukhang hindi.\n\nMas mabagal siguro. Mas maraming tanong. Pero kaya.\n\nSino ang kilala mong \"too old daw\" para matuto? Share this with them. 💛",
+      "instagram": "Myth: Too old ka na para matuto mag-code.\n\nFact: Masako Wakamiya bought her first computer at 58. At 81, she released her first iPhone game, Hinadan, based on Japan's doll festival.\n\nMas mabagal siguro. Pero kaya.\n\nShare this with someone na nagsasabing \"huli na ako.\"\n\n#FridayTechTambayan #TechTambayan #learntocode #mythvsfact #neverstoplearning #coding #lifelonglearning #codingph",
+      "linkedin": "\"I'm too old to learn to code\" is one of the most common reasons people give for never trying.\n\nMasako Wakamiya is a useful counterexample. After a career at a bank, she bought her first computer at 58. At around 80 she spent about six months learning programming with a teacher's help, and in February 2017, at 81, she released her first iPhone game, Hinadan, built around Japan's Hina Matsuri doll festival and designed with older players in mind. Apple invited her to its developer conference that same year.\n\nHer story doesn't mean learning late is easy. It may be slower, and it takes patience and help. But age is rarely what stops people. Believing it is too late usually does.\n\nWho in your circle has learned a tech skill later than expected?\n\n#lifelonglearning #learntocode #FridayTechTambayan",
+      "x": "Too old to learn to code? Masako Wakamiya released her first iPhone game at 81. Mas mabagal siguro, pero kaya. #learntocode"
+    }
+  }
+]

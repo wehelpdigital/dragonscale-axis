@@ -1,0 +1,325 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-010",
+    "pillar": "educational",
+    "title": "How touchscreens sense your finger",
+    "words": {
+      "label": "HOW IT WORKS",
+      "headline": "Your touchscreen works because *your finger conducts electricity*",
+      "sub": "Most phone screens sense the tiny change your finger makes in an electric field. That's why ordinary gloves don't work."
+    },
+    "thinking": "For anyone who has tapped a phone with gloves or a plastic pen and wondered why nothing happens. The insight: the screen is not reading pressure, it is sensing the finger as an electrical conductor. True: Wikipedia's Touchscreen article: capacitive panels are glass coated with a transparent conductor (typically indium tin oxide); because the human body conducts electricity, touching the screen distorts its electrostatic field, which the controller measures as a change in capacitance; some capacitive screens cannot detect a finger through insulating material such as gloves; resistive screens respond to pressure. The photo is a fingertip touching a phone screen, the exact moment the post explains. We want saves and comments with other gadget mysteries.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Touchscreen"
+    ],
+    "image": {
+      "ref": "wc:58818730",
+      "why": "Fingertips resting on a phone screen: the touch the screen senses through your skin's tiny electric charge.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "58818730",
+      "title": "IPhone Photos (Unsplash)",
+      "creator": "Jay Wennington jaywennington",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c9/IPhone_Photos_%28Unsplash%29.jpg/1920px-IPhone_Photos_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:IPhone_Photos_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Jay Wennington jaywennington / Wikimedia Commons (CC0)",
+      "attribution": "\"IPhone Photos (Unsplash)\" by Jay Wennington jaywennington, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:IPhone_Photos_(Unsplash).jpg"
+    },
+    "alt": "Two hands hold a smartphone sideways, fingertips on the screen, which shows a city seen from above against a blurred blue background.",
+    "captions": {
+      "facebook": "Napansin mo ba na kapag naka-gloves ka, ayaw gumana ng phone screen?\n\nHindi dahil mahina ang pindot mo. 😄\n\nMost phone screens today are \"capacitive.\" Here's how they work:\n\nUnder the glass is a thin, transparent layer that conducts electricity. It keeps a small electric field across the screen.\n\nAnd your body? It conducts electricity too.\n\nSo when your finger touches the glass, nagbabago nang konti ang electric field sa spot na 'yon. The phone measures that change and figures out exactly where you touched.\n\nKaya:\n- Ordinary gloves usually don't work. Insulator kasi ang tela.\n- A regular plastic pen doesn't work either.\n- Touchscreen gloves and many styluses work because they have conductive material at the tip.\n\nThe older screens na kailangan pang diinan? Those were \"resistive\" screens, and they worked by pressure.\n\nYour phone isn't reading how hard you press. It senses your finger as a conductor.\n\nGrabe, diba? Ano pang gadget mystery ang gusto mong ma-explain?",
+      "instagram": "Bakit ayaw gumana ng phone screen kapag naka-gloves?\n\nMost phone screens are capacitive. A thin transparent conductive layer under the glass holds a small electric field. Your finger conducts electricity, so touching changes that field, and the phone pinpoints where.\n\nHindi nagko-conduct ang gloves at plastic pens, kaya walang nangyayari. Touchscreen gloves have conductive tips.\n\nI-save mo para sa susunod na may magtanong. 😄\n\n#FridayTechTambayan #TechTambayan #HowItWorks #Touchscreen #TechExplained #Smartphone #ScienceFacts",
+      "linkedin": "Ever tried using your phone with gloves on? Most of the time, nothing happens. The reason is a neat piece of physics.\n\nMost smartphone screens are capacitive. Under the glass sits a thin, transparent conductive coating, typically indium tin oxide, which holds a small electrostatic field across the screen. The human body also conducts electricity, so when a finger touches the glass, it distorts that field. The controller measures the change in capacitance and calculates exactly where the touch happened.\n\nThat is why ordinary gloves and plastic pens do not register: they are insulators. Touchscreen gloves and many styluses work because they add conductive material at the tip. Older resistive screens, by contrast, responded to pressure, which is why they needed a firm press.\n\nUnderstanding the basic principle often explains the strange behaviour of the tools we use every day.\n\nWhat everyday gadget behaviour has always puzzled you?\n\n#Technology #HowThingsWork #FridayTechTambayan",
+      "x": "Bakit ayaw ng touchscreen sa gloves? Most phone screens sense your finger because it conducts electricity. Fabric doesn't, kaya walang nangyayari. #HowItWorks"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-010",
+    "pillar": "critical_opinion",
+    "title": "Keep notifications from people, mute the apps",
+    "words": {
+      "label": "TOTOO LANG",
+      "headline": "Keep notifications from *people*. Mute the rest.",
+      "sub": "Messages from family and work can ping you. Games, shops and app suggestions can wait until you open them."
+    },
+    "thinking": "For students and workers who feel scattered by their phones. The insight: most pings are not from people but from apps that want to be opened again, and each one pulls attention. True: Kushlev, Proulx and Dunn, 'Silence Your Phones' (CHI 2016) and the University of Virginia news release: 221 University of British Columbia students spent one week with phone alerts on and one week with alerts off and the phone away; with alerts on, they reported more inattention and hyperactivity symptoms; the authors suggest keeping phones on silent and out of easy reach when possible. (Reviewer: the old UVA release link was dead; replaced with its archived copy.) We do not claim phones cause ADHD (the release says they do not show that). The photo shows someone checking his phone while working at a laptop, the interruption the post is about. We want people to try it for a week and comment.",
+    "sources": [
+      "https://archive.news.virginia.edu/content/study-smartphone-alerts-increase-inattention-and-hyperactivity/",
+      "https://dblp.dagstuhl.de/rec/conf/chi/KushlevPD16.html"
+    ],
+    "image": {
+      "ref": "wc:62192568",
+      "why": "A man checks his phone while working late at a laptop: the moment a notification either helps or interrupts.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62192568",
+      "title": "Working Late (Unsplash)",
+      "creator": "Muhammad Raufan Yusup muhraufan",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Working_Late_%28Unsplash%29.jpg/1920px-Working_Late_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Working_Late_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1273,
+      "credit": "Photo: Muhammad Raufan Yusup muhraufan / Wikimedia Commons (CC0)",
+      "attribution": "\"Working Late (Unsplash)\" by Muhammad Raufan Yusup muhraufan, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Working_Late_(Unsplash).jpg"
+    },
+    "alt": "A man in a cap and glasses sits at a café counter at night checking his phone beside an open laptop, city lights blurred through the window.",
+    "captions": {
+      "facebook": "Totoo lang:\n\nNot every notification deserves your attention.\n\nCount your pings today. Ilan doon ang galing sa tao? And how many come from apps that just want you to open them again?\n\nSale reminder. \"You have new suggestions.\" \"Someone you may know posted.\" Daily streak sa game.\n\nBawat ping, hinihila ka palabas sa ginagawa mo. Kahit hindi mo pa buksan.\n\nIn a 2016 study, 221 university students in Canada kept their phone alerts on for one week, then off (with the phone out of reach) for another week. During the alerts-on week, they reported more trouble paying attention.\n\nOur take:\n\nNotifications from PEOPLE (family, barkada, work) can stay.\nLahat ng iba? I-mute mo. Buksan mo ang app kapag IKAW ang nagdesisyon.\n\nHindi mo kailangang i-delete ang apps. Tanggalan mo lang sila ng doorbell.\n\nIlang notifications na ang natanggap mo ngayong araw?",
+      "instagram": "Keep notifications from people. Mute the rest.\n\nFamily, barkada, work: okay mag-ping.\nShopping apps, games, \"suggested for you\": pwede silang maghintay.\n\nIn a 2016 study, 221 students reported more trouble paying attention during a week with phone alerts on than a week with them off.\n\nSubukan mo ng isang linggo, tapos i-comment mo kung may nagbago.\n\n#FridayTechTambayan #TechTambayan #Focus #DigitalWellbeing #ScreenTime #Productivity #PhoneHabits",
+      "linkedin": "An opinion worth testing: keep notifications from people, and mute almost everything else.\n\nCount the alerts you get in a day. A few are from colleagues, clients and family. Many more come from apps that benefit when you open them again: promotions, suggestions, streaks, \"someone you may know\".\n\nEach one costs a little attention, even if you ignore it.\n\nThere is evidence behind the habit. In a 2016 experiment by Kushlev, Proulx and Dunn, presented at the CHI conference, 221 university students spent one week with phone alerts on and another with alerts off and the phone out of reach. During the alerts-on week, they reported more inattention and hyperactivity symptoms. The authors' practical suggestion was simple: keep phones on silent and out of easy reach when possible.\n\nYou do not need to delete your apps. Just decide which ones are allowed to interrupt you.\n\nWhich app's notifications would you turn off first?\n\n#Focus #Productivity #FridayTechTambayan",
+      "x": "Notifications from people? Okay. From apps na gusto lang na buksan mo ulit sila? Mute. Open the app when YOU decide. #Focus"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-010",
+    "pillar": "amazing_share",
+    "title": "Bluetooth is named after a Viking-age king",
+    "words": {
+      "label": "ALAM MO BA?",
+      "headline": "Bluetooth is named after a *Viking-age king*",
+      "sub": "Harald 'Bluetooth' Gormsson ruled Denmark in the 900s. The Bluetooth logo joins the runes for his initials."
+    },
+    "thinking": "For trivia lovers and anyone who connects earbuds every day. The insight: an everyday tech word hides a 1,000-year-old king and a placeholder that never got replaced. True: the Bluetooth SIG's own origin page: King Harald 'Bluetooth' Gormsson, who (per the SIG) united Denmark and Norway in 958, nicknamed for a dead tooth that was dark blue-grey; Jim Kardach of Intel proposed the code name in 1996 at a meeting with Ericsson and Nokia, comparing Harald uniting Scandinavia to uniting the PC and cellular industries; the logo is a bind rune of Hagall and Bjarkan, his initials; the name was meant as a placeholder. Wikipedia confirms Harald raised the larger Jelling stone. The photo is that runestone, a real object tied to Harald. We want shares and tags of trivia friends.",
+    "sources": [
+      "https://www.bluetooth.com/about-us/bluetooth-origin/",
+      "https://en.wikipedia.org/wiki/Harald_Bluetooth"
+    ],
+    "image": {
+      "ref": "wc:42201066",
+      "why": "The runestone King Harald Bluetooth raised at Jelling, Denmark: a real object from the king the technology is named after.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "42201066",
+      "title": "Jelling, viking stone, July 2015",
+      "creator": "Szilas",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Jelling%2C_viking_stone%2C_July_2015.jpg/1920px-Jelling%2C_viking_stone%2C_July_2015.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Jelling,_viking_stone,_July_2015.jpg",
+      "width": 1920,
+      "height": 2880,
+      "credit": "Photo: Szilas / Wikimedia Commons (CC0)",
+      "attribution": "\"Jelling, viking stone, July 2015\" by Szilas, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Jelling,_viking_stone,_July_2015.jpg"
+    },
+    "alt": "A large carved runestone covered in interlaced patterns stands on cobblestones inside a glass shelter at Jelling, Denmark, with trees behind it.",
+    "captions": {
+      "facebook": "Alam mo ba kung saan galing ang pangalang \"Bluetooth\"?\n\nHindi siya tungkol sa kulay ng ngipin mo. 😄\n\nWell... actually, medyo oo.\n\nIt comes from a Viking-age king: Harald \"Bluetooth\" Gormsson, king of Denmark in the 900s. According to the Bluetooth group itself, he got the nickname because of a dead tooth that looked dark blue-grey.\n\nBakit siya?\n\nIn 1996, engineers from Intel, Ericsson and Nokia were working on one short-range wireless standard. Jim Kardach of Intel suggested \"Bluetooth\" as a code name. Kasi si Harald, known for uniting Denmark and Norway. And the new tech would unite computers and phones.\n\nCode name lang dapat 'yon. A placeholder while they looked for a \"cooler\" name.\n\nHindi na nila napalitan.\n\nAt 'yung logo? It combines two runes, old Nordic letters for his initials, H and B.\n\nGrabe, diba? Every time you connect your earbuds, may Viking king na kasama.\n\nShare mo 'to sa tropa na mahilig sa trivia!",
+      "instagram": "Bluetooth is named after a Viking-age king.\n\nHarald \"Bluetooth\" Gormsson, king of Denmark in the 900s, nicknamed for a dead tooth that looked dark blue-grey.\n\nIn 1996, Jim Kardach of Intel picked his name as a code name: Harald united Denmark and Norway, and the new tech would unite computers and phones. Placeholder lang dapat. It stuck.\n\nAng logo? Initials niya sa Nordic runes.\n\nI-share mo sa tropa mong mahilig sa trivia. 😄\n\n#FridayTechTambayan #TechTambayan #Bluetooth #TechHistory #DidYouKnow #Vikings #TechTrivia",
+      "linkedin": "Bluetooth is named after a 10th-century Danish king.\n\nAccording to the Bluetooth Special Interest Group, King Harald \"Bluetooth\" Gormsson earned his nickname from a dead tooth that looked dark blue-grey. In 1996, as Intel, Ericsson and Nokia met to standardise short-range radio, Jim Kardach of Intel proposed \"Bluetooth\" as a code name. Harald was known for uniting Denmark and Norway, and the technology was meant to unite the PC and cellular industries.\n\nIt was only supposed to be a placeholder until marketing found something better. It stuck. The logo is a bind rune combining the runic letters for Harald's initials.\n\nA small lesson in naming: a memorable story can beat a \"perfect\" name. More than a few well-known names in tech started as temporary labels that nobody got around to replacing.\n\nWhat is the most interesting origin story behind a product name you know?\n\n#TechHistory #Branding #FridayTechTambayan",
+      "x": "Bluetooth is named after a Viking-age king: Harald \"Bluetooth\" Gormsson. Code name lang dapat noong 1996. Hindi na napalitan. #TechTrivia"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-010",
+    "pillar": "quotes",
+    "title": "Your phone charges every night, so should you",
+    "words": {
+      "quote": "Your phone needs to charge every night. So do you.",
+      "name": "Friday Tech Tambayan",
+      "quoteType": "original"
+    },
+    "thinking": "For students, BPO and night-shift workers, and anyone who scrolls in bed past midnight. The insight: we never forget to charge the phone, but we forget to recharge ourselves. An original line in the tambayan voice, light and kind, with no health claims or statistics. The photo is a quiet bedside at night, the moment to put the phone down. We want saves, shares to the friend who sleeps at 3 AM, and comments on their phone-before-bed habit.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61777065",
+      "why": "An unmade bed in a dim room with the blinds closed: people need a nightly recharge too.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61777065",
+      "title": "Messy bed and closed blinds (Unsplash)",
+      "creator": "Quin Stevenson qstevenson",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8e/Messy_bed_and_closed_blinds_%28Unsplash%29.jpg/1920px-Messy_bed_and_closed_blinds_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Messy_bed_and_closed_blinds_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Quin Stevenson qstevenson / Wikimedia Commons (CC0)",
+      "attribution": "\"Messy bed and closed blinds (Unsplash)\" by Quin Stevenson qstevenson, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Messy_bed_and_closed_blinds_(Unsplash).jpg"
+    },
+    "alt": "An unmade bed with grey sheets and pillows in a dim bedroom, the window blinds closed above the headboard.",
+    "captions": {
+      "facebook": "You never forget to charge your phone before bed.\n\nPero 'yung sarili mo? 😅\n\n\"Isang video na lang.\" Tapos 1 AM na. Tapos 2 AM.\n\nBukas, low batt ka buong araw. The phone, 100%.\n\nHere's a simple swap to try this week:\n\nWhen you plug in your phone for the night, that's your signal na tapos na rin ang araw mo.\nIlagay mo siya sa malayo-layong spot, hindi sa tabi ng unan.\nAt kung kailangan mo ng alarm, set it, then leave it alone.\n\nHindi mo kailangang maging perfect. Kahit 30 minutes earlier lang, panalo na.\n\nYour phone needs to charge every night. So do you.\n\nAnong oras ka usually natutulog?",
+      "instagram": "Your phone needs to charge every night. So do you.\n\nWhen you plug in your phone for the night, that's your signal too.\nIlagay sa malayo-layo, hindi sa tabi ng unan.\n\nSave this as your bedtime reminder, and send it sa friend na laging 3 AM pa gising. 😴\n\n#FridayTechTambayan #TechTambayan #ScreenTime #DigitalWellbeing #Rest #PhoneHabits #SelfCare",
+      "linkedin": "\"Your phone needs to charge every night. So do you.\"\n\nMost of us never forget to charge our phones before bed. We are less disciplined about recharging ourselves. One more video becomes one more hour, and the next day the phone is at 100% while we run on empty.\n\nA small habit can help: treat plugging in your phone for the night as your own signal that the day is done. Charge it somewhere other than beside the pillow. Set the alarm, then leave it alone.\n\nIt does not need to be perfect. Even 30 minutes earlier is a win.\n\nHigh performers in any field know that rest is part of the work, not a break from it.\n\nWhat helps you put the phone down at night?\n\n#Wellbeing #Productivity #FridayTechTambayan",
+      "x": "Your phone needs to charge every night. So do you.\n\nWhen you plug in your phone for the night, signal mo na rin 'yon na tapos na ang araw. #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-010",
+    "pillar": "tips",
+    "title": "Check a second-hand phone before you pay",
+    "words": {
+      "label": "BUYING SECOND-HAND",
+      "headline": "Buying a second-hand phone? *Check these first*",
+      "points": [
+        "Make sure it's signed out of the seller's account",
+        "Check battery health and test the charging port",
+        "Test cameras, speakers, mic, buttons and SIM"
+      ]
+    },
+    "thinking": "For students and budget buyers who get phones on Marketplace, from friends or at tiangge-style shops. The insight: the most expensive mistake is not a scratch but a phone still locked to someone else's account. True: Apple's Activation Lock page says to make sure a used device is erased and no longer linked to the previous owner's account before buying, and not to take ownership of one showing 'iPhone Locked to Owner'; Google's Android help says that after a factory reset you must sign in with a Google Account previously synced to the device, or it cannot be used. Battery Health location from iPhone settings. No prices. The photo shows a man looking a phone over with both hands. We want saves before the next purchase and comments with lessons learned.",
+    "sources": [
+      "https://support.apple.com/en-gb/ht201365",
+      "https://support.google.com/android/answer/9459346"
+    ],
+    "image": {
+      "ref": "wc:61717933",
+      "why": "A man looks a phone over with both hands, the careful check to do before paying for a used one.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61717933",
+      "title": "Businessman with coffee outdoors (Unsplash)",
+      "creator": "Rohit Tandon rohittandon",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Businessman_with_coffee_outdoors_%28Unsplash%29.jpg/1920px-Businessman_with_coffee_outdoors_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Businessman_with_coffee_outdoors_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1272,
+      "credit": "Photo: Rohit Tandon rohittandon / Wikimedia Commons (CC0)",
+      "attribution": "\"Businessman with coffee outdoors (Unsplash)\" by Rohit Tandon rohittandon, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Businessman_with_coffee_outdoors_(Unsplash).jpg"
+    },
+    "alt": "A man in a lavender shirt leans on a low wall, holding a white smartphone sideways in both hands beside a glass of milky tea and red flowers.",
+    "captions": {
+      "facebook": "Bibili ka ng second-hand phone? Nice. Practical choice 'yan.\n\nPero bago ka magbayad, i-check mo muna ang tatlong ito. Seryoso.\n\n1. Make sure it's signed out of the seller's account.\nThis is the most important one. Phones have anti-theft locks. If it's still linked to the old owner's account, baka hindi mo ito magamit after a reset. Apple says don't take a used iPhone that shows \"iPhone Locked to Owner.\" On Android, after a factory reset, the phone asks for a Google Account that was previously on it.\nKaya sabihan ang seller na mag-sign out at i-reset ito sa harap mo.\n\n2. Check the battery and charging port.\nOn iPhone: Settings > Battery > Battery Health. On Android, it depends on the brand, pero try charging it on the spot. Dapat umaakyat ang percentage.\n\n3. Test everything.\nFront and back camera. Speaker and mic (tumawag ka). All the buttons. Ilagay ang SIM mo and check if may signal.\n\nMas okay nang ma-awkward ng 10 minutes kaysa magsisi ng ilang buwan.\n\nMay second-hand phone horror story ka ba? Share mo para matuto ang iba.",
+      "instagram": "Second-hand phone checklist bago magbayad:\n\n1. Signed out of the seller's account. Kapag naka-link pa, baka hindi mo magamit after a reset.\n2. Battery health + charging port. Test it on the spot.\n3. Cameras, speaker, mic, buttons, SIM. Lahat i-test.\n\nSave this before your next Marketplace deal.\n\n#FridayTechTambayan #TechTambayan #SecondHand #PhoneTips #BuyAndSell #TechTips #Smartphone",
+      "linkedin": "Buying a second-hand phone can be a smart, practical choice. A few minutes of checking makes the difference between a good deal and an expensive paperweight.\n\n1. Confirm it is removed from the seller's account. Modern phones have anti-theft locks. Apple's support guidance says to make sure a used device is erased and no longer linked to the previous owner's account before buying, and not to take ownership of one showing \"iPhone Locked to Owner\". Google's Android help explains that after a factory reset, the phone asks for a Google Account previously synced to it. Ask the seller to sign out and reset it in front of you.\n\n2. Check the battery and charging. On iPhone, Settings > Battery > Battery Health shows the maximum capacity. On any phone, plug it in on the spot and watch the percentage rise.\n\n3. Test everything: both cameras, speaker and microphone (make a call), every button, and your SIM card.\n\nTen slightly awkward minutes with a seller are better than months of regret.\n\nWhat would you add to this checklist?\n\n#Smartphones #ConsumerTips #FridayTechTambayan",
+      "x": "Second-hand phone? Bago magbayad: ipa-sign out sa seller ang account niya, check battery health, and test the camera, mic and SIM. #PhoneTips"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-010",
+    "pillar": "stories",
+    "title": "Hedy Lamarr and the frequency-hopping patent",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "A Hollywood star and a composer *patented frequency hopping*",
+      "sub": "Hedy Lamarr and George Antheil got the patent in 1942. The Navy set it aside. Recognition came decades later."
+    },
+    "thinking": "For anyone whose idea was ignored, and for women and career-shifters in tech. The insight: a film star and a composer patented a radio idea whose family of techniques now sits inside everyday wireless tech. True: National Inventors Hall of Fame: US Patent 2,292,387 (1942) under Hedy Kiesler Markey, with composer George Antheil; signals hopping frequencies to reduce detection or jamming of radio-controlled torpedoes; EFF recognised it in 1997; inducted 2014. Wikipedia: the idea drew on Antheil's synchronised player pianos; the Navy rejected it; similar technology was used operationally only from 1962; Bluetooth, Wi-Fi and GPS use principles related to spread spectrum (reviewer: worded as Bluetooth hopping between frequencies and Wi-Fi/GPS using related principles; we do not claim her patent is inside them or that the idea started with her). We avoid her celebrity portrait; the photo is a player-piano roll, the idea's inspiration. We want comments about ignored ideas and shares.",
+    "sources": [
+      "https://www.invent.org/inductees/hedy-lamarr",
+      "https://en.wikipedia.org/wiki/Hedy_Lamarr"
+    ],
+    "image": {
+      "ref": "wc:5156903",
+      "why": "The paper-roll mechanism inside a player piano. Antheil's player pianos helped inspire the hopping pattern.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "5156903",
+      "title": "Inner player piano",
+      "creator": "Tim Walker",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Inner_player_piano.jpg/1920px-Inner_player_piano.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Inner_player_piano.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Tim Walker / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Inner player piano\" by Tim Walker, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Inner_player_piano.jpg"
+    },
+    "alt": "The inside of a player piano, showing a roll of perforated paper wound across a brass and wood mechanism.",
+    "captions": {
+      "facebook": "1940s. Hedy Lamarr was one of the famous movie stars in Hollywood.\n\nPero sa labas ng camera, may iba siyang hilig: inventing.\n\nWith her friend, the composer George Antheil, she had an idea. Radio-controlled torpedoes could be jammed by the enemy. Paano kung ang signal ay palipat-lipat ng frequency, in a pattern only the sender and receiver know?\n\nHindi mo ma-jam ang signal na hindi mo mahabol.\n\nAntheil had once synchronized several player pianos for a music piece. So they thought: if piano rolls can stay in sync, so can radios.\n\nIn 1942, they got a US patent for the idea. Ngayon, tinatawag itong \"frequency hopping.\"\n\nThe Navy's response? Hindi nila ginamit. Itinabi lang.\n\nRecognition came decades later. An award from the Electronic Frontier Foundation in 1997. The National Inventors Hall of Fame in 2014.\n\nFast forward: Bluetooth hops between frequencies too, at ang Wi-Fi at GPS ay gumagamit ng principles related to spread spectrum, the same family of ideas. (Hindi ang patent nila mismo ang nasa phone mo. Pero same family.)\n\nThe lesson:\n\nAng idea na hindi pinansin ngayon, baka mahalaga bukas. Isulat mo pa rin. Ituloy mo pa rin.\n\nMay idea ka bang hindi pinansin noon pero tama ka pala?",
+      "instagram": "A Hollywood star and a composer patented frequency hopping in 1942.\n\nHedy Lamarr and George Antheil wanted a torpedo signal that couldn't be jammed: hop between frequencies in a pattern only sender and receiver know. Ang inspiration? Synchronized player piano rolls.\n\nThe Navy set it aside. Recognition came decades later: an EFF award in 1997, the Inventors Hall of Fame in 2014.\n\nIsulat mo pa rin ang idea mo. Share this sa kakilala mong underrated.\n\n#FridayTechTambayan #TechTambayan #TechHistory #WomenInTech #Inventors #Bluetooth #WiFi",
+      "linkedin": "In 1942, a Hollywood film star and an avant-garde composer received US Patent 2,292,387.\n\nHedy Lamarr and George Antheil proposed frequency hopping: a radio signal that jumps between frequencies in a pattern known only to the sender and receiver, making radio-controlled torpedoes much harder to detect or jam. The idea drew on Antheil's earlier work synchronising player pianos with matching rolls.\n\nThe US Navy did not adopt it. Similar technology appeared in operational systems only from 1962, after the patent had expired. Recognition came much later: the Electronic Frontier Foundation honoured the pair in 1997, and Lamarr was inducted into the National Inventors Hall of Fame in 2014.\n\nToday, Bluetooth hops between frequencies in a similar way, and Wi-Fi and GPS use principles related to spread spectrum. Her patent is not inside those devices, but the family of ideas is.\n\nTwo lessons for anyone building things: good ideas can come from unexpected backgrounds, and an idea's timing is not the same as its value.\n\nWho is an underrated inventor or builder you think more people should know about?\n\n#WomenInTech #Innovation #FridayTechTambayan",
+      "x": "1942: Hollywood star Hedy Lamarr at composer George Antheil got a patent for frequency hopping. The Navy didn't use it. Decades pa bago sila na-recognize. #WomenInTech"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-010",
+    "pillar": "questions",
+    "title": "How many browser tabs are open right now",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "How many *browser tabs* are open on your screen right now?",
+      "points": [
+        "A: Less than 5. Malinis ang buhay",
+        "B: 20 or more. Huwag mo akong i-judge"
+      ]
+    },
+    "thinking": "For office workers, students, freelancers and researchers who live in a browser. The tension: everyone is either a neat tab-closer or a proud tab-hoarder, and both groups love to confess. No facts claimed; one practical tip (bookmark or save tabs to a reading list before closing). The photo is a desk seen from above with an open laptop, the screen where tabs pile up, and no person in frame (reviewer: replaced a photo of the same man used in opi-010, who was looking at his phone, not the laptop). We want comments with A or B and the exact number.",
+    "sources": [],
+    "image": {
+      "ref": "wc:58803792",
+      "why": "A work desk seen from above with an open laptop in the middle: the screen where browser tabs quietly pile up.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "58803792",
+      "title": "Laptop on a desk (Unsplash)",
+      "creator": "Aleksi Tappura a",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/79/Laptop_on_a_desk_%28Unsplash%29.jpg/1920px-Laptop_on_a_desk_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Laptop_on_a_desk_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1272,
+      "credit": "Photo: Aleksi Tappura a / Wikimedia Commons (CC0)",
+      "attribution": "\"Laptop on a desk (Unsplash)\" by Aleksi Tappura a, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Laptop_on_a_desk_(Unsplash).jpg"
+    },
+    "alt": "Seen from above, an open silver laptop sits on a light wooden desk with a phone, a pen, a notebook, a small stack of books and a white lamp around it.",
+    "captions": {
+      "facebook": "Honest answer lang, walang judgment (konti lang 😄):\n\nHow many tabs are open in your browser right now?\n\nA: Less than 5.\nClean. Organized. You close them as soon as you're done. Sana all.\n\nB: 20 or more.\n\"Babasahin ko pa 'yan mamaya.\" Spoiler: hindi na. 😅\n\nTip for Team B: if you're scared to lose them, bookmark the whole set or save them to a reading list before closing.\n\nComment A or B, and the exact number kung kaya mong aminin!",
+      "instagram": "How many browser tabs are open right now?\n\nA: Less than 5. Malinis ang buhay.\nB: 20 or more. Huwag mo akong i-judge.\n\nComment A or B, plus the exact number kung kaya mong aminin. 😄\n\n#FridayTechTambayan #TechTambayan #BrowserTabs #Productivity #WorkFromHome #TechHumor #OfficeLife",
+      "linkedin": "A light question to start the conversation: how many browser tabs do you have open right now?\n\nA: Fewer than five. You close things as soon as you are done.\n\nB: Twenty or more. Each one is something you will \"read later\".\n\nTabs are a small window into how we work. A long row of them often means unfinished decisions: articles to read, tasks to start, pages kept open as reminders. Some people thrive on that; others find it quietly draining.\n\nIf you are in group B and afraid to lose things, bookmarking the whole set or using a reading list lets you close them without losing anything.\n\nWhich group are you in, and what is the exact number?\n\n#Productivity #WorkHabits #FridayTechTambayan",
+      "x": "Ilang tabs ang bukas sa browser mo ngayon?\n\nA: less than 5\nB: 20 or more, huwag mo akong i-judge\n\nComment ang exact number! #Productivity"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-010",
+    "pillar": "myth_fact",
+    "title": "More megapixels do not mean better photos",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Do more megapixels mean *better photos*?",
+      "points": [
+        "The phone with the most megapixels always takes the best photos.",
+        "Sensor size, lens, light and processing matter more. Megapixels mostly set how big you can crop."
+      ]
+    },
+    "thinking": "For anyone comparing phones by the biggest number on the box. The tension: megapixels are the headline spec, but they say little about image quality. True: TechRadar's explainer: more megapixels aren't everything; larger photosites gather more light and produce less noise; packing more pixels onto the same sensor shrinks each one; pixel binning combines adjacent photosites; a phone camera's success hinges on sensor size and image processing. DPReview: total light depends on sensor area, and pixel size matters most at the extremes of tiny smartphone sensors. The photo is a phone showing a picture of the lamp above it, everyday phone photography. We want shares to friends shopping for a phone.",
+    "sources": [
+      "https://www.techradar.com/versus/more-megapixels-vs-larger-sensors-vs-larger-pixels-what-makes-a-better-phone-camera",
+      "https://www.dpreview.com/articles/5365920428/2"
+    ],
+    "image": {
+      "ref": "wc:61798207",
+      "why": "A phone shows a photo of the lamp hanging above it: everyday phone photography, where megapixels are only part of the story.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61798207",
+      "title": "Lamp on phone under lamp (Unsplash)",
+      "creator": "Lin Zhizhao linz",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/89/Lamp_on_phone_under_lamp_%28Unsplash%29.jpg/1920px-Lamp_on_phone_under_lamp_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Lamp_on_phone_under_lamp_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1275,
+      "credit": "Photo: Lin Zhizhao linz / Wikimedia Commons (CC0)",
+      "attribution": "\"Lamp on phone under lamp (Unsplash)\" by Lin Zhizhao linz, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Lamp_on_phone_under_lamp_(Unsplash).jpg"
+    },
+    "alt": "A smartphone stands upright under a glowing pendant lamp, its screen showing a photo of the same lamp.",
+    "captions": {
+      "facebook": "\"Mas maraming megapixels, mas maganda ang picture.\"\n\nKaya pala laging naka-highlight 'yan sa box at sa ads.\n\nBut it's not that simple.\n\nMegapixels = how many tiny dots make up your photo. More dots, the bigger you can print or crop.\n\nBut the quality? That depends more on:\n\n1. Sensor size. A bigger sensor catches more light. Kapag pinagsiksikan ang maraming pixels sa maliit na sensor, each pixel gets smaller and catches less light. Hello, grainy night photos.\n\n2. The lens. No matter how many megapixels, kung malabo ang lens (o madumi 😅), malabo rin ang photo.\n\n3. Light. Good light beats a big number.\n\n4. Processing. Modern phones combine data from neighboring pixels (\"pixel binning\") and use software to clean up the image. A big part of a good photo comes from software.\n\nSo next time you compare phones, look at actual sample photos, especially at night. Not just the number.\n\nAno ang mas importante sa'yo sa phone: camera, battery, or storage?",
+      "instagram": "Myth: more megapixels = better photos.\nFact: sensor size, lens, light and processing matter more.\n\nMegapixels mostly decide how big you can print or crop. Ang quality, nasa kung gaano karaming light ang nakukuha ng sensor at kung gaano kagaling ang processing.\n\nComparing phones? Look at real sample photos, lalo na sa gabi.\n\nShare this sa friend na nagpaplanong bumili ng phone.\n\n#FridayTechTambayan #TechTambayan #MythVsFact #PhoneCamera #Photography #Smartphone #TechTips",
+      "linkedin": "Megapixel counts are the number marketers like best, which is exactly why they mislead.\n\nMegapixels describe how many pixels make up an image. More pixels let you print larger or crop tighter. They say much less about how good the photo looks.\n\nImage quality depends more on how much light the camera gathers and what it does with it. A larger sensor captures more light. When more pixels are packed onto the same small sensor, each one gets smaller and collects less light, which can mean more noise in dim scenes. Phone makers counter this with pixel binning, combining neighbouring pixels, and with heavy image processing. As TechRadar's explainer puts it, a phone camera's success hinges on sensor size and the quality of its processing, not the headline number.\n\nThe broader lesson applies to buying any technology: a single spec rarely tells the whole story. Look at real results under the conditions you actually use.\n\nWhat spec do you think is the most overrated when people buy gadgets?\n\n#Technology #Photography #FridayTechTambayan",
+      "x": "Myth: more megapixels = better photos.\nFact: sensor size, lens, light at processing ang mas importante. Tingnan ang sample photos, lalo na sa gabi. #MythVsFact"
+    }
+  }
+]

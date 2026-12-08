@@ -1,0 +1,329 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-013",
+    "pillar": "educational",
+    "title": "How wireless charging works without a cable",
+    "words": {
+      "label": "GADGET 101",
+      "headline": "Wireless charging is *two coils and a magnetic field*",
+      "sub": "A coil in the charger makes a changing magnetic field. A coil in the phone turns it back into electricity."
+    },
+    "thinking": "For anyone who drops a phone on a charging pad and wonders how power crosses the gap, or why it sometimes doesn't charge. The insight: it is magnetic induction between two coils, so position matters. True: the Wireless Power Consortium's page on how Qi works: two coils; an alternating current in the transmitter coil generates a magnetic field that induces a voltage in the receiver coil; the phone sends control signals to the charger and it can switch off when the battery is full. Wikipedia's Qi article: charging works over short distances (up to about 4 cm), some chargers need the phone placed in a certain spot, newer versions use magnets for alignment, and foreign object detection exists because metal objects near the transmitter can heat up. The photo shows the inside of a wireless charging pad: the copper coil and its circuit board. We want saves and fewer 'bakit hindi nagcha-charge' moments.",
+    "sources": [
+      "https://www.wirelesspowerconsortium.com/knowledge-base/magnetic-induction/how-qi-works/",
+      "https://en.wikipedia.org/wiki/Qi_(standard)"
+    ],
+    "image": {
+      "ref": "wc:172421558",
+      "why": "A wireless charging pad opened up: the copper coil that makes the magnetic field, wired to its small circuit board.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "172421558",
+      "title": "Samsung EP-P1300 wireless charger internals",
+      "creator": "4300streetcar",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/Samsung_EP-P1300_wireless_charger_internals.jpg/1920px-Samsung_EP-P1300_wireless_charger_internals.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Samsung_EP-P1300_wireless_charger_internals.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: 4300streetcar / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Samsung EP-P1300 wireless charger internals\" by 4300streetcar, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Samsung_EP-P1300_wireless_charger_internals.jpg"
+    },
+    "alt": "The inside of a wireless phone charger: a flat coil of copper wire in a black plastic frame, wired to a small green circuit board beside it.",
+    "captions": {
+      "facebook": "Paano nagcha-charge ang phone kahit walang cable?\n\nMagnets. Well, magnetic fields.\n\nHere's how wireless charging works:\n\nSa loob ng charging pad, may coil of wire. Sa likod ng phone mo, may isa pang coil.\n\nWhen the pad is on, current flowing back and forth in its coil creates a changing magnetic field. That field reaches the coil in your phone and creates electricity there. 'Yon ang nagcha-charge sa battery.\n\nAt nag-uusap pa sila. The phone sends signals to the charger to control the power, and charging can stop when the battery is full.\n\nKaya ito ang practical tips:\n- Center the phone on the pad. Kapag hindi aligned ang coils, mabagal o hindi talaga magcha-charge.\n- Thick cases can get in the way. Short distance lang ang kaya.\n- Alisin ang coins, keys o metal cards sa pagitan. Metal near the charger can heat up.\n\nHindi magic. Physics lang, pero ang cool pa rin. 😄\n\nWireless ka na o cable pa rin?",
+      "instagram": "Wireless charging = two coils + a magnetic field.\n\nCoil sa pad: creates a changing magnetic field.\nCoil sa phone: turns it back into electricity.\n\nTips: i-center ang phone, iwas sa sobrang kapal na case, at alisin ang coins o keys sa pagitan.\n\nSave this. Wireless ka na o cable pa rin?\n\n#FridayTechTambayan #TechTambayan #WirelessCharging #TechExplained #Gadgets #PhoneTips #Science",
+      "linkedin": "Wireless charging looks like magic, but the principle behind it, magnetic induction, was discovered long before phones existed.\n\nAccording to the Wireless Power Consortium, which maintains the Qi standard, a charger contains a transmitter coil and the phone contains a receiver coil. An alternating current in the transmitter coil generates a magnetic field, which induces a voltage in the receiver coil. The phone also sends control signals back to the charger to manage power, and charging can switch off when the battery is full.\n\nBecause it depends on two coils interacting over a short distance, alignment matters. Newer versions of the standard use magnets to hold the phone in the right position, and chargers include foreign object detection because metal objects near the coil can heat up.\n\nIt is a good example of an old idea finding a new everyday use once the engineering, standards and costs caught up.\n\nWhich old scientific principle do you see at work every day?\n\n#Technology #Engineering #FridayTechTambayan",
+      "x": "Wireless charging = two coils and a magnetic field. Kaya i-center ang phone sa pad, and remove coins or keys in between. #TechExplained"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-013",
+    "pillar": "critical_opinion",
+    "title": "A to-do list without a time is a wish list",
+    "words": {
+      "label": "OUR TAKE",
+      "headline": "A to-do list without a time is *a wish list*",
+      "sub": "Give each important task a when and a where. Research on if-then plans shows they help people follow through."
+    },
+    "thinking": "For students, freelancers and office workers whose to-do lists keep growing while the important items never move. The insight: listing a task is not the same as planning it; deciding when and where turns intention into action. True: Gollwitzer and Sheeran's 2006 meta-analysis of implementation intentions (if-then plans of the form 'when situation X arises, I will do Y'), published in Advances in Experimental Social Psychology, found a medium-to-large positive effect on goal attainment (d = .65) across 94 independent tests; the US National Cancer Institute's construct page summarises the same research. Our stance: put a time (and place) on the top three tasks, ideally in the calendar. We keep it to 'help people follow through'. The photo shows an open paper planner and a pencil. We want comments and people trying it tomorrow.",
+    "sources": [
+      "https://www.socmot.uni-konstanz.de/publications/implementation-intentions-and-goal-achievement-meta-analysis-effects-and-processes",
+      "https://cancercontrol.cancer.gov/brp/research/constructs/implementation-intentions"
+    ],
+    "image": {
+      "ref": "wc:61682709",
+      "why": "An open planner with a pencil, the place to write a time next to each task.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61682709",
+      "title": "Planning over coffee (Unsplash)",
+      "creator": "Hope House Press hopehousepress",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Planning_over_coffee_%28Unsplash%29.jpg/1920px-Planning_over_coffee_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Planning_over_coffee_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1920,
+      "credit": "Photo: Hope House Press hopehousepress / Wikimedia Commons (CC0)",
+      "attribution": "\"Planning over coffee (Unsplash)\" by Hope House Press hopehousepress, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Planning_over_coffee_(Unsplash).jpg"
+    },
+    "alt": "An open lined planner with a pencil lying across it on a wooden table, a cup of black coffee at the top corner.",
+    "captions": {
+      "facebook": "Our take: a to-do list without a time is a wish list.\n\n\"Mag-exercise.\" \"Tapusin ang report.\" \"Tawagan si Tita.\"\n\nNasa list na 'yan since last month, diba? 😅\n\nThe problem isn't laziness. It's that the list says WHAT, but not WHEN.\n\nPsychologists call the fix an \"if-then plan\": When it's 7 AM, I will walk for 20 minutes. When I sit down after lunch, I will open the report first.\n\nA big review of 94 tests by Peter Gollwitzer and Paschal Sheeran found that people who make these when-and-where plans are more likely to reach their goals.\n\nSo try this:\n- Pick your top three tasks for tomorrow.\n- Give each one a time. Kung kaya, ilagay sa calendar app mo with a reminder.\n- Add where, too: sa desk, sa bus, sa library.\n\nAng list na walang oras, puro sana.\nAng list na may oras, may plano na.\n\nIkaw, may oras ba ang to-do list mo?",
+      "instagram": "A to-do list without a time is a wish list.\n\nResearch on \"if-then plans\" (When it's 7 AM, I will...) shows they help people follow through.\n\nTry this: top 3 tasks bukas, bigyan ng oras at lugar, ilagay sa calendar app.\n\nAng list na walang oras, puro sana. 😅\n\n#FridayTechTambayan #TechTambayan #Productivity #ToDoList #TimeManagement #StudyTips #WorkSmart",
+      "linkedin": "Our take: a to-do list without a time is a wish list.\n\nMost lists record what we want to do but not when or where we will do it. Psychologists call the missing piece an implementation intention: an if-then plan such as \"When I sit down after lunch, I will draft the proposal before opening email.\"\n\nPeter Gollwitzer and Paschal Sheeran's 2006 meta-analysis of 94 independent tests found that forming these plans had a medium-to-large positive effect on reaching goals.\n\nThe practical version is simple. Choose the three tasks that matter most tomorrow, give each one a specific time and place, and put them in your calendar rather than on a list. Everything else can stay on the list.\n\nMost productivity tools help us capture tasks. Fewer help us decide when to do them, and that decision is where follow-through starts.\n\nDo your most important tasks live on a list or in your calendar?\n\n#Productivity #TimeManagement #FridayTechTambayan",
+      "x": "A to-do list without a time is a wish list. Bigyan ng oras ang top 3 tasks mo bukas, then put them in your calendar. Ang list na walang oras, puro sana. #Productivity"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-013",
+    "pillar": "amazing_share",
+    "title": "Wi-Fi got its name from a branding company",
+    "words": {
+      "label": "ALAM MO BA?",
+      "headline": "Wi-Fi was named by a *branding company* in 1999",
+      "sub": "It needed to sound catchier than 'IEEE 802.11b Direct Sequence'. The name plays on hi-fi, not an exact acronym."
+    },
+    "thinking": "For trivia lovers and everyone who connects to Wi-Fi daily without thinking about the word. The insight: one of the most used tech words was picked from a list of brand names to replace a technical mouthful. True: Wikipedia's Wi-Fi article: the name was used commercially as early as August 1999 and was coined by the brand-consulting firm Interbrand; the Wi-Fi Alliance wanted something 'a little catchier than IEEE 802.11b Direct Sequence'; Phil Belanger, a founding member, said it was chosen from a list of ten names Interbrand proposed; it plays on 'hi-fi'; the Alliance briefly used the slogan 'The Standard for Wireless Fidelity'. The article notes the acronym question is disputed (IEEE's site calls it short for Wireless Fidelity), so we say it is generally treated as a brand, and avoid claiming it 'means nothing'. The photo is a laptop at a café window with a person in silhouette (not identifiable), Wi-Fi in everyday use (reviewer: replaced a stock-style portrait from an SEO Flickr account whose credit line was misspelt). We want shares and tags.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Wi-Fi"
+    ],
+    "image": {
+      "ref": "wc:61717455",
+      "why": "A café window seat with a laptop and a mug, someone in silhouette beside it: the everyday Wi-Fi moment behind a word nobody thinks about.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61717455",
+      "title": "Good Things Come to Those Who Hustle (Unsplash)",
+      "creator": "Hannah Wei herlifeinpixels",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/08/Good_Things_Come_to_Those_Who_Hustle_%28Unsplash%29.jpg/1920px-Good_Things_Come_to_Those_Who_Hustle_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Good_Things_Come_to_Those_Who_Hustle_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Hannah Wei herlifeinpixels / Wikimedia Commons (CC0)",
+      "attribution": "\"Good Things Come to Those Who Hustle (Unsplash)\" by Hannah Wei herlifeinpixels, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Good_Things_Come_to_Those_Who_Hustle_(Unsplash).jpg"
+    },
+    "alt": "A man in silhouette sits by a café window with a laptop and a mug on the counter, the street and a bare tree glowing outside in soft blue light.",
+    "captions": {
+      "facebook": "Ano ba talaga ang ibig sabihin ng \"Wi-Fi\"?\n\nMost of us would say \"Wireless Fidelity.\" Pero ito ang kuwento:\n\nIn 1999, the group behind the new wireless standard had a problem. The technical name was \"IEEE 802.11b Direct Sequence.\" 😅 Hindi 'yan bebenta.\n\nSo they hired a branding company, Interbrand, to come up with something catchier. Interbrand gave them a list of ten names. They picked \"Wi-Fi.\"\n\nWhy? Kasi tunog \"hi-fi,\" the term people already linked to good-quality sound systems.\n\nThe slogan \"The Standard for Wireless Fidelity\" came out for a short time. Pero ngayon, Wi-Fi is generally treated as a brand name, not a strict acronym. May debate pa nga hanggang ngayon.\n\nSo every time you ask \"Ano'ng Wi-Fi password niyo?\", you're using a word made in a branding meeting.\n\nI-tag mo ang friend na laging unang nagtatanong ng Wi-Fi password.",
+      "instagram": "Wi-Fi was named by a branding company in 1999.\n\nAng tech name kasi: \"IEEE 802.11b Direct Sequence.\" Hindi catchy. Kaya nagbigay ang Interbrand ng sampung pangalan, and \"Wi-Fi\" won, partly because it sounds like hi-fi.\n\nAng \"Wireless Fidelity\"? Slogan lang na saglit ginamit. Today it's generally treated as a brand.\n\nTag the friend na laging nagtatanong ng Wi-Fi password. 😄\n\n#FridayTechTambayan #TechTambayan #WiFi #TechTrivia #TechHistory #Branding #DidYouKnow",
+      "linkedin": "One of the most used words in technology came out of a branding exercise.\n\nIn 1999, the industry group promoting a new wireless networking standard wanted a name that was, in their words, \"a little catchier than IEEE 802.11b Direct Sequence\". They hired the brand consultancy Interbrand, which proposed a list of ten names. The group chose Wi-Fi, partly because it echoed \"hi-fi\", a term consumers already associated with quality.\n\nFor a short time, the slogan \"The Standard for Wireless Fidelity\" was used, which is where the popular expansion comes from. Today the name is generally treated as a brand rather than a strict acronym.\n\nThe lesson for anyone launching a product: a brilliant technology still needs a name people can say, remember and ask for. \"What's the Wi-Fi password?\" works. \"What's the 802.11b password?\" does not.\n\nWhat product name do you think did the most work for its technology?\n\n#Branding #TechHistory #FridayTechTambayan",
+      "x": "Wi-Fi was named by a branding company in 1999. Ang original na tech name? \"IEEE 802.11b Direct Sequence.\" Kaya kailangan ng mas catchy. #TechTrivia"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-013",
+    "pillar": "quotes",
+    "title": "Dieter Rams on less, but better",
+    "words": {
+      "quote": "Less, but better – because it concentrates on the essential aspects, and the products are not burdened with non-essentials.",
+      "name": "Dieter Rams",
+      "quoteType": "verified"
+    },
+    "thinking": "For people who keep adding apps, gadgets and features, and for builders and designers. The insight: the best tech often does fewer things well, and the same applies to our home screens and desks. Verified: this is the explanation under principle 10, 'Good design is as little design as possible', of Dieter Rams' ten principles for good design, as published by Vitsoe, the furniture company he has long worked with; Vitsoe says he developed the principles from the late 1970s. We quote it word for word and attribute it to the principles, not to a single interview. The photo is a simple, uncluttered desk in a bare room, the idea in practice, with no brand. We want saves and comments on one thing they would remove from their phone or desk.",
+    "sources": [
+      "https://www.vitsoe.com/us/about/good-design"
+    ],
+    "image": {
+      "ref": "wc:62120773",
+      "why": "A bare room with one simple desk: less, but better.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62120773",
+      "title": "Minimalist office (Unsplash)",
+      "creator": "Daniel von Appen daniel_von_appen",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ae/Minimalist_office_%28Unsplash%29.jpg/1920px-Minimalist_office_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Minimalist_office_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1284,
+      "credit": "Photo: Daniel von Appen daniel_von_appen / Wikimedia Commons (CC0)",
+      "attribution": "\"Minimalist office (Unsplash)\" by Daniel von Appen daniel_von_appen, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Minimalist_office_(Unsplash).jpg"
+    },
+    "alt": "A small wooden desk with a lamp, a glass bottle and a chair stands alone in a white minimalist room with a concrete floor.",
+    "captions": {
+      "facebook": "\"Less, but better.\"\n\nGaling 'yan sa German designer na si Dieter Rams, in his ten principles of good design. The full line:\n\n\"Less, but better – because it concentrates on the essential aspects, and the products are not burdened with non-essentials.\"\n\nIt works beyond product design, pati sa tech life natin:\n\n- Phone: how many apps do you really use? Ang iba, pampasikip lang sa home screen.\n- Desk: do you really need every cable and gadget lying around?\n- Work: one tool you know well vs. five tools you only half know.\n\nMas kaunti, pero mas maayos.\n\nAnong isang bagay ang tatanggalin mo this week, sa phone man o sa desk?",
+      "instagram": "\"Less, but better – because it concentrates on the essential aspects, and the products are not burdened with non-essentials.\" (Dieter Rams)\n\nWorks for your home screen, your desk, and your tools.\n\nMas kaunti, pero mas maayos.\n\nComment: what's one thing na tatanggalin mo this week?\n\n#FridayTechTambayan #TechTambayan #DieterRams #Design #Minimalism #TechQuotes #LessButBetter",
+      "linkedin": "\"Less, but better – because it concentrates on the essential aspects, and the products are not burdened with non-essentials.\"\n\nThis is how Dieter Rams explains the last of his ten principles for good design: good design is as little design as possible.\n\nIt is easy to read as advice for product designers only. It applies just as well to the tools we choose and the way we work: the phone filled with apps we rarely open, the team running five overlapping tools, the slide deck with three messages competing for attention.\n\nRemoving the non-essential is harder than adding features. It requires deciding what actually matters. But that decision is usually where clarity begins.\n\nWhat is one tool, feature or habit you could remove to make your work better?\n\n#Design #Productivity #FridayTechTambayan",
+      "x": "\"Less, but better.\" (Dieter Rams)\n\nFor your phone, your desk and your tools. Mas kaunti, pero mas maayos. #Design"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-013",
+    "pillar": "tips",
+    "title": "Three settings that make your phone less distracting",
+    "words": {
+      "label": "FOCUS TIPS",
+      "headline": "Make your phone *less distracting* today",
+      "points": [
+        "Schedule a Focus or Do Not Disturb for work hours",
+        "Move distracting apps off your home screen",
+        "Try grayscale at bedtime"
+      ]
+    },
+    "thinking": "For students, remote workers and anyone who picks up their phone to check one thing and loses half an hour. The insight: willpower is unreliable, so change the phone's settings instead. True: Apple's guide on setting up a Focus on iPhone (silence notifications, allow chosen people and apps); Google's Digital Wellbeing help: Focus mode pauses chosen apps and mutes their notifications, and Bedtime mode can turn the screen grayscale ('Changes your screen to black and white'); Apple's display page lists a Grayscale colour filter under Accessibility. Moving apps off the home screen is common-sense advice, not a claim. The photo shows a phone and a tablet resting with their screens off, the goal state. We want saves and people setting it up today.",
+    "sources": [
+      "https://support.apple.com/guide/iphone/set-up-a-focus-iphd6288a67f/ios",
+      "https://support.google.com/android/answer/9346420",
+      "https://support.apple.com/en-us/111773"
+    ],
+    "image": {
+      "ref": "wc:62126387",
+      "why": "A phone and a tablet resting with their screens off, the calm the post is going for.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62126387",
+      "title": "Mobile technology on a sofa (Unsplash)",
+      "creator": "Oliur Rahman ultralinx",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f7/Mobile_technology_on_a_sofa_%28Unsplash%29.jpg/1920px-Mobile_technology_on_a_sofa_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Mobile_technology_on_a_sofa_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Oliur Rahman ultralinx / Wikimedia Commons (CC0)",
+      "attribution": "\"Mobile technology on a sofa (Unsplash)\" by Oliur Rahman ultralinx, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Mobile_technology_on_a_sofa_(Unsplash).jpg"
+    },
+    "alt": "A tablet and a smartphone lie side by side with their screens off on the grey fabric arm of a sofa, a light wooden floor behind.",
+    "captions": {
+      "facebook": "\"Titingnan ko lang saglit.\" Tapos 30 minutes na ang lumipas. 😅\n\nHindi lang willpower ang solusyon. Baguhin ang settings ng phone mo:\n\n1. Schedule a Focus or Do Not Disturb.\nOn iPhone, set up a Focus. On Android, use Do Not Disturb or Focus mode in Digital Wellbeing, which can pause the apps you choose. Allow calls from family and important people, then set it to turn on automatically during work or study hours.\n\n2. Move distracting apps off your home screen.\nKung nasa unang page ang social media at games, doon talaga mapupunta ang thumb mo. Ilipat sa folder o sa huling page. Konting effort para buksan, mas konting \"saglit lang.\"\n\n3. Try grayscale at bedtime.\nAndroid's Bedtime mode can turn the screen black and white. On iPhone, there's a Grayscale color filter in Accessibility settings. Mas boring tingnan ang screen, mas madaling bitawan.\n\nTry it for one week, then balikan mo ang screen time mo.\n\nAlin dito ang una mong susubukan?",
+      "instagram": "Make your phone less distracting today:\n\n1. Schedule a Focus or Do Not Disturb for work or study hours\n2. Ilipat ang distracting apps sa folder o sa huling page\n3. Try grayscale at bedtime. Mas boring ang screen, mas madaling bitawan.\n\nSubukan mo ng isang linggo. Save this!\n\n#FridayTechTambayan #TechTambayan #DigitalWellbeing #FocusMode #Productivity #PhoneTips #ScreenTime",
+      "linkedin": "Relying on willpower to ignore a phone rarely works. Changing the phone's settings does.\n\nThree changes that take a few minutes:\n\n1. Schedule a Focus or Do Not Disturb. iPhone's Focus and Android's Do Not Disturb and Digital Wellbeing Focus mode can silence notifications and pause chosen apps, while still letting calls from key people through. Set them to switch on automatically during deep-work hours.\n\n2. Move distracting apps off the home screen. Putting social and entertainment apps in a folder or on the last page adds just enough friction to interrupt the automatic tap.\n\n3. Try grayscale at night. Android's Bedtime mode can turn the screen black and white, and iPhone offers a Grayscale colour filter in its accessibility settings. A less colourful screen is simply less engaging.\n\nThe principle applies beyond phones: design your environment so the focused choice is the easy one.\n\nWhich setting has helped your focus most?\n\n#Productivity #DigitalWellbeing #FridayTechTambayan",
+      "x": "\"Titingnan ko lang saglit\" tapos 30 minutes na? Schedule Do Not Disturb, move distracting apps off your home screen, and try grayscale at night. #FocusMode"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-013",
+    "pillar": "stories",
+    "title": "The Pomodoro Technique began with a tomato timer",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "A student, a tomato timer and *a 10-minute bet*",
+      "sub": "Francesco Cirillo couldn't focus, so he bet he could study for just 10 minutes. A famous technique grew from it."
+    },
+    "thinking": "For students and workers who struggle to start or stay focused. The insight: one of the most popular focus methods began with a struggling student setting himself a tiny, almost embarrassing goal, and he didn't succeed right away. True: Cirillo's own manual 'The Pomodoro Technique' (version 1.3) says that as a university student, distracted and unmotivated, he made a bet with himself, 'as helpful as it was humiliating': 'Can you study – really study – for 10 minutes?'; he used a kitchen timer shaped like a pomodoro (Italian for tomato); he didn't win the bet straight off, and it took time and effort. Wikipedia: developed in the late 1980s; typical 25-minute intervals with short breaks and a longer break after four. Penguin Random House's book page: he divided work into 25-minute intervals with a tomato-shaped timer. The photo shows a wind-up kitchen timer, the same kind of tool. We want saves and people trying one 25-minute round.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Pomodoro_Technique",
+      "https://www.penguinrandomhouse.com/books/555557/the-pomodoro-technique-by-francesco-cirillo/9781524760700/",
+      "https://internal.info.umd.edu/wp-content/uploads/2020/12/ThePomodoroTechnique_v1-3.pdf"
+    ],
+    "image": {
+      "ref": "wc:9383490",
+      "why": "A wind-up kitchen timer, the same kind of simple timer the Pomodoro Technique started with.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "9383490",
+      "title": "Äggklocka Nilsjohan",
+      "creator": "Wolfgangus Mozart",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/e5/%C3%84ggklocka_Nilsjohan.jpg/1280px-%C3%84ggklocka_Nilsjohan.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:%C3%84ggklocka_Nilsjohan.jpg",
+      "width": 1280,
+      "height": 1516,
+      "credit": "Photo: Wolfgangus Mozart / Wikimedia Commons (public domain)",
+      "attribution": "\"Äggklocka Nilsjohan\" by Wolfgangus Mozart, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:%C3%84ggklocka_Nilsjohan.jpg"
+    },
+    "alt": "Close-up of a cream-coloured wind-up kitchen timer with a dial marked from 0 to 55 minutes and a red pointer at the top.",
+    "captions": {
+      "facebook": "Late 1980s. Si Francesco Cirillo, an Italian university student, hirap na hirap mag-focus.\n\nTiningnan niya kung paano siya nag-aaral, at nakita niya ang problema: sobrang daming distractions, kulang sa focus.\n\nKaya nakipagpustahan siya sa sarili niya. In his own words, it was \"as helpful as it was humiliating\":\n\n\"Can you study – really study – for 10 minutes?\"\n\nTen minutes lang. Para i-check ang sarili niya, he used a kitchen timer shaped like a tomato. In Italian, tomato is \"pomodoro.\"\n\nAt ito ang madalas makalimutan: hindi niya agad napanalunan ang pustahan. Sabi niya, it took time and a great deal of effort.\n\nPero nagtuloy-tuloy siya. Over time, it grew into the Pomodoro Technique: usually 25 minutes of focused work, then a short break, and a longer break after four rounds. Ngayon, isa na ito sa pinaka-kilalang focus methods.\n\nThe lesson?\n\nWhen something feels too hard, make the goal smaller. Ten minutes. Then build from there.\n\nTry one 25-minute round today. Kaya mo 'yan. 🍅",
+      "instagram": "The Pomodoro Technique started with a 10-minute bet.\n\nFrancesco Cirillo, a distracted university student, asked himself: \"Can you study – really study – for 10 minutes?\" He used a tomato-shaped kitchen timer. Pomodoro = tomato.\n\nHindi niya agad napanalunan ang bet. Pero tuloy lang, until it became 25-minute rounds with short breaks.\n\nStart small. Kaya mo 'yan. 🍅\n\n#FridayTechTambayan #TechTambayan #Pomodoro #Productivity #StudyTips #Focus #TimeManagement",
+      "linkedin": "One of the world's best-known focus methods began with a student losing a bet with himself.\n\nIn the late 1980s, Francesco Cirillo was a university student frustrated by distraction and low concentration. In his own manual, he describes making a bet \"as helpful as it was humiliating\": \"Can you study – really study – for 10 minutes?\" To keep himself honest, he used a kitchen timer shaped like a tomato, a pomodoro in Italian.\n\nHe didn't win straight away. It took time and effort. But the habit grew into the Pomodoro Technique: typically 25 minutes of focused work, a short break, and a longer break after four rounds.\n\nTwo lessons are worth keeping. When a goal feels impossible, shrink it until it is almost embarrassing. And a simple external tool, even a kitchen timer, can do what willpower alone cannot.\n\nHave you tried working in timed rounds? What interval works for you?\n\n#Productivity #Focus #FridayTechTambayan",
+      "x": "The Pomodoro Technique started sa pustahan ng isang student sa sarili niya: \"Can you study – really study – for 10 minutes?\" Kaya mo rin 'yan. Start small. 🍅 #Productivity"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-013",
+    "pillar": "questions",
+    "title": "Which old gadget do you miss the most",
+    "words": {
+      "label": "THROWBACK",
+      "headline": "Which old gadget do you *miss the most*?",
+      "points": [
+        "A: Keypad phone na matagal malowbat",
+        "B: Portable cassette o CD player"
+      ]
+    },
+    "thinking": "For millennials and Gen X Filipinos who grew up before smartphones, and younger followers who find old gadgets fascinating. The tension: keypad phones meant battery that lasted and simple texting, while portable music players meant choosing your songs and carrying your music; both trigger strong nostalgia, and people love to add their own pick. No facts claimed. The photo shows old keypad mobile phones lined up from a brick phone to small handsets, answer A in one picture (reviewer: replaced a payphone photo that matched neither answer). We want comments with A, B or their own answer, and tags of friends from the same era.",
+    "sources": [],
+    "image": {
+      "ref": "wc:1427841",
+      "why": "Old mobile phones lined up from a big brick phone to small keypad handsets: answer A, and the gadgets many people still miss.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "1427841",
+      "title": "Mobile phone evolution",
+      "creator": "Anders",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Mobile_phone_evolution.jpg/1920px-Mobile_phone_evolution.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Mobile_phone_evolution.jpg",
+      "width": 1920,
+      "height": 2880,
+      "credit": "Photo: Anders / Wikimedia Commons (public domain)",
+      "attribution": "\"Mobile phone evolution\" by Anders, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Mobile_phone_evolution.jpg"
+    },
+    "alt": "A row of old mobile phones on a white background, from a tall brick phone with an antenna down to small keypad phones, laid out in a diagonal line.",
+    "captions": {
+      "facebook": "Throwback tayo!\n\nAnong old gadget ang pinaka-nami-miss mo?\n\nA: Keypad phone.\nThe battery lasted for days. You could text without even looking. Nahulog? Okay lang, buo pa rin. 😄\n\nB: Portable cassette or CD player.\nYou made your own mixtape before playlists were a thing. Careful when running, baka mag-skip.\n\nOr maybe a different answer: digicam, handheld console, or 'yung radio ni Lolo?\n\nComment A, B, or your own pick. I-tag mo rin ang kasabayan mo sa era na 'yan.",
+      "instagram": "Which old gadget do you miss the most?\n\nA: Keypad phone na matagal malowbat\nB: Portable cassette o CD player\n\nO iba ang sagot mo? Digicam, handheld console, radio ni Lolo? I-comment mo at i-tag ang kasabayan mo. 😄\n\n#FridayTechTambayan #TechTambayan #Throwback #RetroTech #Nostalgia #TechHistory #ThisOrThat",
+      "linkedin": "A throwback question for the week: which old gadget do you miss the most?\n\nA: The keypad phone, with a battery that lasted for days and buttons you could use without looking.\n\nB: The portable cassette or CD player, when choosing which music to carry was a deliberate decision.\n\nMany of these devices did far less than a smartphone. Part of their appeal was exactly that: one job, done reliably.\n\nWhich one would you bring back, and what did it do better than today's tech?\n\n#RetroTech #Technology #FridayTechTambayan",
+      "x": "Anong old gadget ang pinaka-nami-miss mo?\n\nA: keypad phone na matagal malowbat\nB: portable cassette o CD player\n\nComment mo! #Throwback"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-013",
+    "pillar": "myth_fact",
+    "title": "Your phone's GPS works without mobile data",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Walang data, *walang GPS*?",
+      "points": [
+        "Walang load o mobile data, hindi gagana ang GPS ng phone.",
+        "GPS uses satellite signals, not data. Download the map beforehand so you can still see it."
+      ]
+    },
+    "thinking": "For travellers heading to the province, beach or mountains where the signal is weak, and anyone who turns off GPS when they run out of data. The tension: people assume no data means no location, then get lost because they never saved a map. True: Wikipedia's Assisted GNSS article: standalone GPS doesn't depend on the network and can work beyond network range without data charges; assistance data over the network mainly speeds up the first fix, and without it the first fix can take much longer. Google Maps help: you can download an area and use Maps offline, with driving directions inside the downloaded area, while transit, bicycling and walking directions aren't available offline, and offline maps must be updated before they expire. The photo shows a road or trail far from the city. We want saves before trips and shares to travel buddies.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Assisted_GNSS",
+      "https://support.google.com/maps/answer/6291838"
+    ],
+    "image": {
+      "ref": "wc:146883347",
+      "why": "A mountain road to Baguio, the kind of trip where mobile data drops but GPS keeps working.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "146883347",
+      "title": "View of Mountains road to Baguio 3",
+      "creator": "JasDolt",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/View_of_Mountains_road_to_Baguio_3.jpg/1920px-View_of_Mountains_road_to_Baguio_3.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:View_of_Mountains_road_to_Baguio_3.jpg",
+      "width": 1920,
+      "height": 2560,
+      "credit": "Photo: JasDolt / Wikimedia Commons (CC0)",
+      "attribution": "\"View of Mountains road to Baguio 3\" by JasDolt, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:View_of_Mountains_road_to_Baguio_3.jpg"
+    },
+    "alt": "A winding mountain road with a stone barrier runs beside steep rocky slopes and a river valley on the way to Baguio.",
+    "captions": {
+      "facebook": "\"Wala na akong data, so wala na rin akong GPS.\"\n\nHindi exactly.\n\nGPS works by listening to signals from satellites. Hindi nito kailangan ng load o internet para malaman kung nasaan ka.\n\nAng kailangan ng data: ang MAP. Kung walang data at hindi naka-download ang map, makikita mo ang blue dot mo, pero sa blangkong screen. 😅\n\nAnd without data, it can take longer for the phone to find your location the first time. Kaya pasensya lang.\n\nSo bago ang trip sa probinsya, beach o bundok:\n1. Download the area in your map app habang may Wi-Fi pa. (In Google Maps, it's called offline maps.)\n2. Keep location on.\n3. Note: in Google Maps, driving directions work offline, pero walking at commute directions, hindi.\n\nSave this bago ang next road trip. I-share mo rin sa travel buddy mo.",
+      "instagram": "Myth: walang data = walang GPS.\nFact: GPS uses satellite signals, not data. Ang kailangan ng data ay ang map.\n\nBago ang trip: download the area sa map app mo habang may Wi-Fi pa. The first fix may take longer offline, pero gagana.\n\nSave this before your next road trip. 🗺️\n\n#FridayTechTambayan #TechTambayan #MythVsFact #GPS #TravelTips #PhoneTips #RoadTrip",
+      "linkedin": "A common assumption: no mobile data means no GPS.\n\nIn fact, a phone's GPS receiver works out its position from satellite signals and does not need an internet connection to do so. Network data mainly speeds up the first location fix; without it, the first fix can take noticeably longer, but it still works.\n\nWhat does need data is the map itself. Without a downloaded map, you may see your location on a blank screen. Apps such as Google Maps let you download an area in advance. Google notes that driving directions work offline within the downloaded area, while transit, cycling and walking directions do not, and that offline maps need updating before they expire.\n\nFor anyone travelling to areas with weak coverage, downloading maps beforehand is a two-minute habit that prevents a stressful afternoon.\n\nIt is also a reminder to understand which part of a system actually depends on connectivity.\n\nWhat do you always download before a trip?\n\n#TravelTips #Technology #FridayTechTambayan",
+      "x": "Myth: walang data = walang GPS.\nFact: GPS uses satellite signals, not data. The map is what needs data, kaya i-download bago ang trip. #TravelTips"
+    }
+  }
+]

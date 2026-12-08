@@ -1,0 +1,328 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-014",
+    "pillar": "educational",
+    "title": "Most data between continents travels on undersea cables",
+    "words": {
+      "label": "HOW IT WORKS",
+      "headline": "Hindi satellite: your internet travels *under the sea*",
+      "sub": "About 99% of data between continents runs on fibre cables on the ocean floor, most as thick as a garden hose."
+    },
+    "thinking": "For students, office workers and the tito who assume the internet comes from satellites. The tension: something we use every second rests on cables lying on the seabed, which almost nobody pictures. True: TeleGeography's 2023 myth check confirms that over 99% of intercontinental traffic runs on submarine cables; its FAQ gives the garden-hose width, hair-thin fibres, more than 600 active and planned systems as of 2026, and satellites at 0.37% of US international capacity; ITU's deputy secretary-general repeated 'about 99 per cent' in 2026 (UN News). The photo is a cable-laying ship, the vessel that puts these cables on the ocean floor. We want people to save and share it, and to comment if they also thought it was satellites.",
+    "sources": [
+      "https://resources.telegeography.com/2023-mythbusting-part-3",
+      "https://www2.telegeography.com/submarine-cable-faqs-frequently-asked-questions",
+      "https://news.un.org/en/story/2026/02/1166867"
+    ],
+    "image": {
+      "ref": "wc:164099849",
+      "why": "A cable-laying ship at sea: the kind of vessel that lays the internet's cables on the ocean floor.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "164099849",
+      "title": "2024-10-22 01 CABLE INNOVATOR - IMO 9101132 – Victoria, BC CAN",
+      "creator": "Gordon Leggett",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/49/2024-10-22_01_CABLE_INNOVATOR_-_IMO_9101132_%E2%80%93_Victoria%2C_BC_CAN.jpg/1920px-2024-10-22_01_CABLE_INNOVATOR_-_IMO_9101132_%E2%80%93_Victoria%2C_BC_CAN.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:2024-10-22_01_CABLE_INNOVATOR_-_IMO_9101132_%E2%80%93_Victoria,_BC_CAN.jpg",
+      "width": 1920,
+      "height": 1277,
+      "credit": "Photo: Gordon Leggett / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"2024-10-22 01 CABLE INNOVATOR - IMO 9101132 – Victoria, BC CAN\" by Gordon Leggett, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:2024-10-22_01_CABLE_INNOVATOR_-_IMO_9101132_%E2%80%93_Victoria,_BC_CAN.jpg"
+    },
+    "alt": "A red and white cable-laying ship sailing in calm water near a green coast under a blue sky.",
+    "captions": {
+      "facebook": "Pag nag-video call ka sa family mo abroad, paano nakakarating 'yung boses nila sa'yo?\n\nMost people would say: satellite.\n\nPero hindi.\n\nAbout 99% ng data na tumatawid between continents travels through fiber-optic cables on the ocean floor.\n\nYes. Sa ilalim mismo ng dagat.\n\nFor most of the way, ang cable ay kasing-kapal lang ng garden hose. 'Yung fibers sa loob na nagdadala ng light signals? As thin as a strand of hair.\n\nAs of 2026, TeleGeography (a research firm na nagma-map ng mga cable na 'to) tracks more than 600 active and planned submarine cables.\n\nEh 'yung satellites? Tiny share lang ng international traffic. Cables carry far more data, at a fraction of the cost.\n\nSo next time na kausap mo ang tita mong OFW...\n\nPicture the cable lying on the seabed. 'Yan ang nagdadala ng kwentuhan ninyo.\n\nAlam mo na ba 'to, or satellite din ang akala mo?",
+      "instagram": "Satellite ba ang internet mo? Mostly, hindi.\n\nAbout 99% of data between continents travels through fiber-optic cables on the ocean floor.\n\nMost of the way, kasing-kapal lang sila ng garden hose. 'Yung fibers sa loob? Kasing-nipis ng buhok.\n\nSave this para may baon kang trivia sa next kwentuhan with the barkada.\n\n#FridayTechTambayan #TechTambayan #internet #submarinecable #howitworks #techexplained #fiberoptic #techph",
+      "linkedin": "Ask a room of smart people how the internet crosses oceans, and many will say satellites.\n\nThe real answer is more physical. About 99% of intercontinental data travels through fiber-optic cables laid on the seabed. TeleGeography, which maps these systems, checked the figure in 2023 and confirmed it, and an ITU deputy secretary-general repeated it in 2026.\n\nFor most of their length, these cables are about as wide as a garden hose. The fibers inside, which carry the light signals, are roughly the width of a human hair. As of 2026, TeleGeography tracks more than 600 active and planned systems.\n\nSatellites still matter for remote areas, ships and planes. But for moving huge volumes of data cheaply, glass on the ocean floor wins.\n\nThe takeaway: \"online\" and \"the cloud\" sound weightless, but the internet is infrastructure. Ships, cables and repair crews keep your video calls running.\n\nWhat part of the internet's plumbing surprised you most when you first learned about it?\n\n#Internet #Infrastructure #FridayTechTambayan",
+      "x": "About 99% of data between continents runs through cables sa ilalim ng dagat, hindi satellite. Most of the way, kasing-kapal lang ng garden hose. #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-014",
+    "pillar": "critical_opinion",
+    "title": "Install updates soon instead of tapping Remind me later",
+    "words": {
+      "label": "HOT TAKE",
+      "headline": "\"Remind me later\" is the *riskiest button* on your phone",
+      "sub": "Updates patch holes that attackers already know about. The longer you wait, the longer the door stays open."
+    },
+    "thinking": "For everyday phone and laptop users who keep postponing updates because they look slow or annoying. The tension: the button feels harmless, but delayed patches are one of the easiest ways in for attackers. True: CISA's guide to patches says the best defence is to keep software up to date, that attackers may target vulnerabilities for months or even years after updates are available, and recommends automatic updates. The photo is an old alarm clock: the snooze-button feeling of 'remind me later'. We want people to comment how many updates are pending on their phone and tag the friend who never updates.",
+    "sources": [
+      "https://www.cisa.gov/news-events/news/understanding-patches-and-software-updates"
+    ],
+    "image": {
+      "ref": "wc:94844273",
+      "why": "An old alarm clock: the snooze-button habit that 'Remind me later' really is.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "94844273",
+      "title": "Old alarm clock on the bookshelf - 50233824038",
+      "creator": "Nenad Stojkovic",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/Old_alarm_clock_on_the_bookshelf_-_50233824038.jpg/1920px-Old_alarm_clock_on_the_bookshelf_-_50233824038.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Old_alarm_clock_on_the_bookshelf_-_50233824038.jpg",
+      "width": 1920,
+      "height": 1282,
+      "credit": "Photo: Nenad Stojkovic / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Old alarm clock on the bookshelf - 50233824038\" by Nenad Stojkovic, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Old_alarm_clock_on_the_bookshelf_-_50233824038.jpg"
+    },
+    "alt": "An old metal alarm clock with two bells standing on a wooden shelf in front of a row of books.",
+    "captions": {
+      "facebook": "Aminin mo...\n\nHow many times mo pinindot ang \"Remind me later\" this week?\n\nGets naman. Busy ka. Baka matagal. Baka mag-iba pa ang itsura ng app.\n\nBut here's what that button doesn't tell you...\n\nMany updates come with a security fix. Ibig sabihin, may nakitang butas, at na-patch na.\n\nThe catch? Once the fix is out, alam na rin ng attackers kung saan ang butas. CISA (the US cybersecurity agency) says attackers may target vulnerabilities for months or even years after updates are available.\n\nKaya 'yung phone na hindi nag-a-update...\n\nIs a door that should already be closed.\n\nPara sa amin, simple lang:\nTurn on automatic updates.\nKung manual, install within the week.\nI-charge, let it update overnight, tapos tulog na.\n\nHindi mo kailangang maging techie para maging safe. You just need to stop pressing \"later\".\n\nIkaw, ilang updates ang naka-pending sa phone mo ngayon?",
+      "instagram": "\"Remind me later\" feels harmless. Pero hindi siya harmless.\n\nMany updates fix security holes. Once a fix is out, alam na ng attackers kung saan ang butas, at hinahanap nila ang phones na hindi pa nag-update.\n\nTurn on automatic updates. O i-install within the week. Tapos ang usapan.\n\nTag the friend na laging may 47 pending updates.\n\n#FridayTechTambayan #TechTambayan #cybersecurity #softwareupdate #onlinesafety #techtips #techph",
+      "linkedin": "A habit worth breaking: tapping \"Remind me later\" on software updates.\n\nMany updates are security patches. They close holes the vendor has found. The catch is that publishing a fix also tells attackers where the hole was. CISA, the US cybersecurity agency, puts it plainly: attackers may target vulnerabilities for months or even years after updates are available.\n\nSo an unpatched phone or laptop is not neutral. It is a door that was supposed to be closed.\n\nWhat works in practice:\n- Turn on automatic updates wherever you can. CISA recommends it.\n- If your team needs to test first, set a deadline, not a vibe.\n- Schedule restarts for the end of the day so updates do not fight with work.\n\nSecurity often fails at the boring step. This is one of the boring steps that matters most.\n\nHow does your team handle updates: automatic, scheduled, or whenever someone remembers?\n\n#Cybersecurity #ITSecurity",
+      "x": "\"Remind me later\" sa updates? Many updates fix security holes na alam na ng attackers. I-on ang automatic updates, tapos ang problema. #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-014",
+    "pillar": "amazing_share",
+    "title": "The first message on the internet's ancestor was LO",
+    "words": {
+      "label": "INTERNET HISTORY",
+      "headline": "The first message on the internet's ancestor was just *\"LO\"*",
+      "sub": "In 1969, UCLA tried to type LOGIN to a computer at SRI. The system crashed after two letters."
+    },
+    "thinking": "For anyone who uses the internet daily and has never heard how it began. The tension: the network that runs the world started with a crash, and its first 'message' was an accident. True: Leonard Kleinrock's own UCLA page and his 2019 ICANN blog say that on 29 October 1969 at 10:30 p.m., his student programmer Charley Kline tried to log in from UCLA to Bill Duvall's computer at SRI; the 'l' and 'o' arrived, then the system crashed, and the full login worked about an hour later. Kleinrock himself calls it the prescient 'lo, as in lo and behold'. The photo is an Interface Message Processor, the ARPANET machine of that era, in a museum. We want people to share it as trivia and comment their own first word.",
+    "sources": [
+      "https://www.lk.cs.ucla.edu/internet_first_words.html",
+      "https://www.icann.org/news/blog/the-first-message-transmission"
+    ],
+    "image": {
+      "ref": "wc:69497645",
+      "why": "A BBN Interface Message Processor, the ARPANET machine that carried those first two letters, shown in a museum.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "69497645",
+      "title": "BBN Interface Message Processor CHM.agr",
+      "creator": "ArnoldReinhold",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/d/d2/BBN_Interface_Message_Processor_CHM.agr.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:BBN_Interface_Message_Processor_CHM.agr.jpg",
+      "width": 960,
+      "height": 1280,
+      "credit": "Photo: ArnoldReinhold / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"BBN Interface Message Processor CHM.agr\" by ArnoldReinhold, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:BBN_Interface_Message_Processor_CHM.agr.jpg"
+    },
+    "alt": "Close-up of a grey 1960s computer cabinet, an ARPANET Interface Message Processor, with rows of small lights and switches.",
+    "captions": {
+      "facebook": "Grabe 'to...\n\nAng very first message sa ARPANET, the ancestor of the internet, ay dalawang letra lang.\n\n\"LO.\"\n\nOctober 29, 1969, 10:30 PM. Sa UCLA, student programmer Charley Kline tried to log in to a computer at SRI, sa ibang part ng California.\n\nAng plano: type \"LOGIN.\"\n\nL, sent.\nO, sent.\n\nTapos... nag-crash ang system.\n\nSo the first \"message\" in internet history was \"LO\". Sabi pa ng supervisor nila, Professor Leonard Kleinrock, swak daw: \"lo,\" as in \"lo and behold.\"\n\nAbout an hour later, gumana na rin ang full login.\n\nThe lesson?\n\nKahit ang internet, nag-crash sa first try. Kaya okay lang kung palpak ang first attempt mo.\n\nFollow the page for more stories like this, every Friday sa tambayan.\n\nKung ikaw ang nag-type, ano'ng gusto mong first word ng internet?",
+      "instagram": "The first message on the internet's ancestor? Dalawang letra lang: \"LO.\"\n\nOctober 29, 1969. UCLA tried to type LOGIN to a computer at SRI. L, O... then crash.\n\nThe full login worked about an hour later. Kahit ang internet, palpak sa first try.\n\nShare this sa kaibigan mong mahilig sa trivia.\n\n#FridayTechTambayan #TechTambayan #techhistory #internethistory #arpanet #funfacts #techph",
+      "linkedin": "The first message ever sent over ARPANET, the network that grew into the internet, was two letters long: \"LO.\"\n\nOn 29 October 1969 at 10:30 p.m., a UCLA student programmer, Charley Kline, supervised by Professor Leonard Kleinrock, tried to log in to a computer at SRI. The plan was to type \"LOGIN.\" The \"L\" arrived. The \"O\" arrived. Then the system crashed.\n\nAbout an hour later, the full login worked. Kleinrock later called it a prescient first word: \"lo,\" as in \"lo and behold.\"\n\nThere is a useful reminder in that story. Some of the most important systems we rely on began as a fragile experiment that failed on the first attempt and worked on the second.\n\nIf a pilot project or a first launch stumbles, that is not proof the idea is wrong. It may just be your \"LO\" moment.\n\nWhat first attempt of yours failed before it finally worked?\n\n#TechHistory #Internet",
+      "x": "Ang first message sa ARPANET, ninuno ng internet: \"LO.\" 1969, they tried to type LOGIN, then nag-crash after two letters. Kahit ang internet, palpak sa first try. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-014",
+    "pillar": "quotes",
+    "title": "Jonathan Swift in 1710: falsehood flies, truth limps after it",
+    "words": {
+      "quote": "Falsehood flies, and the Truth comes limping after it.",
+      "name": "Jonathan Swift, The Examiner (1710)",
+      "quoteType": "verified"
+    },
+    "thinking": "For people who forward posts in family group chats and on Facebook. The tension: we think fake news is a social-media problem, but the pattern was described over 300 years ago, and even the famous modern version of the line is itself misattributed. True: Wikiquote lists 'Falsehood flies, and truth comes limping after it' under Swift's sourced quotes, from The Examiner, 9 November 1710; Quote Investigator gives the wording 'Falsehood flies, and the Truth comes limping after it' and finds no solid evidence that Mark Twain or Churchill said the 'lie travels halfway around the world' version. The photo is a printer's case of movable type, a nod to Swift's printed paper. We want people to share it and pause before forwarding.",
+    "sources": [
+      "https://en.wikiquote.org/wiki/Jonathan_Swift",
+      "https://quoteinvestigator.com/2014/07/13/truth/"
+    ],
+    "image": {
+      "ref": "wc:83634595",
+      "why": "A printer's case of movable type: Swift's line first appeared in a printed paper, The Examiner, in 1710.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "83634595",
+      "title": "Type case with movable types for letterpress printing in the Gutenberg Museum, Mainz, Germany (48988492232)",
+      "creator": "dronepicr",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bb/Type_case_with_movable_types_for_letterpress_printing_in_the_Gutenberg_Museum%2C_Mainz%2C_Germany_%2848988492232%29.jpg/1920px-Type_case_with_movable_types_for_letterpress_printing_in_the_Gutenberg_Museum%2C_Mainz%2C_Germany_%2848988492232%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Type_case_with_movable_types_for_letterpress_printing_in_the_Gutenberg_Museum,_Mainz,_Germany_(48988492232).jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: dronepicr / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Type case with movable types for letterpress printing in the Gutenberg Museum, Mainz, Germany (48988492232)\" by dronepicr, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Type_case_with_movable_types_for_letterpress_printing_in_the_Gutenberg_Museum,_Mainz,_Germany_(48988492232).jpg"
+    },
+    "alt": "A wooden type case full of small compartments of metal letterpress type, on a stand in a museum room with a blue wall.",
+    "captions": {
+      "facebook": "Akala natin, social media problem lang ang fake news.\n\nPero noong 1710 pa, Jonathan Swift (oo, 'yung author ng Gulliver's Travels) already wrote this in The Examiner:\n\n\"Falsehood flies, and the Truth comes limping after it.\"\n\nLumilipad ang kasinungalingan. Paika-ika namang humahabol ang totoo.\n\n300+ years later, mas mabilis pa ang lipad. One share lang. One forward lang sa GC.\n\nBonus trivia: 'yung sikat na version, \"A lie can travel halfway around the world while the truth is putting on its shoes\"? It's often credited to Mark Twain or Churchill. Pero ayon sa Quote Investigator, there's no solid evidence na sinabi nila 'yan.\n\nIronic, diba? Pati ang quote about fake news, fake ang credit.\n\nSo before you share...\n\nBigyan mo muna ng ilang segundo ang totoo para makahabol.\n\nSino'ng kakilala mo ang kailangang makabasa nito?",
+      "instagram": "Written in 1710. Totoo pa rin sa bawat GC.\n\n\"Falsehood flies, and the Truth comes limping after it.\" Jonathan Swift, The Examiner\n\nBonus: the \"lie travels halfway around the world\" version is often credited to Mark Twain. Walang matibay na ebidensya.\n\nSave this for the next time may mag-forward ng chismis sa family GC.\n\n#FridayTechTambayan #TechTambayan #misinformation #factcheck #medialiteracy #quotes #onlinesafety",
+      "linkedin": "\"Falsehood flies, and the Truth comes limping after it.\"\n\nJonathan Swift wrote that in The Examiner in 1710, long before feeds, forwards and group chats. What stands out is how little has changed.\n\nA false claim is usually simpler, more emotional and faster to share than the correction. The correction needs checking, context and time, so it arrives late.\n\nThere is a twist, too. The modern version, \"A lie can travel halfway around the world while the truth is putting on its shoes,\" is widely credited to Mark Twain or Winston Churchill. Quote Investigator found no solid evidence for either.\n\nA practical takeaway for teams: build a small pause into sharing. Check the source before forwarding a claim to a client channel or a company-wide chat. The pause costs thirty seconds. A wrong forward can cost your credibility.\n\nWhat is your rule before you share something at work?\n\n#MediaLiteracy #CriticalThinking",
+      "x": "\"Falsehood flies, and the Truth comes limping after it.\" Jonathan Swift, 1710. Mahigit 300 years later, isang forward lang ang kailangan. #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-014",
+    "pillar": "tips",
+    "title": "Check if a viral photo is old with a reverse image search",
+    "words": {
+      "label": "FACT-CHECK TIP",
+      "headline": "Is that viral photo *really new*?",
+      "points": [
+        "Save or screenshot the photo",
+        "Search it with Google Lens or TinEye",
+        "Find the oldest copy and check its date"
+      ]
+    },
+    "thinking": "For anyone who shares photos in family group chats and on Facebook. The tension: old photos get new captions whenever there is big news, and most people never check because they think it is hard. True: Google's help page shows how to search with an image (the camera icon on google.com, upload, or right-click and Search with Google Lens in Chrome); TinEye's help explains that results can be sorted by 'Oldest' and its FAQ says its dates show when TinEye found an image, not when it first appeared, so we call the date a clue, not a verdict. The photo is a pile of old black-and-white photos: old pictures are exactly what gets recycled as 'new'. We want people to save the steps and try them on the next viral photo.",
+    "sources": [
+      "https://support.google.com/websearch/answer/1325808?hl=en",
+      "https://help.tineye.com/article/246-can-i-sort-my-results"
+    ],
+    "image": {
+      "ref": "ov:63f739ab-f9c1-4a45-a5e9-3dee4a5bd4e0",
+      "why": "A pile of old printed photos: old pictures are exactly what gets passed around again as 'new'.",
+      "provider": "Rawpixel",
+      "sourceId": "63f739ab-f9c1-4a45-a5e9-3dee4a5bd4e0",
+      "title": "Pile photographs",
+      "creator": "Unknown",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9zdGF0aWMvaW1hZ2Uvd2Vic2l0ZS8yMDIyLTA0L2xyL3B4OTkyNDc4LWltYWdlLWt3dnVweGQxLmpwZw.jpg",
+      "pageUrl": "https://www.rawpixel.com/image/5903563/pile-photographs-free-public-domain-cc0-photo",
+      "width": 1024,
+      "height": 678,
+      "credit": "Photo: Unknown / Rawpixel (CC0)",
+      "attribution": "\"Pile photographs\" by Unknown, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://www.rawpixel.com/image/5903563/pile-photographs-free-public-domain-cc0-photo"
+    },
+    "alt": "A loose pile of old black-and-white photographs scattered on top of each other.",
+    "captions": {
+      "facebook": "May kumakalat na photo sa feed mo. \"Kanina lang daw 'to!\"\n\nBut what if it's years old?\n\nThis happens a lot when there's big news: an old photo gets a new caption.\n\nGood news: you can check it in about a minute.\n\n1. Save or screenshot the photo.\n2. Search it with Google Lens (sa Google app, or click the camera icon on google.com) or TinEye.\n3. Look for the oldest copy. Sa TinEye, you can sort by \"Oldest\".\n\nKung 2019 pa pala online 'yung \"kanina lang\" na photo...\n\nAlam mo na ang sagot.\n\nOne reminder: TinEye's date is when they first found the photo, not always when it was first posted. Clue siya, hindi final verdict. Check mo rin kung sino ang unang nag-post, at saan.\n\nGinagawa mo na ba 'to bago mag-share?",
+      "instagram": "\"Kanina lang daw 'to.\" Sure ka?\n\nCheck a viral photo in 3 steps:\n1. Save or screenshot it.\n2. Search it with Google Lens or TinEye.\n3. Find the oldest copy. Sa TinEye, sort by \"Oldest\".\n\nLumang photo + bagong caption = classic trick.\n\nSave this para ready ka sa next viral post.\n\n#FridayTechTambayan #TechTambayan #factcheck #reverseimagesearch #medialiteracy #techtips #onlinesafety",
+      "linkedin": "One of the most common forms of misinformation is not fabricated at all. It is a real photo from years ago with a new caption.\n\nYou can check most of these in about a minute:\n\n1. Save or screenshot the image.\n2. Run a reverse image search with Google Lens (the camera icon on google.com or in the Google app) or TinEye.\n3. Look for the oldest copy. TinEye lets you sort results by \"Oldest.\"\n\nOne caveat worth knowing: TinEye says its dates show when it first found an image, not when the image first appeared online. Treat the oldest result as a strong clue, then look at who posted it first and in what context.\n\nThis matters at work too. Teams share screenshots and photos as \"proof\" in chats and slide decks all the time. A one-minute check protects your credibility before something reaches a client.\n\nDo you check images before sharing, or is it a habit you are still building?\n\n#MediaLiteracy #FactChecking",
+      "x": "Viral photo na \"kanina lang daw\"? Search it on Google Lens or TinEye, then find the oldest copy. Lumang photo + bagong caption = classic trick. #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-014",
+    "pillar": "stories",
+    "title": "ILOVEYOU: the 2000 email worm from Manila and the law after it",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "The *ILOVEYOU* email that pushed the Philippines to write a law",
+      "sub": "In May 2000, a love-letter email spread worldwide. Weeks later, the E-Commerce Act penalised hacking and viruses."
+    },
+    "thinking": "For Filipinos who remember the early internet and younger ones who never heard of it. The tension: a 'love letter' from someone you know was the trap, and the country had no law ready for it. True: Wikipedia's ILOVEYOU article (with its cited sources) says it began spreading from Manila on 4 May 2000, mailed itself to address-book contacts, used an attachment that looked like a text file, reached tens of millions of infections within ten days and an estimated 10% of internet-connected computers, and that charges were dropped for lack of a law; Lawphil's copy of RA 8792 shows it was approved 14 June 2000 and Section 33 penalises hacking including the introduction of computer viruses. We do not name the student. The photo is a CRT monitor of that era. We want people to remember the lesson (ask before opening unexpected attachments) and comment if they lived through it.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/ILOVEYOU",
+      "https://lawphil.net/statutes/repacts/ra2000/ra_8792_2000.html"
+    ],
+    "image": {
+      "ref": "wc:194800679",
+      "why": "A late-1990s CRT computer monitor, the kind of screen people opened that ILOVEYOU email on in 2000.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "194800679",
+      "title": "Korea Data Systems Visual Sensations VS-7E CRT Monitor (Made June, 1991)",
+      "creator": "CorporateHobbies1911",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/53/Korea_Data_Systems_Visual_Sensations_VS-7E_CRT_Monitor_%28Made_June%2C_1991%29.jpg/1920px-Korea_Data_Systems_Visual_Sensations_VS-7E_CRT_Monitor_%28Made_June%2C_1991%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Korea_Data_Systems_Visual_Sensations_VS-7E_CRT_Monitor_(Made_June,_1991).jpg",
+      "width": 1920,
+      "height": 1752,
+      "credit": "Photo: CorporateHobbies1911 / Wikimedia Commons (CC0)",
+      "attribution": "\"Korea Data Systems Visual Sensations VS-7E CRT Monitor (Made June, 1991)\" by CorporateHobbies1911, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Korea_Data_Systems_Visual_Sensations_VS-7E_CRT_Monitor_(Made_June,_1991).jpg"
+    },
+    "alt": "An old beige CRT computer monitor with a dark screen, standing on a concrete floor.",
+    "captions": {
+      "facebook": "May 2000. Nag-open ka ng email.\n\nSubject: ILOVEYOU.\nGaling pa sa kakilala mo.\nAttachment: \"LOVE-LETTER-FOR-YOU.\"\n\nSino'ng hindi ma-curious, diba?\n\nPero hindi love letter 'yon. It was a computer worm na nagsimulang kumalat from Manila on May 4, 2000.\n\nOpen it, and it emails itself to everyone sa address book mo. Pinapalitan pa ang ilang files mo.\n\nThe attachment looked like a plain text file. Pero program pala, nakatago lang ang real file extension.\n\nWithin ten days, tens of millions of infections were reported around the world. Some estimates say about 10% of internet-connected computers noon ang tinamaan.\n\nThe twist?\n\nBack then, walang malinaw na batas sa Pilipinas para sa ganitong kaso. The charges were dropped.\n\nThen on June 14, 2000, naging batas ang E-Commerce Act (RA 8792). One part of it: may penalty na ang hacking at ang pagpapakalat ng computer viruses.\n\nThe lesson for us today?\n\nAng pinaka-delikadong attachment ay 'yung galing sa taong pinagkakatiwalaan mo.\n\nIf you weren't expecting it, ask the sender first bago buksan.\n\nNaabutan mo ba ang ILOVEYOU noong 2000?",
+      "instagram": "Subject: ILOVEYOU. Galing pa sa kakilala mo. Bubuksan mo ba?\n\nIn May 2000, a worm from Manila spread worldwide through that email. Tens of millions of infections within ten days.\n\nWalang malinaw na batas para dito noon. By June 14, 2000, may E-Commerce Act na (RA 8792), at may parusa na ang hacking.\n\nLesson: unexpected attachment? Ask the sender first.\n\n#FridayTechTambayan #TechTambayan #techhistory #cybersecurity #pinoytech #onlinesafety #throwback",
+      "linkedin": "In May 2000, millions of people opened an email titled \"ILOVEYOU\" from someone they knew.\n\nThe attachment looked like a harmless text file called \"LOVE-LETTER-FOR-YOU.\" It was a program. Once opened, it mailed itself to everyone in the victim's address book and overwrote files. It began spreading from Manila on 4 May 2000, and within ten days tens of millions of infections had been reported worldwide. Some estimates put the share of affected internet-connected computers at about 10%.\n\nThe Philippine angle is the part many forget. Charges were dropped because there was no clear law covering the act. On 14 June 2000, Republic Act 8792, the Electronic Commerce Act, was approved. Its Section 33 penalised hacking, including the introduction of computer viruses.\n\nTwo lessons still apply:\n1. Trust is the weak point. The email came from people you knew.\n2. Rules often follow a crisis. The better move is to set them before you need them.\n\nDo you remember the ILOVEYOU email, or is this the first time you are hearing the story?\n\n#Cybersecurity #TechHistory #Philippines",
+      "x": "May 2000: an email called ILOVEYOU, galing sa kakilala mo. It was a worm from Manila that spread worldwide. Weeks later, may E-Commerce Act na. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-014",
+    "pillar": "questions",
+    "title": "Computer shop days: chatting or gaming first?",
+    "words": {
+      "label": "THROWBACK",
+      "headline": "Computer shop days: what did you *open first*?",
+      "points": [
+        "A: Friendster, YM o Facebook",
+        "B: Games: DotA, Ragnarok o CS"
+      ]
+    },
+    "thinking": "For Filipinos who grew up going to the neighbourhood computer shop, and the younger crowd who only heard the stories. The tension: nostalgia is easy to answer and fun to argue about, chat people vs gamer people. No facts to check: it is a this-or-that about memories, and the names are only well-known sites and games of that era. The photo shows an internet cafe station from the late 2000s (monitor, keyboard, headset), the computer-shop feeling; the person is seen from behind. We want people to comment A or B with their best computer shop memory and tag their old tropa.",
+    "sources": [],
+    "image": {
+      "ref": "wc:142099423",
+      "why": "A late-2000s internet cafe desk with a monitor, keyboard and headset: the computer-shop days the question brings back.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "142099423",
+      "title": "Internet café in Berlin",
+      "creator": "Peter Mortensen",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Internet_caf%C3%A9_in_Berlin.jpg/1920px-Internet_caf%C3%A9_in_Berlin.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Internet_caf%C3%A9_in_Berlin.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Peter Mortensen / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Internet café in Berlin\" by Peter Mortensen, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Internet_caf%C3%A9_in_Berlin.jpg"
+    },
+    "alt": "An internet cafe computer station from the late 2000s with a flat monitor, keyboard and a headset on a pink desk, seen over someone's shoulder.",
+    "captions": {
+      "facebook": "Throwback muna tayo...\n\nPaid per hour. Electric fan sa likod. A headset na sira ang isang side. And kuya at the counter shouting \"Extend?!\"\n\nFor many Pinoys, the computer shop was where they first got online.\n\nSo tanong lang...\n\nWhen you sat down at the PC, what did you open first?\n\nA: Friendster, YM o Facebook\nB: Games: DotA, Ragnarok o Counter-Strike\n\nComment A or B, plus your most unforgettable computer shop moment. Bawal ang \"nag-print lang ako ng assignment\" ha. Joke lang, pwede rin.",
+      "instagram": "Throwback: computer shop era.\n\nPag-upo mo, ano'ng una mong binubuksan?\nA: Friendster, YM o Facebook\nB: Games: DotA, Ragnarok o CS\n\nComment A or B. Tag the tropa na kasama mo laging mag-extend.\n\n#FridayTechTambayan #TechTambayan #throwback #computershop #pinoynostalgia #batang90s #gaming",
+      "linkedin": "For many Filipinos, the first internet connection was not at home. It was a neighborhood computer shop, paid by the hour, with a fan humming in the corner and someone at the counter asking if you wanted to extend.\n\nThose shops quietly trained a generation: typing, searching, chatting, fixing a frozen PC, and for many, a first taste of online games and communities.\n\nSo, a light question:\n\nWhen you sat down at a computer shop, what did you open first?\nA: Friendster, YM or Facebook\nB: Games like DotA, Ragnarok or Counter-Strike\n\nAnd did any of those hours shape the work you do now?\n\n#Philippines #TechNostalgia",
+      "x": "Computer shop era: pag-upo mo, ano'ng una mong binubuksan?\nA: Friendster, YM o Facebook\nB: Games: DotA, Ragnarok o CS\n#TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-014",
+    "pillar": "myth_fact",
+    "title": "The padlock icon does not mean a website is safe",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "The *padlock* in your browser",
+      "points": [
+        "If a site has the padlock, it's safe to use.",
+        "The padlock only means your connection is encrypted. Scam sites can have one too."
+      ]
+    },
+    "thinking": "For online shoppers, e-wallet users and the parents who were taught to 'look for the padlock'. The tension: an old safety tip now gives false comfort, because scam sites also show the padlock. True: the FBI's public service announcement of 10 June 2019 (I-061019-PSA) says cyber criminals are banking on public trust of 'https' and the lock icon, and advises: do not trust a website just because it has a lock icon or 'https', check links for misspellings or wrong domains, and confirm emails by contacting the sender directly. The photo is an old padlock with its key, the symbol people trust. We want people to share it to the family group chat and check the site name instead.",
+    "sources": [
+      "https://www.ic3.gov/PSA/2019/PSA190610"
+    ],
+    "image": {
+      "ref": "wc:187197296",
+      "why": "An old padlock with its key: the symbol many people trust on a website, which only means the connection is encrypted.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "187197296",
+      "title": "Mid 20th century warded padlock by AB Hilloverken Vaernamo Sweden",
+      "creator": "R. Henrik Nilsson",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Mid_20th_century_warded_padlock_by_AB_Hilloverken_Vaernamo_Sweden.jpg/1920px-Mid_20th_century_warded_padlock_by_AB_Hilloverken_Vaernamo_Sweden.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Mid_20th_century_warded_padlock_by_AB_Hilloverken_Vaernamo_Sweden.jpg",
+      "width": 1920,
+      "height": 1667,
+      "credit": "Photo: R. Henrik Nilsson / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Mid 20th century warded padlock by AB Hilloverken Vaernamo Sweden\" by R. Henrik Nilsson, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Mid_20th_century_warded_padlock_by_AB_Hilloverken_Vaernamo_Sweden.jpg"
+    },
+    "alt": "A round, worn metal padlock with a key in it, resting on a rock with a blurred lake and trees behind.",
+    "captions": {
+      "facebook": "\"May padlock naman, so safe 'yan.\"\n\nHeard this before? O baka nasabi mo na rin?\n\nHere's the truth...\n\nThe padlock (and the \"https\") in the address bar only means your connection to the site is encrypted. No one else can read the data on its way there.\n\nPero hindi nito sinasabi kung SINO ang may-ari ng site.\n\nA scam site can have a padlock too. Encrypted nga ang connection... papunta mismo sa scammer.\n\nThat's why in 2019, the US FBI warned: don't trust a website just because it has a lock icon or \"https\".\n\nSo what should you check?\nThe site name itself. Tama ba ang spelling? Is the ending right, like .gov.ph or .com.ph?\nHow you got there. Galing ba sa link sa text o email?\n\nPadlock = private ang usapan.\nHindi ibig sabihin, mabait ang kausap mo.\n\nAlam mo na ba 'to dati?",
+      "instagram": "Myth: may padlock = safe na site.\n\nFact: the padlock only means your connection is encrypted. Scam sites can have one too. Nag-warning na ang US FBI about this noong 2019.\n\nCheck the site name instead. Tamang spelling? Tamang ending? Galing ba sa random link?\n\nShare this sa family GC.\n\n#FridayTechTambayan #TechTambayan #onlinesafety #phishing #cybersecurity #scamalert #techtips",
+      "linkedin": "A common piece of security advice has quietly gone stale: \"Look for the padlock.\"\n\nThe padlock and \"https\" mean the connection between your browser and the site is encrypted. That is valuable. What it does not tell you is who runs the site. Certificates are easy to get, and phishing sites use them too.\n\nIn 2019 the US FBI issued a public service announcement on exactly this: do not trust a website just because it has a lock icon or \"https\" in the address bar. Its advice instead: check links for misspellings or the wrong domain, and confirm suspicious emails by contacting the sender directly.\n\nIf your security training still says \"padlock means safe,\" it is time to update it. Teach people to read the domain name and to question how they arrived at a page, not just how the page looks.\n\nWhat security advice did you learn years ago that turned out to be outdated?\n\n#Cybersecurity #SecurityAwareness",
+      "x": "Myth: may padlock = safe na site. Fact: encrypted connection lang ang ibig sabihin. Scam sites can have one too. Check the site name. #FridayTechTambayan"
+    }
+  }
+]

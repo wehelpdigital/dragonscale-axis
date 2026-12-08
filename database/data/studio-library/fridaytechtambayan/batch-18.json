@@ -1,0 +1,324 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-018",
+    "pillar": "educational",
+    "title": "Passkeys: signing in without a password",
+    "words": {
+      "label": "TECH EXPLAINED",
+      "headline": "Passkeys: logging in *without a password*",
+      "sub": "You sign in with your fingerprint, face or screen lock. The site keeps no password that can be stolen or phished."
+    },
+    "thinking": "For people who keep seeing 'Create a passkey?' pop-ups on their phone and tap 'Not now' because they do not know what it is. The tension: passwords are the weak spot in most account takeovers, and a better option is already on most phones, but nobody explained it. True: the FIDO Alliance calls passkeys 'a password replacement technology', 'always strong and phishing-resistant', 'a secret stored on one's devices' that can be synced across a user's devices; Google's passkeys developer page says you confirm with a fingerprint, face recognition, PIN or pattern, that passkeys are bound to a website or app's identity so they resist phishing, and that only the public key is stored by the site, which is useless to an attacker on its own. The photo is a close-up of a fingertip: your finger or face confirms it is you. We want people to save this and say yes the next time a trusted app offers a passkey.",
+    "sources": [
+      "https://fidoalliance.org/passkeys/",
+      "https://developers.google.com/identity/passkeys"
+    ],
+    "image": {
+      "ref": "wc:6158485",
+      "why": "A close-up of a fingertip: with a passkey, your fingerprint or face confirms it is you, not a typed password.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "6158485",
+      "title": "Fingerprint detail on male finger in Třebíč, Třebíč District",
+      "creator": "Frettie",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Fingerprint_detail_on_male_finger_in_T%C5%99eb%C3%AD%C4%8D%2C_T%C5%99eb%C3%AD%C4%8D_District.jpg/1920px-Fingerprint_detail_on_male_finger_in_T%C5%99eb%C3%AD%C4%8D%2C_T%C5%99eb%C3%AD%C4%8D_District.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Fingerprint_detail_on_male_finger_in_T%C5%99eb%C3%AD%C4%8D,_T%C5%99eb%C3%AD%C4%8D_District.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Frettie / Wikimedia Commons, CC BY 3.0",
+      "attribution": "\"Fingerprint detail on male finger in Třebíč, Třebíč District\" by Frettie, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0). Source: https://commons.wikimedia.org/wiki/File:Fingerprint_detail_on_male_finger_in_T%C5%99eb%C3%AD%C4%8D,_T%C5%99eb%C3%AD%C4%8D_District.jpg"
+    },
+    "alt": "A very close view of a fingertip showing the fine ridges of a fingerprint against a soft beige background.",
+    "captions": {
+      "facebook": "Nakita mo na ba 'yung pop-up na \"Create a passkey?\" tapos \"Not now\" agad ka? 😅\n\nHere's what it actually is.\n\nA passkey is a way to log in WITHOUT a password. Instead of typing something, you confirm it's you using your phone's fingerprint, face, or screen lock PIN.\n\nBakit mas safe?\n\n1. Walang password na mananakaw. The site only keeps a \"public\" part that's useless to hackers on its own. Ang secret part ay nasa device mo.\n\n2. Hindi siya gagana sa fake site. Passkeys are tied to the real website or app that made them. Kaya kahit ma-click mo ang fake link, hindi magagamit ang passkey mo doon.\n\n3. Wala ka nang kailangang tandaan. Your phone does the work.\n\nAnd if you change phones? Passkeys can sync across your devices through your account.\n\nSo next time na mag-offer ang isang trusted app (like your email) ng passkey, try mo.\n\nNaka-try ka na ba ng passkey?",
+      "instagram": "\"Create a passkey?\" Ano ba 'yan?\n\nIt's a way to log in without a password. You use your fingerprint, face or screen lock.\n\nWhy it's safer:\nWalang password na mananakaw\nHindi gagana sa fake site\nWala kang kailangang tandaan\n\nNext time na i-offer ng trusted app, try mo.\n\n#FridayTechTambayan #TechTambayan #passkeys #cybersecurity #onlinesafety #techexplained #passwordless",
+      "linkedin": "Many people now see \"Create a passkey?\" prompts and dismiss them. It is worth understanding what they are.\n\nThe FIDO Alliance describes passkeys as a password replacement technology. You sign in by confirming it is you on your device, with a fingerprint, face recognition, PIN or pattern.\n\nWhy they are safer than passwords:\n- There is no shared secret on the server to steal. As Google's developer documentation puts it, only the public key is stored by the site, and that alone is useless to an attacker.\n- They resist phishing. Passkeys are bound to the identity of the real website or app, so a look-alike site cannot use them.\n- Nothing to remember or reuse. Passkeys are always strong, and they can sync across a user's devices.\n\nFor organisations, passkeys reduce password resets and phishing risk at the same time. For individuals, starting with your main email account is a sensible first step.\n\nHas your team started offering passkeys to users?\n\n#Cybersecurity #Passkeys",
+      "x": "Passkey = login without a password. Fingerprint, face o screen lock lang. No password to steal, at hindi siya gagana sa fake site. Try it. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-018",
+    "pillar": "critical_opinion",
+    "title": "Your email is the master key to your accounts",
+    "words": {
+      "label": "OUR TAKE",
+      "headline": "Your email is the *master key* to all your accounts",
+      "sub": "Most 'Forgot password?' links go to your email. Protect it first with a strong password and MFA."
+    },
+    "thinking": "For anyone who uses an old, rarely checked email with a weak password, yet protects their bank app carefully. The tension: people guard the accounts that feel valuable and forget the one that can reset all the others. This is an opinion built on how 'Forgot password?' works on most sites (the reset goes to your email) and on CISA's advice to use a different strong password for each account and to enable MFA, especially for email, social media and financial accounts. The photo is a closed wooden letterbox: your inbox is where every reset link arrives. We want people to check their main email's password and MFA today, and to comment if they did.",
+    "sources": [
+      "https://www.cisa.gov/secure-our-world/use-strong-passwords"
+    ],
+    "image": {
+      "ref": "wc:82804158",
+      "why": "A wooden letterbox: your inbox is where every 'reset password' link lands, so it needs the strongest lock.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "82804158",
+      "title": "NZ letter box 90",
+      "creator": "Sarang",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/9/99/NZ_letter_box_90.jpg/1280px-NZ_letter_box_90.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:NZ_letter_box_90.jpg",
+      "width": 1280,
+      "height": 1297,
+      "credit": "Photo: Sarang / Wikimedia Commons (public domain)",
+      "attribution": "\"NZ letter box 90\" by Sarang, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:NZ_letter_box_90.jpg"
+    },
+    "alt": "A white wooden letterbox shaped like a little house with the number 90 on it, mounted in front of a lattice fence.",
+    "captions": {
+      "facebook": "Strong ang password ng bank app mo. May fingerprint pa.\n\nPero 'yung email mo? Same password since college. 😬\n\nPara sa amin, this is backwards.\n\nThink about it: when you tap \"Forgot password?\" on most apps, where does the reset link go?\n\nSa email mo.\n\nKaya kapag nakuha ng iba ang email mo, they can try to reset your social media, online shopping, and other accounts. Your email is the master key.\n\nSo kung isang account lang ang aayusin mo this week, gawin mo na 'yung email:\nUse a long, unique password na hindi mo ginagamit kahit saan.\nTurn on MFA (the extra login step). Sabi ng US Cybersecurity and Infrastructure Security Agency, enable it especially for email, social media and financial accounts.\nCheck kung updated ang recovery phone number mo.\n\nTen minutes lang 'yan.\n\nKailan mo huling pinalitan ang email password mo?",
+      "instagram": "Strong ang bank password mo. Pero 'yung email mo, same password since college? 😬\n\nMost \"Forgot password?\" links go to your email. Kaya ito ang master key ng lahat ng accounts mo.\n\nAyusin mo muna: unique password + MFA + updated recovery number.\n\n#FridayTechTambayan #TechTambayan #cybersecurity #emailsecurity #onlinesafety #MFA #techtips",
+      "linkedin": "Our take: your email account deserves more protection than almost any other account you own.\n\nThe reason is simple. On most services, \"Forgot password?\" sends a reset link to your email. Whoever controls your inbox can often take over your social media, shopping, cloud storage and work tools, one reset at a time.\n\nYet many people protect their banking app carefully while their main email still uses an old, reused password.\n\nGuidance from CISA, the US cybersecurity agency, points the same way: use a different strong password for each account, and enable multifactor authentication, especially for email, social media and financial accounts.\n\nThree checks worth ten minutes:\n- A long, unique password on your main email.\n- MFA turned on.\n- Recovery phone number and backup email up to date.\n\nFor companies, the same logic applies to work email and single sign-on accounts. Protect the master key first.\n\nWhen did you last review your email security settings?\n\n#Cybersecurity #EmailSecurity",
+      "x": "Most \"Forgot password?\" links go to your email. Kaya ang email mo ang master key ng lahat ng accounts mo. Unahin itong i-secure: unique password + MFA. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-018",
+    "pillar": "amazing_share",
+    "title": "Microsoft once ran a data centre on the seabed",
+    "words": {
+      "label": "GRABE",
+      "headline": "Microsoft once ran a data centre *under the sea*",
+      "sub": "864 servers sat on the seabed off Scotland's Orkney Islands for two years, and failed less often than servers on land."
+    },
+    "thinking": "For curious followers who know 'the cloud' but have never pictured where it lives. The tension: data centres are huge buildings on land, so one sealed in a tube on the seafloor sounds made up. True: Microsoft's own feature (14 September 2020, John Roach) says Project Natick's Northern Isles datacenter, a shipping-container-size unit holding 864 servers and filled with dry nitrogen, was placed on the seafloor off the Orkney Islands, 117 feet deep, in spring 2018 and pulled up in summer 2020; Ben Cutler said 'Our failure rate in the water is one-eighth of what we see on land'; cool water allows energy-efficient designs and about half of humanity lives within 120 miles of a coast. We present the reasons for the lower failure rate as what the team suspected, not proven. The photo is a 1693 sea chart of the Orkney Islands, where the experiment sat. We want people to share it as trivia.",
+    "sources": [
+      "https://news.microsoft.com/source/features/sustainability/project-natick-underwater-datacenter/"
+    ],
+    "image": {
+      "ref": "wc:197530059",
+      "why": "A 1693 sea chart of the Orkney Islands: the waters where Microsoft sank its test data centre.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "197530059",
+      "title": "The Islands of Orkney, 1693",
+      "creator": "Greenville Collins",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f6/The_Islands_of_Orkney%2C_1693.jpg/1920px-The_Islands_of_Orkney%2C_1693.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:The_Islands_of_Orkney,_1693.jpg",
+      "width": 1920,
+      "height": 1559,
+      "credit": "Photo: Greenville Collins / Wikimedia Commons (public domain)",
+      "attribution": "\"The Islands of Orkney, 1693\" by Greenville Collins, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:The_Islands_of_Orkney,_1693.jpg"
+    },
+    "alt": "An old hand-coloured sea chart of the Orkney Islands from 1693, with island outlines, compass lines and a decorated title.",
+    "captions": {
+      "facebook": "Saan ba talaga nakatira ang \"cloud\"?\n\nUsually, sa malalaking buildings na puno ng computers, called data centres.\n\nPero noong 2018, Microsoft tried something wild. They put a data centre UNDER THE SEA.\n\nProject Natick:\nA sealed steel tube, about the size of a shipping container.\nInside: 864 servers, filled with dry nitrogen instead of normal air.\nPinalubog sa seafloor off the Orkney Islands in Scotland, 117 feet (about 36 meters) deep.\nIniwan doon ng dalawang taon, then pulled up in 2020.\n\nAng resulta? Mas kaunti ang nasirang servers. Ayon sa project lead, the failure rate underwater was one-eighth of what they see on land.\n\nBakit sa dagat? Malamig ang tubig, so it's easier to keep computers cool. And about half of the world's people live near the coast, kaya puwedeng mas malapit ang data sa users.\n\nGrabe, 'no? Ang \"cloud\" mo, minsan nasa ilalim pala ng dagat.\n\nWould you trust your files sa data centre na nasa dagat? 😄",
+      "instagram": "Ang cloud... nasa ilalim ng dagat? 🌊\n\nNoong 2018, nagpalubog ang Microsoft ng data centre off Scotland's Orkney Islands: 864 servers sa loob ng sealed tube, 117 feet (about 36 meters) deep.\n\nPulled up after 2 years. Failure rate? One-eighth lang ng servers on land.\n\nGrabe ang experiment na 'to.\n\n#FridayTechTambayan #TechTambayan #datacenter #cloud #techfacts #internet #funfacts",
+      "linkedin": "Where does the cloud actually live? Usually in large buildings on land. But from 2018 to 2020, Microsoft tested a very different answer.\n\nProject Natick's Northern Isles datacenter was a sealed, shipping-container-size unit holding 864 servers, filled with dry nitrogen and placed on the seafloor off Scotland's Orkney Islands at a depth of 117 feet (about 36 meters). It stayed there for about two years.\n\nWhen it was retrieved, the team reported a failure rate one-eighth of what they see on land. Cool seawater allows energy-efficient designs, and since roughly half of humanity lives within 120 miles of a coast, underwater units could also sit close to users.\n\nWhether or not the model scales, the experiment is a good reminder that infrastructure assumptions are worth testing. Sometimes the strange idea produces the most useful data.\n\nWhat assumption in your field deserves an experiment like this?\n\n#Innovation #DataCenters",
+      "x": "Noong 2018, nagpalubog ang Microsoft ng data centre sa dagat off Scotland: 864 servers, 117 feet (36 m) deep, 2 years. Failure rate? One-eighth ng servers on land. Grabe. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-018",
+    "pillar": "quotes",
+    "title": "Tim Berners-Lee: the Web connects people",
+    "words": {
+      "quote": "The Web does not just connect machines, it connects people.",
+      "name": "Tim Berners-Lee, inventor of the Web",
+      "quoteType": "verified"
+    },
+    "thinking": "For everyone who comments, posts and argues online, and sometimes forgets there is a person on the other side. The tension: online, people turn into usernames and profile pictures, which makes it easy to be harsh. True: Berners-Lee said these words in his speech to the Knight Foundation in Washington, D.C., on 14 September 2008, when he announced the World Wide Web Foundation; Wikiquote lists it with that source, and Scientific American's news blog of 15 September 2008 quotes the same line from the speech. The photo is an 1880 engraving of a string telephone: the simplest line between two people. We want people to save it and remember the person behind the next comment.",
+    "sources": [
+      "https://en.wikiquote.org/wiki/Tim_Berners-Lee",
+      "https://www.scientificamerican.com/blog/news-blog/we-are-the-world-webs-designer-laun-2008-09-15/"
+    ],
+    "image": {
+      "ref": "wc:130827340",
+      "why": "An 1880 engraving of a string telephone: the simplest line between two people, which is what the Web really links.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "130827340",
+      "title": "Fig 7 Le Telephone by T du Moncel Paris 1880 (Large)",
+      "creator": "Benoît Bonnafoux",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/93/Fig_7_Le_Telephone_by_T_du_Moncel_Paris_1880_%28Large%29.jpg/1920px-Fig_7_Le_Telephone_by_T_du_Moncel_Paris_1880_%28Large%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Fig_7_Le_Telephone_by_T_du_Moncel_Paris_1880_(Large).jpg",
+      "width": 1920,
+      "height": 1701,
+      "credit": "Photo: Benoît Bonnafoux / Wikimedia Commons (public domain)",
+      "attribution": "\"Fig 7 Le Telephone by T du Moncel Paris 1880 (Large)\" by Benoît Bonnafoux, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Fig_7_Le_Telephone_by_T_du_Moncel_Paris_1880_(Large).jpg"
+    },
+    "alt": "A black-and-white 1880 engraving of a man and a woman standing apart, talking through a string telephone held to their ears.",
+    "captions": {
+      "facebook": "When we comment online, sometimes all we see is a username and a profile picture.\n\nKaya ang dali-daling maging harsh.\n\nBut remember what the inventor of the World Wide Web said:\n\n\"The Web does not just connect machines, it connects people.\"\nTim Berners-Lee, in a 2008 speech\n\nBehind every comment, post and message, there's a real person. May feelings, may pamilya, may bad day din minsan.\n\nThat doesn't mean bawal nang mag-disagree. You can. Pero puwede rin namang maging maayos.\n\nBefore you hit send, ask yourself: sasabihin ko ba 'to nang harapan?\n\nSino ang taong thankful ka na nakilala mo dahil sa internet?",
+      "instagram": "\"The Web does not just connect machines, it connects people.\" Tim Berners-Lee\n\nSa likod ng bawat username, may totoong tao.\n\nBefore you hit send: sasabihin ko ba 'to nang harapan?\n\nSave this as a reminder.\n\n#FridayTechTambayan #TechTambayan #quotes #netiquette #kindnessonline #techquotes #digitalwellbeing",
+      "linkedin": "\"The Web does not just connect machines, it connects people.\"\n\nTim Berners-Lee said this in September 2008, in the speech where he announced the World Wide Web Foundation. It is a simple line, and easy to forget in daily online work.\n\nIn email threads, chat channels and comment sections, colleagues and customers shrink to names and avatars. That distance makes it easier to be curt, to assume bad intent, or to forget that a real person will read our words at the end of their own long day.\n\nA practical test before sending anything sharp: would I say this the same way face to face?\n\nDisagreement is healthy. Remembering the person on the other side keeps it productive.\n\nWho is someone you met through the internet who made a real difference in your work?\n\n#DigitalEtiquette #Communication",
+      "x": "\"The Web does not just connect machines, it connects people.\" Tim Berners-Lee. Sa likod ng bawat username, may totoong tao. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-018",
+    "pillar": "tips",
+    "title": "Three checks before you buy from an online seller",
+    "words": {
+      "label": "SHOPPING TIP",
+      "headline": "Buying online? *Check the seller* first",
+      "points": [
+        "Search the shop name + 'scam' or 'review'",
+        "Be wary of prices that look unusually low",
+        "Keep your receipt, order number and chats"
+      ]
+    },
+    "thinking": "For anyone who buys from online shops and social media sellers, especially during sale season. The tension: a great price and a nice photo make people buy before they check who is selling. True: the US FTC's consumer alert 'How to avoid an online shopping scam this holiday season' (25 November 2025) advises searching the seller's name and the website with words like 'review', 'complaint' or 'scam'; warns that scammers are everywhere online, especially on social media, running ads for brand-name products at unusually low prices; says that if a seller insists on a gift card, wire transfer, payment app or cryptocurrency, it is probably a scam; and advises keeping your receipt and order confirmation number. We keep the payment advice general because payment habits in the Philippines differ from the US. The photo is a boat loaded with delivery parcels. We want people to save it before the next sale.",
+    "sources": [
+      "https://consumer.ftc.gov/consumer-alerts/2025/11/how-avoid-online-shopping-scam-holiday-season"
+    ],
+    "image": {
+      "ref": "wc:133736270",
+      "why": "A boat loaded with delivery parcels: before your parcel is on its way, make sure the seller is real.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "133736270",
+      "title": "Parcel delivery Venice Christmas 2012",
+      "creator": "Sue elias",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Parcel_delivery_Venice_Christmas_2012.jpg/1920px-Parcel_delivery_Venice_Christmas_2012.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Parcel_delivery_Venice_Christmas_2012.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Sue elias / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Parcel delivery Venice Christmas 2012\" by Sue elias, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Parcel_delivery_Venice_Christmas_2012.jpg"
+    },
+    "alt": "A small delivery boat stacked with cardboard parcels moored beside a stone canal walkway lined with buildings.",
+    "captions": {
+      "facebook": "Sale season na naman! 🛒\n\nMay nakita kang ad: branded item, super baba ng presyo. Add to cart agad?\n\nWait lang. Three quick checks muna, based on tips from the US Federal Trade Commission (FTC):\n\n1. Search the seller. I-type ang pangalan ng shop with words like \"scam\", \"review\" o \"complaint\". Tingnan kung ano ang experience ng ibang buyers.\n\n2. Be wary of super low prices. Scammers are everywhere online, especially on social media, and they love ads for branded products at unusually low prices.\n\n3. Keep records. Save your receipt, order number, and your chats with the seller. Malaking tulong 'yan kapag may problema.\n\nBonus red flag: kapag pinipilit kang magbayad in an unusual way, like gift cards, crypto or wire transfer, the FTC says it's probably a scam.\n\nMas okay nang medyo matagal mag-check kaysa mawalan ng pera.\n\nI-save mo 'to bago ang next sale. Ano ang pinaka-weird na online shopping experience mo?",
+      "instagram": "Bago mag-checkout, check the seller muna:\n\n1. Search the shop name + \"scam\" o \"review\"\n2. Be wary of prices na sobrang baba\n3. Keep your receipt, order number at chats\n\nRed flag: gift cards, crypto o wire transfer ang hinihinging bayad.\n\nSave this bago ang next sale.\n\n#FridayTechTambayan #TechTambayan #onlineshopping #scamalert #onlinesafety #shoppingtips #consumertips",
+      "linkedin": "Online shopping scams spike during sale seasons, and they increasingly arrive as social media ads.\n\nThe US Federal Trade Commission's advice comes down to a few checks before buying:\n\n1. Research the seller. Search the seller's name and website with words like \"review\", \"complaint\" or \"scam\" to see other buyers' experiences.\n2. Be wary of unusually low prices on brand-name products, especially in social media ads.\n3. Keep records: your receipt and order confirmation number help if something goes wrong.\n\nOne more red flag: if a seller insists on payment by gift card, wire transfer or cryptocurrency, it is probably a scam.\n\nFor businesses selling online, the flip side matters too. Clear contact details, honest reviews and standard payment options make legitimate sellers easier to trust.\n\nWhat check do you always do before buying from a new seller?\n\n#ConsumerProtection #Ecommerce",
+      "x": "Before checkout: search the shop name + \"scam\" o \"review\", ingat sa sobrang babang presyo, and save your receipt and chats. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-018",
+    "pillar": "stories",
+    "title": "How fact-checkers beat PhD historians at judging websites",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "Fact-checkers beat PhD historians with *one simple habit*",
+      "sub": "In a 2017 Stanford study, fact-checkers quickly left a site and opened new tabs to check who was behind it."
+    },
+    "thinking": "For students, teachers and anyone who thinks being smart is enough to spot misinformation. The tension: highly educated people were fooled, while professionals with one habit were not. True: Stanford Graduate School of Education's news story (24 October 2017) on the Stanford History Education Group report by Sam Wineburg and Sarah McGrew says they observed 10 fact-checkers, 10 PhD historians and 25 Stanford undergraduates; fact-checkers read laterally, opening several new browser tabs after a quick scan to learn about the source, while historians and students read vertically within the site and were often misled by professional-looking names, logos and nonprofit addresses; fact-checkers 'arrived at more warranted conclusions in a fraction of the time'; Wineburg said 'Very intelligent people were bamboozled'. It was a small study. The photo is a library table piled with books: checking other sources instead of trusting one. We want people to try lateral reading on their next viral link.",
+    "sources": [
+      "https://ed.stanford.edu/news/stanford-scholars-observe-experts-see-how-they-evaluate-credibility-information-online"
+    ],
+    "image": {
+      "ref": "wc:157001100",
+      "why": "A library table piled with books: good checkers look at other sources instead of trusting one page.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "157001100",
+      "title": "Books on a table at State Central Library",
+      "creator": "Saiphani02",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/52/Books_on_a_table_at_State_Central_Library.jpg/1920px-Books_on_a_table_at_State_Central_Library.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Books_on_a_table_at_State_Central_Library.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Saiphani02 / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Books on a table at State Central Library\" by Saiphani02, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Books_on_a_table_at_State_Central_Library.jpg"
+    },
+    "alt": "A reading room in an old library with stacks of books piled on wooden tables and shelves of books along the walls.",
+    "captions": {
+      "facebook": "Sino sa tingin mo ang mas magaling mag-spot ng unreliable website: PhD historians, Stanford students, o professional fact-checkers?\n\nIn 2017, Stanford researchers Sam Wineburg and Sarah McGrew tested exactly that. They watched 10 fact-checkers, 10 PhD historians, and 25 Stanford students judge real websites.\n\nAng nangyari?\n\nThe historians and students stayed on the website. Binasa nila ito nang mabuti, top to bottom. And many were fooled by professional-looking names, logos and \"official\" looking addresses.\n\nThe fact-checkers did something different. After a quick look, umalis sila sa site. They opened new tabs to find out WHO was behind it and what others said about it.\n\nThe researchers call it \"lateral reading\". At ang fact-checkers ang nakarating sa mas tamang conclusion, in a fraction of the time.\n\nSabi ni Wineburg, \"Very intelligent people were bamboozled.\"\n\nThe lesson? Hindi sapat ang talino. Ang habit ang mahalaga: before trusting a site, open a new tab and check who's behind it.\n\nTry mo sa susunod na viral link. Ginagawa mo na ba 'to?",
+      "instagram": "PhD historians vs. Stanford students vs. fact-checkers. Sino ang pinakamagaling mag-judge ng website?\n\nThe fact-checkers. Their habit: umalis agad sa site at mag-open ng new tabs to check who's behind it. It's called lateral reading.\n\nTry it sa next viral link.\n\n#FridayTechTambayan #TechTambayan #factcheck #medialiteracy #lateralreading #digitalliteracy #criticalthinking",
+      "linkedin": "Who is best at judging whether a website is trustworthy: PhD historians, Stanford undergraduates, or professional fact-checkers?\n\nIn a 2017 study, Sam Wineburg and Sarah McGrew of the Stanford History Education Group observed 10 fact-checkers, 10 PhD historians and 25 Stanford students as they evaluated real websites.\n\nThe historians and students read vertically: they stayed on the site and examined it closely, and many were misled by professional design, logos and official-sounding names. The fact-checkers read laterally: after a quick scan, they left the site and opened new tabs to learn who was behind it. They reached better-supported conclusions in a fraction of the time.\n\nIt was a small study, but the lesson is practical. Expertise in one field does not protect you online. A habit does: before trusting a source, find out what others say about it.\n\nThis applies to vendor research, competitor claims and any report forwarded to you at work.\n\nDo you read laterally when you research online?\n\n#MediaLiteracy #CriticalThinking",
+      "x": "Stanford study: fact-checkers beat PhD historians sa pag-judge ng websites. Ang sikreto? Umalis agad sa site at mag-open ng new tabs to check who's behind it. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-018",
+    "pillar": "questions",
+    "title": "Do you remember the dial-up sound?",
+    "words": {
+      "label": "THROWBACK",
+      "headline": "Do you still remember the *dial-up sound*?",
+      "points": [
+        "A: Yes, I still know it by heart",
+        "B: Ano 'yon? Wi-Fi na ako lumaki"
+      ]
+    },
+    "thinking": "For millennials and older, who connected through a phone line, and for younger followers who have never heard it. The tension: one sound splits generations instantly, which makes a fun this-or-that. Light facts only: dial-up connected through the home telephone line, and the screeching was the modem connecting; we add no dates or speeds. The photo is an old external dial-up fax modem. Podcast CTA in the Facebook caption. We want people to comment A or B and try to describe the sound in letters.",
+    "sources": [],
+    "image": {
+      "ref": "wc:16279867",
+      "why": "An old external dial-up modem: the box that made the famous screeching sound.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "16279867",
+      "title": "External 33.6k serial dial-up modem",
+      "creator": "Frunze103",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d5/External_33.6k_serial_dial-up_modem.jpg/1920px-External_33.6k_serial_dial-up_modem.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:External_33.6k_serial_dial-up_modem.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Frunze103 / Wikimedia Commons (CC0)",
+      "attribution": "\"External 33.6k serial dial-up modem\" by Frunze103, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:External_33.6k_serial_dial-up_modem.jpg"
+    },
+    "alt": "A grey external fax modem box with small indicator lights and cables plugged into the back, on a white surface.",
+    "captions": {
+      "facebook": "Throwback tayo. 📞\n\nBack in the dial-up days, the internet came through your home phone line.\n\nSo nobody could make a call while someone was online. \"Ma, huwag mo munang gamitin ang phone, nag-o-online ako!\"\n\nAnd before you could connect, you'd hear that famous sound: beep... boop... kssshhhh... ding ding ding... 😄\n\nSo, question:\n\nA: Yes, I still know it by heart\nB: Ano 'yon? Wi-Fi na ako lumaki\n\nComment A or B. Bonus points kung kaya mong i-type ang tunog!\n\nMahilig ka sa ganitong throwback? Listen to the Friday Tech Tambayan podcast.",
+      "instagram": "Remember the dial-up sound? beep... boop... kssshhhh... 📞\n\nA: Yes, I still know it by heart\nB: Ano 'yon? Wi-Fi na ako lumaki\n\nComment A or B. Bonus kung kaya mong i-type ang tunog!\n\n#FridayTechTambayan #TechTambayan #throwback #dialup #90skid #internethistory #techtalk",
+      "linkedin": "A quick throwback question.\n\nBefore broadband, many homes connected to the internet through the telephone line with a dial-up modem. You could not use the phone and the internet at the same time, and every session began with that unforgettable screech of the modem connecting.\n\nSo, which are you?\nA: I still remember the sound perfectly\nB: I grew up with Wi-Fi and have never heard it\n\nThe answer says a lot about how quickly our expectations change. Something that felt like magic then would feel unbearable now, which is worth remembering whenever we design for users with slower connections today.\n\n#TechHistory #Internet",
+      "x": "Dial-up sound: beep... boop... kssshhhh...\nA: Yes, I still know it by heart\nB: Ano 'yon? Wi-Fi na ako lumaki\n#TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-018",
+    "pillar": "myth_fact",
+    "title": "Young people lose money to scams too",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Only *older people* fall for scams?",
+      "points": [
+        "Only lolos and lolas fall for online scams.",
+        "In US FTC data, people aged 20-29 reported losing money to fraud more often than people 70+."
+      ]
+    },
+    "thinking": "For young adults who share scam warnings for their parents but think they themselves are too smart to be fooled. The tension: confidence lowers our guard. True: the US FTC consumer alert 'Top scams of 2024' (10 March 2025) says 'Younger people lost money more often. People aged 20-29 reported losing money more often than people 70+', and adds that when older adults lost money, they lost far more than any other age group. This is US reporting data, and we say so. We name no scam methods. The photo is an 1870 mousetrap with a mouse figure: a trap works on anyone who takes the bait. We want young followers to drop the 'hindi ako maloloko' attitude and share it with their barkada.",
+    "sources": [
+      "https://www.consumer.ftc.gov/consumer-alerts/2025/03/top-scams-2024"
+    ],
+    "image": {
+      "ref": "wc:131106342",
+      "why": "An antique mousetrap with a mouse figure: a trap catches anyone who takes the bait, whatever their age.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "131106342",
+      "title": "Mousetrap",
+      "creator": "John O. Kopas / George W. Bauer",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Mousetrap_SAAM-2011.37.15_2.jpg/1920px-Mousetrap_SAAM-2011.37.15_2.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Mousetrap_SAAM-2011.37.15_2.jpg",
+      "width": 1920,
+      "height": 1747,
+      "credit": "Photo: John O. Kopas / George W. Bauer / Wikimedia Commons (CC0)",
+      "attribution": "\"Mousetrap\" by John O. Kopas / George W. Bauer, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Mousetrap_SAAM-2011.37.15_2.jpg"
+    },
+    "alt": "An antique wooden box mousetrap from 1870 with a small grey mouse figure at its little door, against a grey background.",
+    "captions": {
+      "facebook": "\"Hindi ako maloloko. Sina Lolo't Lola lang naman ang nabibiktima ng scam.\"\n\nSure ka diyan? 🤔\n\nAccording to the US Federal Trade Commission (FTC), in their report on 2024 scams:\nPeople aged 20 to 29 reported losing money to fraud MORE OFTEN than people aged 70 and up.\n\nYes, the younger group, more often.\n\nBut here's the other side: when older adults did lose money, they lost far more than any other age group. Kaya pareho tayong kailangang mag-ingat.\n\nBakit nabibiktima rin ang younger people? Maybe because we're online all the time, at minsan sobrang confident natin kaya hindi na tayo nagdo-double check.\n\nThe lesson? Walang immune. Ang pinakamagandang depensa ay ang habit: pause, check, and don't rush.\n\nI-share mo 'to sa barkada mong \"hindi raw maloloko\". 😄",
+      "instagram": "Myth: lolos at lolas lang ang naloloko ng scams.\n\nFact: sa US FTC data, people aged 20-29 reported losing money to fraud MORE OFTEN than people 70+. (Pero mas malaki ang nawawala sa older adults.)\n\nWalang immune. Pause, check, don't rush.\n\nTag your barkada.\n\n#FridayTechTambayan #TechTambayan #mythvsfact #scamalert #onlinesafety #genz #cybersecurity",
+      "linkedin": "A common assumption: scams are mainly a problem for older people.\n\nThe data is more complicated. In its review of 2024 fraud reports, the US Federal Trade Commission noted that people aged 20 to 29 reported losing money more often than people aged 70 and over. When older adults did lose money, however, they lost far more than any other age group.\n\nSo both groups need protection, for different reasons. Younger people are online constantly and may feel too savvy to be fooled. Older people may face larger losses when it happens.\n\nFor employers, this matters in security training. Digital natives are not automatically safe, and confidence can lower their guard. Training that builds habits, such as pausing, verifying through a second channel and never rushing payments, helps every age group.\n\nDoes your security awareness training assume younger staff already know this?\n\n#Cybersecurity #FraudPrevention",
+      "x": "Myth: lolos at lolas lang ang naloloko ng scam. Fact (US FTC): people aged 20-29 reported losing money to fraud more often than people 70+. Walang immune. #TechTambayan"
+    }
+  }
+]

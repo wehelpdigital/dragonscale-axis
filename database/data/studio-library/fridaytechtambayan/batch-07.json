@@ -1,0 +1,317 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-007",
+    "pillar": "educational",
+    "title": "How AI image generators turn static into pictures",
+    "words": {
+      "label": "AI BASICS",
+      "headline": "AI image tools start with *pure static*, then clean it up",
+      "sub": "They learn by adding noise to millions of pictures and undoing it. Your prompt guides every clean-up step."
+    },
+    "thinking": "For people who type a prompt into an image generator and wonder where the picture comes from. The insight: these tools do not paste together stored photos; they start from random noise and remove it step by step, steered by the text, which also explains why every result is different and why odd details slip in. Why it is true: IBM's explainer 'What are diffusion models?' (Dave Bergmann and Cole Stryker, 21 August 2024) uses the picture of 'a drop of ink spreading out in a glass of water', describes training as 'iteratively injecting gaussian noise' and learning to reverse each step, says a trained model starts from a random noise sample and removes noise step by step, and that text-to-image models let users 'condition the output with a text prompt'; it names tools such as Stable Diffusion, DALL-E, Midjourney and Imagen, which the post does not name. The photo is an old TV showing static, the noise every AI picture starts from. We want people to save it and share it with someone who makes AI images.",
+    "sources": [
+      "https://www.ibm.com/think/topics/diffusion-models"
+    ],
+    "image": {
+      "ref": "wc:848644",
+      "why": "An old tube TV showing pure static: the random noise an image generator starts from before it removes the noise step by step.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "848644",
+      "title": "TV noise",
+      "creator": "Mysid",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/a/a8/TV_noise.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:TV_noise.jpg",
+      "width": 1280,
+      "height": 960,
+      "credit": "Photo: Mysid / Wikimedia Commons (public domain)",
+      "attribution": "\"TV noise\" by Mysid, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:TV_noise.jpg"
+    },
+    "alt": "An old black tube television on a wooden shelf, its screen full of grey and white static, with window blinds and a leafy plant behind it.",
+    "captions": {
+      "facebook": "Nag-type ka ng \"cat wearing a salakot, watercolor.\"\nAfter a few seconds, may picture na.\n\nSaan galing 'yon? Kinopya ba sa internet?\n\nNot exactly. Most AI image tools use something called a diffusion model. Ganito siya gumagana:\n\nTraining:\n1. Take millions of pictures.\n2. Add a little noise (parang TV static), step by step, hanggang puro static na lang.\n3. Teach the AI to undo each step: remove a little noise, bring the picture back.\n\nIBM compares it to a drop of ink spreading in a glass of water. Training teaches the AI how to \"un-spread\" the ink.\n\nGenerating:\n1. Start with pure random static.\n2. Remove the noise, step by step.\n3. Your prompt guides every step: \"cat,\" \"salakot,\" \"watercolor.\"\n\nHanggang may lumabas na bagong picture na hindi pa nag-e-exist dati.\n\nKaya rin:\n- Iba-iba ang result kahit same prompt, kasi iba ang starting static.\n- Minsan may weird details, kasi hula pa rin ang bawat clean-up step.\n\nStatic in, picture out. Ang prompt mo ang nagtuturo ng direksyon.\n\nAnong pinaka-weird na AI image na nagawa mo?",
+      "instagram": "Paano gumagawa ng picture ang AI?\n\nNagsisimula ito sa pure static, parang TV na walang signal. Then it removes the noise step by step, and your prompt guides every step.\n\nNatutunan niya ito by adding noise to millions of pictures and practising how to undo it.\n\nKaya iba-iba ang result kahit same prompt.\n\nStatic in, picture out.\n\n#FridayTechTambayan #TechTambayan #AI #AIArt #GenerativeAI #TechExplained #LearnTech #PinoyTech",
+      "linkedin": "Most AI image generators work in a way that surprises people: they start every picture from pure random noise.\n\nThese tools are usually built on diffusion models. IBM's explainer describes the idea with an analogy from physics: a drop of ink spreading through a glass of water.\n\nTraining runs that process forwards and backwards:\n- Take a large set of images and add noise step by step until each becomes static.\n- Train the model to reverse each small step, recovering a slightly cleaner image every time.\n\nGeneration then works from scratch. The model begins with random noise and removes it step by step, while the text prompt steers each step towards an image that matches the description.\n\nThis explains three things users notice:\n1. The same prompt gives different images, because each run starts from different noise.\n2. Small details can go wrong, because every step is a prediction.\n3. Clearer, more specific prompts tend to give more controllable results, because they guide every step.\n\nUnderstanding the process makes it easier to set realistic expectations for marketing, design and content teams using these tools.\n\nHow is your team using AI image tools today?\n\n#AI #GenerativeAI #FridayTechTambayan",
+      "x": "AI image tools start with pure static, parang TV na walang signal, then remove the noise step by step. Your prompt guides every step.\n\nKaya iba-iba ang result kahit same prompt. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-007",
+    "pillar": "critical_opinion",
+    "title": "Learn how AI works, not just which buttons to press",
+    "words": {
+      "label": "OUR TAKE",
+      "headline": "Don't just learn the buttons. Learn *how AI works*",
+      "sub": "Apps change every few months. Knowing why AI guesses, forgets and slips up helps with every tool you'll ever use."
+    },
+    "thinking": "For students and workers who collect app tutorials ('top 10 AI tools') but feel lost when the next tool arrives. The stance: invest in a few durable ideas about how AI works, because they transfer to every app, while button-level skills expire. Why it is defensible: it is an opinion, and the 'durable ideas' it lists are ones explained with sources elsewhere in this library: AI predicts the next word and samples (so answers vary), weights are fixed after training (so it doesn't learn mid-chat), knowledge has a cutoff, and AI can sound sure while wrong. It names no app or brand and does not say tutorials are useless, only that understanding should come with them. The photo is an open car hood showing the whole engine: knowing what is under the hood, not just the pedals. We want people to comment the one AI idea that helped them most and share it with a classmate or teammate.",
+    "sources": [],
+    "image": {
+      "ref": "wc:195772928",
+      "why": "An open car hood showing the whole engine: knowing what is under the hood, not only where the pedals are.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "195772928",
+      "title": "AMC Javelin (SLL 969W) - engine - 21 June 2026",
+      "creator": "Aethonatic",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/AMC_Javelin_%28SLL_969W%29_-_engine_-_21_June_2026.jpg/1920px-AMC_Javelin_%28SLL_969W%29_-_engine_-_21_June_2026.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:AMC_Javelin_(SLL_969W)_-_engine_-_21_June_2026.jpg",
+      "width": 1920,
+      "height": 1282,
+      "credit": "Photo: Aethonatic / Wikimedia Commons (CC0)",
+      "attribution": "\"AMC Javelin (SLL 969W) - engine - 21 June 2026\" by Aethonatic, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:AMC_Javelin_(SLL_969W)_-_engine_-_21_June_2026.jpg"
+    },
+    "alt": "The open hood of an orange classic car showing a chrome air filter, hoses, wires, a radiator and a cooling fan.",
+    "captions": {
+      "facebook": "\"Top 10 AI tools you need to try!\"\nNext month, may bagong top 10 na naman. Haha.\n\nOur take sa tambayan:\nDon't just learn the buttons. Learn how AI works.\n\nApps change every few months. Nawawala ang features, lumilipat ang menus, at may bagong tool na papalit.\n\nBut some ideas don't change:\n- AI predicts the next word, kaya iba-iba ang sagot kahit same question.\n- Its \"knobs\" are set during training, so it doesn't learn while you chat.\n- It has a knowledge cutoff, kaya hindi niya alam ang balita kahapon unless it searches.\n- It can sound 100% sure even when it's wrong, so you still need to check.\n\nOnce you get these, kahit anong bagong app ang lumabas, you'll know how to use it, and when not to trust it.\n\nIt's like driving. Hindi mo kailangang maging mekaniko. But you're safer if you know why the engine overheats.\n\nButtons expire. Understanding stays.\n\nAnong AI idea ang pinaka-nakatulong sa'yo?",
+      "instagram": "Don't just learn the buttons. Learn how AI works.\n\nNagbabago ang apps every few months. Pero ito ang mga idea na hindi nagbabago:\n- It predicts the next word, kaya iba-iba ang sagot\n- It doesn't learn while you chat\n- May knowledge cutoff siya\n- It can sound sure even when it's wrong\n\nButtons expire. Understanding stays.\n\n#FridayTechTambayan #TechTambayan #AI #LearnTech #AILiteracy #DigitalSkills #TechTalk #PinoyTech",
+      "linkedin": "Many AI training programmes focus on specific tools: where to click, which feature does what. That has value, but it expires quickly. Interfaces change every few months, and new tools replace old ones.\n\nOur view: the better long-term investment is a small set of ideas about how these systems work, because they transfer to every tool.\n- Language models predict the next word and sample from likely options, so answers vary between runs.\n- Their learned weights are fixed after training, so they do not learn from a conversation in real time.\n- They have a knowledge cutoff unless connected to search.\n- They can be fluent, confident and wrong, so output needs checking in proportion to the stakes.\n\nPeople who understand these points adapt to new tools faster and, just as important, know when not to rely on them.\n\nYou do not need to be a mechanic to drive well, but knowing why an engine overheats makes you a safer driver.\n\nWhich single idea about AI would you teach every new hire?\n\n#AI #AILiteracy #FridayTechTambayan",
+      "x": "Don't just learn the buttons. Learn how AI works.\n\nNagbabago ang apps every few months. Pero ang mga idea, like next-word prediction at knowledge cutoff, hindi. Buttons expire, understanding stays."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-007",
+    "pillar": "amazing_share",
+    "title": "An AI tool helped win the 2024 Nobel Prize in Chemistry",
+    "words": {
+      "label": "AI IN SCIENCE",
+      "headline": "An AI tool helped win the *2024 Nobel Prize* in Chemistry",
+      "sub": "AlphaFold2 predicted the shapes of virtually all 200 million known proteins. Over 2 million people have used it."
+    },
+    "thinking": "For people who mostly see AI as chatbots and image apps. The 'grabe' fact: an AI system for predicting protein shapes earned its creators half of the 2024 Nobel Prize in Chemistry. Why it is true: the Royal Swedish Academy of Sciences' press release (9 October 2024) says the prize went half to David Baker for computational protein design and half jointly to Demis Hassabis and John Jumper for protein structure prediction; that in 2020 they presented AlphaFold2, which has predicted the structure of virtually all the 200 million proteins researchers have identified; and that it has been used by more than two million people from 190 countries. Wikipedia's AlphaFold article adds that experimental methods are expensive and time-consuming, that about 170,000 structures were found experimentally over 60 years, and that AlphaFold 2 scored a median 92.4 out of 100 at CASP14 in 2020. The post makes no medical claims. The photo is a computer model of a protein's surface, the kind of 3D shape AlphaFold predicts. We want people to share it as a 'did you know'.",
+    "sources": [
+      "https://www.nobelprize.org/prizes/chemistry/2024/press-release/",
+      "https://en.wikipedia.org/wiki/AlphaFold"
+    ],
+    "image": {
+      "ref": "wc:35456415",
+      "why": "A computer model of a protein's surface as a green mesh: the kind of 3D shape AlphaFold predicts.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "35456415",
+      "title": "CSIRO ScienceImage 1787 A Molecular Model of a Protein",
+      "creator": "division, CSIRO",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/CSIRO_ScienceImage_1787_A_Molecular_Model_of_a_Protein.jpg/1920px-CSIRO_ScienceImage_1787_A_Molecular_Model_of_a_Protein.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:CSIRO_ScienceImage_1787_A_Molecular_Model_of_a_Protein.jpg",
+      "width": 1920,
+      "height": 1901,
+      "credit": "Photo: division, CSIRO / Wikimedia Commons, CC BY 3.0",
+      "attribution": "\"CSIRO ScienceImage 1787 A Molecular Model of a Protein\" by division, CSIRO, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0). Source: https://commons.wikimedia.org/wiki/File:CSIRO_ScienceImage_1787_A_Molecular_Model_of_a_Protein.jpg"
+    },
+    "alt": "A computer model of a protein's surface drawn as glowing green mesh bubbles, with thin blue and yellow lines for the molecule inside.",
+    "captions": {
+      "facebook": "Akala ng marami, chatbots at image apps lang ang AI.\n\nPero noong 2024, an AI tool helped win a Nobel Prize.\n\nAng problema: proteins.\nMaliliit na \"machines\" sila sa loob ng bawat living thing, at ang ginagawa nila ay depende sa 3D shape nila. Pero sobrang hirap alamin ang shape na 'yan. Experimental methods are slow and expensive. In about 60 years, around 170,000 protein structures lang ang nalaman ng scientists.\n\nThen in 2020, Demis Hassabis and John Jumper presented AlphaFold2, an AI model that predicts a protein's shape from its building blocks.\n\nAng resulta:\nThe structures of virtually all 200 million known proteins, predicted.\nGinamit na ng more than 2 million people from 190 countries.\n\nIn 2024, Hassabis and Jumper received half of the Nobel Prize in Chemistry \"for protein structure prediction.\" The other half went to David Baker for designing new proteins.\n\nMula sa around 170,000 in 60 years... to 200 million.\n\nHindi lang pang-captions at memes ang AI. Tumutulong din ito sa scientists na makita ang dati'y hindi nila makita.\n\nAlam mo ba 'to dati?",
+      "instagram": "2024: isang AI tool ang tumulong manalo ng Nobel Prize in Chemistry.\n\nAlphaFold2 predicts the 3D shape of proteins. Around 170,000 structures lang ang nalaman ng scientists in about 60 years. AlphaFold2 predicted virtually all 200 million known proteins, at ginamit na ito ng over 2 million people in 190 countries.\n\nHindi lang pang-memes ang AI.\n\n#FridayTechTambayan #TechTambayan #AI #NobelPrize #Science #AlphaFold #DidYouKnow #PinoyTech",
+      "linkedin": "In October 2024, half of the Nobel Prize in Chemistry went to Demis Hassabis and John Jumper \"for protein structure prediction.\" The other half went to David Baker for computational protein design.\n\nThe work behind it is AlphaFold2, presented in 2020. Proteins carry out much of the work inside living things, and their function depends on their three-dimensional shape. Determining that shape experimentally is slow and expensive: over about 60 years, researchers worked out roughly 170,000 structures.\n\nAccording to the Nobel committee, AlphaFold2 has predicted the structures of virtually all of the 200 million proteins researchers have identified, and it has been used by more than two million people in 190 countries.\n\nThe story is a useful counterweight to the idea that AI mainly means chatbots. Some of its most significant uses are narrow, specialised systems trained on carefully curated scientific data and checked against experiment.\n\nWhere do you see the most meaningful, less visible uses of AI in your field?\n\n#AI #Science #FridayTechTambayan",
+      "x": "2024: an AI tool helped win the Nobel Prize in Chemistry. Hinulaan ng AlphaFold2 ang shapes ng halos lahat ng 200 million known proteins.\n\nHindi lang pang-memes ang AI. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-007",
+    "pillar": "quotes",
+    "title": "AI knows a lot, but not your situation",
+    "words": {
+      "quote": "AI knows a lot. It doesn't know your situation.",
+      "name": "Friday Tech Tambayan",
+      "quoteType": "original"
+    },
+    "thinking": "For anyone using AI for advice on studies, money, work or relationships. The insight: AI answers from general patterns, so its advice is only as good as the context you give it, and some context (your family, your boss, your budget, your gut feeling) it can never fully have; the final call is yours. It is an original line signed by the brand, so no attribution is needed, and it closes this set by tying together earlier posts on giving context, checking answers and keeping decisions with people. No facts or statistics are claimed. The photo is a real forest path that splits in two, a decision only the traveller can make (it replaced a painting whose road did not clearly fork). We want people to share it and comment a time generic advice didn't fit their situation.",
+    "sources": [],
+    "image": {
+      "ref": "ov:32752e31-4b34-4ce2-8f87-d85021ea4b0e",
+      "why": "A dirt path in a sunny forest that splits in two: a choice only the traveller can make.",
+      "provider": "Flickr",
+      "sourceId": "32752e31-4b34-4ce2-8f87-d85021ea4b0e",
+      "title": "The fork in the road: choose your own adventure",
+      "creator": "kewl",
+      "creatorUrl": "https://www.flickr.com/photos/58411470@N00",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+      "url": "https://live.staticflickr.com/65535/54232537159_35f636b0cf_b.jpg",
+      "pageUrl": "https://www.flickr.com/photos/58411470@N00/54232537159",
+      "width": 1024,
+      "height": 683,
+      "credit": "Photo: kewl / Flickr, CC BY 2.0",
+      "attribution": "\"The fork in the road: choose your own adventure\" by kewl, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/). Source: https://www.flickr.com/photos/58411470@N00/54232537159"
+    },
+    "alt": "A sunny dirt path in a pine forest that splits into two trails, one into the trees on the left and one up a grassy slope on the right.",
+    "captions": {
+      "facebook": "\"AI knows a lot. It doesn't know your situation.\"\n- Friday Tech Tambayan\n\nYou can ask AI:\n\"Should I resign?\"\n\"Which course should I take?\"\n\"Paano ko sasabihin 'to sa pamilya ko?\"\n\nAnd it will give a smart, organised answer.\n\nBut it doesn't know your mom.\nIt doesn't know your boss's attitude.\nHindi nito ramdam ang budget mo sa katapusan ng buwan.\n\nThe more context you give, the better the answer. Pero may mga bagay na ikaw lang talaga ang nakakaalam.\n\nSo use AI to see options.\nPero ang desisyon? Sa'yo pa rin 'yan.\n\nKailan ka huling nakatanggap ng advice na hindi bagay sa sitwasyon mo?",
+      "instagram": "\"AI knows a lot. It doesn't know your situation.\"\n- Friday Tech Tambayan\n\nHindi nito kilala ang pamilya mo, ang boss mo, ang budget mo.\n\nUse AI to see your options. Pero ang desisyon, sa'yo pa rin.\n\n#FridayTechTambayan #TechTambayan #AI #TechQuotes #DecisionMaking #LifeAdvice #AITips #PinoyTech",
+      "linkedin": "\"AI knows a lot. It doesn't know your situation.\"\n- Friday Tech Tambayan\n\nAI assistants are increasingly used for advice: career moves, negotiations, difficult conversations, business decisions. They are good at laying out options and frameworks.\n\nWhat they lack is the context that usually decides the matter: the history with a client, the politics of a team, the constraints nobody wrote down, the values of the person making the call. Some of that can be described in a prompt. Much of it cannot.\n\nThe practical approach is to use AI to widen the set of options and stress-test reasoning, then make the decision with the people who know the situation.\n\nThe more important the decision, the more it depends on what the tool cannot see.\n\nWhen has generic advice, from a person or a tool, missed something important about your situation?\n\n#AI #DecisionMaking #FridayTechTambayan",
+      "x": "\"AI knows a lot. It doesn't know your situation.\"\n\nUse AI to see options. Pero ang desisyon, sa'yo pa rin. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-007",
+    "pillar": "tips",
+    "title": "Three ways to brainstorm with AI without generic ideas",
+    "words": {
+      "label": "AI TIPS",
+      "headline": "Generic AI ideas? *Brainstorm* like this instead",
+      "points": [
+        "Give specifics: who it's for, budget, place, goal",
+        "Ask for 20 ideas, including 5 weird ones",
+        "Pick 2 and ask it to combine and improve them"
+      ]
+    },
+    "thinking": "For small business owners, students and creators who ask AI for ideas and get bland, obvious lists. The insight: generic prompts get generic answers; specifics, volume and remixing get better ones. The three steps: give concrete constraints (audience, budget, location, goal), ask for many ideas including deliberately unusual ones so it goes past the most likely answers, and then pick two and have it combine and improve them, which keeps the human choosing. It connects to earlier posts in this library on why AI favours likely words and on taste being the human part. The example uses a milk tea stall in Cavite for ₱5,000, a relatable local case; no statistics or brands. The photo is dozens of hanging light bulbs, many ideas at once. We want people to save it and try it on their next project.",
+    "sources": [],
+    "image": {
+      "ref": "wc:11126339",
+      "why": "Dozens of hanging light bulbs: many ideas at once, the goal of a good brainstorm.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "11126339",
+      "title": "Filament-bulbs hg",
+      "creator": "Hannes Grobe",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Filament-bulbs_hg.jpg/1920px-Filament-bulbs_hg.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Filament-bulbs_hg.jpg",
+      "width": 1920,
+      "height": 931,
+      "credit": "Photo: Hannes Grobe / Wikimedia Commons, CC BY 3.0",
+      "attribution": "\"Filament-bulbs hg\" by Hannes Grobe, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0). Source: https://commons.wikimedia.org/wiki/File:Filament-bulbs_hg.jpg"
+    },
+    "alt": "Dozens of clear filament light bulbs hanging on long cords at different heights, glowing warm orange.",
+    "captions": {
+      "facebook": "\"Give me marketing ideas for my business.\"\nAng sagot ni AI: \"Use social media. Offer discounts. Partner with influencers.\"\n\nHaha. Alam na natin 'yan.\n\nGeneric question, generic answer. Try this instead:\n\n1. Give specifics.\nWho is it for, magkano ang budget, saan, at ano ang goal?\n\"Milk tea stall near a school in Cavite. ₱5,000 budget. Goal: more students after class.\"\n\n2. Ask for many ideas, including weird ones.\n\"Give me 20 ideas. Make 5 of them unusual or surprising.\"\nKapag marami, lumalampas siya sa obvious na sagot.\n\n3. Pick 2, then remix.\n\"Combine idea #4 and #17 and make it better.\"\nIkaw ang pumipili, AI ang tumutulong mag-develop.\n\nAI is a great brainstorm partner. Pero kailangan mo siyang bigyan ng sapat na detalye.\n\nAnong project ang gusto mong i-brainstorm this week?",
+      "instagram": "Generic AI ideas? Brainstorm like this:\n\n1. Give specifics: who, budget, saan, ano ang goal\n2. Ask for 20 ideas, including 5 weird ones\n3. Pick 2, ask it to combine and improve them\n\nIkaw ang pumipili, AI ang tumutulong.\n\nSave this for your next project!\n\n#FridayTechTambayan #TechTambayan #AI #AITips #Brainstorming #SmallBusiness #Creativity #PinoyTech",
+      "linkedin": "Ask an AI assistant for \"marketing ideas\" and you will usually get the most predictable list possible. That is expected: these tools favour likely answers, and a vague prompt makes the obvious answers the most likely ones.\n\nThree adjustments produce much better brainstorms:\n\n1. Add real constraints. Audience, budget, location, timeline and the specific goal. \"A small cafe near a university, a budget of ₱5,000, aiming to fill the slow hours between 2 and 5 pm.\"\n\n2. Ask for volume and range. \"Give me 20 ideas, and make five of them unusual.\" Asking for more, and explicitly for unconventional options, pushes past the first obvious answers.\n\n3. Select, then develop. Choose the two most promising ideas yourself and ask the tool to combine and strengthen them. The judgment stays with you, and the tool does the iteration.\n\nSpecific input, wide output, human selection.\n\nWhat is the best idea an AI brainstorm has given you so far?\n\n#AI #Creativity #FridayTechTambayan",
+      "x": "Generic AI ideas? Give specifics (who, budget, saan, goal), ask for 20 ideas including 5 weird ones, then pick 2 and ask it to combine them.\n\nIkaw ang pumipili, AI ang tumutulong."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-007",
+    "pillar": "stories",
+    "title": "The researchers who kept going when few believed in neural networks",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "They kept working on neural networks *when few believed*",
+      "sub": "By the early 2000s, only a small group stuck with the idea. In 2019, three of them won computing's top prize."
+    },
+    "thinking": "For students and workers whose ideas are dismissed early. The insight: the 'knobs' approach behind today's AI was unfashionable for years, and a few researchers kept refining it until it worked. Why it is true: ACM's release 'Fathers of the Deep Learning Revolution Receive ACM A.M. Turing Award' (27 March 2019, also on EurekAlert) names Yoshua Bengio, Geoffrey Hinton and Yann LeCun as 2018 recipients, says the award carries a $1 million prize, that 'By the early 2000s, LeCun, Hinton and Bengio were among a small group who remained committed to this approach' and that their efforts 'were initially met with skepticism', and credits Hinton's 1986 backpropagation work and LeCun's convolutional networks of the 1980s; Wikipedia's Geoffrey Hinton article confirms the 2024 Nobel Prize in Physics shared with John Hopfield 'for foundational discoveries and inventions that enable machine learning with artificial neural networks'. No quotes are invented. The photo is a snowy forest with evening light behind the trees, a nod to the 'AI winter' years. We want people to share it with someone who needs encouragement.",
+    "sources": [
+      "https://www.acm.org/media-center/2019/march/turing-award-2018",
+      "https://www.eurekalert.org/news-releases/508417",
+      "https://en.wikipedia.org/wiki/Geoffrey_Hinton"
+    ],
+    "image": {
+      "ref": "wc:196682531",
+      "why": "A snowy forest with pink evening light behind the trees: a nod to the cold 'AI winter' years and the light after.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "196682531",
+      "title": "The colors of the evening from snowy forest - Finland",
+      "creator": "yrjö jyske",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/94/The_colors_of_the_evening_from_snowy_forest_-_Finland.jpg/1920px-The_colors_of_the_evening_from_snowy_forest_-_Finland.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:The_colors_of_the_evening_from_snowy_forest_-_Finland.jpg",
+      "width": 1920,
+      "height": 1080,
+      "credit": "Photo: yrjö jyske / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"The colors of the evening from snowy forest - Finland\" by yrjö jyske, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:The_colors_of_the_evening_from_snowy_forest_-_Finland.jpg"
+    },
+    "alt": "Snow-covered trees in a winter forest with a pink and orange evening sky glowing through the branches.",
+    "captions": {
+      "facebook": "Remember the \"knobs\" idea, ang neural networks?\n\nFor years, hindi ito sikat. Many researchers moved on to other methods. Pero may maliit na grupo na hindi bumitaw.\n\nKasama dito sina Geoffrey Hinton, Yann LeCun at Yoshua Bengio.\n\n- In 1986, Hinton co-wrote a key paper on backpropagation, a way for networks to adjust their own knobs from mistakes. Standard na ito ngayon.\n- In the 1980s, LeCun developed convolutional neural networks, na ginagamit pa rin ngayon sa pagkilala ng images.\n- Bengio pushed neural networks for language.\n\nAyon sa ACM, by the early 2000s, kabilang sila sa \"a small group who remained committed\" to the idea. At noong una, sinalubong ng skepticism ang efforts nila.\n\nTapos dumating ang mas mabilis na computers at mas maraming data. Biglang gumana nang husto ang idea.\n\nIn 2019, the three received the Turing Award, often called the Nobel Prize of computing, with a $1 million prize. In 2024, Hinton also shared the Nobel Prize in Physics.\n\nMinsan, hindi mali ang idea. Hindi pa lang dumarating ang panahon niya.\n\nMay idea ka bang hindi pa pinaniniwalaan ng iba?",
+      "instagram": "For years, neural networks were unpopular. Pero may maliit na grupo na hindi bumitaw.\n\nGeoffrey Hinton, Yann LeCun at Yoshua Bengio kept working on it, even with skepticism. Then faster computers and more data arrived, and the idea took off.\n\n2019: Turing Award. 2024: Hinton shared the Nobel Prize in Physics.\n\nMinsan, hindi mali ang idea. Hindi pa lang panahon.\n\n#FridayTechTambayan #TechTambayan #AI #TechHistory #DeepLearning #NeverGiveUp #TechStories #PinoyTech",
+      "linkedin": "The approach behind most of today's AI spent years out of favour.\n\nNeural networks, systems that learn by adjusting millions of weights, had a long history of hype and disappointment. According to the ACM, by the early 2000s Geoffrey Hinton, Yann LeCun and Yoshua Bengio were among a small group who remained committed to the approach, and their efforts to revive interest were initially met with skepticism.\n\nThey kept building the foundations: Hinton's 1986 work on backpropagation, now standard for training neural networks; LeCun's convolutional networks from the 1980s, now an industry standard in image recognition; and Bengio's work on neural models of language.\n\nWhen faster hardware and much larger datasets arrived, the ideas delivered breakthroughs in computer vision, speech recognition and natural language processing. In 2019 the three received the 2018 ACM A.M. Turing Award. In 2024, Hinton also shared the Nobel Prize in Physics with John Hopfield.\n\nThe lesson for any field: an idea can be sound long before the conditions exist for it to work. Being early can look a lot like being wrong.\n\nWhat idea in your field might simply be waiting for its conditions?\n\n#AI #DeepLearning #FridayTechTambayan",
+      "x": "For years, few believed in neural networks. Hinton, LeCun and Bengio kept going anyway. 2019: Turing Award.\n\nMinsan, hindi mali ang idea. Hindi pa lang panahon. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-007",
+    "pillar": "questions",
+    "title": "What was the first thing you ever asked AI?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "What was the *first thing* you ever asked AI?"
+    },
+    "thinking": "For the whole page: almost everyone remembers their first try with an AI chatbot, and the answers are usually funny or relatable (homework, a love letter, a recipe, testing if it knows their name). It is an open throwback question with no answer choices and no factual claims, which makes it easy to comment. It carries this batch's one podcast invitation at the end of the Facebook caption, not as the hook, and a light coffee line. The photo is footprints in wet sand, first steps. We want lots of comments and people tagging the friend who introduced them to AI.",
+    "sources": [],
+    "image": {
+      "ref": "wc:3902789",
+      "why": "Footprints in wet sand: first steps, like the first thing people ever asked an AI.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "3902789",
+      "title": "Footprints in the sand",
+      "creator": "ZAC",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/83/Footprints_in_the_sand.jpg/1920px-Footprints_in_the_sand.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Footprints_in_the_sand.jpg",
+      "width": 1920,
+      "height": 2880,
+      "credit": "Photo: ZAC / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Footprints in the sand\" by ZAC, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Footprints_in_the_sand.jpg"
+    },
+    "alt": "Footprints and thin tyre tracks pressed into smooth wet sand on a beach, in soft grey light.",
+    "captions": {
+      "facebook": "Throwback tayo.\n\nNaaalala mo pa ba ang first thing na tinanong mo sa AI?\n\nMaybe it was homework.\nMaybe a love letter. Haha.\nMaybe \"Ano ang masarap na ulam ngayon?\"\nOr maybe you just tested if it knew who you are.\n\nComment mo kung ano, at ano ang naging reaction mo sa sagot.\n\nWhile you're having your coffee, tag the friend who first introduced you to AI.\n\nPag-usapan natin 'yan sa tambayan this Friday.",
+      "instagram": "What was the first thing you ever asked AI?\n\nAssignment? Love letter? \"Anong ulam ngayon?\" Haha.\n\nComment mo, at tag the friend who introduced you to AI!\n\n#FridayTechTambayan #TechTambayan #AI #Throwback #YourTurn #TechTalk #ChatGPT #PinoyTech",
+      "linkedin": "A light question to close the week.\n\nWhat was the first thing you ever asked an AI assistant?\n\nFor many people it was a test (\"Do you know who I am?\"), a piece of homework, an email they were dreading, or a recipe. First prompts often say a lot about what people hoped the technology could do, and how much those expectations have changed since.\n\nWhat was yours, and how did the answer compare with what you expected?\n\n#AI #GenerativeAI #FridayTechTambayan",
+      "x": "What was the first thing you ever asked AI?\n\nAssignment? Love letter? \"Anong ulam ngayon?\" Haha. Comment mo!"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-007",
+    "pillar": "myth_fact",
+    "title": "AI doesn't learn all by itself: people teach it",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Does AI *teach itself* everything?",
+      "points": [
+        "AI teaches itself everything, with no humans involved.",
+        "People write example answers and rank AI replies to train chatbots. It's called RLHF."
+      ]
+    },
+    "thinking": "For people who imagine AI as a machine that teaches itself from nothing. The insight: behind helpful chatbots are many people writing examples and judging answers, just as image AI needed people labelling photos. Why it is true: OpenAI's paper 'Training language models to follow instructions with human feedback' (Ouyang et al., arXiv, 4 March 2022) and its post 'Aligning language models to follow instructions' (27 January 2022) describe collecting 'labeler demonstrations of the desired model behavior', then 'rankings of model outputs', used for 'reinforcement learning from human feedback', and report that outputs from a 1.3B InstructGPT model were preferred to those of the 175B GPT-3; Wikipedia's ImageNet article says more than 14 million images were hand-annotated, which links to the earlier ImageNet post. The post does not claim all AI uses this method, only chatbots of this kind. The photo is a hand giving a thumbs-up, the rating gesture. We want people to share it and think twice about the thumbs buttons in AI apps.",
+    "sources": [
+      "https://arxiv.org/abs/2203.02155",
+      "https://openai.com/index/instruction-following/",
+      "https://en.wikipedia.org/wiki/ImageNet"
+    ],
+    "image": {
+      "ref": "wc:116688994",
+      "why": "A hand giving a thumbs-up against a plain background: the rating gesture people use to judge AI answers.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "116688994",
+      "title": "Hitchhiker's thumb",
+      "creator": "Alexis Lours",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Hitchhiker%27s_thumb.jpg/1920px-Hitchhiker%27s_thumb.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hitchhiker%27s_thumb.jpg",
+      "width": 1920,
+      "height": 2563,
+      "credit": "Photo: Alexis Lours / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Hitchhiker's thumb\" by Alexis Lours, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Hitchhiker%27s_thumb.jpg"
+    },
+    "alt": "A close-up of a hand making a thumbs-up gesture against a plain light grey background.",
+    "captions": {
+      "facebook": "\"Ang galing ng AI, natuto siya nang mag-isa!\"\n\nNot quite. Maraming tao sa likod niyan.\n\nRemember ImageNet? Over 14 million photos, labelled by people, para matutong \"makakita\" ang AI.\n\nGanoon din sa chatbots.\n\nIn a 2022 paper, OpenAI described how it trained a model to follow instructions better:\n1. People wrote example prompts and good answers.\n2. The AI gave several answers, and people ranked them from best to worst.\n3. The AI was trained to give more of the answers people preferred.\n\nTawag dito: RLHF, or reinforcement learning from human feedback.\n\nAt ang resulta? People preferred the answers of a much smaller model trained this way over a model 100 times bigger without it.\n\nAt 'yung thumbs up at thumbs down sa ilalim ng mga sagot ng AI apps? Feedback din 'yan.\n\nAI learns from data. Pero madalas, people decide what \"good\" looks like.\n\nAlam mo bang may ganitong tao sa likod ng AI?",
+      "instagram": "Natuto ba ang AI nang mag-isa? Not quite.\n\nImage AI learned from photos labelled by people. Chatbots too: people write example answers and rank AI replies from best to worst. Tawag dito: RLHF.\n\nAI learns from data. Pero madalas, tao ang nagsasabi kung ano ang \"good.\"\n\n#FridayTechTambayan #TechTambayan #AI #MythVsFact #MachineLearning #TechExplained #ChatGPT #PinoyTech",
+      "linkedin": "A common picture of AI is a system that teaches itself from raw data with no human involvement. For many of today's assistants, that picture leaves out a large amount of human work.\n\nIn a 2022 paper, OpenAI described training a model to follow instructions in three stages:\n1. Human labelers wrote demonstrations of good responses to prompts.\n2. The model produced several outputs, and labelers ranked them.\n3. The model was then optimised towards the responses people preferred, a method known as reinforcement learning from human feedback (RLHF).\n\nThe effect was large. In human evaluations, outputs from a 1.3 billion parameter model trained this way were preferred to those from the 175 billion parameter GPT-3, despite being about 100 times smaller.\n\nThe same pattern runs through AI history. Image recognition advanced on ImageNet, more than 14 million images annotated by people.\n\nFor organisations, the implication is practical: the quality of an AI system depends heavily on human judgment about what good looks like, and that judgment is part of the product.\n\nWhere does human judgment shape the AI tools your team relies on?\n\n#AI #MachineLearning #FridayTechTambayan",
+      "x": "\"Natuto ang AI nang mag-isa\"? Not quite. People write example answers and rank AI replies to train chatbots (RLHF).\n\nTao pa rin ang nagsasabi kung ano ang \"good.\" #AI"
+    }
+  }
+]

@@ -1,0 +1,318 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-023",
+    "pillar": "educational",
+    "title": "Responsive design: one website that fits every screen",
+    "words": {
+      "label": "TECH BASICS",
+      "headline": "One website, *every screen size*",
+      "sub": "Responsive design lets the same page rearrange itself for phones, tablets and big monitors."
+    },
+    "thinking": "For students, beginner web builders and small business owners whose site looks fine on a laptop but breaks on a phone. The tension: people think they need a separate mobile site, when one site can adapt. True, from MDN's Responsive Design guide: responsive web design is 'a design approach that addresses the full range of available devices and device sizes', it 'isn't a separate technology', the term was coined by Ethan Marcotte in 2010 and described fluid grids, fluid images and media queries; MDN also says to always include the viewport meta tag. The packing analogy (same clothes, folded differently for a small bag or a big suitcase) is ours. No usage statistics, to avoid figures that change. The photo shows a laptop and a phone used at the same desk, seen from above with no face: two screen sizes one page has to fit. We want builders to save it and comment what breaks first on their phone.",
+    "sources": [
+      "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/CSS_layout/Responsive_Design"
+    ],
+    "image": {
+      "ref": "wc:124720293",
+      "why": "One person working on a laptop and a phone at the same desk: two screen sizes, and one responsive page has to fit both.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "124720293",
+      "title": "Aerial view of woman using computer laptop and a smartphone on wooden table (40640189245)",
+      "creator": "Rawpixel Ltd",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Aerial_view_of_woman_using_computer_laptop_and_a_smartphone_on_wooden_table_%2840640189245%29.jpg/1920px-Aerial_view_of_woman_using_computer_laptop_and_a_smartphone_on_wooden_table_%2840640189245%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_woman_using_computer_laptop_and_a_smartphone_on_wooden_table_(40640189245).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Rawpixel Ltd / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Aerial view of woman using computer laptop and a smartphone on wooden table (40640189245)\" by Rawpixel Ltd, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Aerial_view_of_woman_using_computer_laptop_and_a_smartphone_on_wooden_table_(40640189245).jpg"
+    },
+    "alt": "Seen from above, a woman types on a laptop with one hand and holds a smartphone in the other, with a cup of coffee on a wooden desk.",
+    "captions": {
+      "facebook": "Buksan mo ang isang website sa phone. Tapos sa laptop.\n\nSame site. Pero iba ang ayos.\n\nOn the phone: one column, big buttons. On the laptop: sections side by side.\n\nThat's responsive design.\n\nIt's not a separate technology. It's an approach: one website that adjusts itself to whatever screen it's on, phone, tablet, laptop, even a TV.\n\nWeb designer Ethan Marcotte coined the term in 2010. The basic tools:\n- Flexible layouts that stretch and shrink (fluid grids)\n- Images that never spill out of their box\n- Media queries, rules like \"kapag mas malapad sa 600px ang screen, gawing two columns\"\n- The viewport meta tag, para hindi i-zoom out ng phone ang buong page\n\nParang pag-iimpake. Same clothes, pero iba ang tupi para sa maliit na bag at sa malaking maleta.\n\nIf you're building a site, test it on your phone early, not at the end. Maraming tao ang sa phone lang nagbubukas ng links.\n\nNa-try mo na bang buksan ang site mo sa phone? Ano ang unang nasira?",
+      "instagram": "Same website, different screens. 📱💻\n\nResponsive design = one site that rearranges itself para sa phone, tablet at laptop.\n\nFlexible layouts + images na hindi lumalampas + media queries + viewport tag.\n\nTest it on your phone first. 👀\n\nSave this kung nag-aaral ka ng web design.\n\n#FridayTechTambayan #TechTambayan #responsivedesign #webdesign #webdevelopment #css #learntocode #codingph",
+      "linkedin": "Open the same website on a phone and on a laptop. If it's built well, the content is the same but the layout changes: one column and large tap targets on the phone, side-by-side sections on the wide screen.\n\nThat is responsive web design. As MDN puts it, it isn't a separate technology but an approach that addresses the full range of devices and screen sizes, so the page adapts automatically.\n\nEthan Marcotte coined the term in 2010, built on three ideas that still hold:\n- Fluid grids: layouts sized in proportions, not fixed pixels\n- Flexible images: media that never overflows its container\n- Media queries: CSS rules that apply at certain screen widths\n\nAdd one line many beginners miss: the viewport meta tag, which tells mobile browsers to use the device's real width. MDN's advice is to always include it.\n\nFor anyone building their first site: check it on a phone early, not at the end.\n\nWhat's the first thing that breaks when you open your site on a phone?\n\n#webdevelopment #responsivedesign #FridayTechTambayan",
+      "x": "Responsive design: isang website na nag-aadjust sa phone, tablet at laptop. Flexible layouts, images na hindi lumalampas, media queries. Test mo muna sa phone. #webdesign"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-023",
+    "pillar": "critical_opinion",
+    "title": "Your phone is enough to start creating",
+    "words": {
+      "label": "HOT TAKE",
+      "headline": "Your phone is *enough to start* creating",
+      "sub": "Skip the gear shopping. Make 10 posts first, then you'll know what to upgrade."
+    },
+    "thinking": "For aspiring creators, small business owners and would-be podcasters who keep postponing until they buy a camera, mic or light. The tension: gear feels like the first step, so nothing gets made. The stance: a phone that already shoots, records and edits is enough for the first ten posts, and making things is how you learn what to upgrade (light, sound, a tripod). It stays fair: gear does matter eventually. No brands, no statistics, no income claims. The photo shows two hands filming a table of food with a phone: content made with what is already in your pocket. We want people to comment the one upgrade they would make first.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61731742",
+      "why": "Two hands taking a photo of a meal with a phone: content made with what is already in your pocket.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61731742",
+      "title": "Person snapping food (Unsplash)",
+      "creator": "Eaters Collective eaterscollective",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Person_snapping_food_%28Unsplash%29.jpg/1920px-Person_snapping_food_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Person_snapping_food_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1281,
+      "credit": "Photo: Eaters Collective eaterscollective / Wikimedia Commons (CC0)",
+      "attribution": "\"Person snapping food (Unsplash)\" by Eaters Collective eaterscollective, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Person_snapping_food_(Unsplash).jpg"
+    },
+    "alt": "Two hands hold a smartphone over a table of plated food, framing the dishes on the screen to take a photo.",
+    "captions": {
+      "facebook": "Hot take...\n\nHindi mo kailangan ng mamahaling camera para magsimulang gumawa ng content.\n\nThe phone in your pocket can shoot video, take photos, record your voice and edit. Kaya na niya ang first 10 posts mo.\n\nAng madalas na nangyayari:\n\"Bibili muna ako ng camera.\"\n\"Hintayin ko muna 'yung bagong mic.\"\n\"Pag may ring light na ako.\"\n\nMonths later, zero posts pa rin.\n\nGear doesn't fix the hard parts: ideas, consistency, and actually hitting post.\n\nTo be fair, gear matters at some point. But you'll only know what to upgrade after you've made things. Baka ilaw pala ang kulang. Baka audio. Minsan, tripod lang.\n\nOur take: start with your phone. Let your first 10 posts tell you what to buy next.\n\nAno ang pinaka-gusto mong i-upgrade sa setup mo ngayon?",
+      "instagram": "Hot take: sapat na ang phone mo para magsimula. 📱\n\nGear won't fix ideas or consistency.\n\nMake 10 posts first. Then you'll know if light, audio or a tripod ang kulang.\n\nAno ang unang i-a-upgrade mo? 👇\n\n#FridayTechTambayan #TechTambayan #contentcreator #mobilecontent #creatorph #smartphonephotography #contentcreation #startsmall",
+      "linkedin": "Our take: your phone is enough to start creating.\n\nMany people delay their first post, video or podcast episode until they've bought the right camera, the right mic, the right light. Months pass and nothing ships.\n\nA modern smartphone can already shoot video, take photos, record voice and edit. For the first ten pieces of content, that is plenty.\n\nGear doesn't solve the hard parts of creating: having something useful to say, showing up consistently and pressing publish.\n\nGear does matter eventually. But you only learn what to upgrade by making things. Your first posts will show you whether the real problem is light, sound, stability or something else entirely, and you'll spend your money on that instead of a guess.\n\nStart with what you have. Let the work tell you what to buy next.\n\nWhat was the first upgrade that actually made a difference for you?\n\n#contentcreation #creators #FridayTechTambayan",
+      "x": "Hot take: your phone is enough to start. Make 10 posts first, tapos malalaman mo kung ilaw, audio o tripod ang kulang. #contentcreator"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-023",
+    "pillar": "amazing_share",
+    "title": "The first helicopter on Mars ran on Linux",
+    "words": {
+      "label": "SPACE TECH",
+      "headline": "The first helicopter on Mars *ran on Linux*",
+      "sub": "NASA's Ingenuity was planned for up to 5 test flights. It flew 72 times before its mission ended in 2024."
+    },
+    "thinking": "For students, developers and space fans who think open-source software is only for hobbyists. The wow: an open-source operating system flew on another planet. True: JPL's article 'Meet the Open Source Software Powering NASA's Ingenuity Mars Helicopter' says the flight software is built on F Prime, a JPL framework released as open source in 2017, that the helicopter flies an open-source operating system, and that it first hovered over Mars on April 19, 2021. A NASA technical paper (NTRS 20230004868) is titled 'Linux on Mars: How the Perseverance Rover and Ingenuity Helicopter leveraged Linux to accomplish their mission'. JPL's mission-end release: up to five experimental test flights over 30 days were planned; it flew 72 flights and more than two hours in total; rotor damage in its January 18, 2024 flight ended the mission, announced January 25, 2024. Left out: the Snapdragon chip and radiation claims (secondhand). The photo is Ingenuity on the Martian ground, taken by Perseverance's Mastcam-Z. We want shares and comments naming an open-source tool people want to learn.",
+    "sources": [
+      "https://www.jpl.nasa.gov/news/meet-the-open-source-software-powering-nasas-ingenuity-mars-helicopter/",
+      "https://ntrs.nasa.gov/citations/20230004868",
+      "https://www.jpl.nasa.gov/news/after-three-years-on-mars-nasas-ingenuity-helicopter-mission-ends/"
+    ],
+    "image": {
+      "ref": "wc:144356425",
+      "why": "Ingenuity itself standing on Mars, photographed by the Perseverance rover: the actual machine in the story.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "144356425",
+      "title": "NASA's Ingenuity helicopter on Mars by Perseverance Mastcam-Z, Sol 768 (53475637956)",
+      "creator": "semeion.photo Credit: NASA/JPL-Caltech/ASU/Simeon Schmauß",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c8/NASA%27s_Ingenuity_helicopter_on_Mars_by_Perseverance_Mastcam-Z%2C_Sol_768_%2853475637956%29.jpg/1920px-NASA%27s_Ingenuity_helicopter_on_Mars_by_Perseverance_Mastcam-Z%2C_Sol_768_%2853475637956%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:NASA%27s_Ingenuity_helicopter_on_Mars_by_Perseverance_Mastcam-Z,_Sol_768_(53475637956).jpg",
+      "width": 1920,
+      "height": 1430,
+      "credit": "Photo: semeion.photo Credit: NASA/JPL-Caltech/ASU/Simeon Schmauß / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"NASA's Ingenuity helicopter on Mars by Perseverance Mastcam-Z, Sol 768 (53475637956)\" by semeion.photo Credit: NASA/JPL-Caltech/ASU/Simeon Schmauß, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:NASA%27s_Ingenuity_helicopter_on_Mars_by_Perseverance_Mastcam-Z,_Sol_768_(53475637956).jpg"
+    },
+    "alt": "NASA's small Ingenuity helicopter stands on four thin legs on dusty, rock-strewn orange ground on Mars.",
+    "captions": {
+      "facebook": "Grabe 'to.\n\nThe first helicopter to fly on another planet ran on Linux, isang open-source operating system.\n\nNASA's Ingenuity rode to Mars with the Perseverance rover. On April 19, 2021, it made the first powered, controlled flight on another planet.\n\nIts flight software was built on F Prime, a framework from NASA's Jet Propulsion Laboratory. JPL released F Prime as open source in 2017, kaya puwedeng basahin ng kahit sino ang code.\n\nAng plano? Up to five test flights lang, over 30 days.\n\nAng nangyari: 72 flights, more than two hours in the air, hanggang sa nasira ang rotor blade at natapos ang mission noong January 2024.\n\nLesson: hindi \"pang-hobby lang\" ang open-source tools. The same kind of software you can study for free has flown on Mars.\n\nAnong open-source tool ang gusto mong matutunan?",
+      "instagram": "The first helicopter on Mars ran on Linux. 🚁\n\nNASA's Ingenuity: planned for up to 5 test flights. Lumipad ng 72 times bago natapos ang mission noong January 2024.\n\nBuilt on F Prime, open-source flight software from NASA JPL.\n\nOpen source, nakarating na sa Mars. 🔴\n\n#FridayTechTambayan #TechTambayan #linux #opensource #nasa #mars #space #techph",
+      "linkedin": "The first aircraft to make a powered, controlled flight on another planet ran on Linux.\n\nNASA's Ingenuity helicopter first flew on Mars on April 19, 2021. Its flight software was built on F Prime, a framework developed at NASA's Jet Propulsion Laboratory and released as open source in 2017. A NASA technical paper describes how both Perseverance and Ingenuity leveraged Linux to accomplish their mission.\n\nIngenuity was a technology demonstration: the plan was up to five test flights over 30 days. It flew 72 times, for more than two hours in total, before rotor damage ended the mission in January 2024.\n\nTwo lessons for anyone building software:\n- Open-source tools are not \"just for hobbyists.\" Code anyone can read has flown on another planet.\n- Good engineering often outlives the plan. Build well, and leave room for the mission to grow.\n\nWhat open-source tool does your work depend on?\n\n#opensource #softwareengineering #FridayTechTambayan",
+      "x": "The first helicopter on Mars ran on Linux. Plano: up to 5 flights. Nangyari: 72 flights bago natapos ang mission noong 2024. #opensource"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-023",
+    "pillar": "quotes",
+    "title": "Finishing what you start is the rare skill",
+    "words": {
+      "quote": "Free tutorials are everywhere. Finishing what you start is the rare skill.",
+      "name": "Friday Tech Tambayan",
+      "quoteType": "original"
+    },
+    "thinking": "For self-taught learners, students and career shifters with a folder of half-finished courses and projects. The tension: learning material is free and endless, so the scarce thing is finishing. Original line, signed Friday Tech Tambayan, so no attribution risk. The captions name the hard middle (errors, boredom, a shinier tutorial) and give one action: pick one unfinished project, make it smaller, finish that version. No statistics about course completion, to avoid unsourced numbers. The photo shows hikers on the last rocky stretch to a peak: the hard part is getting to the top. We want people to tag a friend and name the project they will finish.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61671715",
+      "why": "Hikers on the last rocky stretch below the peak: starting the climb is easy, finishing it is the real work.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61671715",
+      "title": "Hikers at peak (Unsplash)",
+      "creator": "Mathias Jensen mathiasjensen",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c6/Hikers_at_peak_%28Unsplash%29.jpg/1920px-Hikers_at_peak_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hikers_at_peak_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Mathias Jensen mathiasjensen / Wikimedia Commons (CC0)",
+      "attribution": "\"Hikers at peak (Unsplash)\" by Mathias Jensen mathiasjensen, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Hikers_at_peak_(Unsplash).jpg"
+    },
+    "alt": "A line of hikers with backpacks climbs the last rocky stretch toward a mountain peak under a pale, cloudy sky.",
+    "captions": {
+      "facebook": "\"Free tutorials are everywhere. Finishing what you start is the rare skill.\"\n\nIlang course na ang sinimulan mo? Ilan ang natapos?\n\nHindi ka nag-iisa. Starting is easy. Exciting ang first lesson, bago ang lahat.\n\nThe hard part is the middle. 'Yung may error na hindi mo ma-solve. 'Yung boring na. 'Yung may bagong tutorial na mas exciting.\n\nBut someone with one finished project, kahit maliit, has something to show. They also learned what the first lesson never teaches: debugging, deciding, and actually finishing.\n\nTry this: pick one unfinished thing. Make it smaller. Then finish that version.\n\nAno ang project na gusto mo nang tapusin this month?",
+      "instagram": "\"Free tutorials are everywhere. Finishing what you start is the rare skill.\" 🏁\n\nMadaling magsimula. The middle is the hard part.\n\nPick one unfinished project. Paliitin mo. Tapusin mo.\n\nTag mo ang kasama mong mag-finish. 👇\n\n#FridayTechTambayan #TechTambayan #learntocode #buildinpublic #consistency #selftaught #techph #motivation",
+      "linkedin": "\"Free tutorials are everywhere. Finishing what you start is the rare skill.\"\n\nStarting is easy. The first lesson is exciting and everything is new. The middle is where most projects stall: an error you can't solve, a stretch that feels boring, a shinier tutorial calling.\n\nSomeone with one finished project, even a small one, has something to show. They've also practised the skills a first lesson never teaches: debugging, making decisions with incomplete information, and shipping.\n\nA practical approach: pick one unfinished project, cut its scope until it fits in a week, and finish that version. You can always build version two.\n\nWhat's one project you're committing to finish?\n\n#learning #careerdevelopment #FridayTechTambayan",
+      "x": "\"Free tutorials are everywhere. Finishing what you start is the rare skill.\" Pumili ng isang project, paliitin, at tapusin."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-023",
+    "pillar": "tips",
+    "title": "Three habits for cleaner Git commits",
+    "words": {
+      "label": "CODING TIPS",
+      "headline": "Three habits for *better commits*",
+      "points": [
+        "Commit one small change at a time",
+        "Write what changed and why, in a short first line",
+        "Push to your remote often, not just at the end"
+      ]
+    },
+    "thinking": "For beginners who just learned Git (follows our save-points post) and juniors joining their first team. The tension: commits like 'fix' or 'updated everything' make history useless when something breaks. Three habits: small focused commits, a clear short first line, and pushing to the shared remote often. True: the official git-commit documentation says it is a good idea to begin the commit message with a single short line of no more than 50 characters summarizing the change, followed by a blank line and a more thorough description. The other two habits are common practice, given as advice, not as facts. The photo shows someone writing a note beside an open laptop: a clear note for every save. We want developers to save it and share the weirdest commit message they have seen.",
+    "sources": [
+      "https://git-scm.com/docs/git-commit"
+    ],
+    "image": {
+      "ref": "wc:41430144",
+      "why": "Someone writing a short note beside an open laptop: a clear note for every save, like a good commit message.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "41430144",
+      "title": "Left-handed writing with wristwatch",
+      "creator": "Alejandro Escamilla",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Left-handed_writing_with_wristwatch.jpg/1920px-Left-handed_writing_with_wristwatch.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Left-handed_writing_with_wristwatch.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Alejandro Escamilla / Wikimedia Commons (CC0)",
+      "attribution": "\"Left-handed writing with wristwatch\" by Alejandro Escamilla, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Left-handed_writing_with_wristwatch.jpg"
+    },
+    "alt": "A person wearing a wristwatch writes in a small notebook with a pen, an open laptop on the wooden table beside them.",
+    "captions": {
+      "facebook": "Gumagamit ka na ba ng Git? Here are three habits na magpapagaan ng buhay mo (at ng teammates mo).\n\n1) Commit one small change at a time.\nHindi 'yung isang malaking commit na \"updated everything.\" When it's small, it's easy to find and undo kung may nasira.\n\n2) Write what changed and why.\nThe official Git docs suggest a short first line, no more than 50 characters, summarizing the change. Then add details below kung kailangan.\nInstead of \"fix,\" try \"Fix login button on mobile.\"\n\n3) Push to your remote often.\nKapag nasa laptop mo lang ang code at nasira ito, wala na. Push regularly so you have a backup and the team can see your progress.\n\nYour future self will read these commits. Make it easy for them.\n\nAno ang pinaka-weird na commit message na nakita mo?",
+      "instagram": "3 habits para sa mas malinis na Git commits: ✅\n\n1. One small change per commit\n2. Short first line: ano ang binago at bakit\n3. Push to your remote often\n\nYour future self will thank you. 🙌\n\n#FridayTechTambayan #TechTambayan #git #versioncontrol #coding #learntocode #developer #codingtips",
+      "linkedin": "Three Git habits that make a codebase easier to work on, for you and for your team:\n\n1. Commit one small, focused change at a time. A commit called \"updated everything\" is hard to review and harder to undo. Small commits make it easy to find exactly where something broke.\n\n2. Write what changed and why. The official Git documentation suggests starting the commit message with a single short line, no more than 50 characters, that summarizes the change, followed by a blank line and a fuller description if needed. \"Fix login button on mobile\" tells the next person far more than \"fix.\"\n\n3. Push to your shared remote often. Work that lives only on your laptop can disappear with one hardware failure, and teammates can't see or build on it.\n\nCommit history is documentation your future self will actually read.\n\nWhat's one commit habit your team swears by?\n\n#git #softwaredevelopment #FridayTechTambayan",
+      "x": "3 Git habits: isang maliit na change per commit, short message kung ano at bakit, at push often. Your future self will thank you. #git"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-023",
+    "pillar": "stories",
+    "title": "Grace Hopper built a compiler nobody wanted to touch",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "She built a compiler and *nobody would touch it*",
+      "sub": "In the early 1950s, many believed computers could only do arithmetic. Grace Hopper kept building."
+    },
+    "thinking": "For students, developers and anyone whose new idea was dismissed. The tension: a working tool that experts refused to use. True: Wikiquote cites Charlene W. Billings, Grace Hopper: Navy Admiral and Computer Pioneer (1989), p. 74, for Hopper's words 'I had a running compiler and nobody would touch it' and that people said computers 'could only do arithmetic; they could not do programs'. The Lemelson-MIT page says FLOW-MATIC (B-0) was considered the English language data-processing compiler of its time, used to program UNIVAC I and II by the end of 1956, and that it helped form the basis for COBOL, whose first specifications came out in 1959. Sources disagree on the date of her first compiler (1949 vs 1951-52), so the post says 'early 1950s' and does not give a year. The famous moth/bug story is left out (covered elsewhere). The photo is a UNIVAC I console in a museum, the kind of machine her early compilers were written for. We want people to share a time their idea was doubted.",
+    "sources": [
+      "https://en.wikiquote.org/wiki/Grace_Hopper",
+      "https://lemelson.mit.edu/resources/grace-hopper"
+    ],
+    "image": {
+      "ref": "wc:8894394",
+      "why": "A UNIVAC I console, the kind of machine Hopper's early compilers were written for.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "8894394",
+      "title": "Museum of Science, Boston, MA - IMG 3163",
+      "creator": "Daderot",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/55/Museum_of_Science%2C_Boston%2C_MA_-_IMG_3163.JPG/1920px-Museum_of_Science%2C_Boston%2C_MA_-_IMG_3163.JPG",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Museum_of_Science,_Boston,_MA_-_IMG_3163.JPG",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Daderot / Wikimedia Commons (public domain)",
+      "attribution": "\"Museum of Science, Boston, MA - IMG 3163\" by Daderot, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Museum_of_Science,_Boston,_MA_-_IMG_3163.JPG"
+    },
+    "alt": "A UNIVAC I computer console in a museum: a grey metal panel covered in switches and lights above a desk, with a green office chair.",
+    "captions": {
+      "facebook": "Isipin mo: you built a tool that could make everyone's work faster. Tapos walang gustong gumamit.\n\nThat happened to Grace Hopper.\n\nBack then, programming meant writing step-by-step machine instructions. Hopper's idea: a program that translates human-friendly instructions into machine code for you.\n\nThat's a compiler. She had one working in the early 1950s.\n\nAng sagot ng marami? Computers can only do arithmetic. Hindi raw sila puwedeng gumawa ng programs.\n\nAs quoted in a 1989 biography, she remembered: \"I had a running compiler and nobody would touch it.\"\n\nHindi siya tumigil. Her team went on to build FLOW-MATIC, a compiler that used English-like commands for business data. FLOW-MATIC later helped shape COBOL, whose first specifications came out in 1959.\n\nLesson: kapag bago ang idea mo, madalas \"imposible\" ang unang sagot. Working proof changes minds.\n\nNaranasan mo na bang hindi pinaniwalaan ang idea mo sa simula?",
+      "instagram": "She built a compiler. Walang gustong gumamit. 💻\n\nEarly 1950s, sabi ng marami: computers can only do arithmetic.\n\nGrace Hopper kept going. Her FLOW-MATIC compiler helped lead to COBOL.\n\n\"I had a running compiler and nobody would touch it.\"\n\nProof beats doubt. 💪\n\n#FridayTechTambayan #TechTambayan #gracehopper #womenintech #programming #computerhistory #coding #techhistory",
+      "linkedin": "In the early 1950s, Grace Hopper had a working compiler: a program that translates human-friendly instructions into machine code. Most people weren't interested.\n\nThe prevailing view, as she later recalled, was that computers could only do arithmetic; they could not do programs. Charlene Billings' 1989 biography quotes her: \"I had a running compiler and nobody would touch it.\"\n\nShe kept building. Her team developed FLOW-MATIC, which the Lemelson-MIT Program describes as the English-language data-processing compiler of its time, used to program UNIVAC I and II machines by the end of 1956. FLOW-MATIC helped form the basis for COBOL, whose first specifications were released in 1959.\n\nTwo things worth taking from this:\n- New ideas are often called impossible before they're called obvious.\n- A working demonstration persuades people in a way arguments rarely do.\n\nHave you ever had an idea dismissed that later proved right?\n\n#softwareengineering #techhistory #FridayTechTambayan",
+      "x": "Early 1950s, Grace Hopper had a working compiler. \"I had a running compiler and nobody would touch it.\" Hindi siya tumigil, at nakatulong ito sa COBOL."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-023",
+    "pillar": "questions",
+    "title": "What was the first thing you ever built online?",
+    "words": {
+      "label": "THROWBACK",
+      "headline": "What was the *first thing you built* online?"
+    },
+    "thinking": "For the whole tambayan: developers, designers, creators and anyone who once made a blog, fan page or school project site. The tension is gentle nostalgia: everyone's first project was small and a little embarrassing, and that is where builders start. An open question with no answer choices, so people tell their own story. Prompts (blog, custom profile layout, fan page, school project site) are generic, with no platform names. No facts to source. The photo shows an old boxy computer on a small desk by a window, with no people in it: the throwback setup where many first pages were built. We want long comment stories and tags of old classmates.",
+    "sources": [],
+    "image": {
+      "ref": "wc:7178966",
+      "why": "An old boxy computer monitor on a small desk by a window: the kind of setup many people built their first page on.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "7178966",
+      "title": "Gyrec054",
+      "creator": "I.Sáček, senior",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Gyrec054.JPG/1920px-Gyrec054.JPG",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Gyrec054.JPG",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: I.Sáček, senior / Wikimedia Commons (public domain)",
+      "attribution": "\"Gyrec054\" by I.Sáček, senior, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Gyrec054.JPG"
+    },
+    "alt": "An old beige computer with a boxy monitor and keyboard sits on a small wooden corner desk beside a sunny window.",
+    "captions": {
+      "facebook": "Throwback question para sa tambayan.\n\nWhat was the first thing you ever built online?\n\nBaka blog na puno ng glitter GIFs.\nBaka customized profile layout na pinaghirapan mo buong weekend.\nBaka fan page ng paborito mong banda.\nO school project website na hanggang ngayon, nahihiya ka pang ipakita.\n\nIt doesn't have to be impressive. We all started with something small (and maybe a little cringe).\n\nWhat matters is you made something. Doon nagsisimula ang lahat ng builders.\n\nComment mo: ano 'yon, at ilang taon ka noon?",
+      "instagram": "Throwback: ano ang first thing na na-build mo online? 💾\n\nBlog? Fan page? Custom profile layout? School project site?\n\nNo judgment here. Lahat tayo nagsimula sa maliit. 😄\n\nKuwento mo sa comments 👇\n\n#FridayTechTambayan #TechTambayan #throwback #webdesign #blogging #nostalgia #techph #buildinpublic",
+      "linkedin": "A question for the builders here: what was the first thing you ever made online?\n\nFor many people it was a personal blog, a fan site, a customised profile page, or a school project website held together with copied code and a lot of trial and error.\n\nIt probably wasn't impressive. That isn't the point. That first small project is where many careers in tech, design and content quietly started: the first time you changed something and saw it appear on a screen for other people to see.\n\nShare yours in the comments: what was it, and what did it teach you?\n\n#webdevelopment #careers #FridayTechTambayan",
+      "x": "Throwback: ano ang first thing na na-build mo online? Blog, fan page, custom profile layout? No judgment, kuwento mo. 👇"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-023",
+    "pillar": "myth_fact",
+    "title": "Developers spend more time understanding code than typing it",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Is coding mostly *fast typing*?",
+      "points": [
+        "Coding is mostly typing new code, fast, like in the movies.",
+        "In a study of 78 developers, about 58% of their time went to understanding code."
+      ]
+    },
+    "thinking": "For beginners who feel slow because they type slowly or spend most of their time reading, and for people who picture programmers typing nonstop. The tension: the movie image versus the real job. True: Xia et al., 'Measuring Program Comprehension: A Large-Scale Field Study with Professionals', IEEE Transactions on Software Engineering (2018), studied 78 professional developers across seven real projects, 3,148 working hours, tracking activity across many applications, and found that on average developers spend about 58 percent of their time on program comprehension (for example inspecting console output and breakpoints, or reading tutorials in web browsers). The navigation and editing percentages are left out because I only confirmed the comprehension figure in the abstract. The photo shows reading glasses on a notebook beside a laptop: the job is mostly reading. We want learners to feel better and comment whether they read or type more.",
+    "sources": [
+      "https://research.monash.edu/en/publications/measuring-program-comprehension-a-large-scale-field-study-with-pr/",
+      "https://xin-xia.github.io/publication/TSE17.pdf"
+    ],
+    "image": {
+      "ref": "wc:61684737",
+      "why": "Reading glasses resting on a notebook beside a laptop: most of the job is reading and understanding.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61684737",
+      "title": "Glasses and laptop from above (Unsplash)",
+      "creator": "Sebastian Mantel sebamantel",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c1/Glasses_and_laptop_from_above_%28Unsplash%29.jpg/1920px-Glasses_and_laptop_from_above_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Glasses_and_laptop_from_above_(Unsplash).jpg",
+      "width": 1920,
+      "height": 2399,
+      "credit": "Photo: Sebastian Mantel sebamantel / Wikimedia Commons (CC0)",
+      "attribution": "\"Glasses and laptop from above (Unsplash)\" by Sebastian Mantel sebamantel, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Glasses_and_laptop_from_above_(Unsplash).jpg"
+    },
+    "alt": "Seen from above, a pair of glasses rests on a white spiral notebook next to an open laptop on a wooden table.",
+    "captions": {
+      "facebook": "Myth: Ang coding ay puro mabilis na pag-type ng bagong code, parang sa pelikula.\n\nFact: Mas malaking oras ang napupunta sa pag-intindi.\n\nA field study published in IEEE Transactions on Software Engineering (2018) tracked 78 professional developers across seven real projects, more than 3,000 working hours in total.\n\nThe result: on average, about 58% of their time went to understanding code. Reading code, checking error output, debugging, at pagbabasa ng docs at tutorials sa browser.\n\nHindi typing ang bulk ng trabaho. Pag-intindi.\n\nSo kung mabagal kang mag-type, okay lang. Practice reading code: open a small open-source project, follow one function, and explain to yourself what it does.\n\nIkaw, mas matagal ka bang nagbabasa o nagta-type kapag nagko-code?",
+      "instagram": "Myth: coding = mabilis na pag-type. ⌨️\nFact: sa isang study ng 78 developers, about 58% of their time went to understanding code. 🤓\n\nReading > typing.\n\nPractice reading code, hindi lang pagsusulat.\n\n#FridayTechTambayan #TechTambayan #coding #programming #developer #learntocode #softwareengineering #codingtips",
+      "linkedin": "A common picture of programming: someone typing new code at high speed.\n\nThe research points elsewhere. In a field study published in IEEE Transactions on Software Engineering (2018), Xin Xia and colleagues collected 3,148 working hours of activity data from 78 professional developers across seven real projects, tracking work across many applications, not only the code editor.\n\nOn average, developers spent about 58 percent of their time on program comprehension: understanding code, inspecting console output and breakpoints, and reading documentation and tutorials in the browser.\n\nFor people learning to code, that changes what's worth practising. Typing speed matters little. Reading unfamiliar code, tracing what it does and finding the right documentation matter a lot.\n\nHow much of your coding time goes to reading rather than writing?\n\n#softwaredevelopment #programming #FridayTechTambayan",
+      "x": "Myth: coding = mabilis na pag-type. Fact: sa study ng 78 developers, about 58% of their time went to understanding code. #coding"
+    }
+  }
+]

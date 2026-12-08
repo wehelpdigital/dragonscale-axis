@@ -1,0 +1,326 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-006",
+    "pillar": "educational",
+    "title": "AI is more likely to change jobs than to replace them",
+    "words": {
+      "label": "AI AND WORK",
+      "headline": "AI is more likely to *change your job* than replace it",
+      "sub": "ILO, 2025: one in four workers worldwide have jobs with some AI exposure. Most of those jobs will change, not vanish."
+    },
+    "thinking": "For workers and students worried that AI will simply erase their jobs. The insight: the global evidence points to tasks inside jobs changing, so the practical move is to learn which of your tasks AI touches and get good at the rest. Why it is true: ILO Working Paper 140, 'Generative AI and Jobs: A Refined Global Index of Occupational Exposure' (20 May 2025), says one in four workers worldwide are in an occupation with some degree of GenAI exposure, that only 3.3% of global employment falls in the highest exposure category (4.7% of women's employment vs 2.4% of men's), that clerical occupations have the highest exposure, that exposure is 34% of employment in high-income countries vs 11% in low-income countries, and that 'transformation of jobs is the most likely impact of GenAI'. The post makes no promise that nobody will lose work and gives no income claims. The photo is an ordinary office with desks and binders, the clerical setting the ILO found most exposed. We want people to save it and comment which of their tasks AI already helps with.",
+    "sources": [
+      "https://www.ilo.org/publications/generative-ai-and-jobs-refined-global-index-occupational-exposure",
+      "https://www.ilo.org/publications/generative-ai-and-jobs-2025-update"
+    ],
+    "image": {
+      "ref": "wc:95249144",
+      "why": "An ordinary office with desks, a computer and shelves of binders: the everyday clerical work the ILO found most exposed to AI.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "95249144",
+      "title": "Statistikaamet",
+      "creator": "Liilia Moroz",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/Statistikaamet.jpg/1920px-Statistikaamet.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Statistikaamet.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Liilia Moroz / Wikimedia Commons (CC0)",
+      "attribution": "\"Statistikaamet\" by Liilia Moroz, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Statistikaamet.jpg"
+    },
+    "alt": "A tidy office corner with white desks, a black office chair, a computer monitor and shelves of coloured binders by a window.",
+    "captions": {
+      "facebook": "\"Papalitan ba ng AI ang trabaho ko?\"\n\nTanong 'yan ng marami. So let's look at the data, hindi ang hype.\n\nIn 2025, the International Labour Organization (ILO) studied jobs around the world.\n\nAng nakita nila:\n- About 1 in 4 workers have jobs with some exposure to generative AI.\n- But only 3.3% are in the highest exposure group.\n- Clerical work, like data entry and admin tasks, is the most exposed.\n\nAt ito ang pinaka-importante:\nAyon sa ILO, the most likely impact is that jobs will be transformed, not made redundant.\n\nBakit? Kasi ang isang trabaho ay hindi lang isang task. It's a bundle of many tasks. Some can be done by AI. Marami pa rin ang kailangan ng tao: judgment, dealing with people, deciding what matters.\n\nSo instead of \"Mawawala ba ang trabaho ko?\", try asking:\n- Alin sa mga task ko ang kayang tulungan ng AI?\n- Alin ang kailangan pa rin ng tao?\n- Paano ko gagalingan sa part na 'yon?\n\nAI changes tasks. People who adapt keep growing.\n\nIkaw, anong task sa trabaho mo ang natutulungan na ng AI?",
+      "instagram": "Papalitan ba ng AI ang trabaho mo?\n\nILO, 2025: about 1 in 4 workers worldwide have jobs with some AI exposure. Pero only 3.3% are in the highest group, and the most likely impact is jobs changing, not disappearing.\n\nKasi ang trabaho ay bundle ng maraming tasks. Some go to AI. Marami pa rin ang kailangan ng tao.\n\nAlin sa tasks mo ang natutulungan na ng AI?\n\n#FridayTechTambayan #TechTambayan #AI #FutureOfWork #Careers #ILO #TechTalk #PinoyTech",
+      "linkedin": "\"Will AI replace my job?\" The best available global evidence suggests a more useful question: which of my tasks will change?\n\nIn May 2025, the International Labour Organization published a refined global index of occupational exposure to generative AI. Its main findings:\n- One in four workers worldwide are in occupations with some degree of generative AI exposure.\n- Only 3.3% of global employment falls in the highest exposure category, with women's employment more exposed (4.7%) than men's (2.4%).\n- Clerical occupations remain the most exposed.\n- Exposure is far higher in high-income countries (34% of employment) than in low-income countries (11%).\n\nThe ILO's conclusion is that transformation of jobs is the most likely impact, because most occupations are made up of tasks that still require human input.\n\nFor individuals and managers, that points to a task-level review rather than a job-level panic:\n1. List the tasks in a role.\n2. Mark which ones AI can assist, which it can do, and which need human judgment.\n3. Invest in the skills behind the third group.\n\nHave you mapped which of your tasks AI is already changing?\n\n#AI #FutureOfWork #FridayTechTambayan",
+      "x": "Papalitan ba ng AI ang trabaho mo? ILO (2025): 1 in 4 workers have jobs with some AI exposure, pero most jobs are more likely to change, not disappear. #FutureOfWork"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-006",
+    "pillar": "critical_opinion",
+    "title": "Don't use AI for anything you can't check",
+    "words": {
+      "label": "OUR TAKE",
+      "headline": "Don't use AI for anything *you can't check*",
+      "sub": "If you can't spot a wrong answer, you can't safely use a right one. Use AI where you can verify it, or ask who can."
+    },
+    "thinking": "For students, workers and small business owners using AI for things outside their own expertise: tax rules, legal wording, code, medicine, a language they don't speak. The stance: only rely on AI output you are able to check, either yourself or through someone who can; otherwise you cannot tell a good answer from a confident wrong one. Why it is defensible: it follows from points made elsewhere in this library (AI answers can change when you ask again, AI can sound sure and be wrong, as Watson's 'Toronto' showed), and it is phrased as a rule of thumb, not a ban. It names no brand, gives no statistics and makes no medical or legal claims; it says to use AI to learn and prepare, and to get a qualified person to confirm what you can't verify. The photo is a spirit level, a tool made only for checking. We want people to share it with a friend who copies AI answers straight into their work.",
+    "sources": [],
+    "image": {
+      "ref": "wc:27387751",
+      "why": "A cube-shaped spirit level, a tool whose whole job is checking: the habit the opinion asks for before using AI output.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "27387751",
+      "title": "Cube Spirit Level (6018813911)",
+      "creator": "Tony Hisgett",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Cube_Spirit_Level_%286018813911%29.jpg/1920px-Cube_Spirit_Level_%286018813911%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Cube_Spirit_Level_(6018813911).jpg",
+      "width": 1920,
+      "height": 1475,
+      "credit": "Photo: Tony Hisgett / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Cube Spirit Level (6018813911)\" by Tony Hisgett, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Cube_Spirit_Level_(6018813911).jpg"
+    },
+    "alt": "A clear acrylic cube spirit level glowing bright green, with liquid bubble tubes visible on its faces.",
+    "captions": {
+      "facebook": "Simple rule namin sa tambayan:\nDon't use AI for anything you can't check.\n\nWhy?\n\nBecause AI can sound 100% sure even when it's wrong.\nKung hindi mo alam ang tamang sagot, how will you know that its answer is wrong?\n\nExamples:\n- Code you don't understand, pasted straight into a live website.\n- Tax or legal advice you can't verify.\n- A translation in a language you don't speak, sent straight to a client.\n\nIn all of these, you can't see the mistake. Kaya kahit tama pa ang sagot, it's still a gamble.\n\nHindi namin sinasabing huwag gumamit ng AI sa mga bagay na bago sa'yo.\nGamitin mo para matuto. Para maintindihan. Para maghanda ng mas magandang tanong.\n\nBut before you use the answer in real life, one thing should be true:\nKaya mo itong i-check, or you know someone who can.\n\nIf you can't check it, don't ship it.\n\nAgree ka ba, o masyadong strict?",
+      "instagram": "Don't use AI for anything you can't check.\n\nAI can sound 100% sure even when it's wrong. Kung hindi mo makita ang mali, using the answer is a gamble, kahit tama pa ito.\n\nGamitin ang AI para matuto at maghanda. But before using it in real life: kaya mo bang i-check, or do you know someone who can?\n\nIf you can't check it, don't ship it.\n\n#FridayTechTambayan #TechTambayan #AI #CriticalThinking #AITips #WorkSmart #TechTalk #PinoyTech",
+      "linkedin": "A simple rule of thumb: do not rely on AI output you are not able to check.\n\nAI tools can produce fluent, confident answers that are wrong. When you work in your own area, you catch those errors quickly. When you use AI outside your expertise, you lose that safety net, and a correct answer and a confidently wrong one look exactly the same.\n\nCommon examples at work:\n- Deploying code nobody on the team can read.\n- Acting on tax, legal or regulatory summaries without a qualified review.\n- Sending translations into a language no one involved speaks.\n\nThis is not an argument for avoiding AI in unfamiliar areas. It is excellent for learning, for getting oriented and for preparing better questions for an expert. The line is at action: before an AI answer affects a customer, a contract or a decision, someone who can verify it should.\n\nIf you can't check it, don't ship it.\n\nWhere does your team draw the line between AI for learning and AI for action?\n\n#AI #RiskManagement #FridayTechTambayan",
+      "x": "Rule namin: don't use AI for anything you can't check.\n\nKung hindi mo makita ang mali, sugal ang paggamit ng sagot, kahit tama pa. If you can't check it, don't ship it."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-006",
+    "pillar": "amazing_share",
+    "title": "In 2004 no robot car finished the desert race. In 2005, five did",
+    "words": {
+      "label": "AI HISTORY",
+      "headline": "2004: no robot car finished. 2005: *five did*",
+      "sub": "In DARPA's desert race, the best 2004 car went under 12 km. A year later, Stanford's Stanley won the 212 km course."
+    },
+    "thinking": "For people who think self-driving cars appeared out of nowhere, and a follow-up to the earlier 'would you ride in a car with no driver?' question. The 'grabe' fact: in one year robot cars went from failing within 12 km to five finishing a 212 km desert course. Why it is true: Wikipedia's DARPA Grand Challenge (2004) article says the race was held 13 March 2004 on a 240 km route, none of the robot vehicles finished, the farthest (CMU's Sandstorm) covered 11.78 km, and the $1 million prize went unclaimed; the 2005 article says the race started 8 October 2005 on a 212 km course, five vehicles completed it, and Stanley won in 6 hours 53 minutes (6:53:08) for $2 million; the Stanley article says Stanford built it with Volkswagen's research lab, used machine learning on LIDAR and camera data trained on logged human driving, and that it is now at the Smithsonian. The photo is Beer Bottle Pass, a winding stretch near the finish of the 2005 course. We want people to share it as a 'did you know'.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/DARPA_Grand_Challenge_(2004)",
+      "https://en.wikipedia.org/wiki/DARPA_Grand_Challenge_(2005)",
+      "https://en.wikipedia.org/wiki/Stanley_(vehicle)"
+    ],
+    "image": {
+      "ref": "wc:2307447",
+      "why": "Beer Bottle Pass in the desert, a winding stretch about seven miles from the finish of the 2005 DARPA Grand Challenge course.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "2307447",
+      "title": "BeerBottlePass",
+      "creator": "Unknown",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ee/BeerBottlePass.JPG/1920px-BeerBottlePass.JPG",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:BeerBottlePass.JPG",
+      "width": 1920,
+      "height": 1251,
+      "credit": "Photo: Unknown / Wikimedia Commons (public domain)",
+      "attribution": "\"BeerBottlePass\" by Unknown, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:BeerBottlePass.JPG"
+    },
+    "alt": "A dirt road winding through a rocky desert pass under power lines, with dry mountains and a pale lakebed in the distance.",
+    "captions": {
+      "facebook": "March 2004. Isang race sa Mojave Desert para sa mga kotseng walang driver.\nOrganized by DARPA, a US government research agency. Prize: $1 million.\n\nAng course: 240 km.\n\nIlan ang nakatapos?\nZero.\n\nAng pinakamalayo, 11.78 km lang ang narating. Some cars got stuck, some went off course. Walang nanalo.\n\nFast forward: October 2005.\nSame challenge. New desert course: 212 km.\n\nThis time, five robot cars finished.\n\nAng winner: Stanley, a modified SUV built by a Stanford team with Volkswagen's research lab. Time: 6 hours and 53 minutes. Prize: $2 million.\n\nAno ang nagbago in one year?\nIsang malaking part: machine learning. Stanley learned from data recorded while humans drove, para mas magaling niyang makita ang daan at ang obstacles.\n\nFrom zero finishers to five, in just 19 months.\n\nNasa Smithsonian museum na si Stanley ngayon.\n\nMinsan, ang \"imposible\" ay \"hindi pa lang.\"\n\nAkala mo ba bago lang ang self-driving cars?",
+      "instagram": "2004: robot car race sa desert. 240 km. Ilan ang nakatapos? Zero. Pinakamalayo: 11.78 km.\n\n2005: five robot cars finished a 212 km course. Winner: Stanford's Stanley, in 6 hours 53 minutes, thanks in part to machine learning from human driving data.\n\nMinsan, ang \"imposible\" ay \"hindi pa lang.\"\n\n#FridayTechTambayan #TechTambayan #AI #SelfDrivingCars #TechHistory #AIHistory #DidYouKnow #PinoyTech",
+      "linkedin": "How fast can a field move from failure to success? The DARPA Grand Challenge is one of the clearest examples.\n\nIn March 2004, DARPA, the US defense research agency, offered $1 million to any driverless vehicle that could complete a 240 km route through the Mojave Desert. None finished. The vehicle that went farthest covered 11.78 km.\n\nIn October 2005, the challenge ran again on a 212 km course. Five vehicles completed it. The winner, Stanford's Stanley, built with Volkswagen's research lab, finished in 6 hours and 53 minutes and took the $2 million prize.\n\nA key ingredient was machine learning. Stanley's obstacle detection combined laser and camera data and was trained on logs recorded while humans drove, which helped it, for example, stop mistaking shadows for obstacles.\n\nThree lessons that apply well beyond robotics:\n1. A public, measurable goal concentrates effort remarkably.\n2. Early failure is often information, not a verdict.\n3. Learning from real-world data can beat hand-written rules for messy environments.\n\nStanley is now in the Smithsonian.\n\nWhat \"impossible\" problem in your field looks like 2004 right now?\n\n#AI #Innovation #FridayTechTambayan",
+      "x": "2004: robot car desert race, 240 km. Nakatapos? Zero. Best: 11.78 km.\n2005: five finished a 212 km course. Winner: Stanford's Stanley.\n\nAng \"imposible,\" minsan \"hindi pa lang.\" #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-006",
+    "pillar": "quotes",
+    "title": "Isaac Asimov on knowledge and wisdom",
+    "words": {
+      "quote": "The saddest aspect of life right now is that science gathers knowledge faster than society gathers wisdom.",
+      "name": "Isaac Asimov, 1988",
+      "quoteType": "verified"
+    },
+    "thinking": "For anyone feeling that AI is moving faster than our habits, rules and common sense. The insight: tools get smarter quickly, but wisdom (knowing when and how to use them) has to be built on purpose, by each of us. Verification: Quote Investigator's 'Science Gathers Knowledge Faster Than Society Gathers Wisdom' (7 Feb 2022) traces the line to 'Isaac Asimov's Book of Science and Nature Quotations' (1988, with Jason A. Shulman), where it is the epigraph of the 'Science and Society' chapter, page 281, verified with scans; Wikiquote's Isaac Asimov page gives the same wording and citation. QI notes a later shortened variant credited elsewhere; the full original wording is used here. The photo is an owl, the old symbol of wisdom. We want people to share it and comment one 'wise habit' they keep with AI.",
+    "sources": [
+      "https://quoteinvestigator.com/2022/02/07/science-wisdom/",
+      "https://en.wikiquote.org/wiki/Isaac_Asimov"
+    ],
+    "image": {
+      "ref": "wc:123158409",
+      "why": "A great horned owl resting on a branch, the old symbol of wisdom in Asimov's line.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "123158409",
+      "title": "Great horned owl (52034802547)",
+      "creator": "USFWS - Pacific Region",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Great_horned_owl_%2852034802547%29.jpg/1920px-Great_horned_owl_%2852034802547%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Great_horned_owl_(52034802547).jpg",
+      "width": 1920,
+      "height": 1237,
+      "credit": "Photo: USFWS - Pacific Region / Wikimedia Commons (public domain)",
+      "attribution": "\"Great horned owl (52034802547)\" by USFWS - Pacific Region, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Great_horned_owl_(52034802547).jpg"
+    },
+    "alt": "A great horned owl with yellow eyes and ear tufts perched on a thick branch, lit by soft afternoon light.",
+    "captions": {
+      "facebook": "\"The saddest aspect of life right now is that science gathers knowledge faster than society gathers wisdom.\"\n- Isaac Asimov, 1988\n\nAsimov wrote that in 1988. No smartphones yet. No chatbots.\n\nPero parang para sa 2020s siya isinulat, 'di ba?\n\nAI gets faster every year.\nIt knows more. It can do more.\n\nBut wisdom doesn't come with the update.\nWisdom is knowing:\n- kailan gagamitin ang AI, at kailan hindi\n- what you should never paste\n- when a person should make the decision\n\nYou can't download that. Pinag-aaralan 'yan, pinag-uusapan, at ginagawa araw-araw.\n\nKnowledge is getting cheaper.\nWisdom is still on us.\n\nAno ang isang \"wise habit\" mo pagdating sa AI?",
+      "instagram": "\"The saddest aspect of life right now is that science gathers knowledge faster than society gathers wisdom.\"\n- Isaac Asimov, 1988\n\nSinulat 'yan bago pa ang smartphones at chatbots. Pero parang para sa ngayon.\n\nAI gets smarter every year. Ang wisdom, hindi kasama sa update.\n\nKnowledge is getting cheaper. Wisdom is still on us.\n\n#FridayTechTambayan #TechTambayan #AI #Quotes #Asimov #Wisdom #TechQuotes #PinoyTech",
+      "linkedin": "\"The saddest aspect of life right now is that science gathers knowledge faster than society gathers wisdom.\"\n- Isaac Asimov, 1988\n\nAsimov wrote this decades before smartphones and generative AI, yet it describes the present with uncomfortable accuracy.\n\nAI capability is advancing quickly. The wisdom to use it well does not arrive with the product update. Organisations still have to decide, deliberately:\n- which decisions should stay with people,\n- what information should never be shared with external tools,\n- how output gets checked before it reaches customers.\n\nThose answers are not technical specifications. They come from discussion, experience and clear policies, and they take longer to build than any integration.\n\nKnowledge is getting cheaper. Wisdom is still our job.\n\nWhat is one \"wise habit\" your team has adopted around AI?\n\n#AI #Leadership #FridayTechTambayan",
+      "x": "\"The saddest aspect of life right now is that science gathers knowledge faster than society gathers wisdom.\" - Asimov, 1988\n\nBumibilis ang AI every year. Pero ang wisdom, nasa atin pa rin."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-006",
+    "pillar": "tips",
+    "title": "Three habits for translating with AI",
+    "words": {
+      "label": "AI TIPS",
+      "headline": "Translating with AI? *Three habits* that help",
+      "points": [
+        "Say who will read it and the tone you want",
+        "Ask it to translate back so you can check meaning",
+        "For contracts or health info, get a fluent person"
+      ]
+    },
+    "thinking": "For Filipinos who write to foreign clients, relatives abroad, or customers in another language, and for anyone translating English documents into Filipino. The insight: AI translation works much better with context, and back-translation is a quick self-check when you don't speak the target language. The three habits: give the audience and tone (a client email and a text to a cousin need different words), ask for a back-translation into a language you know to catch changed meanings, and for anything with legal, money or health stakes, have a fluent human check. It links to the earlier 'don't use AI for what you can't check' idea. No statistics are claimed and no brand is named. The photo is a desk globe, messages crossing countries and languages. We want people to save it before their next important message in another language.",
+    "sources": [],
+    "image": {
+      "ref": "wc:146600177",
+      "why": "A desk globe against a warm yellow wall: messages crossing languages and countries.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "146600177",
+      "title": "Globe with yellow background 1",
+      "creator": "Wendy Cope",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/03/Globe_with_yellow_background_1.jpg/1920px-Globe_with_yellow_background_1.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Globe_with_yellow_background_1.jpg",
+      "width": 1920,
+      "height": 1277,
+      "credit": "Photo: Wendy Cope / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Globe with yellow background 1\" by Wendy Cope, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Globe_with_yellow_background_1.jpg"
+    },
+    "alt": "A classroom globe on a stand, turned to show Asia and the Pacific, against a plain yellow wall.",
+    "captions": {
+      "facebook": "May client ka sa Japan. O kamag-anak sa Italy. Or a customer who only speaks Korean.\n\nAI translation is a big help. But it gets even better with these habits:\n\n1. Give context.\nSabihin kung sino ang babasa at anong tone.\n\"Translate this into Japanese. It's a polite email to a new client.\"\nIba ang salita para sa client vs sa pinsan mo.\n\n2. Ask for a back-translation.\n\"Now translate your Japanese version back into English.\"\nKung iba na ang meaning pagbalik, may problema. Ayusin bago i-send.\n\n3. For important things, ask a human.\nContracts, legal papers, health instructions? Have someone who's truly fluent check it. Isang maling salita lang, pwedeng magka-problema.\n\nAI gets you most of the way. The last part is where the mistakes hide.\n\nAnong language ang pinakamadalas mong i-translate?",
+      "instagram": "Translating with AI? Three habits:\n\n1. Sabihin kung sino ang babasa at anong tone\n2. Ask it to translate back, para ma-check mo ang meaning\n3. Contracts o health info? Ipa-check sa fluent na tao\n\nAI gets you most of the way. The last part is where mistakes hide.\n\nSave this for your next important message!\n\n#FridayTechTambayan #TechTambayan #AI #AITips #Translation #Languages #TechTips #PinoyTech",
+      "linkedin": "AI translation has become good enough that many teams now use it daily for client emails, product descriptions and internal messages across languages. A few habits make it noticeably more reliable.\n\n1. Give context, not just text. State the audience, the purpose and the tone: \"Translate into Japanese. This is a formal first email to a prospective client.\" Word choice changes significantly with register.\n\n2. Back-translate before sending. Ask the tool to translate its own output back into English, or a language you read well. If the meaning drifts, fix it before it reaches the recipient. It is a quick check when nobody on the team speaks the target language.\n\n3. Bring in a fluent human where the stakes are high. Contracts, compliance documents, safety and health instructions, and anything published under your brand deserve review by someone fluent. A single mistranslated term can change an obligation.\n\nUsed this way, AI handles the volume and people handle the risk.\n\nWhich language does your team translate into most often?\n\n#AI #Localization #FridayTechTambayan",
+      "x": "Translating with AI? Say who will read it and the tone, ask it to translate back para ma-check mo ang meaning, at ipa-check sa fluent na tao ang contracts o health info."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-006",
+    "pillar": "stories",
+    "title": "The 1966 summer project to make computers see",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "In 1966, MIT planned a *summer project* to help computers see",
+      "sub": "The plan was to build a big part of a vision system in one summer. Reliable computer vision took decades."
+    },
+    "thinking": "For people who assume that whatever is easy for humans must be easy for computers. The insight: seeing feels effortless to us, which made early researchers underestimate it; this is a useful lens for judging AI promises today. Why it is true: MIT's AI Memo 100, 'The Summer Vision Project' by Seymour Papert (1 July 1966), says the project 'is an attempt to use our summer workers effectively in the construction of a significant part of a visual system', with goals like separating objects from background and naming objects; a 2016 thread on UCSB's 4eyes list (Matthew Turk) notes the goal was narrower than the popular legend and that undergraduate Gerald Sussman was put in charge; Wikipedia's Moravec's paradox article quotes Hans Moravec (Mind Children, 1988): it is comparatively easy to make computers perform like adults on intelligence tests or checkers, and difficult or impossible to give them the perception skills of a one-year-old. The post avoids the exaggerated version of the story. The photo is a close-up of a human eye, the effortless seeing computers lacked. We want people to share it.",
+    "sources": [
+      "https://dspace.mit.edu/handle/1721.1/6125",
+      "https://lists.cs.ucsb.edu/pipermail/ilab-users/2016-July/002470.html",
+      "https://en.wikipedia.org/wiki/Moravec%27s_paradox",
+      "https://en.wikipedia.org/wiki/ImageNet"
+    ],
+    "image": {
+      "ref": "wc:78106963",
+      "why": "A close-up of a human eye: the effortless seeing that took computers decades to approach.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "78106963",
+      "title": "Human eye iris 2",
+      "creator": "Kamil Saitov",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f8/Human_eye_iris_2.jpg/1920px-Human_eye_iris_2.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Human_eye_iris_2.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Kamil Saitov / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Human eye iris 2\" by Kamil Saitov, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Human_eye_iris_2.jpg"
+    },
+    "alt": "Extreme close-up of a human eye with a blue-grey iris, the pupil reflecting light.",
+    "captions": {
+      "facebook": "July 1966. At MIT, there was a plan for the summer.\n\nThe goal: build \"a significant part of a visual system\" for a computer, using summer workers. Separate objects from the background, then eventually name the things it sees.\n\nIsang summer lang ang plano.\n\nAng resulta?\nComputer vision took decades. AI that's truly good at recognising images only arrived around 2012, after millions of labelled photos.\n\nBakit ganoon kahirap?\n\nKasi ang mga bagay na sobrang dali para sa tao, sobrang hirap pala para sa computer.\n\nIn 1988, AI researcher Hans Moravec wrote that it's comparatively easy to make computers perform like adults on intelligence tests or checkers, but hard to give them the perception skills of a one-year-old.\n\nTama. A baby recognises her mother's face right away. Ang computer, kinailangan ng ilang dekada.\n\nSo when someone says \"madali lang 'yan para sa AI,\" ask first:\nEasy for whom?\n\nAnong bagay ang madali para sa'yo pero sa tingin mo, mahirap para sa AI?",
+      "instagram": "1966: MIT planned to build a big part of a computer vision system in one summer.\n\nIt took decades. Truly good image recognition only arrived around 2012.\n\nBecause what's easy for humans is hard for computers. Ang baby, kilala agad ang mukha ng nanay. The computer? Decades.\n\n\"Madali lang 'yan para sa AI.\" Easy for whom?\n\n#FridayTechTambayan #TechTambayan #AI #TechHistory #ComputerVision #AIHistory #TechStories #PinoyTech",
+      "linkedin": "In July 1966, Seymour Papert at MIT circulated a memo titled \"The Summer Vision Project.\" Its stated aim was to use the lab's summer workers effectively in building \"a significant part of a visual system\": separating objects from the background and, eventually, naming them.\n\nThe popular retelling exaggerates it into \"solve computer vision in one summer,\" and researchers who were there have pushed back on that. But even the real goal proved far harder than expected. Reliable object recognition arrived decades later, with large labelled datasets and deep learning around 2012.\n\nHans Moravec described the pattern in 1988: it is comparatively easy to make computers match adults on intelligence tests or checkers, and very hard to give them the perception skills of a one-year-old. That observation, now called Moravec's paradox, is still a useful filter for AI claims.\n\nWhen someone says a task will be easy to automate, it helps to ask: easy for whom? Tasks that feel effortless to people, like seeing, handling objects or reading a room, are often the hardest to automate, while tasks that feel intellectually hard may be simpler.\n\nWhich tasks in your work feel easy to people but have proven hard to automate?\n\n#AI #TechHistory #FridayTechTambayan",
+      "x": "1966: MIT planned to build a big part of a computer vision system in one summer. It took decades.\n\nAng madali sa tao, mahirap pala sa computer. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-006",
+    "pillar": "questions",
+    "title": "AI in school: teach it or ban it?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "AI in school: *teach it or ban it*?",
+      "points": [
+        "A: Teach it, para tama ang gamit",
+        "B: Ban it, para matuto talaga"
+      ]
+    },
+    "thinking": "For students, parents and teachers, a debate almost every Filipino family with a student has had by now. The tension: preparing students for a world with AI versus making sure they still learn to think and write on their own. It is a pure opinion question with no factual claims, no school or brand named, and both sides are fair, so people can argue without anyone being wrong. It also connects to earlier posts in this library on using AI to explain rather than to answer and on writing your own first draft. The photo is an empty Philippine college classroom with rows of armchairs, so no student is the subject (it replaced a classroom photo whose wall posters had readable text). We want people to comment A or B with their reason and tag a teacher or parent.",
+    "sources": [],
+    "image": {
+      "ref": "wc:145993376",
+      "why": "An empty Philippine college classroom with rows of armchairs and whiteboards: the school setting of the question, with no student shown.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "145993376",
+      "title": "De La Salle University – Dasmariñas (DLSU-D) College Of Science building 109 classroom — normal, angled SW",
+      "creator": "UndueMarmot",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/De_La_Salle_University_%E2%80%93_Dasmari%C3%B1as_%28DLSU-D%29_College_Of_Science_building_109_classroom_%E2%80%94_normal%2C_angled_SW.jpg/1920px-De_La_Salle_University_%E2%80%93_Dasmari%C3%B1as_%28DLSU-D%29_College_Of_Science_building_109_classroom_%E2%80%94_normal%2C_angled_SW.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:De_La_Salle_University_%E2%80%93_Dasmari%C3%B1as_(DLSU-D)_College_Of_Science_building_109_classroom_%E2%80%94_normal,_angled_SW.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: UndueMarmot / Wikimedia Commons (CC0)",
+      "attribution": "\"De La Salle University – Dasmariñas (DLSU-D) College Of Science building 109 classroom — normal, angled SW\" by UndueMarmot, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:De_La_Salle_University_%E2%80%93_Dasmari%C3%B1as_(DLSU-D)_College_Of_Science_building_109_classroom_%E2%80%94_normal,_angled_SW.jpg"
+    },
+    "alt": "An empty Philippine college classroom with rows of dark wooden armchairs with writing tablets, a teacher's table, whiteboards, ceiling fans and windows with blinds.",
+    "captions": {
+      "facebook": "An old debate in schools and at home:\n\nAI in school. What should we do?\n\nA: Teach it. Show students how to use it properly and honestly, kasi gagamitin din nila 'yan sa trabaho.\nB: Ban it. Para matuto muna silang mag-isip at magsulat on their own.\n\n\"Depende\" is also an answer, pero kailangan mong pumili ng isa. Haha.\n\nStudents, parents, teachers: we want to hear your side.\n\nComment A or B, and why. Tag a teacher or parent na may strong opinion dito.",
+      "instagram": "AI in school: teach it or ban it?\n\nA: Teach it, para tama ang gamit\nB: Ban it, para matuto talaga\n\nStudents, parents, teachers: comment A or B, and why!\n\n#FridayTechTambayan #TechTambayan #AI #Education #Students #Teachers #YourTurn #PinoyTech",
+      "linkedin": "A question schools, parents and employers are all working through right now.\n\nShould schools teach students how to use AI, or ban it so that students build core skills first?\n\nA: Teach it. Students will use AI at work, so they should learn to use it well and honestly.\nB: Ban it. Thinking and writing skills need to be built without shortcuts first.\n\nMany people will say \"it depends\" on age or subject, but if you had to choose a default, which would it be, and why?\n\n#AI #Education #FridayTechTambayan",
+      "x": "AI in school: teach it or ban it?\n\nA: Teach it, para tama ang gamit\nB: Ban it, para matuto talaga\n\nComment A or B!"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-006",
+    "pillar": "myth_fact",
+    "title": "AI is not only for programmers",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Is AI *only for programmers*?",
+      "points": [
+        "AI is only for programmers and tech people.",
+        "Most AI tools take plain language. 86% of Filipino knowledge workers used AI at work in 2024."
+      ]
+    },
+    "thinking": "For people outside tech, such as teachers, sellers, admin staff, nurses and parents, who think AI tools are not for them. The insight: today's popular AI tools are used by typing or talking in ordinary language, and Filipino workers are already among the heaviest users. Why it is true: Microsoft Philippines' release on the 2024 Work Trend Index with LinkedIn (23 May 2024), based on a survey of 31,000 people in 31 countries, says '86% of Filipino knowledge workers use AI at work', above the global average of 75%, and that 83% of Filipino AI users bring their own AI tools to work; Microsoft's global blog post (8 May 2024) gives the 75% global figure. The post says 'knowledge workers' and names the survey, so it does not claim all Filipinos use AI. It mentions the bring-your-own-AI habit only to suggest checking workplace rules. The photo is a hand typing on a laptop. We want people to share it with someone who thinks AI is 'too techy' for them.",
+    "sources": [
+      "https://news.microsoft.com/en-ph/2024/05/23/microsoft-and-linkedin-release-2024-work-trend-index-on-ai-use-at-work-in-the-philippines/",
+      "https://blogs.microsoft.com/blog/2024/05/08/microsoft-and-linkedin-release-the-2024-work-trend-index-on-the-state-of-ai-at-work/"
+    ],
+    "image": {
+      "ref": "wc:51439983",
+      "why": "A hand typing on a laptop keyboard: ordinary people using AI tools in plain language, no code needed.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "51439983",
+      "title": "Hand-laptop-notebook-typing (23698140194)",
+      "creator": "www.Pixel.la Free Stock Photos",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/Hand-laptop-notebook-typing_%2823698140194%29.jpg/1920px-Hand-laptop-notebook-typing_%2823698140194%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hand-laptop-notebook-typing_(23698140194).jpg",
+      "width": 1920,
+      "height": 1272,
+      "credit": "Photo: www.Pixel.la Free Stock Photos / Wikimedia Commons (CC0)",
+      "attribution": "\"Hand-laptop-notebook-typing (23698140194)\" by www.Pixel.la Free Stock Photos, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Hand-laptop-notebook-typing_(23698140194).jpg"
+    },
+    "alt": "A person's hand resting on the keyboard of an open laptop, photographed from the side in soft light.",
+    "captions": {
+      "facebook": "\"Pang-programmer lang 'yang AI. Hindi ako techy.\"\n\nNarinig mo na 'yan? Baka ikaw pa ang nagsabi. Haha.\n\nPero eto ang totoo:\nMost AI tools today don't need code. You just type, or talk, like you're chatting with a friend.\n\n\"Gawan mo ako ng meal plan for the week.\"\n\"Explain this memo in simple words.\"\n\"Gawin mong mas polite ang message na 'to.\"\n\nAnd Filipinos are already using it.\n\nIn the 2024 Work Trend Index by Microsoft and LinkedIn, 86% of Filipino knowledge workers said they use AI at work. Mas mataas pa sa global average na 75%.\n\nTeachers. Sellers. Admin staff. HR. Hindi lang programmers.\n\nOne tip lang: kung gagamit ka ng AI sa trabaho, alamin muna ang rules ng company niyo. Many workers bring their own AI tools, so it's worth asking what's allowed.\n\nAI isn't a tech skill anymore. It's an everyday skill.\n\nI-tag ang kaibigang nagsasabing \"hindi ako techy.\"",
+      "instagram": "\"Pang-programmer lang 'yang AI.\" Myth!\n\nMost AI tools don't need code. Type ka lang, parang chat.\n\n2024 Work Trend Index (Microsoft and LinkedIn): 86% of Filipino knowledge workers use AI at work, mas mataas sa global 75%.\n\nAI isn't a tech skill anymore. It's an everyday skill.\n\nTag your \"hindi ako techy\" friend!\n\n#FridayTechTambayan #TechTambayan #AI #MythVsFact #FutureOfWork #PinoyWorkers #TechForAll #PinoyTech",
+      "linkedin": "A persistent myth: AI is mainly for programmers and technical teams.\n\nThe data points the other way, especially in the Philippines. In the 2024 Work Trend Index by Microsoft and LinkedIn, based on a survey of 31,000 people in 31 countries, 86% of Filipino knowledge workers said they use AI at work, compared with a global average of 75%.\n\nThe reason is simple. Most of today's AI tools are operated in plain language. Drafting, summarising, rewording, planning and explaining require no code at all, which is why use has spread across admin, HR, sales, education and customer service roles.\n\nThe same report found that 83% of Filipino AI users bring their own AI tools to work. That is a signal for employers: if people are already using these tools, clear guidance on approved tools and data handling matters more than whether to allow AI at all.\n\nAI is no longer a technical skill. It is a workplace skill.\n\nIn your organisation, which non-technical teams use AI the most?\n\n#AI #FutureOfWork #FridayTechTambayan",
+      "x": "\"Pang-programmer lang ang AI\"? Myth. Most tools take plain language, at 86% ng Filipino knowledge workers ang gumagamit ng AI sa work (2024 Work Trend Index). #AI"
+    }
+  }
+]

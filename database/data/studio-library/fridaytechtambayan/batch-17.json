@@ -1,0 +1,319 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-017",
+    "pillar": "educational",
+    "title": "How to read the real owner of a web address",
+    "words": {
+      "label": "SAFETY BASICS",
+      "headline": "Read the *real address* before you tap",
+      "sub": "The domain right before the first single slash tells you who owns the site. Everything before it can be faked."
+    },
+    "thinking": "For anyone who taps links from texts, emails and chats, especially people who shop and bank on their phone. The tension: a fake link can contain the name of a real bank or shop, so people think it is real just because they see the familiar name somewhere in it. True: Caltech's IMSS guide 'How to read a website address' says the part after the protocol and before the next single slash is the domain name, which tells you who is responsible for the content; subdomains come before the main name and any domain owner can create any subdomains; the part after the slash only refers to pages; scammers may change the ending, add the real name later in the address, or use alternate spellings. Our examples use made-up names ending in .example, a name reserved for examples, so none of them can be a real site. We teach only how to check, not how fake links are made. The photo is a painted house number: an address only works if you read the right part. We want people to save this and check the next link before tapping.",
+    "sources": [
+      "https://www.imss.caltech.edu/services/security/recommendations/how-to-read-urls"
+    ],
+    "image": {
+      "ref": "ov:67788ebb-d6b9-4ebe-a49d-675ad188c238",
+      "why": "A painted house number: like a home address, a web address only helps if you read the right part.",
+      "provider": "Flickr",
+      "sourceId": "67788ebb-d6b9-4ebe-a49d-675ad188c238",
+      "title": "2345 house number sign",
+      "creator": "chris.rycroft",
+      "creatorUrl": "https://www.flickr.com/photos/193316968@N06",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0/",
+      "url": "https://live.staticflickr.com/65535/53158140941_01925a0eb7_b.jpg",
+      "pageUrl": "https://www.flickr.com/photos/193316968@N06/53158140941",
+      "width": 1024,
+      "height": 683,
+      "credit": "Photo: chris.rycroft / Flickr, CC BY 2.0",
+      "attribution": "\"2345 house number sign\" by chris.rycroft, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/). Source: https://www.flickr.com/photos/193316968@N06/53158140941"
+    },
+    "alt": "The house number 2345 painted in white on a dark blue stone, resting on the ground beside some grass.",
+    "captions": {
+      "facebook": "May link na dumating: \"Your account will be locked. Verify here.\"\n\nNakita mo ang pangalan ng bangko mo sa link, kaya parang legit.\n\nWait lang. Hindi sapat na makita ang pangalan. You need to read the RIGHT part of the address.\n\nHere's how:\n\n1. Find the first single slash (/) after the \"https://\".\n2. Look at the part right before that slash. 'Yan ang domain, ang tunay na may-ari ng site.\n3. Everything before the domain (subdomains) can be anything the owner wants.\n\nHalimbawa (made-up names; the .example ending is reserved for examples, so no real site looks like this):\nyourbank.com.ph.ibang-site.example/login\nAng totoong domain dito ay ibang-site.example. Hindi ang bangko mo.\n\nAt kahit nasa dulo pa ang pangalan, like ibang-site.example/yourbank, ibang-site.example pa rin ang may-ari.\n\nWatch out din for:\nIbang ending (.ph vs .co vs .xyz)\nKonting typo sa spelling\nExtra dots o dashes\n\nSafest habit: huwag nang i-tap ang link. Type the address yourself or open the official app.\n\nI-save mo 'to para sa susunod na kahina-hinalang link.",
+      "instagram": "Nakita mo ang pangalan ng bangko sa link. Legit na ba? Hindi pa sigurado.\n\nRead the part right before the first single slash (/). 'Yan ang tunay na may-ari ng site.\n\nMade-up example (.example = reserved for examples):\nyourbank.com.ph.ibang-site.example/login\nThe real owner: ibang-site.example\n\nSafest: type the address yourself o gamitin ang official app.\n\n#FridayTechTambayan #TechTambayan #onlinesafety #phishing #scamalert #cybersecurity #techtips",
+      "linkedin": "Many phishing links contain the name of a real brand. That is exactly why reading the address properly matters.\n\nA simple method, based on Caltech's guide to reading website addresses:\n\n1. Find the first single slash after \"https://\".\n2. The part immediately before it is the domain. That is what tells you who is responsible for the site.\n3. Anything to the left of the domain is a subdomain, and the domain's owner can make it say anything.\n\nA made-up example (the .example ending is reserved for examples, so no such site exists): yourbank.com.ph.other-site.example/login belongs to other-site.example, not to the bank. And text after the slash, like other-site.example/yourbank, changes nothing.\n\nAlso watch for a different ending (.co instead of .com), small misspellings, and extra dots or hyphens.\n\nThe safest habit for staff and customers alike: do not log in through links in messages. Type the address yourself or use the official app.\n\nWould your team spot the difference in a busy moment?\n\n#Cybersecurity #PhishingAwareness",
+      "x": "Pangalan ng bangko sa link ≠ legit. Read the part right before the first single slash (/). 'Yan ang tunay na may-ari ng site. Safest: type the address yourself. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-017",
+    "pillar": "critical_opinion",
+    "title": "Ask before you post someone else's photo",
+    "words": {
+      "label": "OUR TAKE",
+      "headline": "Ask first before you post *someone else's photo*",
+      "sub": "Your memory, but their face. A quick 'Okay lang ba i-post?' is basic online manners."
+    },
+    "thinking": "For barkadas, families and officemates who take group photos at every gathering. The tension: posting feels harmless because the moment is happy, but the other person may not want that photo, that angle, or that location online. This is an opinion about digital manners; no legal claims are made. The habit we push: ask before posting, honour a 'huwag na lang', take down a photo when asked, and think twice about posting other people's kids. The photo shows friends from behind taking a group selfie, faces not visible: the moment before a picture becomes a post, when there is time to ask (it replaced a small blank photo frame that was too plain to read at a glance). We want people to comment whether their barkada asks first, and to tag the friend who always posts without asking.",
+    "sources": [],
+    "image": {
+      "ref": "wc:82673407",
+      "why": "Friends seen from behind taking a group selfie with a selfie stick: the moment before a photo becomes a post, and the moment to ask.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "82673407",
+      "title": "2017-01-05 People taking group selfie with selfie stick",
+      "creator": "Kevin Dooley",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/2017-01-05_People_taking_group_selfie_with_selfie_stick.jpg/1920px-2017-01-05_People_taking_group_selfie_with_selfie_stick.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:2017-01-05_People_taking_group_selfie_with_selfie_stick.jpg",
+      "width": 1920,
+      "height": 1920,
+      "credit": "Photo: Kevin Dooley / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"2017-01-05 People taking group selfie with selfie stick\" by Kevin Dooley, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:2017-01-05_People_taking_group_selfie_with_selfie_stick.jpg"
+    },
+    "alt": "Young women seen from behind in a gallery hallway, one holding up a selfie stick for a group selfie; their faces are not visible.",
+    "captions": {
+      "facebook": "Group picture after the reunion. Ang saya! Post agad.\n\nBut wait...\n\nAre they okay with that photo? Maybe Jen's eyes were closed. Maybe Mark doesn't want his boss to see him at the beach. Maybe someone in the photo has a reason kung bakit ayaw niyang ma-post ang location niya.\n\nPara sa amin, simple lang ang rule:\nYour memory, but their face. Ask first.\n\n\"Okay lang ba i-post 'to?\"\nTen seconds lang 'yan.\n\nAnd if they say \"huwag na lang\", respect it. If someone asks you to take a photo down, do it, walang drama.\n\nEspecially when the photo has kids who aren't yours. Ask the parents first.\n\nIkaw, nagpapaalam ba ang barkada mo bago mag-post?",
+      "instagram": "Your memory, but their face.\n\nBefore you post a group photo, ask: \"Okay lang ba i-post 'to?\" Ten seconds lang.\n\nIf they say \"huwag na lang\", respect it. If someone asks for a take down, do it, walang drama.\n\nTag the friend na laging nagpo-post nang walang paalam. 😄\n\n#FridayTechTambayan #TechTambayan #digitalmanners #netiquette #onlinesafety #privacy #barkada",
+      "linkedin": "Our take: ask before you post someone else's photo.\n\nTeam outings, conferences and office parties produce dozens of group photos, and they often go online within minutes. The moment feels harmless, but the people in the frame may have reasons to keep that photo, that location or that context private.\n\nA simple standard works well:\n- Ask the people in the photo before posting it.\n- Respect a no, without needing a reason.\n- Take a photo down promptly when someone asks.\n- Be extra careful with photos of other people's children.\n\nFor companies, this also belongs in event planning: tell attendees when photos will be shared publicly, and give them an easy way to opt out.\n\nIt costs ten seconds and builds a lot of trust.\n\nDoes your workplace have a photo-sharing norm for events?\n\n#DigitalEtiquette #Privacy",
+      "x": "Your memory, but their face. Before posting a group photo, ask first: \"Okay lang ba i-post 'to?\" Ten seconds lang 'yan. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-017",
+    "pillar": "amazing_share",
+    "title": "In 1995, the internet's manners guide said ALL CAPS is shouting",
+    "words": {
+      "label": "INTERNET HISTORY",
+      "headline": "Since 1995: typing in ALL CAPS *looks like shouting*",
+      "sub": "An official internet guide, RFC 1855, wrote the rule down. It also said to wait overnight before an angry reply."
+    },
+    "thinking": "For everyone who has received an all-caps message from a tito, a boss or a group chat. The tension: we think online manners are new, but the internet wrote them down 30 years ago. True: RFC 1855, 'Netiquette Guidelines' by S. Hambridge of Intel, published October 1995 (also FYI 28), says under email guidelines: 'Use mixed case. UPPER CASE LOOKS AS IF YOU'RE SHOUTING.' It also says 'Wait overnight to send emotional responses to messages' and to use smileys sparingly to show tone. We do not claim it was the first place the idea appeared. The photo is a historic shot of a sailor sounding a bugle through a huge megaphone horn: shouting, the old way. Podcast CTA in the Facebook caption. We want people to share it with the all-caps texter they love.",
+    "sources": [
+      "https://www.rfc-editor.org/rfc/rfc1855.txt"
+    ],
+    "image": {
+      "ref": "ov:2c84d4ff-5c35-4625-bc21-64f74dbd50f2",
+      "why": "A sailor sounding his bugle through a giant megaphone horn: what an ALL CAPS message feels like to read.",
+      "provider": "Rawpixel",
+      "sourceId": "2c84d4ff-5c35-4625-bc21-64f74dbd50f2",
+      "title": "'Getting em up' U.S.Naval Training",
+      "creator": "U.S. National Archives",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://images.rawpixel.com/editor_1024/cHJpdmF0ZS9sci9pbWFnZXMvd2Vic2l0ZS8yMDIyLTExL2ZsNTUwNTkzMzE0NS1pbWFnZS5qcGc.jpg",
+      "pageUrl": "https://www.rawpixel.com/image/8765473/photo-image-vintage-megaphone",
+      "width": 1024,
+      "height": 781,
+      "credit": "Photo: U.S. National Archives / Rawpixel (CC0)",
+      "attribution": "\"'Getting em up' U.S.Naval Training\" by U.S. National Archives, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://www.rawpixel.com/image/8765473/photo-image-vintage-megaphone"
+    },
+    "alt": "Old black-and-white photo of a sailor sounding a bugle into a huge cone-shaped horn on a post above rows of tents.",
+    "captions": {
+      "facebook": "\"ANAK, KUMAIN KA NA BA?\"\n\nWe know it's love. Pero bakit parang sinisigawan ka? 😄\n\nDid you know an official internet document said this way back in October 1995?\n\nIt's called RFC 1855, \"Netiquette Guidelines\". A guide to good manners online, for email, chat and discussion groups.\n\nIt says:\n\"Use mixed case. UPPER CASE LOOKS AS IF YOU'RE SHOUTING.\"\n\nThere are other tips there that still work today:\n\"Wait overnight to send emotional responses to messages.\"\nIbig sabihin, kapag galit ka, matulog ka muna bago mag-reply.\n\nAnd use smileys to show your tone, pero huwag sobra.\n\nThirty years later, totoo pa rin lahat.\n\nFor more internet kwentuhan like this, abangan ang Friday Tech Tambayan podcast.\n\nSino sa family GC ninyo ang laging naka-caps lock?",
+      "instagram": "Fun fact: since 1995, may official internet guide na nagsasabing ALL CAPS = shouting.\n\nRFC 1855, \"Netiquette Guidelines\":\n\"Use mixed case. UPPER CASE LOOKS AS IF YOU'RE SHOUTING.\"\n\nBonus tip mula rin doon: \"Wait overnight to send emotional responses.\" Matulog muna bago mag-reply. 😄\n\nTag mo ang laging naka-caps lock.\n\n#FridayTechTambayan #TechTambayan #netiquette #internethistory #techhistory #funfacts #digitalmanners",
+      "linkedin": "In October 1995, the internet already had a written guide to manners.\n\nRFC 1855, \"Netiquette Guidelines\", gave advice for email, chat and discussion groups. Some lines have aged remarkably well:\n\n\"Use mixed case. UPPER CASE LOOKS AS IF YOU'RE SHOUTING.\"\n\"Wait overnight to send emotional responses to messages.\"\nAnd: use smileys to show tone, but sparingly.\n\nThirty years and many platforms later, the core problem is the same. Written messages lose tone of voice, so readers fill the gap, often with the worst interpretation.\n\nThe overnight rule is the one most worth keeping at work. A reply written in frustration rarely improves after you press send, and a short delay costs almost nothing.\n\nWhich netiquette rule do you wish more people followed today?\n\n#Communication #DigitalEtiquette",
+      "x": "Since 1995, ALL CAPS = shouting na. RFC 1855: \"UPPER CASE LOOKS AS IF YOU'RE SHOUTING.\" Bonus tip: matulog muna bago mag-reply kapag galit. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-017",
+    "pillar": "quotes",
+    "title": "Your OTP is for you alone",
+    "words": {
+      "quote": "Your OTP is for your eyes only. Not for the caller, not for the 'bank', not for anyone.",
+      "name": "Friday Tech Tambayan",
+      "quoteType": "original"
+    },
+    "thinking": "For e-wallet and online banking users of every age, and the family members who look out for them. The tension: callers and chats sound official and urgent, and the one-time PIN feels like just a number, yet it is the last lock on the account. An original line signed by the page; it states a protective habit and makes no statistical claims. Captions give only the warning signs (someone asks for the code, rushes you, claims to be from the bank or a courier) and the safe response (do not share, end the call, contact the provider through the official app or number). The photo is a combination padlock: the digits that open the lock are yours alone. We want people to save it and share it in the family group chat.",
+    "sources": [],
+    "image": {
+      "ref": "wc:197583563",
+      "why": "A combination padlock: like an OTP, the numbers that open the lock should be known only to you.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "197583563",
+      "title": "Close-up of a padlock with number combination (50724043466)",
+      "creator": "Ivan Radic",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Close-up_of_a_padlock_with_number_combination_%2850724043466%29.jpg/1920px-Close-up_of_a_padlock_with_number_combination_%2850724043466%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Close-up_of_a_padlock_with_number_combination_(50724043466).jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Ivan Radic / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Close-up of a padlock with number combination (50724043466)\" by Ivan Radic, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Close-up_of_a_padlock_with_number_combination_(50724043466).jpg"
+    },
+    "alt": "A black combination padlock with number wheels hanging from a metal latch on a grey metal box.",
+    "captions": {
+      "facebook": "\"Ma'am, para ma-verify po ang account ninyo, pakibasa lang po ang code na na-send sa inyo.\"\n\nSounds official. Mabait pa ang boses.\n\nPero 'yang code na 'yan, ang OTP (one-time PIN), is the last lock on your account. Kapag naibigay mo, para mo na ring ibinigay ang susi.\n\n\"Your OTP is for your eyes only. Not for the caller, not for the 'bank', not for anyone.\"\n\nRed flags:\nMay humihingi ng code mo.\nMinamadali ka.\nSinasabing taga-bangko, taga-e-wallet, o courier sila.\n\nAno ang gagawin?\nHuwag ibigay ang code. End the call or chat.\nKung nag-aalala ka sa account mo, contact your bank or e-wallet through the official app or the number you looked up yourself.\n\nI-share mo 'to sa family GC, lalo na sa parents at lolo't lola.",
+      "instagram": "\"Your OTP is for your eyes only. Not for the caller, not for the 'bank', not for anyone.\"\n\nKapag may humingi ng code mo, kahit gaano ka-official ang boses: huwag ibigay. End the call. Contact your bank through the official app.\n\nShare this sa family GC.\n\n#FridayTechTambayan #TechTambayan #OTP #scamalert #onlinesafety #ewallet #cybersecurity",
+      "linkedin": "\"Your OTP is for your eyes only. Not for the caller, not for the 'bank', not for anyone.\"\n\nA one-time PIN is often the final check standing between a scammer and an account. That is why social engineering focuses on getting people to read it out: a polite, official-sounding caller, a plausible reason, and a sense of urgency.\n\nThe warning signs are consistent:\n- Someone asks you to share a code sent to your phone.\n- You are rushed to do it now.\n- They claim to be from your bank, e-wallet, a courier or your own company's IT team.\n\nThe response is just as consistent: do not share the code, end the conversation, and contact the organisation through its official app or a number you looked up yourself.\n\nWorth repeating to customers, employees, and especially to parents and grandparents.\n\n#Cybersecurity #FraudPrevention",
+      "x": "Your OTP is for your eyes only. Hindi para sa caller, hindi para sa \"bank\", not for anyone. Kapag may humingi ng code mo: end the call. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-017",
+    "pillar": "tips",
+    "title": "Start using a password manager in three steps",
+    "words": {
+      "label": "SECURITY TIP",
+      "headline": "Too many passwords? Use a *password manager*",
+      "points": [
+        "Pick one long passphrase as the master key",
+        "Let it create a unique password per account",
+        "Start with your email, bank and e-wallets"
+      ]
+    },
+    "thinking": "For people who reuse one password everywhere because they cannot remember twenty. The tension: everyone hears 'use a different strong password for each account' and feels it is impossible. True: CISA's 'Use Strong Passwords' page says a password manager is an easy-to-use program that generates, stores and even fills in your passwords, that with one you only need to remember one strong password (it suggests a memorable long passphrase), that each account should have a different strong password of at least 16 characters, and to turn on MFA, especially for email, social media and financial accounts. We name no brands; many phones and browsers have one built in. The photo is many old keys on a single ring: one ring holding every key. We want people to save it and set one up this week.",
+    "sources": [
+      "https://www.cisa.gov/secure-our-world/use-strong-passwords"
+    ],
+    "image": {
+      "ref": "ov:e16828d1-8d2a-4a4b-a742-ece8fd943d83",
+      "why": "Many old keys on one ring: a password manager keeps every key, and you only carry the ring.",
+      "provider": "Wordpress",
+      "sourceId": "e16828d1-8d2a-4a4b-a742-ece8fd943d83",
+      "title": "Old keys",
+      "creator": "Topher",
+      "creatorUrl": "https://topher.how",
+      "license": "cc0",
+      "licenseVersion": "1.0",
+      "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/",
+      "url": "https://pd.w.org/2022/12/8863a0ca7f5eb959.90177990-1536x2048.jpg",
+      "pageUrl": "https://wordpress.org/photos/photo/8863a0ca7f/",
+      "width": 1536,
+      "height": 2048,
+      "credit": "Photo: Topher / Wordpress (CC0)",
+      "attribution": "\"Old keys\" by Topher, CC0 (https://creativecommons.org/publicdomain/zero/1.0/). Source: https://wordpress.org/photos/photo/8863a0ca7f/"
+    },
+    "alt": "A bunch of old iron keys hanging together on one ring from a hook on a worn wooden wall.",
+    "captions": {
+      "facebook": "Aminin: iisa lang ang password mo sa halos lahat ng account. 😅\n\nNormal 'yan. Sino ba namang makakaalala ng 20 different passwords?\n\nPero delikado. Kapag nakuha ang password mo sa isang site, puwede na nilang subukan sa email, bank at social media mo.\n\nThe fix: a password manager. Ayon sa US Cybersecurity and Infrastructure Security Agency (CISA), it's an easy program that creates, stores and even fills in your passwords. Isa na lang ang kailangan mong tandaan.\n\nPaano magsimula:\n\n1. Pick one long passphrase as your master key. Something memorable but long, like a short sentence only you would think of.\n\n2. Let the manager create a unique password for each account. CISA says at least 16 characters.\n\n3. Start with the important ones: email, bank, e-wallets. Saka na ang iba.\n\nBonus: turn on the extra login step (MFA) lalo na sa email at financial accounts mo.\n\nMaraming phones at browsers ang may built-in na password manager na. Check mo ang settings mo.\n\nI-save mo 'to at subukan this week.",
+      "instagram": "Iisang password sa lahat ng account? Delikado 'yan.\n\nTry a password manager:\n1. One long passphrase as your master key\n2. Let it create unique passwords (16+ characters, per the US agency CISA)\n3. Unahin ang email, bank at e-wallets\n\nMarami nang phones at browsers ang may built-in. Check mo ang settings.\n\n#FridayTechTambayan #TechTambayan #passwords #cybersecurity #onlinesafety #techtips #passwordmanager",
+      "linkedin": "\"Use a different strong password for every account\" is good advice that most people quietly ignore, because remembering dozens of long passwords is not realistic.\n\nThat is the problem a password manager solves. The US Cybersecurity and Infrastructure Security Agency (CISA) describes it as an easy-to-use program that generates, stores and even fills in your passwords, so you only need to remember one strong password.\n\nA practical way to start:\n1. Choose one long, memorable passphrase as your master password.\n2. Let the manager create unique passwords, at least 16 characters, as CISA recommends.\n3. Begin with the accounts that matter most: email, banking and e-wallets. Move the rest over time.\n\nPair it with multifactor authentication on email and financial accounts.\n\nFor teams, a shared business password manager also beats spreadsheets and sticky notes for shared logins.\n\nWhat stops people on your team from using one?\n\n#Cybersecurity #Passwords",
+      "x": "Iisang password sa lahat? Try a password manager: one long passphrase as master key, unique passwords for each account, unahin ang email at bank. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-017",
+    "pillar": "stories",
+    "title": "Archie, the internet search engine that came before the Web",
+    "words": {
+      "label": "BEFORE GOOGLE",
+      "headline": "A boring job led to the *first internet search engine*",
+      "sub": "In 1990, a McGill student made Archie to find files across the internet. Its name is 'archive' without the v."
+    },
+    "thinking": "For students and everyday users who cannot imagine the internet without a search box. The tension: search feels like it always existed, yet the first one came from someone tired of a repetitive task. True: Wikipedia's Archie article says Alan Emtage, then a postgraduate student at McGill University in Montreal, wrote the original version, released 10 September 1990; it catalogued listings of public FTP archives so people could find files by name, but did not index the content inside files; the name is 'archive' without the v; in 1992 Emtage and Peter Deutsch formed Bunyip to license it. McGill's history page says he was working as a system administrator tasked with scouring the early internet for free software and wrote a program to automate it. We skip McGill's traffic claim and the conflicting 1986 date. The photo is a library card catalogue: Archie was an index of files, like a catalogue of cards. We want people to share it and comment what they would automate.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Archie_(search_engine)",
+      "https://200.mcgill.ca/history/creation-of-the-first-internet-search-engine/"
+    ],
+    "image": {
+      "ref": "wc:47712342",
+      "why": "Rows of library card catalogue drawers: Archie was an index of the internet's files, much like a card catalogue.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "47712342",
+      "title": "University of Michigan Library Card Catalog",
+      "creator": "David Fulmer",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/67/University_of_Michigan_Library_Card_Catalog.jpg/1920px-University_of_Michigan_Library_Card_Catalog.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:University_of_Michigan_Library_Card_Catalog.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: David Fulmer / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"University of Michigan Library Card Catalog\" by David Fulmer, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:University_of_Michigan_Library_Card_Catalog.jpg"
+    },
+    "alt": "A long aisle of wooden library card catalogue cabinets with many small drawers under fluorescent lights.",
+    "captions": {
+      "facebook": "Bago pa ang Google, bago pa ang mga website...\n\nMay search engine na.\n\nLate 1980s, si Alan Emtage ay isang student sa McGill University sa Canada, at nagtatrabaho rin bilang system administrator. One of his jobs: hanapin ang mga free software na nakakalat sa early internet.\n\nNakakapagod. Paulit-ulit. Isa-isang tinitingnan ang mga file archive.\n\nSo instead of doing it by hand forever, he wrote a program to do it for him.\n\nThat program became Archie, released in 1990. It collected the file lists from public archives, so you could search a file by its name. (Hindi pa nito nababasa ang laman ng files, pangalan lang.)\n\nAng pangalan? \"Archive\", tinanggal lang ang letter v.\n\nIt's widely considered the first internet search engine. Later, in 1992, Emtage and a partner even formed a company to offer it commercially.\n\nThe lesson? Minsan, ang pinakamagandang ideas ay galing sa trabahong ayaw mo nang ulitin.\n\nIkaw, anong paulit-ulit na task ang gusto mong i-automate?",
+      "instagram": "Before Google, may Archie na.\n\nAlan Emtage, a McGill student and system admin, had a boring job: hanapin ang free software sa early internet. So he wrote a program to do it. Archie (1990) searched file names across public archives.\n\nThe name? \"Archive\" minus the v.\n\nAnong task ang gusto mong i-automate?\n\n#FridayTechTambayan #TechTambayan #internethistory #techhistory #searchengine #automation #funfacts",
+      "linkedin": "Before Google, before the Web, there was Archie.\n\nIn the late 1980s, Alan Emtage was a student at McGill University in Montreal who also worked as a system administrator. Part of his job was finding free software scattered across the early internet, a slow and repetitive task.\n\nRather than keep doing it by hand, he wrote a program to automate it. Released in 1990, Archie collected the file listings of public archives so people could search for files by name. It did not read what was inside the files, only their names, but it is widely regarded as the first internet search engine. The name comes from \"archive\" with the v removed.\n\nIn 1992, Emtage and Peter Deutsch formed a company to offer a commercial version.\n\nThe lesson travels well: the most tedious part of your job may be pointing at the next useful tool.\n\nWhat repetitive task in your work deserves to be automated?\n\n#TechHistory #Automation",
+      "x": "Before Google, there was Archie (1990). Alan Emtage at McGill made it para hindi na mano-mano ang paghanap ng files. The name? \"Archive\" minus the v. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-017",
+    "pillar": "questions",
+    "title": "Do you read the terms before tapping I agree?",
+    "words": {
+      "label": "BE HONEST",
+      "headline": "Before you tap 'I agree', do you *read the terms*?",
+      "points": [
+        "A: Binabasa ko, kahit konti",
+        "B: Scroll, scroll, I agree agad"
+      ]
+    },
+    "thinking": "For every app user, which is everyone. The tension: we all tap 'I agree' dozens of times a year, and most of us quietly know we did not read a word, so admitting it is funny and relatable. No facts to check: it is a this-or-that about online habits; we make no claims about what any terms say. The photo is a magnifying glass, the classic tool for reading the fine print. We want people to comment A or B, and maybe start skimming the privacy part next time.",
+    "sources": [],
+    "image": {
+      "ref": "wc:621952",
+      "why": "A magnifying glass: the classic tool for reading the fine print most of us skip.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "621952",
+      "title": "Magnifying glass",
+      "creator": "Tomomarusan",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.5",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.5",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/Magnifying_glass.jpg/1280px-Magnifying_glass.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Magnifying_glass.jpg",
+      "width": 1280,
+      "height": 2029,
+      "credit": "Photo: Tomomarusan / Wikimedia Commons, CC BY 2.5",
+      "attribution": "\"Magnifying glass\" by Tomomarusan, CC BY 2.5 (https://creativecommons.org/licenses/by/2.5). Source: https://commons.wikimedia.org/wiki/File:Magnifying_glass.jpg"
+    },
+    "alt": "A round magnifying glass with a black handle lying on a plain light grey surface.",
+    "captions": {
+      "facebook": "Bagong app. Install. Open.\n\nTapos lalabas ang mahabang Terms and Conditions.\n\nBe honest, ano ang ginagawa mo?\n\nA: Binabasa ko, kahit konti\nB: Scroll, scroll, I agree agad\n\nNo judgment dito. 😄 Pero kung B ka, here's a small tip: you don't have to read everything. Even just checking the privacy part (anong data ang kinukuha nila) helps.\n\nComment A or B!",
+      "instagram": "Real talk: binabasa mo ba ang Terms and Conditions?\n\nA: Binabasa ko, kahit konti\nB: Scroll, scroll, I agree agad\n\nComment A or B. Walang judgment. 😄\n\n#FridayTechTambayan #TechTambayan #termsandconditions #privacy #onlinehabits #apps #techtalk",
+      "linkedin": "An honest question about a habit almost everyone shares.\n\nWhen an app or service shows its terms and conditions, what do you actually do?\nA: Read at least part of it\nB: Scroll to the bottom and tap \"I agree\"\n\nMost people choose B, and the length of these documents makes that understandable. A middle path is to skim the sections that matter most to you, such as what data is collected and who it is shared with.\n\nFor companies writing terms, there is a lesson too: a short, plain-language summary at the top respects your users' time and builds trust.\n\nWhich are you, A or B?\n\n#Privacy #DigitalLiteracy",
+      "x": "Before tapping \"I agree\":\nA: Binabasa ko, kahit konti\nB: Scroll, scroll, I agree agad\nBe honest. #TechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-017",
+    "pillar": "myth_fact",
+    "title": "Sharks are not the big threat to undersea internet cables",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Do *sharks* really bite the internet?",
+      "points": [
+        "Sharks are the main threat to undersea internet cables.",
+        "Fishing gear and ship anchors cause about two-thirds of faults. Fish bites: zero from 2007 to 2014."
+      ]
+    },
+    "thinking": "For curious followers who have seen the viral shark-biting-a-cable video and stories. The tension: the shark story is fun and widely shared, but the real cause is ordinary and human. True: TeleGeography's article 'What happens when submarine cables break?' (Alan Mauldin, 3 May 2017) says cable faults are common, over 100 each year on average; unintentional damage from fishing vessels and ships dragging anchors accounts for two-thirds of all faults; environmental factors like earthquakes contribute; shark bites are exceedingly rare, and ICPC data show fish bites (a category that includes sharks) caused zero faults from 2007 to 2014. We do not claim sharks have never damaged a cable. The photo shows whale sharks at Oslob, Cebu, gentle filter feeders: a friendly local face for the myth. This follows our earlier post on how most data travels by undersea cable. We want people to share it as a fun correction.",
+    "sources": [
+      "https://resources.telegeography.com/what-happens-when-submarine-cables-break"
+    ],
+    "image": {
+      "ref": "wc:61921788",
+      "why": "Whale sharks at Oslob, Cebu: sharks get blamed for cutting internet cables, but fishing gear and anchors do far more damage.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61921788",
+      "title": "Sharks-underwater-oslob (Unsplash)",
+      "creator": "Jake Gaviola ijakegaviola",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fa/Sharks-underwater-oslob_%28Unsplash%29.jpg/1920px-Sharks-underwater-oslob_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Sharks-underwater-oslob_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1079,
+      "credit": "Photo: Jake Gaviola ijakegaviola / Wikimedia Commons (CC0)",
+      "attribution": "\"Sharks-underwater-oslob (Unsplash)\" by Jake Gaviola ijakegaviola, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Sharks-underwater-oslob_(Unsplash).jpg"
+    },
+    "alt": "Large spotted whale sharks swimming in deep blue water off Oslob, Cebu, seen from below.",
+    "captions": {
+      "facebook": "You've probably seen the video of a shark biting an undersea cable. 🦈\n\nKaya marami ang naniniwala: sharks are why internet cables under the sea get damaged.\n\nBut according to TeleGeography, a telecom research firm:\n\nCable faults happen over 100 times a year on average.\n\nAbout two-thirds come from accidents caused by fishing vessels and ships dragging their anchors.\n\nSome are caused by earthquakes and other natural events.\n\nAt ang sharks? Based on data from the International Cable Protection Committee, fish bites (kasama na ang sharks) caused zero cable faults from 2007 to 2014.\n\nSo kung bumagal ang internet dahil sa sirang cable sa dagat, an anchor or fishing gear is the more likely cause, hindi pating.\n\nAnd the whale sharks of Oslob in the photo? Gentle giants 'yan. Plankton ang kinakain nila, hindi cables. 😄\n\nAlam mo ba 'to dati?",
+      "instagram": "Myth: sharks ang nag-cut ng internet cables sa dagat.\n\nFact (TeleGeography): about two-thirds of cable faults come from fishing gear and ship anchors. Fish bites, kasama ang sharks: zero faults from 2007 to 2014.\n\nAng whale sharks sa Oslob? Plankton ang hanap, hindi cables. 😄\n\n#FridayTechTambayan #TechTambayan #mythvsfact #internet #subseacables #techfacts #oslob",
+      "linkedin": "A popular myth: sharks are a major threat to the undersea cables that carry the internet.\n\nThe data says otherwise. TeleGeography reports that cable faults are common, more than 100 a year on average, and that about two-thirds are caused by accidents involving fishing vessels and ships dragging anchors. Earthquakes and other environmental events cause some damage, and equipment occasionally fails.\n\nShark bites are exceedingly rare. According to International Cable Protection Committee data cited by TeleGeography, fish bites, a category that includes sharks, accounted for zero cable faults between 2007 and 2014.\n\nThe broader lesson for risk thinking: memorable threats get the attention, while ordinary, frequent causes do most of the damage. That is true for cables, and for most systems we run.\n\nWhat \"shark\" in your industry gets more attention than the real risk?\n\n#Internet #RiskManagement",
+      "x": "Myth: sharks ang sumisira sa undersea internet cables. Fact: about two-thirds of faults come from fishing gear at anchors ng barko. Fish bites, 2007-2014: zero. #TechTambayan"
+    }
+  }
+]

@@ -1,0 +1,323 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-024",
+    "pillar": "educational",
+    "title": "Frontend vs backend: the dining area and the kitchen",
+    "words": {
+      "label": "TECH BASICS",
+      "headline": "Frontend is the dining area. *Backend is the kitchen.*",
+      "sub": "The frontend runs in your browser. The backend runs on a server and handles data and logic."
+    },
+    "thinking": "For students, career shifters and VAs who see 'frontend' and 'backend' in job posts and are not sure what each means. The tension: two words everyone uses, rarely explained simply. True, from MDN's server-side introduction: client-side code runs in the browser, is written in HTML, CSS and JavaScript, and is mainly concerned with the appearance and behaviour of the page (layouts, navigation, form validation); server-side code (sometimes 'back-end scripting') mostly chooses which content is returned to the browser, validates submitted data, uses databases to store and retrieve data, and can be written in many languages such as PHP, Python, Ruby, C# and JavaScript (Node.js). The restaurant analogy (dining area and kitchen) and the login example are ours. 'Full-stack' is the common word for both, no claim about salaries or demand. The photo is a restaurant kitchen at work: the backend. We want saves and comments choosing a side.",
+    "sources": [
+      "https://developer.mozilla.org/en-US/docs/Learn_web_development/Extensions/Server-side/First_steps/Introduction"
+    ],
+    "image": {
+      "ref": "wc:61853795",
+      "why": "A restaurant kitchen at work behind the pass: the backend, where the work happens out of the customer's sight.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61853795",
+      "title": "Chefs at Work (Unsplash)",
+      "creator": "Michael Browning michaelwb",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Chefs_at_Work_%28Unsplash%29.jpg/1920px-Chefs_at_Work_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Chefs_at_Work_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Michael Browning michaelwb / Wikimedia Commons (CC0)",
+      "attribution": "\"Chefs at Work (Unsplash)\" by Michael Browning michaelwb, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Chefs_at_Work_(Unsplash).jpg"
+    },
+    "alt": "A chef in a white jacket stands at the pass of a busy restaurant kitchen under hanging lamps, with plates stacked on the shelves.",
+    "captions": {
+      "facebook": "Frontend vs backend. Madalas mo 'tong makita sa job posts. Ano ba talaga ang difference?\n\nThink of a restaurant.\n\nThe frontend is the dining area. Ito ang nakikita at nahahawakan ng customer: the menu, the tables, the look.\nOn a website, that's the code running in your browser: HTML, CSS and JavaScript. Layout, buttons, forms.\n\nThe backend is the kitchen. Hindi mo nakikita, pero dito nangyayari ang trabaho.\nOn a website, that's code running on a server. It checks the data you send, saves and gets info from a database, and decides what to send back to your browser.\n\nHalimbawa, nag-login ka.\nFrontend: the form where you type.\nBackend: checks kung tama ang password mo, then sends your account page.\n\nIf you can do both, you're often called \"full-stack.\"\n\nSaan ka mas interesado: dining area o kitchen?",
+      "instagram": "Frontend vs backend, explained with a restaurant. 🍽️\n\nFrontend = dining area. Ang nakikita mo sa browser: layout, buttons, forms.\nBackend = kitchen. Server code na nagche-check ng data, nag-se-save sa database, at nagpapadala ng tamang content.\n\nBoth = full-stack. 💪\n\nTeam frontend o team backend? 👇\n\n#FridayTechTambayan #TechTambayan #webdevelopment #frontend #backend #fullstack #learntocode #codingph",
+      "linkedin": "Frontend and backend show up in almost every web developer job post. A simple way to picture the difference is a restaurant.\n\nThe frontend is the dining area: everything the customer sees and touches. On the web, that's client-side code running in the browser, written in HTML, CSS and JavaScript. MDN describes it as mainly concerned with the appearance and behaviour of the page: layouts, navigation, styling and form validation.\n\nThe backend is the kitchen: out of sight, but where the work gets done. Server-side code, MDN explains, mostly involves choosing which content is returned to the browser: validating submitted data, using databases to store and retrieve information, and sending the right data back. It can be written in many languages, such as PHP, Python, Ruby, C# or JavaScript (Node.js).\n\nA login shows both at work: the frontend is the form you type into; the backend checks your details and decides which page you get.\n\nDevelopers who work across both are often called full-stack.\n\nWhich side drew you in first?\n\n#webdevelopment #softwareengineering #FridayTechTambayan",
+      "x": "Frontend = dining area, what you see in the browser. Backend = kitchen: server code na nag-ha-handle ng data at database. Kaya mo pareho? Full-stack ka."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-024",
+    "pillar": "critical_opinion",
+    "title": "Writing tests saves time, even when it feels slow",
+    "words": {
+      "label": "HOT TAKE",
+      "headline": "Writing tests is *not a waste of time*",
+      "sub": "A few minutes of testing now saves hours of bug hunting later. Start with one test."
+    },
+    "thinking": "For beginner developers, freelancers and small teams who skip automated tests because of deadlines. The tension: tests feel like extra work that slows you down. The stance: fixing one thing and breaking another, then hearing it from a customer, costs more than a small automated check; start with one test for the next bug you fix so it cannot come back. It stays fair: throwaway prototypes can skip tests; code you will keep and change is where they pay off. No statistics. 'Measure twice, cut once' is a common carpenters' saying. The photo shows a tape measure stretched out on a table: measure first. We want developers to comment honestly whether they test.",
+    "sources": [],
+    "image": {
+      "ref": "wc:116757638",
+      "why": "A tape measure stretched beside a stack of books: measure first, the same idea as testing before shipping.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "116757638",
+      "title": "Measuring tape next to a stack of books on a wooden table. (51145551839)",
+      "creator": "Nenad Stojkovic",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Measuring_tape_next_to_a_stack_of_books_on_a_wooden_table._%2851145551839%29.jpg/1920px-Measuring_tape_next_to_a_stack_of_books_on_a_wooden_table._%2851145551839%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Measuring_tape_next_to_a_stack_of_books_on_a_wooden_table._(51145551839).jpg",
+      "width": 1920,
+      "height": 2876,
+      "credit": "Photo: Nenad Stojkovic / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Measuring tape next to a stack of books on a wooden table. (51145551839)\" by Nenad Stojkovic, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Measuring_tape_next_to_a_stack_of_books_on_a_wooden_table._(51145551839).jpg"
+    },
+    "alt": "A yellow tape measure stretches diagonally past a stack of old hardbound books on a dark wooden table.",
+    "captions": {
+      "facebook": "Hot take...\n\n\"Wala akong time mag-test\" often means \"mas marami akong aayusin later.\"\n\nHere's how it goes without tests:\nYou fix one thing. May ibang nasira. Hindi mo agad napansin. Tapos customer pa ang nakahanap.\n\nAn automated test is a small piece of code that checks if your code still does what it should. Isang run lang, alam mo agad kung may nasira.\n\nParang karpintero: measure twice, cut once. Mas mabilis sukatin ulit kaysa bumili ng bagong kahoy.\n\nTo be fair, not everything needs tests. A quick experiment you'll throw away? Okay lang. But code you'll keep and update? Doon sulit ang tests.\n\nOur take: start with one. Next time you fix a bug, write a test that catches it, para hindi na bumalik.\n\nNagsusulat ka ba ng tests, o \"bahala na\" muna?",
+      "instagram": "Hot take: writing tests is not a waste of time. 🧪\n\nAyusin mo ang isa, masira ang iba. Sound familiar?\n\nStart small: kapag may na-fix kang bug, write one test that catches it. Para hindi na bumalik.\n\nMeasure twice, cut once. 📏\n\n#FridayTechTambayan #TechTambayan #softwaretesting #coding #developer #programming #learntocode #codingtips",
+      "linkedin": "Our take: writing tests is not a waste of time, even when the deadline says otherwise.\n\nWithout tests, a familiar pattern repeats. You fix one thing, something else quietly breaks, and a user finds it before you do. Then you spend hours hunting a problem that a small automated check would have flagged in seconds.\n\nAn automated test is simply code that checks whether your code still does what it should. Run the tests, and you know right away if a change broke something.\n\nCarpenters say measure twice, cut once. Measuring again is cheaper than buying new wood.\n\nTo be fair, not everything needs tests. A throwaway prototype can skip them. But code you'll maintain, change and hand over to others is where tests pay off.\n\nA practical start: the next time you fix a bug, write one test that would have caught it. That bug won't sneak back in.\n\nDo you write tests first, after, or only when something breaks?\n\n#softwaretesting #softwaredevelopment #FridayTechTambayan",
+      "x": "Hot take: tests are not a waste of time. Kapag may na-fix kang bug, write one test para hindi na bumalik. Measure twice, cut once. #coding"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-024",
+    "pillar": "amazing_share",
+    "title": "Open-source code is stored in an Arctic mine for 1,000 years",
+    "words": {
+      "label": "GRABE",
+      "headline": "Open-source code, stored in an *Arctic mine*",
+      "sub": "In 2020, GitHub put a snapshot of active public code on film, 250 meters deep in Svalbard, Norway."
+    },
+    "thinking": "For developers, students and anyone who has pushed code to a public repository. The wow: ordinary open-source code now sits in Arctic permafrost, meant to last a thousand years. True, from GitHub's Archive Program page: snapshot of every active public repository on February 2, 2020 (with criteria based on recent commits and stars); 21 TB on 186 film reels, mostly QR-encoded and compressed; stored in a decommissioned coal mine in Svalbard, Norway, 250 meters into the permafrost; heading says 1,000 years. GitHub's blog (July 2020) says the reels were deposited on July 8, 2020, on piqlFilm, digital photosensitive archival film. Left out: why film was chosen (the blog gives no reason) and the archive operator's name. No brand bashing; GitHub is named as the source of the facts. The photo shows Svalbard's snowy mountains under low cloud. We want shares and comments on what future readers should learn from today's code.",
+    "sources": [
+      "https://archiveprogram.github.com/arctic-vault/",
+      "https://github.blog/2020-07-16-github-archive-program-the-journey-of-the-worlds-open-source-code-to-the-arctic/"
+    ],
+    "image": {
+      "ref": "wc:8470990",
+      "why": "Svalbard's snowy mountains under low cloud: the Arctic archipelago where the code reels sit inside a mountain.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "8470990",
+      "title": "Svalbard mountains",
+      "creator": "Billy Lindblom",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/05/Svalbard_mountains.jpg/1920px-Svalbard_mountains.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Svalbard_mountains.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Billy Lindblom / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Svalbard mountains\" by Billy Lindblom, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Svalbard_mountains.jpg"
+    },
+    "alt": "Dark, snow-streaked mountains in Svalbard rise under low grey clouds, with bare slopes in the foreground.",
+    "captions": {
+      "facebook": "Somewhere in the Arctic, 250 meters inside a mountain, may naka-imbak na code. Kung may public code ka sa GitHub noong 2020, baka kasama pa ang sa'yo.\n\nOn February 2, 2020, GitHub took a snapshot of every active public repository on the platform. (Active meant recent commits or enough stars.)\n\nThe data, 21 terabytes, was written onto 186 reels of special archival film. Hindi hard drive. Film. Most of it stored as compressed QR-style codes.\n\nOn July 8, 2020, the reels were deposited in a decommissioned coal mine in Svalbard, Norway, deep in the permafrost. The goal: keep it for 1,000 years.\n\nLesson: the code you write today can become part of history. Kahit maliit na project.\n\nKung may magbabasa ng code mo 1,000 years from now, ano ang gusto mong makita nila?",
+      "instagram": "Open-source code, naka-imbak sa Arctic mine. 🧊\n\nFeb 2, 2020: GitHub took a snapshot of active public repos.\n21 TB, sa 186 reels ng archival film.\nStored 250 m deep sa Svalbard, Norway. Goal: 1,000 years.\n\nGrabe, may code sa permafrost. 😮\n\n#FridayTechTambayan #TechTambayan #opensource #github #coding #developer #techtrivia #techph",
+      "linkedin": "Part of the world's open-source code is stored 250 metres inside an Arctic mountain.\n\nOn February 2, 2020, GitHub captured a snapshot of every active public repository on the platform. The 21 terabytes of data were written to 186 reels of archival film, most of it as compressed, QR-encoded data.\n\nOn July 8, 2020, the reels were deposited in a decommissioned coal mine in the permafrost of Svalbard, Norway. The archive is designed to last 1,000 years.\n\nIt's a striking reminder that software is now part of our cultural record, alongside books, films and music. The libraries, tools and small projects developers publish today may be read by people centuries from now.\n\nIf someone reads your code in a thousand years, what would you want them to understand from it?\n\n#opensource #softwaredevelopment #FridayTechTambayan",
+      "x": "Feb 2020: GitHub took a snapshot ng active public code. 21 TB sa film reels, naka-imbak 250 m deep sa isang Arctic mine sa Norway. Goal: 1,000 years."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-024",
+    "pillar": "quotes",
+    "title": "Fred Brooks on adding people to a late project",
+    "words": {
+      "quote": "Adding manpower to a late software project makes it later.",
+      "name": "Fred Brooks, 1975",
+      "quoteType": "verified"
+    },
+    "thinking": "For developers, team leads, project managers and clients who think a late project can be rescued by adding people. The tension: the instinct to add hands versus how software teams actually work. Verified: Wikiquote's Fred Brooks page cites 'Adding manpower to a late software project makes it later.' to The Mythical Man-Month (first published 1975), page 25 of the 1995 anniversary edition; it is widely known as Brooks's law. The usual explanation (new people need time to learn, teaching takes time from others, more people means more coordination) is given in our words, not as a quote. Fair: teams can grow, but as a long-term investment, not a fix for next week. The photo is an old black-and-white aerial view of a traffic jam in Washington, D.C., with no readable signs: more cars on the road do not make anyone arrive sooner. We want people to share their own late-project stories.",
+    "sources": [
+      "https://en.wikiquote.org/wiki/Fred_Brooks"
+    ],
+    "image": {
+      "ref": "wc:17057533",
+      "why": "An old aerial photo of a long traffic jam: more cars on the road do not get anyone there faster, just as more people can slow a late project.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "17057533",
+      "title": "Aerial view of a traffic jam, 14th Street and the Mall, Washington, D.C",
+      "creator": "Unknown authorUnknown author or not provided",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Aerial_view_of_a_traffic_jam%2C_14th_Street_and_the_Mall%2C_Washington%2C_D.C%2C_04-1937_-_NARA_-_513342.jpg/1920px-Aerial_view_of_a_traffic_jam%2C_14th_Street_and_the_Mall%2C_Washington%2C_D.C%2C_04-1937_-_NARA_-_513342.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Aerial_view_of_a_traffic_jam,_14th_Street_and_the_Mall,_Washington,_D.C,_04-1937_-_NARA_-_513342.jpg",
+      "width": 1920,
+      "height": 1460,
+      "credit": "Photo: Unknown authorUnknown author or not provided / Wikimedia Commons (public domain)",
+      "attribution": "\"Aerial view of a traffic jam, 14th Street and the Mall, Washington, D.C\" by Unknown authorUnknown author or not provided, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Aerial_view_of_a_traffic_jam,_14th_Street_and_the_Mall,_Washington,_D.C,_04-1937_-_NARA_-_513342.jpg"
+    },
+    "alt": "An old black-and-white aerial photo of cars, buses and streetcars backed up along a wide avenue lined with bare trees and lawns.",
+    "captions": {
+      "facebook": "\"Adding manpower to a late software project makes it later.\"\n\nFred Brooks wrote that in The Mythical Man-Month, first published in 1975. Kilala na ito ngayon bilang Brooks's law.\n\nSounds backwards, 'di ba? The project is late, so add more people para bumilis.\n\nBut here's what usually happens:\n- New members need time to learn the project. Ang nagtuturo, hindi muna makapag-code.\n- More people means more meetings, more messages, more coordination.\n\nHindi ibig sabihin na bawal lumaki ang team. Pero hindi ito mabilis na solusyon sa deadline next week.\n\nKadalasan, mas epektibo: bawasan ang scope, linawin ang priorities, at bigyan ng focus time ang team.\n\nNaranasan mo na bang dagdagan ng tao ang project, tapos lalo pang bumagal?",
+      "instagram": "\"Adding manpower to a late software project makes it later.\"\nFred Brooks, 1975 📚\n\nNew people need training. More people, more coordination.\n\nMinsan ang sagot ay mas maliit na scope, hindi mas maraming tao.\n\n#FridayTechTambayan #TechTambayan #softwareengineering #projectmanagement #brookslaw #developer #teamwork #techquotes",
+      "linkedin": "\"Adding manpower to a late software project makes it later.\"\n\nFred Brooks put it that bluntly in The Mythical Man-Month (1975), and it has been known as Brooks's law ever since.\n\nIt feels backwards. A project is behind, so adding people should speed it up. In practice, new team members need time to learn the codebase and the context, and the people teaching them ship less while they do. Every new person also adds conversations, handoffs and coordination.\n\nThat doesn't mean teams should never grow. It means growth is a long-term investment, not a rescue plan for next week's deadline. When a project is already late, cutting scope, clarifying priorities and protecting focused time usually do more than adding headcount.\n\nHave you seen a late project get later after new people joined?\n\n#softwareengineering #projectmanagement #FridayTechTambayan",
+      "x": "\"Adding manpower to a late software project makes it later.\" Fred Brooks, 1975. Minsan, mas maliit na scope ang sagot, hindi mas maraming tao."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-024",
+    "pillar": "tips",
+    "title": "How to make your first open-source contribution",
+    "words": {
+      "label": "CODING TIPS",
+      "headline": "Your *first open-source* contribution",
+      "points": [
+        "Start small: a typo, broken link or unclear step",
+        "Read the project's CONTRIBUTING file first",
+        "Look for issues labeled \"good first issue\""
+      ]
+    },
+    "thinking": "For students, self-taught developers and juniors who want to contribute to open source but feel they are not good enough yet. The tension: open source looks like it is only for experts. Three steps, all sourced: GitHub Docs says many projects use the 'good first issue' or 'help wanted' labels for new contributors and that non-code work like documentation is 'just as valuable as code contributions' with a lower barrier to entry; Open Source Guides says to check the project's contributing docs (usually a file called CONTRIBUTING, or the README) before opening an issue or pull request, suggests small fixes like a typo or a broken link, and says to open an issue and ask before a substantial contribution. No promises about jobs. The photo shows four hands fitting puzzle pieces together, with no faces: many people each adding a piece. We want saves and comments about first contributions.",
+    "sources": [
+      "https://docs.github.com/en/get-started/exploring-projects-on-github/finding-ways-to-contribute-to-open-source-on-github",
+      "https://opensource.guide/how-to-contribute/"
+    ],
+    "image": {
+      "ref": "wc:112397371",
+      "why": "Four hands bringing jigsaw pieces together: open source is many people each adding a piece to a shared project.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "112397371",
+      "title": "Co-creation and sharing of knowledge - 51657403447",
+      "creator": "Jorge Franganillo",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/Co-creation_and_sharing_of_knowledge_-_51657403447.jpg/1920px-Co-creation_and_sharing_of_knowledge_-_51657403447.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Co-creation_and_sharing_of_knowledge_-_51657403447.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Jorge Franganillo / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Co-creation and sharing of knowledge - 51657403447\" by Jorge Franganillo, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Co-creation_and_sharing_of_knowledge_-_51657403447.jpg"
+    },
+    "alt": "Four hands hold light green jigsaw puzzle pieces close together above a richly patterned red rug.",
+    "captions": {
+      "facebook": "Gusto mong mag-contribute sa open source pero feeling mo hindi ka pa ready? Here's how to start.\n\n1) Start small.\nYou don't need a big feature. A typo, a broken link or an unclear step in the docs counts. GitHub's own docs say non-code work like documentation is \"just as valuable as code contributions.\"\n\n2) Read the CONTRIBUTING file first.\nMost projects have a file that explains how they accept help. Basahin muna bago mag-submit.\n\n3) Look for \"good first issue.\"\nMaraming projects ang naglalagay ng labels na \"good first issue\" o \"help wanted\" para sa mga bagong contributor.\n\nBonus: kung malaking change ang gusto mo, magtanong muna sa isang issue bago ka magsimula.\n\nSmall fixes build confidence. And your name ends up in a real project's history.\n\nNa-try mo na bang mag-contribute sa open source?",
+      "instagram": "First open-source contribution? Start here. 🌱\n\n1. Start small: typo, broken link, unclear step sa docs\n2. Basahin muna ang CONTRIBUTING file\n3. Hanapin ang \"good first issue\" label\n\nSmall fixes count. 💪\n\n#FridayTechTambayan #TechTambayan #opensource #github #firstcontribution #learntocode #coding #developer",
+      "linkedin": "Many developers want to contribute to open source but feel they aren't ready. A low-pressure way to start:\n\n1. Start small. A typo, a broken link or a confusing step in the documentation is a real contribution. GitHub's documentation says non-code work like docs, design and community support is just as valuable as code, and often has a lower barrier to entry.\n\n2. Read the project's contributing guide first. Most projects keep one, usually a file called CONTRIBUTING or a section in the README, explaining how they accept changes.\n\n3. Look for beginner labels. Many projects mark issues with \"good first issue\" or \"help wanted\" to help newcomers find a place to begin.\n\nOne more habit from Open Source Guides: if you want to make a substantial change, open an issue and ask before working on it.\n\nSmall, well-scoped contributions build confidence, and they put your work into a real project's history.\n\nWhat was your first open-source contribution?\n\n#opensource #softwaredevelopment #FridayTechTambayan",
+      "x": "First open-source contribution? Start small (typo o broken link sa docs), basahin ang CONTRIBUTING file, at hanapin ang \"good first issue\". #opensource"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-024",
+    "pillar": "stories",
+    "title": "WikiWikiWeb: the first wiki, named after an airport shuttle",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "The first wiki was named after an *airport shuttle*",
+      "sub": "In 1995, Ward Cunningham launched WikiWikiWeb. In Hawaiian, \"wiki wiki\" means very quick."
+    },
+    "thinking": "For students, developers and anyone who looks things up on a wiki without thinking about the word. The tension: a world-famous word came from a bus ride. True, from Wikipedia's WikiWikiWeb article: launched on 25 March 1995 by programmer Ward Cunningham, the first wiki or user-editable website, made to accompany the Portland Pattern Repository, a site about software design patterns; a read-only archive since 2015. From Cunningham's own etymology page on c2.com: an airport counter agent told him to take the wiki wiki bus between terminals, explained that wiki wiki meant quick (Hawaiian doubles words for emphasis, so very quick), and he thought 'wiki wiki web' was more fun to say than 'quick web'. We do not say when the airport trip happened, and we give no numbers about today's wikis. This story replaces our Maya-1 cubesat story, which overlapped with our Diwata-1 post. The photo is a Wiki Wiki Shuttle bus at the Honolulu airport today (2022), the bus in the story, rather than a portrait of a living person on a branded post. We want comments about the wiki people read most and tool names they never forgot.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/WikiWikiWeb",
+      "https://c2.com/doc/etymology.html"
+    ],
+    "image": {
+      "ref": "wc:124811951",
+      "why": "A Wiki Wiki Shuttle bus at Honolulu's airport: the bus whose name gave the first wiki its name.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "124811951",
+      "title": "2022-1024-wikiwikibus-still-1",
+      "creator": "Fuzheado",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/2022-1024-wikiwikibus-still-1.jpg/1920px-2022-1024-wikiwikibus-still-1.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:2022-1024-wikiwikibus-still-1.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Fuzheado / Wikimedia Commons (CC0)",
+      "attribution": "\"2022-1024-wikiwikibus-still-1\" by Fuzheado, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:2022-1024-wikiwikibus-still-1.jpg"
+    },
+    "alt": "A blue and white Wiki Wiki Shuttle bus with a painted flower design, parked at the Honolulu airport under a cloudy sky.",
+    "captions": {
+      "facebook": "Why is a wiki called a \"wiki\"? Because of an airport shuttle in Hawaii. 🚌\n\nProgrammer Ward Cunningham was at the Honolulu airport. The counter agent told him to take the \"wiki wiki\" bus to the other terminal.\n\nHe asked what it meant. The answer: quick. In Hawaiian, words are doubled for emphasis, so it means very quick.\n\nNang gumawa siya ng website that anyone could edit right in the browser, naalala niya ang salitang 'yon. On March 25, 1995, he launched WikiWikiWeb, the first of its kind.\n\nBakit hindi na lang \"quick web\"? In his own words, the other name was more fun to say. 😄\n\nIt started as a place for programmers to share software design patterns. Ngayon, napakaraming sites na ang sabay-sabay inaayos ng mga tao.\n\nLesson: a simple idea plus a name na madaling tandaan can travel very far.\n\nSaang wiki ka madalas magbasa?",
+      "instagram": "The first wiki was named after an airport shuttle. 🚌\n\nAt the Honolulu airport, may bus papunta sa kabilang terminal: the \"wiki wiki\" bus. In Hawaiian, it means very quick.\n\nMarch 25, 1995: Ward Cunningham launched WikiWikiWeb, a website anyone could edit.\n\nWhy not \"quick web\"? Mas masaya raw sabihin. 😄\n\n#FridayTechTambayan #TechTambayan #techhistory #internethistory #webdevelopment #techtrivia #techph",
+      "linkedin": "The word \"wiki\" comes from an airport shuttle.\n\nProgrammer Ward Cunningham recalled a counter agent at the Honolulu airport telling him to take the \"wiki wiki\" bus between terminals. Wiki wiki is Hawaiian for very quick.\n\nOn March 25, 1995, he launched WikiWikiWeb, the first wiki: a website its visitors could edit, built to accompany the Portland Pattern Repository, a site about software design patterns. He later explained that \"wiki wiki web\" was simply more fun to say than \"quick web.\"\n\nThe original site has been a read-only archive since 2015, but the idea spread everywhere: pages that a community writes and fixes together.\n\nTwo lessons still hold. A simple idea, letting anyone edit, can change how people share knowledge. And a name people enjoy saying helps an idea travel.\n\nWhat's a tool or product name you've never forgotten?\n\n#techhistory #softwaredevelopment #FridayTechTambayan",
+      "x": "The first wiki got its name from an airport shuttle sa Honolulu. Sa Hawaiian, very quick ang ibig sabihin. Ward Cunningham launched WikiWikiWeb noong March 25, 1995. 🚌"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-024",
+    "pillar": "questions",
+    "title": "Work in tech: remote or in the office?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "Work setup: *remote or office*?",
+      "points": [
+        "A: Remote, walang traffic at commute",
+        "B: Office, mas madaling magtanong sa team"
+      ]
+    },
+    "thinking": "For developers, designers, VAs and other tech workers, plus students choosing their first job. The tension: both setups have real trade-offs (commute and time versus learning from teammates and isolation). A this-or-that question with no right answer and no statistics. It carries this batch's one soft call to follow the page for the Friday tambayan, at the end and not as the hook. The photo shows a bright home kitchen turned workspace, laptops and headphones on the table, two people in the background. We want A or B comments with reasons.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61674417",
+      "why": "A home kitchen table turned into a workspace, laptops and headphones out: the remote side of the question.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61674417",
+      "title": "Couple working at home (Unsplash)",
+      "creator": "Crew crew",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Couple_working_at_home_%28Unsplash%29.jpg/1920px-Couple_working_at_home_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Couple_working_at_home_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1590,
+      "credit": "Photo: Crew crew / Wikimedia Commons (CC0)",
+      "attribution": "\"Couple working at home (Unsplash)\" by Crew crew, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Couple_working_at_home_(Unsplash).jpg"
+    },
+    "alt": "Headphones, phones and a laptop on a long wooden table in a bright white home, while two people stand at the kitchen counter behind.",
+    "captions": {
+      "facebook": "Tanong para sa tambayan: kung ikaw ang pipili, saan ka mas productive?\n\nA: Remote / work from home\nNo traffic. More time with family. But sometimes it's hard to focus, at nakakalungkot mag-isa.\n\nB: Office / onsite\nEasier to ask teammates and learn from seniors. Pero may commute, at baka ubos na energy mo pagdating sa bahay.\n\nThere's no right answer. It depends on the work, sa bahay mo, at sa stage ng career mo.\n\nA or B? At bakit?\n\nFollow the page for the Friday tambayan.",
+      "instagram": "Work setup: remote or office? 🏠🏢\n\nA: Remote, walang traffic at commute\nB: Office, mas madaling magtanong sa team\n\nComment A or B, at bakit! 👇\n\n#FridayTechTambayan #TechTambayan #remotework #workfromhome #techcareers #careerph #worklife #wfh",
+      "linkedin": "A question for people working in tech: where do you do your best work?\n\nA: Remote. No commute and more control over your time, but it takes discipline and can feel isolating.\n\nB: In the office. Easier to ask quick questions, learn from senior colleagues and build relationships, but the commute costs time and energy.\n\nThere's no universal right answer. It depends on the work, your home setup and where you are in your career. Someone early in their career may learn faster sitting near experienced teammates; someone doing deep, focused work may prefer home.\n\nWhich works better for you, and why?\n\n#remotework #careers #FridayTechTambayan",
+      "x": "Work setup: A) remote, walang traffic, o B) office, mas madaling magtanong sa team? Comment mo kung bakit. 👇"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-024",
+    "pillar": "myth_fact",
+    "title": "Bill Gates never said 640K is enough for anybody",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Did Bill Gates really say *640K is enough*?",
+      "points": [
+        "Bill Gates said \"640K ought to be enough for anybody.\"",
+        "No record shows he said it, and he has denied saying it more than once."
+      ]
+    },
+    "thinking": "For tech fans, students and anyone who shares quote cards. The tension: one of the most repeated tech quotes has no source. True: Wikiquote's Bill Gates page lists '640K ought to be enough for anybody' as misattributed, says Gates repeatedly denied saying it, quotes his 1996 denial 'I've said some stupid things and some wrong things, but not that.' (Bloomberg Business News, 19 January 1996) and a 2001 denial (U.S. News & World Report), and notes an early version in a 1985 InfoWorld article that gave no original source (we say \"an early version\", not \"the first\"). Not brand bashing: the post defends him against a false quote. The lesson is to check quotes before sharing. The photo shows an old motherboard whose uploader fitted it with 640K of RAM: rows of memory chips. We want comments about fake quotes people have shared.",
+    "sources": [
+      "https://en.wikiquote.org/wiki/Bill_Gates"
+    ],
+    "image": {
+      "ref": "wc:172724537",
+      "why": "Rows of memory chips adding up to 640K on an old computer motherboard: the amount of memory in the famous fake quote.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "172724537",
+      "title": "RAM 640K (54215193062)",
+      "creator": "tony_duell",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/97/RAM_640K_%2854215193062%29.jpg/1920px-RAM_640K_%2854215193062%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:RAM_640K_(54215193062).jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: tony_duell / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"RAM 640K (54215193062)\" by tony_duell, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:RAM_640K_(54215193062).jpg"
+    },
+    "alt": "Close-up of rows of small black memory chips with tiny orange parts between them on an old, dusty computer motherboard.",
+    "captions": {
+      "facebook": "Myth: Bill Gates once said, \"640K ought to be enough for anybody.\"\n\nIto 'yung sikat na \"quote\" tungkol sa computer memory. 640 kilobytes, napakaliit compared sa phone mo ngayon. Kaya madalas itong gawing biro.\n\nFact: there's no record that he said it.\n\nOne early version appeared in a 1985 magazine article that gave no source. Gates has denied it more than once. In 1996 he said: \"I've said some stupid things and some wrong things, but not that.\"\n\nLesson: kahit sikat ang quote, check muna bago i-share. Hanapin kung saan at kailan talaga ito sinabi.\n\nMay quote ka bang na-share dati na fake pala?",
+      "instagram": "Myth: Bill Gates said \"640K ought to be enough for anybody.\" 💾\nFact: there's no record na sinabi niya 'yan, at ilang beses na niya itong dineny.\n\nSikat ≠ totoo. Check the source bago i-share. 🔍\n\n#FridayTechTambayan #TechTambayan #techhistory #mythbusting #factcheck #computers #techtrivia #techph",
+      "linkedin": "\"640K ought to be enough for anybody\" is one of the most repeated quotes in tech, usually credited to Bill Gates and used to show how wrong predictions about computing can be.\n\nThere's no record that he said it. Wikiquote lists it as misattributed: an early version appeared in a 1985 InfoWorld article that gave no original source, and Gates has denied it more than once. In 1996 he put it plainly: \"I've said some stupid things and some wrong things, but not that.\"\n\nThe irony is that a quote about bad predictions is itself an example of bad information spreading because it sounds right.\n\nBefore sharing a quote, it's worth asking two questions: who said it, and where is the original?\n\nHave you ever shared a quote that turned out to be fake?\n\n#techhistory #criticalthinking #FridayTechTambayan",
+      "x": "Myth: Bill Gates said \"640K ought to be enough for anybody.\" Fact: walang record nito, at ilang beses na niyang dineny. Check muna bago i-share."
+    }
+  }
+]

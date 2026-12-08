@@ -1,0 +1,322 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-022",
+    "pillar": "educational",
+    "title": "What open source actually means",
+    "words": {
+      "label": "TECH BASICS",
+      "headline": "Open source means the *recipe is shared*",
+      "sub": "Anyone can read the code, use it, change it and share their version, within the licence's rules."
+    },
+    "thinking": "For students, new developers and curious small business owners who hear 'open source' and think it just means 'free', or that anyone can mess with it. The tension: a word everyone uses loosely has a precise meaning. True: the Open Source Initiative's Open Source Definition opens with 'Open source doesn't just mean access to the source code' and requires that the licence allow free redistribution, include the source code in the form a programmer would modify, allow modifications and derived works, and not discriminate against any person, group or field. The recipe analogy (secret restaurant dish versus shared recipe) is ours. No product examples, to avoid unsourced claims. The photo shows two people's hands working on devices across one table: people building on shared work together. We want readers to save it and comment an open source tool they use.",
+    "sources": [
+      "https://opensource.org/osd"
+    ],
+    "image": {
+      "ref": "wc:51158140",
+      "why": "Two people's hands working on devices across one table: building on shared work, together.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "51158140",
+      "title": "Wocintech (microsoft) - 30",
+      "creator": "wocintechchat.com",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/50/Wocintech_%28microsoft%29_-_30.jpg/1920px-Wocintech_%28microsoft%29_-_30.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Wocintech_(microsoft)_-_30.jpg",
+      "width": 1920,
+      "height": 1282,
+      "credit": "Photo: wocintechchat.com / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Wocintech (microsoft) - 30\" by wocintechchat.com, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Wocintech_(microsoft)_-_30.jpg"
+    },
+    "alt": "Seen from above, two people sit across a round white table, each typing on a tablet with a bright blue keyboard.",
+    "captions": {
+      "facebook": "Narinig mo na siguro ang \"open source.\" Pero ano ba talaga 'yon?\n\nThink of a recipe.\n\nSome restaurants keep their recipe secret. You can buy the dish, pero hindi mo alam kung ano talaga ang laman.\n\nOpen source is the opposite. The recipe is shared.\n\nWith open source software, the code is public, and the licence lets you:\n- read it and see how it works,\n- use it,\n- change it to fit your needs,\n- share your own version.\n\nMay rules pa rin, depende sa licence. The Open Source Initiative, the group behind the official definition, says it's more than just seeing the code: you also need to be allowed to change it and pass it on.\n\nWhy does it matter?\nWhen the recipe is shared, more people can improve it, fix bugs and learn from it.\n\nMaraming tools na ginagamit ng developers araw-araw, open source.\n\nMay open source tool ka bang ginagamit, kahit hindi mo alam na open source pala?",
+      "instagram": "Open source = shared recipe. 🍳\n\nPublic ang code, at ang licence lets you read it, use it, change it, and share your version.\n\nMas maraming tao ang puwedeng mag-improve at matuto.\n\nSave this for the next time someone asks \"ano ba ang open source?\"\n\n#FridayTechTambayan #TechTambayan #opensource #coding #softwaredevelopment #learntocode #techbasics #codingph",
+      "linkedin": "\"Open source\" gets used loosely, often to mean \"free\". It means something more specific.\n\nThe Open Source Initiative, which maintains the Open Source Definition, puts it plainly: open source doesn't just mean access to the source code. The licence must also allow free redistribution, include the source code in a form people can actually work with, permit modifications and derived works, and not discriminate against any person, group or field of use.\n\nA useful analogy is a recipe. Closed software is like a restaurant dish: you can enjoy it, but the recipe stays secret. Open source shares the recipe, and lets you cook it, adjust it and pass on your version, within the licence's terms.\n\nThat openness is why so many people can study, fix and improve the same tools. For anyone learning to code, it also means real, working software you can read and learn from.\n\nWhich open source tool do you rely on most?\n\n#opensource #softwaredevelopment #FridayTechTambayan",
+      "x": "Open source = shared recipe.\n\nThe code is public, and puwede mong basahin, gamitin, baguhin at i-share ang version mo, under the licence. #opensource"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-022",
+    "pillar": "critical_opinion",
+    "title": "No-code tools are real building, not cheating",
+    "words": {
+      "label": "HOT TAKE",
+      "headline": "Building with *no-code tools* is still building",
+      "sub": "What matters is the problem you solved. Learn code when you hit the tool's limits."
+    },
+    "thinking": "For small business owners, VAs, creators and career shifters who build with website builders, spreadsheets and automation tools, and for developers who sometimes look down on them. The tension: some people say no-code 'doesn't count'. The stance: building means solving a real problem, and tools are tools, like a carpenter who did not forge his own hammer. It stays fair and honest about the limits (customising can be hard, costs can grow, you depend on the company behind the tool) and frames learning code as the natural next step when you hit them. No brand names, no statistics. The photo is a desk of ready-made craft tools (tape, scissors, cutter, sticky notes): what matters is what you make with them. We want people to comment what they built without code.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61802864",
+      "why": "Ready-made craft tools on a desk: nobody makes their own scissors; what counts is what you make with them.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61802864",
+      "title": "Everything you need (Unsplash)",
+      "creator": "Jo Szczepanska joszczepanska",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Everything_you_need_%28Unsplash%29.jpg/1920px-Everything_you_need_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Everything_you_need_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Jo Szczepanska joszczepanska / Wikimedia Commons (CC0)",
+      "attribution": "\"Everything you need (Unsplash)\" by Jo Szczepanska joszczepanska, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Everything_you_need_(Unsplash).jpg"
+    },
+    "alt": "Scissors, a rotary cutter, rolls of coloured tape, sticky notes and a ruler laid out on a blue cutting mat.",
+    "captions": {
+      "facebook": "Hot take...\n\nIf you made a website with a drag-and-drop builder, you still built a website.\n\nIf you set up an automation that saves every order into a spreadsheet, you still built a system.\n\nNo-code is not cheating.\n\nThink of a carpenter. Hindi niya ginawa ang sariling martilyo. Hindi rin niya pinanday ang sariling pako. Pero siya pa rin ang gumawa ng mesa.\n\nWhat matters is the problem you solved.\nNakuha ba ng customer ang info? Tumigil na ba ang nawawalang orders? Naka-save ka ba ng 3 hours a week?\n\nTo be fair, no-code tools have limits. Minsan mahirap i-customize, puwedeng tumaas ang gastos habang lumalaki ka, and you depend on the company behind the tool.\n\nWhen you hit those limits, that's a great time to learn code. By then, alam mo na kung para saan mo talaga siya kailangan.\n\nStart with what works. Learn more when you need more.\n\nAno ang na-build mo gamit ang no-code tool?",
+      "instagram": "Hot take: building with no-code tools is still building.\n\nThe carpenter didn't make his own hammer. Pero siya pa rin ang gumawa ng mesa.\n\nSolve the problem first. Learn code when you hit the limits.\n\nComment: ano ang na-build mo gamit ang no-code? 👇\n\n#FridayTechTambayan #TechTambayan #nocode #automation #smallbusinessph #buildinpublic #techph #learntocode",
+      "linkedin": "Our take: building with no-code tools is still building.\n\nA website made with a drag-and-drop builder is a website. An automation that saves every new order into a spreadsheet is a system. The people who set these up are solving real problems, often faster and cheaper than a custom build.\n\nA carpenter doesn't forge their own hammer. The skill is in what they make with it.\n\nNo-code does have honest limits: customisation can be hard, costs can rise as you grow, and you depend on the company behind the tool. When you reach those limits, that is an excellent moment to learn some code, because by then you understand exactly what you need it for.\n\nStart with what works. Learn more when the problem demands it.\n\nWhat have you built without writing code?\n\n#nocode #automation #FridayTechTambayan",
+      "x": "Building with no-code tools is still building.\n\nThe carpenter didn't make his own hammer. Pero siya pa rin ang gumawa ng mesa."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-022",
+    "pillar": "amazing_share",
+    "title": "Diwata-1, the first Philippine microsatellite, reached orbit in 2016",
+    "words": {
+      "label": "PINOY TECH",
+      "headline": "Diwata-1: the Philippines' *first microsatellite*",
+      "sub": "Built by Filipino engineers with Japanese partners, it was released into orbit from the ISS on April 27, 2016."
+    },
+    "thinking": "For Filipino students, engineers, space fans and anyone who loves a proud Pinoy tech moment. The 'grabe' moment: a satellite built by young Filipino engineers, photographed as it left the space station. True: JAXA says DIWATA-1, the first Philippine microsatellite, launched from Florida on 23 March 2016 and was deployed from the ISS Kibo module on 27 April 2016, JAXA's first 50 kg-class deployment from Kibo. eoPortal says nine Filipino engineers (the 'Magnificent 9') developed it with Tohoku and Hokkaido universities under DOST's PHL-Microsat program, that it had a mass of 50 kg and ended its mission by burning up in the atmosphere in April 2020. Hokkaido University lists its uses: disaster damage assessment, typhoon and heavy rain monitoring, and agriculture, fisheries and forestry surveys. The photo is NASA's own image of Diwata-1 being deployed from Kibo. We want Filipinos to share it with future engineers. No flags or flag emoji.",
+    "sources": [
+      "https://global.jaxa.jp/press/2016/04/20160427_diwata1.html",
+      "https://directory.eoportal.org/satellite-missions/diwata-1",
+      "https://www.global.hokudai.ac.jp/blog/first-philippine-microsatellite-diwata-1-successfully-captures-images-in-initial-testing-phase/index.htm"
+    ],
+    "image": {
+      "ref": "wc:48908713",
+      "why": "NASA's photo of Diwata-1 being released from the space station's Kibo module: the moment itself.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "48908713",
+      "title": "ISS-47 Diwata-1 satellite deployment",
+      "creator": "NASA",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/ISS-47_Diwata-1_satellite_deployment.jpg/1920px-ISS-47_Diwata-1_satellite_deployment.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:ISS-47_Diwata-1_satellite_deployment.jpg",
+      "width": 1920,
+      "height": 1278,
+      "credit": "Photo: NASA / Wikimedia Commons (public domain)",
+      "attribution": "\"ISS-47 Diwata-1 satellite deployment\" by NASA, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:ISS-47_Diwata-1_satellite_deployment.jpg"
+    },
+    "alt": "A small cube-shaped satellite floats in black space just after release from a deployer arm on the International Space Station.",
+    "captions": {
+      "facebook": "April 27, 2016.\n\nFrom the International Space Station, a small satellite of about 50 kilos was released into space.\n\nThat satellite was Diwata-1, ang kauna-unahang microsatellite ng Pilipinas.\n\nHere's the best part:\nNine young Filipino engineers built it, working with teams from Tohoku University and Hokkaido University in Japan, under a DOST program.\n\nAng trabaho niya? Kumuha ng pictures ng Pilipinas from space. Its cameras were meant to help with disaster damage assessment, typhoon and heavy rain monitoring, and surveys of farms, fisheries and forests.\n\nDiwata-1 orbited Earth for about four years, then burned up in the atmosphere in 2020.\n\nHindi ito ang pinakamalaking satellite sa mundo.\nBut it proved that Filipino engineers can build one.\n\nSino sa inyo ang gustong maging space engineer someday? 🚀",
+      "instagram": "April 27, 2016: Diwata-1, the Philippines' first microsatellite, was released into orbit from the International Space Station. 🛰️\n\nBuilt by nine young Filipino engineers with partners in Japan. Ang cameras niya, tumulong sa pag-monitor ng typhoons, farms at forests from space.\n\nShare this para sa mga future Pinoy space engineers.\n\n#FridayTechTambayan #TechTambayan #diwata1 #pinoytech #space #satellite #filipinoengineers #stem",
+      "linkedin": "On 27 April 2016, Diwata-1, the Philippines' first microsatellite, was released into orbit from the Japanese Kibo module of the International Space Station.\n\nThe 50 kg satellite was developed under the DOST's PHL-Microsat program by nine young Filipino engineers working with Tohoku University and Hokkaido University in Japan. Its cameras were designed to support disaster damage assessment, typhoon and heavy-rain monitoring, and surveys of agriculture, fisheries and forestry.\n\nAfter about four years in orbit, it burned up in the atmosphere in 2020.\n\nWhat makes the story worth retelling is less the hardware than the capability behind it: a team of Filipino engineers who learned to design, build and operate a satellite.\n\nBig capabilities often start with one small, well-run project and a team willing to learn.\n\nWhat small project could build a big capability in your field?\n\n#space #engineering #FridayTechTambayan",
+      "x": "April 27, 2016: Diwata-1, ang first microsatellite ng Pilipinas, was released into orbit from the ISS. Gawa ng nine young Filipino engineers. 🛰️ #pinoytech"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-022",
+    "pillar": "quotes",
+    "title": "Martin Fowler on code that humans can understand",
+    "words": {
+      "quote": "Any fool can write code that a computer can understand. Good programmers write code that humans can understand.",
+      "name": "Martin Fowler, 1999",
+      "quoteType": "verified"
+    },
+    "thinking": "For developers, coding students and anyone who writes instructions other people must follow. Verified: Wikiquote lists the line, word for word, under Refactoring: Improving the Design of Existing Code (1999), Addison-Wesley, p. 15, by Martin Fowler with Kent Beck, John Brant, William Opdyke and Don Roberts; Wikiquote attributes it to Fowler, and so do we. The insight: computers run messy code without complaint, but people (teammates, the next developer, your future self) have to read and change it. The practical habits in the captions (clear names, small parts, a note on why) are our advice. The photo shows two people working across a table in a bright office: code is read and shared by people. We want readers to save it, share it with a developer friend and comment the messiest code or instructions they ever had to read.",
+    "sources": [
+      "https://en.wikiquote.org/wiki/Martin_Fowler"
+    ],
+    "image": {
+      "ref": "wc:51158191",
+      "why": "Two people working across a table in a bright office: code is read, shared and changed by people, not just machines.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "51158191",
+      "title": "Wocintech (microsoft) - 28",
+      "creator": "wocintechchat.com",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a7/Wocintech_%28microsoft%29_-_28.jpg/1920px-Wocintech_%28microsoft%29_-_28.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Wocintech_(microsoft)_-_28.jpg",
+      "width": 1920,
+      "height": 1282,
+      "credit": "Photo: wocintechchat.com / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Wocintech (microsoft) - 28\" by wocintechchat.com, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Wocintech_(microsoft)_-_28.jpg"
+    },
+    "alt": "Two women sit across a small table in a bright glass-walled office, working on laptops, with city buildings behind them.",
+    "captions": {
+      "facebook": "\"Any fool can write code that a computer can understand. Good programmers write code that humans can understand.\"\n- Martin Fowler, 1999\n\nFrom the book \"Refactoring,\" a classic for software developers.\n\nThe computer doesn't complain. Basta tama ang syntax, tatakbo 'yan.\n\nPero ang code mo, babasahin ng tao.\nYour teammate. The next developer. At ikaw mismo, six months from now, na wala nang maalala. 😅\n\nSo:\nUse clear names. \"totalPrice\" instead of \"tp.\"\nKeep each part small, doing one thing.\nLeave a short note on WHY you did something, kung hindi obvious.\n\nSame lesson kahit hindi ka programmer: if people can't understand your instructions, hindi pa tapos ang trabaho.\n\nAno ang pinakamagulong code o instructions na nabasa mo? 😂",
+      "instagram": "\"Any fool can write code that a computer can understand. Good programmers write code that humans can understand.\"\n- Martin Fowler, 1999\n\nWalang pakialam ang computer. Pero ang teammate mo, at ang future self mo, babasahin 'yan.\n\nSave this, then share sa developer friend mo.\n\n#FridayTechTambayan #TechTambayan #cleancode #programming #softwaredevelopment #coding #developer #codingph",
+      "linkedin": "\"Any fool can write code that a computer can understand. Good programmers write code that humans can understand.\"\n- Martin Fowler, Refactoring (1999)\n\nA computer will run messy code without complaint. People are the ones who pay for it: the teammate who has to change it, the developer who inherits it, and the author six months later who no longer remembers why it works.\n\nReadable code usually comes down to a few unglamorous habits: clear names, small pieces that each do one thing, and a short note explaining why something is done a certain way when it isn't obvious.\n\nThe idea reaches beyond software. Processes, documents and instructions are also judged by whether the next person can understand and change them.\n\nWhat's one habit that makes your work easier for others to pick up?\n\n#softwaredevelopment #cleancode #FridayTechTambayan",
+      "x": "\"Any fool can write code that a computer can understand. Good programmers write code that humans can understand.\" - Martin Fowler, 1999\n\nBabasahin 'yan ng tao, hindi lang ng computer."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-022",
+    "pillar": "tips",
+    "title": "How to ask a tech question that gets answered",
+    "words": {
+      "label": "TECH TIPS",
+      "headline": "Ask a tech question that *gets answered*",
+      "points": [
+        "Say what you want to do and what you already tried",
+        "Copy the exact error message as text, not a blurry photo",
+        "Share the smallest example that shows the problem"
+      ]
+    },
+    "thinking": "For coding learners, students and anyone who asks for help in Facebook groups, Discord servers, forums or the office IT chat. The tension: 'Help po, ayaw gumana' gets ignored, not because people are mean but because there is nothing to work with. The three habits are standard advice on developer Q&A sites (the 'minimal reproducible example' idea Stack Overflow's help pages are known for), given here as our own tips with no statistics: state the goal and what you tried, paste the exact error as text so it can be searched, and cut the problem down to the smallest example, which often reveals the bug on its own. The photo is a close-up of a laptop keyboard: writing up a clear question. We want people to save it before their next post in a group.",
+    "sources": [],
+    "image": {
+      "ref": "wc:62117996",
+      "why": "A laptop keyboard up close: the minute you take to write a clear question before posting it.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62117996",
+      "title": "Backlit laptop keyboard (Unsplash)",
+      "creator": "Markus Petritz petritzdesigns",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1e/Backlit_laptop_keyboard_%28Unsplash%29.jpg/1920px-Backlit_laptop_keyboard_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Backlit_laptop_keyboard_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Markus Petritz petritzdesigns / Wikimedia Commons (CC0)",
+      "attribution": "\"Backlit laptop keyboard (Unsplash)\" by Markus Petritz petritzdesigns, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Backlit_laptop_keyboard_(Unsplash).jpg"
+    },
+    "alt": "Close-up of a silver laptop keyboard with backlit keys, the screen glowing softly blue behind it.",
+    "captions": {
+      "facebook": "\"Help po, ayaw gumana. 😭\"\n\nIf you're in programming groups, ilang beses mo na 'yan nakita? Usually... walang sumasagot.\n\nNot because people are mean. Wala lang talaga silang info para tumulong.\n\nHere's how to ask a tech question that actually gets answered:\n\n1. Say what you want to do, and what you already tried.\n\"I want the form to send an email. I tried this and this. Ganito ang nangyari.\"\n\n2. Copy the exact error message, as text.\nHindi blurry photo ng screen. 😅 Exact text lets people search it and spot the problem fast.\n\n3. Share the smallest example that shows the problem.\nNot your whole 500-line file. Just the few lines that cause the issue. Bonus: madalas, habang pinapaliit mo ang example, ikaw mismo ang makakakita ng bug.\n\nA clear question respects other people's time. And clear questions get faster answers.\n\nAno ang pinakamagandang tech help na natanggap mo online?",
+      "instagram": "\"Help po, ayaw gumana\" = walang sasagot. 😅\n\nAsk better:\n1. What you want to do + what you tried\n2. Exact error message, as text\n3. The smallest example that shows the problem\n\nClear question, faster answer.\n\nSave this bago ka mag-post sa group.\n\n#FridayTechTambayan #TechTambayan #coding #programming #learntocode #developer #techtips #codingph",
+      "linkedin": "\"It doesn't work, please help\" may be the most common tech question online, and the least likely to get a useful answer. Not because people are unkind, but because there is nothing to work with.\n\nThree habits make a question far easier to answer:\n1. State the goal and what you have already tried. Helpers can skip the obvious and see where things went off track.\n2. Paste the exact error message as text. It can be searched, and it often points straight to the cause. A blurry photo of a screen helps no one.\n3. Share the smallest example that reproduces the problem. Not the whole project, just the few lines needed to see it happen. Often, cutting it down reveals the bug before you even post.\n\nA clear question respects other people's time, and it tends to get a faster, better answer.\n\nWhat's the best help you have ever received from a stranger online?\n\n#softwaredevelopment #learning #FridayTechTambayan",
+      "x": "Bago mag-post ng \"help po, ayaw gumana\":\n1. What you tried\n2. Exact error, as text\n3. Smallest example\n\nClear question, faster answer."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-022",
+    "pillar": "stories",
+    "title": "Katherine Johnson checked the computer before John Glenn flew",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "The astronaut asked a *human* to check the computer",
+      "sub": "Before his 1962 orbit, John Glenn wanted NASA mathematician Katherine Johnson to redo the computer's math by hand."
+    },
+    "thinking": "For students, office workers, developers and anyone who now leans on spreadsheets, software and AI. The tension: an astronaut trusted a person over a computer, and was right to want both. True: NASA's Katherine Johnson biography says that before Glenn's 1962 orbital flight the orbital equations were programmed into IBM computers, astronauts were wary of them, and Glenn asked engineers to have Johnson run the same numbers by hand on a desktop mechanical calculator; 'If she says they're good,' he was ready to go. It also says she joined NACA's Langley lab in 1953 in the West Area Computing unit, and received the Presidential Medal of Freedom in 2015 at 97. We skip the dated 'get the girl' phrasing. The photo is NASA's public domain 1966 portrait of Johnson at her desk. We want readers to share the story and think about checking their own tools.",
+    "sources": [
+      "https://www.nasa.gov/centers-and-facilities/langley/katherine-johnson-biography/",
+      "https://airandspace.si.edu/stories/editorial/glenn-johnson-hidden-figures"
+    ],
+    "image": {
+      "ref": "wc:47431407",
+      "why": "NASA's 1966 photo of Katherine Johnson at her desk: the mathematician whose check the astronaut trusted.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "47431407",
+      "title": "Katherine Johnson at NASA, in 1966",
+      "creator": "Adam Cuerden",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Katherine_Johnson_at_NASA%2C_in_1966.jpg/1920px-Katherine_Johnson_at_NASA%2C_in_1966.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Katherine_Johnson_at_NASA,_in_1966.jpg",
+      "width": 1920,
+      "height": 2420,
+      "credit": "Photo: Adam Cuerden / Wikimedia Commons (public domain)",
+      "attribution": "\"Katherine Johnson at NASA, in 1966\" by Adam Cuerden, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Katherine_Johnson_at_NASA,_in_1966.jpg"
+    },
+    "alt": "Black-and-white photo of Katherine Johnson smiling at her desk at NASA in 1966, with a calculating machine in front of her.",
+    "captions": {
+      "facebook": "1962. John Glenn is about to become the first American to orbit the Earth.\n\nNASA had programmed the orbit math into IBM computers. Computers were still new, at hindi pa buo ang tiwala ng mga astronaut sa kanila.\n\nSo before the flight, Glenn made one request.\n\nHe wanted Katherine Johnson, a NASA mathematician, to run the same numbers. By hand. On a desktop calculator.\n\nAs NASA tells it: \"If she says they're good,\" then he was ready to go.\n\nShe checked. Okay ang numbers. Lumipad si Glenn.\n\nKatherine Johnson joined NACA, the agency before NASA, in 1953 as a \"human computer.\" Her math helped send astronauts into space. In 2015, at 97, she received the Presidential Medal of Freedom.\n\nThe lesson for all of us using computers and AI today:\n\nTools can be fast. Pero kailangan pa rin ng taong nakakaintindi ng math para masabing, \"Tama 'to.\"\n\nIkaw, chine-check mo ba ang sagot ng calculator, spreadsheet o AI mo?",
+      "instagram": "1962. Bago lumipad paikot sa Earth si John Glenn, isa lang ang hiling niya: i-check ni Katherine Johnson ang math ng computer. By hand.\n\n\"If she says they're good,\" he was ready to go.\n\nFast tools are great. Pero kailangan pa rin ng taong nakakaintindi.\n\nShare this story. 💛\n\n#FridayTechTambayan #TechTambayan #katherinejohnson #nasa #womeninstem #techhistory #space #math",
+      "linkedin": "Before John Glenn's 1962 orbital flight, NASA had programmed the orbital equations into IBM computers. The machines were new, and the astronauts did not fully trust them.\n\nSo Glenn asked for a check. According to NASA's biography of Katherine Johnson, he wanted her to run the same numbers through the same equations by hand, on a desktop mechanical calculator. If she said they were good, he was ready to go.\n\nJohnson had joined NACA, NASA's predecessor, at Langley in 1953 as one of its \"human computers\". Her calculations supported early American spaceflight, and in 2015, at 97, she received the Presidential Medal of Freedom.\n\nThe story lands differently today, when so much of our work runs through spreadsheets, software and AI. Fast tools are valuable. But someone still needs to understand the work well enough to say, with confidence, \"this is right.\"\n\nWhose \"it checks out\" do you trust most on your team?\n\n#techhistory #womeninstem #FridayTechTambayan",
+      "x": "1962: before orbiting Earth, John Glenn wanted Katherine Johnson to check the computer's math by hand. Kailangan pa rin ng taong nakakaintindi."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-022",
+    "pillar": "questions",
+    "title": "Podcasts: audio only or with video?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "How do you like your podcasts: *audio or video*?",
+      "points": [
+        "A: Audio only, habang may ginagawa",
+        "B: With video, para kita ang usapan"
+      ]
+    },
+    "thinking": "For podcast listeners, a natural question for a podcast's own page, and for creators deciding how to publish. The tension: podcasts began as audio, many shows now add video, and people have strong, easy-to-share preferences tied to their routines (commute and chores versus watching). No statistics and nothing claimed about the Friday Tech Tambayan show itself. Asking when they listen gives useful, friendly comments. The photo is an empty podcast studio with several microphones around a table and screens on the wall: both the audio and the video side of a podcast. We want listeners to comment A or B and when they usually tune in.",
+    "sources": [],
+    "image": {
+      "ref": "wc:190543942",
+      "why": "An empty podcast studio with microphones around a table and screens on the wall: the audio and the video side of a show.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "190543942",
+      "title": "Microphones in SPNN Podcast studio",
+      "creator": "Myotus",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Microphones_in_SPNN_Podcast_studio.jpg/1920px-Microphones_in_SPNN_Podcast_studio.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Microphones_in_SPNN_Podcast_studio.jpg",
+      "width": 1920,
+      "height": 1368,
+      "credit": "Photo: Myotus / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Microphones in SPNN Podcast studio\" by Myotus, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Microphones_in_SPNN_Podcast_studio.jpg"
+    },
+    "alt": "A round table in a podcast studio with several microphones on boom arms, headphones and screens on the wall behind.",
+    "captions": {
+      "facebook": "Tanong para sa mga podcast listener...\n\nHow do you prefer to listen?\n\nA: Audio only\nWhile commuting, cleaning, cooking or working. Earphones lang, tuloy ang buhay.\n\nB: With video\nYou want to see the reactions, the tawanan, pati ang setup.\n\nPodcasts used to be audio only. Ngayon, marami na ring may video.\n\nSo curious kami: alin ang mas bagay sa'yo?\n\nComment A or B, at kung kailan ka usually nakikinig! 🎧",
+      "instagram": "Podcast style mo?\n\nA: Audio only, while doing other things 🎧\nB: With video, para kita ang usapan 📺\n\nComment A or B, plus when you usually listen!\n\n#FridayTechTambayan #TechTambayan #podcast #podcastph #videopodcast #tambayan #techtalk",
+      "linkedin": "A question for podcast listeners: audio only, or with video?\n\nPodcasts began as audio you could download and listen to anywhere. Today, many shows also publish full video, and plenty of people now watch podcasts as much as they listen to them.\n\nAudio fits into commutes, chores and focused work. Video adds faces, reactions and the feeling of being in the room. Many creators now have to decide which experience to build for first.\n\nWhich do you prefer, and when do you usually tune in?\n\n#podcasting #contentcreation #FridayTechTambayan",
+      "x": "Podcasts: audio only while doing other things, or with video para kita ang usapan? 🎧📺"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-022",
+    "pillar": "myth_fact",
+    "title": "HTML is a markup language, not a programming language",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Is *HTML* a programming language?",
+      "points": [
+        "HTML is a programming language, just like Python or JavaScript.",
+        "HTML is a markup language: it structures content. Logic comes from languages like JavaScript."
+      ]
+    },
+    "thinking": "For coding beginners and career shifters (some write 'HTML programming' on a resume) and for developers who enjoy this friendly debate. The tension: a common mix-up that is fun to argue about, settled kindly. True: MDN calls HTML (HyperText Markup Language) 'a markup language that tells web browsers how to structure the web pages you visit', and its learning area labels HTML markup, CSS styling and JavaScript scripting; MDN describes JavaScript as the language that makes content update and respond. HTML on its own has no conditions, loops or calculations. We avoid gatekeeping: HTML is a real skill and the foundation of every page. The photo is a laptop with code beside a phone and coffee, seen from above: where HTML gets written. We want people to tag a friend and pick a side in the comments.",
+    "sources": [
+      "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Basic_HTML_syntax",
+      "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/What_is_JavaScript"
+    ],
+    "image": {
+      "ref": "wc:51158147",
+      "why": "A laptop with code on screen beside a phone and coffee, seen from above: the everyday place where HTML gets written.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "51158147",
+      "title": "Wocintech (microsoft) - 44",
+      "creator": "wocintechchat.com",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/27/Wocintech_%28microsoft%29_-_44.jpg/1920px-Wocintech_%28microsoft%29_-_44.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Wocintech_(microsoft)_-_44.jpg",
+      "width": 1920,
+      "height": 1282,
+      "credit": "Photo: wocintechchat.com / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Wocintech (microsoft) - 44\" by wocintechchat.com, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Wocintech_(microsoft)_-_44.jpg"
+    },
+    "alt": "Seen from above, a laptop showing lines of code on a white table, with a hand holding a phone, a coffee cup and glasses nearby.",
+    "captions": {
+      "facebook": "\"Marunong ako ng HTML, so programmer na ako, diba?\"\n\nMedyo. 😄 Let's talk about it.\n\nHTML stands for HyperText Markup Language. MARKUP is the key word.\n\nHTML tells the browser what each part of a page is:\nIto ang heading. Ito ang paragraph. Ito ang link. Ito ang picture.\n\nPero ang HTML lang, hindi kayang mag-decide o mag-compute. No \"if this, then that.\" No loops.\n\nThat's the job of programming languages like JavaScript or Python.\n\nSo the more accurate label: HTML is a markup language.\n\nPero hindi ibig sabihin na hindi importante ang HTML. It's the foundation of every web page, and one of the best first steps if you want to learn to code.\n\nTip for your resume: write \"HTML and CSS\" plainly, then show a page you built. 😉\n\nTeam \"programming language\" o team \"markup language\" ka?",
+      "instagram": "Myth: HTML is a programming language.\n\nFact: HTML is a markup language. It tells the browser what each part of the page is. Ang logic at calculations? That's JavaScript or Python.\n\nPero importante pa rin ang HTML: ito ang foundation ng bawat web page.\n\nTag a friend na mahilig sa debate na 'to. 😄\n\n#FridayTechTambayan #TechTambayan #html #webdevelopment #mythvsfact #learntocode #coding #codingph",
+      "linkedin": "Is HTML a programming language? It's a friendly debate in tech, and the answer is useful for anyone learning.\n\nHTML stands for HyperText Markup Language. MDN, the web documentation many developers rely on, describes it as a markup language that tells browsers how to structure web pages: this is a heading, this is a paragraph, this is a link.\n\nWhat HTML doesn't do on its own is logic. There are no conditions, loops or calculations. That behaviour comes from programming and scripting languages such as JavaScript.\n\nNone of this makes HTML less important. It is the foundation of every web page and one of the best first steps into building for the web. The distinction simply helps learners know what comes next, and describe their skills accurately.\n\nFor a resume or portfolio: list \"HTML and CSS\" plainly, and link to something you built with them.\n\nWhat was the first language you learned?\n\n#webdevelopment #learntocode #FridayTechTambayan",
+      "x": "HTML is a markup language, not a programming language. It structures the page. Ang logic, galing sa JavaScript. Pero foundation pa rin ito ng web. #html"
+    }
+  }
+]

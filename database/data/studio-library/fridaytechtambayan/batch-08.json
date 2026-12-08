@@ -1,0 +1,330 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-008",
+    "pillar": "educational",
+    "title": "How GPS works: your phone only listens",
+    "words": {
+      "label": "HOW IT WORKS",
+      "headline": "Your phone doesn't talk to GPS satellites. *It just listens.*",
+      "sub": "Satellites broadcast their position and the exact time. Your phone measures the delays and works out where you are."
+    },
+    "thinking": "For Filipinos who use navigation apps every day and assume a satellite is watching them. The tension: most people think GPS tracks you, when the satellites cannot see anyone. True: NOAA says GPS is satellites, ground stations and receivers, and a receiver that knows its distance from four or more satellites knows where you are; the gps.gov FAQ calls the satellites one-way beacons, like lighthouses, that do not track anything on the ground; ESA Navipedia says the signals are controlled by atomic clocks on board; gps.gov gives the orbit (about 20,200 km, twice a day). We add the honest caveat that apps can share location over the internet. The photo is a real GPS Block II test satellite in a museum, so people see the thing in the sky. We want saves and a comment with the next thing they want explained.",
+    "sources": [
+      "https://oceanservice.noaa.gov/facts/gps.html",
+      "https://www.gps.gov/faq",
+      "https://gssc.esa.int/navipedia/index.php/GPS_Space_Segment",
+      "https://archive.gps.gov/systems/gps/space/"
+    ],
+    "image": {
+      "ref": "wc:153301717",
+      "why": "A real GPS Block II satellite (a test vehicle) hanging in a museum: the actual kind of thing that broadcasts the signals your phone listens to.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "153301717",
+      "title": "GPS-0012 San Diego Air & Space Museum",
+      "creator": "Blervis",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e1/GPS-0012_San_Diego_Air_%26_Space_Museum.jpg/1920px-GPS-0012_San_Diego_Air_%26_Space_Museum.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:GPS-0012_San_Diego_Air_%26_Space_Museum.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Blervis / Wikimedia Commons (CC0)",
+      "attribution": "\"GPS-0012 San Diego Air & Space Museum\" by Blervis, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:GPS-0012_San_Diego_Air_%26_Space_Museum.jpg"
+    },
+    "alt": "A GPS Block II satellite test vehicle with its gold body and dark solar panels, hanging from the ceiling of the San Diego Air and Space Museum.",
+    "captions": {
+      "facebook": "Akala ng marami, may satellite sa taas na nakatingin sa'yo habang naka-navigation app ka.\n\nPlot twist...\n\nHindi ka nakikita ng GPS satellites.\n\nYour phone doesn't send them anything. It just listens.\n\nHere's how it works:\n\nEach GPS satellite carries a very precise atomic clock. Paulit-ulit siyang nagbo-broadcast: \"This is where I am, and this is the exact time.\"\n\nYour phone catches those signals and checks how long each one took to arrive. Mas matagal ang biyahe ng signal, mas malayo ang satellite.\n\nOnce it knows its distance from four or more satellites, kaya na niyang i-compute kung nasaan ka.\n\nThe US government, which runs GPS, compares the satellites to lighthouses. Broadcast lang sila. They don't track anything on the ground.\n\n(Pero 'yung apps sa phone mo? Kaya nilang i-share ang location mo over the internet kung pinayagan mo. Kaya check your location permissions paminsan-minsan.)\n\nThe lesson:\n\nGPS is not a camera in the sky. It's a clock in the sky, and your phone does the math.\n\nAno pa ang tech na gusto mong ma-explain nang simple?\n\n#FridayTechTambayan #TechTambayan",
+      "instagram": "Your phone doesn't talk to GPS satellites. It just listens.\n\nEach satellite carries an atomic clock and keeps broadcasting where it is and the exact time.\n\nYour phone checks how long each signal took to arrive. With four or more satellites, it works out where you are.\n\nAng satellites, parang lighthouse lang. Broadcast lang sila. Hindi ka nila tina-track.\n\n(Your apps are another story: i-check mo ang location permissions mo.)\n\nSave this para may maipaliwanag ka sa barkada next time.\n\n#FridayTechTambayan #TechTambayan #GPS #HowItWorks #TechExplained #TechTips #Smartphone",
+      "linkedin": "Many people assume GPS satellites can see them. They can't.\n\nGPS is a one-way system. Each satellite carries a highly stable atomic clock and continuously broadcasts its position and the time. A phone, car or watch with a GPS receiver simply listens.\n\nThe receiver measures how long each signal took to arrive, which tells it how far away each satellite is. With distances to four or more satellites, it calculates its own position. The satellites orbit about 20,200 km up, circle the Earth twice a day, and never learn where the receiver is. The US government describes them as beacons, like lighthouses.\n\nThat design is also why one satellite can serve any number of receivers at once: it never handles a single request.\n\nOne honest caveat: your phone is more than a GPS receiver. Apps can send your location over the internet when you allow them to, so permissions still matter.\n\nClear mental models lead to better decisions about privacy and tools. What everyday technology do you wish someone had explained to you properly?\n\n#GPS #Technology #FridayTechTambayan",
+      "x": "GPS satellites can't see you. Broadcast lang sila ng position at oras, like a lighthouse. Your phone does the math from 4+ signals. #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-008",
+    "pillar": "critical_opinion",
+    "title": "Cloud sync is not a backup",
+    "words": {
+      "label": "HOT TAKE",
+      "headline": "Naka-sync sa cloud? *That's not a backup.*",
+      "sub": "Sync copies every change to all your devices, including deletions. A backup is a separate copy you can go back to."
+    },
+    "thinking": "For phone users who turned on photo sync and believe their memories are safe. The tension: sync mirrors mistakes, so a deletion on one device deletes everywhere. True: Apple's support page says when you delete photos on one device they are deleted everywhere you use iCloud Photos (Recently Deleted keeps them 30 days); Google Photos help says deleting a backed-up item deletes it on other devices with backup turned on. Our take: keep sync, but add one separate copy of what you cannot lose. Different from JT's 3-2-1 business backup post: this is about how sync behaves. The photo is a data centre aisle, the real 'cloud' your photos live in. We want people to comment when they last copied their photos outside the phone.",
+    "sources": [
+      "https://support.apple.com/en-us/108782",
+      "https://support.google.com/photos/answer/6128858"
+    ],
+    "image": {
+      "ref": "wc:44808038",
+      "why": "Rows of server racks in a data centre: the 'cloud' is real computers that copy whatever you do, mistakes included.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "44808038",
+      "title": "Datacenter Server Racks (22370909788)",
+      "creator": "Carl Lender",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b3/Datacenter_Server_Racks_%2822370909788%29.jpg/1920px-Datacenter_Server_Racks_%2822370909788%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Datacenter_Server_Racks_(22370909788).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Carl Lender / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Datacenter Server Racks (22370909788)\" by Carl Lender, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Datacenter_Server_Racks_(22370909788).jpg"
+    },
+    "alt": "A long, clean data centre room with rows of black server racks on a white tiled floor under bright ceiling lights.",
+    "captions": {
+      "facebook": "Unpopular opinion...\n\n'Yung \"naka-cloud naman photos ko\" is not the same as \"may backup ako.\"\n\nHear me out.\n\nSync is great. Kumuha ka ng picture sa phone, makikita mo agad sa laptop. Galing.\n\nPero sync copies EVERYTHING you do. Pati ang pag-delete.\n\nApple's own support page says it: when you delete photos on one device, they're deleted everywhere that you use iCloud Photos. Google Photos says something similar: delete a backed-up item, and it's deleted on your other devices with backup turned on.\n\nMay trash naman for a few weeks. Pero kung hindi mo napansin agad? Wala na.\n\nGanun din kung na-hack ang account mo, o may nag-delete habang hiniram ang phone mo.\n\nA backup is different. It's a separate copy that does NOT change when your phone changes.\n\nOur take:\n\nKeep the sync. Pero para sa photos at files na iiyakan mo kapag nawala, gumawa ng isang hiwalay na copy. Sa computer o sa external drive, every few months.\n\nSync is for convenience. A backup is for bad days.\n\nKailan ka huling nag-copy ng photos mo outside your phone?",
+      "instagram": "Naka-cloud ang photos mo? Nice. Pero that's sync, not a backup.\n\nSync copies everything you do, pati ang pag-delete. Delete a photo on one device, and it disappears on your other synced devices too. Apple and Google both say so in their help pages.\n\nA backup is a separate copy na hindi gumagalaw kahit ano'ng mangyari sa phone mo.\n\nKeep the sync. Add one separate copy of the photos you can't lose.\n\nTag mo 'yung friend na may 20,000 photos pero walang backup.\n\n#FridayTechTambayan #TechTambayan #Backup #CloudStorage #PhoneTips #TechTips #Photos",
+      "linkedin": "Hot take: cloud sync is not a backup.\n\nSync services are excellent at one thing: keeping every device the same. Take a photo on your phone and it appears on your laptop. That is the point.\n\nBut \"the same\" includes your mistakes. Apple's support documentation states that when you delete photos on one device, they are deleted everywhere you use iCloud Photos. Google Photos says that deleting a backed-up item also deletes it on your other devices with backup turned on. Both keep deleted items in a trash folder for a while, and then they are gone.\n\nA backup is a separate copy that does not follow your changes. If something is deleted by accident, overwritten, or lost with a compromised account, the backup is still there.\n\nThe practical approach: keep sync for convenience, and add one independent copy of what you cannot replace, on a computer or an external drive, refreshed every few months.\n\nDoes your team treat sync and backup as the same thing?\n\n#DataProtection #Backup #FridayTechTambayan",
+      "x": "Naka-sync sa cloud is not the same as may backup. Sync copies everything, pati ang delete. Kaya keep one separate copy ng photos na hindi mo kayang mawala. #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-008",
+    "pillar": "amazing_share",
+    "title": "The first handheld cellphone call went to a rival",
+    "words": {
+      "label": "TECH HISTORY",
+      "headline": "The first handheld cellphone call was made *to a rival*",
+      "sub": "April 3, 1973, on a New York sidewalk. The phone weighed about 1.1 kg and gave about 30 minutes of talk time."
+    },
+    "thinking": "For anyone who carries a phone everywhere and complains about battery life. The insight: the first public call from a handheld cellphone was a friendly flex at the competition. True: Wikipedia's Martin Cooper article and Guinness World Records: on April 3, 1973, Cooper of Motorola called Joel Engel of Bell Labs (AT&T), the rival team, from a Manhattan street; the prototype weighed 2.5 lb (1.1 kg), gave about 30 minutes of talk time and took about 10 hours to recharge; the DynaTAC 8000X went on sale only in 1984. Opening line given as he later told it. The photo is a real 1980s brick phone in a museum case (a Mobira Cityman, not the DynaTAC itself), which shows the size people carried. We want shares and comments about their first phone.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Martin_Cooper_(inventor)",
+      "https://www.guinnessworldrecords.com/news/2015/8/60/1973-first-mobile-phone-call-392969",
+      "https://en.wikipedia.org/wiki/Motorola_DynaTAC"
+    ],
+    "image": {
+      "ref": "wc:155122677",
+      "why": "A real 1980s brick phone in a museum display (a Mobira Cityman, not Cooper's DynaTAC): the size and shape of the first handheld cellphones.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "155122677",
+      "title": "Mobira Cityman 450 02",
+      "creator": "Jamshid Nurkulov",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Mobira_Cityman_450_02.jpg/1920px-Mobira_Cityman_450_02.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Mobira_Cityman_450_02.jpg",
+      "width": 1920,
+      "height": 2560,
+      "credit": "Photo: Jamshid Nurkulov / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Mobira Cityman 450 02\" by Jamshid Nurkulov, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Mobira_Cityman_450_02.jpg"
+    },
+    "alt": "A tall black 1980s brick-style mobile phone with a long antenna and big keypad, standing upright in a glass museum display.",
+    "captions": {
+      "facebook": "April 3, 1973. May lalaking naglalakad sa sidewalk sa New York, may hawak na parang brick sa laki.\n\nHe dials a number. Sino ang tinawagan niya?\n\nHis rival. 😄\n\nSi Martin Cooper ng Motorola 'yon. He called Joel Engel of Bell Labs, the rival team that was also racing to build a cellphone.\n\nHis opening line, as he later told it: \"Joel, this is Marty. I'm calling you from a cell phone, a real handheld portable cell phone.\"\n\nGrabe, diba? The first public call from a handheld cellphone was basically a friendly flex.\n\nAt ang phone? Around 1.1 kg. About 30 minutes lang ang talk time, and it took around 10 hours to charge. Eleven years pa ang lumipas bago ito nabili ng publiko, in 1984.\n\nNgayon, kasya na sa bulsa ang phone mo, at buong araw ang battery.\n\nSa susunod na magreklamo tayo na 20% na lang ang battery... alalahanin natin si Marty. 😅\n\nAno ang pinaka-unang cellphone mo?",
+      "instagram": "The first public call from a handheld cellphone? Ginawa para mang-asar ng rival. 😄\n\nApril 3, 1973, New York. Martin Cooper of Motorola called Joel Engel of Bell Labs, the team racing them to build a cellphone.\n\nThe phone: about 1.1 kg. About 30 minutes of talk time. Around 10 hours to charge.\n\nShare this sa tropa na laging nagrereklamo sa battery nila.\n\n#FridayTechTambayan #TechTambayan #TechHistory #Cellphone #MobilePhone #Throwback #Gadgets",
+      "linkedin": "On April 3, 1973, Martin Cooper of Motorola stood on a sidewalk in Manhattan and made the first public call from a handheld cellular phone.\n\nHe called Joel Engel at Bell Labs, part of AT&T, the rival team working on the same problem.\n\nThe prototype weighed about 1.1 kg (2.5 lb). It offered roughly 30 minutes of talk time and took around 10 hours to recharge. The commercial version, the DynaTAC 8000X, reached the public only in 1984, eleven years later.\n\nTwo lessons stand out. First, the gap between a working demo and a product people can buy is often measured in years, not months. Second, a first version does not have to be convenient. It only has to prove the idea is possible. Everything after that is refinement.\n\nWhat technology do you use every day that looked impractical in its first version?\n\n#TechHistory #Innovation #FridayTechTambayan",
+      "x": "First public call from a handheld cellphone, 1973: tinawagan ni Martin Cooper ang rival niya sa Bell Labs. Ang phone? About 1.1 kg, 30 minutes lang ang talk time. #TechHistory"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-008",
+    "pillar": "quotes",
+    "title": "Pick up your phone with a purpose",
+    "words": {
+      "quote": "Pick up your phone with a purpose. Put it down when you're done.",
+      "name": "Friday Tech Tambayan",
+      "quoteType": "original"
+    },
+    "thinking": "For anyone who picks up the phone to check one thing and looks up half an hour later. The insight: the phone is a useful tool, the problem is picking it up without a reason. An original line in the tambayan voice, no statistics claimed. The photo is a phone lying on a book next to a cup of coffee, the phone put down while life goes on. We want people to save it as a reminder and share it with the friend who is always 'saglit lang' on the phone.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61714247",
+      "why": "A phone resting on a book beside a coffee cup and flowers: the phone put down, exactly what the line asks.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61714247",
+      "title": "Coffee, flowers and books (Unsplash)",
+      "creator": "Juja Han juja_han",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/ca/Coffee%2C_flowers_and_books_%28Unsplash%29.jpg/1920px-Coffee%2C_flowers_and_books_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Coffee,_flowers_and_books_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Juja Han juja_han / Wikimedia Commons (CC0)",
+      "attribution": "\"Coffee, flowers and books (Unsplash)\" by Juja Han juja_han, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Coffee,_flowers_and_books_(Unsplash).jpg"
+    },
+    "alt": "A smartphone lying on a closed book on a small wooden table, next to a cup of coffee and a pot of purple flowers by a window.",
+    "captions": {
+      "facebook": "Kinuha mo ang phone para mag-check ng oras.\n\nPagbaba mo... 40 minutes na ang lumipas, at hindi mo pa rin alam kung anong oras na. 😅\n\nRelate?\n\nThe phone isn't the enemy. It's one of the most useful tools we've ever had.\n\nPero tool siya. And we use tools with a purpose.\n\nHindi mo naman binubuksan ang ref every five minutes \"just because,\" diba? (Okay, minsan.)\n\nSo try this this week:\n\nBefore you pick it up, ask yourself: \"Ano'ng gagawin ko?\"\nGawin mo 'yon.\nThen put it down.\n\nSimple. Not easy. Pero kaya.\n\nPick up your phone with a purpose. Put it down when you're done.\n\nAnong app ang pinakamadalas kumain ng oras mo?\n\n#FridayTechTambayan",
+      "instagram": "Pick up your phone with a purpose. Put it down when you're done.\n\nBefore you open it, ask: \"Ano'ng gagawin ko?\"\nDo that. Then put it down.\n\nHindi kalaban ang phone. Tool siya, kaya gamitin natin like one.\n\nSave this as your reminder, or send it to the friend na laging \"saglit lang\" sa phone. 😄\n\n#FridayTechTambayan #TechTambayan #ScreenTime #DigitalWellbeing #Focus #PhoneHabits #Productivity",
+      "linkedin": "\"Pick up your phone with a purpose. Put it down when you're done.\"\n\nMost of us know this moment: you pick up your phone to check the time, and 40 minutes later you still don't know what time it is.\n\nThe phone is not the enemy. It is one of the most useful tools ever made. But tools are used with intent. Nobody picks up a hammer just to see what happens.\n\nA small habit helps: before you pick it up, name the task. Do it. Put the phone down.\n\nIt sounds simple. It isn't always easy. But it turns the phone back into a tool you use, rather than a feed that uses your time.\n\nWhat is one habit that helps you use your phone with more intention?\n\n#DigitalWellbeing #Productivity #FridayTechTambayan",
+      "x": "Pick up your phone with a purpose. Put it down when you're done.\n\nBago mo buksan, tanong muna: \"Ano'ng gagawin ko?\" #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-008",
+    "pillar": "tips",
+    "title": "Three keyboard shortcuts that save clicks every day",
+    "words": {
+      "label": "KEYBOARD TRICKS",
+      "headline": "Three shortcuts that *save you clicks* every day",
+      "points": [
+        "Ctrl + Shift + T: reopen the tab you just closed",
+        "Windows + V: see everything you copied lately",
+        "Windows + L: lock your PC before you step away"
+      ]
+    },
+    "thinking": "For students, office and BPO workers who live in a browser and Windows all day. The insight: three tiny shortcuts fix three daily annoyances (a tab closed by accident, a copied text that got replaced, a screen left open at your desk). True: Google Chrome Help lists Ctrl + Shift + T (Cmd + Shift + T on Mac) as 'reopen previously closed tabs in the order they were closed'; Microsoft's Windows shortcut page lists Windows + V as clipboard history and Windows + L as lock the computer. The photo is a close-up of the Ctrl, Shift and Fn keys, the keys the post is about. We want people to save it, try all three today, and share their own favourite shortcut.",
+    "sources": [
+      "https://support.google.com/chrome/answer/157179",
+      "https://support.microsoft.com/en-us/windows/keyboard-shortcuts-in-windows-dcc61a57-8ff0-cffe-9796-cb9706c75eec"
+    ],
+    "image": {
+      "ref": "wc:115215614",
+      "why": "A close-up of the Ctrl, Shift and Fn keys on a keyboard: the keys every shortcut in the post starts with.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "115215614",
+      "title": "Control key -- placed after Fn",
+      "creator": "Daniel beardsmore",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ca/Control_key_--_placed_after_Fn.jpg/1280px-Control_key_--_placed_after_Fn.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Control_key_--_placed_after_Fn.jpg",
+      "width": 1280,
+      "height": 960,
+      "credit": "Photo: Daniel beardsmore / Wikimedia Commons (public domain)",
+      "attribution": "\"Control key -- placed after Fn\" by Daniel beardsmore, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Control_key_--_placed_after_Fn.jpg"
+    },
+    "alt": "Close-up of the bottom-left corner of a beige computer keyboard showing the Shift, Fn and Ctrl keys.",
+    "captions": {
+      "facebook": "Accidentally closed the tab na kanina mo pa hinahanap? 😩\n\nRelax. You don't need to search for it again.\n\nThree keyboard shortcuts everyone should know:\n\n1. Ctrl + Shift + T\nReopens the tab you just closed. Press it again and the earlier ones come back too. (Works in Chrome and most browsers. On a Mac: Cmd + Shift + T.)\n\n2. Windows key + V\nClipboard history. You'll see the recent things you copied, hindi lang 'yung huli. (If it's off, turn it on in Settings.)\n\n3. Windows key + L\nLocks your PC instantly before you stand up for a CR or coffee break. Para walang makikialam sa screen mo, lalo na sa office.\n\nSmall things. But you do them many times a day, so the time (and inis) you save adds up.\n\nAno ang favorite shortcut mo? Share it in the comments para matuto rin ang iba.\n\n#FridayTechTambayan #TechTips",
+      "instagram": "Three shortcuts that save you clicks every day:\n\nCtrl + Shift + T: reopen the tab na kaka-close mo (Cmd + Shift + T on Mac)\nWindows + V: clipboard history, all the recent things you copied\nWindows + L: lock your PC bago ka tumayo\n\nSave mo 'to, then try all three today. Tag a workmate na laging nawawalan ng tabs. 😄\n\n#FridayTechTambayan #TechTambayan #KeyboardShortcuts #TechTips #Productivity #Windows #WorkSmarter",
+      "linkedin": "Three keyboard shortcuts that quietly save time every working day:\n\n1. Ctrl + Shift + T (Cmd + Shift + T on a Mac): reopens the browser tab you just closed. Press it again to bring back earlier ones, in the order they were closed.\n\n2. Windows key + V: opens clipboard history in Windows, so you can paste something you copied earlier, not just the last item. Turn it on in Settings if it is off.\n\n3. Windows key + L: locks your PC instantly. A good habit every time you step away from your desk, especially in a shared office.\n\nNone of these are advanced. That is the point. Small frictions repeated dozens of times a day add up, and the fixes are often already built in.\n\nWhich shortcut would you add to this list?\n\n#Productivity #TechTips #FridayTechTambayan",
+      "x": "Closed a tab by accident? Ctrl + Shift + T.\nKailangan 'yung kinopya mo kanina? Windows + V.\nStepping away? Windows + L. #TechTips"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-008",
+    "pillar": "stories",
+    "title": "Goodenough won a Nobel at 97 for the phone battery",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "He won a Nobel at 97 for *the battery in your phone*",
+      "sub": "John Goodenough's key battery discovery came in 1980, in his late 50s. He was still working in his lab in his 90s."
+    },
+    "thinking": "For anyone who feels it is too late to learn tech, switch careers or start something. The insight: the battery in their phone rests on work a scientist did in his late 50s, and he was honoured at 97. True: UChicago News: in 1980 his lithium cobalt oxide cathode gave a cell of 4 volts versus 2.4 volts before; Sony commercialised a battery using his cathode in 1991; at 97 he still worked daily in his lab at UT Austin. Al Jazeera: 2019 Nobel Prize in Chemistry shared with Whittingham and Yoshino; at 97 the oldest laureate ever. He was born in 1922, so late 50s in 1980. The photo shows lithium-ion cells, the invention itself. We want comments on what they want to start even if they feel late.",
+    "sources": [
+      "https://news.uchicago.edu/story/how-john-goodenough-sparked-wireless-revolution",
+      "https://www.aljazeera.com/news/2019/10/09/oldest-ever-laureate-among-nobel-chemistry-trio/",
+      "https://en.wikipedia.org/wiki/John_B._Goodenough"
+    ],
+    "image": {
+      "ref": "wc:161583411",
+      "why": "Two lithium-ion battery cells up close: the kind of rechargeable battery his discovery made possible.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "161583411",
+      "title": "18650 and 21700 lithium ion battery cell",
+      "creator": "Sevenethics",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/56/18650_and_21700_lithium_ion_battery_cell.jpg/1920px-18650_and_21700_lithium_ion_battery_cell.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:18650_and_21700_lithium_ion_battery_cell.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Sevenethics / Wikimedia Commons (CC0)",
+      "attribution": "\"18650 and 21700 lithium ion battery cell\" by Sevenethics, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:18650_and_21700_lithium_ion_battery_cell.jpg"
+    },
+    "alt": "Two blue cylindrical lithium-ion battery cells resting in yellow plastic holders on a grey table.",
+    "captions": {
+      "facebook": "Kung sa tingin mo late ka na para mag-aral ng bago... basahin mo 'to.\n\n1980. Si John Goodenough, a scientist at Oxford, nasa late 50s na.\n\nThat year, he and his team found a better material for one side of the lithium battery: lithium cobalt oxide. It pushed the battery to about 4 volts, from around 2.4 before. Mas malakas na rechargeable battery, at magaan pa.\n\nIn 1991, Sony started selling lithium-ion batteries built on his discovery. Fast forward: nasa phone, laptop at earphones mo na ngayon.\n\nPero ito ang best part.\n\nIn 2019, he won the Nobel Prize in Chemistry, together with Stanley Whittingham and Akira Yoshino.\n\nHe was 97. The oldest person ever to win a Nobel.\n\nAt kahit 97 na siya, pumapasok pa rin siya sa lab niya sa University of Texas, working on better batteries.\n\nThe lesson:\n\nHindi pa huli. Your best work might still be ahead of you.\n\nIkaw, ano ang gusto mong simulan kahit feeling mo late na?",
+      "instagram": "He won a Nobel Prize at 97. For the battery in your phone.\n\nIn 1980, in his late 50s, John Goodenough found a better material for lithium batteries: lithium cobalt oxide, which pushed them to about 4 volts. Sony started selling lithium-ion batteries built on it in 1991.\n\nIn 2019 he shared the Nobel Prize in Chemistry. The oldest laureate ever. Pumapasok pa rin sa lab kahit 97 na.\n\nHindi pa huli para sa'yo. Share this sa kakilala mong feeling late na.\n\n#FridayTechTambayan #TechTambayan #TechHistory #Battery #NobelPrize #NeverTooLate #Science",
+      "linkedin": "The lithium-ion battery in your phone carries a story about age and persistence.\n\nIn 1980, John B. Goodenough, then at Oxford and in his late 50s, showed that a lithium cobalt oxide cathode could produce a cell of about 4 volts, compared with roughly 2.4 volts from the earlier design. Sony commercialised a battery based on his cathode in 1991, and lightweight rechargeable batteries became the base of mobile phones and laptops.\n\nIn 2019, Goodenough shared the Nobel Prize in Chemistry with M. Stanley Whittingham and Akira Yoshino. He was 97, the oldest person ever awarded a Nobel Prize, and he was still working daily in his lab at the University of Texas at Austin, on batteries for storing wind and solar energy.\n\nWe often treat breakthroughs as a young person's game. His career suggests otherwise: some of the most important work comes from people who simply keep going.\n\nWhat is something you started later than others, and are glad you did?\n\n#Innovation #LifelongLearning #FridayTechTambayan",
+      "x": "Nanalo siya ng Nobel Prize at 97, para sa work behind the battery sa phone mo. John Goodenough made the key discovery in his late 50s. Hindi pa huli. #NeverTooLate"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-008",
+    "pillar": "questions",
+    "title": "Wired or wireless earphones",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "Team *wired* or team wireless earphones?",
+      "points": [
+        "A: Wired. Isaksak lang, walang charging",
+        "B: Wireless. Walang buhol na cable"
+      ]
+    },
+    "thinking": "For almost everyone who owns earphones: students, commuters, BPO workers, gym people. The tension: both sides have real trade-offs (wired needs no charging and never gets lost under a jeepney seat; wireless means no tangled cable but one more thing to charge), so everyone has an opinion. No facts claimed beyond everyday experience. The photo shows a pair of wired in-ear earphones with a red cable, which makes the choice concrete. We want people to comment A or B and tag a friend on the other side.",
+    "sources": [],
+    "image": {
+      "ref": "wc:142198426",
+      "why": "A pair of wired in-ear earphones with a long red cable: the classic side of the A-or-B choice.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "142198426",
+      "title": "In-ear headphones from Teufel",
+      "creator": "Pittigrilli",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/In-ear_headphones_from_Teufel.png/1920px-In-ear_headphones_from_Teufel.png",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:In-ear_headphones_from_Teufel.png",
+      "width": 1920,
+      "height": 1162,
+      "credit": "Photo: Pittigrilli / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"In-ear headphones from Teufel\" by Pittigrilli, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:In-ear_headphones_from_Teufel.png"
+    },
+    "alt": "A pair of black and red in-ear earphones with a tangled red cable lying on a white background.",
+    "captions": {
+      "facebook": "Tambayan question for today:\n\nTeam wired or team wireless?\n\nTeam A: Wired.\nPlug it in and it works. No charging, no pairing. Pero... 'yung buhol-buhol na cable sa bag. 😅\n\nTeam B: Wireless.\nNo cable getting in the way, great for commuting and workouts. But you have to charge it, at laging may kaba na mahulog ang isang bud sa ilalim ng upuan ng jeep.\n\nNo wrong answers here. (Okay, baka meron. Depende sa magko-comment. 😄)\n\nComment A or B, and tell us why!\n\nFollow the page for the Friday tambayan.",
+      "instagram": "Team wired or team wireless earphones?\n\nA: Wired. Isaksak lang, walang charging.\nB: Wireless. Walang buhol na cable sa bag.\n\nComment A or B, and tag the friend na kabaligtaran mo. 😄\n\n#FridayTechTambayan #TechTambayan #Earphones #Gadgets #TechTalk #ThisOrThat #Music",
+      "linkedin": "A small, honest question for the week: wired or wireless earphones?\n\nWired: plug in and go. No charging, no pairing, nothing to lose under a seat.\n\nWireless: no cable to snag, easier on a commute or at the gym, but one more device to keep charged.\n\nIt is a small choice, but it mirrors a trade-off that shows up in almost every tech decision we make at work: convenience on one side, simplicity and reliability on the other. Most of us pick differently depending on the day.\n\nWhich side are you on, and why?\n\n#Gadgets #Technology #FridayTechTambayan",
+      "x": "Team wired or team wireless earphones?\n\nA: wired, walang charging.\nB: wireless, walang buhol na cable.\n\nComment mo! #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-008",
+    "pillar": "myth_fact",
+    "title": "Closing your apps does not save battery",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Does closing your apps *save battery*?",
+      "points": [
+        "Swiping away all your open apps saves battery and makes the phone faster.",
+        "Apple and Android both manage background apps on their own. Close an app only when it freezes."
+      ]
+    },
+    "thinking": "For people who swipe away every open app several times a day. The tension: it feels responsible, but the makers say it does not help. True: Apple's support page says close an app only if it is unresponsive; recently used apps only use resources and power when active or doing specific background tasks; closing all apps does not affect overall performance. Android's developer guide says the system keeps apps in memory after they are closed so users can switch back quickly (free memory is wasted memory), and the low-memory killer closes background apps first when memory is needed. A force-closed app starts from scratch next time. The useful step is checking battery settings for a real battery hog. The photo is a hand holding a phone on a commute, the everyday habit. We want shares to the friend who swipes everything.",
+    "sources": [
+      "https://support.apple.com/en-us/109359",
+      "https://developer.android.com/topic/performance/memory-management"
+    ],
+    "image": {
+      "ref": "wc:145935454",
+      "why": "A commuter's hand holding a phone: the everyday moment when people swipe away their apps.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "145935454",
+      "title": "SZ 深圳 Shenzhen Metro passenger hand with smartphone February 2024 R12S 01",
+      "creator": "HOWMKAM Tsez Taosp",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/45/SZ_%E6%B7%B1%E5%9C%B3_Shenzhen_Metro_passenger_hand_with_smartphone_February_2024_R12S_01.jpg/1920px-SZ_%E6%B7%B1%E5%9C%B3_Shenzhen_Metro_passenger_hand_with_smartphone_February_2024_R12S_01.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:SZ_%E6%B7%B1%E5%9C%B3_Shenzhen_Metro_passenger_hand_with_smartphone_February_2024_R12S_01.jpg",
+      "width": 1920,
+      "height": 2560,
+      "credit": "Photo: HOWMKAM Tsez Taosp / Wikimedia Commons (CC0)",
+      "attribution": "\"SZ 深圳 Shenzhen Metro passenger hand with smartphone February 2024 R12S 01\" by HOWMKAM Tsez Taosp, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:SZ_%E6%B7%B1%E5%9C%B3_Shenzhen_Metro_passenger_hand_with_smartphone_February_2024_R12S_01.jpg"
+    },
+    "alt": "A woman's hand holding a smartphone inside a train carriage, with other passengers standing in the background.",
+    "captions": {
+      "facebook": "Ikaw ba 'yung tipong every few minutes, swipe-swipe-swipe, sarado lahat ng apps?\n\nPara tipid sa battery daw?\n\nHere's the surprise: hindi naman talaga.\n\nApple's own support page says it plainly: close an app only if it's unresponsive. Recently used apps only use power when they're active or doing specific background tasks. Closing them all doesn't make the device perform better.\n\nAndroid works on the same idea. Its developer guide says the system keeps apps in memory after you leave them, para mabilis kang makabalik. When memory runs low, the phone itself closes the apps you haven't used in a while.\n\nAnd when you reopen an app you force-closed, it starts from zero. Mas matagal pa.\n\nSo ano ang dapat gawin?\n\nKung may app na nag-freeze, isara mo. 'Yun lang.\nKung mabilis malowbat, check Settings > Battery para makita kung aling app talaga ang malakas kumain.\n\nSwipe less. Check your battery settings more.\n\nShare this sa friend na swipe nang swipe all day. 😄",
+      "instagram": "Myth: swipe away all your apps to save battery.\nFact: phones already manage background apps on their own.\n\nApple says close an app only if it's unresponsive. Android keeps recent apps in memory para mabilis kang makabalik, and closes them itself kapag kailangan ng space.\n\nMabilis malowbat? Check Settings > Battery para makita kung aling app talaga ang kumakain ng battery.\n\nShare this sa friend na swipe nang swipe. 😄\n\n#FridayTechTambayan #TechTambayan #MythVsFact #BatteryTips #Smartphone #TechTips #PhoneTips",
+      "linkedin": "A habit many of us share: swiping away every open app to save battery.\n\nIt mostly does nothing useful.\n\nApple's support documentation says you should close an app only if it is unresponsive, and that recently used apps only use resources and power when they are active or performing specific background tasks. Closing all of them does not improve overall performance.\n\nAndroid's developer documentation describes the same design. The system keeps apps in memory after they are closed so users can switch back quickly, on the principle that free memory is wasted memory. When memory runs low, the system itself closes background apps first.\n\nReopening an app you force-closed means starting it from scratch, which takes longer than resuming it.\n\nIf battery life is the concern, the useful step is different: open the battery settings and see which app is actually using the most power.\n\nWhat tech habit did you keep for years before learning it didn't help?\n\n#TechTips #Smartphones #FridayTechTambayan",
+      "x": "Myth: closing all your apps saves battery.\nFact: kaya na ng phone mo i-manage ang background apps. Isara lang kung nag-freeze. #MythVsFact"
+    }
+  }
+]

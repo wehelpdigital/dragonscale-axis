@@ -1,0 +1,747 @@
+[
+  {
+    "key": "fridaytechtambayan-cel-001",
+    "pillar": "ph_celebrations",
+    "occasion": "newyear",
+    "title": "New Year: check that last year's photos are really backed up",
+    "words": {
+      "label": "HAPPY NEW YEAR",
+      "headline": "New year, new photos. Are last year's *backed up*?",
+      "sub": "Open your photos app and look for the backup status. Thirty seconds lang, then you're sure."
+    },
+    "thinking": "For everyone in the tambayan who keeps a whole year of family photos on one phone. The insight: most people believe their photo backup is on, but never check, and only find out when the phone is lost or broken. New Year's Day, after a night of taking photos of the Media Noche and the fireworks show, is the natural moment for a 30-second check. True: Google Photos' help page says backup can be switched on or off in settings and shows 'Backup complete' or 'Backup is off'; Apple's iCloud Photos page shows how to turn on syncing. No paputok promotion. The photo shows a phone recording a city fireworks display, the night we take the most photos. We want them to do the check, save the post, and comment the one photo from last year they would hate to lose.",
+    "sources": [
+      "https://support.google.com/photos/answer/6193313",
+      "https://support.apple.com/en-us/108782"
+    ],
+    "image": {
+      "ref": "wc:62136921",
+      "why": "Phones held up to record a fireworks display: the night people take the most photos, right before the backup check.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62136921",
+      "title": "Taking photos of fireworks in Asakusa, Tokyo, Japan; July 2014",
+      "creator": "Yoshikazu TAKADA",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/58/Taking_photos_of_fireworks_in_Asakusa%2C_Tokyo%2C_Japan%3B_July_2014.jpg/1920px-Taking_photos_of_fireworks_in_Asakusa%2C_Tokyo%2C_Japan%3B_July_2014.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Taking_photos_of_fireworks_in_Asakusa,_Tokyo,_Japan;_July_2014.jpg",
+      "width": 1920,
+      "height": 2880,
+      "credit": "Photo: Yoshikazu TAKADA / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Taking photos of fireworks in Asakusa, Tokyo, Japan; July 2014\" by Yoshikazu TAKADA, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Taking_photos_of_fireworks_in_Asakusa,_Tokyo,_Japan;_July_2014.jpg"
+    },
+    "alt": "People hold up their phones to take photos of a big fireworks display bursting in the night sky.",
+    "captions": {
+      "facebook": "Happy New Year, tambayan! 🎉\n\nBago ka mag-ipon ng new memories, isang tanong lang...\n\n'Yung photos mo last year, are they really backed up?\n\nHindi 'yung \"I think so.\"\n'Yung sure ka talaga.\n\nKasi a lot of us assume na naka-on ang backup. Then the phone gets lost or broken... saka lang natin malalaman na it was switched off months ago.\n\nHere's a 30-second check:\n\nOpen your photos app.\nGo to the backup settings.\nRead the status. Sa Google Photos, dapat \"Backup complete.\" If it says \"Backup is off,\" turn it on na.\n\nKung huminto ang backup kasi full na ang storage, fix that first, bago ka mag-shoot ulit ng 300 photos ng Media Noche. 😄\n\nNew year, new backup.\n\nWhat's one photo from last year na ayaw mong mawala?",
+      "instagram": "New year, new photos. Pero 'yung last year's... naka-backup ba talaga? 📸\n\nAkala ng marami, naka-on ang backup. Tapos saka lang nalalaman na naka-off pala, nung nawala na ang phone.\n\n30-second check:\nOpen your photos app.\nGo to backup settings.\nLook for \"Backup complete\" (or turn it on).\n\nBagong taon, bagong backup. Save this and do it today.\n\n#FridayTechTambayan #TechTambayan #HappyNewYear #BagongTaon #techtips #phonetips #backup #photography",
+      "linkedin": "Happy New Year.\n\nHere is a small task for the first day of the year, and it takes about thirty seconds: confirm that last year's photos and files are really backed up.\n\nMany of us assume backup is on. We set it up years ago, or the phone asked once and we tapped yes. Then a phone gets lost, stolen or dropped, and we find out that backup was switched off months ago, or stopped when the storage filled up.\n\nThe check is simple. Open your photos app, go to its backup settings, and read the status. Google Photos, for example, says plainly whether backup is complete or off. iCloud Photos has its own sync setting.\n\nA backup you have never checked is a hope, not a backup.\n\nWhat is one file or photo from last year you would hate to lose?\n\n#NewYear #TechTips #DataBackup",
+      "x": "Happy New Year! Bago ka mag-ipon ng bagong photos, open your photos app and check kung \"Backup complete\" talaga. Akala lang ba, o sure? #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-002",
+    "pillar": "ph_celebrations",
+    "occasion": "threekings",
+    "title": "Three Kings: they followed a star, your phone can name it",
+    "words": {
+      "label": "HAPPY THREE KINGS",
+      "headline": "They followed a star. Your phone can *name* the stars.",
+      "sub": "Star-map apps use your phone's compass and motion sensors to know where you're pointing."
+    },
+    "thinking": "For curious Filipinos who have looked up at a starry sky and wondered which star is which. The tension: the Three Kings needed a star to find the way; today the phone in your pocket can name the stars, and few know how. True, from Android's sensors overview: most phones have an accelerometer and a magnetometer, a travel app might use the geomagnetic field sensor and accelerometer to report a compass bearing, and the gyroscope measures rotation. Sky Map's GitHub page says it is an open-source astronomy app that launched as Google Sky Map on early Android phones in 2009 and was open-sourced by its developers with Google's permission (we give no year for that, since the page gives two). How star apps put it together (which way the phone points, plus your location and the time) is our plain explanation, not a quote; no paid app is named. Manila Bulletin notes the Feast of the Epiphany closes the Christmas season. The photo is a clear starry night sky. We want them to try it tonight and comment.",
+    "sources": [
+      "https://developer.android.com/develop/sensors-and-location/sensors/sensors_overview",
+      "https://github.com/sky-map-team/stardroid",
+      "https://mb.com.ph/2021/01/03/feast-of-the-epiphany-marks-end-of-christmas-season"
+    ],
+    "image": {
+      "ref": "wc:88587569",
+      "why": "A dark sky full of stars over a treeline: the kind of sky the Three Kings followed, and the one a star-map app can name.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "88587569",
+      "title": "Starry night",
+      "creator": "Chad Ajamian",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "3.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/3.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Starry_night_%28175371483%29.jpg/1920px-Starry_night_%28175371483%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Starry_night_(175371483).jpg",
+      "width": 1920,
+      "height": 1271,
+      "credit": "Photo: Chad Ajamian / Wikimedia Commons, CC BY 3.0",
+      "attribution": "\"Starry night\" by Chad Ajamian, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0). Source: https://commons.wikimedia.org/wiki/File:Starry_night_(175371483).jpg"
+    },
+    "alt": "A clear night sky full of stars above the dark silhouette of trees.",
+    "captions": {
+      "facebook": "Happy Three Kings! ⭐\n\nThe Three Kings followed a star to find their way.\n\nAnd us? We can point a phone at the sky and find out which star that is. 😄\n\nHow does it work? Your phone has tiny sensors inside:\nA compass sensor (magnetometer) knows which direction you're facing.\nAn accelerometer and a gyroscope know how the phone is tilted.\nAdd your location and the time, and a star-map app can work out which stars are above you, at kung alin ang tinuturo mo.\n\nThere's even a free, open-source option: Sky Map, which started as Google Sky Map on early Android phones.\n\nTip: pumunta sa medyo madilim na lugar, malayo sa poste, para mas maraming stars ang makita.\n\nSila, isang star ang sinundan. Tayo, kaya nang pangalanan ang buong langit.\n\nNasubukan mo na bang hanapin ang stars gamit ang phone?",
+      "instagram": "They followed a star. Your phone? It can name the stars. ⭐\n\nCompass sensor = knows which way you're facing.\nAccelerometer + gyroscope = knows how the phone is tilted.\nPlus location and time = alam ng star-map app kung anong stars ang nasa itaas mo.\n\nHappy Three Kings, tambayan! Try it tonight. 😄\n\n#FridayTechTambayan #TechTambayan #ThreeKings #stargazing #howitworks #techfacts #Pasko #astronomy",
+      "linkedin": "Happy Feast of the Three Kings. In the Philippines it marks the end of a very long Christmas season.\n\nThe Magi followed a star. Today, many of us can point a phone at the night sky and see the names of the stars on screen.\n\nIt works because of small sensors most phones already carry. Android's developer documentation explains that a phone's geomagnetic field sensor and accelerometer can together report a compass bearing, while the gyroscope measures rotation. Combine which way the phone is pointing with your location and the time, and a star-map app can show what is above you.\n\nOne well-known example, Sky Map, began as Google Sky Map on early Android phones and is now an open-source project.\n\nThe same sensors that rotate your screen can also open up the sky.\n\nWhat everyday phone feature still feels a little like magic to you?\n\n#ThreeKings #Astronomy #TechExplained",
+      "x": "Happy Three Kings! They followed a star. Your phone? It can name the stars gamit ang compass at motion sensors. Try mo mamayang gabi! ⭐ #FridayTechTambayan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-003",
+    "pillar": "ph_celebrations",
+    "occasion": "nazareno",
+    "title": "Feast of the Black Nazarene: a calm greeting to every devotee",
+    "words": {
+      "label": "FEAST OF THE NAZARENE",
+      "headline": "Sa Quiapo man o sa malayo, *payapang panalangin*.",
+      "sub": "January 9: the Feast of the Black Nazarene and the Traslacion to Quiapo Church."
+    },
+    "thinking": "For devotees and their families, in Quiapo, elsewhere in the country and abroad. A quiet day: no tech tip, no podcast, no call to action, no question, no brand hashtags, one candle emoji. True: Philstar's explainer says the Traslacion commemorates the transfer of the image of the Black Nazarene to Quiapo Church and describes devotees walking barefoot; the feast is on January 9 (Wikipedia). The greeting includes those who pray from far away, which fits a page whose followers include OFWs. No crowd-danger angle. The photo is the facade of Quiapo Church, calm, without a crowd as the focus. We only want them to feel respected.",
+    "sources": [
+      "https://philstar.com/arts-and-culture/2024/01/09/2324550/what-traslacion-feast-black-nazarene-explained",
+      "https://en.wikipedia.org/wiki/Feast_of_the_Black_Nazarene"
+    ],
+    "image": {
+      "ref": "wc:14617546",
+      "why": "The facade of Quiapo Church, home of the Black Nazarene, shown calmly: a respectful picture for the feast.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "14617546",
+      "title": "Facade of Quiapo Church (WTMP po-kus 0149)",
+      "creator": "po-kus (Wikipedia Takes Manila participant)",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/37/Facade_of_Quiapo_Church_%28WTMP_po-kus_0149%29.jpg/1920px-Facade_of_Quiapo_Church_%28WTMP_po-kus_0149%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Facade_of_Quiapo_Church_(WTMP_po-kus_0149).jpg",
+      "width": 1920,
+      "height": 1275,
+      "credit": "Photo: po-kus (Wikipedia Takes Manila participant) / Wikimedia Commons (CC0)",
+      "attribution": "\"Facade of Quiapo Church (WTMP po-kus 0149)\" by po-kus (Wikipedia Takes Manila participant), CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Facade_of_Quiapo_Church_(WTMP_po-kus_0149).jpg"
+    },
+    "alt": "The cream-coloured facade of Quiapo Church in Manila, with its two bell towers and central dome.",
+    "captions": {
+      "facebook": "Pista ng Itim na Nazareno. 🕯️\n\nToday, many devotees walk the Traslacion, the procession that remembers the transfer of the image to Quiapo Church.\n\nMany more are far away.\nPraying at home, at work, sa probinsya, o sa ibang bansa.\n\nTo every devotee, saan man kayo naroon:\npayapang panalangin, and a safe return home to your families.",
+      "instagram": "Pista ng Itim na Nazareno. 🕯️\n\nTo every devotee, sa Quiapo man, sa probinsya or abroad: payapang panalangin, and a safe return home to your families.\n\n#BlackNazarene #Nazareno #Traslacion #Quiapo #faith",
+      "linkedin": "Today is the Feast of the Black Nazarene.\n\nIn Manila, many devotees walk the Traslacion, the procession that commemorates the transfer of the image to Quiapo Church. Many more take part from where they are: at home, at work, in the provinces, or from abroad, where countless Filipinos keep the same devotion far from Quiapo.\n\nTo every devotee, wherever you are today, we wish you a peaceful day of prayer and a safe return to your families.\n\n#Philippines #BlackNazarene",
+      "x": "Pista ng Itim na Nazareno. To every devotee, in Quiapo or far away: payapang panalangin, and a safe return home. 🕯️"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-004",
+    "pillar": "ph_celebrations",
+    "occasion": "sinulog",
+    "title": "Sinulog: set a meeting point before the signal gets weak",
+    "words": {
+      "label": "PIT SEÑOR!",
+      "headline": "Going to Sinulog? Set a *meeting point* before you go.",
+      "sub": "Big crowds can choke the signal. In some years it was even switched off along the routes."
+    },
+    "thinking": "For the barkada heading to the Sinulog parade in Cebu City, and their worried parents. The insight: everyone plans to meet up through the group chat, but in a huge crowd the signal can be weak, and in 2017 to 2019 the NTC had cell sites along the procession and parade routes switched off for security (Inquirer, Philstar). Telcos also bring extra mobile cell sites for the parade (Smart). So the old-school plan wins: a meeting point, a time, a charged phone, a number on paper. Sinulog honours the Santo Niño on the third Sunday of January (Wikipedia). The photo shows devotees at Magellan's Cross during the Sinulog opening, the heart of Cebu's festival. We want them to share it with the barkada and comment their meeting point.",
+    "sources": [
+      "https://newsinfo.inquirer.net/862181/cellphone-signal-shut-down-in-cebus-sinulog-to-save-lives",
+      "https://www.philstar.com/the-freeman/cebu-news/2019/01/16/1885501/no-signal-31-hrs",
+      "https://smart.com.ph/About/newsroom/full-news/2025/01/31/pldt-and-smart-boost-network-capacity-to-elevate-sinulog-festival-2025",
+      "https://en.wikipedia.org/wiki/Sinulog"
+    ],
+    "image": {
+      "ref": "wc:186642103",
+      "why": "Devotees pray with candles at Magellan's Cross during the Sinulog opening: Cebu's festival at its heart.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "186642103",
+      "title": "Magellans Cross in Sinulog Opening Salvo",
+      "creator": "Nepox123",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2c/Magellans_Cross_in_Sinulog_Opening_Salvo.jpg/1920px-Magellans_Cross_in_Sinulog_Opening_Salvo.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Magellans_Cross_in_Sinulog_Opening_Salvo.jpg",
+      "width": 1920,
+      "height": 2880,
+      "credit": "Photo: Nepox123 / Wikimedia Commons (CC0)",
+      "attribution": "\"Magellans Cross in Sinulog Opening Salvo\" by Nepox123, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Magellans_Cross_in_Sinulog_Opening_Salvo.jpg"
+    },
+    "alt": "Inside the Magellan's Cross pavilion in Cebu, a tall wooden cross under a painted ceiling, with flowers and candles at its base.",
+    "captions": {
+      "facebook": "Pit Señor! 🥁\n\nSinulog season na sa Cebu. Kung pupunta ka sa parade with the barkada, here's a tip na wala sa poster...\n\nDon't count on the group chat para magkita-kita.\n\nIn a crowd that big, the signal can get weak. And in some past years, cell signal along the procession and parade routes was even switched off, for security.\n\nSo bago umalis:\nPick one meeting point na madaling hanapin, plus a time para bumalik doon.\nCharge your phone and bring a powerbank.\nWrite one friend's number on paper. Old school, pero it works.\n\nThen... enjoy the drums, the dance, the devotion. Hindi lahat kailangang i-video. 😉\n\nSaan ang go-to meeting point ng barkada n'yo?",
+      "instagram": "Pit Señor! Going to Sinulog? 🥁\n\nTip na wala sa poster: set a meeting point BEFORE you go.\n\nIn a crowd that big, puwedeng humina ang signal. In some years, it was even switched off along the routes.\n\nMeeting point + oras.\nCharged phone + powerbank.\nOne number written on paper.\n\nTag the barkada na laging nawawala sa crowd. 😄\n\n#FridayTechTambayan #TechTambayan #Sinulog #PitSenor #Cebu #festivalph #techtips #barkada",
+      "linkedin": "Pit Señor to everyone celebrating Sinulog in Cebu.\n\nA practical note for anyone going to the parade: plan how you will find your group before you need your phone to do it.\n\nIn a crowd that large, mobile signal can get weak. Telcos bring in extra mobile cell sites for the parade, but between 2017 and 2019 authorities even had cell sites along the procession and parade routes switched off for security.\n\nSo the low-tech plan is still the reliable one. Agree on a meeting point and a time. Charge your phone and bring a power bank. Write one companion's number on paper.\n\nThere is a broader lesson in it: the best systems have a fallback that does not depend on the main system working.\n\nWhat is your fallback when the signal disappears?\n\n#Sinulog #Cebu #TechTips",
+      "x": "Pit Señor! Going to Sinulog? Set a meeting point bago umalis. Sa dami ng tao, the signal can get weak, and in some years it was switched off along the route. #Sinulog"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-005",
+    "pillar": "ph_celebrations",
+    "occasion": "atiatihan",
+    "title": "Ati-Atihan: set up your phone's emergency info before the street party",
+    "words": {
+      "label": "ATI-ATIHAN",
+      "headline": "Before the street party, set your *emergency info*.",
+      "sub": "Add an emergency contact and medical details people can see from your lock screen. Then enjoy the drums!"
+    },
+    "thinking": "For festival-goers in Kalibo and anyone heading into a big crowd. The tension: a long day in a packed street, and if something happens, nobody can open your locked phone to reach your family. True: Apple's support page says Medical ID in the Health app can be made available from the Lock Screen by turning on Show When Locked; Google's Android help says you can add emergency info such as blood type, allergies and medications to the lock screen, choose to show emergency contacts when locked, and warns that anyone who picks up the phone can see it. Menus differ by phone, so we name the features rather than promise exact taps. Festival facts from Wikipedia: Ati-Atihan means 'to imitate the Ati', is held in Kalibo in January in honour of the Santo Niño, and is called the 'mother of all Philippine festivals' because it inspired Sinulog and Dinagyang. The question does not ask people to post who their contact is. The photo is a Santo Niño statue, keeping real people's faces out of it. We want saves and shares before the trip.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Ati-Atihan_festival",
+      "https://support.apple.com/en-us/105072",
+      "https://support.google.com/android/answer/9319337"
+    ],
+    "image": {
+      "ref": "wc:180652633",
+      "why": "A statue of the Santo Niño in a Philippine church: Ati-Atihan is held in honour of the Santo Niño, and the photo keeps real people's faces out of it.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "180652633",
+      "title": "Santo Niño statue at Pila Church, Laguna, Philippines",
+      "creator": "Borgenland",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/ba/Santo_Ni%C3%B1o_statue_at_Pila_Church%2C_Laguna%2C_Philippines.jpg/1280px-Santo_Ni%C3%B1o_statue_at_Pila_Church%2C_Laguna%2C_Philippines.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Santo_Ni%C3%B1o_statue_at_Pila_Church,_Laguna,_Philippines.jpg",
+      "width": 1280,
+      "height": 1707,
+      "credit": "Photo: Borgenland / Wikimedia Commons (CC0)",
+      "attribution": "\"Santo Niño statue at Pila Church, Laguna, Philippines\" by Borgenland, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Santo_Ni%C3%B1o_statue_at_Pila_Church,_Laguna,_Philippines.jpg"
+    },
+    "alt": "A small statue of the Santo Niño, the Holy Child, in a red and gold robe and crown, displayed in a Philippine church.",
+    "captions": {
+      "facebook": "Ati-Atihan sa Kalibo! 🥁\n\nThey call it the \"mother of all Philippine festivals,\" ang festival na nag-inspire sa Sinulog at Dinagyang.\n\nDrums. Street dancing. A whole town dancing para sa Santo Niño.\n\nBefore you join the crowd, one quick phone setup.\n\nKung may mangyari sa'yo sa gitna ng siksikan, naka-lock ang phone mo. Paano matatawagan ng iba ang pamilya mo?\n\niPhone: open Health and set up your Medical ID. Turn on \"Show When Locked.\"\nAndroid: look for Emergency information in Settings or the Safety app. Iba-iba ang menu depende sa phone.\n\nAdd an emergency contact, at puwede ring idagdag ang blood type, allergies at gamot mo.\n\nPaalala: anyone who picks up your phone can see this, kaya ilagay lang ang kailangan.\n\nFive minutes lang 'to. Tapos, sayaw na! 💃\n\nNaka-set na ba ang emergency info sa phone mo?",
+      "instagram": "Ati-Atihan tip: bago sumali sa street party, i-set ang emergency info sa phone mo. 🥁📱\n\niPhone: Health app > Medical ID > Show When Locked.\nAndroid: Emergency information sa Settings o Safety app.\n\nAdd an emergency contact, para kahit naka-lock ang phone, may matatawagan sila.\n\nHappy Ati-Atihan, Kalibo! Share this sa mga kasama mo sa biyahe.\n\n#FridayTechTambayan #TechTambayan #AtiAtihan #Kalibo #Aklan #festivalph #phonetips #safetyfirst",
+      "linkedin": "Ati-Atihan, held every January in Kalibo, Aklan in honour of the Santo Niño, is often called the mother of all Philippine festivals. It inspired Sinulog and Dinagyang, and its name means \"to imitate the Ati,\" the indigenous people of Panay.\n\nBig festivals mean long days in dense crowds. One small preparation is worth five minutes before you go: set up the emergency information on your phone.\n\nOn an iPhone, Medical ID in the Health app can be shown from the Lock Screen when \"Show When Locked\" is turned on. On Android, you can add emergency information such as blood type, allergies and medications, and choose to show emergency contacts while the phone is locked. Menus differ by phone, so look for \"emergency\" in your settings.\n\nGoogle's help page adds a fair warning: anyone who picks up your phone can see this information. Add only what a responder would need.\n\nHave you set this up on your own phone?\n\n#AtiAtihan #Safety #Philippines",
+      "x": "Ati-Atihan tip: bago sumali sa siksikan, set up your emergency contact and Medical ID o Emergency info, para makita kahit naka-lock ang phone. 🥁 #AtiAtihan"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-006",
+    "pillar": "ph_celebrations",
+    "occasion": "dinagyang",
+    "title": "Dinagyang: a radio broadcaster gave the festival its name",
+    "words": {
+      "label": "HALA BIRA, ILOILO!",
+      "headline": "A *radio broadcaster* gave Dinagyang its name.",
+      "sub": "Pacifico Sudario coined it in 1977, from the Hiligaynon \"dagyang\": merrymaking."
+    },
+    "thinking": "For Ilonggos, festival fans and everyone who loves radio and podcasts. The surprise: one of the country's biggest festival names came from a broadcaster's word choice. True: Philstar (2012) and Wikipedia say Ilonggo writer and broadcaster Pacifico Sudario coined 'Dinagyang' in 1977, from the Hiligaynon 'dagyang', merrymaking; before that it was called the Iloilo Ati-Atihan; the festival is held on the fourth Sunday of January and its cry is 'Hala Bira, Iloilo! Viva Senor Santo Nino!'. The photo is a broadcast microphone, the tool of the man who named the festival (and it avoids the dark body paint common in festival photos). We want comments with a Hiligaynon word everyone should know.",
+    "sources": [
+      "https://philstar.com/cebu-lifestyle/2012/01/21/769532/dinagyang-festival-then-and-now",
+      "https://en.wikipedia.org/wiki/Dinagyang"
+    ],
+    "image": {
+      "ref": "wc:104636156",
+      "why": "A broadcast microphone in a studio: the festival's name came from a radio broadcaster's word.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "104636156",
+      "title": "Silver and black studio microphone condenser",
+      "creator": "Jonathan Velasquez",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e8/Silver_and_black_studio_microphone_condenser.jpg/1920px-Silver_and_black_studio_microphone_condenser.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Silver_and_black_studio_microphone_condenser.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Jonathan Velasquez / Wikimedia Commons (CC0)",
+      "attribution": "\"Silver and black studio microphone condenser\" by Jonathan Velasquez, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Silver_and_black_studio_microphone_condenser.jpg"
+    },
+    "alt": "A silver and black condenser microphone in a shock mount in a dark recording studio.",
+    "captions": {
+      "facebook": "Hala Bira, Iloilo! Viva Señor Santo Niño! 🥁\n\nFun fact para sa mga mahilig sa radio at podcasts...\n\nDid you know na the name \"Dinagyang\" came from a broadcaster?\n\nBefore 1977, it was called the Iloilo Ati-Atihan. Then Ilonggo writer and broadcaster Pacifico Sudario coined a new name: Dinagyang, from the Hiligaynon word \"dagyang,\" merrymaking.\n\nOne word lang.\nPero decades later, 'yun pa rin ang tawag ng buong Iloilo sa pinakamasayang week nila.\n\nMinsan, the best name is already in your own language.\n\nSa mga Ilonggo: malipayon nga Dinagyang! What Hiligaynon word should the whole Philippines know?",
+      "instagram": "A radio broadcaster gave Dinagyang its name. 🎙️\n\nBago ang 1977, Iloilo Ati-Atihan ang tawag dito. Then broadcaster Pacifico Sudario coined \"Dinagyang,\" from the Hiligaynon \"dagyang\": merrymaking.\n\nOne word lang, and it's still the name today.\n\nHala Bira, Iloilo! Comment a Hiligaynon word na dapat alam ng lahat. 👇\n\n#FridayTechTambayan #TechTambayan #Dinagyang #Iloilo #HalaBira #Ilonggo #radio #festivalph",
+      "linkedin": "Hala Bira, Iloilo. Today the city celebrates Dinagyang.\n\nA small piece of media history for anyone who works with words: the festival's name came from a broadcaster. Until 1977 it was known as the Iloilo Ati-Atihan. That year, Ilonggo writer and broadcaster Pacifico Sudario coined \"Dinagyang,\" from the Hiligaynon word \"dagyang,\" meaning merrymaking.\n\nIt is a good example of naming done well. The word is local, it is short, and it carries the feeling of the thing it names. Decades later, nobody needs it explained in Iloilo.\n\nWhen we name products, shows or projects, we often reach for borrowed words. Sometimes the strongest name is already in our own language.\n\nWhat is the best name you have seen that came from a Philippine language?\n\n#Dinagyang #Iloilo #Branding",
+      "x": "Hala Bira! Fun fact: the name \"Dinagyang\" came from broadcaster Pacifico Sudario noong 1977. Galing sa Hiligaynon \"dagyang\": merrymaking. 🎙️ #Dinagyang"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-007",
+    "pillar": "ph_celebrations",
+    "occasion": "cny",
+    "title": "Chinese New Year: the abacus, a calculator with no battery",
+    "words": {
+      "label": "KIONG HEE HUAT TSAI!",
+      "headline": "Before calculators, there was the *abacus*.",
+      "sub": "Beads on rods. No battery, no Wi-Fi. UNESCO lists Chinese abacus maths as world heritage."
+    },
+    "thinking": "For Filipino-Chinese families and everyone who joins the Chinese New Year fun, from Binondo to the office. The surprise: a tool many lolos used in the family store is world heritage, and still works without power or updates. True: UNESCO inscribed 'Chinese Zhusuan, knowledge and practices of mathematical calculation through the abacus' on its Representative List in 2013, saying calculations are done by moving beads along rods and cover addition, subtraction, multiplication and division. GMA covers how Filipino-Chinese families celebrate in Metro Manila. No year animal, no date. The photo is a real Chinese abacus from the Qing dynasty in a museum. We want comments on who in the family could use an abacus.",
+    "sources": [
+      "https://ich.unesco.org/en/RL/chinese-zhusuan-knowledge-and-practices-of-mathematical-calculation-through-the-abacus-00853",
+      "https://www.gmanetwork.com/news/lifestyle/artandculture/441198/kiong-hee-chinese-new-year-celebrations-traditions-in-metro-manila/story"
+    ],
+    "image": {
+      "ref": "wc:100010713",
+      "why": "A Qing-dynasty Chinese abacus with rows of beads on rods: the no-battery calculator the post is about.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "100010713",
+      "title": "Qing Jade Abacus, Daoguang Reign",
+      "creator": "Gary Lee Todd, Ph.D.",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fe/Qing_Jade_Abacus%2C_Daoguang_Reign.jpg/1920px-Qing_Jade_Abacus%2C_Daoguang_Reign.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Qing_Jade_Abacus,_Daoguang_Reign.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Gary Lee Todd, Ph.D. / Wikimedia Commons (CC0)",
+      "attribution": "\"Qing Jade Abacus, Daoguang Reign\" by Gary Lee Todd, Ph.D., CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Qing_Jade_Abacus,_Daoguang_Reign.jpg"
+    },
+    "alt": "An antique Chinese abacus with two rows of pale jade beads on rods inside a dark wooden frame, displayed in a museum.",
+    "captions": {
+      "facebook": "Kiong Hee Huat Tsai! Kung Hei Fat Choi! 🧧\n\nTo our Filipino-Chinese friends and everyone celebrating Chinese New Year: good health, good luck, at good business sa inyo!\n\nSpeaking of business... naaalala mo pa ba 'yung abacus?\n\n'Yung wooden frame na may beads on rods. 'Yung nasa counter ng tindahan dati.\n\nBefore calculators, 'yan ang gamit.\nNo battery. No Wi-Fi. No updates.\nPero kaya nito ang add, subtract, multiply at divide, basta marunong ka.\n\nAnd in 2013, UNESCO listed Chinese Zhusuan, the knowledge of calculating with the abacus, as Intangible Cultural Heritage of Humanity.\n\nOld tech. Pero buhay pa rin.\n\nSino sa family n'yo ang marunong mag-abacus?",
+      "instagram": "Before calculators, there was the abacus. 🧮\n\nBeads on rods. Walang battery, walang Wi-Fi, walang update. Pero kaya ang add, subtract, multiply at divide.\n\nIn 2013, UNESCO listed Chinese abacus calculation (Zhusuan) as Intangible Cultural Heritage of Humanity.\n\nKiong Hee Huat Tsai, tambayan! Tag the family member na marunong pa nito. 🧧\n\n#FridayTechTambayan #TechTambayan #ChineseNewYear #KungHeiFatChoi #abacus #techhistory #FilipinoChinese #Binondo",
+      "linkedin": "Kung Hei Fat Choi to everyone celebrating Chinese New Year, especially the Filipino-Chinese families who have made it part of Philippine life.\n\nA small piece of technology history for the occasion: the abacus.\n\nBefore electronic calculators, a frame of beads on rods handled the arithmetic of countless family stores. It needs no battery, no network and no updates. In 2013, UNESCO inscribed Chinese Zhusuan, the knowledge and practice of calculating with the abacus, on its list of the Intangible Cultural Heritage of Humanity. It covers addition, subtraction, multiplication, division and more.\n\nThe lesson for anyone who builds tools: the ones that last are simple, reliable, and reward the skill of the person using them.\n\nWhich tool in your work has outlasted every upgrade?\n\n#ChineseNewYear #TechHistory #Philippines",
+      "x": "Kiong Hee Huat Tsai! 🧧 Before calculators, there was the abacus: beads on rods, walang battery. UNESCO even lists Chinese abacus maths as world heritage. Sino ang marunong pa nito?"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-008",
+    "pillar": "ph_celebrations",
+    "occasion": "panagbenga",
+    "title": "Panagbenga: point your camera at a flower and learn its name",
+    "words": {
+      "label": "PANAGBENGA",
+      "headline": "Saw a flower you can't name? Ask your *camera*.",
+      "sub": "Visual Look Up on iPhone and Google Lens can suggest a flower's name. Look, take a photo, don't pick."
+    },
+    "thinking": "For everyone heading to Baguio in February. The tension: the floats and gardens are full of flowers most of us cannot name. True: Apple's support page says Visual Look Up can identify plants and flowers in photos on iOS 15 or later (open the photo, tap the Info button, then the leaf icon); Google's Lens page says you can use it to find out what plant you are looking at. Image recognition can be wrong, so we say 'suggest' and add asking a gardener or vendor. Festival facts: Wikipedia says Panagbenga is Baguio's month-long flower festival held in February, its name from a Kankanaey word meaning 'season of blooming'. Plus a gentle 'look, don't pick'. No photo-taking tips, so it does not repeat our camera posts. The photo shows pink Alstroemeria flowers growing in a field in Atok, Benguet, north of Baguio, with no people in it. We want saves before the trip and comments naming favourite flowers.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Panagbenga_Festival",
+      "https://support.apple.com/en-us/104962",
+      "https://lens.google/"
+    ],
+    "image": {
+      "ref": "wc:164588106",
+      "why": "Pink Alstroemeria flowers in a field in Atok, Benguet, north of Baguio: the kind of bloom visitors would love to name.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "164588106",
+      "title": "2025-01-04 - Pink Alstroemeria flowers in Atok, Benguet 02",
+      "creator": "EyeTrick",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/2025-01-04_-_Pink_Alstroemeria_flowers_in_Atok%2C_Benguet_02.jpg/1920px-2025-01-04_-_Pink_Alstroemeria_flowers_in_Atok%2C_Benguet_02.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:2025-01-04_-_Pink_Alstroemeria_flowers_in_Atok,_Benguet_02.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: EyeTrick / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"2025-01-04 - Pink Alstroemeria flowers in Atok, Benguet 02\" by EyeTrick, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:2025-01-04_-_Pink_Alstroemeria_flowers_in_Atok,_Benguet_02.jpg"
+    },
+    "alt": "A cluster of pink and cream Alstroemeria flowers with dark streaks rises above a field of the same flowers under a cloudy sky in Atok, Benguet.",
+    "captions": {
+      "facebook": "Panagbenga na sa Baguio! 🌸\n\nAll February, flowers everywhere: on the floats, in the gardens, along the roads.\n\nAt siguradong may makikita kang flower na ang ganda... pero hindi mo alam ang pangalan. 😅\n\nYour phone can help:\n\niPhone: take a photo, open it, then tap the Info button. If you see a leaf icon, tap it for a suggested name. (Visual Look Up, iOS 15 and up.)\nAndroid or iPhone: open Google Lens in the Google app, then point the camera at the flower.\n\nPaalala: suggestions lang ang mga ito, at minsan mali. Kung gusto mong sigurado, magtanong sa hardinero o sa flower vendor. Mas masaya pa ang kuwentuhan. 😊\n\nAt sa gardens at flower farms: look, take a photo, don't pick. 🌼\n\nAnong flower ang pinaka-gusto mong makita sa Panagbenga?",
+      "instagram": "Saw a flower you can't name? Ask your camera. 🌸📱\n\niPhone: photo > Info button > leaf icon (Visual Look Up).\nAndroid o iPhone: Google Lens sa Google app.\n\nSuggestions lang, minsan mali. Pero masaya i-try!\n\nTingnan, picturan, pero huwag pitasin. Happy Panagbenga!\n\n#FridayTechTambayan #TechTambayan #Panagbenga #Baguio #flowerfestival #flowers #phonetips #Benguet",
+      "linkedin": "February in Baguio means Panagbenga, the month-long flower festival whose name comes from a Kankanaey word for \"season of blooming.\"\n\nThousands of visitors will see flowers they can't name, and the phone in their pocket can help. Apple's Visual Look Up can identify plants and flowers in photos on iPhones running iOS 15 or later, and Google Lens lets you point your camera at a plant to find out what it is.\n\nTwo habits make the tools more useful. Treat the answer as a suggestion, since image recognition can be wrong, and check with someone who knows: a gardener, a farmer or a vendor. And enjoy the flowers where they grow: look, take a photo, don't pick.\n\nWhat everyday tech do you use mostly out of curiosity?\n\n#Panagbenga #Baguio #TechTips",
+      "x": "Panagbenga tip: hindi mo alam ang pangalan ng flower? Try Visual Look Up sa iPhone o Google Lens. Suggestion lang, minsan mali. Look, don't pick! 🌸 #Panagbenga"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-009",
+    "pillar": "ph_celebrations",
+    "occasion": "valentines",
+    "title": "Valentine's Day: love online is real, so are romance scams",
+    "words": {
+      "label": "HAPPY VALENTINE'S",
+      "headline": "Love online is real. So are *romance scams*.",
+      "sub": "Never send money to someone you haven't met in person, gaano man ka-sweet ang chat."
+    },
+    "thinking": "For everyone celebrating love on February 14: couples, singles, barkadas, and the tita who just found a very sweet chatmate online. The tension: the sweetest chat can be a scam, and February is when people are most open to romance. True: the US Federal Trade Commission's guide says romance scammers build trust, say they can't meet in person, then ask for money, often through wire transfers, gift cards, apps or crypto, and advises never to send money or gifts to a sweetheart you haven't met in person. Warm first, then one caring rule. The photo is a red rose, the classic Valentine's symbol. We want them to share it with someone who should read it.",
+    "sources": [
+      "https://consumer.ftc.gov/articles/what-know-about-romance-scams"
+    ],
+    "image": {
+      "ref": "wc:141552407",
+      "why": "A single red rose: the classic Valentine's symbol, warm, with no faces.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "141552407",
+      "title": "Red rose in bouquet",
+      "creator": "Umarxon III",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/29/Red_rose_in_bouquet.jpg/1920px-Red_rose_in_bouquet.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Red_rose_in_bouquet.jpg",
+      "width": 1920,
+      "height": 2557,
+      "credit": "Photo: Umarxon III / Wikimedia Commons (CC0)",
+      "attribution": "\"Red rose in bouquet\" by Umarxon III, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Red_rose_in_bouquet.jpg"
+    },
+    "alt": "A single red rose in close-up, in front of a bouquet of pink flowers.",
+    "captions": {
+      "facebook": "Happy Valentine's, tambayan! ❤️\n\nTo the couples, the singles, and the barkada na sabay-sabay kakain mamaya: love you all.\n\nPero one reminder from the heart... and from the tech side ng tambayan:\n\nLove online is real. Pero real din ang romance scams.\n\nMadalas, ganito ang kwento:\nSuper sweet ang ka-chat. Always \"good morning\" and \"ingat ka.\"\nPero there's always a reason kung bakit hindi kayo puwedeng magkita.\nNasa abroad daw. Busy sa work. Next time na lang.\nThen one day... may emergency. They need money. Konti lang daw.\n\n'Yan ang red flag. 🚩\n\nSimple rule: never send money or gifts to someone you haven't met in person. Kahit gaano pa siya ka-sweet.\n\nMay kakilala ka bang dapat makabasa nito? Share it, with love. 💌",
+      "instagram": "Love online is real. So are romance scams. ❤️🚩\n\nSuper sweet ang chat. Pero laging may dahilan kung bakit hindi kayo magkita. Tapos biglang may emergency, kailangan ng pera.\n\nSimple rule: never send money to someone you haven't met in person.\n\nHappy Valentine's, tambayan! Share this sa friend na in love ngayon. 💌\n\n#FridayTechTambayan #TechTambayan #ValentinesDay #romancescam #onlinesafety #scamalert #cybersafety #love",
+      "linkedin": "Happy Valentine's Day.\n\nLove online is real. Many couples today met on an app or in a group chat. But February is also a good time to talk about romance scams, because they work by turning trust into money.\n\nThe pattern, as the US Federal Trade Commission describes it, is consistent. The person is warm and attentive. They move the conversation off the platform. They always have a reason they cannot meet in person: work abroad, travel, a posting far away. Then comes an emergency, and a request for money through a method that is hard to reverse, like a wire transfer, gift cards, an app transfer or crypto.\n\nThe rule is simple enough to share with anyone: never send money or gifts to someone you have not met in person.\n\nHave you talked about this with the people in your family who are new to chatting online?\n\n#ValentinesDay #OnlineSafety #ScamAwareness",
+      "x": "Happy Valentine's! ❤️ Love online is real. Pero if you've never met in person and suddenly may \"emergency\" na kailangan ng pera... that's a red flag. 🚩"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-010",
+    "pillar": "ph_celebrations",
+    "occasion": "edsa",
+    "title": "EDSA People Power: four days the radio kept for the world",
+    "words": {
+      "label": "EDSA PEOPLE POWER",
+      "headline": "Walang smartphone noon. *Radio* ang naging boses.",
+      "sub": "The radio broadcasts of those four days in 1986 are in UNESCO's Memory of the World Register."
+    },
+    "thinking": "For Filipinos of every age, especially the young who have only known group chats. Strictly non-partisan: no politicians named or shown, no party message, no jabs. The tension: a huge, peaceful gathering happened with no smartphones and no social media; radio carried the news. True: Wikipedia describes the events of February 22 to 25, 1986 as a largely nonviolent revolution; the radio broadcast recordings of those days were inscribed in UNESCO's Memory of the World Register in 2003 (Wikipedia's list of Philippine Memory of the World heritage), and reporting quotes UNESCO describing tapes from several stations. The photo is an old radio, not a person or a flag. We want them to ask their elders what they heard.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/People_Power_Revolution",
+      "https://en.wikipedia.org/wiki/List_of_Memory_of_the_World_Documentary_Heritage_in_the_Philippines"
+    ],
+    "image": {
+      "ref": "wc:148932616",
+      "why": "An old AM radio: in 1986, before smartphones, radio was how people followed the peaceful gathering on EDSA.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "148932616",
+      "title": "Antique wooden AM radio manufactured in Bharat",
+      "creator": "Amitbalani",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5c/Antique_wooden_AM_radio_manufactured_in_Bharat.jpg/1920px-Antique_wooden_AM_radio_manufactured_in_Bharat.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Antique_wooden_AM_radio_manufactured_in_Bharat.jpg",
+      "width": 1920,
+      "height": 1366,
+      "credit": "Photo: Amitbalani / Wikimedia Commons (CC0)",
+      "attribution": "\"Antique wooden AM radio manufactured in Bharat\" by Amitbalani, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Antique_wooden_AM_radio_manufactured_in_Bharat.jpg"
+    },
+    "alt": "An old wooden AM table radio with a woven speaker grille, a long tuning dial and two round knobs.",
+    "captions": {
+      "facebook": "February 25. Today we remember EDSA People Power.\n\nImagine this...\n\nNo smartphones.\nNo group chats.\nNo livestreams, no trending.\n\nPero for four days in February 1986, a huge crowd gathered on EDSA. Peacefully. May dalang food, flowers at dasal.\n\nPaano nila nalaman ang nangyayari?\n\nSa radio.\n\nKaya it makes sense na the radio broadcasts of those four days have been in UNESCO's Memory of the World Register since 2003. Part na sila ng memory ng buong mundo.\n\nToday, let's ask our lolos, lolas, titos and titas:\n\nAno ang narinig n'yo sa radio noon?",
+      "instagram": "Walang smartphone noon. Radio ang naging boses. 📻\n\nFebruary 1986: for four days, a huge crowd gathered peacefully on EDSA, at radio ang nagdala ng balita.\n\nThe radio broadcasts of those four days have been in UNESCO's Memory of the World Register since 2003.\n\nThis February 25, let's ask our elders: ano ang narinig n'yo noon?\n\n#FridayTechTambayan #TechTambayan #EDSA #PeoplePower #radio #history #MemoryOfTheWorld #Pilipinas",
+      "linkedin": "Today the Philippines remembers the EDSA People Power Revolution of February 22 to 25, 1986, a largely peaceful gathering of an enormous number of people.\n\nIt is worth remembering what was not there. No smartphones. No group chats. No livestreams. People followed what was happening, and decided where to go, by listening to the radio.\n\nThe recordings of those broadcasts were inscribed in UNESCO's Memory of the World Register in 2003, alongside documents the world has chosen to preserve.\n\nFor those of us who work in media and technology, it is a useful reminder: the platform matters less than whether people trust the voice on it.\n\nIf you have parents or grandparents who were there or listening, today is a good day to ask them what they heard.\n\n#EDSA #MediaHistory #Philippines",
+      "x": "No smartphones, no group chats noong 1986. Radio ang nagdala ng balita ng EDSA, and those broadcasts are now in UNESCO's Memory of the World. 📻 #EDSA"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-011",
+    "pillar": "ph_celebrations",
+    "occasion": "womens",
+    "title": "Women's Month: Dr. Fe del Mundo and her bamboo incubator",
+    "words": {
+      "label": "WOMEN'S MONTH",
+      "headline": "She built a baby incubator *out of bamboo*.",
+      "sub": "Dr. Fe del Mundo designed it for rural homes with no electricity. In 1980 she became the first woman National Scientist."
+    },
+    "thinking": "For students, builders and anyone who thinks 'tech' only means gadgets. The insight: some of the best inventions answer a local problem with local materials. True: Wikipedia says pediatrician Fe del Mundo devised an incubator made of bamboo for rural communities without electrical power and founded the Children's Medical Center in 1957, the first pediatric hospital in the Philippines; DOST-STII says she was named National Scientist in 1980, the first woman to receive the title. We leave out the much-repeated Harvard story because its sourcing is weak. Women's Month is March (Proclamation 227, 1988). The photo shows woven bamboo, the material of the invention, not a portrait. We want shares and comments naming a Filipina in tech or science they admire.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Fe_del_Mundo",
+      "https://stii.dost.gov.ph/54-statement-on-the-death-of-national-scientist-fe-s-del-mundo",
+      "https://lawphil.net/executive/proc/proc1988/proc_227_1988.html"
+    ],
+    "image": {
+      "ref": "wc:129550276",
+      "why": "Amakan, woven split bamboo from the Philippines: the simple local material Dr. Fe del Mundo used for her incubator.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "129550276",
+      "title": "Amakan (woven split bamboo panels) from the Philippines 07",
+      "creator": "Obsidian Soul",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8a/Amakan_%28woven_split_bamboo_panels%29_from_the_Philippines_07.jpg/1920px-Amakan_%28woven_split_bamboo_panels%29_from_the_Philippines_07.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Amakan_(woven_split_bamboo_panels)_from_the_Philippines_07.jpg",
+      "width": 1920,
+      "height": 3413,
+      "credit": "Photo: Obsidian Soul / Wikimedia Commons (CC0)",
+      "attribution": "\"Amakan (woven split bamboo panels) from the Philippines 07\" by Obsidian Soul, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Amakan_(woven_split_bamboo_panels)_from_the_Philippines_07.jpg"
+    },
+    "alt": "Close-up of amakan, a Philippine panel of woven split bamboo strips in a criss-cross pattern.",
+    "captions": {
+      "facebook": "Happy Women's Month, tambayan! 💜\n\nWhen we say \"tech,\" gadgets agad ang naiisip natin. Pero here's one of the coolest Filipino inventions...\n\nA baby incubator. Made of bamboo.\n\nIt was devised by Dr. Fe del Mundo, a pediatrician, para sa mga rural community na walang kuryente, where expensive incubators were out of reach.\n\nA problem sa probinsya.\nSolved with what the probinsya already had.\n\nHindi lang 'yan. She founded the Children's Medical Center in 1957, the first pediatric hospital in the Philippines. And in 1980, she became the first woman named National Scientist ng Pilipinas.\n\nThat's real engineering: hindi kung gaano kamahal, kundi kung gaano kasakto sa problema.\n\nWhich Filipina in science or tech do you look up to? Banggitin natin sila sa comments. 👇",
+      "instagram": "She built a baby incubator out of bamboo. 🎋\n\nSi Dr. Fe del Mundo, a pediatrician, designed it para sa mga rural community na walang kuryente.\n\nShe also founded the first pediatric hospital sa Pilipinas (1957), at noong 1980 siya ang naging first woman National Scientist.\n\nHappy Women's Month! Comment a Filipina in science or tech na idol mo. 💜\n\n#FridayTechTambayan #TechTambayan #WomensMonth #WomenInSTEM #FeDelMundo #FilipinoInventors #Filipina #science",
+      "linkedin": "March is National Women's Month in the Philippines, and one Filipina's story says a lot about what good engineering looks like.\n\nDr. Fe del Mundo was a pediatrician. Seeing that rural communities had no electricity and no access to expensive equipment, she devised an incubator made of bamboo for them. A local problem, solved with local material.\n\nShe also founded the Children's Medical Center in 1957, the first pediatric hospital in the country, and in 1980 she became the first woman named National Scientist of the Philippines.\n\nWe often measure innovation by how advanced a product is. Her work is a reminder to measure it by how well it fits the people who need it.\n\nWhich Filipina in science or technology would you add to this list?\n\n#WomensMonth #WomenInSTEM #Philippines",
+      "x": "Women's Month: Dr. Fe del Mundo designed a baby incubator out of bamboo, para sa mga lugar na walang kuryente. First woman National Scientist ng PH, 1980. 💜"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-012",
+    "pillar": "ph_celebrations",
+    "occasion": "summer",
+    "title": "Summer: your phone feels the heat too",
+    "words": {
+      "label": "HELLO, SUMMER!",
+      "headline": "Init na! Your phone *feels the heat* too.",
+      "sub": "Phones are made for about 0 to 35°C. Keep yours out of the sun and out of parked cars."
+    },
+    "thinking": "For everyone heading to the beach, the province or just the jeep stop in the summer heat. The tension: we protect ourselves from the sun but leave the phone on the dashboard or in direct sunlight. True: Apple's support page says iPhone and iPad are designed for ambient temperatures between 0 and 35 degrees C, warns not to leave them in a car, and says that when hot they may stop charging, dim the screen or show a temperature warning, and that heat can permanently shorten battery life. PAGASA announces the start of the warm and dry season when the northeast monsoon ends. Heat safety for people (water, shade) comes first. The photo is a bright Philippine beach under the summer sun. We want saves and shares before the outing.",
+    "sources": [
+      "https://support.apple.com/en-us/118431",
+      "https://www.pagasa.dost.gov.ph/press-release/151"
+    ],
+    "image": {
+      "ref": "wc:117961866",
+      "why": "A bright white sand beach on Malapascua Island: the Philippine summer sun that both people and phones have to handle.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "117961866",
+      "title": "Malapascua (island), White sand beach and coconut palm trees, Philippines",
+      "creator": "Vyacheslav Argenberg",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1c/Malapascua_%28island%29%2C_White_sand_beach_and_coconut_palm_trees%2C_Philippines.jpg/1920px-Malapascua_%28island%29%2C_White_sand_beach_and_coconut_palm_trees%2C_Philippines.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Malapascua_(island),_White_sand_beach_and_coconut_palm_trees,_Philippines.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Vyacheslav Argenberg / Wikimedia Commons, CC BY 4.0",
+      "attribution": "\"Malapascua (island), White sand beach and coconut palm trees, Philippines\" by Vyacheslav Argenberg, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0). Source: https://commons.wikimedia.org/wiki/File:Malapascua_(island),_White_sand_beach_and_coconut_palm_trees,_Philippines.jpg"
+    },
+    "alt": "A white sand beach with coconut palms and a bangka boat on the shore under a bright sky on Malapascua Island, Philippines.",
+    "captions": {
+      "facebook": "Init na! ☀️ Summer na, tambayan.\n\nWater, payong, sunscreen, check.\n\nPero 'yung phone mo? Naiinitan din 'yan.\n\nAccording to Apple, the iPhone is designed for temperatures of about 0 to 35°C. Sa Pilipinas tuwing summer... alam na natin. 😅\n\nWhen it gets too hot, your phone can:\nStop charging.\nDim the screen.\nShow a temperature warning.\nAnd over time, battery life can get shorter.\n\nSo this summer:\nHuwag iwan ang phone sa dashboard or inside a parked car.\nDon't charge it under direct sun.\nIf it's hot na, let it cool down sa lilim. Huwag sa ref!\n\nAnd of course, mas importante ka kaysa sa phone mo: drink water, sumilong kapag tanghaling tapat.\n\nSaan ang summer destination mo this year?",
+      "instagram": "Init na! Your phone feels the heat too. ☀️📱\n\nPhones like the iPhone are made for about 0 to 35°C. Kapag sobrang init, puwedeng huminto ang charging, dumilim ang screen, at umikli ang buhay ng battery.\n\nSummer rules:\nNo phone on the dashboard.\nNo charging under the sun.\nShade to cool down, hindi ref.\n\nAt ikaw? Inom ng tubig! Save this for your next outing.\n\n#FridayTechTambayan #TechTambayan #Summer #TagInit #phonetips #techtips #battery #summerPH",
+      "linkedin": "Summer in the Philippines starts when PAGASA announces the end of the northeast monsoon and the beginning of the warm and dry season. It is a good time for a small reminder about the devices we carry everywhere.\n\nPhones are designed for a narrower temperature range than our summer offers. Apple, for example, says the iPhone is designed for ambient temperatures between 0 and 35 degrees Celsius, and warns against leaving it in a parked car. When a phone gets too hot it may stop charging, dim the display or show a temperature warning, and heat can permanently shorten battery life.\n\nPractical habits: keep phones off car dashboards, avoid charging in direct sunlight, and let a hot phone cool down in the shade rather than in a fridge.\n\nAnd look after yourself first. Water and shade beat any device.\n\nWhat is one tech habit you change during the hot months?\n\n#Summer #TechTips #Philippines",
+      "x": "Init na! Phones like the iPhone are made for about 0 to 35°C. Huwag iwan sa dashboard, don't charge under the sun. At ikaw, inom ng tubig! ☀️"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-013",
+    "pillar": "ph_celebrations",
+    "occasion": "graduation",
+    "title": "Graduation: a real employer never asks you to pay to get hired",
+    "words": {
+      "label": "CONGRATS, GRADS!",
+      "headline": "Job hunting online? A real employer *won't ask you to pay*.",
+      "sub": "Placement fees, \"starter kits\", huge pay for easy tasks: red flags. Congrats, graduates!"
+    },
+    "thinking": "For new graduates and their proud families, about to start the job hunt, mostly online. The tension: the first job search is exciting, and scammers know it. True: the US Federal Trade Commission's job scam guide says honest employers never ask you to pay to get a job, that placement firms asking upfront fees are likely scams, that big earnings for little work is almost certainly a scam, and advises searching the company name with words like 'scam' or 'complaint' and talking to someone you trust. No fixed date in the words (the school calendar moves). The photo shows graduates in caps from behind, no faces. We want shares to the family group chat and comments about their dream first job.",
+    "sources": [
+      "https://consumer.ftc.gov/articles/job-scams"
+    ],
+    "image": {
+      "ref": "wc:112672355",
+      "why": "Graduates in caps seen from behind at a ceremony: the class about to start job hunting, with no faces shown.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "112672355",
+      "title": "Graduation-cap-g6c3c0e4d0 1920",
+      "creator": "McElspeth",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://upload.wikimedia.org/wikipedia/commons/thumb/5/51/Graduation-cap-g6c3c0e4d0_1920.jpg/1280px-Graduation-cap-g6c3c0e4d0_1920.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Graduation-cap-g6c3c0e4d0_1920.jpg",
+      "width": 1280,
+      "height": 853,
+      "credit": "Photo: McElspeth / Wikimedia Commons (CC0)",
+      "attribution": "\"Graduation-cap-g6c3c0e4d0 1920\" by McElspeth, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Graduation-cap-g6c3c0e4d0_1920.jpg"
+    },
+    "alt": "Black and white photo of rows of graduates in caps and gowns seen from behind at a graduation ceremony.",
+    "captions": {
+      "facebook": "Congrats, graduates! 🎓\n\nAng daming puyat, projects at thesis revisions... and you made it. Proud kami sa inyo.\n\nNext chapter: job hunting. At karamihan, online na ito ngayon.\n\nKaya one reminder lang from the tambayan:\n\nA real employer won't ask you to pay to get hired.\n\nRed flags:\nMay \"placement fee\" o \"processing fee\" bago ka ma-hire.\nKailangan mo raw bumili ng \"starter kit\" or \"training materials.\"\nSuper laki ng sweldo for super easy work.\nHindi mo mahanap ang company online, at chat account lang ang contact.\n\nKapag may ganyan, step back muna. Search the company name plus the word \"scam.\" Ask someone you trust.\n\nYour diploma took years. Huwag mong ipatalo sa isang five-minute scam.\n\nAno ang dream first job mo?",
+      "instagram": "Congrats, grads! 🎓 Before you send that application...\n\nA real employer won't ask you to pay to get hired.\n\nRed flags:\n\"Placement fee\" bago ma-hire.\nBibili ka raw ng \"starter kit.\"\nSuper laki ng sweldo for super easy work.\n\nSearch the company + \"scam\" muna. Save this and share it sa batchmates mo.\n\n#FridayTechTambayan #TechTambayan #Graduation #Congrats #jobhunting #jobscam #scamalert #firstjob",
+      "linkedin": "Congratulations to every graduate this season, and to the families who carried them there.\n\nMost first job searches now happen online, and scammers know exactly when graduation season is. So here is one rule worth repeating: an honest employer will never ask you to pay to get a job.\n\nThe US Federal Trade Commission lists the warning signs clearly. Upfront placement or processing fees. Being told to buy a starter kit or training materials. Offers of large earnings for very little work. And when something feels off, it advises searching the company name with words like \"scam\" or \"complaint,\" and talking to someone you trust before you accept.\n\nA diploma takes years to earn. A scam takes five minutes. Slow down at the moment someone asks for money.\n\nWhat is the best advice you got before your first job?\n\n#Graduation #CareerAdvice #ScamAwareness",
+      "x": "Congrats, grads! 🎓 One rule para sa job hunt: a real employer won't make you pay para ma-hire. Placement fee? Starter kit? Red flag 'yan."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-014",
+    "pillar": "ph_celebrations",
+    "occasion": "ashwed",
+    "title": "Ash Wednesday: a quiet start to Lent, and a gentle digital fast",
+    "words": {
+      "label": "ASH WEDNESDAY",
+      "headline": "A quiet start to Lent: *less noise, more prayer*.",
+      "sub": "The Catholic bishops of the Philippines have even invited the faithful to a digital media fast."
+    },
+    "thinking": "For Filipino Catholics in the tambayan and everyone who respects the day. Quiet day: no tech tip, no podcast, no call to action, no question, no brand hashtags, one dove emoji. Lent begins on Ash Wednesday with ashes made from the previous year's blessed palms (Naga City). The tech tie is not ours but the Church's own: the Catholic Bishops' Conference of the Philippines has invited the faithful to a 'digital media fast' for Lent (Manila Bulletin, Philstar), less scrolling to make room for prayer and people. We mention it calmly, as their invitation, not as advice from us. No date. The photo is a quiet Philippine church interior with empty pews. We only want them to feel respected.",
+    "sources": [
+      "https://www2.naga.gov.ph/holy-week-traditions-and-their-significance/",
+      "https://mb.com.ph/2026/02/16/cbcp-urges-faithful-to-practice-digital-fasting-this-lent",
+      "https://www.philstar.com/headlines/2019/03/10/1900157/cbcp-log-out-social-media-log-bible"
+    ],
+    "image": {
+      "ref": "wc:103056474",
+      "why": "A quiet Philippine church with empty wooden pews: a calm picture for the first day of Lent.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "103056474",
+      "title": "9606Easter Sunday Mass 2021 (Immaculate Conception Church of Baliuag) 02",
+      "creator": "JFVelasquez Floro",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/9606Easter_Sunday_Mass_2021_%28Immaculate_Conception_Church_of_Baliuag%29_02.jpg/1920px-9606Easter_Sunday_Mass_2021_%28Immaculate_Conception_Church_of_Baliuag%29_02.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:9606Easter_Sunday_Mass_2021_(Immaculate_Conception_Church_of_Baliuag)_02.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: JFVelasquez Floro / Wikimedia Commons (CC0)",
+      "attribution": "\"9606Easter Sunday Mass 2021 (Immaculate Conception Church of Baliuag) 02\" by JFVelasquez Floro, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:9606Easter_Sunday_Mass_2021_(Immaculate_Conception_Church_of_Baliuag)_02.jpg"
+    },
+    "alt": "The interior of a Philippine parish church with rows of empty wooden pews leading to the altar.",
+    "captions": {
+      "facebook": "Miyerkules ng Abo. 🕊️\n\nToday, many Filipino Catholics receive ashes on the forehead: the start of Lent, a season of prayer, fasting and giving.\n\nFor many, fasting is no longer only about food.\n\nThe Catholic Bishops' Conference of the Philippines has invited the faithful to a \"digital media fast\": less scrolling, more silence, more time for prayer at para sa mga kasama sa bahay.\n\nIsang tahimik at makabuluhang simula ng Kuwaresma sa inyong lahat.",
+      "instagram": "Miyerkules ng Abo. 🕊️\n\nThe start of Lent: a season of prayer, fasting and giving.\n\nThe Catholic bishops of the Philippines have even invited the faithful to a \"digital media fast\": less noise, more prayer, more time with family.\n\nIsang tahimik at makabuluhang Kuwaresma sa inyong lahat.\n\n#AshWednesday #MiyerkulesNgAbo #Lent #Kuwaresma #faith",
+      "linkedin": "Today is Ash Wednesday, the beginning of Lent for Catholics, a season of prayer, fasting and giving that leads to Easter.\n\nOne detail stands out for anyone who works in technology. The Catholic Bishops' Conference of the Philippines has invited the faithful to include a \"digital media fast\" in their Lenten practice: less time on social media and screens, to make room for silence, prayer and the people around them.\n\nWhatever one's faith, it is a thoughtful invitation, and a reminder that the tools we build and use are meant to serve people, not crowd them out.\n\nWe wish everyone observing it a peaceful and meaningful Lent.\n\n#AshWednesday #Lent #Philippines",
+      "x": "Miyerkules ng Abo. The start of Lent: prayer, fasting and giving, and for many, a little less scrolling too. Isang payapang Kuwaresma sa lahat. 🕊️"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-015",
+    "pillar": "ph_celebrations",
+    "occasion": "palmsunday",
+    "title": "Palm Sunday: the palaspas and the start of Holy Week",
+    "words": {
+      "label": "LINGGO NG PALASPAS",
+      "headline": "Linggo ng Palaspas: *the start of Holy Week*.",
+      "sub": "Palms are raised and blessed to remember Jesus' entry into Jerusalem."
+    },
+    "thinking": "For Filipino Catholics and their families. Quiet day: no tech tip, no podcast, no call to action, no question, no brand hashtags, one dove emoji. True: GMA says waving the palaspas re-enacts the triumphant entry of Jesus into Jerusalem, palms are blessed by the priest, and Holy Week runs from Palm Sunday to Easter Sunday; Naga City adds that the blessed palms are later burned to make the next year's Ash Wednesday ashes. No date. The photo shows woven palaspas and palm fronds laid out on a table, no faces. We only want a calm, respectful greeting.",
+    "sources": [
+      "https://www.gmanetwork.com/news/topstories/nation/981775/pinoy-catholics-observe-palm-sunday-the-start-of-holy-week/story/",
+      "https://www2.naga.gov.ph/holy-week-traditions-and-their-significance/"
+    ],
+    "image": {
+      "ref": "wc:102658485",
+      "why": "Woven palaspas and palm fronds laid out for Palm Sunday in the Philippines, with no people in view.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "102658485",
+      "title": "4873Palm Sunday in the Philippines 12",
+      "creator": "JFVelasquez Floro",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fb/4873Palm_Sunday_in_the_Philippines_12.jpg/1920px-4873Palm_Sunday_in_the_Philippines_12.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:4873Palm_Sunday_in_the_Philippines_12.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: JFVelasquez Floro / Wikimedia Commons (CC0)",
+      "attribution": "\"4873Palm Sunday in the Philippines 12\" by JFVelasquez Floro, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:4873Palm_Sunday_in_the_Philippines_12.jpg"
+    },
+    "alt": "Woven palm leaf palaspas and green palm fronds laid out on a white table for Palm Sunday.",
+    "captions": {
+      "facebook": "Linggo ng Palaspas. 🕊️\n\nToday, churches fill with raised palaspas, blessed by the priest, to remember Jesus' entry into Jerusalem.\n\nIt is also the start of Holy Week, the days Filipino Catholics remember the passion, death and resurrection of Jesus.\n\nSa lahat ng magsisimba at sa inyong mga pamilya: isang payapa at makabuluhang simula ng Mahal na Araw.",
+      "instagram": "Linggo ng Palaspas. 🕊️\n\nPalaspas are raised and blessed today to remember Jesus' entry into Jerusalem. It is also the start of Holy Week.\n\nA peaceful and meaningful Mahal na Araw sa inyo at sa inyong pamilya.\n\n#PalmSunday #LinggoNgPalaspas #Palaspas #HolyWeek #MahalNaAraw",
+      "linkedin": "Today is Palm Sunday. Across the Philippines, churchgoers raise their palaspas to be blessed, re-enacting Jesus' entry into Jerusalem.\n\nIt also opens Holy Week, the days Filipino Catholics set aside to remember the passion, death and resurrection of Jesus. The blessed palms are often kept, and are later burned to make the ashes for the next Ash Wednesday.\n\nTo everyone observing it, we wish you a peaceful and meaningful Holy Week.\n\n#PalmSunday #HolyWeek #Philippines",
+      "x": "Linggo ng Palaspas: palms raised and blessed, the start of Holy Week. A peaceful and meaningful Mahal na Araw sa inyong lahat. 🕊️"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-016",
+    "pillar": "ph_celebrations",
+    "occasion": "holyweek",
+    "title": "Holy Week: travel calmly, and share the photos when you're home",
+    "words": {
+      "label": "HOLY WEEK",
+      "headline": "Mahal na Araw: *rest, reflect*, and travel safe.",
+      "sub": "Going home to the province? Police advise posting travel photos after the trip, not while the house is empty."
+    },
+    "thinking": "For families travelling home or on Visita Iglesia during Holy Week. Quiet week: no podcast, no call to action, no question, no brand hashtags, one dove emoji; the travel note stays calm and practical, as CELEBRATIONS.md allows. True: GMA says Holy Week remembers the passion, death and resurrection of Jesus; Maundy Thursday and Good Friday are regular holidays (RA 9492); police have repeatedly advised Holy Week travellers not to post real-time whereabouts while no one is home (PIA 2024, Inquirer). Never 'Happy Holy Week'. No date. The photo is Paoay Church in Ilocos Norte, a heritage church many visit during the week. We want them to travel safely and feel respected.",
+    "sources": [
+      "https://www.gmanetwork.com/news/topstories/nation/981775/pinoy-catholics-observe-palm-sunday-the-start-of-holy-week/story/",
+      "https://lawphil.net/statutes/repacts/ra2007/ra_9492_2007.html",
+      "https://pia.gov.ph/news/2024/03/27/police-reminds-public-avoid-at-the-moment-social-media-posts-while-on-vacation",
+      "https://newsinfo.inquirer.net/1752217/holy-week-travelers-told-dont-let-public-know-no-ones-at-home/amp"
+    ],
+    "image": {
+      "ref": "wc:127936337",
+      "why": "Paoay Church in Ilocos Norte, a heritage church many families visit during Holy Week.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "127936337",
+      "title": "Paoay Church, Ilocos Norte, 2019",
+      "creator": "Luzviminda7641",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Paoay_Church%2C_Ilocos_Norte%2C_2019.jpg/1920px-Paoay_Church%2C_Ilocos_Norte%2C_2019.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Paoay_Church,_Ilocos_Norte,_2019.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Luzviminda7641 / Wikimedia Commons (CC0)",
+      "attribution": "\"Paoay Church, Ilocos Norte, 2019\" by Luzviminda7641, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Paoay_Church,_Ilocos_Norte,_2019.jpg"
+    },
+    "alt": "The massive coral stone facade and buttresses of Paoay Church in Ilocos Norte under a blue sky, with a lawn in front.",
+    "captions": {
+      "facebook": "Mahal na Araw. 🕊️\n\nThis week, Filipino Catholics remember the passion, death and resurrection of Jesus. A time to pray, to rest, at makasama ang pamilya.\n\nMarami rin ang uuwi sa probinsya o magbi-Visita Iglesia.\n\nKung bibiyahe kayo, a few calm reminders:\nTell family your route and when you expect to arrive.\nCharge your phone bago umalis.\nAnd the one police keep repeating every Holy Week: avoid posting real-time updates that show nobody's home. Save the travel photos for when you're back.\n\nIsang payapa, ligtas at makabuluhang Mahal na Araw sa inyong lahat.",
+      "instagram": "Mahal na Araw. 🕊️\n\nA week to pray, to rest, at makasama ang pamilya.\n\nBibiyahe pauwi? Tell family your route, charge your phone, and save the travel photos for when you're home. Police advise against real-time posts that show an empty house.\n\nIsang payapa at ligtas na Mahal na Araw sa inyong lahat.\n\n#HolyWeek #MahalNaAraw #SemanaSanta #VisitaIglesia #travelsafe",
+      "linkedin": "This is Holy Week in the Philippines, when Filipino Catholics remember the passion, death and resurrection of Jesus. Maundy Thursday and Good Friday are regular holidays, and many families travel home to the provinces or visit churches.\n\nOne practical note for anyone travelling. Every Holy Week, police remind the public not to post real-time updates that show a house is empty. The trip photos can wait until you are home. Tell family your route, keep your phone charged, and travel calmly.\n\nWe wish everyone a peaceful, safe and meaningful Holy Week.\n\n#HolyWeek #Philippines #TravelSafety",
+      "x": "Mahal na Araw. Bibiyahe pauwi? Tell family your route, at i-post ang travel photos pag-uwi na, not while the house is empty. Ingat at payapang Holy Week. 🕊️"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-017",
+    "pillar": "ph_celebrations",
+    "occasion": "goodfriday",
+    "title": "Good Friday: a day of silence and prayer",
+    "words": {
+      "label": "GOOD FRIDAY",
+      "headline": "Biyernes Santo: *a day of silence and prayer*.",
+      "sub": "Today we remember the passion and death of Jesus Christ."
+    },
+    "thinking": "For Filipino Catholics and their families. Good Friday: very short and calm; no tech, no podcast (even though the tambayan's day is Friday), no call to action, no question, no brand hashtags, never 'Happy Good Friday', one dove emoji. True: GMA says Holy Week commemorates the passion, death and resurrection of Jesus; Naga City says fasting and abstinence are obligatory for Catholics on Good Friday; RA 9492 lists Good Friday as a regular holiday. No date. The photo is a simple cross made of palm leaves on white cloth. We only want a calm, respectful greeting.",
+    "sources": [
+      "https://www2.naga.gov.ph/holy-week-traditions-and-their-significance/",
+      "https://lawphil.net/statutes/repacts/ra2007/ra_9492_2007.html"
+    ],
+    "image": {
+      "ref": "wc:57212454",
+      "why": "A simple cross folded from palm leaves on white cloth: a still, quiet picture for Good Friday.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "57212454",
+      "title": "Good Friday- Palm Cross (25761107980)",
+      "creator": "Jeremy Segrott",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Good_Friday-_Palm_Cross_%2825761107980%29.jpg/1920px-Good_Friday-_Palm_Cross_%2825761107980%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Good_Friday-_Palm_Cross_(25761107980).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Jeremy Segrott / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Good Friday- Palm Cross (25761107980)\" by Jeremy Segrott, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Good_Friday-_Palm_Cross_(25761107980).jpg"
+    },
+    "alt": "A small cross folded from dried palm leaves lying on a white cloth in soft light.",
+    "captions": {
+      "facebook": "Biyernes Santo. 🕊️\n\nToday we remember the passion and death of Jesus Christ. For many, it is a day of fasting, abstinence, silence and prayer.\n\nSa simbahan man, sa Visita Iglesia, o sa tahimik na bahay: isang banal at payapang Biyernes Santo sa inyong lahat.",
+      "instagram": "Biyernes Santo. 🕊️\n\nToday we remember the passion and death of Jesus Christ: a day of fasting, silence and prayer.\n\nIsang banal at payapang Biyernes Santo sa inyo at sa inyong pamilya.\n\n#GoodFriday #BiyernesSanto #HolyWeek #MahalNaAraw #faith",
+      "linkedin": "Today is Good Friday, the day Christians remember the passion and death of Jesus Christ. In the Philippines it is a regular holiday and, for many Catholics, a day of fasting, abstinence, silence and prayer. Many spend it in church, on a Visita Iglesia, or quietly at home with family.\n\nTo everyone observing it, wherever you are today, we wish you a quiet and prayerful Good Friday.\n\n#GoodFriday #Philippines",
+      "x": "Biyernes Santo. Today we remember the passion and death of Jesus Christ. Isang banal at payapang Biyernes Santo sa inyong lahat. 🕊️"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-cel-018",
+    "pillar": "ph_celebrations",
+    "occasion": "easter",
+    "title": "Easter: why the date moves, and the old maths behind it",
+    "words": {
+      "label": "HAPPY EASTER",
+      "headline": "Why does Easter move every year? *Blame the moon.*",
+      "sub": "It falls on the first Sunday after the Paschal full moon, so it lands between March 22 and April 25."
+    },
+    "thinking": "For everyone celebrating Easter, and the curious ones who always ask why it is never on the same date. Joyful but respectful: the greeting and the Salubong first, then the fact. True: Wikipedia's Date of Easter says Easter falls on the first Sunday after the Paschal full moon (an approximation of the first full moon on or after March 21), so between March 22 and April 25; the calculation is called the computus, and Carl Friedrich Gauss published an algorithm for it in 1800. Naga City describes the dawn Salubong where Mary's veil is lifted. No date in the words beyond the range. The photo is a NASA image of the full Moon, the thing the date depends on. We want shares to the friend who always asks.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Date_of_Easter",
+      "https://www2.naga.gov.ph/holy-week-traditions-and-their-significance/"
+    ],
+    "image": {
+      "ref": "wc:1458138",
+      "why": "A NASA photo of the full Moon seen from orbit: the moon that decides each year's Easter date.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "1458138",
+      "title": "Full moon partially obscured by atmosphere",
+      "creator": "NASA",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/df/Full_moon_partially_obscured_by_atmosphere.jpg/1920px-Full_moon_partially_obscured_by_atmosphere.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Full_moon_partially_obscured_by_atmosphere.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: NASA / Wikimedia Commons (public domain)",
+      "attribution": "\"Full moon partially obscured by atmosphere\" by NASA, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Full_moon_partially_obscured_by_atmosphere.jpg"
+    },
+    "alt": "The full Moon seen from space, partly softened by the thin blue layer of Earth's atmosphere below it.",
+    "captions": {
+      "facebook": "Maligayang Pasko ng Pagkabuhay! Happy Easter, tambayan! 🌅\n\nKanina sa madaling-araw, sa maraming parokya: Salubong. Two processions meet, Mary's black veil is lifted, and the joy of Easter begins.\n\nPero may tanong na lagi nating naririnig...\n\nBakit iba-iba ang date ng Easter every year?\n\nAng sagot: the moon.\n\nEaster falls on the first Sunday after the Paschal full moon, an approximation of the first full moon on or after March 21. Kaya puwede itong mapunta anywhere from March 22 to April 25.\n\nAng pag-compute nito ay may sariling pangalan: the computus. And in 1800, the mathematician Carl Friedrich Gauss published an algorithm para dito.\n\nSo yes, Easter has its own algorithm. 😄\n\nSaan kayo nag-Salubong ngayong taon?",
+      "instagram": "Why does Easter move every year? Blame the moon. 🌕\n\nEaster = the first Sunday after the Paschal full moon (roughly the first full moon on or after March 21). Kaya anywhere from March 22 to April 25 ito.\n\nThe calculation even has a name: the computus. Si Gauss pa, may algorithm para dito noong 1800.\n\nHappy Easter, tambayan! Share this sa friend na laging nagtatanong. 😄\n\n#FridayTechTambayan #TechTambayan #Easter #HappyEaster #Salubong #mathfacts #techhistory #moon",
+      "linkedin": "Happy Easter to everyone celebrating, from the dawn Salubong to the family lunch afterwards.\n\nA question that comes up every year: why does Easter move?\n\nBecause it is tied to the moon. Easter falls on the first Sunday after the Paschal full moon, a calculated approximation of the first full moon on or after March 21. That puts it anywhere between March 22 and April 25.\n\nWorking out the date was important enough to get its own name, the computus, and in 1800 the mathematician Carl Friedrich Gauss published an algorithm for it. Long before software, people were writing step-by-step procedures to solve a real scheduling problem.\n\nWhat is the oldest \"algorithm\" you use without thinking about it?\n\n#Easter #Math #History",
+      "x": "Happy Easter! Bakit iba-iba ang date every year? The moon: first Sunday after the Paschal full moon, so March 22 to April 25. Si Gauss pa, may algorithm para dito. 🌕"
+    }
+  }
+]

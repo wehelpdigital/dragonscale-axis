@@ -1,0 +1,330 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-009",
+    "pillar": "educational",
+    "title": "2.4 GHz vs 5 GHz Wi-Fi: range or speed",
+    "words": {
+      "label": "WI-FI 101",
+      "headline": "2.4 GHz reaches farther. *5 GHz is faster.*",
+      "sub": "Near the router, pick 5 GHz for speed. Two rooms away or behind thick walls, 2.4 GHz usually holds on better."
+    },
+    "thinking": "For anyone at home, in a boarding house or working from home who sees two Wi-Fi names (one ending in '5G') and picks at random. The tension: people think the '5G' network is mobile 5G, and blame the internet plan when the real issue is the band and the distance. True: Netgear's support article says 2.4 GHz gives the most coverage but slower speeds, 5 GHz less coverage but faster, because higher frequencies cannot get through walls and floors as well; Linksys says 5 GHz has a shorter range and that Bluetooth devices, cordless phones and microwave ovens use 2.4 GHz, so it is crowded. The photo is a home Wi-Fi router, the box that broadcasts both bands. We want people to save it, try switching bands, and comment which one they use.",
+    "sources": [
+      "https://kb.netgear.com/29396/What-is-the-difference-between-2-4-GHz-and-5-GHz-wireless-frequencies",
+      "https://support.linksys.com/kb/article/129"
+    ],
+    "image": {
+      "ref": "wc:120887073",
+      "why": "A home Wi-Fi router seen from the back, the box that sends out both the 2.4 GHz and 5 GHz bands.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "120887073",
+      "title": "ELECOM WRC-300FEBK WPS WiFi router",
+      "creator": "Syced",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/ELECOM_WRC-300FEBK_WPS_WiFi_router.jpg/1920px-ELECOM_WRC-300FEBK_WPS_WiFi_router.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:ELECOM_WRC-300FEBK_WPS_WiFi_router.jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Syced / Wikimedia Commons (CC0)",
+      "attribution": "\"ELECOM WRC-300FEBK WPS WiFi router\" by Syced, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:ELECOM_WRC-300FEBK_WPS_WiFi_router.jpg"
+    },
+    "alt": "A black home Wi-Fi router on a white table, seen from the back with its row of network ports and a cable plugged into the blue port.",
+    "captions": {
+      "facebook": "Bakit dalawa ang Wi-Fi name sa bahay? 'Yung isa, may \"5G\" sa dulo.\n\nUsually, that's not 5G mobile data. 'Yan ang 5 GHz band ng router mo. 'Yung isa, 2.4 GHz.\n\nSame router, two different \"lanes.\"\n\n2.4 GHz: reaches farther, mas kaya tumagos sa walls and floors. But it's slower, and crowded. Bluetooth devices, cordless phones, even microwave ovens use the same band.\n\n5 GHz: faster, and usually less crowded. Pero mas maikli ang abot, and walls slow it down more.\n\nSo which one?\n\nSame room as the router, or one wall away? 5 GHz. Para sa video calls, streaming and downloads.\n\nNasa kabilang dulo ng bahay, or upstairs? Try 2.4 GHz. Mas stable ang connection kahit hindi kasing bilis.\n\nMost modern phones and laptops can use both. Pick the right one for where you are.\n\nAlin ang gamit mo ngayon: 2.4 or 5?",
+      "instagram": "Two Wi-Fi names sa bahay? One ends in \"5G\"?\n\nUsually, that's not mobile 5G. That's your router's 5 GHz band.\n\n2.4 GHz: reaches farther, goes through walls better, pero mas mabagal.\n5 GHz: faster, pero mas maikli ang abot.\n\nNear the router? Choose 5 GHz.\nMalayo o may makapal na pader? Try 2.4 GHz.\n\nSave this, and share it sa housemate na laging nagrereklamo sa Wi-Fi.\n\n#FridayTechTambayan #TechTambayan #WiFi #TechTips #HomeInternet #TechExplained #WorkFromHome",
+      "linkedin": "Many home routers broadcast two networks, and one often has \"5G\" in its name. That usually refers to the 5 GHz Wi-Fi band, not 5G mobile data.\n\nThe two bands trade range for speed.\n\n2.4 GHz covers more distance and passes through walls and floors better, but it carries data more slowly. It is also crowded: Bluetooth devices, cordless phones and microwave ovens share it.\n\n5 GHz carries data faster and is usually less congested, but its range is shorter, because higher frequencies are absorbed more by solid objects.\n\nA simple rule for working from home: if you are in the same room as the router or one wall away, use 5 GHz for video calls and large uploads. If you work two rooms away or upstairs, 2.4 GHz may give you the steadier connection.\n\nSmall technical choices like this can matter as much as the internet plan itself.\n\nWhich band do you use for your work calls?\n\n#WorkFromHome #WiFi #FridayTechTambayan",
+      "x": "Wi-Fi name with \"5G\"? Usually that's the 5 GHz band: faster pero mas maikli ang abot. 2.4 GHz reaches farther but is slower. #WiFi"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-009",
+    "pillar": "critical_opinion",
+    "title": "Upgrade when security updates stop, not for hype",
+    "words": {
+      "label": "UNPOPULAR OPINION",
+      "headline": "Upgrade when the *updates stop*, not when a new model drops",
+      "sub": "A phone that still gets security updates and does your daily tasks is still a good phone."
+    },
+    "thinking": "For people who feel pressure to buy every new phone, and for people who keep a phone long after its maker stopped supporting it. The insight: the right trigger is security support and real needs, not launch hype. True: the UK National Cyber Security Centre advises installing updates as soon as they are available and turning on automatic updates; its obsolete-products guidance says weaknesses found in unsupported products remain unpatched and recommends upgrading instead of continuing at risk. No brand, model or price named. The photo shows a hand holding an older phone that still works, the kind people wonder about replacing. We want comments on how old their phone is, and people checking their update settings.",
+    "sources": [
+      "https://www.ncsc.gov.uk/collection/mobile-device-guidance/managing-the-risks-from-obsolete-products",
+      "https://www.ncsc.gov.uk/collection/top-tips-for-staying-secure-online/install-the-latest-software-and-app-updates"
+    ],
+    "image": {
+      "ref": "wc:61730139",
+      "why": "A hand holds an older phone that still works fine, the kind of phone people wonder about replacing.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61730139",
+      "title": "Othello Tunnels, Hope, Canada (Unsplash)",
+      "creator": "Megan Lewis meganlewis",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Othello_Tunnels%2C_Hope%2C_Canada_%28Unsplash%29.jpg/1920px-Othello_Tunnels%2C_Hope%2C_Canada_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Othello_Tunnels,_Hope,_Canada_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Megan Lewis meganlewis / Wikimedia Commons (CC0)",
+      "attribution": "\"Othello Tunnels, Hope, Canada (Unsplash)\" by Megan Lewis meganlewis, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Othello_Tunnels,_Hope,_Canada_(Unsplash).jpg"
+    },
+    "alt": "A hand holds up an older smartphone with a home button, its screen showing a photo of a snowy forest path against a blurred winter background.",
+    "captions": {
+      "facebook": "Unpopular opinion:\n\nYou don't need to upgrade every time a new phone comes out.\n\nPero may isang pagkakataon na DAPAT ka nang mag-upgrade.\n\nFirst, the reasons that shouldn't count:\n- May bagong model.\n- Nag-upgrade na ang officemate mo.\n- Medyo luma na ang design.\n\nIf your phone still does what you need (calls, chats, work apps, photos) and still gets security updates, good phone pa 'yan.\n\nNow, the real signal:\n\nWhen it stops getting security updates.\n\nThe UK's National Cyber Security Centre puts it this way: when developers stop providing security updates, weaknesses found in the device stay unpatched. Their advice: upgrade instead of continuing at risk.\n\nKasi ang phone mo ngayon, hawak nito ang bank app, e-wallet, emails at photos mo.\n\nOur take:\n\nHype is not a reason to upgrade. No more security updates is.\n\nIlang taon na ang phone mo ngayon?",
+      "instagram": "Upgrade when the updates stop, not when a new model drops.\n\nKung kaya pa ng phone mo ang daily tasks mo at nakakatanggap pa ng security updates, good phone pa 'yan.\n\nThe real signal to upgrade: no more security updates. The UK's cyber security agency says unpatched devices stay at risk, and recommends upgrading instead.\n\nCheck mo sa settings kung up to date ang phone mo. Comment kung ilang taon na ang sa'yo!\n\n#FridayTechTambayan #TechTambayan #Smartphone #CyberSecurity #TechTips #Gadgets #SoftwareUpdate",
+      "linkedin": "A practical rule for replacing phones and laptops: upgrade when the security updates stop, not when a new model launches.\n\nA device that still receives security updates and handles your daily work is still a good device. Newness alone is not a business case.\n\nThe opposite mistake is just as common: keeping a device long after its maker has stopped supporting it. The UK's National Cyber Security Centre notes that once developers stop providing security updates, weaknesses found in a product remain unpatched, and it recommends upgrading instead of continuing at risk.\n\nThat matters more than ever, because our phones now hold banking apps, work email, client chats and company files.\n\nSo the questions worth asking are simple. Does it still get updates? Does it still do the job? If both answers are yes, keep it. If the first answer is no, plan the replacement.\n\nHow does your team decide when a device is due for replacement?\n\n#CyberSecurity #ITManagement #FridayTechTambayan",
+      "x": "A new model is not a reason to upgrade. The real signal: kapag wala nang security updates ang phone mo. #CyberSecurity"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-009",
+    "pillar": "amazing_share",
+    "title": "GPS has to correct for Einstein's relativity",
+    "words": {
+      "label": "GRABE FACT",
+      "headline": "GPS only works because engineers *account for Einstein*",
+      "sub": "Satellite clocks run about 38 microseconds a day fast. Ignore that, and positions drift about 10 km a day."
+    },
+    "thinking": "For science fans and anyone who uses a map app. The insight: Einstein's relativity, which sounds like pure theory, is corrected for inside the GPS system every day. True: Ohio State astronomer Richard Pogge's lecture page: the satellites' speed makes their clocks lose about 7 microseconds a day (special relativity), weaker gravity makes them gain about 45 (general relativity), net about 38 microseconds a day fast; GPS needs timing to 20-30 nanoseconds; uncorrected, position errors would build up at about 10 km a day. The photo ties it to the satellites and their clocks. We want shares and tags of science-loving friends. Podcast follow line at the end of the Facebook caption.",
+    "sources": [
+      "https://www.astronomy.ohio-state.edu/pogge.1/Ast162/Unit5/gps.html"
+    ],
+    "image": {
+      "ref": "wc:182730647",
+      "why": "A GPS III satellite launching from Cape Canaveral: one of the satellites whose clocks need Einstein's corrections.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "182730647",
+      "title": "GPS III-SV09 Launches from Cape Canaveral Space Force Station (9496880)",
+      "creator": "U.S. Space Force photo by Gwendolyn Kurzen",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/GPS_III-SV09_Launches_from_Cape_Canaveral_Space_Force_Station_%289496880%29.jpg/1920px-GPS_III-SV09_Launches_from_Cape_Canaveral_Space_Force_Station_%289496880%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:GPS_III-SV09_Launches_from_Cape_Canaveral_Space_Force_Station_(9496880).jpg",
+      "width": 1920,
+      "height": 1277,
+      "credit": "Photo: U.S. Space Force photo by Gwendolyn Kurzen / Wikimedia Commons (public domain)",
+      "attribution": "\"GPS III-SV09 Launches from Cape Canaveral Space Force Station (9496880)\" by U.S. Space Force photo by Gwendolyn Kurzen, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:GPS_III-SV09_Launches_from_Cape_Canaveral_Space_Force_Station_(9496880).jpg"
+    },
+    "alt": "A long-exposure night photo of a rocket carrying a GPS III satellite, its bright curved trail rising over palm trees and water at Cape Canaveral.",
+    "captions": {
+      "facebook": "Alam mo ba na ginagamit mo si Einstein every time you use a map app?\n\nSeryoso.\n\nGPS works by timing. Your phone measures how long the signal from each satellite took to arrive. Kaya ang clocks sa satellites need to be extremely precise: within a few tens of nanoseconds.\n\nPero dito pumapasok si Einstein.\n\nBecause the satellites move so fast, their clocks run a tiny bit slower. (Special relativity.)\n\nBecause they're far from Earth's gravity, their clocks run a tiny bit faster. (General relativity.)\n\nNet result, according to Ohio State University astronomer Richard Pogge: the satellite clocks get ahead by about 38 microseconds every day.\n\nMaliit lang? If nobody corrected it, positions would drift by about 10 kilometers... every single day.\n\nKaya GPS was built with these corrections from the start.\n\nGrabe, diba? A theory that sounds like pure textbook stuff, nasa bulsa mo pala araw-araw.\n\nSino ang friend mong mahilig sa science? I-tag mo!\n\nFollow the page para sa Friday tambayan.",
+      "instagram": "Every time you use GPS, you're using Einstein's relativity.\n\nSatellite clocks move fast (so they run slower) and sit in weaker gravity (so they run faster). Net: about 38 microseconds a day ahead.\n\nKung hindi ito i-correct, lalayo ang location mo by about 10 km every day.\n\nKaya GPS was built with these corrections from the start. Grabe, diba?\n\nTag a friend na mahilig sa science.\n\n#FridayTechTambayan #TechTambayan #GPS #Einstein #Relativity #ScienceFacts #TechExplained",
+      "linkedin": "Einstein's theories of relativity can feel abstract. Yet they are accounted for, quietly, in every phone map.\n\nGPS works by timing signals. A receiver works out its distance to each satellite from how long the signal took to arrive, so the satellites' atomic clocks must be accurate to within about 20 to 30 nanoseconds.\n\nAccording to Ohio State University astronomer Richard Pogge, two relativistic effects push those clocks off. Because the satellites move fast, special relativity makes their clocks lose about 7 microseconds per day. Because they sit higher in Earth's gravity well, general relativity makes them gain about 45. The net drift is about 38 microseconds per day.\n\nLeft uncorrected, position errors would build up at roughly 10 kilometres per day. So the system's designers built the corrections in.\n\nIt is a good reminder that \"theoretical\" work often becomes the most practical thing we own, decades later.\n\nWhat piece of science surprised you by turning up in everyday tech?\n\n#Science #GPS #FridayTechTambayan",
+      "x": "GPS satellite clocks run about 38 microseconds a day fast dahil sa relativity. Kung hindi i-correct, ang position mo would drift about 10 km a day. #GPS"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-009",
+    "pillar": "quotes",
+    "title": "Mark Weiser on technologies that disappear",
+    "words": {
+      "quote": "The most profound technologies are those that disappear. They weave themselves into the fabric of everyday life until they are indistinguishable from it.",
+      "name": "Mark Weiser, computer scientist (1991)",
+      "quoteType": "verified"
+    },
+    "thinking": "For people who think 'high tech' means flashy gadgets. The insight: the best technology becomes invisible, like Wi-Fi, GPS and writing; we notice it only when it fails. Verified: these are the first two sentences of Mark Weiser's article 'The Computer for the 21st Century', Scientific American 265(3), September 1991 (text checked word for word on a university course copy; the same opening is in the Leiden and CMU copies). His next paragraph uses writing as the example of a technology that disappeared (street signs, candy wrappers). The photo is a hand writing on paper, his own example. We want saves and comments naming the tech they use without noticing.",
+    "sources": [
+      "https://webpages.charlotte.edu/richter/classes/2006/6010/readings/WeiserSciAm.htm",
+      "https://liacs.leidenuniv.nl/~verbeekfj/courses/hci/weiser-ubicomp.pdf"
+    ],
+    "image": {
+      "ref": "wc:61659272",
+      "why": "A hand writing on paper. Writing is Weiser's own example of a technology so woven into life that nobody notices it.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61659272",
+      "title": "Man writing on paper (Unsplash)",
+      "creator": "Olu Eletu flenjoore",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Man_writing_on_paper_%28Unsplash%29.jpg/1920px-Man_writing_on_paper_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Man_writing_on_paper_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1272,
+      "credit": "Photo: Olu Eletu flenjoore / Wikimedia Commons (CC0)",
+      "attribution": "\"Man writing on paper (Unsplash)\" by Olu Eletu flenjoore, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Man_writing_on_paper_(Unsplash).jpg"
+    },
+    "alt": "A person in a red sweater writes with a pen on sheets of paper at a wooden table, a brown leather bag and a stack of books beside them.",
+    "captions": {
+      "facebook": "Isang tanong bago ka mag-scroll:\n\nKailan mo huling naisip ang Wi-Fi... habang gumagana ito nang maayos? 😄\n\nHindi mo naiisip, diba? You only notice it when it's gone.\n\nThat's exactly what computer scientist Mark Weiser wrote about in 1991, in an article for Scientific American:\n\n\"The most profound technologies are those that disappear. They weave themselves into the fabric of everyday life until they are indistinguishable from it.\"\n\nHis example? Writing.\n\nIt's so old and so everywhere that we don't even see it as technology anymore. Street signs, labels, candy wrappers. Binabasa mo lang, without thinking.\n\nGanyan na rin ngayon ang GPS, Wi-Fi, at phone camera.\n\nThe best tech isn't the flashiest one. It's the one you forget is there.\n\nAnong tech ang ginagamit mo araw-araw na hindi mo na napapansin?",
+      "instagram": "\"The most profound technologies are those that disappear.\" (Mark Weiser, 1991)\n\nHis example: writing. Sobrang common na, we don't even see it as technology.\n\nNgayon, ganyan na rin ang Wi-Fi, GPS and the phone camera. Napapansin lang natin kapag nawala. 😄\n\nThe best tech is the one you forget is there.\n\nSave this, and comment: anong tech ang hindi mo na napapansin?\n\n#FridayTechTambayan #TechTambayan #TechQuotes #Technology #Innovation #Design #TechTalk",
+      "linkedin": "\"The most profound technologies are those that disappear. They weave themselves into the fabric of everyday life until they are indistinguishable from it.\"\n\nMark Weiser opened his 1991 Scientific American article, \"The Computer for the 21st Century\", with those two sentences. His example was writing: a technology so common that we read street signs and labels without noticing we are using it.\n\nThree decades later, the same is true of Wi-Fi, GPS and the camera in every phone. We notice them only when they fail.\n\nFor anyone building products, it is a useful test. The goal is rarely to make people admire the technology. It is to make the task so smooth that the technology fades into the background.\n\nWhich tools in your work have become invisible in the best way?\n\n#Technology #ProductDesign #FridayTechTambayan",
+      "x": "\"The most profound technologies are those that disappear.\" Mark Weiser, 1991.\n\nParang Wi-Fi: you only notice it kapag nawala. 😄 #TechQuotes"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-009",
+    "pillar": "tips",
+    "title": "Free up phone storage before deleting photos",
+    "words": {
+      "label": "PHONE TIPS",
+      "headline": "Storage full? Try these *before you delete photos*",
+      "points": [
+        "Check which apps and videos take the most space",
+        "Offload or remove apps you haven't used in months",
+        "Clear junk files, duplicates and old downloads"
+      ]
+    },
+    "thinking": "For anyone who keeps getting 'Storage almost full' and starts deleting precious photos first. The insight: photos are often not the biggest culprit; videos, chat media, unused apps and junk are. True: Apple's iPhone storage page shows the per-app breakdown and says offloading an app frees its storage but keeps its documents and data; Google's Files help describes cleaning junk files, duplicate files and large files. Backup reminder before deleting anything. The photo is a tiny memory card between two fingers, the space every photo and app is fighting over. We want saves for the next 'storage full' moment and comments with how much space they have left.",
+    "sources": [
+      "https://support.apple.com/en-us/108429",
+      "https://support.google.com/files/answer/9713869?hl=en",
+      "https://support.google.com/files/answer/9764075"
+    ],
+    "image": {
+      "ref": "wc:95868515",
+      "why": "A microSD card between two fingers: storage you can hold, for a post about freeing up space.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "95868515",
+      "title": "MicroSD card between two fingers",
+      "creator": "Ivan Radic",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/MicroSD_card_between_two_fingers.jpg/1920px-MicroSD_card_between_two_fingers.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:MicroSD_card_between_two_fingers.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Ivan Radic / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"MicroSD card between two fingers\" by Ivan Radic, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:MicroSD_card_between_two_fingers.jpg"
+    },
+    "alt": "Close-up of a small black microSD card held between a thumb and a finger against a dark background.",
+    "captions": {
+      "facebook": "\"Storage almost full.\"\n\nAyan na naman. 😩\n\nBefore you delete the photos you love, try these three first:\n\n1. Check what's really eating your space.\nGo to Settings > Storage (on iPhone: Settings > General > iPhone Storage). Makikita mo kung aling apps at files ang pinakamalaki. Often, it's videos and chat apps, not photos.\n\n2. Offload or remove apps you don't use.\nOn iPhone, \"Offload App\" removes the app but keeps your documents and data. On Android, uninstall the apps na ilang buwan mo nang hindi binubuksan.\n\n3. Clean the junk.\nOn Android, apps like Files by Google can clear junk files, duplicates and big files you forgot. Check din ang Downloads folder. Andami palang PDF at memes doon. 😅\n\nBonus: before deleting anything you care about, make sure may backup ka muna.\n\nIlang GB na lang ang natitira sa phone mo ngayon?",
+      "instagram": "Storage almost full? Bago magbura ng photos, try these:\n\n1. Settings > Storage: tingnan kung alin talaga ang malaki. Often it's videos and chat apps.\n2. Offload or remove apps you haven't opened in months.\n3. Clean junk files, duplicates and old downloads.\n\nSave this for the next \"Storage almost full\" moment. 😅\n\n#FridayTechTambayan #TechTambayan #PhoneTips #Storage #TechTips #Smartphone #LifeHacks",
+      "linkedin": "\"Storage almost full\" is one of the most common phone messages, and the usual reaction is to start deleting photos. There is usually a better order.\n\n1. Find out what is actually using the space. Both iPhone and Android show a storage breakdown in Settings. Videos, downloads and chat apps with years of media are often bigger than the photo library.\n\n2. Remove or offload apps you no longer use. On iPhone, offloading an app frees the space it uses but keeps its documents and data, so you can reinstall it later and pick up where you left off.\n\n3. Clear what nobody needs: junk files, duplicates and old downloads. On Android, Files by Google has a Clean section that finds these.\n\nAnd before you delete anything you care about, confirm it is backed up.\n\nIt is a small lesson in troubleshooting: measure first, then act.\n\nWhat is taking up the most space on your phone?\n\n#TechTips #Productivity #FridayTechTambayan",
+      "x": "Storage almost full? Bago magbura ng photos: check Settings > Storage, remove apps na hindi mo ginagamit, and clear junk files. #PhoneTips"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-009",
+    "pillar": "stories",
+    "title": "The Walkman began with music for one traveller",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "The Walkman began with *one man who wanted music* on trips",
+      "sub": "Sony's co-founder asked for a player just for listening. In 1979 it launched without even a record button."
+    },
+    "thinking": "For anyone who builds things, and for the 80s and 90s kids who remember portable cassette players. The insight: the Walkman did LESS than the recorder it came from, and that was the point. True: IEEE Spectrum: co-founder Masaru Ibuka wanted something lighter than his TC-D5 so he could listen to opera while travelling; the Pressman team made a stripped-down, play-only version that could not record; Sony sold 186 million cassette Walkmans by March 1999. Wikipedia (TPS-L2): on sale in Japan on 1 July 1979, no external speaker; Sony expected about 5,000 units a month and sold more than 30,000 in the first two months. The photo shows a cassette tape, the format it played, without brand logos. We want comments from people who owned one, and shares.",
+    "sources": [
+      "https://spectrum.ieee.org/consumer-electronics/gadgets/the-consumer-electronics-hall-of-fame-sony-walkman",
+      "https://en.wikipedia.org/wiki/TPS-L2"
+    ],
+    "image": {
+      "ref": "wc:89918314",
+      "why": "A plain compact cassette with no brand, the tape format the first Walkman played.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "89918314",
+      "title": "Noname blank compact cassette, black shell and paper label (1)",
+      "creator": "Tim Reckmann",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/12/Noname_blank_compact_cassette%2C_black_shell_and_paper_label_%281%29.jpg/1920px-Noname_blank_compact_cassette%2C_black_shell_and_paper_label_%281%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Noname_blank_compact_cassette,_black_shell_and_paper_label_(1).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Tim Reckmann / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Noname blank compact cassette, black shell and paper label (1)\" by Tim Reckmann, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Noname_blank_compact_cassette,_black_shell_and_paper_label_(1).jpg"
+    },
+    "alt": "A black compact cassette with a light blue paper label and blank writing lines, photographed against a white background.",
+    "captions": {
+      "facebook": "Late 1970s. One of Sony's co-founders, Masaru Ibuka, had a simple problem.\n\nGusto niyang makinig ng music, especially opera, habang bumibiyahe. Pero ang dala niyang recorder? Malaki at mabigat.\n\nKaya nagpagawa siya sa engineers niya ng mas maliit.\n\nAng ginawa nila: kinuha nila ang Pressman, a small tape recorder for journalists, at tinanggal ang hindi niya kailangan. No recording. No speaker. Playback lang, with headphones.\n\nSounds like a downgrade, diba? Fewer features.\n\nJuly 1, 1979, it went on sale in Japan: the Walkman.\n\nSony expected around 5,000 units a month. What happened: more than 30,000 sold in the first two months. By 1999, Sony had sold 186 million cassette Walkmans.\n\nThe lesson:\n\nMinsan, the best product doesn't do more. It does one thing really well, for a real need.\n\nNagkaroon ka ba ng Walkman o portable cassette player dati?",
+      "instagram": "The Walkman started because one man wanted to listen to music on his trips.\n\nSony co-founder Masaru Ibuka asked for something smaller than his bulky recorder. Kinuha ng team niya ang isang tape recorder for journalists at tinanggal ang recording part. Playback lang, with headphones.\n\nLaunched July 1, 1979. Sony expected about 5,000 a month. They sold more than 30,000 in two months.\n\nMinsan, ang best product ay 'yung mas kaunti ang ginagawa. Share this sa batang 80s and 90s mong friend. 😄\n\n#FridayTechTambayan #TechTambayan #TechHistory #Walkman #Throwback #Music #Gadgets",
+      "linkedin": "The Walkman began with one person's very specific problem.\n\nIn the late 1970s, Sony co-founder Masaru Ibuka wanted to listen to music, opera in particular, while travelling. The recorder he carried was too bulky. His request went to the engineers behind the Pressman, a compact tape recorder for journalists, and they produced a stripped-down, play-only version: no recording function and no speaker, just playback through headphones.\n\nOn paper it looked like a downgrade. Sony's portable cassette products until then had mostly emphasised recording.\n\nThe Walkman went on sale in Japan on 1 July 1979. Sony had expected to sell about 5,000 units a month; it sold more than 30,000 in the first two months, and by the end of March 1999 it had sold 186 million cassette Walkmans.\n\nThe lesson for anyone building products: removing features can create a new category, if what remains solves a real need extremely well.\n\nWhat product do you love precisely because it does less?\n\n#ProductDesign #Innovation #FridayTechTambayan",
+      "x": "The Walkman (1979) started because a Sony co-founder just wanted to listen to music habang bumibiyahe. Playback lang, walang recording. Sold 30,000+ in 2 months. #TechHistory"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-009",
+    "pillar": "questions",
+    "title": "To-do list: paper notebook or notes app",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "For your to-do list: *paper notebook* or notes app?",
+      "points": [
+        "A: Paper. Iba pa rin ang sulat-kamay",
+        "B: Notes app. Laging nasa bulsa"
+      ]
+    },
+    "thinking": "For students, office workers and freelancers who all keep some kind of to-do list. The tension: paper feels focused and satisfying, apps are always with you and can remind you, and many people mix both, so everyone has a system to share. No facts claimed. The photo shows a red notebook next to a phone, both choices in one frame. We want people to comment A, B or BOTH and share their system so others can learn from it.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61804143",
+      "why": "A red paper notebook and a phone side by side: the two choices in this question.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61804143",
+      "title": "Black and red tech (Unsplash twE-bTk0BnM)",
+      "creator": "Daria Nepriakhina epicantus",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Black_and_red_tech_%28Unsplash_twE-bTk0BnM%29.jpg/1920px-Black_and_red_tech_%28Unsplash_twE-bTk0BnM%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Black_and_red_tech_(Unsplash_twE-bTk0BnM).jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Daria Nepriakhina epicantus / Wikimedia Commons (CC0)",
+      "attribution": "\"Black and red tech (Unsplash twE-bTk0BnM)\" by Daria Nepriakhina epicantus, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Black_and_red_tech_(Unsplash_twE-bTk0BnM).jpg"
+    },
+    "alt": "A red notebook and a black smartphone lie side by side on a quilted black leather surface, seen from above.",
+    "captions": {
+      "facebook": "Quick tambayan question:\n\nWhere do you write your to-do list?\n\nA: Paper notebook.\nIba ang feeling ng sulat-kamay. No notifications, no distractions. Satisfying pa mag-cross out. ✍️\n\nB: Notes app.\nAlways in your pocket, searchable, may reminders pa. Hindi rin naiiwan sa bahay (unless naiwan mo ang phone 😅).\n\nO baka both ka? Paper on the desk, app kapag nasa labas?\n\nComment A, B, or BOTH, and share your system. Baka may matutunan pa ang iba sa'yo.",
+      "instagram": "To-do list: paper notebook or notes app?\n\nA: Paper. No notifications, satisfying mag-cross out.\nB: Notes app. Laging nasa bulsa, may reminders pa.\n\nComment A, B o BOTH, at i-share mo ang system mo.\n\n#FridayTechTambayan #TechTambayan #Productivity #ToDoList #NotesApp #Planner #StudyTips",
+      "linkedin": "A simple question about how you work: where does your to-do list live?\n\nA: A paper notebook. No notifications, no distractions, and crossing items out is oddly satisfying.\n\nB: A notes or task app. Always in your pocket, searchable, and able to remind you at the right time.\n\nMany people end up with a hybrid: paper on the desk for the day's focus, an app for anything with a date attached.\n\nThere is no single right answer. The best system is the one you actually check every day.\n\nWhich do you use, and what made you choose it?\n\n#Productivity #WorkHabits #FridayTechTambayan",
+      "x": "To-do list mo: paper notebook or notes app?\n\nA: paper, satisfying mag-cross out.\nB: app, laging nasa bulsa.\n\nComment mo! #Productivity"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-009",
+    "pillar": "myth_fact",
+    "title": "Charging overnight does not ruin your battery",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Does charging *overnight* ruin your battery?",
+      "points": [
+        "Charging your phone overnight overcharges it and ruins the battery.",
+        "Phones manage their own charging, and many hold at 80% until morning. Heat is the bigger enemy."
+      ]
+    },
+    "thinking": "For anyone who grew up hearing 'never charge overnight'. The tension: the advice is everywhere, but phones now manage charging themselves, and the real risk in a hot country is heat. True: Apple's Optimized Battery Charging page says the iPhone learns your routine and delays charging past 80 percent in certain situations, to reduce battery wear; Samsung's support page says its Battery Protection feature limits charging to 80 or 85 percent (reviewer: the old name 'Protect battery' updated); Apple's battery page names 16-22 C as the ideal zone, warns that charging in high ambient temperatures can damage the battery further, and suggests taking a device out of its case if it gets hot while charging. The photo shows a phone charging, the nightly habit. We want shares to the tito who bans overnight charging, and comments on where they charge.",
+    "sources": [
+      "https://support.apple.com/en-us/108055",
+      "https://www.samsung.com/us/support/troubleshoot/TSG10013504/",
+      "https://www.apple.com/batteries/maximizing-performance/"
+    ],
+    "image": {
+      "ref": "wc:61805961",
+      "why": "Hands plug in a phone that shows an almost empty battery, the nightly charge this myth worries about.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61805961",
+      "title": "Dead battery (Unsplash)",
+      "creator": "rawpixel.com rawpixel",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/Dead_battery_%28Unsplash%29.jpg/1920px-Dead_battery_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Dead_battery_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1353,
+      "credit": "Photo: rawpixel.com rawpixel / Wikimedia Commons (CC0)",
+      "attribution": "\"Dead battery (Unsplash)\" by rawpixel.com rawpixel, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Dead_battery_(Unsplash).jpg"
+    },
+    "alt": "A person sitting cross-legged plugs a charging cable into a white smartphone whose screen shows an almost empty battery icon.",
+    "captions": {
+      "facebook": "\"Huwag mong i-charge overnight, masisira ang battery!\"\n\nNarinig mo na 'to, diba? Baka galing pa sa tito mo. 😄\n\nHere's the thing: modern phones are smarter than that.\n\nThe phone manages its own charging. And many phones now have a feature para hindi agad mag-100%.\n\niPhone has Optimized Battery Charging. It learns your routine, then delays charging past 80% in certain situations until close to when you usually unplug. Samsung has a similar \"Battery protection\" feature that can stop charging at around 80 to 85%.\n\nSo what's the real enemy of your battery?\n\nHeat.\n\nApple's battery page says charging in high temperatures can damage the battery further. So:\n\n- Don't charge it under your pillow.\n- If it gets hot while charging, tanggalin muna ang case.\n- Avoid charging inside a hot parked car.\n\nSa init ng Pilipinas, malaking bagay 'yan.\n\nOvernight is fine. Hot is not.\n\nSaan mo usually chine-charge ang phone mo sa gabi?",
+      "instagram": "Myth: charging overnight ruins your battery.\nFact: phones manage charging, and many can hold at 80% until you wake up (iPhone's Optimized Battery Charging, Samsung's Battery protection).\n\nThe real enemy? Heat.\n- Huwag i-charge sa ilalim ng unan\n- Tanggalin ang case kung umiinit\n- Iwasan ang mainit na kotse\n\nShare this sa tito na nagbabawal mag-charge overnight. 😄\n\n#FridayTechTambayan #TechTambayan #MythVsFact #BatteryTips #Smartphone #TechTips #PhoneCare",
+      "linkedin": "\"Never charge your phone overnight\" is advice many of us grew up with. For modern phones, it is mostly out of date.\n\nPhones manage their own charging, and many now go further. Apple's Optimized Battery Charging learns your daily routine and delays charging past 80 percent in certain situations, finishing closer to when you usually unplug. Samsung's Battery Protection feature limits charging to around 80 to 85 percent. Both exist to reduce battery wear.\n\nThe bigger enemy is heat. Apple's battery guidance names 16 to 22 degrees Celsius as the ideal comfort zone and warns that charging in high ambient temperatures can damage a battery further. If a device gets hot while charging, Apple suggests taking it out of its case first.\n\nIn a tropical country, that matters more than when you charge. A phone charging overnight on a cool, open surface is better off than one charging under a pillow or in a parked car.\n\nWhat battery advice did you grow up hearing that turned out to be outdated?\n\n#TechTips #Smartphones #FridayTechTambayan",
+      "x": "Myth: charging overnight ruins your battery.\nFact: phones manage charging, at maraming phones naka-hold sa 80%. Ang tunay na kalaban: heat. #MythVsFact"
+    }
+  }
+]

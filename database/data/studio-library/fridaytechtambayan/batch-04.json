@@ -1,0 +1,328 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-004",
+    "pillar": "educational",
+    "title": "A neural network, explained without the math",
+    "words": {
+      "label": "AI BASICS",
+      "headline": "A neural network is *millions of tiny knobs*, tuned",
+      "sub": "Each connection has a weight, like a volume knob. Training nudges the knobs until the answers come out right."
+    },
+    "thinking": "For people who hear 'neural network' everywhere and assume it is too technical for them. The insight: it is a huge set of adjustable numbers (weights) that get nudged by examples, a 'volume knob' picture anyone can hold. Why it is true: MIT News, 'Explained: Neural networks' (Larry Hardesty, 14 April 2017), says a neural net has thousands or millions of simple, densely interconnected nodes organised in layers; each connection has a weight; a node multiplies inputs by weights, adds them up and 'fires' only above a threshold; training starts with random weights and thresholds and adjusts them until examples with the same label give similar outputs; the idea goes back to McCulloch and Pitts in the 1940s (MIT News says 1944, but their paper appeared in 1943, so the captions say 'the 1940s'), and the 'deep' in deep learning refers to many layers made practical by GPUs in the 2010s. The photo is real neurons under a microscope, the cells that loosely inspired the idea. We want people to save it and share it with someone who finds AI intimidating.",
+    "sources": [
+      "https://news.mit.edu/2017/explained-neural-networks-deep-learning-0414"
+    ],
+    "image": {
+      "ref": "wc:113361666",
+      "why": "Real nerve cells (Purkinje neurons) under a microscope, their branches reaching out to connect: the brain cells that loosely inspired artificial neural networks.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "113361666",
+      "title": "Neurons (Purkinje cells)",
+      "creator": "Lennart Rikk",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/28/Neurons_%28Purkinje_cells%29.jpg/1920px-Neurons_%28Purkinje_cells%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Neurons_(Purkinje_cells).jpg",
+      "width": 1920,
+      "height": 3413,
+      "credit": "Photo: Lennart Rikk / Wikimedia Commons (CC0)",
+      "attribution": "\"Neurons (Purkinje cells)\" by Lennart Rikk, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Neurons_(Purkinje_cells).jpg"
+    },
+    "alt": "Microscope image of nerve cells stained purple, with large round cell bodies and thin branches spreading across pink brain tissue.",
+    "captions": {
+      "facebook": "Neural network.\nParang ang hirap pakinggan, 'no?\nPero simple lang talaga ang idea.\n\nImagine millions of tiny knobs. Parang volume knob sa lumang radyo.\n\nGanito siya gumagana:\n\n1. A photo or a sentence goes in, turned into numbers.\n2. Each small unit, called a node, receives numbers from the layer before it.\n3. Each connection has a knob called a weight. Mas malakas ang knob, mas pinapakinggan ang input na 'yon.\n4. The node adds everything up. Kapag lumampas sa isang threshold, it passes a signal to the next layer.\n\nLayer after layer, hanggang may lumabas na sagot: \"pusa 'to\" or \"aso 'to.\"\n\nE paano siya natututo?\n\nSa simula, random lang ang lahat ng knobs. Kaya puro mali ang sagot.\nThen it sees thousands of labelled examples. Every time mali, konting adjust sa mga knobs.\nUlit. Ulit. Millions of times.\nHanggang sa tama na ang lumalabas.\n\nFun fact: the idea goes back to the 1940s. At ang \"deep\" sa deep learning? It just means many layers, which became practical in the 2010s thanks to graphics chips.\n\nSo kapag sinabing \"natuto ang AI,\" ito ang ibig sabihin:\nmillions of knobs, tuned by examples.\n\nHindi magic. Practice lang, sa sobrang laking scale.\n\nI-share mo 'to sa kaibigang natatakot sa salitang \"AI.\"",
+      "instagram": "Neural network, explained without the math.\n\nImagine millions of tiny knobs, parang volume knob.\n\nEach connection has a knob (a \"weight\"). Data passes through layers of these, and an answer comes out.\n\nSa simula, random lang ang knobs, kaya mali-mali. Every wrong answer, konting adjust. Ulit-ulit, millions of times, hanggang tama na.\n\nHindi magic. Practice sa sobrang laking scale.\n\nSave this for your next \"ano ba talaga ang AI\" moment.\n\n#FridayTechTambayan #TechTambayan #AI #NeuralNetworks #MachineLearning #TechExplained #LearnTech #PinoyTech",
+      "linkedin": "\"Neural network\" sounds technical, but the core idea fits in one picture: millions of tiny volume knobs.\n\nAs MIT News explains it (2017), a neural network is made of many simple, densely connected nodes arranged in layers:\n- Each connection has a number called a weight, the knob.\n- A node multiplies its inputs by their weights and adds them up.\n- If the total passes a threshold, it sends a signal on to the next layer.\n\nTraining starts with the knobs set at random, so the first answers are mostly wrong. The network then sees large numbers of labelled examples, and after each one the weights are nudged slightly toward the right answer. Repeat that millions of times and the outputs become reliable.\n\nTwo useful takeaways for non-specialists:\n1. \"The AI learned\" means the weights were tuned on examples. The quality and range of those examples shape everything it does.\n2. No single knob holds a readable rule. That is one reason these systems can be accurate and still hard to explain.\n\nThe idea dates back to the 1940s. The \"deep\" in deep learning simply means many layers, which became practical in the 2010s with graphics processors.\n\nWhat explanation of AI finally made it click for you?\n\n#AI #MachineLearning #FridayTechTambayan",
+      "x": "Neural network = millions of tiny knobs (weights). Random sa simula, then konting adjust every time it gets an example wrong. Ulit-ulit hanggang tama na.\n\nHindi magic, practice. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-004",
+    "pillar": "critical_opinion",
+    "title": "Learn to write, even if AI can write for you",
+    "words": {
+      "label": "OUR TAKE",
+      "headline": "AI can write it for you. Learn to write *anyway*",
+      "sub": "Writing is how you find out what you actually think. Skip it every time and you lose the thinking, not just the typing."
+    },
+    "thinking": "For students and young professionals who wonder why they should bother learning to write when AI drafts so well. The stance: keep writing your own first drafts, and use AI to edit, because writing is thinking. Why it is defensible: the MIT Media Lab study 'Your Brain on ChatGPT' (June 2025, 54 participants, a preprint) reports that LLM users 'struggled to accurately quote their own work' and that self-reported ownership of essays was lowest in the LLM group; Scientific American covered the debate and the cautions about reading too much into a small study, so the post says 'small study, preprint' and does not claim AI damages the brain. The post does not say AI is bad; it says use it for polishing. The photo is a hand writing on paper. We want people to comment who writes their first draft, them or AI, and to share it with a student.",
+    "sources": [
+      "https://www.media.mit.edu/publications/your-brain-on-chatgpt/",
+      "https://www.scientificamerican.com/article/does-using-chatgpt-really-change-your-brain-activity/"
+    ],
+    "image": {
+      "ref": "wc:61717182",
+      "why": "Two hands writing a first draft by pen in a notebook: the thinking-on-paper step the opinion says is worth keeping.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61717182",
+      "title": "Writing in a journal (Unsplash)",
+      "creator": "Cathryn Lavery cathrynlavery",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Writing_in_a_journal_%28Unsplash%29.jpg/1920px-Writing_in_a_journal_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Writing_in_a_journal_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Cathryn Lavery cathrynlavery / Wikimedia Commons (CC0)",
+      "attribution": "\"Writing in a journal (Unsplash)\" by Cathryn Lavery cathrynlavery, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Writing_in_a_journal_(Unsplash).jpg"
+    },
+    "alt": "Seen from above, a person in a grey sweater writes with a pen in an open notebook on a wooden table, next to a cup of black coffee and a croissant.",
+    "captions": {
+      "facebook": "\"Why learn to write? May AI naman.\"\n\nSounds familiar?\n\nOur take sa tambayan: learn to write anyway.\n\nHindi dahil masama ang AI. Gamitin mo, okay lang 'yon.\n\nBut writing isn't just typing.\nWriting is how you find out what you actually think.\n\nKapag nagsusulat ka, napipilitan kang:\n- piliin ang main point mo\n- decide what comes first\n- mapansin kung saan ka pa hindi sigurado\n\nKapag laging AI ang gumagawa ng first draft, you skip that whole part.\n\nA small 2025 MIT Media Lab study (54 people, still a preprint) found that people who wrote essays with ChatGPT struggled to quote their own work. They also felt the least ownership of what they wrote.\n\nSmall study lang 'yan, so let's not overclaim. Pero tugma sa experience ng marami: if you didn't really write it, you won't really remember it.\n\nSimple rule:\nIkaw ang gumawa ng messy first draft.\nThen let AI help you edit.\n\nAI can polish your words. It can't do your thinking for you.\n\nSo who writes your first draft: ikaw o si AI?",
+      "instagram": "AI can write it for you. Learn to write anyway.\n\nWriting is how you find out what you actually think. Kapag laging AI ang first draft, nilalaktawan mo ang thinking part.\n\nA small 2025 MIT Media Lab study (54 people, preprint) found ChatGPT users struggled to quote their own essays.\n\nSimple rule: ikaw ang messy first draft, AI ang tutulong mag-edit.\n\nSino ang gumagawa ng first draft mo?\n\n#FridayTechTambayan #TechTambayan #AI #Writing #StudyTips #CriticalThinking #Students #PinoyTech",
+      "linkedin": "AI now drafts a large share of the emails, reports and proposals written at work. Our view: people should still learn to write well, and the reason is not nostalgia.\n\nWriting is how you find out what you actually think. Drafting forces you to choose a main point, decide what comes first, and notice where your argument is thin. When a tool produces every first draft, that thinking step is the part that gets skipped.\n\nThere is early evidence pointing the same way, with caveats. In a small 2025 MIT Media Lab study (54 participants, published as a preprint), people who wrote essays with an AI assistant struggled to accurately quote their own work and reported the lowest sense of ownership over what they wrote. It is one small study and should not be overstated, but it matches what many managers notice: people defend ideas they wrote far better than ideas they pasted.\n\nA practical rule for teams:\n1. Write the rough first draft yourself, even in bullet points.\n2. Use AI to tighten, restructure and check it.\n3. Make sure you can explain every line without looking.\n\nAI is a good editor. It is a poor substitute for knowing what you mean.\n\nIn your work, who writes the first draft: you or the tool?\n\n#AI #Writing #FridayTechTambayan",
+      "x": "AI can write it for you. Pero learn to write anyway.\n\nWriting is how you figure out kung ano talaga ang iniisip mo. Ikaw ang first draft, si AI ang tutulong mag-edit."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-004",
+    "pillar": "amazing_share",
+    "title": "In 1956, a program proved 38 math theorems",
+    "words": {
+      "label": "AI HISTORY",
+      "headline": "In 1956, a program proved *38 math theorems*",
+      "sub": "The Logic Theorist proved 38 of the first 52 theorems in a famous math book, and found a neater proof for one."
+    },
+    "thinking": "For anyone who thinks AI began with chatbots. The 'grabe' fact: in 1956 a program already proved theorems from Principia Mathematica, and its first test run was done by a family holding index cards. Why it is true: Wikipedia's Logic Theorist article says Allen Newell, Herbert A. Simon and Cliff Shaw wrote it in 1956, that it proved 38 of the first 52 theorems in chapter 2 of Principia Mathematica, found a new, more elegant proof of theorem 2.85, and that Russell 'responded with delight' when Simon showed him; HistoryofInformation.com (citing Simon) says that in January 1956 the steps were written on 3x5 cards handed to Simon's wife, his three children and some graduate students, each becoming a part of the program; Moews and Shrager's arXiv paper says the first machine-run version ran on RAND's JOHNNIAC, which is the photo (now at the Computer History Museum). We want people to share it as a 'did you know' and comment.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/Logic_Theorist",
+      "https://www.historyofinformation.com/detail.php?id=742",
+      "https://arxiv.org/abs/2611.19167"
+    ],
+    "image": {
+      "ref": "wc:80676392",
+      "why": "The JOHNNIAC computer at the Computer History Museum: the RAND machine on which the first machine-run version of the Logic Theorist ran.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "80676392",
+      "title": "Johniac (411106583)",
+      "creator": "Adam Schuster",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Johniac_%28411106583%29.jpg/1920px-Johniac_%28411106583%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Johniac_(411106583).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Adam Schuster / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Johniac (411106583)\" by Adam Schuster, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Johniac_(411106583).jpg"
+    },
+    "alt": "The JOHNNIAC computer on display in a museum: rows of metal cabinets with wiring and vacuum tubes behind glass, and a pale green control console in front.",
+    "captions": {
+      "facebook": "Before chatbots, may AI na nagso-solve ng math proofs.\n\nYear: 1956.\n\nThe program: the Logic Theorist, made by Allen Newell, Herbert Simon and Cliff Shaw.\n\nAng challenge: patunayan ang theorems sa Principia Mathematica, isang sikat (at sobrang hirap) na math book.\n\nThe result:\n38 out of the first 52 theorems in chapter 2. Proved.\n\nAt sa isang theorem, it even found a proof that was more elegant than the one the authors wrote. When Simon showed it to Bertrand Russell, one of the authors, natuwa raw si Russell.\n\nPero ito ang pinaka-cute na part.\n\nBago pa ito tumakbo sa computer, tinest muna nila by hand.\n\nJanuary 1956. The program's steps were written on 3x5 index cards. Each card went to one person: Simon's wife, his three kids, and some grad students. Bawat isa, naging isang \"part\" ng program.\n\nIsang buong pamilya, naging computer. Haha.\n\nLater, tumakbo ito sa isang totoong computer, ang JOHNNIAC. Nasa museum na ito ngayon.\n\nAI didn't start with chatbots.\nIt started with people asking: can a machine reason step by step?\n\nAnong taon mo inakalang nagsimula ang AI?",
+      "instagram": "1956: a program proved 38 of the first 52 theorems in a famous math book. Isa pa sa proofs, mas elegant pa kaysa sa original!\n\nAng Logic Theorist. Bago ito tumakbo sa computer, tinest muna by hand: steps on index cards, hawak ng asawa ni Herbert Simon, ng tatlo niyang anak at ng ilang grad students.\n\nIsang pamilya, naging computer. Haha.\n\nAI didn't start with chatbots.\n\n#FridayTechTambayan #TechTambayan #AI #TechHistory #AIHistory #Math #DidYouKnow #PinoyTech",
+      "linkedin": "Long before chatbots, a 1956 program was proving mathematical theorems.\n\nThe Logic Theorist, written by Allen Newell, Herbert Simon and Cliff Shaw at RAND, worked through theorems from Principia Mathematica. It proved 38 of the first 52 theorems in chapter 2, and for one of them (2.85) it found a proof more elegant than the one in the book. When Simon showed it to Bertrand Russell, one of the book's authors, Russell reportedly responded with delight.\n\nThe best detail is how it was first tested. In January 1956, before it ran on a computer, the team wrote the program's steps on 3x5 index cards and handed them to Simon's wife, his three children and several graduate students. Each person acted as one component of the program. The first machine-run version later ran on RAND's JOHNNIAC computer.\n\nTwo lessons still hold:\n1. AI research is much older than the current wave. The questions about reasoning and search were already being worked on in the 1950s.\n2. Simulating a process by hand, with people playing the parts, is still one of the best ways to find the flaws in a design before you build it.\n\nWhat process in your team could you walk through by hand before automating it?\n\n#AI #TechHistory #FridayTechTambayan",
+      "x": "1956: a program called the Logic Theorist proved 38 of 52 theorems from a famous math book.\n\nAng first test nito? By hand, gamit ang index cards na hawak ng pamilya ni Herbert Simon. #AI"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-004",
+    "pillar": "quotes",
+    "title": "Edsger Dijkstra on machines that think and submarines that swim",
+    "words": {
+      "quote": "The question of whether Machines Can Think... is about as relevant as the question of whether Submarines Can Swim.",
+      "name": "Edsger W. Dijkstra, 1984",
+      "quoteType": "verified"
+    },
+    "thinking": "For people stuck on the endless 'does AI really think?' argument. The insight: what matters is what a tool can do reliably and where it fails, not which word we use for it. Verification: the full sentence is in Dijkstra's EWD898, 'The threats to computing science', delivered at the ACM 1984 South Central Regional Conference in Austin (16-18 November 1984), transcribed in the University of Texas EWD archive: 'Alan M. Turing thought about criteria to settle the question of whether Machines Can Think, a question of which we now know that it is about as relevant as the question of whether Submarines Can Swim.' Wikiquote lists it in the shortened form used here, with the ellipsis marking the omitted words and the original capitals kept. It pairs with the Turing quote earlier in this library. The photo is a submarine at sea. We want people to share it and comment their own answer.",
+    "sources": [
+      "https://www.cs.utexas.edu/~EWD/transcriptions/EWD08xx/EWD898.html",
+      "https://en.wikiquote.org/wiki/Edsger_W._Dijkstra"
+    ],
+    "image": {
+      "ref": "wc:8233093",
+      "why": "A submarine cutting through the open sea: it crosses oceans without swimming like a fish, which is Dijkstra's point.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "8233093",
+      "title": "US Navy 071111-N-7090S-016 The Los Angeles-class nuclear-powered fast-attack submarine USS Miami (SSN 755) surfaces in the North Arabian Sea during an anti-submarine warfare (ASW) exercise with the En",
+      "creator": "U.S. Navy photo by Mass Communication Specialist 3rd Class Jhi L. Scott",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/US_Navy_071111-N-7090S-016_The_Los_Angeles-class_nuclear-powered_fast-attack_submarine_USS_Miami_%28SSN_755%29_surfaces_in_the_North_Arabian_Sea_during_an_anti-submarine_warfare_%28ASW%29_exercise_with_the_Enterprise_Carrier_Strike_Gro.jpg/1920px-thumbnail.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:US_Navy_071111-N-7090S-016_The_Los_Angeles-class_nuclear-powered_fast-attack_submarine_USS_Miami_(SSN_755)_surfaces_in_the_North_Arabian_Sea_during_an_anti-submarine_warfare_(ASW)_exercise_with_the_Enterprise_Carrier_Strike_Gro.jpg",
+      "width": 1920,
+      "height": 1371,
+      "credit": "Photo: U.S. Navy photo by Mass Communication Specialist 3rd Class Jhi L. Scott / Wikimedia Commons (public domain)",
+      "attribution": "\"US Navy 071111-N-7090S-016 The Los Angeles-class nuclear-powered fast-attack submarine USS Miami (SSN 755) surfaces in the North Arabian Sea during an anti-submarine warfare (ASW) exercise with the En\" by U.S. Navy photo by Mass Communication Specialist 3rd Class Jhi L. Scott, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:US_Navy_071111-N-7090S-016_The_Los_Angeles-class_nuclear-powered_fast-attack_submarine_USS_Miami_(SSN_755)_surfaces_in_the_North_Arabian_Sea_during_an_anti-submarine_warfare_(ASW)_exercise_with_the_Enterprise_Carrier_Strike_Gro.jpg"
+    },
+    "alt": "A dark submarine moving on the surface of a deep blue sea, white foam trailing behind its tower.",
+    "captions": {
+      "facebook": "\"The question of whether Machines Can Think... is about as relevant as the question of whether Submarines Can Swim.\"\n- Edsger W. Dijkstra, 1984\n\nFunny line. Pero ang lalim.\n\nMarunong bang lumangoy ang submarine?\nNot like a fish. Walang kampay, walang buntot.\nPero kaya niyang tumawid ng buong karagatan.\n\nSame with the question, \"Nag-iisip ba talaga ang AI?\"\n\nPwede tayong mag-debate all night about the word \"think.\"\nPero mas useful ang mga tanong na 'to:\n\n- Ano ang kaya niyang gawin nang maayos?\n- Where does it usually fail?\n- Kailan mo siya pwedeng pagkatiwalaan, at kailan hindi?\n\nDijkstra, one of the pioneers of computer science, said this in a 1984 talk.\n\nThe better question is not \"Does it think?\"\nIt's \"What can it do, and where does it fail?\"\n\nIkaw, ano ang sagot mo: nag-iisip ba ang AI?",
+      "instagram": "\"The question of whether Machines Can Think... is about as relevant as the question of whether Submarines Can Swim.\"\n- Edsger W. Dijkstra, 1984\n\nA submarine doesn't swim like a fish. Pero kaya nitong tumawid ng buong karagatan.\n\nKaya instead of \"Nag-iisip ba ang AI?\", itanong: ano ang kaya niya, and where does it fail?\n\n#FridayTechTambayan #TechTambayan #AI #Quotes #ComputerScience #TechQuotes #CriticalThinking #PinoyTech",
+      "linkedin": "\"The question of whether Machines Can Think... is about as relevant as the question of whether Submarines Can Swim.\"\n- Edsger W. Dijkstra, 1984\n\nDijkstra, one of the founders of computer science, made this remark in a 1984 talk, \"The threats to computing science.\" Four decades later it is one of the most useful lines for anyone evaluating AI tools.\n\nA submarine does not swim the way a fish does, yet it crosses oceans. Arguing about whether it \"really\" swims tells you nothing about whether it will get you where you need to go.\n\nThe same is true of today's AI debates. Whether a model \"really thinks\" is an interesting philosophical question, but it rarely helps a team make a decision. These questions do:\n- What tasks does it handle reliably?\n- Where does it fail, and how would we notice?\n- Who checks the output before it matters?\n\nJudge the tool by what it does, not by the label it gets.\n\nWhich question do you find more useful when assessing AI at work?\n\n#AI #ComputerScience #FridayTechTambayan",
+      "x": "\"The question of whether Machines Can Think... is about as relevant as the question of whether Submarines Can Swim.\" - Dijkstra, 1984\n\nAsk instead: ano ang kaya niya, saan sumasablay?"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-004",
+    "pillar": "tips",
+    "title": "Use AI to understand a confusing document",
+    "words": {
+      "label": "AI TIPS",
+      "headline": "Confusing document? Make AI *explain it simply*",
+      "points": [
+        "Remove names, numbers and IDs before you paste",
+        "Ask: explain it simply, then list what I must do",
+        "Ask it to quote the exact line behind each answer"
+      ]
+    },
+    "thinking": "For anyone handed a confusing contract, policy, school memo, lease or terms page. The insight: AI is good at turning dense text into plain words, but only safely if you strip personal details first and make it point to the exact lines so you can check it. The three steps protect privacy (names, account numbers, IDs out, in line with the earlier post about not pasting what you wouldn't post), ask for a plain summary plus action items and deadlines, and require quotes from the document so made-up answers are easy to catch. The post adds that for anything legal, money or health related, the final word is the actual office, lawyer or professional, not the chatbot. No statistics are claimed. The photo is paperwork on a desk with no readable text. We want people to save it for the next time they get a confusing document.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61807252",
+      "why": "A messy spread of overlapping blank sheets of paper: the pile of pages that feels confusing before someone explains it, with no readable text.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61807252",
+      "title": "Scattered white paper (Unsplash)",
+      "creator": "Brandi Redd brandi1",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2a/Scattered_white_paper_%28Unsplash%29.jpg/1920px-Scattered_white_paper_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Scattered_white_paper_(Unsplash).jpg",
+      "width": 1920,
+      "height": 2758,
+      "credit": "Photo: Brandi Redd brandi1 / Wikimedia Commons (CC0)",
+      "attribution": "\"Scattered white paper (Unsplash)\" by Brandi Redd brandi1, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Scattered_white_paper_(Unsplash).jpg"
+    },
+    "alt": "Many blank grey sheets of paper scattered and overlapping each other at different angles, filling the whole frame.",
+    "captions": {
+      "facebook": "Contract. Lease. School memo. Insurance terms.\nBinasa mo na nang tatlong beses... wala pa ring pumapasok. Haha.\n\nAI can help. Pero gawin mo nang tama.\n\n1. Tanggalin muna ang personal details.\nNames, account numbers, IDs, addresses. Palitan ng [NAME] o [NUMBER]. Hindi kailangan ng AI ang mga 'yan para ma-explain ang document.\n\n2. Ask for plain words and action items.\nTry: \"Explain this simply, like I'm 15. Then list what I need to do, and any deadlines.\"\n\n3. Ask it to quote the exact line.\n\"For each point, quote the sentence from the document where you got it.\"\nBakit? Para madali mong ma-check kung totoo ba talaga 'yon sa document, o inimbento lang.\n\nBonus: ask \"Ano ang mga part na dapat kong itanong sa tao?\"\n\nImportant: kung legal, pera, o health ang usapan, gamitin ang AI para maintindihan, hindi para mag-decide. Ang final word ay sa office, lawyer o professional mismo.\n\nAI helps you understand. You still decide.\n\nI-save mo 'to para sa susunod na nakakalitong papel.",
+      "instagram": "Nakakalitong document? Make AI explain it simply.\n\n1. Tanggalin muna ang names, numbers at IDs\n2. Ask: \"Explain this simply, then list what I need to do and the deadlines\"\n3. Ipa-quote ang exact line sa likod ng bawat sagot, para ma-check mo\n\nLegal, pera o health? Use AI para maintindihan, hindi para mag-decide.\n\nI-save mo 'to para sa susunod na nakakalitong papel.\n\n#FridayTechTambayan #TechTambayan #AI #AITips #TechTips #Productivity #LifeHacks #PinoyTech",
+      "linkedin": "Most people regularly face documents written for lawyers rather than readers: contracts, policies, vendor terms, government forms. AI assistants are genuinely useful here, if you use them carefully.\n\nThree steps that work:\n\n1. Remove personal and confidential details first. Replace names, account numbers, IDs and amounts with placeholders like [NAME] or [AMOUNT]. The tool does not need them to explain the structure of a document, and company documents may be covered by your employer's AI policy.\n\n2. Ask for a plain-language summary plus actions. For example: \"Explain this in simple terms. Then list what I need to do, by when, and what happens if I don't.\"\n\n3. Ask for the source line behind every point. \"For each point, quote the exact sentence from the document.\" This makes invented or misread answers easy to catch, because you can check each one in seconds.\n\nA useful final prompt: \"Which parts should I ask a person about?\"\n\nFor anything legal, financial or medical, treat the AI's explanation as preparation for the conversation with the right professional, not a replacement for it.\n\nWhat kind of document do you most often wish came with a plain-language version?\n\n#AI #Productivity #FridayTechTambayan",
+      "x": "Confusing document? Tanggalin muna ang names at IDs, ask AI to explain it simply, then make it quote the exact line behind each answer para ma-check mo. #AITips"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-004",
+    "pillar": "stories",
+    "title": "The engineers who pasted company code into a chatbot",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "They pasted *company code* into a chatbot to work faster",
+      "sub": "In 2023, Samsung engineers uploaded internal code to ChatGPT. The company then paused AI tools on work devices."
+    },
+    "thinking": "For office workers and students who paste work into chatbots without thinking about where it goes. The insight: the people involved were not careless villains, they wanted to work faster; the lesson is to know your company's rules and where pasted data ends up. Why it is true: Bloomberg (2 May 2023, syndicated on Yahoo Finance) reported an internal memo saying engineers accidentally leaked internal source code by uploading it to ChatGPT in April; Samsung banned generative AI on company-owned computers, tablets, phones and internal networks, worried that data 'stored on external servers' is hard to retrieve or delete; 65% of respondents to an internal survey saw a security risk; it was building its own tools for translation and summaries. Fortune and The Register describe the reported cases (fixing code, making meeting minutes) and that the ban was temporary; the meeting detail is marked 'reportedly'. The post blames no one and does not knock the brand. The photo is a chip wafer with no logo. We want people to share it with their team.",
+    "sources": [
+      "https://ca.finance.yahoo.com/news/samsung-bans-generative-ai-staff-004831399.html",
+      "https://fortune.com/2023/05/02/samsung-bans-employee-use-chatgpt-data-leak/",
+      "https://www.theregister.com/2023/05/02/samsung_generative_ai_ban/"
+    ],
+    "image": {
+      "ref": "wc:152547846",
+      "why": "A whole silicon wafer of computer chips, the kind of work done in a chip division, with no logo or text.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "152547846",
+      "title": "IMaGe 31072R – Silicon Wafer 20120926",
+      "creator": "Rob Bulmahn",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/38/IMaGe_31072R_%E2%80%93_Silicon_Wafer_20120926.jpg/1920px-IMaGe_31072R_%E2%80%93_Silicon_Wafer_20120926.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:IMaGe_31072R_%E2%80%93_Silicon_Wafer_20120926.jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Rob Bulmahn / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"IMaGe 31072R – Silicon Wafer 20120926\" by Rob Bulmahn, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:IMaGe_31072R_%E2%80%93_Silicon_Wafer_20120926.jpg"
+    },
+    "alt": "A round silicon wafer covered in tiny chips, shimmering with rainbow colours, lying on a light wooden table.",
+    "captions": {
+      "facebook": "They just wanted to work faster.\nPero nauwi sa company-wide ban.\n\nApril 2023. According to an internal memo reported by Bloomberg, some Samsung engineers uploaded internal source code to ChatGPT. One reportedly wanted help fixing code. Other reports say someone pasted a meeting to turn it into minutes.\n\nWalang masamang intensyon. Productivity lang ang habol.\n\nBut here's the company's concern: once data is on external servers, it's hard to retrieve or delete, and it could end up exposed to other users.\n\nKaya noong May 2023, pansamantalang ipinagbawal ang generative AI tools sa company computers, phones at internal network. In an internal survey, 65% said these tools were a security risk. They also started building their own AI tools for translation and summaries.\n\nThe lesson here isn't \"masama ang AI.\"\nAng lesson: alamin kung saan napupunta ang pinapaste mo.\n\nBefore you paste work stuff into a chatbot, ask:\n- Allowed ba 'to sa company namin?\n- May approved AI tool ba kami?\n- Okay lang ba kung may ibang makabasa nito?\n\nFast is good. Safe is better.\n\nMay AI policy na ba sa workplace mo?",
+      "instagram": "They just wanted to work faster. Nauwi sa ban.\n\n2023: Samsung engineers uploaded internal source code to ChatGPT. The concern: once it's on external servers, it's hard to retrieve or delete. So AI tools were temporarily banned on work devices.\n\nThe lesson isn't \"masama ang AI.\" It's: alamin kung saan napupunta ang pinapaste mo.\n\nMay AI policy na ba sa work mo?\n\n#FridayTechTambayan #TechTambayan #AI #DataPrivacy #WorkTips #CyberSafety #TechStories #PinoyTech",
+      "linkedin": "A useful AI story for every team, because nobody in it was trying to do anything wrong.\n\nIn April 2023, according to an internal memo reported by Bloomberg, engineers at Samsung accidentally leaked internal source code by uploading it to ChatGPT. Other reports said staff had used the chatbot to fix code and to turn a meeting into minutes. They were trying to work faster.\n\nThe company's concern was simple: data sent to an external AI service is stored on someone else's servers, where it is hard to retrieve or delete and could be exposed. In May 2023 it temporarily banned generative AI tools on company devices and internal networks. In an internal survey, 65% of respondents said such tools pose a security risk. The company also said it was building its own tools for translation and document summaries.\n\nThe lesson is not that AI is dangerous. It is that a clear policy has to arrive before the habit does. Three questions worth answering for any team:\n1. Which AI tools are approved for work data?\n2. What must never be pasted into them?\n3. Who do people ask when they are unsure?\n\nDoes your team have a written answer to those three questions yet?\n\n#AI #DataPrivacy #FridayTechTambayan",
+      "x": "2023: Samsung engineers pasted internal code into ChatGPT to work faster. Result: a temporary ban on AI tools at work.\n\nLesson: alamin kung saan napupunta ang pinapaste mo."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-004",
+    "pillar": "questions",
+    "title": "Would you still love a song if AI made it?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "Your favourite song turns out to be *made by AI*. Okay lang?",
+      "points": [
+        "A: Okay lang, maganda pa rin",
+        "B: Iba na, I want a human behind it"
+      ]
+    },
+    "thinking": "For music lovers and the whole page: AI-made songs are now easy to make and some people cannot tell. The tension: is a song good because of how it sounds, or because a person meant it? It is a pure opinion question with no factual claims and no names of artists, platforms or songs, so nobody is singled out. Both answers are reasonable, which makes it easy to comment. The photo is headphones next to a phone, the everyday way people find songs without knowing who made them. We want people to comment A or B with their reason, and tag a friend who would argue the other side.",
+    "sources": [],
+    "image": {
+      "ref": "wc:62413311",
+      "why": "Headphones resting next to a phone in low light: listening to a song without knowing who, or what, made it.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62413311",
+      "title": "Headphones and smartphone (Unsplash)",
+      "creator": "wu yi takeshi2",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b5/Headphones_and_smartphone_%28Unsplash%29.jpg/1920px-Headphones_and_smartphone_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Headphones_and_smartphone_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: wu yi takeshi2 / Wikimedia Commons (CC0)",
+      "attribution": "\"Headphones and smartphone (Unsplash)\" by wu yi takeshi2, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Headphones_and_smartphone_(Unsplash).jpg"
+    },
+    "alt": "Over-ear headphones lying on a dark table beside a smartphone with a glowing blue screen.",
+    "captions": {
+      "facebook": "Imagine this.\n\nYou discover a new song. Na-LSS ka. It's on repeat in your playlist for weeks.\n\nThen you find out...\nAI pala ang gumawa. No singer. No songwriter.\n\nOkay lang ba sa'yo?\n\nA: Okay lang. It still sounds good, 'yon ang mahalaga.\nB: Iba na. I want a human behind the song.\n\nWalang maling sagot dito. Pero curious kami sa reason mo.\n\nComment A or B, and tag the friend who will definitely disagree with you. Haha.",
+      "instagram": "Your favourite song turns out to be made by AI. Okay lang?\n\nA: Okay lang, maganda pa rin\nB: Iba na, I want a human behind it\n\nComment A or B, and why! Tag a friend na kokontra sa'yo.\n\n#FridayTechTambayan #TechTambayan #AI #AIMusic #Music #TechTalk #YourTurn #PinoyTech",
+      "linkedin": "A question that sounds like it is about music, but is really about what people value in creative work.\n\nImagine a song you have had on repeat for weeks. Then you learn it was generated entirely by AI, with no singer or songwriter behind it.\n\nA: That's fine. If it sounds good, it is good.\nB: It changes things. I want a person behind the work.\n\nThe same question is arriving in marketing copy, product design, illustration and video. How people answer it says a lot about whether they value the output alone, or the human intent and accountability behind it.\n\nWhich answer is yours, and why?\n\n#AI #Creativity #FridayTechTambayan",
+      "x": "Your favourite song turns out to be made by AI. Okay lang?\n\nA: Okay lang, maganda pa rin\nB: Iba na, I want a human behind it"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-004",
+    "pillar": "myth_fact",
+    "title": "You can't always spot an AI image by checking the hands",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Can you *spot AI photos* by the hands?",
+      "points": [
+        "You can always spot an AI-made image: just check the hands.",
+        "Newer tools draw hands well. In a 2022 study, people told real from AI faces only 48% of the time."
+      ]
+    },
+    "thinking": "For people who share the 'just look at the hands' trick as a sure way to catch fake photos. The insight: visual tells go out of date fast, so the safer habit is checking where an image came from. Why it is true: Nightingale and Farid, PNAS 2022 ('AI-synthesized faces are indistinguishable from real faces and more trustworthy'), found 315 untrained participants judged real versus StyleGAN2 faces with 48.2% accuracy, near chance, and 59.0% even after training; Lancaster University's release (15 Feb 2022) gives the same figures. Hyperallergic (19 March 2023) reported that a popular image tool had already fixed most of its trouble with hands. The post stays defensive: it tells people to check the source, not how to make fakes, and leaves detailed verification methods to other posts. The photo is a real human hand. We want people to share it with family group chats.",
+    "sources": [
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC8872790",
+      "https://www.lancaster.ac.uk/news/ai-generated-faces-are-more-trustworthy-than-real-faces-say-researchers-who-warn-of-deep-fakes",
+      "https://hyperallergic.com/808778/ai-image-generators-finally-figured-out-hands/"
+    ],
+    "image": {
+      "ref": "wc:75496106",
+      "why": "A real human hand with five normal fingers against a plain background: the body part people check to spot AI images.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "75496106",
+      "title": "Just a boring hand - Flickr - Stiller Beobachter",
+      "creator": "Stiller Beobachter",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c2/Just_a_boring_hand_-_Flickr_-_Stiller_Beobachter.jpg/1920px-Just_a_boring_hand_-_Flickr_-_Stiller_Beobachter.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Just_a_boring_hand_-_Flickr_-_Stiller_Beobachter.jpg",
+      "width": 1920,
+      "height": 1922,
+      "credit": "Photo: Stiller Beobachter / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Just a boring hand - Flickr - Stiller Beobachter\" by Stiller Beobachter, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Just_a_boring_hand_-_Flickr_-_Stiller_Beobachter.jpg"
+    },
+    "alt": "The back of a person's open hand with five spread fingers, photographed against a plain off-white background.",
+    "captions": {
+      "facebook": "\"Check the hands. Kapag anim ang daliri, AI 'yan!\"\n\nBack then, totoo 'yan. Hirap talaga ang AI sa kamay: extra fingers, tunaw na kuko, weird na hawak.\n\nPero by 2023, may mga sikat na image tools na halos tama na ang kamay.\n\nAnd here's the bigger surprise:\nIn a 2022 study published in PNAS, people were asked to tell real faces from AI-made faces.\n\nAccuracy? 48%.\nHalos parang coin toss lang.\n\nKahit tinuruan na sila kung ano ang hahanapin, 59% lang ang inabot.\n\nSo the \"check the hands\" trick? Luma na.\nAnd it can make you overconfident, which is worse.\n\nA safer habit:\n- Sino ang unang nag-post nito?\n- Is any trusted news outlet reporting it?\n- Masyado bang perfect o nakakagulat para maging totoo?\n\nDon't trust the fingers. Check the source.\n\nI-share mo 'to sa family group chat.",
+      "instagram": "\"Check mo ang kamay, AI 'yan!\"\n\nLuma na 'yang trick. Newer AI tools draw hands well na.\n\nIn a 2022 PNAS study, people guessed which faces were real or AI-made with only 48% accuracy. Kahit tinuruan, 59% lang.\n\nMas safe: tingnan kung sino ang unang nag-post at kung may trusted news na nagre-report.\n\nDon't trust the fingers. Check the source.\n\n#FridayTechTambayan #TechTambayan #AI #AIImages #FakeNews #MediaLiteracy #OnlineSafety #PinoyTech",
+      "linkedin": "\"Just check the hands\" became the internet's favourite way to spot AI-generated images. It is time to retire it.\n\nEarly image generators did struggle with hands: extra fingers, merged knuckles, impossible grips. By 2023, popular tools had largely fixed this, and every new model removes more of the obvious tells.\n\nThe research on faces is even more humbling. In a 2022 study in PNAS, participants were asked to tell real faces from AI-generated ones. Untrained participants were right 48.2% of the time, roughly chance. Even after training and feedback, accuracy reached only 59%.\n\nThe practical problem with visual tricks is not just that they fail. It is that they create false confidence, both in fakes that pass the check and in real images wrongly dismissed as fake.\n\nA sturdier habit for teams that handle images, from marketing to communications:\n- Ask where the image first appeared and who published it.\n- Look for independent, trusted reporting of the same event.\n- Be most careful with images that are perfectly timed to provoke a reaction.\n\nCheck the source, not the fingers.\n\nHow does your team verify images before sharing them?\n\n#AI #MediaLiteracy #FridayTechTambayan",
+      "x": "\"Check the hands\" para ma-spot ang AI image? Luma na.\n\nIn a 2022 study, people told real from AI faces only 48% of the time. Check the source, hindi ang daliri. #AI"
+    }
+  }
+]

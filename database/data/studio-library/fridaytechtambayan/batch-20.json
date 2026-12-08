@@ -1,0 +1,328 @@
+[
+  {
+    "key": "fridaytechtambayan-edu-020",
+    "pillar": "educational",
+    "title": "HTML, CSS and JavaScript: the three layers of a web page",
+    "words": {
+      "label": "WEB BASICS",
+      "headline": "Every website is built from *three layers*",
+      "sub": "HTML is the structure, CSS is the style, JavaScript makes it move and respond."
+    },
+    "thinking": "For students, career shifters and small business owners who use websites every day but have no idea what they are made of. The tension: web development sounds like one huge, scary skill, when it is really three simple layers learned one at a time. True: MDN, Mozilla's web documentation, describes HTML as the markup that structures and gives meaning to content, CSS as style rules for colours, fonts and layout, and JavaScript as the third layer of the 'layer cake' that makes content update, animate and respond. The house analogy (walls, paint, wiring) is ours, to make it stick. The photo shows someone writing code on a laptop, the actual work of building those layers; the code is too small to read. We want beginners to save the post and comment which layer they want to learn first.",
+    "sources": [
+      "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Scripting/What_is_JavaScript"
+    ],
+    "image": {
+      "ref": "wc:61740057",
+      "why": "Someone writing code on a laptop: the real work of building the layers of a web page.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61740057",
+      "title": "Laptop coding programs (Unsplash)",
+      "creator": "Tirza van Dijk tirzavandijk",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/36/Laptop_coding_programs_%28Unsplash%29.jpg/1920px-Laptop_coding_programs_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Laptop_coding_programs_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Tirza van Dijk tirzavandijk / Wikimedia Commons (CC0)",
+      "attribution": "\"Laptop coding programs (Unsplash)\" by Tirza van Dijk tirzavandijk, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Laptop_coding_programs_(Unsplash).jpg"
+    },
+    "alt": "A person seen from behind works on a laptop that shows a code editor, in a dim room.",
+    "captions": {
+      "facebook": "Ever wondered how a website is actually made?\n\nEvery web page you open has three layers. Parang bahay lang.\n\nHTML is the structure.\nThe posts, walls and roof. It tells the browser: this is a heading, this is a paragraph, dito ang picture.\n\nCSS is the style.\nThe paint, tiles and curtains. Colors, fonts, and where everything sits on the page.\n\nJavaScript is the behavior.\nThe wiring and the switches. Kaya bumubukas ang menu, nagche-check ang form ng sagot mo, at gumagalaw ang slideshow.\n\nMDN, the Mozilla docs na pinag-aaralan ng maraming developers, explains it the same way: three layers, one on top of the other.\n\nHere's the good news for beginners...\n\nYou don't have to learn everything at once.\nHTML muna. Then CSS. Then JavaScript.\n\nNext time you open a website, try to spot the three layers.\n\nAlin sa tatlo ang gusto mong matutunan first?",
+      "instagram": "Every website has three layers. Parang bahay:\n\nHTML = the structure (pader at bubong)\nCSS = the style (pintura at design)\nJavaScript = the behavior (kuryente at switch)\n\nHTML muna, then CSS, then JavaScript. Isa-isa lang.\n\nSave this kung balak mong matuto mag-code.\n\n#FridayTechTambayan #TechTambayan #webdevelopment #html #css #javascript #learntocode #codingph",
+      "linkedin": "Every web page you visit is built from three layers, and knowing them makes the web far less mysterious.\n\nHTML gives the page its structure and meaning: this is a heading, this is a paragraph, this is an image.\nCSS controls how it looks: colours, fonts, spacing and layout.\nJavaScript makes it behave: menus that open, forms that check your answers, content that updates without reloading.\n\nMDN, the web documentation many developers learn from, calls JavaScript the third layer of the \"layer cake\" of standard web technologies.\n\nA simple way to remember it is a house. HTML is the frame and walls, CSS is the paint and furniture, JavaScript is the wiring and the switches.\n\nFor anyone curious about building websites, the usual order works well: structure first, then style, then behaviour. One layer at a time is far less overwhelming than trying to learn \"web development\" all at once.\n\nWhich layer would you want to understand first?\n\n#webdevelopment #learntocode #FridayTechTambayan",
+      "x": "Every website has 3 layers:\nHTML = structure\nCSS = style\nJavaScript = behavior\n\nParang bahay: pader, pintura, kuryente. #webdev"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-opi-020",
+    "pillar": "critical_opinion",
+    "title": "Watching tutorials is not the same as learning to code",
+    "words": {
+      "label": "HOT TAKE",
+      "headline": "Watching tutorials is not *learning to code*",
+      "sub": "You learn when you get stuck on your own small project and work your way out."
+    },
+    "thinking": "For beginners and self-taught learners who have watched hours of coding videos but freeze in front of a blank file, a trap developers call 'tutorial hell'. The tension: watching feels like progress, so the stance stings a little, but most people who have learned to code will nod. Why it holds: a tutorial shows a problem someone already solved; the skill that matters, solving a problem nobody solved for you, only grows when you practise it, which is also what learning research says about active practice beating passive review. The stance is kind: tutorials are not bad, the ratio is. The photo shows code open on a laptop with the books pushed aside: building instead of watching. We want readers to pick one tiny project, comment it, and tag a friend stuck in tutorial hell.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61684806",
+      "why": "Code open on a laptop with the books pushed aside: the moment you stop watching and start building.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61684806",
+      "title": "Light Work (Unsplash)",
+      "creator": "Émile Perron emilep",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f2/Light_Work_%28Unsplash%29.jpg/1920px-Light_Work_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Light_Work_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1080,
+      "credit": "Photo: Émile Perron emilep / Wikimedia Commons (CC0)",
+      "attribution": "\"Light Work (Unsplash)\" by Émile Perron emilep, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Light_Work_(Unsplash).jpg"
+    },
+    "alt": "A laptop showing a code editor sits on a dark desk beside a small stack of closed books, in soft window light.",
+    "captions": {
+      "facebook": "Unpopular opinion...\n\nYou don't learn to code just by watching tutorials.\n\nOkay lang, halos lahat dumaan diyan.\n\nYou watch a 3-hour video. Everything makes sense. Kaya ko 'to!\nThen you open a blank file... and wala. Blank.\n\nDevelopers have a name for this: \"tutorial hell.\"\nNood nang nood, but you still can't build anything on your own.\n\nHere's the thing...\n\nThe video shows you the answer. Pero the real learning happens in the part na wala sa video: when you're stuck, and you figure it out yourself.\n\nSo try this:\nWatch less. Build more.\n\nPick one tiny project. A to-do list. A page about your favorite food. A simple calculator.\nThen build it nang hindi sinusundan ang video.\n\nYou'll get stuck. You'll search. You'll fix it. Then you'll get stuck again.\n\nThat's not failing. 'Yan mismo ang learning.\n\nAno ang unang maliit na project na gagawin mo?",
+      "instagram": "Hot take: watching tutorials is not learning to code.\n\nThe video shows you the answer. Pero ang tunay na learning? 'Yung part na stuck ka at ikaw mismo ang nakahanap ng sagot.\n\nWatch less. Build more.\nOne tiny project, nang hindi sinusundan ang video.\n\nTag a friend na nasa tutorial hell. 😅\n\n#FridayTechTambayan #TechTambayan #learntocode #coding #programming #codingph #100daysofcode #techph",
+      "linkedin": "Many people learning to code get stuck in what developers call \"tutorial hell\": hours of videos and courses, then freezing in front of a blank file.\n\nOur take: the problem isn't the tutorials. It's the ratio.\n\nA good tutorial makes everything look clear because someone already solved every problem in it. Following along feels like progress. But the skill that employers and clients actually need, solving a problem nobody has solved for you, only grows when you are stuck and have to work your way out.\n\nSo watch less and build more. Pick one small project, like a to-do list, a personal page or a simple calculator, and build it without the video open. Search when you get stuck, read the documentation, try again.\n\nIt feels slower. It is usually faster.\n\nIf you learned to code, what was the first thing you built on your own?\n\n#learntocode #softwaredevelopment #careers",
+      "x": "Watching tutorials is not learning to code.\n\nThe real learning: 'yung stuck ka sa sarili mong project at ikaw ang nakahanap ng sagot. Watch less, build more."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-wow-020",
+    "pillar": "amazing_share",
+    "title": "The word podcasting first appeared in print in 2004",
+    "words": {
+      "label": "WORD HISTORY",
+      "headline": "The word *podcasting* first hit print in 2004",
+      "sub": "A Guardian writer listed it as one possible name for a new kind of online radio."
+    },
+    "thinking": "For podcast listeners, creators and anyone who uses the word daily without thinking about where it came from; it fits a podcast page perfectly. The surprise: the word was just one guess in a list. True: on 12 February 2004, Ben Hammersley's Guardian article about amateur online radio asked 'Audioblogging? Podcasting? GuerillaMedia?' (Podnews' history of the word; the OED's earliest citation is the same date). Early podcasters adopted the term later in 2004, and Oxford University Press announced in December 2005 that 'podcast' was the New Oxford American Dictionary's Word of the Year. The word blends iPod and broadcasting, stated as history only. The photo shows headphones on a studio microphone, the gear the word now means. We want people to share it and comment the first podcast they listened to.",
+    "sources": [
+      "https://podnews.net/article/history-of-word-podcast",
+      "https://blog.oup.com/2005/12/all_hail_podcas/",
+      "https://en.wikipedia.org/wiki/Ben_Hammersley"
+    ],
+    "image": {
+      "ref": "wc:62154673",
+      "why": "Headphones hanging on a studio microphone: the everyday gear of podcasting, the thing the word named.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62154673",
+      "title": "Headphone Microphone Madrid (Unsplash)",
+      "creator": "WillSpirit SBLN willspirit",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Headphone_Microphone_Madrid_%28Unsplash%29.jpg/1920px-Headphone_Microphone_Madrid_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Headphone_Microphone_Madrid_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1252,
+      "credit": "Photo: WillSpirit SBLN willspirit / Wikimedia Commons (CC0)",
+      "attribution": "\"Headphone Microphone Madrid (Unsplash)\" by WillSpirit SBLN willspirit, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Headphone_Microphone_Madrid_(Unsplash).jpg"
+    },
+    "alt": "Over-ear headphones hang on a studio condenser microphone with a pop filter, lit in blue and purple light.",
+    "captions": {
+      "facebook": "Do you know when the word \"podcasting\" first appeared in print?\n\nFebruary 2004.\n\nBen Hammersley, writing for The Guardian, was describing something new: ordinary people making their own online radio shows na puwedeng i-download.\n\nIt didn't have a name yet.\n\nSo he threw out a few ideas:\n\"Audioblogging? Podcasting? GuerillaMedia?\"\n\n'Yung \"podcasting\" ang tumatak. A mix of \"iPod\" and \"broadcasting.\"\n\nLater that year, ginamit na rin ito ng mga unang podcasters, then ng malalaking newspapers.\nAnd in December 2005, the New Oxford American Dictionary named \"podcast\" its Word of the Year.\n\nIsipin mo 'yan...\nA word that started as one guess in a list. Ngayon, ginagamit ng lahat, kahit sa mga podcast na walang kinalaman sa iPod. 😄\n\nAno ang unang podcast na pinakinggan mo?",
+      "instagram": "The word \"podcasting\" first appeared in print in February 2004.\n\nA Guardian writer listed it as one of three possible names: \"Audioblogging? Podcasting? GuerillaMedia?\"\n\n'Yung pangalawa ang nanalo. By 2005, Word of the Year na ang \"podcast.\"\n\nShare this sa kaibigan mong podcast addict.\n\n#FridayTechTambayan #TechTambayan #podcast #podcasting #techhistory #wordnerd #podcastph",
+      "linkedin": "The word \"podcasting\" first appeared in print on 12 February 2004.\n\nBen Hammersley, writing in The Guardian about amateur online radio, didn't have a name for it yet. He offered a few: \"Audioblogging? Podcasting? GuerillaMedia?\"\n\nThe second one stuck. Within months, early creators and developers had adopted it, and in December 2005 the New Oxford American Dictionary named \"podcast\" its Word of the Year.\n\nA small lesson in how new things get named: often not by a committee, but by whichever word people find easiest to say and share. The technology came first. The word that made it easy to talk about arrived almost by accident.\n\nWhat's a tech word you remember hearing for the very first time?\n\n#podcasting #techhistory #FridayTechTambayan",
+      "x": "\"Podcasting\" first appeared in print in Feb 2004, isa lang sa three name ideas in a Guardian article.\n\nBy 2005, Word of the Year na ang \"podcast.\" #podcast"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-quo-020",
+    "pillar": "quotes",
+    "title": "Linus Torvalds on showing the code",
+    "words": {
+      "quote": "Talk is cheap. Show me the code.",
+      "name": "Linus Torvalds, 2000",
+      "quoteType": "verified"
+    },
+    "thinking": "For beginner developers, students building portfolios and anyone who keeps planning instead of building. Verified: Wikiquote lists 'Talk is cheap. Show me the code.' in Linus Torvalds' sourced quotes, from his message to the linux-kernel mailing list on 25 August 2000 (lkml.org/lkml/2000/8/25/132). Torvalds created the Linux kernel; the captions only say he wrote it in a technical discussion and do not invent more context. The point we draw is ours: a rough version that works says more than a perfect plan. The photo is a penguin walking straight at the camera, a playful nod to Tux, the penguin mascot of Linux, and to just showing up with the thing. We want readers to save it and comment the project they keep talking about but haven't started.",
+    "sources": [
+      "https://en.wikiquote.org/wiki/Linus_Torvalds",
+      "https://lkml.org/lkml/2000/8/25/132"
+    ],
+    "image": {
+      "ref": "wc:3738311",
+      "why": "A penguin walking straight at the camera: a playful nod to Tux, the penguin mascot of Linux, and to showing up with the real thing.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "3738311",
+      "title": "Magellanic penguin, Valdes Peninsula, e",
+      "creator": "David",
+      "creatorUrl": "",
+      "license": "by",
+      "licenseVersion": "2.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/cc/Magellanic_penguin%2C_Valdes_Peninsula%2C_e.jpg/1920px-Magellanic_penguin%2C_Valdes_Peninsula%2C_e.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Magellanic_penguin,_Valdes_Peninsula,_e.jpg",
+      "width": 1920,
+      "height": 1274,
+      "credit": "Photo: David / Wikimedia Commons, CC BY 2.0",
+      "attribution": "\"Magellanic penguin, Valdes Peninsula, e\" by David, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0). Source: https://commons.wikimedia.org/wiki/File:Magellanic_penguin,_Valdes_Peninsula,_e.jpg"
+    },
+    "alt": "A Magellanic penguin with black and white stripes walks toward the camera on a sandy, bushy slope.",
+    "captions": {
+      "facebook": "\"Talk is cheap. Show me the code.\"\n- Linus Torvalds, 2000\n\nSi Linus Torvalds ang gumawa ng Linux kernel, the core of an operating system that runs on a huge number of servers and devices today.\n\nHe wrote this line on a developer mailing list noong August 2000, habang may technical discussion.\n\nPero the lesson works for all of us:\n\nPlanning is easy. Talking about your idea is easy.\nThe hard part? Actually building it.\n\nMay app idea ka? Build the simplest version.\nWant to be a web developer? Make one page.\nNeed a portfolio project? Show it, kahit hindi pa perfect.\n\nThe working thing will always say more than the plan.\n\nAno 'yung project na matagal mo nang pinag-uusapan pero hindi pa nasisimulan?",
+      "instagram": "\"Talk is cheap. Show me the code.\"\n- Linus Torvalds, 2000\n\nThe creator of the Linux kernel, sa isang developer mailing list.\n\nMay idea ka? Build the simplest version. Ipakita mo. Mas malakas 'yan kaysa kahit anong plano.\n\nSave this for the next time you overthink a project.\n\n#FridayTechTambayan #TechTambayan #linux #coding #programming #developer #buildinpublic #codingph",
+      "linkedin": "\"Talk is cheap. Show me the code.\"\n- Linus Torvalds, linux-kernel mailing list, 25 August 2000\n\nTorvalds created the Linux kernel, and he wrote this line during a technical discussion with other developers. It has since become one of the best-known sayings in software.\n\nIt travels well beyond code. In most teams, the person who brings a rough working version moves a conversation further than the person with the most detailed plan. A prototype answers questions a slide deck can only guess at.\n\nFor anyone building a portfolio or pitching an idea: a small thing that works, shown early, often says more than a long description of something that doesn't exist yet.\n\nWhat's one idea you could turn into a rough working version this week?\n\n#softwaredevelopment #linux #FridayTechTambayan",
+      "x": "\"Talk is cheap. Show me the code.\" - Linus Torvalds, 2000\n\nMas malakas ang rough version na gumagana kaysa perfect plan na wala pa."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-tip-020",
+    "pillar": "tips",
+    "title": "Three free places to start learning to code",
+    "words": {
+      "label": "FREE TO LEARN",
+      "headline": "Learn to code for *free*: start here",
+      "points": [
+        "freeCodeCamp: free lessons, projects and certifications",
+        "CS50x by Harvard: a free intro to computer science",
+        "The Odin Project: a free, open web dev curriculum"
+      ]
+    },
+    "thinking": "For students, BPO and office workers and career shifters who assume learning to code means paying for an expensive bootcamp. The tension: the best-known starting points cost nothing. True, from each official page: freeCodeCamp says every part of it, including certifications, is 100% free and that it is a donor-supported public charity; Harvard's CS50x is for learners with or without programming experience and free through its OpenCourseWare (C, then Python, SQL, HTML, CSS and JavaScript); we do not claim its edX certificate is free. The Odin Project calls itself a free, open source full-stack curriculum. The extra tip, pick one and stay with it for a while before switching, is our advice; it is kept light because our quote post on finishing makes that point. The photo is a simple home desk with a laptop and a few books: all the setup self-study needs. We want people to save it and share it with a friend who wants to start.",
+    "sources": [
+      "https://www.freecodecamp.org/news/about/",
+      "https://cs50.harvard.edu/x/",
+      "https://www.theodinproject.com/about"
+    ],
+    "image": {
+      "ref": "wc:61739475",
+      "why": "A simple home desk with a laptop and a few books: the only setup these free courses need.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61739475",
+      "title": "Laptop and books (Unsplash)",
+      "creator": "Kari Shea karishea",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/aa/Laptop_and_books_%28Unsplash%29.jpg/1920px-Laptop_and_books_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Laptop_and_books_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Kari Shea karishea / Wikimedia Commons (CC0)",
+      "attribution": "\"Laptop and books (Unsplash)\" by Kari Shea karishea, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Laptop_and_books_(Unsplash).jpg"
+    },
+    "alt": "A laptop open on a light wooden desk against a white wall, with a small stack of books and a yellow chair.",
+    "captions": {
+      "facebook": "Want to learn to code pero akala mo you need an expensive bootcamp?\n\nHindi naman. There are solid free options. Here are three na madalas i-recommend:\n\n1. freeCodeCamp\nLibre lahat: lessons, projects, pati certifications. It's a nonprofit, and you learn by building small projects step by step.\n\n2. CS50x by Harvard\nAn intro to computer science, may experience ka man o wala. Free through their OpenCourseWare. It starts with C, then Python, SQL and web basics. Challenging, pero made for beginners.\n\n3. The Odin Project\nA free, open source web development curriculum. Project-based, with a community of learners and volunteers.\n\nOne tip lang:\nPumili ng ISA, at doon ka muna bago lumipat.\n\nAlin dito ang susubukan mo?",
+      "instagram": "Learn to code for free. Tatlong solid na simula:\n\n1. freeCodeCamp: free lessons, projects at certifications\n2. CS50x by Harvard: intro to computer science, free via OpenCourseWare\n3. The Odin Project: free, open source web dev curriculum\n\nPumili ng isa, at doon ka muna.\n\nSave this, then share sa kaibigan na gustong matuto.\n\n#FridayTechTambayan #TechTambayan #learntocode #freecourses #coding #webdevelopment #codingph #selfstudy",
+      "linkedin": "A common belief keeps people from learning to code: that you need an expensive bootcamp or a degree just to start.\n\nThree well-known free starting points:\n\n1. freeCodeCamp: a nonprofit with free lessons, projects and certifications. You learn by building.\n2. CS50x: Harvard's introduction to computer science, open to learners with or without programming experience and free through its OpenCourseWare. It covers C, Python, SQL, HTML, CSS and JavaScript.\n3. The Odin Project: a free, open source, project-based web development curriculum with an active learner community.\n\nPick one and give it a fair run before switching.\n\nWhich free resource helped you most when you were starting out?\n\n#learntocode #careers #FridayTechTambayan",
+      "x": "Learn to code for free:\n1. freeCodeCamp\n2. CS50x (Harvard)\n3. The Odin Project\n\nPick one, at doon ka muna. #learntocode"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-sto-020",
+    "pillar": "stories",
+    "title": "Margaret Hamilton and the alarms before the Moon landing",
+    "words": {
+      "label": "TRUE STORY",
+      "headline": "The code that kept the *Moon landing* going",
+      "sub": "Minutes before Apollo 11 landed, alarms went off. Margaret Hamilton's team had built software that knew what to drop."
+    },
+    "thinking": "For developers, IT people and anyone who builds systems, plus space fans. The tension: the most famous landing in history nearly stopped because of computer alarms, and software design saved it. True: MIT News says Hamilton joined MIT's Instrumentation Laboratory in 1965 as its first Apollo programmer, later led the on-board flight software work, and that her team's priority-driven software could shed unnecessary tasks when the 1202 alarm came; she began using the term 'software engineering'. NASA's Apollo Lunar Surface Journal explains the 1201/1202 alarms: a radar switch setting flooded the computer with extra jobs, and the software restarted and kept the time-critical work like steering the descent. The Smithsonian adds her Presidential Medal of Freedom. The photo is the famous public domain 1969 picture of her beside the printed listings of that software. We want readers to share it and think about how their own systems behave when things go wrong.",
+    "sources": [
+      "https://news.mit.edu/2026/margaret-hamilton-computing-pioneer-dies-1007",
+      "https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11.1201-pa.html",
+      "https://airandspace.si.edu/amp-stories/margaret-hamilton"
+    ],
+    "image": {
+      "ref": "wc:59655977",
+      "why": "The famous 1969 photo of Margaret Hamilton beside the printed listings of the Apollo flight software her team wrote.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "59655977",
+      "title": "Margaret Hamilton - restoration",
+      "creator": "Adam Cuerden",
+      "creatorUrl": "",
+      "license": "pdm",
+      "licenseVersion": "",
+      "licenseUrl": "",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/db/Margaret_Hamilton_-_restoration.jpg/1920px-Margaret_Hamilton_-_restoration.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Margaret_Hamilton_-_restoration.jpg",
+      "width": 1920,
+      "height": 2388,
+      "credit": "Photo: Adam Cuerden / Wikimedia Commons (public domain)",
+      "attribution": "\"Margaret Hamilton - restoration\" by Adam Cuerden, Public Domain Mark. Source: https://commons.wikimedia.org/wiki/File:Margaret_Hamilton_-_restoration.jpg"
+    },
+    "alt": "Black-and-white photo of Margaret Hamilton standing beside a stack of printed program listings almost as tall as she is.",
+    "captions": {
+      "facebook": "July 20, 1969. Apollo 11 is just minutes away from landing on the Moon.\n\nThen an alarm goes off on the computer. \"1202.\"\nThen more alarms.\n\nOverloaded na ang computer. Sobrang daming trabaho ang pumapasok, because a radar switch was set the wrong way.\n\nPero hindi tumigil ang landing.\n\nWhy? Because years before, a team at MIT led by Margaret Hamilton wrote software that knew how to prioritize.\n\nWhen it got overloaded, it restarted, dropped the less important jobs, and kept the most important one going: steering the landing.\n\nMission control said go. Lumapag ang Eagle.\n\nHamilton was also one of the first to use the term \"software engineering.\" Back then, software wasn't taken seriously. She wanted it treated as real engineering.\n\nHere's the lesson for anyone who builds apps, websites or any system:\n\nIt's not enough na gumagana siya kapag okay ang lahat.\nIt should also know what to do kapag may mali.\n\nIkaw, when work piles up, alam mo ba kung alin ang uunahin?",
+      "instagram": "July 20, 1969. Ilang minuto bago lumapag sa Moon, nag-flash ng \"1202\" alarm ang computer ng Apollo 11. Overloaded.\n\nBut the software from Margaret Hamilton's team at MIT knew what to do: drop the less important jobs, keep the landing going.\n\nGood software works kahit may mali.\n\nSave this, and share it sa kaibigan mong developer.\n\n#FridayTechTambayan #TechTambayan #margarethamilton #apollo11 #softwareengineering #womenintech #techhistory #space",
+      "linkedin": "Minutes before Apollo 11 touched down on 20 July 1969, the guidance computer started flashing program alarms: 1202, then 1201.\n\nIt was overloaded. A radar switch setting was flooding it with extra work it didn't need.\n\nThe landing continued because of how the software had been designed. Margaret Hamilton joined MIT's Instrumentation Laboratory in 1965 as its first Apollo programmer and went on to lead the on-board flight software work. Her team built priority-driven software: under overload it restarted, dropped lower-priority jobs and kept the critical ones, like steering the descent, running. Mission control trusted it, and Eagle landed.\n\nHamilton also pushed for software to be treated as a real engineering discipline, and began using the term \"software engineering\" to make that point.\n\nThe lesson for anyone building systems today: designing for the happy path is not enough. Good software decides in advance what matters most when things go wrong.\n\nDoes the system you work on know what to drop when it's overloaded?\n\n#softwareengineering #techhistory #FridayTechTambayan",
+      "x": "Apollo 11, 1969: minutes before landing, overloaded ang computer. But Margaret Hamilton's team built software that dropped low-priority jobs para tuloy ang landing."
+    }
+  },
+  {
+    "key": "fridaytechtambayan-ask-020",
+    "pillar": "questions",
+    "title": "One new skill this year: coding or video editing?",
+    "words": {
+      "label": "YOUR TURN",
+      "headline": "One new skill this year: which would you *learn first*?",
+      "points": [
+        "A: Coding",
+        "B: Video editing"
+      ]
+    },
+    "thinking": "For students, young professionals, freelancers and creators who keep saying they will learn a new skill 'soon'. A this-or-that between two of the most popular self-taught skills, both learnable for free online. The captions give a fair, honest picture of each (coding is slower to show results but lets you build many things; editing shows progress fast and helps any brand or creator that posts content) with no income claims and no statistics. No wrong answer, so it is easy to comment. The photo shows hands typing on a laptop with a camera lens on the same desk: the tools of both skills side by side, with no brand logos in view. We want people to comment A or B with their reason, and tag a friend.",
+    "sources": [],
+    "image": {
+      "ref": "wc:61684280",
+      "why": "Hands typing on a laptop with a camera lens on the same desk: the tools of coding and video editing side by side.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "61684280",
+      "title": "Hands on a laptop keyboard (Unsplash)",
+      "creator": "Fabian Irsara firsara",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Hands_on_a_laptop_keyboard_%28Unsplash%29.jpg/1920px-Hands_on_a_laptop_keyboard_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Hands_on_a_laptop_keyboard_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1280,
+      "credit": "Photo: Fabian Irsara firsara / Wikimedia Commons (CC0)",
+      "attribution": "\"Hands on a laptop keyboard (Unsplash)\" by Fabian Irsara firsara, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Hands_on_a_laptop_keyboard_(Unsplash).jpg"
+    },
+    "alt": "Seen from above, two hands type on a silver laptop on a dark wooden desk, next to a camera lens, a phone and a wallet.",
+    "captions": {
+      "facebook": "Tanong lang for the tambayan...\n\nIf you could learn just one new skill this year, alin ang pipiliin mo?\n\nA: Coding\nWebsites, apps, automation. It takes a while before you see results, pero ang dami mong puwedeng i-build.\n\nB: Video editing\nReels, YouTube, content for a small business. You see progress fast, and almost everyone who posts online needs it.\n\nBoth have free resources online.\nBoth need practice.\n\nWalang maling sagot dito. We just want to know kung saan ka excited.\n\nComment A or B, and tell us why!",
+      "instagram": "One new skill this year. Alin ang uunahin mo?\n\nA: Coding\nB: Video editing\n\nComment A or B at sabihin kung bakit. Tag a friend na laging nagsasabing \"pag-aaralan ko 'yan soon.\" 😄\n\n#FridayTechTambayan #TechTambayan #learnsomethingnew #coding #videoediting #skills #techph #careergrowth",
+      "linkedin": "If you could add only one new skill this year, which would you pick: coding or video editing?\n\nBoth can be learned online for free. Both reward consistent practice far more than talent. But they pay off differently.\n\nCoding is slower to show results, yet it compounds: websites, apps, automations, and a way of breaking down problems that helps in almost any job.\nVideo editing shows progress quickly and is useful to nearly every business or creator that publishes content.\n\nThere is no wrong answer. The better choice is usually the one you would actually enjoy practising on a tired weeknight.\n\nWhich would you choose, and why?\n\n#careers #skills #FridayTechTambayan",
+      "x": "One new skill this year:\nA: Coding\nB: Video editing\n\nAlin ang uunahin mo, at bakit?"
+    }
+  },
+  {
+    "key": "fridaytechtambayan-myt-020",
+    "pillar": "myth_fact",
+    "title": "You don't need to be a math genius to learn to code",
+    "words": {
+      "label": "MYTH VS FACT",
+      "headline": "Do you need to be *good at math* to code?",
+      "points": [
+        "You need to be a math genius to learn programming.",
+        "In a 2020 UW study, language skills predicted learning Python far better than math skills."
+      ]
+    },
+    "thinking": "For students and career shifters who never try coding because 'I'm not a math person'. The tension: a belief that stops people before they start, and research that cuts against it. True: Prat and colleagues (University of Washington, Scientific Reports, 2 March 2020) had more than three dozen adults with no coding background learn Python in ten online lessons. Fluid reasoning and working memory explained 34% of the variance in learning, language aptitude 17%, numeracy only 2%; the authors say numeracy's importance may be overestimated. We keep it honest: the study was small, and fields like graphics, data science and machine learning do lean on math. The photo is a blackboard full of formulas, the image the myth puts in people's heads. We want readers to send it to a friend who thinks they are 'not a math person' and comment what has held them back.",
+    "sources": [
+      "https://www.washington.edu/news/2020/03/02/not-a-math-person-you-may-be-better-at-learning-to-code-than-you-think/",
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC7051953"
+    ],
+    "image": {
+      "ref": "wc:62049662",
+      "why": "An old blackboard covered in formulas: the picture the myth puts in people's heads when they think of coding.",
+      "provider": "Wikimedia Commons",
+      "sourceId": "62049662",
+      "title": "Formulas on an old blackboard (Unsplash)",
+      "creator": "Roman Mager roman_lazygeek",
+      "creatorUrl": "",
+      "license": "cc0",
+      "licenseVersion": "",
+      "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+      "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/87/Formulas_on_an_old_blackboard_%28Unsplash%29.jpg/1920px-Formulas_on_an_old_blackboard_%28Unsplash%29.jpg",
+      "pageUrl": "https://commons.wikimedia.org/wiki/File:Formulas_on_an_old_blackboard_(Unsplash).jpg",
+      "width": 1920,
+      "height": 1440,
+      "credit": "Photo: Roman Mager roman_lazygeek / Wikimedia Commons (CC0)",
+      "attribution": "\"Formulas on an old blackboard (Unsplash)\" by Roman Mager roman_lazygeek, CC0 (http://creativecommons.org/publicdomain/zero/1.0/deed.en). Source: https://commons.wikimedia.org/wiki/File:Formulas_on_an_old_blackboard_(Unsplash).jpg"
+    },
+    "alt": "An old brown blackboard in a classroom covered with handwritten chalk formulas and equations.",
+    "captions": {
+      "facebook": "\"Hindi ako magaling sa math, kaya hindi ako para sa coding.\"\n\nIlang beses mo na 'yang narinig? O nasabi?\n\nA 2020 study from the University of Washington looked at exactly this.\n\nThey had more than three dozen adults learn Python, a popular programming language, over 10 online lessons. Then they checked kung anong skills ang nagpakita kung sino ang mas mabilis natuto.\n\nThe results:\nProblem-solving at working memory: the biggest factor, 34%.\nGaling sa pag-aaral ng languages: 17%.\nMath skills: 2% lang.\n\nGets mo? Sa study na 'yan, mas nakatulong ang pagiging \"language person\" kaysa \"math person.\"\n\nTo be fair: maliit ang study, at may mga field talaga na mabigat sa math, like game graphics or machine learning. Pero sa maraming everyday coding, like websites and simple apps, basic math at logic lang ang kailangan.\n\nCoding is closer to writing instructions than solving equations.\n\nIkaw, ano ang dahilan kung bakit hindi mo pa sinusubukan?",
+      "instagram": "Myth: Kailangan math genius ka para matuto mag-code.\n\nFact: In a 2020 University of Washington study, language aptitude explained 17% of how well adults learned Python. Math skills? 2% lang.\n\nCoding is closer to writing instructions than solving equations.\n\nSend this sa kaibigan mong \"hindi math person.\"\n\n#FridayTechTambayan #TechTambayan #learntocode #mythvsfact #python #coding #codingph #stem",
+      "linkedin": "\"I'm not a math person, so coding isn't for me.\" It is one of the most common reasons people never try.\n\nA 2020 study from the University of Washington, published in Scientific Reports, put this to the test. More than three dozen adults with no coding background learned Python through ten online lessons, and the researchers measured which abilities predicted how well they learned.\n\nFluid reasoning and working memory explained the most (34% of the variance). Language aptitude explained 17%. Numeracy explained just 2%.\n\nThe study was small, and some fields, such as graphics, data science and machine learning, do lean heavily on math. But the authors concluded that the importance of numeracy may be overestimated when we think about who can learn to program.\n\nFor many people, writing code is closer to writing clear instructions in a new language than to solving equations.\n\nWhat kept you, or someone you know, from trying to code?\n\n#learntocode #education #FridayTechTambayan",
+      "x": "Hindi ka \"math person\"? Okay lang 'yan. A 2020 UW study found that language aptitude predicted learning Python far better than math skills. #learntocode"
+    }
+  }
+]
