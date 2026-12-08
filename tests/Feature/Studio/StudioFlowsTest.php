@@ -280,6 +280,71 @@ class StudioFlowsTest extends StudioTestCase
         $this->assertNull($this->flow([])['brand']);
     }
 
+    /**
+     * 2026-12-09, the user: "update the flows to include all platforms to show like IG, Reddit, etc.
+     * if not selected to publish or activated, no need to include it." A box per platform the
+     * company posts to that has an account or posts; the Page chain only once Facebook is set up.
+     */
+    public function test_every_platform_the_company_uses_gets_a_box_and_the_rest_stay_out(): void
+    {
+        $u = $this->admin();
+        $anee = $this->brand('aneeio');
+        $anee->update(['platforms' => ['facebook', 'instagram', 'youtube', 'tiktok', 'reddit']]);
+        $ig = $this->account('instagram', ['brandId' => $anee->id, 'name' => 'anee.io IG']);
+        $this->account('youtube', ['brandId' => $anee->id, 'name' => 'anee.io YouTube', 'status' => 'expired']);
+
+        $live = $this->makePost($u, $anee, ['caption' => 'Rice tips on Instagram']);
+        StudioPostTarget::create(['postId' => $live->id, 'accountId' => $ig->id, 'platform' => 'instagram', 'status' => 'published', 'externalId' => 'ig1',
+            'externalUrl' => 'https://www.instagram.com/p/abc/', 'publishedAt' => $live->publishedAt, 'metrics' => ['likes' => 9, 'comments' => 2, 'views' => 120], 'delete_status' => 'active']);
+        $soon = $this->makePost($u, $anee, ['status' => 'scheduled', 'scheduledAt' => $this->at('+1 day'), 'publishedAt' => null]);
+        StudioPostTarget::create(['postId' => $soon->id, 'accountId' => $ig->id, 'platform' => 'instagram', 'status' => 'scheduled', 'delete_status' => 'active']);
+        // a draft and a post on a platform the company no longer posts to are left out
+        $draft = $this->makePost($u, $anee, ['status' => 'draft', 'scheduledAt' => null, 'publishedAt' => null]);
+        StudioPostTarget::create(['postId' => $draft->id, 'accountId' => $ig->id, 'platform' => 'instagram', 'status' => 'draft', 'delete_status' => 'active']);
+        $li = StudioAccount::create(['usersId' => $u->id, 'brandId' => $anee->id, 'platform' => 'linkedin', 'externalId' => 'li-1', 'name' => 'Old LinkedIn',
+            'status' => 'connected', 'delete_status' => 'active']);
+        StudioPostTarget::create(['postId' => $this->makePost($u, $anee)->id, 'accountId' => $li->id, 'platform' => 'linkedin', 'status' => 'published',
+            'publishedAt' => $this->at('-1 day'), 'metrics' => ['likes' => 50], 'delete_status' => 'active']);
+        $this->clicks($this->link($u, $anee, 'instagram', ['postId' => $live->id]), 2, 2);
+
+        $d = $this->flow(['brand' => $anee->id]);
+
+        // Instagram (an account and posts) and YouTube (an account) get boxes; TikTok and Reddit have neither, LinkedIn is not ticked
+        $this->assertSame(['instagram', 'youtube'], array_column($d['platforms'], 'key'));
+        [$p, $yt] = $d['platforms'];
+        $this->assertSame(['Instagram', true, true, ['anee.io IG'], 1, 1, 0, 0, 9, 2, 120, 2], [$p['label'], $p['connected'], $p['accountOk'], $p['accounts'], $p['live'], $p['waiting'], $p['going'], $p['failed'], $p['reactions'], $p['comments'], $p['views'], $p['clicks']]);
+        $this->assertSame(1, $p['n']);
+        $this->assertSame([$soon->id, $live->id], array_column($p['items'], 'postId')); // what is on its way first
+        $this->assertSame(['https://www.instagram.com/p/abc/', 9], [$p['items'][1]['url'], $p['items'][1]['metrics']['reactions']]);
+        $this->assertSame([true, false, 0, []], [$yt['connected'], $yt['accountOk'], $yt['live'], $yt['items']]);
+        $this->assertFalse($p['viaExtension']);
+
+        // no Page, profile shares or groups yet: no Facebook chain, and the analysis counts Instagram
+        $this->assertFalse($d['fbChain']);
+        $this->assertSame([11, 11], [$d['analysis']['otherEng'], $d['analysis']['n']]);
+        $best = collect($d['analysis']['bestPosts'])->firstWhere('postId', $live->id);
+        $this->assertSame([11, ['Instagram'], 13], [$best['other'], $best['otherOn'], $best['total']]);
+
+        // once the Page is connected, the chain is back
+        $this->account('facebook', ['brandId' => $anee->id, 'name' => 'anee.io Page']);
+        $this->assertTrue($this->flow(['brand' => $anee->id])['fbChain']);
+
+        // John Tugare posts to his own profile: a box for it once it has posts, and no Page chain
+        $jt = $this->brand('johntugare');
+        $prof = StudioAccount::create(['usersId' => $u->id, 'brandId' => $jt->id, 'platform' => 'fbprofile', 'externalId' => 'me', 'name' => 'John Tugare',
+            'status' => 'connected', 'delete_status' => 'active']);
+        StudioPostTarget::create(['postId' => $this->makePost($u, $jt)->id, 'accountId' => $prof->id, 'platform' => 'fbprofile', 'status' => 'published',
+            'publishedAt' => $this->at('-1 day'), 'delete_status' => 'active']);
+        $j = $this->flow(['brand' => $jt->id]);
+        $this->assertFalse($j['fbChain']);
+        $this->assertSame(['fbprofile'], array_column($j['platforms'], 'key'));
+        $this->assertSame([true, 1], [$j['platforms'][0]['viaExtension'], $j['platforms'][0]['live']]);
+
+        $js = file_get_contents(public_path('studio-app/js/studio-flows.js'));
+        $this->assertStringContainsString("'pl-' + ", $js);
+        $this->assertStringContainsString('function vPlatform', $js);
+    }
+
     /** 2026-12-08: Flows is the one place to see and OK the shares (the Scheduler's own flow was removed). */
     public function test_shares_waiting_for_the_ok_are_approved_in_flows_and_the_page_opens_on_their_company(): void
     {

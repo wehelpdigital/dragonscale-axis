@@ -4,6 +4,11 @@
  * One moving picture per company of where its posts go and what comes back:
  *
  *   Scheduled → Facebook Page → My profile → Groups → Clicks → Analysis
+ *             ↘ Instagram, YouTube, TikTok, LinkedIn, Pinterest, Reddit… ↗
+ *
+ * (2026-12-09: every platform the company posts to that is connected or has
+ * posts in the period, each as its own box; the Page, profile and groups only
+ * for a company that posts to its Facebook Page.)
  *
  * Each box is a button: its items open in the panel below (with links out to
  * the Facebook post / group post and into DS AXIS), Clicks and Analysis with
@@ -115,7 +120,7 @@ $(function () {
         });
         head(d);
         banner(d);
-        if (!S.picked) S.sel = pickDefault(d);
+        if (!S.picked || !hasNode(d, S.sel)) S.sel = pickDefault(d);
         nodes(d);
         requestAnimationFrame(drawLines);
         detail(refresh);
@@ -127,13 +132,10 @@ $(function () {
             ? '<div class="st-logo has-img" title="' + esc(b.name) + '"><img src="' + esc(b.icon) + '" alt="' + esc(b.name) + ' logo"></div>'
             : '<div class="st-logo" style="background:' + esc(b.color) + ';color:' + esc(b.ink) + '">' + esc(b.initials) + '</div>';
         const site = b.website ? ' · <a href="' + esc(b.website) + '" target="_blank" rel="noopener">' + esc(String(b.website).replace(/^https?:\/\//, '').replace(/\/$/, '')) + '</a>' : '';
-        const bits = [
-            plural(d.scheduled.n, 'scheduled', 'scheduled'),
-            short(d.page.live) + ' on the Page',
-            short(d.profile.shared) + ' on my profile',
-            short(d.groups.published) + ' in groups',
-            plural(d.clicks.n, 'click'),
-        ];
+        const bits = [plural(d.scheduled.n, 'scheduled', 'scheduled')];
+        if (d.fbChain) bits.push(short(d.page.live) + ' on the Page', short(d.profile.shared) + ' on my profile', short(d.groups.published) + ' in groups');
+        (d.platforms || []).forEach((x) => bits.push(short(x.live) + ' on ' + x.label));
+        bits.push(plural(d.clicks.n, 'click'));
         $('#flHead').html('<span class="st-brand">' + logo + '</span><div class="fl-head-tx"><b class="text-dark">' + esc(b.name) + '</b>'
             + '<small class="text-secondary d-block">' + esc(bits.join(' · ')) + ' — since ' + esc(d.since) + site + '</small></div>');
         $('#flHead img').on('error', function () {
@@ -161,18 +163,29 @@ $(function () {
     }
 
     function pickDefault(d) {
-        if (d.groups.review) return 'groups';
-        if (d.profile.review) return 'profile';
-        if (d.groups.groups.total) return 'groups';
+        if (d.fbChain && d.groups.review) return 'groups';
+        if (d.fbChain && d.profile.review) return 'profile';
+        if (d.fbChain && d.groups.groups.total) return 'groups';
         if (d.scheduled.n) return 'scheduled';
-        return 'page';
+        if (d.fbChain) return 'page';
+        return (d.platforms || []).length ? 'pl-' + d.platforms[0].key : 'scheduled';
+    }
+
+    /** Is this box on the picture now (a platform may have gone from the company)? */
+    function hasNode(d, id) {
+        if (['page', 'profile', 'groups'].includes(id)) return !!d.fbChain;
+        if (id.indexOf('pl-') === 0) return (d.platforms || []).some((x) => 'pl-' + x.key === id);
+        return ['scheduled', 'clicks', 'analysis'].includes(id);
     }
 
     function node(id, o) {
         const on = S.sel === id;
-        return '<button type="button" class="fl-node' + (on ? ' is-sel' : '') + (o.quiet ? ' is-quiet' : '') + (o.busy ? ' is-busy' : '') + '" data-node="' + id + '" aria-pressed="' + on + '" aria-controls="flDetail">'
+        const at = o.at || {};
+        const place = ['c3', 'r3', 'c6', 'r6'].filter((k) => at[k]).map((k) => '--' + k + ':' + at[k]).join(';');
+        return '<button type="button" class="fl-node' + (on ? ' is-sel' : '') + (o.quiet ? ' is-quiet' : '') + (o.busy ? ' is-busy' : '') + (o.color ? ' is-platform' : '') + '" data-node="' + id + '" aria-pressed="' + on + '" aria-controls="flDetail"'
+            + (place ? ' style="' + esc(place) + '"' : '') + '>'
             + (o.badge ? '<span class="badge-dot" title="' + esc(o.badgeTitle || '') + '">' + esc(String(o.badge)) + '</span>' : '')
-            + '<span class="top"><span class="ic"><i class="bx ' + esc(o.icon) + '"></i></span><span class="n" title="' + esc(o.nTitle || '') + '">' + esc(short(o.n)) + '</span></span>'
+            + '<span class="top"><span class="ic"' + (o.color ? ' style="background:' + esc(o.color) + ';color:#fff"' : '') + '><i class="bx ' + esc(o.icon) + '"></i></span><span class="n" title="' + esc(o.nTitle || '') + '">' + esc(short(o.n)) + '</span></span>'
             + '<span class="t">' + esc(o.title) + '</span>'
             + '<span class="s">' + esc(o.sub || '') + '</span>'
             + (o.chips ? '<span class="fl-chips">' + o.chips + '</span>' : '')
@@ -189,26 +202,54 @@ $(function () {
         const a = d.analysis;
         const setup = pr.setup;
         const html = [];
+        const fb = !!d.fbChain;
+        const pls = d.platforms || [];
+        // where each box sits: one column on a phone (in this order); on a tablet Scheduled, then the
+        // platforms stacked, then the rest stacked; on a wide screen the rest in one row after the Page
+        const channels = (fb ? 1 : 0) + pls.length;
+        const after = fb ? ['profile', 'groups', 'clicks', 'analysis'] : ['clicks', 'analysis'];
+        const span = Math.max(1, channels);
+        const at = {
+            scheduled: { c3: 1, r3: '1 / span ' + Math.max(span, after.length), c6: 1, r6: '1 / span ' + span },
+        };
+        let row = 1;
+        if (fb) at.page = { c3: 2, r3: row, c6: 2, r6: row++ };
+        pls.forEach((x) => { at['pl-' + x.key] = { c3: 2, r3: row, c6: 2, r6: row++ }; });
+        after.forEach((id, i) => { at[id] = { c3: 3, r3: i + 1, c6: 3 + i, r6: 1 }; });
+        page.style.setProperty('--fl-cols6', String(2 + after.length));
+        $('#flCols').toggleClass('is-fan', channels > 1 || !fb);
 
         html.push(node('scheduled', {
+            at: at.scheduled,
             icon: 'bx-calendar', title: 'Scheduled', n: s.n, nTitle: 'posts scheduled or going out',
             sub: s.next ? 'next: ' + s.next : s.drafts ? 'only drafts waiting' : 'nothing waiting',
             chips: chip(s.scheduled, 'wait', 'waiting') + chip(s.going, 'go', 'going out') + chip(s.drafts, '', s.drafts === 1 ? 'draft' : 'drafts') + chip(s.failed, 'bad', 'failed'),
             busy: s.going > 0, quiet: !s.n && !s.drafts && !s.failed,
         }));
-        html.push(node('page', {
+        if (fb) html.push(node('page', {
+            at: at.page,
             icon: 'bxl-facebook-circle', title: 'Facebook Page', n: pg.live, nTitle: 'posts on the Page in this period',
             sub: !pg.connected ? 'not connected' : pg.live ? short(pg.reactions) + ' reactions · ' + short(pg.comments) + ' comments' : 'nothing posted in this period',
             chips: chip(pg.waiting, 'wait', 'waiting') + chip(pg.going, 'go', 'going out') + chip(pg.live, 'ok', 'live') + chip(pg.failed, 'bad', 'failed'),
             busy: pg.going > 0, quiet: !pg.connected || !(pg.live + pg.waiting + pg.going + pg.failed),
         }));
-        html.push(node('profile', {
+        pls.forEach((x) => html.push(node('pl-' + x.key, {
+            at: at['pl-' + x.key], icon: x.icon, color: x.color, title: x.label, n: x.live, nTitle: 'posts on ' + x.label + ' in this period',
+            sub: !x.connected ? 'not connected' : !x.accountOk ? 'needs reconnecting'
+                : x.live && (x.reactions || x.comments || x.views) ? [x.views ? short(x.views) + ' views' : '', short(x.reactions) + ' likes', short(x.comments) + ' comments'].filter(Boolean).join(' · ')
+                    : x.accounts.join(', ') || 'nothing posted in this period',
+            chips: chip(x.waiting, 'wait', 'waiting') + chip(x.going, 'go', 'going out') + chip(x.live, 'ok', 'live') + chip(x.failed, 'bad', 'failed'),
+            busy: x.going > 0, quiet: !x.connected || !(x.live + x.waiting + x.going + x.failed),
+        })));
+        if (fb) html.push(node('profile', {
+            at: at.profile,
             icon: 'bx-user-circle', title: 'My profile', n: pr.shared, nTitle: 'shared to your Facebook profile in this period',
             sub: !setup.installed ? 'not installed yet' : !setup.paired ? 'not set up yet' : !setup.on ? 'sharing is off' : !setup.brand ? 'this company is not shared' : setup.online ? 'extension running' : 'extension not seen lately',
             chips: chip(pr.review, 'wait', 'to OK') + chip(pr.waiting, 'go', 'waiting') + chip(pr.shared, 'ok', 'shared') + chip(pr.problem, 'bad', 'to check'),
             badge: pr.review, badgeTitle: 'waiting for your OK', busy: pr.sharing > 0, quiet: !setup.paired && !pr.total,
         }));
-        html.push(node('groups', {
+        if (fb) html.push(node('groups', {
+            at: at.groups,
             icon: 'bx-group', title: 'Groups', n: g.published, nTitle: 'shares that are in their group',
             sub: g.groups.total ? plural(g.groups.total, 'group') + ', ' + short(g.groups.joined) + ' joined' : 'no groups yet',
             chips: chip(g.planned, '', 'planned') + chip(g.sharing, 'go', 'sharing now') + chip(g.pending, 'wait', 'waiting for admins') + chip(g.published, 'ok', 'in groups') + chip(g.declined, 'bad', 'declined') + chip(g.failed, 'bad', 'failed'),
@@ -216,6 +257,7 @@ $(function () {
         }));
         const topCh = (ck.byChannel || []).filter((c) => c.clicks > 0).slice(0, 2);
         html.push(node('clicks', {
+            at: at.clicks,
             icon: 'bx-pointer', title: 'Clicks', n: ck.n, nTitle: 'clicks on tracked links (bots not counted)',
             sub: ck.links ? short(ck.unique) + ' unique · ' + plural(ck.links, 'link') : 'no tracked links yet',
             chips: topCh.map((c) => chip(c.clicks, c.key === 'group' ? 'ok' : '', c.label)).join(''),
@@ -223,6 +265,7 @@ $(function () {
         }));
         const best = (a.bestGroups || [])[0];
         html.push(node('analysis', {
+            at: at.analysis,
             icon: 'bx-line-chart', title: 'Analysis', n: a.n, nTitle: 'reactions and comments collected in this period',
             sub: best ? 'best group: ' + best.name : a.day3.shares ? 'after 3 days: ' + a.day3.avgReactions + ' reactions a share' : a.n ? 'reactions & comments' : 'numbers come 1, 3 and 7 days in',
             chips: (a.day3.shares ? chip(a.day3.avgReactions, '', 'reactions at 3 days', 'bx-heart') : '') + (a.clicksPerShare ? chip(a.clicksPerShare, '', 'clicks a share', 'bx-pointer') : ''),
@@ -231,13 +274,19 @@ $(function () {
         $('#flCols').html(html.join(''));
 
         const moving = (g.planned - g.review) + g.sharing + g.pending;
-        S.edges = [
-            ['scheduled', 'page', pg.waiting + pg.going, pg.waiting + pg.going > 0],
+        S.edges = fb ? [
+            ['scheduled', 'page', pg.waiting + pg.going + pg.live, pg.waiting + pg.going > 0],
             ['page', 'profile', pr.total, pr.waiting > 0],
             ['profile', 'groups', g.total - g.skipped, moving > 0],
             ['groups', 'clicks', ck.n, ck.recent > 0],
-            ['clicks', 'analysis', a.measured + (a.n ? 1 : 0), a.waitingNumbers > 0],
-        ];
+        ] : [];
+        pls.forEach((x) => {
+            S.edges.push(['scheduled', 'pl-' + x.key, x.waiting + x.going + x.live, x.waiting + x.going > 0]);
+            // a platform's tracked links that were clicked lead on to Clicks; without any, to Analysis when it has numbers
+            if (x.clicks) S.edges.push(['pl-' + x.key, 'clicks', x.clicks, false]);
+            else if (!fb && x.live) S.edges.push(['pl-' + x.key, 'clicks', 0, false]);
+        });
+        S.edges.push(['clicks', 'analysis', a.measured + (a.n ? 1 : 0), a.waitingNumbers > 0]);
     }
 
     function drawLines() {
@@ -293,7 +342,9 @@ $(function () {
         S.sig = sig;
         S.charts.forEach((c) => { try { c.destroy(); } catch (e) { /* gone */ } });
         S.charts = [];
-        const v = ({ scheduled: vScheduled, page: vPage, profile: vProfile, groups: vGroups, clicks: vClicks, analysis: vAnalysis }[S.sel] || vScheduled)(d);
+        if (!hasNode(d, S.sel)) S.sel = pickDefault(d);
+        const v = S.sel.indexOf('pl-') === 0 ? vPlatform(d, S.sel.slice(3))
+            : ({ scheduled: vScheduled, page: vPage, profile: vProfile, groups: vGroups, clicks: vClicks, analysis: vAnalysis }[S.sel] || vScheduled)(d);
         $('#flDetail').html('<div class="fl-detail-h"><span class="ic"><i class="bx ' + esc(v.icon) + '"></i></span><b class="text-dark">' + esc(v.title) + '</b>'
             + (v.count ? '<span class="text-secondary small">' + esc(v.count) + '</span>' : '') + '<span class="acts">' + (v.links || '') + '</span></div>' + v.body);
         (v.after || []).forEach((fn) => fn());
@@ -349,6 +400,27 @@ $(function () {
             links: inApp(L.scheduler, 'Scheduler', 'bx-calendar'),
             body: (pg.accountOk ? '' : '<div class="alert alert-warning text-dark py-2 mb-2"><i class="bx bx-error me-1"></i>The Facebook Page needs to be connected again. <a href="' + esc(L.settings) + '">Reconnect it in Settings</a>.</div>')
                 + sums + (list.length ? rows(list) : empty('bxl-facebook-circle', 'Nothing went out on the Page in the last ' + d.days + ' days.', 'Schedule a post to the Facebook Page in the Scheduler.', inApp(L.scheduler, 'Open the Scheduler', 'bx-calendar-plus', 'btn-primary'))),
+        };
+    }
+
+    /** One of the company's other platforms: its posts in the period, their numbers and links. */
+    function vPlatform(d, key) {
+        const x = (d.platforms || []).find((p) => p.key === key);
+        const L = d.links;
+        if (!x) return vScheduled(d);
+        const list = x.items.map((t) => row(thumb(t), esc(t.excerpt), esc(t.at || '') + ' · ' + badge(t.statusClass, t.statusLabel) + (t.account && x.accounts.length > 1 ? ' · ' + esc(t.account) : ''),
+            nums(t.metrics, t.clicks) + (t.metricsNote ? '<div class="fl-line small text-secondary">' + esc(t.metricsNote) + '</div>' : '') + err(t.error)
+            + acts(ext(t.url, 'Open on ' + x.label, x.icon))));
+        const sums = x.live && (x.reactions || x.comments || x.shares || x.views)
+            ? '<div class="fl-kpis mb-3">' + kpi(x.views ? short(x.views) : '–', 'views') + kpi(short(x.reactions), 'likes') + kpi(short(x.comments), 'comments') + kpi(short(x.shares), 'shares') + (x.clicks ? kpi(short(x.clicks), 'clicks') : '') + '</div>' : '';
+        let note = '';
+        if (!x.connected) note = '<div class="alert alert-info text-dark py-2 mb-2"><i class="bx bx-info-circle me-1"></i>' + esc(x.label) + ' is not connected to ' + esc(d.brand.name) + ' any more. <a href="' + esc(L.settings) + '">Connect it in Settings</a>.</div>';
+        else if (!x.accountOk) note = '<div class="alert alert-warning text-dark py-2 mb-2"><i class="bx bx-error me-1"></i>' + esc(x.label) + ' needs to be connected again. <a href="' + esc(L.settings) + '">Reconnect it in Settings</a>.</div>';
+        else if (x.viaExtension) note = '<div class="fl-line small text-secondary mb-2"><i class="bx bx-extension me-1"></i>Posted by the DS AXIS Facebook Sharer extension in your Chrome; this platform gives Studio no numbers.</div>';
+        return {
+            icon: x.icon, title: x.label + (x.accounts.length ? ' · ' + x.accounts.join(', ') : ''), count: list.length ? plural(list.length, 'post') : '',
+            links: inApp(L.scheduler, 'Scheduler', 'bx-calendar') + inApp(L.analytics, 'All results', 'bx-bar-chart-alt-2'),
+            body: note + sums + (list.length ? rows(list) : empty(x.icon, 'Nothing went out on ' + x.label + ' in the last ' + d.days + ' days.', 'Schedule a post to ' + x.label + ' in the Scheduler.', inApp(L.scheduler, 'Open the Scheduler', 'bx-calendar-plus', 'btn-primary'))),
         };
     }
 
@@ -537,7 +609,7 @@ $(function () {
             + kpi(a.day3.shares ? String(a.day3.avgReactions) : '–', 'reactions a group share after 3 days', a.day3.shares ? 'from ' + plural(a.day3.shares, 'share') : 'read 3 days after a share')
             + kpi(a.day3.shares ? String(a.day3.avgComments) : '–', 'comments a group share after 3 days')
             + kpi(a.clicksPerShare !== null ? String(a.clicksPerShare) : '–', 'clicks a group share')
-            + kpi(short(a.n), 'reactions & comments', 'Page ' + short(a.page) + ' · profile ' + short(a.profileEng) + ' · groups ' + short(a.groupEng))
+            + kpi(short(a.n), 'reactions & comments', [d.fbChain ? 'Page ' + short(a.page) + ' · profile ' + short(a.profileEng) + ' · groups ' + short(a.groupEng) : '', a.otherEng ? 'other platforms ' + short(a.otherEng) : ''].filter(Boolean).join(' · '))
             + (a.waitingNumbers ? kpi(short(a.waitingNumbers), 'still being measured', 'numbers are read 1, 3 and 7 days in') : '')
             + '</div>';
         const per = a.perShare || [];
@@ -548,8 +620,9 @@ $(function () {
             '<div class="fl-nums"><span title="Average reactions a share"><i class="bx bx-heart"></i>' + (g.avgReactions ?? '–') + ' avg</span><span title="Average comments a share"><i class="bx bx-comment"></i>' + (g.avgComments ?? '–') + ' avg</span><span title="Clicks a share"><i class="bx bx-pointer"></i>' + g.clicksPerShare + ' a share</span></div>'
             + acts(ext(g.url, 'Open on Facebook', 'bxl-facebook-circle'))));
         const posts = (a.bestPosts || []).map((p) => row(thumb(p), esc(p.excerpt), esc(p.at || ''),
-            '<div class="fl-line small text-dark">' + esc(['Page ' + short(p.page), p.groups ? plural(p.groups, 'group') + ' ' + short(p.groupEng) : '', p.profileEng ? 'profile ' + short(p.profileEng) : '', p.clicks ? plural(p.clicks, 'click') : ''].filter(Boolean).join(' · ')) + '</div>'
-            + acts(ext(p.url, 'Page post', 'bxl-facebook-circle'))));
+            '<div class="fl-line small text-dark">' + esc([p.page ? 'Page ' + short(p.page) : '', p.groups ? plural(p.groups, 'group') + ' ' + short(p.groupEng) : '', p.profileEng ? 'profile ' + short(p.profileEng) : '',
+                p.other ? (p.otherOn || []).join(', ') + ' ' + short(p.other) : '', p.clicks ? plural(p.clicks, 'click') : ''].filter(Boolean).join(' · ')) + '</div>'
+            + acts(ext(p.url, p.page ? 'Page post' : 'Open the post', p.page ? 'bxl-facebook-circle' : 'bx-link-external'))));
         const lists = '<div class="row g-3"><div class="col-lg-6"><div class="fl-sub text-dark">Best groups</div>' + (groups.length ? '<div class="fl-stack">' + groups.join('') + '</div>' : empty('bx-group', 'No group has numbers yet.', 'Groups are ranked by reactions, comments and clicks a share.'))
             + '</div><div class="col-lg-6"><div class="fl-sub text-dark">Best posts</div>' + (posts.length ? '<div class="fl-stack">' + posts.join('') + '</div>' : empty('bx-news', 'No post has numbers yet.', 'A post’s Page numbers, its group and profile shares and its clicks add up here.')) + '</div></div>';
         const after = [];
@@ -571,7 +644,7 @@ $(function () {
         const nothing = !a.n && !a.measured && !(a.bestPosts || []).length;
         return {
             icon: 'bx-line-chart', title: 'Analysis', count: 'last ' + d.days + ' days', links,
-            body: nothing ? empty('bx-line-chart', 'Nothing measured for ' + d.brand.name + ' in the last ' + d.days + ' days yet.', 'The Page’s numbers are read a few minutes after a post goes out; a share’s numbers in a group are read 1, 3 and 7 days after it is in.', links) : kpis + chart + lists,
+            body: nothing ? empty('bx-line-chart', 'Nothing measured for ' + d.brand.name + ' in the last ' + d.days + ' days yet.', 'Each platform’s numbers are read a while after a post goes out; a share’s numbers in a group are read 1, 3 and 7 days after it is in.', links) : kpis + chart + lists,
             after,
         };
     }
@@ -699,7 +772,7 @@ $(function () {
 
     // a box can be opened from the address: /studio-flows?brand=1#groups
     const asked = location.hash.slice(1);
-    if (['scheduled', 'page', 'profile', 'groups', 'clicks', 'analysis'].includes(asked)) {
+    if (['scheduled', 'page', 'profile', 'groups', 'clicks', 'analysis'].includes(asked) || /^pl-[a-z_]+$/.test(asked)) {
         S.sel = asked;
         S.picked = true;
     }

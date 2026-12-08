@@ -52,6 +52,7 @@
         generic: { libFoot: 'Tell us in the comments 👇' },
         anee: { libFoot: 'Sagot sa comments 👇' },
         johntugare: { libFoot: 'Tell me in the comments 👇' },
+        fridaytech: { libFoot: 'Sagot sa comments 👇' },
         dragonscale: { libFoot: 'Vote in the comments 👇' },
         salpakan: { libFoot: 'Vote in the comments 👇' },
     });

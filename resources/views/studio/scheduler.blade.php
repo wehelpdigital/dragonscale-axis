@@ -644,7 +644,7 @@ $(function () {
             }).on('click', '[data-stop]', function () {
                 doAction({ id: p.id, action: 'stopTarget', targetId: Number($(this).data('stop')) });
             }).on('click', '[data-posted]', function () {
-                const url = window.prompt('The post's address, to link it (optional):', '');
+                const url = window.prompt('The address of the post, to link it (optional):', '');
                 if (url === null) return;
                 doAction({ id: p.id, action: 'markPosted', targetId: Number($(this).data('posted')), url: url.trim() });
             });

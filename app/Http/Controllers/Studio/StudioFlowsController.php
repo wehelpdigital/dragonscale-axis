@@ -231,8 +231,16 @@ class StudioFlowsController extends StudioBaseController
         $gsClicks = [];   // groupShareId => clicks
         $psClicks = [];   // profileShareId => clicks
         $postClicks = []; // postId => clicks
+        $targetClicks = []; // targetId => clicks (2026-12-09: each platform's posts)
+        $channelClicks = []; // channel => clicks
         foreach ($links as $l) {
             $c = $clicksOf($l->id);
+            if ($l->targetId) {
+                $targetClicks[$l->targetId] = ($targetClicks[$l->targetId] ?? 0) + $c;
+            }
+            if ($l->channel) {
+                $channelClicks[$l->channel] = ($channelClicks[$l->channel] ?? 0) + $c;
+            }
             if ($l->groupShareId) {
                 $gsClicks[$l->groupShareId] = ($gsClicks[$l->groupShareId] ?? 0) + $c;
             }
@@ -313,6 +321,78 @@ class StudioFlowsController extends StudioBaseController
                 ];
             })->values(),
         ];
+
+        // ---------------- The company's other platforms ----------------
+        // 2026-12-09, the user: "include all platforms to show like IG, Reddit, etc. if not selected
+        // to publish or activated, no need to include it": a platform the company posts to that has an
+        // account connected, or posts in this period.
+        $otherKeys = array_values(array_filter($brand->platformKeys(), fn ($k) => $k !== 'facebook'));
+        $accounts = StudioAccount::active()->where('brandId', $brand->id)->whereIn('platform', $otherKeys ?: ['-'])->get()->groupBy('platform');
+        $otherTargets = $otherKeys ? StudioPostTarget::active()->whereIn('platform', $otherKeys)->whereIn('postId', $brandPosts())
+            ->where(fn ($q) => $q->whereIn('status', ['scheduled', 'publishing', 'processing'])
+                ->orWhere('publishedAt', '>=', $since)
+                ->orWhere(fn ($q) => $q->where('status', 'failed')->where('updated_at', '>=', $since)))
+            ->with(['post.media', 'account'])
+            ->orderByRaw('case when publishedAt is null then 0 else 1 end')->orderByDesc('publishedAt')->orderByDesc('id')
+            ->limit(600)->get()
+            ->filter(fn (StudioPostTarget $t) => $t->post && $t->post->status !== 'draft' && $t->post->status !== 'canceled')->groupBy('platform') : collect();
+        $platformNodes = [];
+        foreach ($otherKeys as $key) {
+            $acc = $accounts->get($key, collect());
+            $ts = $otherTargets->get($key, collect());
+            if ($acc->isEmpty() && $ts->isEmpty()) {
+                continue;
+            }
+            $info = (array) config('studio.platforms.' . $key);
+            $count = ['waiting' => 0, 'going' => 0, 'live' => 0, 'failed' => 0];
+            $sum = ['reactions' => 0, 'comments' => 0, 'shares' => 0, 'views' => 0];
+            foreach ($ts as $t) {
+                $k = match ($t->status) {
+                    'scheduled' => 'waiting', 'publishing', 'processing' => 'going', 'published' => 'live', 'failed' => 'failed', default => null,
+                };
+                if ($k) {
+                    $count[$k]++;
+                }
+                if ($t->status === 'published') {
+                    foreach ((array) $this->targetNumbers($t) as $mk => $mv) {
+                        $sum[$mk] = $sum[$mk] + (int) $mv;
+                    }
+                }
+            }
+            $ok = $acc->where('status', 'connected');
+            $platformNodes[] = [
+                'key' => $key,
+                'label' => $info['label'] ?? $key,
+                'icon' => $info['icon'] ?? 'bx-globe',
+                'color' => $info['color'] ?? '#74788d',
+                'viaExtension' => \App\Services\Studio\Platforms\StudioPlatforms::viaExtension($key),
+                'n' => $count['live'],
+                'accounts' => $acc->map(fn (StudioAccount $a) => $a->displayName())->values()->all(),
+                'connected' => $acc->isNotEmpty(),
+                'accountOk' => $acc->isNotEmpty() && $ok->count() === $acc->count(),
+                'clicks' => (int) ($channelClicks[$key] ?? 0),
+            ] + $count + $sum + [
+                'items' => $ts->take(40)->map(fn (StudioPostTarget $t) => [
+                    'id' => $t->id,
+                    'postId' => $t->postId,
+                    'excerpt' => $t->post->excerpt(80),
+                    'thumb' => $t->post->media ? $t->post->media->thumbUrl() : null,
+                    'kind' => $t->post->media ? $t->post->media->kind : null,
+                    'account' => $t->account ? $t->account->displayName() : null,
+                    'status' => $t->status,
+                    'statusLabel' => StudioPostTarget::STATUSES[$t->status][0] ?? $t->status,
+                    'statusClass' => StudioPostTarget::STATUSES[$t->status][1] ?? 'bg-secondary',
+                    'at' => optional($t->publishedAt ?: $t->scheduledAt ?: $t->post->scheduledAt)->format('M j, g:i A'),
+                    'url' => $t->externalUrl,
+                    'error' => $t->status === 'failed' ? $t->lastError : null,
+                    'metrics' => $t->status === 'published' ? $this->targetNumbers($t) : null,
+                    'metricsNote' => $t->status === 'published' ? $t->metricsNote : null,
+                    'clicks' => (int) ($targetClicks[$t->id] ?? 0),
+                ])->values(),
+            ];
+        }
+        // the Facebook Page, my profile and the groups: only for a company that posts to its Page, once it is set up
+        $fbChain = $brand->usesPlatform('facebook') && ($fbAccount || $fb->isNotEmpty() || $pShares->isNotEmpty() || $groups->isNotEmpty());
 
         // ---------------- My profile ----------------
         $pc = $pShares->countBy('status');
@@ -586,8 +666,26 @@ class StudioFlowsController extends StudioBaseController
                 $posts[$s->postId]['profileEng'] += (int) ($m['reactions'] ?? 0) + (int) ($m['comments'] ?? 0) + (int) ($m['shares'] ?? 0);
             }
         }
+        $otherEng = 0;
+        foreach ($otherTargets->flatten(1) as $t) {
+            if ($t->status !== 'published') {
+                continue;
+            }
+            $m = $this->targetNumbers($t) ?? [];
+            $eng = (int) ($m['reactions'] ?? 0) + (int) ($m['comments'] ?? 0);
+            $otherEng += $eng;
+            $posts[$t->postId] ??= [
+                'postId' => $t->postId, 'excerpt' => $t->post->excerpt(70), 'thumb' => $t->post->media ? $t->post->media->thumbUrl() : null,
+                'kind' => $t->post->media ? $t->post->media->kind : null, 'url' => $t->externalUrl, 'at' => optional($t->publishedAt)->format('M j'),
+                'page' => 0, 'views' => null, 'groups' => 0, 'groupEng' => 0, 'profileEng' => 0, 'clicks' => (int) ($postClicks[$t->postId] ?? 0),
+            ];
+            $posts[$t->postId]['other'] = ($posts[$t->postId]['other'] ?? 0) + $eng + (int) ($m['shares'] ?? 0);
+            $posts[$t->postId]['otherOn'][] = (string) config('studio.platforms.' . $t->platform . '.label', $t->platform);
+        }
         foreach ($posts as &$p) {
-            $p['total'] = $p['page'] + $p['groupEng'] + $p['profileEng'] + $p['clicks'];
+            $p['other'] = (int) ($p['other'] ?? 0);
+            $p['otherOn'] = array_values(array_unique($p['otherOn'] ?? []));
+            $p['total'] = $p['page'] + $p['groupEng'] + $p['profileEng'] + $p['other'] + $p['clicks'];
         }
         unset($p);
         $bestPosts = collect($posts)->filter(fn ($p) => $p['total'] > 0)->sortByDesc(fn ($p) => [$p['total'], $p['postId']])->take(5)->values();
@@ -606,8 +704,9 @@ class StudioFlowsController extends StudioBaseController
         $waiting = $gShares->where('status', 'published')->filter(fn ($s) => $s->nextMetricsAt !== null)->count()
             + $pShares->where('status', 'shared')->filter(fn ($s) => $s->nextMetricsAt !== null)->count();
         $analysis = [
-            'n' => $pageSum['reactions'] + $pageSum['comments'] + $groupEng + $profileEng,
+            'n' => $pageSum['reactions'] + $pageSum['comments'] + $groupEng + $profileEng + $otherEng,
             'page' => $pageSum['reactions'] + $pageSum['comments'],
+            'otherEng' => $otherEng,
             'groupEng' => $groupEng,
             'profileEng' => $profileEng,
             'measured' => $measuredShares->count(),
@@ -639,7 +738,9 @@ class StudioFlowsController extends StudioBaseController
                 'linksSettings' => route('studio-settings.index') . '#links',
             ],
             'scheduled' => $scheduled,
+            'fbChain' => $fbChain,
             'page' => $page,
+            'platforms' => $platformNodes,
             'profile' => $profile,
             'groups' => $groupsNode,
             'clicks' => $clicks,

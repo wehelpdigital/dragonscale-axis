@@ -16,9 +16,9 @@
  * whole design. Texts may hold {brand}, {website} and {hashtags}.
  *
  * The brand KIT follows the theme's trivia card look (style.card), which is
- * the look of the company's own website: glass (anee.io), pop
- * (dragonscalegames.digital), pro (John Tugare), arcade (Salpakan Tactics!)
- * or classic. It decides the page background (bg.kit), text and highlight
+ * the look of the company's own website: glass (anee.io; Friday Tech
+ * Tambayan in navy and orange), pop (dragonscalegames.digital), pro (John
+ * Tugare), arcade (Salpakan Tactics!) or classic. It decides the page background (bg.kit), text and highlight
  * colours (hl "k.hl": a swoosh, a gradient or outlined gold), label, button
  * and badge chips (text kind), card panels (shape "panel"), decorations
  * (type "deco") and the logo lockup.
@@ -1646,6 +1646,26 @@
             compareHead: 'The same inquiry, *handled two ways*', before: 'WITHOUT AI', after: 'WITH AI', splitHead: 'I help build *custom AI* for your business', splitSub: 'Faster, better and more profitable.',
             trivia: 'Most customers expect a reply in *minutes*, not tomorrow.',
         },
+        fridaytech: {
+            label: 'TECH TRIVIA', headline: 'We talk *tech* every Friday', sub: 'Kape-break talk about AI, apps, gadgets and building things online.',
+            cta: 'Join the tambayan →', newLabel: 'NEW EPISODE', announce: 'The *AI tools* episode is out', body: 'Tara, kape muna. This week: AI tools you can actually use at work.',
+            photoLabel: 'TAMBAYAN NOTES', photoHead: 'The *setup* behind every episode',
+            tipsLabel: 'TECH TIPS', tipsHead: '3 tips for a *faster* phone', tips: ['Update your phone and your apps.', 'Delete the apps you never open.', 'Restart it once a week.'],
+            statLabel: 'BY THE NUMBERS', number: '52', numberLabel: 'Fridays a year of *tech talk*', source: 'One kape-break at a time',
+            quote: 'Every Friday I learn one tech thing I can use on Monday.', name: 'Bea S.', role: 'Listener since episode 1',
+            mythLabel: 'MYTH VS FACT', mythHead: 'Charging overnight *kills* your battery?', myth: 'Charging overnight ruins your phone battery.', fact: 'Phones *manage the charge*. Heat is the real enemy.',
+            stepsLabel: 'HOW TO JOIN', stepsHead: 'Join the tambayan in *3 steps*', steps: [['Follow the page', 'So you never miss a Friday.'], ['Grab a kape', 'We go live every Friday.'], ['Ask anything', 'No tech question is too basic.']],
+            checkLabel: 'FRIDAY CHECKLIST', checkHead: 'Your *Friday* tech checklist', checks: ['Phone and apps updated', 'Photos backed up', 'No password used twice', 'Kape ready for the tambayan'],
+            pollLabel: 'QUICK POLL', question: 'Android or *iPhone*?', optA: 'Android', optB: 'iPhone', pollFoot: 'Sagot sa comments 👇',
+            promoNumber: 'FREE', promoHead: 'Tech talk, *libre* every Friday', promoSub: 'No jargon. Just kape and good conversation.',
+            month: 'FRI', day: '12', eventLabel: 'LIVE TAMBAYAN', eventTitle: 'AI tools for *work*', eventDetails: '8:00 PM · Live · Free',
+            cdLabel: 'THIS FRIDAY', countdown: '3', cdUnit: 'DAYS TO GO', launchTitle: 'The *AI special* episode', launchDetails: 'This Friday, live on our page',
+            msLabel: 'THANK YOU', milestone: '1,000', milestoneText: 'friends in the *tambayan*', thanks: 'Salamat sa lahat ng nakikinig!',
+            carLabel: 'SAVE THIS POST', carousel: '5 apps that save you *hours*', swipe: 'Swipe →',
+            tipEmoji: '☕', tipLabel: 'TECH TIP', tip: 'Turn on *two-factor* login for your email today.',
+            compareHead: 'Same task, *two* ways', before: 'BY HAND', after: 'WITH AI', splitHead: 'Tech talk over *kape*', splitSub: 'Every Friday, in easy Taglish.',
+            trivia: 'The first computer *bug* was a real moth, found in 1947.',
+        },
         salpakan: {
             label: 'TACTICAL TRIVIA', headline: 'Hidden ranks. *Bold* bluffs.', sub: 'The Filipino battlefield classic, rebuilt as a bright 3D board game.',
             cta: 'Play free', newLabel: 'NEW SEASON', announce: 'Season 2 is *live*', body: 'New boards, new power-ups and a ranked ladder to climb.',
@@ -2256,7 +2276,7 @@
             D.TEMPLATES[key] = defs[key];
         });
     };
-    /** ...and their sample words, by theme key (anee, dragonscale, johntugare, salpakan) or 'generic'. */
+    /** ...and their sample words, by theme key (anee, dragonscale, johntugare, salpakan, fridaytech) or 'generic'. */
     D.addSamples = function (map) {
         Object.keys(map).forEach((key) => {
             if (key === 'generic') Object.assign(GENERIC, map[key]);
