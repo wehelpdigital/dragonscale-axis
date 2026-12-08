@@ -118,7 +118,7 @@
                                     </label>
                                     <label class="form-check form-switch mb-2">
                                         <input class="form-check-input" type="checkbox" name="groupsReviewFirst" value="1" @checked($cfg['reviewFirst'])>
-                                        <span class="form-check-label text-dark"><b>Let me approve the words first</b> <span class="text-secondary small">(recommended)</span></span>
+                                        <span class="form-check-label text-dark"><b>Let me approve the words first</b> <span class="text-secondary small">(off: the AI's words go out on their own)</span></span>
                                     </label>
                                     <label class="form-check form-switch mb-0">
                                         <input class="form-check-input" type="checkbox" name="groupsLink" value="1" @checked($cfg['link'])>

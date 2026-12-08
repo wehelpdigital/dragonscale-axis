@@ -25,7 +25,7 @@ $(function () {
     const esc = Studio.esc;
     const P = C.platforms || {};
     const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const S = { brand: C.brandId, days: C.days, data: null, sel: null, picked: false, gtab: 'shares', metric: 'reactions', seq: 0, sig: '', edges: [], charts: [], loadedAt: 0 };
+    const S = { brand: C.brandId, days: C.days, data: null, sel: null, picked: false, gtab: 'shares', metric: 'reactions', seq: 0, sig: '', edges: [], charts: [], loadedAt: 0, openLink: null };
 
     // ---------------- small helpers ----------------
     const num = (v) => (v === null || v === undefined ? '–' : Number(v).toLocaleString());
@@ -287,7 +287,7 @@ $(function () {
     // ---------------- the panel under the picture ----------------
     function detail(refresh) {
         const d = S.data;
-        const sig = JSON.stringify([S.sel, S.gtab, S.metric, d.brand.id, d.days, d[S.sel], d.links, d.parts]);
+        const sig = JSON.stringify([S.sel, S.gtab, S.metric, S.openLink, d.brand.id, d.days, d[S.sel], d.links, d.parts]);
         if (refresh && sig === S.sig) return; // nothing changed: keep the charts as they are
         if (refresh && editing()) return; // words are being changed: keep them
         S.sig = sig;
@@ -462,9 +462,16 @@ $(function () {
         const kpis = '<div class="fl-kpis mb-3">' + kpi(short(c.n), 'clicks') + kpi(short(c.unique), 'unique people') + kpi(short(c.links), 'tracked links') + kpi(short(c.bots), 'bot visits', 'not counted (link previews)') + '</div>';
         const charts = c.n ? '<div class="row g-3 mb-2"><div class="col-lg-7"><div class="fl-chart-box"><small class="text-secondary">Clicks by day</small><div id="flChDay" class="fl-chart"></div></div></div>'
             + '<div class="col-lg-5"><div class="fl-chart-box"><small class="text-secondary">By channel</small><div id="flChChannel" class="fl-chart"></div></div></div></div>' : '';
-        const top = c.top.map((l) => row('<i class="bx bx-link"></i>', esc(l.where), badge('bg-light text-dark', l.channelLabel) + (l.post ? ' · ' + esc(l.post) : ''),
-            '<div class="fl-line small"><a href="' + esc(l.url) + '" target="_blank" rel="noopener" class="text-break">' + esc(cut(String(l.url).replace(/^https?:\/\//, ''), 70)) + '</a></div>'
-            + '<div class="fl-nums"><span title="Clicks"><i class="bx bx-pointer"></i>' + short(l.clicks) + '</span><span title="Unique people"><i class="bx bx-user"></i>' + short(l.unique) + '</span></div>'));
+        // each link opens in place: where it was posted, where it goes, its clicks by day and where they came from
+        const top = c.top.map((l) => {
+            const open = S.openLink === l.id;
+            const html = row('<i class="bx bx-link"></i>', esc(l.where) + '<i class="bx ' + (open ? 'bx-chevron-up' : 'bx-chevron-down') + ' fl-caret"></i>', badge('bg-light text-dark', l.channelLabel) + (l.post ? ' · ' + esc(l.post) : ''),
+                '<div class="fl-line small text-break text-secondary">' + esc(cut(String(l.url).replace(/^https?:\/\//, ''), 70)) + '</div>'
+                + '<div class="fl-nums"><span title="Clicks"><i class="bx bx-pointer"></i>' + short(l.clicks) + '</span><span title="Unique people"><i class="bx bx-user"></i>' + short(l.unique) + '</span>'
+                + (l.lastClick ? '<span title="Last click"><i class="bx bx-time-five"></i>' + esc(l.lastClick) + '</span>' : '') + '</div>'
+                + (open ? linkMore(l) : ''));
+            return html.replace('<div class="sf-row">', '<div class="sf-row is-link' + (open ? ' is-open' : '') + '" data-link="' + l.id + '" role="button" tabindex="0" aria-expanded="' + open + '">');
+        });
         const after = [];
         if (c.n) {
             after.push(() => {
@@ -496,6 +503,19 @@ $(function () {
             body: kpis + charts + (top.length ? '<div class="fl-sub text-dark">Most clicked links</div>' + rows(top) : empty('bx-pointer', 'No clicks in the last ' + d.days + ' days yet.', 'Clicks show here a moment after someone opens one of the tracked links.')),
             after,
         };
+    }
+
+    /** An opened link: buttons out, the short link to copy, clicks by day (small bars) and where they came from. */
+    function linkMore(l) {
+        const max = Math.max(1, ...(l.days || []).map((x) => x.n));
+        const bars = (l.days || []).map((x) => '<span class="fl-bar' + (x.n ? '' : ' is-zero') + '" style="height:' + (x.n ? Math.max(8, Math.round((x.n / max) * 100)) : 4) + '%" title="' + esc(x.label + ': ' + num(x.n) + ' click' + (x.n === 1 ? '' : 's')) + '"></span>').join('');
+        const list = (title, items) => (items && items.length ? '<div class="fl-split"><small class="text-secondary">' + esc(title) + '</small>' + items.map((x) => '<span class="text-dark">' + esc(x.label) + ' <b>' + num(x.n) + '</b></span>').join('') + '</div>' : '');
+        return '<div class="fl-more" data-more>'
+            + '<div class="acts mb-2">' + ext(l.placeUrl, l.placeLabel || 'Open where it was posted', 'bxl-facebook-circle') + ext(l.url, 'Open the page it goes to', 'bx-link-external') + '</div>'
+            + '<div class="st-copy mb-2"><code>' + esc(l.shortUrl) + '</code><button type="button" class="btn btn-sm btn-light" data-copy-text="' + esc(l.shortUrl) + '" title="Copy the short link"><i class="bx bx-copy"></i></button></div>'
+            + (bars ? '<small class="text-secondary">Clicks by day, last ' + (l.days || []).length + ' days</small><div class="fl-bars">' + bars + '</div>' : '')
+            + '<div class="fl-splits">' + list('Device', l.devices) + list('Came from', l.from) + list('Country', l.countries) + '</div>'
+            + '</div>';
     }
 
     function vAnalysis(d) {
@@ -601,6 +621,27 @@ $(function () {
         if (fromBanner) document.getElementById('flDetail').scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
     });
     $('#flDetail').on('input', '[data-text]', function () { $(this).data('dirty', true); });
+    // a link in Clicks opens and closes in place; its own buttons and links work as they are
+    $('#flDetail').on('click', '[data-link]', function (e) {
+        if ($(e.target).closest('a, button, [data-more] code').length) return;
+        const id = Number($(this).data('link'));
+        S.openLink = S.openLink === id ? null : id;
+        detail(false);
+    });
+    $('#flDetail').on('keydown', '[data-link]', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target === this) {
+            e.preventDefault();
+            $(this).trigger('click');
+        }
+    });
+    $('#flDetail').on('click', '[data-copy-text]', async function () {
+        try {
+            await navigator.clipboard.writeText(String($(this).data('copy-text')));
+            toastr.success('Short link copied.');
+        } catch (e) {
+            toastr.error('Could not copy. Select the link and copy it.');
+        }
+    });
     $('#flDetail').on('click', '[data-act]', async function () {
         const $row = $(this).closest('[data-share]');
         const [kind, id] = String($row.data('share')).split(':');

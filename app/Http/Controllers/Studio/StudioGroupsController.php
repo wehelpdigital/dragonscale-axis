@@ -292,6 +292,7 @@ class StudioGroupsController extends StudioBaseController
             return $this->fail('Read the numbers after 1 to 60 days, like 1,3,7.');
         }
         $s = $this->settings();
+        $asked = (bool) $s->groupsReviewFirst;
         $s->update([
             'groupsEnabled' => $request->boolean('groupsEnabled'),
             'groupsDailyMax' => (int) $request->input('groupsDailyMax'),
@@ -302,9 +303,13 @@ class StudioGroupsController extends StudioBaseController
             'metricsDays' => implode(',', $days),
         ]);
 
-        return $this->ok(StudioGroupShares::cfg($s->fresh()), $request->boolean('groupsEnabled')
+        // no more asking: what waits for an OK goes out as if approved
+        $released = $asked && ! $request->boolean('groupsReviewFirst') ? StudioGroupShares::approveWaiting($s->fresh()) : 0;
+
+        return $this->ok(StudioGroupShares::cfg($s->fresh()), ($request->boolean('groupsEnabled')
             ? 'Saved. Page posts are shared into the groups within these limits.'
-            : 'Saved. Facebook Groups are off: nothing is shared to or checked in them.');
+            : 'Saved. Facebook Groups are off: nothing is shared to or checked in them.')
+            . ($released ? ' The ' . $released . ' share' . ($released === 1 ? '' : 's') . ' waiting for your OK will go out on their own.' : ''));
     }
 
     /** {id, action: approve | now | save | skip | rewrite | done, text?} on one group share. */

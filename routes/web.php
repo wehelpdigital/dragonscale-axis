@@ -1506,6 +1506,7 @@ require __DIR__ . '/meet.php';
 require __DIR__ . '/studio-links.php';
 require __DIR__ . '/studio-groups.php';
 require __DIR__ . '/studio-flows.php';
+require __DIR__ . '/studio-logs.php';
 // Studio, 2026-12-07: the Post library (posts by company and pillar, a file per platform).
 require __DIR__ . '/studio-posts.php';
 

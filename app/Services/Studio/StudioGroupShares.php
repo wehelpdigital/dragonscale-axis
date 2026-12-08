@@ -130,7 +130,7 @@ class StudioGroupShares
             'enabled' => $s->groupsEnabled === null ? true : (bool) $s->groupsEnabled,
             'dailyMax' => max(1, min(10, (int) ($s->groupsDailyMax ?? 3))),
             'gapDays' => max(1, (int) ($s->groupsGapDays ?? 7)),
-            'reviewFirst' => $s->groupsReviewFirst === null ? true : (bool) $s->groupsReviewFirst,
+            'reviewFirst' => (bool) $s->groupsReviewFirst,
             'link' => $s->groupsLink === null ? true : (bool) $s->groupsLink,
             'minGap' => max(1, (int) ($s->groupsMinGapMinutes ?? 60)),
             'metricsDays' => self::metricsDays($s->metricsDays ?? '1,3,7'),
@@ -1406,6 +1406,33 @@ class StudioGroupShares
     // ------------------------------------------------------------------
 
     /** Group shares waiting for the admin's OK (for a badge). */
+    /**
+     * Approval switched off: the admin's group shares waiting for an OK go out
+     * as if approved (same time slot and group gap rules). One whose words the
+     * AI could not write, or whose group cannot take it now, keeps waiting.
+     */
+    public static function approveWaiting(StudioShareSetting $s): int
+    {
+        if (! self::installed()) {
+            return 0;
+        }
+        $n = 0;
+        $waiting = StudioGroupShare::active()->forUser($s->usersId)->where('status', 'review')->whereNull('lastError')->with('group')->orderBy('dueAt')->get();
+        foreach ($waiting as $share) {
+            if (trim((string) $share->text) === '') {
+                continue;
+            }
+            try {
+                self::act($share, $s, 'approve');
+                $n++;
+            } catch (\Throwable $e) {
+                // not a member, paused, or removed: it waits for the admin
+            }
+        }
+
+        return $n;
+    }
+
     public static function reviewCount(int $uid): int
     {
         return self::installed() ? StudioGroupShare::active()->forUser($uid)->whereIn('status', ['review', 'unsure'])->count() : 0;

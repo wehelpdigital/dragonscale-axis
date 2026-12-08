@@ -312,4 +312,23 @@ class StudioFlowsTest extends StudioTestCase
         $this->assertMatchesRegularExpression('/class="fl-tab is-on"[^>]*data-brand="' . $jt->id . '"/', $html);
         $this->assertMatchesRegularExpression('/class="fl-tab is-on"[^>]*data-brand="' . $seed['anee']->id . '"/', $this->actingAs($u)->get(route('studio-flows.index', ['brand' => $seed['anee']->id]))->getContent(), 'an asked-for company still wins');
     }
+
+    /** 2026-12-08: "in clicks, the items should be clickable". Each link carries what it shows when opened. */
+    public function test_each_clicked_link_says_where_it_was_posted_where_its_clicks_came_from_and_by_day(): void
+    {
+        $u = $this->admin();
+        $seed = $this->seedAnee($u);
+        $top = collect($this->flow(['brand' => $seed['anee']->id, 'days' => 7])['clicks']['top'])->keyBy('channel');
+
+        $group = $top['group'];
+        $this->assertSame(['https://www.facebook.com/groups/farmers/posts/77', 'Open the group post', 4], [$group['placeUrl'], $group['placeLabel'], $group['clicks']]);
+        $this->assertStringContainsString('/go?c=', $group['shortUrl']);
+        $this->assertCount(8, $group['days'], '7 days back and today');
+        $this->assertSame(4, array_sum(array_column($group['days'], 'n')));
+        $this->assertSame([['label' => 'mobile', 'n' => 4]], $group['devices']);
+        $this->assertSame('no referrer (apps, copied link)', $group['from'][0]['label']);
+
+        $this->assertSame(['https://www.facebook.com/111_' . $seed['p3']->id, 'Open the Facebook Page post', 3], [$top['facebook']['placeUrl'], $top['facebook']['placeLabel'], $top['facebook']['clicks']], 'bots not counted');
+        $this->assertSame(['https://www.facebook.com/me/posts/9', 'Open my profile post'], [$top['profile']['placeUrl'], $top['profile']['placeLabel']]);
+    }
 }

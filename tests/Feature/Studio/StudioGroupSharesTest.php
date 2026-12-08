@@ -168,12 +168,13 @@ class StudioGroupSharesTest extends StudioTestCase
         $this->artisan('studio:run')->assertSuccessful();
 
         $share = StudioGroupShare::sole();
-        $this->assertSame([$g->id, 'review', 'Sino dito nagtatanim ng palay? Baka makatulong ito.'], [$share->groupId, $share->status, $share->text]);
+        // group shares go out without asking by default (2026-12-08)
+        $this->assertSame([$g->id, 'ready', 'Sino dito nagtatanim ng palay? Baka makatulong ito.'], [$share->groupId, $share->status, $share->text]);
     }
 
     public function test_the_ai_writes_words_for_each_group_never_the_same_twice_and_they_wait_for_review(): void
     {
-        $this->paired();
+        $this->paired(['groupsReviewFirst' => true]); // the admin chose to approve the words first
         $this->claude(
             'Mga ka-farmer, libreng AI tips every Monday! #farming https://example.com/x',
             'Mga ka-farmer, libreng AI tips every Monday!',
@@ -688,5 +689,32 @@ class StudioGroupSharesTest extends StudioTestCase
         $this->actingAs($admin)->postJson(route('studio-groups.action'), ['id' => $g->id, 'action' => 'delete'])->assertOk();
         $this->assertSame('deleted', $g->fresh()->delete_status);
         $this->actingAs($admin)->getJson(route('studio-groups.data'))->assertOk()->assertJsonCount(1, 'data.groups');
+    }
+
+    /** 2026-12-08: "for the fb groups, no need to ask me for approval, just allow it". */
+    public function test_switching_approval_off_releases_the_waiting_group_shares_and_new_admins_start_without_it(): void
+    {
+        $s = $this->paired(['groupsReviewFirst' => true]);
+        $t = $this->livePost(30);
+        $waiting = $this->shareFor($this->group(), $t, ['status' => 'review', 'dueAt' => now('Asia/Manila')->addHours(2)]);
+        $aiFailed = $this->shareFor($this->group(), $t, ['status' => 'review', 'text' => 'https://anee.io/go', 'lastError' => 'The AI could not write the words: busy. Write them here, then approve.']);
+        $notMember = $this->shareFor($this->group('not_member'), $t, ['status' => 'review']);
+
+        $this->actingAs($this->admin())->postJson(route('studio-groups.settings'), ['groupsEnabled' => 1, 'groupsDailyMax' => 3, 'groupsGapDays' => 7, 'groupsMinGapMinutes' => 60, 'groupsLink' => 0])
+            ->assertOk()->assertJsonPath('data.reviewFirst', false)->assertJsonPath('message', fn ($m) => str_contains($m, 'The 1 share waiting for your OK will go out on their own.'));
+        $this->assertSame('ready', $waiting->fresh()->status);
+        $this->assertSame(now('Asia/Manila')->addHours(2)->format('Y-m-d H:i'), $waiting->fresh()->dueAt->format('Y-m-d H:i'), 'keeps its planned time');
+        $this->assertSame(['review', 'review'], [$aiFailed->fresh()->status, $notMember->fresh()->status], 'no words yet / not a member: still waits');
+
+        // the one-time switch for admins who had it on
+        $s->fresh()->update(['groupsReviewFirst' => true]);
+        $again = $this->shareFor($this->group(), $t, ['status' => 'review', 'dueAt' => now('Asia/Manila')->addHours(3)]);
+        (require base_path('database/migrations/2026_12_08_200000_studio_group_shares_without_asking.php'))->up();
+        $this->assertFalse((bool) $s->fresh()->groupsReviewFirst);
+        $this->assertSame('ready', $again->fresh()->status);
+
+        // a new admin's settings start without asking for groups (profile shares still ask)
+        $fresh = StudioShareSetting::for($this->admin('second@example.test')->id)->fresh();
+        $this->assertSame([false, true], [StudioGroupShares::cfg($fresh)['reviewFirst'], (bool) $fresh->reviewFirst]);
     }
 }

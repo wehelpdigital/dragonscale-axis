@@ -195,6 +195,7 @@ class StudioFlowsController extends StudioBaseController
         $links = collect();
         $perLink = [];   // linkId => [clicks, unique]
         $perDay = [];    // Y-m-d => [clicks, unique]
+        $perLinkDay = []; // linkId => [Y-m-d => clicks]
         $bots = 0;
         $recent = 0;
         if ($has['links']) {
@@ -213,6 +214,7 @@ class StudioFlowsController extends StudioBaseController
                     $perLink[$l][1] = ($perLink[$l][1] ?? 0) + (int) $r->u;
                     $perDay[$d][0] = ($perDay[$d][0] ?? 0) + (int) $r->n;
                     $perDay[$d][1] = ($perDay[$d][1] ?? 0) + (int) $r->u;
+                    $perLinkDay[$l][$d] = ($perLinkDay[$l][$d] ?? 0) + (int) $r->n;
                 }
                 $bots = StudioLinkClick::whereIn('linkId', $ids)->where('clickedAt', '>=', $since)->where('isBot', true)->count();
                 $recent = StudioLinkClick::whereIn('linkId', $ids)->where('clickedAt', '>=', $now->copy()->subDay())->where('isBot', false)->count();
@@ -453,12 +455,35 @@ class StudioFlowsController extends StudioBaseController
         usort($byChannel, fn ($a, $b) => [$b['clicks'], $b['links']] <=> [$a['clicks'], $a['links']]);
         $gsById = $gShares->keyBy('id');
         $linkPosts = StudioPost::whereIn('id', $links->pluck('postId')->filter()->unique()->values()->all())->get()->keyBy('id');
-        $top = $links->filter(fn ($l) => $clicksOf($l->id) > 0)->sortByDesc(fn ($l) => [$clicksOf($l->id), $l->id])->take(8)
-            ->map(function (StudioShortLink $l) use ($clicksOf, $perLink, $gsById, $linkPosts, $groupName) {
+        $topLinks = $links->filter(fn ($l) => $clicksOf($l->id) > 0)->sortByDesc(fn ($l) => [$clicksOf($l->id), $l->id])->take(8);
+        // for a link opened in the list: where it was posted, where its clicks came from, and by day
+        $psById = $pShares->keyBy('id');
+        $targetUrls = StudioPostTarget::whereIn('id', $topLinks->pluck('targetId')->filter()->unique()->values()->all())->pluck('externalUrl', 'id');
+        $split = [];
+        if ($topLinks->isNotEmpty()) {
+            foreach (['device', 'referrerHost', 'country'] as $col) {
+                foreach (StudioLinkClick::whereIn('linkId', $topLinks->pluck('id')->all())->where('clickedAt', '>=', $since)->where('isBot', false)
+                    ->selectRaw('linkId, ' . $col . ' as v, COUNT(*) as n')->groupBy('linkId', $col)->get() as $r) {
+                    $split[(int) $r->linkId][$col][] = ['label' => (string) ($r->v ?: ''), 'n' => (int) $r->n];
+                }
+            }
+        }
+        $topSplit = function (int $id, string $col, string $none) use ($split) {
+            $rows = collect($split[$id][$col] ?? [])->map(fn ($x) => ['label' => $x['label'] !== '' ? $x['label'] : $none, 'n' => $x['n']])
+                ->groupBy('label')->map(fn ($g, $label) => ['label' => $label, 'n' => $g->sum('n')])->sortByDesc('n')->values();
+
+            return $rows->take(4)->all();
+        };
+        $top = $topLinks
+            ->map(function (StudioShortLink $l) use ($clicksOf, $perLink, $gsById, $linkPosts, $groupName, $psById, $targetUrls, $perLinkDay, $byDay, $topSplit) {
                 $post = $l->postId ? $linkPosts->get($l->postId) : null;
                 $gs = $l->groupShareId ? $gsById->get($l->groupShareId) : null;
                 $where = $l->groupShareId ? ($gs ? $groupName($gs->group) : 'A Facebook Group')
                     : ($l->profileShareId ? 'My Facebook profile' : (self::CHANNELS[$l->channel] ?? 'A post'));
+                $ps = $l->profileShareId ? $psById->get($l->profileShareId) : null;
+                $place = $l->groupShareId ? ['url' => $gs ? ($gs->permalink ?: optional($gs->group)->url) : null, 'label' => $gs && $gs->permalink ? 'Open the group post' : 'Open the group']
+                    : ($l->profileShareId ? ['url' => $ps ? $ps->permalink : null, 'label' => 'Open my profile post']
+                        : ['url' => $l->targetId ? ($targetUrls[$l->targetId] ?? null) : null, 'label' => 'Open the ' . (self::CHANNELS[$l->channel] ?? 'post') . ' post']);
 
                 return [
                     'id' => $l->id,
@@ -470,6 +495,16 @@ class StudioFlowsController extends StudioBaseController
                     'url' => (string) $l->originalUrl,
                     'clicks' => $clicksOf($l->id),
                     'unique' => (int) ($perLink[$l->id][1] ?? 0),
+                    // opened in the list
+                    'shortUrl' => \App\Services\Studio\StudioLinks::shortUrl($l),
+                    'placeUrl' => $place['url'],
+                    'placeLabel' => $place['label'],
+                    'postId' => $l->postId,
+                    'lastClick' => optional($l->lastClickAt)->diffForHumans(),
+                    'days' => array_map(fn ($day) => ['label' => $day['label'], 'n' => (int) ($perLinkDay[$l->id][$day['date']] ?? 0)], $byDay),
+                    'devices' => $topSplit($l->id, 'device', 'unknown'),
+                    'from' => $topSplit($l->id, 'referrerHost', 'no referrer (apps, copied link)'),
+                    'countries' => $topSplit($l->id, 'country', 'unknown'),
                 ];
             })->values();
         $clickTotal = array_sum(array_map(fn ($x) => $x[0], $perLink));

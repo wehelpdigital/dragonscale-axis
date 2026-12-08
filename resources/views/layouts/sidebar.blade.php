@@ -790,6 +790,14 @@
                                 @if ($studioBadges['failed'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $studioBadges['failed'] }}</span>@endif
                             </a>
                         </li>
+                        @if (Route::has('studio-logs.index'))
+                        <li class="{{ request()->is('studio-logs*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-logs.index') }}" class="waves-effect {{ request()->is('studio-logs*') ? 'active' : '' }}">
+                                <i class="bx bx-history"></i>
+                                <span key="t-studio-logs">Logs</span>
+                            </a>
+                        </li>
+                        @endif
                         @if (Route::has('studio-groups.index'))
                         <li class="{{ request()->is('studio-groups*') ? 'mm-active' : '' }}">
                             <a href="{{ route('studio-groups.index') }}" class="waves-effect {{ request()->is('studio-groups*') ? 'active' : '' }}">
