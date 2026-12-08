@@ -496,7 +496,7 @@ class LinkedinPlanner
         }
         $e = LinkedinEngagement::active()->forUser($this->s->usersId)->where('status', 'commented')
             ->whereNotNull('repliesCheckAt')->where('repliesCheckAt', '<=', $this->now)
-            ->where('commentedAt', '>=', $this->now->copy()->subDays(LinkedinEngageReplies::WATCH_DAYS + 2))
+            ->where('commentedAt', '>=', $this->now->copy()->subDays(LinkedinEngageReplies::WATCH_DAYS + 1))
             ->unlocked()->orderBy('repliesCheckAt')->first();
 
         return $e ? $this->leaseRepliesCheck($e) : null;

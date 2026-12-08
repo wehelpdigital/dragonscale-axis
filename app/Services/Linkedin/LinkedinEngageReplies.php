@@ -10,10 +10,14 @@ use Carbon\Carbon;
 
 /**
  * Replies to the admin's Engage comments (2026-12-08: "if someone replies to
- * your comment, read the comment, reply and react to it").
+ * your comment, read the comment, reply and react to it"): the comments Engage
+ * posted on prospects' and connections' posts, not the admin's own posts
+ * (those are LinkedinPlanner::replyToComment). 2026-12-09: "we want to track
+ * those (maybe up to 10 days only)".
  *
  * Each post the admin commented on is looked at again for WATCH_DAYS
- * (engage_replies, extension 1.7.0+): soon after the comment, then less often.
+ * (engage_replies, extension 1.7.0+): soon after the comment, then less often,
+ * with one last look near the end.
  * The extension sends the thread under the admin's comment, oldest first; each
  * reply by someone else is kept once (LinkedinEngageReply). Its answer is
  * written by the AI after reading the reply (draftPending, run by
@@ -29,7 +33,7 @@ use Carbon\Carbon;
 final class LinkedinEngageReplies
 {
     /** Days after the comment that its post is looked at for replies. */
-    public const WATCH_DAYS = 7;
+    public const WATCH_DAYS = 10;
 
     /** Answers the admin gives in one thread at most, so no endless back-and-forth. */
     public const ANSWERS_PER_THREAD = 3;
@@ -37,8 +41,11 @@ final class LinkedinEngageReplies
     /** A reply found this many days after it was written is left alone. */
     public const TOO_OLD_DAYS = 5;
 
-    /** Looks for replies a day at most (each is one read of a post's comments). */
-    public const CHECKS_A_DAY = 40;
+    /**
+     * Looks for replies a day at most (each is one read of a post's comments).
+     * About 13 looks per comment over WATCH_DAYS, at 8-10 comments a day.
+     */
+    public const CHECKS_A_DAY = 150;
 
     /** Looks in a row that did not find the admin's comment before the post is no longer watched. */
     public const MAX_MISSED = 3;
@@ -66,9 +73,17 @@ final class LinkedinEngageReplies
         return $now->copy()->addMinutes(random_int(90, 180));
     }
 
+    /** When the post stops being looked at: WATCH_DAYS after the comment. */
+    public static function watchEnds(LinkedinEngagement $e, Carbon $now): Carbon
+    {
+        return ($e->commentedAt ?? $now)->copy()->addDays(self::WATCH_DAYS);
+    }
+
     /**
      * The next look at the post: every 3-5 hours on the comment's first day,
-     * 8-12 on the next two, then about once a day; null once WATCH_DAYS are over.
+     * 8-12 on the next two, about once a day until the end of the first week,
+     * then every day and a half to two; when that would pass the end, one last
+     * look just before it; null once WATCH_DAYS are over.
      */
     public static function nextCheck(LinkedinEngagement $e, Carbon $now): ?Carbon
     {
@@ -77,19 +92,23 @@ final class LinkedinEngageReplies
         $minutes = match (true) {
             $hours < 24 => random_int(180, 300),
             $hours < 72 => random_int(480, 720),
-            default => random_int(1200, 1680),
+            $hours < 168 => random_int(1200, 1680),
+            default => random_int(2160, 2880),
         };
         $next = $now->copy()->addMinutes($minutes);
+        $end = self::watchEnds($e, $now);
+        if ($next->lte($end)) {
+            return $next;
+        }
 
-        return $next->gt($at->copy()->addDays(self::WATCH_DAYS)) ? null : $next;
+        return $end->gt($now->copy()->addHours(4)) ? $end->subMinutes(random_int(0, 90)) : null;
     }
 
     /** After an answer went out: look again within a few hours (they may answer back), if still watched. */
     public static function checkSoon(LinkedinEngagement $e, Carbon $now): void
     {
-        $at = $e->commentedAt ?? $now;
         $soon = $now->copy()->addMinutes(random_int(120, 240));
-        if ($soon->gt($at->copy()->addDays(self::WATCH_DAYS + 2))) {
+        if ($soon->gt(self::watchEnds($e, $now))) {
             return;
         }
         if ($e->repliesCheckAt === null || $e->repliesCheckAt->gt($soon)) {

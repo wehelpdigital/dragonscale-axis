@@ -328,10 +328,62 @@ class LinkedinEngageRepliesTest extends LinkedinTestCase
         $this->look([], false);
         $this->assertSame([3, null], [$e->fresh()->repliesMissed, $e->fresh()->repliesCheckAt]);
 
-        // A week after the comment, the post is no longer looked at.
-        $f = $this->commented(['activityUrn' => 'urn:li:activity:7003', 'commentedAt' => LinkedinSetting::now()->subDays(6)->subHours(23)]);
+        // Ten days after the comment, the post is no longer looked at.
+        $f = $this->commented(['activityUrn' => 'urn:li:activity:7003', 'commentedAt' => LinkedinSetting::now()->subDays(9)->subHours(23)]);
         $this->look([]);
         $this->assertNull($f->fresh()->repliesCheckAt);
+    }
+
+    /** 2026-12-09: "we want to track those (maybe up to 10 days only)". */
+    public function test_a_commented_post_is_watched_for_ten_days_with_one_last_look_near_the_end(): void
+    {
+        $this->setup_();
+        $now = LinkedinSetting::now();
+
+        // Past the first week (the old end): still looked at, every day and a half to two.
+        $a = $this->commented(['activityUrn' => 'urn:li:activity:7101', 'commentedAt' => $now->copy()->subDays(7)->subHours(2)]);
+        $this->look([$this->item('Ana Cruz', 'Late to this, but how long did the booking page take to set up?', ['createdAt' => $now->copy()->subHours(5)->getTimestampMs()])]);
+        $minutes = $now->diffInMinutes($a->fresh()->repliesCheckAt);
+        $this->assertTrue($minutes >= 2160 && $minutes <= 2880, 'after a week, again in 36-48 hours (' . $minutes . ')');
+        $this->assertSame('queued', LinkedinEngageReply::where('authorName', 'Ana Cruz')->value('status'), 'a reply on day 7 is answered');
+
+        // Day 5: about once a day.
+        $b = $this->commented(['activityUrn' => 'urn:li:activity:7102', 'commentedAt' => $now->copy()->subDays(5)]);
+        $this->look([]);
+        $minutes = $now->diffInMinutes($b->fresh()->repliesCheckAt);
+        $this->assertTrue($minutes >= 1200 && $minutes <= 1680, 'on day 5, again in 20-28 hours (' . $minutes . ')');
+
+        // Day 8 and 20 hours: the next look would pass day 10, so the last one comes just before the end.
+        $c = $this->commented(['activityUrn' => 'urn:li:activity:7103', 'commentedAt' => $now->copy()->subDays(8)->subHours(20)]);
+        $this->look([]);
+        $c = $c->fresh();
+        $end = $c->commentedAt->copy()->addDays(10);
+        $this->assertTrue($c->repliesCheckAt->between($end->copy()->subMinutes(90), $end), 'last look at ' . $c->repliesCheckAt . ', the end is ' . $end);
+
+        // That last look: nothing after it.
+        $this->travelTo($c->repliesCheckAt->copy()->addMinute());
+        $this->openPlan(0, 0);
+        LinkedinSetting::query()->update(['meSyncedAt' => LinkedinSetting::now()]);
+        $this->set($a, ['repliesCheckAt' => LinkedinSetting::now()->addDay()]);
+        $this->set($b, ['repliesCheckAt' => LinkedinSetting::now()->addDay()]);
+        $task = $this->look([]);
+        $this->assertSame($c->id, $task['payload']['engagementId']);
+        $this->assertNull($c->fresh()->repliesCheckAt);
+    }
+
+    public function test_comments_from_the_last_ten_days_are_looked_at_again_after_the_update(): void
+    {
+        $this->setup_();
+        $now = LinkedinSetting::now();
+        $weekOld = $this->commented(['activityUrn' => 'urn:li:activity:7201', 'commentedAt' => $now->copy()->subDays(8), 'repliesCheckAt' => null]);
+        $notFound = $this->commented(['activityUrn' => 'urn:li:activity:7202', 'commentedAt' => $now->copy()->subDays(3), 'repliesCheckAt' => null, 'repliesMissed' => 3]);
+        $tooOld = $this->commented(['activityUrn' => 'urn:li:activity:7203', 'commentedAt' => $now->copy()->subDays(11), 'repliesCheckAt' => null]);
+
+        (require base_path('database/migrations/2026_12_09_200000_linkedin_engage_replies_ten_days.php'))->up();
+
+        $this->assertNotNull($weekOld->fresh()->repliesCheckAt, 'let go when the week was over: looked at again');
+        $this->assertNull($notFound->fresh()->repliesCheckAt, 'my comment kept not being found: stays let go');
+        $this->assertNull($tooOld->fresh()->repliesCheckAt, 'over 10 days old');
     }
 
     public function test_an_answer_that_cannot_go_out_is_retried_then_given_back_to_the_admin(): void

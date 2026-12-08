@@ -188,12 +188,12 @@
                                 <div class="col-12">
                                     <div class="form-check form-switch mb-1">
                                         <input class="form-check-input" type="checkbox" id="engageReplies" {{ $settings->engageReplies !== false ? 'checked' : '' }}>
-                                        <label class="form-check-label text-dark" for="engageReplies">When someone replies to my comment, like their reply and answer it</label>
+                                        <label class="form-check-label text-dark" for="engageReplies">When someone replies to a comment Engage posted for me, like their reply and answer it</label>
                                     </div>
                                     <div class="form-text mt-0">
-                                        Each post you comment on is looked at again for {{ \App\Services\Linkedin\LinkedinEngageReplies::WATCH_DAYS }} days. The AI reads each reply and answers what it says, a little later, as a person would;
+                                        Each prospect's or connection's post you comment on here is looked at again for {{ \App\Services\Linkedin\LinkedinEngageReplies::WATCH_DAYS }} days. The AI reads each reply and answers what it says, a little later, as a person would;
                                         the answer waits for your OK when comments do ("Before a comment goes out"). At most {{ \App\Services\Linkedin\LinkedinEngageReplies::ANSWERS_PER_THREAD }} answers in one thread, then it is yours to carry on.
-                                        Answers count toward "Comment replies a day" in Settings.
+                                        Answers count toward "Comment replies a day" in Settings. Comments on your own posts are answered under Comments.
                                         @if (! $repliesSupported)
                                             <span class="text-danger">Your Chrome extension is {{ $settings->agentVersion ? 'version ' . $settings->agentVersion : 'an older version' }}: it cannot look for replies yet.
                                             Download version {{ $repliesVersion }} in <a href="{{ route('linkedin-settings.index') }}">Settings</a>, copy it over the old folder, and press reload on it in chrome://extensions.</span>
