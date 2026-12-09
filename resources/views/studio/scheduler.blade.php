@@ -614,15 +614,18 @@ $(function () {
                 + '<div class="col-md-7"><div class="mb-2"><span class="badge ' + esc((statusMap[p.status] || [])[1] || 'bg-secondary') + '">' + esc((statusMap[p.status] || [p.status])[0]) + '</span> <span class="text-secondary small">' + esc(b ? b.name : '') + (p.scheduledAt ? ' · ' + esc(p.scheduledAt.replace('T', ' ')) : '') + '</span></div>'
                 + '<div class="text-dark small mb-3" style="white-space:pre-wrap">' + esc(p.caption || '(no caption)') + '</div>';
             html += p.targets.map((t) => '<div class="st-acc mb-2" style="display:flex;gap:.6rem;align-items:flex-start;border:1px solid var(--bs-border-color);border-radius:.7rem;padding:.55rem .7rem">'
-                + '<span class="ic" style="width:2rem;height:2rem;border-radius:.5rem;display:grid;place-items:center;color:#fff;background:' + esc((P[t.platform] || {}).color || '#777') + '"><i class="bx ' + esc((P[t.platform] || {}).icon || 'bx-globe') + '"></i></span>'
+                + '<span class="ic" style="flex:0 0 2rem;width:2rem;height:2rem;border-radius:.5rem;display:grid;place-items:center;color:#fff;background:' + esc((P[t.platform] || {}).color || '#777') + '"><i class="bx ' + esc((P[t.platform] || {}).icon || 'bx-globe') + '"></i></span>'
                 + '<div class="flex-fill" style="min-width:0"><b class="text-dark">' + esc((P[t.platform] || {}).label || t.platform) + '</b> <span class="text-secondary small">' + esc(t.account) + '</span>'
                 + '<div class="small"><span class="text-dark">' + esc(t.statusLabel) + '</span>' + (t.publishedAt ? ' · ' + esc(t.publishedAt) : '') + (t.externalUrl ? ' · <a href="' + esc(t.externalUrl) + '" target="_blank" rel="noopener">Open post <i class="bx bx-link-external"></i></a>' : '') + '</div>'
-                + (t.lastError ? '<div class="small text-danger">' + esc(t.lastError) + '</div>' : '') + '</div>'
-                + '<div class="d-flex flex-column gap-1">'
-                + (t.status === 'failed' ? '<button type="button" class="btn btn-sm btn-warning" data-retry="' + t.id + '"><i class="bx bx-revision"></i> Retry</button>' : '')
-                // Facebook profile / Reddit: the Sharer extension posts them; a waiting one can be stopped, one finished by hand marked
-                + (EXT.includes(t.platform) && t.status === 'processing' ? '<button type="button" class="btn btn-sm btn-light" data-stop="' + t.id + '" title="Take it back before the extension posts it"><i class="bx bx-block"></i> Stop</button>' : '')
-                + (EXT.includes(t.platform) && ['processing', 'failed'].includes(t.status) ? '<button type="button" class="btn btn-sm btn-light" data-posted="' + t.id + '" title="You posted it yourself in Chrome (e.g. after a captcha)"><i class="bx bx-check"></i> It went out</button>' : '')
+                + (t.lastError ? '<div class="small text-danger mt-1" style="overflow-wrap:anywhere">' + esc(t.lastError) + '</div>' : '')
+                // the buttons under the message, in a row (2026-12-10: beside a long message they were squeezed thin)
+                + (() => {
+                    const acts = (t.status === 'failed' ? '<button type="button" class="btn btn-sm btn-warning text-nowrap" data-retry="' + t.id + '"><i class="bx bx-revision me-1"></i>Retry</button>' : '')
+                        // Facebook profile / Reddit: the Sharer extension posts them; a waiting one can be stopped, one finished by hand marked
+                        + (EXT.includes(t.platform) && t.status === 'processing' ? '<button type="button" class="btn btn-sm btn-light text-nowrap" data-stop="' + t.id + '" title="Take it back before the extension posts it"><i class="bx bx-block me-1"></i>Stop</button>' : '')
+                        + (EXT.includes(t.platform) && ['processing', 'failed'].includes(t.status) ? '<button type="button" class="btn btn-sm btn-light text-nowrap" data-posted="' + t.id + '" title="You posted it yourself in Chrome (e.g. after a captcha)"><i class="bx bx-check me-1"></i>It went out</button>' : '');
+                    return acts ? '<div class="d-flex flex-wrap gap-2 mt-2">' + acts + '</div>' : '';
+                })()
                 + '</div></div>').join('');
             html += '</div></div>';
             $('#schShowBody').html(html);

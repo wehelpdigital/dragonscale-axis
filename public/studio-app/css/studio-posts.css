@@ -99,6 +99,10 @@
 .rl-list { max-height: 15rem; overflow: auto; margin-top: .35rem; }
 .rl-row { display: flex; align-items: center; gap: .5rem; padding: .35rem 0; border-bottom: 1px solid var(--bs-border-color); font-size: .85rem; }
 .rl-row:last-child { border-bottom: 0; }
+.rl-music { border: 1px solid var(--bs-border-color); border-radius: .5rem; padding: .5rem; }
+.rl-knobs { display: grid; grid-template-columns: 1fr 1fr; gap: .1rem .75rem; margin-top: .4rem; }
+.rl-knobs label { margin: 0; }
+.rl-knobs .form-range { display: block; height: 1.1rem; }
 
 @media (max-width: 575.98px) {
     #studio .pi-file { grid-template-columns: 1fr; }

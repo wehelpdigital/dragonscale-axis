@@ -180,6 +180,10 @@
         document.querySelectorAll('.se-tabs button').forEach((b) => b.classList.toggle('is-on', b.getAttribute('data-tab') === tab));
         const panel = document.getElementById('sePanel');
         stopHover();
+        if (musicPicker && tab !== 'audio') {
+            musicPicker.destroy(); // its preview stops with it
+            musicPicker = null;
+        }
         ({ media: panelMedia, text: panelText, stickers: panelStickers, effects: panelEffects, occasions: panelOccasions, audio: panelAudio, ai: panelAi, voice: panelVoice, project: panelProject })[tab](panel);
     }
 
@@ -1065,64 +1069,53 @@
 
     // ---- Audio -------------------------------------------------------
 
-    let musicResults = [];
     let previewAudio = null;
+    let musicPicker = null;
 
+    /**
+     * 2026-12-10: the music picker shared with the reel window
+     * (studio-music.js): music written here (saved to the library at the
+     * video's length), Kevin MacLeod's, Openverse's music and sound
+     * effects. "My audio" below: uploads, with a credit line on any track.
+     */
     function panelAudio(panel) {
+        if (musicPicker) musicPicker.destroy();
+        musicPicker = null;
         panel.innerHTML = '<div class="se-ph"><h6>Audio</h6></div>'
-            + '<div class="se-box"><label class="se-lab"><i class="bx bx-search"></i> Free music & sounds</label>'
-            + '<div class="d-flex gap-2"><input class="form-control form-control-sm" id="seMusicQ" placeholder="e.g. upbeat, lofi, epic"><select class="form-select form-select-sm" id="seMusicCat" style="max-width:7.5rem"><option value="music">Music</option><option value="sfx">Sound effects</option></select></div>'
-            + '<button type="button" class="btn btn-sm btn-primary w-100 mt-2" id="seMusicGo">Search</button>'
-            + '<p class="se-hint mt-2">Creative Commons tracks that allow business use (from Jamendo, Freesound, Wikimedia via Openverse). Some ask for credit: it is saved with the track and offered when you schedule the post.</p>'
-            + '<div id="seMusic" class="se-tracks"></div></div>'
+            + '<div class="se-box"><label class="se-lab"><i class="bx bx-music"></i> Music & sounds</label><div id="seMusicPick"></div></div>'
             + '<div class="se-box"><label class="se-lab"><i class="bx bx-bell"></i> Built-in sounds (free, no credit)</label><div class="se-sfx">'
             + Object.keys(Studio.SFX).map((k) => '<span><button type="button" class="pv" data-sfxpv="' + k + '" title="Listen"><i class="bx bx-play"></i></button><button type="button" data-sfx="' + k + '">' + esc(Studio.SFX[k].label) + ' <i class="bx bx-plus"></i></button></span>').join('')
             + '</div></div>'
             + '<div class="se-box"><label class="se-lab"><i class="bx bx-folder"></i> My audio</label><div id="seMyAudio" class="se-tracks"></div>'
             + '<label class="btn btn-sm btn-outline-light w-100 mt-2 mb-0"><i class="bx bx-upload me-1"></i>Upload music or a sound<input type="file" id="seAudioFile" hidden accept="audio/*"></label>'
+            + '<p class="se-hint">From Audio Library, YouTube\'s Audio Library or your own Epidemic Sound plan: upload it, then press <i class="bx bx-copyright"></i> to add the credit it asks for. It goes under the post.</p>'
             + '<div id="seUploads"></div></div>';
-        panel.querySelector('#seMusicGo').onclick = searchMusic;
-        panel.querySelector('#seMusicQ').addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') searchMusic();
-        });
+        if (Studio.Music) {
+            musicPicker = Studio.Music.picker(panel.querySelector('#seMusicPick'), {
+                dark: true,
+                sfx: true,
+                mine: false,
+                beats: 'save',
+                projectId: C.project.id,
+                seconds: () => Math.max(6, Math.min(180, Math.round(E.duration() || 15))),
+                onPick: (p) => {
+                    const m = p.media;
+                    E.media.set(Number(m.id), m);
+                    if (previewAudio) previewAudio.pause();
+                    E.addMedia(Number(m.id));
+                    Studio.toast('success', '"' + m.name + '" added under the video.' + (m.attribution ? ' Its credit is saved and offered when you schedule.' : ''));
+                    renderMyAudio();
+                },
+            });
+        }
         panel.querySelectorAll('[data-sfxpv]').forEach((b) => (b.onclick = () => {
             E.audioCtx().resume();
             E.playSfx(b.getAttribute('data-sfxpv'), 0.9);
         }));
         panel.querySelectorAll('[data-sfx]').forEach((b) => (b.onclick = () => E.addSfx(b.getAttribute('data-sfx'))));
         panel.querySelector('#seAudioFile').onchange = (e) => uploadFiles(Array.from(e.target.files)).then(renderMyAudio);
-        renderMusic();
         renderMyAudio();
         if (!libraryLoaded) loadLibrary();
-    }
-
-    async function searchMusic() {
-        const q = document.getElementById('seMusicQ').value.trim();
-        const cat = document.getElementById('seMusicCat').value;
-        const box = document.getElementById('seMusic');
-        box.innerHTML = '<div class="se-hint"><i class="bx bx-loader-alt bx-spin"></i> Searching…</div>';
-        try {
-            const res = await Studio.get(C.routes.musicSearch, { q, category: cat });
-            musicResults = res.data.results;
-            renderMusic();
-        } catch (e) {
-            box.innerHTML = '<div class="se-hint text-danger">' + esc(e.message) + '</div>';
-        }
-    }
-
-    function renderMusic() {
-        const box = document.getElementById('seMusic');
-        if (!box) return;
-        if (!musicResults.length) {
-            box.innerHTML = '';
-            return;
-        }
-        box.innerHTML = musicResults.map((r, i) => '<div class="se-track">'
-            + '<button type="button" class="pv" data-mpv="' + i + '" title="Listen"><i class="bx bx-play"></i></button>'
-            + '<div class="info"><b>' + esc(r.title) + '</b><small>' + esc(r.creator || '') + (r.duration ? ' · ' + Studio.time(r.duration) : '') + ' · <span class="lic">' + esc(r.licenseLabel) + '</span></small></div>'
-            + '<button type="button" class="btn btn-sm btn-primary" data-muse="' + i + '">Use</button></div>').join('');
-        box.querySelectorAll('[data-mpv]').forEach((b) => (b.onclick = () => togglePreview(b, musicResults[Number(b.getAttribute('data-mpv'))].previewUrl)));
-        box.querySelectorAll('[data-muse]').forEach((b) => (b.onclick = () => importMusic(b, musicResults[Number(b.getAttribute('data-muse'))])));
     }
 
     function togglePreview(btn, url) {
@@ -1141,25 +1134,6 @@
         previewAudio.onended = () => (btn.innerHTML = '<i class="bx bx-play"></i>');
     }
 
-    async function importMusic(btn, r) {
-        btn.disabled = true;
-        btn.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i>';
-        try {
-            const res = await Studio.api('POST', C.routes.musicImport, { openverseId: r.id, projectId: C.project.id });
-            const m = res.data;
-            E.media.set(Number(m.id), m);
-            if (previewAudio) previewAudio.pause();
-            E.addMedia(Number(m.id));
-            Studio.toast('success', '"' + r.title + '" added under the video.' + (m.attribution ? ' Credit saved.' : ''));
-            renderMyAudio();
-        } catch (e) {
-            Studio.toast('error', e.message);
-        } finally {
-            btn.disabled = false;
-            btn.textContent = 'Use';
-        }
-    }
-
     function renderMyAudio() {
         const box = document.getElementById('seMyAudio');
         if (!box) return;
@@ -1167,10 +1141,22 @@
         box.innerHTML = list.length ? list.map((m) => '<div class="se-track">'
             + '<button type="button" class="pv" data-apv="' + m.id + '" title="Listen"><i class="bx bx-play"></i></button>'
             + '<div class="info"><b>' + esc(m.name) + '</b><small>' + esc(m.sourceLabel) + (m.duration ? ' · ' + Studio.time(m.duration) : '') + (m.license ? ' · <span class="lic">' + esc(m.license) + '</span>' : '') + '</small></div>'
-            + '<button type="button" class="btn btn-sm btn-outline-light" data-aadd="' + m.id + '"><i class="bx bx-plus"></i></button></div>').join('')
+            + '<button type="button" class="btn btn-sm btn-outline-light" data-acredit="' + m.id + '" title="' + esc(m.attribution ? 'Credit: ' + m.attribution : 'Add the credit it asks for') + '"><i class="bx bx-copyright"></i></button>'
+            + '<button type="button" class="btn btn-sm btn-outline-light" data-aadd="' + m.id + '" title="Add under the video"><i class="bx bx-plus"></i></button></div>').join('')
             : '<div class="se-hint">No audio yet.</div>';
         box.querySelectorAll('[data-apv]').forEach((b) => (b.onclick = () => togglePreview(b, E.media.get(Number(b.getAttribute('data-apv'))).url)));
         box.querySelectorAll('[data-aadd]').forEach((b) => (b.onclick = () => E.addMedia(Number(b.getAttribute('data-aadd')))));
+        box.querySelectorAll('[data-acredit]').forEach((b) => (b.onclick = async () => {
+            try {
+                const m = await Studio.Music.credit(E.media.get(Number(b.getAttribute('data-acredit'))));
+                if (m) {
+                    E.media.set(Number(m.id), m);
+                    renderMyAudio();
+                }
+            } catch (e) {
+                Studio.toast('error', e.message);
+            }
+        }));
     }
 
     // ---- AI ----------------------------------------------------------

@@ -59,7 +59,22 @@ class StudioMediaController extends StudioBaseController
             return $this->fail('That file is too big: the most a ' . ($kind === 'image' ? 'photo' : $kind) . ' can be is ' . round($max / 1048576) . ' MB.');
         }
         $project = $request->filled('projectId') ? $this->ownProject($request->input('projectId')) : null;
-        $meta = array_intersect_key((array) $request->input('meta', []), array_flip(['presetKey', 'mode', 'attributions', 'coverMs']));
+        $meta = array_intersect_key((array) $request->input('meta', []), array_flip(['presetKey', 'mode', 'attributions', 'coverMs', 'beat']));
+        // music written in the browser (studio-music.js Studio.Beats): its recipe, and no credit owed
+        if (array_key_exists('beat', $meta)) {
+            $beat = (array) $meta['beat'];
+            $meta['beat'] = $kind === 'audio' ? [
+                'style' => preg_replace('/[^a-z0-9-]/', '', strtolower(mb_substr((string) ($beat['style'] ?? ''), 0, 20))),
+                'seed' => (int) ($beat['seed'] ?? 0),
+                'bpm' => max(0, min(300, (int) ($beat['bpm'] ?? 0))),
+                'key' => mb_substr(trim(preg_replace('/[^A-Za-z#]+/', ' ', (string) ($beat['key'] ?? ''))), 0, 12),
+            ] : null;
+            if ($meta['beat']) {
+                $meta['license'] = 'Made in the Studio (free, no credit)';
+            } else {
+                unset($meta['beat']);
+            }
+        }
         // a reel's cover frame (studio-reel.js), in milliseconds
         if (array_key_exists('coverMs', $meta)) {
             $meta['coverMs'] = max(0, min(600000, (int) $meta['coverMs'])) ?: null;
@@ -178,7 +193,7 @@ class StudioMediaController extends StudioBaseController
         return $this->nosniff(StudioStorage::serve($request, $media->path, (string) ($media->mime ?: 'application/octet-stream'), $download, 'private, max-age=86400'));
     }
 
-    /** rename | delete */
+    /** rename | credit (a sound's credit line) | delete */
     public function action(Request $request)
     {
         $media = $this->ownMedia($request->input('id'));
@@ -194,6 +209,25 @@ class StudioMediaController extends StudioBaseController
             $media->update(['name' => $name]);
 
             return $this->ok($media->toLibrary(), 'Renamed');
+        }
+        // the credit a track asks for (one from Audio Library, YouTube's Audio Library, a paid plan...):
+        // it goes with the track into every reel and caption, like the free library's
+        if ($action === 'credit') {
+            if ($media->kind !== 'audio') {
+                return $this->fail('Only music and sounds carry a credit line.');
+            }
+            $credit = trim(preg_replace('/\s+/u', ' ', (string) $request->input('credit')));
+            if (mb_strlen($credit) > 400) {
+                return $this->fail('Keep the credit line under 400 characters.');
+            }
+            $meta = (array) $media->meta;
+            $meta['attribution'] = $credit !== '' ? $credit : null;
+            if ($credit !== '' && empty($meta['license'])) {
+                $meta['license'] = 'Credit given';
+            }
+            $media->update(['meta' => $meta]);
+
+            return $this->ok($media->fresh()->toLibrary(), $credit !== '' ? 'Credit saved' : 'Credit removed');
         }
         if ($action === 'delete') {
             $waiting = StudioPost::active()->forUser($this->uid())->where('mediaId', $media->id)->whereIn('status', ['scheduled', 'publishing'])->count();

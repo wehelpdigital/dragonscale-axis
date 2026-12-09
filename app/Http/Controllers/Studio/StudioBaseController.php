@@ -77,6 +77,7 @@ abstract class StudioBaseController extends Controller
             'aiText' => route('studio-ai.text'),
             'musicSearch' => route('studio-music.search'),
             'musicImport' => route('studio-music.import'),
+            'mediaAction' => route('studio-media.action'),
             'scheduler' => route('studio-scheduler.index'),
             'settings' => route('studio-settings.index'),
         ];
@@ -87,6 +88,8 @@ abstract class StudioBaseController extends Controller
         return [
             'mediabunnyUrl' => asset('studio-app/vendor/mediabunny.min.js'),
             'aacEncoderUrl' => asset('studio-app/vendor/mediabunny-aac-encoder.min.js'),
+            // the music pickers' moods, lengths and tempos (studio-music.js)
+            'musicOptions' => \App\Services\Studio\StudioMusic::options(),
         ];
     }
 }

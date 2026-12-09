@@ -134,10 +134,19 @@ return [
     ],
 
     // Free music search (Openverse: Creative Commons audio from Jamendo,
-    // Freesound, ccMixter, Wikimedia...). Only licences that allow
-    // commercial use are asked for.
+    // Freesound, Wikimedia...). Only licences that allow commercial use are
+    // asked for. 2026-12-10: Kevin MacLeod's catalogue (incompetech.com, about
+    // 1,400 tracks, CC BY 4.0, published by him as JSON for apps), searched
+    // here; and an optional Openverse app key (client credentials, from
+    // POST /v1/auth_tokens/register/) for more searches a day than the
+    // anonymous 1,000.
     'music' => [
         'openverse_url' => 'https://api.openverse.org/v1/audio/',
+        'openverse_token_url' => 'https://api.openverse.org/v1/auth_tokens/token/',
+        'openverse_client_id' => env('STUDIO_OPENVERSE_CLIENT_ID'),
+        'openverse_client_secret' => env('STUDIO_OPENVERSE_CLIENT_SECRET'),
+        'incompetech_catalog' => 'https://incompetech.com/music/royalty-free/pieces.json',
+        'incompetech_files' => 'https://incompetech.com/music/royalty-free/mp3-royaltyfree/',
         'user_agent' => 'DS-AXIS-Studio/1.0 (social video editor)',
     ],
 

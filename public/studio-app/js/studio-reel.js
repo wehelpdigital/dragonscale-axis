@@ -7,8 +7,9 @@
  * the big photos push in slowly, the headline settles at once (the first
  * frame already says what the reel is about) and the rest come in one after
  * another from the top. Exported in the browser as an H.264/AAC MP4
- * (Mediabunny, like studio-export.js), with music from the library or the
- * free music search, or silence. Facebook and Instagram Reels, YouTube Shorts
+ * (Mediabunny, like studio-export.js), with music from the picker
+ * (studio-music.js: written here, Kevin MacLeod's, Openverse's, the admin's
+ * own), or silence. Facebook and Instagram Reels, YouTube Shorts
  * and TikTok all take it.
  *
  *   Studio.Reel.scene(doc, scale)      the parts, drawn once (a Promise)
@@ -17,7 +18,7 @@
  *   Studio.Reel.video(doc, opts)       the MP4: { blob, seconds, thumb, coverMs }
  *   Studio.Reel.open(opts)             the "Make a reel" window (preview, length, music, make, save)
  *
- * Needs studio-core.js and studio-design.js (and the packs) first.
+ * Needs studio-core.js, studio-music.js and studio-design.js (and the packs) first.
  */
 (function () {
     'use strict';
@@ -322,19 +323,24 @@
         return new OfflineAudioContext(2, 1, RATE).decodeAudioData(await blob.arrayBuffer());
     }
 
-    /** The music (or silence) for `seconds`, fading in and out. */
+    /**
+     * The music (or silence) for `seconds`, fading in and out. music.natural:
+     * written for this length (Studio.Beats): as it is, it ends by itself.
+     */
     async function mixMusic(music, seconds) {
         const ctx = new OfflineAudioContext(2, Math.max(1, Math.ceil(seconds * RATE)), RATE);
         if (music && music.buffer) {
             const src = ctx.createBufferSource();
             src.buffer = music.buffer;
-            src.loop = music.buffer.duration < seconds;
+            src.loop = !music.natural && music.buffer.duration < seconds;
             const g = ctx.createGain();
             const vol = music.volume === undefined ? 0.85 : Number(music.volume);
             g.gain.setValueAtTime(0, 0);
-            g.gain.linearRampToValueAtTime(vol, 0.4);
-            g.gain.setValueAtTime(vol, Math.max(0.5, seconds - 1.2));
-            g.gain.linearRampToValueAtTime(0, seconds);
+            g.gain.linearRampToValueAtTime(vol, music.natural ? 0.01 : 0.4);
+            if (!music.natural) {
+                g.gain.setValueAtTime(vol, Math.max(0.5, seconds - 1.2));
+                g.gain.linearRampToValueAtTime(0, seconds);
+            }
             src.connect(g);
             g.connect(ctx.destination);
             src.start(0, Math.max(0, Number(music.offset) || 0));
@@ -450,11 +456,14 @@
 
     /**
      * opts: { doc (the 9:16 design), name (file name), projectId?, onSaved({media, credits, seconds, coverMs}) (may return a Promise) }.
+     * Music (2026-12-10): the shared picker (studio-music.js): music written
+     * here for the reel's length, Kevin MacLeod's, Openverse's or the
+     * admin's own; then how loud, where in the track it starts, and a
+     * listen with the moving preview.
      */
     function open(opts) {
         const el = modalEl();
-        const R = Studio.routes || C.routes || {};
-        const st = { seconds: 8, music: null, busy: false, preview: null, sc: null, audio: null, library: null, done: false };
+        const st = { seconds: 8, music: null, busy: false, preview: null, sc: null, picker: null, hearing: null, done: false };
         const side = el.querySelector('#rlSide');
         const status = el.querySelector('#rlStatus');
         const makeBtn = el.querySelector('#rlMake');
@@ -462,23 +471,41 @@
         makeBtn.hidden = false;
         status.textContent = '';
 
-        const musicLine = () => (st.music
-            ? '<div class="rl-picked"><i class="bx bx-music text-primary"></i><div class="flex-grow-1"><div class="text-dark">' + esc(st.music.name) + '</div>'
-                + (st.music.attribution ? '<small class="text-secondary">Credit (added to the captions): ' + esc(st.music.attribution) + '</small>' : '<small class="text-secondary">No credit needed.</small>') + '</div>'
+        const musicLine = () => {
+            const m = st.music;
+            if (!m) return '<div class="rl-picked is-none"><i class="bx bx-volume-mute text-secondary"></i><span class="text-dark">No music (silent). Pick one below.</span></div>';
+            const room = m.buffer && !m.natural ? Math.max(0, m.buffer.duration - st.seconds) : 0;
+            return '<div class="rl-picked"><i class="bx ' + (m.beat ? 'bxs-magic-wand' : 'bx-music') + ' text-primary"></i><div class="flex-grow-1 text-truncate"><div class="text-dark text-truncate">' + esc(m.name) + '</div>'
+                + (m.attribution ? '<small class="text-secondary">Credit (added to the captions): ' + esc(m.attribution) + '</small>' : '<small class="text-secondary">' + (m.beat ? 'Made here for this reel: free, no credit.' : 'No credit needed.') + '</small>') + '</div>'
+                + '<button type="button" class="btn btn-sm btn-light" data-rl="hear" title="Play the reel with this music"><i class="bx ' + (st.hearing ? 'bx-stop' : 'bx-play-circle') + '"></i></button>'
                 + '<button type="button" class="btn btn-sm btn-light" data-rl="nomusic" title="No music"><i class="bx bx-x"></i></button></div>'
-            : '<div class="rl-picked is-none"><i class="bx bx-volume-mute text-secondary"></i><span class="text-dark">No music (silent).</span></div>');
+                + '<div class="rl-knobs"><label class="small text-dark">Volume <span data-rl-v>' + Math.round(m.volume * 100) + '%</span><input type="range" class="form-range" min="10" max="100" step="5" value="' + Math.round(m.volume * 100) + '" data-rl-set="volume"></label>'
+                + (room > 0.5 ? '<label class="small text-dark">Starts at <span data-rl-o>' + Studio.time(m.offset) + '</span><input type="range" class="form-range" min="0" max="' + room.toFixed(1) + '" step="0.5" value="' + m.offset.toFixed(1) + '" data-rl-set="offset"></label>' : '')
+                + '</div>';
+        };
+        const showMusic = () => (side.querySelector('#rlMusicNow').innerHTML = musicLine());
 
         function renderSide() {
             side.innerHTML = '<label class="form-label">How long</label>'
                 + '<div class="btn-group mb-3 d-flex" role="group" aria-label="How long">' + LENGTHS.map((s) => '<input type="radio" class="btn-check" name="rlLen" id="rlLen' + s + '" value="' + s + '"' + (s === st.seconds ? ' checked' : '') + '>'
                     + '<label class="btn btn-outline-primary btn-sm" for="rlLen' + s + '">' + s + ' s</label>').join('') + '</div>'
                 + '<label class="form-label">Music</label>' + '<div id="rlMusicNow">' + musicLine() + '</div>'
-                + '<div class="input-group input-group-sm mt-2"><input type="search" class="form-control" id="rlQ" placeholder="Search free music (upbeat, acoustic, lofi…)" aria-label="Search free music">'
-                + '<button type="button" class="btn btn-outline-primary" data-rl="search"><i class="bx bx-search"></i></button>'
-                + '<button type="button" class="btn btn-outline-secondary" data-rl="mine">Your music</button></div>'
-                + '<div class="rl-list" id="rlList"></div>'
-                + '<p class="small text-secondary mt-2 mb-0">It goes to Facebook and Instagram Reels, YouTube Shorts and TikTok. Free music is from Openverse (only tracks fit for business use); a track that asks for credit gets it at the end of each reel caption.</p>'
+                + '<div class="rl-music mt-2" id="rlMusicPick"></div>'
+                + '<p class="small text-secondary mt-2 mb-0">It goes to Facebook and Instagram Reels, YouTube Shorts and TikTok. A track that asks for credit gets it at the end of each reel caption.</p>'
                 + '<div class="progress mt-3" id="rlBar" hidden style="height:.5rem"><div class="progress-bar" style="width:0%"></div></div>';
+            if (st.picker) st.picker.destroy();
+            st.picker = Studio.Music ? Studio.Music.picker(side.querySelector('#rlMusicPick'), {
+                projectId: opts.projectId || null,
+                seconds: () => st.seconds,
+                beats: 'buffer',
+                onPick: picked,
+                onCredit: (m) => {
+                    if (st.music && st.music.id === m.id) {
+                        st.music.attribution = m.attribution || null;
+                        showMusic();
+                    }
+                },
+            }) : null;
         }
 
         async function preview() {
@@ -494,73 +521,86 @@
             if (!st.done) st.preview = player(canvas, st.sc);
         }
 
-        function stopAudio() {
-            if (st.audio) {
-                st.audio.pause();
-                st.audio = null;
-            }
-            side.querySelectorAll('[data-rl="play"] i').forEach((i) => (i.className = 'bx bx-play'));
-        }
-
-        function listHtml(rows, kind) {
-            if (!rows.length) return '<p class="text-dark small mb-0 mt-2">' + (kind === 'mine' ? 'No music in your library yet. Search the free music above.' : 'Nothing found. Try other words.') + '</p>';
-            return rows.map((r, i) => '<div class="rl-row"><button type="button" class="btn btn-sm btn-light" data-rl="play" data-i="' + i + '" title="Listen"><i class="bx bx-play"></i></button>'
-                + '<div class="flex-grow-1 text-truncate"><div class="text-dark text-truncate">' + esc(r.title || r.name) + '</div><small class="text-secondary">'
-                + esc([r.creator, r.duration ? Studio.time(r.duration) : '', r.licenseLabel || r.license || ''].filter(Boolean).join(' · ')) + '</small></div>'
-                + '<button type="button" class="btn btn-sm btn-outline-primary" data-rl="use" data-i="' + i + '">Use</button></div>').join('');
-        }
-
-        async function search(kind) {
-            stopAudio();
-            const list = side.querySelector('#rlList');
-            list.innerHTML = '<div class="text-dark small mt-2"><i class="bx bx-loader-alt bx-spin"></i> Looking…</div>';
-            try {
-                let rows;
-                if (kind === 'mine') {
-                    const res = await Studio.get(R.library, { kind: 'audio', per: 60 });
-                    rows = (res.data || []).filter((m) => m.status === 'ready').map((m) => ({ own: m, name: m.name, title: m.name, duration: m.duration, previewUrl: m.url, license: m.license || '' }));
-                } else {
-                    const q = side.querySelector('#rlQ').value.trim();
-                    const res = await Studio.get(R.musicSearch, { q: q || 'upbeat', category: 'music' });
-                    rows = res.data.results || [];
+        /** A track (or music written here) picked in the picker. */
+        async function picked(p) {
+            stopHearing();
+            if (p.kind === 'beat') {
+                st.music = { beat: p.beat, name: p.name, attribution: null, buffer: p.buffer, natural: true, volume: 0.9, offset: 0 };
+            } else {
+                status.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Bringing in the music…';
+                const m = p.media;
+                try {
+                    const buffer = await musicBuffer(m);
+                    st.music = { id: m.id, name: m.name, attribution: m.attribution || null, buffer, volume: 0.85, offset: Studio.Music.bestStart(buffer, st.seconds) };
+                } finally {
+                    status.textContent = '';
                 }
-                list._rows = rows;
-                list.innerHTML = listHtml(rows, kind);
-            } catch (e) {
-                list.innerHTML = '<p class="text-danger small mb-0 mt-2">' + esc(e.message) + '</p>';
+            }
+            showMusic();
+            Studio.toast('success', 'Music set. Press ▶ next to it to hear the reel with it.');
+        }
+
+        /** Music written here is written again when the length changes (same tune and key). */
+        async function ready() {
+            const m = st.music;
+            if (m && m.beat && Math.abs(m.buffer.duration - st.seconds) > 0.05) {
+                m.buffer = await Studio.Beats.render(m.beat.style, st.seconds, { seed: m.beat.seed });
+                m.beat = m.buffer.beat;
+            }
+            return m;
+        }
+
+        function stopHearing() {
+            if (st.hearing) {
+                try { st.hearing.stop(); } catch (e) { /* already */ }
+                st.hearing = null;
             }
         }
 
-        async function use(row) {
-            stopAudio();
-            status.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i> Bringing in the music…';
-            try {
-                let m = row.own;
-                if (!m) {
-                    const res = await Studio.api('POST', R.musicImport, { openverseId: row.id });
-                    m = res.data;
-                }
-                const buffer = await musicBuffer(m);
-                st.music = { id: m.id, name: m.name, attribution: m.attribution || null, buffer };
-                side.querySelector('#rlMusicNow').innerHTML = musicLine();
-                status.textContent = '';
-            } catch (e) {
-                status.innerHTML = '<span class="text-danger">' + esc(e.message) + '</span>';
+        async function hear() {
+            if (st.hearing) {
+                stopHearing();
+                showMusic();
+                return;
             }
+            if (st.picker) st.picker.stop();
+            const m = await ready();
+            if (!m) return;
+            const mix = await mixMusic(m, st.seconds);
+            const ctx = hearCtx();
+            const src = ctx.createBufferSource();
+            src.buffer = mix;
+            src.connect(ctx.destination);
+            if (!st.done && st.sc) {
+                if (st.preview) st.preview.stop();
+                st.preview = player(el.querySelector('#rlPrev canvas'), st.sc); // from the first frame, with the sound
+            }
+            src.start();
+            st.hearing = src;
+            src.onended = () => {
+                if (st.hearing === src) {
+                    st.hearing = null;
+                    showMusic();
+                }
+            };
+            showMusic();
         }
 
         async function make() {
             if (st.busy) return;
             st.busy = true;
-            stopAudio();
+            stopHearing();
+            if (st.picker) st.picker.stop();
             makeBtn.disabled = true;
             const bar = side.querySelector('#rlBar');
             bar.hidden = false;
             const fill = bar.querySelector('.progress-bar');
             try {
+                if (st.music && st.music.beat) status.textContent = 'Writing the music for ' + st.seconds + ' seconds…';
+                const music = await ready();
                 const res = await video(opts.doc, {
                     seconds: st.seconds,
-                    music: st.music,
+                    music,
                     onProgress: (f, label) => {
                         fill.style.width = Math.round(f * 100) + '%';
                         status.textContent = label;
@@ -579,6 +619,8 @@
                 if (opts.onSaved) await opts.onSaved({ media, credits, seconds: res.seconds, coverMs: res.coverMs });
                 st.done = true;
                 if (st.preview) st.preview.stop();
+                if (st.picker) st.picker.destroy();
+                st.picker = null;
                 const url = URL.createObjectURL(res.blob);
                 el.querySelector('#rlPrev').innerHTML = '<video src="' + url + '" controls autoplay loop playsinline muted></video>';
                 side.innerHTML = '<h5 class="text-dark"><i class="bx bx-check-circle text-success me-1"></i>Your reel is ready</h5>'
@@ -602,40 +644,49 @@
             if (e.target.name === 'rlLen') {
                 st.seconds = Number(e.target.value);
                 if (st.sc) st.sc.seconds = st.seconds;
+                stopHearing();
+                if (st.music && !st.music.natural && st.music.buffer) {
+                    st.music.offset = Math.min(st.music.offset, Math.max(0, st.music.buffer.duration - st.seconds));
+                }
+                showMusic();
             }
         };
-        side.onkeydown = (e) => {
-            if (e.target.id === 'rlQ' && e.key === 'Enter') {
-                e.preventDefault();
-                search('free');
+        side.oninput = (e) => {
+            const what = e.target.dataset.rlSet;
+            if (!what || !st.music) return;
+            const v = Number(e.target.value);
+            if (what === 'volume') {
+                st.music.volume = v / 100;
+                side.querySelector('[data-rl-v]').textContent = v + '%';
+            }
+            if (what === 'offset') {
+                st.music.offset = v;
+                side.querySelector('[data-rl-o]').textContent = Studio.time(v);
+            }
+            if (st.hearing) {
+                stopHearing();
+                showMusic();
             }
         };
         side.onclick = (e) => {
             const b = e.target.closest('[data-rl]');
             if (!b) return;
-            const rows = (side.querySelector('#rlList') || {})._rows || [];
             const what = b.dataset.rl;
-            if (what === 'search') search('free');
-            if (what === 'mine') search('mine');
             if (what === 'nomusic') {
+                stopHearing();
                 st.music = null;
-                side.querySelector('#rlMusicNow').innerHTML = musicLine();
+                showMusic();
             }
-            if (what === 'use' && rows[Number(b.dataset.i)]) use(rows[Number(b.dataset.i)]);
-            if (what === 'play' && rows[Number(b.dataset.i)]) {
-                const playing = st.audio && st.audio._i === b.dataset.i;
-                stopAudio();
-                if (playing) return;
-                st.audio = new Audio(rows[Number(b.dataset.i)].previewUrl);
-                st.audio._i = b.dataset.i;
-                st.audio.play().catch(() => Studio.toast('warning', 'That track would not play here.'));
-                b.querySelector('i').className = 'bx bx-pause';
+            if (what === 'hear') {
+                hear().catch((err) => Studio.toast('error', err.message));
             }
         };
         makeBtn.onclick = make;
         el.addEventListener('hidden.bs.modal', function gone() {
             el.removeEventListener('hidden.bs.modal', gone);
-            stopAudio();
+            stopHearing();
+            if (st.picker) st.picker.destroy();
+            st.picker = null;
             if (st.preview) st.preview.stop();
             const v = el.querySelector('#rlPrev video');
             if (v) {
@@ -650,6 +701,13 @@
             });
         });
         bootstrap.Modal.getOrCreateInstance(el).show();
+    }
+
+    let hearing = null;
+    function hearCtx() {
+        if (!hearing) hearing = new (window.AudioContext || window.webkitAudioContext)();
+        if (hearing.state === 'suspended') hearing.resume();
+        return hearing;
     }
 
     /** The 9:16 design of a post (its words and photo in its layout). */

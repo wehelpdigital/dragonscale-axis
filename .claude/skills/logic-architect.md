@@ -1080,7 +1080,9 @@ Streamr is a separate app with its own database. Every call between it and AXIS 
 ┌─────────────────────────────────────────────────────────────────────────┐
 │ In: record (/studio-record: camera / screen / screen+camera drawn onto a │
 │ canvas of the preset size, MediaRecorder, then Mediabunny Conversion →  │
-│ MP4), upload, AI (StudioAi), free music (StudioMusic → Openverse)       │
+│ MP4), upload, AI (StudioAi), free music (StudioMusic → Openverse,       │
+│ StudioIncompetech → Kevin MacLeod; Studio.Beats writes music in the     │
+│ browser: studio-music.js)                                               │
 │  Every file: POST /studio-upload-start → chunks (5 MiB raw bodies, index │
 │  in the query; S3 multipart part per chunk on the bucket, appended file │
 │  locally; a repeated index is acknowledged, out of order refused) →     │
