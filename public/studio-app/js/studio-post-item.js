@@ -323,6 +323,9 @@
     // ------------------------------------------------------------------
 
     function reelDoc() {
+        // a design edited in the Post designer makes the reel from that design (Instagram's or Facebook's first)
+        const f = ['instagram', 'facebook'].map((k) => post.files.find((x) => x.platform === k && x.doc)).find(Boolean) || post.files.find((x) => x.doc);
+        if (f && Studio.Reel.resized) return Studio.Reel.resized(Object.assign({}, f.doc, { brandId: f.doc.brandId || post.brandId }));
         return Studio.Reel.docOf(post.template, post.brandId, post.words, post.photo.mediaId);
     }
 

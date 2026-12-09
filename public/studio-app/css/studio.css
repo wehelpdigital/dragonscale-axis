@@ -319,6 +319,12 @@ body.studio-editor .footer { display: none; }
    positions the icon column absolutely at its full height, which would make the
    whole page scroll; the page itself never scrolls here. */
 html:has(body.studio-editor), body.studio-editor { overflow: hidden; height: 100%; }
+/* the Post designer inside the AI post maker (?embed=1, an iframe): only the designer */
+html body.studio-embed #page-topbar, html body.studio-embed .vertical-menu, html body.studio-embed .right-bar, html body.studio-embed .rightbar-overlay, html body.studio-embed .footer { display: none !important; }
+/* (html: beats the layout's own `body.vertical-collpsed .main-content { margin-left: 70px !important }`) */
+html body.studio-embed .main-content { margin-left: 0 !important; }
+html body.studio-embed .page-content { padding: 0 !important; }
+body.studio-embed #se { height: 100vh; }
 #se {
     --se-bg: #12141b; --se-panel: #1a1d27; --se-panel2: #222634; --se-line: #2e3344; --se-text: #e6e8ef; --se-muted: #9aa1b3; --se-accent: #556ee6; --se-accent2: #7a8cff;
     --se-tl-h: clamp(150px, 30vh, 320px);

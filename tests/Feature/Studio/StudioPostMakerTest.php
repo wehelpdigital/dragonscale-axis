@@ -177,6 +177,66 @@ class StudioPostMakerTest extends StudioTestCase
         $this->actingAs($admin)->postJson(route('studio-make.save'), array_merge($base, ['template' => '../x']))->assertStatus(422);
     }
 
+    public function test_the_designer_opens_inside_the_maker_with_no_project(): void
+    {
+        $admin = $this->admin();
+        $this->assertArrayHasKey('designEmbed', $this->actingAs($admin)->get(route('studio-make.index'))->assertOk()->viewData('config')['routes']);
+        // ?embed=1: no start screen, no project (an id is ignored), the page without its sidebar and top bar
+        $project = \App\Models\StudioProject::create(['usersId' => $admin->id, 'kind' => 'design', 'name' => 'Other', 'presetKey' => 'ig_portrait', 'width' => 1080, 'height' => 1350, 'fps' => 30, 'durationMs' => 0, 'delete_status' => 'active']);
+        $res = $this->actingAs($admin)->get(route('studio-design.index', ['embed' => 1, 'id' => $project->id]))->assertOk()->assertSee('studio-embed', false);
+        $config = $res->viewData('config');
+        $this->assertTrue($config['embed']);
+        $this->assertNull($config['project']);
+        // the plain designer is unchanged
+        $config = $this->actingAs($admin)->get(route('studio-design.index', ['id' => $project->id]))->assertOk()->assertDontSee('studio-embed', false)->viewData('config');
+        $this->assertFalse($config['embed']);
+        $this->assertSame($project->id, $config['project']['id']);
+    }
+
+    public function test_a_design_edited_in_the_designer_becomes_each_files_own_design(): void
+    {
+        $admin = $this->admin();
+        $photo = $this->photo();
+        $pillar = StudioPostPillar::where('pillarKey', 'tips')->firstOrFail();
+        $doc = ['version' => 2, 'width' => 1080, 'height' => 1350, 'sizeKey' => 'ig_portrait', 'template' => 'libtop', 'brandId' => 999, 'bg' => ['fill' => 'primary', 'mediaId' => $photo->id],
+            'layers' => [['id' => 'h1', 'type' => 'text', 'role' => 'headline', 'text' => 'Moved *by hand*', 'x' => 0.1, 'y' => 0.62, 'w' => 0.8, 'size' => 90]]];
+        $png = 'data:image/jpeg;base64,' . base64_encode((string) file_get_contents(Storage::disk('public')->path($photo->path)));
+
+        $res = $this->actingAs($admin)->postJson(route('studio-make.save'), [
+            'brandId' => $this->brand()->id, 'pillarId' => $pillar->id, 'title' => 'Edited', 'template' => 'libtop',
+            'words' => ['headline' => 'Moved *by hand*'], 'mediaId' => $photo->id, 'captions' => ['facebook' => 'FB'],
+            'doc' => json_encode($doc), 'thumbs' => ['facebook' => $png, 'pinterest' => 'not a picture'],
+        ])->assertOk();
+        $post = StudioLibraryPost::findOrFail($res->json('data.id'));
+        $files = $post->files()->with('project')->get()->keyBy('platform');
+        $this->assertSame(['facebook', 'instagram', 'linkedin', 'pinterest', 'reddit'], $files->keys()->all());
+        foreach ($files as $platform => $file) {
+            $this->assertNotNull($file->project, $platform . ' has its own design');
+            $size = config('studio.design_sizes.' . $file->sizeKey);
+            $saved = $file->project->timelineArray();
+            $this->assertSame([$size['width'], $size['height'], $file->sizeKey, $this->brand()->id], [$saved['width'], $saved['height'], $saved['sizeKey'], $saved['brandId']]);
+            $this->assertSame('Moved *by hand*', $saved['layers'][0]['text']);
+            $this->assertSame(['design', $file->sizeKey, $this->brand()->id], [$file->project->kind, $file->project->presetKey, $file->project->brandId]);
+        }
+        $this->assertNotSame($files['facebook']->projectId, $files['instagram']->projectId);
+        $this->assertSame(1000, $files['pinterest']->project->timelineArray()['width']);
+        // the small pictures: Facebook's was kept, the one that was not a picture was not
+        $this->assertNotNull($files['facebook']->project->thumbPath);
+        Storage::disk('public')->assertExists($files['facebook']->project->thumbPath);
+        $this->assertNull($files['pinterest']->project->thumbPath);
+        // the post page and the library show the edited design
+        $json = $this->actingAs($admin)->getJson(route('studio-posts.item', ['id' => $post->id, 'json' => 1]))->assertOk()->json('data.post');
+        $this->assertSame('Moved *by hand*', collect($json['files'])->firstWhere('platform', 'facebook')['doc']['layers'][0]['text']);
+        $card = collect($this->actingAs($admin)->getJson(route('studio-posts.data', ['brandId' => $this->brand()->id]))->json('data.posts'))->firstWhere('id', $post->id);
+        $this->assertTrue($card['edited']);
+
+        // refused: a design that is not one
+        $base = ['brandId' => $this->brand()->id, 'pillarId' => $pillar->id, 'title' => 'T', 'template' => 'libtop', 'words' => ['headline' => 'Hi']];
+        $this->actingAs($admin)->postJson(route('studio-make.save'), $base + ['doc' => '{"no":"layers"}'])->assertStatus(422);
+        $this->actingAs($admin)->postJson(route('studio-make.save'), $base + ['doc' => 'not json'])->assertStatus(422);
+        $this->assertSame(1, StudioLibraryPost::where('title', 'Edited')->count());
+    }
+
     public function test_a_post_page_makes_its_reel_again_removes_it_and_schedules_it(): void
     {
         $admin = $this->admin();

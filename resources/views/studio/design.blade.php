@@ -3,7 +3,7 @@
 @section('title') {{ $project ? $project->name : 'Design a post' }} · Studio @endsection
 
 @section('body')
-    <body data-sidebar="dark" data-layout-mode="light" class="vertical-collpsed studio-editor studio-design">
+    <body data-sidebar="dark" data-layout-mode="light" class="vertical-collpsed studio-editor studio-design{{ ! empty($embed) ? ' studio-embed' : '' }}">
 @endsection
 
 @section('css')

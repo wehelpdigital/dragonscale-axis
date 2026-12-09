@@ -6,8 +6,12 @@
  *   2. Pick    designs drawn here from the AI's ideas (two layouts each, a
  *              layout can be swapped), and two captions per platform, each
  *              rewritable with a prompt.
- *   3. Edit    the chosen design's words, layout and photo, and the captions.
- *   4. Save    the post drawn in every platform's size, a reel if you like
+ *   3. Design  the chosen design in the Post designer itself (an iframe of
+ *              /studio-design?embed=1, handed the design through
+ *              window.StudioDesignBridge): move, resize, colours, fonts, more
+ *              text, shapes, stickers, photos. Edits are kept in st.edit.doc.
+ *   4. Words   the words on the picture and the captions per platform.
+ *   5. Save    the post drawn in every platform's size, a reel if you like
  *              (studio-reel.js), then saved to the Post library, to schedule
  *              from its page.
  *
@@ -52,7 +56,8 @@
     const NICHE = new Set(['hiring', 'webinar', 'giveaway', 'winner', 'preorder', 'sale', 'product', 'bundle', 'teaser', 'launch', 'milestone', 'agenda', 'savedate', 'deadline', 'reminder', 'roadmap']);
     // fine, but rarely the best: last in the list
     const LATE = new Set(['timeline', 'glossary', 'toolkit', 'lesson', 'bts', 'phone', 'browser', 'challenge', 'guess', 'caption', 'tagfriend', 'fillblank', 'polaroid']);
-    const STEPS = [['brief', 'Brief'], ['pick', 'Pick'], ['edit', 'Edit'], ['save', 'Every format']];
+    const STEPS = [['brief', 'Brief'], ['pick', 'Pick'], ['design', 'Design'], ['edit', 'Words & captions'], ['save', 'Every format']];
+    const MAIN = 'ig_portrait'; // the size the design is made in; every other size follows it
     (C.photos || []).forEach((m) => D.addPhoto(m));
 
     // ------------------------------------------------------------------
@@ -159,6 +164,55 @@
         return doc;
     }
 
+    /**
+     * The post's design in a size: the one edited in the designer (its layers
+     * sit by fractions of the canvas, so it re-flows like the designer's own
+     * size change), else drawn from the layout and the words.
+     */
+    function docAt(sizeKey) {
+        if (!st.edit.doc) return docOf(st.edit.template, sizeKey, st.edit.words);
+        const size = SIZES[sizeKey] || SIZES[MAIN] || { width: 1080, height: 1350 };
+        const doc = JSON.parse(JSON.stringify(st.edit.doc));
+        doc.width = size.width;
+        doc.height = size.height;
+        doc.sizeKey = sizeKey;
+        doc.brandId = st.brandId;
+        return doc;
+    }
+
+    const POINT = /^point([1-3])$/;
+    /** The words as the edited design shows them (what the reel, the captions and the library keep). */
+    function wordsOf(doc, old) {
+        const w = JSON.parse(JSON.stringify(old || {}));
+        let pts = null;
+        for (const L of doc.layers || []) {
+            if (!L.role) continue;
+            if (L.type === 'text') {
+                const m = POINT.exec(L.role);
+                if (m) {
+                    pts = pts || (w.points || []).slice();
+                    pts[Number(m[1]) - 1] = String(L.text || '');
+                } else if (FIELD[L.role]) w[L.role] = String(L.text || '').trim();
+            } else if (L.type === 'list' && L.role === 'points' && Array.isArray(L.items)) pts = L.items.map(String);
+        }
+        if (pts) w.points = pts.map((x) => String(x || '').trim()).filter(Boolean);
+        Object.keys(w).forEach((k) => { if (w[k] === '' || (Array.isArray(w[k]) && !w[k].length)) delete w[k]; });
+        return w;
+    }
+
+    /** The words typed in step 4 onto the edited design (an emptied box empties its text). */
+    function putWords(doc, w, keys) {
+        D.applyWords(doc, w);
+        for (const L of doc.layers || []) {
+            if (L.type !== 'text' || !L.role) continue;
+            const m = POINT.exec(L.role);
+            const key = m ? 'p' + (Number(m[1]) - 1) : L.role;
+            if (keys.indexOf(key) === -1) continue;
+            const v = m ? (w.points || [])[Number(m[1]) - 1] : w[L.role];
+            if (!String(v || '').trim()) L.text = '';
+        }
+    }
+
     /** Draws a design on a canvas as wide as its box (sharp on any screen). */
     async function paint(el, doc, maxPx) {
         const seq = (el._seq = (el._seq || 0) + 1);
@@ -197,8 +251,10 @@
 
     function render() {
         renderSteps();
+        if (st.step !== 'design') closeFrame(true);
         if (st.saved) return renderSaved();
         if (st.step === 'pick' && st.ideas.length) return renderPick();
+        if (st.step === 'design' && st.edit) return renderDesign();
         if (st.step === 'edit' && st.edit) return renderEdit();
         if (st.step === 'save' && st.edit) return renderSave();
         st.step = 'brief';
@@ -288,16 +344,27 @@
     }
 
     function setPhoto(m) {
+        const was = photoId();
         st.photo = m ? photoOf(m) : null;
         if (m) D.addPhoto(st.photo);
+        if (st.edit && st.edit.doc && was) {
+            // the edited design swaps the photo where it showed the old one (none: its photo boxes are hidden)
+            const doc = st.edit.doc;
+            if (doc.bg && Number(doc.bg.mediaId) === was) doc.bg.mediaId = m ? st.photo.id : null;
+            doc.layers.forEach((L) => {
+                if (L.type !== 'image' || Number(L.mediaId) !== was) return;
+                if (m) L.mediaId = st.photo.id;
+                else L.hidden = true;
+            });
+        } else if (st.edit && !st.photo) {
+            // a photo taken away changes which layouts fit
+            const fit = fitOf(st.edit.template);
+            if (fit && fit.photo) st.edit.template = candidates(currentIdea())[0];
+        }
         persist();
         if (st.step === 'brief') renderPhotoBox();
-        else if (st.step === 'edit') {
-            // a photo added or taken away changes which layouts fit
-            const fit = fitOf(st.edit.template);
-            if (fit && fit.photo && !st.photo) st.edit.template = candidates(currentIdea())[0];
-            renderEdit();
-        }
+        else if (st.step === 'design') renderDesign();
+        else if (st.step === 'edit') renderEdit();
     }
 
     async function makeIdeas(more) {
@@ -371,7 +438,7 @@
             + '<p class="pi-hint mb-3">Written for the design you picked, in each platform\'s own way. Pick one, or tell the AI how to rewrite it.</p>'
             + '<div id="mkCaps"></div></div></div>'
             + '<div class="mk-nav"><button type="button" class="btn btn-light" data-go="brief"><i class="bx bx-arrow-back me-1"></i>Back</button>'
-            + '<button type="button" class="btn btn-primary" id="mkToEdit">Next: edit it<i class="bx bx-arrow-forward ms-1"></i></button></div>';
+            + '<button type="button" class="btn btn-primary" id="mkToEdit">Next: design it<i class="bx bx-arrow-forward ms-1"></i></button></div>';
         renderDesigns();
         renderCaps();
     }
@@ -538,6 +605,72 @@
 
     // ---------------- 3. Edit ----------------
 
+    // ---------------- 3. Design: the Post designer, in a frame ----------------
+
+    let bridge = null;
+    /** The designer frame goes: with `flush`, its last change comes back first. */
+    function closeFrame(flush) {
+        if (!bridge) return;
+        if (flush && bridge.flush) {
+            try {
+                bridge.flush();
+            } catch (e) { /* the frame is already gone */ }
+        }
+        bridge.dead = true;
+        bridge = null;
+    }
+
+    function renderDesign() {
+        const e = st.edit;
+        $id('mkBody').innerHTML = '<div class="card"><div class="card-body">'
+            + '<div class="mk-dhead"><div class="me-auto"><h4 class="card-title mb-1">Design it</h4>'
+            + '<p class="pi-hint mb-0">The Post designer, with your post in it. Drag a part to move it, pull a corner to resize, click it to change its colour, font or size, and add text, shapes, stickers or photos from the left. Every change is kept. The words and the captions come next.</p></div>'
+            + '<div class="mk-dtools"><div><label class="form-label small mb-1" for="mkTpl">Start from a layout</label><select class="form-select form-select-sm" id="mkTpl">'
+            + layoutOptions().map((k) => '<option value="' + k + '"' + (k === e.template ? ' selected' : '') + '>' + esc((D.TEMPLATES[k] || {}).label || k) + '</option>').join('') + '</select></div>'
+            + '<div class="mk-ephoto">' + (st.photo ? '<img src="' + esc(st.photo.thumb || st.photo.url) + '" alt="The photo">' : '')
+            + '<button type="button" class="btn btn-sm btn-outline-primary" data-photo="pick"><i class="bx bx-image me-1"></i>' + (st.photo ? 'Change photo' : 'Add a photo') + '</button>'
+            + (st.photo ? '<button type="button" class="btn btn-sm btn-light text-danger" data-photo="none" title="No photo" aria-label="No photo"><i class="bx bx-x"></i></button>' : '') + '</div>'
+            + '<span id="mkDState"></span></div></div>'
+            + '<div class="mk-designer"><iframe id="mkFrame" title="The Post designer"></iframe></div>'
+            + '</div></div>'
+            + '<div class="mk-nav"><button type="button" class="btn btn-light" data-go="pick"><i class="bx bx-arrow-back me-1"></i>Back</button>'
+            + '<button type="button" class="btn btn-primary" id="mkToWords">Next: words &amp; captions<i class="bx bx-arrow-forward ms-1"></i></button></div>';
+        designState();
+        openFrame();
+    }
+
+    function designState() {
+        const el = $id('mkDState');
+        if (el) el.innerHTML = st.edit && st.edit.doc ? '<button type="button" class="btn btn-sm btn-light" id="mkDesignReset" title="Back to the layout as drawn from the words"><i class="bx bx-reset me-1"></i>Undo all design changes</button>' : '';
+    }
+
+    function openFrame() {
+        closeFrame(false);
+        const me = {
+            dead: false,
+            name: st.title || 'Post',
+            doc: () => docAt(MAIN),
+            photos: () => (st.photo ? [st.photo] : []),
+            change: (doc) => {
+                if (me.dead || !st.edit) return;
+                doc.brandId = st.brandId; // the company picked in step 1
+                st.edit.doc = doc;
+                if (doc.template && D.TEMPLATES[doc.template]) st.edit.template = doc.template;
+                st.edit.words = wordsOf(doc, st.edit.words);
+                persist();
+                const sel = $id('mkTpl');
+                if (sel && Array.from(sel.options).some((o) => o.value === st.edit.template)) sel.value = st.edit.template;
+                designState();
+            },
+        };
+        bridge = me;
+        window.StudioDesignBridge = me;
+        const f = $id('mkFrame');
+        if (f) f.src = R.designEmbed + (R.designEmbed.indexOf('?') === -1 ? '?' : '&') + 'brand=' + encodeURIComponent(st.brandId);
+    }
+
+    // ---------------- 4. Words & captions ----------------
+
     const FIELD = {
         label: ['Label', 24], headline: ['Headline', 80], sub: ['Line under it', 120], body: ['Body text', 180, 'area'], cta: ['Button', 26],
         quote: ['Quote', 160, 'area'], name: ['Who said it', 50], role: ['Their role', 50], number: ['Number', 12], details: ['Details', 80],
@@ -548,11 +681,12 @@
         return c && c.options.length ? c.options[c.pick] || c.options[0] : '';
     }
 
-    function toEdit() {
+    function toEdit(step) {
         const d = st.designs[st.chosen];
         if (!d) return;
         const idea = currentIdea();
         const fresh2 = !st.edit || st.edit.design !== st.chosen || st.edit.tplFrom !== d.tpl;
+        if (fresh2 && st.edit && st.edit.doc && !confirm('You picked another design. Start it fresh? Your changes in the designer were for the other one.')) return;
         if (fresh2) {
             const pillar = pillarByKey(idea.pillar) || (C.pillars || [])[0] || {};
             st.edit = {
@@ -567,16 +701,31 @@
                 st.edit.captionSrc[p] = t;
             }
         });
-        go('edit');
+        go(step || 'design');
+    }
+
+    /** The word boxes the design has: the edited design's own text, else the layout's. */
+    function rolesOf(edit) {
+        if (!edit.doc) {
+            const fit = fitOf(edit.template);
+            return new Set(fit ? fit.roles : []);
+        }
+        const roles = new Set();
+        edit.doc.layers.forEach((L) => {
+            if (!L.role || L.hidden) return;
+            if (L.type === 'list' && L.role === 'points') roles.add('points');
+            else if (L.type === 'text') roles.add(POINT.test(L.role) ? 'point1' : L.role);
+        });
+        return roles;
     }
 
     function fieldsFor(edit) {
-        const fit = fitOf(edit.template);
-        const roles = new Set(fit ? fit.roles : []);
+        const roles = rolesOf(edit);
         const w = edit.words || {};
-        const keys = Object.keys(FIELD).filter((k) => roles.has(k) || String(w[k] || '').trim());
+        // an edited design: only the words it shows (a box deleted in the designer is gone)
+        const keys = Object.keys(FIELD).filter((k) => roles.has(k) || (!edit.doc && String(w[k] || '').trim()));
         const out = keys.map((k) => [k].concat(FIELD[k]));
-        if (roles.has('points') || roles.has('point1') || (w.points || []).length) {
+        if (roles.has('points') || roles.has('point1') || (!edit.doc && (w.points || []).length)) {
             const label = currentIdea().type === 'myth' ? ['The myth', 'The fact', 'Point 3'] : currentIdea().type === 'question' ? ['Answer A', 'Answer B', 'Answer C'] : ['Point 1', 'Point 2', 'Point 3'];
             const n = Math.max(currentIdea().type === 'tips' ? 3 : 2, (w.points || []).length);
             for (let i = 0; i < Math.min(3, n); i++) out.push(['p' + i, label[i], 80]);
@@ -612,11 +761,9 @@
         }).join('');
         $id('mkBody').innerHTML = '<div class="row g-3"><div class="col-lg-5"><div class="card mk-sticky"><div class="card-body">'
             + '<div class="mk-big"><canvas aria-label="The design"></canvas></div>'
-            + '<label class="form-label small mt-3" for="mkTpl">Layout</label><select class="form-select form-select-sm" id="mkTpl">'
-            + layoutOptions().map((k) => '<option value="' + k + '"' + (k === e.template ? ' selected' : '') + '>' + esc((D.TEMPLATES[k] || {}).label || k) + '</option>').join('') + '</select>'
-            + '<div class="mk-ephoto mt-3">' + (st.photo ? '<img src="' + esc(st.photo.thumb || st.photo.url) + '" alt="">' : '<span class="text-secondary small">No photo.</span>')
-            + '<button type="button" class="btn btn-sm btn-outline-primary" data-photo="pick"><i class="bx bx-image me-1"></i>' + (st.photo ? 'Change photo' : 'Add a photo') + '</button>'
-            + (st.photo ? '<button type="button" class="btn btn-sm btn-light text-danger" data-photo="none" title="No photo"><i class="bx bx-x"></i></button>' : '') + '</div>'
+            + '<div class="d-flex flex-wrap align-items-center gap-2 mt-3">'
+            + (e.doc ? '<span class="badge bg-warning text-dark">Edited in the designer</span>' : '<span class="badge bg-light text-dark">' + esc((D.TEMPLATES[e.template] || {}).label || e.template) + '</span>')
+            + '<button type="button" class="btn btn-sm btn-outline-primary ms-auto" data-go="design"><i class="bx bx-palette me-1"></i>Change the design</button></div>'
             + '</div></div></div>'
             + '<div class="col-lg-7"><div class="card"><div class="card-body"><h4 class="card-title mb-3">On the picture</h4>'
             + '<div class="row g-2 mb-3"><div class="col-md-8"><label class="form-label" for="mkTitle">Post title <small class="text-body-secondary">(only you see it)</small></label><input type="text" class="form-control" id="mkTitle" maxlength="150" value="' + esc(st.title) + '"></div>'
@@ -627,7 +774,7 @@
             + '</div></div>'
             + '<div class="card"><div class="card-body"><h4 class="card-title mb-3">Captions</h4>' + (caps || '<p class="text-dark mb-0">No platform that takes photos is ticked for this company.</p>') + '</div></div>'
             + '</div></div>'
-            + '<div class="mk-nav"><button type="button" class="btn btn-light" data-go="pick"><i class="bx bx-arrow-back me-1"></i>Back</button>'
+            + '<div class="mk-nav"><button type="button" class="btn btn-light" data-go="design"><i class="bx bx-arrow-back me-1"></i>Back</button>'
             + '<button type="button" class="btn btn-primary" id="mkToSave">Next: every format<i class="bx bx-arrow-forward ms-1"></i></button></div>';
         document.querySelectorAll('#mkBody [data-w]').forEach(countWord);
         capPlatforms().forEach(countCap);
@@ -636,7 +783,7 @@
 
     function drawEdit() {
         const el = document.querySelector('.mk-big canvas');
-        if (el && st.edit) paint(el, docOf(st.edit.template, 'ig_portrait', st.edit.words), 900);
+        if (el && st.edit) paint(el, docAt(MAIN), 900);
     }
 
     function countWord(el) {
@@ -657,17 +804,24 @@
     }
 
     function readWords() {
-        const w = {};
-        const pts = [];
-        document.querySelectorAll('#mkBody [data-w]').forEach((el) => {
-            const k = el.dataset.w, v = el.value.trim();
-            if (/^p\d$/.test(k)) pts[Number(k[1])] = v;
-            else if (v) w[k] = v;
-        });
-        const points = pts.filter((x) => x !== undefined && x !== '');
-        if (points.length) w.points = points;
         const old = st.edit.words || {};
-        if (old.quoteType) w.quoteType = old.quoteType;
+        const boxes = Array.from(document.querySelectorAll('#mkBody [data-w]'));
+        const shown = new Set(boxes.map((el) => el.dataset.w));
+        // words with no box here (not on this design) stay as they were
+        const w = {};
+        Object.keys(old).forEach((k) => { if (k !== 'points' && !shown.has(k)) w[k] = old[k]; });
+        const pts = [];
+        let anyPoint = false;
+        boxes.forEach((el) => {
+            const k = el.dataset.w, v = el.value.trim();
+            if (/^p\d$/.test(k)) {
+                pts[Number(k[1])] = v;
+                anyPoint = true;
+            } else if (v) w[k] = v;
+            else delete w[k];
+        });
+        const points = anyPoint ? pts.filter((x) => x !== undefined && x !== '') : (old.points || []);
+        if (points.length) w.points = points;
         return w;
     }
 
@@ -699,7 +853,7 @@
     // ---------------- 4. Every format + reel + save ----------------
 
     function reelSig() {
-        return JSON.stringify([st.edit.template, st.edit.words, photoId(), st.brandId]);
+        return JSON.stringify([st.edit.template, st.edit.words, photoId(), st.brandId, st.edit.doc || null]);
     }
 
     function renderSave() {
@@ -707,7 +861,7 @@
         const files = c ? c.files : [];
         const reels = c ? c.reels : [];
         $id('mkBody').innerHTML = '<div class="card"><div class="card-body"><h4 class="card-title mb-1">Every format</h4>'
-            + '<p class="pi-hint mb-3">The same post, drawn in each platform\'s size, with its caption. After saving you can still change any of it on the post\'s page.</p>'
+            + '<p class="pi-hint mb-3">The same post, drawn in each platform\'s size, with its caption. ' + (st.edit.doc ? 'Your design is laid out again for each size: check them. After saving, any one can be fine-tuned on the post\'s page (Open design).' : 'After saving you can still change any of it on the post\'s page.') + '</p>'
             + '<div class="mk-formats">' + files.map((p) => {
                 const sk = FILE_SIZES[p] || 'ig_portrait';
                 const size = SIZES[sk] || { width: 1080, height: 1350 };
@@ -730,7 +884,7 @@
         const c = company();
         (c ? c.files : []).forEach((p) => {
             const el = document.querySelector('.mk-format[data-f="' + p + '"] canvas');
-            if (el) paint(el, docOf(st.edit.template, FILE_SIZES[p] || 'ig_portrait', st.edit.words), 560);
+            if (el) paint(el, docAt(FILE_SIZES[p] || MAIN), 560);
         });
     }
 
@@ -800,7 +954,7 @@
             return;
         }
         Studio.Reel.open({
-            doc: Studio.Reel.docOf(st.edit.template, st.brandId, st.edit.words, photoId()),
+            doc: st.edit.doc ? Studio.Reel.resized(Object.assign({}, st.edit.doc, { brandId: st.brandId })) : Studio.Reel.docOf(st.edit.template, st.brandId, st.edit.words, photoId()),
             name: ((company() || {}).name + '-' + st.title + '-reel').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 90),
             onSaved: (res) => {
                 st.reel = { mediaId: res.media.id, url: res.media.url, thumb: res.media.thumb, credits: res.credits, seconds: res.seconds, sig: reelSig() };
@@ -831,9 +985,17 @@
         btn.disabled = true;
         btn.innerHTML = '<i class="bx bx-loader-alt bx-spin me-1"></i>Saving…';
         try {
+            // an edited design: each file keeps it (laid out for its size), with a small picture for the library
+            let doc = null, thumbs = null;
+            if (st.edit.doc) {
+                doc = JSON.stringify(Object.assign({}, st.edit.doc, { brandId: c.id }));
+                thumbs = {};
+                for (const p of c.files) thumbs[p] = await thumbOf(docAt(FILE_SIZES[p] || MAIN));
+            }
             const res = await Studio.api('POST', R.makeSave, {
                 brandId: c.id, pillarId: st.edit.pillarId, title: (st.title || st.brief.slice(0, 80)).trim(), template: st.edit.template, words: st.edit.words,
                 mediaId: photoId(), alt: st.photo ? st.alt : '', brief: st.brief, angle: st.edit.angle, captions, reelMediaId: st.reel ? st.reel.mediaId : null,
+                doc, thumbs,
             });
             st.saved = { id: res.data.id, url: res.data.url, title: st.title, brandId: c.id };
             persist();
@@ -844,6 +1006,16 @@
             btn.disabled = false;
             btn.innerHTML = '<i class="bx bx-save me-1"></i>Save to the Post library';
         }
+    }
+
+    async function thumbOf(doc) {
+        await Promise.all([D.fontsFor(doc), D.loadAll(doc)]);
+        const scale = 480 / Math.max(doc.width, doc.height);
+        const c = document.createElement('canvas');
+        c.width = Math.round(doc.width * scale);
+        c.height = Math.round(doc.height * scale);
+        D.render(c.getContext('2d'), doc, { scale, editing: false });
+        return Studio.snapshot(c, c.width, c.height, 480);
     }
 
     function renderSaved() {
@@ -897,7 +1069,7 @@
         }
         const b = e.target.closest('[data-step]');
         if (b && !b.disabled) {
-            if (b.dataset.step === 'edit' && st.step === 'pick') toEdit();
+            if (st.step === 'pick' && ['design', 'edit', 'save'].indexOf(b.dataset.step) !== -1) toEdit(b.dataset.step);
             else go(b.dataset.step);
         }
     });
@@ -907,7 +1079,18 @@
         if (!b) return;
         if (b.id === 'mkGo') return makeIdeas(false);
         if (b.id === 'mkMore') return makeIdeas(true);
-        if (b.id === 'mkToEdit') return toEdit();
+        if (b.id === 'mkToEdit') return toEdit('design');
+        if (b.id === 'mkToWords') return go('edit');
+        if (b.id === 'mkDesignReset') {
+            if (!confirm('Undo all your changes in the designer? The design goes back to the layout as drawn from the words.')) return;
+            closeFrame(false);
+            st.edit.doc = null;
+            // the photo went while the design was edited: a layout without a photo box
+            const fit = fitOf(st.edit.template);
+            if (!st.photo && fit && fit.photo) st.edit.template = candidates(currentIdea())[0];
+            persist();
+            return renderDesign();
+        }
         if (b.id === 'mkToSave') {
             st.title = ($id('mkTitle') || {}).value || st.title;
             return go('save');
@@ -972,10 +1155,15 @@
             return renderCap(currentIdeaIndex(), t.dataset.opt);
         }
         if (t.id === 'mkTpl') {
-            st.edit.words = readWords();
+            if (st.edit.doc && !confirm('Start again from the "' + ((D.TEMPLATES[t.value] || {}).label || t.value) + '" layout? Your changes in the designer are dropped (the words stay).')) {
+                t.value = st.edit.template;
+                return;
+            }
+            closeFrame(false);
+            st.edit.doc = null;
             st.edit.template = t.value;
             persist();
-            return renderEdit();
+            return renderDesign();
         }
         if (t.id === 'mkPillar') {
             st.edit.pillarId = Number(t.value);
@@ -997,6 +1185,7 @@
         if (t.dataset.w) {
             countWord(t);
             st.edit.words = readWords();
+            if (st.edit.doc) putWords(st.edit.doc, st.edit.words, fieldsFor(st.edit).map((f) => f[0]));
             clearTimeout(typing);
             typing = setTimeout(() => {
                 drawEdit();

@@ -42,7 +42,16 @@
 #studio .mk-opt.is-on { border-color: var(--bs-primary); background: rgb(85 110 230 / .05); }
 #studio .mk-opt-text { white-space: pre-wrap; font-size: .86rem; line-height: 1.45; max-height: 13rem; overflow: auto; }
 
-/* edit */
+/* design: the Post designer in a frame */
+#studio .mk-dhead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem 1rem; margin-bottom: .9rem; }
+#studio .mk-dhead .pi-hint { max-width: 46rem; }
+#studio .mk-dtools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem .9rem; }
+#studio .mk-dtools .form-select { min-width: 13rem; }
+#studio .mk-dtools .mk-ephoto img { width: 2.3rem; height: 2.3rem; }
+#studio .mk-designer { border-radius: .6rem; overflow: hidden; background: #12141b; box-shadow: 0 4px 18px rgb(0 0 0 / .14); }
+#studio .mk-designer iframe { display: block; width: 100%; height: max(560px, calc(100vh - 290px)); border: 0; }
+
+/* words & captions */
 #studio .mk-big { position: relative; aspect-ratio: 4 / 5; background: #1d2130; border-radius: .7rem; overflow: hidden; box-shadow: 0 4px 18px rgb(0 0 0 / .12); }
 #studio .mk-big canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #studio .mk-ephoto { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }

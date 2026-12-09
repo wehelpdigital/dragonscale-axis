@@ -662,5 +662,18 @@
         return doc;
     }
 
-    Studio.Reel = { LENGTHS, scene, draw, player, video, open, docOf, mixMusic };
+    /**
+     * A design edited in the Post designer, at 9:16: its layers sit by fractions
+     * of the canvas, so it re-flows like the designer's own size change.
+     */
+    function resized(doc) {
+        const size = C.reelSize || { width: 1080, height: 1920 };
+        const out = JSON.parse(JSON.stringify(doc));
+        out.width = size.width;
+        out.height = size.height;
+        out.sizeKey = 'story';
+        return out;
+    }
+
+    Studio.Reel = { LENGTHS, scene, draw, player, video, open, docOf, resized, mixMusic };
 })();

@@ -26,8 +26,10 @@ class StudioDesignController extends StudioBaseController
         if (! $this->installed() || ! Schema::hasColumn('studio_projects', 'kind')) {
             return view('studio.not-installed');
         }
-        $project = $request->filled('id') ? $this->ownProject($request->query('id')) : null;
-        if ($request->filled('id') && ! $project) {
+        // ?embed=1 (2026-12-09): inside the AI post maker's Design step; the maker hands the design in (no project)
+        $embed = $request->boolean('embed');
+        $project = ! $embed && $request->filled('id') ? $this->ownProject($request->query('id')) : null;
+        if (! $embed && $request->filled('id') && ! $project) {
             return redirect()->route('studio.index')->with('error', 'That design was not found.');
         }
         if ($project && ! $project->isDesign()) {
@@ -79,9 +81,10 @@ class StudioDesignController extends StudioBaseController
                 'design' => route('studio-design.index'),
             ],
             'ai' => ['image' => $offer['image'], 'text' => StudioText::available()],
+            'embed' => $embed,
         ]);
 
-        return view('studio.design', ['project' => $project, 'config' => $config]);
+        return view('studio.design', ['project' => $project, 'config' => $config, 'embed' => $embed]);
     }
 
     /** {name?, sizeKey, brandId?, doc (JSON)} → a new design; answers with its address. */

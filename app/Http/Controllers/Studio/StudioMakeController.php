@@ -3,12 +3,15 @@
 namespace App\Http\Controllers\Studio;
 
 use App\Models\StudioBrand;
+use App\Models\StudioLibraryFile;
 use App\Models\StudioLibraryPost;
 use App\Models\StudioMedia;
 use App\Models\StudioPostPillar;
+use App\Models\StudioProject;
 use App\Services\Studio\StudioErrors;
 use App\Services\Studio\StudioPostLibrary;
 use App\Services\Studio\StudioPostMaker;
+use App\Services\Studio\StudioStorage;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -25,8 +28,10 @@ use Illuminate\Support\Facades\Validator;
  *   1. Brief: a photo (optional), the company, what the post is about.
  *   2. Pick: designs drawn in the browser from the AI's three ideas (two
  *      layouts each), and two captions per platform, each rewritable.
- *   3. Edit the chosen design's words, layout and photo.
- *   4. Formats: the file for each platform, and a reel (9:16 video, made in
+ *   3. Design: the chosen design in the Post designer itself (an iframe of
+ *      /studio-design?embed=1); an edited design comes back as `doc`.
+ *   4. Words on the picture and the captions per platform.
+ *   5. Formats: the file for each platform, and a reel (9:16 video, made in
  *      the browser by studio-reel.js), then saved as a Post library post
  *      (source "ai") to schedule from its page.
  */
@@ -71,6 +76,7 @@ class StudioMakeController extends StudioPostsController
             'makeIdeas' => route('studio-make.ideas'),
             'makeCaptions' => route('studio-make.captions'),
             'makeSave' => route('studio-make.save'),
+            'designEmbed' => route('studio-design.index', ['embed' => 1]),
             'mediaFile' => route('studio-media.file'),
         ];
 
@@ -147,8 +153,11 @@ class StudioMakeController extends StudioPostsController
 
     /**
      * {brandId, pillarId, title, template, words{}, mediaId?, alt, brief, angle,
-     * captions{platform: text}, reelMediaId?}: the chosen post into the Post
-     * library, with a file per platform and, when made, its reel.
+     * captions{platform: text}, reelMediaId?, doc?, thumbs{platform: data URL}?}:
+     * the chosen post into the Post library, with a file per platform and, when
+     * made, its reel. `doc` (a design edited in the designer) becomes each
+     * file's own design (a design project laid out for its size, as the post
+     * page's "Edit design" makes), with its small picture from `thumbs`.
      */
     public function save(Request $request)
     {
@@ -165,6 +174,9 @@ class StudioMakeController extends StudioPostsController
             'captions' => 'nullable|array',
             'captions.*' => 'nullable|string|max:65000',
             'reelMediaId' => 'nullable|integer',
+            'doc' => 'nullable|string',
+            'thumbs' => 'nullable|array',
+            'thumbs.*' => 'nullable|string',
         ], ['title.required' => 'Give the post a title (only you see it).', 'template.required' => 'Pick a design.']);
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
@@ -211,8 +223,17 @@ class StudioMakeController extends StudioPostsController
         }
         $brief = trim((string) $request->input('brief'));
         $angle = trim((string) $request->input('angle'));
+        $doc = null;
+        if ($request->filled('doc')) {
+            $raw = (string) $request->input('doc');
+            $doc = strlen($raw) <= StudioProject::MAX_TIMELINE_BYTES ? json_decode($raw, true) : null;
+            if (! is_array($doc) || ! is_array($doc['layers'] ?? null)) {
+                return $this->fail('The edited design could not be read. Open the Design step again, then save.');
+            }
+        }
+        $thumbs = (array) $request->input('thumbs', []);
 
-        $post = DB::transaction(function () use ($brand, $pillar, $request, $words, $photo, $reel, $files, $reels, $captions, $brief, $angle) {
+        $post = DB::transaction(function () use ($brand, $pillar, $request, $words, $photo, $reel, $files, $reels, $captions, $brief, $angle, $doc, $thumbs) {
             $post = StudioLibraryPost::create([
                 'usersId' => $this->uid(),
                 'brandId' => $brand->id,
@@ -234,11 +255,46 @@ class StudioMakeController extends StudioPostsController
             if ($reel && $reels) {
                 StudioPostLibrary::makeReels($post, $reel->id, $reels, $captions);
             }
+            if ($doc) {
+                foreach (StudioLibraryFile::active()->where('postId', $post->id)->where('kind', 'photo')->get() as $file) {
+                    $this->designFile($post, $brand, $file, $doc, $thumbs[$file->platform] ?? null);
+                }
+            }
 
             return $post;
         });
 
         return $this->ok(['id' => $post->id, 'url' => route('studio-posts.item', ['id' => $post->id])], 'Saved to the Post library');
+    }
+
+    /** A file's own design project: the edited design at the file's size. */
+    private function designFile(StudioLibraryPost $post, StudioBrand $brand, StudioLibraryFile $file, array $doc, ?string $thumb): void
+    {
+        $size = config('studio.design_sizes.' . $file->sizeKey);
+        if (! $size) {
+            return;
+        }
+        $doc['width'] = (int) $size['width'];
+        $doc['height'] = (int) $size['height'];
+        $doc['sizeKey'] = $file->sizeKey;
+        $doc['brandId'] = $brand->id;
+        $label = config('studio.platforms.' . $file->platform . '.label', $file->platform);
+        $project = StudioProject::create([
+            'usersId' => $this->uid(),
+            'kind' => 'design',
+            'brandId' => $brand->id,
+            'themeId' => $brand->themeId,
+            'name' => mb_substr($post->title . ' · ' . $label, 0, 150),
+            'presetKey' => $file->sizeKey,
+            'width' => $size['width'],
+            'height' => $size['height'],
+            'fps' => 30,
+            'timeline' => json_encode($doc),
+            'thumbPath' => StudioStorage::putDataUrl($this->uid(), $thumb, 'thumbs'),
+            'durationMs' => 0,
+            'delete_status' => 'active',
+        ]);
+        $file->update(['projectId' => $project->id]);
     }
 
     // ------------------------------------------------------------------

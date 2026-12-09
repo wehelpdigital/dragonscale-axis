@@ -14,6 +14,21 @@
     const clamp = Studio.clamp;
     const C = window.STUDIO_DESIGN;
     const root = document.getElementById('se');
+    /*
+     * ?embed=1 (2026-12-09): the designer inside the AI post maker's Design step
+     * (an iframe of /studio-make). The maker hands the design in through
+     * window.parent.StudioDesignBridge {doc(), photos(), change(doc)} and takes
+     * every change back; nothing is saved as a project here, and the size and
+     * the company are the maker's.
+     */
+    const EMBED = !!C.embed;
+    const bridge = EMBED ? (() => {
+        try {
+            return window.parent !== window ? window.parent.StudioDesignBridge || null : null;
+        } catch (e) {
+            return null;
+        }
+    })() : null;
 
     const st = {
         project: C.project,
@@ -242,8 +257,17 @@
 
     function layout() {
         const size = sizeOf(st.doc.sizeKey);
+        const top = EMBED
+            ? '<div class="se-top">'
+                + '<span class="se-chip" title="The post maker shows every other size next"><i class="bx ' + esc(size.icon) + '"></i> ' + esc(size.label) + ' · ' + size.width + '×' + size.height + '</span>'
+                + '<span class="se-save is-saved d-none d-md-inline-flex"><i class="bx bx-check-circle"></i> Every change goes straight to your post</span>'
+                + '<div class="se-grow"></div>'
+                + '<button type="button" class="se-icon" id="sdUndo" title="Undo (Ctrl+Z)"><i class="bx bx-undo"></i></button>'
+                + '<button type="button" class="se-icon" id="sdRedo" title="Redo (Ctrl+Shift+Z)"><i class="bx bx-redo"></i></button>'
+                + '</div>'
+            : null;
         root.innerHTML = ''
-            + '<div class="se-top">'
+            + (top || '<div class="se-top">'
             + '<a href="' + esc(C.routes.studio) + '" class="se-icon" title="Back to Studio"><i class="bx bx-arrow-back"></i></a>'
             + '<input id="sdName" class="se-name" maxlength="150" value="' + esc(st.project.name) + '" aria-label="Design name">'
             + '<button type="button" class="se-chip" id="sdSizeChip"><i class="bx ' + esc(size.icon) + '"></i> ' + esc(size.label) + ' · ' + size.width + '×' + size.height + '</button>'
@@ -255,7 +279,7 @@
             + '<div class="dropdown"><button type="button" class="btn btn-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown"><i class="bx bx-export me-1"></i>Export</button>'
             + '<ul class="dropdown-menu dropdown-menu-end"><li><a class="dropdown-item" href="#" data-export="jpg"><i class="bx bx-image me-2"></i>JPG (for Instagram & every platform)</a></li>'
             + '<li><a class="dropdown-item" href="#" data-export="png"><i class="bx bx-image-alt me-2"></i>PNG (sharpest)</a></li></ul></div>'
-            + '</div>'
+            + '</div>')
             + '<div class="se-body">'
             + '<aside class="se-left"><nav class="se-tabs">'
             + [['templates', 'bx-grid-alt', 'Templates'], ['text', 'bx-text', 'Text'], ['elements', 'bx-shape-square', 'Elements'], ['photos', 'bx-image', 'Photos'], ['brand', 'bx-palette', 'Brand'], ['ai', 'bx-bot', 'AI']]
@@ -270,12 +294,15 @@
     function wire() {
         canvas = document.getElementById('sdCanvas');
         ctx = canvas.getContext('2d');
-        document.getElementById('sdName').onchange = (e) => {
+        const name = document.getElementById('sdName');
+        if (name) name.onchange = (e) => {
             st.project.name = e.target.value.trim() || 'Untitled design';
             markDirty();
         };
-        document.getElementById('sdBrand').onchange = (e) => setBrand(Number(e.target.value));
-        document.getElementById('sdSizeChip').onclick = () => showTab('templates', true);
+        const brandPick = document.getElementById('sdBrand');
+        if (brandPick) brandPick.onchange = (e) => setBrand(Number(e.target.value));
+        const sizeChip = document.getElementById('sdSizeChip');
+        if (sizeChip) sizeChip.onclick = () => showTab('templates', true);
         document.getElementById('sdUndo').onclick = undo;
         document.getElementById('sdRedo').onclick = redo;
         root.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => showTab(b.getAttribute('data-tab'))));
@@ -360,7 +387,8 @@
     }
     function afterRestore() {
         if (st.sel && !layer(st.sel)) st.sel = null;
-        document.getElementById('sdBrand').value = st.doc.brandId;
+        const brandPick = document.getElementById('sdBrand');
+        if (brandPick) brandPick.value = st.doc.brandId;
         paintBrandIcon();
         markDirty();
         render();
@@ -376,8 +404,12 @@
     let saveTimer = null;
     function markDirty() {
         st.dirty = true;
-        saveState('unsaved');
         clearTimeout(saveTimer);
+        if (EMBED) {
+            saveTimer = setTimeout(save, 250);
+            return;
+        }
+        saveState('unsaved');
         saveTimer = setTimeout(save, 1500);
     }
     function saveState(s, text) {
@@ -396,6 +428,12 @@
     }
     async function save(force) {
         clearTimeout(saveTimer);
+        if (EMBED) {
+            // the maker keeps it (in the browser, with the rest of the post)
+            if ((st.dirty || force) && bridge && bridge.change) bridge.change(JSON.parse(JSON.stringify(st.doc)));
+            st.dirty = false;
+            return;
+        }
         if (st.saving) {
             saveTimer = setTimeout(save, 700);
             return;
@@ -423,6 +461,7 @@
     window.addEventListener('beforeunload', (e) => {
         if (st.dirty) {
             save(true);
+            if (EMBED) return;
             e.preventDefault();
             e.returnValue = '';
         }
@@ -502,8 +541,8 @@
         panel.innerHTML = '<div class="se-ph"><h6>Templates</h6></div>'
             + '<p class="se-hint mb-2">In this company\'s look. Picking one keeps the words and photos you already wrote.</p>'
             + '<div id="sdTpls"></div>'
-            + '<div class="se-box mt-3" id="sdSizes"><label class="se-lab">Size</label><div class="sd-size-list">' + Object.entries(C.sizes).map(([k, s]) => '<button type="button" data-size="' + k + '" class="' + (k === st.doc.sizeKey ? 'is-on' : '') + '"><i class="bx ' + esc(s.icon) + '"></i> ' + esc(s.label) + ' <small>' + s.width + '×' + s.height + '</small></button>').join('') + '</div>'
-            + '<p class="se-hint">After a size change, pick the template again to lay it out for the new shape.</p></div>';
+            + (EMBED ? '' : '<div class="se-box mt-3" id="sdSizes"><label class="se-lab">Size</label><div class="sd-size-list">' + Object.entries(C.sizes).map(([k, s]) => '<button type="button" data-size="' + k + '" class="' + (k === st.doc.sizeKey ? 'is-on' : '') + '"><i class="bx ' + esc(s.icon) + '"></i> ' + esc(s.label) + ' <small>' + s.width + '×' + s.height + '</small></button>').join('') + '</div>'
+            + '<p class="se-hint">After a size change, pick the template again to lay it out for the new shape.</p></div>');
         gallery(panel.querySelector('#sdTpls'), {
             selected: st.doc.template, group: st.galGroup, size: { width: st.doc.width, height: st.doc.height }, width: 130, small: true,
             onGroup: (g) => (st.galGroup = g),
@@ -516,7 +555,7 @@
             },
         });
         panel.querySelectorAll('[data-size]').forEach((b) => (b.onclick = () => setSize(b.getAttribute('data-size'))));
-        if (focusSizes) document.getElementById('sdSizes').scrollIntoView({ block: 'nearest' });
+        if (focusSizes && document.getElementById('sdSizes')) document.getElementById('sdSizes').scrollIntoView({ block: 'nearest' });
     }
 
     function panelText(panel) {
@@ -668,17 +707,19 @@
     function panelBrand(panel) {
         const theme = D.themeOf(st.doc);
         panel.innerHTML = '<div class="se-ph"><h6>Company look</h6></div>'
+            // in the post maker the company is already picked: its post, its look
+            + (EMBED ? '<p class="se-hint">' + esc((brandById(st.doc.brandId) || {}).name || 'The company') + '\'s look. The company was picked in the post maker\'s first step.</p><div hidden>' : '')
             + '<div class="sd-brands vertical">' + brandList.map((b) => {
                 const t = C.themes.find((x) => Number(x.id) === Number(b.themeId)) || C.themes[0];
                 return '<button type="button" data-brand="' + b.id + '" class="' + (Number(b.id) === Number(st.doc.brandId) ? 'is-on' : '') + '">'
                     + brandIcon(b, 'sw')
                     + '<span><b>' + esc(b.name) + '</b><small>' + esc(t.headingFont) + ' · ' + esc(t.bodyFont) + '</small></span></button>';
-            }).join('') + '</div>'
+            }).join('') + '</div>' + (EMBED ? '</div>' : '')
             + '<label class="se-lab mt-3">Colours (click to colour the selected item)</label><div class="sd-swatches">' + TOKENS.map(([k, l]) => '<button type="button" data-sw="' + k + '" title="' + esc(l) + '" style="background:' + esc(D.color(st.doc, k)) + '"></button>').join('') + '</div>'
             + '<p class="se-hint mt-3">Colours, fonts, the logo and the trivia label come from <a href="' + esc(C.routes.settings) + '#themes">Studio &gt; Settings &gt; Text themes</a> and the company\'s logo (Settings &gt; Companies).</p>'
             + '<div class="se-facts"><div><span>Headings</span><b style="font-family:\'' + esc(theme.headingFont) + '\'">' + esc(theme.headingFont) + '</b></div><div><span>Text</span><b style="font-family:\'' + esc(theme.bodyFont) + '\'">' + esc(theme.bodyFont) + '</b></div></div>';
         panel.querySelectorAll('[data-brand]').forEach((b) => (b.onclick = () => {
-            document.getElementById('sdBrand').value = b.getAttribute('data-brand');
+            if (document.getElementById('sdBrand')) document.getElementById('sdBrand').value = b.getAttribute('data-brand');
             setBrand(Number(b.getAttribute('data-brand')));
         }));
         panel.querySelectorAll('[data-sw]').forEach((b) => (b.onclick = () => {
@@ -805,7 +846,9 @@
                 + (bg.fill2 ? '<div class="se-field"><label>Second colour</label>' + swatchRow('bg.fill2', bg.fill2) + '</div>' + rng('Direction', 'bg.angle', 0, 360, 5, bg.angle === undefined ? 135 : bg.angle, (v) => v + '°') : '')
                 + '<div class="se-field"><label>Photo</label>' + (bg.mediaId ? '<div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-act="bgphoto">Change photo</button><button type="button" class="btn btn-sm btn-outline-light" data-act="bgnophoto">Remove</button></div>' : '<button type="button" class="btn btn-sm btn-outline-light w-100" data-act="bgphoto"><i class="bx bx-image me-1"></i>Use a photo</button>') + '</div>'
                 + (bg.mediaId ? rng('Darken', 'bg.tintAlpha', 0, 0.9, 0.05, bg.tintAlpha || 0, pct) + rng('Blur', 'bg.blur', 0, 40, 1, bg.blur || 0) : '')
-                + '</div><div class="se-tips"><b>Tips</b><ul><li>Click any text or shape on the picture to change it.</li><li>Switch company at the top: colours, fonts and logo follow.</li><li>Export as JPG for Instagram.</li></ul></div>';
+                + '</div><div class="se-tips"><b>Tips</b><ul><li>Click any text or shape on the picture to change it.</li>'
+                + (EMBED ? '<li>Drag a part to move it; pull a corner to resize it.</li><li>The post maker lays it out for every other size next.</li>'
+                    : '<li>Switch company at the top: colours, fonts and logo follow.</li><li>Export as JPG for Instagram.</li>') + '</ul></div>';
         } else {
             const icon = ICON[L.type] || 'bx-square';
             html = '<div class="se-ins-head"><i class="bx ' + icon + '"></i><b>' + esc(L.name || L.type) + '</b>'
@@ -1357,7 +1400,19 @@
     // ------------------------------------------------------------------
 
     function boot() {
-        if (!st.project) {
+        if (EMBED) {
+            const doc = bridge && bridge.doc ? bridge.doc() : null;
+            if (!doc || !Array.isArray(doc.layers)) {
+                root.innerHTML = '<div class="d-flex align-items-center justify-content-center h-100 text-white-50 p-4 text-center">Open this from the AI post maker (Studio &gt; AI post maker).</div>';
+                return;
+            }
+            ((bridge.photos && bridge.photos()) || []).forEach((m) => D.addPhoto(m));
+            st.project = { id: null, name: bridge.name || 'Design', sizeKey: doc.sizeKey, brandId: doc.brandId, themeId: doc.themeId || null, doc };
+            // the maker takes the last change before it moves on
+            bridge.flush = () => {
+                if (st.dirty) save(true);
+            };
+        } else if (!st.project) {
             startScreen();
             return;
         }
