@@ -60,6 +60,14 @@
     // code-like fields (verification codes, tracking IDs, ads.txt lines) are shown in monospace
     $isCode = fn ($row) => str_starts_with($row->key, 'verify_') || str_starts_with($row->key, 'analytics_') || str_starts_with($row->key, 'ads_');
     $frontendBase = rtrim(\App\Support\RgFrontend::url(), '/');
+    // settings that are a choice between fixed values
+    $selectOptions = [
+        'ads_mode' => [
+            'placeholder' => 'Placeholder: grey "Advertisement" boxes, no ads yet',
+            'adsense' => 'Google AdSense: live ads',
+            'off' => 'Off: no ads and no boxes',
+        ],
+    ];
     // Sort so "frontend" sits first — it's the most-actionable + new.
     $groupKeys = $grouped->keys()->all();
     // the site-launch tabs come right after it, the rest alphabetically
@@ -112,6 +120,16 @@
                                 </div>
                                 <div class="mt-2 text-muted">The live site on Laravel Cloud reads its own copy of these settings: they reach it with <code>php artisan rg:cloud-sync-db</code> from the frontend project (or set <code>RG_VERIFY_GOOGLE</code>, <code>RG_GA4_ID</code> in the Cloud environment).</div>
                             </div>
+                        @elseif($group === 'ads')
+                            <div class="alert alert-info small mb-3">
+                                <div class="fw-semibold mb-1"><i class="bx bx-info-circle me-1"></i>Showing Google AdSense ads</div>
+                                <ol class="mb-2 ps-3">
+                                    <li>Paste your <strong>AdSense publisher ID</strong> (or the AdSense code snippet) and save. The site then carries the <code>google-adsense-account</code> tag and <code>/ads.txt</code> has the Google line, so in AdSense &gt; Sites you can add the site and ask for review while the mode is still Placeholder or Off.</li>
+                                    <li>Once AdSense approves the site, either turn on <strong>Auto ads</strong> (Google places the ads), or create ad units in AdSense &gt; Ads &gt; By ad unit (Display for the banner and sidebar places, In-article for the places inside articles) and paste each unit's code into its field. Only the slot number is kept.</li>
+                                    <li>Set <strong>Ads mode</strong> to Google AdSense and save. Ads never show on sign in, member, admin, preview or live-editor pages, or on the List your business form.</li>
+                                </ol>
+                                <div class="text-muted">The live site gets these settings with <code>php artisan rg:cloud-sync-db</code> from the frontend project. Changes show within about 5 minutes.</div>
+                            </div>
                         @elseif($group === 'analytics')
                             <div class="alert alert-info small mb-3">
                                 <i class="bx bx-info-circle me-1"></i>
@@ -131,7 +149,13 @@
                                         {{ $row->label }}
                                         <code class="ms-2 text-muted small">{{ $row->key }}</code>
                                     </label>
-                                    @if($row->type === 'text')
+                                    @if(isset($selectOptions[$row->key]))
+                                        <select name="{{ $row->key }}" class="form-select">
+                                            @foreach($selectOptions[$row->key] as $optValue => $optLabel)
+                                                <option value="{{ $optValue }}" {{ (string) $row->value === (string) $optValue ? 'selected' : '' }}>{{ $optLabel }}</option>
+                                            @endforeach
+                                        </select>
+                                    @elseif($row->type === 'text')
                                         <textarea name="{{ $row->key }}" class="form-control" rows="{{ $isCode($row) ? 4 : 3 }}"
                                                   @if($isCode($row)) spellcheck="false" style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8125rem;" @endif>{{ $row->value }}</textarea>
                                     @elseif($row->type === 'bool')

@@ -62,6 +62,21 @@ class RgSettingsController extends Controller
             $bad = array_filter(preg_split('~[\s,;]+~', $value, -1, PREG_SPLIT_NO_EMPTY), fn ($c) => !preg_match('~^[A-Za-z0-9_\-+/=.:]{4,200}$~', $c));
             return [$value, $bad ? "{$key}: \"" . implode(' ', $bad) . '" is not a verification code and will be ignored.' : null];
         }
+        // Google AdSense (tab "Ads"): the publisher id from a pasted snippet, the slot number from a pasted ad unit
+        if ($key === 'ads_mode') {
+            $mode = strtolower($value);
+            return in_array($mode, ['placeholder', 'adsense', 'off'], true) ? [$mode, null] : ['placeholder', 'ads_mode: unknown mode, set back to placeholder.'];
+        }
+        if ($key === 'ads_client') {
+            if (preg_match('~\bca-pub-\d{8,20}\b~', $value, $m)) return [$m[0], null];
+            if (preg_match('~^pub-\d{8,20}$~', $value)) return ['ca-' . $value, null];
+            return [$value, 'ads_client: this is not an AdSense publisher ID (ca-pub- and digits), so no ads will show until it is fixed.'];
+        }
+        if (str_starts_with($key, 'ads_slot_')) {
+            if (preg_match('~data-ad-slot\s*=\s*["\']?(\d{6,20})~i', $value, $m)) return [$m[1], null];
+            if (preg_match('~^\d{6,20}$~', $value)) return [$value, null];
+            return [$value, "{$key}: paste the ad unit code from AdSense or its data-ad-slot number; this value will be ignored."];
+        }
         $id = match ($key) {
             'analytics_ga4_id' => preg_match_all('~\b(?:G|AW|DC)-[A-Z0-9]{4,20}\b~', strtoupper($value), $m) ? implode(', ', array_unique($m[0])) : null,
             'analytics_gtm_id' => preg_match('~\bGTM-[A-Z0-9]{4,12}\b~', strtoupper($value), $m) ? $m[0] : null,
