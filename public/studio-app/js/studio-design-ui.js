@@ -42,8 +42,10 @@
         scale: 1,
         tab: 'templates',
         replaceTarget: null,
+        crop: null, // a photo layer's id (or 'bg'): its photo moves and zooms inside its frame
     };
     const bounds = new Map();
+    const placed = new Map(); // where each photo went in the last render (D.render's opts.placed)
     let canvas, ctx, needRender = true;
 
     // the brand kit's colours first (they follow the company's look), then the theme's
@@ -286,7 +288,7 @@
                 .map(([k, i, l]) => '<button type="button" data-tab="' + k + '"><i class="bx ' + i + '"></i><span>' + l + '</span></button>').join('')
             + '</nav><div class="se-panel" id="sdPanel"></div></aside>'
             + '<section class="se-center"><div class="se-stage" id="sdStage"><div class="se-canvas-box" id="sdBox"><canvas id="sdCanvas"></canvas><div class="se-handles" id="sdHandles"></div></div></div>'
-            + '<div class="se-transport"><span class="se-timecode" id="sdInfo"></span><div class="se-grow"></div><span class="text-white-50 small me-2">Drag to move · corners resize · <kbd>Del</kbd> delete · <kbd>Ctrl D</kbd> copy</span></div></section>'
+            + '<div class="se-transport"><span class="se-timecode" id="sdInfo"></span><div class="se-grow"></div><span class="text-white-50 small me-2">Drag to move · corners resize · double-click a photo to crop · <kbd>Del</kbd> delete · <kbd>Ctrl D</kbd> copy</span></div></section>'
             + '<aside class="se-right" id="sdInspector"></aside>'
             + '</div>';
     }
@@ -326,7 +328,9 @@
                 canvas.height = st.doc.height;
                 fit();
             }
-            D.render(ctx, st.doc, { bounds, editing: true });
+            if (st.crop && !cropTarget()) endCrop();
+            D.render(ctx, st.doc, { bounds, placed, editing: true });
+            if (st.crop) drawCropGhost();
             renderHandles();
         }
         requestAnimationFrame(loop);
@@ -387,6 +391,7 @@
     }
     function afterRestore() {
         if (st.sel && !layer(st.sel)) st.sel = null;
+        if (st.crop && !cropTarget()) endCrop(true);
         const brandPick = document.getElementById('sdBrand');
         if (brandPick) brandPick.value = st.doc.brandId;
         paintBrandIcon();
@@ -421,7 +426,15 @@
     }
     function thumbData() {
         try {
-            return Studio.snapshot(canvas, canvas.width, canvas.height, 480);
+            let c = canvas;
+            if (st.crop) {
+                // not with the faint cut-off part of crop mode
+                c = document.createElement('canvas');
+                c.width = canvas.width;
+                c.height = canvas.height;
+                D.render(c.getContext('2d'), st.doc, { editing: true });
+            }
+            return Studio.snapshot(c, c.width, c.height, 480);
         } catch (e) {
             return null;
         }
@@ -475,6 +488,7 @@
     const selected = () => (st.sel ? layer(st.sel) : null);
 
     function select(id) {
+        if (st.crop && st.crop !== id) endCrop(true);
         st.sel = id;
         render();
         renderInspector();
@@ -602,6 +616,7 @@
             ['Arrow', 'bx-right-arrow-alt', { shape: 'arrow', w: 0.3, h: sq(0.3) * 0.55, fill: 'k.hl', kitOutline: true }],
             ['Heart', 'bx-heart', { shape: 'heart', w: 0.2, h: sq(0.2), fill: 'k.hl', kitOutline: true }],
             ['Ticket', 'bx-purchase-tag', { shape: 'ticket', w: 0.6, h: sq(0.6) * 0.38, fill: 'k.btn', kitOutline: true, shadow: true }],
+            ['Speech bubble', 'bx-message-rounded', { shape: 'bubble', w: 0.5, h: sq(0.5) * 0.45, fill: 'white', tail: 'bl', shadow: true }],
             ['Blob', 'bx-shape-polygon', { shape: 'blob', w: 0.5, h: sq(0.5), fill: 'k.hl@0.25' }],
             ['Gradient band', 'bx-carousel', { shape: 'rect', w: 1, h: 0.3, fill: 'black@0', fill2: 'black@0.75', angle: 90, x: 0, y: 0.7 }],
         ];
@@ -686,13 +701,17 @@
         if (asBackground) {
             change(() => {
                 st.doc.bg.mediaId = id;
+                uncrop(st.doc.bg); // a new photo starts whole, in the middle
                 if (!st.doc.bg.tint) {
                     st.doc.bg.tint = 'black';
                     st.doc.bg.tintAlpha = 0.25;
                 }
             });
         } else if (target) {
-            change(() => (target.mediaId = id));
+            change(() => {
+                target.mediaId = id;
+                uncrop(target);
+            });
             st.replaceTarget = null;
             select(target.id);
         } else {
@@ -819,6 +838,7 @@
         return '<div class="se-field"><label>' + label + '<output>' + (fmt ? fmt(value) : value) + '</output></label><input type="range" data-path="' + path + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + value + '"' + (fmt ? ' data-fmt="1"' : '') + '></div>';
     }
     const pct = (v) => Math.round(v * 100) + '%';
+    const times = (v) => Number(v).toFixed(2) + '×';
     function get(o, p) {
         return p.split('.').reduce((a, k) => (a === undefined || a === null ? undefined : a[k]), o);
     }
@@ -830,6 +850,19 @@
             a = a[ks[i]];
         }
         a[ks[ks.length - 1]] = v;
+    }
+
+    /** The photo in its frame (t: an image layer or the background): crop mode, zoom, which part shows. */
+    function cropFields(t, key) {
+        const on = st.crop === key, pre = key === 'bg' ? 'bg.' : '';
+        return '<div class="se-field"><label>Photo in its frame</label><div class="d-flex gap-2">'
+            + '<button type="button" class="btn btn-sm ' + (on ? 'btn-warning' : 'btn-outline-light') + ' flex-fill" data-act="' + (on ? 'cropdone' : key === 'bg' ? 'bgcrop' : 'crop') + '"><i class="bx ' + (on ? 'bx-check' : 'bx-crop') + ' me-1"></i>' + (on ? 'Done' : 'Move / crop the photo') + '</button>'
+            + '<button type="button" class="btn btn-sm btn-outline-light" data-act="' + (key === 'bg' ? 'bgcropreset' : 'cropreset') + '" title="The whole photo again, in the middle"><i class="bx bx-reset"></i></button></div></div>'
+            + rng('Zoom', pre + 'zoom', 1, 4, 0.01, Number(t.zoom) > 1 ? Number(t.zoom) : 1, times)
+            + rng('Left ↔ right', pre + 'panX', 0, 1, 0.01, D.share(t.panX), pct)
+            + rng('Up ↕ down', pre + 'panY', 0, 1, 0.01, D.share(t.panY), pct)
+            + '<p class="se-hint">' + (on ? 'Drag the photo to pick what shows; scroll to zoom.' + (key === 'bg' ? '' : ' The faint part is cut off.') + ' <kbd>Enter</kbd> when done.'
+                : 'Or double-click the photo' + (key === 'bg' ? ' (where nothing else is)' : '') + ', then drag it. Zoom in to crop more.') + '</p>';
     }
 
     function renderInspector() {
@@ -845,7 +878,7 @@
                 + '<label class="se-check"><input type="checkbox" data-bool="bg.grad"' + (bg.fill2 ? ' checked' : '') + '> Gradient</label>'
                 + (bg.fill2 ? '<div class="se-field"><label>Second colour</label>' + swatchRow('bg.fill2', bg.fill2) + '</div>' + rng('Direction', 'bg.angle', 0, 360, 5, bg.angle === undefined ? 135 : bg.angle, (v) => v + '°') : '')
                 + '<div class="se-field"><label>Photo</label>' + (bg.mediaId ? '<div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-act="bgphoto">Change photo</button><button type="button" class="btn btn-sm btn-outline-light" data-act="bgnophoto">Remove</button></div>' : '<button type="button" class="btn btn-sm btn-outline-light w-100" data-act="bgphoto"><i class="bx bx-image me-1"></i>Use a photo</button>') + '</div>'
-                + (bg.mediaId ? rng('Darken', 'bg.tintAlpha', 0, 0.9, 0.05, bg.tintAlpha || 0, pct) + rng('Blur', 'bg.blur', 0, 40, 1, bg.blur || 0) : '')
+                + (bg.mediaId ? rng('Darken', 'bg.tintAlpha', 0, 0.9, 0.05, bg.tintAlpha || 0, pct) + rng('Blur', 'bg.blur', 0, 40, 1, bg.blur || 0) + cropFields(bg, 'bg') : '')
                 + '</div><div class="se-tips"><b>Tips</b><ul><li>Click any text or shape on the picture to change it.</li>'
                 + (EMBED ? '<li>Drag a part to move it; pull a corner to resize it.</li><li>The post maker lays it out for every other size next.</li>'
                     : '<li>Switch company at the top: colours, fonts and logo follow.</li><li>Export as JPG for Instagram.</li>') + '</ul></div>';
@@ -878,7 +911,7 @@
                     + '<div class="se-field"><label>Background (box / pill)</label>' + swatchRow('bg', L.bg, true) + '</div>'
                     + (L.bg ? '<div class="d-flex flex-wrap gap-3"><label class="se-check"><input type="checkbox" data-bool="pill"' + (L.pill ? ' checked' : '') + '> Round ends</label><label class="se-check"><input type="checkbox" data-bool="fitW"' + (L.fitW ? ' checked' : '') + '> As wide as the words</label><label class="se-check"><input type="checkbox" data-bool="bgShadow"' + (L.bgShadow ? ' checked' : '') + '> Shadow</label></div>' : '');
             } else if (L.type === 'shape') {
-                const shapes = [['panel', 'Brand card'], ['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['ring', 'Ring'], ['pill', 'Pill'], ['line', 'Line'], ['triangle', 'Triangle'], ['star', 'Star'], ['sparkle', 'Sparkle'], ['burst', 'Burst'], ['arrow', 'Arrow'], ['heart', 'Heart'], ['ticket', 'Ticket / voucher'], ['blob', 'Blob']];
+                const shapes = [['panel', 'Brand card'], ['rect', 'Rectangle'], ['ellipse', 'Ellipse'], ['ring', 'Ring'], ['pill', 'Pill'], ['line', 'Line'], ['triangle', 'Triangle'], ['star', 'Star'], ['sparkle', 'Sparkle'], ['burst', 'Burst'], ['arrow', 'Arrow'], ['heart', 'Heart'], ['ticket', 'Ticket / voucher'], ['blob', 'Blob'], ['bubble', 'Speech bubble']];
                 html += '<div class="se-field"><label>Shape</label><select class="form-select form-select-sm" data-path="shape">' + shapes.map(([v, l]) => '<option value="' + v + '">' + l + '</option>').join('') + '</select></div>';
             }
             if (L.type === 'shape' && L.shape === 'panel') {
@@ -891,6 +924,7 @@
                     + '<label class="se-check"><input type="checkbox" data-bool="grad"' + (L.fill2 ? ' checked' : '') + '> Gradient</label>'
                     + (L.fill2 ? '<div class="se-field"><label>Second colour</label>' + swatchRow('fill2', L.fill2) + '</div>' + rng('Direction', 'angle', 0, 360, 5, L.angle === undefined ? 135 : L.angle, (v) => v + '°') : '')
                     + (L.shape === 'rect' ? rng('Round corners', 'radius', 0, 200, 1, L.radius || 0) : '')
+                    + (L.shape === 'bubble' ? fieldOf('Tail', pickList('tail', D.BUBBLE_TAILS || [['bl', 'Bottom left']])) + rng('Tail length', 'tailLen', 0, 200, 1, L.tailLen === undefined ? 44 : L.tailLen) + rng('Round corners', 'radius', 0, 200, 1, L.radius === undefined ? 40 : L.radius) : '')
                     + '<label class="se-check"><input type="checkbox" data-bool="shadow"' + (L.shadow ? ' checked' : '') + '> Shadow</label>';
             } else if (L.type === 'image') {
                 html += '<button type="button" class="btn btn-sm btn-outline-light w-100 mb-2" data-act="replace"><i class="bx bx-image me-1"></i>' + (L.mediaId ? 'Change photo' : 'Choose a photo') + '</button>'
@@ -898,6 +932,7 @@
                     + (L.frame === 'polaroid' ? fieldOf('Caption', '<input class="form-control form-control-sm" data-path="caption" value="' + esc(L.caption || '') + '">') : '')
                     + (L.frame === 'browser' ? fieldOf('Address bar', '<input class="form-control form-control-sm" data-path="url" value="' + esc(L.url || '') + '" placeholder="{website}">') : '')
                     + '<div class="se-field"><label>Fit</label><div class="se-seg" data-seg="fit"><button type="button" data-v="cover" class="' + ((L.fit || 'cover') === 'cover' ? 'is-on' : '') + '">Fill</button><button type="button" data-v="contain" class="' + (L.fit === 'contain' ? 'is-on' : '') + '">Whole</button></div></div>'
+                    + (L.mediaId ? cropFields(L, L.id) : '')
                     + rng('Round corners', 'radius', 0, 300, 1, L.radius || 0)
                     + '<div class="d-flex flex-wrap gap-3"><label class="se-check"><input type="checkbox" data-bool="circle"' + (L.circle ? ' checked' : '') + '> Circle</label><label class="se-check"><input type="checkbox" data-bool="shadow"' + (L.shadow ? ' checked' : '') + '> Shadow</label></div>'
                     + rng('Border', 'border.w', 0, 40, 1, (L.border && L.border.w) || 0) + ((L.border && L.border.w) ? '<div class="se-field"><label>Border colour</label>' + swatchRow('border.color', L.border.color || 'white') + '</div>' : '');
@@ -1003,12 +1038,11 @@
                 } else if (L && path === 'white') {
                     L.white = v === 'true' ? true : v === '' ? false : v;
                 } else {
-                    set(L ? L : st.doc, path.replace(/^bg\./, L ? 'bg.' : ''), v);
-                    if (!L && path.indexOf('bg.') === 0) set(st.doc, path, v);
+                    set(L ? L : st.doc, path, v);
                 }
                 if (!L && path === 'bg.tintAlpha' && !st.doc.bg.tint) st.doc.bg.tint = 'black';
                 const out = input.parentElement.querySelector('output');
-                if (out) out.textContent = input.getAttribute('data-fmt') ? (path === 'rot' || path === 'bg.angle' || path === 'angle' ? v + '°' : path === 'size' && L && L.type === 'card' ? Number(v).toFixed(2) + '×' : pct(v)) : v;
+                if (out) out.textContent = input.getAttribute('data-fmt') ? (path === 'rot' || path === 'bg.angle' || path === 'angle' ? v + '°' : (path === 'size' && L && L.type === 'card') || path === 'zoom' || path === 'bg.zoom' ? times(v) : pct(v)) : v;
                 render();
             };
             input.addEventListener('input', apply);
@@ -1081,8 +1115,16 @@
             showTab('photos');
             return;
         }
-        if (act === 'bgnophoto') return change(() => delete st.doc.bg.mediaId);
+        if (act === 'bgnophoto') return change(() => {
+            delete st.doc.bg.mediaId;
+            uncrop(st.doc.bg);
+        });
+        if (act === 'bgcrop') return startCrop('bg');
+        if (act === 'cropdone') return endCrop();
+        if (act === 'bgcropreset') return change(() => uncrop(st.doc.bg));
         if (!L) return;
+        if (act === 'crop') return startCrop(L.id);
+        if (act === 'cropreset') return change(() => uncrop(L));
         const i = layers.indexOf(L);
         if (act === 'del') return removeSel();
         if (act === 'dup') return duplicate();
@@ -1152,6 +1194,160 @@
     }
 
     // ------------------------------------------------------------------
+    // Crop mode (2026-12-09): a photo moves and zooms inside its frame
+    // (the layer keeps its place). The layer or the background gets zoom
+    // (1 to 4) and panX / panY (0 to 1; which part shows), as the video
+    // editor's clips. Double-click a photo, or "Move / crop the photo".
+    // ------------------------------------------------------------------
+
+    const round3 = (v) => Math.round(v * 1000) / 1000;
+    function cropTarget() {
+        if (st.crop === 'bg') return st.doc.bg && st.doc.bg.mediaId ? st.doc.bg : null;
+        const L = st.crop ? layer(st.crop) : null;
+        return L && L.type === 'image' && L.mediaId ? L : null;
+    }
+    function uncrop(t) {
+        delete t.zoom;
+        delete t.panX;
+        delete t.panY;
+    }
+    function startCrop(key) {
+        const t = key === 'bg' ? st.doc.bg : layer(key);
+        if (!t || !t.mediaId) return;
+        st.sel = key === 'bg' ? null : key;
+        st.crop = key;
+        render();
+        renderInspector();
+        renderLayers();
+        cropBar();
+    }
+    /** quiet: the caller draws the rest (a new selection, an undo). */
+    function endCrop(quiet) {
+        if (!st.crop) return;
+        st.crop = null;
+        cropBar();
+        render();
+        if (!quiet) renderInspector();
+    }
+    function cropBar() {
+        const stage = document.getElementById('sdStage');
+        const boxEl = document.getElementById('sdBox');
+        if (boxEl) boxEl.classList.toggle('is-crop', !!st.crop);
+        if (!stage) return;
+        let bar = document.getElementById('sdCropBar');
+        if (!st.crop) {
+            if (bar) bar.remove();
+            return;
+        }
+        if (!bar) {
+            stage.insertAdjacentHTML('beforeend', '<div class="sd-cropbar" id="sdCropBar"><i class="bx bx-crop"></i><span></span><button type="button" class="btn btn-sm btn-warning py-0">Done</button></div>');
+            bar = document.getElementById('sdCropBar');
+            bar.querySelector('button').onclick = () => endCrop();
+        }
+        bar.querySelector('span').textContent = (st.crop === 'bg' ? 'Background photo: drag' : 'Drag the photo') + ' to pick what shows · scroll to zoom';
+    }
+    /** The whole photo, faint, around its frame: what the frame cuts off. */
+    function drawCropGhost() {
+        const at = st.crop !== 'bg' && placed.get(st.crop);
+        if (!at) return;
+        const { box, img } = at;
+        ctx.save();
+        ctx.setTransform(at.m);
+        ctx.beginPath();
+        ctx.rect(img.x, img.y, img.w, img.h);
+        ctx.rect(box.x, box.y, box.w, box.h);
+        ctx.clip('evenodd');
+        ctx.globalAlpha = 0.38;
+        ctx.drawImage(at.src, img.x, img.y, img.w, img.h);
+        ctx.restore();
+        ctx.save();
+        ctx.setTransform(at.m);
+        ctx.lineWidth = 2 / st.scale;
+        ctx.setLineDash([8 / st.scale, 6 / st.scale]);
+        ctx.strokeStyle = 'rgba(255,255,255,.9)';
+        ctx.strokeRect(img.x, img.y, img.w, img.h);
+        ctx.restore();
+    }
+    /** p (design pixels) in the photo's own frame (it may be turned). */
+    const local = (at, p) => at.m.inverse().transformPoint(new DOMPoint(p.x, p.y));
+    function cropHit(p) {
+        const at = placed.get(st.crop);
+        if (!at || !cropTarget()) return false;
+        if (st.crop === 'bg') return true;
+        const q = local(at, p);
+        const inR = (r) => q.x >= r.x - 6 && q.x <= r.x + r.w + 6 && q.y >= r.y - 6 && q.y <= r.y + r.h + 6;
+        return inR(at.box) || inR(at.img);
+    }
+    /** Dragging moves the photo inside its frame (the side that overflows). */
+    function panPhoto(e, p, boxEl) {
+        const t = cropTarget(), at = placed.get(st.crop);
+        if (!t || !at) return;
+        e.preventDefault();
+        boxEl.setPointerCapture(e.pointerId);
+        const a = local(at, p);
+        const x0 = D.share(t.panX), y0 = D.share(t.panY);
+        const sx = at.box.w - at.img.w, sy = at.box.h - at.img.h;
+        boxEl.classList.add('is-panning');
+        begin();
+        let moved = false;
+        const move = (ev) => {
+            const b = local(at, point(ev));
+            if (Math.abs(sx) > 0.5) t.panX = round3(clamp(x0 + (b.x - a.x) / sx, 0, 1));
+            if (Math.abs(sy) > 0.5) t.panY = round3(clamp(y0 + (b.y - a.y) / sy, 0, 1));
+            moved = moved || Math.hypot(b.x - a.x, b.y - a.y) > 4;
+            render();
+        };
+        const up = () => {
+            boxEl.removeEventListener('pointermove', move);
+            boxEl.removeEventListener('pointerup', up);
+            boxEl.removeEventListener('pointercancel', up);
+            boxEl.classList.remove('is-panning');
+            commit();
+            if (moved && Math.abs(sx) <= 0.5 && Math.abs(sy) <= 0.5) Studio.toast('info', 'The photo fits its frame exactly: zoom in first, then drag it.');
+        };
+        boxEl.addEventListener('pointermove', move);
+        boxEl.addEventListener('pointerup', up);
+        boxEl.addEventListener('pointercancel', up);
+    }
+    /** A new zoom, keeping the part of the photo under p (the mouse) where it is. */
+    function zoomPhoto(t, at, z, p) {
+        const b = at.box;
+        const before = D.place(at.src, b.x, b.y, b.w, b.h, at.fit, t.zoom, t.panX, t.panY);
+        const after = D.place(at.src, b.x, b.y, b.w, b.h, at.fit, z, 0.5, 0.5);
+        const c = p ? local(at, p) : { x: b.x + b.w / 2, y: b.y + b.h / 2 };
+        const fu = (c.x - before.x) / before.w, fv = (c.y - before.y) / before.h;
+        const sx = b.w - after.w, sy = b.h - after.h;
+        t.zoom = round3(z);
+        if (Math.abs(sx) > 0.5) t.panX = round3(clamp((c.x - fu * after.w - b.x) / sx, 0, 1));
+        if (Math.abs(sy) > 0.5) t.panY = round3(clamp((c.y - fv * after.h - b.y) / sy, 0, 1));
+    }
+    /** Keys in crop mode: Enter / Esc done, arrows move the photo. True when the key was used. */
+    function cropKey(e) {
+        if (e.key === 'Escape' || e.key === 'Enter') {
+            e.preventDefault();
+            endCrop();
+            return true;
+        }
+        if (e.key === 'Delete' || e.key === 'Backspace') {
+            e.preventDefault();
+            return true;
+        }
+        if (e.key.indexOf('Arrow') !== 0) return false;
+        e.preventDefault();
+        const t = cropTarget(), at = placed.get(st.crop);
+        if (!t || !at) return true;
+        const step = e.shiftKey ? 20 : 4;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        const sx = at.box.w - at.img.w, sy = at.box.h - at.img.h;
+        change(() => {
+            if (dx && Math.abs(sx) > 0.5) t.panX = round3(clamp(D.share(t.panX) + dx / sx, 0, 1));
+            if (dy && Math.abs(sy) > 0.5) t.panY = round3(clamp(D.share(t.panY) + dy / sy, 0, 1));
+        });
+        return true;
+    }
+
+    // ------------------------------------------------------------------
     // Canvas handles: move, resize, rotate, snap
     // ------------------------------------------------------------------
 
@@ -1171,6 +1367,7 @@
             box = layerEl.querySelector('.se-sel');
         }
         box.classList.toggle('is-locked', !!L.locked);
+        box.classList.toggle('is-crop', st.crop === L.id);
         box.classList.toggle('no-h', !(L.type === 'shape' || L.type === 'image' || L.type === 'chart' || L.type === 'deco'));
         box.style.left = (b.x * s) + 'px';
         box.style.top = (b.y * s) + 'px';
@@ -1212,11 +1409,32 @@
     function initPointer() {
         const boxEl = document.getElementById('sdBox');
         boxEl.addEventListener('dblclick', () => {
-            if (selected() && D.focusText) D.focusText();
+            if (st.crop) return endCrop();
+            const L = selected();
+            // double-click a photo: move it in its frame (the background's, with nothing picked)
+            if (L && L.type === 'image' && L.mediaId && placed.has(L.id)) return startCrop(L.id);
+            if (!L && st.doc.bg && st.doc.bg.mediaId && placed.has('bg')) return startCrop('bg');
+            if (L && D.focusText) D.focusText();
         });
+        let wheelTimer = null;
+        boxEl.addEventListener('wheel', (e) => {
+            const t = st.crop && cropTarget(), at = st.crop && placed.get(st.crop);
+            if (!t || !at) return;
+            e.preventDefault();
+            begin();
+            const z = Number(t.zoom) > 1 ? Number(t.zoom) : 1;
+            zoomPhoto(t, at, clamp(z * Math.exp(-e.deltaY * 0.0015), 1, 4), point(e));
+            render();
+            clearTimeout(wheelTimer);
+            wheelTimer = setTimeout(() => commit(), 350);
+        }, { passive: false });
         boxEl.addEventListener('pointerdown', (e) => {
             if (e.button !== 0) return;
             const p = point(e);
+            if (st.crop) {
+                if (cropHit(p)) return panPhoto(e, p, boxEl);
+                endCrop(); // a click off the photo ends crop mode and goes on as usual
+            }
             const handle = e.target.closest('.sd-sel i, .sd-sel b');
             let L = selected();
             if (!handle) {
@@ -1306,6 +1524,7 @@
             if (document.querySelector('.modal.show')) return;
             const mod = e.ctrlKey || e.metaKey;
             const L = selected();
+            if (st.crop && !mod && cropKey(e)) return;
             if (mod && (e.key === 'z' || e.key === 'Z')) {
                 e.preventDefault();
                 e.shiftKey ? redo() : undo();
@@ -1439,7 +1658,7 @@
         setTimeout(() => exportImage(kind, thenSchedule), 400);
     }
 
-    D.debug = { st, select, change, applyTemplate, setBrand, setSize, exportImage, bounds };
+    D.debug = { st, select, change, applyTemplate, setBrand, setSize, exportImage, bounds, placed, startCrop, endCrop };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();

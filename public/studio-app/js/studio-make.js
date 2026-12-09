@@ -350,11 +350,17 @@
         if (st.edit && st.edit.doc && was) {
             // the edited design swaps the photo where it showed the old one (none: its photo boxes are hidden)
             const doc = st.edit.doc;
-            if (doc.bg && Number(doc.bg.mediaId) === was) doc.bg.mediaId = m ? st.photo.id : null;
+            // a new photo starts whole, in the middle (the crop was for the old one)
+            const uncrop = (t) => ['zoom', 'panX', 'panY'].forEach((k) => delete t[k]);
+            if (doc.bg && Number(doc.bg.mediaId) === was) {
+                doc.bg.mediaId = m ? st.photo.id : null;
+                uncrop(doc.bg);
+            }
             doc.layers.forEach((L) => {
                 if (L.type !== 'image' || Number(L.mediaId) !== was) return;
                 if (m) L.mediaId = st.photo.id;
                 else L.hidden = true;
+                uncrop(L);
             });
         } else if (st.edit && !st.photo) {
             // a photo taken away changes which layouts fit
@@ -681,12 +687,12 @@
         return c && c.options.length ? c.options[c.pick] || c.options[0] : '';
     }
 
-    function toEdit(step) {
+    async function toEdit(step) {
         const d = st.designs[st.chosen];
         if (!d) return;
         const idea = currentIdea();
         const fresh2 = !st.edit || st.edit.design !== st.chosen || st.edit.tplFrom !== d.tpl;
-        if (fresh2 && st.edit && st.edit.doc && !confirm('You picked another design. Start it fresh? Your changes in the designer were for the other one.')) return;
+        if (fresh2 && st.edit && st.edit.doc && !(await Studio.confirm('Your changes in the designer were for the other one.', { title: 'You picked another design. Start it fresh?', ok: 'Start it fresh' }))) return;
         if (fresh2) {
             const pillar = pillarByKey(idea.pillar) || (C.pillars || [])[0] || {};
             st.edit = {
@@ -1058,9 +1064,9 @@
     // ------------------------------------------------------------------
 
     const body = $id('mkBody');
-    $id('mkSteps').addEventListener('click', (e) => {
+    $id('mkSteps').addEventListener('click', async (e) => {
         if (e.target.closest('#mkReset')) {
-            if (!confirm('Start over? What you have here now is cleared (saved posts stay in the library).')) return;
+            if (!(await Studio.confirm('What you have here now is cleared. Saved posts stay in the library.', { title: 'Start over?', ok: 'Start over', danger: true }))) return;
             st = fresh();
             persist();
             history.replaceState(null, '', location.pathname);
@@ -1073,7 +1079,7 @@
             else go(b.dataset.step);
         }
     });
-    body.addEventListener('click', (e) => {
+    body.addEventListener('click', async (e) => {
         const t = e.target;
         const b = t.closest('button, [data-photo]');
         if (!b) return;
@@ -1082,7 +1088,7 @@
         if (b.id === 'mkToEdit') return toEdit('design');
         if (b.id === 'mkToWords') return go('edit');
         if (b.id === 'mkDesignReset') {
-            if (!confirm('Undo all your changes in the designer? The design goes back to the layout as drawn from the words.')) return;
+            if (!(await Studio.confirm('The design goes back to the layout as drawn from the words.', { title: 'Undo all your changes in the designer?', ok: 'Undo all', danger: true }))) return;
             closeFrame(false);
             st.edit.doc = null;
             // the photo went while the design was edited: a layout without a photo box
@@ -1136,7 +1142,7 @@
         }
         if (b.dataset.photo === 'none') return setPhoto(null);
     });
-    body.addEventListener('change', (e) => {
+    body.addEventListener('change', async (e) => {
         const t = e.target;
         if (t.dataset.photo === 'file') return uploadPhoto(t.files[0]);
         if (t.id === 'mkBrand') {
@@ -1155,7 +1161,7 @@
             return renderCap(currentIdeaIndex(), t.dataset.opt);
         }
         if (t.id === 'mkTpl') {
-            if (st.edit.doc && !confirm('Start again from the "' + ((D.TEMPLATES[t.value] || {}).label || t.value) + '" layout? Your changes in the designer are dropped (the words stay).')) {
+            if (st.edit.doc && !(await Studio.confirm('Your changes in the designer are dropped (the words stay).', { title: 'Start again from the "' + ((D.TEMPLATES[t.value] || {}).label || t.value) + '" layout?', ok: 'Start again' }))) {
                 t.value = st.edit.template;
                 return;
             }

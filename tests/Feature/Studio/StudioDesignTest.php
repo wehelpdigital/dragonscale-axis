@@ -78,7 +78,7 @@ class StudioDesignTest extends StudioTestCase
         // the template packs and the PH celebrations, then the screens that use them all
         $this->actingAs($this->admin())->get(route('studio-design.index'))->assertOk()->assertSeeInOrder([
             'studio-design.js?v=', 'studio-design-blocks.js?v=', 'studio-design-pack1.js?v=', 'studio-design-pack2.js?v=',
-            'studio-design-pack3.js?v=', 'studio-design-ph.js?v=', 'studio-design-ui.js?v=',
+            'studio-design-pack3.js?v=', 'studio-design-pack4.js?v=', 'studio-design-ph.js?v=', 'studio-design-ui.js?v=',
         ], false);
     }
 

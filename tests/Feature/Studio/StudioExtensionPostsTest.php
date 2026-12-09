@@ -248,13 +248,19 @@ class StudioExtensionPostsTest extends StudioTestCase
         $t = $this->schedule($this->profile());
         StudioPublisher::publishDue();
         $this->api('POST', '/next')->assertOk()->assertJsonPath('data.task', null)
-            ->assertJsonPath('data.message', 'Download the extension again (Studio > Settings) and reload it: version 1.4.0 is needed to post on your Facebook profile.');
+            ->assertJsonPath('data.message', 'Download the extension again (Studio > Settings) and reload it: version 1.5.0 is needed to post on your Facebook profile.');
         $this->assertSame('waiting', $this->step($t));
         StudioPublisher::checkTarget($t->fresh());
         $this->assertStringContainsString('version 1.3.2', (string) $t->fresh()->lastError);
 
-        $this->assertStringContainsString('version 1.4.0 is needed', StudioExtensionPosts::extensionNote($this->admin()->id, 'reddit'));
+        $this->assertStringContainsString('version 1.5.0 is needed', StudioExtensionPosts::extensionNote($this->admin()->id, 'reddit'));
+        // 1.4.0 ran a post's lines together in Facebook's editor: it waits too
         $this->version = '1.4.0';
+        $this->assertNull($this->api('POST', '/next')->json('data.task'));
+        // 1.4.1 gave up on a video once Facebook opened its reel editor (and closed the tab): it waits too
+        $this->version = '1.4.1';
+        $this->assertNull($this->api('POST', '/next')->json('data.task'));
+        $this->version = '1.5.0';
         $this->assertSame('pp-' . $t->id, $this->api('POST', '/next')->json('data.task.id'));
         $this->assertNull(StudioExtensionPosts::extensionNote($this->admin()->id, 'fbprofile'));
         $this->assertNull(StudioExtensionPosts::extensionNote($this->admin()->id, 'instagram'));

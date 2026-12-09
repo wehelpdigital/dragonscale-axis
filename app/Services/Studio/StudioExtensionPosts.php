@@ -55,8 +55,14 @@ class StudioExtensionPosts
 {
     public const PLATFORMS = ['fbprofile', 'reddit'];
 
-    /** The extension version that knows profile_post and reddit_post. */
-    public const MIN_AGENT = '1.4.0';
+    /**
+     * The extension version that knows profile_post and reddit_post; 1.4.1
+     * (2026-12-09) keeps a post's lines, blank lines and emoji in Facebook's
+     * editor (1.4.0 ran the lines together); 1.5.0 (the same day) gets a video
+     * through the reel editor Facebook opens for it (1.4 waited for the video
+     * in the post box, then closed the tab). Older ones wait.
+     */
+    public const MIN_AGENT = '1.5.0';
 
     /** How often the publisher looks at a waiting target itself (the extension's report settles it at once). */
     public const CHECK_SECONDS = 300;

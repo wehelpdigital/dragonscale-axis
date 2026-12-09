@@ -593,7 +593,11 @@
             + '<div class="pi-progress mt-2" id="piProgress"></div>';
     }
 
-    /** The reel's accounts (2026-12-09): YouTube and TikTok ticked (they take only videos), Facebook and Instagram left to you (the picture goes there already). */
+    /**
+     * The reel's accounts (2026-12-09): every connected one ticked. Facebook and
+     * Instagram were left unticked at first (the picture goes there already), so
+     * reels never reached Facebook (the user: "the reels did not post in fb").
+     */
     function reelScheduleRows() {
         if (!post.reel) return '';
         const who = brand().name || 'this company';
@@ -605,9 +609,8 @@
                 return '<div class="pi-acc is-off"><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i><span class="text-secondary small">' + esc(p.label) + ': no account connected for ' + esc(who) + ' yet (<a href="' + esc(R.settings) + '" target="_blank" rel="noopener">Settings</a>).</span></div>';
             }
             if (k === 'tiktok') tiktok = true;
-            const on = k === 'youtube' || k === 'tiktok';
             return accs.map((a) => '<label class="pi-acc' + (a.connected ? '' : ' is-off') + '" for="piRAcc_' + a.id + '">'
-                + '<input class="form-check-input mt-0" type="checkbox" id="piRAcc_' + a.id + '" data-racc="' + a.id + '" data-platform="' + esc(k) + '"' + (a.connected && on ? ' checked' : '') + '>'
+                + '<input class="form-check-input mt-0" type="checkbox" id="piRAcc_' + a.id + '" data-racc="' + a.id + '" data-platform="' + esc(k) + '"' + (a.connected ? ' checked' : '') + '>'
                 + '<i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i><span class="text-dark">' + esc(a.name) + ' <small class="text-secondary">(' + esc(p.label) + ')</small></span>'
                 + (a.connected ? '' : '<span class="badge bg-warning text-dark ms-auto">Reconnect</span>') + '</label>').join('');
         }).join('');
@@ -695,7 +698,13 @@
             }
         }
         const n = jobs.length + rjobs.length;
-        if (when === 'now' && !confirm('Post ' + n + ' file' + (n > 1 ? 's' : '') + ' now?')) return;
+        if (when === 'now') {
+            const where = jobs.map((f) => plat(f.platform).label).concat(rjobs.map((f) => reelPlat(f.platform).label));
+            const yes = await Studio.confirm('These go out right away:\n' + where.map((w) => '• ' + w).join('\n'), {
+                title: 'Post ' + (n > 1 ? 'these ' + n + ' files' : 'this file') + ' now?', ok: 'Post now', icon: 'bx-send text-success',
+            });
+            if (!yes) return;
+        }
         busy = true;
         document.querySelectorAll('[data-when]').forEach((b) => (b.disabled = true));
         const box = $id('piProgress');
@@ -866,7 +875,7 @@
             }
         }
         if (what === 'reset') {
-            if (!confirm('Draw this file from the post\'s words again? The edited design stays in your Studio projects.')) return;
+            if (!(await Studio.confirm('The edited design stays in your Studio projects.', { title: 'Draw this file from the post\'s words again?', ok: 'Draw it again' }))) return;
             try {
                 const res = await act('resetDesign', { fileId: f.id });
                 f.projectId = null;
@@ -879,7 +888,7 @@
             }
         }
         if (what === 'remove') {
-            if (!confirm('Remove the ' + plat(f.platform).label + ' file from this post?')) return;
+            if (!(await Studio.confirm('', { title: 'Remove the ' + plat(f.platform).label + ' file from this post?', ok: 'Remove', danger: true }))) return;
             try {
                 const res = await act('removeFile', { fileId: f.id });
                 apply(res.data, true);
@@ -973,7 +982,7 @@
             }
         }
         if (b.dataset.ract === 'remove') {
-            if (!confirm('Remove the reel from this post? The video stays in your Studio library.')) return;
+            if (!(await Studio.confirm('The video stays in your Studio library.', { title: 'Remove the reel from this post?', ok: 'Remove', danger: true }))) return;
             try {
                 const res = await act('removeReel');
                 apply(res.data, true);
@@ -994,7 +1003,7 @@
         }
     });
     $id('piDelete').addEventListener('click', async () => {
-        if (!confirm('Delete this post? Its edited designs stay in your Studio projects.')) return;
+        if (!(await Studio.confirm('Its edited designs stay in your Studio projects.', { title: 'Delete this post?', ok: 'Delete', danger: true }))) return;
         try {
             await act('delete');
             location.href = R.posts + '?brand=' + post.brandId;

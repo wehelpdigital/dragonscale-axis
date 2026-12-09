@@ -50,8 +50,8 @@ const TIMEOUTS = {
   group_search: 3 * MINUTE,
   // the group's questions: DS AXIS's AI writes the answers, then they are typed
   group_join: 5 * MINUTE,
-  // the file is downloaded first, and Facebook may take a while with a video
-  profile_post: 8 * MINUTE,
+  // the file is downloaded first, and Facebook may take a while with a video (its reel editor: 1.5.0)
+  profile_post: 12 * MINUTE,
   reddit_post: 5 * MINUTE,
 };
 /** Steps that press something that cannot be taken back (Post, Join): a time-out before it is safe to retry, after it is "unsure". */

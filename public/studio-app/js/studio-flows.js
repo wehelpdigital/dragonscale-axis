@@ -733,7 +733,7 @@ $(function () {
         const body = { id: Number(id), action: act };
         const $text = $row.find('[data-text]');
         if ($text.length) body[kind === 'group' ? 'text' : 'caption'] = $text.val();
-        if (act === 'skip' && !window.confirm(kind === 'group' ? 'Skip this group share? It will not be shared.' : 'Skip this share? It will not go to your profile.')) return;
+        if (act === 'skip' && !(await Studio.confirm(kind === 'group' ? 'It will not be shared.' : 'It will not go to your profile.', { title: kind === 'group' ? 'Skip this group share?' : 'Skip this share?', ok: 'Skip it', danger: true }))) return;
         const $b = $row.find('button').prop('disabled', true);
         const html = $(this).html();
         if (act === 'rewrite') $(this).html('<i class="bx bx-loader-alt bx-spin"></i> Writing…');

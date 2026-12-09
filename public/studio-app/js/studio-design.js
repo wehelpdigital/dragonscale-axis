@@ -264,12 +264,32 @@
         return color(doc, spec.fill);
     }
 
-    /** zoom (the reel's slow push-in, 2026-12-09): more than 1 crops in from the middle. */
-    function cover(ctx, im, x, y, w, h, fit, zoom) {
-        const s = (fit === 'contain' ? Math.min(w / im.naturalWidth, h / im.naturalHeight) : Math.max(w / im.naturalWidth, h / im.naturalHeight)) * (zoom > 1 ? zoom : 1);
+    /**
+     * Where a photo goes in its box (x, y, w, h): fit 'cover' fills the box,
+     * 'contain' shows the whole photo. zoom (more than 1) makes it bigger: the
+     * crop (and the reel's slow push-in). panX / panY (0 to 1; the middle when
+     * unset) pick which part shows: 0 the left / top edge, 1 the right / bottom
+     * (the photo moved in its frame, 2026-12-09; as the video editor's clips).
+     */
+    function place(im, x, y, w, h, fit, zoom, panX, panY) {
+        const s = (fit === 'contain' ? Math.min(w / im.naturalWidth, h / im.naturalHeight) : Math.max(w / im.naturalWidth, h / im.naturalHeight)) * (zoom > 1 ? Number(zoom) : 1);
         const dw = im.naturalWidth * s, dh = im.naturalHeight * s;
-        ctx.drawImage(im, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+        return { x: x + (w - dw) * share(panX), y: y + (h - dh) * share(panY), w: dw, h: dh };
     }
+    function share(v) {
+        const n = Number(v);
+        return v === undefined || v === null || v === '' || !isFinite(n) ? 0.5 : clamp(n, 0, 1);
+    }
+    // D.render's opts.placed while it draws: where each photo went (the designer's crop mode)
+    let placed = null;
+    /** S: the layer (or the background) with fit, zoom, panX, panY; id: its key in opts.placed. */
+    function cover(ctx, im, x, y, w, h, S, id) {
+        const p = place(im, x, y, w, h, S.fit, S.zoom, S.panX, S.panY);
+        ctx.drawImage(im, p.x, p.y, p.w, p.h);
+        if (placed && id) placed.set(id, { box: { x, y, w, h }, img: p, fit: S.fit, src: im, m: ctx.getTransform() });
+    }
+    D.place = place;
+    D.share = share;
 
     function rotateAbout(ctx, L, x, y, w, h) {
         if (L.rot) {
@@ -690,10 +710,65 @@
     // Shapes, panels, photos, logo, decorations, theme cards
     // ------------------------------------------------------------------
 
+    /**
+     * A speech bubble (2026-12-09): a rounded box with a tail, one path drawn
+     * clockwise (so a fill, an outline and a shadow are one shape). tail: the
+     * side and the place on it: bl, bc, br (bottom), tl, tc, tr (top), lt, lc,
+     * lb (left), rt, rc, rb (right), or 'none'; the tail points out of the box,
+     * leaning toward its corner. tailLen and radius: px on 1080.
+     */
+    const BUBBLE_TAILS = [['bl', 'Bottom left'], ['bc', 'Bottom middle'], ['br', 'Bottom right'], ['tl', 'Top left'], ['tc', 'Top middle'], ['tr', 'Top right'], ['lt', 'Left, high'], ['lc', 'Left, middle'], ['lb', 'Left, low'], ['rt', 'Right, high'], ['rc', 'Right, middle'], ['rb', 'Right, low'], ['none', 'No tail']];
+    D.BUBBLE_TAILS = BUBBLE_TAILS;
+    function bubblePath(ctx, L, x, y, w, h, u) {
+        const r = Math.max(0, Math.min((L.radius === undefined ? 40 : Number(L.radius)) * u, w / 2, h / 2));
+        const t = String(L.tail === undefined || L.tail === '' ? 'bl' : L.tail);
+        const len = Math.max(0, (L.tailLen === undefined ? 44 : Number(L.tailLen)) * u);
+        const side = t === 'none' || len <= 0 ? '' : t.charAt(0);
+        const at = t.charAt(1) || 'c';
+        const across = side === 'b' || side === 't';
+        const edge = across ? w : h;
+        const bw = Math.max(0, Math.min(Math.max(30 * u, len * 0.85), (edge - 2 * r) * 0.7));
+        const frac = { l: 0.24, t: 0.3, c: 0.5, r: 0.76, b: 0.7 }[at] || 0.5;
+        const lean = (at === 'l' || at === 't' ? -1 : at === 'r' || at === 'b' ? 1 : 0) * bw * 0.55;
+        const mid = (across ? x : y) + clamp(edge * frac, r + bw / 2, edge - r - bw / 2);
+        ctx.moveTo(x + r, y);
+        if (side === 't') {
+            ctx.lineTo(mid - bw / 2, y);
+            ctx.lineTo(mid + lean, y - len);
+            ctx.lineTo(mid + bw / 2, y);
+        }
+        ctx.lineTo(x + w - r, y);
+        ctx.arcTo(x + w, y, x + w, y + r, r);
+        if (side === 'r') {
+            ctx.lineTo(x + w, mid - bw / 2);
+            ctx.lineTo(x + w + len, mid + lean);
+            ctx.lineTo(x + w, mid + bw / 2);
+        }
+        ctx.lineTo(x + w, y + h - r);
+        ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+        if (side === 'b') {
+            ctx.lineTo(mid + bw / 2, y + h);
+            ctx.lineTo(mid + lean, y + h + len);
+            ctx.lineTo(mid - bw / 2, y + h);
+        }
+        ctx.lineTo(x + r, y + h);
+        ctx.arcTo(x, y + h, x, y + h - r, r);
+        if (side === 'l') {
+            ctx.lineTo(x, mid + bw / 2);
+            ctx.lineTo(x - len, mid + lean);
+            ctx.lineTo(x, mid - bw / 2);
+        }
+        ctx.lineTo(x, y + r);
+        ctx.arcTo(x, y, x + r, y, r);
+        ctx.closePath();
+    }
+
     function shapePath(ctx, L, x, y, w, h, u) {
         ctx.beginPath();
         const s = L.shape || 'rect';
-        if (s === 'ellipse' || s === 'ring') {
+        if (s === 'bubble') {
+            bubblePath(ctx, L, x, y, w, h, u);
+        } else if (s === 'ellipse' || s === 'ring') {
             ctx.ellipse(x + w / 2, y + h / 2, Math.abs(w / 2), Math.abs(h / 2), 0, 0, Math.PI * 2);
         } else if (s === 'pill') {
             rr(ctx, x, y, w, h, Math.min(w, h) / 2);
@@ -929,7 +1004,7 @@
         if (path) path();
         else rr(ctx, x, y, w, h, r);
         ctx.clip();
-        if (im) cover(ctx, im, x, y, w, h, L.fit);
+        if (im) cover(ctx, im, x, y, w, h, L, L.id);
         else {
             ctx.fillStyle = k.dark ? mix(k.page, '#ffffff', 0.1) : mix(k.page, '#000000', 0.07);
             ctx.fillRect(x, y, w, h);
@@ -1116,7 +1191,7 @@
             ctx.save();
             clipPath();
             ctx.clip();
-            cover(ctx, im, x, y, w, h, L.fit, L.zoom);
+            cover(ctx, im, x, y, w, h, L, L.id);
             ctx.restore();
         }
         if (kitFrame) {
@@ -1505,11 +1580,15 @@
      * For the reel (2026-12-09, studio-reel.js): `only` (a Set of layer ids: draw
      * just those, laid out as in the whole design), `noBg` (no background) and
      * `dx`/`dy` (the drawing shifted up/left by that many canvas pixels).
+     * For the designer's crop mode: `placed` (a Map, filled with where each
+     * photo went: its box, the whole photo's rect and the canvas transform).
      */
     D.render = function (ctx, doc, opts) {
         opts = opts || {};
         const W = doc.width, H = doc.height, u = Math.min(W, H) / 1080;
         if (opts.bounds) opts.bounds.clear();
+        placed = opts.placed || null;
+        if (placed) placed.clear();
         ctx.save();
         ctx.setTransform(opts.scale || 1, 0, 0, opts.scale || 1, -(opts.dx || 0), -(opts.dy || 0));
         ctx.globalAlpha = 1;
@@ -1524,7 +1603,7 @@
         if (bgImg) {
             ctx.save();
             if (bg.blur) ctx.filter = 'blur(' + Math.round(bg.blur * u) + 'px)';
-            cover(ctx, bgImg, 0, 0, W, H, 'cover', bg.zoom);
+            cover(ctx, bgImg, 0, 0, W, H, { fit: 'cover', zoom: bg.zoom, panX: bg.panX, panY: bg.panY }, 'bg');
             ctx.restore();
         }
         if (bg.tint && Number(bg.tintAlpha) > 0 && !opts.noBg) {
@@ -1556,6 +1635,7 @@
             ctx.restore();
         }
         ctx.restore();
+        placed = null;
     };
 
     /**
@@ -2269,7 +2349,7 @@
     /** The gallery's groups (key, label, icon), in order. */
     D.GROUPS = [
         ['announce', 'Announce & sell', 'bx-rocket'], ['teach', 'Tips & how-to', 'bx-bulb'], ['data', 'Charts & numbers', 'bx-bar-chart-alt-2'],
-        ['engage', 'Questions & fun', 'bx-conversation'], ['people', 'People & reviews', 'bx-star'], ['photo', 'Photos', 'bx-image'],
+        ['engage', 'Questions & fun', 'bx-conversation'], ['people', 'People & reviews', 'bx-star'], ['talk', 'You + speech bubbles', 'bx-message-rounded-dots'], ['photo', 'Photos', 'bx-image'],
         ['plan', 'Dates & schedules', 'bx-calendar'], ['ph', 'PH celebrations', 'bx-party'],
     ];
     const BASE_GROUPS = { statement: 'announce', blank: 'announce', announce: 'announce', promo: 'announce', trivia: 'teach', tips: 'teach', myth: 'teach', steps: 'teach', checklist: 'teach', carousel: 'teach', tipday: 'teach', stat: 'data', question: 'engage', milestone: 'engage', quote: 'people', photo: 'photo', compare: 'photo', split: 'photo', event: 'plan', countdown: 'plan' };

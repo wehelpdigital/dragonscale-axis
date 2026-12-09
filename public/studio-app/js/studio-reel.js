@@ -143,9 +143,10 @@
                 canvas: c, x: box.x, y: box.y, w: box.w, h: box.h, area,
                 back: (L.type === 'image' || L.type === 'shape' || L.type === 'deco') && area >= 0.4,
                 zoomable,
+                zoom0: Number(L.zoom) > 1 ? Number(L.zoom) : 1, // the crop picked in the designer
             });
         }
-        const sc = { doc, W, H, cw, ch, scale, u, bg, bgPhoto, parts, seconds: 8 };
+        const sc = { doc, W, H, cw, ch, scale, u, bg, bgPhoto, parts, seconds: 8, bgZoom0: bgPhoto && Number(doc.bg.zoom) > 1 ? Number(doc.bg.zoom) : 1 };
         plan(sc);
         return sc;
     }
@@ -262,7 +263,7 @@
         ctx.globalAlpha = 1;
         if (sc.bgPhoto) {
             // the background photo pushes in slowly
-            sc.doc.bg.zoom = 1 + 0.06 * slow;
+            sc.doc.bg.zoom = (sc.bgZoom0 || 1) * (1 + 0.06 * slow);
             const g = sc.bg.getContext('2d');
             g.clearRect(0, 0, sc.cw, sc.ch);
             D.render(g, sc.doc, { scale: sc.scale, only: new Set() });
@@ -273,7 +274,7 @@
             if (s.alpha <= 0.001) continue;
             if (p.zoomable) {
                 // a photo pushes in inside its frame
-                p.L.zoom = 1 + (p.back ? 0.08 : 0.05) * slow;
+                p.L.zoom = (p.zoom0 || 1) * (1 + (p.back ? 0.08 : 0.05) * slow);
                 const g = p.canvas.getContext('2d');
                 g.clearRect(0, 0, p.w, p.h);
                 D.render(g, sc.doc, { scale: sc.scale, only: new Set([p.id]), noBg: true, dx: p.x, dy: p.y });

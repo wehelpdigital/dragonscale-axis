@@ -676,7 +676,7 @@ $(function () {
         try { await send(C.routes.shareSave, data, $(this).find('[type=submit]')); setTimeout(() => location.reload(), 700); } catch (x) { /* shown */ }
     });
     $('#stShareToken').on('click', async function () {
-        if ($(this).text().indexOf('new key') !== -1 && !window.confirm('Make a new key? The extension stops working until you paste the new key into it.')) return;
+        if ($(this).text().indexOf('new key') !== -1 && !(await Studio.confirm('The extension stops working until you paste the new key into it.', { title: 'Make a new key?', ok: 'Make a new key', danger: true }))) return;
         try {
             const res = await send(C.routes.shareToken, {}, $(this));
             $('#stShareKey').text(res.data.token);
@@ -733,7 +733,7 @@ $(function () {
     });
 
     $('[data-disconnect]').on('click', async function () {
-        if (!window.confirm('Disconnect ' + $(this).data('name') + '?')) return;
+        if (!(await Studio.confirm('', { title: 'Disconnect ' + $(this).data('name') + '?', ok: 'Disconnect', danger: true }))) return;
         try { await send(C.routes.account, { id: $(this).data('disconnect'), action: 'disconnect' }, $(this)); location.reload(); } catch (x) { /* shown */ }
     });
 
@@ -840,7 +840,7 @@ $(function () {
     });
     $('#stBrandDelete').on('click', async function () {
         const f = document.getElementById('stBrandForm');
-        if (!window.confirm('Remove ' + f.elements.name.value + ' and disconnect its accounts?')) return;
+        if (!(await Studio.confirm('', { title: 'Remove ' + f.elements.name.value + ' and disconnect its accounts?', ok: 'Remove', danger: true }))) return;
         try { await send(C.routes.brand, { id: f.elements.id.value, action: 'delete' }, $(this)); location.reload(); } catch (x) { /* shown */ }
     });
 
@@ -922,7 +922,7 @@ $(function () {
         try { await send(C.routes.theme, data, $(this).find('[type=submit]')); location.reload(); } catch (x) { /* shown */ }
     });
     $('#stThemeDelete').on('click', async function () {
-        if (!editing || !window.confirm('Remove the theme ' + editing.name + '?')) return;
+        if (!editing || !(await Studio.confirm('', { title: 'Remove the theme ' + editing.name + '?', ok: 'Remove', danger: true }))) return;
         try { await send(C.routes.theme, { id: editing.id, action: 'delete' }, $(this)); location.reload(); } catch (x) { /* shown */ }
     });
 });

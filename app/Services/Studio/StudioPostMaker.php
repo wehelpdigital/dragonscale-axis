@@ -40,7 +40,8 @@ class StudioPostMaker
 
     /** How each platform's caption is written. */
     private const RULES = [
-        'facebook' => 'Facebook: 250 to 1500 characters. A hook in the first line, short lines with blank lines between thoughts, the lesson or story, then one question or a soft call to action. 0 to 3 hashtags at the very end. About 20 to 45 percent of the words in Filipino (easy Taglish).',
+        // 2026-12-09, the user: Facebook posts came out as one block with no emoji; laid out for reading now
+        'facebook' => 'Facebook: 250 to 1500 characters, laid out to read easily on a phone. The hook on the first line, starting with one emoji that fits. Then one or two short sentences per line, with an EMPTY LINE between every thought so the post breathes. Steps, tips or key points each on a line of their own starting with an emoji marker (✅, 👉, 💡, 📌 or one that fits the topic). The lesson or story, then one question or a soft call to action with an emoji (👇 or 💬). 3 to 6 emoji in all, never several in a row. 0 to 3 hashtags on the very last line, after an empty line. About 20 to 45 percent of the words in Filipino (easy Taglish).',
         'instagram' => 'Instagram: 200 to 1500 characters. A hook in the first line, short lines, a save / share / comment / tag call to action, then a blank line and 5 to 12 hashtags (the brand\'s own plus topic tags). About 20 to 45 percent of the words in Filipino (easy Taglish).',
         'linkedin' => 'LinkedIn: 400 to 2000 characters. Mostly English with at most a light Filipino touch. Insight-led, the takeaway said plainly, short paragraphs, end with a question. 2 or 3 hashtags at the end.',
         'pinterest' => 'Pinterest pin description: 150 to 450 characters, mostly English, the words people would search for, what the reader gets from it. 2 or 3 hashtags at the end. No call to comment.',
@@ -61,7 +62,7 @@ THE VOICE (borrowed from a Filipino coach's newsletters: never name him, copy hi
 - Humble, honest, a little funny. Never brags, no hype.
 - Short imperative steps when it is time to act.
 - Warm belief in the reader, without hype. Rhetorical questions keep them nodding ("Think about it...").
-- Emphasis by a line on its own or CAPITALS on one or two words, not emoji walls: 0 to 2 emoji in a caption.
+- Emphasis by a line on its own or CAPITALS on one or two words. Emoji as the platform's rule says (Facebook: as line markers and with the hook), never emoji walls; on the picture none.
 NEVER: corporate or AI-sounding words (delve, unlock, elevate, game-changer, embark, realm, tapestry, synergy, seamless, revolutionize, "in today's fast-paced world", "testament to", bustling, navigate the complex); hype ("INSANE", "you won't believe"); made-up first-person experiences, customers, results, testimonials, numbers, prices or dates the brief does not give; politics, religion debates, tragedies for engagement, medical, legal or financial promises; more than two em dashes.
 TXT;
 
@@ -272,11 +273,28 @@ TXT;
         $c = trim((string) preg_replace('/^"(.*)"$/su', '$1', $c));
         $c = (string) preg_replace("/[ \t]+\n/", "\n", $c);
         $c = (string) preg_replace("/\n{3,}/", "\n\n", $c);
+        $c = self::spaced($c);
         if ($platform === 'reddit') {
             $c = trim((string) preg_replace('/(^|\s)#[\p{L}\p{N}_]+/u', '$1', $c));
         }
 
         return self::clean($c);
+    }
+
+    /**
+     * A space after a sentence's end when the next sentence starts right after it
+     * ("paghahanda.Ngayon" → "paghahanda. Ngayon"): Facebook turns such a pair into
+     * a link (2026-12-09). Addresses (https://, www.) and short marks (e.g., U.S.) stay.
+     */
+    public static function spaced(string $c): string
+    {
+        return (string) preg_replace_callback('/\S+/u', function ($m) {
+            if (preg_match('~://|^www\.~i', $m[0])) {
+                return $m[0];
+            }
+
+            return (string) preg_replace('/(\p{Ll}{2,})([.!?…]+)(\p{Lu}\p{Ll})/u', '$1$2 $3', $m[0]);
+        }, $c);
     }
 
     /** Words the house style never lets through. */

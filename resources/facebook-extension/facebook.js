@@ -27,6 +27,11 @@
  *                AXIS: cmd "file") through the box's own file input, the caption, Post; then
  *                the new post's address when it shows. A post handed out again after a try
  *                that never reported (task.again) is first looked for on the profile: never twice.
+ *                (1.5.0) A video: Facebook shares every video as a reel, so it may open its reel
+ *                editor over the post box (or turn the box into it); the steps follow it there
+ *                (the file again into the editor's own input when it opened empty, Next, the
+ *                caption where there is a place for it, Post / Share once the upload is done)
+ *                and leave the tab open (needs_you) instead of closing it when Facebook stalls.
  *
  * It acts like a person: looks around (scrolls down with pauses, sometimes back up),
  * waits a little before every press, types the words a few letters at a time
@@ -43,7 +48,7 @@
  * to the page's own timer when the worker cannot answer.
  */
 (() => {
-  const V = 7;
+  const V = 9;
   if (globalThis.__axisFacebook && globalThis.__axisFacebook.v >= V) return;
 
   // ---- time ----
@@ -231,9 +236,23 @@
   }
 
   /**
+   * A line break the way Facebook's editor takes one: Shift+Enter, which the editor handles
+   * itself (it calls preventDefault); else the beforeinput an editor may listen for; else the
+   * browser's own command. (1.4.1, 2026-12-09: Facebook's editor, Lexical, drops the browser's
+   * insertLineBreak, so a post's lines ran together and "paghahanda.Ngayon" turned into a link.)
+   */
+  function lineBreak(box) {
+    const target = document.activeElement && box.contains(document.activeElement) ? document.activeElement : box;
+    const key = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, shiftKey: true, bubbles: true, cancelable: true, composed: true };
+    if (!target.dispatchEvent(new KeyboardEvent('keydown', key))) return;
+    if (!target.dispatchEvent(new InputEvent('beforeinput', { inputType: 'insertLineBreak', bubbles: true, cancelable: true, composed: true }))) return;
+    if (!document.execCommand('insertLineBreak', false)) document.execCommand('insertParagraph', false);
+  }
+
+  /**
    * Types like a person: chunks of 1–5 letters (execCommand insertText each, so Facebook's
    * editor sees ordinary typing), 40–140 ms per letter, a little longer after punctuation,
-   * a short think every 25–70 letters. Line breaks as Shift+Enter would.
+   * a short think every 25–70 letters. Line breaks as Shift+Enter (lineBreak).
    */
   async function typeHuman(box, text) {
     let saved = null;
@@ -243,9 +262,10 @@
     for (let li = 0; li < lines.length; li++) {
       if (li > 0) {
         keepCaret(box, saved);
-        if (!document.execCommand('insertLineBreak', false)) document.execCommand('insertParagraph', false);
-        saved = savedRange(box);
+        await pause(60, 160);
+        lineBreak(box);
         await pause(150, 450);
+        saved = savedRange(box);
       }
       const g = graphemes(lines[li]);
       for (let i = 0; i < g.length;) {
@@ -294,7 +314,7 @@
     sel.addRange(range);
     if (norm(box.innerText)) document.execCommand('delete', false);
     String(text).split(/\r?\n/).forEach((line, i) => {
-      if (i > 0 && !document.execCommand('insertLineBreak', false)) document.execCommand('insertParagraph', false);
+      if (i > 0) lineBreak(box);
       if (line) document.execCommand('insertText', false, line);
     });
   }
@@ -307,22 +327,39 @@
     box.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
   }
 
-  /** All the words are in the box (letters and digits compared: Facebook may draw emoji and links its own way). */
-  const typedFully = (box, text) => letters(box.innerText).includes(letters(text));
+  /** The lines that have words, as letters (blank and emoji-only lines left out). */
+  const wordLines = (s) => String(s || '').split(/\r?\n/).map(letters).filter(Boolean);
 
-  /** Types the words; when that did not take, puts them in at once, then as a paste. False when none worked. */
+  /**
+   * All the words are in the box, each line still a line of its own (letters and digits
+   * compared: Facebook may draw emoji and links its own way). Lines run together fail.
+   */
+  const typedFully = (box, text) => {
+    if (!letters(box.innerText).includes(letters(text))) return false;
+    const have = wordLines(box.innerText);
+    let at = 0;
+    for (const line of wordLines(text)) {
+      const i = have.indexOf(line, at);
+      if (i === -1) return false;
+      at = i + 1;
+    }
+    return true;
+  };
+
+  /** Types the words; when that did not take, pastes them (the editor keeps the lines), then puts them in at once. False when none worked. */
   async function putWords(box, text, typed) {
     await typeHuman(box, typed);
     await pause(500, 1000);
     if (typedFully(box, text)) return true;
     clearBox(box);
     await pause(300, 700);
-    typeInto(box, typed);
-    await pause(500, 1000);
-    if (typedFully(box, text)) return true;
-    clearBox(box);
     pasteInto(box, typed);
     await pause(600, 1200);
+    if (typedFully(box, text)) return true;
+    clearBox(box);
+    await pause(300, 700);
+    typeInto(box, typed);
+    await pause(500, 1000);
     return typedFully(box, text);
   }
 
@@ -1968,6 +2005,125 @@
     return null;
   }
 
+  // ---- a video becomes a reel (1.5.0, 2026-12-09) ----
+  // Facebook shares every video as a reel: adding one to the post box can open its reel
+  // editor over the post box (or in its place), with the video, Next, a place for the
+  // words and Post / Share. The user: "it opens the reel window of FB but just loads there
+  // and it closes on its own" (1.4 waited for the video in the post box itself, then gave up
+  // and closed the tab).
+
+  const FINAL_WORD = /^(post|i-post|mag-post|ipost|share|share now|publish|i-publish|ibahagi|ibahagi ngayon|ibahagi na)$/i;
+  const REEL_WORD = /\breels?\b/i;
+
+  /** Shows the video: a <video>, or the file's own preview. */
+  const hasVideo = (scope) => !!scope && !!scope.querySelector('video, img[src^="blob:"], [style*="blob:"]');
+
+  /** The newest visible dialog opened after `since` (a Set of the dialogs before), else null. */
+  function newestDialog(since) {
+    const list = dialogs().filter((d) => !since.has(d));
+    return list.length ? list[list.length - 1] : null;
+  }
+
+  /** Facebook's reel page (facebook.com/reels/create), when it went there instead of a dialog. */
+  const onReelPage = () => /^\/reels?\/(create|composer)/i.test(location.pathname);
+
+  /**
+   * Where the video shows after it was added: the post box itself, or the reel editor Facebook
+   * opened ({ box, reel }). The editor's own "add a video" input gets the file once when it
+   * opened without it. Null while nothing shows yet.
+   */
+  function videoShownIn(dialog, base, since, file, fed, step) {
+    const editor = newestDialog(since) || (onReelPage() ? mainEl() : null);
+    if (editor && hasVideo(editor)) return { box: editor, reel: true };
+    // (a box Facebook opened over the post box takes over in videoScreens once it has its buttons)
+    if (dialog.isConnected && mediaShown(dialog, base)) return { box: dialog, reel: !!editor };
+    const input = editor && !fed.done ? fileInput(editor) : null;
+    if (input) {
+      fed.done = true;
+      setFiles(input, file);
+      step('Facebook opened its reel editor without the video: added it there');
+    }
+    return null;
+  }
+
+  /** The place for the words on this screen ("Describe your reel…", the post box's own): a new place to type, not a comment box. */
+  function wordsBoxIn(box) {
+    return Array.from(box.querySelectorAll('[contenteditable="true"]')).filter(visible)
+      .find((el) => !before.has(el) && !COMMENT_BOX.test(ariaOf(el) + ' ' + norm(el.getAttribute('aria-placeholder')))) || null;
+  }
+
+  /** What the reel editor shows, for a message: where, its heading and its buttons. */
+  function reelDiag(box) {
+    const head = box && box.querySelector('h1, h2, h3, [role="heading"]');
+    return 'page ' + location.pathname.slice(0, 40) + (head ? ', "' + norm(head.innerText).slice(0, 40) + '"' : '') + ', ' + labelsIn(box || mainEl(), 10);
+  }
+
+  /**
+   * A video's screens, in the post box or the reel editor Facebook opens for it: the caption
+   * where there is a place for it (again on a new screen that lost it), Next while Facebook
+   * asks for it, then Post / Share once it turns on (it stays off while the video uploads).
+   * Returns { box, post, c } for postAndWatch; leaves the tab open (needs_you) when it cannot go on.
+   */
+  async function videoScreens(task, start, since, caption, step) {
+    let box = start;
+    let ed = null; // the place the words are in on this screen
+    let typed = false; // typed once (Facebook may carry them to its next screen without a place to type)
+    const head = letters(caption).slice(0, 20);
+    const holds = (el) => !!el && el.isConnected && visible(el) && (!head || letters(el.innerText).includes(head));
+    // a box Facebook opened later takes over once it is one to work in (not a menu or a note)
+    const usable = (d) => hasVideo(d) || !!wordsBoxIn(d) || !!buttonIn(d, FINAL_WORD) || !!buttonIn(d, NEXT_WORD);
+    const current = () => {
+      const list = dialogs().filter((d) => !since.has(d) && usable(d));
+      if (list.length) box = list[list.length - 1];
+      else if (!box.isConnected && onReelPage()) box = mainEl();
+      return box;
+    };
+    const stuck = (why) => new FbError('needs_you', why + ' (' + reelDiag(current()) + '). It is left open in Chrome with the video'
+      + (caption && !holds(ed) ? ': paste the caption' : '') + ' and press Post / Share there, or close it. Nothing was posted.');
+    // 6 minutes for all of it (the step's own limit is 12): never cut off by it, which closes the tab
+    const end = Date.now() + 360000 * Math.max(scale(), 0.5);
+    for (let screen = 0; screen < 7; screen++) {
+      await pause(900, 1800);
+      current();
+      if (ed && !holds(ed)) ed = null;
+      if (caption && !ed) {
+        const here = wordsBoxIn(box);
+        if (here && holds(here)) {
+          ed = here;
+        } else if (here) {
+          if (norm(here.innerText)) clearBox(here);
+          caretAtEnd(here);
+          if (!await putWords(here, caption, caption)) throw stuck('The caption could not be typed into Facebook’s box');
+          ed = here;
+          step(typed ? 'Typed the caption again on Facebook’s next screen' : 'Typed the caption');
+          typed = true;
+          await pause(600, 1200);
+        }
+      }
+      // Next while Facebook asks for it (before the words are in), else Post / Share once it is on
+      const btn = await waitFor(() => {
+        current();
+        const fin = buttonIn(box, FINAL_WORD);
+        const next = buttonIn(box, NEXT_WORD);
+        if (fin && (ed || typed || !caption || !next)) return fin;
+        return next || null;
+      }, Math.max(1000, Math.min(240000, (end - Date.now()) / Math.max(scale(), 0.5))), 1000);
+      if (!btn) throw stuck('Facebook’s Post / Share button did not turn on' + (Date.now() >= end ? ' in 6 minutes' : ' in 4 minutes') + ' (the video may still be uploading)');
+      if (NEXT_WORD.test(said(btn)) && !FINAL_WORD.test(said(btn))) {
+        step('Pressed "' + said(btn).slice(0, 20) + '"' + (box === start ? '' : ' in the reel editor'));
+        await humanPress(btn);
+        continue;
+      }
+      if (caption && !ed && !typed) {
+        if (wordsBoxIn(box)) continue; // a place for the words came with it: typed on the next round
+        throw stuck('Facebook showed "' + said(btn).slice(0, 20) + '" but no place for the caption');
+      }
+      step('Found the "' + said(btn).slice(0, 30) + '" button' + (box === start ? '' : ' in the reel editor'));
+      return { box, post: btn, c: { dialog: box, box: ed || box } };
+    }
+    throw stuck('Facebook kept asking for more steps');
+  }
+
   async function profilePost(task, steps) {
     const step = (t) => steps.push(t);
     const caption = String(task.caption || '').trim();
@@ -2026,9 +2182,33 @@
     }
     if (!input) throw new FbError('no_file_input', 'Facebook’s post box had no place to add a photo or video (' + labelsIn(dialog) + '). Nothing was posted.');
     const base = mediaState(dialog);
+    const since = new Set(dialogs());
     setFiles(input, file);
     step('Added the ' + what);
-    await waitFor(() => !dialog.isConnected || mediaShown(dialog, base), video ? 60000 : 30000, 500);
+    if (video) {
+      // the post box, or the reel editor Facebook opens for a video (a big one takes a while to show)
+      const fed = { done: false };
+      const shownIn = await waitFor(() => videoShownIn(dialog, base, since, file, fed, step), 120000, 700);
+      if (!shownIn) {
+        const err = dialog.isConnected ? errorIn(dialog) : '';
+        throw new FbError('needs_you', 'Facebook did not show the video after adding it' + (err ? ': ' + err.slice(0, 160) : ' (' + reelDiag(newestDialog(since) || dialog) + ')')
+          + '. The tab is left open in Chrome: add the video and the caption there and post it, or close it. Nothing was posted.');
+      }
+      step(shownIn.reel ? 'Facebook opened its reel editor with the video' : 'Facebook shows the video');
+      const r = await videoScreens(task, shownIn.box, since, caption, step);
+      if (task.dryRun) {
+        step('Test run: stopped before pressing it (nothing was posted)');
+        return { ok: true, result: { posted: false, dryRun: true, reel: shownIn.reel || r.box !== shownIn.box, permalink: null, steps } };
+      }
+      const outcome = await postAndWatch(task, r.c, r.box, r.post, caption, step, 'your profile');
+      step(outcome.took ? 'Facebook took the video: ' + outcome.took : 'Facebook closed its box');
+      const mine = want.length >= 8 ? await waitFor(() => findPost(want, []), 10000, 700) : null;
+      let permalink = mine ? await ownPostLinkIn(mine) : null;
+      if (!permalink) permalink = await waitFor(() => toastLink(), 3000, 500);
+      step(permalink ? 'Saw the new post’s link' : 'The new post’s link did not show yet (Facebook may still be making the reel)');
+      return { ok: true, result: { posted: true, reel: true, permalink: permalink || null, steps } };
+    }
+    await waitFor(() => !dialog.isConnected || mediaShown(dialog, base), 30000, 500);
     if (!dialog.isConnected || !mediaShown(dialog, base)) {
       const err = dialog.isConnected ? errorIn(dialog) : '';
       throw new FbError('upload_not_shown', 'Facebook did not show the ' + what + ' in the post box after adding it'

@@ -400,8 +400,8 @@ $(function () {
         }
         try {
             if (act === 'rename') {
-                const name = window.prompt('New name', $(this).data('name'));
-                if (!name) return;
+                const name = await Studio.ask('', { title: 'New name', value: $(this).data('name'), ok: 'Rename', maxlength: 150 });
+                if (!name || !name.trim()) return;
                 await Studio.api('POST', C.routes.projectAction, { id, action: 'rename', name });
                 location.reload();
             } else if (act === 'duplicate') {

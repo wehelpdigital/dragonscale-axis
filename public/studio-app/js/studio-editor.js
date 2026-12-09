@@ -1215,10 +1215,11 @@
         });
     };
 
-    E.removeTrack = function (id) {
+    E.removeTrack = async function (id) {
         const track = st.p.tracks.find((t) => t.id === id);
         if (!track || track.type === 'main') return;
-        if (track.items.length && !window.confirm('Remove "' + track.name + '" and its ' + track.items.length + ' clip(s)?')) return;
+        if (track.items.length && !(await Studio.confirm('Its ' + track.items.length + ' clip' + (track.items.length > 1 ? 's go' : ' goes') + ' with it.', { title: 'Remove "' + track.name + '"?', ok: 'Remove', danger: true }))) return;
+        if (!st.p.tracks.includes(track)) return;
         E.change(() => st.p.tracks.splice(st.p.tracks.indexOf(track), 1));
         E.ensurePlayers();
     };
@@ -1493,11 +1494,12 @@
             });
         });
 
-        tl.addEventListener('dblclick', (e) => {
+        tl.addEventListener('dblclick', async (e) => {
             const nm = e.target.closest('.se-tl-head .nm');
             if (!nm) return;
             const track = st.p.tracks.find((t) => t.id === nm.closest('[data-track]').getAttribute('data-track'));
-            const name = window.prompt('Track name', track.name);
+            if (!track) return;
+            const name = await Studio.ask('', { title: 'Track name', value: track.name, ok: 'Rename', maxlength: 40 });
             if (name && name.trim()) E.change(() => (track.name = name.trim().slice(0, 40)));
         });
 

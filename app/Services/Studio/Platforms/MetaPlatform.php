@@ -315,20 +315,26 @@ class MetaPlatform extends StudioPlatform
             throw $this->graphError($res, 'Facebook did not say how the Reel is doing');
         }
         $video = (string) $res->json('status.video_status');
+        $uploading = (string) $res->json('status.uploading_phase.status');
         $publishing = (string) $res->json('status.publishing_phase.status');
         $processing = (string) $res->json('status.processing_phase.status');
 
-        if (in_array($video, ['error', 'upload_failed', 'expired'], true) || $publishing === 'error' || $processing === 'error') {
-            $why = [];
-            foreach (['uploading_phase', 'processing_phase', 'publishing_phase'] as $phase) {
-                foreach ((array) $res->json('status.' . $phase . '.errors', []) as $error) {
-                    $why[] = (string) (data_get($error, 'message') ?: data_get($error, 'code'));
-                }
-            }
-            $why = trim(implode('; ', array_filter($why)));
+        // 2026-12-09 (the user: "the reels did not post in fb"): Facebook puts a phase's problem in its
+        // `error` object (processing_phase.error.message "Resolution too low..."), often while
+        // video_status still says "processing"; only `errors` lists were read, so such a Reel sat on
+        // "Processing" for two hours and then failed without Facebook's reason.
+        $why = self::reelErrors((array) $res->json('status', []));
+        if ($why !== [] || in_array($video, ['error', 'upload_failed', 'expired'], true)
+            || in_array('error', [$uploading, $processing, $publishing], true)
+            || (string) $res->json('status.publishing_phase.publish_status') === 'error') {
+            $what = match ($video) {
+                'upload_failed' => 'the upload did not finish',
+                'expired' => 'the upload expired before it was published',
+                default => $video !== '' && $video !== 'error' ? 'it stopped while ' . $video : 'it failed',
+            };
 
-            throw new RuntimeException('Facebook could not publish the Reel (' . ($video ?: $publishing) . ($why !== '' ? ': ' . $why : '')
-                . '). Reels must be vertical MP4s of 3 to 90 seconds; fix the video and retry.');
+            throw new RuntimeException('Facebook could not publish the Reel: ' . ($why !== [] ? implode('; ', $why) : $what)
+                . '. Reels must be 9:16 MP4s of 3 to 90 seconds, at least 540×960, 24 to 60 fps; fix the video if it says so, then press Retry.');
         }
 
         // Meta's Reels guide writes both "complete" and "completed"
@@ -344,6 +350,27 @@ class MetaPlatform extends StudioPlatform
         }
 
         return PublishResult::processing($state, 30);
+    }
+
+    /**
+     * What Facebook says went wrong with a Reel, from its status: each phase's
+     * `errors` list and `error` object (message, else code), once each.
+     */
+    private static function reelErrors(array $status): array
+    {
+        $why = [];
+        foreach (['uploading_phase', 'processing_phase', 'publishing_phase'] as $phase) {
+            $p = (array) ($status[$phase] ?? []);
+            $errors = array_merge(array_values((array) ($p['errors'] ?? [])), isset($p['error']) ? [$p['error']] : []);
+            foreach ($errors as $error) {
+                $text = is_array($error) ? (string) (data_get($error, 'message') ?: data_get($error, 'error_user_msg') ?: data_get($error, 'code')) : (string) $error;
+                if (trim($text) !== '') {
+                    $why[] = trim($text);
+                }
+            }
+        }
+
+        return array_values(array_unique($why));
     }
 
     // ------------------------------------------------------------------

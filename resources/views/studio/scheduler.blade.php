@@ -351,9 +351,11 @@ $(function () {
         $('#schPick').html(html);
     }
     $('#schPick').on('click', '[data-draft]', function (e) {
-        if (($('#schCaption').val() || '').trim() !== '' && !window.confirm('Leave this post to export it first? The caption typed here is not kept.')) {
-            e.preventDefault();
-        }
+        if (($('#schCaption').val() || '').trim() === '') return;
+        e.preventDefault();
+        const href = this.href;
+        Studio.confirm('The caption typed here is not kept.', { title: 'Leave this post to export it first?', ok: 'Leave and export' })
+            .then((yes) => { if (yes) window.location.href = href; });
     });
     $('#schMediaQ').on('input', renderPick);
     $('#schPick').on('click', '[data-m]', function () {
@@ -636,17 +638,18 @@ $(function () {
                     bootstrap.Modal.getInstance(document.getElementById('schShow')).hide();
                     return openComposer(p);
                 }
-                if (act === 'delete' && !window.confirm('Delete this post? Posts already published stay on the platforms.')) return;
+                if (act === 'delete' && !(await Studio.confirm('Posts already published stay on the platforms.', { title: 'Delete this post?', ok: 'Delete', danger: true }))) return;
                 await doAction({ id: p.id, action: act });
             });
             $('#schShowBody').off('click').on('click', '[data-retry]', function () {
                 doAction({ id: p.id, action: 'retry', targetId: Number($(this).data('retry')) });
             }).on('click', '[data-stop]', function () {
                 doAction({ id: p.id, action: 'stopTarget', targetId: Number($(this).data('stop')) });
-            }).on('click', '[data-posted]', function () {
-                const url = window.prompt('The address of the post, to link it (optional):', '');
+            }).on('click', '[data-posted]', async function () {
+                const targetId = Number($(this).data('posted'));
+                const url = await Studio.ask('The address of the post, to link it (optional).', { title: 'Mark it as posted', placeholder: 'https://', ok: 'Mark as posted', icon: 'bx-check-circle text-success' });
                 if (url === null) return;
-                doAction({ id: p.id, action: 'markPosted', targetId: Number($(this).data('posted')), url: url.trim() });
+                doAction({ id: p.id, action: 'markPosted', targetId, url: url.trim() });
             });
             bootstrap.Modal.getOrCreateInstance(document.getElementById('schShow')).show();
         } catch (e) {

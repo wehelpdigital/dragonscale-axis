@@ -116,12 +116,14 @@ class StudioText
         }
         $style = $onlyReddit
             ? "\nPlain text for a Reddit post: write like a member of the community sharing something useful, honest and specific. No hashtags, no emoji, no sales talk or call to action. At most 1200 characters."
-            : "\nPlain text. A hook in the first line, one or two short lines after, a clear call to action, then 3 to 6 relevant hashtags on the last line. At most " . min($limit, 600) . ' characters in all.';
+            : "\nPlain text, laid out to read easily: the hook on the first line, starting with one emoji that fits; one or two short lines after, each sentence on its own line with an EMPTY LINE between thoughts; a clear call to action with an emoji (👇 or 💬); 2 to 4 emoji in all; then an empty line and 3 to 6 relevant hashtags on the last line. At most " . min($limit, 600) . ' characters in all.';
         $system = 'You write social media captions for short videos and photos.'
             . ($brand ? "\nThe brand: " . $brand->name . '. ' . trim((string) $brand->description) . ($brand->defaultHashtags && ! $onlyReddit ? "\nIts usual hashtags: " . $brand->defaultHashtags : '') : '')
             . $style . $notes . "\nNever invent facts the brief does not give. Answer with the caption only.";
         $text = trim(self::complete($system, 'What the post is about: ' . trim($about) . "\nPlatforms: " . implode(', ', $platforms), 500, 0.8));
         $text = trim((string) preg_replace('/^"(.*)"$/su', '$1', $text));
+        $text = (string) preg_replace("/[ \t]+\n/", "\n", str_replace(["\r\n", "\r"], "\n", $text));
+        $text = StudioPostMaker::spaced((string) preg_replace("/\n{3,}/", "\n\n", $text));
 
         return mb_substr(str_replace(['**', '__'], '', $text), 0, $limit);
     }

@@ -402,14 +402,14 @@
         renderPillarList();
         bootstrap.Modal.getOrCreateInstance($id('plPillarModal')).show();
     });
-    $id('plPillarList').addEventListener('click', (e) => {
+    $id('plPillarList').addEventListener('click', async (e) => {
         const b = e.target.closest('[data-op]');
         if (!b) return;
         const row = b.closest('.pl-pillar-row');
         const id = Number(row.dataset.id);
         if (b.dataset.op === 'delete') {
             const p = pillarOf(id);
-            if (!confirm('Delete the pillar "' + (p ? p.name : '') + '"?')) return;
+            if (!(await Studio.confirm('', { title: 'Delete the pillar "' + (p ? p.name : '') + '"?', ok: 'Delete', danger: true }))) return;
             pillarOp({ op: 'delete', id });
         } else {
             pillarOp({ op: 'rename', id, name: row.querySelector('input[type=text]').value, color: row.querySelector('input[type=color]').value });

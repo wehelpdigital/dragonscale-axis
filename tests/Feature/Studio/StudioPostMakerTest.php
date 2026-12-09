@@ -127,6 +127,23 @@ class StudioPostMakerTest extends StudioTestCase
         $this->actingAs($this->admin())->postJson(route('studio-make.captions'), ['brandId' => $this->brand()->id, 'platform' => 'myspace', 'brief' => 'Soil tests'])->assertStatus(422);
     }
 
+    public function test_facebook_captions_keep_their_lines_emoji_and_a_space_after_each_sentence(): void
+    {
+        StudioSetting::put('ai.claude.key', 'sk-ant-test', true);
+        $answer = fn (array $json) => ['content' => [['type' => 'text', 'text' => json_encode($json)]], 'stop_reason' => 'end_turn'];
+        Http::fake(['api.anthropic.com/*' => Http::sequence()->push($answer(['options' => [
+            "🌾 Alam mo ba?\n\n\n\nAng ani mo ay nakasalalay sa paghahanda.Ngayon pa lang, magplano na!Sige?\n✅ Linisin ang kanal\n\nSee https://anee.io/Guide.Pdf or www.anee.io/A.Bc, e.g. the U.S. way\n\n#anee",
+            'Second',
+        ]]))]);
+        $options = $this->actingAs($this->admin())->postJson(route('studio-make.captions'), [
+            'brandId' => $this->brand()->id, 'platform' => 'facebook', 'brief' => 'Soil tests', 'words' => ['headline' => 'Test the *soil*'],
+        ])->assertOk()->json('data.options');
+        // lines and blank lines kept (at most one blank line), emoji kept, run-together sentences pulled apart, addresses untouched
+        $this->assertSame("🌾 Alam mo ba?\n\nAng ani mo ay nakasalalay sa paghahanda. Ngayon pa lang, magplano na! Sige?\n✅ Linisin ang kanal\n\nSee https://anee.io/Guide.Pdf or www.anee.io/A.Bc, e.g. the U.S. way\n\n#anee", $options[0]);
+        // the rule asks for a layout with emoji and empty lines between thoughts
+        Http::assertSent(fn (Request $r) => str_contains($r['system'], 'EMPTY LINE between every thought') && str_contains($r['system'], 'emoji marker'));
+    }
+
     public function test_saving_makes_a_post_with_a_file_per_platform_and_its_reel(): void
     {
         $admin = $this->admin();

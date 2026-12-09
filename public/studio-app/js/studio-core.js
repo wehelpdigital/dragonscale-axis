@@ -7,6 +7,8 @@
  *   Studio.fetchBlob(url, progress)     a file as a Blob, with download progress
  *   Studio.sfx(name, sampleRate)        a built-in sound effect as samples
  *   Studio.mediabunny()                 the video encoder/decoder library, loaded once
+ *   Studio.confirm(message, opts)       a yes / no question in a modal → Promise<boolean>
+ *   Studio.ask(message, opts)           a question with a text box in a modal → Promise<string|null>
  *
  * Classic script (no build step): every Studio page loads it first.
  */
@@ -64,6 +66,90 @@
             console[type === 'error' ? 'error' : 'log'](message);
         }
     };
+
+    // ------------------------------------------------------------------
+    // Questions in a modal (2026-12-09, the user: "there should be no alert
+    // boxes, all modal only"): never the browser's confirm / prompt / alert.
+    // ------------------------------------------------------------------
+
+    /**
+     * opts: title, ok (the button's words), cancel, danger (a red button),
+     * icon (boxicons classes), and for Studio.ask: value, placeholder,
+     * maxlength. Enter answers, Esc / Cancel / a click outside does not.
+     * Opens over a modal that is already open (the scheduler's post, a
+     * company in Settings) and gives it back its keyboard after.
+     */
+    function dialog(message, o, withInput) {
+        o = o || {};
+        const esc = Studio.esc;
+        return new Promise((resolve) => {
+            const el = document.createElement('div');
+            el.className = 'modal fade studio-dialog';
+            el.tabIndex = -1;
+            el.setAttribute('aria-hidden', 'true');
+            const icon = o.icon || (o.danger ? 'bx-error-circle text-danger' : withInput ? 'bx-edit text-primary' : 'bx-help-circle text-primary');
+            el.innerHTML = '<div class="modal-dialog modal-dialog-centered"><div class="modal-content">'
+                + '<div class="modal-header"><h5 class="modal-title text-dark"><i class="bx ' + esc(icon) + ' me-2"></i>' + esc(o.title || (withInput ? 'Type it in' : 'Are you sure?')) + '</h5>'
+                + '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>'
+                + '<div class="modal-body">' + (message ? '<p class="text-dark mb-' + (withInput ? '2' : '0') + '" style="white-space:pre-line">' + esc(message) + '</p>' : '')
+                + (withInput ? '<input type="text" class="form-control" data-answer>' : '') + '</div>'
+                + '<div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">' + esc(o.cancel || 'Cancel') + '</button>'
+                + '<button type="button" class="btn ' + (o.danger ? 'btn-danger' : 'btn-primary') + '" data-ok>' + esc(o.ok || 'OK') + '</button></div>'
+                + '</div></div>';
+            document.body.appendChild(el);
+            const field = el.querySelector('[data-answer]');
+            if (field) {
+                field.value = o.value === undefined || o.value === null ? '' : String(o.value);
+                if (o.placeholder) field.placeholder = o.placeholder;
+                if (o.maxlength) field.maxLength = o.maxlength;
+            }
+            // a modal already open: its focus trap rests while the question is asked
+            const under = Array.from(document.querySelectorAll('.modal.show')).map((m) => window.bootstrap.Modal.getInstance(m)).filter(Boolean);
+            under.forEach((m) => { try { m._focustrap.deactivate(); } catch (e) { /* older Bootstrap */ } });
+            const modal = new window.bootstrap.Modal(el);
+            let answer = withInput ? null : false;
+            const ok = () => {
+                answer = withInput ? field.value : true;
+                modal.hide();
+            };
+            el.querySelector('[data-ok]').addEventListener('click', ok);
+            if (field) field.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    ok();
+                }
+            });
+            el.addEventListener('shown.bs.modal', () => {
+                (field || el.querySelector('[data-ok]')).focus();
+                if (field) field.select();
+            });
+            // Esc says no from the moment it shows (and never reaches a modal under it)
+            const onKey = (e) => {
+                if (e.key !== 'Escape') return;
+                e.preventDefault();
+                e.stopPropagation();
+                modal.hide();
+            };
+            document.addEventListener('keydown', onKey, true);
+            el.addEventListener('hidden.bs.modal', () => {
+                document.removeEventListener('keydown', onKey, true);
+                modal.dispose();
+                el.remove();
+                if (document.querySelector('.modal.show')) document.body.classList.add('modal-open');
+                under.forEach((m) => { try { if (m._isShown) m._focustrap.activate(); } catch (e) { /* older Bootstrap */ } });
+                resolve(answer);
+            });
+            modal.show();
+            if (under.length) {
+                // above the open modal and its backdrop
+                el.style.zIndex = '1070';
+                const backdrops = document.querySelectorAll('.modal-backdrop');
+                if (backdrops.length) backdrops[backdrops.length - 1].style.zIndex = '1065';
+            }
+        });
+    }
+    Studio.confirm = (message, opts) => dialog(message, opts, false);
+    Studio.ask = (message, opts) => dialog(message, opts, true);
 
     // ------------------------------------------------------------------
     // Requests

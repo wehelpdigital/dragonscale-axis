@@ -701,6 +701,13 @@ body.studio-record .page-content { padding-bottom: 16px; }
 #se .sd-sel.no-h .n, #se .sd-sel.no-h .s { display: none; }
 #se .sd-sel.is-locked { border-style: dashed; }
 #se .sd-sel.is-locked i, #se .sd-sel.is-locked b { display: none; }
+#se .sd-sel.is-crop { border: 2px dashed #f1b44c; }
+#se .sd-sel.is-crop i, #se .sd-sel.is-crop b { display: none; }
+#se .se-canvas-box.is-crop { cursor: grab; }
+#se .se-canvas-box.is-panning { cursor: grabbing; }
+#se .sd-cropbar { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 5px 6px 5px 14px; border-radius: 999px; background: rgb(20 22 34 / .92); color: #fff; font-size: 13px; box-shadow: 0 6px 20px rgb(0 0 0 / .4); }
+#se .sd-cropbar span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#se .sd-cropbar .btn { border-radius: 999px; }
 #se .sd-guide { position: absolute; pointer-events: none; z-index: 3; }
 #se .sd-guide.v { top: 0; bottom: 0; width: 0; border-left: 1px dashed #ff4fd8; }
 #se .sd-guide.h { left: 0; right: 0; height: 0; border-top: 1px dashed #ff4fd8; }

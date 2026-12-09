@@ -268,9 +268,9 @@
             bootstrap.Modal.getOrCreateInstance(document.getElementById('sgEditModal')).show();
             return;
         }
-        if (act === 'delete' && !window.confirm('Remove "' + g.title + '" from ' + brandName(g.brandId) + '\'s groups? Its planned shares are skipped; past shares and their numbers stay.')) return;
-        if (act === 'pause' && !window.confirm('Pause "' + g.title + '"? Nothing is shared to it, and its planned shares are skipped.')) return;
-        if (act === 'join' && !window.confirm('Let the extension join "' + g.title + '" with your personal Facebook? It goes at its next join turn, inside your hours and today\'s limit.')) return;
+        if (act === 'delete' && !(await Studio.confirm('Its planned shares are skipped; past shares and their numbers stay.', { title: 'Remove "' + g.title + '" from ' + brandName(g.brandId) + '\'s groups?', ok: 'Remove', danger: true }))) return;
+        if (act === 'pause' && !(await Studio.confirm('Nothing is shared to it, and its planned shares are skipped.', { title: 'Pause "' + g.title + '"?', ok: 'Pause' }))) return;
+        if (act === 'join' && !(await Studio.confirm('It goes at its next join turn, inside your hours and today\'s limit.', { title: 'Let the extension join "' + g.title + '" with your personal Facebook?', ok: 'Join' }))) return;
         const $b = $(this).prop('disabled', true);
         try {
             const res = await Studio.api('POST', C.routes.action, { id, action: act });
@@ -304,7 +304,7 @@
         const act = String($(this).data('tact'));
         const id = Number($(this).closest('[data-term]').data('term'));
         const t = ((S.data.join || {}).terms || []).find((x) => x.id === id);
-        if (act === 'delete' && !window.confirm('Remove the search words "' + (t ? t.term : '') + '"? The groups they found stay on the list.')) return;
+        if (act === 'delete' && !(await Studio.confirm('The groups they found stay on the list.', { title: 'Remove the search words "' + (t ? t.term : '') + '"?', ok: 'Remove', danger: true }))) return;
         $(this).prop('disabled', true);
         try {
             const res = await Studio.api('POST', C.routes.terms, { id, action: act });
@@ -372,7 +372,7 @@
         const body = { id: Number($row.data('share')), action: act };
         const $text = $row.find('[data-text]');
         if ($text.length) body.text = $text.val();
-        if (act === 'skip' && !window.confirm('Skip this group share? It will not be shared.')) return;
+        if (act === 'skip' && !(await Studio.confirm('It will not be shared.', { title: 'Skip this group share?', ok: 'Skip it', danger: true }))) return;
         const $b = $row.find('button').prop('disabled', true);
         if (act === 'rewrite') $(this).html('<i class="bx bx-loader-alt bx-spin"></i> Writing…');
         try {

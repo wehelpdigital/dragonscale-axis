@@ -145,6 +145,35 @@ class StudioPublisherTest extends StudioTestCase
         $this->assertNotNull($target->account->fresh()->lastUsedAt);
     }
 
+    public function test_a_facebook_reel_fails_at_once_with_facebooks_reason_when_processing_has_an_error(): void
+    {
+        // 2026-12-09: Facebook reports it in processing_phase.error while video_status still says "processing"
+        $post = $this->schedule($this->media('video', 900), [[$this->facebook(), []]]);
+        Http::fake([
+            'graph.facebook.com/v27.0/111/video_reels' => fn (Request $r) => $r['upload_phase'] === 'start'
+                ? Http::response(['video_id' => 'vid-7', 'upload_url' => 'https://rupload.facebook.com/video-upload/v27.0/vid-7'])
+                : Http::response(['success' => true]),
+            'rupload.facebook.com/*' => Http::response(['success' => true]),
+            'graph.facebook.com/v27.0/vid-7*' => Http::response(['status' => [
+                'video_status' => 'processing',
+                'uploading_phase' => ['status' => 'complete', 'bytes_transfered' => 900],
+                'processing_phase' => ['status' => 'not_started', 'error' => ['message' => 'Resolution too low. Video must have a minimum resolution of 540p.']],
+                'publishing_phase' => ['status' => 'not_started'],
+            ], 'id' => 'vid-7']),
+        ]);
+
+        StudioPublisher::publishDue();
+        $target = $this->target($post, 'facebook');
+        $this->assertSame('processing', $target->status);
+
+        $this->travel(1)->minutes();
+        StudioPublisher::checkProcessing();
+        $target = $target->fresh();
+        $this->assertSame('failed', $target->status, 'not two hours of "Processing"');
+        $this->assertStringContainsString('Resolution too low. Video must have a minimum resolution of 540p.', (string) $target->lastError);
+        $this->assertSame('failed', $post->fresh()->status);
+    }
+
     public function test_an_instagram_reel_is_published_once_its_container_is_finished(): void
     {
         $ig = $this->account('instagram', ['externalId' => '1789', 'accessToken' => 'page-token', 'meta' => ['pageId' => '111']]);
