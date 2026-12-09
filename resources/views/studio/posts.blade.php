@@ -36,6 +36,7 @@
                         </div>
                         <div class="d-flex gap-2 flex-wrap">
                             <button type="button" class="btn btn-light btn-sm" id="plPillarsBtn"><i class="bx bx-purchase-tag me-1"></i>Pillars</button>
+                            <a class="btn btn-success btn-sm" id="plMakeBtn" href="{{ route('studio-make.index') }}"><i class="bx bxs-magic-wand me-1"></i>Make a post with AI</a>
                             <button type="button" class="btn btn-primary btn-sm" id="plNewBtn"><i class="bx bx-plus me-1"></i>New post</button>
                         </div>
                     </div>

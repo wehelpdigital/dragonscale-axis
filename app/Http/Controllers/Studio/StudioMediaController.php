@@ -59,7 +59,11 @@ class StudioMediaController extends StudioBaseController
             return $this->fail('That file is too big: the most a ' . ($kind === 'image' ? 'photo' : $kind) . ' can be is ' . round($max / 1048576) . ' MB.');
         }
         $project = $request->filled('projectId') ? $this->ownProject($request->input('projectId')) : null;
-        $meta = array_intersect_key((array) $request->input('meta', []), array_flip(['presetKey', 'mode', 'attributions']));
+        $meta = array_intersect_key((array) $request->input('meta', []), array_flip(['presetKey', 'mode', 'attributions', 'coverMs']));
+        // a reel's cover frame (studio-reel.js), in milliseconds
+        if (array_key_exists('coverMs', $meta)) {
+            $meta['coverMs'] = max(0, min(600000, (int) $meta['coverMs'])) ?: null;
+        }
         $meta['originalName'] = mb_substr((string) $request->input('name'), 0, 190);
 
         $media = StudioMedia::create([

@@ -306,6 +306,27 @@ abstract class StudioPlatform
         return $m->durationMs ? $m->durationMs / 1000 : null;
     }
 
+    /**
+     * The cover frame of a reel made from a design (2026-12-09, studio-reel.js
+     * saves meta.coverMs: the frame with everything in), in milliseconds; 0 =
+     * none (the platform picks).
+     */
+    protected static function coverMs(StudioMedia $m): int
+    {
+        $ms = (int) (((array) $m->meta)['coverMs'] ?? 0);
+        $len = (int) ($m->durationMs ?: 0);
+
+        return $ms > 0 && ($len === 0 || $ms < $len) ? $ms : 0;
+    }
+
+    /** Instagram's Reel cover: thumb_offset, when the reel has one. */
+    protected static function coverOffset(StudioMedia $m): array
+    {
+        $ms = self::coverMs($m);
+
+        return $ms > 0 ? ['thumb_offset' => $ms] : [];
+    }
+
     /** A short piece of a response body for an error message. */
     protected static function snippet(?string $body, int $length = 200): string
     {

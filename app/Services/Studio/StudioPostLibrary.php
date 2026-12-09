@@ -59,8 +59,8 @@ class StudioPostLibrary
 
     private const BUSY_KEY = 'studio-library-photos-paused';
 
-    /** The words a post can put on its picture. */
-    public const WORDS = ['label', 'headline', 'sub', 'quote', 'name', 'quoteType', 'points'];
+    /** The words a post can put on its picture (body and cta since 2026-12-09: the AI post maker's layouts; kept last so old fingerprints stay the same). */
+    public const WORDS = ['label', 'headline', 'sub', 'quote', 'name', 'quoteType', 'points', 'body', 'cta'];
 
     public static function dir(?string $brandKey = null): string
     {
@@ -189,6 +189,115 @@ class StudioPostLibrary
         $want = array_map(fn ($p) => (string) ($map[$p] ?? $p), $brand->platformKeys());
 
         return array_values(array_filter(array_keys(self::platforms()), fn ($k) => in_array($k, $want, true)));
+    }
+
+    /**
+     * The reel files a company's posts can have (2026-12-09): one per platform
+     * it posts to that takes a 9:16 video as a reel (Facebook Reels, Instagram
+     * Reels, YouTube Shorts, TikTok), a Facebook profile posting the Facebook
+     * one. In the order of config('studio.library.reels').
+     *
+     * @return list<string>
+     */
+    public static function reelPlatforms(StudioBrand $brand): array
+    {
+        $map = (array) config('studio.library.file_for', []);
+        $want = array_map(fn ($p) => (string) ($map[$p] ?? $p), $brand->platformKeys());
+
+        return array_values(array_filter((array) config('studio.library.reels', []),
+            fn ($k) => in_array($k, $want, true) && ! \App\Services\Studio\Platforms\StudioPlatforms::isOff((string) $k)));
+    }
+
+    /**
+     * Gives a post its reel: the video (a 9:16 MP4 in the admin's library) on
+     * a file per platform. Files it has keep their captions (unless new ones
+     * are given) and take the new video; missing ones are made with the given
+     * captions, else ones made from its photo captions (reelCaptions).
+     * Returns the reel files.
+     */
+    public static function makeReels(StudioLibraryPost $post, int $mediaId, array $platforms, array $captions = [])
+    {
+        $post->loadMissing('files');
+        $have = $post->reels()->get()->keyBy('platform');
+        $photo = $post->files->mapWithKeys(fn (StudioLibraryFile $f) => [$f->platform => (string) $f->caption])->all();
+        $derived = self::reelCaptions($photo, $platforms, (string) $post->title);
+        $order = 100;
+        foreach ($platforms as $platform) {
+            $given = trim((string) ($captions[$platform] ?? ''));
+            $file = $have->get($platform);
+            if ($file) {
+                $file->update(['mediaId' => $mediaId] + ($given !== '' ? ['caption' => $given] : []));
+            } else {
+                StudioLibraryFile::create([
+                    'usersId' => $post->usersId,
+                    'postId' => $post->id,
+                    'platform' => $platform,
+                    'kind' => 'reel',
+                    'sizeKey' => 'reel',
+                    'caption' => ($given !== '' ? $given : trim((string) ($derived[$platform] ?? ''))) ?: null,
+                    'mediaId' => $mediaId,
+                    'sortOrder' => $order,
+                    'delete_status' => 'active',
+                ]);
+            }
+            $order++;
+        }
+        // a platform the company no longer posts to loses its reel file
+        foreach ($have as $platform => $file) {
+            if (! in_array($platform, $platforms, true)) {
+                $file->update(['delete_status' => 'deleted']);
+            }
+        }
+
+        return $post->reels()->get();
+    }
+
+    /**
+     * Captions for a reel made from a post's photo captions: Facebook and
+     * Instagram take their own; YouTube the title on the first line (it
+     * becomes the video's title), the words without hashtags, then #Shorts;
+     * TikTok the opening lines cut to about 300 characters and up to five of
+     * the hashtags.
+     *
+     * @param  array<string, string>  $photo
+     * @return array<string, string>
+     */
+    public static function reelCaptions(array $photo, array $platforms, string $title = ''): array
+    {
+        $base = '';
+        foreach (['instagram', 'facebook', 'linkedin', 'pinterest'] as $from) {
+            if (trim((string) ($photo[$from] ?? '')) !== '') {
+                $base = trim((string) $photo[$from]);
+                break;
+            }
+        }
+        $tags = [];
+        $plain = trim((string) preg_replace("/\n{3,}/", "\n\n", (string) preg_replace("/[ \t]+\n/", "\n", (string) preg_replace_callback('/(^|\s)#[\p{L}\p{N}_]+/u', function ($m) use (&$tags) {
+            $tags[] = trim($m[0]);
+
+            return $m[1];
+        }, $base))));
+        $tags = array_values(array_unique($tags));
+        $out = [];
+        foreach ($platforms as $p) {
+            if (in_array($p, ['facebook', 'instagram'], true)) {
+                $out[$p] = trim((string) ($photo[$p] ?? '')) ?: $base;
+            } elseif ($p === 'youtube') {
+                $head = trim(str_replace('*', '', $title));
+                $head = $head !== '' ? self::cutWords($head, 90) : self::cutWords((string) strtok($plain, "\n"), 90);
+                $tail = trim('#Shorts ' . implode(' ', array_slice(array_filter($tags, fn ($t) => strcasecmp($t, '#Shorts') !== 0), 0, 3)));
+                $out[$p] = $head . "\n\n" . ($plain !== '' ? self::cutWords($plain, 900) . "\n\n" : '') . $tail;
+            } elseif ($p === 'tiktok') {
+                $tail = $tags ? "
+
+" . implode(' ', array_slice($tags, 0, 5)) : '';
+                $paras = preg_split("/\n\s*\n/", $plain) ?: [];
+                $short = trim(implode("\n", array_slice(array_values(array_filter(array_map('trim', $paras))), 0, 2)));
+                $out[$p] = trim(self::cutWords($short !== '' ? $short : $plain, max(60, 300 - mb_strlen($tail))) . $tail);
+            }
+        }
+
+        return array_filter($out, fn ($c) => trim((string) $c) !== '');
     }
 
     /** The file platform an account posts (its own, or the one it shares: fbprofile → facebook). */
@@ -401,6 +510,7 @@ class StudioPostLibrary
                 'usersId' => $post->usersId,
                 'postId' => $post->id,
                 'platform' => $platform,
+                'kind' => 'photo',
                 'sizeKey' => $sizeKey,
                 'caption' => trim((string) ($captions[$platform] ?? '')) ?: null,
                 'sortOrder' => $order++,

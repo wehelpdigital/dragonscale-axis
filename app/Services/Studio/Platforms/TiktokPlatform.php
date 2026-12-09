@@ -193,6 +193,11 @@ class TiktokPlatform extends StudioPlatform
                 'brand_organic_toggle' => false,
                 'is_aigc' => $this->flag($t, 'aiGenerated', false),
             ];
+            // a reel made from a design: the cover is the frame with everything in (studio-reel.js)
+            $cover = self::coverMs($m);
+            if ($cover > 0) {
+                $postInfo['video_cover_timestamp_ms'] = $cover;
+            }
         }
 
         $size = $this->fileSize($m);

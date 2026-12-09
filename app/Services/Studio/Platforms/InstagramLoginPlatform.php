@@ -112,19 +112,35 @@ class InstagramLoginPlatform extends StudioPlatform implements ReadsAccountStats
         }
     }
 
+    /**
+     * 2026-12-09: Instagram's own sign-in, once it asks for the password
+     * (force_reauth), often ends on the Instagram feed instead of coming back
+     * (the user: "after i login ... it does not go back to axis"). So by default
+     * the account already signed in on instagram.com in this browser is used:
+     * Instagram only asks to Allow, and comes back. freshLogin() (Settings'
+     * "another account" link) still asks for the password.
+     */
+    private bool $fresh = false;
+
+    public function freshLogin(): static
+    {
+        $this->fresh = true;
+
+        return $this;
+    }
+
     public function authorizeUrl(string $state, string $redirect, ?string $codeChallenge = null): string
     {
         $this->requireConfigured();
 
-        return self::AUTHORIZE_URL . '?' . self::query([
+        return self::AUTHORIZE_URL . '?' . self::query(array_filter([
             'client_id' => $this->clientId(),
             'redirect_uri' => $redirect,
             'response_type' => 'code',
             'scope' => self::scopes(),
             'state' => $state,
-            // asks for the Instagram password even when another account is signed in on this browser
-            'force_reauth' => 'true',
-        ]);
+            'force_reauth' => $this->fresh ? 'true' : null,
+        ], fn ($v) => $v !== null));
     }
 
     public function connect(string $code, string $redirect, ?string $verifier = null): array
@@ -292,7 +308,7 @@ class InstagramLoginPlatform extends StudioPlatform implements ReadsAccountStats
             'caption' => $caption,
             'share_to_feed' => $this->flag($t, 'shareToFeed', true) ? 'true' : 'false',
             'access_token' => $token,
-        ]);
+        ] + self::coverOffset($m));
         $container = (string) $res->json('id');
         if (! $res->successful() || $container === '') {
             throw $this->igError($res, 'Instagram would not start the Reel');

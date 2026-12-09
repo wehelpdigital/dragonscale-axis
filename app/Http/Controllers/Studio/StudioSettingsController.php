@@ -370,6 +370,10 @@ class StudioSettingsController extends StudioBaseController
         } catch (\Throwable $e) {
             return redirect()->to(route('studio-settings.index') . '#apps')->with('error', \App\Services\Studio\StudioErrors::say($e, 'The ' . config('studio.apps.' . $appKey . '.label') . ' app could not be checked (the error is in the server log). Press Connect again.'));
         }
+        // Instagram (no Page): ?fresh=1 signs in another account (asks for the password)
+        if ($request->boolean('fresh') && $platform instanceof \App\Services\Studio\Platforms\InstagramLoginPlatform) {
+            $platform->freshLogin();
+        }
         $state = Str::random(40);
         $verifier = $platform->usesPkce() ? StudioPlatform::pkceVerifier() : null;
         $request->session()->put('studio_oauth', ['state' => $state, 'app' => $appKey, 'brand' => $brand->id, 'verifier' => $verifier, 'at' => time()]);

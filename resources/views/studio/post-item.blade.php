@@ -46,6 +46,17 @@
                         <div id="piFiles"></div>
                     </div>
                 </div>
+
+                {{-- 2026-12-09: the post's design, moving, as a 9:16 reel (studio-reel.js) --}}
+                <div class="card">
+                    <div class="card-body">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                            <h4 class="card-title mb-0 me-auto"><i class="bx bx-movie-play text-primary me-1"></i>Reel</h4>
+                            <button type="button" class="btn btn-sm btn-primary" id="piReelMake"><i class="bx bx-movie-play me-1"></i>Make a reel</button>
+                        </div>
+                        <div id="piReel"></div>
+                    </div>
+                </div>
             </div>
 
             <div class="col-xl-5">
@@ -64,10 +75,10 @@
                     </div>
                 </div>
 
-                <div class="card">
+                <div class="card" id="schedule">
                     <div class="card-body">
                         <h4 class="card-title mb-1">Schedule</h4>
-                        <p class="pi-hint mb-3">Each file is drawn, saved to your Studio library and handed to the Scheduler with its own caption. A CC BY photo's credit is added at the end of each caption.</p>
+                        <p class="pi-hint mb-3">Each picture is drawn, saved to your Studio library and handed to the Scheduler with its own caption; the reel goes as it is, with its own. A CC BY photo's or track's credit is added at the end of each caption.</p>
                         <div id="piSchedule"></div>
                     </div>
                 </div>
@@ -116,5 +127,5 @@
 <script>
     window.STUDIO_DESIGN = @json($config);
 </script>
-@include('studio._scripts', ['files' => ['studio-render', 'studio-calendar', 'studio-design', 'studio-design-blocks', 'studio-design-pack1', 'studio-design-pack2', 'studio-design-pack3', 'studio-design-ph', 'studio-design-library', 'studio-post-item']])
+@include('studio._scripts', ['files' => ['studio-render', 'studio-calendar', 'studio-design', 'studio-design-blocks', 'studio-design-pack1', 'studio-design-pack2', 'studio-design-pack3', 'studio-design-ph', 'studio-design-library', 'studio-reel', 'studio-post-item']])
 @endsection

@@ -50,6 +50,8 @@
     // ------------------------------------------------------------------
 
     function renderTabs() {
+        // the AI post maker starts on the company shown
+        if ($id('plMakeBtn') && R.make && st.brandId) $id('plMakeBtn').href = R.make + '?brand=' + st.brandId;
         $id('plTabs').innerHTML = companies.map((c) => '<button type="button" role="tab" class="pl-tab' + (c.id === st.brandId ? ' is-on' : '') + '" aria-selected="' + (c.id === st.brandId) + '" data-brand="' + c.id + '">'
             + esc(c.name) + ' <span class="pl-tab-n">' + c.posts + '</span></button>').join('');
     }
@@ -121,10 +123,12 @@
         return '<a class="st-card pl-card" href="' + esc(p.url) + '" data-id="' + p.id + '">'
             + '<div class="pl-pic" style="aspect-ratio:' + size.width + '/' + size.height + '">'
             + (p.editedThumb ? '<img src="' + esc(p.editedThumb) + '" alt="" loading="lazy">' : '<canvas aria-hidden="true"></canvas>')
-            + flag + (p.edited ? '<span class="pl-edited" title="A file of this post was edited in the Post designer"><i class="bx bx-palette"></i></span>' : '') + '</div>'
+            + flag + (p.edited ? '<span class="pl-edited" title="A file of this post was edited in the Post designer"><i class="bx bx-palette"></i></span>' : '')
+            + (p.source === 'ai' ? '<span class="pl-ai' + (p.edited ? ' is-second' : '') + '" title="Made with the AI post maker"><i class="bx bxs-magic-wand"></i></span>' : '') + '</div>'
             + '<div class="body"><span class="pl-pillar" style="--pc:' + esc(pl.color) + '"><i class="bx ' + esc(pl.icon) + '"></i>' + esc(pl.name) + '</span>'
             + '<b title="' + esc(p.title) + '">' + esc(p.title) + '</b>'
-            + '<small class="pl-meta">' + p.platforms.map((k) => '<i class="bx ' + (PLATFORM[k] || ['bx-globe'])[0] + '" title="' + esc((PLATFORM[k] || [k, k])[1]) + '"></i>').join('') + when + sched + '</small></div></a>';
+            + '<small class="pl-meta">' + p.platforms.map((k) => '<i class="bx ' + (PLATFORM[k] || ['bx-globe'])[0] + '" title="' + esc((PLATFORM[k] || [k, k])[1]) + '"></i>').join('')
+            + (p.reel ? '<i class="bx bx-movie-play" title="Has a reel (Facebook / Instagram Reels, YouTube Shorts, TikTok)"></i>' : '') + when + sched + '</small></div></a>';
     }
 
     // drawn when it scrolls into view, one at a time

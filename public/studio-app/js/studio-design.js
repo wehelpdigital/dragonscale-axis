@@ -264,8 +264,9 @@
         return color(doc, spec.fill);
     }
 
-    function cover(ctx, im, x, y, w, h, fit) {
-        const s = fit === 'contain' ? Math.min(w / im.naturalWidth, h / im.naturalHeight) : Math.max(w / im.naturalWidth, h / im.naturalHeight);
+    /** zoom (the reel's slow push-in, 2026-12-09): more than 1 crops in from the middle. */
+    function cover(ctx, im, x, y, w, h, fit, zoom) {
+        const s = (fit === 'contain' ? Math.min(w / im.naturalWidth, h / im.naturalHeight) : Math.max(w / im.naturalWidth, h / im.naturalHeight)) * (zoom > 1 ? zoom : 1);
         const dw = im.naturalWidth * s, dh = im.naturalHeight * s;
         ctx.drawImage(im, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
     }
@@ -1115,7 +1116,7 @@
             ctx.save();
             clipPath();
             ctx.clip();
-            cover(ctx, im, x, y, w, h, L.fit);
+            cover(ctx, im, x, y, w, h, L.fit, L.zoom);
             ctx.restore();
         }
         if (kitFrame) {
@@ -1499,29 +1500,34 @@
         return boxes;
     }
 
-    /** Draws the whole design. opts: { bounds: Map | null, editing: bool, scale } */
+    /**
+     * Draws the whole design. opts: { bounds: Map | null, editing: bool, scale }.
+     * For the reel (2026-12-09, studio-reel.js): `only` (a Set of layer ids: draw
+     * just those, laid out as in the whole design), `noBg` (no background) and
+     * `dx`/`dy` (the drawing shifted up/left by that many canvas pixels).
+     */
     D.render = function (ctx, doc, opts) {
         opts = opts || {};
         const W = doc.width, H = doc.height, u = Math.min(W, H) / 1080;
         if (opts.bounds) opts.bounds.clear();
         ctx.save();
-        ctx.setTransform(opts.scale || 1, 0, 0, opts.scale || 1, 0, 0);
+        ctx.setTransform(opts.scale || 1, 0, 0, opts.scale || 1, -(opts.dx || 0), -(opts.dy || 0));
         ctx.globalAlpha = 1;
         ctx.filter = 'none';
         const bg = doc.bg || { fill: 'primary' };
-        if (bg.kit) drawPage(ctx, doc, W, H, u);
+        if (opts.noBg) { /* the reel draws it on its own */ } else if (bg.kit) drawPage(ctx, doc, W, H, u);
         else {
             ctx.fillStyle = paint(ctx, doc, bg, 0, 0, W, H);
             ctx.fillRect(0, 0, W, H);
         }
-        const bgImg = bg.mediaId ? picture(photoUrl(bg.mediaId)) : null;
+        const bgImg = bg.mediaId && !opts.noBg ? picture(photoUrl(bg.mediaId)) : null;
         if (bgImg) {
             ctx.save();
             if (bg.blur) ctx.filter = 'blur(' + Math.round(bg.blur * u) + 'px)';
-            cover(ctx, bgImg, 0, 0, W, H, 'cover');
+            cover(ctx, bgImg, 0, 0, W, H, 'cover', bg.zoom);
             ctx.restore();
         }
-        if (bg.tint && Number(bg.tintAlpha) > 0) {
+        if (bg.tint && Number(bg.tintAlpha) > 0 && !opts.noBg) {
             ctx.fillStyle = color(doc, bg.tint + '@' + bg.tintAlpha);
             ctx.fillRect(0, 0, W, H);
         }
@@ -1529,7 +1535,7 @@
         for (const L of doc.layers) {
             const b = boxes.get(L.id);
             if (opts.bounds && b) opts.bounds.set(L.id, { x: b.x, y: b.y, w: b.w, h: b.h, rot: L.rot || 0 });
-            if (L.hidden || !b) continue;
+            if (L.hidden || !b || (opts.only && !opts.only.has(L.id))) continue;
             ctx.save();
             ctx.globalAlpha = L.opacity === undefined ? 1 : clamp(Number(L.opacity), 0, 1);
             try {

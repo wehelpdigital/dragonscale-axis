@@ -156,6 +156,9 @@ return [
             'reddit' => 'ig_portrait',
             'x' => 'x', // X is off (2026-12-09): its files are kept but not shown or made
         ],
+        // 2026-12-09: a post's reel (its 9:16 video, made in the browser from the design) goes to these, in this order
+        'reels' => ['facebook', 'instagram', 'youtube', 'tiktok'],
+        'reel_size' => ['width' => 1080, 'height' => 1920],
         // account platforms that post a file made for another one (same picture and caption)
         'file_for' => [
             'fbprofile' => 'facebook',

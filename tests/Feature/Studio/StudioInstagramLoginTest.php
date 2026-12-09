@@ -107,6 +107,9 @@ class StudioInstagramLoginTest extends StudioTestCase
         $this->assertStringContainsString('response_type=code', $url);
         $this->assertStringContainsString('scope=instagram_business_basic%2Cinstagram_business_content_publish&', $url);
         $this->assertStringContainsString('redirect_uri=' . rawurlencode(self::REDIRECT), $url);
+        // the account signed in on instagram.com is used (a forced password step loses the way back)
+        $this->assertStringNotContainsString('force_reauth', $url);
+        $this->assertStringContainsString('force_reauth=true', StudioPlatforms::forApp('instagram')->freshLogin()->authorizeUrl('st', self::REDIRECT));
 
         StudioSetting::put('app.meta.insights', '1');
         $this->assertStringContainsString('instagram_business_content_publish%2Cinstagram_business_manage_insights', $platform->authorizeUrl('st', self::REDIRECT));
@@ -253,6 +256,18 @@ class StudioInstagramLoginTest extends StudioTestCase
         $this->assertSame(['published', '18000000555', 'https://www.instagram.com/reel/Cabc/'], [$target->status, $target->externalId, $target->externalUrl]);
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'media_publish') && $r['creation_id'] === 'cont-1');
         Http::assertNotSent(fn (Request $r) => str_contains($r->url(), 'facebook.com'));
+    }
+
+    public function test_a_reel_made_from_a_design_gives_instagram_its_cover_frame(): void
+    {
+        $ig = $this->ig();
+        $post = $this->schedule($this->media('video', 1500, ['durationMs' => 8000, 'meta' => ['presetKey' => 'story', 'coverMs' => 3200]]), $ig);
+        Http::fake(['graph.instagram.com/v27.0/17841400001/media' => Http::response(['id' => 'cont-2'])]);
+
+        StudioPublisher::publishDue();
+
+        Http::assertSent(fn (Request $r) => str_ends_with($r->url(), '/17841400001/media') && $r['media_type'] === 'REELS' && (string) $r['thumb_offset'] === '3200');
+        $this->assertSame('processing', $this->target($post)->status);
     }
 
     public function test_a_jpeg_photo_goes_out_and_a_png_is_refused_before_anything_is_sent(): void

@@ -59,9 +59,16 @@ class StudioLibraryPost extends BaseModel
         return $this->belongsTo(StudioMedia::class, 'photoMediaId');
     }
 
+    /** Its photo files, one per platform (the reel's files are reels()). */
     public function files()
     {
-        return $this->hasMany(StudioLibraryFile::class, 'postId')->where('delete_status', 'active')->orderBy('sortOrder')->orderBy('id');
+        return $this->hasMany(StudioLibraryFile::class, 'postId')->where('delete_status', 'active')->where('kind', 'photo')->orderBy('sortOrder')->orderBy('id');
+    }
+
+    /** 2026-12-09: its reel, one file per platform that takes it (the same video, each with its own caption). */
+    public function reels()
+    {
+        return $this->hasMany(StudioLibraryFile::class, 'postId')->where('delete_status', 'active')->where('kind', 'reel')->orderBy('sortOrder')->orderBy('id');
     }
 
     public function photoStatus(): string

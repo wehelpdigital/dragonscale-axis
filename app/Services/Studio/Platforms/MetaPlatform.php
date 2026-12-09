@@ -389,7 +389,7 @@ class MetaPlatform extends StudioPlatform
             'share_to_feed' => $this->flag($t, 'shareToFeed', true) ? 'true' : 'false',
             'upload_type' => 'resumable',
             'access_token' => $token,
-        ]);
+        ] + self::coverOffset($m));
         $container = (string) $res->json('id');
         if (! $res->successful() || $container === '') {
             throw $this->graphError($res, 'Instagram would not start the Reel');

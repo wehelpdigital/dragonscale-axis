@@ -64,7 +64,7 @@
             'In that use case open <b>API setup with Instagram login</b> and add the permissions <code>instagram_business_basic</code> and <code>instagram_business_content_publish</code>, plus <code>instagram_business_manage_insights</code> if "Read views and reach" (on the Facebook + Instagram app) is on.',
             'Under <b>3. Set up Instagram business login &gt; Business login settings</b>, put the redirect address below in <b>OAuth redirect URIs</b> and save. The same screen shows the <b>Instagram app ID</b> and <b>Instagram app secret</b>: copy those here. Do not use the App ID from App settings &gt; Basic; that one is for Facebook.',
             'While the app is in Development mode, the Instagram account needs a role on it: <b>App roles &gt; Roles &gt; Add People &gt; Instagram Tester</b>, type the username, then accept the invite in Instagram (on instagram.com on a computer: <b>Settings &gt; Apps and websites &gt; Tester invites</b>). Alternatively, use <b>Generate access tokens &gt; Add account</b> in the use case. Accounts you own need no App Review.',
-            'Then press <b>Connect &gt; Instagram (no Page)</b> on John Tugare and sign in with that Instagram account\'s own username and password. The sign-in lasts 60 days and the Studio renews it by itself (Page growth reads the account every day).',
+            'First sign in to <a href="https://www.instagram.com/" target="_blank" rel="noopener">instagram.com</a> in this browser as that account (log out of any other). Then press <b>Connect &gt; Instagram (no Page)</b> on John Tugare: Instagram asks only to <b>Allow</b> and comes back here. (Signing in on Instagram\'s own page from Connect often lands on the Instagram feed instead of coming back: if that happens, come back here and press Connect again.) The sign-in lasts 60 days and the Studio renews it by itself (Page growth reads the account every day).',
         ],
         'pinterest' => [
             'Pinterest apps need a <b>business account</b>: sign in to Pinterest as the account that owns the company\'s boards and switch it to a free business account (<a href="https://www.pinterest.com/business/convert/" target="_blank" rel="noopener">pinterest.com/business/convert</a>, or Settings &gt; Account management &gt; Convert to a business account). Make at least one <b>board</b> there for the company\'s pins.',
@@ -196,6 +196,9 @@
                                     <a class="btn btn-sm {{ $apps[$app]['configured'] ? 'btn-outline-primary' : 'btn-outline-secondary' }}" href="{{ route('studio-oauth.start', ['app' => $app, 'brand' => $b->id]) }}"
                                        title="{{ $apps[$app]['configured'] ? ($app === 'linkedin' ? 'Your own LinkedIn profile: connect it once and it posts for every company that posts to LinkedIn' : 'Sign in with ' . $label) : 'Set up the ' . $apps[$app]['label'] . ' app below first' }}"><i class="bx {{ $icon }}"></i>{{ $label }}</a>
                                 @endforeach
+                                @if (isset($apps['instagram']) && $apps['instagram']['configured'] && in_array('instagram', $uses, true) && ! in_array('facebook', $uses, true))
+                                    <a class="btn btn-sm btn-link px-1" href="{{ route('studio-oauth.start', ['app' => 'instagram', 'brand' => $b->id, 'fresh' => 1]) }}" title="Asks for the Instagram username and password (if Instagram then shows its feed, come back and press Instagram (no Page) again)">another Instagram account</a>
+                                @endif
                                 @if (in_array('fbprofile', $uses, true) && ! $hasProfile)
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-ext-add="fbprofile" data-brand="{{ $b->id }}" title="Posts go on your own Facebook profile through the DS AXIS Facebook Sharer extension"><i class="bx bxl-facebook-square"></i>My Facebook profile</button>
                                 @endif
@@ -203,6 +206,9 @@
                                     <button type="button" class="btn btn-sm btn-outline-primary" data-ext-add="reddit" data-brand="{{ $b->id }}" data-brand-name="{{ $b->name }}" title="Reddit posts go out through the DS AXIS Facebook Sharer extension, signed in to Reddit in your Chrome"><i class="bx bxl-reddit"></i>Add a subreddit</button>
                                 @endif
                             </div>
+                            @if (isset($apps['instagram']) && in_array('instagram', $uses, true) && ! in_array('facebook', $uses, true) && ! $b->accounts->contains(fn ($acc) => $acc->platform === 'instagram' && $acc->delete_status === 'active'))
+                                <small class="text-body-secondary d-block mt-1"><i class="bx bxl-instagram me-1"></i>Before <b>Instagram (no Page)</b>: sign in to <a href="https://www.instagram.com/" target="_blank" rel="noopener">instagram.com</a> in this browser as {{ $b->name }}'s own account. Then Instagram only asks you to Allow, and comes back here.</small>
+                            @endif
                             @if (array_intersect(['fbprofile', 'reddit'], $uses))
                                 <small class="text-body-secondary d-block mt-1">{{ implode(' and ', array_map(fn ($pk) => $platforms[$pk]['label'], array_values(array_intersect(['fbprofile', 'reddit'], $uses)))) }} posts go out through the <a href="#share">DS AXIS Facebook Sharer</a> extension in your Chrome (no app needed).</small>
                                 @php

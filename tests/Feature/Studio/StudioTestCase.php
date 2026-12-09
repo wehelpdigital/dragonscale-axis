@@ -204,6 +204,7 @@ abstract class StudioTestCase extends TestCase
         (require base_path('database/migrations/2026_12_09_300000_studio_platforms_per_company.php'))->up();
         (require base_path('database/migrations/2026_12_09_400000_studio_friday_tech_tambayan.php'))->up();
         (require base_path('database/migrations/2026_12_09_500000_studio_linkedin_profile_for_all.php'))->up();
+        (require base_path('database/migrations/2026_12_09_600000_add_reels_to_studio_library.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

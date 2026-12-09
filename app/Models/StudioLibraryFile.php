@@ -6,13 +6,17 @@ namespace App\Models;
  * One file of a Post library post: the post made for one platform (its size,
  * its caption), the design made from it once opened in the Post designer, and
  * what was last exported and scheduled from it. Per admin.
+ *
+ * kind (2026-12-09): "photo" (the design drawn for that platform) or "reel"
+ * (the post's 9:16 video for Facebook Reels, Instagram Reels, YouTube Shorts
+ * or TikTok: mediaId is the video, sizeKey "reel").
  */
 class StudioLibraryFile extends BaseModel
 {
     protected $table = 'studio_library_files';
 
     protected $fillable = [
-        'usersId', 'postId', 'platform', 'sizeKey', 'caption', 'projectId', 'mediaId', 'lastPostId',
+        'usersId', 'postId', 'platform', 'kind', 'sizeKey', 'caption', 'projectId', 'mediaId', 'lastPostId',
         'lastScheduledAt', 'sortOrder', 'delete_status',
     ];
 
@@ -44,5 +48,15 @@ class StudioLibraryFile extends BaseModel
     public function project()
     {
         return $this->belongsTo(StudioProject::class, 'projectId');
+    }
+
+    public function media()
+    {
+        return $this->belongsTo(StudioMedia::class, 'mediaId');
+    }
+
+    public function isReel(): bool
+    {
+        return $this->kind === 'reel';
     }
 }

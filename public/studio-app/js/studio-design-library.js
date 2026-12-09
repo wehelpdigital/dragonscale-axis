@@ -243,7 +243,12 @@
     }
     D.dropLayers = dropLayers;
 
-    /** A post's words and photo into a design (made from one of the templates above, or any). */
+    /**
+     * A post's words and photo into a design (made from one of the templates
+     * above, or any). Since 2026-12-09 (the AI post maker) also the body, the
+     * button (cta) and, left empty, a person's role, a number or details: a
+     * part with no words is taken out.
+     */
     D.libFill = function (doc, words, mediaId) {
         const w = words || {};
         const pts = (Array.isArray(w.points) ? w.points : []).map((p) => String(p || '').trim()).filter(Boolean);
@@ -252,6 +257,7 @@
             label: w.label, headline: w.headline, sub: w.sub, quote: w.quote,
             name: name ? (/^[—-]/.test(name) ? name : '— ' + name) : '',
             point1: pts[0], point2: pts[1], point3: pts[2],
+            body: w.body, cta: w.cta, role: w.role, number: w.number, details: w.details,
         };
         const drop = [];
         for (const L of doc.layers) {
@@ -274,5 +280,41 @@
     D.libDoc = function (template, W, H, brandId, words, mediaId) {
         const doc = D.fromTemplate(D.TEMPLATES[template] ? template : 'libtop', W, H, null, brandId);
         return D.libFill(doc, words, mediaId);
+    };
+
+    /** The roles D.libFill fills (a layer with another role keeps the template's sample words). */
+    D.LIB_ROLES = ['label', 'headline', 'sub', 'quote', 'name', 'point1', 'point2', 'point3', 'body', 'cta', 'role', 'number', 'details', 'website', 'ask'];
+
+    /**
+     * 2026-12-09: does a template take a post's words cleanly? Every text it
+     * draws has a role libFill fills (or a short fixed mark such as "VS" or a
+     * quote sign), its lists take the points, it has no chart, table, calendar
+     * or card; `photo` says whether it shows a photo. The AI post maker offers
+     * only these.
+     */
+    D.libFits = function (template) {
+        const tpl = D.TEMPLATES[template];
+        if (!tpl || tpl.group === 'ph') return null;
+        let doc;
+        try {
+            doc = D.fromTemplate(template, 1080, 1350, null, null);
+        } catch (e) {
+            return null;
+        }
+        let photo = false;
+        for (const L of doc.layers) {
+            if (L.type === 'image') {
+                if (/^photo/.test(L.role || '') && !/^photo\d/.test(L.role || '')) photo = true;
+                else return null; // a second or third photo, a screenshot...
+            } else if (L.type === 'text') {
+                const t = String(L.text || '').trim();
+                if (L.role ? D.LIB_ROLES.indexOf(L.role) === -1 : t.replace(/\{[a-z]+\}/g, '').length > 6) return null;
+            } else if (L.type === 'list') {
+                if (L.role !== 'points') return null;
+            } else if (L.type !== 'shape' && L.type !== 'logo' && L.type !== 'deco') {
+                return null;
+            }
+        }
+        return { photo, roles: doc.layers.map((L) => L.role).filter(Boolean) };
     };
 })();

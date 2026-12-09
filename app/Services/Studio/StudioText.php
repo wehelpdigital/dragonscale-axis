@@ -169,7 +169,11 @@ class StudioText
         return $text;
     }
 
-    public static function complete(string $system, string $user, int $max, float $temp): string
+    /**
+     * One answer from the chosen AI. $images (2026-12-09, the AI post maker):
+     * pictures the AI looks at with the message, [['mime' => 'image/jpeg', 'data' => base64]].
+     */
+    public static function complete(string $system, string $user, int $max, float $temp, array $images = [], int $timeout = self::TIMEOUT): string
     {
         $provider = self::provider();
         if (! $provider) {
@@ -183,7 +187,10 @@ class StudioText
         $room = 4096;
         if ($provider === 'claude') {
             $headers = ['x-api-key' => $key, 'anthropic-version' => '2023-06-01'];
-            $body = ['model' => $model, 'max_tokens' => max($max, $room), 'system' => $system, 'messages' => [['role' => 'user', 'content' => $user]]];
+            $content = $images
+                ? array_merge(array_map(fn ($im) => ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $im['mime'], 'data' => $im['data']]], $images), [['type' => 'text', 'text' => $user]])
+                : $user;
+            $body = ['model' => $model, 'max_tokens' => max($max, $room), 'system' => $system, 'messages' => [['role' => 'user', 'content' => $content]]];
             if (preg_match('/^claude-(fable|mythos)-|^claude-(opus|sonnet|haiku)-([5-9]|[1-9]\d)(\D|$)|^claude-opus-4-[5-9]|^claude-sonnet-4-6/', $model)) {
                 $body['output_config'] = ['effort' => 'low'];
             }
@@ -191,16 +198,19 @@ class StudioText
                 $headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; // a declined request is re-run on a fallback model
                 $body['fallbacks'] = 'default';
             }
-            $res = Http::withHeaders($headers)->timeout(self::TIMEOUT)->post('https://api.anthropic.com/v1/messages', $body);
+            $res = Http::withHeaders($headers)->timeout($timeout)->post('https://api.anthropic.com/v1/messages', $body);
             $text = collect((array) $res->json('content', []))->where('type', 'text')->pluck('text')->implode('');
             if ($res->successful() && $res->json('stop_reason') === 'refusal') {
                 throw new RuntimeException('Claude declined to write this. Try other words.');
             }
         } elseif ($provider === 'openai') {
             $reasoning = (bool) preg_match('/^(o\d|gpt-5)/i', $model);
-            $res = Http::withToken($key)->timeout(self::TIMEOUT)->post('https://api.openai.com/v1/chat/completions', array_merge([
+            $content = $images
+                ? array_merge([['type' => 'text', 'text' => $user]], array_map(fn ($im) => ['type' => 'image_url', 'image_url' => ['url' => 'data:' . $im['mime'] . ';base64,' . $im['data']]], $images))
+                : $user;
+            $res = Http::withToken($key)->timeout($timeout)->post('https://api.openai.com/v1/chat/completions', array_merge([
                 'model' => $model, 'max_completion_tokens' => $reasoning ? max($max, $room) : $max,
-                'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]],
+                'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $content]],
             ], $reasoning ? [] : ['temperature' => $temp]));
             $text = (string) $res->json('choices.0.message.content', '');
         } else {
@@ -208,9 +218,10 @@ class StudioText
             if (! preg_match('/^gemini-[3-9]/i', $model)) {
                 $config['temperature'] = $temp;
             }
-            $res = Http::withHeaders(['x-goog-api-key' => $key])->timeout(self::TIMEOUT)->post('https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent', [
+            $parts = array_merge(array_map(fn ($im) => ['inline_data' => ['mime_type' => $im['mime'], 'data' => $im['data']]], $images), [['text' => $user]]);
+            $res = Http::withHeaders(['x-goog-api-key' => $key])->timeout($timeout)->post('https://generativelanguage.googleapis.com/v1beta/models/' . rawurlencode($model) . ':generateContent', [
                 'system_instruction' => ['parts' => [['text' => $system]]],
-                'contents' => [['role' => 'user', 'parts' => [['text' => $user]]]],
+                'contents' => [['role' => 'user', 'parts' => $parts]],
                 'generationConfig' => $config,
             ]);
             $text = collect((array) $res->json('candidates.0.content.parts', []))->reject(fn ($part) => ! empty($part['thought']))->pluck('text')->filter()->implode('');

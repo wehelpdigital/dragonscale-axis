@@ -33,6 +33,9 @@ class StudioPostsController extends StudioBaseController
     /** A file's name on the post page: the platform it is made for (a Facebook file also goes to a Facebook profile). */
     private const FILE_LABELS = ['facebook' => 'Facebook', 'linkedin' => 'LinkedIn'];
 
+    /** A reel file's name (2026-12-09). */
+    protected const REEL_LABELS = ['facebook' => 'Facebook Reels', 'instagram' => 'Instagram Reels', 'youtube' => 'YouTube Shorts', 'tiktok' => 'TikTok'];
+
     private function ready(): bool
     {
         return $this->installed() && Schema::hasTable('studio_library_posts') && Schema::hasColumn('studio_projects', 'kind');
@@ -102,7 +105,7 @@ class StudioPostsController extends StudioBaseController
         }
         $page = max(1, (int) $request->query('page', 1));
         $total = (clone $q)->count();
-        $posts = $q->with(['files.project', 'photoMedia'])->orderByRaw('timesScheduled > 0')->orderBy('id')
+        $posts = $q->with(['files.project', 'reels', 'photoMedia'])->orderByRaw('timesScheduled > 0')->orderBy('id')
             ->skip(($page - 1) * $per)->take($per)->get();
 
         $pillarCounts = (clone $base)->select('pillarId', DB::raw('count(*) as n'))->groupBy('pillarId')->pluck('n', 'pillarId');
@@ -173,7 +176,7 @@ class StudioPostsController extends StudioBaseController
         if (! $post) {
             return redirect()->route('studio-posts.index')->with('error', 'That post was not found.');
         }
-        $post->load(['files.project', 'photoMedia', 'brand', 'pillar']);
+        $post->load(['files.project', 'reels.media', 'photoMedia', 'brand', 'pillar']);
         // 2026-12-09: Pinterest / Reddit files for posts made before those came
         if ($post->brand && StudioPostLibrary::ensureFiles($post, $post->brand)) {
             $post->load(['files.project']);
@@ -184,8 +187,10 @@ class StudioPostsController extends StudioBaseController
             return $this->ok(['post' => $this->full($post), 'photos' => $design['photos']]);
         }
         $brand = $post->brand;
+        // 2026-12-09: accounts that take videos too (a reel goes to Facebook / Instagram Reels, YouTube Shorts, TikTok)
         $accounts = StudioAccount::active()->where('brandId', $post->brandId)->get()
-            ->filter(fn (StudioAccount $a) => (bool) ($a->platformInfo()['image'] ?? false) && (! $brand || $brand->usesPlatform($a->platform)))
+            ->filter(fn (StudioAccount $a) => ! \App\Services\Studio\Platforms\StudioPlatforms::isOff((string) $a->platform)
+                && ((bool) ($a->platformInfo()['image'] ?? false) || (bool) ($a->platformInfo()['video'] ?? false)) && (! $brand || $brand->usesPlatform($a->platform)))
             ->map(fn (StudioAccount $a) => [
                 'id' => $a->id,
                 'platform' => $a->platform,
@@ -193,6 +198,8 @@ class StudioPostsController extends StudioBaseController
                 'label' => $a->platformInfo()['label'],
                 'name' => $a->displayName(),
                 'connected' => $a->status === 'connected',
+                'image' => (bool) ($a->platformInfo()['image'] ?? false),
+                'video' => (bool) ($a->platformInfo()['video'] ?? false),
             ])->values();
         $filePlatforms = $brand ? StudioPostLibrary::filePlatforms($brand) : array_keys(StudioPostLibrary::platforms());
         // the button under the company in Settings that connects each file's account
@@ -209,16 +216,24 @@ class StudioPostsController extends StudioBaseController
             };
         }
 
+        $reelPlatforms = $brand ? StudioPostLibrary::reelPlatforms($brand) : [];
         $config = $design + [
             'post' => $this->full($post),
             'pillars' => $this->pillars(),
             'accounts' => $accounts,
+            'reelPlatforms' => collect($reelPlatforms)->mapWithKeys(fn ($k) => [$k => [
+                'label' => self::REEL_LABELS[$k] ?? config('studio.platforms.' . $k . '.label', $k),
+                'icon' => config('studio.platforms.' . $k . '.icon'),
+                'color' => config('studio.platforms.' . $k . '.color'),
+                'captionMax' => (int) config('studio.platforms.' . $k . '.captionMax', 2200),
+            ]])->all(),
+            'reelSize' => config('studio.library.reel_size'),
             'platforms' => collect(config('studio.platforms'))->only($filePlatforms)
                 ->map(fn ($p, $k) => ['label' => self::FILE_LABELS[$k] ?? $p['label'], 'icon' => $p['icon'], 'color' => $p['color'], 'captionMax' => $p['captionMax'], 'titleMax' => $p['titleMax'] ?? null])->all(),
             'fileSizes' => collect(StudioPostLibrary::platforms())->only($filePlatforms)->all(),
             'connect' => $connect,
         ];
-        $config['routes'] += $this->postRoutes() + ['schedulerSave' => route('studio-scheduler.save'), 'schedulerShow' => route('studio-scheduler.show')];
+        $config['routes'] += $this->postRoutes() + ['schedulerSave' => route('studio-scheduler.save'), 'schedulerShow' => route('studio-scheduler.show'), 'scheduler' => route('studio-scheduler.index')];
 
         return view('studio.post-item', ['config' => $config, 'post' => $post]);
     }
@@ -340,8 +355,15 @@ class StudioPostsController extends StudioBaseController
                     $copy->fill(['title' => mb_substr('Copy of ' . $post->title, 0, 150), 'source' => 'copy', 'timesScheduled' => 0, 'seedKey' => null])->save();
                     foreach ($post->files as $f) {
                         StudioLibraryFile::create([
-                            'usersId' => $copy->usersId, 'postId' => $copy->id, 'platform' => $f->platform, 'sizeKey' => $f->sizeKey,
+                            'usersId' => $copy->usersId, 'postId' => $copy->id, 'platform' => $f->platform, 'kind' => 'photo', 'sizeKey' => $f->sizeKey,
                             'caption' => $f->caption, 'sortOrder' => $f->sortOrder, 'delete_status' => 'active',
+                        ]);
+                    }
+                    // the reel is the same video: the copy points at it too
+                    foreach ($post->reels as $f) {
+                        StudioLibraryFile::create([
+                            'usersId' => $copy->usersId, 'postId' => $copy->id, 'platform' => $f->platform, 'kind' => 'reel', 'sizeKey' => $f->sizeKey,
+                            'caption' => $f->caption, 'mediaId' => $f->mediaId, 'sortOrder' => $f->sortOrder, 'delete_status' => 'active',
                         ]);
                     }
 
@@ -397,7 +419,7 @@ class StudioPostsController extends StudioBaseController
                 $postFor = (array) $request->input('postFor', []);
                 $now = now('Asia/Manila');
                 $n = 0;
-                foreach ($post->files as $f) {
+                foreach ($post->files->concat($post->reels) as $f) {
                     if (! isset($postFor[$f->id])) {
                         continue;
                     }
@@ -414,7 +436,7 @@ class StudioPostsController extends StudioBaseController
                     $post->forceFill(['timesScheduled' => (int) $post->timesScheduled + 1, 'lastScheduledAt' => $now])->save();
                 }
 
-                return $this->ok($this->full($post->fresh(['files.project', 'photoMedia', 'pillar'])), 'Scheduled');
+                return $this->ok($this->full($post->fresh(['files.project', 'reels.media', 'photoMedia', 'pillar'])), 'Scheduled');
 
             case 'retryPhoto':
                 $photo = (array) $post->photo;
@@ -448,6 +470,26 @@ class StudioPostsController extends StudioBaseController
                 $post->update(['template' => $tpl]);
 
                 return $this->ok($this->full($post->fresh(['files.project', 'photoMedia', 'pillar'])), 'Layout changed');
+
+            case 'reel':
+                // 2026-12-09: the reel made in the browser from the post's design (a 9:16 MP4 in the library)
+                $media = $this->ownMedia($request->input('mediaId'));
+                if (! $media || $media->kind !== 'video' || $media->status !== 'ready') {
+                    return $this->fail('The reel did not reach your library. Make it again.');
+                }
+                $platforms = $post->brand ? StudioPostLibrary::reelPlatforms($post->brand) : [];
+                if (! $platforms) {
+                    return $this->fail(($post->brand?->name ?: 'This company') . ' posts to none of Facebook, Instagram, YouTube or TikTok, which take reels. Tick one under the company in Studio > Settings first.');
+                }
+                $captions = array_map(fn ($c) => mb_substr(trim((string) $c), 0, 65000), (array) $request->input('captions', []));
+                StudioPostLibrary::makeReels($post, $media->id, $platforms, $captions);
+
+                return $this->ok($this->full($post->fresh(['files.project', 'reels.media', 'photoMedia', 'pillar'])), 'Reel saved');
+
+            case 'removeReel':
+                StudioLibraryFile::active()->forUser($this->uid())->where('postId', $post->id)->where('kind', 'reel')->update(['delete_status' => 'deleted', 'updated_at' => now('Asia/Manila')]);
+
+                return $this->ok($this->full($post->fresh(['files.project', 'reels.media', 'photoMedia', 'pillar'])), 'Reel removed. The video stays in your Studio library.');
 
             case 'addFile':
                 $platform = (string) $request->input('platform');
@@ -574,12 +616,12 @@ class StudioPostsController extends StudioBaseController
         return $id ? StudioLibraryFile::active()->forUser($this->uid())->where('postId', $post->id)->where('id', (int) $id)->first() : null;
     }
 
-    private function pillars(): array
+    protected function pillars(): array
     {
         return StudioPostPillar::active()->ordered()->get()->map->toClient()->values()->all();
     }
 
-    private function postRoutes(): array
+    protected function postRoutes(): array
     {
         return [
             'posts' => route('studio-posts.index'),
@@ -592,6 +634,7 @@ class StudioPostsController extends StudioBaseController
             'postsPhotos' => route('studio-posts.photos'),
             'postsPillar' => route('studio-posts.pillar'),
             'design' => route('studio-design.index'),
+            'make' => route('studio-make.index'),
         ];
     }
 
@@ -600,7 +643,7 @@ class StudioPostsController extends StudioBaseController
      * fonts, the photos in use). With a post: its photo and the photos its
      * edited designs use, at full size.
      */
-    private function designConfig(?StudioLibraryPost $post = null): array
+    protected function designConfig(?StudioLibraryPost $post = null): array
     {
         $brands = StudioBrand::active()->ordered()->with('theme')->get()->map(fn (StudioBrand $b) => [
             'id' => $b->id,
@@ -651,7 +694,7 @@ class StudioPostsController extends StudioBaseController
     }
 
     /** A post on the grid. */
-    private function card(StudioLibraryPost $p): array
+    protected function card(StudioLibraryPost $p): array
     {
         $first = $p->files->first();
         $edited = $p->files->first(fn ($f) => $f->project && $f->project->delete_status === 'active');
@@ -671,14 +714,16 @@ class StudioPostsController extends StudioBaseController
             'timesScheduled' => (int) $p->timesScheduled,
             'lastScheduledAt' => optional($p->lastScheduledAt)->format('M j, Y'),
             'occasion' => StudioPostLibrary::occasion($p->occasion),
+            'reel' => $p->relationLoaded('reels') ? $p->reels->isNotEmpty() : false,
             'url' => route('studio-posts.item', ['id' => $p->id]),
         ];
     }
 
     /** Everything about a post, for its page. */
-    private function full(StudioLibraryPost $p): array
+    protected function full(StudioLibraryPost $p): array
     {
-        $postIds = $p->files->pluck('lastPostId')->filter()->unique()->values();
+        $p->loadMissing('reels.media');
+        $postIds = $p->files->concat($p->reels)->pluck('lastPostId')->filter()->unique()->values();
         $statuses = $postIds->isEmpty() ? collect() : StudioPost::whereIn('id', $postIds)->get(['id', 'status', 'scheduledAt'])->keyBy('id');
 
         return [
@@ -710,6 +755,45 @@ class StudioPostsController extends StudioBaseController
                     'projectUrl' => $project?->openUrl(),
                     'doc' => $project ? ($project->timelineArray() ?: null) : null,
                     'mediaId' => $f->mediaId,
+                    'lastPost' => $last ? [
+                        'id' => $last->id,
+                        'status' => $last->status,
+                        'at' => optional($last->scheduledAt)->format('M j, Y g:i A'),
+                        'url' => route('studio-scheduler.show', ['id' => $last->id]),
+                    ] : null,
+                    'lastScheduledAt' => optional($f->lastScheduledAt)->format('M j, Y g:i A'),
+                ];
+            })->values(),
+            'reel' => $this->reel($p, $statuses),
+        ];
+    }
+
+    /** The post's reel (2026-12-09): its video and a file per platform with its caption, or null. */
+    private function reel(StudioLibraryPost $p, $statuses): ?array
+    {
+        $allowed = $p->brand ? StudioPostLibrary::reelPlatforms($p->brand) : (array) config('studio.library.reels', []);
+        $files = $p->reels->filter(fn (StudioLibraryFile $f) => in_array($f->platform, $allowed, true));
+        $m = optional($files->first())->media;
+        if (! $files->count() || ! $m || $m->delete_status !== 'active' || $m->status !== 'ready') {
+            return null;
+        }
+        $meta = (array) $m->meta;
+
+        return [
+            'mediaId' => $m->id,
+            'url' => $m->fileUrl(),
+            'thumb' => $m->thumbUrl(),
+            'duration' => $m->durationSeconds(),
+            'width' => $m->width,
+            'height' => $m->height,
+            'credits' => array_values(array_filter((array) ($meta['attributions'] ?? []), 'is_string')),
+            'files' => $files->map(function (StudioLibraryFile $f) use ($statuses) {
+                $last = $f->lastPostId ? $statuses->get($f->lastPostId) : null;
+
+                return [
+                    'id' => $f->id,
+                    'platform' => $f->platform,
+                    'caption' => (string) $f->caption,
                     'lastPost' => $last ? [
                         'id' => $last->id,
                         'status' => $last->status,

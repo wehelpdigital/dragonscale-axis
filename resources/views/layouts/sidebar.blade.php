@@ -777,6 +777,12 @@
                                 <span key="t-studio-design">Design a post</span>
                             </a>
                         </li>
+                        <li class="{{ request()->is('studio-make*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-make.index') }}" class="waves-effect {{ request()->is('studio-make*') ? 'active' : '' }}">
+                                <i class="bx bxs-magic-wand"></i>
+                                <span key="t-studio-make">AI post maker</span>
+                            </a>
+                        </li>
                         <li class="{{ request()->is('studio-posts*') ? 'mm-active' : '' }}">
                             <a href="{{ route('studio-posts.index') }}" class="waves-effect {{ request()->is('studio-posts*') ? 'active' : '' }}">
                                 <i class="bx bx-collection"></i>
