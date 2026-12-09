@@ -18,7 +18,7 @@ class RgSettingsController extends Controller
         // missing — the operator sees a populated tab on first visit.
         \App\Support\RgFrontend::url();
 
-        $rows = DB::table('rg_settings')->orderBy('group')->orderBy('key')->get();
+        $rows = DB::table('rg_settings')->orderBy('group')->orderBy('sort_order')->orderBy('key')->get();
         $grouped = $rows->groupBy('group');
         return view('resortGuruAdmin.settings', compact('grouped'));
     }
@@ -26,9 +26,13 @@ class RgSettingsController extends Controller
     public function update(Request $request)
     {
         $inputs = $request->except(['_token', '_method']);
+        $notes = [];
         foreach ($inputs as $key => $value) {
+            $value = is_array($value) ? json_encode($value) : trim((string) $value);
+            [$value, $note] = $this->cleanSiteTag((string) $key, $value);
+            if ($note) $notes[] = $note;
             DB::table('rg_settings')->where('key', $key)->update([
-                'value' => is_array($value) ? json_encode($value) : (string) $value,
+                'value' => $value,
                 'updated_at' => now(),
             ]);
         }
@@ -36,7 +40,40 @@ class RgSettingsController extends Controller
         // redirect-target page renders any "View live" links with
         // the new value immediately.
         \App\Support\RgFrontend::flushCache();
-        return redirect()->route('resort-guru-settings.index')->with('success', 'Settings saved.');
+        $back = redirect()->route('resort-guru-settings.index')->with('success', 'Settings saved.');
+        return $notes ? $back->with('warning', implode(' ', $notes)) : $back;
+    }
+
+    /**
+     * Verification codes and tracking IDs (tabs "Search verification" and "Analytics"): keep the code
+     * when a whole <meta> tag or snippet was pasted, and say so when a value does not look right.
+     * The frontend (App\Support\SiteTags) checks the format again and leaves out what does not fit.
+     *
+     * @return array{0: string, 1: ?string} the value to store and a note for the operator
+     */
+    private function cleanSiteTag(string $key, string $value): array
+    {
+        if ($value === '') return [$value, null];
+        $verify = ['verify_google', 'verify_bing', 'verify_yandex', 'verify_pinterest', 'verify_facebook'];
+        if (in_array($key, $verify, true)) {
+            if (stripos($value, '<meta') !== false && preg_match_all('~\bcontent\s*=\s*(["\'])(.*?)\1~is', $value, $m)) {
+                $value = implode(', ', array_unique(array_map('trim', $m[2])));
+            }
+            $bad = array_filter(preg_split('~[\s,;]+~', $value, -1, PREG_SPLIT_NO_EMPTY), fn ($c) => !preg_match('~^[A-Za-z0-9_\-+/=.:]{4,200}$~', $c));
+            return [$value, $bad ? "{$key}: \"" . implode(' ', $bad) . '" is not a verification code and will be ignored.' : null];
+        }
+        $id = match ($key) {
+            'analytics_ga4_id' => preg_match_all('~\b(?:G|AW|DC)-[A-Z0-9]{4,20}\b~', strtoupper($value), $m) ? implode(', ', array_unique($m[0])) : null,
+            'analytics_gtm_id' => preg_match('~\bGTM-[A-Z0-9]{4,12}\b~', strtoupper($value), $m) ? $m[0] : null,
+            'analytics_clarity_id' => preg_match('~(?:clarity\.ms/tag/|["\']script["\']\s*,\s*["\'])([a-z0-9]{6,20})\b~i', $value, $m) ? strtolower($m[1])
+                : (preg_match('~^[a-z0-9]{6,20}$~i', $value) ? strtolower($value) : null),
+            'analytics_meta_pixel_id' => preg_match('~fbq\(\s*["\']init["\']\s*,\s*["\'](\d{6,20})~', $value, $m) ? $m[1]
+                : (preg_match('~^\d{6,20}$~', $value) ? $value : null),
+            default => false,
+        };
+        if ($id === false) return [$value, null];
+        if ($id === null) return [$value, "{$key}: this does not look like an ID for that service, so nothing will load until it is fixed."];
+        return [$id, null];
     }
 
     public function testGuides()

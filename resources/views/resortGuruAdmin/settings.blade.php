@@ -14,6 +14,9 @@
 @if(session('error'))
     <div class="alert alert-danger alert-dismissible fade show">{{ session('error') }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
 @endif
+@if(session('warning'))
+    <div class="alert alert-warning alert-dismissible fade show"><i class="bx bx-error me-1"></i>{{ session('warning') }}<button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+@endif
 
 {{-- Each row in rg_settings carries a `group` column. We render one
      tab per group with a Bootstrap nav-tabs control + tab-content
@@ -35,6 +38,9 @@
         'email' => 'Email',
         'media' => 'Media',
         'bidding' => 'Bidding',
+        'verification' => 'Search verification',
+        'analytics' => 'Analytics',
+        'ads' => 'Ads',
     ];
     $tabIcons = [
         'frontend' => 'bx-link-external',
@@ -47,12 +53,21 @@
         'email' => 'bx-envelope',
         'media' => 'bx-image',
         'bidding' => 'bx-trending-up',
+        'verification' => 'bx-badge-check',
+        'analytics' => 'bx-line-chart',
+        'ads' => 'bx-purchase-tag',
     ];
+    // code-like fields (verification codes, tracking IDs, ads.txt lines) are shown in monospace
+    $isCode = fn ($row) => str_starts_with($row->key, 'verify_') || str_starts_with($row->key, 'analytics_') || str_starts_with($row->key, 'ads_');
+    $frontendBase = rtrim(\App\Support\RgFrontend::url(), '/');
     // Sort so "frontend" sits first — it's the most-actionable + new.
     $groupKeys = $grouped->keys()->all();
-    usort($groupKeys, function ($a, $b) {
-        if ($a === 'frontend') return -1;
-        if ($b === 'frontend') return 1;
+    // the site-launch tabs come right after it, the rest alphabetically
+    $firstTabs = ['frontend', 'verification', 'analytics', 'ads'];
+    usort($groupKeys, function ($a, $b) use ($firstTabs) {
+        $ia = array_search($a, $firstTabs, true);
+        $ib = array_search($b, $firstTabs, true);
+        if ($ia !== false || $ib !== false) return ($ia === false ? 99 : $ia) <=> ($ib === false ? 99 : $ib);
         return strcmp($a, $b);
     });
 @endphp
@@ -82,13 +97,34 @@
                 @foreach($groupKeys as $i => $group)
                     <div class="tab-pane fade {{ $i === 0 ? 'show active' : '' }}"
                          id="rg-settings-tab-{{ $group }}" role="tabpanel">
+                        @if($group === 'verification')
+                            <div class="alert alert-info small mb-3">
+                                <div class="fw-semibold mb-1"><i class="bx bx-info-circle me-1"></i>Getting the site into Google and Bing</div>
+                                <ol class="mb-2 ps-3">
+                                    <li>In <a href="https://search.google.com/search-console" target="_blank" rel="noopener">Google Search Console</a>, add the site as a <strong>URL prefix</strong> property, choose <strong>HTML tag</strong> and paste the code (or the whole tag) below. A <strong>Domain</strong> property is verified with a DNS TXT record at the domain registrar instead.</li>
+                                    <li>Save, then press <strong>Verify</strong> in Search Console. The public site picks up changes within about 5 minutes.</li>
+                                    <li>Submit the sitemap in Search Console: <code>sitemap.xml</code>. Bing Webmaster Tools can import the site from Search Console.</li>
+                                </ol>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <a class="btn btn-sm btn-outline-primary" href="{{ $frontendBase }}/sitemap.xml" target="_blank" rel="noopener"><i class="bx bx-sitemap me-1"></i>sitemap.xml</a>
+                                    <a class="btn btn-sm btn-outline-primary" href="{{ $frontendBase }}/robots.txt" target="_blank" rel="noopener"><i class="bx bx-bot me-1"></i>robots.txt</a>
+                                    <a class="btn btn-sm btn-outline-primary" href="{{ $frontendBase }}/ads.txt" target="_blank" rel="noopener"><i class="bx bx-purchase-tag me-1"></i>ads.txt</a>
+                                </div>
+                                <div class="mt-2 text-muted">The live site on Laravel Cloud reads its own copy of these settings: they reach it with <code>php artisan rg:cloud-sync-db</code> from the frontend project (or set <code>RG_VERIFY_GOOGLE</code>, <code>RG_GA4_ID</code> in the Cloud environment).</div>
+                            </div>
+                        @elseif($group === 'analytics')
+                            <div class="alert alert-info small mb-3">
+                                <i class="bx bx-info-circle me-1"></i>
+                                Paste the ID, or the whole snippet the provider gives you: only the ID is kept. Tracking loads on the live (production) site only, never on member, admin, preview or live-editor pages. Use either the GA4 ID or a Tag Manager container that loads GA4, not both. Mention analytics and cookies on the Privacy page.
+                            </div>
+                        @endif
                         <div class="row g-3">
                             @foreach($grouped[$group] as $row)
                                 @php
                                     // Frontend URL gets a full-width row with extra
                                     // formatting because it is the most-impactful
                                     // setting on this whole page.
-                                    $isFullWidth = $row->key === 'rg_frontend_url';
+                                    $isFullWidth = $row->key === 'rg_frontend_url' || $row->type === 'text';
                                 @endphp
                                 <div class="{{ $isFullWidth ? 'col-12' : 'col-md-6' }}">
                                     <label class="form-label">
@@ -96,7 +132,8 @@
                                         <code class="ms-2 text-muted small">{{ $row->key }}</code>
                                     </label>
                                     @if($row->type === 'text')
-                                        <textarea name="{{ $row->key }}" class="form-control" rows="3">{{ $row->value }}</textarea>
+                                        <textarea name="{{ $row->key }}" class="form-control" rows="{{ $isCode($row) ? 4 : 3 }}"
+                                                  @if($isCode($row)) spellcheck="false" style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8125rem;" @endif>{{ $row->value }}</textarea>
                                     @elseif($row->type === 'bool')
                                         <select name="{{ $row->key }}" class="form-select">
                                             <option value="1" {{ $row->value == '1' ? 'selected' : '' }}>Yes</option>
@@ -109,6 +146,9 @@
                                                @if($row->key === 'rg_frontend_url')
                                                    placeholder="http://localhost:8001"
                                                    spellcheck="false"
+                                                   style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;"
+                                               @elseif($isCode($row))
+                                                   spellcheck="false" autocomplete="off"
                                                    style="font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;"
                                                @endif>
                                     @endif
