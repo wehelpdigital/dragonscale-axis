@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use App\Support\RgDb;
 
 class RgBlocksController extends Controller
 {
@@ -109,7 +110,7 @@ class RgBlocksController extends Controller
     public function reorder(Request $request)
     {
         $ids = (array) $request->input('ids', []);
-        DB::transaction(function () use ($ids) {
+        RgDb::transaction(function () use ($ids) {
             foreach ($ids as $order => $id) {
                 if (!is_numeric($id)) continue;
                 RgContentBlock::where('id', (int) $id)->update(['sort_order' => $order + 1]);
@@ -180,10 +181,10 @@ class RgBlocksController extends Controller
 
         // Register in rg_media so the picker library lists it. Skip if a
         // row already exists for this path (idempotent re-uploads).
-        if (Schema::hasTable('rg_media')) {
-            $existing = DB::table('rg_media')->where('path', $relPath)->first();
+        if (RgDb::schema()->hasTable('rg_media')) {
+            $existing = RgDb::table('rg_media')->where('path', $relPath)->first();
             if (!$existing) {
-                DB::table('rg_media')->insert([
+                RgDb::table('rg_media')->insert([
                     'filename'   => $original,
                     'path'       => $relPath,
                     'mime'       => $mime,
@@ -223,7 +224,7 @@ class RgBlocksController extends Controller
     public function updateImage(Request $request)
     {
         $request->validate([
-            'id'   => 'required|integer|exists:rg_content_blocks,id',
+            'id'   => 'required|integer|exists:' . RgDb::ref('rg_content_blocks') . ',id',
             'slot' => 'required|integer|min:0',
             'url'  => 'required|string|max:1024',
         ]);
@@ -334,7 +335,7 @@ class RgBlocksController extends Controller
      */
     public function mediaList(Request $request)
     {
-        if (!Schema::hasTable('rg_media')) {
+        if (!RgDb::schema()->hasTable('rg_media')) {
             return response()->json(['ok' => true, 'items' => [], 'pages' => 0, 'total' => 0]);
         }
         $page = max(1, (int) $request->input('page', 1));
@@ -342,7 +343,7 @@ class RgBlocksController extends Controller
         $kind = $request->input('kind');
         $q = trim((string) $request->input('q', ''));
 
-        $query = DB::table('rg_media');
+        $query = RgDb::table('rg_media');
         if ($kind && in_array($kind, ['image', 'video'], true)) {
             $query->where('kind', $kind);
         }

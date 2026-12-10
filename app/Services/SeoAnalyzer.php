@@ -4,14 +4,15 @@ namespace App\Services;
 
 use App\Models\RgContentBlock;
 use Illuminate\Support\Facades\DB;
+use App\Support\RgDb;
 
 class SeoAnalyzer
 {
     public function analyzeSeoPage(int $pageId): array
     {
-        $page = DB::table('rg_seo_pages')->where('id', $pageId)->first();
+        $page = RgDb::table('rg_seo_pages')->where('id', $pageId)->first();
         if (!$page) return $this->emptyResult();
-        $keyword = DB::table('rg_keywords')->where('id', $page->keyword_id)->first();
+        $keyword = RgDb::table('rg_keywords')->where('id', $page->keyword_id)->first();
         $blocks = RgContentBlock::where('owner_type', 'seo_page')->where('owner_id', $pageId)->orderBy('sort_order')->get();
 
         $contentText = $this->extractText($blocks, $page);
@@ -37,7 +38,7 @@ class SeoAnalyzer
 
     public function analyzeBlogPost(int $postId): array
     {
-        $post = DB::table('rg_blog_posts')->where('id', $postId)->first();
+        $post = RgDb::table('rg_blog_posts')->where('id', $postId)->first();
         if (!$post) return $this->emptyResult();
         $blocks = RgContentBlock::where('owner_type', 'blog_post')->where('owner_id', $postId)->orderBy('sort_order')->get();
         $contentText = $this->extractText($blocks);

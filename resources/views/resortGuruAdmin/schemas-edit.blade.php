@@ -39,7 +39,7 @@
             <div class="mb-3">
                 <label class="form-label">Custom JSON-LD (leave blank to remove)</label>
                 <textarea name="schema_json" class="form-control font-monospace" rows="20" placeholder='{
-  "@context": "https://schema.org",
+  "@@context": "https://schema.org",
   "@type": "Event",
   "name": "Pahiyas Festival",
   "startDate": "2026-05-15",

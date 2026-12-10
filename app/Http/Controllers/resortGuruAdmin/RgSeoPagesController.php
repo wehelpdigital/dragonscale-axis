@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use App\Support\RgDb;
 
 class RgSeoPagesController extends Controller
 {
@@ -17,21 +18,21 @@ class RgSeoPagesController extends Controller
      */
     public function keywordPages(Request $request)
     {
-        if (!Schema::hasTable('rg_seo_pages')) {
+        if (!RgDb::schema()->hasTable('rg_seo_pages')) {
             return view('resortGuruAdmin.pending', ['title' => 'Pages']);
         }
         $keywordId = (int) $request->input('id');
-        $keyword = DB::table('rg_keywords')->where('id', $keywordId)->first();
+        $keyword = RgDb::table('rg_keywords')->where('id', $keywordId)->first();
         if (!$keyword) abort(404);
 
-        $pages = DB::table('rg_seo_pages')
+        $pages = RgDb::table('rg_seo_pages')
             ->where('keyword_id', $keywordId)
             ->orderByDesc('is_primary')
             ->orderBy('id')
             ->get();
 
-        $listingsCount = Schema::hasTable('rg_listings')
-            ? (int) DB::table('rg_listings')->where('keyword_id', $keywordId)->where('status', 'active')->count()
+        $listingsCount = RgDb::schema()->hasTable('rg_listings')
+            ? (int) RgDb::table('rg_listings')->where('keyword_id', $keywordId)->where('status', 'active')->count()
             : 0;
 
         return view('resortGuruAdmin.keywords-pages', compact('keyword', 'pages', 'listingsCount'));
@@ -43,7 +44,7 @@ class RgSeoPagesController extends Controller
     public function createForm(Request $request)
     {
         $keywordId = (int) $request->input('keyword_id');
-        $keyword = DB::table('rg_keywords')->where('id', $keywordId)->first();
+        $keyword = RgDb::table('rg_keywords')->where('id', $keywordId)->first();
         if (!$keyword) abort(404);
         return view('resortGuruAdmin.keywords-pages-create', compact('keyword'));
     }
@@ -54,7 +55,7 @@ class RgSeoPagesController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'keyword_id' => 'required|integer|exists:rg_keywords,id',
+            'keyword_id' => 'required|integer|exists:' . RgDb::ref('rg_keywords') . ',id',
             'title' => 'required|string|max:255',
             'slug' => 'nullable|string|max:200|regex:/^[a-z0-9-]+$/',
             'meta_title' => 'nullable|string|max:255',
@@ -64,25 +65,25 @@ class RgSeoPagesController extends Controller
             'is_published' => 'nullable',
         ]);
 
-        $keyword = DB::table('rg_keywords')->where('id', $data['keyword_id'])->first();
+        $keyword = RgDb::table('rg_keywords')->where('id', $data['keyword_id'])->first();
         if (!$keyword) abort(404);
 
         $slug = $data['slug'] ?: $this->uniqueSlug(Str::slug($data['title']));
-        if ($slug !== $data['slug'] && DB::table('rg_seo_pages')->where('slug', $slug)->exists()) {
+        if ($slug !== $data['slug'] && RgDb::table('rg_seo_pages')->where('slug', $slug)->exists()) {
             $slug = $this->uniqueSlug($slug);
-        } elseif (DB::table('rg_seo_pages')->where('slug', $slug)->exists()) {
+        } elseif (RgDb::table('rg_seo_pages')->where('slug', $slug)->exists()) {
             return back()->withErrors(['slug' => 'Slug already taken.'])->withInput();
         }
 
         $isPrimary = $request->has('is_primary') ? 1 : 0;
         $isPublished = $request->has('is_published') ? 1 : 0;
 
-        DB::transaction(function () use ($data, $slug, $isPrimary, $isPublished, &$newId) {
+        RgDb::transaction(function () use ($data, $slug, $isPrimary, $isPublished, &$newId) {
             // If marking new page as primary, demote others
             if ($isPrimary) {
-                DB::table('rg_seo_pages')->where('keyword_id', $data['keyword_id'])->update(['is_primary' => 0]);
+                RgDb::table('rg_seo_pages')->where('keyword_id', $data['keyword_id'])->update(['is_primary' => 0]);
             }
-            $newId = DB::table('rg_seo_pages')->insertGetId([
+            $newId = RgDb::table('rg_seo_pages')->insertGetId([
                 'keyword_id' => $data['keyword_id'],
                 'slug' => $slug,
                 'title' => $data['title'],
@@ -105,10 +106,10 @@ class RgSeoPagesController extends Controller
     public function edit(Request $request)
     {
         $id = (int) $request->input('id');
-        $page = DB::table('rg_seo_pages')->where('id', $id)->first();
+        $page = RgDb::table('rg_seo_pages')->where('id', $id)->first();
         if (!$page) abort(404);
-        $keyword = DB::table('rg_keywords')->where('id', $page->keyword_id)->first();
-        $siblingPages = DB::table('rg_seo_pages')
+        $keyword = RgDb::table('rg_keywords')->where('id', $page->keyword_id)->first();
+        $siblingPages = RgDb::table('rg_seo_pages')
             ->where('keyword_id', $page->keyword_id)
             ->where('id', '<>', $id)
             ->select('id', 'title', 'slug', 'is_primary')
@@ -131,9 +132,9 @@ class RgSeoPagesController extends Controller
     public function liveEdit(Request $request)
     {
         $id = (int) $request->input('id');
-        $page = DB::table('rg_seo_pages')->where('id', $id)->first();
+        $page = RgDb::table('rg_seo_pages')->where('id', $id)->first();
         if (!$page) abort(404);
-        $keyword = DB::table('rg_keywords')->where('id', $page->keyword_id)->first();
+        $keyword = RgDb::table('rg_keywords')->where('id', $page->keyword_id)->first();
 
         $secret = (string) env('LIVE_EDIT_SECRET');
         if ($secret === '') {
@@ -162,7 +163,7 @@ class RgSeoPagesController extends Controller
     public function editMetaSingle(Request $request)
     {
         $id = (int) $request->input('id');
-        $page = DB::table('rg_seo_pages')->where('id', $id)->first();
+        $page = RgDb::table('rg_seo_pages')->where('id', $id)->first();
         if (!$page) abort(404);
 
         $field = (string) $request->input('field', 'h1');
@@ -228,7 +229,7 @@ class RgSeoPagesController extends Controller
     public function updateMetaSingle(Request $request)
     {
         $id = (int) $request->input('id');
-        $page = DB::table('rg_seo_pages')->where('id', $id)->first();
+        $page = RgDb::table('rg_seo_pages')->where('id', $id)->first();
         if (!$page) abort(404);
         $field = (string) $request->input('field', '');
 
@@ -252,7 +253,7 @@ class RgSeoPagesController extends Controller
         $updates['h1'] = $eyebrow === '' ? $h1 : ($eyebrow . ' ~~ ' . $h1);
 
 
-        DB::table('rg_seo_pages')->where('id', $id)->update($updates);
+        RgDb::table('rg_seo_pages')->where('id', $id)->update($updates);
 
         return view('resortGuruAdmin.pages-meta-edit-single-saved', [
             'page' => $page,
@@ -263,7 +264,7 @@ class RgSeoPagesController extends Controller
     public function update(Request $request)
     {
         $id = (int) $request->input('id');
-        $page = DB::table('rg_seo_pages')->where('id', $id)->first();
+        $page = RgDb::table('rg_seo_pages')->where('id', $id)->first();
         if (!$page) abort(404);
 
         $data = $request->validate([
@@ -290,14 +291,14 @@ class RgSeoPagesController extends Controller
 
         // Slug change — ensure unique
         $newSlug = $data['slug'] ?? $page->slug;
-        if ($newSlug !== $page->slug && DB::table('rg_seo_pages')->where('slug', $newSlug)->where('id', '<>', $id)->exists()) {
+        if ($newSlug !== $page->slug && RgDb::table('rg_seo_pages')->where('slug', $newSlug)->where('id', '<>', $id)->exists()) {
             return back()->withErrors(['slug' => 'Slug already taken by another page.'])->withInput();
         }
 
-        DB::transaction(function () use ($id, $page, $data, $newSlug, $isPublished, $isPrimary) {
+        RgDb::transaction(function () use ($id, $page, $data, $newSlug, $isPublished, $isPrimary) {
             if ($isPrimary && !$page->is_primary) {
                 // Demote other pages of this keyword
-                DB::table('rg_seo_pages')->where('keyword_id', $page->keyword_id)->update(['is_primary' => 0]);
+                RgDb::table('rg_seo_pages')->where('keyword_id', $page->keyword_id)->update(['is_primary' => 0]);
             }
             $updateRow = [
                 'slug' => $newSlug,
@@ -321,7 +322,7 @@ class RgSeoPagesController extends Controller
             // moved to content blocks. The source columns stay
             // untouched on save so the migrated data is preserved as
             // a rollback safety net.
-            DB::table('rg_seo_pages')->where('id', $id)->update($updateRow);
+            RgDb::table('rg_seo_pages')->where('id', $id)->update($updateRow);
         });
 
         $this->bustSitemapCache();
@@ -331,11 +332,11 @@ class RgSeoPagesController extends Controller
     public function destroy(Request $request)
     {
         $id = (int) $request->input('id');
-        $page = DB::table('rg_seo_pages')->where('id', $id)->first();
+        $page = RgDb::table('rg_seo_pages')->where('id', $id)->first();
         if (!$page) abort(404);
-        DB::transaction(function () use ($id, $page) {
-            DB::table('rg_content_blocks')->where('owner_type', 'seo_page')->where('owner_id', $id)->delete();
-            DB::table('rg_seo_pages')->where('id', $id)->delete();
+        RgDb::transaction(function () use ($id, $page) {
+            RgDb::table('rg_content_blocks')->where('owner_type', 'seo_page')->where('owner_id', $id)->delete();
+            RgDb::table('rg_seo_pages')->where('id', $id)->delete();
         });
         $this->bustSitemapCache();
         return response()->json(['ok' => true]);
@@ -344,11 +345,11 @@ class RgSeoPagesController extends Controller
     public function setPrimary(Request $request)
     {
         $id = (int) $request->input('id');
-        $page = DB::table('rg_seo_pages')->where('id', $id)->first();
+        $page = RgDb::table('rg_seo_pages')->where('id', $id)->first();
         if (!$page) abort(404);
-        DB::transaction(function () use ($id, $page) {
-            DB::table('rg_seo_pages')->where('keyword_id', $page->keyword_id)->update(['is_primary' => 0]);
-            DB::table('rg_seo_pages')->where('id', $id)->update(['is_primary' => 1, 'updated_at' => now()]);
+        RgDb::transaction(function () use ($id, $page) {
+            RgDb::table('rg_seo_pages')->where('keyword_id', $page->keyword_id)->update(['is_primary' => 0]);
+            RgDb::table('rg_seo_pages')->where('id', $id)->update(['is_primary' => 1, 'updated_at' => now()]);
         });
         $this->bustSitemapCache();
         return response()->json(['ok' => true]);
@@ -357,10 +358,10 @@ class RgSeoPagesController extends Controller
     public function togglePublish(Request $request)
     {
         $id = (int) $request->input('id');
-        $page = DB::table('rg_seo_pages')->where('id', $id)->first();
+        $page = RgDb::table('rg_seo_pages')->where('id', $id)->first();
         if (!$page) abort(404);
         $new = !$page->is_published;
-        DB::table('rg_seo_pages')->where('id', $id)->update([
+        RgDb::table('rg_seo_pages')->where('id', $id)->update([
             'is_published' => $new ? 1 : 0,
             'published_at' => $new && !$page->published_at ? now() : $page->published_at,
             'updated_at' => now(),
@@ -394,7 +395,7 @@ class RgSeoPagesController extends Controller
     {
         $slug = $base;
         $i = 1;
-        while (DB::table('rg_seo_pages')->where('slug', $slug)->exists()) {
+        while (RgDb::table('rg_seo_pages')->where('slug', $slug)->exists()) {
             $slug = $base . '-' . (++$i);
         }
         return $slug;

@@ -431,6 +431,8 @@ toastr.options = {
 | Meet | `meet_` (camelCase columns, `delete_status`) | `meet_rooms`, `meet_recordings`, `meet_clips` |
 | Meetly | `meetly_` (camelCase columns, `delete_status`) | `meetly_clients`, `meetly_payments`, `meetly_events` |
 
+**Resort Guru tables (rg_*)** live on the `resortguru` connection, not the main one: the Resort Guru screens (`resortGuruAdmin` controllers, `Rg*` models, `SeoAnalyzer`, `RgFrontend`, the Resort Guru views and the sidebar inquiries badge) go through `App\Support\RgDb` (`RgDb::table()`, `RgDb::schema()`, `RgDb::transaction()`, `RgDb::ref('rg_x')` in exists/unique rules, the `OnRgConnection` trait on models). Set `RG_DB_HOST`, `RG_DB_PORT`, `RG_DB_DATABASE`, `RG_DB_USERNAME`, `RG_DB_PASSWORD` (optional `RG_DB_SSL_CA`) to the shared database the Resort Guru site reads its content from (`onmartph_axis`, published to the live site with the frontend's `php artisan rg:cloud-sync-db`). Without `RG_DB_HOST` they fall back to the main connection, whose rg_* tables are an old copy (Aug 2026). Never write `DB::table('rg_...')` in new code. In Blade, write JSON-LD keys as `"@@context"` (Blade reads `@context` as a directive).
+
 **Testing warning**: `.env` points at the PRODUCTION database and `phpunit.xml` does not override it, so never run the default test suite. The Games module's tests have their own config on in-memory SQLite: `vendor/bin/phpunit -c phpunit.games.xml`.
 The Streamr module's tests likewise: `vendor/bin/phpunit -c phpunit.streamr.xml` (see codebase-architect §10.6).
 The Studio module's tests likewise: `vendor/bin/phpunit -c phpunit.studio.xml` (see codebase-architect §10.8).

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use App\Support\RgDb;
 
 class RgSchemasController extends Controller
 {
@@ -70,8 +71,8 @@ class RgSchemasController extends Controller
             ],
         ];
 
-        $pagesWithCustomSchema = Schema::hasTable('rg_seo_pages')
-            ? DB::table('rg_seo_pages')->whereNotNull('schema_json')->where('schema_json', '<>', '')
+        $pagesWithCustomSchema = RgDb::schema()->hasTable('rg_seo_pages')
+            ? RgDb::table('rg_seo_pages')->whereNotNull('schema_json')->where('schema_json', '<>', '')
                 ->orderBy('slug')->get(['id', 'slug', 'title', 'schema_json'])
             : collect();
 
@@ -81,7 +82,7 @@ class RgSchemasController extends Controller
     public function editForPage(Request $request)
     {
         $id = (int) $request->input('id');
-        $page = DB::table('rg_seo_pages')->where('id', $id)->first();
+        $page = RgDb::table('rg_seo_pages')->where('id', $id)->first();
         if (!$page) abort(404);
         return view('resortGuruAdmin.schemas-edit', compact('page'));
     }
@@ -97,7 +98,7 @@ class RgSchemasController extends Controller
                 return back()->withErrors(['schema_json' => 'Invalid JSON: ' . json_last_error_msg()])->withInput();
             }
         }
-        DB::table('rg_seo_pages')->where('id', $id)->update([
+        RgDb::table('rg_seo_pages')->where('id', $id)->update([
             'schema_json' => $json !== '' ? $json : null,
             'updated_at' => now(),
         ]);
@@ -111,7 +112,7 @@ class RgSchemasController extends Controller
     public function preview(Request $request)
     {
         $id = (int) $request->input('id');
-        $page = DB::table('rg_seo_pages')->where('id', $id)->first();
+        $page = RgDb::table('rg_seo_pages')->where('id', $id)->first();
         if (!$page) abort(404);
         $url = \App\Support\RgFrontend::urlFor($page->slug);
         try {

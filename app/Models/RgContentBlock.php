@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class RgContentBlock extends Model
 {
+    use \App\Models\Concerns\OnRgConnection;
+
     protected $table = 'rg_content_blocks';
 
     protected $fillable = [

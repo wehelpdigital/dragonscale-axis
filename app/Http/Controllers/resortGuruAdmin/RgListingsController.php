@@ -6,19 +6,20 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use App\Support\RgDb;
 
 class RgListingsController extends Controller
 {
     public function index(Request $request)
     {
-        if (!Schema::hasTable('rg_listings')) {
+        if (!RgDb::schema()->hasTable('rg_listings')) {
             return view('resortGuruAdmin.pending', ['title' => 'Listings & Bids']);
         }
 
         $status = $request->get('status', 'active');
         $keywordId = $request->get('keyword_id');
 
-        $query = DB::table('rg_listings as l')
+        $query = RgDb::table('rg_listings as l')
             ->leftJoin('rg_keywords as k', 'k.id', '=', 'l.keyword_id')
             ->leftJoin('rg_resorts as r', 'r.id', '=', 'l.resort_id')
             ->leftJoin('rg_owners as o', 'o.id', '=', 'l.owner_id')
@@ -44,12 +45,12 @@ class RgListingsController extends Controller
         });
 
         $counts = [
-            'active' => DB::table('rg_listings')->where('status', 'active')->count(),
-            'expired' => DB::table('rg_listings')->where('status', 'expired')->count(),
-            'cancelled' => DB::table('rg_listings')->where('status', 'cancelled')->count(),
+            'active' => RgDb::table('rg_listings')->where('status', 'active')->count(),
+            'expired' => RgDb::table('rg_listings')->where('status', 'expired')->count(),
+            'cancelled' => RgDb::table('rg_listings')->where('status', 'cancelled')->count(),
         ];
 
-        $topKeywords = DB::table('rg_listings as l')
+        $topKeywords = RgDb::table('rg_listings as l')
             ->leftJoin('rg_keywords as k', 'k.id', '=', 'l.keyword_id')
             ->select('k.id', 'k.phrase', DB::raw('COUNT(*) as listing_count'), DB::raw('MAX(l.bid_gp) as top_bid'))
             ->where('l.status', 'active')
@@ -64,7 +65,7 @@ class RgListingsController extends Controller
     public function show(Request $request)
     {
         $id = (int) $request->input('id');
-        $listing = DB::table('rg_listings as l')
+        $listing = RgDb::table('rg_listings as l')
             ->leftJoin('rg_keywords as k', 'k.id', '=', 'l.keyword_id')
             ->leftJoin('rg_resorts as r', 'r.id', '=', 'l.resort_id')
             ->leftJoin('rg_owners as o', 'o.id', '=', 'l.owner_id')
@@ -78,7 +79,7 @@ class RgListingsController extends Controller
             ->first();
         if (!$listing) abort(404);
 
-        $bids = DB::table('rg_listing_bids')
+        $bids = RgDb::table('rg_listing_bids')
             ->where('listing_id', $id)
             ->orderByDesc('id')
             ->get();

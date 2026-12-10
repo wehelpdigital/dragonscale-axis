@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class RgFiesta extends Model
 {
+    use \App\Models\Concerns\OnRgConnection;
+
     protected $table = 'rg_fiestas';
 
     protected $fillable = [

@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use App\Support\RgDb;
 
 class RgStaticPagesController extends Controller
 {
@@ -52,10 +53,10 @@ class RgStaticPagesController extends Controller
 
     public function index()
     {
-        if (!Schema::hasTable('rg_static_pages')) {
+        if (!RgDb::schema()->hasTable('rg_static_pages')) {
             return view('resortGuruAdmin.pending', ['title' => 'Static Pages']);
         }
-        $pages = DB::table('rg_static_pages')
+        $pages = RgDb::table('rg_static_pages')
             ->whereNotIn('slug', self::HIDDEN_SLUGS)
             ->orderBy('slug')
             ->get();
@@ -65,7 +66,7 @@ class RgStaticPagesController extends Controller
     public function edit(Request $request)
     {
         $id = (int) $request->input('id');
-        $page = DB::table('rg_static_pages')->where('id', $id)->first();
+        $page = RgDb::table('rg_static_pages')->where('id', $id)->first();
         if (!$page) abort(404);
         return view('resortGuruAdmin.static-pages-edit', compact('page'));
     }
@@ -73,7 +74,7 @@ class RgStaticPagesController extends Controller
     public function update(Request $request)
     {
         $id = (int) $request->input('id');
-        $page = DB::table('rg_static_pages')->where('id', $id)->first();
+        $page = RgDb::table('rg_static_pages')->where('id', $id)->first();
         if (!$page) abort(404);
 
         $data = $request->validate([
@@ -85,7 +86,7 @@ class RgStaticPagesController extends Controller
         ]);
 
         // Slug uniqueness (excluding the row being updated).
-        $slugExists = DB::table('rg_static_pages')
+        $slugExists = RgDb::table('rg_static_pages')
             ->where('slug', $data['slug'])
             ->where('id', '!=', $id)
             ->exists();
@@ -96,7 +97,7 @@ class RgStaticPagesController extends Controller
         $data['is_published'] = $request->has('is_published') ? 1 : 0;
         $data['updated_at'] = now();
 
-        DB::table('rg_static_pages')->where('id', $id)->update($data);
+        RgDb::table('rg_static_pages')->where('id', $id)->update($data);
 
         return redirect()
             ->route('resort-guru-static.edit', ['id' => $id])
@@ -116,10 +117,10 @@ class RgStaticPagesController extends Controller
     public function seoAnalyze(Request $request)
     {
         $id = (int) $request->input('id');
-        $page = DB::table('rg_static_pages')->where('id', $id)->first();
+        $page = RgDb::table('rg_static_pages')->where('id', $id)->first();
         if (!$page) return response()->json(['ok' => false]);
 
-        $blocks = DB::table('rg_content_blocks')
+        $blocks = RgDb::table('rg_content_blocks')
             ->where('owner_type', 'static_page')
             ->where('owner_id', $id)
             ->orderBy('sort_order')
@@ -264,7 +265,7 @@ class RgStaticPagesController extends Controller
     public function liveEdit(Request $request)
     {
         $id = (int) $request->input('id');
-        $page = DB::table('rg_static_pages')->where('id', $id)->first();
+        $page = RgDb::table('rg_static_pages')->where('id', $id)->first();
         if (!$page) abort(404);
 
         $secret = (string) env('LIVE_EDIT_SECRET');

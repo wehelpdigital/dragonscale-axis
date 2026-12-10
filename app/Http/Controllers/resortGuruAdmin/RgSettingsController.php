@@ -6,19 +6,20 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use App\Support\RgDb;
 
 class RgSettingsController extends Controller
 {
     public function index()
     {
-        if (!Schema::hasTable('rg_settings')) {
+        if (!RgDb::schema()->hasTable('rg_settings')) {
             return view('resortGuruAdmin.pending', ['title' => 'Settings']);
         }
         // Touch the helper so the Frontend URL row self-seeds if
         // missing — the operator sees a populated tab on first visit.
         \App\Support\RgFrontend::url();
 
-        $rows = DB::table('rg_settings')->orderBy('group')->orderBy('sort_order')->orderBy('key')->get();
+        $rows = RgDb::table('rg_settings')->orderBy('group')->orderBy('sort_order')->orderBy('key')->get();
         $grouped = $rows->groupBy('group');
         return view('resortGuruAdmin.settings', compact('grouped'));
     }
@@ -31,7 +32,7 @@ class RgSettingsController extends Controller
             $value = is_array($value) ? json_encode($value) : trim((string) $value);
             [$value, $note] = $this->cleanSiteTag((string) $key, $value);
             if ($note) $notes[] = $note;
-            DB::table('rg_settings')->where('key', $key)->update([
+            RgDb::table('rg_settings')->where('key', $key)->update([
                 'value' => $value,
                 'updated_at' => now(),
             ]);
@@ -93,18 +94,18 @@ class RgSettingsController extends Controller
 
     public function testGuides()
     {
-        $dummyClients = Schema::hasTable('rg_owners')
-            ? DB::table('rg_owners')->where('email', 'LIKE', '%@dummy.test')->orderBy('id')->get()
+        $dummyClients = RgDb::schema()->hasTable('rg_owners')
+            ? RgDb::table('rg_owners')->where('email', 'LIKE', '%@dummy.test')->orderBy('id')->get()
             : collect();
 
-        $sampleProperties = Schema::hasTable('rg_resorts')
-            ? DB::table('rg_resorts')->where('status', 'published')->orderBy('id')->limit(4)->get()
+        $sampleProperties = RgDb::schema()->hasTable('rg_resorts')
+            ? RgDb::table('rg_resorts')->where('status', 'published')->orderBy('id')->limit(4)->get()
             : collect();
 
         // Keywords with active listings — these are the ones to click on
         $keywordsWithBids = collect();
-        if (Schema::hasTable('rg_listings') && Schema::hasTable('rg_keywords')) {
-            $rows = DB::table('rg_listings as l')
+        if (RgDb::schema()->hasTable('rg_listings') && RgDb::schema()->hasTable('rg_keywords')) {
+            $rows = RgDb::table('rg_listings as l')
                 ->join('rg_keywords as k', 'k.id', '=', 'l.keyword_id')
                 ->join('rg_seo_pages as p', 'p.keyword_id', '=', 'k.id')
                 ->where('l.status', 'active')
@@ -126,15 +127,15 @@ class RgSettingsController extends Controller
         }
 
         $stats = [
-            'keywords' => Schema::hasTable('rg_keywords') ? DB::table('rg_keywords')->count() : 0,
-            'pages_total' => Schema::hasTable('rg_seo_pages') ? DB::table('rg_seo_pages')->count() : 0,
-            'pages_published' => Schema::hasTable('rg_seo_pages') ? DB::table('rg_seo_pages')->where('is_published', 1)->count() : 0,
-            'clients' => Schema::hasTable('rg_owners') ? DB::table('rg_owners')->count() : 0,
-            'properties' => Schema::hasTable('rg_resorts') ? DB::table('rg_resorts')->count() : 0,
-            'properties_published' => Schema::hasTable('rg_resorts') ? DB::table('rg_resorts')->where('status', 'published')->count() : 0,
-            'listings_active' => Schema::hasTable('rg_listings') ? DB::table('rg_listings')->where('status', 'active')->count() : 0,
-            'bid_events' => Schema::hasTable('rg_listing_bids') ? DB::table('rg_listing_bids')->count() : 0,
-            'gp_topups_pending' => Schema::hasTable('rg_gp_topups') ? DB::table('rg_gp_topups')->where('status', 'pending')->count() : 0,
+            'keywords' => RgDb::schema()->hasTable('rg_keywords') ? RgDb::table('rg_keywords')->count() : 0,
+            'pages_total' => RgDb::schema()->hasTable('rg_seo_pages') ? RgDb::table('rg_seo_pages')->count() : 0,
+            'pages_published' => RgDb::schema()->hasTable('rg_seo_pages') ? RgDb::table('rg_seo_pages')->where('is_published', 1)->count() : 0,
+            'clients' => RgDb::schema()->hasTable('rg_owners') ? RgDb::table('rg_owners')->count() : 0,
+            'properties' => RgDb::schema()->hasTable('rg_resorts') ? RgDb::table('rg_resorts')->count() : 0,
+            'properties_published' => RgDb::schema()->hasTable('rg_resorts') ? RgDb::table('rg_resorts')->where('status', 'published')->count() : 0,
+            'listings_active' => RgDb::schema()->hasTable('rg_listings') ? RgDb::table('rg_listings')->where('status', 'active')->count() : 0,
+            'bid_events' => RgDb::schema()->hasTable('rg_listing_bids') ? RgDb::table('rg_listing_bids')->count() : 0,
+            'gp_topups_pending' => RgDb::schema()->hasTable('rg_gp_topups') ? RgDb::table('rg_gp_topups')->where('status', 'pending')->count() : 0,
         ];
 
         $frontendUrl = \App\Support\RgFrontend::url();

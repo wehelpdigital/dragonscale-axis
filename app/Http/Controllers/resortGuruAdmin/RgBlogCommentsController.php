@@ -7,16 +7,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Yajra\DataTables\Facades\DataTables;
+use App\Support\RgDb;
 
 class RgBlogCommentsController extends Controller
 {
     public function index(Request $request)
     {
-        if (!Schema::hasTable('rg_blog_comments')) {
+        if (!RgDb::schema()->hasTable('rg_blog_comments')) {
             return view('resortGuruAdmin.pending', ['title' => 'Blog Comments']);
         }
         if ($request->ajax()) {
-            $rows = DB::table('rg_blog_comments as c')
+            $rows = RgDb::table('rg_blog_comments as c')
                 ->leftJoin('rg_blog_posts as p', 'p.id', '=', 'c.blog_post_id')
                 ->select('c.*', 'p.title as post_title', 'p.slug as post_slug');
             return DataTables::of($rows)
@@ -52,14 +53,14 @@ class RgBlogCommentsController extends Controller
         $id = (int) $request->input('id');
         $status = $request->input('status', 'approved');
         if (!in_array($status, ['approved', 'pending', 'spam'])) abort(400);
-        DB::table('rg_blog_comments')->where('id', $id)->update(['status' => $status, 'updated_at' => now()]);
+        RgDb::table('rg_blog_comments')->where('id', $id)->update(['status' => $status, 'updated_at' => now()]);
         return response()->json(['ok' => true]);
     }
 
     public function destroy(Request $request)
     {
         $id = (int) $request->input('id');
-        DB::table('rg_blog_comments')->where('id', $id)->delete();
+        RgDb::table('rg_blog_comments')->where('id', $id)->delete();
         return response()->json(['ok' => true]);
     }
 }

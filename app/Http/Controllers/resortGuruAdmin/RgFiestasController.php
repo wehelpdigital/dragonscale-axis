@@ -8,13 +8,14 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
+use App\Support\RgDb;
 
 class RgFiestasController extends Controller
 {
     public function index(Request $request)
     {
         if ($request->ajax()) {
-            $query = DB::table('rg_fiestas')->orderByDesc('updated_at');
+            $query = RgDb::table('rg_fiestas')->orderByDesc('updated_at');
             return DataTables::query($query)
                 ->addColumn('region_label', function ($row) {
                     return RgFiesta::REGION_LABELS[$row->region_cluster] ?? ucfirst($row->region_cluster);
@@ -86,7 +87,7 @@ class RgFiestasController extends Controller
     public function destroy($id)
     {
         $fiesta = RgFiesta::findOrFail($id);
-        DB::table('rg_content_blocks')
+        RgDb::table('rg_content_blocks')
             ->where('owner_type', 'fiesta')->where('owner_id', $id)->delete();
         $fiesta->delete();
         return response()->json(['ok' => true]);
@@ -105,8 +106,8 @@ class RgFiestasController extends Controller
     private function validateInput(Request $request, $id = null): array
     {
         $slugRule = 'nullable|regex:/^[a-z0-9-]+$/|max:200';
-        if ($id) $slugRule .= '|unique:rg_fiestas,slug,' . $id;
-        else $slugRule .= '|unique:rg_fiestas,slug';
+        if ($id) $slugRule .= '|unique:' . RgDb::ref('rg_fiestas') . ',slug,' . $id;
+        else $slugRule .= '|unique:' . RgDb::ref('rg_fiestas') . ',slug';
 
         return $request->validate([
             'name' => 'required|string|max:255',

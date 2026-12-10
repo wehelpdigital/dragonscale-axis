@@ -8,6 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use App\Support\RgDb;
 
 /**
  * Business Inquiries: the "List your business" form on the Tourist Guide PH frontend. While the site is
@@ -64,16 +65,16 @@ class RgBusinessInquiriesController extends Controller
         ]);
         self::ensureTable();
 
-        $existing = DB::table('rg_business_inquiries')->where('uuid', $data['uuid'])->first();
+        $existing = RgDb::table('rg_business_inquiries')->where('uuid', $data['uuid'])->first();
         if ($existing) {
             // same database as the frontend (local setup), or a repeat send: just note that it arrived
             if (!$existing->received_at) {
-                DB::table('rg_business_inquiries')->where('id', $existing->id)->update(['received_at' => now()]);
+                RgDb::table('rg_business_inquiries')->where('id', $existing->id)->update(['received_at' => now()]);
             }
             return response()->json(['ok' => true, 'id' => $existing->id]);
         }
         $submitted = !empty($data['submitted_at']) ? \Carbon\Carbon::parse($data['submitted_at']) : now();
-        $id = DB::table('rg_business_inquiries')->insertGetId([
+        $id = RgDb::table('rg_business_inquiries')->insertGetId([
             'uuid' => $data['uuid'],
             'business_name' => $data['business_name'],
             'business_type' => $data['business_type'],
@@ -98,14 +99,14 @@ class RgBusinessInquiriesController extends Controller
 
     public function index(Request $request)
     {
-        if (!Schema::hasTable('rg_business_inquiries')) {
+        if (!RgDb::schema()->hasTable('rg_business_inquiries')) {
             return view('resortGuruAdmin.pending', ['title' => 'Business Inquiries']);
         }
         $status = $request->get('status', 'new');
         if ($status !== 'all' && !isset(self::STATUSES[$status])) $status = 'new';
         $q = trim((string) $request->get('q', ''));
 
-        $rows = DB::table('rg_business_inquiries')
+        $rows = RgDb::table('rg_business_inquiries')
             ->when($status !== 'all', fn ($w) => $w->where('status', $status))
             ->when($q !== '', fn ($w) => $w->where(function ($s) use ($q) {
                 foreach (['business_name', 'contact_name', 'email', 'phone', 'town', 'province'] as $col) {
@@ -115,7 +116,7 @@ class RgBusinessInquiriesController extends Controller
             ->orderByDesc('created_at')->orderByDesc('id')
             ->paginate(25)->withQueryString();
 
-        $counts = DB::table('rg_business_inquiries')->select('status', DB::raw('COUNT(*) as n'))->groupBy('status')->pluck('n', 'status')->all();
+        $counts = RgDb::table('rg_business_inquiries')->select('status', DB::raw('COUNT(*) as n'))->groupBy('status')->pluck('n', 'status')->all();
         $counts['all'] = array_sum($counts);
 
         return view('resortGuruAdmin.inquiries', [
@@ -130,8 +131,8 @@ class RgBusinessInquiriesController extends Controller
 
     public function show(Request $request)
     {
-        if (!Schema::hasTable('rg_business_inquiries')) abort(404);
-        $row = DB::table('rg_business_inquiries')->where('id', (int) $request->input('id'))->first();
+        if (!RgDb::schema()->hasTable('rg_business_inquiries')) abort(404);
+        $row = RgDb::table('rg_business_inquiries')->where('id', (int) $request->input('id'))->first();
         if (!$row) abort(404);
         $handler = $row->handled_by ? DB::table('users')->where('id', $row->handled_by)->value('name') : null;
         return view('resortGuruAdmin.inquiries-show', [
@@ -149,7 +150,7 @@ class RgBusinessInquiriesController extends Controller
             'status' => 'required|in:' . implode(',', array_keys(self::STATUSES)),
             'admin_notes' => 'nullable|string|max:5000',
         ]);
-        $n = DB::table('rg_business_inquiries')->where('id', $data['id'])->update([
+        $n = RgDb::table('rg_business_inquiries')->where('id', $data['id'])->update([
             'status' => $data['status'],
             'admin_notes' => $data['admin_notes'] ?? null,
             'handled_by' => Auth::id(),
@@ -163,7 +164,7 @@ class RgBusinessInquiriesController extends Controller
     public function destroy(Request $request)
     {
         $id = (int) $request->input('id');
-        $n = DB::table('rg_business_inquiries')->where('id', $id)->delete();
+        $n = RgDb::table('rg_business_inquiries')->where('id', $id)->delete();
         if (!$n) return response()->json(['ok' => false, 'message' => 'Inquiry not found.'], 404);
         return response()->json(['ok' => true]);
     }
@@ -171,8 +172,8 @@ class RgBusinessInquiriesController extends Controller
     /** Same table as the frontend migration 2026_12_06_000000_create_rg_business_inquiries_table. */
     public static function ensureTable(): void
     {
-        if (Schema::hasTable('rg_business_inquiries')) return;
-        Schema::create('rg_business_inquiries', function (Blueprint $t) {
+        if (RgDb::schema()->hasTable('rg_business_inquiries')) return;
+        RgDb::schema()->create('rg_business_inquiries', function (Blueprint $t) {
             $t->id();
             $t->uuid('uuid')->unique();
             $t->string('business_name', 160);

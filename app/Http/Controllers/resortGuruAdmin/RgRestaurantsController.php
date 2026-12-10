@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Yajra\DataTables\Facades\DataTables;
+use App\Support\RgDb;
 
 /**
  * Master list of restaurant businesses (whether owner-claimed or seeded
@@ -17,12 +18,12 @@ class RgRestaurantsController extends Controller
 {
     public function index(Request $request)
     {
-        if (!Schema::hasTable('rg_restaurants')) {
+        if (!RgDb::schema()->hasTable('rg_restaurants')) {
             return view('resortGuruAdmin.pending', ['title' => 'Restaurants']);
         }
 
         if ($request->ajax()) {
-            $rows = DB::table('rg_restaurants as r')
+            $rows = RgDb::table('rg_restaurants as r')
                 ->leftJoin('rg_owners as o', 'o.id', '=', 'r.owner_id')
                 ->leftJoin(DB::raw('(SELECT restaurant_id, COUNT(*) as listings_count, SUM(bid_gp) as total_bid FROM rg_restaurant_listings WHERE status="active" GROUP BY restaurant_id) l'),
                     'l.restaurant_id', '=', 'r.id')

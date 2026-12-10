@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
+use App\Support\RgDb;
 
 class RgAuthorsController extends Controller
 {
@@ -23,12 +24,12 @@ class RgAuthorsController extends Controller
 
     public function index(Request $request)
     {
-        if (!Schema::hasTable('rg_authors')) {
+        if (!RgDb::schema()->hasTable('rg_authors')) {
             return view('resortGuruAdmin.pending', ['title' => 'Authors']);
         }
 
         if ($request->ajax()) {
-            $authors = DB::table('rg_authors')->orderBy('sort_order')->orderBy('id');
+            $authors = RgDb::table('rg_authors')->orderBy('sort_order')->orderBy('id');
             return DataTables::of($authors)
                 ->addColumn('avatar', function ($a) {
                     $url = $a->avatar_path ?: 'https://api.dicebear.com/7.x/notionists/svg?seed=' . urlencode($a->name);
@@ -37,7 +38,7 @@ class RgAuthorsController extends Controller
                     }
                     return '<img src="' . e($url) . '" alt="" style="width:42px;height:42px;border-radius:50%;background:#f1f5f9">';
                 })
-                ->addColumn('pages_count', fn($a) => DB::table('rg_seo_pages')->where('author_id', $a->id)->count())
+                ->addColumn('pages_count', fn($a) => RgDb::table('rg_seo_pages')->where('author_id', $a->id)->count())
                 ->addColumn('status_pill', function ($a) {
                     $cls = $a->status === 'active' ? 'success' : 'secondary';
                     return '<span class="badge bg-' . $cls . '">' . ucfirst($a->status) . '</span>';
@@ -71,13 +72,13 @@ class RgAuthorsController extends Controller
         $data['covers_clusters'] = implode(',', $request->input('covers_clusters', []));
         $data['created_at'] = now();
         $data['updated_at'] = now();
-        DB::table('rg_authors')->insert($data);
+        RgDb::table('rg_authors')->insert($data);
         return redirect('/resort-guru-authors')->with('success', 'Author created.');
     }
 
     public function edit(Request $request)
     {
-        $author = DB::table('rg_authors')->where('id', (int) $request->input('id'))->first();
+        $author = RgDb::table('rg_authors')->where('id', (int) $request->input('id'))->first();
         if (!$author) abort(404);
         return view('resortGuruAdmin.authors-form', [
             'author' => $author,
@@ -88,22 +89,22 @@ class RgAuthorsController extends Controller
     public function update(Request $request)
     {
         $id = (int) $request->input('id');
-        $author = DB::table('rg_authors')->where('id', $id)->first();
+        $author = RgDb::table('rg_authors')->where('id', $id)->first();
         if (!$author) abort(404);
         $data = $this->validateData($request, $id);
         $data['slug'] = $author->slug;  // keep slug stable
         $data['avatar_path'] = $this->resolveAvatarPath($request, $author->avatar_path, $data['name']);
         $data['covers_clusters'] = implode(',', $request->input('covers_clusters', []));
         $data['updated_at'] = now();
-        DB::table('rg_authors')->where('id', $id)->update($data);
+        RgDb::table('rg_authors')->where('id', $id)->update($data);
         return redirect('/resort-guru-authors')->with('success', 'Author updated.');
     }
 
     public function destroy(Request $request)
     {
         $id = (int) $request->input('id');
-        DB::table('rg_seo_pages')->where('author_id', $id)->update(['author_id' => null]);
-        DB::table('rg_authors')->where('id', $id)->delete();
+        RgDb::table('rg_seo_pages')->where('author_id', $id)->update(['author_id' => null]);
+        RgDb::table('rg_authors')->where('id', $id)->delete();
         return response()->json(['ok' => true]);
     }
 
@@ -128,7 +129,7 @@ class RgAuthorsController extends Controller
         $base = Str::slug($name);
         $slug = $base;
         $i = 2;
-        while (DB::table('rg_authors')->where('slug', $slug)->exists()) {
+        while (RgDb::table('rg_authors')->where('slug', $slug)->exists()) {
             $slug = $base . '-' . $i++;
         }
         return $slug;

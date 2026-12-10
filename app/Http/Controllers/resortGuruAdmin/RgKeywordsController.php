@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
+use App\Support\RgDb;
 
 class RgKeywordsController extends Controller
 {
@@ -30,7 +31,7 @@ class RgKeywordsController extends Controller
 
     public function index(Request $request)
     {
-        if (!Schema::hasTable('rg_keywords')) {
+        if (!RgDb::schema()->hasTable('rg_keywords')) {
             return view('resortGuruAdmin.pending', ['title' => 'Keywords']);
         }
         if ($request->ajax()) {
@@ -39,15 +40,15 @@ class RgKeywordsController extends Controller
             }
             $category = trim((string) $request->input('category', 'all'));
 
-            $query = DB::table('rg_keywords as k')
+            $query = RgDb::table('rg_keywords as k')
                 ->leftJoin(DB::raw('(SELECT keyword_id, COUNT(*) as pages_total, SUM(is_published) as pages_published FROM rg_seo_pages GROUP BY keyword_id) p'), 'p.keyword_id', '=', 'k.id');
 
             $listingParts = [];
-            if (Schema::hasTable('rg_listings')) {
+            if (RgDb::schema()->hasTable('rg_listings')) {
                 $query->leftJoin(DB::raw("(SELECT keyword_id, COUNT(*) as cnt FROM rg_listings WHERE status = 'active' GROUP BY keyword_id) lres"), 'lres.keyword_id', '=', 'k.id');
                 $listingParts[] = 'COALESCE(lres.cnt, 0)';
             }
-            if (Schema::hasTable('rg_restaurant_listings')) {
+            if (RgDb::schema()->hasTable('rg_restaurant_listings')) {
                 $query->leftJoin(DB::raw("(SELECT keyword_id, COUNT(*) as cnt FROM rg_restaurant_listings WHERE status = 'active' GROUP BY keyword_id) lfood"), 'lfood.keyword_id', '=', 'k.id');
                 $listingParts[] = 'COALESCE(lfood.cnt, 0)';
             }
@@ -124,7 +125,7 @@ class RgKeywordsController extends Controller
     {
         $category = trim((string) $request->input('category', 'all'));
 
-        $query = DB::table('rg_seo_pages as p')
+        $query = RgDb::table('rg_seo_pages as p')
             ->join('rg_keywords as k', 'k.id', '=', 'p.keyword_id')
             ->select([
                 'p.id', 'p.slug', 'p.title', 'p.is_published', 'p.pageviews_30d', 'p.updated_at',
@@ -176,7 +177,7 @@ class RgKeywordsController extends Controller
      */
     private function pagesTabCounts(): array
     {
-        $counts = DB::table('rg_seo_pages as p')
+        $counts = RgDb::table('rg_seo_pages as p')
             ->join('rg_keywords as k', 'k.id', '=', 'p.keyword_id')
             ->select('k.category', DB::raw('COUNT(*) as c'))
             ->groupBy('k.category')
@@ -220,9 +221,9 @@ class RgKeywordsController extends Controller
         $data['created_at'] = now();
         $data['updated_at'] = now();
 
-        DB::transaction(function () use ($data) {
-            $id = DB::table('rg_keywords')->insertGetId($data);
-            DB::table('rg_seo_pages')->insert([
+        RgDb::transaction(function () use ($data) {
+            $id = RgDb::table('rg_keywords')->insertGetId($data);
+            RgDb::table('rg_seo_pages')->insert([
                 'keyword_id' => $id,
                 'title' => $data['phrase'],
                 'meta_title' => $data['phrase'],
@@ -241,7 +242,7 @@ class RgKeywordsController extends Controller
     public function edit(Request $request)
     {
         $id = (int) $request->input('id');
-        $keyword = DB::table('rg_keywords')->where('id', $id)->first();
+        $keyword = RgDb::table('rg_keywords')->where('id', $id)->first();
         if (!$keyword) abort(404);
         $categories = $this->categoryOptions();
         return view('resortGuruAdmin.keywords-edit', compact('keyword', 'categories'));
@@ -261,7 +262,7 @@ class RgKeywordsController extends Controller
             'status' => 'required|in:active,draft,archived',
         ]);
         $data['updated_at'] = now();
-        DB::table('rg_keywords')->where('id', $id)->update($data);
+        RgDb::table('rg_keywords')->where('id', $id)->update($data);
         return redirect()->route('resort-guru-keywords.index', ['category' => $data['category']])
             ->with('success', 'Keyword updated.');
     }
@@ -269,8 +270,8 @@ class RgKeywordsController extends Controller
     public function destroy(Request $request)
     {
         $id = (int) $request->input('id');
-        DB::table('rg_keywords')->where('id', $id)->delete();
-        DB::table('rg_seo_pages')->where('keyword_id', $id)->delete();
+        RgDb::table('rg_keywords')->where('id', $id)->delete();
+        RgDb::table('rg_seo_pages')->where('keyword_id', $id)->delete();
         return response()->json(['ok' => true]);
     }
 
@@ -296,7 +297,7 @@ class RgKeywordsController extends Controller
         }
         $headers = array_map(fn($s) => strtolower(trim($s)), $headers);
         $rowsCreated = 0;
-        DB::transaction(function () use ($h, $headers, $fallbackCategory, &$rowsCreated) {
+        RgDb::transaction(function () use ($h, $headers, $fallbackCategory, &$rowsCreated) {
             while (($row = fgetcsv($h)) !== false) {
                 $assoc = @array_combine($headers, $row) ?: [];
                 $phrase = trim($assoc['phrase'] ?? $assoc['keyword'] ?? $assoc['keyphrase'] ?? '');
@@ -304,7 +305,7 @@ class RgKeywordsController extends Controller
                 // Clamp to the column width (varchar 32) — strict mode would abort the whole import.
                 $category = mb_substr(Str::slug(trim($assoc['category'] ?? $assoc['type'] ?? '')), 0, 32) ?: $fallbackCategory;
                 $slug = $this->uniqueSlug($phrase);
-                $id = DB::table('rg_keywords')->insertGetId([
+                $id = RgDb::table('rg_keywords')->insertGetId([
                     'phrase' => $phrase,
                     'slug' => $slug,
                     'category' => $category,
@@ -316,7 +317,7 @@ class RgKeywordsController extends Controller
                     'created_at' => now(),
                     'updated_at' => now(),
                 ]);
-                DB::table('rg_seo_pages')->insert([
+                RgDb::table('rg_seo_pages')->insert([
                     'keyword_id' => $id,
                     'title' => $phrase,
                     'meta_title' => $phrase,
@@ -346,7 +347,7 @@ class RgKeywordsController extends Controller
      */
     private function categoryTabs(): array
     {
-        $counts = DB::table('rg_keywords')
+        $counts = RgDb::table('rg_keywords')
             ->select('category', DB::raw('COUNT(*) as c'))
             ->groupBy('category')
             ->pluck('c', 'category')
@@ -374,7 +375,7 @@ class RgKeywordsController extends Controller
     private function categoryOptions(): array
     {
         $options = self::KNOWN_CATEGORIES;
-        $extra = DB::table('rg_keywords')->whereNotNull('category')->distinct()->pluck('category');
+        $extra = RgDb::table('rg_keywords')->whereNotNull('category')->distinct()->pluck('category');
         foreach ($extra as $cat) {
             $cat = (string) $cat;
             if ($cat !== '' && !isset($options[$cat])) {
@@ -389,7 +390,7 @@ class RgKeywordsController extends Controller
         $slug = Str::slug($phrase);
         $base = $slug;
         $i = 1;
-        while (DB::table('rg_keywords')->where('slug', $slug)->exists()) {
+        while (RgDb::table('rg_keywords')->where('slug', $slug)->exists()) {
             $slug = $base . '-' . (++$i);
         }
         return $slug;

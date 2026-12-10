@@ -10,16 +10,17 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
+use App\Support\RgDb;
 
 class RgOwnersController extends Controller
 {
     public function index(Request $request)
     {
-        if (!Schema::hasTable('rg_owners')) {
+        if (!RgDb::schema()->hasTable('rg_owners')) {
             return view('resortGuruAdmin.pending', ['title' => 'Clients']);
         }
         if ($request->ajax()) {
-            $query = DB::table('rg_owners')->select(['id', 'name', 'email', 'phone', 'status', 'last_login_at', 'created_at']);
+            $query = RgDb::table('rg_owners')->select(['id', 'name', 'email', 'phone', 'status', 'last_login_at', 'created_at']);
             return DataTables::of($query)
                 ->editColumn('created_at', fn($r) => $r->created_at ? \Carbon\Carbon::parse($r->created_at)->format('Y-m-d') : '')
                 ->editColumn('last_login_at', fn($r) => $r->last_login_at ? \Carbon\Carbon::parse($r->last_login_at)->diffForHumans() : 'never')
@@ -44,7 +45,7 @@ class RgOwnersController extends Controller
     {
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:rg_owners,email',
+            'email' => 'required|email|max:255|unique:' . RgDb::ref('rg_owners') . ',email',
             'phone' => 'nullable|string|max:50',
             'password' => 'nullable|string|min:8',
             'status' => 'required|in:active,suspended,pending',
@@ -53,7 +54,7 @@ class RgOwnersController extends Controller
         ]);
 
         $rawPassword = $data['password'] ?: Str::random(12);
-        $ownerId = DB::table('rg_owners')->insertGetId([
+        $ownerId = RgDb::table('rg_owners')->insertGetId([
             'name' => $data['name'],
             'email' => $data['email'],
             'phone' => $data['phone'] ?? null,
@@ -64,7 +65,7 @@ class RgOwnersController extends Controller
         ]);
 
         if (!empty($data['initial_gp']) && $data['initial_gp'] > 0) {
-            DB::table('rg_gp_ledger')->insert([
+            RgDb::table('rg_gp_ledger')->insert([
                 'owner_id' => $ownerId,
                 'amount' => (int) $data['initial_gp'],
                 'reason' => 'admin_adjustment',
@@ -83,20 +84,20 @@ class RgOwnersController extends Controller
     public function show(Request $request)
     {
         $id = (int) $request->input('id');
-        $owner = DB::table('rg_owners')->where('id', $id)->first();
+        $owner = RgDb::table('rg_owners')->where('id', $id)->first();
         if (!$owner) abort(404);
-        $resorts = Schema::hasTable('rg_resorts')
-            ? DB::table('rg_resorts')->where('owner_id', $id)->get()
+        $resorts = RgDb::schema()->hasTable('rg_resorts')
+            ? RgDb::table('rg_resorts')->where('owner_id', $id)->get()
             : collect();
-        $posted = Schema::hasTable('rg_gp_ledger')
-            ? (int) DB::table('rg_gp_ledger')->where('owner_id', $id)->where('status', 'posted')->sum('amount')
+        $posted = RgDb::schema()->hasTable('rg_gp_ledger')
+            ? (int) RgDb::table('rg_gp_ledger')->where('owner_id', $id)->where('status', 'posted')->sum('amount')
             : 0;
-        $held = Schema::hasTable('rg_gp_holds')
-            ? (int) DB::table('rg_gp_holds')->where('owner_id', $id)->where('status', 'active')->sum('amount')
+        $held = RgDb::schema()->hasTable('rg_gp_holds')
+            ? (int) RgDb::table('rg_gp_holds')->where('owner_id', $id)->where('status', 'active')->sum('amount')
             : 0;
         $balance = $posted - $held;
-        $recentLedger = Schema::hasTable('rg_gp_ledger')
-            ? DB::table('rg_gp_ledger')->where('owner_id', $id)->orderByDesc('id')->limit(10)->get()
+        $recentLedger = RgDb::schema()->hasTable('rg_gp_ledger')
+            ? RgDb::table('rg_gp_ledger')->where('owner_id', $id)->orderByDesc('id')->limit(10)->get()
             : collect();
         return view('resortGuruAdmin.owners-show', compact('owner', 'resorts', 'balance', 'posted', 'held', 'recentLedger'));
     }
@@ -106,22 +107,22 @@ class RgOwnersController extends Controller
         $id = (int) $request->input('id');
         $data = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:rg_owners,email,' . $id,
+            'email' => 'required|email|unique:' . RgDb::ref('rg_owners') . ',email,' . $id,
             'phone' => 'nullable|string|max:50',
             'status' => 'required|in:active,suspended,pending',
         ]);
         $data['updated_at'] = now();
-        DB::table('rg_owners')->where('id', $id)->update($data);
+        RgDb::table('rg_owners')->where('id', $id)->update($data);
         return redirect()->route('resort-guru-owners.show', ['id' => $id])->with('success', 'Client updated.');
     }
 
     public function toggleStatus(Request $request)
     {
         $id = (int) $request->input('id');
-        $owner = DB::table('rg_owners')->where('id', $id)->first();
+        $owner = RgDb::table('rg_owners')->where('id', $id)->first();
         if (!$owner) abort(404);
         $new = $owner->status === 'active' ? 'suspended' : 'active';
-        DB::table('rg_owners')->where('id', $id)->update(['status' => $new, 'updated_at' => now()]);
+        RgDb::table('rg_owners')->where('id', $id)->update(['status' => $new, 'updated_at' => now()]);
         return response()->json(['ok' => true, 'status' => $new]);
     }
 
@@ -132,7 +133,7 @@ class RgOwnersController extends Controller
             'password' => 'nullable|string|min:8',
         ]);
         $newPassword = $data['password'] ?: Str::random(12);
-        DB::table('rg_owners')->where('id', $id)->update([
+        RgDb::table('rg_owners')->where('id', $id)->update([
             'password' => Hash::make($newPassword),
             'updated_at' => now(),
         ]);
@@ -142,11 +143,11 @@ class RgOwnersController extends Controller
     public function creditGp(Request $request)
     {
         $data = $request->validate([
-            'id' => 'required|integer|exists:rg_owners,id',
+            'id' => 'required|integer|exists:' . RgDb::ref('rg_owners') . ',id',
             'amount' => 'required|integer|not_in:0',
             'reason' => 'required|string|max:255',
         ]);
-        DB::table('rg_gp_ledger')->insert([
+        RgDb::table('rg_gp_ledger')->insert([
             'owner_id' => $data['id'],
             'amount' => $data['amount'],
             'reason' => 'admin_adjustment',

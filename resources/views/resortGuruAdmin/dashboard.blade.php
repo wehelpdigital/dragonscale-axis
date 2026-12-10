@@ -98,7 +98,7 @@
                 <h5 class="card-title mb-3"><i class="bx bx-rocket me-2"></i>Quick actions</h5>
                 <div class="d-flex flex-wrap gap-2">
                     <a href="{{ route('resort-guru-keywords.create') }}" class="btn btn-primary"><i class="bx bx-plus"></i> New Keyword</a>
-                    <a href="{{ route('resort-guru-pages.index') }}" class="btn btn-info"><i class="bx bx-file"></i> Edit SEO Pages</a>
+                    <a href="{{ route('resort-guru-keywords.index', ['view' => 'pages']) }}" class="btn btn-info"><i class="bx bx-file"></i> Edit SEO Pages</a>
                     <a href="{{ route('resort-guru-gcash.index') }}" class="btn btn-warning"><i class="bx bx-wallet"></i> Approve GCash</a>
                     <a href="{{ route('resort-guru-settings.index') }}" class="btn btn-secondary"><i class="bx bx-cog"></i> Settings</a>
                 </div>

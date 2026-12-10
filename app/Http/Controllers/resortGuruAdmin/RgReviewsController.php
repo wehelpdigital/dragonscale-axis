@@ -7,19 +7,20 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Yajra\DataTables\Facades\DataTables;
+use App\Support\RgDb;
 
 class RgReviewsController extends Controller
 {
     public function index(Request $request)
     {
-        if (!Schema::hasTable('rg_destination_reviews')) {
+        if (!RgDb::schema()->hasTable('rg_destination_reviews')) {
             return view('resortGuruAdmin.pending', ['title' => 'Reviews']);
         }
 
         if ($request->ajax()) {
             $category = trim((string) $request->input('category', 'all'));
 
-            $rows = DB::table('rg_destination_reviews as r')
+            $rows = RgDb::table('rg_destination_reviews as r')
                 ->leftJoin('rg_keywords as k', 'k.id', '=', 'r.keyword_id')
                 ->select('r.*', 'k.phrase as keyword_phrase', 'k.category as category');
 
@@ -63,14 +64,14 @@ class RgReviewsController extends Controller
      */
     private function reviewsTabCounts(): array
     {
-        $counts = DB::table('rg_destination_reviews as r')
+        $counts = RgDb::table('rg_destination_reviews as r')
             ->join('rg_keywords as k', 'k.id', '=', 'r.keyword_id')
             ->select('k.category', DB::raw('COUNT(*) as c'))
             ->groupBy('k.category')
             ->pluck('c', 'category')
             ->map(fn($c) => (int) $c)
             ->all();
-        return ['all' => DB::table('rg_destination_reviews')->count()] + $counts;
+        return ['all' => RgDb::table('rg_destination_reviews')->count()] + $counts;
     }
 
     public function create()
@@ -86,13 +87,13 @@ class RgReviewsController extends Controller
         $data = $this->validateData($request);
         $data['created_at'] = now();
         $data['updated_at'] = now();
-        DB::table('rg_destination_reviews')->insert($data);
+        RgDb::table('rg_destination_reviews')->insert($data);
         return redirect()->route('resort-guru-keywords.index', ['view' => 'reviews'])->with('success', 'Review added.');
     }
 
     public function edit(Request $request)
     {
-        $review = DB::table('rg_destination_reviews')->where('id', (int) $request->input('id'))->first();
+        $review = RgDb::table('rg_destination_reviews')->where('id', (int) $request->input('id'))->first();
         if (!$review) abort(404);
         return view('resortGuruAdmin.reviews-form', [
             'review' => $review,
@@ -105,14 +106,14 @@ class RgReviewsController extends Controller
         $id = (int) $request->input('id');
         $data = $this->validateData($request);
         $data['updated_at'] = now();
-        DB::table('rg_destination_reviews')->where('id', $id)->update($data);
+        RgDb::table('rg_destination_reviews')->where('id', $id)->update($data);
         return redirect()->route('resort-guru-keywords.index', ['view' => 'reviews'])->with('success', 'Review updated.');
     }
 
     public function destroy(Request $request)
     {
         $id = (int) $request->input('id');
-        DB::table('rg_destination_reviews')->where('id', $id)->delete();
+        RgDb::table('rg_destination_reviews')->where('id', $id)->delete();
         return response()->json(['ok' => true]);
     }
 
@@ -129,7 +130,7 @@ class RgReviewsController extends Controller
         $clear = $request->boolean('clear_existing');
 
         if ($clear) {
-            DB::table('rg_destination_reviews')->where('status', 'published')->delete();
+            RgDb::table('rg_destination_reviews')->where('status', 'published')->delete();
         }
 
         // Frontend project owns destinations.php; the mother app reads from a
@@ -138,7 +139,7 @@ class RgReviewsController extends Controller
         $destinations = is_file($destFile) ? require $destFile : [];
         $slugMap = $this->slugToDestinationKey();
 
-        $keywords = DB::table('rg_keywords')->where('status', 'active')->get(['id', 'phrase', 'slug', 'cluster_tag']);
+        $keywords = RgDb::table('rg_keywords')->where('status', 'active')->get(['id', 'phrase', 'slug', 'cluster_tag']);
 
         $reviewerNames = [
             'Jonathan Cruz', 'Hannah Reyes', 'Patricia delos Santos', 'Mark Anthony Lim',
@@ -232,7 +233,7 @@ class RgReviewsController extends Controller
         }
 
         foreach (array_chunk($rows, 500) as $chunk) {
-            DB::table('rg_destination_reviews')->insert($chunk);
+            RgDb::table('rg_destination_reviews')->insert($chunk);
         }
 
         return back()->with('success', 'Generated ' . count($rows) . ' positive reviews across ' . $keywords->count() . ' keywords.');
@@ -351,6 +352,6 @@ class RgReviewsController extends Controller
 
     private function keywordOptions()
     {
-        return DB::table('rg_keywords')->where('status', 'active')->orderBy('phrase')->get(['id', 'phrase']);
+        return RgDb::table('rg_keywords')->where('status', 'active')->orderBy('phrase')->get(['id', 'phrase']);
     }
 }

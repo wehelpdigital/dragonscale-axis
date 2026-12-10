@@ -397,8 +397,8 @@
                         @php
                             $rgNewInquiries = 0;
                             try {
-                                if (\Illuminate\Support\Facades\Schema::hasTable('rg_business_inquiries')) {
-                                    $rgNewInquiries = \Illuminate\Support\Facades\DB::table('rg_business_inquiries')->where('status', 'new')->count();
+                                if (\App\Support\RgDb::schema()->hasTable('rg_business_inquiries')) {
+                                    $rgNewInquiries = \App\Support\RgDb::table('rg_business_inquiries')->where('status', 'new')->count();
                                 }
                             } catch (\Throwable $e) {
                                 $rgNewInquiries = 0;

@@ -55,7 +55,7 @@ class RgFrontend
         // The rg_settings table is owned by the frontend's migrations
         // (see CLAUDE.md). If the table isn't there yet on this
         // host, fall back gracefully.
-        if (!Schema::hasTable('rg_settings')) {
+        if (!RgDb::schema()->hasTable('rg_settings')) {
             return self::$cached = $envDefault;
         }
 
@@ -63,14 +63,14 @@ class RgFrontend
         // row ('rg.frontend_url'). PHP form-encode mangled the dot to
         // underscore, so saves silently no-op'd. Migrate any leftover
         // dot row to the underscore key on first access.
-        DB::table('rg_settings')
+        RgDb::table('rg_settings')
             ->where('key', 'rg.frontend_url')
             ->update(['key' => self::SETTING_KEY, 'updated_at' => now()]);
 
-        $row = DB::table('rg_settings')->where('key', self::SETTING_KEY)->first();
+        $row = RgDb::table('rg_settings')->where('key', self::SETTING_KEY)->first();
 
         if (!$row) {
-            DB::table('rg_settings')->insert([
+            RgDb::table('rg_settings')->insert([
                 'key' => self::SETTING_KEY,
                 'value' => $envDefault,
                 'label' => 'Frontend URL',

@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class RgAuthor extends Model
 {
+    use \App\Models\Concerns\OnRgConnection;
+
     protected $table = 'rg_authors';
     protected $guarded = ['id'];
 

@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Yajra\DataTables\Facades\DataTables;
+use App\Support\RgDb;
 
 class RgTouristSpotsController extends Controller
 {
@@ -21,12 +22,12 @@ class RgTouristSpotsController extends Controller
 
     public function index(Request $request)
     {
-        if (!Schema::hasTable('rg_tourist_spots')) {
+        if (!RgDb::schema()->hasTable('rg_tourist_spots')) {
             return view('resortGuruAdmin.pending', ['title' => 'Tourist Spots']);
         }
 
         if ($request->ajax()) {
-            $rows = DB::table('rg_tourist_spots as s')
+            $rows = RgDb::table('rg_tourist_spots as s')
                 ->leftJoin('rg_media as m', 'm.id', '=', 's.media_id')
                 ->leftJoin('rg_keywords as k', 'k.id', '=', 's.keyword_id')
                 ->select([
@@ -99,13 +100,13 @@ class RgTouristSpotsController extends Controller
         $data['featured_order'] = $request->filled('featured_order') ? (int) $request->input('featured_order') : null;
         $data['created_at'] = now();
         $data['updated_at'] = now();
-        DB::table('rg_tourist_spots')->insert($data);
+        RgDb::table('rg_tourist_spots')->insert($data);
         return redirect()->route('resort-guru-spots.index', ['tab' => 'tourist-spots'])->with('success', 'Tourist spot created.');
     }
 
     public function edit(Request $request)
     {
-        $spot = DB::table('rg_tourist_spots')->where('id', (int) $request->input('id'))->first();
+        $spot = RgDb::table('rg_tourist_spots')->where('id', (int) $request->input('id'))->first();
         if (!$spot) abort(404);
         return view('resortGuruAdmin.tourist-spots-form', [
             'spot' => $spot,
@@ -118,21 +119,21 @@ class RgTouristSpotsController extends Controller
     public function update(Request $request)
     {
         $id = (int) $request->input('id');
-        $spot = DB::table('rg_tourist_spots')->where('id', $id)->first();
+        $spot = RgDb::table('rg_tourist_spots')->where('id', $id)->first();
         if (!$spot) abort(404);
         $data = $this->validateData($request, $id);
         $data['slug'] = $spot->slug;  // keep slug stable so external links don't break
         $data['media_id'] = $this->resolveMediaId($request, $spot->media_id);
         $data['featured_order'] = $request->filled('featured_order') ? (int) $request->input('featured_order') : null;
         $data['updated_at'] = now();
-        DB::table('rg_tourist_spots')->where('id', $id)->update($data);
+        RgDb::table('rg_tourist_spots')->where('id', $id)->update($data);
         return redirect()->route('resort-guru-spots.index', ['tab' => 'tourist-spots'])->with('success', 'Tourist spot updated.');
     }
 
     public function destroy(Request $request)
     {
         $id = (int) $request->input('id');
-        DB::table('rg_tourist_spots')->where('id', $id)->delete();
+        RgDb::table('rg_tourist_spots')->where('id', $id)->delete();
         return response()->json(['ok' => true]);
     }
 
@@ -144,11 +145,11 @@ class RgTouristSpotsController extends Controller
             'region_label'    => 'nullable|string|max:120',
             'cluster_tag'     => 'nullable|string|max:64',
             'destination_key' => 'nullable|string|max:80',
-            'keyword_id'      => 'nullable|integer|exists:rg_keywords,id',
+            'keyword_id'      => 'nullable|integer|exists:' . RgDb::ref('rg_keywords') . ',id',
             'description'     => 'nullable|string',
             'featured_order'  => 'nullable|integer|min:0|max:9999',
             'status'          => 'required|in:draft,published',
-            'media_id_pick'   => 'nullable|integer|exists:rg_media,id',
+            'media_id_pick'   => 'nullable|integer|exists:' . RgDb::ref('rg_media') . ',id',
             'image_upload'    => 'nullable|image|max:8192',
         ]);
 
@@ -170,7 +171,7 @@ class RgTouristSpotsController extends Controller
         $base = substr($prefix . Str::slug($name), 0, 180);
         $slug = $base;
         $n = 2;
-        while (DB::table('rg_tourist_spots')->where('slug', $slug)->exists()) {
+        while (RgDb::table('rg_tourist_spots')->where('slug', $slug)->exists()) {
             $slug = $base . '-' . $n++;
         }
         return $slug;
@@ -196,7 +197,7 @@ class RgTouristSpotsController extends Controller
             $size = is_file($absolutePath) ? filesize($absolutePath) : $file->getSize();
             [$w, $h] = @getimagesize($absolutePath) ?: [null, null];
 
-            return DB::table('rg_media')->insertGetId([
+            return RgDb::table('rg_media')->insertGetId([
                 'filename'   => $filename,
                 'path'       => $relativePath,
                 'mime'       => $file->getClientMimeType() ?: 'image/jpeg',
@@ -236,14 +237,14 @@ class RgTouristSpotsController extends Controller
 
     private function keywordOptions()
     {
-        return DB::table('rg_keywords')
+        return RgDb::table('rg_keywords')
             ->orderBy('phrase')
             ->get(['id', 'phrase', 'cluster_tag']);
     }
 
     private function mediaOptions()
     {
-        return DB::table('rg_media')
+        return RgDb::table('rg_media')
             ->where('kind', 'image')
             ->where(function ($q) {
                 $q->where('path', 'like', 'rg-media/spots/%')

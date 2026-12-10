@@ -7,16 +7,17 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Yajra\DataTables\Facades\DataTables;
+use App\Support\RgDb;
 
 class RgResortsController extends Controller
 {
     public function index(Request $request)
     {
-        if (!Schema::hasTable('rg_resorts')) {
+        if (!RgDb::schema()->hasTable('rg_resorts')) {
             return view('resortGuruAdmin.pending', ['title' => 'Resorts']);
         }
         if ($request->ajax()) {
-            $query = DB::table('rg_resorts as r')
+            $query = RgDb::table('rg_resorts as r')
                 ->leftJoin('rg_owners as o', 'o.id', '=', 'r.owner_id')
                 ->select('r.id', 'r.name', 'r.slug', 'r.city', 'r.province', 'r.status', 'r.updated_at', 'o.name as owner_name');
             return DataTables::of($query)
@@ -36,11 +37,11 @@ class RgResortsController extends Controller
     public function show(Request $request)
     {
         $id = (int) $request->input('id');
-        $resort = DB::table('rg_resorts')->where('id', $id)->first();
+        $resort = RgDb::table('rg_resorts')->where('id', $id)->first();
         if (!$resort) abort(404);
-        $owner = DB::table('rg_owners')->where('id', $resort->owner_id)->first();
-        $media = Schema::hasTable('rg_resort_media')
-            ? DB::table('rg_resort_media')->where('resort_id', $id)->orderBy('sort_order')->get()
+        $owner = RgDb::table('rg_owners')->where('id', $resort->owner_id)->first();
+        $media = RgDb::schema()->hasTable('rg_resort_media')
+            ? RgDb::table('rg_resort_media')->where('resort_id', $id)->orderBy('sort_order')->get()
             : collect();
         return view('resortGuruAdmin.resorts-show', compact('resort', 'owner', 'media'));
     }
@@ -48,21 +49,21 @@ class RgResortsController extends Controller
     public function approve(Request $request)
     {
         $id = (int) $request->input('id');
-        DB::table('rg_resorts')->where('id', $id)->update(['status' => 'published', 'approved_at' => now(), 'updated_at' => now()]);
+        RgDb::table('rg_resorts')->where('id', $id)->update(['status' => 'published', 'approved_at' => now(), 'updated_at' => now()]);
         return response()->json(['ok' => true]);
     }
 
     public function reject(Request $request)
     {
         $id = (int) $request->input('id');
-        DB::table('rg_resorts')->where('id', $id)->update(['status' => 'draft', 'updated_at' => now()]);
+        RgDb::table('rg_resorts')->where('id', $id)->update(['status' => 'draft', 'updated_at' => now()]);
         return response()->json(['ok' => true]);
     }
 
     public function suspend(Request $request)
     {
         $id = (int) $request->input('id');
-        DB::table('rg_resorts')->where('id', $id)->update(['status' => 'suspended', 'updated_at' => now()]);
+        RgDb::table('rg_resorts')->where('id', $id)->update(['status' => 'suspended', 'updated_at' => now()]);
         return response()->json(['ok' => true]);
     }
 }

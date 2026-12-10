@@ -99,7 +99,7 @@
 
                     @if ($spot && $spot->media_id)
                         @php
-                            $cur = \Illuminate\Support\Facades\DB::table('rg_media')->where('id', $spot->media_id)->first();
+                            $cur = \App\Support\RgDb::table('rg_media')->where('id', $spot->media_id)->first();
                             $previewUrl = $cur ? \App\Support\RgFrontend::urlFor('storage/' . ltrim($cur->path, '/')) : null;
                         @endphp
                         @if ($previewUrl)

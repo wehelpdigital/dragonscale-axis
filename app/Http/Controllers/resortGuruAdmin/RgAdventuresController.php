@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Yajra\DataTables\Facades\DataTables;
+use App\Support\RgDb;
 
 /**
  * Master list of adventure / activity providers — surf schools, ATV
@@ -17,12 +18,12 @@ class RgAdventuresController extends Controller
 {
     public function index(Request $request)
     {
-        if (!Schema::hasTable('rg_adventures')) {
+        if (!RgDb::schema()->hasTable('rg_adventures')) {
             return view('resortGuruAdmin.pending', ['title' => 'Adventures']);
         }
 
         if ($request->ajax()) {
-            $rows = DB::table('rg_adventures as a')
+            $rows = RgDb::table('rg_adventures as a')
                 ->leftJoin('rg_owners as o', 'o.id', '=', 'a.owner_id')
                 ->leftJoin(DB::raw('(SELECT adventure_id, COUNT(*) as listings_count, SUM(bid_gp) as total_bid FROM rg_adventure_listings WHERE status="active" GROUP BY adventure_id) l'),
                     'l.adventure_id', '=', 'a.id')

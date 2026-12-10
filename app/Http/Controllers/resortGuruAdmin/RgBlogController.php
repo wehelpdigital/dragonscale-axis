@@ -8,19 +8,20 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use App\Support\RgDb;
 
 class RgBlogController extends Controller
 {
     public function index(Request $request)
     {
-        if (!Schema::hasTable('rg_blog_posts')) {
+        if (!RgDb::schema()->hasTable('rg_blog_posts')) {
             return view('resortGuruAdmin.pending', ['title' => 'Blog']);
         }
-        $posts = DB::table('rg_blog_posts')->orderByDesc('id')->paginate(20);
+        $posts = RgDb::table('rg_blog_posts')->orderByDesc('id')->paginate(20);
 
         $commentStats = null;
-        if (Schema::hasTable('rg_blog_comments')) {
-            $byStatus = DB::table('rg_blog_comments')
+        if (RgDb::schema()->hasTable('rg_blog_comments')) {
+            $byStatus = RgDb::table('rg_blog_comments')
                 ->select('status', DB::raw('COUNT(*) as c'))
                 ->groupBy('status')
                 ->pluck('c', 'status');
@@ -28,7 +29,7 @@ class RgBlogController extends Controller
                 'total' => $byStatus->sum(),
                 'approved' => (int) $byStatus->get('approved', 0),
                 'pending' => (int) $byStatus->get('pending', 0),
-                'user' => DB::table('rg_blog_comments')->where('is_seeded', 0)->count(),
+                'user' => RgDb::table('rg_blog_comments')->where('is_seeded', 0)->count(),
             ];
         }
 
@@ -51,14 +52,14 @@ class RgBlogController extends Controller
         if ($data['status'] === 'published' && empty($data['published_at'])) {
             $data['published_at'] = now();
         }
-        DB::table('rg_blog_posts')->insert($data);
+        RgDb::table('rg_blog_posts')->insert($data);
         return redirect()->route('resort-guru-blog.index')->with('success', 'Post created.');
     }
 
     public function edit(Request $request)
     {
         $id = (int) $request->input('id');
-        $post = DB::table('rg_blog_posts')->where('id', $id)->first();
+        $post = RgDb::table('rg_blog_posts')->where('id', $id)->first();
         if (!$post) abort(404);
         return view('resortGuruAdmin.blog-form', compact('post'));
     }
@@ -68,14 +69,14 @@ class RgBlogController extends Controller
         $id = (int) $request->input('id');
         $data = $this->validatePost($request);
         $data['updated_at'] = now();
-        DB::table('rg_blog_posts')->where('id', $id)->update($data);
+        RgDb::table('rg_blog_posts')->where('id', $id)->update($data);
         return redirect()->route('resort-guru-blog.index')->with('success', 'Post updated.');
     }
 
     public function destroy(Request $request)
     {
         $id = (int) $request->input('id');
-        DB::table('rg_blog_posts')->where('id', $id)->delete();
+        RgDb::table('rg_blog_posts')->where('id', $id)->delete();
         return response()->json(['ok' => true]);
     }
 
@@ -106,9 +107,9 @@ class RgBlogController extends Controller
 
         // Strip fields that don't exist yet on installations missing the
         // migration (defensive — keep the controller forward-compatible).
-        if (!Schema::hasColumn('rg_blog_posts', 'subtitle')) unset($data['subtitle']);
-        if (!Schema::hasColumn('rg_blog_posts', 'tldr')) unset($data['tldr']);
-        if (!Schema::hasColumn('rg_blog_posts', 'wwww_json')) unset($data['wwww_json']);
+        if (!RgDb::schema()->hasColumn('rg_blog_posts', 'subtitle')) unset($data['subtitle']);
+        if (!RgDb::schema()->hasColumn('rg_blog_posts', 'tldr')) unset($data['tldr']);
+        if (!RgDb::schema()->hasColumn('rg_blog_posts', 'wwww_json')) unset($data['wwww_json']);
 
         return $data;
     }
@@ -118,7 +119,7 @@ class RgBlogController extends Controller
         $slug = Str::slug($title);
         $base = $slug;
         $i = 1;
-        while (DB::table('rg_blog_posts')->where('slug', $slug)->exists()) {
+        while (RgDb::table('rg_blog_posts')->where('slug', $slug)->exists()) {
             $slug = $base . '-' . (++$i);
         }
         return $slug;

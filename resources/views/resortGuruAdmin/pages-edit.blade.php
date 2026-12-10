@@ -123,8 +123,8 @@
                         <div class="col-md-12 mb-3">
                             <label class="form-label">Author</label>
                             @php
-                                $authors = \Illuminate\Support\Facades\Schema::hasTable('rg_authors')
-                                    ? \Illuminate\Support\Facades\DB::table('rg_authors')->where('status', 'active')->orderBy('sort_order')->orderBy('name')->get()
+                                $authors = \App\Support\RgDb::schema()->hasTable('rg_authors')
+                                    ? \App\Support\RgDb::table('rg_authors')->where('status', 'active')->orderBy('sort_order')->orderBy('name')->get()
                                     : collect();
                             @endphp
                             <select name="author_id" class="form-select">
@@ -179,7 +179,7 @@
                         <h6 class="mb-3"><i class="bx bx-code-curly me-1"></i>Advanced</h6>
                         <div class="col-md-12 mb-3">
                             <label class="form-label">Custom Schema JSON-LD <small class="text-muted">(merged with auto-generated)</small></label>
-                            <textarea name="schema_json" class="form-control" rows="4" style="font-family:monospace;font-size:12px" placeholder='{"@context":"https://schema.org",...}'>{{ old('schema_json', $page->schema_json) }}</textarea>
+                            <textarea name="schema_json" class="form-control" rows="4" style="font-family:monospace;font-size:12px" placeholder='{"@@context":"https://schema.org",...}'>{{ old('schema_json', $page->schema_json) }}</textarea>
                         </div>
                         <div class="col-md-12 mb-3">
                             <label class="form-label">Fallback HTML <small class="text-muted">(shown when no paid listings exist)</small></label>

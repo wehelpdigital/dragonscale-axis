@@ -75,7 +75,7 @@
             <div class="flex-grow-1">
                 <label class="form-label small mb-1">Pick a page</label>
                 <select name="id" class="form-select form-select-sm">
-                    @foreach(\Illuminate\Support\Facades\DB::table('rg_seo_pages')->orderBy('slug')->get(['id','slug','title']) as $p)
+                    @foreach(\App\Support\RgDb::table('rg_seo_pages')->orderBy('slug')->get(['id','slug','title']) as $p)
                         <option value="{{ $p->id }}">{{ $p->slug }} — {{ $p->title }}</option>
                     @endforeach
                 </select>

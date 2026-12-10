@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RgTouristSpot extends Model
 {
+    use \App\Models\Concerns\OnRgConnection;
+
     protected $table = 'rg_tourist_spots';
 
     protected $fillable = [
