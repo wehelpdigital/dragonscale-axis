@@ -1132,6 +1132,8 @@ Streamr is a separate app with its own database. Every call between it and AXIS 
 
 **Platform rules worth remembering** (verified 2026-11-29): Meta Graph v27.0, IG Reels and FB Reels uploaded to rupload.facebook.com (no public URL needed; FB regular video / photos and IG photos pull `StudioMedia::publicUrl()`, a 6-hour signed `/studio-public/{id}/{name}`), FB Reels 3–90 s and 30 a day; TikTok access tokens 2 h, refresh tokens rotate, unaudited apps post SELF_ONLY only, creator_info must be shown before posting (`/studio-scheduler-tiktok`); YouTube refresh tokens of a "Testing" consent screen die after 7 days, 100 uploads/day, privacyStatus always sent; LinkedIn member tokens 60 days, no refresh; X is pay-per-use (~$0.015 a post), PKCE.
 
+**Exports** (2026-12-10): every upload with `source=export` (editor videos and frames, designer photos, reels, the Post library's drawn photos) is listed on Studio > Exports (`StudioExportsController`): where it was made (library file → project kind → none), its company (project → library post → newest post), and its state from the `studio_posts` that use it (scheduled / posted / did not go out / not scheduled yet). Each one downloads (`studio-media-file&download=1`) or goes to `/studio-scheduler?media=&brand=` on its own; `/studio-scheduler?post=` opens one post. Both auto-opens run after the Scheduler's whole script (a `setTimeout(0)`): called inline, the composer read a `let` declared further down and the page broke.
+
 ### 8d+. Studio Post library (2026-12-07)
 
 ```

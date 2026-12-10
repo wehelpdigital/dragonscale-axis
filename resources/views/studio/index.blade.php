@@ -63,6 +63,7 @@
                         <div class="st-bar">
                             <h5 class="card-title text-dark mb-0"><i class="bx bx-film me-1"></i>Projects</h5>
                             <div class="push d-flex gap-2">
+                                <a class="btn btn-sm btn-light" href="{{ route('studio-exports.index') }}"><i class="bx bx-export me-1"></i>Exports</a>
                                 <a class="btn btn-sm btn-light" href="{{ route('studio-design.index') }}"><i class="bx bx-palette me-1"></i>New design</a>
                                 <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#stNewModal"><i class="bx bx-plus me-1"></i>New video</button>
                             </div>
@@ -87,6 +88,7 @@
                                                 <ul class="dropdown-menu">
                                                     @if ($p->lastExportId)
                                                         <li><a class="dropdown-item" href="{{ route('studio-scheduler.index', ['media' => $p->lastExportId, 'brand' => $p->brandId]) }}"><i class="bx bx-calendar-plus me-2"></i>Schedule last export</a></li>
+                                                        <li><a class="dropdown-item" href="{{ route('studio-exports.index', ['project' => $p->id]) }}"><i class="bx bx-folder-open me-2"></i>All its exports</a></li>
                                                     @else
                                                         <li><a class="dropdown-item" href="{{ $p->openUrl() }}&export={{ $p->isDesign() ? 'jpg' : 'video' }}&schedule=1"><i class="bx bx-calendar-plus me-2"></i>Export &amp; schedule</a></li>
                                                     @endif
@@ -115,6 +117,7 @@
                                 <button type="button" class="st-chip" data-kind="image">Photos <span class="text-secondary">{{ $counts['image'] ?? 0 }}</span></button>
                                 <button type="button" class="st-chip" data-kind="audio">Audio <span class="text-secondary">{{ $counts['audio'] ?? 0 }}</span></button>
                                 <button type="button" class="st-chip" data-source="export">Exports</button>
+                                <a class="st-chip text-decoration-none" href="{{ route('studio-exports.index') }}" title="Every export, to download or schedule">All exports <i class="bx bx-right-arrow-alt"></i></a>
                                 <button type="button" class="st-chip" data-source="ai">AI</button>
                             </div>
                             <div class="push"><input type="search" class="form-control form-control-sm" id="stLibQ" placeholder="Search names" style="width:12rem"></div>

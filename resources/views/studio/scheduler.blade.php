@@ -31,6 +31,7 @@
         'textAi' => $textAi,
         'preMedia' => $preMedia?->id,
         'preBrand' => $preBrand,
+        'prePost' => $prePost ?? null,
         'now' => now('Asia/Manila')->addMinutes(30)->format('Y-m-d\TH:i'),
         'statuses' => \App\Models\StudioPost::STATUSES,
     ];
@@ -283,7 +284,14 @@ $(function () {
         }).join(''));
     }
     $('#schNew').on('click', () => openComposer(null));
-    if (C.preMedia) openComposer(null, { media: C.preMedia, brand: C.preBrand });
+    // ?media= (Schedule from Exports, the editor, the designer, the library) opens the composer with
+    // that file, ?post= opens that post. Both wait until this whole script has run: the composer's
+    // picker reads kindFilter, declared further down (called right here it threw, the composer
+    // never opened and the rest of the page's buttons were never wired; fixed 2026-12-10).
+    setTimeout(() => {
+        if (C.preMedia) openComposer(null, { media: C.preMedia, brand: C.preBrand });
+        else if (C.prePost) showPost(C.prePost);
+    }, 0);
 
     $('#schBrandPick').on('click', '[data-brand]', function () {
         const id = Number($(this).data('brand'));

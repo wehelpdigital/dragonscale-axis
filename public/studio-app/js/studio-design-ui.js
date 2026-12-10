@@ -1601,7 +1601,8 @@
                 kind: 'image', name: fileName, source: 'export', projectId: st.project.id, width: st.doc.width, height: st.doc.height, duration: null,
                 thumb: Studio.snapshot(c, c.width, c.height, 480), meta: { presetKey: st.doc.sizeKey },
             }, (f) => (saveRow.querySelector('span').textContent = Math.round(f * 100) + '%'));
-            saveRow.innerHTML = '<i class="bx bx-check text-success"></i> Saved to your Studio library.';
+            saveRow.innerHTML = '<i class="bx bx-check text-success"></i> Saved to your Studio library.'
+                + (C.routes.exports ? ' <a href="' + esc(C.routes.exports + '?project=' + st.project.id) + '">See it in Exports <i class="bx bx-right-arrow-alt"></i></a>' : '');
             const sched = body.querySelector('#sdExpSched');
             sched.classList.remove('disabled');
             sched.href = C.routes.scheduler + '?media=' + media.id + (st.doc.brandId ? '&brand=' + st.doc.brandId : '');

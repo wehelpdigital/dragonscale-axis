@@ -79,6 +79,7 @@ abstract class StudioBaseController extends Controller
             'musicImport' => route('studio-music.import'),
             'mediaAction' => route('studio-media.action'),
             'scheduler' => route('studio-scheduler.index'),
+            'exports' => route('studio-exports.index'),
             'settings' => route('studio-settings.index'),
         ];
     }

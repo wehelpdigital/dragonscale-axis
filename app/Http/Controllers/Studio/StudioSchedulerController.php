@@ -84,6 +84,8 @@ class StudioSchedulerController extends StudioBaseController
             'posts' => $list,
             'preMedia' => $pre,
             'preBrand' => $request->filled('brand') ? (int) $request->query('brand') : null,
+            // ?post= opens that post (the Exports page links each post it lists)
+            'prePost' => $request->filled('post') ? StudioPost::active()->forUser($this->uid())->where('id', (int) $request->query('post'))->value('id') : null,
             'platforms' => StudioPlatforms::offered() + ['x' => config('studio.platforms.x')], // X only to draw old posts
             'routes' => $this->routes() + [
                 'data' => route('studio-scheduler.data'),

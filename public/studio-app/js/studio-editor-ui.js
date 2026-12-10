@@ -42,6 +42,8 @@
             + '<li><a class="dropdown-item" href="#" data-export="video"><i class="bx bx-movie-play me-2"></i>Video (MP4)</a></li>'
             + '<li><a class="dropdown-item" href="#" data-export="jpg"><i class="bx bx-image me-2"></i>This frame as a photo (JPG)</a></li>'
             + '<li><a class="dropdown-item" href="#" data-export="png"><i class="bx bx-image-alt me-2"></i>This frame as a photo (PNG)</a></li>'
+            // 2026-12-10: every file exported before, to download or schedule (Studio > Exports)
+            + (C.routes.exports ? '<li><hr class="dropdown-divider"></li><li><a class="dropdown-item" href="' + esc(C.routes.exports + '?project=' + C.project.id) + '"><i class="bx bx-folder-open me-2"></i>Exports of this project</a></li>' : '')
             + '</ul></div>'
             + '</div>'
             + '<div class="se-body">'
@@ -1923,7 +1925,7 @@
                 meta: { presetKey: C.project.presetKey, attributions: credits() },
             }, (f) => (saveRow.querySelector('span').textContent = Math.round(f * 100) + '%'));
             E.media.set(Number(m.id), m);
-            saveRow.innerHTML = '<i class="bx bx-check text-success"></i> Saved to your Studio library.';
+            saveRow.innerHTML = '<i class="bx bx-check text-success"></i> Saved to your Studio library.' + exportsLink();
             const sched = body.querySelector('#seExpSched');
             sched.classList.remove('disabled');
             sched.href = C.routes.scheduler + '?media=' + m.id + (C.project.brandId ? '&brand=' + C.project.brandId : '');
@@ -1934,6 +1936,11 @@
         } catch (e) {
             saveRow.innerHTML = '<span class="text-danger"><i class="bx bx-error-circle"></i> Not saved to the library: ' + esc(e.message) + ' (Download still works.)</span>';
         }
+    }
+
+    /** "See it in Exports": the page with every file this project exported. */
+    function exportsLink() {
+        return C.routes.exports ? ' <a href="' + esc(C.routes.exports + '?project=' + C.project.id) + '">See it in Exports <i class="bx bx-right-arrow-alt"></i></a>' : '';
     }
 
     /** The credit lines of the music used (CC BY asks for one). */

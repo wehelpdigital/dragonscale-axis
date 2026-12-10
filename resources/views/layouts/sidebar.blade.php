@@ -789,6 +789,14 @@
                                 <span key="t-studio-posts">Post library</span>
                             </a>
                         </li>
+                        @if (Route::has('studio-exports.index'))
+                        <li class="{{ request()->is('studio-exports*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-exports.index') }}" class="waves-effect {{ request()->is('studio-exports*') ? 'active' : '' }}">
+                                <i class="bx bx-export"></i>
+                                <span key="t-studio-exports">Exports</span>
+                            </a>
+                        </li>
+                        @endif
                         <li class="{{ request()->is('studio-scheduler*') ? 'mm-active' : '' }}">
                             <a href="{{ route('studio-scheduler.index') }}" class="waves-effect {{ request()->is('studio-scheduler*') ? 'active' : '' }}">
                                 <i class="bx bx-calendar-event"></i>
