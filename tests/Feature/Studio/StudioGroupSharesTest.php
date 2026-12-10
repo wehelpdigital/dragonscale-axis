@@ -11,6 +11,7 @@ use App\Models\StudioSetting;
 use App\Models\StudioShareSetting;
 use App\Models\StudioShortLink;
 use App\Services\Studio\StudioGroupShares;
+use App\Services\Studio\StudioProfileShares;
 use Carbon\Carbon;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -608,6 +609,26 @@ class StudioGroupSharesTest extends StudioTestCase
 
         $again = $this->api('POST', '/next')->assertOk();
         $this->assertSame('group_verify', $again->json('data.task.type'), (string) $again->json('data.message')); // 1.1.0 gets it
+    }
+
+    /** 2026-12-10: a reel's Share button needs extension 1.5.1; a group share of a reel waits for it. */
+    public function test_a_group_share_of_a_reel_waits_for_extension_1_5_1(): void
+    {
+        $this->paired(['groupsMinGapMinutes' => 60]);
+        $g = $this->group();
+        $t = $this->livePost(30);
+        $t->update(['externalUrl' => 'https://www.facebook.com/reel/1171748685317682']);
+        $share = $this->shareFor($g, $t, ['postUrl' => $t->externalUrl]);
+
+        $this->version = '1.5.0';
+        $wait = $this->api('POST', '/next')->assertOk();
+        $this->assertNull($wait->json('data.task'));
+        $this->assertSame(StudioProfileShares::reelUpdateMessage(), $wait->json('data.message'));
+        $this->assertSame(['ready', 0], [$share->fresh()->status, (int) $share->fresh()->attempts]);
+
+        $this->version = '1.5.1';
+        $task = $this->nextTask();
+        $this->assertSame(['gs-' . $share->id, 'share', 'https://www.facebook.com/reel/1171748685317682'], [$task['id'], $task['mode'], $task['postUrl']]);
     }
 
     public function test_membership_checks_fill_the_group_and_a_group_not_joined_is_never_shared_to(): void

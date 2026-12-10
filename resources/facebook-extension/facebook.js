@@ -32,6 +32,9 @@
  *                (the file again into the editor's own input when it opened empty, Next, the
  *                caption where there is a place for it, Post / Share once the upload is done)
  *                and leave the tab open (needs_you) instead of closing it when Facebook stalls.
+ *                (1.5.1) A Page post that is a reel (/reel/<id>): its Share button says only
+ *                "Share, 0 shares" and the next reels are drawn below it; the one of the reel
+ *                on screen (or whose block links to it) is pressed, never the next reel's.
  *
  * It acts like a person: looks around (scrolls down with pauses, sometimes back up),
  * waits a little before every press, types the words a few letters at a time
@@ -413,10 +416,58 @@
 
   // 2026-12-08: Facebook's newer action bar shows only icons and counts; the Share button
   // says whose post it is: "Share Anee.io's post, 2 shares" ("Ibahagi ang post ni ...")
-  const SHARE_ARIA = /^(share|ibahagi|i-share)$|^send this to friends|^ipadala ito sa mga kaibigan|^(share|ibahagi|i-share)\b.{0,160}\bpost\b/i;
+  // (1.5.1) a reel's page says only the count: "Share, 0 shares" (never "Shared with Public", the audience icon)
+  const SHARE_ARIA = /^(share|ibahagi|i-share)$|^send this to friends|^ipadala ito sa mga kaibigan|^(share|ibahagi|i-share)\b.{0,160}\bpost\b|^(share|ibahagi|i-share)\s*,\s*[\d.,]+\s*[KkMm]?(\s+\S+)?$/i;
   // (a reel's button shows its count under the word: "Share 12")
   const SHARE_TEXT = /^(share|ibahagi|i-share)(\s+[\d.,]+\s*[KkMm]?)?$/i;
   const SHARE_CANDIDATES = '[role="button"], button, [role="link"], a[href="#"]';
+
+  /** A reel's or a video's own page: Facebook keeps the next reels drawn below the one asked for. */
+  const viewingReel = () => /^\/(reels?\/\d|watch\b|[^/]+\/videos\/(\d|[^/]+\/\d))/i.test(location.pathname);
+
+  /** How much of an element is inside the window, 0–1 (a background tab keeps the window's size; none known: 1). */
+  function inWindow(el) {
+    const r = el.getBoundingClientRect();
+    const h = window.innerHeight || document.documentElement.clientHeight;
+    const w = window.innerWidth || document.documentElement.clientWidth;
+    if (!h || !w) return 1;
+    const area = r.width * r.height;
+    if (!area) return 0;
+    const y = Math.max(0, Math.min(r.bottom, h) - Math.max(r.top, 0));
+    const x = Math.max(0, Math.min(r.right, w) - Math.max(r.left, 0));
+    return (x * y) / area;
+  }
+
+  /** The block one button sits in among others: its biggest ancestor holding none of the others. */
+  function unitOf(el, others) {
+    let unit = el;
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (others.some((o) => o !== el && p.contains(o))) break;
+      unit = p;
+    }
+    return unit;
+  }
+
+  /**
+   * (1.5.1, 2026-12-10) On a reel's page, the Share button of the reel asked for: its buttons name
+   * no owner ("Share, 0 shares") and the next reels are drawn below it ("Share, 66 shares"). The
+   * one whose block links to the reel, else the one on screen (a block naming the Page breaks a
+   * tie); null when none links to it and none is on screen, so never another reel's.
+   */
+  function reelShareButton(list, task) {
+    const ids = postKeys(location.href);
+    const owners = ownerKeys(task);
+    const scored = list.map((el, i) => {
+      const unit = unitOf(el, list);
+      const links = ids.length > 0 && Array.from(unit.querySelectorAll('a[href]')).some((a) => postKeys(a.getAttribute('href')).some((k) => ids.includes(k)));
+      const view = inWindow(el);
+      const text = letters(textOf(unit).slice(0, 3000));
+      const named = owners.some((o) => text.includes(o));
+      return { el, i, view, score: (links ? 4 : 0) + (view > 0.5 ? 2 : 0) + (named ? 1 : 0) };
+    });
+    scored.sort((a, b) => b.score - a.score || b.view - a.view || a.i - b.i);
+    return scored[0] && scored[0].score >= 2 ? scored[0].el : null;
+  }
 
   /** Who posted it, as letters: the names DS AXIS sent (the Page's name) and the tab's title ("Anee.io - ... | Facebook"). */
   function ownerKeys(task) {
@@ -451,19 +502,21 @@
       // with no owner to go by, a lone named button is the post's own
       pool = mine.length ? mine : plain.length ? plain : (!owners.length && all.length === 1 ? all : []);
     }
+    // several on a reel's page: the reel asked for, never the next one below it
+    const pick = (list) => (list.length > 1 && viewingReel() ? reelShareButton(deepest(list), task) : list[0] || null);
     const zones = ['[role="dialog"]', '[role="main"]', '[role="complementary"]'];
     for (const z of zones) {
       const inZone = pool.filter((el) => el.closest(z));
-      if (inZone.length) return inZone[0];
+      if (inZone.length) return pick(inZone);
     }
-    return pool[0] || null;
+    return pick(pool);
   }
 
   /** What the page showed instead, for the error: where it was, and anything that mentions sharing. */
   function shareDiag(task) {
     const like = Array.from(document.querySelectorAll('[aria-label], ' + SHARE_CANDIDATES))
       .filter((el) => /share|ibahagi|send this to friends/i.test(ariaOf(el) || (el.matches(SHARE_CANDIDATES) ? textOf(el).slice(0, 40) : '')));
-    const seen = like.slice(0, 5).map((el) => '"' + (ariaOf(el) || textOf(el)).slice(0, 40) + '"' + (shown(el) ? (outsideChrome(el) ? '' : ' (top bar)') : ' (not drawn)'));
+    const seen = like.slice(0, 5).map((el) => '"' + (ariaOf(el) || textOf(el)).slice(0, 40) + '"' + (shown(el) ? (outsideChrome(el) ? (inWindow(el) > 0 ? '' : ' (off screen)') : ' (top bar)') : ' (not drawn)'));
     const owner = [].concat((task && task.owner) || [])[0];
     return 'page ' + location.pathname.slice(0, 40) + ', tab ' + document.visibilityState + (owner ? ', looked for the post of "' + String(owner).slice(0, 60) + '"' : '')
       + ', ' + (seen.length ? 'saw ' + seen.join(', ') : 'nothing that says Share');
@@ -552,9 +605,12 @@
 
     let button = await waitFor(() => shareButton(task), 10000, 500);
     if (!button) {
-      // Facebook draws some of a post's buttons once it has been looked at
-      await lookAround(1, 2, () => shareButton(task));
-      await backToTop();
+      // Facebook draws some of a post's buttons once it has been looked at (not on a reel's page:
+      // scrolling there moves on to the next reel)
+      if (!viewingReel()) {
+        await lookAround(1, 2, () => shareButton(task));
+        await backToTop();
+      }
       button = await waitFor(() => shareButton(task), 12000, 500);
     }
     if (!button) {
@@ -1251,8 +1307,10 @@
 
     let button = await waitFor(() => shareButton(task), 10000, 500);
     if (!button) {
-      await lookAround(1, 2, () => shareButton(task));
-      await backToTop();
+      if (!viewingReel()) {
+        await lookAround(1, 2, () => shareButton(task));
+        await backToTop();
+      }
       button = await waitFor(() => shareButton(task), 12000, 500);
     }
     if (!button) {

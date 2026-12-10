@@ -1033,6 +1033,7 @@ class StudioGroupShares
 
             return self::waitUntil($at, $now, 'Next group share after ' . $at->format('g:i A') . ' (at least ' . $c['minGap'] . ' minutes between shares).', true);
         }
+        $reelWaits = false;
         foreach ($due as $share) {
             $g = $share->group;
             if (! $g || $g->delete_status !== 'active') {
@@ -1045,6 +1046,11 @@ class StudioGroupShares
             }
             if ($g->status !== 'active' || $g->membership !== 'member') {
                 continue; // paused, or its membership is checked first
+            }
+            if (StudioProfileShares::agentTooOldFor($s, $share->postUrl)) {
+                $reelWaits = true; // a reel: waits for an extension that finds a reel's Share button
+
+                continue;
             }
             $lastHere = self::groupLastShared($g, $share->id);
             if ($lastHere && $lastHere->gt($now->copy()->subDays($c['gapDays']))) {
@@ -1069,6 +1075,9 @@ class StudioGroupShares
                 'wait' => 60,
                 'message' => 'Sharing ' . ($brand ? $brand->name . '\'s' : 'a') . ' Page post to ' . ($g->name ?: 'a Facebook group'),
             ];
+        }
+        if ($reelWaits) {
+            return ['task' => null, 'wait' => 900, 'message' => StudioProfileShares::reelUpdateMessage(), 'held' => true];
         }
         $up = $ready()->where('dueAt', '>', $now)->first();
 

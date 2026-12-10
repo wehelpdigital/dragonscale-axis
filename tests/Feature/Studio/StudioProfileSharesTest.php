@@ -174,6 +174,46 @@ class StudioProfileSharesTest extends StudioTestCase
         $this->assertNull($this->api('POST', '/next')->json('data.task'));
     }
 
+    /**
+     * 2026-12-10, the user: "Sharing anee.io's Page post to your profile: The post's Share button
+     * was not found (page /reel/1171748685317682 ... saw "Share, 0 shares", "Share, 66 shares")".
+     * Extension 1.5.1 finds a reel's Share button; a reel's share waits for it (the others go).
+     */
+    public function test_a_reels_share_waits_for_an_extension_that_can_share_reels(): void
+    {
+        $this->paired(['reviewFirst' => false]);
+        $as = fn (string $v) => $this->withHeaders(['Authorization' => 'Bearer ' . $this->key, 'X-Agent-Version' => $v]);
+        $reelPost = $this->livePost(40);
+        $reelPost->update(['externalUrl' => 'https://www.facebook.com/reel/1171748685317682']);
+        $photoPost = $this->livePost(30);
+        $make = fn (StudioPostTarget $t, int $ago) => StudioProfileShare::create(['usersId' => $this->admin()->id, 'postId' => $t->postId, 'targetId' => $t->id,
+            'brandId' => $this->brand()->id, 'postUrl' => $t->externalUrl, 'caption' => 'Panoorin niyo ito!', 'status' => 'ready',
+            'dueAt' => now('Asia/Manila')->subMinutes($ago), 'delete_status' => 'active']);
+        $reel = $make($reelPost, 5);
+        $photo = $make($photoPost, 2);
+
+        $this->assertTrue(StudioProfileShares::isReelUrl('https://www.facebook.com/reel/1171748685317682'));
+        $this->assertTrue(StudioProfileShares::isReelUrl('https://www.facebook.com/aneeio/videos/1171748685317682/'));
+        $this->assertFalse(StudioProfileShares::isReelUrl('https://www.facebook.com/111_222333'));
+
+        // 1.5.0: the photo post goes; the reel waits, and says why
+        $task = $as('1.5.0')->postJson('/api/studio-share/v1/next')->assertOk()->json('data.task');
+        $this->assertSame($photo->id, $task['id']);
+        $as('1.5.0')->postJson('/api/studio-share/v1/report', ['taskId' => $photo->id, 'ok' => true])->assertOk();
+        $wait = $as('1.5.0')->postJson('/api/studio-share/v1/next')->assertOk();
+        $this->assertNull($wait->json('data.task'));
+        $this->assertSame(StudioProfileShares::reelUpdateMessage(), $wait->json('data.message'));
+        $this->assertSame(['ready', 0], [$reel->fresh()->status, (int) $reel->fresh()->attempts], 'not tried, not used up');
+
+        // "Share now" does not hand it to the old extension either
+        $this->actingAs($this->admin())->postJson(route('studio-share.action'), ['id' => $reel->id, 'action' => 'now'])->assertOk();
+        $this->assertNull($as('1.5.0')->postJson('/api/studio-share/v1/next')->json('data.task'));
+
+        // 1.5.1 shares it
+        $task = $as('1.5.1')->postJson('/api/studio-share/v1/next')->assertOk()->json('data.task');
+        $this->assertSame([$reel->id, 'https://www.facebook.com/reel/1171748685317682'], [$task['id'], $task['url']]);
+    }
+
     public function test_failures_before_post_are_tried_again_but_never_after_post_was_pressed(): void
     {
         $this->paired(['reviewFirst' => false, 'dailyMax' => 5]);

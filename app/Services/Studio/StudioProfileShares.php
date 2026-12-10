@@ -43,6 +43,30 @@ class StudioProfileShares
     /** Failures where nothing was posted: worth another try later. */
     public const SAFE_RETRY = ['logged_out', 'no_tab', 'page_not_loaded', 'post_missing', 'no_share_button', 'no_composer', 'timeout_before_post', 'extension_error'];
 
+    /**
+     * The extension version that finds a reel's Share button (2026-12-10): a reel's page says
+     * only "Share, 0 shares" (no Page name) and draws the next reels below it. Older ones
+     * fail there ("Share button was not found"), so a reel's shares wait for it.
+     */
+    public const REEL_AGENT = '1.5.1';
+
+    /** A Page post that is a reel or a video: its address is the reel's (or video's) own page. */
+    public static function isReelUrl(?string $url): bool
+    {
+        return (bool) preg_match('~facebook\.com/(?:reels?/\d|watch/?\?|[^/?#]+/videos/)~i', (string) $url);
+    }
+
+    /** True when the extension in Chrome is too old to share this Page post (a reel). */
+    public static function agentTooOldFor(StudioShareSetting $s, ?string $url): bool
+    {
+        return self::isReelUrl($url) && version_compare((string) ($s->agentVersion ?: '0'), self::REEL_AGENT, '<');
+    }
+
+    public static function reelUpdateMessage(): string
+    {
+        return 'Download the extension again (Studio > Settings) and reload it in Chrome: version ' . self::REEL_AGENT . ' is needed to share a reel.';
+    }
+
     public static function installed(): bool
     {
         try {
@@ -269,7 +293,12 @@ class StudioProfileShares
             return ['task' => null, 'wait' => 300, 'message' => 'Sharing is switched off in DS AXIS.'];
         }
         $due = StudioProfileShare::active()->forUser($s->usersId)->where('status', 'ready')->orderBy('dueAt');
-        $share = (clone $due)->where('dueAt', '<=', $now)->first();
+        // a reel's share waits for an extension that can share reels (the others go meanwhile)
+        $ready = (clone $due)->where('dueAt', '<=', $now)->limit(20)->get();
+        $share = $ready->first(fn (StudioProfileShare $x) => ! self::agentTooOldFor($s, $x->postUrl));
+        if (! $share && $ready->isNotEmpty()) {
+            return ['task' => null, 'wait' => 900, 'message' => self::reelUpdateMessage(), 'held' => true];
+        }
         if (! $share) {
             $upcoming = (clone $due)->first();
             $wait = $upcoming ? max(60, min(900, $now->diffInSeconds($upcoming->dueAt, false))) : 600;
@@ -306,7 +335,8 @@ class StudioProfileShares
         Cache::forget($key);
         $share = StudioProfileShare::active()->forUser($s->usersId)->where('status', 'ready')->find($id);
 
-        return $share && trim((string) $share->caption) !== '' ? self::start($share, $now) : null;
+        // (a reel with an extension too old for it: dueTask() says to download it again)
+        return $share && trim((string) $share->caption) !== '' && ! self::agentTooOldFor($s, $share->postUrl) ? self::start($share, $now) : null;
     }
 
     private static function start(StudioProfileShare $share, Carbon $now): array
