@@ -80,6 +80,7 @@ abstract class StudioBaseController extends Controller
             'mediaAction' => route('studio-media.action'),
             'scheduler' => route('studio-scheduler.index'),
             'exports' => route('studio-exports.index'),
+            'mediaLibrary' => route('studio-media-library.index'),
             'settings' => route('studio-settings.index'),
         ];
     }

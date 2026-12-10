@@ -171,10 +171,17 @@ class StudioMediaController extends StudioBaseController
         return $this->ok(null, 'Upload stopped');
     }
 
-    /** ?id= (&thumb=1 for the thumbnail, &download=1 to save it) */
+    /** ?id= (&thumb=1 for the thumbnail, &download=1 to save it, &trash=1 for one in Recently deleted) */
     public function file(Request $request)
     {
         $media = $this->ownMedia($request->query('id'));
+        // the Media library shows what is in Recently deleted until its bytes are removed for good
+        if (! $media && $request->boolean('trash')) {
+            $media = StudioMedia::forUser($this->uid())->where('id', (int) $request->query('id'))->where('delete_status', 'deleted')->first();
+            if ($media && \App\Services\Studio\StudioMediaTrash::isPurged($media)) {
+                $media = null;
+            }
+        }
         if (! $media) {
             abort(404);
         }
@@ -234,9 +241,14 @@ class StudioMediaController extends StudioBaseController
             if ($waiting > 0) {
                 return $this->fail('A scheduled post still uses this file. Cancel or change that post first.');
             }
+            // 2026-12-10: a Meet recording plays it on its pages (StudioMediaUses)
+            $block = \App\Services\Studio\StudioMediaUses::blocking(\App\Services\Studio\StudioMediaUses::of($media));
+            if ($block) {
+                return $this->fail('This file cannot be deleted here: ' . lcfirst($block['label']) . '.');
+            }
             $media->update(['delete_status' => 'deleted']);
 
-            return $this->ok(null, 'Removed from your library');
+            return $this->ok(null, 'Removed from your library (Media library > Recently deleted keeps it for 30 days)');
         }
 
         return $this->fail('Unknown action.');

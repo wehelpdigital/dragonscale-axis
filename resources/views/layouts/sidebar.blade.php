@@ -797,6 +797,14 @@
                             </a>
                         </li>
                         @endif
+                        @if (Route::has('studio-media-library.index'))
+                        <li class="{{ request()->is('studio-media-library*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-media-library.index') }}" class="waves-effect {{ request()->is('studio-media-library*') ? 'active' : '' }}">
+                                <i class="bx bx-images"></i>
+                                <span key="t-studio-media-library">Media library</span>
+                            </a>
+                        </li>
+                        @endif
                         <li class="{{ request()->is('studio-scheduler*') ? 'mm-active' : '' }}">
                             <a href="{{ route('studio-scheduler.index') }}" class="waves-effect {{ request()->is('studio-scheduler*') ? 'active' : '' }}">
                                 <i class="bx bx-calendar-event"></i>

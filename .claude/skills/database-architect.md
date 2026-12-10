@@ -750,7 +750,8 @@ studio_media         ← kind video|image|audio, source record|upload|ai|export|
                        studio/{usersId}/Y/m/<random>.<ext>), mime, sizeBytes, width/height/durationMs, thumbPath, status
                        uploading|ready|generating|failed, projectId (exports/voiceovers), meta JSON (prompt, provider, model,
                        license, attribution (CC BY credit line, or one typed in: action credit), openverseId | kevinId (Kevin MacLeod's
-                       ISRC), beat {style, seed, bpm, key} (music written in the browser), attributions[] on exports, presetKey, originalName)
+                       ISRC), beat {style, seed, bpm, key} (music written in the browser), attributions[] on exports, presetKey, originalName, purgedAt (the bytes were removed by studio:media-purge 30 days
+                       after a delete; a deleted row's updated_at is its deletion time))
 studio_uploads       ← a chunked upload: uploadKey unique, driver s3|local, path, s3UploadId, parts JSON [{PartNumber, ETag}],
                        chunkSize (5 MiB), totalBytes, receivedBytes, nextPart, status open|done|aborted, expiresAt (24 h)
 studio_projects      ← name, presetKey (config studio.presets or custom), width/height/fps/maxSeconds, timeline LONGTEXT JSON

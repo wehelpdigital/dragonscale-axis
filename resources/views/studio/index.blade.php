@@ -120,7 +120,7 @@
                                 <a class="st-chip text-decoration-none" href="{{ route('studio-exports.index') }}" title="Every export, to download or schedule">All exports <i class="bx bx-right-arrow-alt"></i></a>
                                 <button type="button" class="st-chip" data-source="ai">AI</button>
                             </div>
-                            <div class="push"><input type="search" class="form-control form-control-sm" id="stLibQ" placeholder="Search names" style="width:12rem"></div>
+                            <div class="push d-flex gap-2 align-items-center"><input type="search" class="form-control form-control-sm" id="stLibQ" placeholder="Search names" style="width:12rem"><a class="btn btn-sm btn-light text-nowrap" href="{{ route('studio-media-library.index') }}" title="Where each file is used, and clear out the ones nothing needs"><i class="bx bx-images me-1"></i>Manage files</a></div>
                         </div>
                         <div class="st-grid" id="stLib"><div class="st-empty"><i class="bx bx-loader-alt bx-spin"></i>Loading…</div></div>
                     </div>

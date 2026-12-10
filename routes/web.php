@@ -1517,6 +1517,8 @@ require __DIR__ . '/studio-logs.php';
 require __DIR__ . '/studio-posts.php';
 // Studio, 2026-12-10: Exports (every finished video and photo, to download or schedule one by one).
 require __DIR__ . '/studio-exports.php';
+// Studio, 2026-12-10: Media library (every file, where it is used, clear out what nothing needs).
+require __DIR__ . '/studio-media-library.php';
 
 // Meetly, 2026-12-07: the video-meeting SaaS's clients, plans, payments and support (routes/meetly.php).
 require __DIR__ . '/meetly.php';

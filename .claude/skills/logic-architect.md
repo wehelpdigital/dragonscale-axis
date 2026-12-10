@@ -1134,6 +1134,8 @@ Streamr is a separate app with its own database. Every call between it and AXIS 
 
 **Exports** (2026-12-10): every upload with `source=export` (editor videos and frames, designer photos, reels, the Post library's drawn photos) is listed on Studio > Exports (`StudioExportsController`): where it was made (library file → project kind → none), its company (project → library post → newest post), and its state from the `studio_posts` that use it (scheduled / posted / did not go out / not scheduled yet). Each one downloads (`studio-media-file&download=1`) or goes to `/studio-scheduler?media=&brand=` on its own; `/studio-scheduler?post=` opens one post. Both auto-opens run after the Scheduler's whole script (a `setTimeout(0)`): called inline, the composer read a `let` declared further down and the page broke.
 
+**Media library** (2026-12-10): Studio > Media library lists every file with where it is used (`StudioMediaUses`: projects and designs, posts by status, the Post library, Meet). "Not used" = no needed use; the latest export of a project and a post that already went out do not count. Deleting puts a file in "Recently deleted" for 30 days (Put back / Delete forever); a file that a post on its way or a Meet recording uses cannot be deleted (also refused by the Create page's delete). `studio:media-purge` (daily 03:40) removes the bytes of files deleted over 30 days ago, unless a blocking use or another live row sharing the same path keeps them, and marks the row `meta.purgedAt` (the row stays for history).
+
 ### 8d+. Studio Post library (2026-12-07)
 
 ```
