@@ -162,9 +162,26 @@ class LinkedinFlowAi
     }
 
     /** A personal connect note (LinkedinAi::inviteNote's rules: at most 200 characters). */
+    /** The personal connect note (the campaigns' prompt; a search flow's "who and why" notes come with it). */
     public function inviteNote(LinkedinFlowRun $run): string
     {
-        return $this->ai->inviteNote($this->person($run));
+        $p = $this->person($run);
+
+        return $this->ai->inviteNote($p, $this->search($p));
+    }
+
+    /** The thank-you to someone who just accepted (the campaigns' AI welcome message, word for word the same prompt). */
+    public function welcome(LinkedinFlowRun $run): string
+    {
+        $p = $this->person($run);
+
+        return $this->ai->welcomeMessage($p, $this->search($p));
+    }
+
+    /** The search record that found them (its notes: who the admin reaches out to, and why). */
+    private function search(LinkedinProspect $p): ?\App\Models\LinkedinCampaign
+    {
+        return $p->campaignId ? \App\Models\LinkedinCampaign::find($p->campaignId) : null;
     }
 
     // ------------------------------------------------------------------

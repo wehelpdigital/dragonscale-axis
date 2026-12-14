@@ -1205,22 +1205,21 @@ Route::post('/streamr-health-ping', [App\Http\Controllers\Streamr\StreamrHealthC
 Route::post('/streamr-health-retry', [App\Http\Controllers\Streamr\StreamrHealthController::class, 'retryAction'])->name('streamr-health.retry')->middleware('auth');
 
 // ==================== LINKEDIN MODULE ====================
-// The admin's own LinkedIn marketing: outreach campaigns (search, connect,
-// message once they accept), saved messages with merge fields, posts (written
-// and scheduled here, published by the official API), comment auto-replies,
-// reports and settings. The Chrome extension does the LinkedIn steps and
-// calls /api/linkedin/v1 (routes/api.php). Single-level URLs, ids after "?".
+// The admin's own LinkedIn marketing: flows (a LinkedIn search, connect,
+// message once they accept, AI if/else; and the comment flow on people's posts,
+// which replaced Campaigns and Engage on 2026-12-15), saved messages with merge
+// fields, comment auto-replies, reports and settings. The Chrome extension does
+// the LinkedIn steps and calls /api/linkedin/v1 (routes/api.php). Single-level
+// URLs, ids after "?".
 Route::get('/linkedin', [App\Http\Controllers\Linkedin\LinkedinDashboardController::class, 'index'])->name('linkedin.index')->middleware('auth');
 Route::get('/linkedin-data', [App\Http\Controllers\Linkedin\LinkedinDashboardController::class, 'data'])->name('linkedin.data')->middleware('auth');
-Route::get('/linkedin-campaigns', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'index'])->name('linkedin-campaigns.index')->middleware('auth');
-Route::get('/linkedin-campaigns-data', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'data'])->name('linkedin-campaigns.data')->middleware('auth');
-Route::post('/linkedin-campaigns-save', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'save'])->name('linkedin-campaigns.save')->middleware('auth');
-Route::post('/linkedin-campaigns-status', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'status'])->name('linkedin-campaigns.status')->middleware('auth');
-Route::post('/linkedin-campaigns-delete', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'delete'])->name('linkedin-campaigns.delete')->middleware('auth');
-Route::post('/linkedin-campaigns-search-now', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'searchNow'])->name('linkedin-campaigns.search-now')->middleware('auth');
-Route::post('/linkedin-campaigns-ai-note', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'aiNote'])->name('linkedin-campaigns.ai-note')->middleware('auth');
-Route::post('/linkedin-check-accepted', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'checkAccepted'])->name('linkedin-check-accepted')->middleware('auth');
-Route::get('/linkedin-check-accepted-status', [App\Http\Controllers\Linkedin\LinkedinCampaignsController::class, 'checkAcceptedStatus'])->name('linkedin-check-accepted.status')->middleware('auth');
+// Campaigns and Engage live in Flows since 2026-12-15: their old pages send old bookmarks to Flows.
+Route::redirect('/linkedin-campaigns', '/linkedin-flows')->name('linkedin-campaigns.index');
+Route::redirect('/linkedin-campaigns-data', '/linkedin-flows');
+Route::redirect('/linkedin-engage', '/linkedin-flows')->name('linkedin-engage.index');
+Route::redirect('/linkedin-engage-data', '/linkedin-flows');
+Route::post('/linkedin-check-accepted', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'checkAccepted'])->name('linkedin-check-accepted')->middleware('auth');
+Route::get('/linkedin-check-accepted-status', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'checkAcceptedStatus'])->name('linkedin-check-accepted.status')->middleware('auth');
 Route::get('/linkedin-prospects', [App\Http\Controllers\Linkedin\LinkedinProspectsController::class, 'index'])->name('linkedin-prospects.index')->middleware('auth');
 Route::get('/linkedin-prospects-data', [App\Http\Controllers\Linkedin\LinkedinProspectsController::class, 'data'])->name('linkedin-prospects.data')->middleware('auth');
 Route::get('/linkedin-prospects-show', [App\Http\Controllers\Linkedin\LinkedinProspectsController::class, 'show'])->name('linkedin-prospects.show')->middleware('auth');
@@ -1237,20 +1236,12 @@ Route::post('/linkedin-comments-autoreply', [App\Http\Controllers\Linkedin\Linke
 Route::get('/linkedin-comments-rules', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'rules'])->name('linkedin-comments.rules')->middleware('auth');
 Route::post('/linkedin-comments-rule-save', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'saveRule'])->name('linkedin-comments.rule-save')->middleware('auth');
 Route::post('/linkedin-comments-rule-delete', [App\Http\Controllers\Linkedin\LinkedinCommentsController::class, 'deleteRule'])->name('linkedin-comments.rule-delete')->middleware('auth');
-Route::get('/linkedin-engage', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'index'])->name('linkedin-engage.index')->middleware('auth');
-Route::get('/linkedin-engage-data', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'data'])->name('linkedin-engage.data')->middleware('auth');
-Route::post('/linkedin-engage-action', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'action'])->name('linkedin-engage.action')->middleware('auth');
-Route::post('/linkedin-engage-check-now', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'checkNow'])->name('linkedin-engage.check-now')->middleware('auth');
-Route::post('/linkedin-engage-check-stop', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'checkStop'])->name('linkedin-engage.check-stop')->middleware('auth');
-Route::post('/linkedin-engage-reply-action', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'replyAction'])->name('linkedin-engage.reply-action')->middleware('auth');
-Route::post('/linkedin-engage-check-replies', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'checkReplies'])->name('linkedin-engage.check-replies')->middleware('auth');
 Route::get('/linkedin-settings', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'index'])->name('linkedin-settings.index')->middleware('auth');
 Route::post('/linkedin-settings-save', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'save'])->name('linkedin-settings.save')->middleware('auth');
 Route::post('/linkedin-settings-token', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'token'])->name('linkedin-settings.token')->middleware('auth');
 Route::post('/linkedin-settings-resume', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'resume'])->name('linkedin-settings.resume')->middleware('auth');
 Route::post('/linkedin-settings-test-ai', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'testAi'])->name('linkedin-settings.test-ai')->middleware('auth');
 Route::get('/linkedin-settings-download', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'download'])->name('linkedin-settings.download')->middleware('auth');
-
 // LinkedIn > Flows (2026-12-14): AI-powered if/else per person, drawn with the shared flow builder (public/ai-flow).
 Route::get('/linkedin-flows', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'index'])->name('linkedin-flows.index')->middleware('auth');
 Route::get('/linkedin-flows-data', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'listData'])->name('linkedin-flows.data')->middleware('auth');
@@ -1269,6 +1260,16 @@ Route::get('/linkedin-flow-review-data', [App\Http\Controllers\Linkedin\Linkedin
 Route::post('/linkedin-flow-action', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'action'])->name('linkedin-flows.action')->middleware('auth');
 Route::post('/linkedin-flow-seen', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'seen'])->name('linkedin-flows.seen')->middleware('auth');
 // ==================== STUDIO MODULE ====================
+Route::post('/linkedin-flow-search-now', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'searchNow'])->name('linkedin-flows.search-now')->middleware('auth');
+Route::post('/linkedin-flow-try-ai', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'tryAi'])->name('linkedin-flows.try-ai')->middleware('auth');
+// The comment flow ("Comment on people's posts", what Engage was): its comments and the answers to replies under them.
+Route::get('/linkedin-flow-comments-data', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'data'])->name('linkedin-flows.comments-data')->middleware('auth');
+Route::post('/linkedin-flow-comments-action', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'action'])->name('linkedin-flows.comments-action')->middleware('auth');
+Route::post('/linkedin-flow-comments-check-now', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'checkNow'])->name('linkedin-flows.comments-check-now')->middleware('auth');
+Route::post('/linkedin-flow-comments-check-stop', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'checkStop'])->name('linkedin-flows.comments-check-stop')->middleware('auth');
+Route::post('/linkedin-flow-comments-reply-action', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'replyAction'])->name('linkedin-flows.comments-reply-action')->middleware('auth');
+Route::post('/linkedin-flow-comments-check-replies', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'checkReplies'])->name('linkedin-flows.comments-check-replies')->middleware('auth');
+
 // Record, upload or make with AI; edit (sizes per platform, cuts, layers,
 // sound, trivia texts in each brand's theme); export; and schedule to every
 // connected account of anee.io, John Tugare and Dragon Scale Games.
@@ -1309,10 +1310,10 @@ Route::get('/studio-scheduler-post', [App\Http\Controllers\Studio\StudioSchedule
 Route::post('/studio-scheduler-save', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'save'])->name('studio-scheduler.save')->middleware('auth');
 Route::post('/studio-scheduler-action', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'action'])->name('studio-scheduler.action')->middleware('auth');
 Route::get('/studio-scheduler-tiktok', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'tiktok'])->name('studio-scheduler.tiktok')->middleware('auth');
-Route::get('/studio-settings', [App\Http\Controllers\Studio\StudioSettingsController::class, 'index'])->name('studio-settings.index')->middleware('auth');
 // Studio Scheduler composer (2026-12-14): "Best time (AI picks)" asks the best-time engine for each picked account
 Route::post('/studio-scheduler-best-time', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'bestTime'])->name('studio-scheduler.best-time')->middleware(['auth', 'throttle:60,1']);
 Route::post('/studio-settings-save', [App\Http\Controllers\Studio\StudioSettingsController::class, 'save'])->name('studio-settings.save')->middleware('auth');
+Route::get('/studio-settings', [App\Http\Controllers\Studio\StudioSettingsController::class, 'index'])->name('studio-settings.index')->middleware('auth');
 Route::post('/studio-settings-brand', [App\Http\Controllers\Studio\StudioSettingsController::class, 'brand'])->name('studio-settings.brand')->middleware('auth');
 Route::post('/studio-settings-theme', [App\Http\Controllers\Studio\StudioSettingsController::class, 'theme'])->name('studio-settings.theme')->middleware('auth');
 Route::post('/studio-settings-account', [App\Http\Controllers\Studio\StudioSettingsController::class, 'account'])->name('studio-settings.account')->middleware('auth');

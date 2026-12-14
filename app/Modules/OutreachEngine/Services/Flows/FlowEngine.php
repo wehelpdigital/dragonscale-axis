@@ -26,9 +26,12 @@ use Illuminate\Support\Facades\Log;
  * sends drafts one at a time inside the account's caps, hours, slow start and
  * do-not-email list, then calls afterSent() to move the lead on.
  *
+ * Flows are the only way Lead Finder emails go out: the old Email Flow sequence became
+ * each account's "Email Flow" flow (migration 2026_12_14_160020, EmailFlowConversion).
+ *
  * Safety rules kept here:
  *  - one live run per lead (unique activeLeadId), and a lead enters a flow only once
- *  - only never-emailed leads enter (people in the old Email Flow sequence finish there)
+ *  - only never-emailed leads enter, and only into flows whose Start lets new leads in
  *  - a reply asking to stop (or calling it spam) suppresses the address, whatever the flow says
  *  - a reply that lands at a step not waiting for one stops the run (or follows the
  *    flow's "when they reply" rule); an email waiting to go out is cancelled
@@ -141,6 +144,18 @@ class FlowEngine
         }
 
         $data = (array) $start['data'];
+
+        // "Let new leads in" is off: only the leads already in it carry on.
+        if (array_key_exists('newLeads', $data) && !$data['newLeads']) {
+            return 0;
+        }
+
+        // Email 1's template is switched off in Templates: nobody new until it is back on.
+        $firstSend = $graph->mainSends()[0] ?? null;
+        if ($firstSend && $this->templateOff((array) ($graph->node($firstSend['id'])['data'] ?? []))) {
+            return 0;
+        }
+
         $today = $this->now()->copy()->startOfDay()->format('Y-m-d H:i:s');
 
         $waitingFirst = OutreachFlowRun::query()->active()->forUser($this->userId)->live()
@@ -197,7 +212,10 @@ class FlowEngine
 
         $entered = 0;
 
-        foreach ($query->orderBy('id')->limit(50)->get() as $lead) {
+        // Leads already marked "queued" first (something decided they are next), then the oldest.
+        $query->orderByRaw('CASE WHEN outreachStatus = ? THEN 0 ELSE 1 END', [OutreachLead::OUTREACH_QUEUED])->orderBy('id');
+
+        foreach ($query->limit(50)->get() as $lead) {
             if ($entered >= $room || ($deadline && microtime(true) > $deadline)) {
                 break;
             }
@@ -364,6 +382,20 @@ class FlowEngine
                         return;
                     }
 
+                    // A template switched off in Templates: a follow-up is skipped (as the
+                    // old Email Flow did); a first email waits for the owner.
+                    if ($this->templateOff($data)) {
+                        if ((int) $run->sentCount === 0) {
+                            $this->needsYou($run, 'The template for this email is switched off in Templates. Switch it on (or pick another one in the flow), then press Try again.');
+
+                            return;
+                        }
+
+                        $this->event($run, OutreachFlowEvent::TYPE_SKIPPED, 'Skipped: its template is switched off in Templates.', $node['id'], $kind);
+                        $this->moveTo($run, $graph, $graph->next($node['id']));
+                        break;
+                    }
+
                     $this->prepareSend($run, $flow, $node, $lead);
 
                     return;
@@ -389,7 +421,7 @@ class FlowEngine
                     $now = $this->now();
 
                     if (!$run->waitUntil) {
-                        $run->waitUntil = $this->waitEnd($data, $now);
+                        $run->waitUntil = $this->waitEnd($data, $this->waitFrom($run, $now));
                         $run->nextAt = $run->waitUntil;
                         $run->note = 'Waiting until ' . $run->waitUntil->format('D j M, g:i A') . '.';
                         $run->save();
@@ -419,7 +451,7 @@ class FlowEngine
                     $now = $this->now();
 
                     if (!$run->waitUntil) {
-                        $run->waitUntil = $this->waitEnd($data, $now);
+                        $run->waitUntil = $this->waitEnd($data, $this->waitFrom($run, $now));
                         $run->nextAt = $run->waitUntil;
                         $run->note = 'Waiting for a reply until ' . $run->waitUntil->format('D j M, g:i A') . '.';
                         $run->save();
@@ -1160,6 +1192,41 @@ class FlowEngine
 
     // ==================== HELPERS ====================
 
+    /**
+     * A wait counts from the moment the lead reached the step (right after the email went
+     * out), not from when the worker next looked at it, as the old Email Flow counted.
+     */
+    protected function waitFrom(OutreachFlowRun $run, Carbon $now): Carbon
+    {
+        $entered = $run->nodeEnteredAt ? Carbon::parse($run->nodeEnteredAt)->timezone('Asia/Manila') : null;
+
+        return $entered && $entered->lessThanOrEqualTo($now) ? $entered : $now;
+    }
+
+    /** @var array<int, bool> template id => switched off */
+    protected array $templateOffCache = [];
+
+    /**
+     * Does this Send step use a saved template that is switched off in Templates
+     * ("In rotation" off)? Such a step is skipped, as the old Email Flow skipped it.
+     */
+    protected function templateOff(array $data): bool
+    {
+        if (($data['mode'] ?? '') !== 'template' || (int) ($data['templateId'] ?? 0) <= 0) {
+            return false;
+        }
+
+        $id = (int) $data['templateId'];
+
+        if (!array_key_exists($id, $this->templateOffCache)) {
+            $isActive = OutreachEmailTemplate::query()->active()->forUser($this->userId)->where('id', $id)->value('isActive');
+            // a deleted template is not "off": prepareSend tells the owner it is gone
+            $this->templateOffCache[$id] = $isActive !== null && !(bool) $isActive;
+        }
+
+        return $this->templateOffCache[$id];
+    }
+
     public function openDraft(OutreachFlowRun $run): ?OutreachFlowDraft
     {
         return OutreachFlowDraft::query()->active()->where('runId', $run->id)->where('nodeId', $run->currentNodeId)
@@ -1290,7 +1357,7 @@ class FlowEngine
             $name = trim((string) $lead->businessName) ?: (string) $lead->email;
             $body = '<p>' . e($message !== '' ? $message : 'A lead reached a "Notify me" step.') . '</p>'
                 . '<p><strong>' . e($name) . '</strong> (' . e((string) $lead->email) . ')<br>Flow: ' . e($flow->name) . '</p>'
-                . '<p><a href="' . e(url('/outreach-ai-flow-review')) . '">Open AI Flows</a></p>';
+                . '<p><a href="' . e(url('/outreach-ai-flow-review')) . '">Open Flows: Review</a></p>';
 
             $mailer = app()->makeWith(SmtpMailerService::class, ['settings' => $this->settings]);
             $result = $mailer->send($to, (string) ($owner->name ?? ''), 'Lead Finder: ' . $name, $body);

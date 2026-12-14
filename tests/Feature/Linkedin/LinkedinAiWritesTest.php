@@ -62,7 +62,7 @@ class LinkedinAiWritesTest extends LinkedinTestCase
         // 422, not 502: a proxy may swap a 502 for its own page, and the page then only said "The AI did not answer."
         $this->actingAs($this->admin())->postJson(route('linkedin-settings.test-ai'))->assertStatus(422)->assertJsonPath('message', 'Claude answered 401: invalid x-api-key');
 
-        $this->actingAs($this->admin())->postJson(route('linkedin-engage.action'), ['id' => $this->held()->id, 'action' => 'draft'])->assertStatus(422)->assertSee('thinking and wrote nothing');
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-action'), ['id' => $this->held()->id, 'action' => 'draft'])->assertStatus(422)->assertSee('thinking and wrote nothing');
     }
 
     public function test_gemini_gets_room_to_think_and_its_thoughts_are_left_out(): void
@@ -95,23 +95,23 @@ class LinkedinAiWritesTest extends LinkedinTestCase
         $e = $this->held(['statusNote' => 'No AI set up: write the comment']);
         Http::fake($this->claude('Congratulations on the Cebu branch, Maria! Three years of saving shows real discipline.', 'SKIP'));
 
-        $this->actingAs($this->admin())->postJson(route('linkedin-engage.action'), ['id' => $e->id, 'action' => 'draft', 'auto' => 1])
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-action'), ['id' => $e->id, 'action' => 'draft', 'auto' => 1])
             ->assertOk()->assertJsonPath('data.saved', true);
         $e->refresh();
         $this->assertSame(['held', 'Written by the AI: check it, then approve'], [$e->status, $e->statusNote], 'still waits for the approval');
         $this->assertStringStartsWith('Congratulations on the Cebu branch', $e->commentText);
 
         // Opening the page again does not pay for it twice.
-        $this->actingAs($this->admin())->postJson(route('linkedin-engage.action'), ['id' => $e->id, 'action' => 'draft', 'auto' => 1])->assertOk();
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-action'), ['id' => $e->id, 'action' => 'draft', 'auto' => 1])->assertOk();
         Http::assertSentCount(1);
 
         // The AI may decline a post: it leaves the list.
         $sad = $this->held(['postText' => 'Rest in peace, dad. We will miss you every single day.']);
-        $this->actingAs($this->admin())->postJson(route('linkedin-engage.action'), ['id' => $sad->id, 'action' => 'draft', 'auto' => 1])->assertOk()->assertJsonPath('data.skipped', true);
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-action'), ['id' => $sad->id, 'action' => 'draft', 'auto' => 1])->assertOk()->assertJsonPath('data.skipped', true);
         $this->assertSame('skipped', $sad->fresh()->status);
 
         // The page loads its writer.
-        $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()->assertSee('function autoWrite()', false)->assertSee("action: 'draft', auto: 1", false);
+        $this->actingAs($this->admin())->get($this->postsFlowUrl())->assertOk()->assertSee('function autoWrite()', false)->assertSee("action: 'draft', auto: 1", false);
     }
 
     public function test_the_server_writes_them_too_and_tries_the_failed_ones_again_once_the_ai_works(): void

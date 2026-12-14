@@ -26,10 +26,9 @@
             'dailyMessageLimit' => ['Messages a day', 'Welcome messages, follow-ups and messages to commenters.', 'messagesToday'],
             'dailySearchLimit' => ['Search pages a day', 'Each page brings about 10 people.', 'searchesToday'],
             'dailyWithdrawLimit' => ['Withdrawn requests a day', 'Old requests nobody answered.', 'withdrawsToday'],
-            'withdrawAfterDays' => ['Withdraw unanswered requests after (days)', '0 = never (the default). Experimental: LinkedIn\'s withdraw call is the least reliable one; a request it will not withdraw is left for you to withdraw on LinkedIn.', null],
         ],
         'Comments' => [
-            'dailyReplyLimit' => ['Comment replies a day', 'Replies to comments on your posts, and answers to replies under your Engage comments.', 'repliesToday'],
+            'dailyReplyLimit' => ['Comment replies a day', 'Replies to comments on your posts, and answers to replies under the comment flow\'s comments.', 'repliesToday'],
             'commentLookbackDays' => ['Watch comments on posts from the last (days)', 'Older posts are left alone.', null],
             'postsCheckMinutes' => ['Look for new comments every (minutes)', null, null],
         ],
@@ -177,27 +176,18 @@
                 <div class="card">
                     <div class="card-body">
                         <h5 class="card-title text-dark mb-3"><i class="bx bx-plug me-1"></i>What runs</h5>
-                        <div class="form-check form-switch mb-1">
-                            <input class="form-check-input" type="checkbox" id="outreachEnabled" data-switch {{ $settings->outreachEnabled ? 'checked' : '' }}>
-                            <label class="form-check-label text-dark fw-semibold" for="outreachEnabled">Outreach</label>
-                        </div>
-                        <p class="sub mb-3">Searches for people, sends connect requests and messages them once they accept, as set in <a href="{{ route('linkedin-campaigns.index') }}">Campaigns</a>. Only running campaigns are worked on.</p>
+                        <p class="sub mb-3"><i class="bx bx-git-branch me-1"></i>Finding people, connect requests, messages and comments on people's posts run in <a href="{{ route('linkedin-flows.index') }}">Flows</a>: switch each flow on or off there. Only flows that are on are worked on.</p>
                         <div class="form-check form-switch mb-1">
                             <input class="form-check-input" type="checkbox" id="messagesEnabled" data-switch {{ $settings->messagesEnabled !== false ? 'checked' : '' }}>
                             <label class="form-check-label text-dark fw-semibold" for="messagesEnabled">Messages</label>
                             <span class="badge bg-warning text-dark ms-1" @if ($settings->messagesEnabled !== false) style="display:none" @endif>Paused</span>
                         </div>
-                        <p class="sub mb-3">The welcome message after someone accepts, the follow-up, and the DM to people who comment. Switch it off while you rewrite your messages: connect requests, comment replies and Engage keep going, and nobody is messaged. When you switch it back on, AI welcome messages written before are written again with your new instructions; people who accepted more than 7 days ago get no AI welcome.</p>
+                        <p class="sub mb-3">The welcome message after someone accepts, the follow-up, and the DM to people who comment. Switch it off while you rewrite your messages: connect requests, comment replies and comments on people's posts keep going, and nobody is messaged (message steps in flows wait). When you switch it back on, AI welcome messages written before are written again with your new instructions; people who accepted more than 7 days ago get no AI welcome.</p>
                         <div class="form-check form-switch mb-1">
                             <input class="form-check-input" type="checkbox" id="commentsEnabled" data-switch {{ $settings->commentsEnabled ? 'checked' : '' }}>
                             <label class="form-check-label text-dark fw-semibold" for="commentsEnabled">Comment replies</label>
                         </div>
-                        <p class="sub mb-3">Reads comments on your posts and answers them by your <a href="{{ route('linkedin-comments.index') }}">Comments</a> rules. Comments written before you switch this on are never answered automatically.</p>
-                        <div class="form-check form-switch mb-1">
-                            <input class="form-check-input" type="checkbox" id="engageEnabled" data-switch {{ $settings->engageEnabled ? 'checked' : '' }}>
-                            <label class="form-check-label text-dark fw-semibold" for="engageEnabled">Comment on target customers' posts</label>
-                        </div>
-                        <p class="sub mb-0">Looks at the recent posts of people in your campaigns and comments on some, at random times through the day. Set it up in <a href="{{ route('linkedin-engage.index') }}">Engage</a>.</p>
+                        <p class="sub mb-0">Reads comments on your posts and answers them by your <a href="{{ route('linkedin-comments.index') }}">Comments</a> rules. Comments written before you switch this on are never answered automatically.</p>
                     </div>
                 </div>
 
@@ -274,7 +264,7 @@
                 <div class="card">
                     <div class="card-body">
                         <h5 class="card-title text-dark mb-2"><i class="bx bx-bot me-1"></i>AI</h5>
-                        <p class="text-secondary">Used for the comment replies of rules set to "Written by AI" and the comments on prospects' posts (Engage). Everything else works without it.</p>
+                        <p class="text-secondary">Used for the comment replies of rules set to "Written by AI", the comments on people's posts (the comment flow) and the AI steps in flows. Everything else works without it.</p>
                         <form id="fAi" data-section="ai">
                             <div class="mb-3">
                                 <label class="form-label text-dark" for="aiProvider">Provider</label>
@@ -390,10 +380,8 @@ $(document).ready(function () {
         const $sw = $(this);
         post(URLS.save, {
             section: 'switches',
-            outreachEnabled: $('#outreachEnabled').is(':checked') ? 1 : 0,
             messagesEnabled: $('#messagesEnabled').is(':checked') ? 1 : 0,
-            commentsEnabled: $('#commentsEnabled').is(':checked') ? 1 : 0,
-            engageEnabled: $('#engageEnabled').is(':checked') ? 1 : 0
+            commentsEnabled: $('#commentsEnabled').is(':checked') ? 1 : 0
         })
             .done(() => {
                 toastr.success($sw.next('label').text() + ($sw.is(':checked') ? ' switched on.' : ' switched off.'));

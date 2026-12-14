@@ -90,7 +90,7 @@ class LinkedinFlowPlanner
         $invitesOk = ! ($this->s->invitesPausedUntil && $this->s->invitesPausedUntil->gt($this->now))
             && $usage['invitesToday'] < (int) $this->s->dailyInviteLimit && $usage['invitesWeek'] < (int) $this->s->weeklyInviteLimit
             && LinkedinDailyPlan::dueCount($plan['invites'] ?? [], $this->now, $plan['date']) > $usage['invitesToday'];
-        if ($invitesOk && ($a = $this->ready(['connect'], $runs))) {
+        if ($invitesOk && ($a = $this->readyConnect($runs))) {
             return $this->hand($a, 'invite', $this->person($a) + [
                 'note' => ($this->s->notesBlockedUntil && $this->s->notesBlockedUntil->gt($this->now)) ? '' : LinkedinMerge::fit(trim((string) $a->text), 300),
             ]);
@@ -148,7 +148,7 @@ class LinkedinFlowPlanner
         ])->values()->all()], null, null);
     }
 
-    /** Who accepted: the newest connections, when a flow waits for an accept and the campaigns' own check is not due. */
+    /** Who accepted: the newest connections, when a flow waits for an accept (every "Check connections" minutes). */
     private function connections(): ?array
     {
         $last = $this->s->lastConnectionsCheckAt;
@@ -165,7 +165,7 @@ class LinkedinFlowPlanner
         return ($this->lease)('check_connections', ['count' => 40], null, null);
     }
 
-    /** Replies under a flow's comment on someone's post, for "Did they answer my comment?" (when Engage replies does not look itself). */
+    /** Replies under a flow's comment on someone's post, for "Did they answer my comment?" (when the comment flow's "Answer replies" does not look itself). */
     private function commentReplies(): ?array
     {
         if (LinkedinEngageReplies::on($this->s) || ! LinkedinEngageReplies::supported($this->s)) {
@@ -260,9 +260,38 @@ class LinkedinFlowPlanner
     /** The first ready action of these kinds whose time has come, of a person live in a flow that is on. */
     private function ready(array $kinds, $runIds): ?LinkedinFlowAction
     {
+        return $this->readyQuery($kinds, $runIds)->first();
+    }
+
+    private function readyQuery(array $kinds, $runIds)
+    {
         return LinkedinFlowAction::where('usersId', $this->s->usersId)->where('status', 'ready')->whereIn('kind', $kinds)
             ->whereIn('runId', $runIds)->where(fn ($q) => $q->whereNull('dueAt')->orWhere('dueAt', '<=', $this->now))
-            ->orderBy('dueAt')->orderBy('id')->first();
+            ->orderBy('dueAt')->orderBy('id');
+    }
+
+    /**
+     * The next connect request that may go now. While LinkedIn takes no notes (notesBlockedUntil)
+     * every request goes without one, except those of a step set to wait for notes (as the
+     * campaigns without "send without a note" did): those stay back.
+     */
+    private function readyConnect($runIds): ?LinkedinFlowAction
+    {
+        if (! ($this->s->notesBlockedUntil && $this->s->notesBlockedUntil->gt($this->now))) {
+            return $this->ready(['connect'], $runIds);
+        }
+        $graphs = [];
+        foreach ($this->readyQuery(['connect'], $runIds)->limit(40)->get() as $a) {
+            $graphs[$a->flowId] ??= LinkedinFlowGraph::from(LinkedinFlow::find($a->flowId)?->graph);
+            $d = (array) ($graphs[$a->flowId]->node($a->nodeId)['data'] ?? []);
+            if (($d['note'] ?? 'none') !== 'none' && ($d['withoutNote'] ?? 'send') === 'wait') {
+                continue;
+            }
+
+            return $a;
+        }
+
+        return null;
     }
 
     /** Runs live in a flow that is on (a sub-select). */

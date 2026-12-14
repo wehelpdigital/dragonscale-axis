@@ -241,6 +241,47 @@ class FlowGraph
         return false;
     }
 
+    /**
+     * The emails a lead gets when nobody replies, in order: from Start down the main
+     * lane, taking "No reply" at each "Wait for a reply" and stopping at an AI decision,
+     * an AI reply, an End or a Go to. Each entry: the Send step's id and the step after it.
+     *
+     * @return array<int, array{id: string, after: ?string}>
+     */
+    public function mainSends(): array
+    {
+        $sends = [];
+        $id = $this->firstAfterStart();
+        $seen = [];
+
+        while ($id !== null && !isset($seen[$id])) {
+            $seen[$id] = true;
+            $node = $this->node($id);
+
+            if (!$node) {
+                break;
+            }
+
+            switch ($node['kind']) {
+                case 'send':
+                    $sends[] = ['id' => $id, 'after' => $this->next($id)];
+                    $id = $this->next($id);
+                    break;
+                case 'wait_reply':
+                    $id = $this->branchFirst($id, 'no_reply');
+                    break;
+                case 'wait':
+                case 'mark':
+                    $id = $this->next($id);
+                    break;
+                default:
+                    $id = null;
+            }
+        }
+
+        return $sends;
+    }
+
     /** Is there a Send email / AI reply step above this one on its path? */
     public function hasSendAbove(string $id): bool
     {
@@ -259,7 +300,8 @@ class FlowGraph
 
     /**
      * Check the flow. $context:
-     *   templates => [id => ['subject' => string]]  saved templates the Send steps may use
+     *   templates => [id => ['subject' => string, 'off' => bool]]  saved templates the Send steps may use
+     *                (off = switched off in Templates: the step is skipped)
      */
     public function validate(array $context = []): self
     {
@@ -312,6 +354,12 @@ class FlowGraph
                             $this->error($id, 'The saved template it uses was deleted. Pick another one.');
                         } elseif ($first && isset($templates[$templateId]) && trim((string) ($templates[$templateId]['subject'] ?? '')) === '') {
                             $this->error($id, 'This can be the first email they get, and that template has no subject line.');
+                        }
+
+                        if ($templateId > 0 && !empty($templates[$templateId]['off'])) {
+                            $this->warn($id, $this->hasSendAbove($id)
+                                ? 'This template is switched off in Templates, so leads skip this email.'
+                                : 'This template is switched off in Templates, so no new leads go in until you switch it on.');
                         }
                     } elseif (trim((string) $data['instruction']) === '') {
                         $this->error($id, 'Tell the AI what to write.');
@@ -660,6 +708,7 @@ class FlowGraph
                 };
 
                 return [
+                    'newLeads' => $bool('newLeads', true),
                     'onlyVerified' => $bool('onlyVerified', true),
                     'categories' => $list('categories', 120),
                     'batchIds' => $list('batchIds', 36),

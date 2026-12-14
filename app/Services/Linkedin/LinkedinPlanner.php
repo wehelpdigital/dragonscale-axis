@@ -12,7 +12,6 @@ use App\Models\LinkedinEngagement;
 use App\Models\LinkedinPost;
 use App\Models\LinkedinProspect;
 use App\Models\LinkedinSetting;
-use App\Models\LinkedinTemplate;
 use App\Services\Linkedin\Flows\LinkedinFlowPlanner;
 use App\Services\Linkedin\Flows\LinkedinFlowResults;
 use App\Services\Linkedin\Flows\LinkedinFlows;
@@ -38,7 +37,7 @@ class LinkedinPlanner
     /** Pages of newest connections "Check who accepted" may read (40 each), newest first. */
     public const ACCEPTED_NOW_PAGES = 5;
 
-    /** How many target customers "Check posts now" (LinkedIn > Engage) looks at. */
+    /** How many target customers "Check posts now" (the comment flow's page) looks at. */
     public const ENGAGE_NOW_PROFILES = 5;
 
     /** The first extension version that can page through the connections list (read_contacts). */
@@ -88,7 +87,7 @@ class LinkedinPlanner
             return $this->wait(min(900, max(60, $this->now->diffInSeconds($this->s->pausedUntil))),
                 'Paused until ' . $this->s->pausedUntil->format('M j, g:i A') . ($this->s->pauseReason ? ': ' . $this->s->pauseReason : '.'));
         }
-        // "Search now" on a campaign: one search page at once, whatever the hours and switches (it only reads).
+        // "Search now" on a search flow: one search page at once, whatever the hours and switches (it only reads).
         if (Cache::has(self::searchNowKey($this->s->usersId))) {
             if ($this->needsWhoami()) {
                 return $this->lease('whoami', []);
@@ -98,7 +97,7 @@ class LinkedinPlanner
                 return $task;
             }
         }
-        // "Check who accepted" (Campaigns, Prospects): the newest connections at once, page after page until
+        // "Check who accepted" (Flows, Prospects): the newest connections at once, page after page until
         // they are older than the oldest invite still waiting, whatever the hours and switches (it only reads).
         $acceptedKey = self::acceptedNowKey($this->s->usersId);
         if (is_array($ask = Cache::get($acceptedKey))) {
@@ -111,7 +110,7 @@ class LinkedinPlanner
             return $this->lease('check_connections', ['count' => 40, 'start' => max(0, (int) ($ask['start'] ?? 0)), 'manual' => true,
                 'pagesLeft' => max(1, (int) ($ask['pagesLeft'] ?? 1)), 'found' => (int) ($ask['found'] ?? 0), 'read' => (int) ($ask['read'] ?? 0)]);
         }
-        // "Comment now" on one comment (LinkedIn > Engage): at the next step, whatever the hours and today's plan.
+        // "Comment now" on one comment (the comment flow, Review): at the next step, whatever the hours and today's plan.
         $commentNowKey = self::commentNowKey($this->s->usersId);
         if (Cache::has($commentNowKey)) {
             if ($this->needsWhoami()) {
@@ -125,12 +124,12 @@ class LinkedinPlanner
                 return $this->leaseComment($e);
             }
         }
-        // "Reply now" on a reply to one of the admin's Engage comments, and "Check replies now" on a
+        // "Reply now" on a reply to one of the comment flow's comments, and "Check replies now" on a
         // comment: at the next step, whatever the hours and today's plan.
         if ($task = $this->engageRepliesNow()) {
             return $task;
         }
-        // "Check posts now" on Engage: a few target customers' recent posts, one per step at the
+        // "Check posts now" on the comment flow: a few target customers' recent posts, one per step at the
         // usual pause, whatever the hours and today's plan (it only reads; comments still wait for their times).
         $engageNowKey = self::engageNowKey($this->s->usersId);
         if (($left = (int) Cache::get($engageNowKey, 0)) > 0) {
@@ -151,8 +150,10 @@ class LinkedinPlanner
                 return $task;
             }
         }
+        // Since 2026-12-15 finding people, connect requests, messages, follow-ups and withdrawals run only
+        // through people flows, and Engage only while the comment flow is on (engageEnabled follows it).
         $flowsOn = LinkedinFlows::anyOn($this->s->usersId);
-        if (! $this->s->outreachEnabled && ! $this->s->commentsEnabled && ! $this->s->engageEnabled && ! $flowsOn) {
+        if (! $this->s->commentsEnabled && ! $this->s->engageEnabled && ! $flowsOn) {
             if ($this->needsWhoami()) {
                 return $this->lease('whoami', []);
             }
@@ -161,7 +162,7 @@ class LinkedinPlanner
                 return $task;
             }
 
-            return $this->wait(600, 'Outreach, comment replies, Engage and LinkedIn flows are all switched off.');
+            return $this->wait(600, 'Comment replies and every LinkedIn flow are switched off.');
         }
         if (! $this->s->withinActiveHours($this->now)) {
             return $this->wait(min(1800, $this->s->secondsUntilActive($this->now)), 'Outside your active hours.');
@@ -191,13 +192,6 @@ class LinkedinPlanner
                 $steps[] = fn () => $this->messageCommenter();
             }
         }
-        if ($this->s->outreachEnabled) {
-            if ($this->messagesOn()) {
-                $steps[] = fn () => $this->welcomeMessage();
-            }
-            $steps[] = fn () => $this->checkConnections();
-            $steps[] = fn () => $this->checkReplies();
-        }
         if ($this->s->commentsEnabled) {
             $steps[] = fn () => $this->syncPosts();
             $steps[] = fn () => $this->fetchComments();
@@ -209,13 +203,9 @@ class LinkedinPlanner
             }
             $steps[] = fn () => $this->findPostToComment();
         }
-        if ($this->s->outreachEnabled) {
-            if ($this->messagesOn()) {
-                $steps[] = fn () => $this->followUp();
-            }
-            $steps[] = fn () => $this->invite();
+        if ($flowsOn) {
+            // A search flow's LinkedIn search: the next page when its found people run low.
             $steps[] = fn () => $this->search();
-            $steps[] = fn () => $this->withdraw();
         }
         foreach ($steps as $step) {
             if ($task = $step()) {
@@ -445,7 +435,7 @@ class LinkedinPlanner
     // Engage: replies under the admin's comments (LinkedinEngageReplies)
     // ------------------------------------------------------------------
 
-    /** "Reply now" (one reply) and "Check replies now" (one comment), asked for on the Engage page. */
+    /** "Reply now" (one reply) and "Check replies now" (one comment), asked for on the comment flow's page or Review. */
     private function engageRepliesNow(): ?array
     {
         $replyKey = self::engageReplyNowKey($this->s->usersId);
@@ -688,13 +678,13 @@ class LinkedinPlanner
     }
 
     /**
-     * The people in running campaigns with Engage on, at the stage each one
-     * comments at (engageMode), however recently they were looked at. Null
-     * when no campaign has Engage on.
+     * The people of the search flows the comment flow comments on (LinkedinCampaign::commentable:
+     * the flow is on, or "Keep commenting while this flow is off"), at the stage each one's Start
+     * says (engageMode), however recently they were looked at. Null when there is none.
      */
     public static function engageStage(LinkedinSetting $s): ?\Illuminate\Database\Eloquent\Builder
     {
-        $campaigns = LinkedinCampaign::active()->forUser($s->usersId)->running()->where('engageMode', '!=', 'off')->get(['id', 'engageMode']);
+        $campaigns = LinkedinCampaign::active()->forUser($s->usersId)->commentable()->get(['id', 'engageMode']);
         if ($campaigns->isEmpty()) {
             return null;
         }
@@ -714,8 +704,12 @@ class LinkedinPlanner
     public static function engageProspects(LinkedinSetting $s, Carbon $now): ?\Illuminate\Database\Eloquent\Builder
     {
         $q = self::engageStage($s);
+        if ($q && LinkedinFlows::installed()) {
+            // A search flow's people get comments as its Start says; anyone live in another flow is left to it.
+            $q->whereNotIn('profileId', LinkedinFlows::leftToFlows($s->usersId));
+        }
 
-        return ($q ? LinkedinFlows::withoutLive($q, $s->usersId) : null)?->unlocked()
+        return $q?->unlocked()
             ->where(fn ($q) => $q->whereNull('postsCheckedAt')->orWhere('postsCheckedAt', '<', $now->copy()->subDays(5)))
             ->where(fn ($q) => $q->whereNull('lastEngagedAt')->orWhere('lastEngagedAt', '<', $now->copy()->subDays(10)));
     }
@@ -738,202 +732,43 @@ class LinkedinPlanner
             ->where('invitedAt', '>=', $now->copy()->subDays(60));
     }
 
+    /**
+     * Connect requests of the last 60 days still waiting: Prospects' (a flow's LinkedIn search)
+     * and those a flow sent to someone not in Prospects (contacts, commenters).
+     *
+     * @return array{count: int, oldest: ?string}
+     */
+    public static function waiting(LinkedinSetting $s, Carbon $now): array
+    {
+        $prospects = self::waitingInvites($s, $now);
+        $count = (clone $prospects)->count();
+        $oldest = (clone $prospects)->min('invitedAt');
+        if (LinkedinFlows::installed()) {
+            $runs = \App\Models\LinkedinFlowRun::where('usersId', $s->usersId)->whereNotNull('activeKey')->whereNull('prospectId')
+                ->whereNotNull('invitedAt')->whereNull('connectedAt')->where('invitedAt', '>=', $now->copy()->subDays(60));
+            $count += (clone $runs)->count();
+            $first = (clone $runs)->min('invitedAt');
+            if ($first !== null && ($oldest === null || (string) $first < (string) $oldest)) {
+                $oldest = $first;
+            }
+        }
+
+        return ['count' => $count, 'oldest' => $oldest];
+    }
+
     // ------------------------------------------------------------------
     // Outreach
     // ------------------------------------------------------------------
-
-    /** @return int[] ids of running campaigns that have a template of this column */
-    private function campaignsWith(string $column): array
-    {
-        return LinkedinCampaign::active()->forUser($this->s->usersId)->running()->whereNotNull($column)->pluck('id')->all();
-    }
-
-    private function welcomeMessage(): ?array
-    {
-        if ($this->usageNow()['messagesToday'] >= (int) $this->s->dailyMessageLimit) {
-            return null;
-        }
-        $templated = $this->campaignsWith('messageTemplateId');
-        // AI welcome messages (messageAi): only people who accepted lately, once linkedin:run has written theirs
-        $aiCampaigns = LinkedinCampaign::active()->forUser($this->s->usersId)->running()->where('messageAi', true)->pluck('id')->all();
-        if ($templated === [] && $aiCampaigns === []) {
-            return null;
-        }
-        // People a LinkedIn flow took (flowRunId) get the flow's messages, not the campaign's.
-        $candidates = LinkedinProspect::active()->forUser($this->s->usersId)->where('status', 'connected')->whereNotNull('connectedAt')->whereNull('flowRunId')
-            ->where(fn ($q) => $q->whereIn('campaignId', $templated)->orWhere(fn ($ai) => $ai->whereIn('campaignId', $aiCampaigns)
-                ->where('connectedAt', '>=', $this->now->copy()->subDays(LinkedinWelcomeMessages::WINDOW_DAYS))
-                ->whereNotNull('welcomeDraft')->where('welcomeDraft', '!=', '')))
-            ->unlocked()->orderBy('connectedAt')->limit(25)->get();
-        foreach ($candidates as $p) {
-            $campaign = LinkedinCampaign::find($p->campaignId);
-            if (! $campaign || $p->connectedAt->gt($this->now->copy()->subHours(max(0, (int) $campaign->messageDelayHours)))) {
-                continue;
-            }
-            if ($campaign->messageAi) {
-                $text = LinkedinMerge::fit(trim((string) $p->welcomeDraft), 8000);
-            } else {
-                $template = $this->template($campaign->messageTemplateId);
-                if ($template === null) {
-                    continue;
-                }
-                $text = LinkedinMerge::fit(LinkedinMerge::render($template, LinkedinMerge::forProspect($p, $this->s)), 8000);
-            }
-            if ($text === '') {
-                continue;
-            }
-            $p->update(['lockedUntil' => $this->lockMinutes()]);
-
-            return $this->lease('message', [
-                'kind' => 'prospect',
-                'prospectId' => $p->id,
-                'profileId' => $p->profileId,
-                'publicId' => $p->publicId,
-                'name' => $p->displayName(),
-                'conversationUrn' => $p->conversationUrn,
-                'text' => $text,
-                'step' => 'welcome',
-            ], 'prospect', $p->id);
-        }
-
-        return null;
-    }
-
-    private function followUp(): ?array
-    {
-        if ($this->usageNow()['messagesToday'] >= (int) $this->s->dailyMessageLimit) {
-            return null;
-        }
-        $campaignIds = $this->campaignsWith('followupTemplateId');
-        if ($campaignIds === []) {
-            return null;
-        }
-        // followedUpAt is also set when a follow-up was given up on, so nobody is tried for ever.
-        $candidates = LinkedinProspect::active()->forUser($this->s->usersId)->where('status', 'messaged')->whereNull('followedUpAt')->whereNull('flowRunId')
-            ->whereIn('campaignId', $campaignIds)->whereNotNull('messagedAt')->unlocked()->orderBy('messagedAt')->limit(25)->get();
-        foreach ($candidates as $p) {
-            $campaign = LinkedinCampaign::find($p->campaignId);
-            if (! $campaign || $p->messagedAt->gt($this->now->copy()->subDays(max(1, (int) $campaign->followupDelayDays)))) {
-                continue;
-            }
-            $template = $this->template($campaign->followupTemplateId);
-            if ($template === null) {
-                continue;
-            }
-            $p->update(['lockedUntil' => $this->lockMinutes()]);
-
-            return $this->lease('message', [
-                'kind' => 'prospect',
-                'prospectId' => $p->id,
-                'profileId' => $p->profileId,
-                'publicId' => $p->publicId,
-                'name' => $p->displayName(),
-                'conversationUrn' => $p->conversationUrn,
-                'text' => LinkedinMerge::fit(LinkedinMerge::render($template, LinkedinMerge::forProspect($p, $this->s)), 8000),
-                'step' => 'followup',
-                // The extension looks at the conversation first and sends nothing if they answered.
-                'onlyIfNoReplySince' => $p->messagedAt->toIso8601String(),
-            ], 'prospect', $p->id);
-        }
-
-        return null;
-    }
-
-    private function checkConnections(): ?array
-    {
-        if (! $this->due($this->s->lastConnectionsCheckAt, (int) $this->s->connectionsCheckMinutes)) {
-            return null;
-        }
-        $waiting = self::waitingInvites($this->s, $this->now)->exists();
-        if (! $waiting) {
-            return null;
-        }
-        $this->s->update(['lastConnectionsCheckAt' => $this->now]);
-
-        return $this->lease('check_connections', ['count' => 40]);
-    }
-
-    private function checkReplies(): ?array
-    {
-        if (! $this->due($this->s->lastRepliesCheckAt, (int) $this->s->repliesCheckMinutes)) {
-            return null;
-        }
-        // People in a LinkedIn flow: the flow looks for their replies itself.
-        $people = LinkedinProspect::active()->forUser($this->s->usersId)->whereIn('status', ['messaged', 'followed_up'])->whereNull('flowRunId')
-            ->where('messagedAt', '>=', $this->now->copy()->subDays(30))->orderByDesc('messagedAt')->limit(40)->get();
-        if ($people->isEmpty()) {
-            return null;
-        }
-        $this->s->update(['lastRepliesCheckAt' => $this->now]);
-
-        return $this->lease('check_replies', ['people' => $people->map(fn (LinkedinProspect $p) => [
-            'prospectId' => $p->id,
-            'profileId' => $p->profileId,
-            'conversationUrn' => $p->conversationUrn,
-            'since' => $p->messagedAt->toIso8601String(),
-        ])->values()->all()]);
-    }
-
-    private function invite(): ?array
-    {
-        if ($this->s->invitesPausedUntil && $this->s->invitesPausedUntil->gt($this->now)) {
-            return null;
-        }
-        $usage = $this->usageNow();
-        if ($usage['invitesToday'] >= (int) $this->s->dailyInviteLimit || $usage['invitesWeek'] >= (int) $this->s->weeklyInviteLimit) {
-            return null;
-        }
-        // Only once the next of today's randomly planned times has come.
-        $plan = LinkedinDailyPlan::current($this->s, $this->now);
-        if (LinkedinDailyPlan::dueCount($plan['invites'] ?? [], $this->now, $plan['date']) <= $usage['invitesToday']) {
-            return null;
-        }
-        $notesBlocked = $this->s->notesBlockedUntil && $this->s->notesBlockedUntil->gt($this->now);
-        $campaigns = LinkedinCampaign::active()->forUser($this->s->usersId)->running()
-            ->orderByRaw('CASE WHEN lastInviteAt IS NULL THEN 0 ELSE 1 END')->orderBy('lastInviteAt')->get();
-        foreach ($campaigns as $campaign) {
-            $template = ! $campaign->inviteAi && $campaign->inviteTemplateId ? $this->template($campaign->inviteTemplateId) : null;
-            if (($template !== null || $campaign->inviteAi) && $notesBlocked && ! $campaign->sendWithoutNote) {
-                continue;
-            }
-            $p = LinkedinProspect::active()->forUser($this->s->usersId)->where('campaignId', $campaign->id)
-                ->where('status', 'new')->whereNull('flowRunId')->unlocked()->orderBy('id')->first();
-            if (! $p) {
-                continue;
-            }
-            // The AI's personal note is written ahead by linkedin:run: a request whose note is not ready yet waits a minute.
-            if (LinkedinInviteNotes::waitsForNote($this->s, $campaign, $p, $notesBlocked)) {
-                continue;
-            }
-            $refused = $notesBlocked || str_starts_with((string) $p->lastError, 'note_not_allowed');
-            if ($campaign->inviteAi) {
-                $note = $refused || str_starts_with((string) $p->lastError, 'ai_note_failed') ? '' : LinkedinMerge::fit(trim((string) $p->inviteNote), 300);
-            } else {
-                $note = $template === null || $refused ? '' : LinkedinMerge::fit(LinkedinMerge::render($template, LinkedinMerge::forProspect($p, $this->s)), 300);
-            }
-            $p->update(['lockedUntil' => $this->lockMinutes()]);
-            $campaign->update(['lastInviteAt' => $this->now]);
-
-            return $this->lease('invite', [
-                'prospectId' => $p->id,
-                'profileId' => $p->profileId,
-                'publicId' => $p->publicId,
-                'profileUrl' => $p->linkedinUrl(),
-                'name' => $p->displayName(),
-                'note' => $note,
-            ], 'prospect', $p->id);
-        }
-
-        return null;
-    }
 
     private function search(): ?array
     {
         if ($this->usageNow()['searchesToday'] >= (int) $this->s->dailySearchLimit) {
             return null;
         }
-        // At least ten minutes between two search pages of one campaign (and after a failed one).
+        // At least ten minutes between two search pages of one search (and after a failed one).
+        // Only the searches of people flows that are on (a search record runs only for its flow).
         $campaigns = LinkedinCampaign::active()->forUser($this->s->usersId)->running()->where('searchExhausted', false)
+            ->whereIn('flowId', \App\Models\LinkedinFlow::active()->forUser($this->s->usersId)->people()->on()->select('id'))
             ->where(fn ($q) => $q->whereNull('lastSearchedAt')->orWhere('lastSearchedAt', '<', $this->now->copy()->subMinutes(10)))
             ->orderByRaw('CASE WHEN lastSearchedAt IS NULL THEN 0 ELSE 1 END')->orderBy('lastSearchedAt')->get();
         foreach ($campaigns as $campaign) {
@@ -962,7 +797,7 @@ class LinkedinPlanner
         return 'linkedin-search-now-' . $userId;
     }
 
-    /** One search page of this campaign, at once (asked for with "Search now"). */
+    /** One search page of this search record (a search flow's), at once (asked for with "Search now"). */
     private function searchNow(int $campaignId): ?array
     {
         $campaign = LinkedinCampaign::active()->forUser($this->s->usersId)->find($campaignId);
@@ -988,7 +823,7 @@ class LinkedinPlanner
 
     /**
      * Why the outreach is (or is not) moving right now, in plain words, for the
-     * banner on Campaigns and the Dashboard. Reads only.
+     * banner on Flows and the Dashboard. Reads only.
      *
      * @return array{level: string, title: string, detail: ?string, link: ?string}
      */
@@ -1012,18 +847,15 @@ class LinkedinPlanner
         if (! $s->agentOnline()) {
             return $say('warn', 'The extension last checked in ' . $s->agentLastSeenAt->diffForHumans($now), 'Steps only run while Chrome is open with the extension on. Is Chrome open?', 'settings');
         }
-        if (! $s->outreachEnabled) {
-            return $say('warn', 'Outreach is switched off', 'Campaigns find and contact nobody until you switch Outreach on in Settings > What runs. (Search now still works, to test a search.)', 'settings');
-        }
-        if (! LinkedinCampaign::active()->forUser($s->usersId)->running()->exists()) {
-            return $say('warn', 'No campaign is running', 'Press Start on a campaign.');
+        if (! LinkedinFlows::anyOn($s->usersId)) {
+            return $say('warn', 'No flow is on', 'Finding people, connect requests, messages and comments on people\'s posts all run in LinkedIn > Flows. Switch a flow on there.', 'flows');
         }
         if (! $s->withinActiveHours($now)) {
             $next = $s->nextActiveStart($now);
 
             return $say('warn', 'Outside your active hours', 'Your hours are ' . $s->activeDaysLabel() . ', ' . $s->activeFrom . '–' . $s->activeTo
                 . ' (Philippine time), so nothing runs now' . ($next ? '; it starts again ' . $next->format('l, M j \a\t g:i A') : '')
-                . '. Press Search now on a campaign to test it right away, or change your hours in Settings.', 'settings');
+                . '. To test a search right away, press Search now in a flow\'s Start step, or change your hours in Settings.', 'settings');
         }
         if ($s->agentState === 'error' && $s->agentMessage) {
             return $say('warn', 'The last step failed', $s->agentMessage);
@@ -1040,37 +872,6 @@ class LinkedinPlanner
         return $say('ok', 'Running', ($plan['nextInvite']
             ? 'Next connect request around ' . $plan['nextInvite'] . ' (today: about ' . $plan['invites'] . ', between ' . $plan['start'] . ' and ' . $plan['end'] . ').'
             : 'Finding people and working through today\'s plan.') . $missed);
-    }
-
-    private function withdraw(): ?array
-    {
-        if ((int) $this->s->withdrawAfterDays < 1 || $this->usageNow()['withdrawsToday'] >= (int) $this->s->dailyWithdrawLimit) {
-            return null;
-        }
-        $p = LinkedinProspect::active()->forUser($this->s->usersId)->where('status', 'invited')->whereNull('flowRunId')->where('attempts', '<', LinkedinResults::MAX_ATTEMPTS)
-            ->where('invitedAt', '<', $this->now->copy()->subDays((int) $this->s->withdrawAfterDays))->unlocked()->orderBy('invitedAt')->first();
-        if (! $p) {
-            return null;
-        }
-        $p->update(['lockedUntil' => $this->lockMinutes()]);
-
-        return $this->lease('withdraw', [
-            'prospectId' => $p->id,
-            'profileId' => $p->profileId,
-            'publicId' => $p->publicId,
-            'invitationId' => $p->invitationId,
-            'name' => $p->displayName(),
-        ], 'prospect', $p->id);
-    }
-
-    private function template(?int $id): ?string
-    {
-        if (! $id) {
-            return null;
-        }
-        $body = LinkedinTemplate::active()->forUser($this->s->usersId)->where('id', $id)->value('body');
-
-        return trim((string) $body) !== '' ? (string) $body : null;
     }
 
     // ------------------------------------------------------------------

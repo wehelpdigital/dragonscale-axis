@@ -40,9 +40,10 @@ class LinkedinEngageContactsTest extends LinkedinTestCase
         $campaign = $this->campaign();
         LinkedinProspect::create(['usersId' => $this->admin()->id, 'campaignId' => $campaign->id, 'profileId' => 'ACoAAAwaiting1', 'status' => 'invited',
             'invitedAt' => LinkedinSetting::now()->subDay(), 'delete_status' => 'active']);
+        \App\Services\Linkedin\Flows\LinkedinFlowConversion::run(); // its flow waits for them to accept
         LinkedinSetting::query()->update(['lastConnectionsCheckAt' => null]);
 
-        $task = $this->nextTask();
+        $task = $this->taskOf('check_connections');
         $this->assertSame('check_connections', $task['type']);
         $this->report($task['id'], true, ['items' => [
             ['profileId' => 'ACoAAContactA1', 'publicId' => 'ana', 'firstName' => 'Ana', 'lastName' => 'Cruz', 'headline' => 'Owner at Cruz Cafe'],
@@ -89,7 +90,7 @@ class LinkedinEngageContactsTest extends LinkedinTestCase
         $this->assertNotNull(LinkedinContact::first()->lastEngagedAt);
 
         // The Engage list says it is a connection.
-        $this->actingAs($this->admin())->getJson(route('linkedin-engage.data', ['tab' => 'commented']))->assertOk()->assertJsonPath('data.engagements.0.contact', true);
+        $this->actingAs($this->admin())->getJson(route('linkedin-flows.comments-data', ['tab' => 'commented']))->assertOk()->assertJsonPath('data.engagements.0.contact', true);
     }
 
     public function test_prospects_come_first_and_a_connection_in_a_campaign_follows_its_campaign(): void
@@ -160,14 +161,16 @@ class LinkedinEngageContactsTest extends LinkedinTestCase
         $this->engageOn();
         $this->contact('1', 'Liza');
         $this->contact('2', 'Marco');
-        $this->actingAs($this->admin())->postJson(route('linkedin-engage.check-now'))->assertOk()->assertJsonPath('data.count', 2)
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-check-now'))->assertOk()->assertJsonPath('data.count', 2)
             ->assertSee('your prospects first, then your connections');
         $this->assertSame('fetch_profile_posts', $this->nextTask()['type']);
 
-        // The page shows the switch and how many connections are known, and asks for the new extension.
-        $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()
-            ->assertSee("comment on my connections' posts", false)->assertSee('2 of your connections known so far')
-            ->assertSee('it cannot read your feed or all your connections');
+        // The comment flow's page shows the switch and how many connections are known, and asks for the new extension.
+        $flow = $this->postsFlow();
+        $this->actingAs($this->admin())->get(route('linkedin-flows.edit', ['id' => $flow->id]))->assertOk()
+            ->assertSee('comment on my connections', false)->assertSee('it cannot read your feed or all your connections');
+        $this->assertStringContainsString('2 of your connections known so far',
+            $this->actingAs($this->admin())->getJson(route('linkedin-flows.get', ['id' => $flow->id]))->assertOk()->json('data.stats.nodes.p1.text'));
     }
 
     public function test_campaign_comments_are_personal_too(): void

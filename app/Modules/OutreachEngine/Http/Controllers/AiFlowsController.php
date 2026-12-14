@@ -12,6 +12,7 @@ use App\Modules\OutreachEngine\Models\OutreachFlowEvent;
 use App\Modules\OutreachEngine\Models\OutreachFlowRun;
 use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
+use App\Modules\OutreachEngine\Services\Flows\EmailFlowConversion;
 use App\Modules\OutreachEngine\Services\Flows\FlowAi;
 use App\Modules\OutreachEngine\Services\Flows\FlowEngine;
 use App\Modules\OutreachEngine\Services\Flows\FlowGraph;
@@ -29,9 +30,11 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Lead Finder > AI Flows: the list of flows, the builder (public/ai-flow/ai-flow-builder.js
+ * Lead Finder > Flows: the list of flows, the builder (public/ai-flow/ai-flow-builder.js
  * with Lead Finder's step kinds), the leads in a flow with their timelines, and Review
  * (AI emails waiting for the owner's OK, leads that need a decision, "Notify me" notices).
+ * Flows are every email Lead Finder sends; the old Email Flow is the flow "Email Flow".
+ * The sending card, pipeline and spam check around the list are FlowController's.
  */
 class AiFlowsController extends Controller
 {
@@ -90,11 +93,14 @@ class AiFlowsController extends Controller
             $list = $flows->map(function (OutreachFlow $flow) use ($runs, $sent) {
                 $mine = $runs->where('flowId', $flow->id);
                 $graph = FlowGraph::from($flow->graph);
+                $start = $graph->start();
 
                 return [
                     'id' => (int) $flow->id,
                     'name' => (string) $flow->name,
                     'on' => $flow->isOn(),
+                    'newLeads' => $start ? !array_key_exists('newLeads', (array) $start['data']) || !empty($start['data']['newLeads']) : true,
+                    'emailFlow' => $flow->source === EmailFlowConversion::SOURCE,
                     'steps' => count($graph->nodes()),
                     'usesAi' => $graph->usesAi(),
                     'inFlow' => (int) $mine->whereIn('status', OutreachFlowRun::LIVE_STATUSES)->sum('n'),
@@ -105,8 +111,6 @@ class AiFlowsController extends Controller
                     'editUrl' => route('outreach.aiflows.edit', ['id' => $flow->id]),
                 ];
             })->values()->all();
-
-            $sequence = (new OutreachDecisionService($settings))->sequence();
 
             return response()->json(['success' => true, 'message' => 'Loaded.', 'data' => [
                 'flows' => $list,
@@ -120,14 +124,10 @@ class AiFlowsController extends Controller
                     'imap' => $settings->imapConfigured(),
                     'ai' => $settings->hasLlm(),
                 ],
-                'sequence' => [
-                    'emails' => $sequence->count(),
-                    'inProgress' => $this->oldSequenceInProgress($userId),
-                ],
                 'review' => $this->reviewCounts($userId),
             ]]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] AI flows list failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Flows list failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not load the flows.'], 500);
         }
@@ -149,7 +149,7 @@ class AiFlowsController extends Controller
 
             if ($key === FlowStarters::SEQUENCE) {
                 if ($sequence->isEmpty()) {
-                    return response()->json(['success' => false, 'message' => 'There are no Email Flow emails to copy yet. Pick another one.'], 422);
+                    return response()->json(['success' => false, 'message' => 'There are no switched-on templates yet (Lead Finder > Templates). Pick another one.'], 422);
                 }
 
                 $graph = FlowStarters::fromSequence($sequence->map(function ($t) {
@@ -180,7 +180,7 @@ class AiFlowsController extends Controller
                 'data' => ['id' => (int) $flow->id, 'editUrl' => route('outreach.aiflows.edit', ['id' => $flow->id])],
             ]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] AI flow create failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Flow create failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not make the flow.'], 500);
         }
@@ -206,7 +206,7 @@ class AiFlowsController extends Controller
                 'review' => $this->reviewCounts((int) $flow->usersId),
             ]]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] AI flow get failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Flow get failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not load the flow.'], 500);
         }
@@ -312,7 +312,7 @@ class AiFlowsController extends Controller
                 ],
             ]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] AI flow save failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Flow save failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not save the flow.'], 500);
         }
@@ -352,22 +352,16 @@ class AiFlowsController extends Controller
                 return response()->json(['success' => false, 'message' => 'This flow has AI steps. Add an AI provider and key in Lead Finder > Settings first.'], 422);
             }
 
-            $wasAnyOn = OutreachFlow::anyOn($userId);
             $flow->status = OutreachFlow::STATUS_ON;
             $flow->switchedOnAt = $flow->switchedOnAt ?: Carbon::now('Asia/Manila');
             $flow->save();
 
-            $notes = ['The flow is on. New leads go into it.'];
-
-            if (!$wasAnyOn) {
-                $inProgress = $this->oldSequenceInProgress($userId);
-                if ($inProgress > 0) {
-                    $notes[] = $inProgress . ' lead(s) already in your Email Flow emails finish their follow-ups there.';
-                }
-            }
+            $start = $graph->start();
+            $newLeads = !$start || !array_key_exists('newLeads', (array) $start['data']) || !empty($start['data']['newLeads']);
+            $notes = [$newLeads ? 'The flow is on. New leads go into it.' : 'The flow is on. Only the leads already in it carry on (its Start lets no new leads in).'];
 
             if (!$settings->outreachEnabled) {
-                $notes[] = 'Automatic sending is off, so nothing goes out until you switch it on.';
+                $notes[] = 'Automatic sending is off, so nothing goes out until you switch it on (top of the Flows page).';
             }
 
             if (!$settings->imapConfigured()) {
@@ -376,7 +370,7 @@ class AiFlowsController extends Controller
 
             return response()->json(['success' => true, 'message' => implode(' ', $notes), 'data' => ['flow' => $this->presentFlow($flow)]]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] AI flow switch failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Flow switch failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not switch the flow.'], 500);
         }
@@ -409,7 +403,7 @@ class AiFlowsController extends Controller
 
             return response()->json(['success' => true, 'message' => 'Flow deleted.' . ($stopped ? ' It stopped for ' . $stopped . ' lead(s).' : '')]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] AI flow delete failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Flow delete failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not delete the flow.'], 500);
         }
@@ -538,9 +532,93 @@ class AiFlowsController extends Controller
 
             return response()->json(['success' => false, 'message' => 'This step cannot be tried.'], 422);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] AI flow try failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Flow try failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not try it.'], 500);
+        }
+    }
+
+    // ==================== A TEMPLATE FROM A SEND STEP ====================
+
+    /** One saved template, for the "Edit this template" window of a Send step. */
+    public function templateGet(Request $request)
+    {
+        $template = OutreachEmailTemplate::query()->active()->forUser((int) Auth::id())->where('id', (int) $request->query('id'))->first();
+
+        if (!$template) {
+            return response()->json(['success' => false, 'message' => 'That template was not found.'], 404);
+        }
+
+        return response()->json(['success' => true, 'message' => 'Loaded.', 'data' => [
+            'id' => (int) $template->id,
+            'name' => (string) $template->name,
+            'subjectTemplate' => (string) $template->subjectTemplate,
+            'bodyTemplate' => (string) $template->bodyTemplate,
+            'isActive' => (bool) $template->isActive,
+            'firstEmail' => $this->templateIsFirstEmail((int) Auth::id(), (int) $template->id),
+        ]]);
+    }
+
+    /**
+     * Save a template from the builder (what the old Email Flow page's "Edit" did). A
+     * follow-up's subject may stay empty (it goes as "Re: " + the first email's subject);
+     * a template some flow sends as a first email needs one.
+     */
+    public function templateSave(Request $request)
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'id' => 'required|integer|min:1',
+                'name' => 'required|string|max:190',
+                'subjectTemplate' => 'nullable|string|max:500',
+                'bodyTemplate' => 'required|string|max:200000',
+                'isActive' => 'nullable|boolean',
+            ], [
+                'name.required' => 'Give the template a name.',
+                'bodyTemplate.required' => 'Write the email first.',
+                'subjectTemplate.max' => 'The subject line is too long - keep it under 500 characters.',
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json(['success' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+            }
+
+            $userId = (int) Auth::id();
+            $template = OutreachEmailTemplate::query()->active()->forUser($userId)->where('id', (int) $request->input('id'))->first();
+
+            if (!$template) {
+                return response()->json(['success' => false, 'message' => 'That template was not found.'], 404);
+            }
+
+            $subject = trim((string) $request->input('subjectTemplate', ''));
+
+            if ($subject === '' && $this->templateIsFirstEmail($userId, (int) $template->id)) {
+                return response()->json(['success' => false, 'message' => 'A flow sends this as a first email, so it needs a subject line.'], 422);
+            }
+
+            if (trim(strip_tags((string) $request->input('bodyTemplate'))) === '') {
+                return response()->json(['success' => false, 'message' => 'Write the email first.'], 422);
+            }
+
+            $template->name = trim((string) $request->input('name'));
+            $template->subjectTemplate = $subject;
+            $template->bodyTemplate = (string) $request->input('bodyTemplate');
+
+            if ($request->has('isActive')) {
+                $template->isActive = $request->boolean('isActive');
+            }
+
+            $template->save();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Template saved. Every flow that uses it sends the new words.',
+                'data' => ['template' => $this->templateOption($template)],
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('[OutreachEngine] Template save from a flow failed: ' . $e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'Could not save the template.'], 500);
         }
     }
 
@@ -591,7 +669,7 @@ class AiFlowsController extends Controller
                 })->values()->all(),
             ]]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] AI flow runs failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Flow runs failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not load the leads.'], 500);
         }
@@ -654,7 +732,7 @@ class AiFlowsController extends Controller
                 })->values()->all(),
             ]]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] AI flow timeline failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Flow timeline failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not load the timeline.'], 500);
         }
@@ -686,7 +764,7 @@ class AiFlowsController extends Controller
 
             return response()->json(['success' => $result['ok'], 'message' => $result['message']], $result['ok'] ? 200 : 422);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] AI flow run action failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Flow run action failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not do that.'], 500);
         }
@@ -783,7 +861,7 @@ class AiFlowsController extends Controller
                 'counts' => $this->reviewCounts($userId),
             ]]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] AI flow review failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Flow review failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not load the review list.'], 500);
         }
@@ -835,7 +913,7 @@ class AiFlowsController extends Controller
                 'data' => array_intersect_key($result, array_flip(['bodyText', 'subject'])),
             ], $result['ok'] ? 200 : 422);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] AI flow draft action failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Flow draft action failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not do that.'], 500);
         }
@@ -883,8 +961,8 @@ class AiFlowsController extends Controller
     {
         $templates = [];
 
-        foreach (OutreachEmailTemplate::query()->active()->forUser($userId)->get(['id', 'subjectTemplate']) as $template) {
-            $templates[(int) $template->id] = ['subject' => (string) $template->subjectTemplate];
+        foreach (OutreachEmailTemplate::query()->active()->forUser($userId)->get(['id', 'subjectTemplate', 'isActive']) as $template) {
+            $templates[(int) $template->id] = ['subject' => (string) $template->subjectTemplate, 'off' => !$template->isActive];
         }
 
         // An empty list must still mean "no template exists" to the check.
@@ -896,11 +974,7 @@ class AiFlowsController extends Controller
     {
         $templates = OutreachEmailTemplate::query()->active()->forUser($userId)->ordered()->get(['id', 'name', 'subjectTemplate', 'isActive'])
             ->map(function ($t) {
-                return [
-                    'value' => (int) $t->id,
-                    'label' => (string) $t->name . (trim((string) $t->subjectTemplate) !== '' ? ' — ' . mb_substr((string) $t->subjectTemplate, 0, 60) : ' (no subject)'),
-                    'subject' => (string) $t->subjectTemplate,
-                ];
+                return $this->templateOption($t);
             })->values()->all();
 
         $categories = OutreachLead::query()->active()->forUser($userId)->hasEmail()
@@ -932,14 +1006,37 @@ class AiFlowsController extends Controller
         ];
     }
 
-    /** People in the old sequence who still have follow-ups ahead (not in any flow). */
-    protected function oldSequenceInProgress(int $userId): int
+    /** A template as the builder's dropdown shows it. */
+    protected function templateOption(OutreachEmailTemplate $t): array
     {
-        return OutreachLead::query()->active()->forUser($userId)
-            ->where('outreachStatus', OutreachLead::OUTREACH_CONTACTED)
-            ->whereNotExists(function ($q) {
-                $q->selectRaw('1')->from('outreach_flow_runs')->whereColumn('outreach_flow_runs.leadId', 'outreach_leads.id');
-            })->count();
+        $subject = trim((string) $t->subjectTemplate);
+
+        return [
+            'value' => (int) $t->id,
+            'label' => (string) $t->name . ($subject !== '' ? ' — ' . mb_substr($subject, 0, 60) : ' (no subject)') . ($t->isActive ? '' : ' (switched off)'),
+            'name' => (string) $t->name,
+            'subject' => (string) $t->subjectTemplate,
+            'off' => !$t->isActive,
+        ];
+    }
+
+    /** Does any flow send this template as a first email (no email above it, or a new thread)? */
+    protected function templateIsFirstEmail(int $userId, int $templateId): bool
+    {
+        foreach (OutreachFlow::query()->active()->forUser($userId)->get(['id', 'graph']) as $flow) {
+            $graph = FlowGraph::from($flow->graph);
+
+            foreach ($graph->nodes() as $id => $node) {
+                $data = (array) $node['data'];
+
+                if ($node['kind'] === 'send' && ($data['mode'] ?? '') === 'template' && (int) ($data['templateId'] ?? 0) === $templateId
+                    && (!$graph->hasSendAbove($id) || ($data['thread'] ?? 'reply') === 'new')) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     protected function aiProblem(array $result): string

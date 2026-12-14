@@ -6,30 +6,33 @@ use App\Http\Controllers\Controller;
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
 use App\Modules\OutreachEngine\Models\OutreachFlow;
+use App\Modules\OutreachEngine\Models\OutreachFlowRun;
 use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSeedTest;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
 use App\Modules\OutreachEngine\Services\EmailVerifierService;
+use App\Modules\OutreachEngine\Services\Flows\FlowGraph;
+use App\Modules\OutreachEngine\Services\Flows\FlowText;
 use App\Modules\OutreachEngine\Services\OutreachDecisionService;
 use App\Modules\OutreachEngine\Services\SeedCheckService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use App\Modules\OutreachEngine\Support\OutreachException;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Lead Finder > Email Flow: the whole funnel on one page, animated, from finding a
- * business to the moment it replies and a person takes over in the inbox.
+ * Lead Finder > Flows, the parts around the list of flows: the sending card (the
+ * automatic sending switch, today's count, slow start, the next email), the pipeline
+ * from a map pin to a reply (with the Reoon "Check the email" step), the spam check
+ * against the owner's own test inboxes, and the latest activity.
  *
- * It is also where the automation is set up: the email sequence (Email 1 plus
- * follow-ups, each a template with its own wait), the on/off switch for automatic
- * sending, and the read-only spam check against the owner's own test inboxes.
+ * The old Email Flow page (GET /outreach-flow) became the flow "Email Flow"; its URL
+ * now opens Flows.
  */
 class FlowController extends Controller
 {
@@ -41,15 +44,14 @@ class FlowController extends Controller
         $this->resolver = $resolver;
     }
 
+    /** The old Email Flow page: everything it did is on the Flows page now. */
     public function index()
     {
-        return view('outreach::flow', [
-            'placeholders' => OutreachEmailTemplate::PLACEHOLDERS,
-        ]);
+        return redirect()->route('outreach.aiflows');
     }
 
     /**
-     * Everything the flow chart draws, polled every few seconds.
+     * The sending card, the pipeline, the spam check and the activity, polled every few seconds.
      */
     public function data()
     {
@@ -57,17 +59,21 @@ class FlowController extends Controller
             $userId = (int) Auth::id();
             $settings = $this->resolver->forUser($userId);
             $decision = new OutreachDecisionService($settings);
-            $sequence = $decision->sequence();
             $window = $decision->evaluateWindow();
+
+            $flows = OutreachFlow::tablesExist() ? OutreachFlow::query()->active()->forUser($userId)->orderBy('id')->get() : collect();
+            $onFlows = $flows->filter(function (OutreachFlow $flow) {
+                return $flow->isOn();
+            });
+            $spam = $this->spamCheckEmail($userId, $settings);
 
             $lastTest = OutreachSeedTest::query()->active()->forUser($userId)->orderByDesc('id')->first();
 
             return response()->json([
                 'success' => true,
-                'message' => 'Flow loaded.',
+                'message' => 'Loaded.',
                 'data' => [
-                    'counts' => $this->counts($userId, $settings, $sequence),
-                    'steps' => $this->steps($userId, $sequence),
+                    'counts' => $this->counts($userId, $decision),
                     'status' => [
                         'enabled' => (bool) $settings->outreachEnabled,
                         'allowed' => (bool) $window['allowed'],
@@ -82,15 +88,21 @@ class FlowController extends Controller
                         'nextAt' => $window['nextEligibleAt'] instanceof Carbon
                             ? $window['nextEligibleAt']->format('D g:i A')
                             : null,
-                        'noReplyAfterDays' => max(1, (int) ($settings->noReplyAfterDays ?? 14)),
+                        'hours' => (string) ($settings->send_window_label ?? ''),
+                        'days' => (string) ($settings->send_days_label ?? ''),
                     ],
                     'setup' => [
                         'saved' => (bool) $settings->exists,
                         'smtp' => $settings->smtpConfigured(),
                         'imap' => $settings->imapConfigured(),
+                        'ai' => $settings->hasLlm(),
+                        'aiNeeded' => $onFlows->contains(function (OutreachFlow $flow) {
+                            return FlowGraph::from($flow->graph)->usesAi();
+                        }),
+                        'flows' => $flows->count(),
+                        'flowsOn' => $onFlows->count(),
                         'fromEmail' => (string) ($settings->smtpFromEmail ?? ''),
-                        'hasEmail1' => $sequence->isNotEmpty(),
-                        'aiFlowOn' => OutreachFlow::tablesExist() && OutreachFlow::anyOn($userId),
+                        'spamEmail' => $spam ? $spam['label'] : null,
                         'seeds' => array_map(function ($seed) {
                             return ['email' => $seed['email'], 'host' => $seed['host'], 'port' => $seed['port']];
                         }, $settings->seedInboxList()),
@@ -101,14 +113,14 @@ class FlowController extends Controller
                 ],
             ]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] Flow data failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Flows page data failed: ' . $e->getMessage());
 
-            return response()->json(['success' => false, 'message' => 'Could not load the flow.'], 500);
+            return response()->json(['success' => false, 'message' => 'Could not load the sending details.'], 500);
         }
     }
 
     /**
-     * Automatic sending on/off (outreachEnabled).
+     * Automatic sending on/off (outreachEnabled): the one switch every flow sends under.
      */
     public function sending(Request $request)
     {
@@ -117,143 +129,33 @@ class FlowController extends Controller
             $enable = $request->boolean('enabled');
             $settings = $this->resolver->requireForUser($userId);
 
-            if ($enable) {
-                if (!$settings->smtpConfigured()) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Add your sending email (SMTP) in Lead Finder > Settings first.',
-                    ], 422);
-                }
-
-                $first = (new OutreachDecisionService($settings))->sequence()->first();
-                $flowOn = OutreachFlow::anyOn($userId);   // an AI flow brings its own emails
-
-                if (!$first && !$flowOn) {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Write Email 1 first, then switch sending on.',
-                    ], 422);
-                }
-
-                if ($first && !$flowOn && trim((string) $first->subjectTemplate) === '') {
-                    return response()->json([
-                        'success' => false,
-                        'message' => 'Email 1 needs a subject line. Edit it below.',
-                    ], 422);
-                }
+            if ($enable && !$settings->smtpConfigured()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Add your sending email (SMTP) in Lead Finder > Settings first.',
+                ], 422);
             }
 
             $settings->outreachEnabled = $enable;
             $settings->save();
 
-            return response()->json([
-                'success' => true,
-                'message' => $enable
-                    ? 'Automatic sending is on.' . ($settings->imapConfigured() ? '' : ' Add your inbox (IMAP) in Settings so replies stop the follow-ups.')
-                    : 'Automatic sending is off. Nothing more will be sent.',
-            ]);
+            $notes = [$enable ? 'Automatic sending is on.' : 'Automatic sending is off. Nothing more will be sent.'];
+
+            if ($enable && !OutreachFlow::anyOn($userId)) {
+                $notes[] = 'No flow is on yet, so nothing goes out until you switch one on.';
+            }
+
+            if ($enable && !$settings->imapConfigured()) {
+                $notes[] = 'Add your inbox (IMAP) in Settings so replies stop the follow-ups.';
+            }
+
+            return response()->json(['success' => true, 'message' => implode(' ', $notes)]);
         } catch (OutreachException $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] Flow sending switch failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Sending switch failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not change automatic sending.'], 500);
-        }
-    }
-
-    /**
-     * Create or edit one email in the sequence. A new one is added at the end.
-     */
-    public function stepSave(Request $request)
-    {
-        try {
-            $userId = (int) Auth::id();
-
-            $validator = Validator::make($request->all(), [
-                'id' => 'nullable|integer|min:1',
-                'name' => 'nullable|string|max:190',
-                'subjectTemplate' => 'nullable|string|max:500',
-                'bodyTemplate' => 'required|string|max:200000',
-                'waitDays' => 'nullable|integer|min:1|max:60',
-                'isActive' => 'nullable|boolean',
-            ], [
-                'bodyTemplate.required' => 'Write the email first.',
-                'waitDays.min' => 'A follow-up waits at least 1 day.',
-                'waitDays.max' => 'A follow-up waits at most 60 days.',
-            ]);
-
-            if ($validator->fails()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $validator->errors()->first(),
-                    'errors' => $validator->errors(),
-                ], 422);
-            }
-
-            $settings = $this->resolver->forUser($userId);
-            $sequence = (new OutreachDecisionService($settings))->sequence();
-            $template = null;
-
-            if ($request->filled('id')) {
-                $template = OutreachEmailTemplate::query()->active()->forUser($userId)
-                    ->where('id', (int) $request->input('id'))->first();
-
-                if (!$template) {
-                    return response()->json(['success' => false, 'message' => 'That email was not found.'], 404);
-                }
-            }
-
-            // Email 1 = the first switched-on template; a brand-new step is a follow-up
-            // unless there is no Email 1 yet.
-            $isFirst = $template
-                ? ($sequence->isEmpty() || (int) $sequence->first()->id === (int) $template->id)
-                : $sequence->isEmpty();
-
-            $subject = trim((string) $request->input('subjectTemplate', ''));
-
-            if ($isFirst && $subject === '') {
-                return response()->json(['success' => false, 'message' => 'Email 1 needs a subject line.'], 422);
-            }
-
-            if ($subject === '') {
-                // Follow-ups go out as "Re: <Email 1 subject>", so their own subject is
-                // unused. Left blank on purpose: if this ever becomes Email 1, the send
-                // loop refuses a blank subject instead of mailing a placeholder.
-                $subject = $template ? (string) $template->subjectTemplate : '';
-            }
-
-            $name = trim((string) $request->input('name', ''));
-
-            if (!$template) {
-                $highest = (int) OutreachEmailTemplate::query()->active()->forUser($userId)->max('sendOrder');
-                $template = new OutreachEmailTemplate([
-                    'usersId' => $userId,
-                    'sendOrder' => $highest + 1,
-                    'timesUsed' => 0,
-                    'delete_status' => 'active',
-                ]);
-
-                if ($name === '') {
-                    $name = $isFirst ? 'Email 1' : 'Follow-up ' . $sequence->count();
-                }
-            }
-
-            $template->name = $name !== '' ? $name : (string) $template->name;
-            $template->subjectTemplate = $subject;
-            $template->bodyTemplate = (string) $request->input('bodyTemplate');
-            $template->waitDays = $request->filled('waitDays') ? (int) $request->input('waitDays') : ((int) $template->waitDays ?: 3);
-            $template->isActive = $request->has('isActive') ? $request->boolean('isActive') : true;
-            $template->save();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Email saved.',
-                'data' => ['id' => (int) $template->id],
-            ]);
-        } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] Flow step save failed: ' . $e->getMessage());
-
-            return response()->json(['success' => false, 'message' => 'Could not save the email.'], 500);
         }
     }
 
@@ -335,9 +237,15 @@ class FlowController extends Controller
         try {
             $userId = (int) Auth::id();
             $settings = $this->resolver->requireForUser($userId);
-            $templateId = $request->filled('templateId') ? (int) $request->input('templateId') : null;
 
-            $test = $service->start($settings, $templateId);
+            if ($request->filled('templateId')) {
+                $test = $service->start($settings, (int) $request->input('templateId'));
+            } else {
+                // the first email of the first switched-on flow (else of any flow, else the
+                // first switched-on template): what new leads really get
+                $email = $this->spamCheckEmail($userId, $settings);
+                $test = $service->start($settings, $email ? $email['templateId'] : null, $email);
+            }
 
             return response()->json([
                 'success' => true,
@@ -421,16 +329,28 @@ class FlowController extends Controller
     }
 
     /**
-     * Head counts for every box and exit on the chart.
+     * Head counts for every box and exit of the pipeline.
      */
-    protected function counts(int $userId, OutreachSetting $settings, Collection $sequence): array
+    protected function counts(int $userId, OutreachDecisionService $decision): array
     {
         $leads = OutreachLead::query()->active()->forUser($userId);
+        $requireVerified = $decision->requiresVerifiedEmail();
+        $flowTables = OutreachFlow::tablesExist();
 
-        $requireVerified = (bool) ($settings->verificationEnabled ?? true) && (bool) ($settings->requireVerifiedEmail ?? true);
-
+        // never emailed, never in a flow: what a flow's Start can let in next
         $ready = (clone $leads)->hasEmail()
-            ->whereIn('outreachStatus', [OutreachLead::OUTREACH_UNCONTACTED, OutreachLead::OUTREACH_QUEUED]);
+            ->whereIn('outreachStatus', [OutreachLead::OUTREACH_UNCONTACTED, OutreachLead::OUTREACH_QUEUED])
+            ->whereNotExists(function ($q) {
+                $q->selectRaw('1')->from('outreach_email_logs')
+                    ->whereColumn('outreach_email_logs.leadId', 'outreach_leads.id')
+                    ->whereIn('outreach_email_logs.status', [OutreachEmailLog::STATUS_SENT, OutreachEmailLog::STATUS_BOUNCED])
+                    ->where('outreach_email_logs.delete_status', 'active');
+            })
+            ->when($flowTables, function ($query) {
+                $query->whereNotExists(function ($q) {
+                    $q->selectRaw('1')->from('outreach_flow_runs')->whereColumn('outreach_flow_runs.leadId', 'outreach_leads.id');
+                });
+            });
 
         if ($requireVerified) {
             $ready->where('isEmailValid', true);
@@ -447,49 +367,13 @@ class FlowController extends Controller
             $readyCount -= (clone $ready)->whereIn('email', $suppressed)->count();
         }
 
-        // How far each contacted person has got: emails received and the last one's time.
-        // AI flow emails are counted on the AI Flows page, not in this sequence's funnel.
-        $perLead = OutreachEmailLog::query()->active()->forUser($userId)
-            ->whereIn('status', [OutreachEmailLog::STATUS_SENT, OutreachEmailLog::STATUS_BOUNCED])
-            ->when(OutreachFlow::tablesExist(), function ($query) {
-                $query->whereNull('flowRunId');
-            })
-            ->groupBy('leadId')
-            ->selectRaw('leadId, COUNT(*) as emails, MAX(sentAt) as lastSent')
-            ->get();
-
-        $statuses = $perLead->isEmpty()
-            ? collect()
-            : OutreachLead::query()->forUser($userId)->whereIn('id', $perLead->pluck('leadId')->all())
-                ->pluck('outreachStatus', 'id');
-
-        $stepCount = max(1, $sequence->count());
-        $reached = array_fill(1, $stepCount, 0);
-        $waitingAfter = array_fill(1, $stepCount, 0);
-        $noReply = 0;
-        $noReplyCutoff = Carbon::now('Asia/Manila')->subDays(max(1, (int) ($settings->noReplyAfterDays ?? 14)));
-
-        foreach ($perLead as $row) {
-            $emails = (int) $row->emails;
-            $status = $statuses[$row->leadId] ?? null;
-
-            for ($k = 1; $k <= min($emails, $stepCount); $k++) {
-                $reached[$k]++;
-            }
-
-            if ($status !== OutreachLead::OUTREACH_CONTACTED) {
-                continue;
-            }
-
-            if ($emails >= $stepCount && $row->lastSent && Carbon::parse($row->lastSent)->lessThanOrEqualTo($noReplyCutoff)) {
-                $noReply++;
-            } else {
-                $waitingAfter[min($emails, $stepCount)]++;
-            }
-        }
+        $live = $flowTables ? OutreachFlowRun::query()->active()->forUser($userId)->live() : null;
 
         $unread = OutreachInboundMessage::query()->active()->forUser($userId)->inbound()->unread()
             ->where('isBounce', false)->whereNotNull('leadId')->count();
+
+        $sent = OutreachEmailLog::query()->active()->forUser($userId)
+            ->whereIn('status', [OutreachEmailLog::STATUS_SENT, OutreachEmailLog::STATUS_BOUNCED])->whereNotNull('sentAt');
 
         return [
             'leads' => (clone $leads)->count(),
@@ -497,44 +381,78 @@ class FlowController extends Controller
             'checked' => (clone $leads)->hasEmail()->where('isEmailValid', true)->count(),
             'requireVerified' => $requireVerified,
             'ready' => max(0, $readyCount),
-            'reached' => array_values($reached),
-            'waitingAfter' => array_values($waitingAfter),
+            'inFlows' => $live ? (clone $live)->count() : 0,
+            'waitingFirst' => $live ? (clone $live)->where('sentCount', 0)->count() : 0,
+            'sentTotal' => (clone $sent)->count(),
+            'emailed' => (int) (clone $sent)->distinct()->count('leadId'),
             'replied' => (clone $leads)->where('outreachStatus', OutreachLead::OUTREACH_REPLIED)->count(),
             'interested' => (clone $leads)->where('interestStatus', 'interested')->count(),
             'unread' => $unread,
             'bounced' => (clone $leads)->where('outreachStatus', OutreachLead::OUTREACH_BOUNCED)->count(),
             'unsubscribed' => (clone $leads)->where('outreachStatus', OutreachLead::OUTREACH_UNSUBSCRIBED)->count(),
             'failed' => (clone $leads)->where('outreachStatus', OutreachLead::OUTREACH_FAILED)->count(),
-            'noReply' => $noReply,
-            'sentTotal' => (int) $perLead->sum('emails'),
+            // emailed, never answered, and no flow has anything more for them
+            'noReply' => (clone $leads)->where('outreachStatus', OutreachLead::OUTREACH_CONTACTED)
+                ->when($flowTables, function ($query) {
+                    $query->whereNotExists(function ($q) {
+                        $q->selectRaw('1')->from('outreach_flow_runs')->whereColumn('outreach_flow_runs.activeLeadId', 'outreach_leads.id');
+                    });
+                })->count(),
         ];
     }
 
     /**
-     * Every saved email, in sequence order, for the editor (switched-off ones included).
+     * What the spam check sends: the first email of the first switched-on flow (else of
+     * any flow), as a template or as written in the flow; else the first switched-on
+     * template. Null when there is nothing to send (an AI-written Email 1 differs per lead).
+     *
+     * @return array{templateId: ?int, subject: string, body: string, label: string}|null
      */
-    protected function steps(int $userId, Collection $sequence): array
+    protected function spamCheckEmail(int $userId, OutreachSetting $settings): ?array
     {
-        $enabledIds = $sequence->pluck('id')->map(function ($id) {
-            return (int) $id;
-        })->all();
+        if (OutreachFlow::tablesExist()) {
+            $flows = OutreachFlow::query()->active()->forUser($userId)
+                ->orderByRaw("CASE WHEN status = 'on' THEN 0 ELSE 1 END")->orderBy('id')->get();
 
-        $all = OutreachEmailTemplate::query()->active()->forUser($userId)->ordered()->get();
+            foreach ($flows as $flow) {
+                $graph = FlowGraph::from($flow->graph);
+                $first = $graph->mainSends()[0] ?? null;
+                $data = $first ? (array) ($graph->node($first['id'])['data'] ?? []) : [];
 
-        return $all->map(function (OutreachEmailTemplate $template) use ($enabledIds) {
-            $position = array_search((int) $template->id, $enabledIds, true);
+                if (($data['mode'] ?? '') === 'template' && !empty($data['templateId'])) {
+                    $template = OutreachEmailTemplate::query()->active()->forUser($userId)->where('id', (int) $data['templateId'])->first();
 
-            return [
-                'id' => (int) $template->id,
-                'name' => (string) $template->name,
-                'subjectTemplate' => (string) $template->subjectTemplate,
-                'bodyTemplate' => (string) $template->bodyTemplate,
-                'waitDays' => max(1, (int) $template->waitDays),
-                'isActive' => (bool) $template->isActive,
-                'step' => $position === false ? null : $position + 1,
-                'timesUsed' => (int) $template->timesUsed,
-            ];
-        })->values()->all();
+                    if ($template && trim((string) $template->subjectTemplate) !== '') {
+                        return [
+                            'templateId' => (int) $template->id,
+                            'subject' => (string) $template->subjectTemplate,
+                            'body' => (string) $template->bodyTemplate,
+                            'label' => 'Email 1 of "' . $flow->name . '" (template "' . $template->name . '")',
+                        ];
+                    }
+                }
+
+                if (($data['mode'] ?? '') === 'write' && trim((string) ($data['subject'] ?? '')) !== '' && trim((string) ($data['body'] ?? '')) !== '') {
+                    return [
+                        'templateId' => null,
+                        'subject' => (string) $data['subject'],
+                        'body' => FlowText::toHtml((string) $data['body']),
+                        'label' => 'Email 1 of "' . $flow->name . '"',
+                    ];
+                }
+            }
+        }
+
+        $template = (new OutreachDecisionService($settings))->sequence()->first(function ($t) {
+            return trim((string) $t->subjectTemplate) !== '';
+        });
+
+        return $template ? [
+            'templateId' => (int) $template->id,
+            'subject' => (string) $template->subjectTemplate,
+            'body' => (string) $template->bodyTemplate,
+            'label' => 'the template "' . $template->name . '"',
+        ] : null;
     }
 
     /**

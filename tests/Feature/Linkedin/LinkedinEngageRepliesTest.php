@@ -160,7 +160,7 @@ class LinkedinEngageRepliesTest extends LinkedinTestCase
         $this->assertTrue($soon >= 120 && $soon <= 240, 'looked at again soon: they may answer back (' . $soon . ')');
 
         // The list shows them as answered, with a link that opens the reply on LinkedIn.
-        $rows = $this->actingAs($this->admin())->getJson(route('linkedin-engage.data', ['tab' => 'replies']))->assertOk()->json('data.replies');
+        $rows = $this->actingAs($this->admin())->getJson(route('linkedin-flows.comments-data', ['tab' => 'replies']))->assertOk()->json('data.replies');
         $this->assertCount(2, $rows);
         $row = collect($rows)->firstWhere('authorName', 'Ana Cruz');
         $this->assertSame('Answered', $row['statusLabel']);
@@ -248,12 +248,12 @@ class LinkedinEngageRepliesTest extends LinkedinTestCase
         $this->claude('About an afternoon, most of it choosing the photos.');
         LinkedinEngageReplies::draftPending();
         $this->assertSame(['held', 'About an afternoon, most of it choosing the photos.', 'Written by the AI: check it, then approve'], [$ana->fresh()->status, $ana->fresh()->replyText, $ana->fresh()->statusNote]);
-        $data = $this->actingAs($this->admin())->getJson(route('linkedin-engage.data', ['tab' => 'replies']))->assertOk()->json('data');
+        $data = $this->actingAs($this->admin())->getJson(route('linkedin-flows.comments-data', ['tab' => 'replies']))->assertOk()->json('data');
         $this->assertSame([1, 1], [$data['counts']['replies'], $data['counts']['repliesHeld']]);
         $this->assertSame('About an afternoon, most of it choosing the photos.', $data['replies'][0]['replyText']);
         $this->assertTrue($data['replies'][0]['editable']);
 
-        $action = fn (array $body) => $this->actingAs($this->admin())->postJson(route('linkedin-engage.reply-action'), array_merge(['id' => $ana->id], $body));
+        $action = fn (array $body) => $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-reply-action'), array_merge(['id' => $ana->id], $body));
         $this->travelTo(Carbon::parse('2026-11-25 23:30:00', 'Asia/Manila')); // outside the active hours
         $action(['action' => 'now', 'replyText' => '', 'like' => 1])->assertStatus(422)->assertSee('Write the answer first.');
         $action(['action' => 'now', 'replyText' => 'About an afternoon! Most of it was choosing the photos.', 'like' => 0])->assertOk()->assertSee('extension');
@@ -268,7 +268,7 @@ class LinkedinEngageRepliesTest extends LinkedinTestCase
         $this->travelTo(Carbon::parse('2026-11-26 10:00:00', 'Asia/Manila'));
         $this->look([$this->item('Ben Reyes', 'Where is your shop?')]);
         $ben = LinkedinEngageReply::where('authorName', 'Ben Reyes')->first();
-        $action = fn (array $body) => $this->actingAs($this->admin())->postJson(route('linkedin-engage.reply-action'), array_merge(['id' => $ben->id], $body));
+        $action = fn (array $body) => $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-reply-action'), array_merge(['id' => $ben->id], $body));
         $action(['action' => 'skip'])->assertOk();
         $this->assertSame('skipped', $ben->fresh()->status);
         $action(['action' => 'approve', 'replyText' => 'We are online, anywhere in the Philippines!'])->assertOk()->assertSee('Answer queued.');
@@ -295,8 +295,8 @@ class LinkedinEngageRepliesTest extends LinkedinTestCase
         $this->openPlan(0, 0);
         $this->assertNull($this->nextTask(), 'no look for replies with 1.6.2');
 
-        $this->actingAs($this->admin())->postJson(route('linkedin-engage.check-replies'), ['id' => $e->id])->assertStatus(422)->assertSee('needs version 1.7.0');
-        $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()->assertSee('Download version 1.7.0');
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-check-replies'), ['id' => $e->id])->assertStatus(422)->assertSee('needs version 1.7.0');
+        $this->actingAs($this->admin())->get($this->postsFlowUrl())->assertOk()->assertSee('Download version 1.7.0');
         $this->assertTrue(version_compare(LinkedinExtension::version(), LinkedinEngageReplies::VERSION, '>='), 'the extension offered for download reads replies');
     }
 
@@ -306,7 +306,7 @@ class LinkedinEngageRepliesTest extends LinkedinTestCase
         $e = $this->commented(['repliesCheckAt' => LinkedinSetting::now()->addHours(4)]);
         $this->openPlan(0, 0);
         $this->assertNull($this->nextTask());
-        $this->actingAs($this->admin())->postJson(route('linkedin-engage.check-replies'), ['id' => $e->id])->assertOk()->assertSee('Looking for replies');
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-check-replies'), ['id' => $e->id])->assertOk()->assertSee('Looking for replies');
         $this->travel(2)->minutes();
         $task = $this->nextTask();
         $this->assertSame(['engage_replies', $e->id], [$task['type'], $task['payload']['engagementId']]);

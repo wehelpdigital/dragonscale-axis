@@ -5,7 +5,7 @@ namespace App\Modules\OutreachEngine\Models;
 use App\Models\BaseModel;
 
 /**
- * One thing that happened to a lead in an AI flow: the per-lead timeline, the numbers per
+ * One thing that happened to a lead in a flow: the per-lead timeline, the numbers per
  * step (how many passed, branch counts) and the "Notify me" list (type notify, seenAt).
  */
 class OutreachFlowEvent extends BaseModel

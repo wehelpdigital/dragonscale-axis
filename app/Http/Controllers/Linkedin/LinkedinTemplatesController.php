@@ -66,11 +66,24 @@ class LinkedinTemplatesController extends LinkedinController
         if (! $template) {
             return $this->fail('Message not found.', 404);
         }
-        $used = LinkedinCampaign::active()->forUser($this->userId())
-            ->where(fn ($q) => $q->where('inviteTemplateId', $template->id)->orWhere('messageTemplateId', $template->id)->orWhere('followupTemplateId', $template->id))
-            ->pluck('name');
+        // Saved notes and messages are used by flow steps (campaigns moved into flows on 2026-12-15).
+        $used = collect();
+        if (\App\Services\Linkedin\Flows\LinkedinFlows::installed()) {
+            foreach (\App\Models\LinkedinFlow::active()->forUser($this->userId())->people()->get(['id', 'name', 'graph']) as $flow) {
+                foreach (\App\Services\Linkedin\Flows\LinkedinFlowGraph::from($flow->graph)->nodes() as $node) {
+                    if (in_array($node['kind'] ?? '', ['connect', 'message'], true) && (int) ($node['data']['templateId'] ?? 0) === (int) $template->id) {
+                        $used->push($flow->name);
+                        break;
+                    }
+                }
+            }
+        } else {
+            $used = LinkedinCampaign::active()->forUser($this->userId())
+                ->where(fn ($q) => $q->where('inviteTemplateId', $template->id)->orWhere('messageTemplateId', $template->id)->orWhere('followupTemplateId', $template->id))
+                ->pluck('name');
+        }
         if ($used->isNotEmpty()) {
-            return $this->fail('This message is used by: ' . $used->implode(', ') . '. Choose another message there first.');
+            return $this->fail('This message is used by the flow' . ($used->count() === 1 ? '' : 's') . ': ' . $used->implode(', ') . '. Choose another message in that step first.');
         }
         $template->update(['delete_status' => 'deleted']);
 

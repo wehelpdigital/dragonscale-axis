@@ -64,7 +64,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('outreach:ai-search --worker=1 --seconds=50')->everyMinute()->withoutOverlapping(10)->runInBackground();
         $schedule->command('outreach:ai-search --worker=2 --seconds=50')->everyMinute()->withoutOverlapping(10)->runInBackground();
         $schedule->command('outreach:categorize-leads --limit=100')->everyFiveMinutes()->withoutOverlapping();
-        // Lead Finder > Email Flow "Check the email": every address found goes to Reoon (5 at a time),
+        // Lead Finder "Check the email" (shown on Lead Finder > Flows): every address found goes to Reoon (5 at a time),
         // every minute, within 50 s, in the background so a slow mail server never holds up the rest.
         $schedule->command('outreach:verify-emails --limit=100 --seconds=50')->everyMinute()->withoutOverlapping(10)->runInBackground();
         // LinkedIn: scheduled posts that are due go out (official API), and the

@@ -4,16 +4,20 @@ namespace App\Services\Linkedin;
 
 use App\Models\LinkedinActivity;
 use App\Models\LinkedinCampaign;
+use App\Models\LinkedinFlow;
+use App\Models\LinkedinFlowRun;
 use App\Models\LinkedinPost;
 use App\Models\LinkedinProspect;
 use App\Models\LinkedinSetting;
 use Carbon\Carbon;
+use App\Services\Linkedin\Flows\LinkedinFlows;
 use Carbon\CarbonPeriod;
 use Illuminate\Support\Facades\DB;
 
 /**
  * The numbers on LinkedIn > Dashboard: activity per day (from
- * linkedin_activity), the outreach funnel per campaign, and post engagement.
+ * linkedin_activity), the outreach funnel per people flow (campaigns moved
+ * into flows on 2026-12-15), and post engagement.
  * Days are Philippine days.
  */
 class LinkedinReports
@@ -25,7 +29,7 @@ class LinkedinReports
         'messages' => ['Messages', ['message_sent', 'followup_sent', 'comment_dm_sent']],
         'replies' => ['Replies', ['reply_received']],
         'comments' => ['Comments answered', ['comment_replied']],
-        'engaged' => ['Comments on prospects\' posts', ['post_commented']],
+        'engaged' => ['Comments on people\'s posts', ['post_commented']],
     ];
 
     /** @return array{0: Carbon, 1: Carbon} */
@@ -135,7 +139,51 @@ class LinkedinReports
         ];
     }
 
+    /**
+     * Per people flow (on first, then the newest; at most 12): found by its search (or went
+     * in, for a flow without one), invited, accepted, messaged and replied, from its runs.
+     */
     private function funnel(int $userId): array
+    {
+        if (! LinkedinFlows::installed()) {
+            return $this->campaignFunnel($userId);
+        }
+        $flows = LinkedinFlow::active()->forUser($userId)->people()->orderByDesc('status')->orderByDesc('id')->limit(12)->get();
+        $runs = LinkedinFlowRun::where('usersId', $userId)->whereIn('flowId', $flows->pluck('id'))
+            ->select('flowId',
+                DB::raw('COUNT(*) as went'),
+                DB::raw('SUM(CASE WHEN invitedAt IS NOT NULL THEN 1 ELSE 0 END) as invited'),
+                DB::raw('SUM(CASE WHEN connectedAt IS NOT NULL AND invitedAt IS NOT NULL THEN 1 ELSE 0 END) as connected'),
+                DB::raw('SUM(CASE WHEN sentCount > 0 THEN 1 ELSE 0 END) as messaged'),
+                DB::raw('SUM(CASE WHEN replyAt IS NOT NULL THEN 1 ELSE 0 END) as replied'))
+            ->groupBy('flowId')->get()->keyBy('flowId');
+        $searches = LinkedinCampaign::where('usersId', $userId)->whereIn('flowId', $flows->pluck('id'))->pluck('id', 'flowId');
+        $found = LinkedinProspect::active()->forUser($userId)->whereIn('campaignId', $searches->values())
+            ->groupBy('campaignId')->selectRaw('campaignId, COUNT(*) as n')->pluck('n', 'campaignId');
+
+        return $flows->map(function (LinkedinFlow $f) use ($runs, $searches, $found) {
+            $r = $runs[$f->id] ?? null;
+            $search = $searches[$f->id] ?? null;
+
+            return [
+                'id' => (int) $f->id,
+                'name' => (string) $f->name,
+                'status' => $f->isOn() ? 'on' : 'off',
+                'statusLabel' => $f->isOn() ? 'On' : 'Off',
+                'statusBadge' => $f->isOn() ? 'bg-success' : 'bg-light text-dark',
+                'url' => route('linkedin-flows.edit', ['id' => $f->id]),
+                'foundLabel' => $search ? 'Found' : 'Went in',
+                'found' => $search ? (int) ($found[$search] ?? 0) : (int) ($r->went ?? 0),
+                'invited' => (int) ($r->invited ?? 0),
+                'connected' => (int) ($r->connected ?? 0),
+                'messaged' => (int) ($r->messaged ?? 0),
+                'replied' => (int) ($r->replied ?? 0),
+            ];
+        })->values()->all();
+    }
+
+    /** Before the flow tables: the funnel per campaign. */
+    private function campaignFunnel(int $userId): array
     {
         $campaigns = LinkedinCampaign::active()->forUser($userId)->orderByDesc('id')->limit(12)->get();
         $stats = LinkedinProspect::active()->forUser($userId)->whereIn('campaignId', $campaigns->pluck('id'))

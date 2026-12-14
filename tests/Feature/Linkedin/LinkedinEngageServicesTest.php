@@ -72,7 +72,7 @@ class LinkedinEngageServicesTest extends LinkedinTestCase
 
         // Asked for by hand on the Engage page, it says why and what to change.
         $other = $this->held(['commentText' => 'My own words.']);
-        $this->actingAs($this->admin())->postJson(route('linkedin-engage.action'), ['id' => $other->id, 'action' => 'draft'])
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-action'), ['id' => $other->id, 'action' => 'draft'])
             ->assertStatus(422)->assertSee('no natural way to bring in what you offer');
         $this->assertSame(['held', 'My own words.'], [$other->fresh()->status, $other->fresh()->commentText]);
     }
@@ -115,7 +115,7 @@ class LinkedinEngageServicesTest extends LinkedinTestCase
     public function test_the_engage_page_saves_it(): void
     {
         $this->settings();
-        $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()
+        $this->actingAs($this->admin())->get($this->postsFlowUrl())->assertOk()
             ->assertSee('Bring in what you offer')->assertSee('What you offer and how it helps');
 
         $this->actingAs($this->admin())->postJson(route('linkedin-settings.save'), ['section' => 'engage', 'engageMention' => 'fits', 'engageServices' => '  ' . self::OFFER . '  '])

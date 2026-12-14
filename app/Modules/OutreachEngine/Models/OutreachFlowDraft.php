@@ -5,8 +5,8 @@ namespace App\Modules\OutreachEngine\Models;
 use App\Models\BaseModel;
 
 /**
- * An email an AI flow wants to send, before it goes: written from the step's text or
- * template, or by the AI. `approval` waits for the owner (Lead Finder > AI Flows > Review);
+ * An email a flow wants to send, before it goes: written from the step's text or
+ * template, or by the AI. `approval` waits for the owner (Lead Finder > Flows > Review);
  * `ready` waits for sendAfter and a free sending minute in outreach:process-queue, which
  * sends it inside the same caps, hours, slow start and do-not-email checks as every email.
  */

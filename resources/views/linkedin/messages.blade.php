@@ -18,8 +18,8 @@
                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
                     <div>
                         <h4 class="card-title mb-1 text-dark">Saved messages</h4>
-                        <p class="text-secondary mb-0 small">Write your connect notes, messages and comment replies once and use them in campaigns and reply rules.
-                            "Comment on their post" messages are only used by Engage when no AI is set up, and each one waits for your approval.</p>
+                        <p class="text-secondary mb-0 small">Write your connect notes, messages and comment replies once and use them in flow steps and reply rules.
+                            "Comment on their post" messages are only used by the comment flow when no AI is set up, and each one waits for your approval.</p>
                     </div>
                     <button type="button" class="btn btn-primary" id="liNew"><i class="bx bx-plus me-1"></i>New message</button>
                 </div>
@@ -84,7 +84,7 @@
                             </div>
                         </div>
                         <div class="alert alert-info small py-2 mt-3 mb-0 d-none" id="mKindHint">
-                            <i class="bx bx-info-circle me-1"></i>Used for comments on prospects' posts only when no AI is set up. One is picked at random and always held for your approval in Engage, since a ready-made comment rarely fits a post as it is.
+                            <i class="bx bx-info-circle me-1"></i>Used for comments on people's posts only when no AI is set up. One is picked at random and always held for your approval in the comment flow, since a ready-made comment rarely fits a post as it is.
                         </div>
 
                         <div class="mt-3">

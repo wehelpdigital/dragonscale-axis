@@ -1,5 +1,5 @@
 {{--
-    One lead's path through an AI flow, in a modal. Include it inside @section('script'),
+    One lead's path through a flow, in a modal. Include it inside @section('script'),
     after jQuery + toastr. Open with AiFlowTimeline.open(runId); set AiFlowTimeline.onChange
     to reload the page's lists after Stop / Try again / pick a path.
 --}}

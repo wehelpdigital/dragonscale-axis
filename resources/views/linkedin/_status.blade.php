@@ -16,6 +16,8 @@
         @endif
         @if (($status['link'] ?? null) === 'settings')
             <a href="{{ route('linkedin-settings.index') }}" class="fw-semibold">Open LinkedIn &rsaquo; Settings</a>
+        @elseif (($status['link'] ?? null) === 'flows')
+            <a href="{{ route('linkedin-flows.index') }}" class="fw-semibold">Open LinkedIn &rsaquo; Flows</a>
         @endif
     </div>
 </div>

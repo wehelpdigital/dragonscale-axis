@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Log;
 /**
  * Checks whether an address will actually accept mail, via Reoon Email Verifier.
  *
- * This is the "Check the email" step of Lead Finder > Email Flow: every address
+ * This is the "Check the email" step on Lead Finder > Flows: every address
  * found (by the website pass, the AI research or by hand) goes through it before
  * Email 1, because a bounce is not free - it flips the lead to 'bounced', and
  * enough of them cost the sending domain its reputation.

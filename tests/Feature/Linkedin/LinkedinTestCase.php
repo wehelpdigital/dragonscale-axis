@@ -3,6 +3,7 @@
 namespace Tests\Feature\Linkedin;
 
 use App\Models\LinkedinCampaign;
+use App\Models\LinkedinFlow;
 use App\Models\LinkedinSetting;
 use App\Models\LinkedinTemplate;
 use App\Models\User;
@@ -168,6 +169,63 @@ abstract class LinkedinTestCase extends TestCase
         ], $over));
     }
 
+    /**
+     * A campaign as it was set up before 2026-12-15, moved into Flows the way the migration
+     * moves every campaign (LinkedinFlowConversion): a people flow with a LinkedIn search,
+     * on when the campaign runs and Outreach is on. Returns the flow.
+     */
+    protected function searchFlow(array $over = []): LinkedinFlow
+    {
+        $campaign = $this->campaign($over);
+        \App\Services\Linkedin\Flows\LinkedinFlowConversion::run();
+        $flow = LinkedinFlow::findOrFail((int) $campaign->fresh()->flowId);
+        $this->openPlan();
+
+        return $flow;
+    }
+
+    /** The admin's comment flow (Engage before 2026-12-15), made from the settings as they are. */
+    protected function postsFlow(?bool $on = null): LinkedinFlow
+    {
+        return \App\Services\Linkedin\Flows\LinkedinPostsFlow::make(LinkedinSetting::forAdmin($this->admin()->id), $on);
+    }
+
+    /** The comment flow's page (Engage's page before 2026-12-15). */
+    protected function postsFlowUrl(?bool $on = null): string
+    {
+        return route('linkedin-flows.edit', ['id' => $this->postsFlow($on)->id]);
+    }
+
+    /** The flows' engine, as linkedin:run runs it every minute. */
+    protected function runFlows(): void
+    {
+        \App\Services\Linkedin\Flows\LinkedinFlowEngine::tickAll();
+    }
+
+    /**
+     * The next step of this type the extension gets, the flows ticking between asks (as
+     * linkedin:run does every minute); other steps on the way are answered "nothing found".
+     */
+    protected function taskOf(string $type, int $tries = 8): ?array
+    {
+        for ($i = 0; $i < $tries; $i++) {
+            $this->runFlows();
+            $this->skipPause();
+            $task = $this->nextTask();
+            if (! $task) {
+                return null;
+            }
+            if ($task['type'] === $type) {
+                return $task;
+            }
+            $this->report($task['id'], true, $task['type'] === 'whoami'
+                ? ['profileId' => 'ACoAAMeMeMeMeMe1', 'publicId' => 'test-admin', 'firstName' => 'Rey', 'lastName' => 'Admin']
+                : ['items' => []]);
+        }
+
+        return null;
+    }
+
     protected function agent(string $method, string $uri, array $body = []): TestResponse
     {
         $headers = ['Authorization' => 'Bearer ' . $this->agentKey, 'Accept' => 'application/json', 'X-Agent-Version' => $this->agentVersion];
@@ -209,6 +267,7 @@ abstract class LinkedinTestCase extends TestCase
         (require base_path('database/migrations/2026_12_09_200000_linkedin_engage_replies_ten_days.php'))->up();
         (require base_path('database/migrations/2026_12_14_170000_create_linkedin_flows.php'))->up();
         (require base_path('database/migrations/2026_12_14_170100_create_linkedin_my_stats.php'))->up();
+        (require base_path('database/migrations/2026_12_14_170200_fold_linkedin_campaigns_and_engage_into_flows.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

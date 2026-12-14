@@ -39,7 +39,7 @@ class LinkedinCampaign extends BaseModel
         'usersId', 'name', 'status', 'searchUrl', 'searchKeywords', 'searchTitle', 'searchNetwork', 'excludeKeywords',
         'maxProspects', 'nextSearchPage', 'searchExhausted', 'lastSearchedAt',
         'inviteTemplateId', 'inviteAi', 'sendWithoutNote', 'messageTemplateId', 'messageAi', 'messageDelayHours', 'followupTemplateId', 'followupDelayDays',
-        'engageMode', 'lastInviteAt', 'notes', 'delete_status',
+        'engageMode', 'engageWhileOff', 'lastInviteAt', 'notes', 'flowId', 'delete_status',
     ];
 
     protected $casts = [
@@ -53,6 +53,7 @@ class LinkedinCampaign extends BaseModel
         'followupDelayDays' => 'integer',
         'lastSearchedAt' => 'datetime',
         'lastInviteAt' => 'datetime',
+        'engageWhileOff' => 'boolean',
     ];
 
     public function scopeActive($query)
@@ -68,6 +69,16 @@ class LinkedinCampaign extends BaseModel
     public function scopeRunning($query)
     {
         return $query->where('status', 'active');
+    }
+
+    /**
+     * Searches whose people the comment flow comments on (each at its engageMode's stage): its
+     * flow is on, or it is off with "Keep commenting while this flow is off" (engageWhileOff).
+     */
+    public function scopeCommentable($query)
+    {
+        return $query->where('engageMode', '!=', 'off')
+            ->where(fn ($q) => $q->where('status', 'active')->orWhere(fn ($w) => $w->where('status', 'paused')->where('engageWhileOff', true)));
     }
 
     public function prospects(): HasMany

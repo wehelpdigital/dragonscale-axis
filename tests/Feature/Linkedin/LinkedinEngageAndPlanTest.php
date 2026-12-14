@@ -20,7 +20,12 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
 
     public function test_the_daily_plan_is_random_but_inside_the_limits_and_hours(): void
     {
-        $s = $this->settings(['dailyInviteLimit' => 20, 'engageEnabled' => true, 'dailyCommentMin' => 2, 'dailyCommentMax' => 6]);
+        $s = $this->settings(['dailyInviteLimit' => 20, 'dailyCommentMin' => 2, 'dailyCommentMax' => 6]);
+        // A search flow and the comment flow on (connect requests and comments are planned only for flows that are on).
+        $this->searchFlow();
+        $this->postsFlow()->update(['status' => 'on']);
+        \App\Services\Linkedin\Flows\LinkedinFlows::syncEngage($s->usersId);
+        $s = $s->fresh();
         $s->forceFill(['dailyPlan' => null])->save();
         $this->travelTo(Carbon::parse('2026-11-25 06:00:00', 'Asia/Manila'));
 
@@ -72,12 +77,15 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
         $s = $this->settings(['commentsEnabled' => false]);
         $campaign = $this->campaign(['searchExhausted' => true]);
         LinkedinProspect::create(['usersId' => $this->admin()->id, 'campaignId' => $campaign->id, 'profileId' => 'ACoAAAaaaaaaaaa1', 'status' => 'new', 'delete_status' => 'active']);
+        $this->move();
         $plan = $s->fresh()->dailyPlan;
         $plan['invites'] = ['10:20', '14:05'];
         $s->forceFill(['dailyPlan' => $plan])->save();
 
+        $this->runFlows();
         $this->assertNull($this->nextTask(), 'not before 10:20');
         $this->travelTo(Carbon::parse('2026-11-25 10:21:00', 'Asia/Manila'));
+        $this->runFlows();
         $this->assertSame('invite', $this->nextTask()['type']);
     }
 
@@ -89,12 +97,14 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
             LinkedinProspect::create(['usersId' => $this->admin()->id, 'campaignId' => $campaign->id, 'profileId' => 'ACoAAAzzzzzzzz' . str_pad((string) $i, 2, '0', STR_PAD_LEFT),
                 'status' => 'new', 'delete_status' => 'active']);
         }
+        $this->move();
         // Nine requests planned through the day; the computer comes on at 15:10.
         $plan = $s->fresh()->dailyPlan;
         $plan['invites'] = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00'];
         $s->forceFill(['dailyPlan' => $plan])->save();
         $this->travelTo(Carbon::parse('2026-11-25 15:10:00', 'Asia/Manila'));
 
+        $this->runFlows();
         $task = $this->nextTask();
         $this->assertSame('invite', $task['type'], 'the 15:00 one, ten minutes late, still goes');
         $this->report($task['id'], true);
@@ -104,9 +114,11 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
 
         LinkedinSetting::query()->update(['lastConnectionsCheckAt' => LinkedinSetting::now()->addHours(2)]);
         $this->skipPause();
+        $this->runFlows();
         $this->assertNull($this->nextTask(), 'nothing more until 16:00');
         $this->travelTo(Carbon::parse('2026-11-25 16:02:00', 'Asia/Manila'));
         $this->skipPause();
+        $this->runFlows();
         $this->assertSame('invite', $this->nextTask()['type']);
         $this->assertStringContainsString('6 planned earlier today were left out', LinkedinPlanner::status(LinkedinSetting::first()->fresh())['detail'] ?? '');
     }
@@ -114,6 +126,8 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
     public function test_three_busy_days_a_week_fill_the_weekly_limit_every_week(): void
     {
         $s = $this->settings(['activeDays' => '2,3,4', 'dailyInviteLimit' => 40, 'weeklyInviteLimit' => 120, 'commentsEnabled' => false]);
+        $this->searchFlow();
+        $s = $s->fresh();
         $sendDay = function (string $date) use ($s): int {
             // The plan is made in the morning; the day's requests then go out between 09:00 and 17:00.
             $this->travelTo(Carbon::parse($date . ' 07:30:00', 'Asia/Manila'));
@@ -148,6 +162,8 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
     public function test_changing_the_limits_replans_the_rest_of_the_day(): void
     {
         $s = $this->settings(['dailyInviteLimit' => 10]);
+        $this->searchFlow();
+        $s = $s->fresh();
         $s->forceFill(['dailyPlan' => null])->save();
         $this->travelTo(Carbon::parse('2026-11-25 13:00:00', 'Asia/Manila'));
         LinkedinActivity::log($this->admin()->id, 'invite_sent', 'earlier');
@@ -166,14 +182,31 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
     // Engage: comments on target customers' posts
     // ------------------------------------------------------------------
 
+    /** Campaigns (and Engage's settings) moved into flows, as the 2026-12-15 migration does. */
+    private function move(): void
+    {
+        \App\Services\Linkedin\Flows\LinkedinFlowConversion::run();
+        $this->openPlan();
+    }
+
+    /**
+     * Engage on (now: the comment flow on, "send by itself") and a campaign set to comment on
+     * its people's posts after they accept (now: a search flow, off, whose people the comment
+     * flow comments on).
+     */
     private function engageSetup(array $settings = []): LinkedinProspect
     {
         $this->settings(array_merge(['outreachEnabled' => false, 'commentsEnabled' => false, 'engageEnabled' => true,
             'aiProvider' => 'claude', 'aiApiKey' => 'sk-ant-test', 'engageApproval' => 'auto'], $settings));
         $campaign = $this->campaign(['engageMode' => 'after']);
 
-        return LinkedinProspect::create(['usersId' => $this->admin()->id, 'campaignId' => $campaign->id, 'profileId' => 'ACoAAAaaaaaaaaa1', 'firstName' => 'Maria',
+        $p = LinkedinProspect::create(['usersId' => $this->admin()->id, 'campaignId' => $campaign->id, 'profileId' => 'ACoAAAaaaaaaaaa1', 'firstName' => 'Maria',
             'lastName' => 'Santos', 'headline' => 'Owner at Santos Grill', 'status' => 'connected', 'connectedAt' => LinkedinSetting::now()->subDays(3), 'delete_status' => 'active']);
+        $this->move();
+        $this->assertTrue(\App\Services\Linkedin\Flows\LinkedinFlows::postsFlow($this->admin()->id)->isOn(), 'Engage on: the comment flow is on');
+        $this->assertTrue((bool) LinkedinSetting::first()->engageEnabled);
+
+        return $p;
     }
 
     private function theirPosts(): array
@@ -255,7 +288,7 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
 
         $this->skipPause();
         $this->assertNull($this->nextTask(), 'held comments do not go out');
-        $this->actingAs($this->admin())->postJson(route('linkedin-engage.action'), ['id' => $e->id, 'action' => 'approve', 'commentText' => 'Congrats on the new branch, Maria!'])
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-action'), ['id' => $e->id, 'action' => 'approve', 'commentText' => 'Congrats on the new branch, Maria!'])
             ->assertOk();
         $this->skipPause();
         $task = $this->nextTask();
@@ -295,13 +328,19 @@ class LinkedinEngageAndPlanTest extends LinkedinTestCase
         $this->actingAs($admin)->postJson(route('linkedin-settings.save'), ['section' => 'engage', 'engageEnabled' => 1, 'dailyCommentMin' => 1, 'dailyCommentMax' => 4,
             'engageApproval' => 'review', 'engageLike' => 0, 'engageInstructions' => 'Share a farming tip.'])->assertOk();
         $s = LinkedinSetting::first();
-        $this->assertSame([true, 1, 4, 'review', false], [$s->engageEnabled, (int) $s->dailyCommentMin, (int) $s->dailyCommentMax, $s->engageApproval, $s->engageLike]);
+        // Engage's switch is the comment flow's own switch now (LinkedIn > Flows): Settings no longer turns it on.
+        $this->assertSame([false, 1, 4, 'review', false], [(bool) $s->engageEnabled, (int) $s->dailyCommentMin, (int) $s->dailyCommentMax, $s->engageApproval, $s->engageLike]);
+        $flow = $this->postsFlow();
+        $this->actingAs($admin)->postJson(route('linkedin-flows.switch'), ['id' => $flow->id, 'on' => 1])->assertOk();
+        $this->assertTrue((bool) LinkedinSetting::first()->engageEnabled, 'the comment flow on is Engage on');
+        $this->actingAs($admin)->postJson(route('linkedin-flows.switch'), ['id' => $flow->id, 'on' => 0])->assertOk();
+        $this->assertFalse((bool) LinkedinSetting::first()->engageEnabled);
         // The limits form may send only some of the limits.
         $this->actingAs($admin)->postJson(route('linkedin-settings.save'), ['section' => 'limits', 'dailyInviteLimit' => 12])->assertOk();
         $this->assertSame(12, (int) LinkedinSetting::first()->dailyInviteLimit);
         $this->actingAs($admin)->postJson(route('linkedin-settings.save'), ['section' => 'hours', 'activeDays' => [1, 2, 3, 4, 5], 'activeFrom' => '09:00', 'activeTo' => '17:00', 'dayOffChance' => 15])->assertOk();
         $this->assertSame(15, (int) LinkedinSetting::first()->dayOffChance);
 
-        $this->actingAs($admin)->getJson(route('linkedin-engage.data'))->assertOk()->assertJsonPath('data.counts.review', 0);
+        $this->actingAs($admin)->getJson(route('linkedin-flows.comments-data'))->assertOk()->assertJsonPath('data.counts.review', 0);
     }
 }

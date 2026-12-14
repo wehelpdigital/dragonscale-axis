@@ -6,12 +6,12 @@ use App\Models\BaseModel;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Lead Finder > AI Flows: one email flow the owner built (Start, Send email, Wait, Wait for
+ * Lead Finder > Flows: one email flow the owner built (Start, Send email, Wait, Wait for
  * a reply, AI decision, AI reply, Notify me / mark, Go to, End). The steps live in `graph`
  * as JSON; App\Modules\OutreachEngine\Services\Flows\FlowGraph reads and checks it.
  *
- * While at least one flow of an account is on, new leads go into flows instead of the old
- * Email Flow sequence (people already in that sequence finish their follow-ups there).
+ * Flows send every Lead Finder email. source "email_flow" is the old Email Flow sequence,
+ * moved into a flow by migration 2026_12_14_160020 (EmailFlowConversion).
  */
 class OutreachFlow extends BaseModel
 {

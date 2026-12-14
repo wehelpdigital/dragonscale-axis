@@ -759,32 +759,45 @@ class LeadFinderAiFlowTest extends OutreachTestCase
 
     // ==================== the old Email Flow sequence ====================
 
-    public function test_the_old_sequence_becomes_an_off_flow_and_the_two_never_mix(): void
+    public function test_the_old_sequence_moves_into_one_email_flow_and_only_flows_send(): void
     {
         $this->sendingSettings();
         $one = $this->template(1);
         $two = $this->template(2, ['waitDays' => 3]);
-        $migration = base_path('app/Modules/OutreachEngine/Database/Migrations/2026_12_14_160010_import_email_sequences_into_flows.php');
+        $import = base_path('app/Modules/OutreachEngine/Database/Migrations/2026_12_14_160010_import_email_sequences_into_flows.php');
+        $move = base_path('app/Modules/OutreachEngine/Database/Migrations/2026_12_14_160020_fold_email_flow_into_flows.php');
 
-        (require $migration)->up();
-        (require $migration)->up();
+        // 160010 (already run on production) made an OFF copy.
+        (require $import)->up();
+        (require $import)->up();
+        $this->assertSame(1, OutreachFlow::query()->count());
+        $copy = OutreachFlow::query()->firstOrFail();
+        $this->assertSame('My Email Flow emails', $copy->name);
+        $this->assertSame(OutreachFlow::STATUS_OFF, $copy->status);
 
+        // With no flow on, nothing sends any more: the old sequence is gone.
+        $a = $this->lead(1);
+        $this->sendOne();
+        $this->assertCount(0, FakeAiFlowMailer::$sent);
+
+        // 160020 turns that untouched copy into "Email Flow", on (sending was on). No duplicate.
+        (require $move)->up();
+        (require $move)->up();
         $this->assertSame(1, OutreachFlow::query()->count());
         $flow = OutreachFlow::query()->firstOrFail();
-        $this->assertSame('My Email Flow emails', $flow->name);
-        $this->assertSame(OutreachFlow::STATUS_OFF, $flow->status);
+        $this->assertSame((int) $copy->id, (int) $flow->id);
+        $this->assertSame('Email Flow', $flow->name);
+        $this->assertSame('email_flow', $flow->source);
+        $this->assertSame(OutreachFlow::STATUS_ON, $flow->status);
 
         $graph = FlowGraph::from($flow->graph)->validate(['templates' => [
             $one->id => ['subject' => $one->subjectTemplate],
             $two->id => ['subject' => ''],
         ]]);
         $this->assertTrue($graph->isValid(), json_encode($graph->errors()));
-        $sends = array_values(array_filter($graph->nodes(), function ($node) {
-            return $node['kind'] === 'send';
-        }));
-        $this->assertSame([(int) $one->id, (int) $two->id], array_map(function ($node) {
-            return (int) $node['data']['templateId'];
-        }, $sends));
+        $this->assertSame([(int) $one->id, (int) $two->id], array_map(function ($send) use ($graph) {
+            return (int) $graph->node($send['id'])['data']['templateId'];
+        }, $graph->mainSends()));
         $waits = array_values(array_filter($graph->nodes(), function ($node) {
             return $node['kind'] === 'wait_reply';
         }));
@@ -792,48 +805,20 @@ class LeadFinderAiFlowTest extends OutreachTestCase
             return (int) $node['data']['amount'];
         }, $waits));
 
-        // With the flow off, the old sequence works as before.
-        $a = $this->lead(1);
+        // Lead A goes in as a new lead and gets Email 1 from the flow.
+        $this->tick();
         $this->sendOne();
         $this->assertCount(1, FakeAiFlowMailer::$sent);
-        $this->assertNull(OutreachEmailLog::query()->first()->flowRunId);
+        $this->assertSame($a->email, FakeAiFlowMailer::$sent[0]['to']);
+        $this->assertSame('Quick question about Sunset Resort 1', FakeAiFlowMailer::$sent[0]['subject']);
+        $this->assertNotNull(OutreachEmailLog::query()->firstOrFail()->flowRunId);
 
-        // Flow on: new leads go into it; the lead already emailed does not.
-        $flow->update(['status' => OutreachFlow::STATUS_ON]);
-        $b = $this->lead(2, ['isEmailValid' => true]);
-        $this->tick();
-        $this->assertSame(0, OutreachFlowRun::query()->where('leadId', $a->id)->count());
-        $this->assertSame(1, OutreachFlowRun::query()->where('leadId', $b->id)->count());
-
-        $this->sendOne();
-        $this->tick();
-        $this->assertCount(2, FakeAiFlowMailer::$sent);
-        $this->assertSame($b->email, FakeAiFlowMailer::$sent[1]['to']);
-        $this->assertSame('Quick question about Sunset Resort 2', FakeAiFlowMailer::$sent[1]['subject']);
-
-        // Nothing else is due yet; nobody new starts the old sequence.
-        $c = $this->lead(3, ['isEmailValid' => false]);
-        $this->sendOne();
-        $this->assertCount(2, FakeAiFlowMailer::$sent);
-
-        // Three days on: A's old follow-up and B's flow follow-up both go, each by its own path.
+        // Flow off: nothing goes, not even A's follow-up.
+        $flow->update(['status' => OutreachFlow::STATUS_OFF]);
         $this->at('2026-12-04 10:05:00');
         $this->tick();
         $this->sendOne();
-        $this->sendOne();
-        $this->sendOne();
-        $this->assertCount(4, FakeAiFlowMailer::$sent);
-        $this->assertSame(2, OutreachEmailLog::query()->where('leadId', $a->id)->whereNull('flowRunId')->count());
-        $this->assertSame(0, OutreachEmailLog::query()->where('leadId', $b->id)->whereNull('flowRunId')->count());
-        $this->assertSame(2, OutreachEmailLog::query()->where('leadId', $b->id)->whereNotNull('flowRunId')->count());
-        $this->assertSame(0, OutreachEmailLog::query()->where('leadId', $c->id)->count());
-
-        // Flow off again: B (in the flow) is never picked up by the old sequence.
-        $flow->update(['status' => OutreachFlow::STATUS_OFF]);
-        $this->at('2026-12-20 10:00:00');
-        $this->sendOne();
-        $this->sendOne();
-        $this->assertSame(0, OutreachEmailLog::query()->where('leadId', $b->id)->whereNull('flowRunId')->count());
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
     }
 }
 

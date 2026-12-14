@@ -11,7 +11,6 @@ use App\Models\LinkedinProspect;
 use App\Models\LinkedinSetting;
 use App\Models\LinkedinTemplate;
 use App\Services\Linkedin\LinkedinAi;
-use App\Services\Linkedin\LinkedinDailyPlan;
 use App\Services\Linkedin\LinkedinEngage;
 use App\Services\Linkedin\LinkedinEngageReplies;
 use App\Services\Linkedin\LinkedinPlanner;
@@ -21,44 +20,17 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
- * LinkedIn > Engage: comments on target customers' posts. The extension reads
- * campaign prospects' recent posts at random, and when they have nothing, the
- * admin's own connections' (LinkedinContact); the AI writes a comment specific
- * to the post and the person; they go out at random times through the day (LinkedinDailyPlan).
- * Replies people write under those comments are found, liked and answered
- * (LinkedinEngageReplies; the "Replies to you" tab).
- * Settings for it are saved through LinkedinSettingsController (section engage).
+ * The comment flow's lists (LinkedIn > Flows > "Comment on people's posts", and its comments
+ * and answers on Flows > Review): what LinkedIn > Engage was until 2026-12-15 (its page is gone;
+ * GET /linkedin-engage redirects to Flows). The extension reads a search flow's people's recent
+ * posts at random, the home feed and the admin's own connections' (LinkedinContact); the AI
+ * writes a comment specific to the post and the person; they go out at random times through
+ * the day (LinkedinDailyPlan). Replies people write under those comments are found, liked and
+ * answered (LinkedinEngageReplies; the "Replies to you" tab). The settings are the comment
+ * flow's steps (LinkedinPostsFlow, saved through LinkedinFlowsController).
  */
 class LinkedinEngageController extends LinkedinController
 {
-    public function index()
-    {
-        if (! $this->installed()) {
-            return $this->notInstalled('Engage');
-        }
-        $settings = $this->settings();
-
-        return view('linkedin.engage', [
-            'settings' => $settings,
-            'plan' => LinkedinDailyPlan::summary($settings),
-            'usage' => LinkedinPlanner::usage($settings),
-            'campaigns' => LinkedinCampaign::active()->forUser($this->userId())->orderByDesc('id')->get(['id', 'name', 'status', 'engageMode']),
-            'engageModes' => LinkedinCampaign::ENGAGE_MODES,
-            'hasAi' => $settings->hasAi(),
-            'commentTemplates' => LinkedinTemplate::active()->forUser($this->userId())->kind('post_comment')->count(),
-            'contactsKnown' => LinkedinContact::active()->forUser($this->userId())->count(),
-            'readsContacts' => LinkedinPlanner::extensionReadsContacts($settings),
-            'readsFeed' => version_compare((string) ($settings->agentVersion ?: '0'), LinkedinPlanner::FEED_VERSION, '>='),
-            'feedVersion' => LinkedinPlanner::FEED_VERSION,
-            // comments LinkedIn refused from an extension older than 1.5.0 (the page asks to update it)
-            'refusedComments' => LinkedinEngagement::active()->forUser($this->userId())->whereIn('status', ['skipped', 'failed'])
-                ->where('lastError', 'like', '%would not take a comment%')->count(),
-            'extensionVersion' => \App\Services\Linkedin\LinkedinExtension::version(),
-            'repliesSupported' => LinkedinEngageReplies::supported($settings),
-            'repliesVersion' => LinkedinEngageReplies::VERSION,
-        ]);
-    }
-
     public function data(Request $request)
     {
         if (! $this->installed()) {
@@ -205,7 +177,7 @@ class LinkedinEngageController extends LinkedinController
             ]);
             if ($action === 'approve') {
                 $hint = ! LinkedinEngageReplies::on($s)
-                    ? ($s->engageEnabled && $s->engageReplies !== false ? ' It goes out once the Chrome extension is updated to version ' . LinkedinEngageReplies::VERSION . '.' : ' Engage (or answering replies) is switched off, so it waits until you switch it on.')
+                    ? ($s->engageEnabled && $s->engageReplies !== false ? ' It goes out once the Chrome extension is updated to version ' . LinkedinEngageReplies::VERSION . '.' : ' The comment flow (or its "Answer replies" step) is switched off, so it waits until you switch it on.')
                     : ' It goes out at the extension\'s next steps, inside your active hours.';
 
                 return $this->json(null, 'Answer queued.' . $hint);
@@ -294,7 +266,7 @@ class LinkedinEngageController extends LinkedinController
             }
             $e->update(['status' => 'queued', 'commentText' => $text, 'likeIt' => $request->has('like') ? $request->boolean('like') : $e->likeIt,
                 'attempts' => 0, 'lastError' => null, 'statusNote' => 'Approved by you']);
-            $hint = $this->settings()->engageEnabled ? ' It goes out at one of today\'s planned times.' : ' Engage is switched off, so it waits until you switch it on.';
+            $hint = $this->settings()->engageEnabled ? ' It goes out at one of today\'s planned times.' : ' The comment flow is off, so it waits until you switch it on.';
 
             return $this->json(null, 'Comment queued.' . $hint);
         }
@@ -481,7 +453,7 @@ class LinkedinEngageController extends LinkedinController
      */
     private function whyNobody(LinkedinSetting $s, Carbon $now): array
     {
-        $campaigns = LinkedinCampaign::active()->forUser($s->usersId)->running()->where('engageMode', '!=', 'off')->get(['id', 'engageMode']);
+        $campaigns = LinkedinCampaign::active()->forUser($s->usersId)->commentable()->get(['id', 'engageMode']);
         $stage = LinkedinPlanner::engageStage($s);
         $atStage = $stage ? (clone $stage)->count() : 0;
         $contacts = $s->engageContacts
@@ -496,17 +468,18 @@ class LinkedinEngageController extends LinkedinController
             // First why the campaigns give nobody, then what the connections can do.
             $inCampaigns = LinkedinProspect::active()->forUser($s->usersId)->whereIn('campaignId', $campaigns->pluck('id'))->count();
             if ($campaigns->isEmpty()) {
-                $why = 'No running campaign is set to comment on its people\'s posts (open a campaign in Campaigns and choose "Comment on their posts").';
+                $why = 'No search flow is set to comment on its people\'s posts, or the ones that are are off. In Flows, open the flow, its Start step: choose "Comment on their posts",'
+                    . ' and switch the flow on or tick "Keep commenting on their posts while this flow is off".';
             } elseif ($campaigns->pluck('engageMode')->unique()->values()->all() === ['after']) {
-                $why = 'Nobody in your Engage campaigns has accepted a connect request yet, and they are set to comment "' . LinkedinCampaign::ENGAGE_MODES['after'] . '"'
+                $why = 'Nobody in your search flows has accepted a connect request yet, and they are set to comment "' . LinkedinCampaign::ENGAGE_MODES['after'] . '"'
                     . ' (' . number_format($inCampaigns) . ' ' . ($inCampaigns === 1 ? 'person is' : 'people are') . ' still waiting or invited). To comment on their posts before they accept,'
-                    . ' edit the campaign in Campaigns and pick "' . LinkedinCampaign::ENGAGE_MODES['both'] . '".';
+                    . ' open the flow\'s Start step in Flows and pick "' . LinkedinCampaign::ENGAGE_MODES['both'] . '".';
             } else {
-                $why = 'Nobody in your Engage campaigns is at the stage they comment at yet (' . number_format($inCampaigns) . ' ' . ($inCampaigns === 1 ? 'person' : 'people')
-                    . ' in them). Check "Comment on their posts" on each campaign in Campaigns, or let the campaigns find more people.';
+                $why = 'Nobody in your search flows is at the stage they comment at yet (' . number_format($inCampaigns) . ' ' . ($inCampaigns === 1 ? 'person' : 'people')
+                    . ' in them). Check "Comment on their posts" in each flow\'s Start step, or let the searches find more people.';
             }
             if (! $s->engageContacts) {
-                return [$why . ' Or switch on "Comment on my connections\' posts" below.', true];
+                return [$why . ' Or tick "comment on my connections\' posts" in this flow\'s first step.', true];
             }
             if ($update) {
                 return [$why . ' No connections of yours have been read yet either: to comment on their posts meanwhile, ' . $update . '.', true];
@@ -522,7 +495,7 @@ class LinkedinEngageController extends LinkedinController
             $last = (clone $checks)->whereIn('status', ['failed', 'expired'])->orderByDesc('id')->first();
 
             return ['Every post check in the last 5 days failed (' . $failed . '), and a person whose check failed waits 5 days before the next try. The extension said: "'
-                . Str::limit((string) ($last->error ?: $last->errorCode ?: 'no reason given'), 200) . '". Engage needs a fix before it can work: pass this message on to get it fixed.', true];
+                . Str::limit((string) ($last->error ?: $last->errorCode ?: 'no reason given'), 200) . '". The comment flow needs a fix before it can work: pass this message on to get it fixed.', true];
         }
 
         // When the first of them can be looked at again.
@@ -535,20 +508,20 @@ class LinkedinEngageController extends LinkedinController
         $days = (int) $s->engageMaxPostAgeDays;
         $tips = [];
         if ($days < 14) {
-            $tips[] = 'raise "Posts from the last (days)" below to 14';
+            $tips[] = 'raise "Only posts from the last" in this flow\'s first step to 14 days';
         }
         if ($campaigns->contains(fn ($c) => $c->engageMode !== 'both')) {
-            $tips[] = 'set every campaign to "' . LinkedinCampaign::ENGAGE_MODES['both'] . '"';
+            $tips[] = 'set "Comment on their posts" to "' . LinkedinCampaign::ENGAGE_MODES['both'] . '" in each search flow\'s Start step';
         }
         if ($update && $s->engageContacts) {
             $tips[] = $update;
         } elseif (! $s->engageContacts) {
-            $tips[] = 'switch on "Comment on my connections\' posts" below';
+            $tips[] = 'tick "comment on my connections\' posts" in this flow\'s first step';
         }
-        $looked = number_format($atStage) . ' ' . ($atStage === 1 ? 'person' : 'people') . ' your campaigns have found so far'
+        $looked = number_format($atStage) . ' ' . ($atStage === 1 ? 'person' : 'people') . ' your search flows have found so far'
             . ($s->engageContacts && $known > 0 ? ' and all ' . number_format($known) . ' of your connections it knows' : '');
 
-        return ['Nothing is wrong: Engage has already looked at all ' . $looked . ', and rests each one for 5 days (10 after a comment). In the last 5 days it found '
+        return ['Nothing is wrong: the comment flow has already looked at all ' . $looked . ', and rests each one for 5 days (10 after a comment). In the last 5 days it found '
             . number_format($found) . ' fresh ' . ($found === 1 ? 'post' : 'posts') . ' (from the last ' . $days . ' days) worth a comment: most people post rarely.'
             . ($free ? ' The next person can be looked at from ' . $free->format('M j, g:i A') . '.' : '')
             . ' New people are added as connect requests go out, so there are more each active day.'
@@ -599,7 +572,7 @@ class LinkedinEngageController extends LinkedinController
         Cache::put(LinkedinPlanner::engageNowKey($this->userId()) . '-round', ['at' => $now->format('Y-m-d H:i:s'), 'asked' => $n], now()->addDay());
 
         $who = 'posts to comment on: ' . $n . ' ' . ($n === 1 ? 'step' : 'steps') . ', your prospects first, then ' . ($feed ? 'your feed and ' : '') . 'your connections';
-        $then = $s->engageEnabled ? ' Comments still go out at today\'s planned times.' : ' Engage is switched off, so no comment goes out until you switch it on.';
+        $then = $s->engageEnabled ? ' Comments still go out at today\'s planned times.' : ' The comment flow is off, so no comment goes out until you switch it on.';
 
         return $this->json(['online' => $s->agentOnline(), 'count' => $n], $s->agentOnline()
             ? 'Looking for ' . $who . ', one about every minute. New comments show here as they are written; this list refreshes by itself.' . $then

@@ -22,8 +22,12 @@ class LinkedinInvitePageTest extends LinkedinTestCase
         $campaign = $this->campaign(['inviteTemplateId' => $note?->id, 'searchExhausted' => true]);
         LinkedinProspect::create(['usersId' => $this->admin()->id, 'campaignId' => $campaign->id, 'profileId' => 'ACoAAPage000001',
             'publicId' => 'maria-santos', 'firstName' => 'Maria', 'lastName' => 'Santos', 'status' => 'new', 'delete_status' => 'active']);
-        $task = $this->nextTask();
+        // Since 2026-12-15 the campaign is a search flow and the request is its Connect step.
+        \App\Services\Linkedin\Flows\LinkedinFlowConversion::run();
+        $this->openPlan();
+        $task = $this->taskOf('invite');
         $this->assertSame('invite', $task['type']);
+        $this->assertArrayHasKey('flowActionId', $task['payload']);
         // what the extension needs to open their profile page
         $this->assertSame('maria-santos', $task['payload']['publicId']);
 
@@ -38,7 +42,7 @@ class LinkedinInvitePageTest extends LinkedinTestCase
 
         $p = LinkedinProspect::first();
         $this->assertSame(['invited', 'Hi Maria!', 'Sent from their profile page'], [$p->status, $p->inviteNote, $p->statusNote]);
-        $this->assertSame('Connect request sent to Maria Santos (from their profile page)', LinkedinActivity::where('type', 'invite_sent')->value('summary'));
+        $this->assertSame('Connect request sent to Maria Santos (LinkedIn flow, from their profile page)', LinkedinActivity::where('type', 'invite_sent')->value('summary'));
     }
 
     public function test_linkedin_sending_it_at_once_without_the_note_is_recorded_so(): void

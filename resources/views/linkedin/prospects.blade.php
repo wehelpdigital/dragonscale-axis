@@ -18,7 +18,7 @@
                 <div class="mb-3">
                     <div>
                         <h4 class="card-title mb-1 text-dark">Prospects</h4>
-                        <p class="text-secondary mb-0 small">Everyone your campaigns found, and where each one is: waiting for a connect request, invited, connected, messaged or replied. Nobody is ever invited twice. Times are Philippine time.</p>
+                        <p class="text-secondary mb-0 small">Everyone your flows' LinkedIn searches found, and where each one is: waiting for a connect request, invited, connected, messaged or replied. Nobody is ever invited twice. Times are Philippine time.</p>
                     </div>
                     <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
                         @include('linkedin._check-accepted')
@@ -29,14 +29,25 @@
 
                 <div class="filters row g-2 mb-3" id="liFilters">
                     <div class="col-md-4 col-xl-3">
-                        <label class="form-label" for="fCampaign">Campaign</label>
-                        <select class="form-select" id="fCampaign" data-filter="campaignId">
-                            <option value="">All campaigns</option>
-                            @foreach ($campaigns as $c)
-                                <option value="{{ $c->id }}">{{ $c->name }}</option>
+                        <label class="form-label" for="fFlow">Flow</label>
+                        <select class="form-select" id="fFlow" data-filter="flowId">
+                            <option value="">All flows</option>
+                            @foreach ($flows as $f)
+                                <option value="{{ $f->id }}">{{ $f->name }}</option>
                             @endforeach
                         </select>
                     </div>
+                    @if ($campaigns->isNotEmpty())
+                        <div class="col-md-4 col-xl-3">
+                            <label class="form-label" for="fCampaign">Old campaign search</label>
+                            <select class="form-select" id="fCampaign" data-filter="campaignId">
+                                <option value="">Any</option>
+                                @foreach ($campaigns as $c)
+                                    <option value="{{ $c->id }}">{{ $c->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                     <div class="col-md-4 col-xl-3">
                         <label class="form-label" for="fStatus">Status</label>
                         <select class="form-select" id="fStatus" data-filter="status">
@@ -69,7 +80,7 @@
                             <tr>
                                 <th style="width: 2rem;"><input type="checkbox" class="form-check-input" id="liAll" aria-label="Select all on this page"></th>
                                 <th>Person</th>
-                                <th>Campaign</th>
+                                <th>Flow</th>
                                 <th>Status</th>
                                 <th>Level</th>
                                 <th>Invited</th>
@@ -189,7 +200,7 @@ $(document).ready(function () {
             data: (d) => Object.assign(d, filterValues($filters)),
             error: () => toastr.error('The prospects could not be loaded.', 'Error!')
         },
-        language: { emptyTable: 'Nobody here yet. Start a campaign and the people it finds appear here.', zeroRecords: 'Nobody matches these filters.' },
+        language: { emptyTable: 'Nobody here yet. Switch on a flow that finds people with a LinkedIn search, and the people it finds appear here.', zeroRecords: 'Nobody matches these filters.' },
         columns: [
             { data: 'id', name: 'id', orderable: false, searchable: false, render: (d) => '<input type="checkbox" class="form-check-input" data-pick="' + esc(d) + '"' + (selected.has(String(d)) ? ' checked' : '') + ' aria-label="Select">' },
             { data: 'name', name: 'fullName', render: (d, t, r) => (r.url ? '<a href="' + esc(r.url) + '" target="_blank" rel="noopener" class="fw-semibold text-dark">' + esc(d) + ' <i class="bx bx-link-external text-secondary"></i></a>' : '<span class="fw-semibold text-dark">' + esc(d) + '</span>')
@@ -301,7 +312,7 @@ $(document).ready(function () {
             (facts ? '<div class="row g-3">' + facts + '</div>' : '')
             + (timeline ? '<div class="sec"><h6>What happened</h6><div class="timeline">' + timeline + '</div></div>' : '')
             + block('Connect note sent', p.inviteNote)
-            + (p.status === 'connected' && p.welcomeDraft ? block('Welcome message the AI wrote (goes out after the campaign\'s wait)', p.welcomeDraft) : '')
+            + (p.status === 'connected' && p.welcomeDraft ? block('Welcome message the AI wrote (goes out at its flow\'s message step)', p.welcomeDraft) : '')
             + block('Message sent', p.messageText)
             + block('Their reply', p.replyText)
             + (p.lastError ? '<div class="sec"><h6>Last problem' + (p.attempts ? ' (' + esc(p.attempts) + ' tr' + (p.attempts === 1 ? 'y' : 'ies') + ')' : '') + '</h6><div class="pre text-danger">' + esc(p.lastError) + '</div></div>' : '')

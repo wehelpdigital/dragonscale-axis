@@ -9,10 +9,11 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The sidebar's counts (cached a minute, zero on any error): comment replies,
- * comments on prospects' posts and LinkedIn flows' AI texts waiting for the admin's
- * approval (and flow people who need the admin, and the flows' unseen notices).
- * "review" on the LinkedIn group is their sum.
+ * The sidebar's counts (cached a minute, zero on any error): comment replies (Comments)
+ * and, on Flows, everything the flows hold for the admin: AI messages, replies and
+ * comments waiting for an OK, flow people who need the admin, the flows' unseen
+ * notices, and the comment flow's comments and answers waiting for an OK ("engage",
+ * also counted in "flows"). "review" on the LinkedIn group is replies + flows.
  */
 final class LinkedinBadges
 {
@@ -30,7 +31,7 @@ final class LinkedinBadges
                 }
                 $replies = LinkedinComment::active()->forUser($userId)->where('status', 'held')->count();
                 $engage = Schema::hasTable('linkedin_engagements') ? LinkedinEngagement::active()->forUser($userId)->where('status', 'held')->count() : 0;
-                // answers to replies under the admin's Engage comments, waiting for approval
+                // answers to replies under the comment flow's comments, waiting for approval
                 $engage += Schema::hasTable('linkedin_engage_replies') ? \App\Models\LinkedinEngageReply::active()->forUser($userId)->where('status', 'held')->count() : 0;
 
                 // LinkedIn flows: AI messages, replies and comments waiting for an OK, people who need the admin,
@@ -41,7 +42,10 @@ final class LinkedinBadges
                         + \App\Models\LinkedinFlowEvent::where('usersId', $userId)->where('type', 'notice')->whereNull('seenAt')->count()
                     : 0;
 
-                return ['review' => $replies + $engage + $flows, 'replies' => $replies, 'engage' => $engage, 'flows' => $flows];
+                // the comment flow (what Engage was) is a flow too: its waiting comments and answers count on Flows
+                $flows += $engage;
+
+                return ['review' => $replies + $flows, 'replies' => $replies, 'engage' => $engage, 'flows' => $flows];
             });
         } catch (\Throwable $e) {
             return $none;

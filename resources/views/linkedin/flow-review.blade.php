@@ -22,7 +22,7 @@
         <div id="rvMessagesOff"></div>
 
         <div class="bar">
-            <p class="text-dark mb-0">What the flows wrote and are waiting for your OK, people who need you, and the AI's path choices with its reasons.</p>
+            <p class="text-dark mb-0">What the flows wrote and are waiting for your OK (comments on people's posts too), people who need you, and the AI's path choices with its reasons.</p>
             <div class="push d-flex gap-2">
                 <button type="button" class="btn btn-light" id="rvRefresh"><i class="bx bx-refresh me-1"></i>Refresh</button>
                 <a href="{{ route('linkedin-flows.index') }}" class="btn btn-light"><i class="bx bx-list-ul me-1"></i>All flows</a>
@@ -37,6 +37,16 @@
                         <div id="rvApprovals"><div class="skel"></div><div class="skel"></div></div>
                     </div>
                 </div>
+
+                @if ($hasPosts)
+                <div class="card">
+                    <div class="card-body">
+                        <h4 class="card-title mb-1">Comments on people's posts</h4>
+                        <p class="text-secondary small mb-3">From the comment flow: comments waiting for your OK, and the answers to replies under your comments.</p>
+                        @include('linkedin._engage-list', ['checkNow' => false])
+                    </div>
+                </div>
+                @endif
 
                 <div class="card">
                     <div class="card-body">
@@ -269,6 +279,10 @@ $(document).ready(function () {
     });
 
     $('#rvRefresh').on('click', load);
+
+@if ($hasPosts)
+@include('linkedin._engage-list-script', ['hasAi' => $hasAi, 'tabs' => [['review', 'Comments waiting for your OK'], ['replies', 'Replies to you']]])
+@endif
 
     load();
 });

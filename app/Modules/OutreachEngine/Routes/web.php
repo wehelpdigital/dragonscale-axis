@@ -40,18 +40,19 @@ Route::get('/outreach-dashboard-data', [DashboardController::class, 'data'])->na
 // Live spend in pesos against the monthly limits, polled by the Lead Finder pages.
 Route::get('/outreach-spend', [DashboardController::class, 'spend'])->name('outreach.spend')->middleware('auth');
 
-// Email Flow - the animated funnel, the email sequence, automatic sending, spam check
+// Flows page, around the list of flows: the sending card (automatic sending switch), the
+// pipeline with the Reoon check, the spam check, the latest activity. The old Email Flow
+// page (/outreach-flow) became the flow "Email Flow" and now opens Flows.
 Route::get('/outreach-flow', [FlowController::class, 'index'])->name('outreach.flow')->middleware('auth');
 Route::get('/outreach-flow-data', [FlowController::class, 'data'])->name('outreach.flow.data')->middleware('auth');
 Route::post('/outreach-flow-sending', [FlowController::class, 'sending'])->name('outreach.flow.sending')->middleware('auth');
-Route::post('/outreach-flow-step-save', [FlowController::class, 'stepSave'])->name('outreach.flow.stepSave')->middleware('auth');
 Route::post('/outreach-flow-seeds-save', [FlowController::class, 'seedsSave'])->name('outreach.flow.seedsSave')->middleware('auth');
 Route::post('/outreach-flow-spamcheck-start', [FlowController::class, 'seedTestStart'])->name('outreach.flow.spamcheckStart')->middleware('auth');
 Route::get('/outreach-flow-spamcheck-status', [FlowController::class, 'seedTestStatus'])->name('outreach.flow.spamcheckStatus')->middleware('auth');
 
-// AI Flows - flows built from steps (send, wait, wait for a reply, AI decision, AI reply,
-// notify / mark, end), the leads in each flow with their timelines, and Review (AI emails
-// waiting for an OK, leads that need a decision, "Notify me" notices).
+// Flows - every email Lead Finder sends: flows built from steps (send, wait, wait for a
+// reply, AI decision, AI reply, notify / mark, end), the leads in each flow with their
+// timelines, and Review (AI emails waiting for an OK, leads that need a decision, notices).
 Route::get('/outreach-ai-flows', [AiFlowsController::class, 'index'])->name('outreach.aiflows')->middleware('auth');
 Route::get('/outreach-ai-flows-data', [AiFlowsController::class, 'listData'])->name('outreach.aiflows.data')->middleware('auth');
 Route::post('/outreach-ai-flows-create', [AiFlowsController::class, 'create'])->name('outreach.aiflows.create')->middleware('auth');
@@ -62,6 +63,9 @@ Route::post('/outreach-ai-flow-check', [AiFlowsController::class, 'check'])->nam
 Route::post('/outreach-ai-flow-switch', [AiFlowsController::class, 'switchFlow'])->name('outreach.aiflows.switch')->middleware('auth');
 Route::post('/outreach-ai-flow-delete', [AiFlowsController::class, 'destroy'])->name('outreach.aiflows.destroy')->middleware('auth');
 Route::post('/outreach-ai-flow-try', [AiFlowsController::class, 'tryStep'])->name('outreach.aiflows.try')->middleware(['auth', 'throttle:20,1']);
+// A saved template, opened and saved from a Send step in the builder.
+Route::get('/outreach-ai-flow-template', [AiFlowsController::class, 'templateGet'])->name('outreach.aiflows.template')->middleware('auth');
+Route::post('/outreach-ai-flow-template-save', [AiFlowsController::class, 'templateSave'])->name('outreach.aiflows.templateSave')->middleware('auth');
 Route::get('/outreach-ai-flow-runs', [AiFlowsController::class, 'runs'])->name('outreach.aiflows.runs')->middleware('auth');
 Route::get('/outreach-ai-flow-timeline', [AiFlowsController::class, 'timeline'])->name('outreach.aiflows.timeline')->middleware('auth');
 Route::post('/outreach-ai-flow-run-action', [AiFlowsController::class, 'runAction'])->name('outreach.aiflows.runAction')->middleware('auth');

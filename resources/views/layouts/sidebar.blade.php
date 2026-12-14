@@ -592,10 +592,11 @@
                                 <span key="t-linkedin-dashboard">Dashboard</span>
                             </a>
                         </li>
-                        <li class="{{ request()->is('linkedin-campaigns*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('linkedin-campaigns.index') }}" class="waves-effect {{ request()->is('linkedin-campaigns*') ? 'active' : '' }}">
-                                <i class="bx bx-target-lock"></i>
-                                <span key="t-linkedin-campaigns">Campaigns</span>
+                        <li class="{{ request()->is('linkedin-flow*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('linkedin-flows.index') }}" class="waves-effect {{ request()->is('linkedin-flow*') ? 'active' : '' }}">
+                                <i class="bx bx-git-branch"></i>
+                                <span key="t-linkedin-flows">Flows</span>
+                                @if (($linkedinBadges['flows'] ?? 0) > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $linkedinBadges['flows'] }}</span>@endif
                             </a>
                         </li>
                         <li class="{{ request()->is('linkedin-prospects*') ? 'mm-active' : '' }}">
@@ -617,24 +618,10 @@
                                 @if ($linkedinBadges['replies'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $linkedinBadges['replies'] }}</span>@endif
                             </a>
                         </li>
-                        <li class="{{ request()->is('linkedin-engage*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('linkedin-engage.index') }}" class="waves-effect {{ request()->is('linkedin-engage*') ? 'active' : '' }}">
-                                <i class="bx bx-conversation"></i>
-                                <span key="t-linkedin-engage">Engage</span>
-                                @if ($linkedinBadges['engage'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $linkedinBadges['engage'] }}</span>@endif
-                            </a>
-                        </li>
                         <li class="{{ request()->is('linkedin-settings*') ? 'mm-active' : '' }}">
                             <a href="{{ route('linkedin-settings.index') }}" class="waves-effect {{ request()->is('linkedin-settings*') ? 'active' : '' }}">
                                 <i class="bx bx-cog"></i>
                                 <span key="t-linkedin-settings">Settings</span>
-                            </a>
-                        </li>
-                        <li class="{{ request()->is('linkedin-flow*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('linkedin-flows.index') }}" class="waves-effect {{ request()->is('linkedin-flow*') ? 'active' : '' }}">
-                                <i class="bx bx-git-branch"></i>
-                                <span key="t-linkedin-flows">Flows</span>
-                                @if (($linkedinBadges['flows'] ?? 0) > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $linkedinBadges['flows'] }}</span>@endif
                             </a>
                         </li>
                     </ul>
@@ -774,22 +761,16 @@
                                 <span key="t-outreach-dashboard">Dashboard</span>
                             </a>
                         </li>
-                        <li class="{{ request()->routeIs('outreach.flow') ? 'mm-active' : '' }}">
-                            <a href="{{ route('outreach.flow') }}" class="waves-effect {{ request()->routeIs('outreach.flow') ? 'active' : '' }}">
-                                <i class="bx bx-git-merge"></i>
-                                <span key="t-outreach-flow">Email Flow</span>
+                        <li class="{{ request()->routeIs('outreach.aiflows*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('outreach.aiflows') }}" class="waves-effect {{ request()->routeIs('outreach.aiflows*') ? 'active' : '' }}">
+                                <i class="bx bx-git-branch"></i>
+                                <span key="t-outreach-aiflows">Flows</span>
                             </a>
                         </li>
                         <li class="{{ request()->routeIs('outreach.scraper') ? 'mm-active' : '' }}">
                             <a href="{{ route('outreach.scraper') }}" class="waves-effect {{ request()->routeIs('outreach.scraper') ? 'active' : '' }}">
                                 <i class="bx bx-map-alt"></i>
                                 <span key="t-outreach-scraper">Find Leads</span>
-                            </a>
-                        </li>
-                        <li class="{{ request()->routeIs('outreach.aiflows*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('outreach.aiflows') }}" class="waves-effect {{ request()->routeIs('outreach.aiflows*') ? 'active' : '' }}">
-                                <i class="bx bx-git-branch"></i>
-                                <span key="t-outreach-aiflows">AI Flows</span>
                             </a>
                         </li>
                         <li class="{{ request()->routeIs('outreach.leads') ? 'mm-active' : '' }}">

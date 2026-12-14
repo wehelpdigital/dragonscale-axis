@@ -4,6 +4,8 @@ namespace Tests\Feature\Linkedin;
 
 use App\Models\LinkedinCampaign;
 use App\Models\LinkedinEngagement;
+use App\Models\LinkedinFlowAction;
+use App\Models\LinkedinFlowRun;
 use App\Models\LinkedinProspect;
 use App\Models\LinkedinSetting;
 use App\Services\Linkedin\LinkedinWelcomeMessages;
@@ -13,7 +15,8 @@ use Illuminate\Support\Facades\Http;
 /**
  * 2026-12-02: "yes add the ai welcome message". The AI writes the first
  * message to each person who accepted, ahead of time; it goes out after the
- * campaign's wait, like a saved message did.
+ * step's wait, like a saved message did (since 2026-12-15 a flow's message step
+ * set to "The AI's welcome after they accept").
  */
 class LinkedinWelcomeMessagesTest extends LinkedinTestCase
 {
@@ -22,6 +25,13 @@ class LinkedinWelcomeMessagesTest extends LinkedinTestCase
         $this->settings(['commentsEnabled' => false, 'aiProvider' => 'claude', 'aiApiKey' => 'sk-ant-test', 'engageServices' => 'We build websites for restaurants.']);
 
         return $this->campaign(array_merge(['messageAi' => true, 'messageDelayHours' => 4, 'searchExhausted' => true, 'notes' => 'Restaurant owners in Cebu who are growing.'], $over));
+    }
+
+    /** The campaign and the people in it moved into Flows, as the migration does. */
+    private function move(): void
+    {
+        \App\Services\Linkedin\Flows\LinkedinFlowConversion::run();
+        $this->openPlan();
     }
 
     private function accepted(LinkedinCampaign $c, string $id, int $hoursAgo, array $over = []): LinkedinProspect
@@ -49,14 +59,17 @@ class LinkedinWelcomeMessagesTest extends LinkedinTestCase
             'postText' => 'Second branch open in Mandaue!', 'postedAt' => LinkedinSetting::now()->subDay(), 'status' => 'skipped', 'delete_status' => 'active']);
         $text = 'Thanks for connecting, Maria! The Mandaue branch looks great. How did you pick the spot?';
         $this->claude($text);
+        $this->move();
+        $run = LinkedinFlowRun::where('prospectId', $p->id)->firstOrFail();
+        $this->assertSame('m1', $run->currentNodeId, 'accepted: at the welcome, counted from accepting');
 
         // Not written yet: nothing goes out in its place.
         $this->assertNotSame('message', $this->nextTask()['type'] ?? null);
-        LinkedinSetting::query()->update(['nextActionAt' => null, 'lastConnectionsCheckAt' => LinkedinSetting::now()]);
+        LinkedinSetting::query()->update(['nextActionAt' => null]);
         \App\Models\LinkedinAgentTask::query()->update(['status' => 'done']);
 
         $this->artisan('linkedin:run')->assertSuccessful();
-        $this->assertSame($text, $p->fresh()->welcomeDraft);
+        $this->assertSame($text, LinkedinFlowAction::where('runId', $run->id)->where('kind', 'message')->value('text'));
         Http::assertSent(function (Request $r) {
             $system = (string) $r['system'];
             $user = (string) $r['messages'][0]['content'];
@@ -67,8 +80,8 @@ class LinkedinWelcomeMessagesTest extends LinkedinTestCase
                 && str_contains($user, "do not repeat it):\nHi Maria, congrats on the second branch!") && str_contains($user, 'never an offer');
         });
 
-        $task = $this->nextTask();
-        $this->assertSame(['message', 'welcome', $text], [$task['type'], $task['payload']['step'], $task['payload']['text']]);
+        $task = $this->taskOf('message');
+        $this->assertSame(['flow', $text], [$task['payload']['kind'], $task['payload']['text']]);
         $this->report($task['id'], true, ['conversationUrn' => 'urn:li:msg_conversation:1']);
         $this->assertSame(['messaged', $text], [$p->fresh()->status, $p->fresh()->messageText]);
     }
@@ -79,44 +92,45 @@ class LinkedinWelcomeMessagesTest extends LinkedinTestCase
         $early = $this->accepted($c, '1', 1);
         $old = $this->accepted($c, '2', 24 * 10, ['firstName' => 'Old']);
         $this->claude('Thanks for connecting, Maria! How is the new branch going?');
+        $this->move();
         $this->artisan('linkedin:run')->assertSuccessful();
-        $this->assertNotNull($early->fresh()->welcomeDraft, 'written ahead');
-        $this->assertNull($old->fresh()->welcomeDraft, 'accepted 10 days ago: no welcome');
-        LinkedinSetting::query()->update(['lastConnectionsCheckAt' => LinkedinSetting::now()]);
-        $this->assertNotSame('message', $this->nextTask()['type'] ?? null, 'the 4-hour wait has not passed, and the old one gets none');
+        $earlyRun = LinkedinFlowRun::where('prospectId', $early->id)->firstOrFail();
+        $this->assertNotNull(LinkedinFlowAction::where('runId', $earlyRun->id)->where('kind', 'message')->value('text'), 'written ahead');
+        $oldRun = LinkedinFlowRun::where('prospectId', $old->id)->firstOrFail();
+        $this->assertSame('done', $oldRun->status, 'accepted 10 days ago: no welcome');
+        $this->assertSame(0, LinkedinFlowAction::where('runId', $oldRun->id)->count());
+        $this->assertNull($this->taskOf('message'), 'the 4-hour wait has not passed, and the old one gets none');
 
-        $failing = $this->accepted($c, '3', 6, ['firstName' => 'Ben']);
+        $failing = $this->accepted($c, '3', 6, ['firstName' => 'Ben', 'campaignId' => $c->id]);
+        // (accepted after the move: the flow takes them at the welcome, as the campaign would have)
+        $run = \App\Models\LinkedinFlowRun::create(['usersId' => $this->admin()->id, 'flowId' => $c->fresh()->flowId, 'profileId' => $failing->profileId,
+            'activeKey' => LinkedinFlowRun::key($this->admin()->id, $failing->profileId), 'source' => 'search', 'prospectId' => $failing->id, 'name' => 'Ben Santos',
+            'status' => 'active', 'currentNodeId' => 'm1', 'currentKind' => 'message', 'nodeEnteredAt' => $failing->connectedAt, 'nextAt' => LinkedinSetting::now(),
+            'invitedAt' => $failing->invitedAt, 'connectedAt' => $failing->connectedAt, 'visits' => 1, 'startedAt' => $failing->invitedAt, 'delete_status' => 'active']);
         Http::fake(['api.anthropic.com/*' => Http::response(['error' => ['message' => 'overloaded']], 529)]);
         $this->artisan('linkedin:run')->assertSuccessful();
-        $this->assertStringStartsWith('ai_message_failed:', (string) $failing->fresh()->lastError);
-        $this->assertSame(0, LinkedinWelcomeMessages::waiting($c, LinkedinSetting::now())->count(), 'not tried again and again');
+        $this->assertSame(0, LinkedinFlowAction::where('runId', $run->id)->count(), 'nothing goes out in its place');
+        $this->assertTrue($run->fresh()->nextAt->gt(LinkedinSetting::now()), 'tried again later, not again and again');
+        $this->assertTrue(\App\Models\LinkedinFlowEvent::where('runId', $run->id)->where('type', 'error')->exists());
     }
 
-    public function test_the_campaign_editor_offers_it_and_writes_an_example(): void
+    public function test_the_flow_editor_offers_it_and_writes_an_example(): void
     {
         $c = $this->aiCampaign(['messageAi' => false]);
         $this->accepted($c, '1', 2);
-        $this->actingAs($this->admin())->get(route('linkedin-campaigns.index'))->assertOk()
-            ->assertSee('A personal message by the AI for each person')->assertDontSee('You have no saved messages yet');
-
-        $save = fn (array $over = []) => $this->actingAs($this->admin())->postJson(route('linkedin-campaigns.save'), array_merge([
-            'id' => $c->id, 'name' => $c->name, 'searchMode' => 'url', 'searchUrl' => $c->searchUrl, 'maxProspects' => 300,
-            'inviteTemplateId' => '', 'sendWithoutNote' => 1, 'messageTemplateId' => 'ai', 'messageDelayHours' => 4, 'followupDelayDays' => 5, 'engageMode' => 'both',
-        ], $over));
-        $save()->assertOk();
-        $this->assertTrue((bool) $c->fresh()->messageAi);
-        $this->assertNull($c->fresh()->messageTemplateId);
-        $this->actingAs($this->admin())->getJson(route('linkedin-campaigns.data'))->assertOk()
-            ->assertJsonPath('data.0.messageAi', true)->assertJsonPath('data.0.messageTemplate', 'Personal message by the AI');
+        $this->move();
+        $flowId = (int) $c->fresh()->flowId;
+        $this->actingAs($this->admin())->get(route('linkedin-flows.edit', ['id' => $flowId]))->assertOk()
+            ->assertSee('welcome after they accept')->assertSee('Try it');
 
         $this->claude('Thanks for connecting, Maria! What made you open a second branch?');
-        $this->actingAs($this->admin())->postJson(route('linkedin-campaigns.ai-note'), ['id' => $c->id, 'kind' => 'message'])->assertOk()
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.try-ai'), ['id' => $flowId, 'kind' => 'welcome'])->assertOk()
             ->assertJsonPath('data.who', 'Maria Santos')->assertJsonPath('data.max', 600)
-            ->assertJsonPath('data.note', 'Thanks for connecting, Maria! What made you open a second branch?');
+            ->assertJsonPath('data.text', 'Thanks for connecting, Maria! What made you open a second branch?');
         $this->assertNull(LinkedinProspect::first()->welcomeDraft, 'an example is not saved');
 
         LinkedinSetting::query()->update(['aiProvider' => null, 'aiApiKey' => null]);
-        $save()->assertStatus(422)->assertSee('so it can write the messages');
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.try-ai'), ['id' => $flowId, 'kind' => 'welcome'])->assertStatus(422)->assertSee('so it can write the messages');
     }
 
     public function test_campaigns_without_a_saved_message_move_to_ai_welcomes(): void

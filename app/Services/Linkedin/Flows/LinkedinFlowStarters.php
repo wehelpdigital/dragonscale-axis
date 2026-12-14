@@ -12,9 +12,22 @@ final class LinkedinFlowStarters
 {
     public const BLANK = 'blank';
 
+    /** The comment flow (what LinkedIn > Engage was): one per admin, see LinkedinPostsFlow. */
+    public const COMMENTS = 'comments';
+
     public static function list(): array
     {
         return [
+            'search' => [
+                'name' => 'Find people with a LinkedIn search',
+                'about' => 'What a campaign did: finds people with a LinkedIn people search, sends each a connect request (no note, a saved note or a personal AI note), a welcome message once they accept, and one follow-up if they do not reply. Stops when they reply.',
+                'icon' => 'bx-search-alt',
+            ],
+            self::COMMENTS => [
+                'name' => LinkedinPostsFlow::NAME,
+                'about' => 'What Engage did: looks at the recent posts of your people (a search flow\'s people, your connections, your home feed) and the AI comments on 8-10 a day at random times, then answers replies to your comments. You have one of these.',
+                'icon' => 'bx-message-square-dots',
+            ],
             'warmup' => [
                 'name' => 'Warm up, then connect',
                 'about' => 'Views their profile, follows them and likes a recent post over a few days, then sends a connect request (no note). When they accept: a short AI message, and you hear when they reply.',
@@ -42,10 +55,36 @@ final class LinkedinFlowStarters
     public static function graph(string $key): array
     {
         $start = fn (array $d) => ['id' => 's1', 'kind' => 'start', 'data' => $d];
-        $campaignStart = ['campaigns' => true, 'campaignIds' => [], 'stage' => 'new', 'contacts' => false, 'commenters' => false, 'perDay' => 10];
+        // People from a LinkedIn search (typed in the Start step before the flow can be switched on).
+        $campaignStart = ['search' => true, 'searchMode' => 'builder', 'searchKeywords' => '', 'searchTitle' => '', 'searchNetwork' => ['S', 'O'], 'maxProspects' => 500,
+            'campaigns' => false, 'contacts' => false, 'commenters' => false, 'perDay' => 10];
         $friendly = 'Write like me: plain, friendly and short, like a message to a real person. Never salesy, no pitch, no links.';
 
         switch ($key) {
+            case 'search':
+                $end = fn (string $id, string $outcome) => ['id' => $id, 'kind' => 'end', 'data' => ['outcome' => $outcome]];
+
+                return ['version' => 1, 'steps' => [
+                    $start($campaignStart),
+                    ['id' => 'c1', 'kind' => 'connect', 'data' => ['note' => 'none', 'withoutNote' => 'send']],
+                    ['id' => 'a1', 'kind' => 'wait_accept', 'data' => ['days' => 21, 'withdraw' => false], 'branches' => [
+                        ['key' => 'accepted', 'steps' => [
+                            ['id' => 'm1', 'kind' => 'message', 'data' => ['mode' => 'welcome', 'approval' => 'approve', 'delayHours' => 4]],
+                            ['id' => 'r1', 'kind' => 'wait_reply', 'data' => ['amount' => 5, 'unit' => 'days'], 'branches' => [
+                                ['key' => 'replied', 'steps' => [$end('e1', 'Replied')]],
+                                ['key' => 'no_reply', 'steps' => [
+                                    ['id' => 'm2', 'kind' => 'message', 'data' => ['mode' => 'ai', 'approval' => 'approve', 'onlyAfterSent' => true,
+                                        'instruction' => 'A short, friendly follow-up to my first message: one or two sentences, no pressure, nothing salesy. ' . $friendly]],
+                                    ['id' => 'r2', 'kind' => 'wait_reply', 'data' => ['amount' => 30, 'unit' => 'days'], 'branches' => [
+                                        ['key' => 'replied', 'steps' => [$end('e2', 'Replied')]],
+                                        ['key' => 'no_reply', 'steps' => [$end('e3', 'No reply')]],
+                                    ]],
+                                ]],
+                            ]],
+                        ]],
+                        ['key' => 'not_accepted', 'steps' => [$end('e4', 'Did not accept')]],
+                    ]],
+                ]];
             case 'warmup':
                 return ['version' => 1, 'steps' => [
                     $start($campaignStart),

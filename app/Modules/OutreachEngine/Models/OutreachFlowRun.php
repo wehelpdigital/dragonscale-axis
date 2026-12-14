@@ -5,7 +5,7 @@ namespace App\Modules\OutreachEngine\Models;
 use App\Models\BaseModel;
 
 /**
- * One lead going through one AI flow: the step it is on and what it is waiting for.
+ * One lead going through one flow: the step it is on and what it is waiting for.
  *
  * activeLeadId = leadId while the run is live (active, approval, needs_you) and NULL once it
  * ended. The column is UNIQUE, so the database itself refuses a second live run for a lead.

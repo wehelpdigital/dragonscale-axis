@@ -4,9 +4,12 @@ namespace App\Modules\OutreachEngine\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
+use App\Modules\OutreachEngine\Models\OutreachFlow;
+use App\Modules\OutreachEngine\Models\OutreachFlowRun;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSearchGrid;
 use App\Modules\OutreachEngine\Services\AiContactSearchService;
+use App\Modules\OutreachEngine\Services\Flows\FlowEngine;
 use App\Modules\OutreachEngine\Services\ApiPricing;
 use App\Modules\OutreachEngine\Services\LeadEnrichmentService;
 use App\Modules\OutreachEngine\Services\SpendGuard;
@@ -452,6 +455,8 @@ class LeadsController extends Controller
             $lead->province = $this->nullableInput($request, 'province');
             $lead->notes = $this->nullableInput($request, 'notes');
 
+            $statusBefore = (string) $lead->outreachStatus;
+
             if ($request->filled('outreachStatus')) {
                 $lead->outreachStatus = (string) $request->input('outreachStatus');
             }
@@ -471,9 +476,13 @@ class LeadsController extends Controller
 
             $lead->save();
 
+            // Marked by hand as replied / unsubscribed / bounced / failed: its flow sends
+            // nothing more (as the old Email Flow stopped its follow-ups).
+            $flowStopped = $statusBefore !== (string) $lead->outreachStatus && $this->stopFlowFor($lead);
+
             return response()->json([
                 'success' => true,
-                'message' => 'Lead updated successfully!',
+                'message' => 'Lead updated successfully!' . ($flowStopped ? ' Its flow stopped, so nothing more is sent to it.' : ''),
                 'data' => ['lead' => $this->leadPayload($lead)],
             ]);
         } catch (\Exception $e) {
@@ -1307,6 +1316,37 @@ class LeadsController extends Controller
                 ];
             })
             ->all();
+    }
+
+    /**
+     * Stop the lead's live flow run when it was marked as replied, unsubscribed, bounced
+     * or failed. True when a run stopped.
+     */
+    private function stopFlowFor(OutreachLead $lead): bool
+    {
+        $closing = [
+            OutreachLead::OUTREACH_REPLIED,
+            OutreachLead::OUTREACH_UNSUBSCRIBED,
+            OutreachLead::OUTREACH_BOUNCED,
+            OutreachLead::OUTREACH_FAILED,
+        ];
+
+        if (!in_array((string) $lead->outreachStatus, $closing, true) || !OutreachFlow::tablesExist()) {
+            return false;
+        }
+
+        $run = OutreachFlowRun::query()->active()->forUser((int) $lead->usersId)->where('activeLeadId', $lead->id)->first();
+
+        if (!$run) {
+            return false;
+        }
+
+        $labels = OutreachLead::getOutreachStatusLabels();
+        $settings = app(SettingsResolver::class)->forUser((int) $lead->usersId);
+        $result = (new FlowEngine($settings))
+            ->stop($run, 'You marked the lead as "' . ($labels[$lead->outreachStatus] ?? $lead->outreachStatus) . '".');
+
+        return (bool) $result['ok'];
     }
 
     /**

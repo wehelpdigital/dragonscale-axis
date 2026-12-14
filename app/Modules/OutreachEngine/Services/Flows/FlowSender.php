@@ -6,6 +6,7 @@ use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
 use App\Modules\OutreachEngine\Models\OutreachFlow;
 use App\Modules\OutreachEngine\Models\OutreachFlowDraft;
+use App\Modules\OutreachEngine\Models\OutreachFlowEvent;
 use App\Modules\OutreachEngine\Models\OutreachFlowRun;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
@@ -16,9 +17,9 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Sends AI flow emails from inside outreach:process-queue, so they share everything the
- * Email Flow sequence has: the on/off switch, sending days and hours, the daily cap and
- * slow start, the random gap between sends (all checked by the command before this runs),
+ * Sends flow emails from inside outreach:process-queue (the only sender since the Email
+ * Flow became a flow): the on/off switch, sending days and hours, the daily cap and slow
+ * start, the random gap between sends (all checked by the command before this runs),
  * plus, per email, the do-not-email list, bounces, the unsubscribe link and headers.
  *
  * On top of that, per lead: never two flow emails within MIN_GAP_MINUTES, at most
@@ -131,6 +132,12 @@ class FlowSender
                 $draft->update(['sendAfter' => $block['until']]);
             }
 
+            return $skip;
+        }
+
+        // An email to this lead that no flow sent (the old Email Flow sending in the
+        // minute of the move to flows): never send the same email twice.
+        if ($draft->purpose !== OutreachFlowDraft::PURPOSE_REPLY && $this->outsideEmail($run, $draft, $lead, $dryRun)) {
             return $skip;
         }
 
@@ -258,6 +265,55 @@ class FlowSender
     }
 
     /**
+     * Emails that went to this lead with no flow behind them (only the old Email Flow sent
+     * those, and since the move to flows nothing does), after the lead's run took over.
+     * The same template already went out: that email counts as this step's (no second
+     * copy). Anything else: it joins the run's thread and the owner looks first.
+     *
+     * @return bool true when this draft must not go now
+     */
+    protected function outsideEmail(OutreachFlowRun $run, OutreachFlowDraft $draft, OutreachLead $lead, bool $dryRun): bool
+    {
+        $outside = OutreachEmailLog::query()->active()->forUser($this->userId)->where('leadId', $lead->id)
+            ->whereNull('flowRunId')
+            ->whereIn('status', [OutreachEmailLog::STATUS_SENT, OutreachEmailLog::STATUS_BOUNCED])->whereNotNull('sentAt')
+            ->orderBy('sentAt')->orderBy('id')->get();
+
+        if ($outside->isEmpty() || (int) $run->sentCount === 0) {
+            // a first email: blockReason() already stops a lead that was emailed before
+            return false;
+        }
+
+        if ($dryRun) {
+            return true;
+        }
+
+        $same = $draft->templateId ? $outside->firstWhere('templateId', (int) $draft->templateId) : null;
+
+        foreach ($outside as $log) {
+            $log->update([
+                'flowId' => $draft->flowId,
+                'flowRunId' => $run->id,
+                'flowNodeId' => $same && (int) $log->id === (int) $same->id ? $draft->nodeId : null,
+                'flowDraftId' => $same && (int) $log->id === (int) $same->id ? $draft->id : null,
+            ]);
+        }
+
+        if ($same) {
+            $draft->update(['status' => OutreachFlowDraft::STATUS_SENT, 'sentAt' => $same->sentAt, 'emailLogId' => $same->id, 'error' => null]);
+            $this->engine->afterSent($run, $draft->fresh(), $same->fresh());
+
+            return true;
+        }
+
+        $draft->update(['status' => OutreachFlowDraft::STATUS_FAILED, 'error' => 'The lead got another email outside the flow.']);
+        $this->engine->needsYou($run, 'This lead got an email outside the flow ("' . FlowText::clip((string) $outside->last()->subjectUsed, 80)
+            . '"). Look at its emails, then press Try again to send this step, or Stop.');
+
+        return true;
+    }
+
+    /**
      * Why this email may not go now. final = stop the lead's run; until = try again then.
      *
      * @return array{final: bool, reason: string, until: ?Carbon}|null
@@ -279,6 +335,14 @@ class FlowSender
         if (in_array($lead->outreachStatus, [OutreachLead::OUTREACH_UNSUBSCRIBED, OutreachLead::OUTREACH_BOUNCED], true)
             || OutreachSuppression::blocks($this->userId, (string) $lead->email)) {
             return $stop('The address is on the do-not-email list (unsubscribed, bounced or blocked).');
+        }
+
+        // Marked "replied" without the flow hearing a reply (set by hand or by another
+        // screen): nothing more goes, as the old Email Flow stopped on any reply. A run that
+        // heard the reply goes on (its "Replied" path may send on purpose).
+        if ($lead->outreachStatus === OutreachLead::OUTREACH_REPLIED && $draft->purpose !== OutreachFlowDraft::PURPOSE_REPLY
+            && !OutreachFlowEvent::query()->where('runId', $run->id)->where('type', OutreachFlowEvent::TYPE_REPLY)->exists()) {
+            return $stop('The lead is marked as replied, so the flow sends nothing more. Answer them in the Inbox.');
         }
 
         $sent = OutreachEmailLog::query()->active()->forUser($this->userId)->where('leadId', $lead->id)

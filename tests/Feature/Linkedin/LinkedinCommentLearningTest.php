@@ -27,7 +27,7 @@ class LinkedinCommentLearningTest extends LinkedinTestCase
         $this->settings(['agentVersion' => '1.3.2']);
         $this->refused();
 
-        $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()
+        $this->actingAs($this->admin())->get($this->postsFlowUrl())->assertOk()
             ->assertSee('LinkedIn refused 1 comment from the extension.')
             ->assertSee('Extension ' . LinkedinExtension::version() . " types each comment into LinkedIn's own comment box", false);
     }
@@ -46,7 +46,7 @@ class LinkedinCommentLearningTest extends LinkedinTestCase
         $this->agent('POST', '/api/linkedin/v1/seen', ['seen' => $seen])->assertOk();
         $this->assertSame([$seen['path'], 200, false], array_values(array_intersect_key(LinkedinSetting::first()->agentCommentSeen, array_flip(['path', 'status', 'copied']))));
 
-        $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()
+        $this->actingAs($this->admin())->get($this->postsFlowUrl())->assertOk()
             ->assertDontSee('could not copy')
             ->assertDontSee('The extension knows how LinkedIn posts a comment')
             ->assertDontSee('LinkedIn refused 1 comment from the extension.')

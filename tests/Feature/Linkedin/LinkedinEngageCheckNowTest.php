@@ -9,12 +9,14 @@ use App\Services\Linkedin\LinkedinPlanner;
 use Carbon\Carbon;
 
 /**
- * 2026-12-02: "Check posts now" on LinkedIn > Engage looks at a few target
- * customers' recent posts at once, whatever the hours and today's plan; the
- * comments written for them still wait for today's planned times.
+ * 2026-12-02: "Check posts now" on LinkedIn > Engage (the comment flow since
+ * 2026-12-15) looks at a few target customers' recent posts at once, whatever
+ * the hours and today's plan; the comments written for them still wait for
+ * today's planned times.
  */
 class LinkedinEngageCheckNowTest extends LinkedinTestCase
 {
+    /** A campaign's people who accepted, moved into a search flow (as the 2026-12-15 migration does). */
     private function people(int $count, string $mode = 'after'): void
     {
         $campaign = $this->campaign(['engageMode' => $mode]);
@@ -22,11 +24,12 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
             LinkedinProspect::create(['usersId' => $this->admin()->id, 'campaignId' => $campaign->id, 'profileId' => 'ACoAAAddddddddd' . $i, 'firstName' => 'Person',
                 'lastName' => (string) $i, 'status' => 'connected', 'connectedAt' => LinkedinSetting::now()->subDays(3), 'delete_status' => 'active']);
         }
+        \App\Services\Linkedin\Flows\LinkedinFlowConversion::run();
     }
 
     private function checkNow()
     {
-        return $this->actingAs($this->admin())->postJson(route('linkedin-engage.check-now'));
+        return $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-check-now'));
     }
 
     public function test_it_looks_now_even_at_night_with_nothing_planned_and_stops_after_the_asked_number(): void
@@ -61,7 +64,7 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $this->settings(['outreachEnabled' => false, 'commentsEnabled' => false, 'engageEnabled' => true, 'dailyPostChecks' => 30]);
         $this->people(3);
         $this->checkNow()->assertOk()->assertJsonPath('data.count', 3);
-        $round = fn () => $this->actingAs($this->admin())->getJson(route('linkedin-engage.data'))->assertOk()->json('data.round');
+        $round = fn () => $this->actingAs($this->admin())->getJson(route('linkedin-flows.comments-data'))->assertOk()->json('data.round');
 
         // Not picked up yet, and the extension has never checked in: it says why.
         $r = $round();
@@ -99,13 +102,13 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         // 2026-12-02: "can you have a button to stop or pause this process".
         $this->settings(['outreachEnabled' => false, 'commentsEnabled' => false, 'engageEnabled' => false, 'dailyPostChecks' => 30]);
         $this->people(4);
-        $stop = fn () => $this->actingAs($this->admin())->postJson(route('linkedin-engage.check-stop'));
+        $stop = fn () => $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-check-stop'));
         $stop()->assertOk()->assertSee('Nothing is running.');
 
         $this->checkNow()->assertOk()->assertJsonPath('data.count', 4);
         $task = $this->nextTask();
         $this->assertSame('fetch_profile_posts', $task['type']);
-        $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()->assertSee('liCheckStop', false);
+        $this->actingAs($this->admin())->get($this->postsFlowUrl())->assertOk()->assertSee('liCheckStop', false);
 
         $round = $stop()->assertOk()->assertSee('Stopped.')->json('data.round');
         $this->assertSame([true, true, 0], [$round['done'], $round['stopped'], $round['left']]);
@@ -115,7 +118,7 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $this->report($task['id'], true, ['items' => []]);
         $this->skipPause();
         $this->assertNull($this->nextTask());
-        $this->assertStringStartsWith('Stopped by you at 10:00 AM (looked at 1 person)', $this->actingAs($this->admin())->getJson(route('linkedin-engage.data'))->json('data.round.text'));
+        $this->assertStringStartsWith('Stopped by you at 10:00 AM (looked at 1 person)', $this->actingAs($this->admin())->getJson(route('linkedin-flows.comments-data'))->json('data.round.text'));
     }
 
     public function test_comment_now_posts_one_comment_at_once_to_try_it(): void
@@ -130,7 +133,7 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $held = $make('held', 'urn:li:activity:802');
         $this->assertNull($this->nextTask(), 'nothing goes out at night by itself');
 
-        $this->actingAs($this->admin())->postJson(route('linkedin-engage.action'), ['id' => $queued->id, 'action' => 'now', 'commentText' => 'Congrats on the new branch, Maria!', 'like' => 0])
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-action'), ['id' => $queued->id, 'action' => 'now', 'commentText' => 'Congrats on the new branch, Maria!', 'like' => 0])
             ->assertOk()->assertSee('Commenting at the extension');
         $task = $this->nextTask();
         $this->assertSame(['comment_post', $queued->id, 'Congrats on the new branch, Maria!', false],
@@ -139,7 +142,7 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $this->assertSame('commented', $queued->fresh()->status);
 
         // One waiting for approval: approved and sent the same way; only the one asked for goes.
-        $this->actingAs($this->admin())->postJson(route('linkedin-engage.action'), ['id' => $held->id, 'action' => 'now'])->assertOk();
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-action'), ['id' => $held->id, 'action' => 'now'])->assertOk();
         $this->assertSame('queued', $held->fresh()->status);
         $this->assertNull($this->nextTask(), 'the pause after a comment comes first');
         $this->skipPause();
@@ -147,29 +150,29 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $this->skipPause();
         $this->assertNull($this->nextTask());
 
-        $this->actingAs($this->admin())->postJson(route('linkedin-engage.action'), ['id' => $queued->id, 'action' => 'now'])->assertStatus(422)->assertSee('already commented');
-        $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()->assertSee('data-now', false);
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-action'), ['id' => $queued->id, 'action' => 'now'])->assertStatus(422)->assertSee('already commented');
+        $this->actingAs($this->admin())->get($this->postsFlowUrl())->assertOk()->assertSee('data-now', false);
     }
 
     public function test_it_never_goes_past_the_profiles_a_day_or_the_people_there_are(): void
     {
         $this->settings(['engageEnabled' => false, 'dailyPostChecks' => 2]);
         $this->people(3);
-        $this->checkNow()->assertOk()->assertJsonPath('data.count', 2)->assertSee('Engage is switched off');
+        $this->checkNow()->assertOk()->assertJsonPath('data.count', 2)->assertSee('The comment flow is off, so no comment goes out until you switch it on.');
     }
 
     public function test_it_says_what_is_missing(): void
     {
         $this->settings(['engageEnabled' => true]);
-        $this->checkNow()->assertStatus(422)->assertSee('No running campaign is set to comment');
+        $this->checkNow()->assertStatus(422)->assertSee('No search flow is set to comment on its people\'s posts, or the ones that are are off.', false);
 
         $this->people(1);
         LinkedinProspect::query()->update(['postsCheckedAt' => LinkedinSetting::now()->subDay()]);
         // Everyone looked at: information, not an error.
         $message = $this->checkNow()->assertOk()->assertJsonPath('data.count', 0)->json('message');
-        foreach (['Nothing is wrong: Engage has already looked at all 1 person your campaigns have found so far',
+        foreach (['Nothing is wrong: the comment flow has already looked at all 1 person your search flows have found so far',
             'In the last 5 days it found 0 fresh posts (from the last 7 days) worth a comment', 'The next person can be looked at from Nov 29, 10:00 AM',
-            'raise "Posts from the last (days)" below to 14', 'set every campaign to "Before and after connecting"'] as $part) {
+            'raise "Only posts from the last" in this flow\'s first step to 14 days', 'set "Comment on their posts" to "Before and after connecting" in each search flow\'s Start step'] as $part) {
             $this->assertStringContainsString($part, $message);
         }
 
@@ -190,10 +193,16 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         foreach (['new', 'invited', 'invited'] as $i => $status) {
             LinkedinProspect::create(['usersId' => $this->admin()->id, 'campaignId' => $campaign->id, 'profileId' => 'ACoAAAeeeeeeeee' . $i, 'status' => $status, 'delete_status' => 'active']);
         }
-        $this->checkNow()->assertStatus(422)->assertSee('Nobody in your Engage campaigns has accepted a connect request yet')
+        \App\Services\Linkedin\Flows\LinkedinFlowConversion::run();
+        $this->checkNow()->assertStatus(422)->assertSee('Nobody in your search flows has accepted a connect request yet')
             ->assertSee('3 people are still waiting or invited')->assertSee('Before and after connecting');
 
-        $campaign->update(['engageMode' => 'both']);
+        // "Before and after connecting" in the search flow's Start step.
+        $flow = \App\Models\LinkedinFlow::findOrFail($campaign->fresh()->flowId);
+        $graph = json_decode($flow->graph, true);
+        $graph['steps'][0]['data']['engageMode'] = 'both';
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.save'), ['id' => $flow->id, 'name' => $flow->name, 'graph' => json_encode($graph)])->assertOk();
+        $this->assertSame('both', $campaign->fresh()->engageMode);
         $this->checkNow()->assertOk()->assertJsonPath('data.count', 3);
     }
 
@@ -211,9 +220,12 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $this->assertSame(['both', 'off', 'before'], [$after->fresh()->engageMode, $off->fresh()->engageMode, $before->fresh()->engageMode]);
         $this->checkNow()->assertOk()->assertJsonPath('data.count', 1);
 
-        // A new campaign starts on "Before and after connecting".
-        $this->actingAs($this->admin())->get(route('linkedin-campaigns.index'))->assertOk()
-            ->assertSee('<option value="both" selected>', false)->assertSee("$('#cEngage').val('both');", false);
+        // Moved into flows, each keeps its choice; a new search flow starts on "Don't comment" (the search starter).
+        \App\Services\Linkedin\Flows\LinkedinFlowConversion::run();
+        $modes = collect(\App\Models\LinkedinFlow::where('kind', 'people')->orderBy('id')->get())
+            ->map(fn ($f) => json_decode($f->graph, true)['steps'][0]['data']['engageMode'])->all();
+        $this->assertSame(['both', 'off', 'before'], $modes);
+        $this->assertSame(['active', 'active', 'active'], \App\Models\LinkedinCampaign::orderBy('id')->pluck('status')->all(), 'running, so their flows are on');
     }
 
     public function test_post_checks_that_all_failed_are_named(): void
@@ -229,10 +241,12 @@ class LinkedinEngageCheckNowTest extends LinkedinTestCase
         $this->checkNow()->assertStatus(422)->assertSee('Every post check in the last 5 days failed (2)')->assertSee('LinkedIn answered 400 to the posts query.');
     }
 
-    public function test_the_engage_page_has_the_button(): void
+    public function test_the_comment_flow_page_has_the_button(): void
     {
         $this->settings();
-        $this->actingAs($this->admin())->get(route('linkedin-engage.index'))->assertOk()
-            ->assertSee('Check posts now')->assertSee('linkedin-engage-check-now', false);
+        $this->actingAs($this->admin())->get($this->postsFlowUrl())->assertOk()
+            ->assertSee('Check posts now')->assertSee(json_encode(route('linkedin-flows.comments-check-now')), false);
+        // A search flow's page does not.
+        $this->actingAs($this->admin())->get(route('linkedin-flows.edit', ['id' => $this->searchFlow()->id]))->assertOk()->assertDontSee('id="liCheckNow"', false);
     }
 }

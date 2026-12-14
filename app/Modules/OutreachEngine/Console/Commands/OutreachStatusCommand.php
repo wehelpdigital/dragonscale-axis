@@ -3,7 +3,7 @@
 namespace App\Modules\OutreachEngine\Console\Commands;
 
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
-use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
+use App\Modules\OutreachEngine\Models\OutreachFlow;
 use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSearchGrid;
@@ -111,7 +111,7 @@ class OutreachStatusCommand extends Command
         $failedSends = OutreachEmailLog::query()->active()->forUser($userId)
             ->where('status', OutreachEmailLog::STATUS_FAILED)->count();
 
-        $templates = OutreachEmailTemplate::query()->active()->forUser($userId)->enabled()->count();
+        $flowsOn = OutreachFlow::tablesExist() ? OutreachFlow::query()->active()->forUser($userId)->on()->count() : 0;
 
         $unread = OutreachInboundMessage::query()->active()->forUser($userId)->unread()->count();
         $lastReply = OutreachInboundMessage::query()->active()->forUser($userId)
@@ -135,7 +135,7 @@ class OutreachStatusCommand extends Command
             ['Warm-up', $settings->warmupEnabled
                 ? 'on, started ' . ($settings->warmupStartedOn ? Carbon::parse($settings->warmupStartedOn)->format('Y-m-d') : 'never')
                 : 'off'],
-            ['Active templates', (string) $templates . ($templates === 0 ? '  <-- nothing can send without one' : '')],
+            ['Flows switched on', (string) $flowsOn . ($flowsOn === 0 ? '  <-- nothing can send without one (Lead Finder > Flows)' : '')],
             ['Credentials', $this->credentialSummary($settings)],
             ['Grid cells', $this->summarise($grids, ['pending', 'processing', 'completed', 'split', 'failed'])],
             ['Leads', $leadTotal . ' total, ' . $withEmail . ' with an email'],

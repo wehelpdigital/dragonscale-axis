@@ -1,6 +1,6 @@
 @extends('layouts.master')
 
-@section('title') {{ $flow->name }} - AI Flow @endsection
+@section('title') {{ $flow->name }} - Flow @endsection
 
 @section('css')
 <!-- Toastr -->
@@ -16,6 +16,11 @@
 .aif-total strong { font-size: 18px; }
 .aif-builder-card .card-body { padding: 12px; }
 .aif-runs-table td { vertical-align: middle; }
+/* The template editor opens over the step editor (z-index 1056). */
+#templateModal { z-index: 1065; }
+.modal-backdrop.aif-over-drawer { z-index: 1060; }
+.tox-tinymce-aux, .tox-silver-sink { z-index: 1090 !important; }
+.placeholder-btn { border-radius: 20px !important; padding: 3px 10px !important; font-size: 11px !important; line-height: 1.4 !important; }
 </style>
 @endsection
 
@@ -23,7 +28,7 @@
 
 @component('components.breadcrumb')
 @slot('li_1') Lead Finder @endslot
-@slot('title') AI Flow @endslot
+@slot('title') Flow @endslot
 @endcomponent
 
 <!-- Name, on/off, settings -->
@@ -37,9 +42,9 @@
             <div class="col-lg-4">
                 <div class="form-check form-switch form-switch-lg mb-1">
                     <input class="form-check-input" type="checkbox" role="switch" id="flowSwitch" @checked($flow->isOn())>
-                    <label class="form-check-label fw-semibold text-dark" for="flowSwitch" id="flowSwitchLabel">{{ $flow->isOn() ? 'On: new leads go in' : 'Off' }}</label>
+                    <label class="form-check-label fw-semibold text-dark" for="flowSwitch" id="flowSwitchLabel">{{ $flow->isOn() ? 'On' : 'Off' }}</label>
                 </div>
-                <small class="text-body-secondary">Sending also needs the automatic sending switch in <a href="{{ route('outreach.flow') }}">Email Flow</a>.</small>
+                <small class="text-body-secondary">Sending also needs the automatic sending switch at the top of <a href="{{ route('outreach.aiflows') }}">Flows</a>.</small>
             </div>
             <div class="col-lg-3 text-lg-end">
                 <a href="{{ route('outreach.aiflows.review') }}" class="btn btn-light mb-1">
@@ -129,11 +134,66 @@
         <small class="text-secondary d-block mt-2">The newest 200 are shown.</small>
     </div>
 </div>
+
+<!-- Edit a saved template (from a "Send email" step) -->
+<div class="modal fade" id="templateModal" tabindex="-1" aria-labelledby="templateModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title text-dark" id="templateModalLabel"><i class="bx bx-envelope me-2"></i>Edit the template</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="tplId">
+                <div class="alert alert-light border text-dark small mb-3">
+                    <i class="bx bx-info-circle me-1"></i>This is the saved template from Lead Finder &gt; Templates. Every flow that uses it sends the new words from now on.
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label for="tplName" class="form-label text-dark">Name <small class="text-secondary">(only you see this)</small></label>
+                        <input type="text" class="form-control" id="tplName" maxlength="190">
+                    </div>
+                    <div class="col-md-4 d-flex align-items-end">
+                        <div class="form-check form-switch mb-2">
+                            <input class="form-check-input" type="checkbox" role="switch" id="tplActive">
+                            <label class="form-check-label text-dark" for="tplActive">Switched on</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label for="tplSubject" class="form-label text-dark">Subject <span class="text-danger d-none" id="tplSubjectStar">*</span></label>
+                        <input type="text" class="form-control" id="tplSubject" maxlength="500" placeholder="Quick question about {business_name}">
+                        <small class="text-body-secondary d-block mt-1" id="tplSubjectHelp"></small>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label text-dark mb-1">Insert</label>
+                        <div class="d-flex flex-wrap gap-1" id="tplPlaceholders">
+                            @foreach($placeholders as $token => $label)
+                                <button type="button" class="btn btn-outline-primary placeholder-btn" data-token="{{ $token }}">{{ $label }}</button>
+                            @endforeach
+                            <button type="button" class="btn btn-outline-secondary placeholder-btn" data-token="{unsubscribe_link}">Unsubscribe link</button>
+                        </div>
+                        <small class="text-body-secondary d-block mt-1">Leave the unsubscribe link out and a small "unsubscribe here" line is added at the bottom for you. Short, plain emails land in the inbox more often than designed ones.</small>
+                    </div>
+                    <div class="col-12">
+                        <label for="tplBody" class="form-label text-dark">Email <span class="text-danger">*</span></label>
+                        <textarea id="tplBody" class="form-control"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="tplSave"><i class="bx bx-save me-1"></i>Save the template</button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @section('script')
 <!-- Toastr -->
 <script src="{{ URL::asset('build/libs/toastr/build/toastr.min.js') }}"></script>
+<!-- TinyMCE (the template editor) -->
+<script src="{{ URL::asset('build/libs/tinymce/tinymce.min.js') }}"></script>
 <!-- Shared flow builder -->
 <script src="{{ asset('ai-flow/ai-flow-builder.js') }}?v=1.0.0"></script>
 
@@ -151,7 +211,9 @@ $(document).ready(function() {
         check: '{{ route('outreach.aiflows.check') }}',
         toggle: '{{ route('outreach.aiflows.switch') }}',
         tryStep: '{{ route('outreach.aiflows.try') }}',
-        runs: '{{ route('outreach.aiflows.runs') }}'
+        runs: '{{ route('outreach.aiflows.runs') }}',
+        templateGet: '{{ route('outreach.aiflows.template') }}',
+        templateSave: '{{ route('outreach.aiflows.templateSave') }}'
     };
     var CTX = {
         templates: @json($options['templates']),
@@ -231,9 +293,12 @@ $(document).ready(function() {
             addable: false,
             fixed: true,
             single: true,
-            defaults: { onlyVerified: true, categories: [], batchIds: [], perDay: 0 },
-            title: function() { return 'Leads go in'; },
+            defaults: { newLeads: true, onlyVerified: true, categories: [], batchIds: [], perDay: 0 },
+            title: function(d) { return d.newLeads === false ? 'No new leads go in' : 'Leads go in'; },
             summary: function(d) {
+                if (d.newLeads === false) {
+                    return 'Only the leads already in this flow carry on';
+                }
                 var parts = [d.onlyVerified ? 'Checked emails only' : 'Any email'];
                 if (d.categories && d.categories.length) {
                     parts.push(d.categories.length + ' kind(s) of business');
@@ -246,10 +311,16 @@ $(document).ready(function() {
             },
             editorNote: 'Leads with an email that were never emailed go in, a few at a time, within your sending hours and daily limit. A lead is only ever in one flow.',
             fields: [
-                { key: 'onlyVerified', type: 'checkbox', label: 'Only leads whose email passed the check', help: 'If Settings say every email must be checked, that rule applies anyway.' },
-                { key: 'categories', type: 'multiselect', label: 'Only these kinds of business', help: 'Pick none for all.', emptyText: 'No categories yet.', options: function(d, ctx) { return ctx.categories; } },
-                { key: 'batchIds', type: 'multiselect', label: 'Only leads from these searches', help: 'Pick none for all.', emptyText: 'No searches yet.', options: function(d, ctx) { return ctx.batches; } },
-                { key: 'perDay', type: 'number', label: 'New leads a day', min: 0, max: 500, col: 6, help: '0 = as many as your daily limit allows.' }
+                { key: 'newLeads', type: 'checkbox', label: 'Let new leads in',
+                  help: 'Switch it off to let only the leads already in this flow finish, for example the leads that came over from the old Email Flow.' },
+                { key: 'onlyVerified', type: 'checkbox', label: 'Only leads whose email passed the check', help: 'If Settings say every email must be checked, that rule applies anyway.',
+                  showIf: function(d) { return d.newLeads !== false; } },
+                { key: 'categories', type: 'multiselect', label: 'Only these kinds of business', help: 'Pick none for all.', emptyText: 'No categories yet.', options: function(d, ctx) { return ctx.categories; },
+                  showIf: function(d) { return d.newLeads !== false; } },
+                { key: 'batchIds', type: 'multiselect', label: 'Only leads from these searches', help: 'Pick none for all.', emptyText: 'No searches yet.', options: function(d, ctx) { return ctx.batches; },
+                  showIf: function(d) { return d.newLeads !== false; } },
+                { key: 'perDay', type: 'number', label: 'New leads a day', min: 0, max: 500, col: 6, help: '0 = as many as your daily limit allows.',
+                  showIf: function(d) { return d.newLeads !== false; } }
             ]
         },
 
@@ -290,7 +361,7 @@ $(document).ready(function() {
                     ] },
                     { key: 'templateId', type: 'select', label: 'Template', placeholder: '- Pick a template -', options: function() { return ctx.templates; },
                       showIf: function(d) { return d.mode === 'template'; },
-                      help: ctx.templates.length ? 'Its subject is used when this starts a thread.' : 'You have no saved templates yet.' },
+                      help: ctx.templates.length ? 'Its subject is used when this starts a thread. "Edit this template" is below.' : 'You have no saved templates yet (Lead Finder > Templates).' },
                     { key: 'subject', type: 'text', label: 'Subject', max: 500, insertTokens: TOKENS, showIf: function(d) { return d.mode === 'write'; },
                       help: 'In the same thread, a follow-up uses "Re: " and the first email\'s subject.' },
                     { key: 'body', type: 'textarea', rows: 9, label: 'Email', insertTokens: TOKENS, showIf: function(d) { return d.mode === 'write'; },
@@ -309,6 +380,12 @@ $(document).ready(function() {
                 ];
             },
             actions: [{
+                label: 'Edit this template',
+                icon: 'bx bx-edit-alt',
+                help: 'Change the saved template\'s words here. Every flow that uses it sends the new words.',
+                showIf: function(d) { return d.mode === 'template' && !!d.templateId; },
+                run: function(node) { return editTemplate(node.data.templateId); }
+            }, {
                 label: 'Try it',
                 icon: 'bx bx-play',
                 help: 'See it for a sample business. With "Let the AI write it" this uses the real AI (a little credit).',
@@ -495,6 +572,151 @@ $(document).ready(function() {
         }
     };
 
+    // ==================== edit a saved template ====================
+
+    var tpl = { ready: false, body: '', lastFocused: 'body', resolve: null, saved: null };
+
+    function tplEditor() {
+        return window.tinymce ? tinymce.get('tplBody') : null;
+    }
+
+    function bootTemplateEditor() {
+        if (tpl.ready) {
+            var editor = tplEditor();
+            if (editor) {
+                editor.setContent(tpl.body || '');
+            }
+            return;
+        }
+        tpl.ready = true;
+        tinymce.init({
+            selector: '#tplBody',
+            height: 340,
+            menubar: false,
+            plugins: ['autolink', 'lists', 'link', 'code', 'wordcount'],
+            toolbar: 'undo redo | bold italic | bullist numlist | link | removeformat code',
+            content_style: 'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; font-size: 14px; color: #212529; }',
+            branding: false,
+            promotion: false,
+            relative_urls: false,
+            remove_script_host: false,
+            convert_urls: false,
+            setup: function(editor) {
+                editor.on('focus', function() { tpl.lastFocused = 'body'; });
+            },
+            init_instance_callback: function(editor) {
+                editor.setContent(tpl.body || '');
+            }
+        });
+    }
+
+    // Opens over the step editor; resolves (for the step's action box) when it closes.
+    function editTemplate(id) {
+        return new Promise(function(resolve, reject) {
+            $.get(URLS.templateGet, { id: id }).done(function(res) {
+                if (!res.success) {
+                    reject(new Error(res.message));
+                    return;
+                }
+                var t = res.data;
+                $('#tplId').val(t.id);
+                $('#tplName').val(t.name);
+                $('#tplSubject').val(t.subjectTemplate);
+                $('#tplActive').prop('checked', !!t.isActive);
+                $('#tplSubjectStar').toggleClass('d-none', !t.firstEmail);
+                $('#tplSubjectHelp').text(t.firstEmail
+                    ? 'A flow sends this as a first email, so it needs a subject.'
+                    : 'In the same thread a follow-up goes as "Re: " + the first email\'s subject, so this can stay empty.');
+                $('#templateModalLabel').html('<i class="bx bx-envelope me-2"></i>Edit the template: ' + esc(t.name));
+                tpl.body = t.bodyTemplate;
+                tpl.lastFocused = 'body';
+                tpl.saved = null;
+                tpl.resolve = resolve;
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('templateModal')).show();
+            }).fail(function(xhr) {
+                reject(new Error(xhr.responseJSON?.message || 'Could not open the template.'));
+            });
+        });
+    }
+
+    $('#templateModal').on('show.bs.modal', function() {
+        // Above the step editor: lift the backdrop Bootstrap adds next.
+        setTimeout(function() { $('.modal-backdrop').last().addClass('aif-over-drawer'); }, 0);
+    }).on('shown.bs.modal', function() {
+        $('.modal-backdrop').last().addClass('aif-over-drawer');
+        bootTemplateEditor();
+    }).on('hidden.bs.modal', function() {
+        if (tpl.resolve) {
+            var t = tpl.saved;
+            tpl.resolve(t ? { title: 'Saved: ' + t.name, subject: t.subject || '', text: 'Every flow that uses this template sends the new words.' + (t.off ? ' It is switched off, so leads skip it.' : '') } : null);
+            tpl.resolve = null;
+        }
+    }).on('keydown', function(e) {
+        // Keys here are for the modal, not for the builder behind it (Escape, Ctrl+S).
+        e.stopPropagation();
+    });
+
+    $(document).on('focusin', function(e) {
+        if ($(e.target).closest('.tox-tinymce-aux, .tox-dialog, .tox-silver-sink').length) {
+            e.stopImmediatePropagation();
+        }
+    });
+
+    $('#tplSubject').on('focus', function() { tpl.lastFocused = 'subject'; });
+
+    $('#tplPlaceholders').on('click', '.placeholder-btn', function() {
+        var token = $(this).data('token');
+        if (tpl.lastFocused === 'subject' && token !== '{unsubscribe_link}') {
+            var input = document.getElementById('tplSubject');
+            var pos = input.selectionStart || input.value.length;
+            input.value = input.value.slice(0, pos) + token + input.value.slice(pos);
+            input.focus();
+            return;
+        }
+        var editor = tplEditor();
+        if (editor) {
+            editor.insertContent(token === '{unsubscribe_link}' ? '<a href="{unsubscribe_link}">unsubscribe</a>' : token);
+            editor.focus();
+        }
+    });
+
+    $('#tplSave').on('click', function() {
+        var $btn = $(this);
+        var editor = tplEditor();
+        var payload = {
+            id: $('#tplId').val(),
+            name: $('#tplName').val(),
+            subjectTemplate: $('#tplSubject').val(),
+            bodyTemplate: editor ? editor.getContent() : $('#tplBody').val(),
+            isActive: $('#tplActive').is(':checked') ? 1 : 0
+        };
+        if (!$('<div>').html(payload.bodyTemplate).text().trim()) {
+            toastr.error('Write the email first.');
+            return;
+        }
+
+        $btn.prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i>Saving');
+        $.post(URLS.templateSave, payload).done(function(res) {
+            if (!res.success) {
+                toastr.error(res.message);
+                return;
+            }
+            var saved = res.data.template;
+            CTX.templates = CTX.templates.map(function(t) { return String(t.value) === String(saved.value) ? saved : t; });
+            if (builder) {
+                builder.setContext({ templates: CTX.templates });
+                builder.validate();
+            }
+            tpl.saved = saved;
+            toastr.success(res.message);
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('templateModal')).hide();
+        }).fail(function(xhr) {
+            toastr.error(xhr.responseJSON?.message || 'Could not save the template.');
+        }).always(function() {
+            $btn.prop('disabled', false).html('<i class="bx bx-save me-1"></i>Save the template');
+        });
+    });
+
     // ==================== load, save, switch ====================
 
     function settingsPayload() {
@@ -545,9 +767,15 @@ $(document).ready(function() {
         $('#reviewBadge').text(waiting).toggleClass('d-none', waiting === 0);
     }
 
+    function letsNewLeadsIn() {
+        var flow = builder ? builder.getFlow() : null;
+        var start = flow && flow.steps && flow.steps[0] && flow.steps[0].kind === 'start' ? flow.steps[0] : null;
+        return !start || !start.data || start.data.newLeads !== false;
+    }
+
     function setSwitch(on) {
         $('#flowSwitch').prop('checked', on);
-        $('#flowSwitchLabel').text(on ? 'On: new leads go in' : 'Off');
+        $('#flowSwitchLabel').text(on ? (letsNewLeadsIn() ? 'On: new leads go in' : 'On: only the leads already in it carry on') : 'Off');
     }
 
     function save(flow, confirmed) {
@@ -565,7 +793,7 @@ $(document).ready(function() {
                 builder.setStats(res.data.stats);
                 renderTotals(res.data.stats.totals);
                 fillReplyTargets();
-                document.title = res.data.flow.name + ' - AI Flow';
+                document.title = res.data.flow.name + ' - Flow';
                 if (res.data.errors.length) {
                     toastr.warning(res.message);
                 } else {
@@ -618,7 +846,10 @@ $(document).ready(function() {
                 height: 'calc(100vh - 230px)',
                 validate: validate,
                 onSave: save,
-                onChange: function() { fillReplyTargets(); }
+                onChange: function() {
+                    fillReplyTargets();
+                    setSwitch($('#flowSwitch').is(':checked'));
+                }
             });
             builder.setProblems({ errors: d.errors, warnings: d.warnings });
             fillReplyTargets(d.flow.replyTarget);

@@ -42,7 +42,7 @@ class OutreachEmailLog extends BaseModel
         'bounceType',
         'complainedAt',
         'isFollowUp',
-        // AI Flows: which flow step sent it (null = the Email Flow sequence or the inbox)
+        // Flows: which flow step sent it (null = the inbox, or the old Email Flow before it moved into Flows)
         'flowId',
         'flowRunId',
         'flowNodeId',

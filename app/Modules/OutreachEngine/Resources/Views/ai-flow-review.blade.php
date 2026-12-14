@@ -1,6 +1,6 @@
 @extends('layouts.master')
 
-@section('title') AI Flows: Review @endsection
+@section('title') Flows: Review @endsection
 
 @section('css')
 <!-- Toastr -->
@@ -32,7 +32,7 @@
 
 @component('components.breadcrumb')
 @slot('li_1') Lead Finder @endslot
-@slot('title') AI Flows: Review @endslot
+@slot('title') Flows: Review @endslot
 @endcomponent
 
 <div class="card">

@@ -12,9 +12,11 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 /**
- * LinkedIn > Settings: the Chrome extension (download, key, state), what
- * is switched on, the safety limits and active hours, and the AI. (Posting
- * was removed on 2026-12-02: Studio's scheduler posts to LinkedIn.)
+ * LinkedIn > Settings: the Chrome extension (download, key, state), the
+ * Messages and comment-reply switches, the safety limits and active hours, and
+ * the AI. (Posting was removed on 2026-12-02: Studio's scheduler posts to
+ * LinkedIn. Since 2026-12-15 what runs is switched on in Flows: the old
+ * "Outreach" and "Engage" switches follow the flows and are not set here.)
  */
 class LinkedinSettingsController extends LinkedinController
 {
@@ -45,20 +47,28 @@ class LinkedinSettingsController extends LinkedinController
         if ($section === 'switches') {
             $comments = $request->boolean('commentsEnabled');
             $messages = $request->has('messagesEnabled') ? $request->boolean('messagesEnabled') : $s->messagesEnabled !== false;
-            if ($messages && $s->messagesEnabled === false) {
+            $backOn = $messages && $s->messagesEnabled === false;
+            if ($backOn) {
                 // Back on after a pause to rewrite the messages: AI welcome messages written
-                // before it are dropped, so linkedin:run writes them again with the new instructions.
+                // before it are dropped, so they are written again with the new instructions.
                 \App\Models\LinkedinProspect::active()->forUser($s->usersId)->whereNull('messagedAt')
                     ->whereNotNull('welcomeDraft')->update(['welcomeDraft' => null]);
             }
             $s->fill([
                 'messagesEnabled' => $messages,
-                'outreachEnabled' => $request->boolean('outreachEnabled'),
-                'engageEnabled' => $request->has('engageEnabled') ? $request->boolean('engageEnabled') : $s->engageEnabled,
                 'commentsEnabled' => $comments,
                 // Comments written before replies were switched on are never answered automatically.
                 'commentsEnabledAt' => $comments ? ($s->commentsEnabled ? $s->commentsEnabledAt : LinkedinSetting::now()) : $s->commentsEnabledAt,
-            ])->save();
+            ]);
+            // "Outreach" (people flows) and "Engage" (the comment flow) are switched in Flows now.
+            if ($request->has('outreachEnabled')) {
+                $s->outreachEnabled = $request->boolean('outreachEnabled');
+            }
+            $s->save();
+            if ($backOn) {
+                // the flows' AI messages written before the pause are written again on the next run
+                \App\Services\Linkedin\Flows\LinkedinFlows::rewriteAiMessages($s);
+            }
 
             return $this->json(null, 'Saved.');
         }
@@ -92,9 +102,6 @@ class LinkedinSettingsController extends LinkedinController
             if ($problem = $this->fillLimits($s, $request)) {
                 return $this->fail($problem);
             }
-            if ($request->has('engageEnabled')) {
-                $s->engageEnabled = $request->boolean('engageEnabled');
-            }
             if ($request->filled('engageApproval')) {
                 $s->engageApproval = (string) $request->input('engageApproval');
             }
@@ -118,11 +125,12 @@ class LinkedinSettingsController extends LinkedinController
             }
             $s->save();
             $hint = $s->engageEnabled && $s->engageApproval === 'auto' && ! $s->hasAi() ? ' Without AI set up, every comment waits for your approval.' : '';
+            // the comment flow's steps are built from these settings, so it shows them on its next open
             if ($s->engageMention !== 'off' && $s->engageMentionMode() === 'off') {
                 $hint .= ' Write what you offer, so the comments can bring it in.';
             }
 
-            return $this->json(null, 'Engage settings saved.' . $hint);
+            return $this->json(null, 'Comment settings saved.' . $hint);
         }
 
         if ($section === 'hours') {

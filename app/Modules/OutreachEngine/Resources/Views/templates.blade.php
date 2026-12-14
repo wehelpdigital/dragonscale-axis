@@ -73,7 +73,7 @@
                     <div>
                         <h4 class="card-title mb-1">Email Templates</h4>
                         <p class="text-secondary mb-0">
-                            The queue walks the active templates in send order, one per prospect.
+                            Saved emails your flows send: pick one in a flow's "Send email" step. A switched-off template is skipped.
                         </p>
                     </div>
                     <button type="button" class="btn btn-primary" id="newTemplateBtn">
@@ -139,13 +139,13 @@
                     <div class="col-md-3">
                         <label for="templateSendOrder" class="form-label text-dark">Send order</label>
                         <input type="number" class="form-control" id="templateSendOrder" min="1" max="9999" step="1">
-                        <div class="form-text text-body-secondary">Lower goes out first.</div>
+                        <div class="form-text text-body-secondary">Lower comes first in a flow made "From my templates".</div>
                     </div>
                     <div class="col-md-3">
                         <label class="form-label text-dark d-block">Status</label>
                         <div class="form-check form-switch form-switch-md mt-2">
                             <input class="form-check-input" type="checkbox" id="templateIsActive" checked>
-                            <label class="form-check-label text-dark" for="templateIsActive">In rotation</label>
+                            <label class="form-check-label text-dark" for="templateIsActive">Switched on</label>
                         </div>
                     </div>
 
@@ -358,7 +358,7 @@ $(document).ready(function() {
                 '<div class="text-center py-4">' +
                 '<i class="mdi mdi-email-plus-outline text-secondary" style="font-size: 2.5rem;"></i>' +
                 '<p class="text-dark mt-2 mb-1">No templates yet.</p>' +
-                '<small class="text-secondary">Write one and the queue has something to send.</small>' +
+                '<small class="text-secondary">Write one, then pick it in a flow\'s Send email step.</small>' +
                 '</div></td></tr>'
             );
             return;

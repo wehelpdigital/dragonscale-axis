@@ -21,6 +21,11 @@ class LinkedinDashboardController extends LinkedinController
             'usage' => LinkedinPlanner::usage($settings),
             'plan' => \App\Services\Linkedin\LinkedinDailyPlan::summary($settings),
             'status' => LinkedinPlanner::status($settings),
+            // what runs: the flows that are on (people flows, and the comment flow)
+            'flowsOn' => \App\Services\Linkedin\Flows\LinkedinFlows::installed()
+                ? \App\Models\LinkedinFlow::active()->forUser($settings->usersId)->people()->on()->count() : 0,
+            'postsOn' => \App\Services\Linkedin\Flows\LinkedinFlows::installed()
+                && \App\Models\LinkedinFlow::active()->forUser($settings->usersId)->posts()->on()->exists(),
         ]);
     }
 

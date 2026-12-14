@@ -61,8 +61,8 @@
                 </div>
             </div>
             <div class="d-flex align-items-center gap-2">
-                <i class="bx {{ $settings->outreachEnabled ? 'bx-check-circle text-success' : 'bx-pause-circle text-secondary' }} fs-5"></i>
-                <span class="text-dark">Outreach {{ $settings->outreachEnabled ? 'on' : 'off' }}</span>
+                <i class="bx {{ $flowsOn > 0 ? 'bx-check-circle text-success' : 'bx-pause-circle text-secondary' }} fs-5"></i>
+                <a href="{{ route('linkedin-flows.index') }}" class="text-dark">{{ $flowsOn > 0 ? $flowsOn . ' ' . ($flowsOn === 1 ? 'flow' : 'flows') . ' on' : 'No flow on' }}</a>
             </div>
             <div class="d-flex align-items-center gap-2">
                 <i class="bx {{ $settings->messagesEnabled !== false ? 'bx-check-circle text-success' : 'bx-pause-circle text-warning' }} fs-5"></i>
@@ -73,8 +73,8 @@
                 <span class="text-dark">Comment replies {{ $settings->commentsEnabled ? 'on' : 'off' }}</span>
             </div>
             <div class="d-flex align-items-center gap-2">
-                <i class="bx {{ $settings->engageEnabled ? 'bx-check-circle text-success' : 'bx-pause-circle text-secondary' }} fs-5"></i>
-                <a href="{{ route('linkedin-engage.index') }}" class="text-dark">Engage {{ $settings->engageEnabled ? 'on' : 'off' }}</a>
+                <i class="bx {{ $postsOn ? 'bx-check-circle text-success' : 'bx-pause-circle text-secondary' }} fs-5"></i>
+                <a href="{{ route('linkedin-flows.index') }}" class="text-dark">Comment flow {{ $postsOn ? 'on' : 'off' }}</a>
             </div>
             <a href="{{ route('linkedin-settings.index') }}" class="btn btn-sm btn-outline-primary ms-md-auto"><i class="bx bx-cog me-1"></i>Settings</a>
         </div>
@@ -117,12 +117,12 @@
                     @if ($plan['rest'])
                         <p class="text-dark mb-0"><b>Day off today</b>{{ $plan['reason'] ? ' — ' . $plan['reason'] : '' }}. No new connect requests or comments; replies to new connections and comments still go out.</p>
                     @elseif ($plan['invites'] < 1 && $plan['comments'] < 1)
-                        <p class="text-dark mb-0">Nothing planned today: outreach and Engage are off, or the limits are used up.</p>
+                        <p class="text-dark mb-0">Nothing planned today: no flow with connect requests or comments is on, or the limits are used up.</p>
                     @else
                         @php
                             $parts = [];
                             if ($plan['invites'] > 0) { $parts[] = '≈' . $plan['invites'] . ' connect ' . ($plan['invites'] === 1 ? 'request' : 'requests'); }
-                            if ($plan['comments'] > 0) { $parts[] = $plan['comments'] . ' ' . ($plan['comments'] === 1 ? 'comment' : 'comments') . ' on prospects\' posts'; }
+                            if ($plan['comments'] > 0) { $parts[] = $plan['comments'] . ' ' . ($plan['comments'] === 1 ? 'comment' : 'comments') . ' on people\'s posts'; }
                             $next = [];
                             if ($plan['nextInvite']) { $next[] = 'next connect request at ' . $plan['nextInvite']; }
                             if ($plan['nextComment']) { $next[] = 'next comment at ' . $plan['nextComment']; }
@@ -177,7 +177,7 @@
             <div class="col-6 col-md-4 col-xl-4"><div class="stat"><i class="bx bx-group"></i><div><b id="kWaiting">—</b><span>people waiting to be invited</span></div></div></div>
             <div class="col-6 col-md-4 col-xl-4"><div class="stat"><i class="bx bx-news"></i><div><b id="kPosts">—</b><span>posts published</span><small id="kReactions">— reactions</small></div></div></div>
             <div class="col-6 col-md-4 col-xl-4"><div class="stat"><i class="bx bx-comment-check"></i><div><b id="kComments">—</b><span>comments answered</span><small id="kCommentsFound">of — found</small></div></div></div>
-            <div class="col-6 col-md-4 col-xl-4"><div class="stat"><i class="bx bx-conversation"></i><div><b id="kEngaged">—</b><span>comments on prospects' posts</span></div></div></div>
+            <div class="col-6 col-md-4 col-xl-4"><div class="stat"><i class="bx bx-conversation"></i><div><b id="kEngaged">—</b><span>comments on people's posts</span></div></div></div>
         </div>
 
         <div class="card"><div class="card-body">
@@ -189,8 +189,8 @@
             <div class="col-xl-7">
                 <div class="card"><div class="card-body">
                     <div class="d-flex justify-content-between align-items-center mb-2">
-                        <h5 class="card-title text-dark mb-0">Campaigns</h5>
-                        <a href="{{ route('linkedin-campaigns.index') }}" class="btn btn-sm btn-outline-primary"><i class="bx bx-target-lock me-1"></i>All campaigns</a>
+                        <h5 class="card-title text-dark mb-0">Flows</h5>
+                        <a href="{{ route('linkedin-flows.index') }}" class="btn btn-sm btn-outline-primary"><i class="bx bx-git-branch me-1"></i>All flows</a>
                     </div>
                     <div id="funnel"><div class="skel"></div><div class="skel"></div></div>
                 </div></div>
@@ -275,15 +275,15 @@ $(document).ready(function () {
         $('#funnel').html(d.funnel.length ? d.funnel.map((c) =>
             '<div class="item">'
             + '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">'
-            + '<h6>' + esc(c.name) + '</h6>' + badge(c.statusBadge, c.statusLabel) + '</div>'
+            + '<h6>' + (c.url ? '<a href="' + esc(c.url) + '" class="text-dark">' + esc(c.name) + '</a>' : esc(c.name)) + '</h6>' + badge(c.statusBadge, c.statusLabel) + '</div>'
             + '<div class="funnel">'
-            + '<div><b>' + num(c.found) + '</b><span>Found</span></div>'
+            + '<div><b>' + num(c.found) + '</b><span>' + esc(c.foundLabel || 'Found') + '</span></div>'
             + '<div><b>' + num(c.invited) + '</b><span>Invited · ' + esc(share(c.invited, c.found)) + '</span></div>'
             + '<div><b>' + num(c.connected) + '</b><span>Accepted · ' + esc(share(c.connected, c.invited)) + '</span></div>'
             + '<div><b>' + num(c.messaged) + '</b><span>Messaged</span></div>'
             + '<div><b>' + num(c.replied) + '</b><span>Replied · ' + esc(share(c.replied, c.messaged)) + '</span></div>'
             + '</div></div>'
-        ).join('') : emptyBox('bx-target-lock', 'No campaigns yet.', 'Make one under LinkedIn › Campaigns to start finding people.'));
+        ).join('') : emptyBox('bx-git-branch', 'No flows yet.', 'Make one under LinkedIn › Flows to start finding people.'));
 
         $('#feed').html(d.recent.length ? d.recent.map((a) =>
             '<li><i class="bx ' + esc(a.icon) + '"></i><div><div class="t">' + esc(a.summary) + '</div><div class="sub">' + esc(a.label) + ' · ' + esc(a.at) + '</div></div></li>'

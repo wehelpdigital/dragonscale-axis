@@ -193,7 +193,8 @@ final class LinkedinDailyPlan
 
         $flows = \App\Services\Linkedin\Flows\LinkedinFlows::planNeeds((int) $s->usersId);
         $invites = 0;
-        if ($s->outreachEnabled || $flows['invites']) {
+        // Connect requests come only from people flows (2026-12-15: campaigns live in Flows).
+        if ($flows['invites']) {
             $weekBefore = LinkedinActivity::countSince($id, ['invite_sent'], self::weekStart($now)) - $invitesToday;
             $allowed = max(0, min((int) $s->dailyInviteLimit, (int) $s->weeklyInviteLimit - $weekBefore));
             // 80% to 100% (was 60%): more of what the limits allow, still a different number each day.

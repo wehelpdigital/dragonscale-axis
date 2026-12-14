@@ -30,9 +30,12 @@ class SeedCheckService
 
     /**
      * Send the check. Throws OutreachException with a plain-English reason when it
-     * cannot even start (no test inbox, no SMTP, no template).
+     * cannot even start (no test inbox, no SMTP, nothing to send).
+     *
+     * @param  array|null  $email  ['subject' => ..., 'body' => HTML, 'templateId' => ?int]: send this
+     *                             (a flow's Email 1) instead of a template from the list
      */
-    public function start(OutreachSetting $settings, ?int $templateId = null): OutreachSeedTest
+    public function start(OutreachSetting $settings, ?int $templateId = null, ?array $email = null): OutreachSeedTest
     {
         $userId = (int) $settings->usersId;
         $seeds = array_slice($settings->seedInboxList(), 0, self::MAX_SEEDS);
@@ -47,25 +50,34 @@ class SeedCheckService
             throw new OutreachException('Your sending email is not set up yet. Add it in Lead Finder > Settings.');
         }
 
-        $template = $this->pickTemplate($settings, $templateId);
-
-        if (!$template) {
-            throw new OutreachException('Write Email 1 first - the check sends your real email.');
-        }
-
         $renderer = new TemplateRenderService($settings);
         $sample = $renderer->sampleLead();
 
-        // A follow-up really goes out as "Re: <Email 1 subject>", so check it that way.
-        $first = (new OutreachDecisionService($settings))->sequence()->first();
-        $subject = $first && (int) $first->id !== (int) $template->id
-            ? 'Re: ' . $renderer->renderSubject((string) $first->subjectTemplate, $sample)
-            : $renderer->renderSubject((string) $template->subjectTemplate, $sample);
+        if ($email !== null && trim((string) ($email['subject'] ?? '')) !== '' && trim((string) ($email['body'] ?? '')) !== '') {
+            $usedTemplateId = !empty($email['templateId']) ? (int) $email['templateId'] : null;
+            $subject = $renderer->renderSubject((string) $email['subject'], $sample);
+            $bodyHtml = (string) $email['body'];
+        } else {
+            $template = $this->pickTemplate($settings, $templateId);
+
+            if (!$template) {
+                throw new OutreachException('Write the first email of a flow first (as text or a saved template) - the check sends your real email.');
+            }
+
+            // A follow-up really goes out as "Re: <Email 1 subject>", so check it that way.
+            $first = (new OutreachDecisionService($settings))->sequence()->first();
+            $subject = $first && (int) $first->id !== (int) $template->id
+                ? 'Re: ' . $renderer->renderSubject((string) $first->subjectTemplate, $sample)
+                : $renderer->renderSubject((string) $template->subjectTemplate, $sample);
+            $usedTemplateId = (int) $template->id;
+            $bodyHtml = (string) $template->bodyTemplate;
+        }
+
         $subject = mb_substr($subject, 0, 500);
 
         $unsubscribe = new UnsubscribeService();
         $url = $unsubscribe->url($settings, UnsubscribeService::newTrackingId());
-        $body = $unsubscribe->apply($renderer->render((string) $template->bodyTemplate, $sample), $url);
+        $body = $unsubscribe->apply($renderer->render($bodyHtml, $sample), $url);
         $headers = $unsubscribe->headers($settings, $url);
 
         $results = [];
@@ -86,7 +98,7 @@ class SeedCheckService
 
         return OutreachSeedTest::create([
             'usersId' => $userId,
-            'templateId' => $template->id,
+            'templateId' => $usedTemplateId,
             'subject' => $subject,
             'status' => $anySent ? OutreachSeedTest::STATUS_CHECKING : OutreachSeedTest::STATUS_FAILED,
             'results' => $results,

@@ -193,28 +193,37 @@ class LinkedinFlowEngineTest extends LinkedinTestCase
         }
     }
 
-    public function test_the_campaign_leaves_people_in_a_flow_to_the_flow(): void
+    public function test_a_search_flow_leaves_people_live_in_another_flow_to_that_flow(): void
     {
         $this->settings(['commentsEnabled' => false]);
-        $c = $this->campaign(['searchExhausted' => true]);
-        $inFlow = $this->prospect($c);
+        // Someone in a flow from the connections already (it waits two days before its connect request)...
+        $busy = $this->contact(['connectedAt' => null]);
         $this->on([
-            ['id' => 's1', 'kind' => 'start', 'data' => ['campaigns' => true, 'stage' => 'new', 'perDay' => 1]],
+            ['id' => 's1', 'kind' => 'start', 'data' => ['contacts' => true, 'perDay' => 1]],
             ['id' => 'w1', 'kind' => 'wait', 'data' => ['min' => 2, 'max' => 2, 'unit' => 'days']],
             ['id' => 'c1', 'kind' => 'connect', 'data' => ['note' => 'none']],
         ]);
         $this->tick();
-        $this->assertNotNull($inFlow->fresh()->flowRunId);
+        $this->assertSame(1, LinkedinFlowRun::where('profileId', $busy->profileId)->count());
+
+        // ...is found again by a campaign's search, now a search flow (on).
+        $c = $this->campaign(['searchExhausted' => true]);
+        $inFlow = $this->prospect($c, ['profileId' => $busy->profileId]);
         $other = $this->prospect($c);
+        \App\Services\Linkedin\Flows\LinkedinFlowConversion::run();
+        $this->assertTrue(LinkedinFlow::findOrFail($c->fresh()->flowId)->isOn());
+        $this->openPlan();
+        $this->tick();
 
         $invited = [];
         for ($i = 0; $i < 8 && ($task = $this->flowTask('invite', 6)); $i++) {
             $invited[] = $task['payload']['profileId'];
             $this->report($task['id'], true, ['invitationId' => 'x' . $i]);
         }
-        $this->assertContains($other->profileId, $invited, 'the campaign still invites its other people');
-        $this->assertNotContains($inFlow->profileId, $invited, 'the flow waits two days; the campaign does not step in');
-        $this->assertSame('new', $inFlow->fresh()->status);
+        $this->assertContains($other->profileId, $invited, 'the search flow still invites its other people');
+        $this->assertNotContains($inFlow->profileId, $invited, 'the other flow waits two days; the search flow does not step in');
+        $this->assertSame('skipped', $inFlow->fresh()->status);
+        $this->assertSame(1, LinkedinFlowRun::where('profileId', $inFlow->profileId)->count(), 'one flow at a time');
     }
 
     public function test_connect_accepted_ai_message_after_my_ok_their_reply_ai_decision_and_ai_reply(): void
@@ -352,7 +361,10 @@ class LinkedinFlowEngineTest extends LinkedinTestCase
         $this->assertNull($this->flowTask('message'));
         $this->actingAs($this->admin())->getJson(route('linkedin-flows.review-data'))->assertOk()->assertJsonPath('data.messagesOff', true);
 
-        LinkedinSetting::query()->update(['messagesEnabled' => true]);
+        $this->assertSame(0, LinkedinFlowAction::count(), 'nothing is written while Messages is off');
+
+        $this->actingAs($this->admin())->postJson(route('linkedin-settings.save'), ['section' => 'switches', 'messagesEnabled' => 1, 'commentsEnabled' => 0])->assertOk();
+        $this->tick();
         $task = $this->flowTask('message');
         $this->assertNotNull($task);
         $this->assertSame('Hi Ana, good to be connected!', $task['payload']['text']);

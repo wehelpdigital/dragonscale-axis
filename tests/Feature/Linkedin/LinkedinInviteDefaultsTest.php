@@ -30,6 +30,7 @@ class LinkedinInviteDefaultsTest extends LinkedinTestCase
     public function test_the_daily_plan_uses_at_least_80_percent_of_the_limit(): void
     {
         $s = $this->settings(['dailyInviteLimit' => 25, 'weeklyInviteLimit' => 120]);
+        $this->searchFlow(); // a flow that sends connect requests is on (none on: no connect requests are planned)
         $this->travelTo(\Carbon\Carbon::parse('2026-11-25 06:00:00', 'Asia/Manila'));
         for ($i = 0; $i < 25; $i++) {
             LinkedinSetting::query()->update(['dailyPlan' => null]);

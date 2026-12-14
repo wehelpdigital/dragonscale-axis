@@ -3,11 +3,11 @@
 namespace App\Modules\OutreachEngine\Services\Flows;
 
 /**
- * Ready-made flows the builder offers under "New flow", and the conversion of the old
- * Email Flow sequence (Email 1 + follow-ups by waitDays) into a flow.
+ * Ready-made flows the builder offers under "New flow", and a flow made from the saved
+ * templates (Email 1 + follow-ups by waitDays, the old Email Flow sequence).
  *
- * Everything here is plain arrays (no database), so the data migration that imports
- * every account's sequence can use it too.
+ * Everything here is plain arrays (no database), so the data migrations that turned every
+ * account's sequence into its "Email Flow" flow can use it too.
  */
 class FlowStarters
 {
@@ -31,9 +31,9 @@ class FlowStarters
                 'text' => 'Email 1 and two follow-ups in the same thread. A reply stops the emails and tells you.',
             ],
             self::SEQUENCE => [
-                'name' => 'From my Email Flow emails',
+                'name' => 'From my templates',
                 'icon' => 'bx bx-git-repo-forked',
-                'text' => 'Your current Email 1 and follow-ups, with the same waits, as a flow you can add AI steps to.',
+                'text' => 'Your switched-on templates in their send order: the first is Email 1, each next one waits its days and goes only if they have not replied.',
             ],
             self::BLANK => [
                 'name' => 'Blank',
@@ -68,8 +68,9 @@ class FlowStarters
      * reply" sending the next one. After the last email it waits $noReplyAfterDays.
      *
      * @param  array<int, array{id: int, name: string, waitDays: int}>  $templates  enabled, in send order
+     * @param  array  $start  Start step settings to change (newLeads, onlyVerified, ...)
      */
-    public static function fromSequence(array $templates, int $noReplyAfterDays = 14): array
+    public static function fromSequence(array $templates, int $noReplyAfterDays = 14, array $start = []): array
     {
         $templates = array_values($templates);
 
@@ -112,7 +113,7 @@ class FlowStarters
             ];
         }
 
-        return ['version' => 1, 'steps' => array_merge([self::start('q0')], $tail)];
+        return ['version' => 1, 'steps' => array_merge([self::start('q0', $start)], $tail)];
     }
 
     // ==================== THE STARTERS ====================
@@ -248,9 +249,12 @@ class FlowStarters
         ]);
     }
 
-    public static function start(string $id): array
+    public static function start(string $id, array $over = []): array
     {
-        return ['id' => $id, 'kind' => 'start', 'data' => ['onlyVerified' => true, 'categories' => [], 'batchIds' => [], 'perDay' => 0]];
+        return ['id' => $id, 'kind' => 'start', 'data' => array_merge(
+            ['newLeads' => true, 'onlyVerified' => true, 'categories' => [], 'batchIds' => [], 'perDay' => 0],
+            $over
+        )];
     }
 
     public static function send(string $id, array $data): array

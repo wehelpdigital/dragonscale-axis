@@ -213,7 +213,7 @@ class LeadFinderReoonCheckTest extends OutreachTestCase
         $this->assertSame(['verified', 'safe'], [$good->fresh()->verificationStatus, $good->fresh()->verificationResult]);
     }
 
-    public function test_the_email_flow_shows_the_check_step(): void
+    public function test_the_flows_page_shows_the_check_step(): void
     {
         $this->settings();
         $this->lead(1);
@@ -224,7 +224,7 @@ class LeadFinderReoonCheckTest extends OutreachTestCase
         $v = $this->actingAs($this->admin())->getJson(route('outreach.flow.data'))->assertOk()->json('data.verify');
 
         $this->assertSame([true, true, 'environment', 1, ['catch_all' => 1], 1, 5000], [$v['enabled'], $v['configured'], $v['keySource'], $v['waiting'], $v['held'], $v['heldTotal'], $v['credits']]);
-        $this->actingAs($this->admin())->get(route('outreach.flow'))->assertOk()->assertSee('heldBackModal', false);
+        $this->actingAs($this->admin())->get(route('outreach.aiflows'))->assertOk()->assertSee('heldBackModal', false);
 
         OutreachLead::where('placeId', 'ChIJreoon1')->update(['verificationError' => 'Reoon answered HTTP 504 (gateway timeout: the mail server was too slow).']);
         $v = $this->actingAs($this->admin())->getJson(route('outreach.flow.data'))->json('data.verify');

@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\Log;
  * but it is asynchronous - submit, poll, collect - and that is three moving parts
  * and a lot of state for a queue that a per-minute cron drains on its own.
  * Scheduled every minute with --seconds=50 (2026-12-03): the "Check the email"
- * step of the Email Flow, automatic for every address found.
+ * step of Lead Finder > Flows, automatic for every address found.
  */
 class VerifyEmailsCommand extends Command
 {

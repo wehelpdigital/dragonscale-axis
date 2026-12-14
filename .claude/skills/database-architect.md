@@ -691,7 +691,12 @@ linkedin_settings      ← one row per admin (usersId unique): agentTokenHash (s
 linkedin_templates     ← kind invite_note | message | comment_reply; body with merge fields
 linkedin_campaigns     ← status draft|active|paused|done; searchUrl (LinkedIn people / Sales Navigator search), searchKeywords/Title/
                          Network, excludeKeywords, maxProspects, nextSearchPage, searchExhausted, invite/message/followupTemplateId,
-                         sendWithoutNote, messageDelayHours, followupDelayDays, engageMode off|before|after|both, lastInviteAt
+                         sendWithoutNote, messageDelayHours, followupDelayDays, engageMode off|before|after|both, lastInviteAt;
+                         2026-12-15 (migration 2026_12_14_170200): a campaign row is now the SEARCH RECORD of a search flow:
+                         flowId (index linkedin_campaigns_flow_idx; status active only while that flow is on and searching),
+                         engageWhileOff bool (the comment flow keeps commenting on its people while the flow is off;
+                         LinkedinCampaign::scopeCommentable). The campaigns page is gone; rows with no flowId are moved by
+                         LinkedinFlowConversion
 linkedin_prospects     ← unique (usersId, profileId "ACoAA…"); status new|invited|connected|messaged|followed_up|replied|skipped|
                          failed|withdrawn; invitedAt, connectedAt, messagedAt, followedUpAt, repliedAt, conversationUrn, attempts,
                          lastError, lockedUntil (held by a leased step), postsCheckedAt / lastEngagedAt (Engage)
@@ -717,9 +722,12 @@ linkedin_agent_tasks   ← each step handed to the extension: type, subjectType/
                          result (lists summarised as counts), errorCode/error
 linkedin_flows         ← 2026-12-14 Flows (migration 2026_12_14_170000_create_linkedin_flows): name, status off|on (OFF by default),
                          graph (longText, the shared builder's JSON v1), aboutMe, replyRule continue|stop|goto + replyTarget,
-                         source (starter key), switchedOnAt; index (usersId, status)
+                         source (starter key), switchedOnAt; index (usersId, status);
+                         2026-12-15 kind people|posts (posts = the one "Comment on people's posts" flow per admin, what Engage was:
+                         its steps are built from linkedin_settings.engage* each time, no runs). Settings: flowsConvertedAt
+                         (when this admin's campaigns and Engage were moved into flows; the move's marker)
 linkedin_flow_runs     ← one person's way through one flow: flowId, profileId, activeKey (UNIQUE "usersId:profileId" while live, null
-                         when finished: one live flow per person), source campaign|contact|commenter, prospectId, contactId, publicId,
+                         when finished: one live flow per person), source campaign|search|contact|commenter, prospectId, contactId, publicId,
                          name, headline, status active|approval|needs_you|done|stopped, currentNodeId/currentKind, nodeEnteredAt,
                          waitUntil, nextAt, visits (loop guard), attempts, invitedAt, connectedAt, conversationUrn, lastSentAt,
                          sentCount, replyText/replyAt/replyPending, postUrn/postText/postAt + finds, engagementId, commentId, stage,
@@ -872,9 +880,14 @@ Module migrations in `app/Modules/OutreachEngine/Database/Migrations` (hasTable/
 - `outreach_flow_runs` (one lead in one flow: usersId, flowId, leadId, **activeLeadId UNIQUE** = the lead id while live, NULL once ended → one live run per lead, enforced by the DB; status active|approval|needs_you|done|stopped, currentNodeId, currentKind, nodeEnteredAt, waitUntil, nextAt, replyId (unhandled reply), lastReplyId, sentCount, lastSentAt, steps (loop guard), attempts, note ≤500, endReason, startedAt, finishedAt, delete_status).
 - `outreach_flow_events` (per-lead timeline + per-step numbers: usersId, flowId, runId, leadId, nodeId, kind, type enter|step|sent|wait|reply|branch|draft|approved|skipped|mark|notify|blocked|error|end, branch, summary ≤500, detail JSON text (ai flag, reason, text), emailLogId, inboundId, draftId, seenAt (notices), delete_status).
 - `outreach_flow_drafts` (every email a flow wants to send, before it goes: usersId, flowId, runId, leadId, nodeId, kind send|ai_reply, purpose first|followup|reply, templateId, replyToId (inbound it answers), threadMode reply|new, subject, body HTML, bodyText, aiWritten, branch / branchLabel / branchReason, status approval|ready|sending|sent|skipped|cancelled|failed, sendAfter, approvedAt, sentAt, emailLogId, attempts, error, delete_status).
-- Columns added: `outreach_email_logs.flowId / flowRunId (indexed) / flowNodeId / flowDraftId` (which flow step sent it; NULL = Email Flow / manual), `outreach_leads.flowStage` (string 60, set by a "Mark the lead" step).
+- Columns added: `outreach_email_logs.flowId / flowRunId (indexed) / flowNodeId / flowDraftId` (which flow step sent it; after 160020 every sent / bounced log of a lead with a run is attached to its run; NULL = a deleted lead's old email, or an email an old release sent in the minute of the deploy, which `FlowSender` adopts or flags), `outreach_leads.flowStage` (string 60, set by a "Mark the lead" step).
 
-`2026_12_14_160010_import_email_sequences_into_flows` (data only): each account with enabled `outreach_email_templates` and no flow gets an OFF flow "My Email Flow emails" built from its sequence (source `sequence`).
+`2026_12_14_160010_import_email_sequences_into_flows` (data only, ran on production with eafa1ee6): each account with enabled `outreach_email_templates` and no flow got an OFF flow "My Email Flow emails" built from its sequence (source `sequence`).
+
+`2026_12_14_160020_fold_email_flow_into_flows` (data only, `Services/Flows/EmailFlowConversion`; idempotent; adds and drops no table or column; `down()` does nothing). Per account with settings and at least one switched-on template:
+- the flow "Email Flow" (source `email_flow`): the untouched 160010 copy (still OFF, `created_at = updated_at`, no runs) is rebuilt from today's templates and renamed; an edited copy is left alone and a new flow is inserted. status `on` when `outreach_settings.outreachEnabled` was on. Its Start has `newLeads = false` when another flow was already on (that one keeps the new leads), `onlyVerified = false` (Settings decide, as before).
+- every active lead with sent / bounced logs and no flow run gets one run in it: k emails sent → `sentCount = k`, at the step after its k-th Send (`FlowGraph::mainSends()`), `nodeEnteredAt` / `waitUntil` / `nextAt` from the last sentAt (an overdue follow-up goes at the next run), its logs get flowId / flowRunId / flowNodeId, and timeline events are written with the old dates. replied → `done` (+ a `reply` event); unsubscribed / bounced / failed / bad address / do-not-email list → `stopped`; k at the last email → waits "no reply after" days, then ends. A live lead still `uncontacted` / `queued` becomes `contacted`.
+- Production check after deploy: one log line "[OutreachEngine] Email Flow moved into Flows" per account (usersId, flowId, flow none|found|reused|made, on, waiting, finished).
 
 ---
 

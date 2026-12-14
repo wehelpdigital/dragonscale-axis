@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Lead Finder > AI Flows: moves every lead in a switched-on flow along (waits end, replies
+ * Lead Finder > Flows: moves every lead in a switched-on flow along (waits end, replies
  * are sorted by the AI, AI replies are written, marks and notices are made) and lets new
  * leads in. It sends nothing: emails are drafts that outreach:process-queue sends inside
  * the account's caps and hours.
@@ -20,13 +20,13 @@ class RunFlowsCommand extends Command
                             {--user= : Only this usersId (default: every account with a flow switched on)}
                             {--seconds=50 : Stop starting new work after this many seconds}';
 
-    protected $description = 'Move leads through the AI flows (no sending; the send loop sends)';
+    protected $description = 'Move leads through the flows (no sending; the send loop sends)';
 
     public function handle(SettingsResolver $resolver)
     {
         try {
             if (!OutreachFlow::tablesExist()) {
-                $this->warn('The AI flow tables are not there yet (run the migrations).');
+                $this->warn('The flow tables are not there yet (run the migrations).');
 
                 return Command::SUCCESS;
             }
@@ -42,7 +42,7 @@ class RunFlowsCommand extends Command
                 })->all();
 
             if (empty($userIds)) {
-                $this->line('No AI flow is switched on.');
+                $this->line('No flow is switched on.');
 
                 return Command::SUCCESS;
             }

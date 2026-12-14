@@ -17,6 +17,7 @@ use App\Models\LinkedinSetting;
 use App\Models\LinkedinTemplate;
 use App\Services\Linkedin\LinkedinAi;
 use App\Services\Linkedin\LinkedinMerge;
+use App\Services\Linkedin\LinkedinWelcomeMessages;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
@@ -51,6 +52,9 @@ class LinkedinFlowEngine
     /** A waiting person is looked at again at least this often (replies, accepts and done steps wake them sooner). */
     public const RECHECK_MINUTES = 30;
 
+    /** A search flow's people in before their connect request, at least (else a day's connect requests). */
+    public const SEARCH_AHEAD = 5;
+
     /** A LinkedIn step handed out with no word back for this long is settled (a write as "may have gone out"). */
     public const LEASE_LOST_MINUTES = 60;
 
@@ -81,7 +85,7 @@ class LinkedinFlowEngine
         if (! LinkedinFlows::installed()) {
             return $total;
         }
-        foreach (LinkedinFlow::active()->on()->distinct()->pluck('usersId') as $userId) {
+        foreach (LinkedinFlow::active()->on()->people()->distinct()->pluck('usersId') as $userId) {
             try {
                 $out = (new self(LinkedinSetting::forAdmin((int) $userId)))->tick();
                 $total['entered'] += $out['entered'];
@@ -101,7 +105,8 @@ class LinkedinFlowEngine
             return ['entered' => 0, 'moved' => 0];
         }
         $this->settleLost();
-        $flows = LinkedinFlow::active()->forUser($this->s->usersId)->on()->get();
+        // The comment flow (kind posts) has no people in it: Engage's pipeline works it (LinkedinPostsFlow).
+        $flows = LinkedinFlow::active()->forUser($this->s->usersId)->on()->people()->get();
         $entered = 0;
         foreach ($flows as $flow) {
             $this->flows[$flow->id] = $flow;
@@ -134,12 +139,23 @@ class LinkedinFlowEngine
             return 0;
         }
         $d = (array) $start['data'];
-        $today = LinkedinFlowRun::where('flowId', $flow->id)->where('startedAt', '>=', $this->now->copy()->startOfDay())->count();
+        $made = 0;
+        // People the flow's LinkedIn search found: just in time, a little ahead of the connect requests.
+        if (! empty($d['search']) && ! empty($d['searchId'])) {
+            foreach ($this->searchPeople($flow, $d) as $c) {
+                if ($this->enter($flow, $graph, $c)) {
+                    $made++;
+                }
+            }
+        }
+        if (empty($d['campaigns']) && empty($d['contacts']) && empty($d['commenters'])) {
+            return $made;
+        }
+        $today = LinkedinFlowRun::where('flowId', $flow->id)->where('source', '!=', 'search')->where('startedAt', '>=', $this->now->copy()->startOfDay())->count();
         $left = (int) ($d['perDay'] ?? 10) - $today;
         if ($left <= 0) {
-            return 0;
+            return $made;
         }
-        $made = 0;
         foreach ($this->candidates($d, $left * 3 + 5) as $c) {
             if ($made >= $left) {
                 break;
@@ -150,6 +166,60 @@ class LinkedinFlowEngine
         }
 
         return $made;
+    }
+
+    /**
+     * The search's people who go in now (the campaigns' pace): found and not contacted yet, in
+     * the order found, while fewer than SEARCH_AHEAD (or a day's connect requests) of this flow's
+     * search people are still before their request. Someone who does not fit the Start's words,
+     * or is (or was) in another flow, is set aside (skipped) so the search keeps finding people.
+     *
+     * @return array<int, array>
+     */
+    private function searchPeople(LinkedinFlow $flow, array $d): array
+    {
+        $uid = $this->s->usersId;
+        $before = LinkedinFlowRun::where('flowId', $flow->id)->whereNotNull('activeKey')->where('source', 'search')
+            ->whereNull('invitedAt')->whereNull('connectedAt')->count();
+        $room = max(self::SEARCH_AHEAD, (int) $this->s->dailyInviteLimit) - $before;
+        if ($room <= 0) {
+            return [];
+        }
+        $words = self::wordList((string) ($d['words'] ?? ''));
+        $exclude = self::wordList((string) ($d['exclude'] ?? ''));
+        $out = [];
+        $people = LinkedinProspect::active()->forUser($uid)->where('campaignId', (int) $d['searchId'])->where('status', 'new')
+            ->whereNull('flowRunId')->unlocked()->orderBy('id')->limit($room * 2)->get();
+        foreach ($people as $p) {
+            if (count($out) >= $room) {
+                break;
+            }
+            $head = mb_strtolower((string) $p->headline);
+            $all = mb_strtolower(trim($p->displayName() . ' ' . $p->headline));
+            $why = null;
+            foreach ($exclude as $w) {
+                if (str_contains($all, $w)) {
+                    $why = 'Has "' . $w . '" (the flow\'s Start leaves them out)';
+                }
+            }
+            if (! $why && $words !== [] && ! collect($words)->contains(fn ($w) => str_contains($head, $w))) {
+                $why = 'Their headline has none of the Start\'s words';
+            }
+            if (! $why && ((string) $p->profileId === '' || (string) $p->profileId === (string) $this->s->meProfileId)) {
+                $why = 'Not someone to contact';
+            }
+            if (! $why && LinkedinFlows::wasIn($uid, (string) $p->profileId)) {
+                $why = 'Already in a LinkedIn flow (or was before)';
+            }
+            if ($why) {
+                $p->update(['status' => 'skipped', 'statusNote' => Str::limit($why, 250, '')]);
+                continue;
+            }
+            $out[] = ['source' => 'search', 'profileId' => (string) $p->profileId, 'publicId' => $p->publicId, 'name' => $p->displayName(),
+                'headline' => $p->headline, 'prospectId' => $p->id, 'connectedAt' => null, 'note' => 'found by the flow\'s LinkedIn search'];
+        }
+
+        return $out;
     }
 
     /** @return array<int, array> people the Start step picks, not in any flow before */
@@ -194,7 +264,9 @@ class LinkedinFlowEngine
             $campaignIds = array_map('intval', (array) ($d['campaignIds'] ?? []));
             $q = LinkedinProspect::active()->forUser($uid)->whereNull('flowRunId')->whereIn('status', $stages)->unlocked()
                 ->whereNotIn('profileId', $ever)
-                ->whereIn('campaignId', $campaignIds !== [] ? $campaignIds : LinkedinCampaign::active()->forUser($uid)->select('id'));
+                // only searches no flow owns (a search flow takes its own people, at its own pace)
+                ->whereIn('campaignId', LinkedinCampaign::active()->forUser($uid)->whereNull('flowId')
+                    ->when($campaignIds !== [], fn ($q) => $q->whereIn('id', $campaignIds))->select('id'));
             foreach ($q->orderBy('id')->limit($limit)->get() as $p) {
                 $add(['source' => 'campaign', 'profileId' => (string) $p->profileId, 'publicId' => $p->publicId, 'name' => $p->displayName(),
                     'headline' => $p->headline, 'prospectId' => $p->id, 'connectedAt' => $p->status === 'connected' ? ($p->connectedAt ?? $this->now) : null,
@@ -531,12 +603,25 @@ class LinkedinFlowEngine
             }
             $note = '';
             $why = null;
-            if ($d['note'] === 'template') {
+            $notesBlocked = $this->s->notesBlockedUntil && $this->s->notesBlockedUntil->gt($this->now);
+            if ($d['note'] !== 'none' && $notesBlocked && ($d['withoutNote'] ?? 'send') === 'wait') {
+                // As the campaigns did without "send without a note": requests wait while LinkedIn takes no notes.
+                $this->note($run, 'LinkedIn takes no notes on connect requests until ' . $this->s->notesBlockedUntil->format('M j, g:i A') . ', so this request waits (as this step is set).');
+
+                return ['wait', $this->s->notesBlockedUntil->copy()->min($this->now->copy()->addHours(2))];
+            }
+            $this->note($run, null);
+            if ($notesBlocked) {
+                // No note now: none is written (nor paid for).
+            } elseif ($d['note'] === 'template') {
                 $body = $this->templateBody($d['templateId']);
                 if ($body === null) {
                     return ['needs_you', 'The saved connect note this step uses was deleted. Pick another one in the flow.'];
                 }
                 $note = LinkedinMerge::fit(LinkedinMerge::render($body, $this->flowAi()->fields($run)), 300);
+            } elseif ($d['note'] === 'ai' && $p && $p->status === 'new' && trim((string) $p->inviteNote) !== '') {
+                // Written ahead for them before campaigns moved to Flows: used as it is.
+                $note = LinkedinMerge::fit(trim((string) $p->inviteNote), 300);
             } elseif ($d['note'] === 'ai') {
                 if (! $this->aiBudget()) {
                     return ['wait', $this->now->copy()->addMinute()];
@@ -602,8 +687,36 @@ class LinkedinFlowEngine
             if (! $this->connected($run)) {
                 return $this->skip($run, $node, 'Not a 1st-degree connection, so no message was sent.');
             }
+            if (! empty($d['onlyAfterSent']) && ! $run->lastSentAt) {
+                return $this->skip($run, $node, 'No earlier message of this flow went out to them, so this follow-up was not sent either.');
+            }
+            $p = $run->prospectId ? LinkedinProspect::find($run->prospectId) : null;
+            if ($p && $p->messagedAt && ! $run->lastSentAt) {
+                // Messaged before this flow had them (a campaign's message still on its way when campaigns moved to Flows): never a second first message.
+                $run->fill(['lastSentAt' => $p->messagedAt, 'sentCount' => max(1, (int) $run->sentCount), 'conversationUrn' => $run->conversationUrn ?: $p->conversationUrn])->save();
+
+                return $this->skip($run, $node, 'They already got a message on ' . $p->messagedAt->format('M j') . ', before this flow, so this one was not sent.');
+            }
+            if ($this->s->messagesEnabled === false) {
+                // As the campaigns: nothing is written while Messages is off (the admin is changing the
+                // wording), so it goes out with the newest template, text or instructions once it is back on.
+                $this->note($run, LinkedinFlows::messagesNote());
+
+                return ['wait', $this->now->copy()->addMinutes(self::RECHECK_MINUTES)];
+            }
             $ai = false;
-            if ($d['mode'] === 'write') {
+            if ($d['mode'] === 'welcome') {
+                $accepted = $run->connectedAt ?? $run->nodeEnteredAt ?? $this->now;
+                if ($accepted->lt($this->now->copy()->subDays(LinkedinWelcomeMessages::WINDOW_DAYS))) {
+                    return $this->skip($run, $node, 'They accepted more than ' . LinkedinWelcomeMessages::WINDOW_DAYS . ' days ago: a thank-you this late reads oddly, so none was sent.');
+                }
+                [$ok, $text] = $this->aiWrite($run, $node, fn () => $this->flowAi()->welcome($run));
+                if (! $ok) {
+                    return $text;
+                }
+                $text = LinkedinMerge::fit(trim((string) $text), 8000);
+                $ai = true;
+            } elseif ($d['mode'] === 'write') {
                 $text = LinkedinMerge::fit(LinkedinMerge::render((string) $d['text'], $this->flowAi()->fields($run)), 8000);
             } elseif ($d['mode'] === 'template') {
                 $body = $this->templateBody($d['templateId']);
@@ -622,11 +735,16 @@ class LinkedinFlowEngine
                 return $this->skip($run, $node, 'The message came out empty, so nothing was sent.');
             }
             $wait = $ai && $d['approval'] !== 'auto';
-            $a = $this->makeAction($run, $flow, $node, 'message', ['text' => $text, 'aiWritten' => $ai, 'status' => $wait ? 'approval' : 'ready']);
+            // "Wait before sending": written now, sent that many hours after they got here.
+            $due = (int) ($d['delayHours'] ?? 0) > 0 ? ($run->nodeEnteredAt ?? $this->now)->copy()->addHours((int) $d['delayHours']) : $this->now->copy();
+            $a = $this->makeAction($run, $flow, $node, 'message', ['text' => $text, 'aiWritten' => $ai, 'status' => $wait ? 'approval' : 'ready', 'dueAt' => $due]);
             if ($wait) {
                 $this->event($run, 'approval', 'An AI message waits for your OK (LinkedIn > Flows > Review).', ['text' => $text], $node);
 
                 return ['approval'];
+            }
+            if ($due->gt($this->now)) {
+                $this->event($run, 'wait', 'Message written; it goes out after ' . $due->format('M j, g:i A') . '.', ['text' => $text], $node);
             }
         }
 
@@ -1222,6 +1340,29 @@ class LinkedinFlowEngine
         } elseif ($rule === 'goto' && $graph->has((string) $flow->replyTarget)) {
             $this->moveTo($run, $graph, (string) $flow->replyTarget);
         }
+    }
+
+    /**
+     * An AI message not sent yet is dropped and written again for its step (Messages switched
+     * back on: the newest instructions). The time they got to the step is kept, so a "wait
+     * before sending" still counts from then.
+     */
+    public function rewriteMessage(LinkedinFlowAction $a): void
+    {
+        if (! in_array($a->status, ['ready', 'approval'], true)) {
+            return;
+        }
+        $a->update(['status' => 'cancelled', 'doneAt' => $this->now, 'note' => 'Written again after Messages was switched back on']);
+        $run = LinkedinFlowRun::find($a->runId);
+        $flow = $run ? $this->flow($run->flowId) : null;
+        if (! $run || ! $flow || ! $run->isLive() || $run->currentNodeId !== $a->nodeId) {
+            return;
+        }
+        $entered = $run->nodeEnteredAt;
+        $run->status = 'active';
+        $this->moveTo($run, $this->graph($flow), $run->currentNodeId);
+        $run->nodeEnteredAt = $entered;
+        $run->save();
     }
 
     /** They are seen connected (the connections list): kept, and a person waiting for it woken. */

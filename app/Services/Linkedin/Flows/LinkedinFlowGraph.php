@@ -193,7 +193,7 @@ class LinkedinFlowGraph
         foreach ($this->index as $e) {
             $n = $e['node'];
             if (in_array($n['kind'], ['decision', 'ai_reply', 'comment_post', 'reply_comment'], true)
-                || ($n['kind'] === 'message' && ($n['data']['mode'] ?? '') === 'ai')
+                || ($n['kind'] === 'message' && in_array($n['data']['mode'] ?? '', ['ai', 'welcome'], true))
                 || ($n['kind'] === 'connect' && ($n['data']['note'] ?? '') === 'ai')) {
                 return true;
             }
@@ -233,7 +233,7 @@ class LinkedinFlowGraph
         }
         $start = $this->start();
         $sd = (array) ($start['data'] ?? []);
-        $onlyContacts = $start && empty($sd['campaigns']) && (! empty($sd['contacts'])) && empty($sd['commenters']);
+        $onlyContacts = $start && empty($sd['campaigns']) && empty($sd['search']) && (! empty($sd['contacts'])) && empty($sd['commenters']);
         $templates = (array) ($context['templates'] ?? []);
         $oldExtension = isset($context['version']) && version_compare((string) ($context['version'] ?: '0'), LinkedinFlows::EXTENSION_VERSION, '<');
         $actions = 0;
@@ -254,8 +254,11 @@ class LinkedinFlowGraph
                     if ($entry['lane'] !== 0 || $entry['number'] !== 1) {
                         $this->error($id, 'There can be only one Start, at the very top.');
                     }
-                    if (empty($d['campaigns']) && empty($d['contacts']) && empty($d['commenters'])) {
-                        $this->error($id, 'Pick who goes in: campaign people, your connections, or people who comment on your posts.');
+                    if (empty($d['search']) && empty($d['campaigns']) && empty($d['contacts']) && empty($d['commenters'])) {
+                        $this->error($id, 'Pick who goes in: people from a LinkedIn search, your connections, or people who comment on your posts.');
+                    }
+                    if (! empty($d['search']) && ($problem = self::searchProblem($d))) {
+                        $this->error($id, $problem);
                     }
                     break;
                 case 'comment_post':
@@ -533,6 +536,34 @@ class LinkedinFlowGraph
     }
 
     /** key => label of a branching kind's paths. */
+    /** What is wrong with a Start step's LinkedIn search, in plain words (null when it can be searched). */
+    public static function searchProblem(array $d): ?string
+    {
+        if (($d['searchMode'] ?? 'builder') === 'builder') {
+            return trim((string) ($d['searchKeywords'] ?? '')) === '' && trim((string) ($d['searchTitle'] ?? '')) === ''
+                ? 'Type some keywords or a job title to search for, or paste the address of a LinkedIn people search.' : null;
+        }
+        $url = trim((string) ($d['searchUrl'] ?? ''));
+        if ($url === '') {
+            return 'Paste the address of a LinkedIn people search.';
+        }
+        if (! \App\Models\LinkedinCampaign::isSearchUrl($url)) {
+            return str_contains($url, '/sales/')
+                ? 'Sales Navigator searches are not supported. Make the same search on regular LinkedIn (People results) and paste that address.'
+                : 'That is not a LinkedIn people search. On LinkedIn, search for people, set the filters, then copy the address from the browser bar.';
+        }
+
+        return null;
+    }
+
+    /** The search address a Start step's search reads (built from the keywords, or the pasted one). */
+    public static function searchUrl(array $d): string
+    {
+        return ($d['searchMode'] ?? 'builder') === 'url'
+            ? trim((string) ($d['searchUrl'] ?? ''))
+            : \App\Models\LinkedinCampaign::buildSearchUrl($d['searchKeywords'] ?? null, $d['searchTitle'] ?? null, (array) ($d['searchNetwork'] ?? ['S', 'O']));
+    }
+
     public static function branchDefs(string $kind, array $d): array
     {
         return match ($kind) {
@@ -600,15 +631,31 @@ class LinkedinFlowGraph
                     }
                 }
 
+                $sid = $data['searchId'] ?? null;
+                $network = array_values(array_intersect(['F', 'S', 'O'], array_map('strval', (array) ($data['searchNetwork'] ?? ['S', 'O']))));
+
                 return [
-                    'campaigns' => $bool('campaigns', true),
+                    // People from a LinkedIn search (its search record: linkedin_campaigns, searchId; LinkedinFlows::syncSearch)
+                    'search' => $bool('search'),
+                    'searchId' => is_numeric($sid) && (int) $sid > 0 ? (int) $sid : null,
+                    'searchMode' => $pick('searchMode', ['builder', 'url'], 'builder'),
+                    'searchKeywords' => $str('searchKeywords', 255),
+                    'searchTitle' => $str('searchTitle', 255),
+                    'searchNetwork' => $network ?: ['S', 'O'],
+                    'searchUrl' => $str('searchUrl', 4000),
+                    'maxProspects' => $int('maxProspects', 1, 5000, 500),
+                    'engageMode' => $pick('engageMode', array_keys(\App\Models\LinkedinCampaign::ENGAGE_MODES), 'off'),
+                    'engageWhileOff' => $bool('engageWhileOff'),
+                    'searchNotes' => $str('searchNotes', 2000),
+                    // People found by a campaign search before 2026-12-15 that no flow owns (kept for flows made then)
+                    'campaigns' => $bool('campaigns'),
                     'campaignIds' => array_slice(array_values(array_unique($ids)), 0, 50),
                     'stage' => $pick('stage', ['new', 'connected', 'both'], 'new'),
                     'contacts' => $bool('contacts'),
                     'commenters' => $bool('commenters'),
                     'commenterDays' => $int('commenterDays', 1, 60, 14),
                     'words' => $str('words', 500),
-                    'exclude' => $str('exclude', 500),
+                    'exclude' => $str('exclude', 2000),
                     'perDay' => $int('perDay', 1, 100, 10),
                 ];
             case 'view_profile':
@@ -628,23 +675,30 @@ class LinkedinFlowGraph
             case 'connect':
                 $t = $data['templateId'] ?? null;
 
-                return ['note' => $pick('note', ['none', 'template', 'ai'], 'none'), 'templateId' => is_numeric($t) && (int) $t > 0 ? (int) $t : null];
+                // withoutNote: while LinkedIn takes no notes (notesBlockedUntil), send without one, or wait until it does
+                return ['note' => $pick('note', ['none', 'template', 'ai'], 'none'), 'templateId' => is_numeric($t) && (int) $t > 0 ? (int) $t : null,
+                    'withoutNote' => $pick('withoutNote', ['send', 'wait'], 'send')];
             case 'wait':
                 $min = min($int('min', 0, 525600, 1), $maxFor($unit));
 
                 return ['min' => $min, 'max' => max($min, min($int('max', 0, 525600, $min), $maxFor($unit))), 'unit' => $unit,
                     'weekdaysOnly' => $bool('weekdaysOnly'), 'activeHours' => $bool('activeHours', true)];
             case 'wait_accept':
-                return ['days' => $int('days', 1, 60, 14), 'withdraw' => $bool('withdraw')];
+                return ['days' => $int('days', 1, 90, 14), 'withdraw' => $bool('withdraw')];
             case 'message':
                 $t = $data['templateId'] ?? null;
 
                 return [
-                    'mode' => $pick('mode', ['write', 'template', 'ai'], 'ai'),
+                    // welcome: the AI's thank-you to someone who just accepted (LinkedinAi::welcomeMessage, within 7 days of accepting)
+                    'mode' => $pick('mode', ['write', 'template', 'ai', 'welcome'], 'ai'),
                     'text' => $str('text', 8000),
                     'templateId' => is_numeric($t) && (int) $t > 0 ? (int) $t : null,
                     'instruction' => $str('instruction', 4000),
                     'approval' => $pick('approval', ['approve', 'auto'], 'approve'),
+                    // written when they get here, sent this many hours later
+                    'delayHours' => $int('delayHours', 0, 336, 0),
+                    // a follow-up: only if an earlier message of this flow went out to them
+                    'onlyAfterSent' => $bool('onlyAfterSent'),
                 ];
             case 'wait_reply':
                 return ['amount' => min($int('amount', 0, 525600, 3), $maxFor($unit)), 'unit' => $unit, 'weekdaysOnly' => $bool('weekdaysOnly')];

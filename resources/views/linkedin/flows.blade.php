@@ -33,6 +33,8 @@
             </div>
         @endif
 
+        @include('linkedin._status', ['status' => $status])
+
         <div id="liSetup"></div>
 
         <div class="card">
@@ -41,18 +43,22 @@
                     <div>
                         <h4 class="card-title mb-1">Flows</h4>
                         <p class="text-secondary mb-0 small">
-                            A flow is a path each person follows, one step at a time: view, follow, like, connect, wait, message, and let the AI read their
-                            reply and pick what happens next. Each person is only ever in one flow, and a person in a flow is left out of the campaigns'
-                            own invites, welcome messages and follow-ups. Everything goes through your Chrome extension, within your daily limits.
+                            A flow is a path each person follows, one step at a time: find them with a LinkedIn search, view, follow, like, connect, wait,
+                            message, and let the AI read their reply and pick what happens next. Each person is only ever in one flow. The comment flow
+                            comments on people's posts at random times through the day and answers the replies under its comments.
+                            Everything goes through your Chrome extension, within your daily limits.
                         </p>
                     </div>
                     <div class="push d-flex gap-2 flex-wrap">
+                        @include('linkedin._check-accepted')
                         <a href="{{ route('linkedin-flows.review') }}" class="btn btn-light">
                             <i class="bx bx-task me-1"></i>Review <span class="badge bg-danger ms-1 d-none" id="reviewBadge">0</span>
                         </a>
                         <button type="button" class="btn btn-primary" id="newFlow"><i class="bx bx-plus me-1"></i>New flow</button>
                     </div>
                 </div>
+
+                <div class="small text-secondary mb-2" id="liAcceptedNote"></div>
 
                 <div id="flowList">
                     <div class="skel"></div><div class="skel"></div>
@@ -70,11 +76,12 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="text-dark mb-3">Start from a ready-made flow and change any step, or start blank. A new flow is off until you switch it on.</p>
+                    <p class="text-dark mb-3">Start from a ready-made flow and change any step, or start blank. A new flow is off until you switch it on.
+                        @if ($hasPosts)<span class="text-secondary">You already have the comment flow; open it from the list to change it.</span>@endif</p>
                     <div class="row g-3">
                         @foreach ($starters as $key => $s)
                             <div class="col-md-6">
-                                <button type="button" class="starter" data-starter="{{ $key }}">
+                                <button type="button" class="starter" data-starter="{{ $key }}" @if ($key === \App\Services\Linkedin\Flows\LinkedinFlowStarters::COMMENTS && $hasPosts) disabled aria-disabled="true" style="opacity:.55" @endif>
                                     <i class="bx {{ $s['icon'] }}"></i>
                                     <span>
                                         <h6>{{ $s['name'] }}</h6>
@@ -122,6 +129,7 @@ $(document).ready(function () {
     const U = {
         data: @json(route('linkedin-flows.data')),
         create: @json(route('linkedin-flows.create')),
+        searchNow: @json(route('linkedin-flows.search-now')),
         toggle: @json(route('linkedin-flows.switch')),
         remove: @json(route('linkedin-flows.delete')),
         settings: @json(route('linkedin-settings.index'))
@@ -154,7 +162,7 @@ $(document).ready(function () {
     }
 
     function renderReview(r) {
-        const n = (r.approvals || 0) + (r.needsYou || 0) + (r.notices || 0);
+        const n = (r.approvals || 0) + (r.needsYou || 0) + (r.notices || 0) + (r.comments || 0);
         $('#reviewBadge').text(n).toggleClass('d-none', n === 0);
     }
 
@@ -164,24 +172,33 @@ $(document).ready(function () {
             return;
         }
         $('#flowList').html(flows.map(function (f) {
-            const nums = [
+            const posts = f.kind === 'posts';
+            const nums = (posts ? [
+                '<span><b>' + num(f.sent) + '</b> comments posted</span>',
+                f.needsYou ? '<span class="hot"><b>' + num(f.needsYou) + '</b> waiting for you</span>' : '',
+                f.inFlow ? '<span><b>' + num(f.inFlow) + '</b> ready to post</span>' : '',
+                '<span>Comments on people\'s posts · uses AI</span>'
+            ] : [
                 '<span><b>' + num(f.inFlow) + '</b> in the flow</span>',
                 f.needsYou ? '<span class="hot"><b>' + num(f.needsYou) + '</b> waiting for you</span>' : '',
                 '<span><b>' + num(f.finished) + '</b> finished</span>',
                 '<span><b>' + num(f.sent) + '</b> messages sent</span>',
+                f.search ? '<span><i class="bx bx-search-alt"></i> ' + esc(f.search) + '</span>' : '',
                 '<span>' + num(f.steps) + ' steps' + (f.usesAi ? ' · uses AI' : '') + '</span>'
-            ].join('');
+            ]).join('');
             return '<div class="item" data-id="' + f.id + '">'
                 + '<div class="d-flex flex-wrap align-items-start gap-3">'
                 + '<div class="flex-grow-1" style="min-width: 14rem">'
                 + '<h6><a href="' + esc(f.editUrl) + '" class="text-dark">' + esc(f.name) + '</a> '
-                + (f.on ? badge('bg-success', 'On') : badge('bg-light text-dark', 'Off')) + '</h6>'
+                + (f.on ? badge('bg-success', 'On') : badge('bg-light text-dark', 'Off'))
+                + (posts ? ' ' + badge('bg-info text-white', 'Comment flow') : (f.search ? ' ' + badge('bg-primary', 'LinkedIn search') : '')) + '</h6>'
                 + '<div class="meta">Changed ' + esc(f.updated) + '</div>'
                 + '<div class="flow-nums">' + nums + '</div>'
                 + '</div>'
                 + '<div class="actions align-items-center">'
                 + '<div class="form-check form-switch mb-0 me-2"><input class="form-check-input flow-switch" type="checkbox" role="switch" id="sw' + f.id + '" data-id="' + f.id + '"' + (f.on ? ' checked' : '') + '>'
                 + '<label class="form-check-label text-dark small" for="sw' + f.id + '">' + (f.on ? 'On' : 'Off') + '</label></div>'
+                + (f.search && f.on ? '<button type="button" class="btn btn-sm btn-light flow-search" data-id="' + f.id + '" title="Read one page of this flow\'s LinkedIn search now"><i class="bx bx-search-alt me-1"></i>Search now</button>' : '')
                 + '<a href="' + esc(f.editUrl) + '" class="btn btn-sm btn-primary"><i class="bx bx-edit-alt me-1"></i>Open</a>'
                 + '<button type="button" class="btn btn-sm btn-light flow-delete" data-id="' + f.id + '" title="Delete"><i class="bx bx-trash text-danger"></i></button>'
                 + '</div></div></div>';
@@ -235,11 +252,27 @@ $(document).ready(function () {
         });
     });
 
+    $('#flowList').on('click', '.flow-search', function () {
+        const $b = $(this);
+        busy($b, true, 'Asking');
+        post(U.searchNow, { id: $b.data('id') }).done(function (res) {
+            res.success ? toastr.success(res.message, '', { timeOut: 9000 }) : toastr.error(res.message, '', { timeOut: 9000 });
+        }).fail(function (xhr) {
+            fail(xhr, 'Could not ask for the search.');
+        }).always(function () { busy($b, false); });
+    });
+
+    $(document).on('li:accepted', load);
+
     $('#flowList').on('click', '.flow-delete', function () {
         const id = $(this).data('id');
         toDelete = flows.find((f) => f.id === id) || null;
         if (!toDelete) { return; }
         $('#deleteName').text(toDelete.name);
+        $('#deleteNote').text(toDelete.kind === 'posts'
+            ? 'No more comments on people\'s posts and no more answers to the replies under them. Comments already posted stay on LinkedIn. You can make the comment flow again from "New flow".'
+            : 'The flow stops for everyone in it. Nothing already sent is taken back, and they do not go into another flow.'
+                + (toDelete.search ? ' People its search found who were not contacted yet are removed from Prospects.' : ''));
         $('#deleteModal').modal('show');
     });
 
@@ -262,6 +295,8 @@ $(document).ready(function () {
             toDelete = null;
         });
     });
+
+@include('linkedin._check-accepted-script')
 
     load();
 });

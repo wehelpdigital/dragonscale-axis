@@ -99,10 +99,13 @@ class LinkedinFlowResults
                 break;
             case 'connect':
                 $withNote = trim((string) $a->text) !== '' && empty($r['withoutNote']);
+                $fromPage = ($r['via'] ?? '') === 'page';
                 $this->settle($a, 'done', $withNote ? null : 'Sent without a note');
-                $this->invited($run, $withNote ? $a->text : null, LinkedinResults::str($r['invitationId'] ?? null, 120));
-                LinkedinActivity::log($this->s->usersId, 'invite_sent', 'Connect request sent to ' . ($run->name ?? 'someone') . ' (LinkedIn flow)' . (($r['via'] ?? '') === 'page' ? ' (from their profile page)' : ''),
-                    $this->links($run), ['withNote' => $withNote, 'via' => ($r['via'] ?? '') === 'page' ? 'page' : 'request', 'flow' => true]);
+                // (Extension 1.6.0 may send it from their profile page, where LinkedIn sometimes sends it at once, without the note.)
+                $this->invited($run, $withNote ? $a->text : null, LinkedinResults::str($r['invitationId'] ?? null, 120),
+                    $withNote ? ($fromPage ? 'Sent from their profile page' : null) : 'Sent without a note' . ($fromPage ? ', from their profile page' : ''));
+                LinkedinActivity::log($this->s->usersId, 'invite_sent', 'Connect request sent to ' . ($run->name ?? 'someone') . ' (LinkedIn flow' . ($fromPage ? ', from their profile page)' : ')'),
+                    $this->links($run), ['withNote' => $withNote, 'via' => $fromPage ? 'page' : 'request', 'flow' => true]);
                 $run && $engine->event($run, 'done', 'Connect request sent' . ($withNote ? ' with a note' : ' (no note)'), $withNote ? ['text' => $a->text] : [], $node);
                 break;
             case 'withdraw':
@@ -166,6 +169,12 @@ class LinkedinFlowResults
                 if ($run && ! $run->connectedAt) {
                     $run->connectedAt = $this->now;
                     $run->save();
+                }
+                // A request being taken back that they had accepted: the acceptance is marked (as the campaigns did).
+                $p = $a->kind === 'withdraw' && $run && $run->prospectId ? LinkedinProspect::find($run->prospectId) : null;
+                if ($p && in_array($p->status, ['invited', 'withdrawn'], true)) {
+                    $p->update(['status' => 'connected', 'connectedAt' => $this->now, 'statusNote' => null, 'lockedUntil' => null]);
+                    LinkedinActivity::log($this->s->usersId, 'invite_accepted', $p->displayName() . ' accepted your connect request', $this->links($run));
                 }
                 $say('done', 'They are a connection already');
                 break;
@@ -243,8 +252,12 @@ class LinkedinFlowResults
         $this->wake($run);
     }
 
-    /** The newest connections (check_connections): flow people among them are marked connected. */
-    public function connections(array $items): void
+    /**
+     * The newest connections (check_connections): flow people among them are marked connected.
+     * Returns how many of them had a connect request waiting and are not in Prospects (those
+     * are counted there), for "Check who accepted".
+     */
+    public function connections(array $items): int
     {
         $ids = [];
         $publics = [];
@@ -263,14 +276,20 @@ class LinkedinFlowResults
             }
         }
         if ($ids === [] && $publics === []) {
-            return;
+            return 0;
         }
         $runs = LinkedinFlowRun::where('usersId', $this->s->usersId)->whereNotNull('activeKey')->whereNull('connectedAt')
             ->where(fn ($q) => $q->whereIn('profileId', $ids ?: ['-'])->orWhereIn('publicId', $publics ?: ['-']))->get();
         $engine = new LinkedinFlowEngine($this->s, $this->now);
+        $accepted = 0;
         foreach ($runs as $run) {
+            if ($run->invitedAt && ! $run->prospectId) {
+                $accepted++;
+            }
             $engine->onConnected($run, $at[$run->profileId] ?? $at['pub:' . $run->publicId] ?? null);
         }
+
+        return $accepted;
     }
 
     /** The flows' reply check: each person's newest reply after our last message. */
@@ -344,8 +363,8 @@ class LinkedinFlowResults
         return $p ? ['campaignId' => $p->campaignId, 'prospectId' => $p->id] : [];
     }
 
-    /** A connect request went out (or may have): kept on the run and on their campaign row. */
-    private function invited(?LinkedinFlowRun $run, ?string $note, ?string $invitationId): void
+    /** A connect request went out (or may have): kept on the run and on their Prospects row (a search flow's people). */
+    private function invited(?LinkedinFlowRun $run, ?string $note, ?string $invitationId, ?string $how = null): void
     {
         if (! $run) {
             return;
@@ -354,7 +373,8 @@ class LinkedinFlowResults
         $run->save();
         $p = $run->prospectId ? LinkedinProspect::find($run->prospectId) : null;
         if ($p && in_array($p->status, ['new', 'skipped', 'failed'], true)) {
-            $p->update(['status' => 'invited', 'invitedAt' => $this->now, 'inviteNote' => $note, 'invitationId' => $invitationId, 'lockedUntil' => null]);
+            $p->update(['status' => 'invited', 'invitedAt' => $this->now, 'inviteNote' => $note, 'invitationId' => $invitationId, 'lockedUntil' => null]
+                + ($how !== null ? ['statusNote' => $how] : []));
         }
     }
 
@@ -367,16 +387,19 @@ class LinkedinFlowResults
         $run->fill(['lastSentAt' => $this->now, 'sentCount' => (int) $run->sentCount + 1, 'conversationUrn' => $conversationUrn ?: $run->conversationUrn]);
         $run->save();
         $p = $run->prospectId ? LinkedinProspect::find($run->prospectId) : null;
+        // A second message with no reply in between is a follow-up (as the campaigns counted it).
+        $followup = $p && $a->kind === 'message' && $p->status === 'messaged' && $p->messagedAt && ! $p->followedUpAt;
         if ($p) {
             $p->update(array_filter([
-                'status' => in_array($p->status, ['connected', 'new', 'invited'], true) ? 'messaged' : null,
+                'status' => in_array($p->status, ['connected', 'new', 'invited'], true) ? 'messaged' : ($followup ? 'followed_up' : null),
                 'messagedAt' => $p->messagedAt ? null : $this->now,
+                'followedUpAt' => $followup ? $this->now : null,
                 'messageText' => $p->messageText ? null : (string) $a->text,
                 'conversationUrn' => $p->conversationUrn ?: $conversationUrn,
                 'lockedUntil' => null,
             ], fn ($v) => $v !== null) + ['lockedUntil' => null]);
         }
-        LinkedinActivity::log($this->s->usersId, 'message_sent', ($a->kind === 'ai_reply' ? 'AI reply sent to ' : 'Message sent to ') . ($run->name ?: 'someone') . ' (LinkedIn flow)', $this->links($run), ['flow' => true]);
+        LinkedinActivity::log($this->s->usersId, $followup ? 'followup_sent' : 'message_sent', ($followup ? 'Follow-up sent to ' : ($a->kind === 'ai_reply' ? 'AI reply sent to ' : 'Message sent to ')) . ($run->name ?: 'someone') . ' (LinkedIn flow)', $this->links($run), ['flow' => true]);
     }
 
     /** Their newest original post within the look-back, from fetch_profile_posts items. */

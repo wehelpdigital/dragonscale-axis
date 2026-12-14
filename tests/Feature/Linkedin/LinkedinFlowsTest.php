@@ -68,8 +68,24 @@ class LinkedinFlowsTest extends LinkedinTestCase
                 $this->assertFalse($graph->isValid(), 'a blank flow has nothing to do yet');
                 continue;
             }
+            if ($key === LinkedinFlowStarters::COMMENTS) {
+                $this->assertSame([], \App\Services\Linkedin\Flows\LinkedinPostsFlow::read(\App\Services\Linkedin\Flows\LinkedinPostsFlow::graph(LinkedinSetting::first()))[0]);
+                continue;
+            }
+            if (! empty(LinkedinFlowStarters::graph($key)['steps'][0]['data']['search'])) {
+                // People from a LinkedIn search (what a campaign did): typed in its Start before it can be switched on.
+                $this->assertSame(['Type some keywords or a job title to search for, or paste the address of a LinkedIn people search.'],
+                    array_column($graph->errors(), 'message'));
+                continue;
+            }
             $this->assertSame([], $graph->errors(), $key . ': ' . json_encode($graph->errors()));
         }
+
+        // The comment flow: one per admin, made from the comment settings, off.
+        $id = $this->actingAs($this->admin())->postJson(route('linkedin-flows.create'), ['starter' => 'comments'])->assertOk()->json('data.id');
+        $this->assertSame(['posts', 'off'], [LinkedinFlow::find($id)->kind, LinkedinFlow::find($id)->status]);
+        $this->assertSame($id, $this->actingAs($this->admin())->postJson(route('linkedin-flows.create'), ['starter' => 'comments'])->json('data.id'), 'the one there is opened');
+        $this->assertSame(1, LinkedinFlow::where('kind', 'posts')->count());
 
         $res = $this->actingAs($this->admin())->postJson(route('linkedin-flows.create'), ['starter' => 'conversation'])->assertOk();
         $flow = LinkedinFlow::findOrFail($res->json('data.id'));

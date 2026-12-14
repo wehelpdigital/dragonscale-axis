@@ -16,7 +16,7 @@
             } else if (r) {
                 $note.html('Checked ' + at(r.at) + ': <b class="text-dark">' + num(r.found) + ' accepted</b> · ' + num(r.read) + ' connections read · ' + num(r.waiting) + ' still waiting');
             } else {
-                $note.text(s.lastCheckedAt ? 'Also checked by itself; last at ' + s.lastCheckedAt + '.' : 'Checked by itself while Outreach is on.');
+                $note.text(s.lastCheckedAt ? 'Also checked by itself; last at ' + s.lastCheckedAt + '.' : 'Checked by itself while a flow with a connect request is on.');
             }
         }
 

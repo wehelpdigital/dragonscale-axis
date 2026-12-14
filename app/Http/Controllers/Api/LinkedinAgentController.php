@@ -32,7 +32,8 @@ class LinkedinAgentController extends Controller
         return response()->json(['success' => true, 'data' => [
             'account' => optional(\App\Models\User::find($s->usersId))->name,
             'linkedinName' => $s->myName() ?: null,
-            'outreachEnabled' => (bool) $s->outreachEnabled,
+            // "Outreach" in the extension's popup: a people flow is on (campaigns live in Flows since 2026-12-15)
+            'outreachEnabled' => \App\Services\Linkedin\Flows\LinkedinFlows::peopleOn((int) $s->usersId),
             'commentsEnabled' => (bool) $s->commentsEnabled,
             'activeHours' => $s->activeFrom . '–' . $s->activeTo,
             'serverTime' => LinkedinSetting::now()->toIso8601String(),

@@ -252,12 +252,12 @@ class LinkedinResults
                 $p->update(['status' => 'skipped', 'connectedAt' => $at, 'statusNote' => 'Connected outside the campaign']);
             }
         }
-        if (! empty($payload['manual'])) {
-            $this->acceptedCheckPage($payload, count((array) ($r['items'] ?? [])), $accepted, $oldest);
-        }
         if (LinkedinFlows::installed()) {
             // People in a LinkedIn flow who accepted (or were connected already).
-            (new LinkedinFlowResults($this->s, $this->now))->connections((array) ($r['items'] ?? []));
+            $accepted += (new LinkedinFlowResults($this->s, $this->now))->connections((array) ($r['items'] ?? []));
+        }
+        if (! empty($payload['manual'])) {
+            $this->acceptedCheckPage($payload, count((array) ($r['items'] ?? [])), $accepted, $oldest);
         }
     }
 
@@ -279,7 +279,7 @@ class LinkedinResults
         $found = (int) ($payload['found'] ?? 0) + $accepted;
         $total = (int) ($payload['read'] ?? 0) + $read;
         $left = (int) ($payload['pagesLeft'] ?? 1) - 1;
-        $oldestWaiting = LinkedinPlanner::waitingInvites($this->s, $this->now)->min('invitedAt');
+        $oldestWaiting = LinkedinPlanner::waiting($this->s, $this->now)['oldest'];
         $more = $read >= $count && $left > 0 && $oldestWaiting !== null && $oldestRead !== null && $oldestRead->gte(Carbon::parse($oldestWaiting, $this->now->getTimezone()));
         if ($more) {
             Cache::put($key, ['start' => (int) ($payload['start'] ?? 0) + $count, 'pagesLeft' => $left, 'found' => $found, 'read' => $total], now()->addMinutes(30));
@@ -288,7 +288,7 @@ class LinkedinResults
         }
         Cache::forget($key . '-state');
         Cache::put($key . '-result', ['at' => $this->now->format('Y-m-d H:i:s'), 'found' => $found, 'read' => $total,
-            'waiting' => LinkedinPlanner::waitingInvites($this->s, $this->now)->count()], now()->addDay());
+            'waiting' => LinkedinPlanner::waiting($this->s, $this->now)['count']], now()->addDay());
     }
 
     private function onCheckReplies(LinkedinAgentTask $task, array $payload, array $r): void
@@ -491,8 +491,8 @@ class LinkedinResults
                 'profileId' => $profileId, 'publicId' => $item['publicId'] ?? null, 'firstName' => $first,
                 'lastName' => trim(mb_substr($name, mb_strlen($first))), 'headline' => $item['authorHeadline'] ?? null,
             ]]);
-            if (LinkedinFlows::isLive($this->s->usersId, $profileId)) {
-                // In a LinkedIn flow: the flow decides when (and whether) to comment.
+            if (LinkedinFlows::isLeftToFlow($this->s->usersId, $profileId)) {
+                // In a LinkedIn flow that does its own commenting: the flow decides when (and whether) to comment.
                 continue;
             }
             $prospect = LinkedinProspect::active()->forUser($this->s->usersId)->where('profileId', $profileId)->first();
@@ -791,8 +791,10 @@ class LinkedinResults
             return;
         }
         if ($task->type === 'search' && $code === 'unsupported_search' && ($campaign = LinkedinCampaign::find((int) ($payload['campaignId'] ?? 0)))) {
+            // The search stops (a flow's other sources go on); saving the flow with a search that works starts it again.
             $campaign->update(['status' => 'paused']);
-            LinkedinActivity::log($this->s->usersId, 'error', Str::limit('Campaign "' . $campaign->name . '" paused: ' . $message, 250), ['campaignId' => $campaign->id], ['code' => $code]);
+            LinkedinActivity::log($this->s->usersId, 'error', Str::limit(($campaign->flowId ? 'The LinkedIn search of the flow "' . $campaign->name . '" stopped: ' : 'Campaign "' . $campaign->name . '" paused: ') . $message, 250),
+                ['campaignId' => $campaign->id], ['code' => $code]);
 
             return;
         }

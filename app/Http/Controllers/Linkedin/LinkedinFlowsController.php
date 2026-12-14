@@ -8,12 +8,17 @@ use App\Models\LinkedinFlow;
 use App\Models\LinkedinFlowAction;
 use App\Models\LinkedinFlowEvent;
 use App\Models\LinkedinFlowRun;
+use App\Models\LinkedinProspect;
 use App\Models\LinkedinTemplate;
 use App\Services\Linkedin\Flows\LinkedinFlowEngine;
 use App\Services\Linkedin\Flows\LinkedinFlowGraph;
 use App\Services\Linkedin\Flows\LinkedinFlows;
 use App\Services\Linkedin\Flows\LinkedinFlowStarters;
+use App\Services\Linkedin\Flows\LinkedinPostsFlow;
+use App\Services\Linkedin\LinkedinEngageReplies;
 use App\Services\Linkedin\LinkedinMerge;
+use App\Services\Linkedin\LinkedinPlanner;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
@@ -25,6 +30,12 @@ use Illuminate\Support\Str;
  * builder page (save, check, switch on, people in it, a person's timeline) and the review
  * list (AI messages, replies and comments waiting for an OK, the AI's path choices and why,
  * people who need you). The engine is LinkedinFlowEngine (linkedin:run, every minute).
+ *
+ * Since 2026-12-15 it is where every LinkedIn process lives: a people flow's Start may find
+ * people with a LinkedIn search ("Search now" here; its search record is kept in step by
+ * LinkedinFlows::syncSearch), "Check who accepted" is here, and the comment flow (kind posts,
+ * LinkedinPostsFlow) is what Engage was: its comments and the replies to them are listed and
+ * approved through LinkedinEngageController (routes linkedin-flows.comments-*).
  */
 class LinkedinFlowsController extends LinkedinController
 {
@@ -36,7 +47,8 @@ class LinkedinFlowsController extends LinkedinController
             return $this->notInstalled('Flows');
         }
 
-        return view('linkedin.flows', ['starters' => LinkedinFlowStarters::list()]);
+        return view('linkedin.flows', ['starters' => LinkedinFlowStarters::list(), 'status' => LinkedinPlanner::status($this->settings()),
+            'hasPosts' => LinkedinFlows::postsFlow($this->userId()) !== null]);
     }
 
     public function edit(Request $request)
@@ -49,7 +61,18 @@ class LinkedinFlowsController extends LinkedinController
             return redirect()->route('linkedin-flows.index')->with('error', 'That flow was not found.');
         }
 
-        return view('linkedin.flow-edit', ['flow' => $flow, 'options' => $this->builderOptions(), 'fields' => LinkedinMerge::FIELDS]);
+        $s = $this->settings();
+        $uid = $this->userId();
+
+        return view('linkedin.flow-edit', ['flow' => $flow, 'options' => $this->builderOptions(), 'fields' => LinkedinMerge::FIELDS,
+            'posts' => $flow->isPosts(), 'settings' => $s, 'hasAi' => $s->hasAi(),
+            'readsFeed' => version_compare((string) ($s->agentVersion ?: '0'), LinkedinPlanner::FEED_VERSION, '>='), 'feedVersion' => LinkedinPlanner::FEED_VERSION,
+            'readsContacts' => LinkedinPlanner::extensionReadsContacts($s),
+            'repliesSupported' => LinkedinEngageReplies::supported($s), 'repliesVersion' => LinkedinEngageReplies::VERSION,
+            // the comment flow (what the Engage page showed): comments LinkedIn refused from an extension older than 1.5.0
+            'refusedComments' => $flow->isPosts() ? \App\Models\LinkedinEngagement::active()->forUser($uid)->whereIn('status', ['skipped', 'failed'])
+                ->where('lastError', 'like', '%would not take a comment%')->count() : 0,
+            'extensionVersion' => \App\Services\Linkedin\LinkedinExtension::version()]);
     }
 
     public function review()
@@ -58,7 +81,10 @@ class LinkedinFlowsController extends LinkedinController
             return $this->notInstalled('Flows');
         }
 
-        return view('linkedin.flow-review');
+        $s = $this->settings();
+
+        // the comment flow's comments and answers waiting for an OK show here too (when there is a comment flow, or anything left from Engage)
+        return view('linkedin.flow-review', ['hasAi' => $s->hasAi(), 'hasPosts' => LinkedinFlows::postsFlow($this->userId()) !== null || $this->commentCounts()['held'] > 0]);
     }
 
     // ==================== FLOWS ====================
@@ -72,14 +98,28 @@ class LinkedinFlowsController extends LinkedinController
             $runs = LinkedinFlowRun::where('usersId', $uid)->groupBy('flowId', 'status')->selectRaw('flowId, status, COUNT(*) as n')->get();
             $sent = LinkedinFlowAction::where('usersId', $uid)->whereIn('status', ['done', 'unknown'])->whereIn('kind', ['message', 'ai_reply'])
                 ->groupBy('flowId')->selectRaw('flowId, COUNT(*) as n')->pluck('n', 'flowId');
-            $list = $flows->map(function (LinkedinFlow $flow) use ($runs, $sent) {
+            $comments = $this->commentCounts();
+            $searches = LinkedinCampaign::active()->forUser($uid)->whereNotNull('flowId')->get()->keyBy('flowId');
+            $list = $flows->map(function (LinkedinFlow $flow) use ($runs, $sent, $comments, $searches) {
+                if ($flow->isPosts()) {
+                    return [
+                        'id' => (int) $flow->id, 'name' => (string) $flow->name, 'on' => $flow->isOn(), 'kind' => 'posts', 'steps' => 3, 'usesAi' => true,
+                        'inFlow' => $comments['queued'], 'needsYou' => $comments['held'], 'finished' => 0, 'sent' => $comments['commented'],
+                        'updated' => $flow->updated_at ? $flow->updated_at->diffForHumans() : '',
+                        'editUrl' => route('linkedin-flows.edit', ['id' => $flow->id]),
+                    ];
+                }
                 $mine = $runs->where('flowId', $flow->id);
                 $graph = LinkedinFlowGraph::from($flow->graph);
+                $search = $searches[$flow->id] ?? null;
 
                 return [
                     'id' => (int) $flow->id,
                     'name' => (string) $flow->name,
                     'on' => $flow->isOn(),
+                    'kind' => 'people',
+                    'search' => $search && ! empty(($graph->start()['data'] ?? [])['search'])
+                        ? ($search->searchExhausted ? 'Search finished' : 'Search page ' . max(1, (int) $search->nextSearchPage)) : null,
                     'steps' => count($graph->nodes()),
                     'usesAi' => $graph->usesAi(),
                     'inFlow' => (int) $mine->whereIn('status', LinkedinFlowRun::LIVE)->sum('n'),
@@ -113,6 +153,14 @@ class LinkedinFlowsController extends LinkedinController
                 return $this->fail('Pick one of the ready-made flows.');
             }
             $uid = $this->userId();
+            if ($key === LinkedinFlowStarters::COMMENTS) {
+                // One comment flow: Engage's settings are one set.
+                $existing = LinkedinFlows::postsFlow($uid);
+                $flow = $existing ?? LinkedinPostsFlow::make($this->settings(), false);
+
+                return $this->json(['id' => (int) $flow->id, 'editUrl' => route('linkedin-flows.edit', ['id' => $flow->id])],
+                    $existing ? 'You have this flow already: here it is.' : 'Flow made. It is off until you switch it on.');
+            }
             $name = $starters[$key]['name'];
             $taken = LinkedinFlow::active()->forUser($uid)->where('name', 'like', $name . '%')->count();
             $flow = LinkedinFlow::create([
@@ -122,6 +170,7 @@ class LinkedinFlowsController extends LinkedinController
                 'graph' => LinkedinFlowGraph::from(LinkedinFlowStarters::graph($key))->toJson(),
                 'replyRule' => 'continue',
                 'source' => $key,
+                'kind' => 'people',
                 'delete_status' => 'active',
             ]);
 
@@ -139,6 +188,9 @@ class LinkedinFlowsController extends LinkedinController
             $flow = $this->owned((int) $request->query('id'));
             if (! $flow) {
                 return $this->fail('That flow was not found.', 404);
+            }
+            if ($flow->isPosts()) {
+                return $this->json($this->postsPayload($flow) + ['setup' => $this->setup(), 'review' => $this->reviewCounts()]);
             }
             $graph = LinkedinFlowGraph::from($flow->graph)->validate($this->context());
 
@@ -161,6 +213,12 @@ class LinkedinFlowsController extends LinkedinController
     /** Check a flow without saving it. */
     public function check(Request $request)
     {
+        $flow = $request->filled('id') ? $this->owned((int) $request->input('id')) : null;
+        if ($flow && $flow->isPosts()) {
+            [$errors] = LinkedinPostsFlow::read((string) $request->input('graph', ''));
+
+            return $this->json(['valid' => $errors === [], 'errors' => $errors, 'warnings' => []], $errors === [] ? 'No problems found.' : 'Some steps need a fix.');
+        }
         $graph = LinkedinFlowGraph::from((string) $request->input('graph', ''))->validate($this->context());
 
         return $this->json(['valid' => $graph->isValid(), 'errors' => $graph->errors(), 'warnings' => $graph->warnings()],
@@ -189,6 +247,16 @@ class LinkedinFlowsController extends LinkedinController
             if (! $flow) {
                 return $this->fail('That flow was not found.', 404);
             }
+            if ($flow->isPosts()) {
+                [$errors, $values] = LinkedinPostsFlow::read((string) $request->input('graph'));
+                if ($errors !== []) {
+                    return $this->fail($errors[0]['message'], 422, ['errors' => $errors, 'warnings' => []]);
+                }
+                $flow->name = trim((string) $request->input('name'));
+                LinkedinPostsFlow::apply($flow, $this->settings(), $values);
+
+                return $this->json($this->postsPayload($flow->fresh()), 'Flow saved.');
+            }
             $graph = LinkedinFlowGraph::from((string) $request->input('graph'))->validate($this->context());
             $rule = (string) ($request->input('replyRule') ?: 'continue');
             $target = trim((string) $request->input('replyTarget', ''));
@@ -216,6 +284,8 @@ class LinkedinFlowsController extends LinkedinController
                     $engine->finish($run, 'stopped', 'Its step was removed from the flow.');
                 }
             }
+            // The Start's LinkedIn search: its search record follows (made, changed, on or off).
+            $graph = LinkedinFlows::syncSearch($flow, $graph)->validate($this->context());
 
             return $this->json([
                 'graph' => $graph->toArray(),
@@ -240,12 +310,22 @@ class LinkedinFlowsController extends LinkedinController
             }
             if (! $request->boolean('on')) {
                 $flow->update(['status' => 'off']);
+                $this->synced($flow);
 
-                return $this->json(['flow' => $this->present($flow)], 'The flow is off. People in it wait where they are; nobody new goes in.');
+                return $this->json(['flow' => $this->present($flow)], $flow->isPosts()
+                    ? 'The flow is off: no posts are looked at and no comments go out until you switch it on.'
+                    : 'The flow is off. People in it wait where they are; nobody new goes in.');
             }
             $s = $this->settings();
             if (! $s->agentTokenHash) {
                 return $this->fail('Connect the Chrome extension first (LinkedIn > Settings > Chrome extension): flows act through it.');
+            }
+            if ($flow->isPosts()) {
+                $flow->fill(['status' => 'on', 'switchedOnAt' => $flow->switchedOnAt ?: \App\Models\LinkedinSetting::now()])->save();
+                $this->synced($flow);
+
+                return $this->json(['flow' => $this->present($flow)], 'The flow is on. Posts are looked at through the day and comments go out at today\'s random times.'
+                    . (! $s->hasAi() ? ' Without AI set up, you write each comment yourself (Review).' : ''));
             }
             $graph = LinkedinFlowGraph::from($flow->graph)->validate($this->context());
             if (! $graph->isValid()) {
@@ -255,6 +335,7 @@ class LinkedinFlowsController extends LinkedinController
                 return $this->fail('This flow has AI steps. Add an AI provider and key in LinkedIn > Settings > AI first.');
             }
             $flow->fill(['status' => 'on', 'switchedOnAt' => $flow->switchedOnAt ?: \App\Models\LinkedinSetting::now()])->save();
+            $this->synced($flow);
             $notes = ['The flow is on. People its Start step picks go in, a few a day (linkedin:run, every minute).'];
             $kinds = $graph->kinds();
             if (array_intersect($kinds, LinkedinFlowGraph::NEW_EXTENSION) && ! LinkedinFlows::supported($s)) {
@@ -283,6 +364,7 @@ class LinkedinFlowsController extends LinkedinController
                 return $this->fail('That flow was not found.', 404);
             }
             $flow->update(['status' => 'off', 'delete_status' => 'deleted']);
+            $this->synced($flow);
             $engine = new LinkedinFlowEngine($this->settings());
             $stopped = 0;
             foreach (LinkedinFlowRun::where('flowId', $flow->id)->live()->get() as $run) {
@@ -307,6 +389,9 @@ class LinkedinFlowsController extends LinkedinController
             if (! $flow) {
                 return $this->fail('That flow was not found.', 404);
             }
+            if ($flow->isPosts()) {
+                return $this->json(['runs' => []]);
+            }
             $graph = LinkedinFlowGraph::from($flow->graph);
             $status = (string) $request->query('status', 'live');
             $q = LinkedinFlowRun::where('flowId', $flow->id)->where('usersId', $this->userId());
@@ -318,7 +403,7 @@ class LinkedinFlowsController extends LinkedinController
                 'name' => $r->name ?: 'LinkedIn member',
                 'headline' => Str::limit((string) $r->headline, 90),
                 'url' => $r->linkedinUrl(),
-                'source' => ['campaign' => 'Campaign', 'contact' => 'Connection', 'commenter' => 'Commenter'][$r->source] ?? $r->source,
+                'source' => ['search' => 'Search', 'campaign' => 'Campaign', 'contact' => 'Connection', 'commenter' => 'Commenter'][$r->source] ?? $r->source,
                 'status' => $r->status,
                 'statusLabel' => LinkedinFlowRun::STATUSES[$r->status] ?? $r->status,
                 'step' => $r->isLive() ? $graph->label($r->currentNodeId) : ($r->endReason ?: ''),
@@ -509,7 +594,8 @@ class LinkedinFlowsController extends LinkedinController
             if ($text === '') {
                 return $this->fail('Write something first, or press Skip.');
             }
-            $a->update(['text' => $text, 'status' => 'ready', 'approvedAt' => $now, 'dueAt' => $now]);
+            // A message set to wait before sending keeps its time; anything else goes at the next step.
+            $a->update(['text' => $text, 'status' => 'ready', 'approvedAt' => $now, 'dueAt' => $a->dueAt && $a->dueAt->gt($now) ? $a->dueAt : $now]);
             if ($run) {
                 $engine->event($run, 'approval', 'You said OK' . ($text !== '' ? '' : ''), ['text' => $text]);
             }
@@ -549,6 +635,7 @@ class LinkedinFlowsController extends LinkedinController
             'id' => (int) $flow->id,
             'name' => (string) $flow->name,
             'on' => $flow->isOn(),
+            'kind' => $flow->isPosts() ? 'posts' : 'people',
             'aboutMe' => (string) $flow->aboutMe,
             'replyRule' => (string) ($flow->replyRule ?: 'continue'),
             'replyTarget' => (string) $flow->replyTarget,
@@ -576,7 +663,7 @@ class LinkedinFlowsController extends LinkedinController
             'messages' => $s->messagesEnabled !== false,
             'comments' => (bool) $s->commentsEnabled,
             'engage' => (bool) $s->engageEnabled,
-            'outreach' => (bool) $s->outreachEnabled,
+            'outreach' => LinkedinFlows::peopleOn($this->userId()),
         ];
     }
 
@@ -584,11 +671,175 @@ class LinkedinFlowsController extends LinkedinController
     {
         $uid = $this->userId();
 
+        $comments = $this->commentCounts();
+
         return [
             'approvals' => LinkedinFlowAction::where('usersId', $uid)->where('status', 'approval')->count(),
             'needsYou' => LinkedinFlowRun::where('usersId', $uid)->where('status', 'needs_you')->count(),
             'notices' => LinkedinFlowEvent::where('usersId', $uid)->where('type', 'notice')->whereNull('seenAt')->count(),
+            // the comment flow: comments and answers to replies waiting for an OK
+            'comments' => $comments['held'],
         ];
+    }
+
+    /** The comment flow's numbers: comments waiting for an OK (and answers to replies), ready, posted. */
+    private function commentCounts(): array
+    {
+        $uid = $this->userId();
+        $e = \App\Models\LinkedinEngagement::active()->forUser($uid)->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status');
+        $r = \App\Models\LinkedinEngageReply::active()->forUser($uid)->selectRaw('status, COUNT(*) as n')->groupBy('status')->pluck('n', 'status');
+
+        return ['held' => (int) ($e['held'] ?? 0) + (int) ($r['held'] ?? 0), 'queued' => (int) ($e['queued'] ?? 0), 'commented' => (int) ($e['commented'] ?? 0)];
+    }
+
+    /** After a flow's switch or delete: its search record, or Engage, follows. */
+    private function synced(LinkedinFlow $flow): void
+    {
+        $flow->isPosts() ? LinkedinFlows::syncEngage((int) $flow->usersId) : LinkedinFlows::syncSearch($flow);
+    }
+
+    /** The comment flow for the builder: its steps from Engage's settings, and today's numbers on them. */
+    private function postsPayload(LinkedinFlow $flow): array
+    {
+        $s = $this->settings();
+        $graph = LinkedinPostsFlow::graph($s);
+        [$errors] = LinkedinPostsFlow::read($graph);
+        $usage = LinkedinPlanner::usage($s);
+        $plan = \App\Services\Linkedin\LinkedinDailyPlan::summary($s);
+        $c = $this->commentCounts();
+        $replies = \App\Models\LinkedinEngageReply::active()->forUser($this->userId())->where('status', 'replied')->count();
+
+        $known = \App\Models\LinkedinContact::active()->forUser($this->userId())->count();
+
+        return [
+            'flow' => $this->present($flow),
+            'graph' => $graph,
+            'errors' => $errors,
+            'warnings' => [],
+            'searches' => LinkedinPostsFlow::searches($this->userId()),
+            'stats' => ['nodes' => [
+                'p1' => ['text' => number_format((int) $usage['postChecksToday']) . ' of ' . (int) $s->dailyPostChecks . ' profiles looked at today · '
+                    . number_format($known) . ' of your connections known so far'],
+                'p2' => ['text' => implode(' · ', array_filter([
+                    number_format((int) $usage['commentsToday']) . ' commented today' . (! empty($plan['comments']) ? ' (about ' . (int) $plan['comments'] . ' planned)' : ''),
+                    $c['held'] ? $c['held'] . ' waiting for you' : null,
+                    $c['queued'] ? $c['queued'] . ' ready' : null,
+                ]))],
+                'p3' => $replies ? ['text' => number_format($replies) . ' replies answered'] : [],
+            ]],
+        ];
+    }
+
+    // ==================== SEARCH, ACCEPTED ====================
+
+    /**
+     * "Search now" (a search flow's Start step): the extension reads one page of the flow's
+     * LinkedIn search at its next check, whatever the hours and switches (it only reads), so a
+     * new search can be tried at once. The flow must be saved with its search first.
+     */
+    public function searchNow(Request $request)
+    {
+        $flow = $this->owned((int) $request->input('id'));
+        if (! $flow || $flow->isPosts()) {
+            return $this->fail('That flow was not found.', 404);
+        }
+        $start = (array) (LinkedinFlowGraph::from($flow->graph)->start()['data'] ?? []);
+        $search = LinkedinCampaign::active()->forUser($this->userId())->where('flowId', $flow->id)->first();
+        if (empty($start['search']) || ! $search) {
+            return $this->fail('Save the flow with a LinkedIn search in its Start step first.');
+        }
+        $s = $this->settings();
+        if (! $s->agentTokenHash) {
+            return $this->fail('Connect the Chrome extension first (Settings > Chrome extension): it is what reads LinkedIn.');
+        }
+        if ($search->searchExhausted && $search->prospects()->exists()) {
+            return $this->fail('This search is finished: every page has been read. Change the search in the Start step to find someone else.');
+        }
+        $usage = LinkedinPlanner::usage($s);
+        if ($usage['searchesToday'] >= (int) $s->dailySearchLimit) {
+            return $this->fail('Today\'s search limit (' . (int) $s->dailySearchLimit . ' pages) is used up. Raise it in Settings > Safety limits, or try again tomorrow.');
+        }
+        Cache::put(LinkedinPlanner::searchNowKey($this->userId()), $search->id, now()->addMinutes(30));
+
+        return $this->json(['online' => $s->agentOnline()], $s->agentOnline()
+            ? 'Asked. The extension reads one page of the search within about a minute; the people it finds show in Prospects.'
+            : 'Asked, but the extension has not checked in recently. It searches as soon as Chrome is open with the extension on.');
+    }
+
+    /**
+     * "Try it" on an AI connect note or an AI welcome (what the campaign editor's example did):
+     * written for one of the people this flow's search found, shown, never saved.
+     */
+    public function tryAi(Request $request)
+    {
+        $flow = $this->owned((int) $request->input('id'));
+        if (! $flow || $flow->isPosts()) {
+            return $this->fail('That flow was not found.', 404);
+        }
+        $s = $this->settings();
+        $welcome = $request->input('kind') === 'welcome';
+        if (! $s->hasAi()) {
+            return $this->fail('Set up the AI in LinkedIn > Settings first, so it can write the ' . ($welcome ? 'messages' : 'notes') . '.');
+        }
+        $uid = $this->userId();
+        $search = LinkedinCampaign::active()->forUser($uid)->where('flowId', $flow->id)->first();
+        $people = fn () => $search ? LinkedinProspect::active()->forUser($uid)->where('campaignId', $search->id) : LinkedinProspect::active()->forUser($uid)->whereIn('id',
+            LinkedinFlowRun::where('usersId', $uid)->where('flowId', $flow->id)->whereNotNull('prospectId')->select('prospectId'));
+        $p = $welcome
+            ? ($people()->where('status', 'connected')->orderByDesc('connectedAt')->first() ?? $people()->whereIn('status', ['invited', 'new'])->orderByDesc('id')->first())
+            : $people()->where('status', 'new')->orderBy('id')->first();
+        $p ??= $people()->orderByDesc('id')->first();
+        if (! $p) {
+            return $this->fail('This flow has found nobody yet. Save it with a LinkedIn search, press "Search now", then try again.');
+        }
+        try {
+            $ai = new \App\Services\Linkedin\LinkedinAi($s);
+            $text = $welcome ? $ai->welcomeMessage($p, $search) : $ai->inviteNote($p, $search);
+        } catch (\RuntimeException $e) {
+            return $this->fail($e->getMessage(), 422);
+        }
+
+        return $this->json(['text' => $text, 'who' => $p->displayName(), 'headline' => $p->headline, 'length' => mb_strlen($text),
+            'max' => $welcome ? \App\Services\Linkedin\LinkedinAi::WELCOME_MAX : \App\Services\Linkedin\LinkedinAi::NOTE_MAX],
+            'An example for ' . $p->displayName() . '. Each person gets their own.');
+    }
+
+    /**
+     * "Check who accepted" (Flows, Prospects): the extension reads the newest connections at
+     * its next check, whatever the hours and switches (it only reads), page after page until
+     * they are older than the oldest invite still waiting, and marks everyone who accepted.
+     */
+    public function checkAccepted()
+    {
+        $s = $this->settings();
+        if (! $s->agentTokenHash) {
+            return $this->fail('Connect the Chrome extension first (Settings > Chrome extension): it is what reads LinkedIn.');
+        }
+        $now = \App\Models\LinkedinSetting::now();
+        $waiting = LinkedinPlanner::waiting($s, $now)['count'];
+        if ($waiting === 0) {
+            return $this->fail('Nobody invited in the last 60 days is still waiting, so there is nobody to check.');
+        }
+        $key = LinkedinPlanner::acceptedNowKey($this->userId());
+        Cache::put($key, ['start' => 0, 'pagesLeft' => LinkedinPlanner::ACCEPTED_NOW_PAGES, 'found' => 0, 'read' => 0], now()->addMinutes(30));
+        Cache::put($key . '-state', ['askedAt' => $now->format('Y-m-d H:i:s')], now()->addMinutes(30));
+        Cache::forget($key . '-result');
+
+        return $this->json(['online' => $s->agentOnline(), 'waiting' => $waiting], $s->agentOnline()
+            ? 'Asked. The extension checks your newest connections within about a minute for the ' . $waiting . ' people still waiting.'
+            : 'Asked, but the extension has not checked in recently. It checks as soon as Chrome is open with the extension on.');
+    }
+
+    /** How "Check who accepted" is going: running, or its result. */
+    public function checkAcceptedStatus()
+    {
+        $key = LinkedinPlanner::acceptedNowKey($this->userId());
+
+        return $this->json([
+            'running' => Cache::has($key . '-state'),
+            'result' => Cache::get($key . '-result'),
+            'lastCheckedAt' => optional($this->settings()->lastConnectionsCheckAt)->format('M j, g:i A'),
+        ]);
     }
 
     /** The builder's options: campaigns, saved messages and notes, merge fields. */
@@ -597,11 +848,18 @@ class LinkedinFlowsController extends LinkedinController
         $uid = $this->userId();
 
         return [
-            'campaigns' => LinkedinCampaign::active()->forUser($uid)->orderBy('name')->get(['id', 'name'])->map(fn ($c) => ['value' => (int) $c->id, 'label' => (string) $c->name])->values()->all(),
             'messages' => LinkedinTemplate::active()->forUser($uid)->where('kind', 'message')->orderBy('name')->get(['id', 'name'])->map(fn ($t) => ['value' => (int) $t->id, 'label' => (string) $t->name])->values()->all(),
             'notes' => LinkedinTemplate::active()->forUser($uid)->where('kind', 'invite_note')->orderBy('name')->get(['id', 'name'])->map(fn ($t) => ['value' => (int) $t->id, 'label' => (string) $t->name])->values()->all(),
             'tokens' => collect(LinkedinMerge::FIELDS)->map(fn ($label, $key) => ['label' => $label, 'value' => '{' . $key . '}'])->values()->all(),
             'needVersion' => LinkedinFlows::EXTENSION_VERSION,
+            'engageModes' => collect(LinkedinCampaign::ENGAGE_MODES)->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values()->all(),
+            'mentions' => collect(\App\Models\LinkedinSetting::ENGAGE_MENTIONS)->map(fn ($label, $key) => ['value' => $key, 'label' => $label])->values()->all(),
+            'searchPages' => (int) $this->settings()->dailySearchLimit,
+            'invitesPerDay' => (int) $this->settings()->dailyInviteLimit,
+            'ranges' => \App\Models\LinkedinSetting::LIMIT_RANGES,
+            // old campaign searches no flow owns (only flows made before 2026-12-15 may still use them)
+            'campaigns' => LinkedinCampaign::active()->forUser($uid)->whereNull('flowId')->orderBy('name')->get(['id', 'name'])
+                ->map(fn ($c) => ['value' => (int) $c->id, 'label' => (string) $c->name])->values()->all(),
         ];
     }
 

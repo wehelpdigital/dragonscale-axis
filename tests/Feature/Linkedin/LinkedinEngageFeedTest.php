@@ -80,7 +80,7 @@ class LinkedinEngageFeedTest extends LinkedinTestCase
                 'leasedAt' => LinkedinSetting::now()->subHours(1 + $i), 'delete_status' => 'active']);
         }
         $this->assertNull($this->nextTask(), 'eight reads today already');
-        $this->actingAs($this->admin())->postJson(route('linkedin-engage.check-now'))->assertOk()->assertJsonPath('data.count', 0)
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-check-now'))->assertOk()->assertJsonPath('data.count', 0)
             ->assertSee('Your feed was also read 8 times today');
 
         LinkedinAgentTask::query()->delete();
@@ -92,12 +92,12 @@ class LinkedinEngageFeedTest extends LinkedinTestCase
     public function test_check_posts_now_reads_the_feed_when_profile_checks_are_used_up(): void
     {
         $this->engageOn(['dailyPostChecks' => 0]);
-        $this->actingAs($this->admin())->postJson(route('linkedin-engage.check-now'))->assertOk()->assertJsonPath('data.count', 5)
+        $this->actingAs($this->admin())->postJson(route('linkedin-flows.comments-check-now'))->assertOk()->assertJsonPath('data.count', 5)
             ->assertSee('then your feed and your connections');
         $task = $this->nextTask();
         $this->assertSame('read_feed', $task['type']);
         $this->report($task['id'], true, ['items' => [$this->feedPost(1, 'ACoAAContactN1')]]);
-        $round = $this->actingAs($this->admin())->getJson(route('linkedin-engage.data'))->json('data.round');
+        $round = $this->actingAs($this->admin())->getJson(route('linkedin-flows.comments-data'))->json('data.round');
         $this->assertSame('Done 1 of 5 so far (read your feed), found 1 post to comment on.', $round['text']);
     }
 

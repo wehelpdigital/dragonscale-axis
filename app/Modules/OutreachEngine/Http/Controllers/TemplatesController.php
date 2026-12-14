@@ -223,7 +223,7 @@ class TemplatesController extends Controller
     }
 
     /**
-     * Flip a template in or out of the send rotation.
+     * Switch a template on or off (a flow skips a switched-off template).
      *
      * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Http\JsonResponse
@@ -247,8 +247,8 @@ class TemplatesController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => $template->isActive
-                    ? 'Template is now active and back in the rotation.'
-                    : 'Template is now inactive and will be skipped.',
+                    ? 'Template is switched on. Flows that use it send it again.'
+                    : 'Template is switched off. Flows skip it until you switch it on.',
                 'data' => $this->presentTemplate($template),
             ]);
         } catch (\Throwable $e) {

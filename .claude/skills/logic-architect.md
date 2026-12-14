@@ -1169,31 +1169,39 @@ Pillars are shared (add / rename; delete only when no posts use them). Deleting 
 
 Meet was removed on 2026-12-14; its meet_* tables were kept with their data. Its recordings stay in the Studio library as ordinary files (source `meet`); video meetings are Meetly's job now (codebase-architect §10.10).
 
-## 8f. Lead Finder AI Flows (2026-12-14)
+## 8f. Lead Finder Flows (2026-12-14; the Email Flow folded in 2026-12-15)
 
-Per-lead if/else email flows (codebase-architect §10.11, tables database-architect §2.5g). Code: `app/Modules/OutreachEngine/Services/Flows/*`.
+Per-lead if/else email flows (codebase-architect §10.11, tables database-architect §2.5g). Flows are the only Lead Finder sender: the old Email Flow sequence (and its sender in `outreach:process-queue`) became the flow "Email Flow". Code: `app/Modules/OutreachEngine/Services/Flows/*`.
 
 ```text
 outreach:flows (every minute)  → FlowEngine::tick(userId)
    advance due runs (nextAt <= now): walk steps until one has to wait (MAX_HOPS 25 a tick, MAX_STEPS_PER_RUN 300)
      send      → a draft (template / text / AI-written), status ready, never sent here
-     wait      → nextAt = now + N (weekdays only / sending hours if ticked)
-     wait_reply→ waitUntil; a reply moves it down "Replied", the time running out down "No reply"
+     send with a template switched off in Templates → skipped (event "skipped"), on to the next step;
+                 at Email 1 (sentCount 0) → needs_you
+     wait      → nextAt = nodeEnteredAt + N (weekdays only / sending hours if ticked)
+     wait_reply→ waitUntil = nodeEnteredAt + N; a reply moves it down "Replied", the time running out down "No reply"
      decision  → FlowAi::decide(reply, instruction, choices) → {branch, reason, optOut}; 3 failures → run "needs_you"
      ai_reply  → FlowAi::reply → draft "approval" (review page) or "ready" after a random delay (delayMin..delayMax)
      mark      → interest / flowStage / notice;  end / goto → done / jump
-   enrol: an ON flow lets in never-emailed leads, at most PIPELINE (3) waiting for a first email at a time
-outreach:process-queue (every minute) → when any flow is on: FlowSender sends ONE ready draft first
+   enrol (only when automatic sending is on): an ON flow whose Start has newLeads and whose Email 1 template
+     is switched on lets in never-emailed uncontacted / queued leads (queued first), at most PIPELINE (3)
+     waiting for a first email at a time
+outreach:process-queue (every minute) → window check → no ON flow: nothing → FlowSender sends ONE ready draft
    (sending hours, daily cap, slow start, throttle, suppression, unsubscribe link, bounces all as before;
-    per lead: 30 min gap, 3 a day; reply > follow-up > first) → otherwise the old sequence's follow-ups
+    per lead: 30 min gap, 3 a day; reply > follow-up > first; a lead marked "replied" with no reply
+    event in its run is stopped; an email to the lead with no flowRunId (an old release in the minute of
+    the deploy): same template → adopted as this step, else → needs_you, never sent twice)
 IMAP reader → InboundProcessor::ingest → FlowEngine::onInbound(lead, row, reply|bounce|unsubscribe)
 ```
 
 **Safety rules (always, whatever the flow says)**: a reply that asks to stop (`FlowText::looksLikeOptOut`, checked before any AI) or that the AI marks `optOut` → address suppressed, lead unsubscribed, run stopped, waiting drafts cancelled. Bounces stop the run. One live run per lead (unique `activeLeadId`); a lead enters flows once. A reply that lands at a step that is not waiting for one follows the flow's rule: `stop` (default: cancel drafts, notify, stop) or `goto` a step. AI replies wait for the owner's OK unless the step says "send on its own". AI calls go through `LlmService` (spend limits; no temperature for Claude); when the AI spend cap is hit the step retries in 30 min. Draft claim (`ready → sending`) and a per-run cache lock stop double sends.
 
-**Coexistence with the old Email Flow**: no flow on → old sequence unchanged. Any flow on → flows take every new lead; the old sequence only sends follow-ups to leads it already emailed (`OutreachDecisionService::withoutFlowLeads()` / `inAFlow()`); Email Flow's "Write Email 1" check is skipped and its page shows a note. Saving a flow that removes steps leads are on asks first (409), then stops those runs. Switching a flow on checks SMTP, a valid graph and (if it uses AI) the AI key.
+**The old Email Flow, moved (migration 160020, `EmailFlowConversion`)**: each account's switched-on templates in send order became the flow "Email Flow": Send T1 → Wait for a reply (T2.waitDays) → Send T2 → … → Wait for a reply (noReplyAfterDays) → End, weekdays not skipped, ON when sending was on. Each lead the old sequence emailed (k sent / bounced emails) carries on after its k-th Send, its wait counted from its last email, so the next email goes when the old sequence would have sent it (overdue → at once), as "Re: first subject" in the same thread (its old logs joined the run). Replied → done; unsubscribed / bounced / failed / do-not-email → stopped. Same rules as before: stop on reply / bounce / unsubscribe, a status set by hand on the Leads page stops the run (`LeadsController::stopFlowFor`), Settings decide whether only checked emails get mail. Not kept: the old "failed after 3 failures in a row" status (a flow draft goes to needs_you after its tries).
 
-## 8g. LinkedIn Flows + my follower count (2026-12-14)
+**Controls**: Flows page = sending switch (needs SMTP; says when no flow is on), sent today / cap, slow start, hours, pipeline with the Reoon check, spam check (Email 1 of the ON flow: its template, or its written subject / body), activity. Settings = hours, days, cap, delays, slow start, the email check. Flow Start = let new leads in, only checked emails, kinds of business, searches, a day. Send step = template / written / AI, thread, "Edit this template". Saving a flow that removes steps leads are on asks first (409), then stops those runs. Switching a flow on checks SMTP, a valid graph and (if it uses AI) the AI key.
+
+## 8g. LinkedIn Flows + my follower count (2026-12-14; Campaigns and Engage moved into Flows 2026-12-15)
 
 Per-person if/else flows on LinkedIn, drawn with the same shared builder as 8f (codebase-architect §10.7 "Flows", tables database-architect §2.5d). Code: `app/Services/Linkedin/Flows/*`, `app/Services/Linkedin/LinkedinMyStats.php`.
 
@@ -1223,6 +1231,35 @@ LinkedinPlanner::next() → read_my_stats (once a day) → … → LinkedinFlowP
 ```
 
 **Safety rules**: never a write twice (`write_unknown`, no answer, timeout, extension errors on a write → status `unknown`, "most likely went out", not handed out again; the extension's own follow / like report `write_unknown` when they cannot tell). One live flow per person, campaigns / welcome messages / invite notes / Engage skip people live in a flow. A reply cancels every unsent message of that person (no nudge after they answered); a reply at a step that does not read replies follows the flow's `replyRule` (continue | stop | goto). AI steps wait for the admin's OK unless "send by itself"; AI texts in the admin's voice (`LinkedinAi::voiceText`), no temperature to Claude. Removing steps people are on asks first (409) and moves them on.
+
+**Campaigns and Engage are flows (2026-12-15)** (codebase-architect §10.7 "Campaigns and Engage folded into Flows"). Sidebar: Dashboard, Flows, Prospects, Messages, Comments, Settings; the old pages redirect to `/linkedin-flows`.
+
+```text
+search flow (kind people, Start source "search")      = what a campaign was
+   flow saved → LinkedinFlows::syncSearch → its linkedin_campaigns row (flowId): search fields, engageMode,
+                engageWhileOff; status active only while the flow is on and still searching
+   LinkedinPlanner search step fills that row's prospects (unchanged) → LinkedinFlowEngine enrols them just in time
+                (SEARCH_AHEAD 5, or the day's connect requests) → connect → wait_accept → message → wait_reply → ...
+   "Check who accepted": LinkedinPlanner::waiting() = prospects + live flow runs (no prospect) invited in the last
+                60 days and not yet accepted; LinkedinFlowResults::connections() adds the flow people found accepted
+comment flow (kind posts, LinkedinPostsFlow, one per admin) = what Engage was
+   switch → engageEnabled; steps ↔ linkedin_settings.engage* (graph() / read() / apply())
+   planner Engage steps unchanged: whose posts = search flows scopeCommentable (engageMode != off AND (flow on OR
+                engageWhileOff)) at their stage, then my connections / feed; people live in any other flow are left
+                to it (leftToFlows); 8-10 comments a day at the day plan's random times; replies under my comments
+   pool-based: no per-person runs, so "one live flow per person" is untouched
+Messages off → every message / ai_reply step waits (no text written, looked at again every 30 min);
+   Messages on → LinkedinFlows::rewriteAiMessages: AI drafts rewritten, runs at message steps woken (nextAt = now)
+LinkedinFlowConversion::run() (migration 2026_12_14_170200; linkedin:run again while needed(); flowsConvertedAt)
+   campaign (not deleted) → search flow s1 c1 a1 m1 r1 m2 r2 (e1-e5), same texts / delays; on = active AND Outreach on;
+                engageWhileOff = active AND Outreach off AND engageMode != off
+   prospect: new → none (Start takes them; locked + leased invite task → c1) | invited → a1 | connected → m1
+                (welcomeDraft → ready action) or done | messaged → r1 | followed_up → r2 | replied, withdrawn → done |
+                skipped, failed → left | live in another flow → left there
+   Engage settings → the comment flow (on if Engage was on); engagements and reply watches untouched
+```
+
+Never twice through the move: a person's run starts at the step after what was already sent (invites, messages and follow-ups are dated from the prospect's own times); someone whose campaign invite was leased at the move waits at the connect step until that lease ends. If the extension's report came in, the step moves on ("A connect request to them is already waiting."). If it was lost, the step sends one, as the campaigns would have, and the extension reads the relationship first (a pending request answers `already_invited`).
 
 **My follower count** (`LinkedinMyStats`): due once a day inside the active hours (also with outreach and comments off), retried after 3 h when a read fails; the extension (1.8.0) reads LinkedIn's `networkinfo` API, else my own profile page; `store()` keeps settings + `linkedin_my_stats` (day row) + today's `studio_account_stats` row for every Studio `linkedin` account of the same admin; Studio's Page growth (`StudioAccountStats`) reads LinkedIn through `LinkedinMyStats::forStudio()` with a plain note when there is no number yet.
 
