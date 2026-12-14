@@ -18,6 +18,8 @@ use Carbon\Carbon;
  *     of what the daily and weekly limits allow;
  *   - how many comments on target customers' posts: between the admin's
  *     minimum and maximum;
+ *   (connect requests and comments are also planned for LinkedIn flows that
+ *   send them, with Outreach or Engage off: LinkedinFlows::planNeeds)
  *   - a random time for each, spread over the window.
  *
  * A connect request or comment goes out only once its time has come
@@ -143,11 +145,18 @@ final class LinkedinDailyPlan
     /** The settings a plan depends on: any change makes a new plan. */
     public static function basis(LinkedinSetting $s): string
     {
-        return md5(json_encode([
+        $parts = [
             (string) $s->activeDays, (string) $s->activeFrom, (string) $s->activeTo,
             (int) $s->dailyInviteLimit, (int) $s->weeklyInviteLimit, (int) $s->dailyCommentMin, (int) $s->dailyCommentMax,
             (int) $s->dayOffChance, (bool) $s->outreachEnabled, (bool) $s->engageEnabled,
-        ]));
+        ];
+        // LinkedIn flows that send connect requests or comments (only when one is on, so nothing changes without them).
+        $flows = \App\Services\Linkedin\Flows\LinkedinFlows::planNeeds((int) $s->usersId);
+        if ($flows['invites'] || $flows['comments']) {
+            $parts[] = 'flows:' . (int) $flows['invites'] . (int) $flows['comments'];
+        }
+
+        return md5(json_encode($parts));
     }
 
     private static function make(LinkedinSetting $s, Carbon $now, ?bool $rest, bool $midDay): array
@@ -182,8 +191,9 @@ final class LinkedinDailyPlan
         $invitesToday = LinkedinActivity::countSince($id, ['invite_sent'], $today);
         $commentsToday = LinkedinActivity::countSince($id, ['post_commented'], $today);
 
+        $flows = \App\Services\Linkedin\Flows\LinkedinFlows::planNeeds((int) $s->usersId);
         $invites = 0;
-        if ($s->outreachEnabled) {
+        if ($s->outreachEnabled || $flows['invites']) {
             $weekBefore = LinkedinActivity::countSince($id, ['invite_sent'], self::weekStart($now)) - $invitesToday;
             $allowed = max(0, min((int) $s->dailyInviteLimit, (int) $s->weeklyInviteLimit - $weekBefore));
             // 80% to 100% (was 60%): more of what the limits allow, still a different number each day.
@@ -193,7 +203,7 @@ final class LinkedinDailyPlan
                 : 0;
         }
         $comments = 0;
-        if ($s->engageEnabled) {
+        if ($s->engageEnabled || $flows['comments']) {
             $min = min((int) $s->dailyCommentMin, (int) $s->dailyCommentMax);
             $max = max((int) $s->dailyCommentMin, (int) $s->dailyCommentMax);
             $comments = $max > 0 ? random_int($min, $max) : 0;

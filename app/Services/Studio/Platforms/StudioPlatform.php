@@ -106,8 +106,53 @@ abstract class StudioPlatform
     {
     }
 
-    /** Sends the post (or starts it: an upload the platform still has to process). */
-    abstract public function publish(StudioPostTarget $t, StudioMedia $m): PublishResult;
+    /**
+     * Sends the post (or starts it: an upload the platform still has to process).
+     * $m is its first file, null for a words-only post (2026-12-14); all of its
+     * files, in order, are files($t, $m): one file as before, several photos make
+     * the platform's album / carousel / gallery.
+     */
+    abstract public function publish(StudioPostTarget $t, ?StudioMedia $m): PublishResult;
+
+    /**
+     * The target's files in order (StudioPostTarget::mediaIdList(): its own
+     * finished files, else the post's), loaded; [] = a words-only post. A file
+     * that is gone or not ready throws. $m (the first file, as handed to
+     * publish()) stands in when the target names none.
+     *
+     * @return list<StudioMedia>
+     */
+    public static function files(StudioPostTarget $t, ?StudioMedia $m = null): array
+    {
+        $ids = $t->mediaIdList();
+        if ($ids === []) {
+            return $m ? [$m] : [];
+        }
+        $rows = StudioMedia::whereIn('id', $ids)->get()->keyBy('id');
+        $out = [];
+        foreach ($ids as $id) {
+            $file = $m && (int) $m->id === (int) $id ? $m : $rows->get($id);
+            if (! $file || $file->delete_status !== 'active' || $file->status !== 'ready' || ! $file->path) {
+                throw new RuntimeException('A photo or video of this post is no longer in the library. Pick it again (or another one) and retry.');
+            }
+            $out[] = $file;
+        }
+
+        return $out;
+    }
+
+    /** Several files: they must all be photos (video posts stay one video), at most $max. */
+    protected static function photosOnly(array $files, int $max, string $label): void
+    {
+        foreach ($files as $f) {
+            if ($f->kind !== 'image') {
+                throw new RuntimeException($label . ' posts several files only as photos: a video goes out alone. Take the video off this post, or post it on its own.');
+            }
+        }
+        if ($max > 0 && count($files) > $max) {
+            throw new RuntimeException($label . ' takes at most ' . $max . ' photos in one post; this one has ' . count($files) . '. Take some off and retry.');
+        }
+    }
 
     /** Asks how a publish left in "processing" is doing ($t->processing holds what it waits on). */
     public function check(StudioPostTarget $t): PublishResult

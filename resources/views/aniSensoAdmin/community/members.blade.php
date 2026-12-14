@@ -13,7 +13,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Ani-Senso @endslot
+        @slot('li_1') anee.io @endslot
         @slot('li_2') Community @endslot
         @slot('title') Members @endslot
     @endcomponent
@@ -27,7 +27,7 @@
                     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
                         <div>
                             <h4 class="card-title mb-1 text-dark">Members</h4>
-                            <p class="text-secondary mb-0">AniSystem members and their community activity. Open a member to see their profile, connections and wall.</p>
+                            <p class="text-secondary mb-0">anee.io members and their community activity. Open a member to see their profile, connections and wall.</p>
                         </div>
                         <form method="GET" action="{{ route('anisenso-community.members') }}" class="d-flex gap-2">
                             <input type="text" name="q" value="{{ $search }}" class="form-control" placeholder="Search name, place or email…" style="min-width:240px;">

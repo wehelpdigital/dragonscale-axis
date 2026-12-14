@@ -35,6 +35,9 @@
  *                (1.5.1) A Page post that is a reel (/reel/<id>): its Share button says only
  *                "Share, 0 shares" and the next reels are drawn below it; the one of the reel
  *                on screen (or whose block links to it) is pressed, never the next reel's.
+ *                (1.6.0, 2026-12-14) A post with words only (task.textOnly: no file, the words
+ *                and Post), or several photos in one post (task.media: all of them through the
+ *                box's file input at once, then the caption and Post).
  *
  * It acts like a person: looks around (scrolls down with pauses, sometimes back up),
  * waits a little before every press, types the words a few letters at a time
@@ -51,7 +54,7 @@
  * to the page's own timer when the worker cannot answer.
  */
 (() => {
-  const V = 9;
+  const V = 10;
   if (globalThis.__axisFacebook && globalThis.__axisFacebook.v >= V) return;
 
   // ---- time ----
@@ -1953,15 +1956,15 @@
    * The post's photo or video from the extension's worker, a piece at a time (the worker
    * downloaded it from DS AXIS; this tab's own requests would count as facebook.com ones).
    */
-  async function fileFromWorker(task) {
+  async function fileFromWorker(task, index = 0) {
     // stand-in pages only (the page cannot reach this isolated world)
-    if (typeof globalThis.__axisTestFile === 'function') return globalThis.__axisTestFile(task);
+    if (typeof globalThis.__axisTestFile === 'function') return globalThis.__axisTestFile(task, index);
     if (!extension()) throw new FbError('no_media', 'The photo or video could not be handed to the tab (the extension is not running).');
     const pieces = [];
     let info = null;
     for (let part = 0; part < 1000; part++) {
       let a = null;
-      try { a = await chrome.runtime.sendMessage({ cmd: 'file', taskId: task.id, part }); } catch (e) { a = null; }
+      try { a = await chrome.runtime.sendMessage({ cmd: 'file', taskId: task.id, part, index }); } catch (e) { a = null; }
       if (!a || !a.ok || typeof a.data !== 'string') throw new FbError('no_media', 'The photo or video did not reach the Facebook tab' + (a && a.error ? ' (' + a.error + ')' : '') + '.');
       const bin = atob(a.data);
       const bytes = new Uint8Array(bin.length);
@@ -1973,16 +1976,26 @@
     return new File(pieces, info.name || task.fileName || 'post', { type: info.mime || task.mime || '' });
   }
 
+  /** How many files the post has (1.6.0: task.media; before, one: task.mediaUrl). */
+  const mediaCount = (task) => (Array.isArray(task.media) && task.media.length ? task.media.length : (task.mediaUrl ? 1 : 0));
+
+  /** Every file of the post, in order (1.6.0). */
+  async function filesFromWorker(task) {
+    const out = [];
+    for (let i = 0; i < Math.max(1, mediaCount(task)); i++) out.push(await fileFromWorker(task, i));
+    return out;
+  }
+
   /** The post box's file input for photos and videos (hidden ones too: they are what its button opens). */
   function fileInput(scope) {
     const all = Array.from((scope || document).querySelectorAll('input[type="file"]')).filter((el) => !el.disabled);
     return all.find((el) => MEDIA_ACCEPT.test(el.getAttribute('accept') || '')) || all.find((el) => !el.getAttribute('accept')) || null;
   }
 
-  /** The file "chosen" in the input, the way a file picker would (DataTransfer → files, then input/change). */
+  /** The file(s) "chosen" in the input, the way a file picker would (DataTransfer → files, then input/change). */
   function setFiles(input, file) {
     const dt = new DataTransfer();
-    dt.items.add(file);
+    for (const f of Array.isArray(file) ? file : [file]) dt.items.add(f);
     input.files = dt.files;
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('change', { bubbles: true }));
@@ -2187,7 +2200,11 @@
     const caption = String(task.caption || '').trim();
     const want = matchKeyOf(caption);
     const video = task.mediaKind === 'video';
-    const what = video ? 'video' : 'photo';
+    // 1.6.0: words only, or several photos in one post
+    const wordsOnly = !!task.textOnly || mediaCount(task) === 0;
+    const many = !wordsOnly && !video && mediaCount(task) > 1;
+    const what = video ? 'video' : many ? mediaCount(task) + ' photos' : 'photo';
+    if (wordsOnly && !caption) throw new FbError('bad_task', 'The post has no words and no photo.');
     gate();
     step('Signed in to Facebook');
     await pageReady();
@@ -2211,8 +2228,12 @@
       step('Looked through your profile');
     }
 
-    const file = await fileFromWorker(task);
-    step('Got the ' + what + ' (' + Math.max(1, Math.round(file.size / 1024)) + ' KB)');
+    let file = null;
+    if (!wordsOnly) {
+      file = many ? await filesFromWorker(task) : await fileFromWorker(task);
+      const bytes = (Array.isArray(file) ? file : [file]).reduce((n, f) => n + f.size, 0);
+      step('Got the ' + what + ' (' + Math.max(1, Math.round(bytes / 1024)) + ' KB)');
+    }
 
     const trigger = await waitFor(() => composerTrigger(), 10000, 500);
     if (!trigger) {
@@ -2227,6 +2248,8 @@
     const dialog = c.dialog;
     step('The post box opened');
     await pause(700, 1500);
+
+    if (wordsOnly) return await wordsOnlyPost(task, c, caption, want, step, steps);
 
     // the file, through the box's own input (behind its "Photo/video" button when it is not there yet)
     let input = fileInput(dialog);
@@ -2243,6 +2266,11 @@
     const since = new Set(dialogs());
     setFiles(input, file);
     step('Added the ' + what);
+    if (many) {
+      // every photo in one go; Facebook draws them one after another (a grid, "+N" past a few)
+      await waitFor(() => !dialog.isConnected || mediaShown(dialog, base), 45000, 500);
+      await pause(1500 + 400 * mediaCount(task), 2500 + 600 * mediaCount(task));
+    }
     if (video) {
       // the post box, or the reel editor Facebook opens for a video (a big one takes a while to show)
       const fed = { done: false };
@@ -2310,6 +2338,42 @@
     step(outcome.took ? 'Facebook took the post: ' + outcome.took : 'Facebook closed the post box');
 
     // the new post's own address, when it shows on the profile (or in Facebook's note)
+    const mine = want.length >= 8 ? await waitFor(() => findPost(want, []), 10000, 700) : null;
+    let permalink = mine ? await ownPostLinkIn(mine) : null;
+    if (!permalink) permalink = await waitFor(() => toastLink(), 3000, 500);
+    step(permalink ? 'Saw the new post’s link' : 'The new post’s link did not show yet');
+    return { ok: true, result: { posted: true, permalink: permalink || null, steps } };
+  }
+
+  /** 1.6.0: a post with words only: the caption in the box, then Post (some boxes ask Next first). */
+  async function wordsOnlyPost(task, c, caption, want, step, steps) {
+    const dialog = c.dialog;
+    c = composerIn(dialog) || c;
+    if (norm(c.box.innerText)) clearBox(c.box);
+    caretAtEnd(c.box);
+    if (!await putWords(c.box, caption, caption)) {
+      throw new FbError('needs_you', 'The words could not be typed into Facebook’s post box. It is left open in Chrome: type or paste them and press Post.');
+    }
+    step('Typed the words');
+    await pause(800, 1600);
+    let box = dialog;
+    let post = await waitFor(() => buttonIn(box, POST_WORD) || buttonIn(box, NEXT_WORD), 30000, 1000);
+    if (post && NEXT_WORD.test(said(post))) {
+      step('Pressed "' + said(post).slice(0, 20) + '"');
+      await humanPress(post);
+      post = await waitFor(() => {
+        box = dialogs().pop() || box;
+        return buttonIn(box, POST_WORD);
+      }, 15000, 1000);
+    }
+    if (!post) throw new FbError('needs_you', 'Facebook’s Post button did not turn on. The post box is left open in Chrome with the words: press Post there.');
+    step('Found the "' + said(post).slice(0, 30) + '" button');
+    if (task.dryRun) {
+      step('Test run: stopped before pressing it (nothing was posted)');
+      return { ok: true, result: { posted: false, dryRun: true, permalink: null, steps } };
+    }
+    const outcome = await postAndWatch(task, c, box, post, caption, step, 'your profile');
+    step(outcome.took ? 'Facebook took the post: ' + outcome.took : 'Facebook closed the post box');
     const mine = want.length >= 8 ? await waitFor(() => findPost(want, []), 10000, 700) : null;
     let permalink = mine ? await ownPostLinkIn(mine) : null;
     if (!permalink) permalink = await waitFor(() => toastLink(), 3000, 500);

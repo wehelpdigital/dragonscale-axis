@@ -26,7 +26,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Ani-Senso @endslot
+        @slot('li_1') anee.io @endslot
         @slot('title') Schedule Manager @endslot
     @endcomponent
 
@@ -159,7 +159,7 @@
                                     </td>
                                     <td>
                                         @if($s->anisystemUserId)
-                                            <span class="badge bg-warning text-dark d-block mb-1" style="width: fit-content;">AniSystem Client</span>
+                                            <span class="badge bg-warning text-dark d-block mb-1" style="width: fit-content;">anee.io Client</span>
                                             <span class="badge bg-light text-dark d-block" style="width: fit-content;"
                                                   title="{{ $s->anisystemUser->email ?? '' }}" data-bs-toggle="tooltip">
                                                 {{ $s->anisystemUser->fullName ?? 'Unknown client' }}

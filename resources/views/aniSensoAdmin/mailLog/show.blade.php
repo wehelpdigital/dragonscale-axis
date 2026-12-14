@@ -17,7 +17,7 @@
 
 @section('content')
 @component('components.breadcrumb')
-@slot('li_1') AniSenso @endslot
+@slot('li_1') anee.io @endslot
 @slot('title') One message @endslot
 @endcomponent
 

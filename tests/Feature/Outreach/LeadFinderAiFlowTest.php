@@ -1,0 +1,872 @@
+<?php
+
+namespace Tests\Feature\Outreach;
+
+use App\Modules\OutreachEngine\Models\OutreachEmailLog;
+use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
+use App\Modules\OutreachEngine\Models\OutreachFlow;
+use App\Modules\OutreachEngine\Models\OutreachFlowDraft;
+use App\Modules\OutreachEngine\Models\OutreachFlowEvent;
+use App\Modules\OutreachEngine\Models\OutreachFlowRun;
+use App\Modules\OutreachEngine\Models\OutreachLead;
+use App\Modules\OutreachEngine\Models\OutreachSetting;
+use App\Modules\OutreachEngine\Models\OutreachSuppression;
+use App\Modules\OutreachEngine\Services\Flows\FlowEngine;
+use App\Modules\OutreachEngine\Services\Flows\FlowGraph;
+use App\Modules\OutreachEngine\Services\Flows\FlowStarters;
+use App\Modules\OutreachEngine\Services\Flows\FlowText;
+use App\Modules\OutreachEngine\Services\ImapClientService;
+use App\Modules\OutreachEngine\Services\InboundProcessor;
+use App\Modules\OutreachEngine\Services\SmtpMailerService;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * Lead Finder > AI Flows: saving and checking a flow, a lead going send -> wait for a reply
+ * -> reply -> AI decision -> AI reply (approved, and on its own after a random delay), the
+ * no-reply path, caps / do-not-email list / unsubscribe / "please stop" inside flows, one
+ * run per lead and the gap between emails, replies at other steps, the AI failing, and
+ * the old Email Flow sequence (imported as an OFF flow, and never mixed with a flow).
+ * SMTP, IMAP and the AI (Claude) are faked.
+ */
+class LeadFinderAiFlowTest extends OutreachTestCase
+{
+    private int $uid = 0;
+
+    /** @var array<int, string> which AI prompt each call was: decide | reply | email */
+    private array $aiCalls = [];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        FakeAiFlowMailer::$sent = [];
+        $this->app->bind(SmtpMailerService::class, function ($app, $params) {
+            return new FakeAiFlowMailer($params['settings']);
+        });
+    }
+
+    // ==================== helpers ====================
+
+    private function sendingSettings(array $over = []): OutreachSetting
+    {
+        return $this->settings(array_merge([
+            'smtpHost' => 'smtp.gmail.com',
+            'smtpPort' => 587,
+            'smtpUsername' => 'john@sender.test',
+            'smtpPassword' => 'app-password',
+            'smtpFromEmail' => 'john@sender.test',
+            'smtpFromName' => 'John',
+            'outreachEnabled' => true,
+            'sendDays' => '1,2,3,4,5,6,7',
+            'sendWindowStart' => '00:00:00',
+            'sendWindowEnd' => '23:59:59',
+            'minDelayMinutes' => 0,
+            'maxDelayMinutes' => 0,
+            'dailySendCap' => 20,
+            'warmupEnabled' => true,
+            'warmupStartCap' => 5,
+            'warmupIncrementPerDay' => 1,
+            'verificationEnabled' => false,
+            'requireVerifiedEmail' => false,
+            'aiRephraseEnabled' => false,
+            'noReplyAfterDays' => 14,
+        ], $over));
+    }
+
+    private function withClaude(array $over = []): array
+    {
+        return array_merge(['llmProvider' => 'claude', 'llmApiKey' => 'sk-ant-test-key', 'llmModel' => null], $over);
+    }
+
+    /**
+     * Claude answers by prompt: the decision, the reply writer, the email writer.
+     */
+    private function fakeClaude(?array $decision, string $reply = "Hi,\n\nHappy to show you.\n\nJohn", ?array $email = null): void
+    {
+        Http::fake([
+            'api.anthropic.com/*' => function ($request) use ($decision, $reply, $email) {
+                $body = $request->body();
+
+                if (str_contains($body, 'You sort email replies')) {
+                    $this->aiCalls[] = 'decide';
+                    $json = $decision;
+                } elseif (str_contains($body, 'writing a reply')) {
+                    $this->aiCalls[] = 'reply';
+                    $json = ['body' => $reply];
+                } else {
+                    $this->aiCalls[] = 'email';
+                    $json = $email ?? ['subject' => 'A quick idea', 'body' => 'Hi there'];
+                }
+
+                return Http::response([
+                    'id' => 'msg_test',
+                    'type' => 'message',
+                    'role' => 'assistant',
+                    'model' => 'claude-opus-5-5',
+                    'content' => [['type' => 'text', 'text' => json_encode($json)]],
+                    'stop_reason' => 'end_turn',
+                    'usage' => ['input_tokens' => 120, 'output_tokens' => 40],
+                ]);
+            },
+        ]);
+    }
+
+    private function lead(int $n, array $over = []): OutreachLead
+    {
+        $lead = new OutreachLead();
+        $lead->forceFill(array_merge([
+            'usersId' => $this->admin()->id,
+            'placeId' => 'ChIJaiflow' . $n,
+            'businessName' => 'Sunset Resort ' . $n,
+            'city' => 'Bauang',
+            'province' => 'La Union',
+            'email' => 'owner' . $n . '@resort' . $n . '.test',
+            'enrichmentStatus' => OutreachLead::ENRICHMENT_ENRICHED,
+            'outreachStatus' => OutreachLead::OUTREACH_UNCONTACTED,
+            'delete_status' => 'active',
+        ], $over))->save();
+
+        return $lead->fresh();
+    }
+
+    private function template(int $order, array $over = []): OutreachEmailTemplate
+    {
+        return OutreachEmailTemplate::create(array_merge([
+            'usersId' => $this->admin()->id,
+            'name' => $order === 1 ? 'Email 1' : 'Follow-up ' . ($order - 1),
+            'subjectTemplate' => $order === 1 ? 'Quick question about {business_name}' : '',
+            'bodyTemplate' => '<p>Hi {business_name}, message ' . $order . '.</p>',
+            'isActive' => true,
+            'sendOrder' => $order,
+            'waitDays' => 3,
+            'timesUsed' => 0,
+            'delete_status' => 'active',
+        ], $over));
+    }
+
+    private function start(): array
+    {
+        return ['id' => 's1', 'kind' => 'start', 'data' => ['onlyVerified' => false]];
+    }
+
+    private function email1(string $id = 's2'): array
+    {
+        return FlowStarters::send($id, [
+            'subject' => 'Quick question about {business_name}',
+            'body' => "Hi {business_name},\n\nWe help resorts take bookings online.\n\nJohn",
+        ]);
+    }
+
+    private function flow(array $steps, array $over = []): OutreachFlow
+    {
+        return OutreachFlow::create(array_merge([
+            'usersId' => $this->admin()->id,
+            'name' => 'Test flow',
+            'status' => OutreachFlow::STATUS_ON,
+            'graph' => FlowGraph::from(['version' => 1, 'steps' => $steps])->toJson(),
+            'replyRule' => OutreachFlow::REPLY_STOP,
+            'source' => 'test',
+            'delete_status' => 'active',
+        ], $over));
+    }
+
+    private function tick(): void
+    {
+        $this->artisan('outreach:flows')->assertExitCode(0);
+    }
+
+    private function sendOne(): void
+    {
+        $this->artisan('outreach:process-queue')->assertExitCode(0);
+    }
+
+    private function at(string $time): void
+    {
+        $this->travelTo(Carbon::parse($time, 'Asia/Manila'));
+    }
+
+    private function reply(OutreachLead $lead, string $text, array $over = []): void
+    {
+        $settings = OutreachSetting::query()->where('usersId', $this->admin()->id)->first();
+        $processor = new InboundProcessor($settings, new ImapClientService($settings));
+        $this->uid++;
+
+        $processor->ingest($this->admin()->id, array_merge([
+            'uid' => (string) $this->uid,
+            'from' => $lead->email,
+            'messageId' => 'reply' . $this->uid . '@resort.test',
+            'subject' => 'Re: Quick question about ' . $lead->businessName,
+            'text' => $text,
+            'date' => Carbon::now('Asia/Manila')->format('Y-m-d H:i:s'),
+        ], $over));
+    }
+
+    private function decisionFlow(string $approval = 'approve', int $delay = 10): OutreachFlow
+    {
+        return $this->flow([
+            $this->start(),
+            $this->email1(),
+            FlowStarters::waitReply('s3', 3, false,
+                [FlowStarters::decision('s4', '', [
+                    ['key' => 'interested', 'label' => 'Interested', 'description' => 'They want to know more.'],
+                    ['key' => 'no', 'label' => 'Not interested', 'description' => 'They say no.'],
+                ], [
+                    'interested' => [FlowStarters::aiReply('s5', 'Offer a short call.', $approval, $delay, $delay), FlowStarters::end('s6', 'Answered')],
+                    'no' => [FlowStarters::mark('s7', ['interest' => 'not_interested']), FlowStarters::end('s8', 'Not interested')],
+                ])],
+                [FlowStarters::end('s9', 'No reply')]
+            ),
+        ]);
+    }
+
+    // ==================== saving and checking ====================
+
+    public function test_a_starter_flow_saves_checks_and_switches_on(): void
+    {
+        $this->sendingSettings();
+        $this->actingAs($this->admin());
+
+        $id = $this->postJson(route('outreach.aiflows.create'), ['starter' => 'cold_ai'])
+            ->assertOk()->assertJsonPath('success', true)->json('data.id');
+
+        $flow = OutreachFlow::findOrFail($id);
+        $this->assertSame(OutreachFlow::STATUS_OFF, $flow->status);
+        $graph = FlowGraph::from($flow->graph)->validate();
+        $this->assertTrue($graph->isValid(), json_encode($graph->errors()));
+        $this->assertTrue($graph->usesAi());
+
+        $this->getJson(route('outreach.aiflows.get', ['id' => $id]))->assertOk()
+            ->assertJsonPath('data.flow.on', false)
+            ->assertJsonPath('data.graph.steps.0.kind', 'start');
+
+        // AI steps need an AI provider before the flow can go on.
+        $this->postJson(route('outreach.aiflows.switch'), ['id' => $id, 'on' => 1])
+            ->assertStatus(422)->assertJsonPath('success', false);
+        $this->assertSame(OutreachFlow::STATUS_OFF, $flow->fresh()->status);
+
+        // A broken flow still saves while it is off, with its problems listed.
+        $broken = ['version' => 1, 'steps' => [
+            $this->start(),
+            FlowStarters::send('s2', ['subject' => '', 'body' => '']),
+            FlowStarters::goto('s3', 'nowhere'),
+        ]];
+        $saved = $this->postJson(route('outreach.aiflows.save'), ['id' => $id, 'name' => 'Draft flow', 'graph' => json_encode($broken)])
+            ->assertOk()->assertJsonPath('success', true);
+        $messages = collect($saved->json('data.errors'))->pluck('message')->all();
+        $this->assertContains('Write the email.', $messages);
+        $this->assertContains('This can be the first email they get, so it needs a subject line.', $messages);
+        $this->assertGreaterThanOrEqual(3, count($messages));
+
+        $this->postJson(route('outreach.aiflows.check'), ['graph' => json_encode($broken)])
+            ->assertOk()->assertJsonPath('data.valid', false);
+
+        // Branching and End steps are always last in their lane: anything after is an error.
+        $after = ['version' => 1, 'steps' => [$this->start(), $this->email1(), FlowStarters::end('s3'), $this->email1('s4')]];
+        $this->assertFalse(FlowGraph::from($after)->validate()->isValid());
+
+        // A valid flow with no AI step goes on without an AI provider.
+        $plain = ['version' => 1, 'steps' => [$this->start(), $this->email1(), FlowStarters::end('s3')]];
+        $this->postJson(route('outreach.aiflows.save'), ['id' => $id, 'name' => 'Plain', 'graph' => json_encode($plain), 'aboutOffer' => 'Booking software, 1,500 pesos a month.'])
+            ->assertOk()->assertJsonPath('data.errors', []);
+        $this->postJson(route('outreach.aiflows.switch'), ['id' => $id, 'on' => 1])
+            ->assertOk()->assertJsonPath('data.flow.on', true);
+
+        // While on, a broken flow is refused and the saved one stays.
+        $this->postJson(route('outreach.aiflows.save'), ['id' => $id, 'name' => 'Broken', 'graph' => json_encode($broken)])
+            ->assertStatus(422);
+        $this->assertSame('Plain', $flow->fresh()->name);
+        $this->assertSame('Booking software, 1,500 pesos a month.', $flow->fresh()->aboutOffer);
+
+        // Another account cannot see or change it.
+        $this->actingAs($this->admin('other@example.test'));
+        $this->getJson(route('outreach.aiflows.get', ['id' => $id]))->assertNotFound();
+        $this->postJson(route('outreach.aiflows.destroy'), ['id' => $id])->assertNotFound();
+    }
+
+    // ==================== send -> wait for a reply -> AI decision -> AI reply ====================
+
+    public function test_a_reply_goes_through_the_ai_decision_to_an_ai_reply_you_approve(): void
+    {
+        $this->sendingSettings($this->withClaude());
+        $this->fakeClaude(['branch' => 'interested', 'reason' => 'They asked for a demo.', 'optOut' => false],
+            "Hi,\n\nSure, I can show you on a short call. Does Thursday 3 PM work?\n\nJohn");
+        $this->decisionFlow('approve', 10);
+        $lead = $this->lead(1);
+
+        $this->tick();
+        $run = OutreachFlowRun::query()->firstOrFail();
+        $this->assertSame('send', $run->currentKind);
+        $this->assertSame(OutreachLead::OUTREACH_QUEUED, $lead->fresh()->outreachStatus);
+
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+        $first = FakeAiFlowMailer::$sent[0];
+        $this->assertSame('Quick question about Sunset Resort 1', $first['subject']);
+        $this->assertNull($first['inReplyTo']);
+        $this->assertStringContainsString('Hi Sunset Resort 1,', $first['body']);
+        $this->assertStringContainsString('/outreach-unsubscribe?t=', $first['body']);
+        $this->assertArrayHasKey('List-Unsubscribe', $first['headers']);
+
+        $log = OutreachEmailLog::query()->firstOrFail();
+        $this->assertSame($run->id, (int) $log->flowRunId);
+        $this->assertSame('s2', $log->flowNodeId);
+        $this->assertSame(OutreachLead::OUTREACH_CONTACTED, $lead->fresh()->outreachStatus);
+        $this->assertSame('wait_reply', $run->fresh()->currentKind);
+
+        $this->tick();
+        $this->assertSame('2026-12-04 10:00', $run->fresh()->waitUntil->format('Y-m-d H:i'));
+
+        // The next day they reply.
+        $this->at('2026-12-02 09:00:00');
+        $this->reply($lead, "Hi John, sounds interesting. Can you show me a demo?\n\nOn Tue, John wrote:\n> Hi", ['inReplyTo' => $first['messageId']]);
+        $this->assertNotNull($run->fresh()->replyId);
+
+        $this->tick();
+        $run->refresh();
+        $this->assertSame(OutreachFlowRun::STATUS_APPROVAL, $run->status);
+        $this->assertSame('s5', $run->currentNodeId);
+        $this->assertSame(['decide', 'reply'], $this->aiCalls);
+
+        $draft = OutreachFlowDraft::query()->where('status', OutreachFlowDraft::STATUS_APPROVAL)->firstOrFail();
+        $this->assertSame(OutreachFlowDraft::PURPOSE_REPLY, $draft->purpose);
+        $this->assertSame('Interested', $draft->branchLabel);
+        $this->assertSame('They asked for a demo.', $draft->branchReason);
+        $this->assertTrue((bool) $draft->aiWritten);
+
+        // Nothing goes out without the OK.
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+
+        // The review list shows their reply, the AI's choice and the draft.
+        $this->actingAs($this->admin());
+        $review = $this->getJson(route('outreach.aiflows.reviewData'))->assertOk()
+            ->assertJsonPath('data.counts.approvals', 1)
+            ->assertJsonPath('data.approvals.0.choice.label', 'Interested')
+            ->assertJsonPath('data.approvals.0.subject', 'Re: Quick question about Sunset Resort 1');
+        $this->assertStringContainsString('Can you show me a demo?', $review->json('data.approvals.0.reply.text'));
+        $this->assertStringNotContainsString('wrote:', $review->json('data.approvals.0.reply.text'));
+        $this->assertStringContainsString('Thursday 3 PM', $review->json('data.approvals.0.text'));
+
+        // Approve with an edit.
+        $this->postJson(route('outreach.aiflows.draftAction'), [
+            'id' => $draft->id,
+            'action' => 'send',
+            'text' => "Hi,\n\nSure. Does Friday 10 AM work for a 15-minute call?\n\nJohn",
+        ])->assertOk()->assertJsonPath('success', true);
+
+        // It still waits for its random delay (10 minutes after it was written).
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+
+        $this->at('2026-12-02 09:11:00');
+        $this->sendOne();
+        $this->assertCount(2, FakeAiFlowMailer::$sent);
+        $answer = FakeAiFlowMailer::$sent[1];
+        $this->assertSame('Re: Quick question about Sunset Resort 1', $answer['subject']);
+        $this->assertSame('reply1@resort.test', $answer['inReplyTo']);
+        $this->assertStringContainsString('Friday 10 AM', $answer['body']);
+        $this->assertStringNotContainsString('Thursday', $answer['body']);
+        $this->assertStringContainsString('/outreach-unsubscribe?t=', $answer['body']);
+
+        $this->tick();
+        $run->refresh();
+        $this->assertSame(OutreachFlowRun::STATUS_DONE, $run->status);
+        $this->assertSame('Answered', $run->endReason);
+        $this->assertNull($run->activeLeadId);
+
+        // The timeline tells the story.
+        $timeline = $this->getJson(route('outreach.aiflows.timeline', ['runId' => $run->id]))->assertOk();
+        $types = collect($timeline->json('data.events'))->pluck('type')->all();
+        foreach (['enter', 'sent', 'reply', 'branch', 'draft', 'approved', 'end'] as $type) {
+            $this->assertContains($type, $types);
+        }
+        $choice = collect($timeline->json('data.events'))->first(function ($event) {
+            return $event['type'] === 'branch' && $event['kind'] === 'decision';
+        });
+        $this->assertTrue($choice['ai']);
+        $this->assertStringContainsString('Interested', $choice['summary']);
+
+        // And the numbers.
+        $this->getJson(route('outreach.aiflows.get', ['id' => $run->flowId]))->assertOk()
+            ->assertJsonPath('data.stats.totals.sent', 2)
+            ->assertJsonPath('data.stats.totals.finished', 1);
+    }
+
+    public function test_review_can_write_again_or_skip_and_try_it_shows_the_ai_answer(): void
+    {
+        $this->sendingSettings($this->withClaude());
+        $this->fakeClaude(['branch' => 'interested', 'reason' => 'Wants a demo.', 'optOut' => false], "Hi,\n\nShorter answer.\n\nJohn");
+        $this->decisionFlow('approve', 10);
+        $lead = $this->lead(1);
+
+        $this->tick();
+        $this->sendOne();
+        $this->at('2026-12-01 12:00:00');
+        $this->reply($lead, 'Interesting, show me.');
+        $this->tick();
+
+        $draft = OutreachFlowDraft::query()->where('status', OutreachFlowDraft::STATUS_APPROVAL)->firstOrFail();
+        $this->actingAs($this->admin());
+
+        $this->postJson(route('outreach.aiflows.draftAction'), ['id' => $draft->id, 'action' => 'rewrite', 'note' => 'Shorter please'])
+            ->assertOk()->assertJsonPath('data.bodyText', "Hi,\n\nShorter answer.\n\nJohn");
+        $this->assertSame(['decide', 'reply', 'reply'], $this->aiCalls);
+        $this->assertSame(OutreachFlowDraft::STATUS_APPROVAL, $draft->fresh()->status);
+
+        $this->postJson(route('outreach.aiflows.draftAction'), ['id' => $draft->id, 'action' => 'skip'])->assertOk();
+        $this->assertSame(OutreachFlowDraft::STATUS_SKIPPED, $draft->fresh()->status);
+        $this->assertSame(OutreachFlowRun::STATUS_STOPPED, OutreachFlowRun::query()->first()->status);
+        $this->postJson(route('outreach.aiflows.draftAction'), ['id' => $draft->id, 'action' => 'send', 'text' => 'Hi'])->assertStatus(422);
+
+        $this->at('2026-12-02 12:00:00');
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+
+        // "Try it" on an AI decision step, with a sample reply.
+        $this->postJson(route('outreach.aiflows.try'), [
+            'kind' => 'decision',
+            'data' => json_encode(['instruction' => '', 'branches' => [['key' => 'interested', 'label' => 'Interested', 'description' => '']]]),
+            'sampleReply' => 'Can I see a demo?',
+        ])->assertOk()->assertJsonPath('data.title', 'The AI picks "Interested"');
+
+        // "Try it" on a written email fills in a sample business, with no AI.
+        $this->postJson(route('outreach.aiflows.try'), [
+            'kind' => 'send',
+            'data' => json_encode(['mode' => 'write', 'subject' => 'Hello {business_name}', 'body' => 'Hi {business_name}!']),
+        ])->assertOk()->assertJsonPath('success', true);
+        $this->assertSame(['decide', 'reply', 'reply', 'decide'], $this->aiCalls);
+    }
+
+    public function test_an_ai_reply_set_to_go_on_its_own_waits_its_random_delay(): void
+    {
+        $this->sendingSettings($this->withClaude());
+        $this->fakeClaude(['branch' => 'interested', 'reason' => 'Asked the price.', 'optOut' => false], "Hi,\n\nIt is 1,500 pesos a month.\n\nJohn");
+        $this->decisionFlow('auto', 20);
+        $lead = $this->lead(1);
+
+        $this->tick();
+        $this->sendOne();
+
+        $this->at('2026-12-01 11:00:00');
+        $this->reply($lead, 'How much is it?', ['inReplyTo' => FakeAiFlowMailer::$sent[0]['messageId']]);
+        $this->tick();
+
+        $draft = OutreachFlowDraft::query()->where('kind', 'ai_reply')->firstOrFail();
+        $this->assertSame(OutreachFlowDraft::STATUS_READY, $draft->status);
+        $this->assertSame('2026-12-01 11:20', $draft->sendAfter->format('Y-m-d H:i'));
+        $this->assertSame(OutreachFlowRun::STATUS_ACTIVE, OutreachFlowRun::query()->first()->status);
+
+        $this->at('2026-12-01 11:10:00');
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+
+        $this->at('2026-12-01 11:21:00');
+        $this->sendOne();
+        $this->assertCount(2, FakeAiFlowMailer::$sent);
+        $this->assertStringContainsString('1,500 pesos a month', FakeAiFlowMailer::$sent[1]['body']);
+    }
+
+    public function test_no_reply_in_time_takes_the_no_reply_path_with_a_follow_up_in_the_thread(): void
+    {
+        $this->sendingSettings();
+        $this->flow([
+            $this->start(),
+            $this->email1(),
+            FlowStarters::waitReply('s3', 3, false,
+                [FlowStarters::end('s4', 'Replied')],
+                [FlowStarters::send('s5', ['body' => 'Just checking in, {business_name}.', 'thread' => 'reply']), FlowStarters::end('s6', 'No reply')]
+            ),
+        ]);
+        $this->lead(1);
+
+        $this->tick();
+        $this->sendOne();
+        $this->tick();
+
+        $this->at('2026-12-03 10:00:00');
+        $this->tick();
+        $this->assertSame(0, OutreachFlowDraft::query()->where('nodeId', 's5')->count());
+
+        $this->at('2026-12-04 10:01:00');
+        $this->tick();
+        $this->assertSame(1, OutreachFlowDraft::query()->where('nodeId', 's5')->count());
+        $this->assertTrue(OutreachFlowEvent::query()->where('type', 'branch')->where('branch', 'no_reply')->exists());
+
+        $this->sendOne();
+        $this->assertCount(2, FakeAiFlowMailer::$sent);
+        $follow = FakeAiFlowMailer::$sent[1];
+        $this->assertSame('Re: Quick question about Sunset Resort 1', $follow['subject']);
+        $this->assertSame(FakeAiFlowMailer::$sent[0]['messageId'], $follow['inReplyTo']);
+        $this->assertContains(FakeAiFlowMailer::$sent[0]['messageId'], $follow['references']);
+        $this->assertStringContainsString('Just checking in, Sunset Resort 1.', $follow['body']);
+        $this->assertTrue((bool) OutreachEmailLog::query()->orderByDesc('id')->first()->isFollowUp);
+
+        $this->tick();
+        $run = OutreachFlowRun::query()->first();
+        $this->assertSame(OutreachFlowRun::STATUS_DONE, $run->status);
+        $this->assertSame('No reply', $run->endReason);
+    }
+
+    // ==================== safety inside flows ====================
+
+    public function test_the_daily_limit_and_the_do_not_email_list_hold_inside_flows(): void
+    {
+        $settings = $this->sendingSettings(['warmupEnabled' => false, 'dailySendCap' => 2]);
+        $this->flow([
+            $this->start(),
+            $this->email1(),
+            FlowStarters::wait('s3', 1, 'days'),
+            FlowStarters::send('s4', ['body' => 'Following up, {business_name}.']),
+            FlowStarters::end('s5'),
+        ]);
+        $leads = [];
+        for ($n = 1; $n <= 5; $n++) {
+            $leads[$n] = $this->lead($n);
+        }
+        OutreachSuppression::record($this->admin()->id, $leads[1]->email, OutreachSuppression::REASON_UNSUBSCRIBED);
+
+        // Only as many go in a day as the daily limit, and never a blocked address.
+        $this->tick();
+        $this->assertSame([(int) $leads[2]->id, (int) $leads[3]->id], OutreachFlowRun::query()->orderBy('leadId')->pluck('leadId')->map(function ($id) {
+            return (int) $id;
+        })->all());
+        $this->assertSame(0, OutreachFlowRun::query()->where('leadId', $leads[1]->id)->count());
+
+        // An address blocked after its email was ready is not emailed; its run stops.
+        OutreachSuppression::record($this->admin()->id, $leads[3]->email, OutreachSuppression::REASON_UNSUBSCRIBED);
+        $this->sendOne();
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+        $this->assertSame($leads[2]->email, FakeAiFlowMailer::$sent[0]['to']);
+        $stopped = OutreachFlowRun::query()->where('leadId', $leads[3]->id)->first();
+        $this->assertSame(OutreachFlowRun::STATUS_STOPPED, $stopped->status);
+        $this->assertStringContainsString('do-not-email', $stopped->endReason);
+
+        // Nobody else goes in today: the day's room is used.
+        $this->tick();
+        $this->assertSame(2, OutreachFlowRun::query()->count());
+
+        // Next day: lead 2's follow-up and two new leads are ready, but only 2 emails may go.
+        $this->at('2026-12-02 10:01:00');
+        $this->tick();
+        $this->assertSame(2, OutreachFlowRun::query()->where('startedAt', '>=', '2026-12-02 00:00:00')->count());
+        $this->assertSame(3, OutreachFlowDraft::query()->where('status', OutreachFlowDraft::STATUS_READY)->count());
+
+        for ($i = 0; $i < 4; $i++) {
+            $this->sendOne();
+        }
+        $today = collect(FakeAiFlowMailer::$sent)->slice(1)->values();
+        $this->assertCount(2, $today);
+        // The follow-up goes before first emails.
+        $this->assertSame('Re: Quick question about Sunset Resort 2', $today[0]['subject']);
+        $this->assertSame(2, OutreachEmailLog::query()->where('sentAt', '>=', '2026-12-02 00:00:00')->count());
+    }
+
+    public function test_unsubscribe_and_stop_replies_end_the_flow_and_block_the_address(): void
+    {
+        $this->sendingSettings($this->withClaude());
+        // For the Tagalog reply the AI is the one that sees "please take me off".
+        $this->fakeClaude(['branch' => 'other', 'reason' => 'They want to be removed.', 'optOut' => true]);
+        $this->flow([
+            $this->start(),
+            $this->email1(),
+            FlowStarters::waitReply('s3', 3, false,
+                [FlowStarters::decision('s4', '', [['key' => 'interested', 'label' => 'Interested', 'description' => '']], [
+                    'interested' => [FlowStarters::end('s5')],
+                ])],
+                [FlowStarters::send('s6', ['body' => 'Following up.']), FlowStarters::end('s7')]
+            ),
+        ]);
+        $one = $this->lead(1);
+        $two = $this->lead(2);
+        $three = $this->lead(3);
+
+        $this->tick();
+        $this->sendOne();
+        $this->sendOne();
+        $this->sendOne();
+        $this->assertCount(3, FakeAiFlowMailer::$sent);
+        $this->tick();
+
+        $this->at('2026-12-01 14:00:00');
+        $this->reply($one, '', ['subject' => 'unsubscribe']);
+        $this->reply($two, "Please remove me from your list.\n\nThanks");
+        $this->reply($three, 'Pakitanggal na lang po kami sa listahan ninyo, salamat.');
+        $this->tick();
+
+        foreach ([$one, $two, $three] as $lead) {
+            $run = OutreachFlowRun::query()->where('leadId', $lead->id)->first();
+            $this->assertSame(OutreachFlowRun::STATUS_STOPPED, $run->status, $lead->email);
+            $this->assertTrue(OutreachSuppression::blocks($this->admin()->id, $lead->email), $lead->email);
+            $this->assertSame(OutreachLead::OUTREACH_UNSUBSCRIBED, $lead->fresh()->outreachStatus, $lead->email);
+        }
+        // The plain "remove me" never reached the AI; only the Tagalog one did.
+        $this->assertSame(['decide'], $this->aiCalls);
+
+        $this->at('2026-12-05 10:00:00');
+        $this->tick();
+        $this->sendOne();
+        $this->sendOne();
+        $this->assertCount(3, FakeAiFlowMailer::$sent);
+    }
+
+    public function test_one_live_run_per_lead_and_a_gap_between_flow_emails(): void
+    {
+        $settings = $this->sendingSettings();
+        $first = $this->flow([$this->start(), $this->email1(), FlowStarters::send('s3', ['body' => 'One more thing.']), FlowStarters::end('s4')]);
+        $second = $this->flow([$this->start(), $this->email1(), FlowStarters::end('s3')], ['name' => 'Second flow']);
+        $lead = $this->lead(1);
+
+        $this->tick();
+        $this->assertSame(1, OutreachFlowRun::query()->where('leadId', $lead->id)->count());
+        $this->assertSame((int) $first->id, (int) OutreachFlowRun::query()->first()->flowId);
+
+        // The database refuses a second live run for the same lead.
+        $engine = new FlowEngine($settings);
+        $this->assertNull($engine->startRun($second, FlowGraph::from($second->graph), $lead->fresh()));
+
+        $this->sendOne();
+        $this->tick();
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+        $draft = OutreachFlowDraft::query()->where('nodeId', 's3')->firstOrFail();
+        $this->assertSame('2026-12-01 10:30', $draft->sendAfter->format('Y-m-d H:i'));
+
+        $this->at('2026-12-01 10:31:00');
+        $this->sendOne();
+        $this->assertCount(2, FakeAiFlowMailer::$sent);
+        $this->assertSame('Re: Quick question about Sunset Resort 1', FakeAiFlowMailer::$sent[1]['subject']);
+    }
+
+    public function test_a_reply_during_a_wait_stops_the_flow_and_cancels_what_was_next(): void
+    {
+        $this->sendingSettings();
+        $this->flow([
+            $this->start(),
+            $this->email1(),
+            FlowStarters::wait('s3', 2, 'days'),
+            FlowStarters::send('s4', ['body' => 'Following up.']),
+            FlowStarters::end('s5'),
+        ]);
+        $lead = $this->lead(1);
+
+        $this->tick();
+        $this->sendOne();
+        $this->tick();
+
+        $this->at('2026-12-01 15:00:00');
+        $this->reply($lead, 'Thanks, I will look at it.');
+        $this->tick();
+
+        $run = OutreachFlowRun::query()->first();
+        $this->assertSame(OutreachFlowRun::STATUS_STOPPED, $run->status);
+        $this->assertStringContainsString('They replied', $run->endReason);
+        $this->assertTrue(OutreachFlowEvent::query()->where('type', OutreachFlowEvent::TYPE_NOTIFY)->exists());
+
+        $this->at('2026-12-04 10:00:00');
+        $this->tick();
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+    }
+
+    public function test_the_when_they_reply_rule_can_send_the_lead_to_a_step(): void
+    {
+        $this->sendingSettings();
+        $this->flow([
+            $this->start(),
+            $this->email1(),
+            FlowStarters::waitReply('s3', 1, false,
+                [FlowStarters::mark('s4', ['notify' => true, 'message' => 'They replied', 'interest' => 'interested', 'stage' => 'Talking']), FlowStarters::end('s5', 'Handed over')],
+                [FlowStarters::wait('s6', 3, 'days'), FlowStarters::send('s7', ['body' => 'Following up.']), FlowStarters::end('s8')]
+            ),
+        ], ['replyRule' => OutreachFlow::REPLY_GOTO, 'replyTarget' => 's4']);
+        $lead = $this->lead(1);
+
+        $this->tick();
+        $this->sendOne();
+        $this->tick();
+        $this->at('2026-12-02 10:01:00');
+        $this->tick();
+        $this->assertSame('s6', OutreachFlowRun::query()->first()->currentNodeId);
+
+        // A late reply during the 3-day wait goes to "Notify me / mark".
+        $this->at('2026-12-03 09:00:00');
+        $this->reply($lead, 'Sorry for the late reply. Yes, interested.');
+        $this->tick();
+
+        $run = OutreachFlowRun::query()->first();
+        $this->assertSame(OutreachFlowRun::STATUS_DONE, $run->status);
+        $this->assertSame('Handed over', $run->endReason);
+        $lead->refresh();
+        $this->assertSame('interested', $lead->interestStatus);
+        $this->assertSame('Talking', $lead->flowStage);
+
+        $this->actingAs($this->admin());
+        $this->getJson(route('outreach.aiflows.reviewData'))->assertOk()
+            ->assertJsonPath('data.counts.notices', 1)
+            ->assertJsonPath('data.notices.0.text', 'Sunset Resort 1: They replied');
+    }
+
+    public function test_when_the_ai_keeps_failing_the_lead_waits_for_you_to_pick_the_path(): void
+    {
+        $this->sendingSettings($this->withClaude());
+        Http::fake(['api.anthropic.com/*' => Http::response(['type' => 'error', 'error' => ['type' => 'api_error', 'message' => 'Overloaded']], 500)]);
+        $this->decisionFlow();
+        $lead = $this->lead(1);
+
+        $this->tick();
+        $this->sendOne();
+        $this->tick();
+        $this->at('2026-12-01 12:00:00');
+        $this->reply($lead, 'Not for us, thanks.');
+
+        $this->tick();
+        $this->assertSame(OutreachFlowRun::STATUS_ACTIVE, OutreachFlowRun::query()->first()->status);
+        $this->at('2026-12-01 12:06:00');
+        $this->tick();
+        $this->at('2026-12-01 12:17:00');
+        $this->tick();
+
+        $run = OutreachFlowRun::query()->first();
+        $this->assertSame(OutreachFlowRun::STATUS_NEEDS_YOU, $run->status);
+        $this->assertSame('s4', $run->currentNodeId);
+
+        $this->actingAs($this->admin());
+        $this->getJson(route('outreach.aiflows.reviewData'))->assertOk()
+            ->assertJsonPath('data.counts.needsYou', 1)
+            ->assertJsonPath('data.needsYou.0.branches.no', 'Not interested');
+
+        $this->postJson(route('outreach.aiflows.runAction'), ['runId' => $run->id, 'action' => 'branch', 'branch' => 'no'])
+            ->assertOk()->assertJsonPath('success', true);
+        $this->tick();
+
+        $run->refresh();
+        $this->assertSame(OutreachFlowRun::STATUS_DONE, $run->status);
+        $this->assertSame('Not interested', $run->endReason);
+        $this->assertSame('not_interested', $lead->fresh()->interestStatus);
+    }
+
+    public function test_stop_replies_are_recognised_without_the_ai(): void
+    {
+        foreach (['unsubscribe', 'STOP', 'Please remove me from your list.', 'Do not email me again.', 'This is spam', 'Wag niyo na akong i-email'] as $text) {
+            $this->assertTrue(FlowText::looksLikeOptOut($text), $text);
+        }
+        foreach (['Can our guests unsubscribe from your app?', 'How much is it?', 'Stop by our resort sometime!', 'Not interested, thanks.'] as $text) {
+            $this->assertFalse(FlowText::looksLikeOptOut($text), $text);
+        }
+    }
+
+    // ==================== the old Email Flow sequence ====================
+
+    public function test_the_old_sequence_becomes_an_off_flow_and_the_two_never_mix(): void
+    {
+        $this->sendingSettings();
+        $one = $this->template(1);
+        $two = $this->template(2, ['waitDays' => 3]);
+        $migration = base_path('app/Modules/OutreachEngine/Database/Migrations/2026_12_14_160010_import_email_sequences_into_flows.php');
+
+        (require $migration)->up();
+        (require $migration)->up();
+
+        $this->assertSame(1, OutreachFlow::query()->count());
+        $flow = OutreachFlow::query()->firstOrFail();
+        $this->assertSame('My Email Flow emails', $flow->name);
+        $this->assertSame(OutreachFlow::STATUS_OFF, $flow->status);
+
+        $graph = FlowGraph::from($flow->graph)->validate(['templates' => [
+            $one->id => ['subject' => $one->subjectTemplate],
+            $two->id => ['subject' => ''],
+        ]]);
+        $this->assertTrue($graph->isValid(), json_encode($graph->errors()));
+        $sends = array_values(array_filter($graph->nodes(), function ($node) {
+            return $node['kind'] === 'send';
+        }));
+        $this->assertSame([(int) $one->id, (int) $two->id], array_map(function ($node) {
+            return (int) $node['data']['templateId'];
+        }, $sends));
+        $waits = array_values(array_filter($graph->nodes(), function ($node) {
+            return $node['kind'] === 'wait_reply';
+        }));
+        $this->assertSame([3, 14], array_map(function ($node) {
+            return (int) $node['data']['amount'];
+        }, $waits));
+
+        // With the flow off, the old sequence works as before.
+        $a = $this->lead(1);
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+        $this->assertNull(OutreachEmailLog::query()->first()->flowRunId);
+
+        // Flow on: new leads go into it; the lead already emailed does not.
+        $flow->update(['status' => OutreachFlow::STATUS_ON]);
+        $b = $this->lead(2, ['isEmailValid' => true]);
+        $this->tick();
+        $this->assertSame(0, OutreachFlowRun::query()->where('leadId', $a->id)->count());
+        $this->assertSame(1, OutreachFlowRun::query()->where('leadId', $b->id)->count());
+
+        $this->sendOne();
+        $this->tick();
+        $this->assertCount(2, FakeAiFlowMailer::$sent);
+        $this->assertSame($b->email, FakeAiFlowMailer::$sent[1]['to']);
+        $this->assertSame('Quick question about Sunset Resort 2', FakeAiFlowMailer::$sent[1]['subject']);
+
+        // Nothing else is due yet; nobody new starts the old sequence.
+        $c = $this->lead(3, ['isEmailValid' => false]);
+        $this->sendOne();
+        $this->assertCount(2, FakeAiFlowMailer::$sent);
+
+        // Three days on: A's old follow-up and B's flow follow-up both go, each by its own path.
+        $this->at('2026-12-04 10:05:00');
+        $this->tick();
+        $this->sendOne();
+        $this->sendOne();
+        $this->sendOne();
+        $this->assertCount(4, FakeAiFlowMailer::$sent);
+        $this->assertSame(2, OutreachEmailLog::query()->where('leadId', $a->id)->whereNull('flowRunId')->count());
+        $this->assertSame(0, OutreachEmailLog::query()->where('leadId', $b->id)->whereNull('flowRunId')->count());
+        $this->assertSame(2, OutreachEmailLog::query()->where('leadId', $b->id)->whereNotNull('flowRunId')->count());
+        $this->assertSame(0, OutreachEmailLog::query()->where('leadId', $c->id)->count());
+
+        // Flow off again: B (in the flow) is never picked up by the old sequence.
+        $flow->update(['status' => OutreachFlow::STATUS_OFF]);
+        $this->at('2026-12-20 10:00:00');
+        $this->sendOne();
+        $this->sendOne();
+        $this->assertSame(0, OutreachEmailLog::query()->where('leadId', $b->id)->whereNull('flowRunId')->count());
+    }
+}
+
+class FakeAiFlowMailer extends SmtpMailerService
+{
+    public static array $sent = [];
+
+    public function isConfigured(): bool
+    {
+        return true;
+    }
+
+    public function send(
+        string $toEmail,
+        string $toName,
+        string $subject,
+        string $htmlBody,
+        ?string $inReplyTo = null,
+        array $references = [],
+        array $headers = []
+    ): array {
+        $messageId = 'flow' . (count(self::$sent) + 1) . '@sender.test';
+
+        self::$sent[] = [
+            'to' => $toEmail,
+            'subject' => $subject,
+            'body' => $htmlBody,
+            'inReplyTo' => $inReplyTo,
+            'references' => $references,
+            'headers' => $headers,
+            'messageId' => $messageId,
+        ];
+
+        return ['success' => true, 'messageId' => $messageId, 'response' => '250 OK', 'error' => null];
+    }
+}

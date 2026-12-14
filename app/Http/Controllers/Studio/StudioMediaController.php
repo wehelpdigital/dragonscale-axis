@@ -41,7 +41,7 @@ class StudioMediaController extends StudioBaseController
             'name' => 'required|string|max:190',
             'mime' => 'required|string|max:100',
             'size' => 'required|integer|min:1',
-            'source' => 'required|in:record,upload,export,voiceover,meet',
+            'source' => 'required|in:record,upload,export,voiceover',
             'projectId' => 'nullable|integer',
             'meta' => 'nullable|array',
         ], ['size.min' => 'The file is empty.']);
@@ -53,8 +53,7 @@ class StudioMediaController extends StudioBaseController
         if (! in_array($mime, self::MIMES[$kind], true)) {
             return $this->fail('This kind of file cannot be used as ' . ($kind === 'image' ? 'a photo' : 'a ' . $kind) . ' (' . $mime . ').');
         }
-        // meeting recordings (and their edited copies) run long: they get their own, larger limit
-        $max = (int) config('studio.upload.max_bytes.' . ($kind === 'video' && $request->input('source') === 'meet' ? 'meet_video' : $kind));
+        $max = (int) config('studio.upload.max_bytes.' . $kind);
         if ((int) $request->input('size') > $max) {
             return $this->fail('That file is too big: the most a ' . ($kind === 'image' ? 'photo' : $kind) . ' can be is ' . round($max / 1048576) . ' MB.');
         }
@@ -241,8 +240,8 @@ class StudioMediaController extends StudioBaseController
             if ($waiting > 0) {
                 return $this->fail('A scheduled post still uses this file. Cancel or change that post first.');
             }
-            // 2026-12-10: a Meet recording plays it on its pages (StudioMediaUses)
-            $block = \App\Services\Studio\StudioMediaUses::blocking(\App\Services\Studio\StudioMediaUses::of($media));
+            // anything else that must not lose the file (StudioMediaUses)
+            $block =\App\Services\Studio\StudioMediaUses::blocking(\App\Services\Studio\StudioMediaUses::of($media));
             if ($block) {
                 return $this->fail('This file cannot be deleted here: ' . lcfirst($block['label']) . '.');
             }

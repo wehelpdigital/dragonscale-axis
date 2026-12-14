@@ -54,8 +54,13 @@ class StudioSchedulerPickTest extends StudioTestCase
         // the composer shows each company with its logo
         $anee = collect($data['brands'])->firstWhere('name', 'anee.io');
         $this->assertSame([asset('studio-app/brands/anee-mark.png'), 'A'], [$anee['icon'], $anee['initials']]);
+        // 2026-12-14: the composer is in steps, its script in its own file (studio-scheduler.js)
         $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk()
-            ->assertSee('id="schBrandPick"', false)->assertSee('function frame(thumb, kind, inner)', false)->assertSee('function renderSummary()', false);
+            ->assertSee('id="schAccounts"', false)->assertSee('id="schSteps"', false)->assertSee('studio-scheduler.js?v=', false)->assertSee('studio-scheduler.css?v=', false);
+        $js = file_get_contents(public_path('studio-app/js/studio-scheduler.js'));
+        foreach (['function frame(thumb, kind, inner)', 'function renderSummary()', 'function renderAccounts()', 'function renderShares()', 'function renderFinish()', 'function fetchPicks()'] as $fn) {
+            $this->assertStringContainsString($fn, $js);
+        }
     }
 
     public function test_the_designer_and_editor_export_by_themselves_when_sent_from_the_scheduler(): void

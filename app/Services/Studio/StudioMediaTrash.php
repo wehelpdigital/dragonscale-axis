@@ -31,8 +31,8 @@ class StudioMediaTrash
 
     /**
      * Why the bytes of a deleted file must stay, or null when they can go:
-     * a post on its way or a Meet recording still points at it, or another
-     * file uses the same stored file.
+     * a post on its way still points at it, or another file uses the same
+     * stored file.
      */
     public static function keepReason(StudioMedia $m, ?array $uses = null): ?string
     {

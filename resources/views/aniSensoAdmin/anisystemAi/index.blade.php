@@ -1,6 +1,6 @@
 @extends('layouts.master')
 
-@section('title') AniSystem AI @endsection
+@section('title') anee.io AI @endsection
 
 @section('css')
 <link href="{{ URL::asset('build/libs/toastr/build/toastr.min.css') }}" rel="stylesheet" type="text/css" />
@@ -32,14 +32,14 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Ani-Senso @endslot
-        @slot('title') AniSystem AI @endslot
+        @slot('li_1') anee.io @endslot
+        @slot('title') anee.io AI @endslot
     @endcomponent
 
     @if (! $secretConfigured)
         <div class="alert alert-warning">
             <strong>ANISYSTEM_AI_KEY_SECRET is not set.</strong>
-            The provider API key is encrypted with a secret shared between this app and AniSystem.
+            The provider API key is encrypted with a secret shared between this app and anee.io.
             Add the same <code>ANISYSTEM_AI_KEY_SECRET=...</code> line to both <code>.env</code> files,
             then <code>php artisan config:clear</code> in each. Until then a key cannot be stored.
         </div>
@@ -152,7 +152,7 @@
                         <div>
                             <h4 class="card-title mb-1">Agricultural AI Technician</h4>
                             <p class="card-title-desc mb-0">
-                                Answers crop questions inside AniSystem. Usage is metered in AI Credits.
+                                Answers crop questions inside anee.io. Usage is metered in AI Credits.
                             </p>
                         </div>
                         <div class="form-check form-switch form-switch-lg">
@@ -266,7 +266,7 @@
                     </div>
                     @unless ($settings->avatarPath)
                         <p class="text-muted font-size-12 mb-0 mt-3">
-                            No avatar set — AniSystem shows a placeholder icon until one is uploaded.
+                            No avatar set — anee.io shows a placeholder icon until one is uploaded.
                             The same picture is used by the AI chat, the floating chat bubble and the
                             AI Technician's replies in the community discussions.
                         </p>

@@ -9,6 +9,10 @@
  * LinkedIn's own web API with your session) and reports how it went
  * (POST /report). A report that cannot be delivered is kept in an outbox and
  * sent again first next time, so a step is never done twice for want of a report.
+ *
+ * 1.8.0: the LinkedIn flows' steps view_profile and follow (on the person's profile page, in the
+ * extension's own tab), like_post, a flow's message (kind "flow"), and read_my_stats (my follower
+ * and connection counts, once a day, for Studio > Page growth).
  */
 importScripts('config.js');
 
@@ -171,15 +175,26 @@ async function openInWorker(state, url, accept) {
   // accept(address, addressBefore): for pages LinkedIn may redirect (a profile opened by its member id)
   const shows = accept || ((u) => u.split(/[?#]/)[0].startsWith(want));
   for (let attempt = 0; attempt < 2; attempt++) {
-    await chrome.tabs.update(tab.id, { url });
-    for (let i = 0; i < 60; i++) {
-      await new Promise((r) => setTimeout(r, 500));
-      const t = await chrome.tabs.get(tab.id).catch(() => null);
-      if (t && t.status === 'complete' && shows(String(t.url || ''), before)) {
-        // LinkedIn draws its pages after "load"; give it a moment, like a person would.
-        await new Promise((r) => setTimeout(r, 2500 + Math.random() * 2500));
-        return tab;
+    // 1.7.1: "complete" counts only after this navigation has STARTED. When the tab already
+    // shows the address (the feed, read again; or a new tab just opened on the feed),
+    // "complete" is still the OLD page for a moment. A step injected there was lost when
+    // the new page replaced it: "The LinkedIn tab did not answer." (Read my LinkedIn feed).
+    let started = false;
+    const listener = (id, info) => { if (id === tab.id && info.status === 'loading') started = true; };
+    chrome.tabs.onUpdated.addListener(listener);
+    try {
+      await chrome.tabs.update(tab.id, { url });
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 500));
+        const t = await chrome.tabs.get(tab.id).catch(() => null);
+        if (t && t.status === 'complete' && (started || !before) && shows(String(t.url || ''), before)) {
+          // LinkedIn draws its pages after "load"; give it a moment, like a person would.
+          await new Promise((r) => setTimeout(r, 2500 + Math.random() * 2500));
+          return tab;
+        }
       }
+    } finally {
+      chrome.tabs.onUpdated.removeListener(listener);
     }
   }
   await waitForLoad(tab.id);
@@ -187,15 +202,87 @@ async function openInWorker(state, url, accept) {
   return tab;
 }
 
-async function runInTab(tabId, task) {
-  await chrome.scripting.executeScript({ target: { tabId }, files: ['linkedin.js'] });
-  const [injection] = await chrome.scripting.executeScript({
-    target: { tabId },
-    func: (t) => globalThis.__axisLinkedin.run(t),
-    args: [task],
-  });
-  return injection ? injection.result : null;
+/**
+ * Steps that only READ LinkedIn: when the page is replaced while one runs (LinkedIn reloads
+ * itself, Chrome wakes a sleeping tab), it is safe to run it again once in the new page.
+ * Steps that write (invite, message, comment, reply, withdraw) are never run twice.
+ */
+const READ_STEPS = new Set(['whoami', 'search', 'read_feed', 'check_connections', 'read_contacts', 'check_replies', 'sync_posts', 'fetch_comments', 'fetch_profile_posts', 'engage_replies',
+  // 1.8.0 (LinkedIn flows)
+  'view_profile', 'read_my_stats']);
+
+/**
+ * Chrome gives a tab a NEW id when it puts it to sleep (discards it); chrome.tabs.onReplaced names
+ * the new one (no onRemoved). Kept here so a step, and the worker tab, follow their tab.
+ */
+const replacedTabs = new Map();
+function currentTabId(id) {
+  for (let n = 0; n < 5 && replacedTabs.has(id); n++) id = replacedTabs.get(id);
+  return id;
 }
+
+/** Where the tab was when a step got no answer, in words, for the message DS AXIS shows. */
+async function tabStory(tabId) {
+  // The tab may still be on its way to the page that replaced the step's (a security check, the
+  // sign-in page): a few seconds to get there, so the message names it and not the page it left.
+  await waitForLoad(tabId, 8000);
+  const t = await chrome.tabs.get(tabId).catch(() => null);
+  if (!t) return ' (the tab was closed while the step ran)';
+  const shown = String((t.status !== 'complete' && t.pendingUrl) || t.url || '');
+  let path = '';
+  try { path = new URL(shown).pathname; } catch (e) { path = shown || '?'; }
+  const bits = ['it showed ' + (path || 'nothing')];
+  if (/^\/(checkpoint|login|uas|authwall)/.test(path)) bits.push('LinkedIn asked to sign in or for a security check: open LinkedIn in Chrome and finish it');
+  if (t.status !== 'complete') bits.push('still loading');
+  if (t.discarded) bits.push('Chrome had put the tab to sleep');
+  return ' (' + bits.join('; ') + '. The page was probably replaced or reloaded while the step ran)';
+}
+
+async function runInTab(tabId, task, retried) {
+  let injection = null;
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: ['linkedin.js'] });
+    [injection] = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: (t) => (globalThis.__axisLinkedin
+        ? globalThis.__axisLinkedin.run(t)
+        : { ok: false, error: { code: 'not_loaded', message: 'The extension\'s LinkedIn helper was not in the page (the page changed between two steps).' } }),
+      args: [task],
+    });
+  } catch (e) {
+    // "Frame with ID 0 was removed", "The frame was removed", "No tab with id": the page went away under the step.
+    const message = String((e && e.message) || e);
+    if (retried || !READ_STEPS.has(task.type) || !/frame|document|removed|navigat|context/i.test(message)) throw e;
+  }
+  const answer = injection ? injection.result : null;
+  if (answer && typeof answer === 'object' && !(answer.error && answer.error.code === 'not_loaded' && !retried && READ_STEPS.has(task.type))) return answer;
+  // the tab itself, under its new id when Chrome put it to sleep meanwhile (onReplaced may come a moment later)
+  let now = currentTabId(tabId);
+  let t = await chrome.tabs.get(now).catch(() => null);
+  if (!t) {
+    await new Promise((r) => setTimeout(r, 500));
+    now = currentTabId(tabId);
+    t = await chrome.tabs.get(now).catch(() => null);
+  }
+  if (!retried && READ_STEPS.has(task.type) && t && String(t.url || '').startsWith('https://www.linkedin.com/')) {
+    // the page was replaced while the step ran: once more, in the page that is there now
+    if (t.discarded) await chrome.tabs.reload(now).catch(() => {});
+    await waitForLoad(now);
+    await new Promise((r) => setTimeout(r, 3000 + Math.random() * 2000));
+    return runInTab(now, task, true);
+  }
+  if (answer && typeof answer === 'object') return answer;
+  const story = await tabStory(now);
+  if (UNSURE_WRITES.has(task.type)) {
+    // The page went away while a message / comment / answer was being sent: its request may already have
+    // reached LinkedIn (seen in tests). DS AXIS never sends a write_unknown again, so nobody gets it twice.
+    return { ok: false, error: { code: 'write_unknown', message: 'The LinkedIn page changed while this was being sent, so it may or may not have gone out' + story + '. It will not be sent again: check on LinkedIn.' } };
+  }
+  return { ok: false, error: { code: 'no_answer', message: 'The LinkedIn tab did not answer' + story + '.' } };
+}
+
+/** Writes that DS AXIS must never repeat when their answer is lost (LinkedinResults treats write_unknown as "may have gone out"). */
+const UNSURE_WRITES = new Set(['message', 'reply_comment', 'comment_post', 'engage_reply', 'follow', 'like_post']);
 
 /**
  * Closes the extension's own LinkedIn tab (never one of the admin's): after a
@@ -205,6 +292,7 @@ async function runInTab(tabId, task) {
 async function closeWorkerTab(tabId) {
   if (!tabId) return;
   await new Promise((r) => setTimeout(r, 2000));
+  tabId = currentTabId(tabId);
   const { workerTabId } = await getState();
   if (workerTabId !== tabId) return;
   try { await chrome.tabs.remove(tabId); } catch (e) { /* already closed */ }
@@ -268,6 +356,13 @@ async function inviteTask(state, task, onTab, isOver) {
     for (let attempt = 0; attempt < 2 && !answer; attempt++) {
       try {
         answer = await runInTab(tab.id, pageTask);
+        // LinkedIn's page moved on (to its own invite page) while the step ran: Chrome then gives no
+        // answer (no error), which runInTab reports as no_answer / not_loaded since 1.7.1. Once more, there.
+        if (attempt === 0 && answer && answer.error && ['no_answer', 'not_loaded'].includes(answer.error.code)) {
+          answer = null;
+          await waitForLoad(tab.id);
+          await new Promise((r) => setTimeout(r, 2500));
+        }
       } catch (e) {
         // LinkedIn's page moved on (to its own invite page) while the step ran: once more, there
         await waitForLoad(tab.id);
@@ -319,6 +414,25 @@ async function engageRepliesTask(state, task, onTab, isOver) {
   return answer;
 }
 
+/**
+ * My own follower and connection counts (1.8.0, once a day, for Studio > Page growth): LinkedIn's
+ * API first, in any LinkedIn tab; when that gives no counts, my own profile page is opened in the
+ * extension's own tab and read there (runTask closes the tab afterwards).
+ */
+async function myStatsTask(state, task, onTab, isOver) {
+  const first = await runInTab((await linkedinTab(state, false)).id, task);
+  if (!(first && !first.ok && first.error && first.error.code === 'api_unreadable') || isOver()) return first;
+  const p = task.payload || {};
+  if (!p.mePublicId && !p.me) return { ok: false, error: { code: 'stats_unreadable', message: first.error.message + '; your profile address is not known yet.' } };
+  const page = profilePage({ publicId: p.mePublicId, profileId: p.me });
+  const tab = await openInWorker(state, page.url, page.accept);
+  onTab(tab.id);
+  if (isOver()) return { ok: false, error: { code: 'timeout', message: 'The step took too long.' } };
+  const answer = await runInTab(tab.id, Object.assign({}, task, { payload: Object.assign({}, p, { fromPage: true }) }));
+  if (answer && !answer.ok && answer.error) answer.error.message = 'From your profile page: ' + answer.error.message + ' (LinkedIn’s API first: ' + first.error.message + ')';
+  return answer;
+}
+
 /** Runs one step from DS AXIS; always answers {ok, result, error}. */
 async function runTask(state, task) {
   const timeout = new Promise((resolve) => setTimeout(() => resolve({ ok: false, error: { code: 'timeout', message: 'The step took too long.' } }), TASK_TIMEOUT_MS));
@@ -337,7 +451,18 @@ async function runTask(state, task) {
         const answer = await engageRepliesTask(state, task, (id) => { closeAfter = id; if (over) closeWorkerTab(id); }, () => over);
         return answer && typeof answer === 'object' ? answer : { ok: false, error: { code: 'no_answer', message: 'The LinkedIn tab did not answer.' } };
       }
-      if (task.type === 'search') {
+      if (task.type === 'read_my_stats') {
+        const answer = await myStatsTask(state, task, (id) => { closeAfter = id; if (over) closeWorkerTab(id); }, () => over);
+        return answer && typeof answer === 'object' ? answer : { ok: false, error: { code: 'no_answer', message: 'The LinkedIn tab did not answer.' } };
+      }
+      if (task.type === 'view_profile' || task.type === 'follow') {
+        // 1.8.0 (LinkedIn flows): their profile page, in the extension's own tab, closed afterwards.
+        const page = profilePage(task.payload || {});
+        tab = await openInWorker(state, page.url, page.accept);
+        closeAfter = tab.id;
+        // the step already timed out while the page was opening: nothing more happens in it
+        if (over) { closeWorkerTab(closeAfter); return { ok: false, error: { code: 'timeout', message: 'The step took too long.' } }; }
+      } else if (task.type === 'search') {
         // Read the search page itself (LinkedIn's own page, in our pinned tab).
         tab = await openInWorker(state, searchPageUrl(task.payload.url, task.payload.page));
       } else if (task.type === 'read_feed') {
@@ -460,6 +585,13 @@ chrome.alarms.onAlarm.addListener((alarm) => { if (alarm.name === TICK || alarm.
 chrome.tabs.onRemoved.addListener(async (tabId) => {
   const { workerTabId } = await getState();
   if (workerTabId === tabId) await chrome.storage.local.remove('workerTabId');
+});
+// A tab Chrome put to sleep comes back under a new id: the worker tab is still ours (else a new one
+// would be opened next time, and the sleeping pinned one left behind).
+chrome.tabs.onReplaced.addListener(async (addedTabId, removedTabId) => {
+  replacedTabs.set(removedTabId, addedTabId);
+  const { workerTabId } = await getState();
+  if (workerTabId === removedTabId) await chrome.storage.local.set({ workerTabId: addedTabId });
 });
 
 // The popup's buttons.

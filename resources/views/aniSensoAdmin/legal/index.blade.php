@@ -4,7 +4,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Ani-Senso @endslot
+        @slot('li_1') anee.io @endslot
         @slot('li_2') Content @endslot
         @slot('title') Legal &amp; Info Pages @endslot
     @endcomponent
@@ -13,7 +13,7 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
             <div>
                 <h4 class="card-title mb-1 text-dark">Footer pages</h4>
-                <p class="text-secondary mb-0">Privacy, Terms, Cookies and About — shown in the AniSystem footer.</p>
+                <p class="text-secondary mb-0">Privacy, Terms, Cookies and About — shown in the anee.io footer.</p>
             </div>
             <form method="POST" action="{{ route('anisenso-legal.store') }}" class="d-flex gap-2">
                 @csrf

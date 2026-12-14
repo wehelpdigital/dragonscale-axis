@@ -1,6 +1,6 @@
 // ---------- COLLAB ROOM ----------
-// The whole room in one read, through the same endpoint the Member Media room
-// screen uses — which takes the season's id, so there is nothing new to ask.
+// The whole room in one read (AnisystemMediaController::roomShow), which takes
+// the season's id, so there is nothing new to ask.
 (function () {
 
 const MEDIA = `${ROOT}`;

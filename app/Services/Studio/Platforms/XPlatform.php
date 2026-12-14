@@ -136,29 +136,32 @@ class XPlatform extends StudioPlatform
         $this->saveTokens($a, $fields);
     }
 
-    public function publish(StudioPostTarget $t, StudioMedia $m): PublishResult
+    public function publish(StudioPostTarget $t, ?StudioMedia $m): PublishResult
     {
         $token = $this->token($t->account);
+        $files = self::files($t, $m);
+        if ($files === []) {
+            // words only (2026-12-14): POST /2/tweets takes text with no media (https://docs.x.com/x-api/posts/create-post)
+            return $this->tweet($t, $token, []);
+        }
+        if (count($files) > 1) {
+            // 2026-12-14: several photos in one post (up to config images; X's docs allow more)
+            self::photosOnly($files, (int) config('studio.platforms.x.images', 4), 'X');
+            $ids = [];
+            foreach ($files as $f) {
+                $ids[] = $this->uploadPhoto($token, $f);
+                $this->stillWorking($t);
+            }
+
+            return $this->tweet($t, $token, $ids);
+        }
+        $m = $files[0];
         $mime = strtolower((string) $m->mime);
 
         if ($m->kind === 'image') {
-            if (! in_array($mime, self::IMAGE_TYPES, true)) {
-                throw new RuntimeException('X takes JPEG, PNG or WebP photos; this one is ' . ($mime ?: 'of an unknown type') . '. Export it as a JPEG and retry.');
-            }
-            // A photo goes up in one request (POST /2/media/upload), as X's docs say for images.
-            $size = $this->fileSize($m);
-            if ($size > self::IMAGE_MAX_BYTES) {
-                throw new RuntimeException('X takes photos of up to 5 MB; this one is ' . round($size / 1048576, 1) . ' MB. Export it as a JPEG and retry.');
-            }
-            $res = $this->http(self::UPLOAD_TIMEOUT)->withToken($token)->acceptJson()
-                ->attach('media', $this->bytes($m, 0, $size), 'media.' . $m->extension(), ['Content-Type' => $mime])
-                ->post(self::API . '/media/upload', ['media_category' => 'tweet_image', 'media_type' => $mime]);
-            $mediaId = (string) $res->json('data.id');
-            if (! $res->successful() || $mediaId === '') {
-                throw $this->xError($res, 'The photo failed to upload to X');
-            }
+            $res = $this->photoUpload($token, $m);
 
-            return $this->afterProcessing($t, $token, $mediaId, (array) $res->json('data.processing_info', []));
+            return $this->afterProcessing($t, $token, (string) $res->json('data.id'), (array) $res->json('data.processing_info', []));
         }
         $type = in_array($mime, ['video/mp4', 'video/quicktime'], true) ? $mime : 'video/mp4';
         $category = 'tweet_video';
@@ -210,6 +213,55 @@ class XPlatform extends StudioPlatform
 
     // ------------------------------------------------------------------
 
+    /** A photo goes up in one request (POST /2/media/upload), as X's docs say for images. */
+    private function photoUpload(string $token, StudioMedia $m): Response
+    {
+        $mime = strtolower((string) $m->mime);
+        if (! in_array($mime, self::IMAGE_TYPES, true)) {
+            throw new RuntimeException('X takes JPEG, PNG or WebP photos; this one is ' . ($mime ?: 'of an unknown type') . '. Export it as a JPEG and retry.');
+        }
+        $size = $this->fileSize($m);
+        if ($size > self::IMAGE_MAX_BYTES) {
+            throw new RuntimeException('X takes photos of up to 5 MB; this one is ' . round($size / 1048576, 1) . ' MB. Export it as a JPEG and retry.');
+        }
+        $res = $this->http(self::UPLOAD_TIMEOUT)->withToken($token)->acceptJson()
+            ->attach('media', $this->bytes($m, 0, $size), 'media.' . $m->extension(), ['Content-Type' => $mime])
+            ->post(self::API . '/media/upload', ['media_category' => 'tweet_image', 'media_type' => $mime]);
+        if (! $res->successful() || (string) $res->json('data.id') === '') {
+            throw $this->xError($res, 'The photo failed to upload to X');
+        }
+
+        return $res;
+    }
+
+    /** One of several photos: uploaded, and ready (a photo is never processed for long). */
+    private function uploadPhoto(string $token, StudioMedia $m): string
+    {
+        $res = $this->photoUpload($token, $m);
+        if (strtolower((string) $res->json('data.processing_info.state', 'succeeded')) === 'failed') {
+            throw new RuntimeException('X could not use the photo "' . $m->name . '". Export it as a JPEG and retry.');
+        }
+
+        return (string) $res->json('data.id');
+    }
+
+    /** The post itself, with the words and these media ids (none = words only). */
+    private function tweet(StudioPostTarget $t, string $token, array $mediaIds): PublishResult
+    {
+        $body = $mediaIds ? ['media' => ['media_ids' => array_values($mediaIds)]] : [];
+        $text = $t->captionText();
+        if ($text !== '') {
+            $body = ['text' => $text] + $body;
+        }
+        $res = $this->http()->withToken($token)->acceptJson()->asJson()->post(self::API . '/tweets', $body);
+        $id = (string) $res->json('data.id');
+        if (! $res->successful() || $id === '') {
+            throw $this->xError($res, 'X refused the post');
+        }
+
+        return PublishResult::done($id, 'https://x.com/i/status/' . $id);
+    }
+
     /** Posts once X has the media ready; otherwise says when to look again. */
     private function afterProcessing(StudioPostTarget $t, string $token, string $mediaId, array $info): PublishResult
     {
@@ -223,18 +275,7 @@ class XPlatform extends StudioPlatform
             return PublishResult::processing(['step' => 'x_media', 'mediaId' => $mediaId], (int) ($info['check_after_secs'] ?? 5));
         }
 
-        $body = ['media' => ['media_ids' => [$mediaId]]];
-        $text = $t->captionText();
-        if ($text !== '') {
-            $body = ['text' => $text] + $body;
-        }
-        $res = $this->http()->withToken($token)->acceptJson()->asJson()->post(self::API . '/tweets', $body);
-        $id = (string) $res->json('data.id');
-        if (! $res->successful() || $id === '') {
-            throw $this->xError($res, 'X refused the post');
-        }
-
-        return PublishResult::done($id, 'https://x.com/i/status/' . $id);
+        return $this->tweet($t, $token, [$mediaId]);
     }
 
     private function tokenRequest(array $form): Response

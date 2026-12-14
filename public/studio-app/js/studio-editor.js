@@ -667,7 +667,9 @@
         const box = document.getElementById('seCanvasBox');
         if (!wrap || !box) return;
         const pad = 24;
-        const aw = Math.max(50, wrap.clientWidth - pad * 2), ah = Math.max(50, wrap.clientHeight - pad * 2);
+        // the rulers take a strip on the top and on the left (not in full screen)
+        const rul = G.rulers && document.fullscreenElement !== wrap ? RUL : 0;
+        const aw = Math.max(50, wrap.clientWidth - rul - pad * 2), ah = Math.max(50, wrap.clientHeight - rul - pad * 2);
         const s = Math.min(aw / st.p.width, ah / st.p.height);
         box.style.width = Math.round(st.p.width * s) + 'px';
         box.style.height = Math.round(st.p.height * s) + 'px';
@@ -676,29 +678,304 @@
     };
 
     // ------------------------------------------------------------------
-    // On-canvas handles (move / resize / rotate the selected overlay or text)
+    // Turning (2026-12-14): every picture, video, text and sticker turns.
+    // Main clips keep it in item.rot (the picture turns about the middle of
+    // the frame), the rest in box.rot; both in degrees, -180..180.
+    // ------------------------------------------------------------------
+
+    /** Can this item turn? Videos and photos (main or on top), texts and stickers. */
+    E.canTurn = (item) => !!item && (item.type === 'video' || item.type === 'image' || item.type === 'text' || item.type === 'sticker');
+    /** Any angle as -180..180 (one decimal). */
+    E.normDeg = function (d) {
+        const n = ((((Number(d) || 0) % 360) + 540) % 360) - 180;
+        return Math.round(n * 10) / 10;
+    };
+    /** found: { item, track } -> its angle. */
+    E.rotOf = function (found) {
+        if (!found) return 0;
+        const { item, track } = found;
+        if (track.type === 'main') return Number(item.rot) || 0;
+        return item.box ? Number(item.box.rot) || 0 : 0;
+    };
+    /** Sets the angle (inside a change). A main clip turned back to 0 has no rot at all, as before. */
+    E.setRot = function (found, deg) {
+        const d = E.normDeg(deg);
+        const { item, track } = found;
+        if (track.type === 'main') {
+            if (d) item.rot = d;
+            else delete item.rot;
+        } else if (item.box) {
+            item.box.rot = d;
+        }
+    };
+    /** Turns the selected item by delta degrees, or straight again (delta null), as one undo step. */
+    E.turn = function (delta) {
+        const f = E.selected();
+        if (!f || !E.canTurn(f.item) || f.track.locked) return;
+        E.change(() => E.setRot(f, delta === null ? 0 : E.rotOf(f) + delta), { timeline: false });
+    };
+
+    // ------------------------------------------------------------------
+    // Guides (2026-12-14): rulers in the output's pixels, a grid, centre
+    // lines and thirds, and the lines a dragged item snaps to. They are on
+    // the screen only (over the canvas, not in it): never in a frame, a
+    // photo export or the MP4. The choice is kept in this browser.
+    // ------------------------------------------------------------------
+
+    const RUL = 20; // the rulers' thickness (screen px)
+    const GUIDE_KEY = 'studio.editorGuides';
+    const G = E.guides = { rulers: true, grid: 0, centre: false, thirds: false, snap: true };
+    try {
+        const saved = JSON.parse(window.localStorage.getItem(GUIDE_KEY) || 'null');
+        if (saved && typeof saved === 'object') Object.keys(G).forEach((k) => (saved[k] !== undefined ? (G[k] = saved[k]) : null));
+    } catch (e) { /* storage blocked: the defaults */ }
+    /** Grid sizes: squares across the frame (0 = no grid). */
+    E.GRID_SIZES = [0, 8, 12, 24];
+
+    E.setGuide = function (key, value) {
+        G[key] = value;
+        try {
+            window.localStorage.setItem(GUIDE_KEY, JSON.stringify(G));
+        } catch (e) { /* kept for this visit only */ }
+        E.applyGuides();
+    };
+    E.applyGuides = function () {
+        const stage = document.getElementById('seStage');
+        if (stage) stage.classList.toggle('sv-has-rul', !!G.rulers);
+        guideSig = '';
+        rulerSig = '';
+        E.fitStage();
+        if (E.renderGuideMenu) E.renderGuideMenu();
+    };
+
+    // what a drag snapped to (frame px), shown as lines while dragging: { x: [], y: [] }
+    let snapLines = null;
+    // where the pointer is over the picture (frame px), marked on the rulers
+    let pointer = null;
+    let guideSig = '', rulerSig = '';
+
+    /** Half the width and height of the upright box around a (turned) bounds. */
+    function extent(b) {
+        const r = (b.rot || 0) * Math.PI / 180, c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r));
+        return { ex: (b.w * c + b.h * s) / 2, ey: (b.w * s + b.h * c) / 2 };
+    }
+    const gridCell = () => (G.grid > 0 ? st.p.width / G.grid : 0);
+
+    /**
+     * What a moved or resized item snaps to (frame px): the frame's edges and
+     * middle, the grid and the thirds when they are shown, and the edges and
+     * middles of the other items on screen.
+     */
+    function snapTargets(exceptId) {
+        const W = st.p.width, H = st.p.height;
+        const xs = [0, W / 2, W], ys = [0, H / 2, H];
+        const cell = gridCell();
+        if (cell) {
+            for (let x = cell; x < W - 0.5; x += cell) xs.push(x);
+            for (let y = cell; y < H - 0.5; y += cell) ys.push(y);
+        }
+        if (G.thirds) {
+            xs.push(W / 3, (2 * W) / 3);
+            ys.push(H / 3, (2 * H) / 3);
+        }
+        E.bounds.forEach((b, id) => {
+            if (id === exceptId || b.main) return;
+            const f = E.find(id);
+            if (!f || f.track.hidden || !E.canTurn(f.item)) return;
+            const { ex, ey } = extent(b);
+            xs.push(b.cx - ex, b.cx, b.cx + ex);
+            ys.push(b.cy - ey, b.cy, b.cy + ey);
+        });
+        return { xs, ys };
+    }
+
+    /** The closest pull of any of points onto a target within tol: { d, at } or null. */
+    function nearest(points, targets, tol) {
+        let best = null;
+        for (const p of points) {
+            for (const t of targets) {
+                const d = t - p;
+                if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, at: t };
+            }
+        }
+        return best;
+    }
+
+    /** The grid, centre lines, thirds and snap lines, over the picture (screen only). */
+    function drawGuides() {
+        const c = document.getElementById('seGuides');
+        if (!c) return;
+        const s = E.viewScale || 1;
+        const W = st.p.width, H = st.p.height;
+        const dpr = window.devicePixelRatio || 1;
+        const cw = Math.max(1, Math.round(W * s * dpr)), ch = Math.max(1, Math.round(H * s * dpr));
+        const sig = [cw, ch, W, H, G.grid, G.centre, G.thirds, JSON.stringify(snapLines)].join('|');
+        if (sig === guideSig) return;
+        guideSig = sig;
+        c.width = cw;
+        c.height = ch;
+        const g = c.getContext('2d');
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.clearRect(0, 0, cw, ch);
+        const k = cw / W; // device px per frame px
+        // each line twice: a dark halo, then the colour, so it shows on light and dark pictures
+        const lines = (xs, ys, color, halo, width, dash) => {
+            g.setLineDash(dash ? dash.map((v) => v * dpr) : []);
+            [[halo, width + 2], [color, width]].forEach(([col, lw]) => {
+                if (!col) return;
+                g.strokeStyle = col;
+                g.lineWidth = lw * dpr;
+                g.beginPath();
+                xs.forEach((x) => {
+                    const p = Math.round(x * k) + 0.5;
+                    g.moveTo(p, 0);
+                    g.lineTo(p, ch);
+                });
+                ys.forEach((y) => {
+                    const p = Math.round(y * k) + 0.5;
+                    g.moveTo(0, p);
+                    g.lineTo(cw, p);
+                });
+                g.stroke();
+            });
+        };
+        const cell = gridCell();
+        if (cell) {
+            const xs = [], ys = [];
+            for (let x = cell; x < W - 0.5; x += cell) xs.push(x);
+            for (let y = cell; y < H - 0.5; y += cell) ys.push(y);
+            lines(xs, ys, 'rgba(255,255,255,.34)', 'rgba(0,0,0,.16)', 1);
+        }
+        if (G.thirds) lines([W / 3, (2 * W) / 3], [H / 3, (2 * H) / 3], 'rgba(255,207,92,.9)', 'rgba(0,0,0,.3)', 1, [6, 4]);
+        if (G.centre) lines([W / 2], [H / 2], 'rgba(34,211,238,.95)', 'rgba(0,0,0,.3)', 1, [8, 5]);
+        if (snapLines) lines(snapLines.x, snapLines.y, '#ff3ea5', 'rgba(0,0,0,.45)', 1.5);
+    }
+
+    /** One ruler: ticks every few frame px, numbered, the frame lit, the selection and the pointer marked. */
+    function paintRuler(c, axis, origin, s, size, band, mark) {
+        const dpr = window.devicePixelRatio || 1;
+        const len = axis === 'x' ? c.clientWidth : c.clientHeight;
+        if (!len) return;
+        const cw = axis === 'x' ? len : RUL, ch = axis === 'x' ? RUL : len;
+        c.width = Math.round(cw * dpr);
+        c.height = Math.round(ch * dpr);
+        const g = c.getContext('2d');
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        // P(along, across): along the ruler, and from its outer edge (0) to the picture (RUL)
+        const rect = (a, b, la, lb) => (axis === 'x' ? g.fillRect(a, b, la, lb) : g.fillRect(b, a, lb, la));
+        g.fillStyle = '#141720';
+        rect(0, 0, len, RUL);
+        g.fillStyle = '#1f2331';
+        rect(origin, 0, size * s, RUL);
+        if (band) {
+            g.fillStyle = 'rgba(85,110,230,.45)';
+            rect(origin + band[0] * s, 0, (band[1] - band[0]) * s, RUL);
+        }
+        const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000, 5000];
+        const major = steps.find((v) => v * s >= 56) || 5000;
+        let minor = major;
+        for (const div of [10, 5, 4, 2]) {
+            if (Number.isInteger(major / div) && (major / div) * s >= 6) {
+                minor = major / div;
+                break;
+            }
+        }
+        const from = Math.ceil(-origin / s / minor) * minor, to = (len - origin) / s;
+        g.fillStyle = '#8d94a8';
+        g.font = '9px system-ui, -apple-system, "Segoe UI", sans-serif';
+        for (let v = from; v <= to; v += minor) {
+            const p = Math.round(origin + v * s) + 0.5;
+            const isMajor = Math.abs(v / major - Math.round(v / major)) < 1e-6;
+            const tick = isMajor ? RUL * 0.55 : (Math.abs(v / (major / 2) - Math.round(v / (major / 2))) < 1e-6 ? RUL * 0.35 : RUL * 0.2);
+            rect(p - 0.5, RUL - tick, 1, tick);
+            if (isMajor) {
+                const label = String(Math.round(v));
+                if (axis === 'x') {
+                    g.textAlign = 'left';
+                    g.textBaseline = 'top';
+                    g.fillText(label, p + 2.5, 1.5);
+                } else {
+                    g.save();
+                    g.translate(9.5, p + 2.5);
+                    g.rotate(-Math.PI / 2);
+                    g.textAlign = 'right';
+                    g.textBaseline = 'middle';
+                    g.fillText(label, 0, 0);
+                    g.restore();
+                }
+            }
+        }
+        if (mark !== null && mark !== undefined) {
+            g.fillStyle = '#f43f5e';
+            rect(Math.round(origin + mark * s), 0, 1, RUL);
+        }
+        // the edge next to the picture
+        g.fillStyle = '#2e3344';
+        rect(0, RUL - 1, len, 1);
+    }
+
+    /** The top and left rulers, in the output's pixels (1080 × 1920...). */
+    function drawRulers() {
+        const stage = document.getElementById('seStage');
+        const rx = document.getElementById('seRulX'), ry = document.getElementById('seRulY');
+        const box = document.getElementById('seCanvasBox');
+        if (!stage || !rx || !ry || !box || !G.rulers) return;
+        const sr = stage.getBoundingClientRect(), br = box.getBoundingClientRect();
+        const s = E.viewScale || 1;
+        const found = E.selected();
+        const b = found && E.bounds.get(found.item.id);
+        let band = null;
+        if (b && R.isActive(found.item, st.time)) {
+            const { ex, ey } = b.main ? { ex: b.w / 2, ey: b.h / 2 } : extent(b);
+            band = [b.cx - ex, b.cx + ex, b.cy - ey, b.cy + ey];
+        }
+        const ox = br.left - sr.left - RUL, oy = br.top - sr.top - RUL;
+        const sig = [rx.clientWidth, ry.clientHeight, ox.toFixed(1), oy.toFixed(1), s.toFixed(5), st.p.width, st.p.height, band && band.map((v) => v.toFixed(1)).join(','), pointer && pointer.x.toFixed(0) + ',' + pointer.y.toFixed(0), window.devicePixelRatio].join('|');
+        if (sig === rulerSig) return;
+        rulerSig = sig;
+        paintRuler(rx, 'x', ox, s, st.p.width, band && [band[0], band[1]], pointer && pointer.x);
+        paintRuler(ry, 'y', oy, s, st.p.height, band && [band[2], band[3]], pointer && pointer.y);
+    }
+
+    /** A few words beside the picture while dragging (where it is, how wide, its angle). */
+    function readout(text) {
+        const el = document.getElementById('seReadout');
+        if (!el) return;
+        el.hidden = !text;
+        if (text) el.textContent = text;
+    }
+
+    // ------------------------------------------------------------------
+    // On-canvas handles (move / resize / turn the selected item; a main
+    // clip turns only)
     // ------------------------------------------------------------------
 
     E.renderHandles = function () {
         const layer = document.getElementById('seHandles');
         if (!layer) return;
+        drawGuides();
+        drawRulers();
         const found = E.selected();
         const b = found && E.bounds.get(found.item.id);
-        if (!found || !b || b.main || !R.isActive(found.item, st.time) || found.track.locked) {
-            layer.innerHTML = '';
+        if (!found || !b || (b.main && !E.canTurn(found.item)) || !R.isActive(found.item, st.time) || found.track.locked) {
+            if (layer.firstChild) layer.innerHTML = '';
             return;
         }
         const s = E.viewScale || 1;
+        const kind = b.main ? 'main' : 'box';
         let box = layer.firstElementChild;
-        if (!box) {
-            layer.innerHTML = '<div class="se-sel"><i class="nw"></i><i class="ne"></i><i class="sw"></i><i class="se"></i><b class="rot" title="Turn"></b></div>';
+        if (!box || box.getAttribute('data-kind') !== kind) {
+            const knob = '<b class="rot" title="Drag to turn (Shift: 15° steps)"><span class="bx bx-rotate-right"></span></b>';
+            layer.innerHTML = b.main
+                ? '<div class="se-sel sv-sel is-main" data-kind="main">' + knob + '</div>'
+                : '<div class="se-sel sv-sel" data-kind="box"><i class="nw"></i><i class="ne"></i><i class="sw"></i><i class="se"></i>' + knob + '</div>';
             box = layer.firstElementChild;
         }
         box.style.width = (b.w * s) + 'px';
         box.style.height = (b.h * s) + 'px';
         box.style.left = (b.cx * s - b.w * s / 2) + 'px';
         box.style.top = (b.cy * s - b.h * s / 2) + 'px';
-        box.style.transform = 'rotate(' + (b.rot || 0) + 'deg)';
+        box.style.transform = 'rotate(' + (b.main ? 0 : (b.rot || 0)) + 'deg)';
     };
 
     function stagePoint(e) {
@@ -726,6 +1003,17 @@
     function initHandles() {
         const layer = document.getElementById('seHandles');
         const stageBox = document.getElementById('seCanvasBox');
+        const stage = document.getElementById('seStage');
+        // the pointer, marked on the rulers
+        stage.addEventListener('pointermove', (e) => {
+            if (!G.rulers) return;
+            pointer = stagePoint(e);
+            drawRulers();
+        });
+        stage.addEventListener('pointerleave', () => {
+            pointer = null;
+            drawRulers();
+        });
         stageBox.addEventListener('pointerdown', (e) => {
             if (e.button !== 0) return;
             const pt = stagePoint(e);
@@ -739,38 +1027,84 @@
             if (!found || found.track.locked) return;
             const item = found.item;
             const b = E.bounds.get(item.id);
-            if (!b || b.main || !item.box) {
-                return;
-            }
+            if (!b) return;
+            const mode = handle ? (handle.classList.contains('rot') ? 'rot' : 'size') : 'move';
+            // a main clip only turns (it always fills the frame); the rest move, resize and turn
+            if (b.main ? !(mode === 'rot' && E.canTurn(item)) : !item.box) return;
             e.preventDefault();
             stageBox.setPointerCapture(e.pointerId);
-            const start = { pt, box: Object.assign({}, item.box), b: Object.assign({}, b) };
-            const mode = handle ? (handle.classList.contains('rot') ? 'rot' : 'size') : 'move';
+            const W = st.p.width, H = st.p.height;
+            const start = {
+                pt, box: item.box ? Object.assign({}, item.box) : null, b: Object.assign({}, b), rot: E.rotOf(found),
+                ang: Math.atan2(pt.y - b.cy, pt.x - b.cx) * 180 / Math.PI,
+            };
+            const ext0 = extent(b);
+            const targets = mode === 'rot' ? null : snapTargets(item.id);
+            const tol = 7 / (E.viewScale || 1);
             E.begin();
             const move = (ev) => {
                 const q = stagePoint(ev);
-                const W = st.p.width, H = st.p.height;
+                const snapping = G.snap && !ev.altKey;
+                let lines = null;
                 if (mode === 'move') {
-                    let x = start.box.x + (q.x - start.pt.x) / W;
-                    let y = start.box.y + (q.y - start.pt.y) / H;
-                    if (st.snap && !ev.altKey) {
-                        if (Math.abs(x - 0.5) < 0.012) x = 0.5;
-                        if (Math.abs(y - 0.5) < 0.008) y = 0.5;
+                    let cx = start.b.cx + (q.x - start.pt.x);
+                    let cy = start.b.cy + (q.y - start.pt.y);
+                    if (snapping) {
+                        lines = { x: [], y: [] };
+                        const sx = nearest([cx - ext0.ex, cx, cx + ext0.ex], targets.xs, tol);
+                        const sy = nearest([cy - ext0.ey, cy, cy + ext0.ey], targets.ys, tol);
+                        if (sx) {
+                            cx += sx.d;
+                            lines.x.push(sx.at);
+                        }
+                        if (sy) {
+                            cy += sy.d;
+                            lines.y.push(sy.at);
+                        }
                     }
-                    item.box.x = clamp(x, -0.2, 1.2);
-                    item.box.y = clamp(y, -0.2, 1.2);
+                    item.box.x = clamp(cx / W, -0.2, 1.2);
+                    item.box.y = clamp(cy / H, -0.2, 1.2);
+                    readout('x ' + Math.round(item.box.x * W) + '  ·  y ' + Math.round(item.box.y * H));
                 } else if (mode === 'size') {
                     const d0 = Math.hypot(start.pt.x - start.b.cx, start.pt.y - start.b.cy);
                     const d1 = Math.hypot(q.x - start.b.cx, q.y - start.b.cy);
-                    item.box.w = clamp(start.box.w * (d1 / Math.max(1, d0)), 0.05, 3);
-                } else {
-                    let deg = Math.atan2(q.y - start.b.cy, q.x - start.b.cx) * 180 / Math.PI + 90;
-                    if (!ev.altKey) {
-                        const snapTo = Math.round(deg / 15) * 15;
-                        if (Math.abs(deg - snapTo) < 4) deg = snapTo;
+                    let f = d1 / Math.max(1, d0);
+                    if (snapping) {
+                        // it grows about its middle: the size that puts an edge on a line
+                        let best = null;
+                        const tryAxis = (c, half, list, axis) => {
+                            if (!(half > 0)) return;
+                            for (const t of list) {
+                                const want = Math.abs(t - c) / half;
+                                if (want < 0.02) continue;
+                                const off = Math.abs(want - f) * half;
+                                if (off <= tol && (!best || off < best.off)) best = { f: want, off, axis, at: t };
+                            }
+                        };
+                        tryAxis(start.b.cx, ext0.ex, targets.xs, 'x');
+                        // a text's height follows its wrapping, so only its sides snap
+                        if (item.type !== 'text') tryAxis(start.b.cy, ext0.ey, targets.ys, 'y');
+                        if (best) {
+                            f = best.f;
+                            lines = { x: best.axis === 'x' ? [best.at] : [], y: best.axis === 'y' ? [best.at] : [] };
+                        }
                     }
-                    item.box.rot = Math.round(((deg + 540) % 360) - 180);
+                    item.box.w = clamp(start.box.w * f, 0.05, 3);
+                    readout(Math.round(item.box.w * W) + ' px wide');
+                } else {
+                    const ang = Math.atan2(q.y - start.b.cy, q.x - start.b.cx) * 180 / Math.PI;
+                    let deg = start.rot + (ang - start.ang);
+                    if (ev.shiftKey) deg = Math.round(deg / 15) * 15;
+                    else {
+                        deg = Math.round(deg);
+                        // straight and quarter turns pull a little (Alt: no pull)
+                        const quarter = Math.round(deg / 90) * 90;
+                        if (!ev.altKey && Math.abs(deg - quarter) <= 3) deg = quarter;
+                    }
+                    E.setRot(found, deg);
+                    readout(Math.round(E.rotOf(found)) + '°');
                 }
+                snapLines = lines && (lines.x.length || lines.y.length) ? lines : null;
                 E.requestRender();
                 E.renderInspector && E.renderInspector(true);
             };
@@ -778,6 +1112,8 @@
                 stageBox.removeEventListener('pointermove', move);
                 stageBox.removeEventListener('pointerup', up);
                 stageBox.removeEventListener('pointercancel', up);
+                snapLines = null;
+                readout('');
                 E.commit({ timeline: false });
             };
             stageBox.addEventListener('pointermove', move);
@@ -883,9 +1219,13 @@
         return track.items.length;
     }
 
-    /** A text (trivia, title...) at the playhead. */
-    E.addText = function (variant, text) {
-        const theme = E.theme(st.p.themeId);
+    /**
+     * A text (trivia, title...) at the playhead. opts (the ready-made trivia):
+     * { themeId, answer, revealAt, len, label }, all in the same undo step.
+     */
+    E.addText = function (variant, text, opts) {
+        opts = opts || {};
+        const theme = E.theme(opts.themeId || st.p.themeId);
         const portrait = st.p.height > st.p.width;
         const defaults = {
             trivia: { box: { x: 0.5, y: portrait ? 0.3 : 0.35, w: portrait ? 0.86 : 0.6 }, len: 6, enter: 'rise', enterDur: 0.9, exit: 'rise', exitDur: 0.7, sound: 'bubble', soundOut: true },
@@ -896,7 +1236,7 @@
             plain: { box: { x: 0.5, y: 0.5, w: 0.8 }, len: 3, enter: 'fade', exit: 'fade', sound: 'none' },
         }[variant] || {};
         const item = {
-            id: Studio.uid(), type: 'text', start: st.time, in: 0, out: defaults.len || 4, speed: 1,
+            id: Studio.uid(), type: 'text', start: st.time, in: 0, out: opts.len || defaults.len || 4, speed: 1,
             box: Object.assign({ rot: 0 }, defaults.box),
             enter: { type: defaults.enter || 'fade', dur: defaults.enterDur || 0.5 },
             exit: { type: defaults.exit || 'fade', dur: defaults.exitDur || 0.35 },
@@ -904,10 +1244,14 @@
             soundOut: !!defaults.soundOut,
             text: {
                 variant, themeId: theme.id, size: 1,
-                label: variant === 'trivia' ? theme.triviaLabel : variant === 'lower' ? (C.brandName || 'Your Name') : '',
+                label: opts.label ? opts.label : variant === 'trivia' ? theme.triviaLabel : variant === 'lower' ? (C.brandName || 'Your Name') : '',
                 body: text || (variant === 'trivia' ? 'Type your trivia here. Wrap *a word* in stars to highlight it.' : variant === 'lower' ? 'Title or role' : 'Your text'),
             },
         };
+        if (opts.answer) {
+            item.text.answer = opts.answer;
+            item.text.revealAt = opts.revealAt || 2.5;
+        }
         E.change(() => freeOverlayTrack(item.start, R.len(item), true).items.push(item));
         E.select(item.id);
         return item;
@@ -1794,6 +2138,11 @@
             } else if (mod && (k === 's' || k === 'S')) {
                 e.preventDefault();
                 E.save({ force: true, thumb: true });
+            } else if (e.shiftKey && !mod && (k === 'r' || k === 'R')) {
+                // the rulers (Shift+R, as in the Post designer) and the grid sizes in turn (Shift+G)
+                E.setGuide('rulers', !G.rulers);
+            } else if (e.shiftKey && !mod && (k === 'g' || k === 'G')) {
+                E.setGuide('grid', E.GRID_SIZES[(E.GRID_SIZES.indexOf(Number(G.grid)) + 1) % E.GRID_SIZES.length]);
             } else if (k === 's' || k === 'S' || k === 'b' || k === 'B') {
                 E.split();
             } else if (k === 'Delete' || k === 'Backspace') {
@@ -1834,7 +2183,8 @@
         initTimeline();
         initKeys();
         E.ensurePlayers();
-        E.fitStage();
+        E.applyGuides(); // the rulers' strip, then the stage fits (fitStage)
+        document.addEventListener('fullscreenchange', () => E.fitStage());
         E.renderTimeline();
         E.renderTop();
         E.renderTransport();

@@ -13,10 +13,12 @@ use RuntimeException;
  *
  *   fbprofile  the admin's own Facebook profile (Meta removed profile posting
  *              from its API in 2018): "What's on your mind?" > the photo or
- *              video > the caption > Post
+ *              video (several photos, or none: words only, since 2026-12-14)
+ *              > the caption > Post
  *   reddit     a subreddit, or the Reddit account's own profile (u_<name>):
  *              old.reddit.com's submit form (Reddit's API needs Reddit's own
- *              approval since 2023)
+ *              approval since 2023); a gallery of several pictures on
+ *              www.reddit.com's submit page (2026-12-14)
  *
  * There is nothing to sign in to: an account is added on Studio > Settings
  * (StudioExtensionPosts::addAccount). publish() only queues the target
@@ -58,7 +60,7 @@ class ExtensionPlatform extends StudioPlatform
      * Checks the post fits (file kind and size, a Reddit title, the Reddit gaps)
      * and queues it for the extension. Never posts anything itself.
      */
-    public function publish(StudioPostTarget $t, StudioMedia $m): PublishResult
+    public function publish(StudioPostTarget $t, ?StudioMedia $m): PublishResult
     {
         StudioExtensionPosts::checkFits($t, $m);
         if ($t->platform === 'reddit') {

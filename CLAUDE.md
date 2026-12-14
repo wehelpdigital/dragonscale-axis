@@ -25,13 +25,12 @@ DS AXIS is the **main centralized admin system** for Dragon Scale Web Company. I
 |-------------|--------|---------|
 | Dragon Scale Crypto | Crypto Investment | Price tracking, thresholds, income logging |
 | Dragon Scale Store(s) | E-commerce | Products, orders, shipping, discounts |
-| Ani-Senso Academy | Courses | Educational content, memberships |
+| anee.io | anee.io | The farm app's back office: Schedule Manager, clients, AI, orders, landing page, website pages and blog, newsletter, mail, community moderation (the app was called Ani-Senso: its code, URLs, routes and `as_` tables keep that name; the Course and old anisenso.com website pages were removed 2026-12-14, their tables kept) |
 | Cross-Venture | CRM & Access | Client management, access tags, triggers |
 | Cross-Venture | Affiliates | Affiliate tracking (expanding) |
 | Dragon Scale Games | Games | Salpakan Tactics!: players, play, sales, analytics codes (synced from the game server) |
 | Streamr | Streamr | The livestream-selling SaaS (its own app): sales in /ecom-orders, client registry, payment reviews, support desk, link status — linked by a signed API both ways |
-| Cross-Venture | Studio | Record / upload / AI-make social videos and photos, edit them in the browser (platform sizes, cuts, layers, sound, brand-themed trivia texts, effects, letter animations, stickers, animated frames, Philippine occasion packs), export MP4, schedule to each company's own platforms (companies: Facebook Page, Instagram, YouTube, TikTok, Pinterest, Reddit, and LinkedIn on John Tugare's own profile, one sign-in for every company; John Tugare: his own Facebook profile, Instagram and LinkedIn profile; company LinkedIn Pages turned off; the Facebook profile and Reddit through the Sharer Chrome extension; X turned off); an Exports page (every finished video and photo, to download or schedule one by one); a Media library (every file with where it is used, a "Not used" view, bulk delete into a 30-day "Recently deleted", files a waiting post or a Meet recording uses kept); a Post library of ready-made posts per company and pillar (a file + caption per platform; easy Taglish; a PH celebrations pillar with one post per holiday, festival and season); an AI post maker (a photo, the company and a prompt → designs in the company's look and captions per platform to pick, rewrite and edit → a post in the library, ready to schedule); reels made in the browser from a post's design (Facebook / Instagram Reels, YouTube Shorts, TikTok); Page growth: each connected page's followers, likes and daily views / engagements kept a day at a time |
-| Cross-Venture | Meet | Video meetings by link (guests need no login; mesh WebRTC, HTTP-polling signals): lobby, screen shares, chat, reactions, live captions, virtual backgrounds; a host "Studio" (layouts, PH occasion packs, frames, falling things, soundboard, music, media, lower thirds, banner, cards, hot-seat timer); recorded in the host's browser into the Studio library, transcribed, AI reel clips → Studio editor, public episode pages |
+| Cross-Venture | Studio | Record / upload / AI-make social videos and photos, edit them in the browser (platform sizes, cuts, layers, sound, brand-themed trivia texts, effects, letter animations, stickers, animated frames, Philippine occasion packs), export MP4, schedule to each company's own platforms (companies: Facebook Page, Instagram, YouTube, TikTok, Pinterest, Reddit, and LinkedIn on John Tugare's own profile, one sign-in for every company; John Tugare: his own Facebook profile, Instagram and LinkedIn profile; company LinkedIn Pages turned off; the Facebook profile and Reddit through the Sharer Chrome extension; X turned off); an Exports page (every finished video and photo, to download or schedule one by one); a Media library (every file with where it is used, a "Not used" view, bulk delete into a 30-day "Recently deleted", files a waiting post uses kept); a Post library of ready-made posts per company and pillar (a file + caption per platform; easy Taglish; a PH celebrations pillar with one post per holiday, festival and season); an AI post maker (a photo, the company and a prompt → designs in the company's look and captions per platform to pick, rewrite and edit → a post in the library, ready to schedule); reels made in the browser from a post's design (Facebook / Instagram Reels, YouTube Shorts, TikTok); Page growth: each connected page's followers, likes and daily views / engagements kept a day at a time |
 | Meetly | Meetly | The video-meeting SaaS (its own app): client registry with live usage, plan / hour-pack checkouts priced here (GCash receipt read by the AI, or PayPal), payment reviews, events back to Meetly, support desk — linked by a signed API both ways |
 | Future | New Ventures | System designed for continuous growth |
 
@@ -52,7 +51,7 @@ These skill files document the system architecture. **Always consult before deve
 | **codebase-architect** | System structure, patterns, conventions | `.claude/skills/codebase-architect.md` |
 | **database-architect** | Database schema, relationships, types | `.claude/skills/database-architect.md` |
 | **logic-architect** | Business logic, data flows, APIs | `.claude/skills/logic-architect.md` |
-| **anisenso-course-architect** | Ani-Senso frontend project architecture | `.claude/skills/anisenso-course-architect.md` |
+| **anisenso-course-architect** | anee.io frontend project architecture | `.claude/skills/anisenso-course-architect.md` |
 | **ds-axis-agent-harmony** | Agent collaboration rules | `.claude/skills/ds-axis-agent-harmony.md` |
 | **pact-skills-updater** | Skill synchronization guide | `.claude/skills/pact-skills-updater.md` |
 
@@ -423,12 +422,12 @@ toastr.options = {
 | Core | (none) | `users`, `task` |
 | Crypto | `historical_`, `income_` | `historical_price`, `income_logger` |
 | E-commerce | `ecom_` | `ecom_products`, `ecom_orders` |
-| Ani-Senso | `as_` | `as_courses`, `as_topics` |
+| anee.io | `as_` | `as_courses`, `as_topics` |
 | Access/Tags | `axis_`, `clients_` | `axis_tags`, `clients_all_database` |
 | Games | `games_` (rows keyed by `gameKey`) | `games_players`, `games_orders` |
 | Streamr | `streamr_` (camelCase columns, `delete_status`) | `streamr_clients`, `streamr_orders` |
 | Studio | `studio_` (camelCase columns, `delete_status`) | `studio_projects`, `studio_post_targets` |
-| Meet | `meet_` (camelCase columns, `delete_status`) | `meet_rooms`, `meet_recordings`, `meet_clips` |
+| Meet (removed 2026-12-14; its tables were kept with their data, nothing reads them) | `meet_` | `meet_rooms`, `meet_recordings`, `meet_clips` |
 | Meetly | `meetly_` (camelCase columns, `delete_status`) | `meetly_clients`, `meetly_payments`, `meetly_events` |
 
 **Resort Guru tables (rg_*)** live on the `resortguru` connection, not the main one: the Resort Guru screens (`resortGuruAdmin` controllers, `Rg*` models, `SeoAnalyzer`, `RgFrontend`, the Resort Guru views and the sidebar inquiries badge) go through `App\Support\RgDb` (`RgDb::table()`, `RgDb::schema()`, `RgDb::transaction()`, `RgDb::ref('rg_x')` in exists/unique rules, the `OnRgConnection` trait on models). Set `RG_DB_HOST`, `RG_DB_PORT`, `RG_DB_DATABASE`, `RG_DB_USERNAME`, `RG_DB_PASSWORD` (optional `RG_DB_SSL_CA`) to the shared database the Resort Guru site reads its content from (`onmartph_axis`, published to the live site with the frontend's `php artisan rg:cloud-sync-db`). Without `RG_DB_HOST` they fall back to the main connection, whose rg_* tables are an old copy (Aug 2026). Never write `DB::table('rg_...')` in new code. In Blade, write JSON-LD keys as `"@@context"` (Blade reads `@context` as a directive).
@@ -437,7 +436,6 @@ toastr.options = {
 The Streamr module's tests likewise: `vendor/bin/phpunit -c phpunit.streamr.xml` (see codebase-architect §10.6).
 The Studio module's tests likewise: `vendor/bin/phpunit -c phpunit.studio.xml` (see codebase-architect §10.8).
 The Lead Finder (OutreachEngine) module's tests likewise: `vendor/bin/phpunit -c phpunit.outreach.xml` (Google Places API (New) Text Search, faked).
-The Meet module's tests likewise: `vendor/bin/phpunit -c phpunit.meet.xml` (Cloudflare TURN, OpenAI/Gemini transcription and the text AI faked; see codebase-architect §10.9).
 The Meetly module's tests likewise: `vendor/bin/phpunit -c phpunit.meetly.xml` (Meetly, PayPal's sandbox and the receipt AI faked; see codebase-architect §10.10).
 
 ---
@@ -471,7 +469,7 @@ ds-axis/
 │   │   ├── Api/                     # API endpoints
 │   │   ├── Crypto*Controller.php    # Crypto module
 │   │   ├── Ecommerce/               # E-commerce module
-│   │   └── aniSensoAdmin/           # Courses module
+│   │   └── aniSensoAdmin/           # anee.io module
 │   └── Models/
 │       ├── BaseModel.php            # EXTEND THIS for all models
 │       └── [Models by module]
@@ -696,7 +694,7 @@ When `ui-ux-engineer`, `pact-frontend-coder`, or `code-consistency-analyzer` rev
 |--------|---------|---------------------|
 | Crypto/Users | `delete_status = 'active'/'deleted'` | **This one (preferred)** |
 | E-commerce | `deleteStatus = 1/0` | Match existing for this module |
-| Ani-Senso | Mixed boolean/string | Match existing for this module |
+| anee.io (Ani-Senso code) | Mixed boolean/string | Match existing for this module |
 
 ### Tables to Avoid Modifying
 - `access-token` (hyphenated name - legacy)

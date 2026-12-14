@@ -42,20 +42,23 @@
 #studio .mk-opt.is-on { border-color: var(--bs-primary); background: rgb(85 110 230 / .05); }
 #studio .mk-opt-text { white-space: pre-wrap; font-size: .86rem; line-height: 1.45; max-height: 13rem; overflow: auto; }
 
-/* design: the Post designer in a frame */
-#studio .mk-dhead { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem 1rem; margin-bottom: .9rem; }
-#studio .mk-dhead .pi-hint { max-width: 46rem; }
-#studio .mk-dtools { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .6rem .9rem; }
-#studio .mk-dtools .form-select { min-width: 13rem; }
-#studio .mk-dtools .mk-ephoto img { width: 2.3rem; height: 2.3rem; }
-#studio .mk-designer { border-radius: .6rem; overflow: hidden; background: #12141b; box-shadow: 0 4px 18px rgb(0 0 0 / .14); }
-#studio .mk-designer iframe { display: block; width: 100%; height: max(560px, calc(100vh - 290px)); border: 0; }
+/* design (2026-12-14): the Post designer over the whole page, as in Create & edit.
+   Above the app's top bar (1002) and side menu (1001); below Bootstrap's modals (1050+) and toasts. */
+.mk-full { position: fixed; inset: 0; z-index: 1045; background: #12141b; }
+.mk-full iframe { display: block; width: 100%; height: 100%; border: 0; }
+.mk-full-wait { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1.5rem; background: #12141b; color: #e9ecf5; text-align: center; }
+.mk-full-wait > div > i.bx { font-size: 2.4rem; color: #8fa2ff; display: block; margin-bottom: .6rem; }
+.mk-full-wait > div > i.bx.text-warning { color: #ffd166 !important; }
+body.mk-designing { overflow: hidden; }
+
+/* write with AI: the prompt stays, the AI's version in its own box */
+#studio .mk-ai { margin-top: .6rem; }
+#studio .mk-ai-result { margin-top: .55rem; padding: .6rem .7rem .55rem; border: 1px solid rgb(85 110 230 / .35); border-left: 3px solid var(--bs-primary); border-radius: .55rem; background: rgb(85 110 230 / .05); }
+#studio .mk-ai-result textarea { font-size: .86rem; line-height: 1.45; background: var(--bs-body-bg); }
 
 /* words & captions */
 #studio .mk-big { position: relative; aspect-ratio: 4 / 5; background: #1d2130; border-radius: .7rem; overflow: hidden; box-shadow: 0 4px 18px rgb(0 0 0 / .12); }
 #studio .mk-big canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-#studio .mk-ephoto { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-#studio .mk-ephoto img { width: 3.6rem; height: 3.6rem; object-fit: cover; border-radius: .45rem; background: var(--bs-tertiary-bg); }
 #studio .mk-ecap { padding: .8rem 0; border-top: 1px solid var(--bs-border-color); }
 #studio .mk-ecap:first-child { border-top: 0; padding-top: 0; }
 #studio .mk-ecap textarea { font-size: .88rem; line-height: 1.45; }

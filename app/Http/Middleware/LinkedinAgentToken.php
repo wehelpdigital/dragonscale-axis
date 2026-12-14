@@ -32,8 +32,9 @@ class LinkedinAgentToken
         }
 
         $now = LinkedinSetting::now();
-        if (! $setting->agentLastSeenAt || $setting->agentLastSeenAt->lt($now->copy()->subSeconds(20))) {
-            $version = mb_substr((string) $request->header('X-Agent-Version', ''), 0, 20);
+        $version = mb_substr((string) $request->header('X-Agent-Version', ''), 0, 20);
+        // A new version is kept at once (an updated extension's new steps are handed out from its first call).
+        if (! $setting->agentLastSeenAt || $setting->agentLastSeenAt->lt($now->copy()->subSeconds(20)) || ($version !== '' && $version !== (string) $setting->agentVersion)) {
             $setting->forceFill(['agentLastSeenAt' => $now, 'agentVersion' => $version !== '' ? $version : $setting->agentVersion])->save();
         }
         $request->attributes->set('linkedinSetting', $setting);

@@ -2,8 +2,6 @@
 
 namespace App\Services\Studio;
 
-use App\Models\MeetClip;
-use App\Models\MeetRecording;
 use App\Models\StudioLibraryFile;
 use App\Models\StudioLibraryPost;
 use App\Models\StudioMedia;
@@ -18,11 +16,12 @@ use Illuminate\Support\Facades\Schema;
  * A use is [type, label, url, needed, blocks]:
  *  - needed: something still draws or posts from the file (a project or
  *    design, a draft or scheduled post, a failed post that can be retried,
- *    a Post library post's photo or reel, a Meet recording or clip). A file
- *    with no needed use is "not used".
+ *    a Post library post's photo or reel). A file with no needed use is
+ *    "not used".
  *  - blocks: deleting it would break something now, so it is refused: a
- *    post on its way (scheduled / publishing) or a Meet recording, whose
- *    episode page plays it (delete the recording in Meet instead).
+ *    post on its way (scheduled / publishing).
+ * (Meet was removed on 2026-12-14: its recordings stay in the library as
+ * ordinary files, source "meet", and nothing holds them any more.)
  * Not needed, only told: the post already went out, the latest export of a
  * project (export it again any time), the last photo drawn for a library post.
  */
@@ -50,17 +49,24 @@ class StudioMediaUses
         }
 
         // posts: on their way (cannot be deleted), drafts, ones that can be retried, ones that went out
-        $posts = StudioPost::active()->forUser($uid)->whereNotNull('mediaId')->where('status', '!=', 'canceled')
-            ->select(['id', 'mediaId', 'status', 'scheduledAt', 'publishedAt'])->orderByDesc('id')->get();
+        // (2026-12-14: every file of a post with several photos, and each platform's own finished files)
+        $posts = StudioPost::active()->forUser($uid)->where('status', '!=', 'canceled')->with('targets:id,postId,mediaIds,delete_status')
+            ->select(['id', 'mediaId', 'mediaIds', 'status', 'scheduledAt', 'publishedAt'])->orderByDesc('id')->get();
         foreach ($posts as $post) {
             $url = route('studio-scheduler.index', ['post' => $post->id]);
             $at = $post->scheduledAt ? $post->scheduledAt->format('M j, g:i A') : null;
-            match ($post->status) {
-                'scheduled', 'publishing' => $add($post->mediaId, 'scheduled', 'A post on its way' . ($at ? ' (' . $at . ')' : ''), $url, true, true),
-                'draft' => $add($post->mediaId, 'draft', 'A draft post in the Scheduler', $url, true),
-                'failed', 'partial' => $add($post->mediaId, 'retry', 'A post that did not fully go out (it can be retried)', $url, true),
-                default => $add($post->mediaId, 'posted', 'Posted' . (($post->publishedAt ?: $post->scheduledAt) ? ' ' . ($post->publishedAt ?: $post->scheduledAt)->format('M j, Y') : ''), $url, false),
-            };
+            $ids = $post->mediaIdList();
+            foreach ($post->targets as $t) {
+                $ids = array_merge($ids, array_map('intval', (array) $t->mediaIds));
+            }
+            foreach (array_unique(array_filter($ids)) as $id) {
+                match ($post->status) {
+                    'scheduled', 'publishing' => $add($id, 'scheduled', 'A post on its way' . ($at ? ' (' . $at . ')' : ''), $url, true, true),
+                    'draft' => $add($id, 'draft', 'A draft post in the Scheduler', $url, true),
+                    'failed', 'partial' => $add($id, 'retry', 'A post that did not fully go out (it can be retried)', $url, true),
+                    default => $add($id, 'posted', 'Posted' . (($post->publishedAt ?: $post->scheduledAt) ? ' ' . ($post->publishedAt ?: $post->scheduledAt)->format('M j, Y') : ''), $url, false),
+                };
+            }
         }
 
         // the Post library: a post's photo, its reels, the last photo drawn for a platform
@@ -72,38 +78,24 @@ class StudioMediaUses
                 }
             }
             if (Schema::hasTable('studio_library_files')) {
-                foreach (StudioLibraryFile::active()->forUser($uid)->whereNotNull('mediaId')->select(['id', 'postId', 'kind', 'platform', 'mediaId'])->get() as $f) {
+                $extras = Schema::hasColumn('studio_library_files', 'mediaIds');
+                foreach (StudioLibraryFile::active()->forUser($uid)->where(fn ($q) => $q->whereNotNull('mediaId')->when($extras, fn ($q) => $q->orWhereNotNull('mediaIds')))
+                    ->select(array_merge(['id', 'postId', 'kind', 'platform', 'mediaId'], $extras ? ['mediaIds'] : []))->get() as $f) {
                     $lp = $libPosts->get($f->postId);
                     if (! $lp) {
                         continue;
                     }
                     $url = route('studio-posts.item', ['id' => $lp->id]);
+                    // 2026-12-14: the photos added after a file's picture (a carousel) are the post's own
+                    foreach (array_map('intval', (array) ($f->mediaIds ?? [])) as $extra) {
+                        $add($extra, 'library', 'A photo of the Post library post "' . $lp->title . '" (' . $f->platform . ')', $url, true);
+                    }
+                    if (! $f->mediaId) {
+                        continue;
+                    }
                     $f->kind === 'reel'
                         ? $add((int) $f->mediaId, 'library', 'The reel of the Post library post "' . $lp->title . '"', $url, true)
                         : $add((int) $f->mediaId, 'library-photo', 'The last ' . $f->platform . ' photo drawn for "' . $lp->title . '" (it is drawn again when scheduled)', $url, false);
-                }
-            }
-        }
-
-        // Meet: a recording's video and sound and its edited copy play on its page and episode page
-        if (Schema::hasTable('meet_recordings')) {
-            $hasEdit = Schema::hasColumn('meet_recordings', 'editedMediaId');
-            $cols = array_merge(['id', 'title', 'mediaId', 'audioMediaId'], $hasEdit ? ['editedMediaId'] : []);
-            foreach (MeetRecording::active()->forUser($uid)->select($cols)->get() as $rec) {
-                $url = route('meet-recording.show', ['id' => $rec->id]);
-                $title = $rec->title ?: 'a meeting';
-                foreach (['mediaId' => 'The recording of', 'audioMediaId' => 'The sound of the recording of', 'editedMediaId' => 'The edited copy of the recording of'] as $col => $label) {
-                    if ($col === 'editedMediaId' && ! $hasEdit) {
-                        continue;
-                    }
-                    if ($rec->{$col}) {
-                        $add((int) $rec->{$col}, 'meet', $label . ' "' . $title . '" (delete it in Meet)', $url, true, true);
-                    }
-                }
-            }
-            if (Schema::hasTable('meet_clips')) {
-                foreach (MeetClip::active()->forUser($uid)->whereNotNull('mediaId')->select(['id', 'recordingId', 'title', 'mediaId'])->get() as $clip) {
-                    $add((int) $clip->mediaId, 'meet-clip', 'A reel clip of a meeting' . ($clip->title ? ' ("' . $clip->title . '")' : ''), route('meet-recording.show', ['id' => $clip->recordingId]), true);
                 }
             }
         }

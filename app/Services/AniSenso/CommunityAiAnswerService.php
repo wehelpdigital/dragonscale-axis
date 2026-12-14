@@ -95,7 +95,7 @@ STYLE;
     {
         $settings = $this->settings();
         if (! $settings->isUsable()) {
-            throw new \RuntimeException('The AniSenso AI is not configured (no provider/key).');
+            throw new \RuntimeException('The anee.io AI is not configured (no provider/key).');
         }
         $key = $settings->plainApiKey();
         if (! $key) {

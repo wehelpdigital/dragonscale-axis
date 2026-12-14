@@ -110,3 +110,15 @@
     #studio .pi-reel { grid-template-columns: 1fr; }
     #studio .pi-reel-video { max-width: 14rem; }
 }
+
+/* 2026-12-14: words-only files, and more photos after a file's picture */
+#studio .pi-words-only { aspect-ratio: 4 / 5; border: 2px dashed var(--bs-border-color); border-radius: .6rem; display: grid; place-content: center; justify-items: center; gap: .3rem; color: var(--bs-body-color); font-size: .85rem; text-align: center; padding: 1rem; }
+#studio .pi-words-only i { font-size: 2rem; color: var(--bs-primary); }
+#studio .pi-extras { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .5rem; }
+#studio .pi-extra { position: relative; width: 3rem; height: 3rem; border-radius: .4rem; overflow: hidden; background: var(--bs-tertiary-bg); }
+#studio .pi-extra img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#studio .pi-extra button { position: absolute; top: .1rem; right: .1rem; width: 1.15rem; height: 1.15rem; border: 0; border-radius: 50%; background: rgb(0 0 0 / .6); color: #fff; display: grid; place-items: center; padding: 0; font-size: .8rem; }
+
+/* back from the Post designer: the file it came from flashes once */
+#studio .pi-file.pi-flash { animation: piFlash 2s ease-out; border-radius: .4rem; }
+@keyframes piFlash { 0%, 40% { box-shadow: 0 0 0 .6rem rgba(var(--bs-primary-rgb), .08), 0 0 0 calc(.6rem + 2px) rgba(var(--bs-primary-rgb), .5); } 100% { box-shadow: 0 0 0 .6rem rgba(var(--bs-primary-rgb), 0), 0 0 0 calc(.6rem + 2px) rgba(var(--bs-primary-rgb), 0); } }

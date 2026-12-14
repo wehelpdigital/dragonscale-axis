@@ -2917,7 +2917,7 @@ $(document).ready(function() {
 
                 html = `
                     <div class="alert mb-3" style="background-color: rgba(236, 72, 153, 0.1); border-color: #EC4899;">
-                        <small class="text-dark"><i class="bx bx-book-reader me-1" style="color: #EC4899;"></i>Manage Ani-Senso course subscriptions for the customer.</small>
+                        <small class="text-dark"><i class="bx bx-book-reader me-1" style="color: #EC4899;"></i>Manage anee.io course subscriptions for the customer.</small>
                     </div>
 
                     <div class="mb-3">

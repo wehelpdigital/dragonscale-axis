@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Services\Studio\StudioAi;
 use App\Services\Studio\StudioGroupShares;
 use App\Services\Studio\StudioAccountStats;
+use App\Services\Studio\StudioBestTime;
 use App\Services\Studio\StudioInsights;
 use App\Services\Studio\StudioProfileShares;
 use App\Services\Studio\StudioPostLibrary;
@@ -23,8 +24,10 @@ use Illuminate\Support\Facades\Schema;
  *                       the day's shares into the companies' Facebook Groups
  *                       planned (and their words written),
  *                       published posts' views/likes are read back,
- *                       and each connected account's followers and daily
- *                       numbers are read once a day (Page growth);
+ *                       each connected account's followers and daily
+ *                       numbers are read once a day (Page growth), and
+ *                       Best-time posts still waiting are moved to a clearly
+ *                       better time once a day (StudioBestTime::repickDue);
  *   studio:run --ai     AI pictures/videos whose page closed before they were
  *                       made get made (a separate run: a video can take minutes,
  *                       and must not hold up the posts), and the Post library's
@@ -88,6 +91,12 @@ class StudioRunCommand extends Command
         // 2026-12-09: Page growth, each connected account's followers and daily numbers, once a day
         try {
             $this->info('Page numbers read for ' . StudioAccountStats::snapshotDue(3) . ' account(s).');
+        } catch (\Throwable $e) {
+            report($e);
+        }
+        // 2026-12-14: Best-time posts still waiting move to a clearly better time, once a day
+        try {
+            $this->info('Best-time posts moved: ' . StudioBestTime::repickDue() . '.');
         } catch (\Throwable $e) {
             report($e);
         }

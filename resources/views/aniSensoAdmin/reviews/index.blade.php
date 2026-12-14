@@ -1,12 +1,12 @@
 @extends('layouts.master')
 
-@section('title') Ani-Senso — App Reviews @endsection
+@section('title') anee.io — App Reviews @endsection
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Ani-Senso @endslot
+        @slot('li_1') anee.io @endslot
         @slot('li_2') App Reviews @endslot
-        @slot('title') What growers think of AniSystem @endslot
+        @slot('title') What growers think of anee.io @endslot
     @endcomponent
 
     <div class="row">

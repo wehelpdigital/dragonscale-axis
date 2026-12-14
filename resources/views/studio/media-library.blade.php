@@ -75,7 +75,7 @@
                     </div>
                 </div>
 
-                <div class="ml-note text-dark" data-for="unused"><i class="bx bx-info-circle me-1"></i>Nothing needs these: they are not in a project or design, not in a post that is waiting, a draft or can be retried, not in the Post library and not in Meet. Videos that already went out count as not used: the posts stay up.</div>
+                <div class="ml-note text-dark" data-for="unused"><i class="bx bx-info-circle me-1"></i>Nothing needs these: they are not in a project or design, not in a post that is waiting, a draft or can be retried, and not in the Post library. Videos that already went out count as not used: the posts stay up.</div>
                 <div class="ml-note text-dark" data-for="trash"><i class="bx bx-info-circle me-1"></i>Deleted files wait here for {{ $days }} days, then they are removed for good. Put one back, or delete it forever now to free the space.</div>
 
                 <div class="ml-bulk" id="mlBulk">

@@ -677,7 +677,9 @@
             const sum = nat.reduce((a, v) => a + v, 0);
             if (sum > inner) fs *= Math.max(0.55, inner / sum);
             const widths = nat.map((v) => (v / sum) * inner);
-            const rowH = fs * 2.15, headH = head ? fs * 2.3 : 0;
+            // `lh` (the inspector's row height, 1.2 = as always) makes the rows taller or shorter
+            const rowF = Number(L.lh) ? clamp(Number(L.lh), 0.5, 3) / 1.2 : 1;
+            const rowH = fs * 2.15 * rowF, headH = head ? fs * 2.3 * rowF : 0;
             const h = pad * 2 + headH + Math.max(0, rows.length - (head ? 1 : 0)) * rowH;
             return { x, y, w, h, rows, widths, fs, rowH, headH, head, pad, cols };
         },
@@ -845,7 +847,8 @@
                 let DL = null, t2 = null;
                 if (desc) {
                     const ds = Number(L.descScale) || 0.8;
-                    DL = { type: 'text', text: desc, x: TL.x, w: TL.w, size: (fs * ds) / u, weight: 500, font: 'body', color: onCard ? 'k.panelMuted' : 'k.muted', hl: 'k.hl', lh: 1.3, align: TL.align };
+                    // the words under a title keep a little more room than the title (1.22 → 1.3 unless set)
+                    DL = { type: 'text', text: desc, x: TL.x, w: TL.w, size: (fs * ds) / u, weight: 500, font: 'body', color: onCard ? 'k.panelMuted' : 'k.muted', hl: 'k.hl', lh: Number(L.lh) ? Number(L.lh) + 0.08 : 1.3, align: TL.align };
                     t2 = layoutText(ctx, doc, DL, W, H, u, t1.y + t1.h + fs * Math.min(0.2, ds * 0.25));
                 }
                 const bottom = t2 ? t2.y + t2.h : t1.y + t1.h;

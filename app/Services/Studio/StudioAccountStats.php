@@ -35,7 +35,11 @@ use RuntimeException;
  *              the TikTok app and in the sign-in (not asked for by default)
  *   X          followers, following, posts (each read costs X credits; once
  *              a day)
- *   LinkedIn   no follower count for a personal profile through the API
+ *   LinkedIn   no follower count for a personal profile through Studio's sign-in
+ *              (memberFollowersCount needs r_member_profileAnalytics, a Community
+ *              Management API permission for approved apps): since 2026-12-14 the
+ *              LinkedIn module's extension (1.8.0) reads it once a day and writes
+ *              today's row itself (LinkedinMyStats); read() shows its latest count
  */
 final class StudioAccountStats
 {
@@ -188,7 +192,8 @@ final class StudioAccountStats
             return [[], 'Posted by the Chrome extension: this platform gives Studio no numbers.'];
         }
         if ($a->platform === 'linkedin') {
-            return [[], 'LinkedIn gives apps no follower count for a personal profile. Your LinkedIn numbers are on LinkedIn > Dashboard.'];
+            // The LinkedIn module's extension reads the profile's followers once a day (2026-12-14).
+            return \App\Services\Linkedin\LinkedinMyStats::forStudio($a, self::now());
         }
         if ($a->status === 'expired') {
             throw new RuntimeException('The sign-in has ended: reconnect the account in Studio > Settings.', StudioPlatform::SIGNED_OUT);

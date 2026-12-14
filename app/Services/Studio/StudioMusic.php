@@ -73,7 +73,7 @@ class StudioMusic
         ];
     }
 
-    /** Back-compatible search: the results only (Meet's music picker reads these). */
+    /** Back-compatible search: the results only. */
     public static function search(string $q, string $category = 'music', int $page = 1): array
     {
         return self::find(['q' => $q, 'category' => $category, 'page' => $page])['results'];

@@ -108,6 +108,57 @@
             </div>
         </div>
 
+        {{-- Best times (2026-12-14): what the best-time engine (StudioBestTime) has learned per account --}}
+        @if(!empty($bestTimes))
+            <div class="card" id="saBestTimes">
+                <div class="card-body">
+                    <h5 class="card-title text-dark mb-1"><i class="bx bx-time-five me-1"></i>Best times</h5>
+                    <p class="text-secondary small mb-2">When each account's posts do best, learned from their numbers (Philippine time). "Best time (AI picks)" in the Scheduler uses this, and once a day it moves waiting posts when a clearly better time turns up.</p>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="text-dark">Account</th>
+                                    <th class="text-dark">Best hours so far</th>
+                                    <th class="text-dark">Next best time</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($bestTimes as $b)
+                                    <tr>
+                                        <td>
+                                            <i class="bx {{ $b['icon'] }} me-1 text-secondary"></i><span class="text-dark">{{ $b['name'] }}</span><br>
+                                            <small class="text-secondary">{{ $b['platform'] }}@if($b['brand']) · {{ $b['brand'] }}@endif</small>
+                                        </td>
+                                        <td>
+                                            @if($b['slots'])
+                                                @foreach($b['slots'] as $s)
+                                                    <div class="small"><b class="text-dark">{{ $s['when'] }}</b> <span class="text-secondary">{{ $s['lift'] }} ({{ $s['posts'] }} {{ $s['posts'] === 1 ? 'post' : 'posts' }})</span></div>
+                                                @endforeach
+                                                @if($b['from'] === 'platform')
+                                                    <small class="text-body-secondary">From your other {{ $b['platform'] }} accounts, until this one has {{ $bestTimeMin }} posts with numbers.</small>
+                                                @endif
+                                            @elseif($b['noNumbers'])
+                                                <small class="text-secondary">Posts here go through the Sharer extension, which reads no numbers back, so it keeps the usual good hours.</small>
+                                            @elseif($b['from'] === 'guess')
+                                                <small class="text-secondary">Still learning: {{ $b['results'] }} of {{ $bestTimeMin }} posts with numbers. Until then it uses the usual good hours for {{ $b['platform'] }}.</small>
+                                            @else
+                                                <small class="text-secondary">Not enough posts at any one time yet ({{ $b['results'] }} with numbers).</small>
+                                            @endif
+                                        </td>
+                                        <td>
+                                            <span class="text-dark small">{{ $b['next'] }}</span><br>
+                                            <small class="text-secondary">{{ $b['reason'] }}</small>
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        @endif
+
         {{-- Link clicks: the short links in posts and shares (2026-12-04) --}}
         @include('studio._links-analytics')
 

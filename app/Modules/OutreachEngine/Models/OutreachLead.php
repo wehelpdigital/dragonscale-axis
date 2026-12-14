@@ -89,6 +89,7 @@ class OutreachLead extends BaseModel
         'repliedAt',
         'contactAttempts',
         'notes',
+        'flowStage',
         'delete_status',
     ];
 

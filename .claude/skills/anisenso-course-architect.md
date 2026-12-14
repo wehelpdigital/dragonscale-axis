@@ -1,4 +1,4 @@
-# Ani-Senso Course Project Architecture
+# anee.io Course Project Architecture (Ani-Senso code)
 
 This skill file documents the **Ani-Senso Course** frontend application - the customer-facing member portal for Ani-Senso Academy. This project works in tandem with DS AXIS (btc-check) which serves as the admin backend.
 
@@ -8,7 +8,7 @@ This skill file documents the **Ani-Senso Course** frontend application - the cu
 
 | Property | Value |
 |----------|-------|
-| **Project Name** | Ani-Senso Course Client Application |
+| **Project Name** | anee.io Course Client Application (was Ani-Senso) |
 | **Directory** | `C:\xampp\htdocs\anisenso-course` |
 | **Purpose** | Customer-facing LMS / Member Portal |
 | **Parent System** | DS AXIS (btc-check) - Admin Backend |
@@ -376,6 +376,8 @@ class CertificateController extends Controller {
 ## 9. Integration with DS AXIS CMS
 
 ### Website Pages (as_website_pages)
+
+> **2026-12-14:** DS AXIS no longer edits `as_website_pages` (or the old homepage, blog and testimonials); the Website > Pages admin page was removed and the table kept as it is. anee.io's own pages are `as_site_pages`, edited in DS AXIS > anee.io > Website pages. The notes below are history.
 
 The admin system (DS AXIS) manages website pages that should be rendered by the frontend:
 

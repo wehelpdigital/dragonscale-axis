@@ -18,7 +18,7 @@
     // ------------------------------------------------------------------
 
     const TABS = [
-        ['media', 'bx-images', 'Media'], ['text', 'bx-text', 'Text'], ['stickers', 'bx-sticker', 'Stickers'], ['effects', 'bx-meteor', 'Effects'],
+        ['media', 'bx-images', 'Media'], ['text', 'bx-text', 'Text'], ['trivia', 'bx-bulb', 'Trivia'], ['stickers', 'bx-sticker', 'Stickers'], ['effects', 'bx-meteor', 'Effects'],
         ['occasions', 'bx-party', 'Occasions'], ['audio', 'bx-music', 'Audio'], ['ai', 'bx-bot', 'AI'], ['voice', 'bx-microphone', 'Voice'], ['project', 'bx-slider-alt', 'Size'],
     ];
 
@@ -51,7 +51,9 @@
             + TABS.map(([k, icon, label]) => '<button type="button" data-tab="' + k + '"><i class="bx ' + icon + '"></i><span>' + label + '</span></button>').join('')
             + '</nav><div class="se-panel" id="sePanel"></div></aside>'
             + '<section class="se-center">'
-            + '<div class="se-stage" id="seStage"><div class="se-canvas-box" id="seCanvasBox"><canvas id="seCanvas"></canvas><div class="se-handles" id="seHandles"></div></div></div>'
+            // rulers, grid and guide lines are screen-only layers over the canvas (never in an export)
+            + '<div class="se-stage" id="seStage"><canvas class="sv-rul sv-rul-x" id="seRulX" aria-hidden="true"></canvas><canvas class="sv-rul sv-rul-y" id="seRulY" aria-hidden="true"></canvas><div class="sv-rul sv-rul-corner" title="Rulers in the video\'s own pixels">px</div>'
+            + '<div class="se-canvas-box" id="seCanvasBox"><canvas id="seCanvas"></canvas><canvas class="sv-guides" id="seGuides" aria-hidden="true"></canvas><div class="se-handles" id="seHandles"></div><div class="sv-readout" id="seReadout" hidden></div></div></div>'
             + '<div class="se-transport">'
             + '<button type="button" class="se-icon" id="seStart" title="To the start (Home)"><i class="bx bx-skip-previous"></i></button>'
             + '<button type="button" class="se-icon" id="seBack" title="Back a frame (←)"><i class="bx bx-chevron-left"></i></button>'
@@ -59,6 +61,10 @@
             + '<button type="button" class="se-icon" id="seFwd" title="Forward a frame (→)"><i class="bx bx-chevron-right"></i></button>'
             + '<span id="seTimecode" class="se-timecode"></span>'
             + '<div class="se-grow"></div>'
+            + '<button type="button" class="se-icon sv-tog" id="seRulerBtn" title="Rulers, in the video\'s pixels (Shift+R)"><i class="bx bx-ruler"></i></button>'
+            + '<div class="dropup"><button type="button" class="se-icon sv-tog" id="seGridBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Grid, guides and snapping (Shift+G: grid size)"><i class="bx bx-grid-alt"></i></button>'
+            + '<div class="dropdown-menu dropdown-menu-dark dropdown-menu-end sv-gmenu" id="seGridMenu"></div></div>'
+            + '<span class="sep"></span>'
             + '<i class="bx bx-volume-full se-muted-ic"></i><input type="range" id="seMaster" min="0" max="1.5" step="0.05" title="Master volume" class="se-master">'
             + '<button type="button" class="se-icon" id="seFull" title="Full screen preview"><i class="bx bx-fullscreen"></i></button>'
             + '</div></section>'
@@ -119,6 +125,7 @@
         };
         master.onchange = () => E.commit({ timeline: false, inspector: false });
         wireGrip();
+        wireGuides();
         document.getElementById('seFull').onclick = () => {
             const box = document.getElementById('seStage');
             if (document.fullscreenElement) document.exitFullscreen();
@@ -131,6 +138,42 @@
             else exportFrame(kind);
         }));
     }
+
+    /**
+     * Rulers, grid, centre lines, thirds and snapping (E.guides, kept in this
+     * browser): the ruler button, and the grid button's menu.
+     */
+    function wireGuides() {
+        const G = E.guides;
+        document.getElementById('seRulerBtn').onclick = () => E.setGuide('rulers', !G.rulers);
+        const menu = document.getElementById('seGridMenu');
+        menu.addEventListener('click', (e) => {
+            const grid = e.target.closest('[data-grid]');
+            const tog = e.target.closest('[data-guide]');
+            if (grid) E.setGuide('grid', Number(grid.getAttribute('data-grid')));
+            else if (tog) E.setGuide(tog.getAttribute('data-guide'), !G[tog.getAttribute('data-guide')]);
+        });
+        E.renderGuideMenu();
+    }
+
+    E.renderGuideMenu = function () {
+        const G = E.guides;
+        const menu = document.getElementById('seGridMenu');
+        if (!menu) return;
+        const check = (on) => '<i class="bx ' + (on ? 'bx-checkbox-checked' : 'bx-checkbox') + '"></i>';
+        menu.innerHTML = '<h6 class="dropdown-header">Grid</h6><div class="sv-gsizes">'
+            + E.GRID_SIZES.map((n) => '<button type="button" class="' + (Number(G.grid) === n ? 'is-on' : '') + '" data-grid="' + n + '">' + (n ? n + ' across' : 'Off') + '</button>').join('') + '</div>'
+            + '<div class="dropdown-divider"></div>'
+            + '<button type="button" class="dropdown-item" data-guide="centre">' + check(G.centre) + ' Centre lines</button>'
+            + '<button type="button" class="dropdown-item" data-guide="thirds">' + check(G.thirds) + ' Rule of thirds</button>'
+            + '<button type="button" class="dropdown-item" data-guide="rulers">' + check(G.rulers) + ' Rulers</button>'
+            + '<div class="dropdown-divider"></div>'
+            + '<button type="button" class="dropdown-item" data-guide="snap">' + check(G.snap) + ' Snap while moving</button>'
+            + '<p class="sv-ghint">Things snap to the middle, the edges, the grid and each other. Hold <kbd>Alt</kbd> to place freely. Guides never show in the video.</p>';
+        const rb = document.getElementById('seRulerBtn'), gb = document.getElementById('seGridBtn');
+        if (rb) rb.classList.toggle('is-on', !!G.rulers);
+        if (gb) gb.classList.toggle('is-on', !!(G.grid || G.centre || G.thirds));
+    };
 
     /** The timeline's height: dragged on the bar's top edge, remembered in this browser. */
     function wireGrip() {
@@ -186,7 +229,7 @@
             musicPicker.destroy(); // its preview stops with it
             musicPicker = null;
         }
-        ({ media: panelMedia, text: panelText, stickers: panelStickers, effects: panelEffects, occasions: panelOccasions, audio: panelAudio, ai: panelAi, voice: panelVoice, project: panelProject })[tab](panel);
+        ({ media: panelMedia, text: panelText, trivia: panelTrivia, stickers: panelStickers, effects: panelEffects, occasions: panelOccasions, audio: panelAudio, ai: panelAi, voice: panelVoice, project: panelProject })[tab](panel);
     }
 
     // ---- Media -------------------------------------------------------
@@ -300,6 +343,7 @@
             + '<label class="se-lab">Theme (brand look)</label><div class="d-flex gap-2"><select class="form-select form-select-sm" id="seThemeSel">' + themeOpts + '</select>'
             + '<button type="button" class="btn btn-sm btn-outline-light text-nowrap" id="seThemeAll" title="Give every text this theme">All texts</button></div>'
             + '<div class="se-variants" id="seVariants">' + Object.keys(R.VARIANTS).map((v) => '<button type="button" data-variant="' + v + '"><canvas width="240" height="150"></canvas><span>' + esc(R.VARIANTS[v]) + '</span></button>').join('') + '</div>'
+            + '<button type="button" class="sv-trivia-link" id="seToTrivia"><i class="bx bx-bulb"></i><span><b>Ready-made trivia</b><small>True facts for each company, one click to add</small></span><i class="bx bx-chevron-right"></i></button>'
             + '<div class="se-box"><label class="se-lab">Quick trivia</label>'
             + '<textarea class="form-control form-control-sm" id="seQuickTrivia" rows="3" placeholder="Did you know rice is a grass? Put *stars* around words to highlight them."></textarea>'
             + '<input class="form-control form-control-sm mt-2" id="seQuickAnswer" placeholder="Answer, shown a moment later (optional)">'
@@ -332,8 +376,157 @@
         };
         panel.querySelectorAll('[data-emoji]').forEach((b) => (b.onclick = () => E.addSticker({ key: 'emoji', text: b.getAttribute('data-emoji') }, { box: { w: 0.22 } })));
         panel.querySelector('#seIdeaGo').onclick = suggestTrivia;
+        panel.querySelector('#seToTrivia').onclick = () => showTab('trivia');
         E.fontsReady().then(drawVariantPreviews);
         drawVariantPreviews();
+    }
+
+    // ---- Ready-made trivia (2026-12-14) -------------------------------
+    // C.trivia: per company { key, name, themeKey, topics: [{key, label, themeKey?}],
+    // items: [{key, topic, body, answer?, source}] } (database/data/studio-trivia).
+    // A click adds the card at the playhead in that company's look.
+
+    let triviaBrand = null, triviaTopic = '', triviaFind = '';
+
+    function triviaSets() {
+        return Array.isArray(C.trivia) ? C.trivia : [];
+    }
+
+    /** The project's own company first. */
+    function triviaDefaultBrand() {
+        const sets = triviaSets();
+        const own = (C.brands || []).find((b) => Number(b.id) === Number(C.project.brandId));
+        const mine = own && sets.find((s) => s.key === own.key);
+        return (mine || sets[0] || {}).key || null;
+    }
+
+    /** The theme a card of this set and topic takes: the topic's, else the company's, else the project's. */
+    function triviaTheme(set, topicKey) {
+        const topic = (set.topics || []).find((t) => t.key === topicKey) || {};
+        const want = topic.themeKey || set.themeKey;
+        const byKey = C.themes.find((t) => t.key === want);
+        if (byKey) return byKey;
+        const brand = (C.brands || []).find((b) => b.key === set.key);
+        return E.theme(brand && brand.themeId ? brand.themeId : st.p.themeId);
+    }
+
+    /** Text with *highlights* as safe HTML. */
+    function hlHtml(text) {
+        return esc(text).replace(/\*([^*]+)\*/g, '<mark>$1</mark>');
+    }
+
+    /** Is this card already in the video? */
+    function triviaUsed(item) {
+        for (const t of st.p.tracks) for (const it of t.items) if (it.type === 'text' && it.text && it.text.body === item.body) return true;
+        return false;
+    }
+
+    function panelTrivia(panel) {
+        const sets = triviaSets();
+        if (!triviaBrand || !sets.some((s) => s.key === triviaBrand)) triviaBrand = triviaDefaultBrand();
+        const set = sets.find((s) => s.key === triviaBrand);
+        panel.innerHTML = '<div class="se-ph"><h6>Ready-made trivia</h6></div>'
+            + (sets.length ? '' : '<div class="se-empty"><i class="bx bx-bulb"></i>No ready-made trivia yet.</div>');
+        if (!set) return;
+        if (triviaTopic && !(set.topics || []).some((t) => t.key === triviaTopic)) triviaTopic = '';
+        const count = (k) => set.items.filter((i) => !k || i.topic === k).length;
+        panel.innerHTML += '<div class="se-chips sv-tbrands">' + sets.map((s) => '<button type="button" class="' + (s.key === triviaBrand ? 'is-on' : '') + '" data-tb="' + esc(s.key) + '">' + esc(s.name) + '</button>').join('') + '</div>'
+            + '<div class="se-chips sv-ttopics">' + [{ key: '', label: 'All' }].concat(set.topics || []).map((t) => '<button type="button" class="' + (t.key === triviaTopic ? 'is-on' : '') + '" data-tt="' + esc(t.key) + '">' + esc(t.label) + ' <small>' + count(t.key) + '</small></button>').join('') + '</div>'
+            + '<input type="search" class="form-control form-control-sm mb-2" id="seTFind" placeholder="Find a word…" value="' + esc(triviaFind) + '">'
+            + '<div class="sv-tprev"><canvas id="seTPrev" width="480" height="300"></canvas><small id="seTPrevNote">Point at a card to see it here.</small></div>'
+            + '<div class="sv-tlist" id="seTList"></div>'
+            + '<p class="se-hint"><i class="bx bx-info-circle"></i> A click puts the card at the playhead in the company\'s look; the answer pops in a moment later. Change the words or the look on the right.</p>';
+        panel.querySelectorAll('[data-tb]').forEach((b) => (b.onclick = () => {
+            triviaBrand = b.getAttribute('data-tb');
+            triviaTopic = '';
+            panelTrivia(panel);
+        }));
+        panel.querySelectorAll('[data-tt]').forEach((b) => (b.onclick = () => {
+            triviaTopic = b.getAttribute('data-tt');
+            panelTrivia(panel);
+        }));
+        const find = panel.querySelector('#seTFind');
+        find.oninput = () => {
+            triviaFind = find.value;
+            renderTriviaList(set);
+        };
+        renderTriviaList(set);
+        E.fontsReady().then(() => {
+            const first = document.querySelector('#seTList [data-ti]');
+            if (first) previewTrivia(set, set.items[Number(first.getAttribute('data-ti'))]);
+        });
+    }
+
+    function renderTriviaList(set) {
+        const list = document.getElementById('seTList');
+        if (!list) return;
+        const q = triviaFind.trim().toLowerCase();
+        const topicLabel = {};
+        (set.topics || []).forEach((t) => (topicLabel[t.key] = t.label));
+        const rows = [];
+        set.items.forEach((it, i) => {
+            if (triviaTopic && it.topic !== triviaTopic) return;
+            if (q && (it.body + ' ' + (it.answer || '')).toLowerCase().indexOf(q) === -1) return;
+            const used = triviaUsed(it);
+            rows.push('<button type="button" class="sv-tcard' + (used ? ' is-used' : '') + '" data-ti="' + i + '" title="Add at the playhead' + (it.source ? '\nSource: ' + esc(it.source) : '') + '">'
+                + '<span class="q">' + hlHtml(it.body) + '</span>'
+                + (it.answer ? '<span class="a"><i class="bx bx-check-circle"></i> ' + hlHtml(it.answer) + '</span>' : '')
+                + '<span class="m"><span class="tp">' + esc(topicLabel[it.topic] || it.topic) + '</span>' + (used ? '<span class="ok"><i class="bx bx-check"></i> In the video</span>' : '<span class="add"><i class="bx bx-plus"></i> Add</span>') + '</span></button>');
+        });
+        list.innerHTML = rows.length ? rows.join('') : '<div class="se-empty small"><i class="bx bx-search"></i>No card has those words.</div>';
+        list.querySelectorAll('[data-ti]').forEach((b) => {
+            const it = set.items[Number(b.getAttribute('data-ti'))];
+            b.onmouseenter = () => previewTrivia(set, it);
+            b.onfocus = () => previewTrivia(set, it);
+            b.onclick = () => addTrivia(set, it);
+        });
+    }
+
+    /** The card as it will look in this project (its company's theme, answer showing), cut out and blown up to fit. */
+    let triviaOff = null;
+    function previewTrivia(set, it) {
+        const c = document.getElementById('seTPrev');
+        if (!c || !it) return;
+        const theme = triviaTheme(set, it.topic);
+        const g = c.getContext('2d');
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        g.fillStyle = '#2b3040';
+        g.fillRect(0, 0, c.width, c.height);
+        const W = st.p.width, H = st.p.height;
+        const proj = { width: W, height: H, themeId: theme.id };
+        const off = triviaOff || (triviaOff = document.createElement('canvas'));
+        off.width = W;
+        off.height = H;
+        const og = off.getContext('2d');
+        const item = {
+            id: 'tpv', type: 'text', start: 0, in: 0, out: 9, speed: 1, box: { x: 0.5, y: 0.5, w: H > W ? 0.86 : 0.6, rot: 0 },
+            text: { variant: 'trivia', themeId: theme.id, size: 1, label: it.label || theme.triviaLabel, body: it.body, answer: it.answer || '', revealAt: 0 },
+        };
+        const bounds = new Map();
+        try {
+            R.drawText(og, item, 8, proj, { theme: (id) => E.theme(id), logo: (t) => E.logo(t), bounds });
+        } catch (e) { /* preview only */ }
+        const b = bounds.get('tpv');
+        if (b && b.w > 0 && b.h > 0) {
+            const pad = Math.max(24, b.w * 0.05);
+            const sx = Math.max(0, b.cx - b.w / 2 - pad), sy = Math.max(0, b.cy - b.h / 2 - pad);
+            const sw = Math.min(W - sx, b.w + pad * 2), sh = Math.min(H - sy, b.h + pad * 2);
+            const k = Math.min(c.width / sw, c.height / sh);
+            g.drawImage(off, sx, sy, sw, sh, (c.width - sw * k) / 2, (c.height - sh * k) / 2, sw * k, sh * k);
+        }
+        const note = document.getElementById('seTPrevNote');
+        if (note) note.textContent = theme.name + (it.source ? ' · Source: ' + it.source : '');
+    }
+
+    /** One click: the card at the playhead, long enough to read, the answer a moment later. */
+    function addTrivia(set, it) {
+        const theme = triviaTheme(set, it.topic);
+        const words = String(it.body).split(/\s+/).length;
+        const reveal = Math.round(Math.min(5, Math.max(2.5, 1.2 + words * 0.24)) * 10) / 10;
+        const len = Math.round(Math.min(10, Math.max(5, it.answer ? reveal + 2.5 + String(it.answer).split(/\s+/).length * 0.15 : 2 + words * 0.32)) * 10) / 10;
+        E.addText('trivia', it.body, { themeId: theme.id, answer: it.answer || '', revealAt: reveal, len, label: it.label || '' });
+        Studio.toast('success', 'Added at ' + Studio.time(st.time, true) + '.');
+        renderTriviaList(set);
     }
 
     function drawVariantPreviews() {
@@ -1502,6 +1695,7 @@
         if (f === 's') return Number(v).toFixed(2) + ' s';
         if (f === 'deg') return Math.round(v) + '°';
         if (f === 'x') return Number(v).toFixed(2) + '×';
+        if (f === 'lh') return Number(v).toFixed(2);
         return String(Math.round(v * 100) / 100);
     }
 
@@ -1526,7 +1720,7 @@
             box.innerHTML = '<div class="se-ins-head"><i class="bx bx-slider"></i><b>Properties</b></div>'
                 + '<div class="se-empty small"><i class="bx bx-pointer"></i>Select a clip, a text or a sound to change it.</div>'
                 + '<div class="se-facts"><div><span>Size</span><b>' + st.p.width + '×' + st.p.height + '</b></div><div><span>Length</span><b>' + Studio.time(d, true) + '</b></div><div><span>Frame rate</span><b>' + st.p.fps + ' fps</b></div></div>'
-                + '<div class="se-tips"><b>Tips</b><ul><li>Cut a clip with <kbd>S</kbd> at the playhead, then delete the part you do not want.</li><li>Drag clips on the main track to put them in another order.</li><li>Filters, effects, animations and transitions are in the <i>Effects</i> tab on the left.</li><li>Drag on the picture to move a text; drag a corner to resize it.</li></ul></div>';
+                + '<div class="se-tips"><b>Tips</b><ul><li>Cut a clip with <kbd>S</kbd> at the playhead, then delete the part you do not want.</li><li>Drag clips on the main track to put them in another order.</li><li>Filters, effects, animations and transitions are in the <i>Effects</i> tab on the left.</li><li>Drag on the picture to move a text; drag a corner to resize it.</li><li>Turn anything with the round handle above it (<kbd>Shift</kbd>: 15° steps), or with <i>Turn</i> on the right.</li><li><i class="bx bx-ruler"></i> and <i class="bx bx-grid-alt"></i> under the picture show rulers, a grid and guides. Hold <kbd>Alt</kbd> while dragging to place freely.</li></ul></div>';
             syncEffects();
             return;
         }
@@ -1554,6 +1748,9 @@
                 + '<div class="se-field"><label>' + (variant === 'lower' ? 'Title / role' : 'Text') + ' <small>(*word* = highlight)</small></label><textarea class="form-control form-control-sm" rows="4" data-k="text.body" maxlength="600"></textarea></div>'
                 + (variant === 'trivia' ? '<div class="se-field"><label>Answer <small>(pops in later)</small></label><input class="form-control form-control-sm" data-k="text.answer" maxlength="200"></div>' + slider('Show the answer after', 'text.revealAt', 0, Math.max(1, R.len(item)), 0.1, 2.5, 's') : '')
                 + slider('Size', 'text.size', 0.4, 3, 0.05, 1, 'x')
+                // line height (2026-12-14): unset = the style's own spacing, so it starts where it always was
+                + '<div class="se-field"><label><span>Line height <button type="button" class="se-mini" data-clear="text.lineHeight" title="Back to the style\'s own spacing">reset</button></span><output data-out="text.lineHeight"></output></label>'
+                + '<input type="range" data-k="text.lineHeight" data-def="' + R.lineHeightOf(item, E.theme((item.text || {}).themeId)) + '" min="0.8" max="2.5" step="0.01" data-fmt="lh"></div>'
                 + '<div class="se-field"><label>Align</label><div class="se-seg" data-seg="text.align"><button type="button" data-v="left"><i class="bx bx-align-left"></i></button><button type="button" data-v="center"><i class="bx bx-align-middle"></i></button><button type="button" data-v="right"><i class="bx bx-align-right"></i></button></div></div>'
                 + '<div class="se-field"><label>Text colour <button type="button" class="se-mini" data-clear="text.color">theme</button></label><input type="color" class="form-control form-control-color" data-k="text.color"></div>');
         }
@@ -1569,8 +1766,7 @@
                 + (cols.length ? '<div class="se-field"><label>Colours <button type="button" class="se-mini" data-clear="sticker.colors">reset</button></label><div class="se-swatches">'
                     + cols.map((c, i) => '<input type="color" class="form-control form-control-color" data-k="sticker.colors.' + i + '" data-def="' + esc(c) + '">').join('') + '</div></div>' : '')
                 + slider('Its own motion', 'sticker.speed', 0, 3, 0.05, 1, 'x')
-                + '<div class="d-flex gap-3">' + toggle('White outline', 'outline') + toggle('Shadow', 'shadow') + '</div>'
-                + '<div class="se-field mt-2"><label>Mirror</label><div class="d-flex gap-3">' + toggle('<i class="bx bx-reflect-vertical"></i> Across', 'flipX') + toggle('<i class="bx bx-reflect-horizontal"></i> Upside down', 'flipY') + '</div></div>');
+                + '<div class="d-flex gap-3">' + toggle('White outline', 'outline') + toggle('Shadow', 'shadow') + '</div>');
         }
         if (item.type === 'frame') {
             const fk = (item.frame || {}).key;
@@ -1582,6 +1778,7 @@
                     + cols.map((c, i) => '<input type="color" class="form-control form-control-color" data-k="frame.colors.' + i + '" data-def="' + esc(c) + '">').join('') + '</div></div>' : '')
                 + slider('Motion speed', 'frame.speed', 0, 3, 0.05, 1, 'x') + slider('Strength', 'opacity', 0, 1, 0.01, 1, 'pct')
                 + slider('Fade in', 'fadeIn', 0, 5, 0.1, 0.4, 's') + slider('Fade out', 'fadeOut', 0, 5, 0.1, 0.4, 's')
+                + '<div class="se-field"><label>Mirror <small>(both = upside down)</small></label><div class="d-flex gap-3">' + toggle('<i class="bx bx-reflect-vertical"></i> Across', 'flipX') + toggle('<i class="bx bx-reflect-horizontal"></i> Upside down', 'flipY') + '</div></div>'
                 + '<p class="se-hint">It goes over everything on the tracks under it. More frames in the <b>Stickers</b> tab, under Frames.</p>');
         }
         if (R.textAnimates(item)) {
@@ -1605,9 +1802,23 @@
         }
         if (visual && !isMain) {
             html += section('Position', slider('Across', 'box.x', -0.2, 1.2, 0.005, 0.5, 'pct') + slider('Down', 'box.y', -0.2, 1.2, 0.005, 0.5, 'pct')
-                + slider('Width', 'box.w', 0.05, 2, 0.005, 0.5, 'pct') + slider('Turn', 'box.rot', -180, 180, 1, 0, 'deg') + slider('Opacity', 'opacity', 0, 1, 0.01, 1, 'pct')
+                + slider('Width', 'box.w', 0.05, 2, 0.005, 0.5, 'pct') + slider('Opacity', 'opacity', 0, 1, 0.01, 1, 'pct')
                 + (isPic(item) ? slider('Round corners', 'radius', 0, 1, 0.01, 0, 'pct') + toggle('Shadow', 'shadow') + slider('Border', 'border.w', 0, 30, 1, 0) + '<div class="se-field"><label>Border colour</label><input type="color" class="form-control form-control-color" data-k="border.color" data-def="#ffffff"></div>' : '')
                 + '<div class="se-field"><div class="se-seg"><button type="button" data-place="tl">↖</button><button type="button" data-place="tc">↑</button><button type="button" data-place="c">●</button><button type="button" data-place="bc">↓</button><button type="button" data-place="br">↘</button></div></div>');
+        }
+        // Turn & flip (2026-12-14): every video, photo, text and sticker; a main clip keeps it in rot, the rest in box.rot
+        if (E.canTurn(item) && (isMain || item.box)) {
+            const rotPath = isMain ? 'rot' : 'box.rot';
+            const flips = item.type !== 'text';
+            html += section('Turn' + (flips ? ' & flip' : ''),
+                '<div class="se-field"><label>Angle <small>Shift-drag the round handle: 15° steps</small></label>'
+                + '<div class="sv-turn"><button type="button" class="se-icon" data-turn="-90" title="Turn left 90°"><i class="bx bx-rotate-left"></i></button>'
+                + '<div class="sv-deg"><input type="number" class="form-control form-control-sm" data-k="' + rotPath + '" data-num="1" data-def="0" min="-180" max="180" step="1" aria-label="Angle in degrees"><span>°</span></div>'
+                + '<button type="button" class="se-icon" data-turn="90" title="Turn right 90°"><i class="bx bx-rotate-right"></i></button>'
+                + '<button type="button" class="btn btn-sm btn-outline-light" data-turn="0" title="Back to straight">Straight</button></div></div>'
+                + slider('Turn', rotPath, -180, 180, 1, 0, 'deg')
+                + (flips ? '<div class="se-field"><label>Mirror</label><div class="d-flex gap-3">' + toggle('<i class="bx bx-reflect-vertical"></i> Flip across', 'flipX') + toggle('<i class="bx bx-reflect-horizontal"></i> Upside down', 'flipY') + '</div></div>' : '')
+                + (isMain ? '<p class="se-hint">The picture turns about the middle. <b>Fill</b> keeps the frame covered; <b>Whole</b> shows all of it.</p>' : ''));
         }
         if (isMain && track.items.indexOf(item) > 0 && R.TRANSITIONS) {
             const trans = {};
@@ -1640,7 +1851,6 @@
                 + slider('Brightness', 'filters.brightness', 0.3, 2, 0.01, 1, 'pct') + slider('Contrast', 'filters.contrast', 0.3, 2, 0.01, 1, 'pct')
                 + slider('Colour', 'filters.saturate', 0, 3, 0.01, 1, 'pct') + slider('Warmth', 'filters.warmth', -1, 1, 0.01, 0, 'spct')
                 + slider('Tint', 'filters.hue', -180, 180, 1, 0, 'deg') + slider('Fade', 'filters.fade', 0, 1, 0.01, 0, 'pct') + slider('Blur', 'filters.blur', 0, 30, 0.5, 0)
-                + (isPic(item) ? '<div class="se-field"><label>Mirror</label><div class="d-flex gap-3">' + toggle('<i class="bx bx-reflect-vertical"></i> Flip across', 'flipX') + toggle('<i class="bx bx-reflect-horizontal"></i> Flip upside down', 'flipY') + '</div></div>' : '')
                 + '<button type="button" class="btn btn-sm btn-outline-light w-100" data-act="filter-reset"><i class="bx bx-reset me-1"></i>Back to the original</button>', !!tuned || item.type === 'fx');
             const fx = item.fx || {};
             const on = Object.keys(fx).filter((k) => R.FX[k] && Number(fx[k]) > 0);
@@ -1723,7 +1933,8 @@
                 if (path === 'in') v = clamp(v, 0, item.out - 0.2);
                 if (path === 'out') v = Math.max(item.in + 0.2, E.mediaLen(item) ? Math.min(v, E.mediaLen(item)) : v);
                 if (path === 'start') v = Math.max(0, v);
-                set(item, path, v);
+                if (path === 'rot' || path === 'box.rot') E.setRot({ item, track }, v); // -180..180; a straight main clip has no rot
+                else set(item, path, v);
                 if ((path === 'enter.type' || path === 'exit.type') && !get(item, path.split('.')[0] + '.dur')) set(item, path.split('.')[0] + '.dur', path === 'enter.type' ? 0.5 : 0.4);
                 if (path === 'trans.type' && !(item.trans.dur > 0)) item.trans.dur = (R.TRANSITIONS[v] || {}).dur || 0.6;
                 if (path === 'frame.key') delete item.frame.colors;
@@ -1737,7 +1948,7 @@
             input.addEventListener('change', () => {
                 apply();
                 // these show or hide fields of their own
-                const rebuild = ['text.variant', 'loop.type', 'motion.type', 'trans.type', 'frame.key', 'tanim.in', 'tanim.loop', 'tanim.out'].includes(path);
+                const rebuild = ['text.variant', 'text.themeId', 'loop.type', 'motion.type', 'trans.type', 'frame.key', 'tanim.in', 'tanim.loop', 'tanim.out'].includes(path);
                 E.commit({ inspector: rebuild, timeline: true });
                 if (path === 'enter.type' || path === 'exit.type' || path === 'sound') previewEffect(item, path);
                 if (path === 'loop.type' || path === 'motion.type') playFor(item.start, Math.min(3, R.len(item)));
@@ -1778,6 +1989,12 @@
             E.change(() => set(item, b.getAttribute('data-clear'), null), { inspector: false });
             fillInspector(box, item);
         }));
+        box.querySelectorAll('[data-turn]').forEach((b) => (b.onclick = () => {
+            const turn = Number(b.getAttribute('data-turn'));
+            const found = { item, track };
+            E.change(() => E.setRot(found, turn === 0 ? 0 : E.rotOf(found) + turn), { inspector: false, timeline: false });
+            fillInspector(box, item);
+        }));
         box.querySelectorAll('[data-place]').forEach((b) => (b.onclick = () => {
             const p = { tl: [0.28, 0.14], tc: [0.5, 0.14], c: [0.5, 0.5], bc: [0.5, 0.84], br: [0.72, 0.86] }[b.getAttribute('data-place')];
             E.change(() => {
@@ -1803,9 +2020,7 @@
             if (act === 'filter-reset') E.change(() => {
                 item.look = 'none';
                 item.lookAmount = 1;
-                item.filters = {};
-                delete item.flipX;
-                delete item.flipY;
+                item.filters = {}; // (turning and mirroring are in "Turn & flip" and stay)
             });
         }));
     }

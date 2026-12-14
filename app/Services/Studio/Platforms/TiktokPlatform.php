@@ -147,8 +147,19 @@ class TiktokPlatform extends StudioPlatform
         $this->saveTokens($a, $fields);
     }
 
-    public function publish(StudioPostTarget $t, StudioMedia $m): PublishResult
+    public function publish(StudioPostTarget $t, ?StudioMedia $m): PublishResult
     {
+        // Photo posts stay off (2026-12-14 check): TikTok takes photos only by PULL_FROM_URL from a verified
+        // domain or URL prefix, never as an upload
+        // (https://developers.tiktok.com/doc/content-posting-api-reference-photo-post).
+        if (! $m) {
+            throw new RuntimeException('TikTok needs a video: it does not take a post with words only. Add a video, or take TikTok off this post.');
+        }
+        $files = self::files($t, $m);
+        if (count($files) > 1) {
+            throw new RuntimeException('TikTok takes one video per post from the Studio, not several files. Give TikTok its own video, or take it off this post.');
+        }
+        $m = $files[0];
         if ($m->kind !== 'video') {
             throw new RuntimeException('TikTok photo posts cannot go out from the Studio (TikTok only takes photos from a verified website domain). Post a video, or add the photo in the TikTok app.');
         }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\OutreachEngine\Http\Controllers\AiFlowsController;
 use App\Modules\OutreachEngine\Http\Controllers\BatchesController;
 use App\Modules\OutreachEngine\Http\Controllers\DashboardController;
 use App\Modules\OutreachEngine\Http\Controllers\FlowController;
@@ -47,6 +48,27 @@ Route::post('/outreach-flow-step-save', [FlowController::class, 'stepSave'])->na
 Route::post('/outreach-flow-seeds-save', [FlowController::class, 'seedsSave'])->name('outreach.flow.seedsSave')->middleware('auth');
 Route::post('/outreach-flow-spamcheck-start', [FlowController::class, 'seedTestStart'])->name('outreach.flow.spamcheckStart')->middleware('auth');
 Route::get('/outreach-flow-spamcheck-status', [FlowController::class, 'seedTestStatus'])->name('outreach.flow.spamcheckStatus')->middleware('auth');
+
+// AI Flows - flows built from steps (send, wait, wait for a reply, AI decision, AI reply,
+// notify / mark, end), the leads in each flow with their timelines, and Review (AI emails
+// waiting for an OK, leads that need a decision, "Notify me" notices).
+Route::get('/outreach-ai-flows', [AiFlowsController::class, 'index'])->name('outreach.aiflows')->middleware('auth');
+Route::get('/outreach-ai-flows-data', [AiFlowsController::class, 'listData'])->name('outreach.aiflows.data')->middleware('auth');
+Route::post('/outreach-ai-flows-create', [AiFlowsController::class, 'create'])->name('outreach.aiflows.create')->middleware('auth');
+Route::get('/outreach-ai-flow-edit', [AiFlowsController::class, 'edit'])->name('outreach.aiflows.edit')->middleware('auth');
+Route::get('/outreach-ai-flow-get', [AiFlowsController::class, 'get'])->name('outreach.aiflows.get')->middleware('auth');
+Route::post('/outreach-ai-flow-save', [AiFlowsController::class, 'save'])->name('outreach.aiflows.save')->middleware('auth');
+Route::post('/outreach-ai-flow-check', [AiFlowsController::class, 'check'])->name('outreach.aiflows.check')->middleware('auth');
+Route::post('/outreach-ai-flow-switch', [AiFlowsController::class, 'switchFlow'])->name('outreach.aiflows.switch')->middleware('auth');
+Route::post('/outreach-ai-flow-delete', [AiFlowsController::class, 'destroy'])->name('outreach.aiflows.destroy')->middleware('auth');
+Route::post('/outreach-ai-flow-try', [AiFlowsController::class, 'tryStep'])->name('outreach.aiflows.try')->middleware(['auth', 'throttle:20,1']);
+Route::get('/outreach-ai-flow-runs', [AiFlowsController::class, 'runs'])->name('outreach.aiflows.runs')->middleware('auth');
+Route::get('/outreach-ai-flow-timeline', [AiFlowsController::class, 'timeline'])->name('outreach.aiflows.timeline')->middleware('auth');
+Route::post('/outreach-ai-flow-run-action', [AiFlowsController::class, 'runAction'])->name('outreach.aiflows.runAction')->middleware('auth');
+Route::get('/outreach-ai-flow-review', [AiFlowsController::class, 'review'])->name('outreach.aiflows.review')->middleware('auth');
+Route::get('/outreach-ai-flow-review-data', [AiFlowsController::class, 'reviewData'])->name('outreach.aiflows.reviewData')->middleware('auth');
+Route::post('/outreach-ai-flow-draft-action', [AiFlowsController::class, 'draftAction'])->name('outreach.aiflows.draftAction')->middleware('auth');
+Route::post('/outreach-ai-flow-notices-seen', [AiFlowsController::class, 'noticesSeen'])->name('outreach.aiflows.noticesSeen')->middleware('auth');
 
 // Grid scraper
 Route::get('/outreach-scraper', [ScraperController::class, 'index'])->name('outreach.scraper')->middleware('auth');

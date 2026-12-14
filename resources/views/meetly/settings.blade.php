@@ -116,7 +116,7 @@
                 <div class="card h-100">
                     <div class="card-body">
                         <h4 class="card-title text-dark mb-1">Payments</h4>
-                        <p class="text-secondary small mb-3">How Meetly buyers pay. Every GCash receipt is read by the AI set in AniSystem &rsaquo; AI Settings and judged against these details.</p>
+                        <p class="text-secondary small mb-3">How Meetly buyers pay. Every GCash receipt is read by the AI set in anee.io &rsaquo; anee.io AI and judged against these details.</p>
                         <form method="POST" action="{{ route('meetly-settings.pay') }}" enctype="multipart/form-data">
                             @csrf
                             <div class="form-check form-switch mb-3">

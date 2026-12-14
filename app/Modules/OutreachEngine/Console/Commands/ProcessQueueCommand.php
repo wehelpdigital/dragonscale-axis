@@ -4,7 +4,9 @@ namespace App\Modules\OutreachEngine\Console\Commands;
 
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
+use App\Modules\OutreachEngine\Models\OutreachFlow;
 use App\Modules\OutreachEngine\Models\OutreachLead;
+use App\Modules\OutreachEngine\Services\Flows\FlowSender;
 use App\Modules\OutreachEngine\Services\OutreachDecisionService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
@@ -123,11 +125,33 @@ class ProcessQueueCommand extends Command
             return false;
         }
 
-        // 2. What is next: a due follow-up first, else a first email to a new lead.
-        $action = $decision->nextAction();
+        // 2. What is next. With an AI flow switched on (Lead Finder > AI Flows), the flows'
+        //    emails go first (replies to people who answered, then follow-ups, then first
+        //    emails); people already in the old sequence still get its follow-ups, and
+        //    nobody new starts the old sequence. Without one: a due follow-up first, else
+        //    a first email to a new lead, as before.
+        $usesFlows = OutreachFlow::anyOn($userId);
+
+        if ($usesFlows) {
+            $flowResult = (new FlowSender($settings))->sendNext($dryRun);
+
+            if ($flowResult !== null) {
+                if ($flowResult['sent']) {
+                    $this->info('User #' . $userId . ': ' . $flowResult['message']);
+                } else {
+                    $this->warn('User #' . $userId . ': ' . $flowResult['message']);
+                }
+
+                return (bool) $flowResult['sent'];
+            }
+
+            $action = $decision->nextFollowUp();
+        } else {
+            $action = $decision->nextAction();
+        }
 
         if (!$action) {
-            if ($decision->sequence()->isEmpty()) {
+            if (!$usesFlows && $decision->sequence()->isEmpty()) {
                 // A configuration state, not a crash: the operator simply has not written or
                 // switched on a template yet. Say so plainly and let the run finish clean.
                 $this->warn(

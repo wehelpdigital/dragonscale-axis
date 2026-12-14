@@ -108,6 +108,66 @@ class StudioDesignTest extends StudioTestCase
             'scheduledAt' => now('Asia/Manila')->addDay()->format('Y-m-d H:i'), 'targets' => [['accountId' => $ig->id]]])->assertOk();
     }
 
+    public function test_the_designers_back_button_returns_only_to_a_page_of_this_site(): void
+    {
+        // 2026-12-14, the user: "clicking back should go back to /studio-posts-item so that i can easily go back and forth"
+        $admin = $this->admin();
+        $id = $this->actingAs($admin)->postJson(route('studio-design.create'), ['sizeKey' => 'ig_portrait', 'doc' => $this->doc()])->json('data.id');
+        $open = fn ($back) => $this->actingAs($admin)->get(route('studio-design.index', ['id' => $id] + ($back === null ? [] : ['back' => $back])))->assertOk()->viewData('config');
+
+        $config = $open('/studio-posts-item?id=5#file-9');
+        $this->assertSame('/studio-posts-item?id=5#file-9', $config['back']);
+        $this->assertSame('Back to the post', $config['backLabel']);
+        $this->assertSame('Back to the Scheduler', $open('/studio-scheduler?brand=2')['backLabel']);
+        $this->assertSame('Back', $open('/studio-somewhere')['backLabel']);
+        $this->assertNull($open(null)['back']);
+
+        // never another site, a script or a mangled address (no open redirect)
+        foreach (['https://evil.test/x', 'http:/evil.test', '//evil.test/studio-posts-item', '/\\evil.test', '\\\\evil.test', 'javascript:alert(1)', 'studio-posts-item?id=5',
+            "/studio-posts-item\r\nLocation: https://evil.test", '/studio posts', '/%2F%2Fevil.test', '/%5Cevil.test', '/x%0d%0aSet-Cookie:a=b', '', str_repeat('/a', 400)] as $bad) {
+            $this->assertNull($open($bad)['back'], 'refused: ' . json_encode($bad));
+        }
+        $this->assertNull($this->actingAs($admin)->get(route('studio-design.index', ['id' => $id, 'back' => ['/x']]))->assertOk()->viewData('config')['back']);
+        // the start step honours it too; inside the AI post maker there is no back (the maker has its own)
+        $this->assertSame('/studio-posts?brand=1', $this->actingAs($admin)->get(route('studio-design.index', ['back' => '/studio-posts?brand=1']))->assertOk()->viewData('config')['back']);
+        $this->assertNull($this->actingAs($admin)->get(route('studio-design.index', ['embed' => 1, 'back' => '/studio-posts']))->assertOk()->viewData('config')['back']);
+        // it reaches the page as data, escaped
+        $this->actingAs($admin)->get(route('studio-design.index', ['id' => $id, 'back' => '/studio-posts-item?id=5&x=</script>']))->assertOk()->assertDontSee('x=</script>', false);
+    }
+
+    public function test_the_scheduler_can_open_a_design_in_a_platforms_size(): void
+    {
+        // the Scheduler's "Finish for each platform": /studio-design?id=N&size=story&back=/studio-scheduler
+        $admin = $this->admin();
+        $id = $this->actingAs($admin)->postJson(route('studio-design.create'), ['sizeKey' => 'ig_portrait', 'doc' => $this->doc()])->json('data.id');
+        $open = fn (array $q) => $this->actingAs($admin)->get(route('studio-design.index', $q))->assertOk()->viewData('config');
+
+        $config = $open(['id' => $id, 'size' => 'story', 'back' => '/studio-scheduler']);
+        $this->assertSame('story', $config['openSize']);
+        $this->assertSame('Back to the Scheduler', $config['backLabel']);
+        $this->assertSame('ig_portrait', $open(['id' => $id, 'size' => 'ig_portrait'])['openSize'], 'its own size: nothing to switch, still a known key');
+        // only a known size key, only for a design that is open
+        foreach (['nope', 'STORY', '../story', 'ig_portrait.width', 'story/x', '', '0'] as $bad) {
+            $this->assertNull($open(['id' => $id, 'size' => $bad])['openSize'], 'refused: ' . json_encode($bad));
+        }
+        $this->assertNull($open(['id' => $id, 'size' => ['story']])['openSize']);
+        $this->assertNull($open(['id' => $id])['openSize']);
+        $this->assertNull($open(['size' => 'story'])['openSize'], 'the start step picks its own size');
+        $this->assertNull($open(['embed' => 1, 'size' => 'story'])['openSize'], 'the AI post maker makes it in one size');
+        // the page switches through the Size list's own path, with a word on what to do next
+        $ui = file_get_contents(public_path('studio-app/js/studio-design-ui.js'));
+        $this->assertStringContainsString('setSize(C.openSize)', $ui);
+        $this->assertStringContainsString('it picks up the new picture', $ui);
+    }
+
+    public function test_the_post_page_opens_the_designer_with_a_way_back_to_it(): void
+    {
+        // studio-post-item.js: "Edit design" / "Open design" go to the designer in the same tab, with ?back= the post (and its file)
+        $js = file_get_contents(public_path('studio-app/js/studio-post-item.js'));
+        $this->assertStringContainsString("'back=' + encodeURIComponent(", $js);
+        $this->assertStringContainsString("'#file-' + f.id", $js);
+    }
+
     public function test_patriotic_templates_use_ribbons_never_the_flags_sun_and_stars(): void
     {
         // RA 8491 and the NHCP keep the flag and its elements (the sun, the three stars) out of

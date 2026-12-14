@@ -12,7 +12,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') AniSystem @endslot
+        @slot('li_1') anee.io @endslot
         @slot('li_2') Website @endslot
         @slot('title') Newsletter @endslot
     @endcomponent

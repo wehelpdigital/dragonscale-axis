@@ -16,7 +16,7 @@
             size: A4 portrait;
             margin: 18mm 16mm 22mm;
             @bottom-center {
-                content: "{!! addslashes($schedule->title) !!} — Worker Presentation · Generated {{ $generatedAt->format('M j, Y') }} · AniSenso by John Tugare · Page " counter(page) " of " counter(pages);
+                content: "{!! addslashes($schedule->title) !!} — Worker Presentation · Generated {{ $generatedAt->format('M j, Y') }} · anee.io by John Tugare · Page " counter(page) " of " counter(pages);
                 font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
                 font-size: 8pt;
                 color: #6b7280;
@@ -1871,7 +1871,7 @@
 
         <footer class="doc-footer">
             {{ $schedule->title }} — Worker Presentation · Generated {{ $generatedAt->format('M j, Y · g:i A') }} ·
-            AniSenso by John Tugare
+            anee.io by John Tugare
         </footer>
     </div> {{-- /second .sheet (activities + labor + per-worker + irrigation + footer) --}}
 

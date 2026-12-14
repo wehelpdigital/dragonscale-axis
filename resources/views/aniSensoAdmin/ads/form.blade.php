@@ -4,7 +4,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Ani-Senso @endslot
+        @slot('li_1') anee.io @endslot
         @slot('li_2') <a href="{{ route('anisenso-ads.index') }}">Ads</a> @endslot
         @slot('title') {{ $mode === 'edit' ? 'Edit' : 'New' }} @endslot
     @endcomponent

@@ -42,6 +42,12 @@ use RuntimeException;
  * line; 100 characters), `link` (the pin's destination; else the caption's
  * first link, else the company website), `alt` (alt text, 500 characters),
  * `coverAt` (video pins: the second of the video used as the cover, default 1).
+ *
+ * Since 2026-12-14 two to five photos make a carousel pin: media_source
+ * {source_type: multiple_image_urls, items: [{url}], index: 0} (Pinterest API v5
+ * pins/create, https://developers.pinterest.com/docs/api/v5/pins-create; the
+ * OpenAPI spec at github.com/pinterest/api-description gives 2 to 5 items).
+ * A pin needs a picture: a post with words only is refused.
  */
 class PinterestPlatform extends StudioPlatform implements ReadsAccountStats, ReadsPostMetrics
 {
@@ -207,12 +213,28 @@ class PinterestPlatform extends StudioPlatform implements ReadsAccountStats, Rea
         $this->renewOnce($a);
     }
 
-    public function publish(StudioPostTarget $t, StudioMedia $m): PublishResult
+    public function publish(StudioPostTarget $t, ?StudioMedia $m): PublishResult
     {
         $a = $t->account;
         $token = $this->token($a);
         $sandbox = self::inSandbox($a);
         $api = self::host($sandbox);
+        $files = self::files($t, $m);
+        if ($files === []) {
+            throw new RuntimeException('A Pinterest pin needs a photo or a video: it does not take a post with words only. Add a photo, or take Pinterest off this post.');
+        }
+        if (count($files) > 1) {
+            self::photosOnly($files, min(5, (int) config('studio.platforms.pinterest.images', 5)), 'Pinterest');
+            $pin = $this->pinFields($t);
+            $pin['media_source'] = [
+                'source_type' => 'multiple_image_urls',
+                'items' => array_map(fn (StudioMedia $f) => ['url' => $f->publicUrl()], $files),
+                'index' => 0,
+            ];
+
+            return $this->createPin($pin, $token, $api, $sandbox, 'Pinterest would not make the carousel pin', false);
+        }
+        $m = $files[0];
 
         if ($m->kind === 'image') {
             $pin = $this->pinFields($t);

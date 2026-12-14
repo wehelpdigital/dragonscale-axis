@@ -4,7 +4,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Ani-Senso @endslot
+        @slot('li_1') anee.io @endslot
         @slot('li_2') Content @endslot
         @slot('title') How-to Guides @endslot
     @endcomponent
@@ -15,7 +15,7 @@
     <div class="row"><div class="col-12"><div class="card"><div class="card-body">
         <h4 class="card-title mb-1 text-dark">One guide per module, per device</h4>
         <p class="text-secondary">
-            These are what the question mark opens inside AniSystem. The same module is driven differently on a
+            These are what the question mark opens inside anee.io. The same module is driven differently on a
             phone and at a desk, so each gets its own page — a reader on a device with nothing written sees the
             nearest page that exists rather than an empty screen.
         </p>

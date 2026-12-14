@@ -249,7 +249,9 @@ class StudioGroupShares
             ->where('platform', 'facebook')->where('status', 'published')->whereNotNull('externalUrl')
             ->where('publishedAt', '>=', $now->copy()->subDays(self::POST_DAYS))
             ->orderByDesc('publishedAt')->orderByDesc('id')->limit(100)->get()
-            ->filter(fn ($t) => $t->post && $t->post->delete_status === 'active' && $t->post->brandId)->values();
+            ->filter(fn ($t) => $t->post && $t->post->delete_status === 'active' && $t->post->brandId)
+            // 2026-12-14: "No groups" picked in the composer for this post
+            ->reject(fn ($t) => self::groupChoice($t) === 'none')->values();
         if ($targets->isEmpty()) {
             return 0;
         }
@@ -263,8 +265,14 @@ class StudioGroupShares
         $todayTargets = $mine()->where('status', '!=', 'skipped')->where('dueAt', '>=', $dayStart)->where('dueAt', '<', $dayEnd)->pluck('targetId')->all();
         $taken = self::takenTimes($uid, $dayStart, $dayEnd);
 
+        // a post the composer named groups for goes only to those groups (2026-12-14), and those
+        // groups come first; the day's limit, the gap per group and the hours still hold
+        $fresh = fn ($g) => ($byBrand->get((int) $g->brandId) ?? collect())
+            ->reject(fn ($t) => isset($had[$g->id . ':' . $t->id]))
+            ->filter(fn ($t) => self::groupAllows($t, $g))->values();
+        $named = fn ($g) => $fresh($g)->contains(fn ($t) => is_array(self::groupChoice($t)));
         $made = 0;
-        foreach ($groups->shuffle() as $g) {
+        foreach ($groups->shuffle()->sortBy(fn ($g) => $named($g) ? 0 : 1)->values() as $g) {
             if ($room <= 0) {
                 break;
             }
@@ -272,12 +280,15 @@ class StudioGroupShares
             if (isset($recent[$key])) {
                 continue;
             }
-            $fresh = ($byBrand->get((int) $g->brandId) ?? collect())->reject(fn ($t) => isset($had[$g->id . ':' . $t->id]))->values();
-            if ($fresh->isEmpty()) {
+            $list = $fresh($g);
+            if ($list->isEmpty()) {
                 continue;
             }
-            // the newest post the group has not had; one another group is not getting today, when there is one
-            $pick = $fresh->first(fn ($t) => ! in_array($t->id, $todayTargets, true)) ?: $fresh->first();
+            // a post that named this group first; else the newest post the group has not had,
+            // one another group is not getting today, when there is one
+            $asked = $list->filter(fn ($t) => is_array(self::groupChoice($t)))->values();
+            $pool = $asked->isNotEmpty() ? $asked : $list;
+            $pick = $pool->first(fn ($t) => ! in_array($t->id, $todayTargets, true)) ?: $pool->first();
             $due = self::slot($s, $now, $taken, $c['minGap']);
             if (! $due) {
                 break; // no room left in today's hours
@@ -301,6 +312,29 @@ class StudioGroupShares
         }
 
         return $made;
+    }
+
+    /**
+     * The composer's choice of groups for this Facebook Page post (2026-12-14, target
+     * option shareGroups): 'auto' (the system picks, the rules above; also when nothing
+     * was chosen), 'none', or the group ids picked.
+     */
+    public static function groupChoice(StudioPostTarget $t)
+    {
+        $v = data_get((array) $t->options, 'shareGroups');
+        if (is_array($v)) {
+            return array_values(array_map('intval', $v));
+        }
+
+        return $v === 'none' ? 'none' : 'auto';
+    }
+
+    /** May $g get a share of this Page post? */
+    public static function groupAllows(StudioPostTarget $t, StudioFbGroup $g): bool
+    {
+        $choice = self::groupChoice($t);
+
+        return $choice === 'auto' || (is_array($choice) && in_array((int) $g->id, $choice, true));
     }
 
     /** group row id → its Facebook group key, removed groups included (their history still counts). */
@@ -517,9 +551,18 @@ class StudioGroupShares
             . "\n- Never pushy, never invent prices, dates or facts the post does not give."
             . "\n- Write in the language of the Page's caption (English, Filipino or Taglish, as it is)."
             . "\nAnswer with the words only.";
-        $media = $post->media;
+        // 2026-12-14: a post may be words only, or several photos
+        $ids = $post->mediaIdList();
+        if ($ids === []) {
+            $what = 'words only (no photo or video)';
+        } elseif (count($ids) > 1) {
+            $what = count($ids) . ' photos together (an album)';
+        } else {
+            $media = (int) $post->mediaId === $ids[0] && $post->media ? $post->media : \App\Models\StudioMedia::find($ids[0]);
+            $what = 'a ' . ($media && $media->kind === 'image' ? 'photo' : 'video');
+        }
         $user = "The Page's caption:\n" . (trim((string) $post->caption) !== '' ? trim((string) $post->caption) : '(no caption)')
-            . "\n\nWhat was posted: a " . ($media && $media->kind === 'image' ? 'photo' : 'video') . '.';
+            . "\n\nWhat was posted: " . $what . '.';
         if ($earlier) {
             $user .= "\n\nTheir earlier words in groups (start differently, never repeat):\n- " . implode("\n- ", array_map(fn ($t) => mb_substr($t, 0, 160), array_slice($earlier, 0, 8)));
         }

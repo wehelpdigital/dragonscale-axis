@@ -23,6 +23,11 @@
  *   reddit_post   a scheduled Studio post to a subreddit (or your Reddit profile), on
  *                 old.reddit.com's submit form, as the Reddit account DS AXIS names;
  *                 a picture post's words go in its first comment (reddit.js, 1.4.0)
+ *   (1.6.0, 2026-12-14) profile_post with words only (textOnly) or several photos
+ *                 (task.media: each file downloaded here, handed over by index), and
+ *                 reddit_post kind "gallery": several pictures on www.reddit.com's submit
+ *                 page (old.reddit has no galleries), the words then as the first comment
+ *                 on the old.reddit page of the new post
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -52,7 +57,8 @@ const TIMEOUTS = {
   group_join: 5 * MINUTE,
   // the file is downloaded first, and Facebook may take a while with a video (its reel editor: 1.5.0)
   profile_post: 12 * MINUTE,
-  reddit_post: 5 * MINUTE,
+  // a gallery uploads several pictures first (1.6.0)
+  reddit_post: 8 * MINUTE,
 };
 /** Steps that press something that cannot be taken back (Post, Join): a time-out before it is safe to retry, after it is "unsure". */
 const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post'];
@@ -66,6 +72,10 @@ const REDDIT = /^https:\/\/(old|www)\.reddit\.com\//;
 const REDDIT_POST = /^https:\/\/(old|www)\.reddit\.com\/(r|user|u)\/[^/]+\/comments\/[a-z0-9]+/i;
 /** Largest files the worker downloads and hands to the tab. */
 const MAX_BYTES = { video: 200 * 1024 * 1024, image: 20 * 1024 * 1024 };
+/** All the photos of one post together (1.6.0). */
+const MAX_TOTAL = 200 * 1024 * 1024;
+/** Most files in one post (Facebook's post box 10, a Reddit gallery 20). */
+const MAX_FILES = 20;
 /** A file goes to the tab in pieces this big (as base64: messages carry text). */
 const FILE_PART = 2 * 1024 * 1024;
 const WHAT = {
@@ -298,14 +308,17 @@ function badTask(task) {
   if (type === 'group_search') {
     return FACEBOOK_URL.test(url) && String(task.term || '').trim() ? null : { code: 'bad_task', message: 'The search address is not a Facebook one.' };
   }
+  const linksOk = () => mediaList(task).length > 0 && mediaList(task).length <= MAX_FILES && mediaList(task).every((m) => /^https?:\/\//i.test(String(m.mediaUrl || '')));
   if (type === 'profile_post') {
     if (!FACEBOOK_URL.test(url)) return { code: 'bad_task', message: 'The profile address is not a Facebook one.' };
-    return /^https?:\/\//i.test(String(task.mediaUrl || '')) ? null : { code: 'bad_task', message: 'The post has no photo or video to download.' };
+    // 1.6.0: words only
+    if (task.textOnly) return String(task.caption || '').trim() ? null : { code: 'bad_task', message: 'The post has no words and no photo.' };
+    return linksOk() ? null : { code: 'bad_task', message: 'The post has no photo or video to download.' };
   }
   if (type === 'reddit_post') {
     if (!REDDIT.test(url)) return { code: 'bad_task', message: 'The submit address is not a Reddit one.' };
     if (!String(task.title || '').trim() || !String(task.username || '').trim()) return { code: 'bad_task', message: 'The Reddit post needs a title and the Reddit account to post as.' };
-    if (task.kind === 'image' && !/^https?:\/\//i.test(String(task.mediaUrl || ''))) return { code: 'bad_task', message: 'The Reddit picture post has no picture to download.' };
+    if ((task.kind === 'image' || task.kind === 'gallery') && !linksOk()) return { code: 'bad_task', message: 'The Reddit picture post has no picture to download.' };
     return null;
   }
   if (!GROUP_URL.test(url)) return { code: 'bad_task', message: 'The group address is not a Facebook group one.' };
@@ -325,12 +338,33 @@ const files = {};
 const POSTS = ['profile_post', 'reddit_post'];
 const mb = (n) => (Number(n) / 1048576).toFixed(Number(n) < 10485760 ? 1 : 0) + ' MB';
 
+/** The post's files, in order: task.media (1.6.0), else the one file at the top of the task. */
+function mediaList(task) {
+  if (Array.isArray(task.media) && task.media.length) return task.media;
+  return task.mediaUrl ? [{ mediaUrl: task.mediaUrl, mediaKind: task.mediaKind, mime: task.mime, fileName: task.fileName, sizeBytes: task.sizeBytes }] : [];
+}
+
 /**
- * Downloads the post's photo or video from DS AXIS here, in the worker: the tab's own
+ * Downloads the post's photos or video from DS AXIS here, in the worker: the tab's own
  * requests count as facebook.com / reddit.com ones, which DS AXIS's file links do not
- * answer. Kept in memory for the step only.
+ * answer. Kept in memory for the step only (files[taskId], one entry per file).
  */
 async function download(task) {
+  const list = mediaList(task);
+  const out = [];
+  let total = 0;
+  for (const m of list) {
+    const one = await downloadOne(Object.assign({}, m, { maxBytes: task.maxBytes }));
+    total += one.buf.byteLength;
+    if (total > MAX_TOTAL) throw fail('media_too_big', 'The photos are ' + mb(total) + ' together; the extension posts up to ' + mb(MAX_TOTAL) + ' at once. Use fewer or smaller photos, then press Retry.');
+    out.push(one);
+  }
+  files[String(task.id)] = out;
+  return total;
+}
+
+/** One file of the post. */
+async function downloadOne(task) {
   const url = String(task.mediaUrl || '');
   const kind = task.mediaKind === 'video' ? 'video' : 'image';
   const word = kind === 'video' ? 'video' : 'picture';
@@ -354,8 +388,7 @@ async function download(task) {
   if (!buf.byteLength) throw fail('no_media', 'The ' + word + ' downloaded from DS AXIS was empty.');
   if (buf.byteLength > max) throw tooBig(buf.byteLength);
   const mime = String(task.mime || res.headers.get('content-type') || 'application/octet-stream').split(';')[0].trim();
-  files[String(task.id)] = { buf, mime, name: String(task.fileName || (kind === 'video' ? 'post.mp4' : 'post.jpg')) };
-  return buf.byteLength;
+  return { buf, mime, name: String(task.fileName || (kind === 'video' ? 'post.mp4' : 'post.jpg')) };
 }
 
 function base64(bytes) {
@@ -400,7 +433,8 @@ async function landed(tabId, ms) {
  */
 async function runUntilMoved(tabId, task) {
   const id = String(task.id);
-  const page = (t) => String((t && t.url) || '').split('#')[0];
+  // (the address without its query: Reddit's own submit page rewrites ?type=IMAGE as it opens)
+  const page = (t) => String((t && t.url) || '').split(/[?#]/)[0].replace(/\/+$/, '');
   const from = page(await chrome.tabs.get(tabId).catch(() => null));
   let settled = false;
   const run = runInTab(tabId, task).then((answer) => ({ answer }), (error) => ({ error }));
@@ -475,6 +509,10 @@ async function redditStep(tabId, task, deadline) {
         result.commentError = 'There was no time left to add the words as a comment.';
       } else {
         try {
+          if (task.kind === 'gallery' && result.permalink) {
+            // the comment box of old.reddit (reddit.js knows it): the new post's page there
+            await navigate(tabId, String(result.permalink).replace(/^https:\/\/(www\.)?reddit\.com\//, 'https://old.reddit.com/'), REDDIT);
+          }
           await waitLoaded(tabId, { site: REDDIT, dwell: [2000, 4000] });
           const c = await runInTab(tabId, Object.assign({}, task, { phase: 'comment' }));
           if (c && c.ok) steps.push('Added the words as the first comment');
@@ -563,9 +601,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return true;
   }
   if (msg.cmd === 'file') {
-    // the post's photo or video, a piece at a time, for the step running now only
+    // the post's photo or video (1.6.0: file number msg.index of several), a piece at a time, for the step running now only
     const taskId = String(msg.taskId || '');
-    const f = files[taskId];
+    const list = files[taskId];
+    const index = Math.max(0, Number(msg.index) || 0);
+    const f = Array.isArray(list) ? list[index] : null;
     if (!f || runningTask !== taskId) {
       reply({ ok: false, error: 'No file for this step.' });
       return false;
@@ -574,7 +614,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     const part = Math.max(0, Math.min(parts - 1, Number(msg.part) || 0));
     const start = part * FILE_PART;
     const bytes = new Uint8Array(f.buf, start, Math.min(FILE_PART, f.buf.byteLength - start));
-    reply({ ok: true, part, parts, size: f.buf.byteLength, mime: f.mime, name: f.name, data: base64(bytes) });
+    reply({ ok: true, part, parts, index, count: list.length, size: f.buf.byteLength, mime: f.mime, name: f.name, data: base64(bytes) });
     return false;
   }
   if (msg.cmd === 'answers') {
@@ -619,7 +659,7 @@ async function runTask(task) {
       if (bad) return { ok: false, error: bad };
       if (POSTS.includes(type)) {
         await chrome.storage.local.set({ postTask: { taskId: id, type, pressed: false, at: Date.now() } });
-        if (type === 'profile_post' || task.kind === 'image') await download(task);
+        if (type === 'profile_post' ? !task.textOnly : task.kind !== 'text') await download(task);
       }
       // a group share from the Page post itself (Share > Group) starts on the post
       const first = type === 'group_share' && task.mode === 'share' ? task.postUrl : task.url;
@@ -701,7 +741,7 @@ function doneText(task, outcome, label) {
     case 'group_search':
       return label + ' — ' + ((r.groups || []).length) + ' group(s) in the results';
     case 'profile_post':
-      return label + ' — ' + (r.already ? 'it was already there from an earlier try' : 'posted');
+      return label + ' — ' + (r.already ? 'it was already there from an earlier try' : 'posted') + (task.textOnly ? ' (words only)' : mediaList(task).length > 1 ? ' (' + mediaList(task).length + ' photos)' : '');
     case 'reddit_post':
       return label + ' — ' + (r.already ? 'it was already there from an earlier try' : 'posted') + (r.commentError ? ' (its words could not be added as a comment)' : '');
     case 'group_join':

@@ -4,29 +4,49 @@ namespace App\Http\Controllers\Studio;
 
 use App\Models\StudioAccount;
 use App\Models\StudioBrand;
+use App\Models\StudioFbGroup;
 use App\Models\StudioMedia;
 use App\Models\StudioPost;
 use App\Models\StudioPostTarget;
 use App\Models\StudioProject;
+use App\Models\StudioShareSetting;
 use App\Services\Studio\Platforms\StudioPlatforms;
+use App\Services\Studio\StudioBestTime;
+use App\Services\Studio\StudioErrors;
 use App\Services\Studio\StudioExtensionPosts;
+use App\Services\Studio\StudioGroupFinder;
+use App\Services\Studio\StudioGroupShares;
 use App\Services\Studio\StudioPublisher;
 use App\Services\Studio\StudioText;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 /**
- * One place to schedule a finished video or photo to every connected
- * account of a company (anee.io, John Tugare, Dragon Scale Games), each
- * platform with its own caption and options. studio:run publishes them.
+ * One place to schedule to every connected account of every company
+ * (anee.io, John Tugare, Dragon Scale Games, Friday Tech Tambayan), each
+ * platform with its own caption, options and (since 2026-12-14) its own
+ * finished files. studio:run publishes them.
+ *
+ * 2026-12-14 (the user: "do not lock per company ... first step is to select
+ * which platforms it will be posted ... then where it will be shared ... finalize
+ * the images first for each platform"): the composer picks accounts across
+ * companies. Saving makes ONE studio_posts row per company involved, all with
+ * the same groupKey; a post may be words only (no file), one video, or several
+ * photos (mediaIds, mediaId = the first); each target may carry its own files
+ * (mediaIds), its own time and the best-time engine's reason (autoTime).
  */
 class StudioSchedulerController extends StudioBaseController
 {
     /** The options a target may carry, per platform, and their allowed values (null = free text / bool). */
     public const OPTIONS = [
-        'facebook' => ['as' => ['reel', 'video'], 'title' => null],
+        // shareProfile / shareGroups (2026-12-14): where a company Page post is shared after it goes out
+        // (StudioProfileShares / StudioGroupShares honour them; missing = the settings decide, as before)
+        'facebook' => ['as' => ['reel', 'video'], 'title' => null, 'shareProfile' => 'bool', 'shareGroups' => 'groups'],
         'instagram' => ['shareToFeed' => 'bool'],
         'youtube' => ['title' => null, 'privacy' => ['public', 'unlisted', 'private'], 'madeForKids' => 'bool', 'aiGenerated' => 'bool', 'categoryId' => null],
         'tiktok' => ['mode' => ['direct', 'inbox'], 'privacy' => ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'],
@@ -40,6 +60,25 @@ class StudioSchedulerController extends StudioBaseController
         'reddit' => ['title' => null],
     ];
 
+    /**
+     * The shapes a platform's photos can be finished in (keys of config studio.design_sizes),
+     * the first being the one it takes best. The composer's "Finish for each platform" step
+     * draws each photo in the shape picked and saves it as that platform's own file.
+     */
+    public const SHAPES = [
+        'facebook' => ['ig_portrait', 'ig_square', 'link', 'story'],
+        'fbprofile' => ['ig_portrait', 'ig_square', 'link'],
+        'instagram' => ['ig_portrait', 'ig_square', 'link'],
+        'linkedin' => ['li_square', 'ig_portrait', 'link'],
+        'linkedin_page' => ['li_square', 'ig_portrait', 'link'],
+        'pinterest' => ['pin', 'ig_portrait', 'ig_square'],
+        'reddit' => ['ig_portrait', 'ig_square', 'link'],
+        'x' => ['x', 'ig_square'],
+    ];
+
+    /** The most files one post may have (the most any platform takes in one post). */
+    public const MAX_FILES = 20;
+
     /** The longest a free-text option may be (others: 150). */
     private const OPTION_MAX = ['title' => 300, 'link' => 500, 'alt' => 500];
 
@@ -48,17 +87,22 @@ class StudioSchedulerController extends StudioBaseController
         if (! $this->installed()) {
             return view('studio.not-installed');
         }
-        $brands = StudioBrand::active()->ordered()->with('accounts')->get();
-        $media = StudioMedia::active()->forUser($this->uid())->where('status', 'ready')->whereIn('kind', ['video', 'image'])
+        $uid = $this->uid();
+        $brands = StudioBrand::active()->ordered()->with(['accounts', 'theme'])->get();
+        $media = StudioMedia::active()->forUser($uid)->where('status', 'ready')->whereIn('kind', ['video', 'image'])
             ->orderByRaw("case when source = 'export' then 0 else 1 end")->orderByDesc('id')->limit(120)->get();
-        $pre = $request->filled('media') ? $this->ownMedia($request->query('media')) : null;
-        if ($pre && ! $media->contains('id', $pre->id)) {
-            $media->prepend($pre);
+        // ?media= opens the composer with that file; ?media=1,2,3 with several photos (2026-12-14)
+        $pre = collect(explode(',', (string) $request->query('media', '')))->map(fn ($id) => $this->ownMedia(trim($id)))
+            ->filter(fn ($m) => $m && $m->status === 'ready' && in_array($m->kind, ['video', 'image'], true))->unique('id')->values();
+        foreach ($pre->reverse() as $m) {
+            if (! $media->contains('id', $m->id)) {
+                $media->prepend($m);
+            }
         }
         // Designs and videos made in the Studio that have no exported file yet: only a
         // file can be posted, so the picker offers to export them and come back.
-        $ready = StudioMedia::active()->forUser($this->uid())->where('status', 'ready')->select('id');
-        $unexported = StudioProject::active()->forUser($this->uid())
+        $ready = StudioMedia::active()->forUser($uid)->where('status', 'ready')->select('id');
+        $unexported = StudioProject::active()->forUser($uid)
             ->where(fn ($q) => $q->whereNull('lastExportId')->orWhereNotIn('lastExportId', $ready))
             ->orderByDesc('updated_at')->limit(40)->get()
             ->map(fn (StudioProject $p) => [
@@ -70,22 +114,29 @@ class StudioSchedulerController extends StudioBaseController
                 'brandId' => $p->brandId,
                 'url' => $p->openUrl() . '&export=' . ($p->isDesign() ? 'jpg' : 'video') . '&schedule=1',
             ])->values();
-        $list = StudioPost::active()->forUser($this->uid())->with(['brand', 'media', 'targets.account'])
+        $list = StudioPost::active()->forUser($uid)->with(['brand', 'media', 'targets.account'])
             ->where(function ($q) {
                 $q->whereIn('status', ['draft', 'scheduled', 'publishing', 'failed', 'partial'])
                     ->orWhere('updated_at', '>=', now('Asia/Manila')->subDays(14));
             })
             ->orderByRaw('case when scheduledAt is null then 1 else 0 end')->orderByDesc('scheduledAt')->limit(80)->get();
+        $thumbs = $this->listThumbs($list);
+        $groupNames = $this->groupNames($list);
 
         return view('studio.scheduler', [
             'brands' => $brands,
             'media' => $media,
             'unexported' => $unexported,
             'posts' => $list,
-            'preMedia' => $pre,
+            'thumbs' => $thumbs,
+            'groupNames' => $groupNames,
+            'preMedia' => $pre->first(),
+            'preMediaIds' => $pre->pluck('id')->values()->all(),
             'preBrand' => $request->filled('brand') ? (int) $request->query('brand') : null,
             // ?post= opens that post (the Exports page links each post it lists)
-            'prePost' => $request->filled('post') ? StudioPost::active()->forUser($this->uid())->where('id', (int) $request->query('post'))->value('id') : null,
+            'prePost' => $request->filled('post') ? StudioPost::active()->forUser($uid)->where('id', (int) $request->query('post'))->value('id') : null,
+            // ?library= opens the composer with a Post library post's files and captions (handed over by its page)
+            'preLibrary' => $request->filled('library') ? (int) $request->query('library') : null,
             'platforms' => StudioPlatforms::offered() + ['x' => config('studio.platforms.x')], // X only to draw old posts
             'routes' => $this->routes() + [
                 'data' => route('studio-scheduler.data'),
@@ -93,16 +144,118 @@ class StudioSchedulerController extends StudioBaseController
                 'saveUrl' => route('studio-scheduler.save'),
                 'action' => route('studio-scheduler.action'),
                 'tiktok' => route('studio-scheduler.tiktok'),
+                'bestTime' => route('studio-scheduler.best-time'),
                 'analytics' => route('studio-analytics.index'),
+                'design' => route('studio-design.index'),
+                'groups' => route('studio-groups.index'),
+                'flows' => route('studio-flows.index'),
+                'postsItem' => route('studio-posts.item'),
+                'postsAction' => route('studio-posts.action'),
             ],
             'textAi' => StudioText::available(),
+            'shares' => $this->shareInfo($brands),
+            'shapes' => self::SHAPES,
+            'sizes' => config('studio.design_sizes'),
+            // the photos made in the Post designer (their project is a design): "Open in Post designer at this size"
+            'designs' => StudioProject::active()->forUser($uid)->where('kind', 'design')
+                ->whereIn('id', $media->pluck('projectId')->filter()->unique()->values())->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
+            // a Facebook profile posts the Facebook file of a Post library post, a LinkedIn Page the LinkedIn one
+            'fileFor' => (array) config('studio.library.file_for', []),
             // shares to the profile or groups waiting for the admin: handled in Flows
-            'waitingShares' => \App\Services\Studio\StudioBadges::counts()['review'] + \App\Services\Studio\StudioGroupShares::reviewCount($this->uid()),
+            'waitingShares' => \App\Services\Studio\StudioBadges::counts()['review'] + StudioGroupShares::reviewCount($uid),
             // Facebook profile / Reddit accounts need the Sharer extension running (2026-12-09)
             'extensionNotes' => collect(StudioExtensionPosts::PLATFORMS)
                 ->filter(fn ($p) => StudioAccount::active()->where('platform', $p)->exists())
-                ->map(fn ($p) => StudioExtensionPosts::extensionNote($this->uid(), $p))->filter()->unique()->values()->all(),
+                ->map(fn ($p) => StudioExtensionPosts::extensionNote($uid, $p))->filter()->unique()->values()->all(),
         ]);
+    }
+
+    /**
+     * What step 2 of the composer ("Where it gets shared") needs: whether the Sharer
+     * extension is set up, which companies share to the profile by default, the group
+     * rules, and each company's joined Facebook groups.
+     */
+    private function shareInfo(Collection $brands): array
+    {
+        $s = StudioShareSetting::active()->forUser($this->uid())->first();
+        $groups = [];
+        if (StudioGroupShares::installed()) {
+            $rows = StudioFbGroup::active()->forUser($this->uid())->where('status', 'active')->where('membership', 'member')
+                ->when(StudioGroupFinder::installed(), fn ($q) => $q->where(fn ($q) => $q->whereNull('joinStatus')->orWhere('joinStatus', '!=', 'unjoinable')))
+                ->orderBy('sortOrder')->orderBy('name')->get();
+            foreach ($rows as $g) {
+                $groups[$g->brandId][] = [
+                    'id' => $g->id,
+                    'name' => (string) $g->name,
+                    'members' => $g->memberCount,
+                    'approval' => (bool) $g->needsApproval,
+                    'last' => optional($g->lastSharedAt)->format('M j'),
+                ];
+            }
+        }
+        $c = $s && StudioGroupShares::installed() ? StudioGroupShares::cfg($s) : null;
+
+        return [
+            'set' => (bool) ($s && $s->paired()),
+            'online' => (bool) ($s && $s->agentOnline()),
+            'profileOn' => (bool) ($s && $s->enabled),
+            // the companies whose Page posts are shared to the profile when nothing is chosen
+            'profileBrands' => $brands->filter(fn ($b) => $s && $s->sharesBrand($b->id))->pluck('id')->values()->all(),
+            'delay' => $s ? [(int) $s->delayMin, (int) $s->delayMax] : [20, 90],
+            'hours' => $s ? [(string) ($s->dayStart ?: '08:00'), (string) ($s->dayEnd ?: '21:00')] : ['08:00', '21:00'],
+            'groupsOn' => $c ? $c['enabled'] : false,
+            'groupsDaily' => $c ? $c['dailyMax'] : 3,
+            'groupsGap' => $c ? $c['gapDays'] : 7,
+            'groups' => (object) $groups,
+            'me' => (string) (Auth::user()->name ?? ''),
+        ];
+    }
+
+    /** Each listed post's first file (its own, else the first platform's): the list's thumbnail. */
+    private function listThumbs(Collection $posts): array
+    {
+        $ids = [];
+        foreach ($posts as $p) {
+            $first = $p->mediaIdList()[0] ?? null;
+            if (! $first) {
+                foreach ($p->targets as $t) {
+                    $own = array_values(array_filter(array_map('intval', (array) $t->mediaIds)));
+                    if ($own) {
+                        $first = $own[0];
+                        break;
+                    }
+                }
+            }
+            $ids[$p->id] = $first;
+        }
+        $media = StudioMedia::whereIn('id', array_filter($ids))->get()->keyBy('id');
+        $out = [];
+        foreach ($posts as $p) {
+            $m = $ids[$p->id] ? $media->get($ids[$p->id]) : null;
+            $files = count($p->mediaIdList());
+            $out[$p->id] = [
+                'thumb' => $m ? $m->thumbUrl() : null,
+                'kind' => $m ? $m->kind : 'text',
+                'more' => max(0, $files - 1),
+            ];
+        }
+
+        return $out;
+    }
+
+    /** groupKey → the company names of its active posts (a post made together for several companies). */
+    private function groupNames(Collection $posts): array
+    {
+        $keys = $posts->pluck('groupKey')->filter()->unique()->values();
+        if ($keys->isEmpty()) {
+            return [];
+        }
+        $out = [];
+        foreach (StudioPost::active()->forUser($this->uid())->with('brand')->whereIn('groupKey', $keys)->get() as $p) {
+            $out[$p->groupKey][$p->id] = $p->brand ? $p->brand->name : 'a company';
+        }
+
+        return array_filter($out, fn ($names) => count($names) > 1);
     }
 
     /** FullCalendar's feed: ?start=&end=&brand= */
@@ -116,9 +269,12 @@ class StudioSchedulerController extends StudioBaseController
             $q->where('brandId', (int) $request->query('brand'));
         }
         $colors = ['draft' => '#74788d', 'scheduled' => '#50a5f1', 'publishing' => '#556ee6', 'published' => '#34c38f', 'partial' => '#f1b44c', 'failed' => '#f46a6a', 'canceled' => '#a6b0cf'];
+        $posts = $q->get();
+        $groups = $this->groupNames($posts);
 
-        $events = $q->get()->map(function (StudioPost $p) use ($colors) {
+        $events = $posts->map(function (StudioPost $p) use ($colors, $groups) {
             $icons = $p->targets->pluck('platform')->unique()->map(fn ($pl) => config('studio.platforms.' . $pl . '.icon'))->filter()->values();
+            $files = $p->mediaIdList();
 
             return [
                 'id' => $p->id,
@@ -127,90 +283,186 @@ class StudioSchedulerController extends StudioBaseController
                 'backgroundColor' => $colors[$p->status] ?? '#74788d',
                 'borderColor' => $colors[$p->status] ?? '#74788d',
                 'textColor' => $p->status === 'partial' ? '#1b1300' : '#ffffff',
-                'extendedProps' => ['status' => $p->status, 'icons' => $icons],
+                'extendedProps' => [
+                    'status' => $p->status,
+                    'icons' => $icons,
+                    // 2026-12-14: the time was picked by the best-time engine (it may move); made with other companies' posts
+                    'auto' => (bool) $p->autoTime,
+                    'group' => $p->groupKey && isset($groups[$p->groupKey]) ? count($groups[$p->groupKey]) : 0,
+                    'files' => count($files),
+                ],
             ];
         })->values();
 
         return response()->json($events);
     }
 
-    /** ?id= — a post and its targets, for the edit window. */
+    /**
+     * ?id= — a post and its targets, for its window; with &group=1 every
+     * post made with it (one per company), for the composer to edit them all.
+     */
     public function show(Request $request)
     {
         $post = StudioPost::active()->forUser($this->uid())->with(['targets.account', 'media', 'brand'])->find((int) $request->query('id'));
         if (! $post) {
             return $this->fail('Post not found.', 404);
         }
+        $group = $post->groupKey
+            ? StudioPost::active()->forUser($this->uid())->with(['targets.account', 'media', 'brand'])->where('groupKey', $post->groupKey)->orderBy('id')->get()
+            : collect([$post]);
+        if ($request->boolean('group')) {
+            return $this->ok(['groupKey' => $post->groupKey, 'posts' => $group->map(fn ($p) => $this->detail($p, $group))->values()]);
+        }
 
-        return $this->ok([
+        return $this->ok($this->detail($post, $group));
+    }
+
+    private function detail(StudioPost $post, Collection $group): array
+    {
+        $ids = $post->mediaIdList();
+        foreach ($post->targets as $t) {
+            $ids = array_merge($ids, array_map('intval', (array) $t->mediaIds));
+        }
+        $files = StudioMedia::whereIn('id', array_unique($ids))->where('usersId', $this->uid())->get()->keyBy('id');
+        $lib = fn (array $list) => array_values(array_filter(array_map(fn ($id) => ($m = $files->get($id)) ? $m->toLibrary() : null, $list)));
+        $postFiles = $lib($post->mediaIdList());
+        // the files picked for the whole post (none: words only, or every platform has its own;
+        // then mediaId is only the first platform's file, kept for thumbnails)
+        $allOwn = $post->targets->isNotEmpty() && $post->targets->every(fn ($t) => ! empty($t->mediaIds));
+        $postLevel = is_array($post->mediaIds) && $post->mediaIds ? array_values(array_map('intval', $post->mediaIds))
+            : ($post->mediaId && ! $allOwn ? [(int) $post->mediaId] : []);
+
+        return [
             'id' => $post->id,
             'brandId' => $post->brandId,
+            'brand' => $post->brand ? $post->brand->name : '',
+            'groupKey' => $post->groupKey,
+            'group' => $group->filter(fn ($p) => $p->id !== $post->id)->map(fn ($p) => ['id' => $p->id, 'brandId' => $p->brandId, 'brand' => $p->brand ? $p->brand->name : '', 'status' => $p->status])->values(),
             'mediaId' => $post->mediaId,
-            'media' => $post->media ? $post->media->toLibrary() : null,
+            'mediaIds' => $post->mediaIdList(),
+            'files' => $postFiles,
+            'postMediaIds' => $postLevel,
+            'postFiles' => $lib($postLevel),
+            'media' => $postFiles[0] ?? ($post->media ? $post->media->toLibrary() : null),
             'title' => $post->title,
             'caption' => $post->caption,
             'status' => $post->status,
+            'editable' => in_array($post->status, ['draft', 'scheduled', 'failed', 'canceled'], true),
+            'autoTime' => (bool) $post->autoTime,
             'scheduledAt' => optional($post->scheduledAt)->format('Y-m-d\TH:i'),
             'targets' => $post->targets->map(fn (StudioPostTarget $t) => [
                 'id' => $t->id,
                 'accountId' => $t->accountId,
+                'brandId' => $post->brandId,
                 'platform' => $t->platform,
                 'account' => $t->account ? $t->account->displayName() : '(account removed)',
                 'status' => $t->status,
                 'statusLabel' => StudioPostTarget::STATUSES[$t->status][0] ?? $t->status,
                 'caption' => $t->caption,
                 'options' => (array) $t->options,
+                'mediaIds' => array_values(array_map('intval', (array) $t->mediaIds)),
+                'files' => $lib(array_values(array_map('intval', (array) $t->mediaIds))),
+                'scheduledAt' => optional($t->scheduledAt)->format('Y-m-d\TH:i'),
+                'when' => optional($t->scheduledAt)->format('D, M j, g:i A'),
+                'autoTime' => (bool) $t->autoTime,
+                'timeReason' => $t->timeReason,
                 'externalUrl' => $t->externalUrl,
                 'lastError' => $t->lastError,
                 'publishedAt' => optional($t->publishedAt)->format('M j, g:i A'),
             ])->values(),
-        ]);
+        ];
     }
 
     /**
-     * {id?, brandId, mediaId, title?, caption, when: now|later|draft, scheduledAt (Manila, Y-m-d H:i),
-     *  targets: [{accountId, caption?, options: {}}]}
+     * Two shapes:
+     *  - the composer's (2026-12-14, `group: true`): {groupKey?, brandId? (a draft with no account),
+     *    mediaIds: [] (none = words only), title?, caption, when: now|later|auto|draft, scheduledAt?,
+     *    targets: [{accountId, caption?, options?, mediaIds?: [] (its own files), scheduledAt?, timeReason?}]}
+     *    → one post per company of the accounts, sharing a groupKey;
+     *  - the older one-company one: {id?, brandId, mediaId, title?, caption, when, scheduledAt, targets}.
      */
     public function save(Request $request)
     {
         $v = Validator::make($request->all(), [
             'id' => 'nullable|integer',
-            'brandId' => 'required|integer',
-            'mediaId' => 'required|integer',
+            'group' => 'nullable|boolean',
+            'groupKey' => 'nullable|string|max:36',
+            'brandId' => 'nullable|integer',
+            'mediaId' => 'nullable|integer',
+            'mediaIds' => 'nullable|array|max:' . self::MAX_FILES,
+            'mediaIds.*' => 'integer',
             'title' => 'nullable|string|max:150',
             'caption' => 'nullable|string|max:65000',
-            'when' => 'required|in:now,later,draft',
+            'when' => 'required|in:now,later,draft,auto',
             'scheduledAt' => 'required_if:when,later|nullable|date',
             'targets' => 'required_unless:when,draft|array',
             'targets.*.accountId' => 'required|integer',
             'targets.*.caption' => 'nullable|string|max:65000',
             'targets.*.options' => 'nullable|array',
+            'targets.*.mediaIds' => 'nullable|array|max:' . self::MAX_FILES,
+            'targets.*.mediaIds.*' => 'integer',
+            'targets.*.scheduledAt' => 'nullable|date',
+            'targets.*.timeReason' => 'nullable|string|max:255',
         ], [
-            'brandId.required' => 'Pick the company this post is for.',
-            'mediaId.required' => 'Pick the video or photo to post.',
             'scheduledAt.required_if' => 'Pick the date and time to post.',
             'targets.required_unless' => 'Tick at least one account to post to.',
+            'mediaIds.max' => 'A post can have ' . self::MAX_FILES . ' files at most.',
+            'targets.*.mediaIds.max' => 'A post can have ' . self::MAX_FILES . ' files at most.',
         ]);
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
         }
-        $brand = StudioBrand::active()->find((int) $request->input('brandId'));
-        if (! $brand) {
+        $composer = $request->boolean('group');
+        if (! $composer) {
+            // the older shape: one company, one file
+            if (! $request->filled('brandId')) {
+                return $this->fail('Pick the company this post is for.');
+            }
+            if (! $request->filled('mediaId') && ! is_array($request->input('mediaIds'))) {
+                return $this->fail('Pick the video or photo to post.');
+            }
+        }
+        $when = (string) $request->input('when');
+        if ($when === 'auto' && ! $composer) {
+            $when = 'later';
+        }
+        $onlyBrand = ! $composer ? StudioBrand::active()->find((int) $request->input('brandId')) : null;
+        if (! $composer && ! $onlyBrand) {
             return $this->fail('That company was not found.', 404);
         }
-        $media = $this->ownMedia($request->input('mediaId'));
-        if (! $media || $media->status !== 'ready' || ! in_array($media->kind, ['video', 'image'], true)) {
-            return $this->fail('Pick a finished video or photo from your library.');
+
+        // the post's files, in order
+        $ids = is_array($request->input('mediaIds')) ? (array) $request->input('mediaIds') : ($request->filled('mediaId') ? [$request->input('mediaId')] : []);
+        [$files, $why] = $this->files($ids);
+        if ($why) {
+            return $this->fail($why);
         }
-        $post = $request->filled('id') ? StudioPost::active()->forUser($this->uid())->find((int) $request->input('id')) : null;
-        if ($request->filled('id') && ! $post) {
-            return $this->fail('Post not found.', 404);
+
+        // the posts being edited: one (older shape) or every post of the group
+        $editing = collect();
+        if (! $composer && $request->filled('id')) {
+            $post = StudioPost::active()->forUser($this->uid())->find((int) $request->input('id'));
+            if (! $post) {
+                return $this->fail('Post not found.', 404);
+            }
+            $editing = collect([$post]);
+        } elseif ($composer && $request->filled('groupKey')) {
+            $editing = StudioPost::active()->forUser($this->uid())->where('groupKey', (string) $request->input('groupKey'))->get();
+            if ($editing->isEmpty()) {
+                return $this->fail('Those posts were not found. They may have been deleted.', 404);
+            }
+        } elseif ($composer && $request->filled('id')) {
+            $post = StudioPost::active()->forUser($this->uid())->find((int) $request->input('id'));
+            if (! $post) {
+                return $this->fail('Post not found.', 404);
+            }
+            $editing = collect([$post]);
         }
-        if ($post && in_array($post->status, ['publishing', 'published', 'partial'], true)) {
+        $locked = $editing->filter(fn ($p) => in_array($p->status, ['publishing', 'published', 'partial'], true));
+        if (! $composer && $locked->isNotEmpty()) {
             return $this->fail('This post has started going out; it cannot be changed any more.');
         }
 
-        $when = (string) $request->input('when');
         $at = null;
         if ($when === 'later') {
             $at = Carbon::parse((string) $request->input('scheduledAt'), 'Asia/Manila');
@@ -222,19 +474,20 @@ class StudioSchedulerController extends StudioBaseController
         }
 
         $caption = trim((string) $request->input('caption'));
+        $title = trim((string) $request->input('title'));
         $targets = [];
         $errors = [];
+        $engine = null;
         foreach ((array) $request->input('targets', []) as $t) {
-            $account = StudioAccount::active()->where('id', (int) ($t['accountId'] ?? 0))->where('brandId', $brand->id)->first();
-            if (! $account) {
-                $errors[] = 'An account picked is not connected to ' . $brand->name . ' any more.';
+            $account = StudioAccount::active()->with('brand')->where('id', (int) ($t['accountId'] ?? 0))
+                ->when($onlyBrand, fn ($q) => $q->where('brandId', $onlyBrand->id))->first();
+            $brand = $account ? ($onlyBrand ?: $account->brand) : null;
+            if (! $account || ! $brand || $brand->delete_status !== 'active') {
+                $errors[] = 'An account picked is not connected to ' . ($onlyBrand ? $onlyBrand->name : 'its company') . ' any more.';
                 continue;
             }
             $info = $account->platformInfo();
-            $label = $info['label'] . ' (' . $account->displayName() . ')';
-            $own = trim((string) ($t['caption'] ?? ''));
-            $text = $own !== '' ? $own : $caption;
-            $options = $this->options($account->platform, (array) ($t['options'] ?? []));
+            $label = $info['label'] . ' (' . ($composer ? $brand->name . ': ' : '') . $account->displayName() . ')';
             if (StudioPlatforms::isOff($account->platform)) {
                 $errors[] = $info['label'] . ' is turned off in Studio.';
                 continue;
@@ -243,88 +496,58 @@ class StudioSchedulerController extends StudioBaseController
                 $errors[] = $label . ' is not one of ' . $brand->name . '\'s platforms. Tick it under the company in Studio > Settings first.';
                 continue;
             }
-            $firstLine = mb_substr(trim((string) strtok($text !== '' ? $text : ($request->input('title') ?: (string) $request->input('caption')), "\n")), 0, 300);
-            if ($account->platform === 'pinterest') {
-                $title = trim((string) ($options['title'] ?? ''));
-                if ($title === '') {
-                    $options['title'] = mb_substr(trim((string) ($request->input('title') ?: $firstLine)), 0, 100);
-                } elseif (mb_strlen($title) > 100) {
-                    $errors[] = $label . ': the pin title can be 100 characters at most.';
-                }
-                if (! empty($options['link']) && ! filter_var($options['link'], FILTER_VALIDATE_URL)) {
-                    $errors[] = $label . ': the pin\'s link must be a full address starting with https://.';
-                }
-                if ($media->kind === 'video' && ! empty(((array) $account->meta)['sandbox'])) {
-                    $errors[] = $label . ': this board is in Pinterest\'s sandbox (the app has Trial access), which takes photos only. Post a photo, or wait for Standard access.';
+            $mine = $editing->firstWhere('brandId', $brand->id);
+            if ($mine && $locked->contains('id', $mine->id)) {
+                $errors[] = $brand->name . '\'s post has started going out; it cannot be changed. Untick its accounts.';
+                continue;
+            }
+
+            // its own finished files (2026-12-14), else the post's
+            $own = null;
+            if (is_array($t['mediaIds'] ?? null) && count($t['mediaIds'])) {
+                [$own, $why] = $this->files((array) $t['mediaIds']);
+                if ($why) {
+                    $errors[] = $label . ': ' . $why;
+                    continue;
                 }
             }
-            if ($account->platform === 'reddit') {
-                $title = trim((string) ($options['title'] ?? ''));
-                if ($title === '') {
-                    $title = $options['title'] = mb_substr(trim((string) ($request->input('title') ?: $firstLine)), 0, 300);
-                }
-                if ($title === '') {
-                    $errors[] = $label . ': Reddit posts need a title. Write one in its box.';
-                } elseif (mb_strlen($title) > 300) {
-                    $errors[] = $label . ': the title can be 300 characters at most.';
-                }
-                // Reddit bans brand accounts that post too often: one post per subreddit every few days, 2 a day per company
-                if ($when !== 'draft' && ($why = StudioExtensionPosts::redditHold($account, $at ?? now('Asia/Manila'), $post?->id))) {
-                    $errors[] = $label . ': ' . $why;
+            $list = $own ?? $files;
+
+            // its time: the one picked, or (Best time) its own
+            $time = $at;
+            $reason = null;
+            if ($when === 'auto') {
+                $asked = ! empty($t['scheduledAt']) ? $this->date($t['scheduledAt']) : null;
+                if ($asked && $asked->gte(now('Asia/Manila')->addMinutes(2))) {
+                    $time = $asked;
+                    $reason = mb_substr(trim((string) ($t['timeReason'] ?? '')), 0, 255) ?: null;
+                } else {
+                    try {
+                        $pick = ($engine ??= app(StudioBestTime::class))->pick($account);
+                        $time = Carbon::instance($pick['at'])->timezone('Asia/Manila');
+                        $reason = mb_substr((string) ($pick['reason'] ?? ''), 0, 255) ?: null;
+                    } catch (\Throwable $e) {
+                        report($e);
+                        $errors[] = $label . ': the best time could not be worked out. Pick a time yourself.';
+                        continue;
+                    }
                 }
             }
 
-            if (! ($info[$media->kind] ?? false)) {
-                $errors[] = $label . ' does not take ' . ($media->kind === 'image' ? 'photos' : 'videos') . ' from the Studio.';
-            }
-            if (mb_strlen($text) > (int) ($info['captionMax'] ?? 2200)) {
-                $errors[] = $label . ': the caption is ' . mb_strlen($text) . ' characters; the most it takes is ' . $info['captionMax'] . '. Write a shorter one for it.';
-            }
-            $seconds = $media->durationMs ? $media->durationMs / 1000 : 0;
-            $max = (int) ($info['maxSeconds'] ?? 0);
-            if ($account->platform === 'facebook' && ($options['as'] ?? 'reel') === 'reel' && $media->kind === 'video') {
-                $max = 90;
-            }
-            if ($media->kind === 'video' && $max && $seconds > $max + 0.5) {
-                $errors[] = $label . ' takes videos up to ' . gmdate($max >= 3600 ? 'G:i:s' : 'i:s', $max) . '; this one is ' . gmdate('i:s', (int) $seconds) . '.'
-                    . ($account->platform === 'facebook' ? ' Post it as a regular video instead of a Reel.' : '');
-            }
-            if ($account->platform === 'instagram' && $media->kind === 'image' && $media->mime !== 'image/jpeg') {
-                $errors[] = $label . ' takes JPEG photos only. Export the frame as JPG.';
-            }
-            if ($account->platform === 'instagram' && $media->kind === 'image' && $media->width && $media->height) {
-                $ratio = $media->width / $media->height;
-                if ($ratio < 0.79 || $ratio > 1.92) {
-                    $errors[] = $label . ' feed photos must be between 4:5 (portrait) and 1.91:1 (landscape); this one is ' . $media->width . '×' . $media->height . '. Use the Instagram square or portrait size.';
+            $ownCaption = trim((string) ($t['caption'] ?? ''));
+            $text = $ownCaption !== '' ? $ownCaption : $caption;
+            $options = $this->options($account->platform, (array) ($t['options'] ?? []));
+            if (array_key_exists('shareGroups', $options) && is_array($options['shareGroups'])) {
+                // only the company's own groups the admin's profile has joined
+                $options['shareGroups'] = StudioFbGroup::active()->forUser($this->uid())->where('brandId', $brand->id)
+                    ->whereIn('id', $options['shareGroups'])->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
+                if (! $options['shareGroups']) {
+                    $errors[] = $label . ': pick at least one Facebook group to share it in, or let the system pick, or choose no groups.';
                 }
             }
-            if ($account->platform === 'youtube') {
-                $title = trim((string) ($options['title'] ?? ''));
-                if ($title === '') {
-                    $options['title'] = mb_substr(trim(strtok($text !== '' ? $text : ($request->input('title') ?: $media->name), "\n")), 0, 100);
-                } elseif (mb_strlen($title) > 100) {
-                    $errors[] = $label . ': the video title can be 100 characters at most.';
-                }
-                $options['privacy'] = $options['privacy'] ?? 'public';
-            }
-            if ($account->platform === 'tiktok' && $when !== 'draft') {
-                if (($options['mode'] ?? 'direct') === 'direct') {
-                    if (empty($options['privacy'])) {
-                        $errors[] = $label . ': choose who can see the video (TikTok asks for it every time).';
-                    }
-                    if (empty($options['consent'])) {
-                        $errors[] = $label . ': tick that you agree to TikTok\'s Music Usage Confirmation.';
-                    }
-                }
-            }
-            if ($account->status !== 'connected' && $when !== 'draft') {
-                $errors[] = $label . ' needs to be connected again (Studio > Settings).';
-            } elseif ($when === 'later' && ($ends = $account->signInEndsAt()) && $ends->lte($at->copy()->addMinutes(10))) {
-                // nobody is there at posting time to sign in again: say so now, not when it fails
-                $errors[] = $label . ': its sign-in runs out on ' . $ends->copy()->timezone('Asia/Manila')->format('M j, g:i A')
-                    . ', before this post goes out. Reconnect it in Studio > Settings first, or pick an earlier time.';
-            }
-            $targets[] = ['account' => $account, 'caption' => $own !== '' ? $own : null, 'options' => $options];
+            $errors = array_merge($errors, $this->check($account, $label, $list, $text, $options, $when, $time, $title, $mine?->id));
+            $targets[] = ['account' => $account, 'brand' => $brand, 'caption' => $ownCaption !== '' ? $ownCaption : null, 'options' => $options,
+                'mediaIds' => $own ? $own->pluck('id')->all() : null, 'at' => $time, 'reason' => $reason];
         }
         if ($errors) {
             return $this->fail(implode(' ', array_unique($errors)));
@@ -332,49 +555,302 @@ class StudioSchedulerController extends StudioBaseController
         if (! $targets && $when !== 'draft') {
             return $this->fail('Tick at least one account to post to.');
         }
-
-        DB::transaction(function () use (&$post, $brand, $media, $request, $caption, $when, $at, $targets) {
-            $fields = [
-                'brandId' => $brand->id,
-                'mediaId' => $media->id,
-                'title' => trim((string) $request->input('title')) ?: null,
-                'caption' => $caption,
-                'scheduledAt' => $at,
-                'status' => $when === 'draft' ? 'draft' : 'scheduled',
-            ];
-            if ($post) {
-                $post->update($fields);
-                $post->targets()->whereNotIn('status', ['published'])->update(['delete_status' => 'deleted']);
-            } else {
-                $post = StudioPost::create($fields + ['usersId' => $this->uid(), 'delete_status' => 'active']);
+        $draftBrand = null;
+        if (! $targets) {
+            $draftBrand = $onlyBrand ?: StudioBrand::active()->find((int) $request->input('brandId')) ?: ($editing->first()?->brand);
+            if (! $draftBrand) {
+                return $this->fail('Pick at least one account (a draft keeps them for later).');
             }
-            foreach ($targets as $t) {
-                StudioPostTarget::create([
-                    'postId' => $post->id,
-                    'accountId' => $t['account']->id,
-                    'platform' => $t['account']->platform,
+        }
+
+        // one post per company, in the order the accounts were picked
+        $byBrand = [];
+        foreach ($targets as $t) {
+            $byBrand[$t['brand']->id][] = $t;
+        }
+        if ($draftBrand) {
+            $byBrand[$draftBrand->id] = [];
+        }
+        $groupKey = $composer ? ($editing->first()?->groupKey ?: (string) Str::uuid()) : $editing->first()?->groupKey;
+        $saved = [];
+        $failed = null;
+        DB::transaction(function () use ($byBrand, $editing, $locked, $files, $title, $caption, $when, $at, $groupKey, $composer, &$saved, &$failed) {
+            foreach ($byBrand as $brandId => $list) {
+                $times = array_values(array_filter(array_map(fn ($t) => $t['at'], $list)));
+                usort($times, fn ($a, $b) => $a <=> $b);
+                $firstOwn = collect($list)->first(fn ($t) => $t['mediaIds'])['mediaIds'][0] ?? null;
+                $allOwn = $list && collect($list)->every(fn ($t) => $t['mediaIds']);
+                $fields = [
+                    'brandId' => (int) $brandId,
+                    // the first file (older code reads mediaId); with no file of its own and every
+                    // platform finished, the first platform's (only for thumbnails: each has its own)
+                    'mediaId' => $files->first()?->id ?? ($allOwn ? $firstOwn : null),
+                    'mediaIds' => $files->count() ? $files->pluck('id')->values()->all() : null,
+                    'title' => $title !== '' ? $title : null,
+                    'caption' => $caption,
+                    'scheduledAt' => $when === 'draft' ? null : ($times[0] ?? $at),
+                    'autoTime' => $when === 'auto',
                     'status' => $when === 'draft' ? 'draft' : 'scheduled',
-                    'caption' => $t['caption'],
-                    'options' => $t['options'],
-                    'scheduledAt' => $at,
-                    'delete_status' => 'active',
-                ]);
+                    'groupKey' => $groupKey,
+                ];
+                $post = $editing->first(fn ($p) => (int) $p->brandId === (int) $brandId && ! $locked->contains('id', $p->id));
+                if (! $post && ! $composer) {
+                    $post = $editing->first();
+                }
+                if ($post) {
+                    $post->update($fields);
+                    $post->targets()->whereNotIn('status', ['published'])->update(['delete_status' => 'deleted']);
+                } else {
+                    $post = StudioPost::create($fields + ['usersId' => $this->uid(), 'delete_status' => 'active']);
+                }
+                foreach ($list as $t) {
+                    StudioPostTarget::create([
+                        'postId' => $post->id,
+                        'accountId' => $t['account']->id,
+                        'platform' => $t['account']->platform,
+                        'status' => $when === 'draft' ? 'draft' : 'scheduled',
+                        'caption' => $t['caption'],
+                        'options' => $t['options'],
+                        'mediaIds' => $t['mediaIds'],
+                        'scheduledAt' => $when === 'draft' ? null : $t['at'],
+                        'autoTime' => $when === 'auto',
+                        'timeReason' => $when === 'auto' ? $t['reason'] : null,
+                        'delete_status' => 'active',
+                    ]);
+                }
+                $saved[] = $post;
+            }
+            // a company taken out of the group: its post goes (what already went out stays on the platforms)
+            foreach ($editing as $old) {
+                if ($locked->contains('id', $old->id) || collect($saved)->contains('id', $old->id)) {
+                    continue;
+                }
+                $this->stopExtensionPosts($old);
+                if ($old->targets()->whereIn('status', ['publishing', 'processing'])->exists()) {
+                    $failed = ($old->brand?->name ?: 'A company') . '\'s post is going out right now; it was left as it is.';
+                    continue;
+                }
+                $old->targets()->update(['delete_status' => 'deleted']);
+                $old->update(['delete_status' => 'deleted']);
             }
         });
 
         if ($when === 'now') {
             $this->publishSoon();
         }
+        $n = count($saved);
+        $companies = $n > 1 ? ' (' . $n . ' companies)' : '';
+        $first = collect($targets)->pluck('at')->filter()->sort()->first();
         $message = match ($when) {
-            'now' => 'Posting now. Each platform\'s result shows here in a minute or two.',
-            'draft' => 'Saved as a draft.',
-            default => 'Scheduled for ' . $at->format('D, M j, g:i A') . '.',
+            'now' => 'Posting now' . $companies . '. Each platform\'s result shows here in a minute or two.',
+            'draft' => 'Saved as a draft' . $companies . '.',
+            'auto' => 'Scheduled at the best times the AI picked' . $companies . ($first ? ': the first goes out ' . $first->format('D, M j, g:i A') . '.' : '.'),
+            default => 'Scheduled for ' . $at->format('D, M j, g:i A') . $companies . '.',
         };
+        if ($failed) {
+            $message .= ' ' . $failed;
+        }
 
-        return $this->ok(['id' => $post->id], $message);
+        return $this->ok([
+            'id' => $saved[0]->id,
+            'ids' => collect($saved)->pluck('id')->values()->all(),
+            // company → its post (the Post library notes which post each of its files went into)
+            'posts' => (object) collect($saved)->mapWithKeys(fn ($p) => [$p->brandId => $p->id])->all(),
+            'groupKey' => $groupKey,
+        ], $message);
     }
 
-    /** cancel | retry (targetId) | delete | publishNow | duplicate */
+    /**
+     * The files of a post (or of one platform), in order: [Collection of StudioMedia, error or null].
+     * A video goes alone; photos may be several (each platform says how many it takes).
+     */
+    private function files(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($id) => $id > 0)));
+        if (count($ids) > self::MAX_FILES) {
+            return [collect(), 'A post can have ' . self::MAX_FILES . ' files at most.'];
+        }
+        $rows = StudioMedia::active()->forUser($this->uid())->whereIn('id', $ids)->get()->keyBy('id');
+        $out = collect();
+        foreach ($ids as $id) {
+            $m = $rows->get($id);
+            if (! $m || $m->status !== 'ready' || ! in_array($m->kind, ['video', 'image'], true)) {
+                return [collect(), 'Pick finished videos or photos from your library (one of them is not ready or was deleted).'];
+            }
+            $out->push($m);
+        }
+        if ($out->contains('kind', 'video') && $out->count() > 1) {
+            return [collect(), 'A video goes alone: pick one video, or photos only.'];
+        }
+
+        return [$out, null];
+    }
+
+    /** What stops this account from taking these files and words at that time: a list of plain sentences. */
+    private function check(StudioAccount $account, string $label, Collection $files, string $text, array &$options, string $when, ?Carbon $at, string $title, ?int $postId): array
+    {
+        $errors = [];
+        $info = $account->platformInfo();
+        $video = $files->firstWhere('kind', 'video');
+        $photos = $files->where('kind', 'image')->values();
+        $firstLine = mb_substr(trim((string) strtok($text !== '' ? $text : $title, "\n")), 0, 300);
+
+        if ($files->isEmpty()) {
+            if (! ($info['text'] ?? false)) {
+                $errors[] = $label . ' needs a photo or video: it does not take a post with words only.';
+            } elseif ($text === '') {
+                $errors[] = $label . ': a post with no photo or video needs words. Write the caption.';
+            }
+        } elseif ($video) {
+            if (! ($info['video'] ?? false)) {
+                $errors[] = $label . ' does not take videos from the Studio.';
+            }
+        } else {
+            $max = (int) ($info['images'] ?? (($info['image'] ?? false) ? 1 : 0));
+            if (! ($info['image'] ?? false) || $max < 1) {
+                $errors[] = $label . ' does not take photos from the Studio.';
+            } elseif ($photos->count() > $max) {
+                $errors[] = $label . ' takes up to ' . $max . ' photo' . ($max === 1 ? '' : 's') . ' in one post; this one has ' . $photos->count() . '.';
+            }
+        }
+
+        if ($account->platform === 'pinterest') {
+            $t = trim((string) ($options['title'] ?? ''));
+            if ($t === '') {
+                $options['title'] = mb_substr(trim($title !== '' ? $title : $firstLine), 0, 100);
+            } elseif (mb_strlen($t) > 100) {
+                $errors[] = $label . ': the pin title can be 100 characters at most.';
+            }
+            if (! empty($options['link']) && ! filter_var($options['link'], FILTER_VALIDATE_URL)) {
+                $errors[] = $label . ': the pin\'s link must be a full address starting with https://.';
+            }
+            if ($video && ! empty(((array) $account->meta)['sandbox'])) {
+                $errors[] = $label . ': this board is in Pinterest\'s sandbox (the app has Trial access), which takes photos only. Post a photo, or wait for Standard access.';
+            }
+        }
+        if ($account->platform === 'reddit') {
+            $t = trim((string) ($options['title'] ?? ''));
+            if ($t === '') {
+                $t = $options['title'] = mb_substr(trim($title !== '' ? $title : $firstLine), 0, 300);
+            }
+            if ($t === '') {
+                $errors[] = $label . ': Reddit posts need a title. Write one in its box.';
+            } elseif (mb_strlen($t) > 300) {
+                $errors[] = $label . ': the title can be 300 characters at most.';
+            }
+            // Reddit bans brand accounts that post too often: one post per subreddit every few days, 2 a day per company
+            if ($when !== 'draft' && ($why = StudioExtensionPosts::redditHold($account, $at ?? now('Asia/Manila'), $postId))) {
+                $errors[] = $label . ': ' . $why;
+            }
+        }
+
+        if (mb_strlen($text) > (int) ($info['captionMax'] ?? 2200)) {
+            $errors[] = $label . ': the caption is ' . mb_strlen($text) . ' characters; the most it takes is ' . $info['captionMax'] . '. Write a shorter one for it.';
+        }
+        if ($video) {
+            $seconds = $video->durationMs ? $video->durationMs / 1000 : 0;
+            $max = (int) ($info['maxSeconds'] ?? 0);
+            if ($account->platform === 'facebook' && ($options['as'] ?? 'reel') === 'reel') {
+                $max = 90;
+            }
+            if ($max && $seconds > $max + 0.5) {
+                $errors[] = $label . ' takes videos up to ' . gmdate($max >= 3600 ? 'G:i:s' : 'i:s', $max) . '; this one is ' . gmdate('i:s', (int) $seconds) . '.'
+                    . ($account->platform === 'facebook' ? ' Post it as a regular video instead of a Reel.' : '');
+            }
+        }
+        if ($account->platform === 'instagram') {
+            foreach ($photos as $m) {
+                if ($m->mime !== 'image/jpeg') {
+                    $errors[] = $label . ' takes JPEG photos only. Finish the photos for Instagram (step 4), or export the frame as JPG.';
+                    break;
+                }
+            }
+            foreach ($photos as $m) {
+                if ($m->width && $m->height) {
+                    $ratio = $m->width / $m->height;
+                    if ($ratio < 0.79 || $ratio > 1.92) {
+                        $errors[] = $label . ' feed photos must be between 4:5 (portrait) and 1.91:1 (landscape); ' . ($photos->count() > 1 ? 'one' : 'this one') . ' is ' . $m->width . '×' . $m->height . '. Finish it for Instagram in step 4 (4:5 or square).';
+                        break;
+                    }
+                }
+            }
+        }
+        if ($account->platform === 'youtube') {
+            $t = trim((string) ($options['title'] ?? ''));
+            if ($t === '') {
+                $options['title'] = mb_substr(trim((string) strtok($text !== '' ? $text : ($title !== '' ? $title : (string) ($video?->name ?? '')), "\n")), 0, 100);
+            } elseif (mb_strlen($t) > 100) {
+                $errors[] = $label . ': the video title can be 100 characters at most.';
+            }
+            $options['privacy'] = $options['privacy'] ?? 'public';
+        }
+        if ($account->platform === 'tiktok' && $when !== 'draft') {
+            if (($options['mode'] ?? 'direct') === 'direct') {
+                if (empty($options['privacy'])) {
+                    $errors[] = $label . ': choose who can see the video (TikTok asks for it every time).';
+                }
+                if (empty($options['consent'])) {
+                    $errors[] = $label . ': tick that you agree to TikTok\'s Music Usage Confirmation.';
+                }
+            }
+        }
+        if ($account->status !== 'connected' && $when !== 'draft') {
+            $errors[] = $label . ' needs to be connected again (Studio > Settings).';
+        } elseif (in_array($when, ['later', 'auto'], true) && $at && ($ends = $account->signInEndsAt()) && $ends->lte($at->copy()->addMinutes(10))) {
+            // nobody is there at posting time to sign in again: say so now, not when it fails
+            $errors[] = $label . ': its sign-in runs out on ' . $ends->copy()->timezone('Asia/Manila')->format('M j, g:i A')
+                . ', before this post goes out. Reconnect it in Studio > Settings first, or pick an earlier time.';
+        }
+
+        return $errors;
+    }
+
+    /**
+     * {accountIds: [...]}: the best-time engine's pick for each account (2026-12-14,
+     * "Best time (AI picks)"): {picks: {accountId: {at, text, reason, warn}}}.
+     */
+    public function bestTime(Request $request)
+    {
+        $v = Validator::make($request->all(), ['accountIds' => 'required|array|min:1|max:60', 'accountIds.*' => 'integer'],
+            ['accountIds.required' => 'Tick at least one account first.']);
+        if ($v->fails()) {
+            return $this->fail($v->errors()->first());
+        }
+        $accounts = StudioAccount::active()->whereIn('id', array_map('intval', (array) $request->input('accountIds')))->get()
+            ->filter(fn (StudioAccount $a) => ! StudioPlatforms::isOff((string) $a->platform))->values();
+        if ($accounts->isEmpty()) {
+            return $this->fail('None of those accounts is connected any more.');
+        }
+        try {
+            $picks = app(StudioBestTime::class)->pickMany($accounts->all());
+        } catch (\Throwable $e) {
+            return $this->fail(StudioErrors::say($e, 'The best time could not be worked out right now (the error is in the server log). Pick a time yourself.'), 502);
+        }
+        $out = [];
+        foreach ($accounts as $a) {
+            $p = $picks[$a->id] ?? null;
+            if (! $p || empty($p['at'])) {
+                continue;
+            }
+            $at = Carbon::instance($p['at'])->timezone('Asia/Manila');
+            $ends = $a->signInEndsAt();
+            $out[$a->id] = [
+                'at' => $at->format('Y-m-d\TH:i'),
+                'text' => $at->format('D, M j, g:i A'),
+                'reason' => (string) ($p['reason'] ?? ''),
+                'warn' => $ends && $ends->lte($at->copy()->addMinutes(10))
+                    ? 'Its sign-in runs out on ' . $ends->copy()->timezone('Asia/Manila')->format('M j, g:i A') . ', before this time. Reconnect it in Settings first.'
+                    : null,
+            ];
+        }
+
+        return $this->ok(['picks' => (object) $out]);
+    }
+
+    /**
+     * cancel | retry (targetId) | delete | publishNow | duplicate | stopTarget | markPosted.
+     * cancel, delete and publishNow take scope=group: every post made with it (2026-12-14).
+     */
     public function action(Request $request)
     {
         $post = StudioPost::active()->forUser($this->uid())->find((int) $request->input('id'));
@@ -382,13 +858,24 @@ class StudioSchedulerController extends StudioBaseController
             return $this->fail('Post not found.', 404);
         }
         $action = (string) $request->input('action');
+        $posts = $request->input('scope') === 'group' && $post->groupKey && in_array($action, ['cancel', 'delete', 'publishNow'], true)
+            ? StudioPost::active()->forUser($this->uid())->where('groupKey', $post->groupKey)->orderBy('id')->get()
+            : collect([$post]);
+        $many = $posts->count() > 1;
         switch ($action) {
             case 'cancel':
-                $this->stopExtensionPosts($post);
-                $post->targets()->whereIn('status', ['scheduled', 'draft'])->update(['status' => 'canceled']);
-                $post->update(['status' => $post->targets()->where('status', 'published')->exists() ? 'partial' : 'canceled']);
+                $n = 0;
+                foreach ($posts as $p) {
+                    if (! in_array($p->status, ['scheduled', 'draft', 'failed', 'publishing'], true) && $many) {
+                        continue;
+                    }
+                    $this->stopExtensionPosts($p);
+                    $p->targets()->whereIn('status', ['scheduled', 'draft'])->update(['status' => 'canceled']);
+                    $p->update(['status' => $p->targets()->where('status', 'published')->exists() ? 'partial' : 'canceled']);
+                    $n++;
+                }
 
-                return $this->ok(null, 'Canceled. Nothing more of it will be posted.');
+                return $this->ok(null, $n > 1 ? 'Canceled ' . $n . ' posts. Nothing more of them will be posted.' : 'Canceled. Nothing more of it will be posted.');
             case 'retry':
                 $target = $post->targets()->where('id', (int) $request->input('targetId'))->first();
                 if (! $target || $target->status !== 'failed') {
@@ -400,22 +887,27 @@ class StudioSchedulerController extends StudioBaseController
 
                 return $this->ok(null, 'Trying ' . $target->account?->platformInfo()['label'] . ' again.');
             case 'publishNow':
-                if (! in_array($post->status, ['scheduled', 'draft'], true)) {
+                $ready = $posts->filter(fn ($p) => in_array($p->status, ['scheduled', 'draft'], true));
+                if ($ready->isEmpty()) {
                     return $this->fail('Only a scheduled post or a draft can be posted now.');
                 }
-                if (! $post->targets()->exists()) {
+                if ($ready->every(fn ($p) => ! $p->targets()->exists())) {
                     return $this->fail('Open the post and tick the accounts to post to first.');
                 }
                 $now = now('Asia/Manila');
-                $post->targets()->whereIn('status', ['scheduled', 'draft'])->update(['status' => 'scheduled', 'scheduledAt' => $now]);
-                $post->update(['status' => 'scheduled', 'scheduledAt' => $now]);
+                foreach ($ready as $p) {
+                    $p->targets()->whereIn('status', ['scheduled', 'draft'])->update(['status' => 'scheduled', 'scheduledAt' => $now]);
+                    $p->update(['status' => 'scheduled', 'scheduledAt' => $now]);
+                }
                 $this->publishSoon();
 
-                return $this->ok(null, 'Posting now.');
+                return $this->ok(null, $ready->count() > 1 ? 'Posting ' . $ready->count() . ' posts now.' : 'Posting now.');
             case 'duplicate':
                 $copy = $post->replicate(['publishedAt']);
                 $copy->status = 'draft';
                 $copy->scheduledAt = null;
+                $copy->groupKey = null; // a copy stands on its own
+                $copy->autoTime = false;
                 $copy->save();
                 foreach ($post->targets as $t) {
                     $c = $t->replicate(['externalId', 'externalUrl', 'processing', 'lastError', 'publishedAt', 'nextCheckAt']);
@@ -423,6 +915,8 @@ class StudioSchedulerController extends StudioBaseController
                     $c->status = 'draft';
                     $c->attempts = 0;
                     $c->scheduledAt = null;
+                    $c->autoTime = false;
+                    $c->timeReason = null;
                     $c->save();
                 }
 
@@ -451,14 +945,18 @@ class StudioSchedulerController extends StudioBaseController
 
                 return $this->ok(null, $msg);
             case 'delete':
-                $this->stopExtensionPosts($post);
-                if ($post->targets()->whereIn('status', ['publishing', 'processing'])->exists()) {
-                    return $this->fail('This post is going out right now. Wait a minute, then delete it.');
+                foreach ($posts as $p) {
+                    $this->stopExtensionPosts($p);
+                    if ($p->targets()->whereIn('status', ['publishing', 'processing'])->exists()) {
+                        return $this->fail(($many ? ($p->brand?->name ?: 'One') . '\'s post' : 'This post') . ' is going out right now. Wait a minute, then delete it.');
+                    }
                 }
-                $post->targets()->update(['delete_status' => 'deleted']);
-                $post->update(['delete_status' => 'deleted']);
+                foreach ($posts as $p) {
+                    $p->targets()->update(['delete_status' => 'deleted']);
+                    $p->update(['delete_status' => 'deleted']);
+                }
 
-                return $this->ok(null, 'Deleted. Posts already published stay on the platforms.');
+                return $this->ok(null, ($many ? 'Deleted ' . $posts->count() . ' posts.' : 'Deleted.') . ' Posts already published stay on the platforms.');
         }
 
         return $this->fail('Unknown action.');
@@ -481,7 +979,7 @@ class StudioSchedulerController extends StudioBaseController
         try {
             return $this->ok((new \App\Services\Studio\Platforms\TiktokPlatform())->creatorInfo($account));
         } catch (\Throwable $e) {
-            return $this->fail(\App\Services\Studio\StudioErrors::say($e, 'TikTok could not be asked right now (the error is in the server log). Try again.'), 502);
+            return $this->fail(StudioErrors::say($e, 'TikTok could not be asked right now (the error is in the server log). Try again.'), 502);
         }
     }
 
@@ -498,11 +996,18 @@ class StudioSchedulerController extends StudioBaseController
             $value = $in[$key];
             if ($allowed === 'bool') {
                 $out[$key] = filter_var($value, FILTER_VALIDATE_BOOLEAN);
+            } elseif ($allowed === 'groups') {
+                // 'auto' (the system picks, as before) | 'none' | [group ids]
+                if (is_array($value)) {
+                    $out[$key] = array_values(array_unique(array_filter(array_map('intval', $value), fn ($id) => $id > 0)));
+                } elseif (in_array((string) $value, ['auto', 'none'], true)) {
+                    $out[$key] = (string) $value;
+                }
             } elseif (is_array($allowed)) {
                 if (in_array((string) $value, $allowed, true)) {
                     $out[$key] = (string) $value;
                 }
-            } else {
+            } elseif (is_scalar($value)) {
                 $out[$key] = mb_substr(trim((string) $value), 0, self::OPTION_MAX[$key] ?? 150);
             }
         }
@@ -527,7 +1032,7 @@ class StudioSchedulerController extends StudioBaseController
     private function date($value): ?Carbon
     {
         try {
-            return $value ? Carbon::parse((string) $value)->timezone('Asia/Manila') : null;
+            return $value ? Carbon::parse((string) $value, 'Asia/Manila')->timezone('Asia/Manila') : null;
         } catch (\Throwable $e) {
             return null;
         }

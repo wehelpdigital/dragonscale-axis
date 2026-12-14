@@ -582,7 +582,7 @@ class ClientRecordController extends BaseScheduleController
 
         $settings = AsAiSetting::current();
         if (! $settings->isUsable()) {
-            return $this->jsonFail('The AI is switched off, or has no key. Set it up under AniSystem AI.', 422);
+            return $this->jsonFail('The AI is switched off, or has no key. Set it up under anee.io AI.', 422);
         }
 
         [$head, $messages, $link] = $this->aiThreadFor($kind, $id, $schedule->id);

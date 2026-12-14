@@ -13,10 +13,13 @@ use RuntimeException;
  * company and a few words about the post, the AI writes three post ideas (the
  * words that go on the picture, each a different kind of post) and, for each
  * platform the company posts to, two captions to choose from, each one
- * rewritable with an instruction. Everything is written in John Pagulayan's
+ * rewritable with an instruction. Everything is written in a Filipino coach's
  * newsletter style (VOICE): we borrow the style, never his name, stories or
- * lines. The browser turns the ideas into designs (studio-make.js) and the
- * chosen one into a Post library post with a file per platform and a reel.
+ * lines (his name never goes into a prompt). Since 2026-12-14 the captions are
+ * long-form where the platform rewards it (RULES: Facebook 180-350 words,
+ * LinkedIn 150-300, Instagram 120-220 plus hashtags, Reddit long and plain).
+ * The browser turns the ideas into designs (studio-make.js) and the chosen one
+ * into a Post library post with a file per platform and a reel.
  */
 class StudioPostMaker
 {
@@ -38,20 +41,28 @@ class StudioPostMaker
     /** Every platform a caption can be written for (photo files, and the reel's YouTube and TikTok). */
     public const PLATFORMS = ['facebook', 'instagram', 'linkedin', 'pinterest', 'reddit', 'youtube', 'tiktok'];
 
-    /** How each platform's caption is written. */
+    /**
+     * How each platform's caption is written. 2026-12-14, the user: "AI writing
+     * results for social media are too short": long-form, story-led and
+     * practical, in short paragraphs with blank lines between them.
+     */
     private const RULES = [
         // 2026-12-09, the user: Facebook posts came out as one block with no emoji; laid out for reading now
-        'facebook' => 'Facebook: 250 to 1500 characters, laid out to read easily on a phone. The hook on the first line, starting with one emoji that fits. Then one or two short sentences per line, with an EMPTY LINE between every thought so the post breathes. Steps, tips or key points each on a line of their own starting with an emoji marker (✅, 👉, 💡, 📌 or one that fits the topic). The lesson or story, then one question or a soft call to action with an emoji (👇 or 💬). 3 to 6 emoji in all, never several in a row. 0 to 3 hashtags on the very last line, after an empty line. About 20 to 45 percent of the words in Filipino (easy Taglish).',
-        'instagram' => 'Instagram: 200 to 1500 characters. A hook in the first line, short lines, a save / share / comment / tag call to action, then a blank line and 5 to 12 hashtags (the brand\'s own plus topic tags). About 20 to 45 percent of the words in Filipino (easy Taglish).',
-        'linkedin' => 'LinkedIn: 400 to 2000 characters. Mostly English with at most a light Filipino touch. Insight-led, the takeaway said plainly, short paragraphs, end with a question. 2 or 3 hashtags at the end.',
-        'pinterest' => 'Pinterest pin description: 150 to 450 characters, mostly English, the words people would search for, what the reader gets from it. 2 or 3 hashtags at the end. No call to comment.',
-        'reddit' => 'Reddit post body: written like a member of the community sharing something useful, honest and specific, mostly English. No hashtags, no emoji, no sales talk or call to action. At most 1200 characters.',
-        'youtube' => 'YouTube Shorts: the FIRST LINE is the video title (at most 90 characters, no hashtags, no quotes around it), then a blank line, a description of 2 to 5 short lines (mostly English or easy Taglish), then a blank line and #Shorts plus 2 or 3 hashtags.',
-        'tiktok' => 'TikTok: at most 300 characters in all: a hook line and one or two short lines (easy Taglish), then 3 to 5 hashtags.',
+        'facebook' => 'Facebook: LONG-FORM, 180 to 350 words (count them; never fewer than 180). The hook on the first line, starting with one emoji that fits. Story-led and practical: a short everyday story or scene that sets up the problem, the turn, the lesson said plainly on a line of its own, then 3 to 5 steps, tips or key points, each on a line of its own starting with an emoji marker (✅, 👉, 💡, 📌 or one that fits the topic). One or two short sentences per line, with an EMPTY LINE between every paragraph so the post breathes. A clear point to close, then one question or a soft call to action with an emoji (👇 or 💬). 4 to 8 emoji in all, never several in a row. 0 to 3 hashtags on the very last line, after an empty line. About 20 to 45 percent of the words in Filipino (easy Taglish).',
+        'instagram' => 'Instagram: 120 to 220 words before the hashtags (never fewer than 120), at most 2,100 characters in all. A hook in the first line (it shows before "more"), then a short story or scene, the lesson on a line of its own and 2 to 4 practical points, in short paragraphs with an EMPTY LINE between them; 3 to 6 emoji. End with a save / share / comment / tag call to action, then a blank line and 5 to 12 hashtags (the brand\'s own plus topic tags). About 20 to 45 percent of the words in Filipino (easy Taglish).',
+        'linkedin' => 'LinkedIn: 150 to 300 words (never fewer than 150), at most 2,800 characters. Mostly English with at most a light Filipino touch. A first line that earns the click on "see more". Story- or insight-led: what happened or what most people believe, the turn, the takeaway said plainly, then 3 to 5 practical points, each on its own line. Short paragraphs with an EMPTY LINE between them, 0 to 3 emoji. End with a question. 2 or 3 hashtags at the end.',
+        'pinterest' => 'Pinterest pin description: 250 to 480 characters (never more than 480), mostly English: what the pin is about and what the reader gets from it, in the words people would search for, in two or three short sentences. 2 or 3 hashtags at the end. No call to comment.',
+        'reddit' => 'Reddit post body: LONG and plain, 200 to 400 words, mostly English, written like a member of the community sharing something useful, honest and specific: the situation, what was learned, the practical details as plain lines, and an honest question to the community at the end. Short paragraphs with an EMPTY LINE between them. No hashtags, no emoji, no sales talk, no links.',
+        'youtube' => 'YouTube Shorts: the FIRST LINE is the video title (at most 90 characters, no hashtags, no quotes around it), then a blank line, a description of 60 to 150 words (mostly English or easy Taglish): what the video shows, the one lesson, and a question or a call to subscribe, in short lines with EMPTY LINES between thoughts, then a blank line and #Shorts plus 2 or 3 hashtags.',
+        'tiktok' => 'TikTok: 50 to 120 words, at most 1,500 characters: a hook line, the point in two to four short lines (easy Taglish), a question or a call to comment, then 3 to 5 hashtags.',
     ];
 
-    /** How the posts sound: John Pagulayan's newsletter style (the library kit's VOICE.md, condensed). */
-    private const VOICE = <<<'TXT'
+    /**
+     * How the posts sound: a Filipino coach's newsletter style (the library
+     * kit's VOICE.md, condensed). Also used by StudioText::caption. The coach's
+     * name never goes into a prompt or a caption.
+     */
+    public const VOICE = <<<'TXT'
 THE VOICE (borrowed from a Filipino coach's newsletters: never name him, copy his lines or use his stories, sign-off or communities):
 - Talk to ONE person, like a friend. Open straight into it: a question, a confession, a sharp observation. No warm-up, no "In this post".
 - One thought per line. Short lines and lots of white space; a paragraph is one to three short lines. An ellipsis at the end of a line can pull the reader on ("But here's the thing...").
@@ -180,7 +191,8 @@ TXT;
         } else {
             $user .= "\n\nWrite two different captions for " . ucfirst($platform) . '.';
         }
-        $text = StudioText::complete($system, $user, 1400, 0.85, self::images($photo), 90);
+        // two long captions in JSON: room enough that the answer is never cut off (2026-12-14)
+        $text = StudioText::complete($system, $user, 4000, 0.85, self::images($photo), 120, 'medium');
         $json = self::object($text);
         $list = is_array($json) ? (array) ($json['options'] ?? []) : [];
         if (! $list && ! is_array($json) && trim($text) !== '' && $rewrite) {
@@ -190,7 +202,7 @@ TXT;
         foreach ($list as $c) {
             $c = self::caption((string) $c, $platform);
             if ($c !== '') {
-                $out[] = mb_substr($c, 0, $max);
+                $out[] = self::fit($c, $max);
             }
         }
         if (! $out) {
@@ -279,6 +291,32 @@ TXT;
         }
 
         return self::clean($c);
+    }
+
+    /**
+     * A caption cut to the platform's limit at a whole line or sentence, the
+     * hashtag line kept when there is room (2026-12-14: long captions).
+     */
+    public static function fit(string $c, int $max): string
+    {
+        $c = trim($c);
+        if ($max <= 0 || mb_strlen($c) <= $max) {
+            return $c;
+        }
+        $tags = '';
+        $lines = explode("\n", $c);
+        $last = trim((string) end($lines));
+        if ($last !== '' && preg_match('/^(#[\p{L}\p{N}_]+\s*)+$/u', $last) && mb_strlen($last) < $max / 3) {
+            $tags = $last;
+            array_pop($lines);
+            $c = rtrim(implode("\n", $lines));
+        }
+        $room = $max - ($tags !== '' ? mb_strlen($tags) + 2 : 0);
+        $cut = mb_substr($c, 0, $room);
+        $end = max((int) mb_strrpos($cut, "\n"), (int) mb_strrpos($cut, '. '), (int) mb_strrpos($cut, '! '), (int) mb_strrpos($cut, '? '));
+        $body = $end > $room / 2 ? rtrim(mb_substr($cut, 0, $end + 1)) : rtrim(mb_substr($cut, 0, max(0, $room - 1))) . "\u{2026}";
+
+        return $tags !== '' ? $body . "\n\n" . $tags : $body;
     }
 
     /**

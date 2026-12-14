@@ -78,7 +78,9 @@ class StudioAccountStatsTest extends StudioTestCase
         $this->assertSame([5100, 40200, 88], [$tt->followers, $tt->pageLikes, $tt->posts]);
         $li = $row('linkedin');
         $this->assertFalse($li->hasNumbers());
-        $this->assertStringContainsString('no follower count for a personal profile', $li->note);
+        // LinkedIn's API gives a personal profile no follower count: the LinkedIn module's extension reads it
+        // (tests/Feature/Linkedin/LinkedinMyStatsTest). Without that module here, Page growth says so.
+        $this->assertStringContainsString('The LinkedIn module is not set up here', $li->note);
 
         // Yesterday as a full Manila day, and Instagram's totals for it.
         Http::assertSent(fn (Request $r) => str_contains($r->url(), 'fb-page/insights') && $r['period'] === 'day'

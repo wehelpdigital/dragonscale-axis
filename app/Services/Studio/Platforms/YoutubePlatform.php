@@ -145,11 +145,13 @@ class YoutubePlatform extends StudioPlatform
         $this->saveTokens($a, $fields);
     }
 
-    public function publish(StudioPostTarget $t, StudioMedia $m): PublishResult
+    public function publish(StudioPostTarget $t, ?StudioMedia $m): PublishResult
     {
-        if ($m->kind !== 'video') {
-            throw new RuntimeException('YouTube only takes videos.');
+        $files = $m ? self::files($t, $m) : [];
+        if (count($files) !== 1 || $files[0]->kind !== 'video') {
+            throw new RuntimeException('YouTube only takes videos, one per post. Give YouTube its own video, or take it off this post.');
         }
+        $m = $files[0];
         $token = $this->token($t->account);
         $caption = $t->captionText();
 

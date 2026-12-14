@@ -42,7 +42,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Ani-Senso @endslot
+        @slot('li_1') anee.io @endslot
         @slot('title') Mail Settings @endslot
     @endcomponent
 
@@ -53,7 +53,7 @@
                     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
                         <div>
                             <h4 class="card-title mb-1 text-dark">Mail Settings</h4>
-                            <p class="text-secondary mb-0">SMTP accounts and email templates per mail group (AniSystem client emails, Ani-Senso emails).</p>
+                            <p class="text-secondary mb-0">SMTP accounts and email templates, one set per mail group.</p>
                         </div>
                     </div>
 
@@ -82,10 +82,11 @@
                                         <label class="form-label text-dark">Mail Group</label>
                                         <select class="form-select" id="smtpGroupSelect">
                                             @foreach($groups as $g)
-                                                <option value="{{ $g }}" @selected($g === $group)>{{ $g }}</option>
+                                                {{-- the 'AniSystem' group key stays (stored in the data); people see anee.io --}}
+                                                <option value="{{ $g }}" @selected($g === $group)>{{ $g === 'AniSystem' ? 'anee.io' : $g }}</option>
                                             @endforeach
                                         </select>
-                                        <small class="text-secondary">Each group has its own SMTP account. Emails to AniSystem clients use the 'AniSystem' group.</small>
+                                        <small class="text-secondary">Each group has its own SMTP account. Emails to anee.io clients use the anee.io group.</small>
                                     </div>
 
                                     <form id="smtpForm">
@@ -135,7 +136,7 @@
                                             <div class="col-md-6 mb-3">
                                                 <label for="smtpFromName" class="form-label text-dark">From Name <span class="text-danger">*</span></label>
                                                 <input type="text" class="form-control" id="smtpFromName" name="smtpFromName"
-                                                       value="{{ $smtpSettings->smtpFromName ?? $group }}" placeholder="AniSystem">
+                                                       value="{{ $smtpSettings->smtpFromName ?? ($group === 'AniSystem' ? 'anee.io' : $group) }}" placeholder="anee.io">
                                             </div>
                                         </div>
 
@@ -397,7 +398,7 @@ $(document).ready(function() {
             templatesCache[t.id] = t;
             if (t.groupKey !== currentGroup) {
                 currentGroup = t.groupKey;
-                html += '<tr class="template-group-header"><td colspan="6"><i class="bx bx-folder me-1"></i>' + esc(currentGroup) + '</td></tr>';
+                html += '<tr class="template-group-header"><td colspan="6"><i class="bx bx-folder me-1"></i>' + esc(currentGroup === 'AniSystem' ? 'anee.io' : currentGroup) + '</td></tr>';
             }
             html += '<tr data-id="' + t.id + '">' +
                 '<td class="fw-semibold text-dark">' + esc(t.templateName) +
@@ -432,7 +433,7 @@ $(document).ready(function() {
         $('#templateId').val(t.id);
         $('#editTemplateKeyLabel').text(t.templateKey);
         $('#templateName').val(t.templateName);
-        $('#templateGroup').val(t.groupKey);
+        $('#templateGroup').val(t.groupKey === 'AniSystem' ? 'anee.io' : t.groupKey);
         $('#templateSubject').val(t.subject);
         $('#templateBodyHtml').val(t.bodyHtml);
         $('#templateTagsHint').text(t.availableTags || 'No tag list recorded for this template.');

@@ -36,6 +36,11 @@
                     <div class="card-body">
                         <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                             <h4 class="card-title mb-0 me-auto">Files and captions</h4>
+                            {{-- 2026-12-14: a picture post, or words only (the captions go out with no picture) --}}
+                            <div class="btn-group btn-group-sm" role="radiogroup" aria-label="What the post shows" id="piFormat">
+                                <input type="radio" class="btn-check" name="piFormat" id="piFormatPicture" value="picture"><label class="btn btn-outline-primary" for="piFormatPicture"><i class="bx bx-image me-1"></i>Picture</label>
+                                <input type="radio" class="btn-check" name="piFormat" id="piFormatWords" value="words"><label class="btn btn-outline-primary" for="piFormatWords"><i class="bx bx-text me-1"></i>Words only</label>
+                            </div>
                             <label class="text-secondary small" for="piTemplate">Layout</label>
                             <select class="form-select form-select-sm w-auto" id="piTemplate"></select>
                             <div class="dropdown">
@@ -78,7 +83,7 @@
                 <div class="card" id="schedule">
                     <div class="card-body">
                         <h4 class="card-title mb-1">Schedule</h4>
-                        <p class="pi-hint mb-3">Each picture is drawn, saved to your Studio library and handed to the Scheduler with its own caption; the reel goes as it is, with its own. A CC BY photo's or track's credit is added at the end of each caption.</p>
+                        <p class="pi-hint mb-3">Each picture is drawn and saved to your Studio library, then the Scheduler opens with this post's pictures, reel and captions ready: you pick where it goes (any company), where it gets shared, and when. A CC BY photo's or track's credit is added at the end of each caption.</p>
                         <div id="piSchedule"></div>
                     </div>
                 </div>
@@ -110,7 +115,7 @@
         <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="piPickTitle"><i class="bx bx-image text-primary me-2"></i>Choose a photo</h5>
+                    <h5 class="modal-title" id="piPickTitle"><i class="bx bx-image text-primary me-2"></i><span id="piPickWhat">Choose a photo</span></h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">

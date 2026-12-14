@@ -146,7 +146,7 @@ class AnisystemSubscriptionService
                         'orderStatus',
                         $oldStatus,
                         'cancelled',
-                        "Order cancelled because its linked AniSystem subscription #{$subscription->id} ({$subscription->planName}) was cancelled by admin (previous status: '{$oldStatus}')"
+                        "Order cancelled because its linked anee.io subscription #{$subscription->id} ({$subscription->planName}) was cancelled by admin (previous status: '{$oldStatus}')"
                     );
 
                     Log::info('Ecom order cancelled due to AniSystem subscription cancellation', [

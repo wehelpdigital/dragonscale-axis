@@ -800,7 +800,9 @@ This is the **core business logic** that runs periodically to check crypto price
 
 ---
 
-## 7. Ani-Senso Course Module Logic Flows
+## 7. anee.io Course Module Logic Flows (Ani-Senso code)
+
+> **2026-12-14:** the Course admin pages were removed (with `/upload-image` and the old website, Tutorials, Email Layouts, AI Answers, Support copy, Member Media lists and Crop Breeds pages; see codebase-architect §10.3). §7.2 and §7.3 describe the removed `AniSensoCourseController` and are kept as history. The course tables and models stay: e-commerce products, trigger flows (enrolment) and `Api/AniSensoApiController` still use them. The old blog's posts were copied into anee.io's blog as drafts (database-architect §2.4).
 
 ### 7.1 Course Content Hierarchy
 
@@ -1134,7 +1136,7 @@ Streamr is a separate app with its own database. Every call between it and AXIS 
 
 **Exports** (2026-12-10): every upload with `source=export` (editor videos and frames, designer photos, reels, the Post library's drawn photos) is listed on Studio > Exports (`StudioExportsController`): where it was made (library file → project kind → none), its company (project → library post → newest post), and its state from the `studio_posts` that use it (scheduled / posted / did not go out / not scheduled yet). Each one downloads (`studio-media-file&download=1`) or goes to `/studio-scheduler?media=&brand=` on its own; `/studio-scheduler?post=` opens one post. Both auto-opens run after the Scheduler's whole script (a `setTimeout(0)`): called inline, the composer read a `let` declared further down and the page broke.
 
-**Media library** (2026-12-10): Studio > Media library lists every file with where it is used (`StudioMediaUses`: projects and designs, posts by status, the Post library, Meet). "Not used" = no needed use; the latest export of a project and a post that already went out do not count. Deleting puts a file in "Recently deleted" for 30 days (Put back / Delete forever); a file that a post on its way or a Meet recording uses cannot be deleted (also refused by the Create page's delete). `studio:media-purge` (daily 03:40) removes the bytes of files deleted over 30 days ago, unless a blocking use or another live row sharing the same path keeps them, and marks the row `meta.purgedAt` (the row stays for history).
+**Media library** (2026-12-10): Studio > Media library lists every file with where it is used (`StudioMediaUses`: projects and designs, posts by status, the Post library; Meet's recordings no longer count since Meet was removed on 2026-12-14). "Not used" = no needed use; the latest export of a project and a post that already went out do not count. Deleting puts a file in "Recently deleted" for 30 days (Put back / Delete forever); a file that a post on its way uses cannot be deleted (also refused by the Create page's delete). `studio:media-purge` (daily 03:40) removes the bytes of files deleted over 30 days ago, unless a blocking use or another live row sharing the same path keeps them, and marks the row `meta.purgedAt` (the row stays for history).
 
 ### 8d+. Studio Post library (2026-12-07)
 
@@ -1163,36 +1165,66 @@ Schedule: per ticked file → render JPEG → Studio.upload (source export) → 
 ```
 Pillars are shared (add / rename; delete only when no posts use them). Deleting a post soft-deletes it; its design projects stay in the Studio.
 
-## 8e. Meet Module Flow (2026-12-02)
+## 8e. Meet Module Flow (removed)
 
-```
-Admin creates a room (/meet-rooms) → shares /meet-join?c=CODE
-  Guest: pre-join (camera/mic, background, name + "what you do") → POST /api/meet/v1/join
-         → status waiting (lobby on) → host admits (People) → poll answers 'in'
-  Admin: the page carries a ticket → joins at once as host (owner) or co-host
-In the room (every browser):
-  poll ~1 s: presence, participants (+meta), signals for me, chat, scene when newer, recording flag
-  WebRTC mesh: offers/answers/ICE through /signal; media + data channel direct (STUN, optional TURN)
-  data channel: chat (instant; also saved), sfx, reactions, live captions, instant scene changes
-  stage: every browser draws the same scene at the shared stage clock (Studio compositor overlays)
-Host "Studio" edits → Meet.editScene → broadcast + POST /scene (version++) → latecomers get it by poll
-Record (host's browser) → POST /meet-rec-begin (row 'recording'; poll shows REC to everyone)
-  → MediaRecorder → OPFS → Stop → re-pack MP4 → Studio.upload audio → /meet-rec-attach audio
-  → Studio.upload video → /meet-rec-attach video (status ready; transcriptStatus queued when autoClips)
-meet:run (every minute) → MeetPost::run
-  → MeetTranscriber (OpenAI whisper-1 | Gemini Files API | live captions) → transcript (speakers from the track)
-  → aiStatus queued (autoClips + a text AI key) → MeetClipFinder: clips (ideas) + show notes
-Recording page → Make reel (browser): cut with Mediabunny (HTTP ranges) → upload → Studio project (reels, 9:16,
-  speaker crop, captions, hook) → clip 'made' → Studio editor → Export → Studio scheduler
-Full episode → "Schedule the full episode" (/studio-scheduler?media=&brand=) or the public /talk-episode page (+ embed)
-Edit a copy (/meet-recording-edit?id=) → split into pieces (cut / move / trim / put back), mutes, blurs on a timeline of the copy, draft autosaved (POST /meet-recording-edit-save,
-  MeetEdit::clean) → "Make the copy" in the browser (Mediabunny UrlSource → pieces decoded in the copy's order → blur boxes drawn → H.264/AAC
-  → StreamTarget → OPFS file) → Studio.upload → action `edited` (copy linked, its pieces kept in studio_media.meta.meetPieces + meetCuts)
-  → recording page "Edited copy" card: Download / Schedule this / "Use this copy on the episode page" (useEdit) / Remove (dropEdit)
-  → /talk-episode plays the copy; chapters, transcript and quotes move through the pieces (MeetEdit::piecesOf → mapNotes/mapTranscript)
+Meet was removed on 2026-12-14; its meet_* tables were kept with their data. Its recordings stay in the Studio library as ordinary files (source `meet`); video meetings are Meetly's job now (codebase-architect §10.10).
+
+## 8f. Lead Finder AI Flows (2026-12-14)
+
+Per-lead if/else email flows (codebase-architect §10.11, tables database-architect §2.5g). Code: `app/Modules/OutreachEngine/Services/Flows/*`.
+
+```text
+outreach:flows (every minute)  → FlowEngine::tick(userId)
+   advance due runs (nextAt <= now): walk steps until one has to wait (MAX_HOPS 25 a tick, MAX_STEPS_PER_RUN 300)
+     send      → a draft (template / text / AI-written), status ready, never sent here
+     wait      → nextAt = now + N (weekdays only / sending hours if ticked)
+     wait_reply→ waitUntil; a reply moves it down "Replied", the time running out down "No reply"
+     decision  → FlowAi::decide(reply, instruction, choices) → {branch, reason, optOut}; 3 failures → run "needs_you"
+     ai_reply  → FlowAi::reply → draft "approval" (review page) or "ready" after a random delay (delayMin..delayMax)
+     mark      → interest / flowStage / notice;  end / goto → done / jump
+   enrol: an ON flow lets in never-emailed leads, at most PIPELINE (3) waiting for a first email at a time
+outreach:process-queue (every minute) → when any flow is on: FlowSender sends ONE ready draft first
+   (sending hours, daily cap, slow start, throttle, suppression, unsubscribe link, bounces all as before;
+    per lead: 30 min gap, 3 a day; reply > follow-up > first) → otherwise the old sequence's follow-ups
+IMAP reader → InboundProcessor::ingest → FlowEngine::onInbound(lead, row, reply|bounce|unsubscribe)
 ```
 
-**Rules**: guests never record (it is the admin's library); recording needs Chrome/Edge on a computer; the stage, not the raw cameras, is recorded (what everyone saw); removed/denied people cannot rejoin with the same secret for 3 h; guests may not send mute/removed/ended/role events; music and media shared on stage are same-origin signed links so the canvas never taints; quiet-tone occasion rules from Studio (Holy Week, Undas…) apply to the packs.
+**Safety rules (always, whatever the flow says)**: a reply that asks to stop (`FlowText::looksLikeOptOut`, checked before any AI) or that the AI marks `optOut` → address suppressed, lead unsubscribed, run stopped, waiting drafts cancelled. Bounces stop the run. One live run per lead (unique `activeLeadId`); a lead enters flows once. A reply that lands at a step that is not waiting for one follows the flow's rule: `stop` (default: cancel drafts, notify, stop) or `goto` a step. AI replies wait for the owner's OK unless the step says "send on its own". AI calls go through `LlmService` (spend limits; no temperature for Claude); when the AI spend cap is hit the step retries in 30 min. Draft claim (`ready → sending`) and a per-run cache lock stop double sends.
+
+**Coexistence with the old Email Flow**: no flow on → old sequence unchanged. Any flow on → flows take every new lead; the old sequence only sends follow-ups to leads it already emailed (`OutreachDecisionService::withoutFlowLeads()` / `inAFlow()`); Email Flow's "Write Email 1" check is skipped and its page shows a note. Saving a flow that removes steps leads are on asks first (409), then stops those runs. Switching a flow on checks SMTP, a valid graph and (if it uses AI) the AI key.
+
+## 8g. LinkedIn Flows + my follower count (2026-12-14)
+
+Per-person if/else flows on LinkedIn, drawn with the same shared builder as 8f (codebase-architect §10.7 "Flows", tables database-architect §2.5d). Code: `app/Services/Linkedin/Flows/*`, `app/Services/Linkedin/LinkedinMyStats.php`.
+
+```text
+linkedin:run (every minute) → LinkedinFlowEngine::tick()   (only when a flow is ON; flows are OFF by default)
+   settleLost: a step handed out with no word back for 60 min → write = "unknown" (never again), read = tried again
+   enrol each ON flow's Start: campaign people (new / connected / both), my connections, people who commented on my posts;
+         words to match; at most N a day; never someone live in another flow or already in this one (activeKey unique)
+   move due runs (nextAt <= now), MAX_HOPS 25 a tick, MAX_VISITS 300 a run:
+     view_profile / follow / like_post / comment_post / connect / message / ai_reply / reply_comment
+                 → one linkedin_flow_actions row per visit (visitKey unique), status approval (AI text, waits for my OK)
+                   or ready; the person waits at the step until LinkedinFlowResults settles it
+     like / comment on their post → find_post first (fetch_profile_posts, again daily while the step's "wait for a
+                   post" days last); no recent post by then → moves on
+     message / ai_reply → skipped when they wrote meanwhile (replyPending) or are not connected;
+                   WAIT while Settings > Messages is off (messagesEnabled)
+     wait / wait_accept (Accepted | Not accepted after N days, optional withdraw) / is_connected
+     wait_reply (Replied | No reply after N) → decision: LinkedinFlowAi::decide(their messages, instruction, choices)
+                   → {choice, reason}; "Anything else" when nothing fits; no AI key / failures → run needs_you
+     check_comments / reply_comment / comment_answered (Engage replies, or the flow's own engage_replies check)
+     notify (a notice + stage), end, goto
+LinkedinPlanner::next() → read_my_stats (once a day) → … → LinkedinFlowPlanner (checks: check_replies all:true for people
+   who got a flow message, check_connections when someone waits for an accept; writes: the ready actions, inside the
+   active hours, daily plan, pauses and limits, + views 40 / follows 15 / likes 30 a day; 1.8.0 kinds only to extension 1.8.0+)
+/report → LinkedinResults::apply → LinkedinFlowResults (payload flowActionId / flowReplies) → settle the action, log the
+   same linkedin_activity rows as the campaigns (limits count flow steps), wake the person; their reply → onReply
+```
+
+**Safety rules**: never a write twice (`write_unknown`, no answer, timeout, extension errors on a write → status `unknown`, "most likely went out", not handed out again; the extension's own follow / like report `write_unknown` when they cannot tell). One live flow per person, campaigns / welcome messages / invite notes / Engage skip people live in a flow. A reply cancels every unsent message of that person (no nudge after they answered); a reply at a step that does not read replies follows the flow's `replyRule` (continue | stop | goto). AI steps wait for the admin's OK unless "send by itself"; AI texts in the admin's voice (`LinkedinAi::voiceText`), no temperature to Claude. Removing steps people are on asks first (409) and moves them on.
+
+**My follower count** (`LinkedinMyStats`): due once a day inside the active hours (also with outreach and comments off), retried after 3 h when a read fails; the extension (1.8.0) reads LinkedIn's `networkinfo` API, else my own profile page; `store()` keeps settings + `linkedin_my_stats` (day row) + today's `studio_account_stats` row for every Studio `linkedin` account of the same admin; Studio's Page growth (`StudioAccountStats`) reads LinkedIn through `LinkedinMyStats::forStudio()` with a plain note when there is no number yet.
 
 ## 9. Data Flow Diagrams
 
@@ -1318,7 +1350,7 @@ $options = EcomProductsShippingOptions::where('shippingId', $shippingId)
     ->first();
 ```
 
-### 10.3 Ani-Senso Queries
+### 10.3 anee.io Queries (Ani-Senso code)
 
 ```php
 // Courses (deleteStatus as boolean/string!)
@@ -1366,7 +1398,7 @@ $chapters = AsCourseChapter::where('asCoursesId', $courseId)
 | Province-specific shipping | Shipping options lookup | `calculateShipping()` |
 | Soft delete uses integer 1/0 | `deleteStatus = 1` for active | All e-commerce models |
 
-### 11.3 Ani-Senso Rules
+### 11.3 anee.io Rules (Ani-Senso code)
 
 | Rule | Implementation | Location |
 |------|---------------|----------|
@@ -1469,7 +1501,7 @@ Log::info("SMTP config: " . json_encode($notificationEmail->toArray()));
 | `CryptoIncomeLoggerController` | Income logging CRUD | `index()`, `store()`, `destroy()` |
 | `ProductsController` | E-commerce product management | Full CRUD + variants, images, shipping |
 | `OrdersCustomAddController` | Order creation wizard | Multi-step order creation |
-| `AniSensoCourseController` | Course content management | Courses, chapters, topics, resources |
+| `AniSensoCourseController` | Removed 2026-12-14 (course data stays for e-commerce) | — |
 | `Games\SalpakanSettingsController` | Salpakan analytics codes, sync status, Sync now, peso rate | `saveAnalytics()`, `syncNow()`, `saveRate()`, `retryAcumbamail()` |
 | `Games\SalpakanPlayersController` / `SalpakanUsageController` / `SalpakanSalesController` / `SalpakanReportsController` | Salpakan players, play, inactive segment, orders, reports (read-only) | `data()`, `export()`, `inactiveExport()`, `totals()`, `sales()`, `usage()`, `location()` |
 | `Api\StreamrApiController` | Streamr's API into AXIS (orders, state, references, clients, support) | `createOrder()`, `addProof()`, `aiCheck()`, `order()`, `orders()`, `upsertClient()`, `supportTicket()`, `supportUpdates()` |

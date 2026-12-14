@@ -6,11 +6,18 @@
  *   2. Pick    designs drawn here from the AI's ideas (two layouts each, a
  *              layout can be swapped), and two captions per platform, each
  *              rewritable with a prompt.
- *   3. Design  the chosen design in the Post designer itself (an iframe of
- *              /studio-design?embed=1, handed the design through
- *              window.StudioDesignBridge): move, resize, colours, fonts, more
- *              text, shapes, stickers, photos. Edits are kept in st.edit.doc.
+ *   3. Design  the chosen design in the Post designer itself, full screen as
+ *              in Create & edit (an iframe of /studio-design?embed=1 over the
+ *              page, handed the design through window.StudioDesignBridge):
+ *              its templates, elements, photos, brand and AI tabs, layers,
+ *              crop, rulers and grid, undo; this post's layouts and its photo
+ *              under Templates and Photos; "Back to Pick" and "Next" in its
+ *              own top bar. Edits are kept in st.edit.doc (null while the
+ *              design is a layout as drawn from the words).
  *   4. Words   the words on the picture and the captions per platform.
+ *
+ * Every "rewrite with AI" keeps its prompt in its own box, and what the AI
+ * wrote in another (editable): "Use this" puts it in, "Write again" re-runs.
  *   5. Save    the post drawn in every platform's size, a reel if you like
  *              (studio-reel.js), then saved to the Post library, to schedule
  *              from its page.
@@ -67,7 +74,7 @@
     function fresh() {
         return {
             v: 1, step: 'brief', brandId: C.preBrand || ((C.companies || [])[0] || {}).id || null, photo: null,
-            brief: '', language: 'taglish', title: '', alt: '', ideas: [], designs: [], chosen: 0, caps: {}, edit: null, reel: null, reelCaps: {}, saved: null,
+            brief: '', language: 'taglish', title: '', alt: '', ideas: [], designs: [], chosen: 0, caps: {}, edit: null, reel: null, reelCaps: {}, reelHow: {}, reelResult: {}, saved: null,
         };
     }
     function load() {
@@ -93,6 +100,8 @@
     if (C.prePhoto) st.photo = photoOf(C.prePhoto);
     if (C.preBrand) st.brandId = C.preBrand;
     if (st.photo) D.addPhoto(st.photo);
+    // what was being written when the page went is not coming back
+    Object.keys(st.reelCaps || {}).forEach((k) => { if (k.indexOf('_busy_') === 0) delete st.reelCaps[k]; });
 
     function photoOf(m) {
         return { id: Number(m.id), url: m.url, thumb: m.thumb || m.url, name: m.name || '' };
@@ -347,6 +356,10 @@
         const was = photoId();
         st.photo = m ? photoOf(m) : null;
         if (m) D.addPhoto(st.photo);
+        if (st.edit && !was && m && st.step === 'design') {
+            // a design made without a photo has no box for it
+            Studio.toast('info', 'Your design has no photo box yet: pick a layout with a photo under Templates, or click the photo in Photos to add it.');
+        }
         if (st.edit && st.edit.doc && was) {
             // the edited design swaps the photo where it showed the old one (none: its photo boxes are hidden)
             const doc = st.edit.doc;
@@ -369,7 +382,7 @@
         }
         persist();
         if (st.step === 'brief') renderPhotoBox();
-        else if (st.step === 'design') renderDesign();
+        else if (st.step === 'design') reloadFrame();
         else if (st.step === 'edit') renderEdit();
     }
 
@@ -401,6 +414,8 @@
                 st.edit = null;
                 st.reel = null;
                 st.reelCaps = {};
+                st.reelHow = {};
+                st.reelResult = {};
                 st.title = data.title || brief.slice(0, 80);
                 st.alt = data.alt || '';
             }
@@ -573,19 +588,50 @@
         else {
             body = '<div class="mk-opts">' + c.options.map((t, i) => '<label class="mk-opt' + (i === c.pick ? ' is-on' : '') + '"><input type="radio" class="form-check-input" name="mkOpt_' + p + '" value="' + i + '" data-opt="' + p + '"' + (i === c.pick ? ' checked' : '') + '>'
                 + '<div class="mk-opt-text text-dark">' + esc(t) + '</div><small class="text-secondary">' + t.length + ' / ' + (P.captionMax || 2200) + '</small></label>').join('') + '</div>'
-                + '<div class="input-group input-group-sm mt-2"><input type="text" class="form-control" maxlength="600" data-how="' + p + '" placeholder="Rewrite the picked one: e.g. shorter, more Tagalog, start with a question" aria-label="How to rewrite the ' + esc(P.label) + ' caption">'
-                + '<button type="button" class="btn btn-outline-primary" data-rewrite="' + p + '"' + (c.busy ? ' disabled' : '') + '>' + (c.busy ? '<i class="bx bx-loader-alt bx-spin"></i>' : '<i class="bx bx-revision me-1"></i>Rewrite') + '</button>'
-                + '<button type="button" class="btn btn-outline-secondary" data-again="' + p + '" title="Two new ones" aria-label="Two new ' + esc(P.label) + ' captions"' + (c.busy ? ' disabled' : '') + '><i class="bx bx-refresh"></i></button></div>'
+                + aiBox({
+                    id: 'mkHow_' + p, how: c.how, result: c.result, busy: c.busy, max: P.captionMax || 2200,
+                    label: 'Rewrite the picked one with AI', place: 'How? e.g. shorter, more Tagalog, start with a question',
+                    attrs: { how: 'data-how="' + p + '"', write: 'data-rewrite="' + p + '"', res: 'data-cres="' + p + '"', use: 'data-cuse="' + p + '"', drop: 'data-cdrop="' + p + '"' },
+                    extra: '<button type="button" class="btn btn-outline-secondary" data-again="' + p + '" title="Two new ones" aria-label="Two new ' + esc(P.label) + ' captions"' + (c.busy ? ' disabled' : '') + '><i class="bx bx-refresh"></i></button>',
+                    useNote: 'It is added as another choice.',
+                })
                 + (c.error ? '<small class="text-danger d-block mt-1">' + esc(c.error) + '</small>' : '');
         }
         box.innerHTML = '<div class="mk-cap-head"><i class="bx ' + esc(P.icon) + '" style="color:' + esc(P.color) + '"></i><b class="text-dark">' + esc(P.label) + '</b></div>' + body;
+    }
+
+    /**
+     * Write with AI (2026-12-14): the prompt and what the AI wrote are two
+     * boxes. The prompt stays after writing (change it and write again); the
+     * result can be edited, and only "Use this" puts it in.
+     */
+    function aiBox(o) {
+        const a = o.attrs;
+        const has = typeof o.result === 'string';
+        let html = '<div class="mk-ai">'
+            + '<label class="form-label small text-dark mb-1" for="' + o.id + '"><i class="bx bx-bot text-primary me-1"></i>' + esc(o.label) + '</label>'
+            + '<div class="input-group input-group-sm"><input type="text" class="form-control" id="' + o.id + '" maxlength="600" ' + a.how + ' value="' + esc(o.how || '') + '" placeholder="' + esc(o.place) + '">'
+            + '<button type="button" class="btn btn-outline-primary" ' + a.write + (o.busy ? ' disabled' : '') + '>' + (o.busy ? '<i class="bx bx-loader-alt bx-spin me-1"></i>Writing…' : '<i class="bx bx-revision me-1"></i>' + (has ? 'Write again' : 'Write it')) + '</button>'
+            + (o.extra || '') + '</div>';
+        if (has) {
+            const n = o.result.trim().length;
+            html += '<div class="mk-ai-result"><div class="d-flex align-items-center gap-2 mb-1"><b class="small text-dark">What the AI wrote</b><span class="pi-count ms-auto' + (n > o.max ? ' is-over' : '') + '">' + n + ' / ' + o.max + '</span></div>'
+                + '<label class="visually-hidden" for="' + o.id + '_r">What the AI wrote (you can change it)</label>'
+                + '<textarea class="form-control form-control-sm" rows="6" id="' + o.id + '_r" ' + a.res + '>' + esc(o.result) + '</textarea>'
+                + '<div class="d-flex flex-wrap align-items-center gap-2 mt-2"><button type="button" class="btn btn-sm btn-primary" ' + a.use + '><i class="bx bx-check me-1"></i>Use this</button>'
+                + '<button type="button" class="btn btn-sm btn-light" ' + a.write + (o.busy ? ' disabled' : '') + '><i class="bx bx-revision me-1"></i>Write again</button>'
+                + '<button type="button" class="btn btn-sm btn-link text-secondary" ' + a.drop + '>Drop it</button>'
+                + '<small class="text-body-secondary ms-auto">' + esc(o.useNote || '') + '</small></div></div>';
+        }
+        return html + '</div>';
     }
 
     async function rewritePick(p, fresh2) {
         const i = currentIdeaIndex();
         const c = capsOf(i)[p];
         if (!c || c.busy) return;
-        const how = (document.querySelector('[data-how="' + p + '"]') || {}).value || '';
+        const el = document.querySelector('[data-how="' + p + '"]');
+        if (el) c.how = el.value;
         c.busy = true;
         c.error = null;
         renderCap(i, p);
@@ -594,11 +640,8 @@
                 c.options = await askCaptions(i, p, null);
                 c.pick = 0;
             } else {
-                const out = await askCaptions(i, p, { text: c.options[c.pick] || '', how: how.trim() });
-                if (out[0]) {
-                    c.options.push(out[0]);
-                    c.pick = c.options.length - 1;
-                }
+                const out = await askCaptions(i, p, { text: c.options[c.pick] || '', how: String(c.how || '').trim() });
+                if (out[0]) c.result = out[0];
             }
         } catch (e) {
             c.error = e.message;
@@ -609,13 +652,30 @@
         }
     }
 
-    // ---------------- 3. Edit ----------------
+    // ---------------- 3. Design: the Post designer, full screen ----------------
 
-    // ---------------- 3. Design: the Post designer, in a frame ----------------
-
+    /*
+     * 2026-12-14: the same Post designer as Studio > Create & edit, over the
+     * whole page (an iframe of /studio-design?embed=1 in .mk-full), with its
+     * own top bar: "Back to Pick" and "Next: Words & captions". It talks to the
+     * maker through window.StudioDesignBridge:
+     *   doc()            the design to open (untouched: true = the layout as drawn from the words)
+     *   photos(), name   the post's photo, its title
+     *   change(doc)      every change (untouched: true = a layout picked again, nothing edited)
+     *   rename(t)        the title typed in the designer's top bar
+     *   layouts(), layoutDoc(key), template()   this post's layouts, each drawn with its words
+     *   postPhoto(), setPhoto(m|null)           the post's own photo (the AI read it for the captions)
+     *   back(), next(), ready()
+     * and the designer adds flush() (its last change, now) and reload(doc).
+     */
     let bridge = null;
-    /** The designer frame goes: with `flush`, its last change comes back first. */
+    let waitT = null;
+    /** The designer goes: with `flush`, its last change comes back first. */
     function closeFrame(flush) {
+        clearTimeout(waitT);
+        const ov = $id('mkFull');
+        if (ov) ov.remove();
+        document.body.classList.remove('mk-designing');
         if (!bridge) return;
         if (flush && bridge.flush) {
             try {
@@ -627,52 +687,124 @@
     }
 
     function renderDesign() {
-        const e = st.edit;
-        $id('mkBody').innerHTML = '<div class="card"><div class="card-body">'
-            + '<div class="mk-dhead"><div class="me-auto"><h4 class="card-title mb-1">Design it</h4>'
-            + '<p class="pi-hint mb-0">The Post designer, with your post in it. Drag a part to move it, pull a corner to resize, click it to change its colour, font or size, and add text, shapes, stickers or photos from the left. Every change is kept. The words and the captions come next.</p></div>'
-            + '<div class="mk-dtools"><div><label class="form-label small mb-1" for="mkTpl">Start from a layout</label><select class="form-select form-select-sm" id="mkTpl">'
-            + layoutOptions().map((k) => '<option value="' + k + '"' + (k === e.template ? ' selected' : '') + '>' + esc((D.TEMPLATES[k] || {}).label || k) + '</option>').join('') + '</select></div>'
-            + '<div class="mk-ephoto">' + (st.photo ? '<img src="' + esc(st.photo.thumb || st.photo.url) + '" alt="The photo">' : '')
-            + '<button type="button" class="btn btn-sm btn-outline-primary" data-photo="pick"><i class="bx bx-image me-1"></i>' + (st.photo ? 'Change photo' : 'Add a photo') + '</button>'
-            + (st.photo ? '<button type="button" class="btn btn-sm btn-light text-danger" data-photo="none" title="No photo" aria-label="No photo"><i class="bx bx-x"></i></button>' : '') + '</div>'
-            + '<span id="mkDState"></span></div></div>'
-            + '<div class="mk-designer"><iframe id="mkFrame" title="The Post designer"></iframe></div>'
-            + '</div></div>'
-            + '<div class="mk-nav"><button type="button" class="btn btn-light" data-go="pick"><i class="bx bx-arrow-back me-1"></i>Back</button>'
-            + '<button type="button" class="btn btn-primary" id="mkToWords">Next: words &amp; captions<i class="bx bx-arrow-forward ms-1"></i></button></div>';
-        designState();
+        // what shows under the designer (and if it cannot open)
+        $id('mkBody').innerHTML = '<div class="card"><div class="card-body text-center py-5">'
+            + '<i class="bx bx-palette text-primary" style="font-size:2.6rem"></i>'
+            + '<h4 class="text-dark mt-2">Design it in the Post designer</h4>'
+            + '<p class="text-dark mb-4">The designer opens over this page, with your post in it.</p>'
+            + '<div class="d-flex flex-wrap justify-content-center gap-2"><button type="button" class="btn btn-light" data-go="pick"><i class="bx bx-arrow-back me-1"></i>Back to Pick</button>'
+            + '<button type="button" class="btn btn-outline-primary" id="mkReopen"><i class="bx bx-palette me-1"></i>Open the designer</button>'
+            + '<button type="button" class="btn btn-primary" id="mkToWords">Next: words &amp; captions<i class="bx bx-arrow-forward ms-1"></i></button></div></div></div>';
         openFrame();
     }
 
-    function designState() {
-        const el = $id('mkDState');
-        if (el) el.innerHTML = st.edit && st.edit.doc ? '<button type="button" class="btn btn-sm btn-light" id="mkDesignReset" title="Back to the layout as drawn from the words"><i class="bx bx-reset me-1"></i>Undo all design changes</button>' : '';
+    /** The design as the designer opens it: the edited one, else the layout drawn from the words (marked untouched). */
+    function frameDoc() {
+        const doc = docAt(MAIN);
+        if (!st.edit.doc) doc.untouched = true;
+        return doc;
     }
 
     function openFrame() {
         closeFrame(false);
+        const ov = document.createElement('div');
+        ov.id = 'mkFull';
+        ov.className = 'mk-full';
+        ov.setAttribute('role', 'dialog');
+        ov.setAttribute('aria-modal', 'true');
+        ov.setAttribute('aria-label', 'The Post designer');
+        ov.innerHTML = '<iframe id="mkFrame" title="The Post designer"></iframe>'
+            + '<div class="mk-full-wait" id="mkFullWait"><div><i class="bx bx-loader-alt bx-spin"></i><p class="mb-0">Opening the Post designer…</p></div></div>';
+        document.body.appendChild(ov);
+        document.body.classList.add('mk-designing');
         const me = {
             dead: false,
             name: st.title || 'Post',
-            doc: () => docAt(MAIN),
+            doc: frameDoc,
             photos: () => (st.photo ? [st.photo] : []),
             change: (doc) => {
                 if (me.dead || !st.edit) return;
                 doc.brandId = st.brandId; // the company picked in step 1
-                st.edit.doc = doc;
                 if (doc.template && D.TEMPLATES[doc.template]) st.edit.template = doc.template;
-                st.edit.words = wordsOf(doc, st.edit.words);
+                if (doc.untouched) {
+                    // a layout of this post, as drawn from the words: nothing of it edited
+                    st.edit.doc = null;
+                } else {
+                    delete doc.untouched;
+                    st.edit.doc = doc;
+                    st.edit.words = wordsOf(doc, st.edit.words);
+                }
                 persist();
-                const sel = $id('mkTpl');
-                if (sel && Array.from(sel.options).some((o) => o.value === st.edit.template)) sel.value = st.edit.template;
-                designState();
+            },
+            rename: (t) => {
+                if (me.dead) return;
+                st.title = String(t || '').slice(0, 150);
+                persist();
+            },
+            layouts: () => (st.edit ? layoutOptions().map((k) => ({ key: k, label: (D.TEMPLATES[k] || {}).label || k })) : []),
+            layoutDoc: (key) => {
+                const doc = docOf(key, MAIN, st.edit.words);
+                doc.untouched = true;
+                return doc;
+            },
+            template: () => (st.edit ? st.edit.template : null),
+            postPhoto: () => st.photo,
+            setPhoto: (m) => {
+                if (!me.dead) setPhoto(m);
+            },
+            back: () => {
+                if (!me.dead) go('pick');
+            },
+            next: () => {
+                if (!me.dead) go('edit');
+            },
+            ready: () => {
+                if (me.dead) return;
+                me.isReady = true;
+                clearTimeout(waitT);
+                const w = $id('mkFullWait');
+                if (w) w.remove();
             },
         };
         bridge = me;
         window.StudioDesignBridge = me;
-        const f = $id('mkFrame');
-        if (f) f.src = R.designEmbed + (R.designEmbed.indexOf('?') === -1 ? '?' : '&') + 'brand=' + encodeURIComponent(st.brandId);
+        // it did not open (a slow line, an error): a way out
+        const stuck = (text) => {
+            const w = $id('mkFullWait');
+            if (me.dead || me.isReady || !w) return;
+            w.innerHTML = '<div><i class="bx bx-error-circle text-warning"></i><p class="mb-3">' + esc(text) + '</p>'
+                + '<div class="d-flex flex-wrap justify-content-center gap-2"><button type="button" class="btn btn-light" data-full="pick"><i class="bx bx-arrow-back me-1"></i>Back to Pick</button>'
+                + '<button type="button" class="btn btn-primary" data-full="again"><i class="bx bx-refresh me-1"></i>Try again</button>'
+                + '<button type="button" class="btn btn-outline-light" data-full="edit">Skip to words &amp; captions</button></div></div>';
+        };
+        const frameEl = $id('mkFrame');
+        // the page came but the designer did not start in it (an error page)
+        frameEl.addEventListener('load', () => {
+            try {
+                if (frameEl.contentWindow.location.href === 'about:blank') return;
+            } catch (e) { /* not ours: it did not open */ }
+            setTimeout(() => stuck('The designer did not open.'), 4000);
+        });
+        frameEl.src = R.designEmbed + (R.designEmbed.indexOf('?') === -1 ? '?' : '&') + 'brand=' + encodeURIComponent(st.brandId);
+        waitT = setTimeout(() => stuck('The designer is taking long to open.'), 20000);
+        ov.addEventListener('click', (e) => {
+            const b = e.target.closest('[data-full]');
+            if (!b) return;
+            if (b.dataset.full === 'again') return openFrame();
+            go(b.dataset.full);
+        });
+    }
+
+    /** The maker changed the design itself (the post's photo): the open designer starts again from it. */
+    function reloadFrame() {
+        if (bridge && bridge.reload) {
+            try {
+                bridge.name = st.title || 'Post';
+                bridge.reload(frameDoc());
+                return;
+            } catch (e) { /* opened again below */ }
+        }
+        renderDesign();
     }
 
     // ---------------- 4. Words & captions ----------------
@@ -758,12 +890,17 @@
         }).join('');
         const caps = capPlatforms().map((p) => {
             const P = plat(p);
-            return '<div class="mk-ecap"><div class="mk-cap-head"><i class="bx ' + esc(P.icon) + '" style="color:' + esc(P.color) + '"></i><b class="text-dark">' + esc(P.label) + '</b><span class="pi-count ms-auto" id="mkCN_' + p + '"></span></div>'
+            return '<div class="mk-ecap" data-ecap="' + p + '"><div class="mk-cap-head"><i class="bx ' + esc(P.icon) + '" style="color:' + esc(P.color) + '"></i><b class="text-dark">' + esc(P.label) + '</b><span class="pi-count ms-auto" id="mkCN_' + p + '"></span></div>'
                 + '<label class="visually-hidden" for="mkC_' + p + '">' + esc(P.label) + ' caption</label>'
                 + '<textarea class="form-control" rows="7" id="mkC_' + p + '" data-c="' + p + '">' + esc(e.captions[p] || '') + '</textarea>'
-                + '<div class="input-group input-group-sm mt-2"><input type="text" class="form-control" maxlength="600" data-ehow="' + p + '" placeholder="Rewrite it: e.g. add a question at the end" aria-label="How to rewrite the ' + esc(P.label) + ' caption">'
-                + '<button type="button" class="btn btn-outline-primary" data-erewrite="' + p + '"><i class="bx bx-revision me-1"></i>Rewrite</button>'
-                + (e.undo && e.undo[p] !== undefined ? '<button type="button" class="btn btn-outline-secondary" data-undo="' + p + '" title="Back to before the rewrite"><i class="bx bx-undo"></i></button>' : '') + '</div></div>';
+                + aiBox({
+                    id: 'mkEHow_' + p, how: (e.how || {})[p], result: (e.result || {})[p], busy: ebusy.has(p), max: P.captionMax || 2200,
+                    label: 'Rewrite it with AI', place: 'How? e.g. add a question at the end',
+                    attrs: { how: 'data-ehow="' + p + '"', write: 'data-erewrite="' + p + '"', res: 'data-eres="' + p + '"', use: 'data-euse="' + p + '"', drop: 'data-edrop="' + p + '"' },
+                    extra: e.undo && e.undo[p] !== undefined ? '<button type="button" class="btn btn-outline-secondary" data-undo="' + p + '" title="Back to the caption before you used the AI\'s" aria-label="Back to the caption before"><i class="bx bx-undo"></i></button>' : '',
+                    useNote: 'It takes the caption\'s place.',
+                })
+                + '</div>';
         }).join('');
         $id('mkBody').innerHTML = '<div class="row g-3"><div class="col-lg-5"><div class="card mk-sticky"><div class="card-body">'
             + '<div class="mk-big"><canvas aria-label="The design"></canvas></div>'
@@ -831,28 +968,49 @@
         return w;
     }
 
+    /** The step's caption boxes again, as they are now (the prompt, the AI's version and where you were stay). */
+    function refreshEditCap(p) {
+        const box = document.querySelector('[data-ecap="' + p + '"]');
+        if (!box || st.step !== 'edit') return;
+        const P = plat(p);
+        const e = st.edit;
+        const ai = box.querySelector('.mk-ai');
+        if (!ai) return;
+        const tmp = document.createElement('div');
+        tmp.innerHTML = aiBox({
+            id: 'mkEHow_' + p, how: (e.how || {})[p], result: (e.result || {})[p], busy: ebusy.has(p), max: P.captionMax || 2200,
+            label: 'Rewrite it with AI', place: 'How? e.g. add a question at the end',
+            attrs: { how: 'data-ehow="' + p + '"', write: 'data-erewrite="' + p + '"', res: 'data-eres="' + p + '"', use: 'data-euse="' + p + '"', drop: 'data-edrop="' + p + '"' },
+            extra: e.undo && e.undo[p] !== undefined ? '<button type="button" class="btn btn-outline-secondary" data-undo="' + p + '" title="Back to the caption before you used the AI\'s" aria-label="Back to the caption before"><i class="bx bx-undo"></i></button>' : '',
+            useNote: 'It takes the caption\'s place.',
+        });
+        ai.replaceWith(tmp.firstChild);
+        const ta = $id('mkC_' + p);
+        if (ta && ta.value !== (e.captions[p] || '')) ta.value = e.captions[p] || '';
+        countCap(p);
+    }
+
+    const ebusy = new Set();
     async function rewriteEdit(p) {
         const ta = $id('mkC_' + p);
-        const btn = document.querySelector('[data-erewrite="' + p + '"]');
-        if (!ta || !btn) return;
-        const how = (document.querySelector('[data-ehow="' + p + '"]') || {}).value || '';
-        btn.disabled = true;
-        btn.innerHTML = '<i class="bx bx-loader-alt bx-spin"></i>';
+        if (!ta || ebusy.has(p)) return;
+        const el = document.querySelector('[data-ehow="' + p + '"]');
+        st.edit.how = st.edit.how || {};
+        if (el) st.edit.how[p] = el.value;
+        ebusy.add(p);
+        refreshEditCap(p);
         try {
-            const out = await askCaptions(currentIdeaIndex(), p, { text: ta.value, how: how.trim() }, st.edit.words);
+            const out = await askCaptions(currentIdeaIndex(), p, { text: ta.value, how: String(st.edit.how[p] || '').trim() }, st.edit.words);
             if (out[0]) {
-                st.edit.undo = st.edit.undo || {};
-                st.edit.undo[p] = ta.value;
-                st.edit.captions[p] = out[0];
-                persist();
-                renderEdit();
-                const again = $id('mkC_' + p);
-                if (again) again.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                st.edit.result = st.edit.result || {};
+                st.edit.result[p] = out[0];
             }
         } catch (e) {
             Studio.toast('error', e.message);
-            btn.disabled = false;
-            btn.innerHTML = '<i class="bx bx-revision me-1"></i>Rewrite';
+        } finally {
+            ebusy.delete(p);
+            persist();
+            refreshEditCap(p);
         }
     }
 
@@ -909,13 +1067,18 @@
             + (shared.length ? '<p class="small text-dark mb-2">' + esc(shared.map((k) => REEL_LABELS[k] || plat(k).label).join(' and ')) + ' use the ' + esc(shared.map((k) => plat(k).label).join(' and ')) + ' caption.</p>' : '')
             + own.map((p) => {
                 const P = plat(p);
-                const busy = st.reelCaps['_busy_' + p];
+                const busy = rbusy.has(p);
+                const has = !!String(st.reelCaps[p] || '').trim();
                 return '<div class="mk-ecap"><div class="mk-cap-head"><i class="bx ' + esc(P.icon) + '" style="color:' + esc(P.color) + '"></i><b class="text-dark">' + esc(REEL_LABELS[p] || P.label) + '</b><span class="pi-count ms-auto" id="mkRN_' + p + '"></span></div>'
                     + (p === 'youtube' ? '<small class="text-secondary d-block mb-1">The first line is the Short\'s title.</small>' : '')
-                    + (busy ? '<div class="text-dark small py-2"><i class="bx bx-loader-alt bx-spin text-primary me-1"></i>Writing it…</div>'
+                    + (busy && !has ? '<div class="text-dark small py-2"><i class="bx bx-loader-alt bx-spin text-primary me-1"></i>Writing it…</div>'
                         : '<label class="visually-hidden" for="mkR_' + p + '">' + esc(P.label) + ' caption</label><textarea class="form-control" rows="5" id="mkR_' + p + '" data-rc="' + p + '">' + esc(st.reelCaps[p] || '') + '</textarea>'
-                        + '<div class="input-group input-group-sm mt-2"><input type="text" class="form-control" maxlength="600" data-rhow="' + p + '" placeholder="Rewrite it: e.g. punchier" aria-label="How to rewrite it">'
-                        + '<button type="button" class="btn btn-outline-primary" data-rrewrite="' + p + '"><i class="bx bx-revision me-1"></i>' + (st.reelCaps[p] ? 'Rewrite' : 'Write') + '</button></div>')
+                        + (has ? aiBox({
+                            id: 'mkRHow_' + p, how: (st.reelHow || {})[p], result: (st.reelResult || {})[p], busy, max: P.captionMax || 2200,
+                            label: 'Rewrite it with AI', place: 'How? e.g. punchier',
+                            attrs: { how: 'data-rhow="' + p + '"', write: 'data-rrewrite="' + p + '"', res: 'data-rres="' + p + '"', use: 'data-ruse="' + p + '"', drop: 'data-rdrop="' + p + '"' },
+                            useNote: 'It takes the caption\'s place.',
+                        }) : '<button type="button" class="btn btn-sm btn-outline-primary mt-2" data-rrewrite="' + p + '"><i class="bx bx-bot me-1"></i>Write it with AI</button>'))
                     + '</div>';
             }).join('')
             + '</div></div>';
@@ -939,16 +1102,22 @@
         el.classList.toggle('is-over', over);
     }
 
+    /** A reel caption: an empty one is written straight in; a rewrite (with its prompt) comes back as the AI's version to use or drop. */
+    const rbusy = new Set();
     async function writeReelCap(p, rewrite) {
-        st.reelCaps['_busy_' + p] = true;
+        if (rbusy.has(p)) return;
+        rbusy.add(p);
         renderReelBox();
         try {
             const out = await askCaptions(currentIdeaIndex(), p, rewrite, st.edit.words);
-            if (out[0]) st.reelCaps[p] = out[0];
+            if (out[0] && rewrite) {
+                st.reelResult = st.reelResult || {};
+                st.reelResult[p] = out[0];
+            } else if (out[0]) st.reelCaps[p] = out[0];
         } catch (e) {
             Studio.toast('error', e.message);
         } finally {
-            delete st.reelCaps['_busy_' + p];
+            rbusy.delete(p);
             persist();
             renderReelBox();
         }
@@ -1087,16 +1256,7 @@
         if (b.id === 'mkMore') return makeIdeas(true);
         if (b.id === 'mkToEdit') return toEdit('design');
         if (b.id === 'mkToWords') return go('edit');
-        if (b.id === 'mkDesignReset') {
-            if (!(await Studio.confirm('The design goes back to the layout as drawn from the words.', { title: 'Undo all your changes in the designer?', ok: 'Undo all', danger: true }))) return;
-            closeFrame(false);
-            st.edit.doc = null;
-            // the photo went while the design was edited: a layout without a photo box
-            const fit = fitOf(st.edit.template);
-            if (!st.photo && fit && fit.photo) st.edit.template = candidates(currentIdea())[0];
-            persist();
-            return renderDesign();
-        }
+        if (b.id === 'mkReopen') return openFrame();
         if (b.id === 'mkToSave') {
             st.title = ($id('mkTitle') || {}).value || st.title;
             return go('save');
@@ -1123,18 +1283,73 @@
             }
             return rewritePick(b.dataset.again, true);
         }
+        // Pick: the AI's rewrite becomes another choice, picked
+        if (b.dataset.cuse) {
+            const c = capsOf(currentIdeaIndex())[b.dataset.cuse];
+            if (!c || typeof c.result !== 'string') return;
+            const t = c.result.trim();
+            if (t) {
+                c.options.push(t);
+                c.pick = c.options.length - 1;
+            }
+            delete c.result;
+            persist();
+            return renderCap(currentIdeaIndex(), b.dataset.cuse);
+        }
+        if (b.dataset.cdrop) {
+            const c = capsOf(currentIdeaIndex())[b.dataset.cdrop];
+            if (c) delete c.result;
+            persist();
+            return renderCap(currentIdeaIndex(), b.dataset.cdrop);
+        }
         if (b.dataset.erewrite) return rewriteEdit(b.dataset.erewrite);
+        // Words & captions: the AI's version takes the caption's place (the one before stays one click away)
+        if (b.dataset.euse) {
+            const p = b.dataset.euse;
+            const t = String((st.edit.result || {})[p] || '').trim();
+            if (t) {
+                st.edit.undo = st.edit.undo || {};
+                st.edit.undo[p] = st.edit.captions[p] || '';
+                st.edit.captions[p] = t;
+            }
+            delete st.edit.result[p];
+            persist();
+            refreshEditCap(p);
+            const ta = $id('mkC_' + p);
+            if (ta) ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+        if (b.dataset.edrop) {
+            if (st.edit.result) delete st.edit.result[b.dataset.edrop];
+            persist();
+            return refreshEditCap(b.dataset.edrop);
+        }
         if (b.dataset.undo) {
             st.edit.captions[b.dataset.undo] = st.edit.undo[b.dataset.undo];
             delete st.edit.undo[b.dataset.undo];
             persist();
-            return renderEdit();
+            return refreshEditCap(b.dataset.undo);
         }
         if (b.dataset.rrewrite) {
             const p = b.dataset.rrewrite;
             const ta = $id('mkR_' + p);
-            const how = (document.querySelector('[data-rhow="' + p + '"]') || {}).value || '';
-            return writeReelCap(p, ta && ta.value.trim() ? { text: ta.value, how: how.trim() } : null);
+            const el = document.querySelector('[data-rhow="' + p + '"]');
+            st.reelHow = st.reelHow || {};
+            if (el) st.reelHow[p] = el.value;
+            return writeReelCap(p, ta && ta.value.trim() ? { text: ta.value, how: String(st.reelHow[p] || '').trim() } : null);
+        }
+        if (b.dataset.ruse) {
+            const p = b.dataset.ruse;
+            const t = String((st.reelResult || {})[p] || '').trim();
+            if (t) st.reelCaps[p] = t;
+            delete st.reelResult[p];
+            persist();
+            return renderReelBox();
+        }
+        if (b.dataset.rdrop) {
+            if (st.reelResult) delete st.reelResult[b.dataset.rdrop];
+            persist();
+            return renderReelBox();
         }
         if (b.dataset.photo === 'pick') {
             bootstrap.Modal.getOrCreateInstance($id('mkPickModal')).show();
@@ -1159,17 +1374,6 @@
             if (c) c.pick = Number(t.value);
             persist();
             return renderCap(currentIdeaIndex(), t.dataset.opt);
-        }
-        if (t.id === 'mkTpl') {
-            if (st.edit.doc && !(await Studio.confirm('Your changes in the designer are dropped (the words stay).', { title: 'Start again from the "' + ((D.TEMPLATES[t.value] || {}).label || t.value) + '" layout?', ok: 'Start again' }))) {
-                t.value = st.edit.template;
-                return;
-            }
-            closeFrame(false);
-            st.edit.doc = null;
-            st.edit.template = t.value;
-            persist();
-            return renderDesign();
         }
         if (t.id === 'mkPillar') {
             st.edit.pillarId = Number(t.value);
@@ -1207,14 +1411,49 @@
             st.reelCaps[t.dataset.rc] = t.value;
             countReelCap(t.dataset.rc);
         }
+        // the prompts and the AI's versions (kept, so a new draw of the step shows them as they were)
+        if (t.dataset.how) {
+            const c = capsOf(currentIdeaIndex())[t.dataset.how];
+            if (c) c.how = t.value;
+        }
+        if (t.dataset.cres) {
+            const c = capsOf(currentIdeaIndex())[t.dataset.cres];
+            if (c) c.result = t.value;
+            aiCount(t);
+        }
+        if (t.dataset.ehow) (st.edit.how = st.edit.how || {})[t.dataset.ehow] = t.value;
+        if (t.dataset.eres) {
+            (st.edit.result = st.edit.result || {})[t.dataset.eres] = t.value;
+            aiCount(t);
+        }
+        if (t.dataset.rhow) (st.reelHow = st.reelHow || {})[t.dataset.rhow] = t.value;
+        if (t.dataset.rres) {
+            (st.reelResult = st.reelResult || {})[t.dataset.rres] = t.value;
+            aiCount(t);
+        }
         clearTimeout(typing);
         typing = setTimeout(persist, 400);
     });
+    /** The AI's version's length, as it is typed in. */
+    function aiCount(ta) {
+        const box = ta.closest('.mk-ai-result');
+        const el = box && box.querySelector('.pi-count');
+        if (!el) return;
+        const max = Number((el.textContent.split('/')[1] || '').trim()) || 2200;
+        const n = ta.value.trim().length;
+        el.textContent = n + ' / ' + max;
+        el.classList.toggle('is-over', n > max);
+    }
     body.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
         const t = e.target;
         if (t.dataset.how) { e.preventDefault(); rewritePick(t.dataset.how, false); }
         if (t.dataset.ehow) { e.preventDefault(); rewriteEdit(t.dataset.ehow); }
+        if (t.dataset.rhow) {
+            e.preventDefault();
+            const b = document.querySelector('[data-rrewrite="' + t.dataset.rhow + '"]');
+            if (b && !b.disabled) b.click();
+        }
     });
     // drop a photo on the box
     body.addEventListener('dragover', (e) => {

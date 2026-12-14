@@ -117,7 +117,7 @@ class StudioPostMakerTest extends StudioTestCase
         $this->actingAs($this->admin())->postJson(route('studio-make.captions'), [
             'brandId' => $this->brand()->id, 'platform' => 'instagram', 'brief' => 'Soil tests', 'words' => ['headline' => 'Test the *soil*'],
         ])->assertOk()->assertJsonPath('data.options', ["Hook line\n\nMore", 'Second one']);
-        Http::assertSent(fn (Request $r) => str_contains($r['messages'][0]['content'], 'Headline: Test the soil') && str_contains($r['system'], 'Instagram: 200 to 1500'));
+        Http::assertSent(fn (Request $r) => str_contains($r['messages'][0]['content'], 'Headline: Test the soil') && str_contains($r['system'], 'Instagram: 120 to 220 words'));
 
         $this->actingAs($this->admin())->postJson(route('studio-make.captions'), [
             'brandId' => $this->brand('johntugare')->id, 'platform' => 'youtube', 'brief' => 'Soil tests', 'rewrite' => ['text' => 'Old', 'how' => 'shorter'],
@@ -141,7 +141,7 @@ class StudioPostMakerTest extends StudioTestCase
         // lines and blank lines kept (at most one blank line), emoji kept, run-together sentences pulled apart, addresses untouched
         $this->assertSame("🌾 Alam mo ba?\n\nAng ani mo ay nakasalalay sa paghahanda. Ngayon pa lang, magplano na! Sige?\n✅ Linisin ang kanal\n\nSee https://anee.io/Guide.Pdf or www.anee.io/A.Bc, e.g. the U.S. way\n\n#anee", $options[0]);
         // the rule asks for a layout with emoji and empty lines between thoughts
-        Http::assertSent(fn (Request $r) => str_contains($r['system'], 'EMPTY LINE between every thought') && str_contains($r['system'], 'emoji marker'));
+        Http::assertSent(fn (Request $r) => str_contains($r['system'], 'EMPTY LINE between every paragraph') && str_contains($r['system'], 'emoji marker'));
     }
 
     public function test_saving_makes_a_post_with_a_file_per_platform_and_its_reel(): void

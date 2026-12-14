@@ -4,6 +4,8 @@ namespace App\Modules\OutreachEngine\Services;
 
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
+use App\Modules\OutreachEngine\Models\OutreachFlow;
+use App\Modules\OutreachEngine\Models\OutreachFlowRun;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
@@ -108,11 +110,11 @@ class OutreachDecisionService
         }
 
         foreach ([OutreachLead::OUTREACH_QUEUED, OutreachLead::OUTREACH_UNCONTACTED] as $status) {
-            $candidates = OutreachLead::query()
+            $candidates = $this->withoutFlowLeads(OutreachLead::query()
                 ->active()
                 ->forUser($userId)
                 ->hasEmail()
-                ->where('outreachStatus', $status)
+                ->where('outreachStatus', $status))
                 ->orderBy('id')
                 ->limit(self::CANDIDATE_SCAN_LIMIT)
                 ->get();
@@ -193,7 +195,36 @@ class OutreachDecisionService
             return ['eligible' => false, 'reason' => 'Lead already received an email'];
         }
 
+        // A lead an AI flow has taken (even a paused one) is the flow's, never the sequence's.
+        if ($this->inAFlow($lead)) {
+            return ['eligible' => false, 'reason' => 'Lead is in an AI flow'];
+        }
+
         return ['eligible' => true, 'reason' => 'Eligible'];
+    }
+
+    /**
+     * Leave out leads that are, or were, in an AI flow (Lead Finder > AI Flows): the flow
+     * sends their emails, so the sequence must never also mail them.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    protected function withoutFlowLeads($query)
+    {
+        if (!OutreachFlow::tablesExist()) {
+            return $query;
+        }
+
+        return $query->whereNotExists(function ($q) {
+            $q->selectRaw('1')->from('outreach_flow_runs')->whereColumn('outreach_flow_runs.leadId', 'outreach_leads.id');
+        });
+    }
+
+    protected function inAFlow(OutreachLead $lead): bool
+    {
+        return OutreachFlow::tablesExist()
+            && OutreachFlowRun::query()->where('leadId', $lead->id)->exists();
     }
 
     /**
@@ -272,11 +303,11 @@ class OutreachDecisionService
             return max(0, (int) $template->waitDays);
         })->min();
 
-        $candidates = OutreachLead::query()
+        $candidates = $this->withoutFlowLeads(OutreachLead::query()
             ->active()
             ->forUser($userId)
             ->hasEmail()
-            ->where('outreachStatus', OutreachLead::OUTREACH_CONTACTED)
+            ->where('outreachStatus', OutreachLead::OUTREACH_CONTACTED))
             ->whereNotNull('lastContactedAt')
             ->where('lastContactedAt', '<=', $now->copy()->subDays($minWait)->format('Y-m-d H:i:s'))
             ->orderBy('lastContactedAt')
@@ -372,6 +403,10 @@ class OutreachDecisionService
 
         if ($lead->outreachStatus !== OutreachLead::OUTREACH_CONTACTED) {
             return ['eligible' => false, 'reason' => 'Lead is no longer waiting for a follow-up'];
+        }
+
+        if ($this->inAFlow($lead)) {
+            return ['eligible' => false, 'reason' => 'Lead is in an AI flow'];
         }
 
         if (OutreachSuppression::blocks((int) $lead->usersId, (string) $lead->email)) {

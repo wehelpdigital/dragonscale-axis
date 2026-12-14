@@ -8,8 +8,8 @@ use Illuminate\Console\Command;
 /**
  * Studio files deleted more than 30 days ago (Media library > Recently
  * deleted) lose their bytes in storage: the video or photo and its thumbnail.
- * A file a post on its way or a Meet recording still uses, or whose stored
- * file another one shares, is kept. Daily, from the scheduler (Kernel).
+ * A file a post on its way still uses, or whose stored file another one
+ * shares, is kept. Daily, from the scheduler (Kernel).
  *
  *   php artisan studio:media-purge             --days=30 --limit=500
  *   php artisan studio:media-purge --dry-run   only counts

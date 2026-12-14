@@ -57,7 +57,8 @@ final class LinkedinWelcomeMessages
     /** People of the campaign who accepted lately and have no message written yet, the earliest first. */
     public static function waiting(LinkedinCampaign $campaign, Carbon $now): \Illuminate\Database\Eloquent\Builder
     {
-        return LinkedinProspect::active()->forUser($campaign->usersId)->where('campaignId', $campaign->id)->where('status', 'connected')
+        // People a LinkedIn flow took (flowRunId) get the flow's messages, not the campaign's.
+        return LinkedinProspect::active()->forUser($campaign->usersId)->where('campaignId', $campaign->id)->where('status', 'connected')->whereNull('flowRunId')
             ->where('connectedAt', '>=', $now->copy()->subDays(self::WINDOW_DAYS))
             ->where(fn ($q) => $q->whereNull('welcomeDraft')->orWhere('welcomeDraft', ''))
             ->where(fn ($q) => $q->whereNull('lastError')->orWhere('lastError', 'not like', 'ai_message_failed%'))

@@ -20,6 +20,7 @@ class StudioLibraryPost extends BaseModel
     protected $fillable = [
         'usersId', 'brandId', 'pillarId', 'title', 'template', 'words', 'thinking', 'sources', 'alt', 'photoMediaId',
         'photo', 'source', 'seedKey', 'occasion', 'timesScheduled', 'lastScheduledAt', 'delete_status',
+        'format', // 2026-12-14: "picture" (a drawn picture per platform) or "words" (words only)
     ];
 
     protected $casts = [

@@ -326,6 +326,18 @@ class LinkedinAi
         return $this->clean($this->complete('You answer in one short sentence.', 'Say hello to the DS AXIS LinkedIn module.', 60, 0.2));
     }
 
+    /** The admin's voice (name and how they write), for other writers in the module (LinkedIn flows). */
+    public function voiceText(): string
+    {
+        return $this->voice();
+    }
+
+    /** An answer tidied the way this class tidies its own (quotes, "Here is..." lines, bold marks). */
+    public function cleanText(string $text): string
+    {
+        return $this->clean($text);
+    }
+
     private function voice(): string
     {
         $name = $this->settings->myName();

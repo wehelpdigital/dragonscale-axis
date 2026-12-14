@@ -44,7 +44,7 @@ class LinkedinProspect extends BaseModel
         'usersId', 'campaignId', 'profileId', 'publicId', 'profileUrl', 'firstName', 'lastName', 'fullName', 'headline',
         'companyName', 'location', 'pictureUrl', 'networkDistance', 'status', 'statusNote', 'inviteNote', 'invitationId',
         'invitedAt', 'connectedAt', 'welcomeDraft', 'messageText', 'messagedAt', 'followedUpAt', 'repliedAt', 'replyText', 'conversationUrn',
-        'postsCheckedAt', 'lastEngagedAt', 'attempts', 'lastError', 'lockedUntil', 'delete_status',
+        'postsCheckedAt', 'lastEngagedAt', 'attempts', 'lastError', 'lockedUntil', 'flowRunId', 'delete_status',
     ];
 
     protected $casts = [

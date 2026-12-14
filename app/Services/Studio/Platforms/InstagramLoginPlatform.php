@@ -37,6 +37,9 @@ use RuntimeException;
  */
 class InstagramLoginPlatform extends StudioPlatform implements ReadsAccountStats, ReadsPostMetrics
 {
+    // 2026-12-14: several photos make a carousel (the same calls on graph.instagram.com)
+    use InstagramCarousel;
+
     public const AUTHORIZE_URL = 'https://www.instagram.com/oauth/authorize';
 
     public const TOKEN_URL = 'https://api.instagram.com/oauth/access_token';
@@ -267,12 +270,20 @@ class InstagramLoginPlatform extends StudioPlatform implements ReadsAccountStats
     // ------------------------------------------------------------------
     // Posting
 
-    public function publish(StudioPostTarget $t, StudioMedia $m): PublishResult
+    public function publish(StudioPostTarget $t, ?StudioMedia $m): PublishResult
     {
         $a = $t->account;
         $token = $this->token($a);
         $igId = (string) $a->externalId;
         $caption = $t->captionText();
+        $files = self::files($t, $m);
+        if ($files === []) {
+            throw self::noWordsOnly();
+        }
+        if (count($files) > 1) {
+            return $this->startCarousel($t, $files, $igId, $token);
+        }
+        $m = $files[0];
 
         if ($m->kind === 'image') {
             if (! $this->isJpeg($m)) {
@@ -321,6 +332,9 @@ class InstagramLoginPlatform extends StudioPlatform implements ReadsAccountStats
     public function check(StudioPostTarget $t): PublishResult
     {
         $state = (array) $t->processing;
+        if (($state['step'] ?? '') === 'ig_items') {
+            return $this->checkCarouselItems($t, $state, $this->token($t->account));
+        }
         $container = (string) ($state['containerId'] ?? '');
         if (($state['step'] ?? '') !== 'ig_container' || $container === '') {
             throw new RuntimeException('The Studio lost track of what Instagram was doing with this post. Check the account, then retry if it is not there.');
@@ -523,6 +537,12 @@ class InstagramLoginPlatform extends StudioPlatform implements ReadsAccountStats
      * Instagram's errors come two ways: the sign-in's {error_type, code,
      * error_message} and the Graph API's {error: {code, message}}.
      */
+    /** For InstagramCarousel. */
+    private function carouselError(Response $res, string $what): RuntimeException
+    {
+        return $this->igError($res, $what);
+    }
+
     private function igError(Response $res, string $what): RuntimeException
     {
         $code = (int) ($res->json('error.code') ?: $res->json('code'));

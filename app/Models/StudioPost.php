@@ -23,11 +23,13 @@ class StudioPost extends BaseModel
         'canceled' => ['Canceled', 'bg-light text-dark'],
     ];
 
-    protected $fillable = ['usersId', 'brandId', 'mediaId', 'title', 'caption', 'scheduledAt', 'status', 'publishedAt', 'delete_status'];
+    protected $fillable = ['usersId', 'brandId', 'mediaId', 'mediaIds', 'groupKey', 'title', 'caption', 'scheduledAt', 'autoTime', 'status', 'publishedAt', 'delete_status'];
 
     protected $casts = [
         'brandId' => 'integer',
         'mediaId' => 'integer',
+        'mediaIds' => 'array', // 2026-12-14: the post's files in order (a carousel); null = only mediaId, or words only
+        'autoTime' => 'boolean', // 2026-12-14: the best-time engine picks (and may move) the time
         'scheduledAt' => 'datetime',
         'publishedAt' => 'datetime',
     ];
@@ -55,6 +57,17 @@ class StudioPost extends BaseModel
     public function targets()
     {
         return $this->hasMany(StudioPostTarget::class, 'postId')->where('delete_status', 'active');
+    }
+
+    /** The post's files in order: mediaIds, else mediaId, else none (a words-only post). */
+    public function mediaIdList(): array
+    {
+        $ids = array_values(array_filter(array_map('intval', (array) ($this->mediaIds ?? [])), fn ($id) => $id > 0));
+        if ($ids === [] && $this->mediaId) {
+            $ids = [(int) $this->mediaId];
+        }
+
+        return $ids;
     }
 
     public function excerpt(int $length = 80): string

@@ -85,19 +85,16 @@
                 <!-- Divider -->
                 <li class="menu-title">─</li>
 
-                <!-- Ani-Senso Navigation -->
+                <!-- anee.io Navigation (the app was called Ani-Senso: its URLs and route names keep that name) -->
                 <li class="{{ request()->is('anisenso*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('anisenso*') ? 'mm-active' : '' }}">
                         <i class="bx bx-play-circle"></i>
-                        <span key="t-ani-senso">Ani-Senso</span>
+                        <span key="t-ani-senso">anee.io</span>
                     </a>
                     <ul class="sub-menu {{ request()->is('anisenso*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('anisenso*') ? 'true' : 'false' }}">
-                        <li class="{{ request()->is('anisenso-courses*') || request()->is('anisenso-chapters*') || request()->is('anisenso-topics*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('anisenso-courses') }}" class="waves-effect {{ request()->is('anisenso-courses*') || request()->is('anisenso-chapters*') || request()->is('anisenso-topics*') ? 'active' : '' }}">
-                                <i class="bx bx-book-open"></i>
-                                <span key="t-ani-senso-course">Course</span>
-                            </a>
-                        </li>
+                        {{-- Removed 2026-12-14: Course, Anee chat guide (How-to Guides covers it),
+                             Tutorials, Email Layouts, AI Answers, Support, Member Media lists,
+                             Knowledgebase and the old Website group. Their tables are kept. --}}
                         <li class="{{ request()->is('anisenso-schedule-manager*') ? 'mm-active' : '' }}">
                             <a href="{{ route('anisenso-schedule-manager.index') }}" class="waves-effect {{ request()->is('anisenso-schedule-manager*') ? 'active' : '' }}">
                                 <i class="bx bx-calendar-check"></i>
@@ -113,22 +110,13 @@
                         <li class="{{ request()->is('anisenso-ai-settings*') ? 'mm-active' : '' }}">
                             <a href="{{ route('anisenso-ai-settings.index') }}" class="waves-effect {{ request()->is('anisenso-ai-settings*') ? 'active' : '' }}">
                                 <i class="bx bx-brain"></i>
-                                <span key="t-anisenso-ai-settings">AniSystem AI</span>
+                                <span key="t-anisenso-ai-settings">anee.io AI</span>
                             </a>
                         </li>
                         <li class="{{ request()->is('anisenso-learned*') ? 'mm-active' : '' }}">
                             <a href="{{ route('anisenso-learned.index') }}" class="waves-effect {{ request()->is('anisenso-learned*') ? 'active' : '' }}">
                                 <i class="bx bx-book-bookmark"></i>
                                 <span key="t-anisenso-learned">Learned by Anee</span>
-                            </a>
-                        </li>
-                        {{-- The guide behind "Check this for a complete guide" in
-                             Anee's chats: a How-to Guide page, opened straight
-                             in the block builder. --}}
-                        <li class="{{ request()->is('anisenso-help-guides*') && request('module') === 'anee-chat' ? 'mm-active' : '' }}">
-                            <a href="{{ route('anisenso-help-guides.index', ['module' => 'anee-chat', 'device' => 'mobile']) }}" class="waves-effect {{ request()->is('anisenso-help-guides*') && request('module') === 'anee-chat' ? 'active' : '' }}">
-                                <i class="bx bx-book-reader"></i>
-                                <span key="t-anisenso-chat-guide">Anee chat guide</span>
                             </a>
                         </li>
                         <li class="{{ request()->is('anisenso-ads*') ? 'mm-active' : '' }}">
@@ -191,12 +179,12 @@
                                 <span key="t-anisenso-mail-log">Mail Log</span>
                             </a>
                         </li>
-                        <li class="{{ request()->is('anisenso-community*') ? 'mm-active' : '' }}">
-                            <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('anisenso-community*') ? 'mm-active' : '' }}">
+                        <li class="{{ request()->is('anisenso-community*', 'anisenso-media-reels*') ? 'mm-active' : '' }}">
+                            <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('anisenso-community*', 'anisenso-media-reels*') ? 'mm-active' : '' }}">
                                 <i class="bx bx-conversation"></i>
                                 <span key="t-anisenso-community">Community</span>
                             </a>
-                            <ul class="sub-menu {{ request()->is('anisenso-community*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('anisenso-community*') ? 'true' : 'false' }}">
+                            <ul class="sub-menu {{ request()->is('anisenso-community*', 'anisenso-media-reels*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('anisenso-community*', 'anisenso-media-reels*') ? 'true' : 'false' }}">
                                 <li class="{{ request()->is('anisenso-community-plans*') ? 'mm-active' : '' }}">
                                     <a href="{{ route('anisenso-community.plans') }}" class="waves-effect {{ request()->is('anisenso-community-plans*') ? 'active' : '' }}">
                                         <i class="bx bx-spreadsheet"></i>
@@ -213,12 +201,6 @@
                                     <a href="{{ route('anisenso-community.groups') }}" class="waves-effect {{ request()->is('anisenso-community-groups*') ? 'active' : '' }}">
                                         <i class="bx bx-group"></i>
                                         <span key="t-anisenso-community-groups">Groups</span>
-                                    </a>
-                                </li>
-                                <li class="{{ request()->is('anisenso-community-ai-answers*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('anisenso-community.ai-answers') }}" class="waves-effect {{ request()->is('anisenso-community-ai-answers*') ? 'active' : '' }}">
-                                        <i class="bx bx-bot"></i>
-                                        <span key="t-anisenso-community-ai-answers">AI Answers</span>
                                     </a>
                                 </li>
                                 <li class="{{ request()->is('anisenso-community-reports*') ? 'mm-active' : '' }}">
@@ -245,16 +227,11 @@
                                         <span key="t-anisenso-blog">Technician's Blog</span>
                                     </a>
                                 </li>
-                                <li class="{{ request()->is('anisenso-tutorials*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('anisenso-tutorials.index') }}" class="waves-effect {{ request()->is('anisenso-tutorials*') ? 'active' : '' }}">
-                                        <i class="bx bx-video"></i>
-                                        <span key="t-anisenso-tutorials">Tutorials</span>
-                                    </a>
-                                </li>
-                                <li class="{{ request()->is('anisenso-email-builder*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('anisenso-email-builder.index') }}" class="waves-effect {{ request()->is('anisenso-email-builder*') ? 'active' : '' }}">
-                                        <i class="bx bx-envelope"></i>
-                                        <span key="t-anisenso-email-builder">Email Layouts</span>
+                                {{-- Public reels to moderate; was the last item left in Member Media (2026-12-14). --}}
+                                <li class="{{ request()->is('anisenso-media-reels*') ? 'mm-active' : '' }}">
+                                    <a href="{{ route('anisenso-media-reels') }}" class="waves-effect {{ request()->is('anisenso-media-reels*') ? 'active' : '' }}">
+                                        <i class="bx bx-movie-play"></i>
+                                        <span key="t-anisenso-media-reels">Reels &amp; Stories</span>
                                     </a>
                                 </li>
                                 <li class="{{ request()->is('anisenso-help-guides*') ? 'mm-active' : '' }}">
@@ -271,103 +248,11 @@
                                 </li>
                             </ul>
                         </li>
-                        <li class="{{ request()->is('anisenso-media-*') ? 'mm-active' : '' }}">
-                            <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('anisenso-media-*') ? 'mm-active' : '' }}">
-                                <i class="bx bx-images"></i>
-                                <span key="t-anisenso-media">Member Media</span>
-                            </a>
-                            <ul class="sub-menu {{ request()->is('anisenso-media-*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('anisenso-media-*') ? 'true' : 'false' }}">
-                                <li class="{{ request()->is('anisenso-media-gallery*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('anisenso-media-gallery') }}" class="waves-effect {{ request()->is('anisenso-media-gallery*') ? 'active' : '' }}">
-                                        <i class="bx bx-photo-album"></i>
-                                        <span key="t-anisenso-media-gallery">Gallery</span>
-                                    </a>
-                                </li>
-                                <li class="{{ request()->is('anisenso-media-drawings*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('anisenso-media-drawings') }}" class="waves-effect {{ request()->is('anisenso-media-drawings*') ? 'active' : '' }}">
-                                        <i class="bx bx-pencil"></i>
-                                        <span key="t-anisenso-media-drawings">Drawings</span>
-                                    </a>
-                                </li>
-                                <li class="{{ request()->is('anisenso-media-notes*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('anisenso-media-notes') }}" class="waves-effect {{ request()->is('anisenso-media-notes*') ? 'active' : '' }}">
-                                        <i class="bx bx-note"></i>
-                                        <span key="t-anisenso-media-notes">Notes</span>
-                                    </a>
-                                </li>
-                                <li class="{{ request()->is('anisenso-media-reels*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('anisenso-media-reels') }}" class="waves-effect {{ request()->is('anisenso-media-reels*') ? 'active' : '' }}">
-                                        <i class="bx bx-movie-play"></i>
-                                        <span key="t-anisenso-media-reels">Reels &amp; Stories</span>
-                                    </a>
-                                </li>
-                                <li class="{{ request()->is('anisenso-media-maps*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('anisenso-media-maps') }}" class="waves-effect {{ request()->is('anisenso-media-maps*') ? 'active' : '' }}">
-                                        <i class="bx bx-map-alt"></i>
-                                        <span key="t-anisenso-media-maps">Maps</span>
-                                    </a>
-                                </li>
-                                <li class="{{ request()->is('anisenso-media-rooms*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('anisenso-media-rooms') }}" class="waves-effect {{ request()->is('anisenso-media-rooms*') ? 'active' : '' }}">
-                                        <i class="bx bx-group"></i>
-                                        <span key="t-anisenso-media-rooms">Collab Rooms</span>
-                                    </a>
-                                </li>
-                            </ul>
-                        </li>
-                        <li class="{{ request()->is('anisenso-support*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('anisenso-support.index') }}" class="waves-effect {{ request()->is('anisenso-support*') ? 'active' : '' }}">
-                                <i class="bx bx-help-circle"></i>
-                                <span key="t-anisenso-support">Support</span>
-                            </a>
-                        </li>
                         <li class="{{ request()->is('anisenso-reviews*') ? 'mm-active' : '' }}">
                             <a href="{{ route('anisenso-reviews.index') }}" class="waves-effect {{ request()->is('anisenso-reviews*') ? 'active' : '' }}">
                                 <i class="bx bx-star"></i>
                                 <span key="t-anisenso-reviews">App Reviews</span>
                             </a>
-                        </li>
-                        <li class="{{ request()->is('knowledgebase*') ? 'mm-active' : '' }}">
-                            <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('knowledgebase*') ? 'mm-active' : '' }}">
-                                <i class="bx bx-book-content"></i>
-                                <span key="t-knowledgebase">Knowledgebase</span>
-                            </a>
-                            <ul class="sub-menu {{ request()->is('knowledgebase*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('knowledgebase*') ? 'true' : 'false' }}">
-                                <li class="{{ request()->is('knowledgebase-crop-breeds*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('knowledgebase.crop-breeds') }}" class="waves-effect {{ request()->is('knowledgebase-crop-breeds*') ? 'active' : '' }}">
-                                        <i class="bx bx-leaf"></i>
-                                        <span key="t-kb-crop-breeds">Crop Breeds</span>
-                                    </a>
-                                </li>
-                            </ul>
-                        </li>
-                        <li class="{{ request()->is('anisenso-website*') || request()->is('anisenso-blogs*') ? 'mm-active' : '' }}">
-                            <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('anisenso-website*') || request()->is('anisenso-blogs*') ? 'mm-active' : '' }}">
-                                <i class="bx bx-globe"></i>
-                                <span key="t-anisenso-website">Website</span>
-                            </a>
-                            <ul class="sub-menu {{ request()->is('anisenso-website*') || request()->is('anisenso-blogs*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('anisenso-website*') || request()->is('anisenso-blogs*') ? 'true' : 'false' }}">
-                                <li class="{{ request()->is('anisenso-website-pages*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('anisenso-website-pages') }}" class="waves-effect {{ request()->is('anisenso-website-pages*') ? 'active' : '' }}">
-                                        <span key="t-anisenso-website-pages">Pages</span>
-                                    </a>
-                                </li>
-                                <li class="{{ request()->is('anisenso-blogs*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('anisenso-blogs') }}" class="waves-effect {{ request()->is('anisenso-blogs*') ? 'active' : '' }}">
-                                        <span key="t-anisenso-blogs">Blog</span>
-                                    </a>
-                                </li>
-                                <li class="{{ request()->is('anisenso-website-testimonials*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('anisenso-website-testimonials') }}" class="waves-effect {{ request()->is('anisenso-website-testimonials*') ? 'active' : '' }}">
-                                        <span key="t-anisenso-testimonials">Testimonials</span>
-                                    </a>
-                                </li>
-                                <li class="{{ request()->is('anisenso-website-chat-support*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('anisenso-website-chat-support') }}" class="waves-effect {{ request()->is('anisenso-website-chat-support*') ? 'active' : '' }}">
-                                        <span key="t-anisenso-chat-support">Chat Support</span>
-                                    </a>
-                                </li>
-                            </ul>
                         </li>
                     </ul>
                 </li>
@@ -745,6 +630,13 @@
                                 <span key="t-linkedin-settings">Settings</span>
                             </a>
                         </li>
+                        <li class="{{ request()->is('linkedin-flow*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('linkedin-flows.index') }}" class="waves-effect {{ request()->is('linkedin-flow*') ? 'active' : '' }}">
+                                <i class="bx bx-git-branch"></i>
+                                <span key="t-linkedin-flows">Flows</span>
+                                @if (($linkedinBadges['flows'] ?? 0) > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $linkedinBadges['flows'] }}</span>@endif
+                            </a>
+                        </li>
                     </ul>
                 </li>
 
@@ -869,28 +761,6 @@
                     </ul>
                 </li>
 
-                <!-- Meet Navigation: video meetings by link, recorded as episodes, AI clips for reels -->
-                <li class="{{ request()->is('meet*') ? 'mm-active' : '' }}">
-                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('meet*') ? 'mm-active' : '' }}">
-                        <i class="bx bx-video-recording"></i>
-                        <span key="t-meet">Meet</span>
-                    </a>
-                    <ul class="sub-menu {{ request()->is('meet*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('meet*') ? 'true' : 'false' }}">
-                        <li class="{{ request()->is('meet', 'meet-rooms*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('meet.index') }}" class="waves-effect {{ request()->is('meet', 'meet-rooms*') ? 'active' : '' }}">
-                                <i class="bx bx-video"></i>
-                                <span key="t-meet-rooms">Meetings</span>
-                            </a>
-                        </li>
-                        <li class="{{ request()->is('meet-recording*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('meet-recordings.index') }}" class="waves-effect {{ request()->is('meet-recording*') ? 'active' : '' }}">
-                                <i class="bx bx-movie-play"></i>
-                                <span key="t-meet-recordings">Recordings & clips</span>
-                            </a>
-                        </li>
-                    </ul>
-                </li>
-
                 <!-- Lead Finder Navigation -->
                 <li class="{{ request()->is('outreach*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('outreach*') ? 'mm-active' : '' }}">
@@ -914,6 +784,12 @@
                             <a href="{{ route('outreach.scraper') }}" class="waves-effect {{ request()->routeIs('outreach.scraper') ? 'active' : '' }}">
                                 <i class="bx bx-map-alt"></i>
                                 <span key="t-outreach-scraper">Find Leads</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->routeIs('outreach.aiflows*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('outreach.aiflows') }}" class="waves-effect {{ request()->routeIs('outreach.aiflows*') ? 'active' : '' }}">
+                                <i class="bx bx-git-branch"></i>
+                                <span key="t-outreach-aiflows">AI Flows</span>
                             </a>
                         </li>
                         <li class="{{ request()->routeIs('outreach.leads') ? 'mm-active' : '' }}">

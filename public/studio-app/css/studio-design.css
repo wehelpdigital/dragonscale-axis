@@ -1,0 +1,83 @@
+/*
+ * DS AXIS Studio: the Post designer's additions of 2026-12-14 (loaded after studio.css, which holds the
+ * rest of its look under #se.se-design): the Back button, the View menu, rulers, grid and guides, line
+ * height, the AI tab's result box, and inside the AI post maker its layouts and the post's photo.
+ */
+
+/* Back: to where the designer was opened from (?back=), or in the AI post maker to Pick */
+#se .sd-back { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 8px; border: 1px solid var(--se-line); border-radius: 8px; background: var(--se-panel2); color: var(--se-text); font-size: 12.5px; font-weight: 600; text-decoration: none; white-space: nowrap; flex: none; }
+#se .sd-back i { font-size: 18px; }
+#se .sd-back:hover, #se .sd-back:focus-visible { border-color: var(--se-accent); color: #fff; }
+#se .sd-back.is-busy { opacity: .6; pointer-events: none; }
+#se .sd-next { white-space: nowrap; font-weight: 600; flex: none; }
+#se .sd-brand-pick.is-fixed { padding-right: 12px; cursor: default; }
+#se .sd-brand-pick.is-fixed b { font-size: 12px; font-weight: 600; color: #fff; white-space: nowrap; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+#se .se-icon.is-on { color: #fff; background: rgb(85 110 230 / .32); }
+#se .se-top .se-chip { white-space: nowrap; flex: none; }
+#se .se-top .se-save { flex: none; }
+@media (max-width: 1399.98px) {
+    #se .se-name { width: 200px; }
+}
+@media (max-width: 1259.98px) {
+    #se .se-top .se-save { display: none; }
+    #se .se-name { width: 160px; }
+}
+
+/* View menu: rulers, grid, centre lines, thirds, snapping (dark, like the designer) */
+#se .sd-view-menu { min-width: 280px; padding: 6px 0 10px; background: var(--se-panel); border: 1px solid var(--se-line); box-shadow: 0 12px 32px rgb(0 0 0 / .45); }
+#se .sd-view-menu .dropdown-header { color: var(--se-muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; padding: 4px 14px 6px; }
+#se .sd-view-menu .dropdown-divider { border-color: var(--se-line); }
+#se .sd-vrow { display: flex; align-items: center; gap: 9px; padding: 6px 14px; margin: 0; cursor: pointer; font-size: 13px; color: var(--se-text); }
+#se .sd-vrow:hover { background: var(--se-panel2); color: #fff; }
+#se .sd-vrow span { flex: 1 1 auto; line-height: 1.3; }
+#se .sd-vrow .form-check-input { background-color: var(--se-bg); border-color: var(--se-muted); flex: none; }
+#se .sd-vrow .form-check-input:checked { background-color: var(--se-accent); border-color: var(--se-accent); }
+#se .sd-vsizes { display: flex; align-items: center; gap: 4px; padding: 0 14px 6px 37px; }
+#se .sd-vsizes button { border: 1px solid var(--se-line); background: var(--se-bg); color: var(--se-text); border-radius: 6px; padding: 1px 8px; font-size: 12px; }
+#se .sd-vsizes button:hover:not(:disabled) { border-color: var(--se-accent); }
+#se .sd-vsizes button.is-on { background: var(--se-accent); border-color: var(--se-accent); color: #fff; }
+#se .sd-vsizes button:disabled { opacity: .4; }
+#se .sd-vsizes small { color: var(--se-muted); font-size: 11px; margin-left: 2px; }
+#se .sd-vhint { padding: 4px 14px 0; margin: 0; font-size: 11.5px; color: var(--se-muted); line-height: 1.45; white-space: normal; }
+
+/* Rulers (design pixels) along the top and the left of the stage */
+#se .se-stage.has-rulers { padding: 20px 0 0 20px; }
+#se .sd-ruler, #se .sd-ruler-corner { position: absolute; display: none; z-index: 4; pointer-events: none; }
+#se .se-stage.has-rulers .sd-ruler, #se .se-stage.has-rulers .sd-ruler-corner { display: block; }
+#se .sd-ruler-h { top: 0; left: 20px; width: calc(100% - 20px); height: 20px; box-shadow: 0 1px 0 var(--se-line); }
+#se .sd-ruler-v { top: 20px; left: 0; width: 20px; height: calc(100% - 20px); box-shadow: 1px 0 0 var(--se-line); }
+#se .sd-ruler-corner { top: 0; left: 0; width: 20px; height: 20px; background: #161922; box-shadow: 1px 1px 0 var(--se-line); pointer-events: auto; }
+#se .se-stage.has-rulers .sd-cropbar { top: 32px; }
+
+/* the grid, centre lines and thirds: over the design, never in it */
+#se .se-canvas-box canvas.sd-overlay { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; background: transparent; }
+#se .sd-guide { z-index: 3; }
+#se .sd-keys { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* the long keys line never widens the middle column (it would push the stage over the panel on the right) */
+#se .se-design .se-center, #se.se-design .se-center { grid-template-columns: minmax(0, 1fr); }
+#se .se-design .se-transport, #se.se-design .se-transport { min-width: 0; overflow: hidden; }
+
+/* line height: the slider and its quick picks */
+#se .sd-lh .se-seg button { padding: 2px 6px; font-size: 11px; }
+
+/* the AI tab: the words it wrote, in their own boxes under the prompt */
+#se .sd-ai-result { margin-top: 10px; padding: 8px 9px 9px; border: 1px solid var(--se-accent); border-radius: 9px; background: rgb(85 110 230 / .1); }
+#se .sd-ai-result .se-lab { color: #c9d1ff; }
+#se .sd-ai-x { width: 24px; height: 24px; font-size: 16px; }
+
+/* the AI post maker: the post's photo */
+#se .sd-postphoto img { width: 54px; height: 54px; object-fit: cover; border-radius: 7px; flex: none; background: #0b0d12; }
+#se .sd-postphoto-none { width: 54px; height: 54px; display: grid; place-items: center; border: 1px dashed var(--se-line); border-radius: 7px; color: var(--se-muted); font-size: 22px; flex: none; }
+#se .sd-size-list button:disabled { opacity: 1; cursor: default; }
+
+/* messages sit under the designer's top bar, never over its buttons (Undo, Save, Export, Next) */
+#toast-container.toast-top-right { top: 128px; }
+body.studio-embed #toast-container.toast-top-right { top: 58px; }
+#se .se-hint kbd { white-space: nowrap; }
+#se #sdInfo { white-space: nowrap; flex: none; }
+
+/* ?size= from the Scheduler: which size it opened in, and Export at hand */
+#se .sd-opennote { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100% - 48px); padding: 8px 8px 8px 12px; border: 1px solid var(--se-accent); border-radius: 10px; background: rgb(22 25 34 / .96); color: #e9ecf5; font-size: 13px; line-height: 1.35; box-shadow: 0 8px 24px rgb(0 0 0 / .45); }
+#se .sd-opennote > i { font-size: 20px; color: #8fa2ff; flex: none; }
+#se .sd-opennote .btn { flex: none; white-space: nowrap; }
+#se .sd-opennote .se-icon { flex: none; width: 28px; height: 28px; }

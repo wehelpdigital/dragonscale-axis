@@ -4,7 +4,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') AniSystem @endslot
+        @slot('li_1') anee.io @endslot
         @slot('li_2') Learned by Anee @endslot
         @slot('title') {{ $r->name }} @endslot
     @endcomponent

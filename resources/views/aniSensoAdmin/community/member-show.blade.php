@@ -9,7 +9,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Ani-Senso @endslot
+        @slot('li_1') anee.io @endslot
         @slot('li_2') Members @endslot
         @slot('li_2_link') {{ route('anisenso-community.members') }} @endslot
         @slot('title') {{ $member->full_name }} @endslot

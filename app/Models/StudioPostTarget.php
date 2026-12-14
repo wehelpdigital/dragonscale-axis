@@ -26,12 +26,16 @@ class StudioPostTarget extends BaseModel
         'processing', 'attempts', 'lastError', 'scheduledAt', 'nextCheckAt', 'publishedAt',
         'metrics', 'metricsAt', 'metricsNextAt', 'metricsNote', 'delete_status',
         'publishedCaption', // the caption as sent: links shortened, UTM codes added (2026-12-04)
+        'mediaIds', // 2026-12-14: this platform's own finished files, in order (null = the post's)
+        'autoTime', 'timeReason', // 2026-12-14: the time came from the best-time engine, and why
     ];
 
     protected $casts = [
         'postId' => 'integer',
         'accountId' => 'integer',
         'options' => 'array',
+        'mediaIds' => 'array',
+        'autoTime' => 'boolean',
         'processing' => 'array',
         'attempts' => 'integer',
         'scheduledAt' => 'datetime',
@@ -56,6 +60,21 @@ class StudioPostTarget extends BaseModel
     public function post()
     {
         return $this->belongsTo(StudioPost::class, 'postId');
+    }
+
+    /**
+     * The files this platform posts, in order (2026-12-14): its own finished
+     * files when it has them, else the post's. [] = a words-only post.
+     */
+    public function mediaIdList(): array
+    {
+        $own = array_values(array_filter(array_map('intval', (array) ($this->mediaIds ?? [])), fn ($id) => $id > 0));
+        if ($own !== []) {
+            return $own;
+        }
+        $post = $this->relationLoaded('post') ? $this->post : $this->post()->first();
+
+        return $post ? $post->mediaIdList() : [];
     }
 
     public function account()

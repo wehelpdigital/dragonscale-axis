@@ -216,7 +216,7 @@
                             <button type="button" class="btn btn-light" id="paypalTest" @disabled(! $paypal['hasSecret'])><i class="bx bx-plug me-1"></i>Test PayPal</button>
                         </div>
                     </form>
-                    <p class="small text-secondary mt-3 mb-0">The AI is the one set in AniSystem &gt; AI Settings. PayPal {{ $paypalReady ? 'shows on the website (' . $paypal['mode'] . ')' : 'is hidden on the website until it is on and set up' }}.</p>
+                    <p class="small text-secondary mt-3 mb-0">The AI is the one set in anee.io &gt; anee.io AI. PayPal {{ $paypalReady ? 'shows on the website (' . $paypal['mode'] . ')' : 'is hidden on the website until it is on and set up' }}.</p>
                 </div></div>
             </div>
         </div>

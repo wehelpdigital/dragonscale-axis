@@ -1,0 +1,2098 @@
+/*!
+ * AI Flow Builder 1.0 - a reusable visual editor for step-by-step flows with branches
+ * (DS AXIS). No dependencies. Uses Bootstrap 5 class names for form controls and buttons
+ * (it does not need Bootstrap's JavaScript). Styles: ai-flow-builder.css (same folder).
+ *
+ * Nothing in this file knows about any one module. The page tells it which kinds of
+ * steps exist, what each one looks like and which settings it has. Used by
+ * Lead Finder > AI Flows (resources: app/Modules/OutreachEngine/Resources/Views/ai-flow-edit.blade.php).
+ *
+ * ------------------------------------------------------------------------------------
+ * FLOW JSON (version 1) - what getFlow() returns and setFlow() / options.flow take
+ * ------------------------------------------------------------------------------------
+ *
+ *   { "version": 1, "steps": [ Step, Step, ... ] }          // the top "lane"
+ *
+ *   Step = { "id": "s1",              // [A-Za-z0-9_-]{1,40}, unique in the flow
+ *            "kind": "send",          // a key of options.kinds
+ *            "data": { ... },         // the kind's own settings (its fields write here)
+ *            "branches": [            // only for kinds that branch
+ *               { "key": "replied", "label": "Replied", "steps": [ Step, ... ] },
+ *               ...
+ *            ] }
+ *
+ *   Rules the builder keeps: a step that branches, and a "terminal" step (End, Go to), is
+ *   always the LAST step of its lane. A lane that runs out of steps means "the flow ends
+ *   here" for whoever reaches it. Branch keys/labels come from the kind (see branches).
+ *   Steps are numbered top to bottom, each branch fully before the next ("Step 7").
+ *
+ * ------------------------------------------------------------------------------------
+ * USE
+ * ------------------------------------------------------------------------------------
+ *
+ *   <link rel="stylesheet" href="/ai-flow/ai-flow-builder.css">
+ *   <script src="/ai-flow/ai-flow-builder.js"></script>
+ *
+ *   var builder = AiFlowBuilder.create(document.getElementById('flow'), {
+ *       kinds:    { start: {...}, send: {...}, ... },   // REQUIRED, see KIND below
+ *       flow:     { version: 1, steps: [...] },         // the saved flow
+ *       stats:    { nodes: { s2: { text: '12 passed · 3 here', branches: { replied: 4 } } } },
+ *       context:  { anything: 'the kinds need' },        // passed to every kind callback
+ *       readOnly: false,
+ *       height:   'calc(100vh - 300px)',                // canvas height (CSS)
+ *       validate: function (flow, builder) {            // optional; called ~0.7 s after each
+ *           return fetch(...).then(...);                // change and by builder.validate().
+ *       },                                              // Resolve { errors: [{nodeId, message}],
+ *                                                       //           warnings: [{nodeId, message}] }
+ *       validateDelay: 700,
+ *       onChange: function (flow, builder) {},          // after every change
+ *       onSave:   function (flow, builder) {            // shows a Save button (and Ctrl+S).
+ *           return $.post(...);                         // Resolve to mark the flow saved; resolve
+ *       },                                              // false or reject to keep it "not saved".
+ *       newId:    function (kind) { return 'n' + ... }, // optional id maker
+ *       texts:    { save: 'Save', ... },                // optional wording (see TEXTS below)
+ *       toolbarExtra: element or [elements]             // optional, added to the toolbar's right
+ *   });
+ *
+ * METHODS
+ *   getFlow()                    deep copy of the flow JSON
+ *   setFlow(flow, {keepHistory}) replace the flow (e.g. with the server's cleaned copy after save)
+ *   setStats(stats)              numbers on the steps / branch heads
+ *   setProblems({errors, warnings})  show problems (each {nodeId|null, message})
+ *   validate()                   run the check now; Promise of {errors, warnings}
+ *   isDirty() / markSaved() / setDirty(true)   "not saved yet" state (setDirty for page fields)
+ *   save()                       same as the Save button
+ *   undo() / redo()
+ *   openNode(id) / focusNode(id) open a step's editor / scroll to it and flash it
+ *   nodes()                      [{id, kind, number, title, label}] in step order
+ *   nodeLabel(id)                'Step 4 · Send email: Quick question'
+ *   setReadOnly(bool) / setContext(obj) / destroy()
+ *   confirm({title, text, okText, cancelText, danger, choices:[{value,label}]})
+ *                                Promise -> false, true, or the picked choice's value.
+ *                                Also AiFlowBuilder.confirm(...) without a builder.
+ *
+ * ------------------------------------------------------------------------------------
+ * KIND - one entry of options.kinds (all optional except label)
+ * ------------------------------------------------------------------------------------
+ *
+ *   {
+ *     label:   'Send email',
+ *     icon:    'bx bx-envelope',          // CSS classes of an icon font (Boxicons in DS AXIS)
+ *     color:   '#556ee6',
+ *     group:   'Email',                   // heading in the "add a step" menu
+ *     hint:    'An email from your address',  // one line in that menu
+ *     addable: true,                      // false = never in the add menu (e.g. Start)
+ *     fixed:   false,                     // true = cannot be deleted, moved or copied
+ *     single:  false,                     // true = at most one in a flow
+ *     terminal:false,                     // true = nothing after it (End, Go to)
+ *     defaults: {...} or function (ctx) { return {...}; },
+ *     title:   function (data, node, ctx, builder) { return 'Short title'; },
+ *     summary: function (data, node, ctx, builder) { return 'One or two lines'; },
+ *     branches: [{key, label}] or function (data, node, ctx, builder) { return [{key, label}]; },
+ *              // having branches makes the kind branch; keys must stay stable when labels change
+ *     continueBranch: 'no_reply',         // when added above other steps, they move into this branch
+ *     fields:  [Field] or function (data, node, ctx, builder) { return [Field]; },
+ *     validate:function (data, node, ctx, builder) { return ['an error', ...]; }  // quick local check
+ *     editorNote: 'Text at the top of the editor',
+ *     actions: [{ label: 'Try it', icon: 'bx bx-play', help: '...',
+ *                 input: { label: 'A sample reply', placeholder: '...', rows: 3 },   // optional
+ *                 showIf: function (data) { return true; },
+ *                 run: function (node, inputText, builder) {
+ *                     return Promise resolving to 'text' or { title, subject, text };
+ *                 } }]
+ *   }
+ *
+ * FIELD - one setting in a step's editor; it reads/writes node.data[key]
+ *
+ *   { key, type, label, help, placeholder, required, col (1-12, default 12), showIf(data, ctx, node) }
+ *   type 'text' | 'textarea' (rows, max, insertTokens: ['{{name}}', ...] or [{label, value}])
+ *        'number' (min, max, step, suffix)
+ *        'select' (options: [{value, label}] or function (data, ctx, builder); placeholder = empty choice)
+ *        'multiselect' (options; value is an array; emptyText)
+ *        'checkbox' (label beside the switch)
+ *        'radio' (options: [{value, label, help}])
+ *        'node' (picks another step's id; filter: function (node) { return bool; })
+ *        'list' (value is an array of objects; fields: [sub fields: text/textarea/select/number],
+ *                itemLabel, addLabel, min, max, newItem(), keyField: 'key' -> a stable random key)
+ *        'note' (text: string or function (data, ctx); tone: 'info' | 'warning')
+ */
+(function (global) {
+    'use strict';
+
+    var VERSION = '1.0.0';
+
+    var TEXTS = {
+        addStep: 'Add a step',
+        addTitle: 'Add a step here',
+        endOfPath: 'Ends here',
+        endOfPathTitle: 'Whoever gets here leaves the flow.',
+        undo: 'Undo',
+        redo: 'Redo',
+        zoomIn: 'Zoom in',
+        zoomOut: 'Zoom out',
+        fit: 'Fit to screen',
+        save: 'Save',
+        saving: 'Saving...',
+        saved: 'All changes saved',
+        unsaved: 'Not saved yet',
+        errors: '{n} to fix',
+        warnings: '{n} tip(s)',
+        allGood: 'No problems found',
+        showList: 'Show',
+        hideList: 'Hide',
+        step: 'Step',
+        done: 'Done',
+        cancel: 'Cancel',
+        close: 'Close',
+        remove: 'Delete',
+        copy: 'Copy',
+        moveUp: 'Move up',
+        moveDown: 'Move down',
+        removeTitle: 'Delete this step?',
+        removeText: '"{label}" will be taken out of the flow.',
+        removeBranchingText: '"{label}" has paths under it. What should happen to the steps in them?',
+        keepPath: 'Keep the steps under "{label}" (they take its place)',
+        dropAll: 'Delete them all',
+        refsWarn: '{n} "Go to" step(s) point here. They will need a new step to go to.',
+        branchesDropTitle: 'Remove these paths?',
+        branchesDropText: 'These paths have steps that will be deleted: {list}.',
+        keepEditing: 'Keep editing',
+        dropChanges: 'Drop changes',
+        dropChangesTitle: 'Drop your changes to this step?',
+        dropChangesText: 'What you changed in this step is not kept.',
+        ok: 'OK',
+        running: 'Working...',
+        nothingToAdd: 'Nothing can be added here.',
+        pickStep: '- Pick a step -',
+        addItem: 'Add',
+        stepsCount: '{n} step(s)',
+        fixThis: 'Fix this',
+        tip: 'Tip',
+        readOnly: 'View only',
+        failed: 'Something went wrong.'
+    };
+
+    var ICONS = {
+        undo: 'bx bx-undo',
+        redo: 'bx bx-redo',
+        zoomIn: 'bx bx-zoom-in',
+        zoomOut: 'bx bx-zoom-out',
+        fit: 'bx bx-expand',
+        save: 'bx bx-save',
+        close: 'bx bx-x',
+        remove: 'bx bx-trash',
+        copy: 'bx bx-copy',
+        up: 'bx bx-up-arrow-alt',
+        down: 'bx bx-down-arrow-alt',
+        error: 'bx bx-error-circle',
+        warning: 'bx bx-info-circle',
+        ok: 'bx bx-check-circle',
+        play: 'bx bx-play'
+    };
+
+    // ==================== small helpers ====================
+
+    function el(tag, attrs, kids) {
+        var node = document.createElement(tag);
+        if (attrs) {
+            Object.keys(attrs).forEach(function (key) {
+                var value = attrs[key];
+                if (value === null || value === undefined || value === false) {
+                    return;
+                }
+                if (key === 'class') {
+                    node.className = value;
+                } else if (key === 'text') {
+                    node.textContent = value;
+                } else if (key === 'value') {
+                    node.value = value;
+                } else if (key === 'checked') {
+                    node.checked = !!value;
+                } else if (key === 'style' && typeof value === 'object') {
+                    Object.keys(value).forEach(function (prop) {
+                        node.style.setProperty(prop, value[prop]);
+                    });
+                } else if (key.indexOf('on') === 0 && typeof value === 'function') {
+                    node.addEventListener(key.slice(2), value);
+                } else {
+                    node.setAttribute(key, value === true ? '' : value);
+                }
+            });
+        }
+        (kids || []).forEach(function (kid) {
+            if (kid === null || kid === undefined || kid === false) {
+                return;
+            }
+            node.appendChild(typeof kid === 'string' ? document.createTextNode(kid) : kid);
+        });
+        return node;
+    }
+
+    /** appendChild that skips null (optional label / help). */
+    function put(parent, child) {
+        if (child) {
+            parent.appendChild(child);
+        }
+    }
+
+    function icon(classes) {
+        return el('i', {class: classes, 'aria-hidden': 'true'});
+    }
+
+    function fmt(text, vars) {
+        return String(text).replace(/\{(\w+)\}/g, function (all, name) {
+            return vars && vars[name] !== undefined ? String(vars[name]) : all;
+        });
+    }
+
+    function copyOf(value) {
+        return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+    }
+
+    function clip(text, max) {
+        text = String(text || '').replace(/\s+/g, ' ').trim();
+        return text.length > max ? text.slice(0, max - 1).trim() + '…' : text;
+    }
+
+    function callOr(fn, args, fallback) {
+        if (typeof fn !== 'function') {
+            return fn === undefined ? fallback : fn;
+        }
+        try {
+            var out = fn.apply(null, args);
+            return out === undefined ? fallback : out;
+        } catch (e) {
+            if (global.console) {
+                global.console.error('AiFlowBuilder:', e);
+            }
+            return fallback;
+        }
+    }
+
+    function randomKey(prefix) {
+        return (prefix || 'n') + Math.random().toString(36).slice(2, 9);
+    }
+
+    function isEditable(target) {
+        if (!target || !target.tagName) {
+            return false;
+        }
+        var tag = target.tagName.toLowerCase();
+        return tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable;
+    }
+
+    // ==================== modal (shared) ====================
+
+    function modal(opts, texts) {
+        texts = texts || TEXTS;
+        opts = opts || {};
+
+        return new Promise(function (resolve) {
+            var picked = opts.choices && opts.choices.length ? String(opts.choices[0].value) : null;
+            var back = el('div', {class: 'afb-modal-back'});
+            var box = el('div', {class: 'afb-modal', role: 'dialog', 'aria-modal': 'true'});
+            var finish;
+
+            box.appendChild(el('h5', {class: 'afb-modal-title text-dark', text: opts.title || ''}));
+
+            if (opts.text) {
+                box.appendChild(el('p', {class: 'afb-modal-text text-dark', text: opts.text}));
+            }
+            if (opts.note) {
+                box.appendChild(el('p', {class: 'afb-modal-note text-secondary', text: opts.note}));
+            }
+
+            if (opts.choices && opts.choices.length) {
+                var name = randomKey('afbc');
+                var list = el('div', {class: 'afb-modal-choices'});
+                opts.choices.forEach(function (choice, i) {
+                    var id = name + '_' + i;
+                    var input = el('input', {type: 'radio', class: 'form-check-input', name: name, id: id, checked: i === 0});
+                    input.addEventListener('change', function () {
+                        picked = String(choice.value);
+                    });
+                    list.appendChild(el('div', {class: 'form-check mb-2'}, [
+                        input,
+                        el('label', {class: 'form-check-label text-dark', for: id, text: choice.label})
+                    ]));
+                });
+                box.appendChild(list);
+            }
+
+            var cancel = el('button', {type: 'button', class: 'btn btn-light', text: opts.cancelText || texts.cancel});
+            var ok = el('button', {type: 'button', class: 'btn ' + (opts.danger ? 'btn-danger' : 'btn-primary'), text: opts.okText || texts.ok});
+            box.appendChild(el('div', {class: 'afb-modal-foot'}, opts.hideCancel ? [ok] : [cancel, ok]));
+            back.appendChild(box);
+
+            var onKey = function (e) {
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    finish(false);
+                } else if (e.key === 'Enter' && !isEditable(e.target)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    finish(picked !== null ? picked : true);
+                }
+            };
+
+            finish = function (value) {
+                document.removeEventListener('keydown', onKey, true);
+                if (back.parentNode) {
+                    back.parentNode.removeChild(back);
+                }
+                resolve(value);
+            };
+
+            cancel.addEventListener('click', function () { finish(false); });
+            ok.addEventListener('click', function () { finish(picked !== null ? picked : true); });
+            back.addEventListener('mousedown', function (e) {
+                if (e.target === back) {
+                    finish(false);
+                }
+            });
+            document.addEventListener('keydown', onKey, true);
+            document.body.appendChild(back);
+            setTimeout(function () { ok.focus(); }, 0);
+        });
+    }
+
+    // ==================== the builder ====================
+
+    function Builder(host, options) {
+        if (typeof host === 'string') {
+            host = document.querySelector(host);
+        }
+        if (!host) {
+            throw new Error('AiFlowBuilder: the container was not found.');
+        }
+
+        this.host = host;
+        this.o = Object.assign({validateDelay: 700}, options || {});
+        this.kinds = this.o.kinds || {};
+        this.ctx = this.o.context || {};
+        this.t = Object.assign({}, TEXTS, this.o.texts || {});
+        this.icons = Object.assign({}, ICONS, this.o.icons || {});
+        this.stats = this.o.stats || {nodes: {}};
+        this.readOnly = !!this.o.readOnly;
+        this.problems = {errors: [], warnings: []};
+        this.undoStack = [];
+        this.redoStack = [];
+        this.zoom = 1;
+        this.extraDirty = false;
+        this.saving = false;
+        this.problemsOpen = true;
+        this.validateSeq = 0;
+        this.timer = null;
+        this.drawer = null;
+        this.menu = null;
+        this.openId = null;
+
+        this.flow = this._clean(this.o.flow);
+        this.savedJson = this._json();
+
+        this._build();
+        this.render();
+        this._center();
+
+        if (this.o.validate || this._hasLocalChecks()) {
+            this.validate();
+        }
+    }
+
+    Builder.prototype = {
+
+        // ==================== public ====================
+
+        getFlow: function () {
+            return copyOf(this.flow);
+        },
+
+        setFlow: function (flow, opts) {
+            opts = opts || {};
+            this._closeMenu();
+            this._closeDrawer();
+            if (!opts.keepHistory) {
+                this.undoStack = [];
+                this.redoStack = [];
+            }
+            this.flow = this._clean(flow);
+            this.render();
+            if (opts.validate !== false) {
+                this._scheduleValidate(0);
+            }
+        },
+
+        setStats: function (stats) {
+            this.stats = stats || {nodes: {}};
+            this.render();
+        },
+
+        setProblems: function (problems) {
+            this.problems = this._mergeProblems(this._localProblems(), problems);
+            this.render();
+            this._refreshDrawerProblems();
+        },
+
+        validate: function () {
+            var self = this;
+            var seq = ++this.validateSeq;
+            var local = this._localProblems();
+            var remote = this.o.validate ? callOr(this.o.validate, [this.getFlow(), this], null) : null;
+
+            return Promise.resolve(remote).catch(function () { return null; }).then(function (result) {
+                if (seq !== self.validateSeq) {
+                    return self.problems;
+                }
+                self.problems = self._mergeProblems(local, result);
+                self.render();
+                self._refreshDrawerProblems();
+                return self.problems;
+            });
+        },
+
+        isDirty: function () {
+            return this.extraDirty || this._json() !== this.savedJson;
+        },
+
+        setDirty: function (dirty) {
+            this.extraDirty = dirty !== false;
+            this._renderStatus();
+        },
+
+        markSaved: function () {
+            this.savedJson = this._json();
+            this.extraDirty = false;
+            this._renderStatus();
+        },
+
+        save: function () {
+            var self = this;
+            if (!this.o.onSave || this.saving || this.readOnly) {
+                return Promise.resolve(false);
+            }
+            if (this.drawer) {
+                // Keep what is typed in an open editor.
+                this._applyDraft();
+                if (this.drawer) {
+                    return Promise.resolve(false);
+                }
+            }
+            this.saving = true;
+            this._renderStatus();
+
+            return Promise.resolve()
+                .then(function () { return self.o.onSave(self.getFlow(), self); })
+                .then(function (result) {
+                    if (result !== false) {
+                        self.markSaved();
+                    }
+                    return result !== false;
+                })
+                .catch(function () { return false; })
+                .then(function (ok) {
+                    self.saving = false;
+                    self._renderStatus();
+                    return ok;
+                });
+        },
+
+        undo: function () {
+            if (!this.undoStack.length || this.readOnly) {
+                return;
+            }
+            this.redoStack.push(this._json());
+            this.flow = JSON.parse(this.undoStack.pop());
+            this._closeMenu();
+            this._closeDrawer();
+            this._changed();
+        },
+
+        redo: function () {
+            if (!this.redoStack.length || this.readOnly) {
+                return;
+            }
+            this.undoStack.push(this._json());
+            this.flow = JSON.parse(this.redoStack.pop());
+            this._closeMenu();
+            this._closeDrawer();
+            this._changed();
+        },
+
+        nodes: function () {
+            var self = this;
+            var index = this._index();
+            return Object.keys(index).map(function (id) {
+                return index[id];
+            }).sort(function (a, b) {
+                return a.number - b.number;
+            }).map(function (info) {
+                return {
+                    id: info.node.id,
+                    kind: info.node.kind,
+                    number: info.number,
+                    title: self._title(info.node),
+                    label: self.nodeLabel(info.node.id)
+                };
+            });
+        },
+
+        nodeLabel: function (id) {
+            var info = this._index()[id];
+            if (!info) {
+                return '';
+            }
+            var kind = this._kind(info.node.kind);
+            var title = this._title(info.node);
+            return this.t.step + ' ' + info.number + ' · ' + kind.label + (title && title !== kind.label ? ': ' + clip(title, 50) : '');
+        },
+
+        openNode: function (id) {
+            var info = this._index()[id];
+            if (!info) {
+                return;
+            }
+            this._closeMenu();
+            this._closeDrawer();
+            this._openDrawer(info.node);
+        },
+
+        focusNode: function (id) {
+            var card = this._cardEl(id);
+            if (!card) {
+                return;
+            }
+            card.scrollIntoView({block: 'center', inline: 'center', behavior: 'smooth'});
+            card.classList.remove('afb-flash');
+            void card.offsetWidth;
+            card.classList.add('afb-flash');
+        },
+
+        setReadOnly: function (readOnly) {
+            this.readOnly = !!readOnly;
+            this.root.classList.toggle('afb-readonly', this.readOnly);
+            this._closeMenu();
+            this._closeDrawer();
+            this._buildToolbar();
+            this.render();
+        },
+
+        setContext: function (ctx) {
+            this.ctx = Object.assign({}, this.ctx, ctx || {});
+            this.render();
+        },
+
+        confirm: function (opts) {
+            return modal(opts, this.t);
+        },
+
+        destroy: function () {
+            this._closeMenu();
+            this._closeDrawer();
+            document.removeEventListener('keydown', this._onKeyBound);
+            window.removeEventListener('resize', this._onResizeBound);
+            this.host.innerHTML = '';
+        },
+
+        // ==================== flow data ====================
+
+        _json: function () {
+            return JSON.stringify(this.flow);
+        },
+
+        _kind: function (key) {
+            return this.kinds[key] || {label: key};
+        },
+
+        _isBranching: function (key) {
+            return !!this._kind(key).branches;
+        },
+
+        _isTerminal: function (key) {
+            return !!this._kind(key).terminal;
+        },
+
+        _defaults: function (key) {
+            var kind = this._kind(key);
+            return copyOf(callOr(kind.defaults, [this.ctx], {})) || {};
+        },
+
+        _branchDefs: function (node) {
+            var kind = this._kind(node.kind);
+            var defs = callOr(kind.branches, [node.data || {}, node, this.ctx, this], []);
+            return (Array.isArray(defs) ? defs : []).filter(function (d) {
+                return d && d.key !== undefined && d.key !== null && d.key !== '';
+            }).map(function (d) {
+                return {key: String(d.key), label: String(d.label || d.key)};
+            });
+        },
+
+        _reconcile: function (node, existing) {
+            var byKey = {};
+            (existing || []).forEach(function (branch) {
+                if (branch && branch.key !== undefined) {
+                    byKey[String(branch.key)] = branch;
+                }
+            });
+            return this._branchDefs(node).map(function (def) {
+                return {key: def.key, label: def.label, steps: (byKey[def.key] && byKey[def.key].steps) || []};
+            });
+        },
+
+        _newId: function (kind) {
+            var index = this._index ? this._index() : {};
+            var id;
+            do {
+                id = this.o.newId ? String(this.o.newId(kind)) : randomKey('n');
+            } while (index[id]);
+            return id;
+        },
+
+        _newNode: function (kind) {
+            var node = {id: this._newId(kind), kind: kind, data: this._defaults(kind)};
+            if (this._isBranching(kind)) {
+                node.branches = this._reconcile(node, []);
+            }
+            return node;
+        },
+
+        /** A clean copy: known kinds only, unique ids, data with defaults, branches as the kind says. */
+        _clean: function (flow) {
+            var self = this;
+            var source = flow && typeof flow === 'object' ? copyOf(flow) : {};
+            var seen = {};
+
+            var lane = function (steps) {
+                var out = [];
+                (Array.isArray(steps) ? steps : []).forEach(function (step) {
+                    if (!step || !self.kinds[step.kind]) {
+                        return;
+                    }
+                    var id = String(step.id || '');
+                    if (!/^[A-Za-z0-9_-]{1,40}$/.test(id) || seen[id]) {
+                        do {
+                            id = randomKey('n');
+                        } while (seen[id]);
+                    }
+                    seen[id] = true;
+
+                    var node = {
+                        id: id,
+                        kind: step.kind,
+                        data: Object.assign(self._defaults(step.kind), step.data && typeof step.data === 'object' ? step.data : {})
+                    };
+
+                    if (self._isBranching(step.kind)) {
+                        node.branches = self._reconcile(node, step.branches).map(function (branch) {
+                            return {key: branch.key, label: branch.label, steps: lane(branch.steps)};
+                        });
+                    }
+
+                    out.push(node);
+                });
+
+                // Keep the shape: nothing after a branching or terminal step.
+                for (var i = 0; i < out.length - 1; i++) {
+                    if (self._isBranching(out[i].kind) || self._isTerminal(out[i].kind)) {
+                        out = out.slice(0, i + 1);
+                        break;
+                    }
+                }
+                return out;
+            };
+
+            return {version: 1, steps: lane(source.steps)};
+        },
+
+        /** id => {node, lane (array), index, parent, branchKey, number} */
+        _index: function () {
+            var map = {};
+            var counter = 0;
+            var walk = function (steps, parent, branchKey) {
+                steps.forEach(function (node, i) {
+                    counter++;
+                    map[node.id] = {node: node, lane: steps, index: i, parent: parent, branchKey: branchKey, number: counter};
+                    (node.branches || []).forEach(function (branch) {
+                        walk(branch.steps, node, branch.key);
+                    });
+                });
+            };
+            walk(this.flow.steps, null, null);
+            return map;
+        },
+
+        _countSteps: function (steps) {
+            var self = this;
+            return (steps || []).reduce(function (sum, node) {
+                return sum + 1 + (node.branches || []).reduce(function (s, b) {
+                    return s + self._countSteps(b.steps);
+                }, 0);
+            }, 0);
+        },
+
+        _countKind: function (kind) {
+            var index = this._index();
+            return Object.keys(index).filter(function (id) {
+                return index[id].node.kind === kind;
+            }).length;
+        },
+
+        _fields: function (node, data) {
+            var fields = callOr(this._kind(node.kind).fields, [data, node, this.ctx, this], []);
+            return Array.isArray(fields) ? fields : [];
+        },
+
+        /** Steps whose "node" fields point at id. */
+        _refsTo: function (id) {
+            var self = this;
+            var index = this._index();
+            var count = 0;
+            Object.keys(index).forEach(function (other) {
+                var node = index[other].node;
+                if (other === id) {
+                    return;
+                }
+                self._fields(node, node.data || {}).forEach(function (field) {
+                    if (field.type === 'node' && node.data && node.data[field.key] === id) {
+                        count++;
+                    }
+                });
+            });
+            return count;
+        },
+
+        _title: function (node) {
+            var kind = this._kind(node.kind);
+            // A title may name another step (e.g. "Go to Step 4: ..."); stop loops of those.
+            if ((this.titleDepth || 0) > 2) {
+                return kind.label;
+            }
+            this.titleDepth = (this.titleDepth || 0) + 1;
+            try {
+                return String(callOr(kind.title, [node.data || {}, node, this.ctx, this], kind.label) || kind.label);
+            } finally {
+                this.titleDepth--;
+            }
+        },
+
+        _snapshot: function () {
+            this.undoStack.push(this._json());
+            if (this.undoStack.length > 100) {
+                this.undoStack.shift();
+            }
+            this.redoStack = [];
+        },
+
+        _changed: function () {
+            this.render();
+            if (typeof this.o.onChange === 'function') {
+                callOr(this.o.onChange, [this.getFlow(), this]);
+            }
+            this._scheduleValidate();
+        },
+
+        _scheduleValidate: function (delay) {
+            var self = this;
+            clearTimeout(this.timer);
+            this.timer = setTimeout(function () {
+                self.validate();
+            }, delay === undefined ? this.o.validateDelay : delay);
+        },
+
+        _hasLocalChecks: function () {
+            var kinds = this.kinds;
+            return Object.keys(kinds).some(function (key) {
+                return typeof kinds[key].validate === 'function';
+            });
+        },
+
+        _localProblems: function () {
+            var self = this;
+            var index = this._index();
+            var errors = [];
+            var warnings = [];
+            Object.keys(index).forEach(function (id) {
+                var node = index[id].node;
+                var kind = self._kind(node.kind);
+                if (typeof kind.validate !== 'function') {
+                    return;
+                }
+                var out = callOr(kind.validate, [node.data || {}, node, self.ctx, self], []);
+                if (Array.isArray(out)) {
+                    out = {errors: out};
+                }
+                (out.errors || []).forEach(function (m) { errors.push({nodeId: id, message: String(m)}); });
+                (out.warnings || []).forEach(function (m) { warnings.push({nodeId: id, message: String(m)}); });
+            });
+            return {errors: errors, warnings: warnings};
+        },
+
+        _mergeProblems: function (a, b) {
+            var out = {errors: [], warnings: []};
+            var seen = {};
+            [a, b].forEach(function (set) {
+                if (!set) {
+                    return;
+                }
+                ['errors', 'warnings'].forEach(function (type) {
+                    (set[type] || []).forEach(function (p) {
+                        if (!p || !p.message) {
+                            return;
+                        }
+                        var key = type + '|' + (p.nodeId || '') + '|' + p.message;
+                        if (!seen[key]) {
+                            seen[key] = true;
+                            out[type].push({nodeId: p.nodeId || null, message: String(p.message)});
+                        }
+                    });
+                });
+            });
+            return out;
+        },
+
+        _problemsFor: function (id) {
+            return {
+                errors: this.problems.errors.filter(function (p) { return p.nodeId === id; }),
+                warnings: this.problems.warnings.filter(function (p) { return p.nodeId === id; })
+            };
+        },
+
+        // ==================== frame ====================
+
+        _build: function () {
+            var self = this;
+            this.host.innerHTML = '';
+            this.root = el('div', {class: 'afb' + (this.readOnly ? ' afb-readonly' : '')});
+            this.toolbar = el('div', {class: 'afb-toolbar'});
+            this.problemBar = el('div', {class: 'afb-problems'});
+            this.canvas = el('div', {class: 'afb-canvas'});
+            if (this.o.height) {
+                this.canvas.style.height = this.o.height;
+            }
+            this.stage = el('div', {class: 'afb-stage'});
+            this.canvas.appendChild(this.stage);
+            this.root.appendChild(this.toolbar);
+            this.root.appendChild(this.problemBar);
+            this.root.appendChild(this.canvas);
+            this.host.appendChild(this.root);
+
+            this._buildToolbar();
+            this._bindPan();
+
+            this._onKeyBound = function (e) { self._onKey(e); };
+            this._onResizeBound = function () { self._closeMenu(); };
+            document.addEventListener('keydown', this._onKeyBound);
+            window.addEventListener('resize', this._onResizeBound);
+            this.canvas.addEventListener('scroll', function () { self._closeMenu(); });
+        },
+
+        _buildToolbar: function () {
+            var self = this;
+            var t = this.t;
+            var button = function (title, iconClass, fn, extra) {
+                return el('button', {type: 'button', class: 'btn btn-sm btn-light afb-tool ' + (extra || ''), title: title, 'aria-label': title, onclick: fn}, [icon(iconClass)]);
+            };
+
+            this.toolbar.innerHTML = '';
+            var left = el('div', {class: 'afb-toolbar-group'});
+
+            if (!this.readOnly) {
+                this.undoBtn = button(t.undo, this.icons.undo, function () { self.undo(); });
+                this.redoBtn = button(t.redo, this.icons.redo, function () { self.redo(); });
+                left.appendChild(this.undoBtn);
+                left.appendChild(this.redoBtn);
+                left.appendChild(el('span', {class: 'afb-sep'}));
+            } else {
+                left.appendChild(el('span', {class: 'badge bg-light text-dark afb-readonly-badge', text: t.readOnly}));
+            }
+
+            left.appendChild(button(t.zoomOut, this.icons.zoomOut, function () { self._setZoom(self.zoom - 0.1); }));
+            this.zoomLabel = el('button', {type: 'button', class: 'btn btn-sm btn-light afb-zoom-label', title: '100%', onclick: function () { self._setZoom(1); self._center(); }, text: '100%'});
+            left.appendChild(this.zoomLabel);
+            left.appendChild(button(t.zoomIn, this.icons.zoomIn, function () { self._setZoom(self.zoom + 0.1); }));
+            left.appendChild(button(t.fit, this.icons.fit, function () { self._fit(); }));
+
+            var right = el('div', {class: 'afb-toolbar-group afb-toolbar-right'});
+            this.statusEl = el('span', {class: 'afb-status'});
+            right.appendChild(this.statusEl);
+
+            var extra = this.o.toolbarExtra;
+            if (extra) {
+                (Array.isArray(extra) ? extra : [extra]).forEach(function (node) { right.appendChild(node); });
+            }
+
+            if (this.o.onSave && !this.readOnly) {
+                this.saveBtn = el('button', {type: 'button', class: 'btn btn-sm btn-primary afb-save', onclick: function () { self.save(); }}, [icon(this.icons.save), ' ', el('span', {text: t.save})]);
+                right.appendChild(this.saveBtn);
+            } else {
+                this.saveBtn = null;
+            }
+
+            this.toolbar.appendChild(left);
+            this.toolbar.appendChild(right);
+            this._renderStatus();
+        },
+
+        _renderStatus: function () {
+            if (!this.statusEl) {
+                return;
+            }
+            if (this.undoBtn) {
+                this.undoBtn.disabled = !this.undoStack.length;
+                this.redoBtn.disabled = !this.redoStack.length;
+            }
+            if (this.zoomLabel) {
+                this.zoomLabel.textContent = Math.round(this.zoom * 100) + '%';
+            }
+            if (this.readOnly || !this.o.onSave) {
+                this.statusEl.textContent = '';
+                return;
+            }
+            var dirty = this.isDirty();
+            this.statusEl.className = 'afb-status ' + (this.saving ? 'afb-status-saving' : dirty ? 'afb-status-dirty' : 'afb-status-saved');
+            this.statusEl.textContent = this.saving ? this.t.saving : dirty ? this.t.unsaved : this.t.saved;
+            if (this.saveBtn) {
+                this.saveBtn.disabled = this.saving;
+            }
+        },
+
+        _bindPan: function () {
+            var self = this;
+            var start = null;
+
+            this.canvas.addEventListener('mousedown', function (e) {
+                if (e.button !== 0 || e.target.closest('.afb-node, .afb-add, .afb-branch-head, button, input, select, textarea, a, label')) {
+                    return;
+                }
+                start = {x: e.clientX, y: e.clientY, left: self.canvas.scrollLeft, top: self.canvas.scrollTop};
+                self.canvas.classList.add('afb-panning');
+                e.preventDefault();
+            });
+            window.addEventListener('mousemove', function (e) {
+                if (!start) {
+                    return;
+                }
+                self.canvas.scrollLeft = start.left - (e.clientX - start.x);
+                self.canvas.scrollTop = start.top - (e.clientY - start.y);
+            });
+            window.addEventListener('mouseup', function () {
+                if (start) {
+                    start = null;
+                    self.canvas.classList.remove('afb-panning');
+                }
+            });
+            this.canvas.addEventListener('wheel', function (e) {
+                if (!e.ctrlKey) {
+                    return;
+                }
+                e.preventDefault();
+                self._setZoom(self.zoom + (e.deltaY < 0 ? 0.1 : -0.1));
+            }, {passive: false});
+        },
+
+        _onKey: function (e) {
+            if (!document.body.contains(this.root) || document.querySelector('.afb-modal-back')) {
+                return;
+            }
+            var mod = e.ctrlKey || e.metaKey;
+            var key = (e.key || '').toLowerCase();
+
+            if (key === 'escape') {
+                if (this.menu) {
+                    this._closeMenu();
+                    return;
+                }
+                if (this.drawer) {
+                    this._requestClose();
+                }
+                return;
+            }
+            if (mod && key === 's' && this.o.onSave && !this.readOnly) {
+                e.preventDefault();
+                this.save();
+                return;
+            }
+            if (this.drawer || isEditable(e.target)) {
+                return;
+            }
+            if (mod && key === 'z' && !e.shiftKey) {
+                e.preventDefault();
+                this.undo();
+            } else if (mod && (key === 'y' || (key === 'z' && e.shiftKey))) {
+                e.preventDefault();
+                this.redo();
+            }
+        },
+
+        _setZoom: function (zoom) {
+            this.zoom = Math.max(0.3, Math.min(1.5, Math.round(zoom * 10) / 10));
+            this.stage.style.zoom = this.zoom;
+            this._renderStatus();
+        },
+
+        _fit: function () {
+            this._setZoom(1);
+            var tree = this.stage.firstChild;
+            if (!tree) {
+                return;
+            }
+            var width = tree.scrollWidth;
+            var room = this.canvas.clientWidth - 32;
+            if (width > room && width > 0) {
+                this.zoom = Math.max(0.3, Math.floor((room / width) * 100) / 100);
+                this.stage.style.zoom = this.zoom;
+                this._renderStatus();
+            }
+            this._center();
+        },
+
+        _center: function () {
+            var self = this;
+            var go = function () {
+                self.canvas.scrollLeft = Math.max(0, (self.canvas.scrollWidth - self.canvas.clientWidth) / 2);
+            };
+            go();
+            if (global.requestAnimationFrame) {
+                global.requestAnimationFrame(go);
+            }
+        },
+
+        _cardEl: function (id) {
+            var cards = this.stage.querySelectorAll('.afb-node');
+            for (var i = 0; i < cards.length; i++) {
+                if (cards[i].getAttribute('data-id') === id) {
+                    return cards[i];
+                }
+            }
+            return null;
+        },
+
+        // ==================== drawing ====================
+
+        render: function () {
+            var left = this.canvas.scrollLeft;
+            var top = this.canvas.scrollTop;
+            this.index = this._index();
+            this.stage.innerHTML = '';
+            this.stage.appendChild(el('div', {class: 'afb-tree'}, [this._lane(this.flow.steps)]));
+            this.stage.style.zoom = this.zoom;
+            this.canvas.scrollLeft = left;
+            this.canvas.scrollTop = top;
+            this._renderStatus();
+            this._renderProblems();
+        },
+
+        _lane: function (steps) {
+            var self = this;
+            var lane = el('div', {class: 'afb-lane'});
+            var lockedFirst = steps.length && this._kind(steps[0].kind).fixed;
+
+            if (!lockedFirst) {
+                lane.appendChild(this._slot(steps, 0));
+            }
+
+            steps.forEach(function (node, i) {
+                lane.appendChild(self._card(node));
+
+                if (self._isBranching(node.kind)) {
+                    lane.appendChild(self._split(node));
+                    return;
+                }
+                if (self._isTerminal(node.kind)) {
+                    return;
+                }
+
+                lane.appendChild(self._slot(steps, i + 1));
+                if (i === steps.length - 1) {
+                    lane.appendChild(self._endMark());
+                }
+            });
+
+            if (!steps.length) {
+                lane.appendChild(this._endMark());
+            }
+
+            return lane;
+        },
+
+        _slot: function (steps, index) {
+            var self = this;
+            var wrap = el('div', {class: 'afb-link'}, [el('div', {class: 'afb-line'})]);
+
+            if (!this.readOnly) {
+                var add = el('button', {type: 'button', class: 'afb-add', title: this.t.addTitle, 'aria-label': this.t.addTitle}, [el('span', {text: '+'})]);
+                add.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    self._openMenu(add, steps, index);
+                });
+                wrap.appendChild(add);
+                wrap.appendChild(el('div', {class: 'afb-line'}));
+            }
+
+            return wrap;
+        },
+
+        _endMark: function () {
+            return el('div', {class: 'afb-end', title: this.t.endOfPathTitle}, [el('span', {text: this.t.endOfPath})]);
+        },
+
+        _card: function (node) {
+            var self = this;
+            var kind = this._kind(node.kind);
+            var info = this.index[node.id];
+            var problems = this._problemsFor(node.id);
+            var stat = ((this.stats && this.stats.nodes) || {})[node.id] || null;
+            var data = node.data || {};
+            var summary = String(callOr(kind.summary, [data, node, this.ctx, this], '') || '');
+
+            var classes = 'afb-node';
+            if (problems.errors.length) {
+                classes += ' afb-has-error';
+            } else if (problems.warnings.length) {
+                classes += ' afb-has-warning';
+            }
+            if (this.openId === node.id) {
+                classes += ' afb-node-active';
+            }
+
+            var card = el('div', {class: classes, tabindex: '0', role: 'button', 'data-id': node.id, style: {'--afb-kind': kind.color || '#556ee6'}}, [
+                el('div', {class: 'afb-node-head'}, [
+                    el('span', {class: 'afb-node-icon'}, [icon(kind.icon || 'bx bx-square')]),
+                    el('span', {class: 'afb-node-kind', text: kind.label}),
+                    el('span', {class: 'afb-node-num', text: '#' + (info ? info.number : '')})
+                ]),
+                el('div', {class: 'afb-node-title text-dark', text: clip(this._title(node), 90)}),
+                summary ? el('div', {class: 'afb-node-summary text-secondary', text: summary}) : null,
+                stat && stat.text ? el('div', {class: 'afb-node-stats', text: stat.text}) : null,
+                problems.errors.length
+                    ? el('div', {class: 'afb-node-problem afb-problem-error'}, [icon(this.icons.error), ' ', el('span', {text: problems.errors[0].message})])
+                    : problems.warnings.length
+                        ? el('div', {class: 'afb-node-problem afb-problem-warning'}, [icon(this.icons.warning), ' ', el('span', {text: problems.warnings[0].message})])
+                        : null
+            ]);
+
+            card.addEventListener('click', function () { self.openNode(node.id); });
+            card.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    self.openNode(node.id);
+                }
+            });
+
+            return card;
+        },
+
+        _split: function (node) {
+            var self = this;
+            var stat = ((this.stats && this.stats.nodes) || {})[node.id] || {};
+            var counts = stat.branches || {};
+            var row = el('div', {class: 'afb-branches'});
+
+            (node.branches || []).forEach(function (branch) {
+                var head = el('div', {class: 'afb-branch-head', title: branch.label}, [el('span', {class: 'afb-branch-label', text: branch.label})]);
+                if (counts[branch.key] !== undefined && counts[branch.key] !== null) {
+                    head.appendChild(el('span', {class: 'afb-branch-count', text: String(counts[branch.key])}));
+                }
+                row.appendChild(el('div', {class: 'afb-branch'}, [
+                    el('div', {class: 'afb-line afb-line-short'}),
+                    head,
+                    self._lane(branch.steps)
+                ]));
+            });
+
+            return el('div', {class: 'afb-split'}, [el('div', {class: 'afb-line afb-line-short'}), row]);
+        },
+
+        _renderProblems: function () {
+            var self = this;
+            var bar = this.problemBar;
+            var errors = this.problems.errors;
+            var warnings = this.problems.warnings;
+            bar.innerHTML = '';
+
+            if (!errors.length && !warnings.length) {
+                bar.className = 'afb-problems afb-problems-ok';
+                bar.appendChild(el('span', {class: 'text-success'}, [icon(this.icons.ok), ' ', this.t.allGood]));
+                return;
+            }
+
+            bar.className = 'afb-problems' + (errors.length ? ' afb-problems-error' : ' afb-problems-warning');
+
+            var head = el('div', {class: 'afb-problems-head'});
+            if (errors.length) {
+                head.appendChild(el('span', {class: 'afb-pill afb-pill-error'}, [icon(this.icons.error), ' ', fmt(this.t.errors, {n: errors.length})]));
+            }
+            if (warnings.length) {
+                head.appendChild(el('span', {class: 'afb-pill afb-pill-warning'}, [icon(this.icons.warning), ' ', fmt(this.t.warnings, {n: warnings.length})]));
+            }
+            head.appendChild(el('button', {type: 'button', class: 'btn btn-link btn-sm afb-problems-toggle', text: this.problemsOpen ? this.t.hideList : this.t.showList, onclick: function () {
+                self.problemsOpen = !self.problemsOpen;
+                self._renderProblems();
+            }}));
+            bar.appendChild(head);
+
+            if (!this.problemsOpen) {
+                return;
+            }
+
+            var list = el('ul', {class: 'afb-problems-list'});
+            var add = function (p, type) {
+                var item = el('li', {class: 'afb-problem-' + type}, [
+                    icon(type === 'error' ? self.icons.error : self.icons.warning), ' ',
+                    p.nodeId && self.index[p.nodeId]
+                        ? el('a', {href: '#', class: 'afb-problem-link', text: self.nodeLabel(p.nodeId), onclick: function (e) {
+                            e.preventDefault();
+                            self.focusNode(p.nodeId);
+                            self.openNode(p.nodeId);
+                        }})
+                        : null,
+                    p.nodeId && self.index[p.nodeId] ? ': ' : '',
+                    el('span', {class: 'text-dark', text: p.message})
+                ]);
+                list.appendChild(item);
+            };
+            errors.forEach(function (p) { add(p, 'error'); });
+            warnings.forEach(function (p) { add(p, 'warning'); });
+            bar.appendChild(list);
+        },
+
+        // ==================== add menu ====================
+
+        _openMenu: function (anchor, steps, index) {
+            var self = this;
+            this._closeMenu();
+
+            var following = index < steps.length;
+            var groups = [];
+            var byGroup = {};
+
+            Object.keys(this.kinds).forEach(function (key) {
+                var kind = self.kinds[key];
+                if (kind.addable === false || (kind.single && self._countKind(key) > 0) || (kind.terminal && following)) {
+                    return;
+                }
+                var group = kind.group || '';
+                if (!byGroup[group]) {
+                    byGroup[group] = [];
+                    groups.push(group);
+                }
+                byGroup[group].push(key);
+            });
+
+            var menu = el('div', {class: 'afb-menu', role: 'menu'}, [el('div', {class: 'afb-menu-title text-dark', text: this.t.addStep})]);
+
+            if (!groups.length) {
+                menu.appendChild(el('div', {class: 'afb-menu-empty text-secondary', text: this.t.nothingToAdd}));
+            }
+
+            groups.forEach(function (group) {
+                if (group) {
+                    menu.appendChild(el('div', {class: 'afb-menu-group', text: group}));
+                }
+                byGroup[group].forEach(function (key) {
+                    var kind = self.kinds[key];
+                    var item = el('button', {type: 'button', class: 'afb-menu-item', role: 'menuitem', style: {'--afb-kind': kind.color || '#556ee6'}}, [
+                        el('span', {class: 'afb-node-icon'}, [icon(kind.icon || 'bx bx-square')]),
+                        el('span', {class: 'afb-menu-text'}, [
+                            el('span', {class: 'afb-menu-label text-dark', text: kind.label}),
+                            kind.hint ? el('span', {class: 'afb-menu-hint text-secondary', text: kind.hint}) : null
+                        ])
+                    ]);
+                    item.addEventListener('click', function () {
+                        self._closeMenu();
+                        self._insert(key, steps, index);
+                    });
+                    menu.appendChild(item);
+                });
+            });
+
+            document.body.appendChild(menu);
+            this.menu = menu;
+
+            var rect = anchor.getBoundingClientRect();
+            var width = menu.offsetWidth;
+            var height = menu.offsetHeight;
+            var left = Math.min(Math.max(8, rect.left + rect.width / 2 - width / 2), window.innerWidth - width - 8);
+            var top = rect.bottom + 6;
+            if (top + height > window.innerHeight - 8) {
+                top = Math.max(8, rect.top - height - 6);
+            }
+            menu.style.left = left + 'px';
+            menu.style.top = top + 'px';
+
+            this._menuAway = function (e) {
+                if (self.menu && !self.menu.contains(e.target)) {
+                    self._closeMenu();
+                }
+            };
+            setTimeout(function () {
+                document.addEventListener('mousedown', self._menuAway);
+            }, 0);
+
+            var first = menu.querySelector('.afb-menu-item');
+            if (first) {
+                first.focus();
+            }
+        },
+
+        _closeMenu: function () {
+            if (this.menu) {
+                if (this.menu.parentNode) {
+                    this.menu.parentNode.removeChild(this.menu);
+                }
+                this.menu = null;
+                document.removeEventListener('mousedown', this._menuAway);
+            }
+        },
+
+        _insert: function (kindKey, steps, index) {
+            this._snapshot();
+            var node = this._newNode(kindKey);
+
+            if (this._isBranching(kindKey)) {
+                var rest = steps.splice(index);
+                if (rest.length) {
+                    var wanted = this._kind(kindKey).continueBranch;
+                    var target = null;
+                    node.branches.forEach(function (branch) {
+                        if (!target && branch.key === wanted) {
+                            target = branch;
+                        }
+                    });
+                    target = target || node.branches[0];
+                    if (target) {
+                        target.steps = rest;
+                    } else {
+                        Array.prototype.push.apply(steps, rest);
+                        steps.splice(index, 0, node);
+                        this._changed();
+                        this.openNode(node.id);
+                        return;
+                    }
+                }
+                steps.push(node);
+            } else {
+                steps.splice(index, 0, node);
+            }
+
+            this._changed();
+            this.openNode(node.id);
+        },
+
+        // ==================== step editor ====================
+
+        _openDrawer: function (node) {
+            var self = this;
+            var kind = this._kind(node.kind);
+            var t = this.t;
+
+            this.openId = node.id;
+            var card = this._cardEl(node.id);
+            if (card) {
+                card.classList.add('afb-node-active');
+            }
+
+            var draft = copyOf(node.data || {});
+            var d = {
+                node: node,
+                kind: kind,
+                draft: draft,
+                start: JSON.stringify(draft),
+                actionState: {}
+            };
+
+            var info = this._index()[node.id];
+            var backdrop = el('div', {class: 'afb-backdrop'});
+            backdrop.addEventListener('mousedown', function () { self._requestClose(); });
+
+            var drawer = el('div', {class: 'afb-drawer', role: 'dialog', 'aria-modal': 'true', style: {'--afb-kind': kind.color || '#556ee6'}});
+            var head = el('div', {class: 'afb-drawer-head'}, [
+                el('span', {class: 'afb-node-icon'}, [icon(kind.icon || 'bx bx-square')]),
+                el('div', {class: 'afb-drawer-titles'}, [
+                    el('div', {class: 'afb-drawer-title text-dark', text: kind.label}),
+                    el('div', {class: 'afb-drawer-sub text-secondary', text: t.step + ' ' + (info ? info.number : '')})
+                ]),
+                el('button', {type: 'button', class: 'btn btn-light btn-sm afb-drawer-close', title: t.close, 'aria-label': t.close, onclick: function () { self._requestClose(); }}, [icon(this.icons.close)])
+            ]);
+
+            d.problemsBox = el('div', {class: 'afb-drawer-problems'});
+            d.form = el('div', {class: 'row g-3 afb-form'});
+            d.actionsBox = el('div', {class: 'afb-actions'});
+            d.body = el('div', {class: 'afb-drawer-body'}, [
+                d.problemsBox,
+                kind.editorNote ? el('div', {class: 'afb-note afb-note-info', text: kind.editorNote}) : null,
+                d.form,
+                d.actionsBox
+            ]);
+            d.foot = el('div', {class: 'afb-drawer-foot'});
+
+            drawer.appendChild(head);
+            drawer.appendChild(d.body);
+            drawer.appendChild(d.foot);
+            document.body.appendChild(backdrop);
+            document.body.appendChild(drawer);
+            document.body.classList.add('afb-drawer-open');
+
+            d.el = drawer;
+            d.backdrop = backdrop;
+            this.drawer = d;
+
+            this._renderForm();
+            this._renderActions();
+            this._renderFoot();
+            this._refreshDrawerProblems();
+
+            setTimeout(function () {
+                var first = d.form.querySelector('input:not([type=checkbox]):not([type=radio]), textarea, select');
+                if (first && !self.readOnly) {
+                    first.focus();
+                }
+            }, 30);
+        },
+
+        _closeDrawer: function () {
+            var d = this.drawer;
+            if (!d) {
+                return;
+            }
+            [d.el, d.backdrop].forEach(function (node) {
+                if (node && node.parentNode) {
+                    node.parentNode.removeChild(node);
+                }
+            });
+            document.body.classList.remove('afb-drawer-open');
+            var card = this._cardEl(this.openId);
+            if (card) {
+                card.classList.remove('afb-node-active');
+            }
+            this.drawer = null;
+            this.openId = null;
+        },
+
+        _requestClose: function () {
+            var self = this;
+            var d = this.drawer;
+            if (!d) {
+                return;
+            }
+            if (this.readOnly || JSON.stringify(d.draft) === d.start) {
+                this._closeDrawer();
+                return;
+            }
+            modal({title: this.t.dropChangesTitle, text: this.t.dropChangesText, okText: this.t.dropChanges, cancelText: this.t.keepEditing, danger: true}, this.t).then(function (ok) {
+                if (ok) {
+                    self._closeDrawer();
+                }
+            });
+        },
+
+        _refreshDrawerProblems: function () {
+            var d = this.drawer;
+            if (!d) {
+                return;
+            }
+            var self = this;
+            var problems = this._problemsFor(d.node.id);
+            d.problemsBox.innerHTML = '';
+            problems.errors.forEach(function (p) {
+                d.problemsBox.appendChild(el('div', {class: 'afb-note afb-note-error'}, [icon(self.icons.error), ' ', el('span', {text: p.message})]));
+            });
+            problems.warnings.forEach(function (p) {
+                d.problemsBox.appendChild(el('div', {class: 'afb-note afb-note-warning'}, [icon(self.icons.warning), ' ', el('span', {text: p.message})]));
+            });
+        },
+
+        _renderFoot: function () {
+            var self = this;
+            var d = this.drawer;
+            var t = this.t;
+            var node = d.node;
+            var kind = d.kind;
+            d.foot.innerHTML = '';
+
+            if (this.readOnly) {
+                d.foot.appendChild(el('div', {class: 'afb-foot-right'}, [
+                    el('button', {type: 'button', class: 'btn btn-primary', text: t.close, onclick: function () { self._closeDrawer(); }})
+                ]));
+                return;
+            }
+
+            var info = this._index()[node.id];
+            var left = el('div', {class: 'afb-foot-left'});
+
+            if (!kind.fixed) {
+                left.appendChild(el('button', {type: 'button', class: 'btn btn-outline-danger btn-sm', title: t.remove, onclick: function () { self._remove(node.id); }}, [icon(this.icons.remove), ' ', t.remove]));
+            }
+
+            if (info && !kind.fixed && !this._isBranching(node.kind) && !this._isTerminal(node.kind) && !(kind.single)) {
+                left.appendChild(el('button', {type: 'button', class: 'btn btn-light btn-sm', title: t.copy, onclick: function () { self._duplicate(node.id); }}, [icon(this.icons.copy), ' ', t.copy]));
+            }
+
+            if (info && this._canMove(info, -1)) {
+                left.appendChild(el('button', {type: 'button', class: 'btn btn-light btn-sm', title: t.moveUp, 'aria-label': t.moveUp, onclick: function () { self._move(node.id, -1); }}, [icon(this.icons.up)]));
+            }
+            if (info && this._canMove(info, 1)) {
+                left.appendChild(el('button', {type: 'button', class: 'btn btn-light btn-sm', title: t.moveDown, 'aria-label': t.moveDown, onclick: function () { self._move(node.id, 1); }}, [icon(this.icons.down)]));
+            }
+
+            d.foot.appendChild(left);
+            d.foot.appendChild(el('div', {class: 'afb-foot-right'}, [
+                el('button', {type: 'button', class: 'btn btn-light', text: t.cancel, onclick: function () { self._requestClose(); }}),
+                el('button', {type: 'button', class: 'btn btn-primary afb-done', text: t.done, onclick: function () { self._applyDraft(); }})
+            ]));
+        },
+
+        _canMove: function (info, dir) {
+            var node = info.node;
+            var kind = this._kind(node.kind);
+            if (kind.fixed || this._isBranching(node.kind) || this._isTerminal(node.kind)) {
+                return false;
+            }
+            var other = info.lane[info.index + dir];
+            if (!other) {
+                return false;
+            }
+            if (dir < 0) {
+                return !this._kind(other.kind).fixed;
+            }
+            return !this._isBranching(other.kind) && !this._isTerminal(other.kind);
+        },
+
+        _applyDraft: function () {
+            var self = this;
+            var d = this.drawer;
+            if (!d || this.readOnly) {
+                this._closeDrawer();
+                return;
+            }
+
+            var info = this._index()[d.node.id];
+            if (!info) {
+                this._closeDrawer();
+                return;
+            }
+
+            var target = info.node;
+            var data = copyOf(d.draft);
+
+            if (JSON.stringify(data) === JSON.stringify(target.data || {})) {
+                this._closeDrawer();
+                return;
+            }
+
+            if (this._isBranching(target.kind)) {
+                var probe = {id: target.id, kind: target.kind, data: data};
+                var keys = this._branchDefs(probe).map(function (def) { return def.key; });
+                var dropped = (target.branches || []).filter(function (branch) {
+                    return keys.indexOf(branch.key) < 0 && self._countSteps(branch.steps) > 0;
+                });
+                var apply = function () {
+                    self._snapshot();
+                    target.data = data;
+                    target.branches = self._reconcile(probe, target.branches);
+                    self._closeDrawer();
+                    self._changed();
+                };
+
+                if (dropped.length) {
+                    modal({
+                        title: this.t.branchesDropTitle,
+                        text: fmt(this.t.branchesDropText, {list: dropped.map(function (b) {
+                            return '"' + b.label + '" (' + fmt(self.t.stepsCount, {n: self._countSteps(b.steps)}) + ')';
+                        }).join(', ')}),
+                        okText: this.t.remove,
+                        danger: true
+                    }, this.t).then(function (ok) {
+                        if (ok) {
+                            apply();
+                        }
+                    });
+                    return;
+                }
+
+                apply();
+                return;
+            }
+
+            this._snapshot();
+            target.data = data;
+            this._closeDrawer();
+            this._changed();
+        },
+
+        _remove: function (id) {
+            var self = this;
+            var info = this._index()[id];
+            if (!info) {
+                return;
+            }
+            var node = info.node;
+            var label = this.nodeLabel(id);
+            var refs = this._refsTo(id);
+            var note = refs ? fmt(this.t.refsWarn, {n: refs}) : null;
+            var filled = (node.branches || []).filter(function (b) { return b.steps.length > 0; });
+
+            var finish = function (keepKey) {
+                var live = self._index()[id];
+                if (!live) {
+                    return;
+                }
+                self._snapshot();
+                var kept = [];
+                (live.node.branches || []).forEach(function (b) {
+                    if (keepKey !== null && b.key === keepKey) {
+                        kept = b.steps;
+                    }
+                });
+                Array.prototype.splice.apply(live.lane, [live.index, 1].concat(kept));
+                self._closeDrawer();
+                self._changed();
+            };
+
+            if (filled.length) {
+                var choices = filled.map(function (b) {
+                    return {value: 'keep:' + b.key, label: fmt(self.t.keepPath, {label: b.label})};
+                });
+                choices.push({value: 'drop', label: this.t.dropAll});
+                modal({title: this.t.removeTitle, text: fmt(this.t.removeBranchingText, {label: label}), note: note, choices: choices, okText: this.t.remove, danger: true}, this.t).then(function (picked) {
+                    if (!picked) {
+                        return;
+                    }
+                    finish(picked === 'drop' ? null : String(picked).slice(5));
+                });
+                return;
+            }
+
+            modal({title: this.t.removeTitle, text: fmt(this.t.removeText, {label: label}), note: note, okText: this.t.remove, danger: true}, this.t).then(function (ok) {
+                if (ok) {
+                    finish(null);
+                }
+            });
+        },
+
+        _duplicate: function (id) {
+            var info = this._index()[id];
+            if (!info) {
+                return;
+            }
+            var d = this.drawer;
+            this._snapshot();
+            var data = d && d.node.id === id ? copyOf(d.draft) : copyOf(info.node.data);
+            var copy = {id: this._newId(info.node.kind), kind: info.node.kind, data: data};
+            info.lane.splice(info.index + 1, 0, copy);
+            this._closeDrawer();
+            this._changed();
+            this.focusNode(copy.id);
+        },
+
+        _move: function (id, dir) {
+            var info = this._index()[id];
+            if (!info || !this._canMove(info, dir)) {
+                return;
+            }
+            var d = this.drawer;
+            this._snapshot();
+            if (d && d.node.id === id) {
+                info.node.data = copyOf(d.draft);
+            }
+            var lane = info.lane;
+            var other = lane[info.index + dir];
+            lane[info.index + dir] = info.node;
+            lane[info.index] = other;
+            this._closeDrawer();
+            this._changed();
+            this.focusNode(id);
+        },
+
+        // ==================== fields ====================
+
+        _renderForm: function () {
+            var self = this;
+            var d = this.drawer;
+            var scroll = d.body.scrollTop;
+            d.form.innerHTML = '';
+
+            this._fields(d.node, d.draft).forEach(function (field) {
+                if (field.showIf && !callOr(field.showIf, [d.draft, self.ctx, d.node], true)) {
+                    return;
+                }
+                var col = Math.max(1, Math.min(12, parseInt(field.col || 12, 10)));
+                var wrap = el('div', {class: 'col-12' + (col < 12 ? ' col-sm-' + col : '')});
+                self._field(field, d.draft, wrap, function () { self._renderForm(); self._renderActions(); });
+                d.form.appendChild(wrap);
+            });
+
+            d.body.scrollTop = scroll;
+        },
+
+        _label: function (field, forId) {
+            if (!field.label) {
+                return null;
+            }
+            return el('label', {class: 'form-label text-dark fw-semibold', for: forId}, [
+                field.label,
+                field.required ? el('span', {class: 'text-danger', text: ' *'}) : null
+            ]);
+        },
+
+        _help: function (field) {
+            return field.help ? el('div', {class: 'form-text text-body-secondary', text: field.help}) : null;
+        },
+
+        _options: function (field, data) {
+            var options = callOr(field.options, [data, this.ctx, this], []);
+            return (Array.isArray(options) ? options : []).map(function (o) {
+                return typeof o === 'object' && o !== null ? o : {value: o, label: String(o)};
+            });
+        },
+
+        /** Builds one field into wrap. rerender() redraws the form (for fields others depend on). */
+        _field: function (field, data, wrap, rerender) {
+            var self = this;
+            var id = randomKey('afbf');
+            var value = data[field.key];
+            var disabled = this.readOnly;
+            var input;
+
+            switch (field.type) {
+                case 'note':
+                    wrap.appendChild(el('div', {class: 'afb-note afb-note-' + (field.tone || 'info'), text: String(callOr(field.text, [data, this.ctx], ''))}));
+                    return;
+
+                case 'textarea':
+                case 'text':
+                    put(wrap, this._label(field, id));
+                    input = el(field.type === 'textarea' ? 'textarea' : 'input', {
+                        id: id,
+                        class: 'form-control',
+                        type: field.type === 'text' ? 'text' : null,
+                        rows: field.type === 'textarea' ? String(field.rows || 4) : null,
+                        placeholder: field.placeholder || null,
+                        maxlength: field.max ? String(field.max) : null,
+                        disabled: disabled
+                    });
+                    input.value = value === undefined || value === null ? '' : String(value);
+                    input.addEventListener('input', function () { data[field.key] = input.value; });
+                    wrap.appendChild(input);
+                    if (field.insertTokens && !disabled) {
+                        wrap.appendChild(this._tokens(field.insertTokens, input, function () { data[field.key] = input.value; }));
+                    }
+                    put(wrap, this._help(field));
+                    return;
+
+                case 'number':
+                    put(wrap, this._label(field, id));
+                    input = el('input', {
+                        id: id, class: 'form-control', type: 'number',
+                        min: field.min !== undefined ? String(field.min) : null,
+                        max: field.max !== undefined ? String(field.max) : null,
+                        step: field.step !== undefined ? String(field.step) : null,
+                        placeholder: field.placeholder || null,
+                        disabled: disabled
+                    });
+                    input.value = value === undefined || value === null ? '' : String(value);
+                    input.addEventListener('input', function () {
+                        data[field.key] = input.value === '' ? '' : Number(input.value);
+                    });
+                    input.addEventListener('change', rerender);
+                    wrap.appendChild(field.suffix ? el('div', {class: 'input-group'}, [input, el('span', {class: 'input-group-text', text: field.suffix})]) : input);
+                    put(wrap, this._help(field));
+                    return;
+
+                case 'select':
+                case 'node':
+                    put(wrap, this._label(field, id));
+                    var options = field.type === 'node' ? this._nodeOptions(field) : this._options(field, data);
+                    input = el('select', {id: id, class: 'form-select', disabled: disabled});
+                    var placeholder = field.type === 'node' ? (field.placeholder || this.t.pickStep) : field.placeholder;
+                    var found = false;
+                    if (placeholder) {
+                        input.appendChild(el('option', {value: '', text: placeholder}));
+                    }
+                    options.forEach(function (o, i) {
+                        var selected = String(o.value) === String(value === null || value === undefined ? '' : value);
+                        found = found || selected;
+                        input.appendChild(el('option', {value: String(i), text: o.label}));
+                        if (selected) {
+                            input.value = String(i);
+                        }
+                    });
+                    if (!found) {
+                        input.value = placeholder ? '' : (options.length ? '0' : '');
+                        if (!placeholder && options.length && (value === undefined || value === null || value === '')) {
+                            data[field.key] = options[0].value;
+                        }
+                    }
+                    input.addEventListener('change', function () {
+                        data[field.key] = input.value === '' ? (field.type === 'node' ? '' : null) : options[parseInt(input.value, 10)].value;
+                        rerender();
+                    });
+                    wrap.appendChild(input);
+                    put(wrap, this._help(field));
+                    return;
+
+                case 'multiselect':
+                    put(wrap, this._label(field, null));
+                    var picked = Array.isArray(value) ? value.map(String) : [];
+                    var choices = this._options(field, data);
+                    var box = el('div', {class: 'afb-multi'});
+                    if (!choices.length) {
+                        box.appendChild(el('div', {class: 'text-secondary small', text: field.emptyText || '-'}));
+                    }
+                    choices.forEach(function (o) {
+                        var cid = randomKey('afbm');
+                        var check = el('input', {type: 'checkbox', class: 'form-check-input', id: cid, checked: picked.indexOf(String(o.value)) >= 0, disabled: disabled});
+                        check.addEventListener('change', function () {
+                            var now = Array.isArray(data[field.key]) ? data[field.key].slice() : [];
+                            var pos = now.map(String).indexOf(String(o.value));
+                            if (check.checked && pos < 0) {
+                                now.push(o.value);
+                            } else if (!check.checked && pos >= 0) {
+                                now.splice(pos, 1);
+                            }
+                            data[field.key] = now;
+                        });
+                        box.appendChild(el('div', {class: 'form-check'}, [check, el('label', {class: 'form-check-label text-dark', for: cid, text: o.label})]));
+                    });
+                    wrap.appendChild(box);
+                    put(wrap, this._help(field));
+                    return;
+
+                case 'checkbox':
+                    input = el('input', {type: 'checkbox', class: 'form-check-input', id: id, role: 'switch', checked: !!value, disabled: disabled});
+                    input.addEventListener('change', function () {
+                        data[field.key] = input.checked;
+                        rerender();
+                    });
+                    wrap.appendChild(el('div', {class: 'form-check form-switch'}, [input, el('label', {class: 'form-check-label text-dark', for: id, text: field.label || ''})]));
+                    put(wrap, this._help(field));
+                    return;
+
+                case 'radio':
+                    put(wrap, this._label(field, null));
+                    var name = randomKey('afbr');
+                    var group = el('div', {class: 'afb-radios'});
+                    this._options(field, data).forEach(function (o) {
+                        var rid = randomKey('afbo');
+                        var radio = el('input', {type: 'radio', class: 'form-check-input', name: name, id: rid, checked: String(o.value) === String(value), disabled: disabled});
+                        radio.addEventListener('change', function () {
+                            if (radio.checked) {
+                                data[field.key] = o.value;
+                                rerender();
+                            }
+                        });
+                        group.appendChild(el('label', {class: 'afb-radio' + (String(o.value) === String(value) ? ' afb-radio-on' : ''), for: rid}, [
+                            radio,
+                            el('span', {class: 'afb-radio-text'}, [
+                                el('span', {class: 'afb-radio-label text-dark', text: o.label}),
+                                o.help ? el('span', {class: 'afb-radio-help text-secondary', text: o.help}) : null
+                            ])
+                        ]));
+                    });
+                    wrap.appendChild(group);
+                    put(wrap, this._help(field));
+                    return;
+
+                case 'list':
+                    this._list(field, data, wrap, rerender);
+                    return;
+            }
+        },
+
+        _tokens: function (tokens, input, after) {
+            var bar = el('div', {class: 'afb-tokens'});
+            tokens.forEach(function (token) {
+                var item = typeof token === 'object' ? token : {label: token, value: token};
+                bar.appendChild(el('button', {type: 'button', class: 'afb-token', text: item.label, title: item.value, onclick: function () {
+                    var start = input.selectionStart === null || input.selectionStart === undefined ? input.value.length : input.selectionStart;
+                    var end = input.selectionEnd === null || input.selectionEnd === undefined ? start : input.selectionEnd;
+                    input.value = input.value.slice(0, start) + item.value + input.value.slice(end);
+                    input.focus();
+                    input.selectionStart = input.selectionEnd = start + item.value.length;
+                    after();
+                }}));
+            });
+            return bar;
+        },
+
+        _nodeOptions: function (field) {
+            var self = this;
+            var openId = this.drawer ? this.drawer.node.id : null;
+            return this.nodes().filter(function (n) {
+                if (n.id === openId) {
+                    return false;
+                }
+                return field.filter ? callOr(field.filter, [n, self], true) : true;
+            }).map(function (n) {
+                return {value: n.id, label: n.label};
+            });
+        },
+
+        _list: function (field, data, wrap, rerender) {
+            var self = this;
+            var disabled = this.readOnly;
+            var items = Array.isArray(data[field.key]) ? data[field.key] : [];
+            data[field.key] = items;
+
+            put(wrap, this._label(field, null));
+            put(wrap, this._help(field));
+
+            var box = el('div', {class: 'afb-list'});
+            items.forEach(function (item, i) {
+                var card = el('div', {class: 'afb-list-item'});
+                var tools = el('div', {class: 'afb-list-tools'});
+                if (!disabled) {
+                    if (i > 0) {
+                        tools.appendChild(el('button', {type: 'button', class: 'btn btn-light btn-sm', title: self.t.moveUp, 'aria-label': self.t.moveUp, onclick: function () {
+                            items.splice(i - 1, 0, items.splice(i, 1)[0]);
+                            rerender();
+                        }}, [icon(self.icons.up)]));
+                    }
+                    if (i < items.length - 1) {
+                        tools.appendChild(el('button', {type: 'button', class: 'btn btn-light btn-sm', title: self.t.moveDown, 'aria-label': self.t.moveDown, onclick: function () {
+                            items.splice(i + 1, 0, items.splice(i, 1)[0]);
+                            rerender();
+                        }}, [icon(self.icons.down)]));
+                    }
+                    if (!field.min || items.length > field.min) {
+                        tools.appendChild(el('button', {type: 'button', class: 'btn btn-light btn-sm text-danger', title: self.t.remove, 'aria-label': self.t.remove, onclick: function () {
+                            items.splice(i, 1);
+                            rerender();
+                        }}, [icon(self.icons.remove)]));
+                    }
+                }
+                card.appendChild(el('div', {class: 'afb-list-head'}, [
+                    el('span', {class: 'afb-list-title text-dark', text: (field.itemLabel || '') + ' ' + (i + 1)}),
+                    tools
+                ]));
+
+                var row = el('div', {class: 'row g-2'});
+                (field.fields || []).forEach(function (sub) {
+                    var col = Math.max(1, Math.min(12, parseInt(sub.col || 12, 10)));
+                    var cell = el('div', {class: 'col-12' + (col < 12 ? ' col-sm-' + col : '')});
+                    self._field(Object.assign({}, sub), item, cell, function () {});
+                    row.appendChild(cell);
+                });
+                card.appendChild(row);
+                box.appendChild(card);
+            });
+            wrap.appendChild(box);
+
+            if (!disabled && (!field.max || items.length < field.max)) {
+                wrap.appendChild(el('button', {type: 'button', class: 'btn btn-outline-primary btn-sm mt-2', onclick: function () {
+                    var item = field.newItem ? callOr(field.newItem, [], {}) : {};
+                    if (field.keyField && !item[field.keyField]) {
+                        var taken = items.map(function (it) { return String(it[field.keyField]); });
+                        var key;
+                        do {
+                            key = randomKey('b').toLowerCase().slice(0, 7);
+                        } while (taken.indexOf(key) >= 0);
+                        item[field.keyField] = key;
+                    }
+                    items.push(item);
+                    rerender();
+                    var inputs = self.drawer ? self.drawer.form.querySelectorAll('.afb-list-item:last-child input, .afb-list-item:last-child textarea') : [];
+                    if (inputs.length) {
+                        inputs[0].focus();
+                    }
+                }}, ['+ ', field.addLabel || this.t.addItem]));
+            }
+        },
+
+        // ==================== actions (e.g. "Try it") ====================
+
+        _renderActions: function () {
+            var self = this;
+            var d = this.drawer;
+            if (!d) {
+                return;
+            }
+            d.actionsBox.innerHTML = '';
+            var actions = callOr(d.kind.actions, [d.draft, d.node, this.ctx, this], []);
+            if (!Array.isArray(actions)) {
+                return;
+            }
+
+            actions.forEach(function (action, i) {
+                if (action.showIf && !callOr(action.showIf, [d.draft, self.ctx], true)) {
+                    return;
+                }
+                var state = d.actionState[i] = d.actionState[i] || {input: '', result: null};
+                var box = el('div', {class: 'afb-try'});
+                box.appendChild(el('div', {class: 'afb-try-title text-dark'}, [icon(action.icon || self.icons.play), ' ', action.label]));
+                if (action.help) {
+                    box.appendChild(el('div', {class: 'form-text text-body-secondary mt-0 mb-2', text: action.help}));
+                }
+
+                var input = null;
+                if (action.input) {
+                    var iid = randomKey('afbt');
+                    if (action.input.label) {
+                        box.appendChild(el('label', {class: 'form-label text-dark small mb-1', for: iid, text: action.input.label}));
+                    }
+                    input = el('textarea', {id: iid, class: 'form-control form-control-sm mb-2', rows: String(action.input.rows || 3), placeholder: action.input.placeholder || null});
+                    input.value = state.input;
+                    input.addEventListener('input', function () { state.input = input.value; });
+                    box.appendChild(input);
+                }
+
+                var result = el('div', {class: 'afb-try-result'});
+                var button = el('button', {type: 'button', class: 'btn btn-sm btn-outline-primary'}, [icon(action.icon || self.icons.play), ' ', action.label]);
+                var show = function () {
+                    result.innerHTML = '';
+                    if (!state.result) {
+                        result.style.display = 'none';
+                        return;
+                    }
+                    result.style.display = '';
+                    var r = state.result;
+                    result.className = 'afb-try-result' + (r.error ? ' afb-try-error' : '');
+                    if (r.title) {
+                        result.appendChild(el('div', {class: 'afb-try-result-title text-dark', text: r.title}));
+                    }
+                    if (r.subject) {
+                        result.appendChild(el('div', {class: 'afb-try-subject text-dark'}, [el('strong', {text: 'Subject: '}), r.subject]));
+                    }
+                    if (r.text) {
+                        result.appendChild(el('div', {class: 'afb-try-text text-dark', text: r.text}));
+                    }
+                };
+
+                button.addEventListener('click', function () {
+                    button.disabled = true;
+                    var old = button.innerHTML;
+                    button.textContent = self.t.running;
+                    var node = {id: d.node.id, kind: d.node.kind, data: copyOf(d.draft)};
+                    Promise.resolve()
+                        .then(function () { return action.run(node, state.input, self); })
+                        .then(function (res) {
+                            state.result = typeof res === 'string' ? {text: res} : (res || null);
+                        }, function (err) {
+                            state.result = {error: true, text: (err && (err.message || err.responseJSON && err.responseJSON.message)) || (typeof err === 'string' ? err : self.t.failed)};
+                        })
+                        .then(function () {
+                            button.disabled = false;
+                            button.innerHTML = old;
+                            show();
+                        });
+                });
+
+                box.appendChild(button);
+                box.appendChild(result);
+                show();
+                d.actionsBox.appendChild(box);
+            });
+        }
+    };
+
+    global.AiFlowBuilder = {
+        version: VERSION,
+        texts: TEXTS,
+        create: function (host, options) {
+            return new Builder(host, options);
+        },
+        confirm: function (opts) {
+            return modal(opts, TEXTS);
+        }
+    };
+})(window);

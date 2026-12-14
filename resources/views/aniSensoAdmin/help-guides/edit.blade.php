@@ -28,7 +28,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Ani-Senso @endslot
+        @slot('li_1') anee.io @endslot
         @slot('li_2') How-to Guides @endslot
         @slot('title') {{ \App\Models\AsTutorialPage::moduleLabel($module) }} — {{ \App\Models\AsTutorialPage::DEVICE_LABELS[$device] }} @endslot
     @endcomponent
@@ -50,7 +50,7 @@
                                value="{{ old('title', $page->title) }}">
                     </div>
                     <div class="mb-3">
-                        <label class="form-label">Summary <span class="text-muted">(one line, under the title)</span></label>
+                        <label class="form-label">Summary <span class="text-secondary">(one line, under the title)</span></label>
                         <input type="text" name="summary" class="form-control" maxlength="400"
                                value="{{ old('summary', $page->summary) }}">
                     </div>
@@ -95,31 +95,86 @@
                     @if ($siblings->isNotEmpty())
                         <hr>
                         <p class="text-secondary small mb-2">Start from another device's guide, then change what differs:</p>
+                        {{-- These buttons only open the "Are you sure?" box. Their
+                             forms sit after the guide's form below: a form inside a
+                             form is dropped by the browser, which once made "Save
+                             guide" send the remove request. --}}
                         @foreach ($siblings as $sib)
-                            <form method="POST" action="{{ route('anisenso-help-guides.copy', ['module' => $module, 'device' => $device]) }}" class="mb-1">
-                                @csrf
-                                <input type="hidden" name="from" value="{{ $sib->device }}">
-                                <button class="btn btn-sm btn-soft-secondary w-100" type="submit"
-                                        onclick="return confirm('Replace this page with the {{ \App\Models\AsTutorialPage::DEVICE_LABELS[$sib->device] }} one?');">
-                                    Copy from {{ \App\Models\AsTutorialPage::DEVICE_LABELS[$sib->device] }}
-                                </button>
-                            </form>
+                            <button class="btn btn-sm btn-soft-secondary w-100 mb-1" type="button"
+                                    data-bs-toggle="modal" data-bs-target="#tbConfirm"
+                                    data-tb-form="tbCopy-{{ $sib->device }}" data-tb-ok="Copy" data-tb-ok-class="btn-success"
+                                    data-tb-text="Replace this page with the {{ \App\Models\AsTutorialPage::DEVICE_LABELS[$sib->device] }} one?">
+                                Copy from {{ \App\Models\AsTutorialPage::DEVICE_LABELS[$sib->device] }}
+                            </button>
                         @endforeach
                     @endif
 
                     @if ($page->exists)
                         <hr>
-                        <form method="POST" action="{{ route('anisenso-help-guides.destroy', ['module' => $module, 'device' => $device]) }}"
-                              onsubmit="return confirm('Remove this guide? Readers on this device will see another page instead.');">
-                            @csrf
-                            @method('DELETE')
-                            <button class="btn btn-sm btn-soft-danger w-100" type="submit">Remove this guide</button>
-                        </form>
+                        <button class="btn btn-sm btn-soft-danger w-100" type="button"
+                                data-bs-toggle="modal" data-bs-target="#tbConfirm"
+                                data-tb-form="tbRemove" data-tb-ok="Remove" data-tb-ok-class="btn-danger"
+                                data-tb-text="Remove this guide? Readers on this device will see another page instead.">
+                            Remove this guide
+                        </button>
                     @endif
                 </div></div>
             </div>
         </div>
     </form>
+
+    @foreach ($siblings as $sib)
+        <form method="POST" action="{{ route('anisenso-help-guides.copy', ['module' => $module, 'device' => $device]) }}" id="tbCopy-{{ $sib->device }}" class="d-none">
+            @csrf
+            <input type="hidden" name="from" value="{{ $sib->device }}">
+        </form>
+    @endforeach
+    @if ($page->exists)
+        <form method="POST" action="{{ route('anisenso-help-guides.destroy', ['module' => $module, 'device' => $device]) }}" id="tbRemove" class="d-none">
+            @csrf
+            @method('DELETE')
+        </form>
+    @endif
+
+    <div class="modal fade" id="tbConfirm" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark">Are you sure?</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body"><p class="text-dark mb-0" id="tbConfirmText"></p></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-success" id="tbConfirmOk">OK</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+/* The "Are you sure?" box for Copy from … and Remove this guide: the button that
+   opened it names the form to send. */
+(function helpGuideConfirm() {
+    const box = document.getElementById('tbConfirm');
+    const ok = document.getElementById('tbConfirmOk');
+    let formId = null;
+    box.addEventListener('show.bs.modal', (e) => {
+        const b = e.relatedTarget;
+        formId = b ? b.getAttribute('data-tb-form') : null;
+        document.getElementById('tbConfirmText').textContent = b ? b.getAttribute('data-tb-text') : '';
+        ok.textContent = (b && b.getAttribute('data-tb-ok')) || 'OK';
+        ok.className = 'btn ' + ((b && b.getAttribute('data-tb-ok-class')) || 'btn-success');
+        ok.disabled = false;
+    });
+    ok.addEventListener('click', () => {
+        const form = formId && document.getElementById(formId);
+        if (!form) return;
+        ok.disabled = true;
+        form.submit();
+    });
+})();
+</script>
 
 <script>
 (function helpGuideBuilder() {

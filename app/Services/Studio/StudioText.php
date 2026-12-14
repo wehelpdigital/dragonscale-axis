@@ -95,37 +95,122 @@ class StudioText
         return $out;
     }
 
-    /** A caption for a post on $platforms, in the brand's voice, with a few hashtags. */
+    /**
+     * How long each platform's caption runs, in words (2026-12-14, the user:
+     * "AI writing results for social media are too short"). Long-form where
+     * the platform rewards it; shorter but still saying something on the video
+     * platforms; Pinterest and X are held by their character limits.
+     */
+    public const LENGTHS = [
+        'facebook' => [180, 350],
+        'fbprofile' => [180, 350],
+        'linkedin' => [150, 300],
+        'linkedin_page' => [150, 300],
+        'instagram' => [120, 220],
+        'reddit' => [200, 400],
+        'youtube' => [60, 150],
+        'tiktok' => [50, 120],
+        'pinterest' => [40, 75],
+        'x' => [15, 40],
+    ];
+
+    /** Platforms whose captions are mostly English; the others take easy Taglish. */
+    private const ENGLISH_FIRST = ['linkedin', 'linkedin_page', 'pinterest', 'reddit', 'youtube', 'x'];
+
+    /**
+     * A caption for a post on $platforms, in the brand's voice (the house
+     * VOICE of StudioPostMaker). One caption fits every platform given: it is
+     * as long as the most demanding of them wants, within the strictest one's
+     * character limit (so a post that also goes to Pinterest stays within 500
+     * characters; ask for Pinterest on its own for full-length Facebook words).
+     */
     public static function caption(string $about, ?StudioBrand $brand, array $platforms): string
     {
-        $limit = 2200;
-        foreach ($platforms as $p) {
-            $limit = min($limit, (int) config('studio.platforms.' . $p . '.captionMax', 2200));
-        }
-        // 2026-12-09: Reddit wants no hashtags or ad tone; Pinterest a searchable description; a person's brand speaks as the person
-        $onlyReddit = $platforms && ! array_diff($platforms, ['reddit']);
+        $platforms = array_values(array_unique(array_filter(array_map('strval', $platforms)))) ?: ['instagram'];
+        $limit = min(array_map(fn ($p) => (int) config('studio.platforms.' . $p . '.captionMax', 2200), $platforms));
+        [$low, $high] = self::wordRange($platforms, $limit);
+        $onlyReddit = ! array_diff($platforms, ['reddit']);
+        $chars = max(200, $limit - ($limit > 1000 ? 100 : 20));
+
         $notes = '';
-        if (in_array('pinterest', $platforms, true)) {
-            $notes .= "\nFor Pinterest: the words people would search for, at most 450 characters, 2 or 3 hashtags at most.";
+        if (in_array('pinterest', $platforms, true) && count($platforms) > 1) {
+            $notes .= "\nPinterest takes the same words, so they must also read as a pin description: say plainly what the reader gets.";
         }
         if (in_array('reddit', $platforms, true) && ! $onlyReddit) {
             $notes .= "\nReddit gets the same words without hashtags, so the text must read well without them.";
         }
         if (($brand && $brand->isPersonal()) || array_intersect($platforms, ['fbprofile'])) {
-            $notes .= "\nThis is a person's own profile: write in the first person, in their own voice, not as a company.";
+            $notes .= "\nThis is a person's own profile: write in the first person (\"I\"), in their own voice, not as a company. Never make up things they did or experienced.";
         }
-        $style = $onlyReddit
-            ? "\nPlain text for a Reddit post: write like a member of the community sharing something useful, honest and specific. No hashtags, no emoji, no sales talk or call to action. At most 1200 characters."
-            : "\nPlain text, laid out to read easily: the hook on the first line, starting with one emoji that fits; one or two short lines after, each sentence on its own line with an EMPTY LINE between thoughts; a clear call to action with an emoji (👇 or 💬); 2 to 4 emoji in all; then an empty line and 3 to 6 relevant hashtags on the last line. At most " . min($limit, 600) . ' characters in all.';
-        $system = 'You write social media captions for short videos and photos.'
-            . ($brand ? "\nThe brand: " . $brand->name . '. ' . trim((string) $brand->description) . ($brand->defaultHashtags && ! $onlyReddit ? "\nIts usual hashtags: " . $brand->defaultHashtags : '') : '')
-            . $style . $notes . "\nNever invent facts the brief does not give. Answer with the caption only.";
-        $text = trim(self::complete($system, 'What the post is about: ' . trim($about) . "\nPlatforms: " . implode(', ', $platforms), 500, 0.8));
+        $taglish = array_diff($platforms, self::ENGLISH_FIRST);
+        $english = array_intersect($platforms, self::ENGLISH_FIRST);
+        $language = match (true) {
+            $taglish && ! $english => "\nLanguage: easy Taglish, about 20 to 45 percent of the words in Filipino, unless the brief asks for English only.",
+            $taglish && $english => "\nLanguage: mostly English with a light, easy Taglish touch (about 10 to 25 percent Filipino words), unless the brief asks for English only.",
+            default => "\nLanguage: mostly English; at most a light Filipino touch.",
+        };
+
+        if ($onlyReddit) {
+            $style = "\nTHIS CAPTION: a Reddit post body, LONG and plain: " . $low . ' to ' . $high . ' words (never fewer than ' . $low . '), at most ' . $chars . ' characters.'
+                . ' Written like a member of the community sharing something useful, honest and specific: the situation, what was learned, the practical details as plain lines, and an honest question to the community at the end.'
+                . ' Short paragraphs with an EMPTY LINE between them. No hashtags, no emoji, no sales talk, no links.';
+        } elseif ($high < 90) {
+            $style = "\nTHIS CAPTION: " . $low . ' to ' . $high . ' words, at most ' . $chars . ' characters in all, counting the hashtags.'
+                . ' A hook line with one emoji that fits, the point in two or three short sentences (what the reader gets from it, in words people would search for), a short call to action, then 2 or 3 hashtags.';
+        } else {
+            $style = "\nTHIS CAPTION: LONG-FORM, " . $low . ' to ' . $high . ' words (count them; never fewer than ' . $low . '), at most ' . $chars . ' characters in all with the hashtags. Story-led and practical, laid out to read easily on a phone:'
+                . "\n- The hook on the first line, starting with one emoji that fits: a question, a confession or a sharp observation."
+                . "\n- A short everyday story or scene that sets up the problem, then the turn: what most people think, and why it is not the whole story."
+                . "\n- The lesson, said plainly on a line of its own."
+                . "\n- The practical part: 3 to 5 steps, tips or key points, each on its own line starting with an emoji marker (✅, 👉, 💡 or 📌)."
+                . "\n- A clear point to close, then one question or a call to action with an emoji (👇 or 💬)."
+                . "\n- Short paragraphs of one to three short lines, with an EMPTY LINE between paragraphs. 3 to 8 emoji in all, never several in a row."
+                . "\n- Then an empty line and 3 to 6 relevant hashtags on the last line.";
+        }
+
+        $system = 'You write social media captions for posts with photos, videos, or words only.'
+            . ($brand ? "\nTHE BRAND: " . $brand->name . '. ' . trim((string) $brand->description)
+                . ($brand->defaultHashtags && ! $onlyReddit ? "\nIts usual hashtags: " . $brand->defaultHashtags : '')
+                . "\nAbout the brand itself say only what this description says: never invent features, results, prices, dates or customers." : '')
+            . "\n\n" . StudioPostMaker::VOICE
+            . "\n" . $style . $language . $notes
+            . "\nNever invent facts the brief does not give. Plain text, no markdown, no **bold**. Answer with the caption only.";
+        $text = trim(self::complete($system, 'What the post is about: ' . trim($about) . "\nPlatforms: " . implode(', ', $platforms), 3000, 0.8, [], 90, 'medium'));
         $text = trim((string) preg_replace('/^"(.*)"$/su', '$1', $text));
         $text = (string) preg_replace("/[ \t]+\n/", "\n", str_replace(["\r\n", "\r"], "\n", $text));
         $text = StudioPostMaker::spaced((string) preg_replace("/\n{3,}/", "\n\n", $text));
+        $text = str_replace(['**', '__'], '', $text);
+        if ($onlyReddit) {
+            $text = trim((string) preg_replace('/(^|\s)#[\p{L}\p{N}_]+/u', '$1', $text));
+        }
 
-        return mb_substr(str_replace(['**', '__'], '', $text), 0, $limit);
+        return StudioPostMaker::fit($text, $limit);
+    }
+
+    /**
+     * [fewest, most] words for one caption on $platforms: the most demanding
+     * platform's range, brought down to what fits the strictest character limit
+     * (about 7 characters a word, with room for hashtags).
+     */
+    public static function wordRange(array $platforms, int $limit): array
+    {
+        $low = 120;
+        $high = 0;
+        foreach ($platforms as $p) {
+            [$l, $h] = self::LENGTHS[$p] ?? [120, 220];
+            if ($h > $high) {
+                [$low, $high] = [$l, $h];
+            }
+        }
+        $fits = (int) floor(max(0, $limit - 150) / 7);
+        if ($fits < $high) {
+            $high = max(15, $fits);
+            if ($low > $high * 0.7) {
+                $low = (int) round($high * 0.6);
+            }
+        }
+
+        return [$low, $high];
     }
 
     /** Longest words for a share to the admin's own Facebook profile. */
@@ -151,9 +236,18 @@ class StudioText
             . "\n- At most one emoji, only if it fits. No hashtags. No links (the shared post carries them)."
             . "\n- Write in the language of the Page's caption (English, Filipino or Taglish, as it is)."
             . "\nAnswer with the words only.";
-        $media = $post->media;
+        // 2026-12-14: a post may be words only, or several photos
+        $ids = $post->mediaIdList();
+        if ($ids === []) {
+            $what = 'words only (no photo or video)';
+        } elseif (count($ids) > 1) {
+            $what = count($ids) . ' photos together (an album)';
+        } else {
+            $media = (int) $post->mediaId === $ids[0] && $post->media ? $post->media : \App\Models\StudioMedia::find($ids[0]);
+            $what = 'a ' . ($media && $media->kind === 'image' ? 'photo' : 'video') . ($media && $media->name ? ' ("' . $media->name . '")' : '');
+        }
         $user = "The Page's caption:\n" . (trim((string) $post->caption) !== '' ? trim((string) $post->caption) : '(no caption)')
-            . "\n\nWhat was posted: a " . ($media && $media->kind === 'image' ? 'photo' : 'video') . ($media && $media->name ? ' ("' . $media->name . '")' : '') . '.';
+            . "\n\nWhat was posted: " . $what . '.';
         $earlier = array_values(array_filter(array_map(fn ($t) => trim((string) $t), $earlier)));
         if ($earlier) {
             $user .= "\n\nTheir last shares (start differently from these):\n- " . implode("\n- ", array_map(fn ($t) => mb_substr($t, 0, 160), array_slice($earlier, 0, 5)));
@@ -174,8 +268,12 @@ class StudioText
     /**
      * One answer from the chosen AI. $images (2026-12-09, the AI post maker):
      * pictures the AI looks at with the message, [['mime' => 'image/jpeg', 'data' => base64]].
+     * $effort (2026-12-14): how hard current Claude models work at it (low | medium | high);
+     * long captions ask for medium. $max is the room for the answer itself: models
+     * that think first get their thinking room on top of it, so long answers are
+     * not cut off.
      */
-    public static function complete(string $system, string $user, int $max, float $temp, array $images = [], int $timeout = self::TIMEOUT): string
+    public static function complete(string $system, string $user, int $max, float $temp, array $images = [], int $timeout = self::TIMEOUT, string $effort = 'low'): string
     {
         $provider = self::provider();
         if (! $provider) {
@@ -192,9 +290,10 @@ class StudioText
             $content = $images
                 ? array_merge(array_map(fn ($im) => ['type' => 'image', 'source' => ['type' => 'base64', 'media_type' => $im['mime'], 'data' => $im['data']]], $images), [['type' => 'text', 'text' => $user]])
                 : $user;
-            $body = ['model' => $model, 'max_tokens' => max($max, $room), 'system' => $system, 'messages' => [['role' => 'user', 'content' => $content]]];
+            // the 5.x models think before every answer, and the thinking counts against max_tokens
+            $body = ['model' => $model, 'max_tokens' => $max + $room, 'system' => $system, 'messages' => [['role' => 'user', 'content' => $content]]];
             if (preg_match('/^claude-(fable|mythos)-|^claude-(opus|sonnet|haiku)-([5-9]|[1-9]\d)(\D|$)|^claude-opus-4-[5-9]|^claude-sonnet-4-6/', $model)) {
-                $body['output_config'] = ['effort' => 'low'];
+                $body['output_config'] = ['effort' => in_array($effort, ['low', 'medium', 'high'], true) ? $effort : 'low'];
             }
             if (in_array($model, ['claude-fable-5-2', 'claude-fable-5-1', 'claude-opus-5-5', 'claude-opus-5', 'claude-sonnet-5-5'], true)) {
                 $headers['anthropic-beta'] = 'server-side-fallback-2026-07-01'; // a declined request is re-run on a fallback model
@@ -211,12 +310,12 @@ class StudioText
                 ? array_merge([['type' => 'text', 'text' => $user]], array_map(fn ($im) => ['type' => 'image_url', 'image_url' => ['url' => 'data:' . $im['mime'] . ';base64,' . $im['data']]], $images))
                 : $user;
             $res = Http::withToken($key)->timeout($timeout)->post('https://api.openai.com/v1/chat/completions', array_merge([
-                'model' => $model, 'max_completion_tokens' => $reasoning ? max($max, $room) : $max,
+                'model' => $model, 'max_completion_tokens' => $reasoning ? $max + $room : $max,
                 'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $content]],
             ], $reasoning ? [] : ['temperature' => $temp]));
             $text = (string) $res->json('choices.0.message.content', '');
         } else {
-            $config = ['maxOutputTokens' => preg_match('/^gemini-(2\.5|[3-9])/i', $model) ? max($max, $room) : $max];
+            $config = ['maxOutputTokens' => preg_match('/^gemini-(2\.5|[3-9])/i', $model) ? $max + $room : $max];
             if (! preg_match('/^gemini-[3-9]/i', $model)) {
                 $config['temperature'] = $temp;
             }

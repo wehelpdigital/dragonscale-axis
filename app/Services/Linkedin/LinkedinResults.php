@@ -12,6 +12,8 @@ use App\Models\LinkedinEngagement;
 use App\Models\LinkedinPost;
 use App\Models\LinkedinProspect;
 use App\Models\LinkedinSetting;
+use App\Services\Linkedin\Flows\LinkedinFlowResults;
+use App\Services\Linkedin\Flows\LinkedinFlows;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -65,7 +67,10 @@ class LinkedinResults
 
         if ($ok) {
             $method = 'on' . Str::studly($task->type);
-            if (method_exists($this, $method)) {
+            if (LinkedinFlowResults::handles($task)) {
+                // A LinkedIn flow's step (payload flowActionId) or the flows' reply check.
+                (new LinkedinFlowResults($this->s, $this->now))->done($task, $result);
+            } elseif (method_exists($this, $method)) {
                 $this->{$method}($task, $task->payload ?? [], $result);
             }
             $this->s->agentState = 'ok';
@@ -250,6 +255,16 @@ class LinkedinResults
         if (! empty($payload['manual'])) {
             $this->acceptedCheckPage($payload, count((array) ($r['items'] ?? [])), $accepted, $oldest);
         }
+        if (LinkedinFlows::installed()) {
+            // People in a LinkedIn flow who accepted (or were connected already).
+            (new LinkedinFlowResults($this->s, $this->now))->connections((array) ($r['items'] ?? []));
+        }
+    }
+
+    /** The admin's own follower and connection counts (read_my_stats, 1.8.0): for Studio > Page growth. */
+    private function onReadMyStats(LinkedinAgentTask $task, array $payload, array $r): void
+    {
+        LinkedinMyStats::store($this->s, $r, $this->now);
     }
 
     /**
@@ -476,6 +491,10 @@ class LinkedinResults
                 'profileId' => $profileId, 'publicId' => $item['publicId'] ?? null, 'firstName' => $first,
                 'lastName' => trim(mb_substr($name, mb_strlen($first))), 'headline' => $item['authorHeadline'] ?? null,
             ]]);
+            if (LinkedinFlows::isLive($this->s->usersId, $profileId)) {
+                // In a LinkedIn flow: the flow decides when (and whether) to comment.
+                continue;
+            }
             $prospect = LinkedinProspect::active()->forUser($this->s->usersId)->where('profileId', $profileId)->first();
             if ($prospect && ($prospect->campaign?->engageMode ?? 'off') === 'off') {
                 continue;
@@ -668,7 +687,21 @@ class LinkedinResults
             $this->s->pausedUntil = $this->now->copy()->addMinutes($minutes);
             $this->s->pauseReason = $reason;
             $this->unlock($task);
+            if (LinkedinFlowResults::handles($task)) {
+                (new LinkedinFlowResults($this->s, $this->now))->paused($task);
+            }
             LinkedinActivity::log($this->s->usersId, 'paused', $reason, [], ['code' => $code, 'task' => $task->type]);
+
+            return;
+        }
+        if (LinkedinFlowResults::handles($task)) {
+            // A LinkedIn flow's step: settled there (a write whose answer was lost is never sent again).
+            (new LinkedinFlowResults($this->s, $this->now))->failed($task, $code, $message);
+
+            return;
+        }
+        if ($task->type === 'read_my_stats') {
+            LinkedinMyStats::failed($this->s, $message, $this->now);
 
             return;
         }

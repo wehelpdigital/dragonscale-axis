@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Studio;
 
-use App\Models\MeetRecording;
 use App\Models\StudioLibraryFile;
 use App\Models\StudioLibraryPost;
 use App\Models\StudioMedia;
@@ -19,8 +18,8 @@ use Illuminate\Support\Facades\Storage;
  * (StudioMediaLibraryController) shows every file with where it is used
  * (StudioMediaUses), deletes one or many into Recently deleted (30 days, put
  * back or delete forever), and studio:media-purge removes the bytes of files
- * deleted over 30 days ago (StudioMediaTrash). Files a post on its way or a
- * Meet recording uses are never deleted.
+ * deleted over 30 days ago (StudioMediaTrash). Files a post on its way uses
+ * are never deleted.
  */
 class StudioMediaLibraryTest extends StudioTestCase
 {
@@ -229,27 +228,22 @@ class StudioMediaLibraryTest extends StudioTestCase
         Storage::disk('public')->assertMissing($recent->path);
     }
 
-    public function test_a_meet_recording_keeps_its_files(): void
+    public function test_old_meeting_recordings_are_ordinary_files(): void
     {
-        (require base_path('database/migrations/2026_12_02_900000_create_meet_tables.php'))->up();
-        (require base_path('database/migrations/2026_12_05_100000_add_edit_to_meet_recordings.php'))->up();
+        // Meet was removed on 2026-12-14; its recordings (source "meet") stay in the library like any file
         $video = $this->file('video', 'meeting.webm', 1500, ['source' => 'meet']);
         $sound = $this->file('audio', 'meeting-sound.webm', 1500, ['source' => 'meet']);
-        MeetRecording::create(['roomId' => 1, 'usersId' => $this->admin()->id, 'title' => 'Weekly call', 'status' => 'ready', 'mediaId' => $video->id, 'audioMediaId' => $sound->id, 'delete_status' => 'active']);
 
-        $uses = StudioMediaUses::forUser($this->admin()->id);
-        $this->assertTrue(StudioMediaUses::blocking($uses[$video->id]) !== null);
-        $this->assertStringContainsString('Weekly call', $uses[$sound->id][0]['label']);
+        $this->assertSame([], StudioMediaUses::of($video));
+        $d = $this->data(['source' => 'meet']);
+        $this->assertEqualsCanonicalizing([$video->id, $sound->id], array_column($d['items'], 'id'));
+        $this->assertSame('Meeting', $video->toLibrary()['sourceLabel']);
+        $this->assertEqualsCanonicalizing([$video->id, $sound->id], array_column($this->data(['view' => 'unused'])['items'], 'id'));
 
-        $this->act('delete', [$video->id, $sound->id])->assertOk()->assertJsonPath('data.done', 0);
-        $this->actingAs($this->admin())->postJson(route('studio-media.action'), ['id' => $video->id, 'action' => 'delete'])->assertStatus(422)
-            ->assertJsonPath('message', 'This file cannot be deleted here: the recording of "Weekly call" (delete it in Meet).');
-
-        // deleted some other way, its bytes still stay while the recording uses them
-        $video->update(['delete_status' => 'deleted']);
-        $this->travel(40)->days();
-        $this->artisan('studio:media-purge')->expectsOutputToContain('kept 1')->assertSuccessful();
-        Storage::disk('public')->assertExists($video->path);
+        $this->act('delete', [$video->id])->assertOk()->assertJsonPath('data.done', 1);
+        $this->actingAs($this->admin())->postJson(route('studio-media.action'), ['id' => $sound->id, 'action' => 'delete'])->assertOk();
+        $this->assertSame('deleted', $video->fresh()->delete_status);
+        $this->assertSame('deleted', $sound->fresh()->delete_status);
     }
 
     public function test_the_single_delete_still_works_and_says_where_the_file_went(): void

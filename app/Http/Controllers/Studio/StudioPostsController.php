@@ -25,6 +25,10 @@ use Illuminate\Support\Str;
  * project is made from it the first time) and is scheduled from the post's
  * page: the browser draws each file, saves it to the library and hands it to
  * the Scheduler (studio-scheduler-save).
+ * 2026-12-14: a post may be "words only" (format: its files' captions go out
+ * with no picture) or carry more photos after a file's drawn picture (the
+ * file's mediaIds); its Schedule opens the Scheduler's composer with the
+ * drawn pictures, the reel and the captions ready (studio-scheduler.js).
  */
 class StudioPostsController extends StudioBaseController
 {
@@ -35,6 +39,14 @@ class StudioPostsController extends StudioBaseController
 
     /** A reel file's name (2026-12-09). */
     protected const REEL_LABELS = ['facebook' => 'Facebook Reels', 'instagram' => 'Instagram Reels', 'youtube' => 'YouTube Shorts', 'tiktok' => 'TikTok'];
+
+    /** studio_library_posts.format / studio_library_files.mediaIds are there (2026-12-14 migration). */
+    private static function wordsReady(): bool
+    {
+        static $ok = null;
+
+        return $ok ??= Schema::hasColumn('studio_library_posts', 'format') && Schema::hasColumn('studio_library_files', 'mediaIds');
+    }
 
     private function ready(): bool
     {
@@ -229,7 +241,9 @@ class StudioPostsController extends StudioBaseController
             ]])->all(),
             'reelSize' => config('studio.library.reel_size'),
             'platforms' => collect(config('studio.platforms'))->only($filePlatforms)
-                ->map(fn ($p, $k) => ['label' => self::FILE_LABELS[$k] ?? $p['label'], 'icon' => $p['icon'], 'color' => $p['color'], 'captionMax' => $p['captionMax'], 'titleMax' => $p['titleMax'] ?? null])->all(),
+                ->map(fn ($p, $k) => ['label' => self::FILE_LABELS[$k] ?? $p['label'], 'icon' => $p['icon'], 'color' => $p['color'], 'captionMax' => $p['captionMax'], 'titleMax' => $p['titleMax'] ?? null,
+                    // 2026-12-14: how many photos one post takes, and whether it takes words only
+                    'images' => (int) ($p['images'] ?? 1), 'text' => (bool) ($p['text'] ?? false)])->all(),
             'fileSizes' => collect(StudioPostLibrary::platforms())->only($filePlatforms)->all(),
             'connect' => $connect,
         ];
@@ -238,7 +252,7 @@ class StudioPostsController extends StudioBaseController
         return view('studio.post-item', ['config' => $config, 'post' => $post]);
     }
 
-    /** {id, title, pillarId, words{}, thinking, sources[], alt, files: [{id, caption}]} */
+    /** {id, title, pillarId, words{}, thinking, sources[], alt, format?: picture|words, files: [{id, caption, mediaIds?: [more photos]}]} */
     public function save(Request $request)
     {
         $post = $this->ownPost($request->input('id'));
@@ -256,7 +270,10 @@ class StudioPostsController extends StudioBaseController
             'files' => 'nullable|array',
             'files.*.id' => 'required|integer',
             'files.*.caption' => 'nullable|string|max:65000',
-        ], ['title.required' => 'Give the post a title (only you see it).']);
+            'format' => 'nullable|in:picture,words',
+            'files.*.mediaIds' => 'nullable|array|max:19',
+            'files.*.mediaIds.*' => 'integer',
+        ], ['title.required' => 'Give the post a title (only you see it).', 'files.*.mediaIds.max' => 'A file can have 19 more photos at most.']);
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
         }
@@ -275,10 +292,17 @@ class StudioPostsController extends StudioBaseController
                 'thinking' => trim((string) $request->input('thinking')) ?: null,
                 'sources' => array_values(array_filter(array_map(fn ($s) => trim((string) $s), (array) $request->input('sources', [])))),
                 'alt' => trim((string) $request->input('alt')) ?: null,
-            ]);
+            ] + (self::wordsReady() && $request->filled('format') ? ['format' => (string) $request->input('format')] : []));
             foreach ((array) $request->input('files', []) as $f) {
-                StudioLibraryFile::active()->forUser($this->uid())->where('postId', $post->id)->where('id', (int) $f['id'])
-                    ->update(['caption' => trim((string) ($f['caption'] ?? '')) ?: null, 'updated_at' => now('Asia/Manila')]);
+                $fields = ['caption' => trim((string) ($f['caption'] ?? '')) ?: null, 'updated_at' => now('Asia/Manila')];
+                if (self::wordsReady() && array_key_exists('mediaIds', $f)) {
+                    // more photos after the drawn picture: only the admin's own finished photos, in the order given
+                    $want = array_values(array_unique(array_map('intval', (array) $f['mediaIds'])));
+                    $ok = $want ? StudioMedia::active()->forUser($this->uid())->where('status', 'ready')->where('kind', 'image')->whereIn('id', $want)->pluck('id')->map(fn ($id) => (int) $id)->all() : [];
+                    $list = array_values(array_filter($want, fn ($id) => in_array($id, $ok, true)));
+                    $fields['mediaIds'] = $list ? json_encode($list) : null;
+                }
+                StudioLibraryFile::active()->forUser($this->uid())->where('postId', $post->id)->where('id', (int) $f['id'])->update($fields);
             }
         });
 
@@ -715,6 +739,7 @@ class StudioPostsController extends StudioBaseController
             'lastScheduledAt' => optional($p->lastScheduledAt)->format('M j, Y'),
             'occasion' => StudioPostLibrary::occasion($p->occasion),
             'reel' => $p->relationLoaded('reels') ? $p->reels->isNotEmpty() : false,
+            'format' => $p->format ?: 'picture',
             'url' => route('studio-posts.item', ['id' => $p->id]),
         ];
     }
@@ -725,6 +750,9 @@ class StudioPostsController extends StudioBaseController
         $p->loadMissing('reels.media');
         $postIds = $p->files->concat($p->reels)->pluck('lastPostId')->filter()->unique()->values();
         $statuses = $postIds->isEmpty() ? collect() : StudioPost::whereIn('id', $postIds)->get(['id', 'status', 'scheduledAt'])->keyBy('id');
+        // the more photos each file carries (2026-12-14)
+        $extraIds = $p->files->flatMap(fn ($f) => array_map('intval', (array) $f->mediaIds))->unique()->values();
+        $extras = $extraIds->isEmpty() ? collect() : StudioMedia::active()->forUser($this->uid())->where('status', 'ready')->whereIn('id', $extraIds)->get()->keyBy('id');
 
         return [
             'id' => $p->id,
@@ -740,11 +768,13 @@ class StudioPostsController extends StudioBaseController
             'seedKey' => $p->seedKey,
             'occasion' => StudioPostLibrary::occasion($p->occasion),
             'photo' => $this->photo($p, false),
+            'format' => $p->format ?: 'picture',
             'timesScheduled' => (int) $p->timesScheduled,
             'lastScheduledAt' => optional($p->lastScheduledAt)->format('M j, Y g:i A'),
-            'files' => $p->files->filter(fn (StudioLibraryFile $f) => in_array($f->platform, $p->brand ? StudioPostLibrary::filePlatforms($p->brand) : array_keys(StudioPostLibrary::platforms()), true))->map(function (StudioLibraryFile $f) use ($statuses) {
+            'files' => $p->files->filter(fn (StudioLibraryFile $f) => in_array($f->platform, $p->brand ? StudioPostLibrary::filePlatforms($p->brand) : array_keys(StudioPostLibrary::platforms()), true))->map(function (StudioLibraryFile $f) use ($statuses, $extras) {
                 $project = $f->project && $f->project->delete_status === 'active' ? $f->project : null;
                 $last = $f->lastPostId ? $statuses->get($f->lastPostId) : null;
+                $more = array_values(array_filter(array_map(fn ($id) => $extras->get((int) $id), (array) $f->mediaIds)));
 
                 return [
                     'id' => $f->id,
@@ -755,11 +785,14 @@ class StudioPostsController extends StudioBaseController
                     'projectUrl' => $project?->openUrl(),
                     'doc' => $project ? ($project->timelineArray() ?: null) : null,
                     'mediaId' => $f->mediaId,
+                    'mediaIds' => array_map(fn ($m) => $m->id, $more),
+                    'extras' => array_map(fn ($m) => $m->toLibrary(), $more),
                     'lastPost' => $last ? [
                         'id' => $last->id,
                         'status' => $last->status,
                         'at' => optional($last->scheduledAt)->format('M j, Y g:i A'),
-                        'url' => route('studio-scheduler.show', ['id' => $last->id]),
+                        // opens the post's window on the Scheduler (2026-12-14: was its JSON)
+                        'url' => route('studio-scheduler.index', ['post' => $last->id]),
                     ] : null,
                     'lastScheduledAt' => optional($f->lastScheduledAt)->format('M j, Y g:i A'),
                 ];
@@ -798,7 +831,7 @@ class StudioPostsController extends StudioBaseController
                         'id' => $last->id,
                         'status' => $last->status,
                         'at' => optional($last->scheduledAt)->format('M j, Y g:i A'),
-                        'url' => route('studio-scheduler.show', ['id' => $last->id]),
+                        'url' => route('studio-scheduler.index', ['post' => $last->id]),
                     ] : null,
                     'lastScheduledAt' => optional($f->lastScheduledAt)->format('M j, Y g:i A'),
                 ];

@@ -51,7 +51,7 @@
                     <tr>
                         <td style="background-color: #f8f9fa; padding: 20px 40px; text-align: center; border-top: 1px solid #e9ecef;">
                             <p style="color: #74788d; font-size: 13px; margin: 0;">
-                                &copy; {{ date('Y') }} Ani-Senso. Lahat ng karapatan ay nakalaan.
+                                &copy; {{ date('Y') }} anee.io. Lahat ng karapatan ay nakalaan.
                             </p>
                         </td>
                     </tr>

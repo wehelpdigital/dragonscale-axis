@@ -466,7 +466,11 @@ ecom_orders_shipping
 
 ---
 
-### 2.4 Ani-Senso Course Module
+### 2.4 anee.io Course Module (Ani-Senso code, `as_*`)
+
+**2026-12-14: admin pages removed, tables kept.** DS AXIS no longer has pages for these tables, but every one keeps its rows (no drops): the course tables below (still read by e-commerce, triggers and `routes/api.php`), `as_blogs`, `as_website_pages`, `as_homepage_sections` / `as_homepage_items`, `as_testimonials`, `as_chat_*`, `as_tutorials`, `as_community_ai_answer_drafts`, `recom_crop_breeds`, and the member media tables (`as_gallery_images`, the notes tables, `as_schedule_map_saves`; Schedule Manager still shows them per season). `as_email_templates` is still edited in Mail Settings.
+
+**Old blog → anee.io drafts** (migration `2026_12_14_150000_old_anisenso_blog_posts_become_anee_drafts`): copies each `as_blogs` row with `deleteStatus = 'active'` into `as_site_pages` (section `blog`, the "Latest in Agriculture" blog anee.io serves at /blog) with `status = 'draft'`, `editedBy = 'Imported from the old blog'`, `editedAt` = the run, `sortOrder` 999, and the old `publishedAt` / `created_at` / `updated_at`. It leaves out the 22 posts the demo seeders (`AsBlogSeeder`, `AsBlogAdditionalSeeder`) made up, any post whose address or title the blog already has (so a second run adds nothing), and posts with no words. "Ani-Senso", "Ani-Senso Academy" and "anisenso.com" in the words become "anee.io" (`ani-senso` in the address becomes `anee-io`); link addresses are kept. The HTML becomes builder blocks (heading, text with `**bold**` and `[label](https://...)`, list, quote, table, image, divider; an embedded video becomes a link). A picture is kept only if it is a web address or a file in this app's `public/` (`config('anisystem.media_base')` or `app.url` + path). Counts go to the log. Nothing is deleted. `as_website_pages` (only the seeded "Homepage" placeholder) and `as_testimonials` (anee.io's landing page has no hidden testimonials, so any copy would go live at once) are not copied.
 
 ```
 as_courses
@@ -711,6 +715,27 @@ linkedin_contacts      ← 2026-12-02: the admin's own 1st-degree connections re
 linkedin_activity      ← one row per thing done/seen (type, summary, meta JSON, occurredAt): the reports and the limit counters
 linkedin_agent_tasks   ← each step handed to the extension: type, subjectType/Id, payload, status leased|done|failed|expired,
                          result (lists summarised as counts), errorCode/error
+linkedin_flows         ← 2026-12-14 Flows (migration 2026_12_14_170000_create_linkedin_flows): name, status off|on (OFF by default),
+                         graph (longText, the shared builder's JSON v1), aboutMe, replyRule continue|stop|goto + replyTarget,
+                         source (starter key), switchedOnAt; index (usersId, status)
+linkedin_flow_runs     ← one person's way through one flow: flowId, profileId, activeKey (UNIQUE "usersId:profileId" while live, null
+                         when finished: one live flow per person), source campaign|contact|commenter, prospectId, contactId, publicId,
+                         name, headline, status active|approval|needs_you|done|stopped, currentNodeId/currentKind, nodeEnteredAt,
+                         waitUntil, nextAt, visits (loop guard), attempts, invitedAt, connectedAt, conversationUrn, lastSentAt,
+                         sentCount, replyText/replyAt/replyPending, postUrn/postText/postAt + finds, engagementId, commentId, stage,
+                         note, endReason, startedAt, finishedAt
+linkedin_flow_events   ← the per-person timeline and the per-step numbers: flowId, runId, nodeId, kind, type enter|step|wait|done|
+                         sent|reply|branch|approval|skipped|notice|error|end, branch, summary, detail JSON, seenAt (notices)
+linkedin_flow_actions  ← one LinkedIn step per visit, never twice: visitKey UNIQUE, runId, nodeId, kind view_profile|follow|find_post|
+                         like_post|comment_post|connect|withdraw|message|ai_reply|reply_comment, status approval|ready|leased|done|
+                         unknown (answer lost: most likely done, never handed out again)|skipped|failed|cancelled, text, aiWritten,
+                         reason (the AI's choice), activityUrn, engagementId, commentId, taskId, dueAt, leasedAt, approvedAt, doneAt,
+                         attempts, lastError, note. Also: linkedin_prospects.flowRunId, linkedin_engagements.flowRunId,
+                         linkedin_settings.flowRepliesCheckAt
+linkedin_my_stats      ← 2026-12-14 (migration 2026_12_14_170100_create_linkedin_my_stats): the admin's own follower / connection
+                         counts, one row per day (unique usersId+statDate), via api|page, readAt. Settings: myFollowers,
+                         myConnections, myStatsAt, myStatsTriedAt, myStatsNote. Each read also fills today's studio_account_stats row
+                         (followers) of every Studio "linkedin" account of the same admin (Page growth)
 ```
 
 ### 2.5e Studio Module (`studio_*`, 2026-11-29)
@@ -771,7 +796,8 @@ studio_post_targets  ← postId + accountId + platform, status draft|scheduled|p
 studio_account_stats ← 2026-12-09 Page growth: one row per account per statDate (unique accountId+statDate); usersId, brandId,
                        platform, followers, pageLikes (FB Page likes / TikTok likes received), following, posts, totalViews
                        (YouTube), insightsDate + dayViews/dayReach/dayEngagements (the day before), note, attempts, readAt,
-                       nextTryAt, delete_status. Migration 2026_12_09_100000_create_studio_account_stats
+                       nextTryAt, delete_status. Migration 2026_12_09_100000_create_studio_account_stats. LinkedIn (profile)
+                       rows are written by the LinkedIn extension's daily read since 2026-12-14 (LinkedinMyStats::toStudio)
 studio_share_settings ← one per admin (usersId unique): enabled, reviewFirst, brandIds JSON (null = all), delayMin/delayMax
                        (minutes after the Page post), dayStart/dayEnd ('HH:MM' Manila), dailyMax, voice (for the AI),
                        activeSince (older Page posts are never shared), agentTokenHash (sha256 of fbs_…)/Hint, agentSeenAt,
@@ -834,41 +860,21 @@ Migration `2026_12_08_300000_create_studio_group_finder` (finding and joining gr
 
 Migration `2026_12_07_100000_create_studio_post_library` (hasTable-guarded): `studio_post_pillars` (shared: usersId nullable = who added it, pillarKey unique, name, description, icon (boxicons), color, sortOrder; seeded educational, critical_opinion, amazing_share, quotes, tips, stories, questions, myth_fact), `studio_library_posts` (per admin: usersId, brandId, pillarId, title, template (a `lib*` design template), words JSON {label, headline, sub, quote, name, quoteType, points[]}, thinking, sources JSON, alt, photoMediaId → studio_media, photo JSON (provider, url, pageUrl, title, creator, license by|cc0|pdm, licenseVersion, licenseUrl, credit, attribution, status pending|fetching|ready|failed|replaced, tries, nextAt, error), source starter|manual|copy, seedKey (the ready-made post's key; never loaded twice per admin), timesScheduled, lastScheduledAt), `studio_library_files` (one per platform: postId, platform, sizeKey, caption, projectId → the design project once opened in the Post designer, mediaId + lastPostId + lastScheduledAt from the last schedule). `studio_media.source` gains `stock` ("Free photo"; meta sourceUrl, sourceHash, provider, pageUrl, creator, license, credit, attribution only for CC BY). Ready-made posts live in `database/data/studio-library/<brandKey>/batch-NN.json` and `celebrations-N.json`; fingerprints of their earlier versions in `database/data/studio-library-history/<brandKey>.json`. Migration `2026_12_08_100000_add_studio_post_celebrations` (guarded) adds the `ph_celebrations` pillar ("PH celebrations", bx-party, #fd7e14) and `studio_library_posts.occasion` (string 30, nullable: a key of `config('studio.library.occasions')`).
 
-### 2.5f Meet Module (`meet_*`, 2026-12-02)
+### 2.5f Meet Module (`meet_*`, removed)
 
-Migration `2026_12_02_900000_create_meet_tables` (hasTable-guarded). Models `App\Models\Meet*` (BaseModel). Rooms and recordings are per admin (`usersId`); participants are anyone with the link. Times sent to browsers are unix ms.
+Meet was removed on 2026-12-14; its meet_* tables were kept with their data (no models or code read them; migrations `2026_12_02_900000_create_meet_tables` and `2026_12_05_100000_add_edit_to_meet_recordings` stay): meet_rooms, meet_participants, meet_signals, meet_messages, meet_captions, meet_recordings, meet_clips. Its recordings and clips are still `studio_media` rows with `source = 'meet'` ("Meeting" in `StudioMedia::SOURCES`; new uploads can no longer use that source), and its settings stay unread in `studio_settings` under `meet.*`.
 
-```
-meet_rooms          id, usersId, code(16, unique: the link /meet-join?c=), title, description, mode (meeting|talk),
-                    brandId / themeId (Studio look), settings JSON (MeetRoom::DEFAULT_SETTINGS: lobby, guestsScreen,
-                    guestsSfx, guestsChat, maxPeople, captions, captionLang, autoClips, publicSeries), scene LONGTEXT
-                    (the live stage JSON, ≤ 64 KB), sceneVersion, epochMs (stage clock zero), status (idle|live|ended),
-                    lockedAt, scheduledAt, seriesToken (public series page), lastActiveAt, delete_status
-meet_participants   id, roomId, peerId(36, unique), secretHash (sha256), usersId (admins), name, headline (lower third),
-                    role (host|cohost|guest), status (waiting|in|left|denied|removed), meta JSON (mic, cam, hand, streams,
-                    sharing, rec, inst), ip, userAgent, joinedAt, lastSeenAt (present = in + seen ≤ 25 s), leftAt
-meet_signals        id, roomId, fromPeer, toPeer (null = everyone), kind (sdp|ice|event), payload, createdAt
-                    — pruned after 10 min by meet:run
-meet_messages       id, roomId, participantId, peerId, name, body, kind (chat|system), uid (client dedupe), delete_status
-meet_captions       id, roomId, participantId, peerId, name, text, startMs, endMs (unix ms), lang
-meet_recordings     id, roomId, usersId, title, status (recording|saving|uploading|ready|failed), startedAtMs, durationMs,
-                    width, height, mediaId (video studio_media), audioMediaId (Opus copy for transcription),
-                    speakers {names, track: [[ms, peerId|null]]}, layout [[ms, {key: [x,y,w,h] fractions}]],
-                    transcriptStatus (none|queued|running|done|failed), transcriptSource (openai|gemini|captions),
-                    transcript [{s, e, text, speaker, words?: [[s, e, w]]}], transcriptError, aiStatus, aiError,
-                    notes {title, summary, description, chapters [{t, title}], takeaways, quotes, tags},
-                    isPublic, publicToken, error, delete_status,
-                    edit LONGTEXT ("Edit a copy" draft, App\Services\Meet\MeetEdit: {version: 2, pieces [{id, s, e}] (the copy in its order,
-                    no overlaps), cuts [{s, e}] (derived), mutes [{s, e}],
-                    blurs [{id, s, e, x, y, w, h (fractions), style blur|pixelate, strength 0..1, label?}], updatedAt},
-                    times of the ORIGINAL; a version-1 draft (cuts only) reads as pieces), editedMediaId (the copy, a studio_media video; the original is never changed),
-                    editedAt, episodeUsesEdit (the public episode page plays the copy) — migration 2026_12_05_100000
-meet_clips          id, recordingId, usersId, startSec, endSec, title, hook, caption, hashtags, score, reason,
-                    source (ai|manual; editing an AI clip makes it manual), status (idea|made), mediaId (the cut),
-                    projectId (the Studio reel project), delete_status
-```
+### 2.5g Lead Finder AI Flows (`outreach_flow*`, 2026-12-14)
 
-Recordings, cuts and uploads are `studio_media` rows with `source = 'meet'` (added to `StudioMedia::SOURCES` and the upload validator). Settings live in `studio_settings` under `meet.*` (turn.mode, turn.cfKeyId, turn.cfToken, turn.urls, turn.username, turn.credential, transcribe.provider, transcribe.geminiModel, ai.autoClips).
+Module migrations in `app/Modules/OutreachEngine/Database/Migrations` (hasTable/hasColumn-guarded). `2026_12_14_160000_create_outreach_ai_flows`:
+
+- `outreach_flows` (usersId, name, status off|on, graph longText = the flow JSON v1, aboutOffer text (facts every AI step may use), replyRule stop|goto + replyTarget (step id) = what a reply at a step that does not handle replies does, source (starter key / sequence / blank), switchedOnAt, delete_status).
+- `outreach_flow_runs` (one lead in one flow: usersId, flowId, leadId, **activeLeadId UNIQUE** = the lead id while live, NULL once ended → one live run per lead, enforced by the DB; status active|approval|needs_you|done|stopped, currentNodeId, currentKind, nodeEnteredAt, waitUntil, nextAt, replyId (unhandled reply), lastReplyId, sentCount, lastSentAt, steps (loop guard), attempts, note ≤500, endReason, startedAt, finishedAt, delete_status).
+- `outreach_flow_events` (per-lead timeline + per-step numbers: usersId, flowId, runId, leadId, nodeId, kind, type enter|step|sent|wait|reply|branch|draft|approved|skipped|mark|notify|blocked|error|end, branch, summary ≤500, detail JSON text (ai flag, reason, text), emailLogId, inboundId, draftId, seenAt (notices), delete_status).
+- `outreach_flow_drafts` (every email a flow wants to send, before it goes: usersId, flowId, runId, leadId, nodeId, kind send|ai_reply, purpose first|followup|reply, templateId, replyToId (inbound it answers), threadMode reply|new, subject, body HTML, bodyText, aiWritten, branch / branchLabel / branchReason, status approval|ready|sending|sent|skipped|cancelled|failed, sendAfter, approvedAt, sentAt, emailLogId, attempts, error, delete_status).
+- Columns added: `outreach_email_logs.flowId / flowRunId (indexed) / flowNodeId / flowDraftId` (which flow step sent it; NULL = Email Flow / manual), `outreach_leads.flowStage` (string 60, set by a "Mark the lead" step).
+
+`2026_12_14_160010_import_email_sequences_into_flows` (data only): each account with enabled `outreach_email_templates` and no flow gets an OFF flow "My Email Flow emails" built from its sequence (source `sequence`).
 
 ---
 
@@ -960,7 +966,7 @@ Recordings, cuts and uploads are `studio_media` rows with `source = 'meet'` (add
 |--------|--------|------|--------------|---------------|
 | **Users/Crypto** | `delete_status` | text | `'active'` | `'deleted'` |
 | **E-commerce** | `deleteStatus` | int | `1` | `0` |
-| **Ani-Senso** | `deleteStatus` | varchar(5)/int | `'true'`/`1` | `'false'`/`0` |
+| **anee.io (Ani-Senso code)** | `deleteStatus` | varchar(5)/int | `'true'`/`1` | `'false'`/`0` |
 
 ### Recommended Pattern for NEW Tables
 

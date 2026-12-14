@@ -21,6 +21,12 @@ use RuntimeException;
  *
  * Target options: `title` (the video or photo's title on the post).
  *
+ * Since 2026-12-14 a post may have words only (no `content`) or 2 to 20 photos
+ * (a MultiImage post: each photo through the Images API, then
+ * content.multiImage.images[{id}],
+ * https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/multiimage-post-api;
+ * text-only: https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api).
+ *
  * LinkedinPagesPlatform (2026-12-09) posts the same way for company Pages:
  * it overrides owner(), place(), scopes(), connect() and refreshIfNeeded().
  */
@@ -145,23 +151,34 @@ class LinkedinPlatform extends StudioPlatform
         }
     }
 
-    public function publish(StudioPostTarget $t, StudioMedia $m): PublishResult
+    public function publish(StudioPostTarget $t, ?StudioMedia $m): PublishResult
     {
         $token = $this->token($t->account);
         $owner = $this->owner($t->account);
+        $files = self::files($t, $m);
+
+        if ($files === []) {
+            // words only (2026-12-14): a post with no content
+            $urn = $this->send($t, $token, $owner, null);
+
+            return PublishResult::done($urn, self::postUrl($urn));
+        }
+        if (count($files) > 1) {
+            // 2026-12-14: a MultiImage post (2 to 20 photos)
+            self::photosOnly($files, (int) config('studio.platforms.' . $t->platform . '.images', 20), 'LinkedIn');
+            $images = [];
+            foreach ($files as $i => $f) {
+                $images[] = ['id' => $this->uploadPhoto($token, $owner, $f, ' (photo ' . ($i + 1) . ' of ' . count($files) . ')')];
+                $this->stillWorking($t);
+            }
+            $urn = $this->send($t, $token, $owner, ['multiImage' => ['images' => $images]]);
+
+            return PublishResult::done($urn, self::postUrl($urn));
+        }
+        $m = $files[0];
 
         if ($m->kind === 'image') {
-            $init = $this->rest($token)->post(self::API . '/rest/images?action=initializeUpload', ['initializeUploadRequest' => ['owner' => $owner]]);
-            $upload = (string) $init->json('value.uploadUrl');
-            $image = (string) $init->json('value.image');
-            if (! $init->successful() || $upload === '' || $image === '') {
-                throw $this->linkedinError($init, 'LinkedIn would not take the photo');
-            }
-            [$bytes, $mime] = $this->photo($m);
-            $put = $this->http(self::UPLOAD_TIMEOUT)->withToken($token)->withBody($bytes, $mime)->put($upload);
-            if (! $put->successful()) {
-                throw $this->linkedinError($put, 'The photo failed to upload to LinkedIn');
-            }
+            $image = $this->uploadPhoto($token, $owner, $m);
             $urn = $this->post($t, $token, $owner, $image);
 
             return PublishResult::done($urn, self::postUrl($urn));
@@ -297,7 +314,25 @@ class LinkedinPlatform extends StudioPlatform
         return [$png, 'image/png'];
     }
 
-    /** Makes the post itself; returns its urn (urn:li:share:... or urn:li:ugcPost:...). */
+    /** A photo through the Images API; returns its urn (urn:li:image:...). */
+    protected function uploadPhoto(string $token, string $owner, StudioMedia $m, string $which = ''): string
+    {
+        $init = $this->rest($token)->post(self::API . '/rest/images?action=initializeUpload', ['initializeUploadRequest' => ['owner' => $owner]]);
+        $upload = (string) $init->json('value.uploadUrl');
+        $image = (string) $init->json('value.image');
+        if (! $init->successful() || $upload === '' || $image === '') {
+            throw $this->linkedinError($init, 'LinkedIn would not take the photo' . $which);
+        }
+        [$bytes, $mime] = $this->photo($m);
+        $put = $this->http(self::UPLOAD_TIMEOUT)->withToken($token)->withBody($bytes, $mime)->put($upload);
+        if (! $put->successful()) {
+            throw $this->linkedinError($put, 'The photo failed to upload to LinkedIn' . $which);
+        }
+
+        return $image;
+    }
+
+    /** Makes the post with one photo or video; returns its urn (urn:li:share:... or urn:li:ugcPost:...). */
     protected function post(StudioPostTarget $t, string $token, string $author, string $mediaUrn): string
     {
         $media = ['id' => $mediaUrn];
@@ -305,12 +340,23 @@ class LinkedinPlatform extends StudioPlatform
         if ($title !== '') {
             $media = ['title' => mb_substr($title, 0, 200)] + $media;
         }
-        $res = $this->rest($token)->post(self::API . '/rest/posts', [
+
+        return $this->send($t, $token, $author, ['media' => $media]);
+    }
+
+    /** Makes the post: $content null = words only, ['media' => ...] or ['multiImage' => ...]; returns its urn. */
+    protected function send(StudioPostTarget $t, string $token, string $author, ?array $content): string
+    {
+        $body = [
             'author' => $author,
             'commentary' => self::littleText($t->captionText()),
             'visibility' => 'PUBLIC',
             'distribution' => ['feedDistribution' => 'MAIN_FEED', 'targetEntities' => [], 'thirdPartyDistributionChannels' => []],
-            'content' => ['media' => $media],
+        ];
+        if ($content !== null) {
+            $body['content'] = $content;
+        }
+        $res = $this->rest($token)->post(self::API . '/rest/posts', $body + [
             'lifecycleState' => 'PUBLISHED',
             'isReshareDisabledByAuthor' => false,
         ]);

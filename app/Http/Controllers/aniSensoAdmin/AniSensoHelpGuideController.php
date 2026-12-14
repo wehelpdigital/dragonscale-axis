@@ -10,9 +10,9 @@ use Illuminate\Support\Facades\Auth;
 /**
  * The "How to use" page builder.
  *
- * Distinct from the Tutorials video library next door: those are YouTube
- * guides with a page of their own, these are the in-app help pages behind the
- * question mark in every AniSystem module header — one per module, per device.
+ * The in-app help pages behind the question mark in every AniSystem module
+ * header — one per module, per device. (They replaced the YouTube Tutorials
+ * library, whose admin page was removed on 2026-12-14.)
  *
  * The editor drags blocks rather than editing HTML, so a page can never reach
  * the app in a shape the app cannot draw, and whoever writes one does not have
@@ -75,9 +75,11 @@ class AniSensoHelpGuideController extends Controller
             ]
         );
 
+        // The guide's own page is the list's address with ?module=&device=
+        // (there has been no separate edit route since 2026-08-22).
         return redirect()
-            ->route('anisenso-help-guides.edit', ['module' => $module, 'device' => $device])
-            ->with('success', 'Guide saved. It is live in AniSystem now.');
+            ->route('anisenso-help-guides.index', ['module' => $module, 'device' => $device])
+            ->with('success', 'Guide saved. It is live in anee.io now.');
     }
 
     /** Copy another device's blocks over this one, as a starting point. */
@@ -114,7 +116,7 @@ class AniSensoHelpGuideController extends Controller
             ->update(['deleteStatus' => 0]);
 
         return redirect()->route('anisenso-help-guides.index')
-            ->with('success', 'Guide removed. AniSystem falls back to another device\'s page.');
+            ->with('success', 'Guide removed. anee.io falls back to another device\'s page.');
     }
 
     private function guard(string $module, string $device): void

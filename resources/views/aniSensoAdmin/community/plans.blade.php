@@ -17,7 +17,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Ani-Senso @endslot
+        @slot('li_1') anee.io @endslot
         @slot('li_2') Community @endslot
         @slot('title') Shared Plans @endslot
     @endcomponent
@@ -31,7 +31,7 @@
                     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
                         <div>
                             <h4 class="card-title mb-1 text-dark">Shared Plans</h4>
-                            <p class="text-secondary mb-0">Cropping plans AniSystem members have published to the Community. Review them and unpublish or remove abusive comments.</p>
+                            <p class="text-secondary mb-0">Cropping plans anee.io members have published to the Community. Review them and unpublish or remove abusive comments.</p>
                         </div>
                         <form method="GET" action="{{ route('anisenso-community.plans') }}" class="d-flex gap-2">
                             <input type="text" name="q" value="{{ $search }}" class="form-control" placeholder="Search title, crop or region…" style="min-width:240px;">

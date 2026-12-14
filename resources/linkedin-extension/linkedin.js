@@ -19,11 +19,13 @@
  * cannot_invite, not_connected, cannot_comment, unsupported_search, search_unreadable, reply_check_failed,
  * reply_not_found, no_reply_box, replies_unreadable (engage_reply / engage_replies, from the post's page),
  * write_unknown (a write whose outcome LinkedIn left unclear: never repeated).
- * page_unusable (invite_page only) and api_unreadable (engage_replies only) never reach DS AXIS:
- * background.js then tries the other way (the profile page; the post's page).
+ * 1.8.0 (LinkedIn flows): cannot_follow, cannot_like, profile_unreadable (view_profile / follow,
+ * on their profile page), stats_unreadable (read_my_stats).
+ * page_unusable (invite_page only) and api_unreadable (engage_replies, read_my_stats) never reach
+ * DS AXIS: background.js then tries the other way (the profile page; the post's page).
  */
 (() => {
-  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 15) return;
+  if (globalThis.__axisLinkedin && globalThis.__axisLinkedin.version === 16) return;
 
   const API = 'https://www.linkedin.com/voyager/api';
   const NORMALIZED = 'application/vnd.linkedin.normalized+json+2.1';
@@ -508,6 +510,12 @@
       const rel = await relationship(p.profileId);
       if (!rel || rel.state !== 'connected') throw new LiError('not_connected', 'Not a 1st-degree connection, so no message was sent.');
       await pause(1000, 2500);
+    } else if (p.kind === 'flow') {
+      // A flow's message (1.8.0): only to a 1st-degree connection. When LinkedIn does not say, it is
+      // tried (LinkedIn itself refuses a message to anyone else: not_connected below).
+      const rel = await relationship(p.profileId);
+      if (rel && rel.state !== 'connected') throw new LiError('not_connected', 'Not a 1st-degree connection, so no message was sent.');
+      await pause(1000, 2500);
     }
     const msg = { body: { attributes: [], text: String(p.text || '') }, renderContentUnions: [], originToken: crypto.randomUUID() };
     const body = { message: msg, mailboxUrn: 'urn:li:fsd_profile:' + mailbox, trackingId: randomTrackingId(), dedupeByClientGeneratedToken: false };
@@ -543,7 +551,22 @@
           reply = await replySince(mailbox, (conv && conv.urn) || person.conversationUrn, person.profileId, since) || null;
         }
       }
-      items.push({ prospectId: person.prospectId, conversationUrn: (conv && conv.urn) || person.conversationUrn || null, replied: !!reply, text: reply ? reply.text : null, at: reply ? reply.at : null });
+      const item = { prospectId: person.prospectId, conversationUrn: (conv && conv.urn) || person.conversationUrn || null, replied: !!reply, text: reply ? reply.text : null, at: reply ? reply.at : null };
+      // 1.8.0, a flow's check (all): every message they wrote since, oldest first, so the AI reads all of it.
+      if (reply && task.payload.all && item.conversationUrn && deep < 12) {
+        deep++;
+        try {
+          await pause(700, 1800);
+          const theirs = (await conversationMessages(item.conversationUrn)).filter((m) => m.sender && m.sender !== mailbox && m.at > since && m.text);
+          if (theirs.length) {
+            item.texts = theirs.slice(0, 8).reverse().map((m) => m.text);
+            item.at = Math.max(item.at || 0, theirs[0].at);
+          }
+        } catch (e) {
+          if (STOPPERS.includes(e.code)) throw e;
+        }
+      }
+      items.push(item);
     }
     return { ok: true, result: { items }, summary: items.filter((i) => i.replied).length + ' replies found' };
   }
@@ -1020,13 +1043,14 @@
     return { ok: true, result: { items }, summary: items.length + ' comments read' };
   }
 
-  async function react(threadUrn) {
+  /** A Like. strict (a flow's like_post): an answer lost on the way (write_unknown) is passed on, never tried again. */
+  async function react(threadUrn, strict) {
     for (const id of IDS.reactionCreate) {
       try {
         await call('POST', `/graphql?action=execute&queryId=${id}`, { body: { variables: { entity: { reactionType: 'LIKE' }, threadUrn }, queryId: id, includeWebMetadata: true }, write: true });
         return true;
       } catch (e) {
-        if (STOPPERS.includes(e.code)) throw e;
+        if (STOPPERS.includes(e.code) || (strict && e.code === 'write_unknown')) throw e;
       }
     }
     return false;
@@ -1662,6 +1686,155 @@
     throw new LiError('write_unknown', 'Reply was pressed in LinkedIn’s own reply box, but it was not clear whether LinkedIn took it. Check the post.');
   }
 
+  // ---- LinkedIn flows (1.8.0): view a profile, follow, like a post; my own counts ----
+  // view_profile and follow run on the person's profile page, which background.js opens in the
+  // extension's own tab (and closes afterwards). like_post uses LinkedIn's own reaction call (as a
+  // comment's Like does). read_my_stats asks LinkedIn's API first, then reads my own profile page.
+
+  const pageGone = () => /this page doesn.t exist|page not found|profile (is )?(not available|unavailable)/i
+    .test(document.title + ' ' + wordsOf(document.querySelector('main') || document.body).slice(0, 600));
+  const isFollowing = (el) => /^(following|unfollow)\b/i.test(ariaOf(el)) || /^(✓\s*)?following$/i.test(wordsOf(el));
+
+  /** The tab shows a profile page (a security check or the sign-in page is said as such). */
+  function onTheirPage() {
+    if (/^\/checkpoint/.test(location.pathname)) throw new LiError('challenge', 'LinkedIn asked for a security check (the tab showed ' + location.pathname.slice(0, 60) + ').');
+    if (/^\/(login|uas|authwall)/.test(location.pathname)) throw new LiError('logged_out', 'LinkedIn is signed out in this browser.');
+    if (!/^\/in\//.test(location.pathname)) throw new LiError('profile_unreadable', 'Their profile page did not open (the tab showed ' + location.pathname.slice(0, 60) + ').');
+  }
+
+  /** Their card on their profile page, once LinkedIn has drawn it (null when it never shows). */
+  async function theirCard(p) {
+    let card = null;
+    for (let i = 0; i < 25 && !card; i++) {
+      if (/^\/checkpoint/.test(location.pathname)) throw new LiError('challenge', 'LinkedIn asked for a security check.');
+      if (/^\/(login|uas|authwall)/.test(location.pathname)) throw new LiError('logged_out', 'LinkedIn is signed out in this browser.');
+      if (pageGone()) throw new LiError('not_found', 'Their profile page says it does not exist.');
+      card = profileCard(p.name);
+      if (!card) await sleep(600);
+    }
+    return card;
+  }
+
+  async function viewProfile(task) {
+    const p = task.payload || {};
+    onTheirPage();
+    const card = await theirCard(p);
+    // A person looks for a few seconds and scrolls a little.
+    await pause(2500, 6000);
+    try { window.scrollBy(0, Math.round(300 + Math.random() * 500)); } catch (e) { /* a tab in the background may not scroll */ }
+    await pause(2000, 5000);
+    const rel = p.profileId ? await relationship(p.profileId) : null;
+    const connected = rel ? rel.state === 'connected' : (!!card && /(^|\W)1st(\W|$)/.test(wordsOf(card)));
+    return { ok: true, result: { connected, state: rel ? rel.state : null, card: !!card }, summary: 'viewed ' + (p.name ? p.name + '\'s' : 'their') + ' profile' };
+  }
+
+  async function followProfile(task) {
+    const p = task.payload || {};
+    const who = p.name || 'them';
+    const already = { ok: true, result: { skipped: 'already' }, summary: 'you already follow ' + who };
+    onTheirPage();
+    const card = await theirCard(p);
+    if (!card) throw new LiError('profile_unreadable', 'Their name and LinkedIn’s buttons did not show on their profile page (' + location.pathname.slice(0, 60) + ').');
+    await pause(1500, 3500);
+    const own = clickables(card);
+    if (own.some(isFollowing)) return already;
+    let button = own.find((b) => isFollow(b) && !isFollowing(b)) || null;
+    let more = null;
+    const first = String(p.name || '').trim().split(/\s+/)[0].toLowerCase();
+    const inMenu = async () => {
+      more.click();
+      await pause(900, 1700);
+      const menu = menuOf(more);
+      return { menu, items: clickables(menu || document) };
+    };
+    if (!button) {
+      more = own.find(isMore) || null;
+      if (more) {
+        const { menu, items } = await inMenu();
+        if (menu && items.some((el) => says(el, /^unfollow\b/i))) { escape(); return already; }
+        // without the menu found, only an item that names them (never someone under "People also viewed")
+        button = items.find((el) => says(el, /^follow\b/i) && !isFollowing(el) && (menu || (first.length > 1 && ariaOf(el).toLowerCase().indexOf(first) !== -1))) || null;
+        if (!button) escape();
+      }
+    }
+    if (!button) throw new LiError('cannot_follow', 'LinkedIn shows no Follow button for ' + who + ' (their profile may not take followers).');
+    if (!more) { button.scrollIntoView({ block: 'center' }); await pause(600, 1400); }
+    button.click();
+    // LinkedIn's answer: the button turns into "Following", or a notice says so (or why not).
+    for (let i = 0; i < 16; i++) {
+      await sleep(500);
+      const said = toastWords();
+      if (clickables(profileCard(p.name) || card).some(isFollowing) || /now following|you.re following|you are following/i.test(said)) {
+        return { ok: true, result: {}, summary: 'followed ' + who };
+      }
+      if (FAILED_WORDS.test(said)) throw new LiError('cannot_follow', 'LinkedIn did not take the follow: "' + said.slice(0, 120) + '"');
+    }
+    // From the More menu, Follow leaves no sign on the card: the menu says "Unfollow" now.
+    if (more) {
+      const { menu, items } = await inMenu();
+      const done = !!menu && items.some((el) => says(el, /^unfollow\b/i));
+      escape();
+      if (done) return { ok: true, result: {}, summary: 'followed ' + who + ' (from the More menu)' };
+    }
+    throw new LiError('write_unknown', 'Follow was pressed on their profile, but it was not clear whether LinkedIn took it. Check their profile.');
+  }
+
+  async function likePost(task) {
+    const p = task.payload || {};
+    if (!/^urn:li:activity:\d+$/.test(String(p.activityUrn || ''))) throw new LiError('not_found', 'The post id is not usable.');
+    const threads = await threadsFor(p.activityUrn, p.threadUrn);
+    await pause(1500, 4000);
+    for (const t of threads) {
+      if (await react(t, true)) return { ok: true, result: { threadUrn: t }, summary: 'liked ' + (p.authorName ? p.authorName + '\'s' : 'their') + ' post' };
+    }
+    throw new LiError('cannot_like', 'LinkedIn would not take a Like on this post.');
+  }
+
+  /** A count as LinkedIn writes it: "1,234", "1.2K" (about), "500+" (only a floor: null). */
+  function countOf(s) {
+    const m = String(s || '').replace(/\s+/g, '').match(/^([\d.,]+)([KkMm])?(\+)?$/);
+    if (!m || m[3]) return null;
+    const n = m[2] ? parseFloat(m[1].replace(/,/g, '')) * (/k/i.test(m[2]) ? 1000 : 1000000) : parseInt(m[1].replace(/[.,]/g, ''), 10);
+    return Number.isFinite(n) ? Math.round(n) : null;
+  }
+
+  async function readMyStats(task) {
+    const p = task.payload || {};
+    const num = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : null);
+    const said = (r) => [r.followers !== null ? r.followers + ' followers' : '', r.connections !== null ? r.connections + ' connections' : ''].filter(Boolean).join(', ');
+    if (!p.fromPage) {
+      let problem = '';
+      try {
+        const pub = p.mePublicId || (await whoami()).publicId;
+        if (!pub) throw new LiError('bad_answer', 'LinkedIn did not say your public profile name');
+        const r = await call('GET', '/identity/profiles/' + encodeURIComponent(pub) + '/networkinfo');
+        const out = { followers: num(findFirst(r.json, 'followersCount')), connections: num(findFirst(r.json, 'connectionsCount')), via: 'api' };
+        if (out.followers !== null || out.connections !== null) return { ok: true, result: out, summary: said(out) };
+        problem = 'its answer had no counts';
+      } catch (e) {
+        if (STOPPERS.includes(e.code)) throw e;
+        problem = e.message;
+      }
+      throw new LiError('api_unreadable', 'LinkedIn’s API did not give the counts (' + String(problem).slice(0, 160) + ')');
+    }
+    // My own profile page (background.js opened it): "1,234 followers", "500+ connections".
+    let text = '';
+    for (let i = 0; i < 25; i++) {
+      if (/^\/checkpoint/.test(location.pathname)) throw new LiError('challenge', 'LinkedIn asked for a security check.');
+      if (/^\/(login|uas|authwall)/.test(location.pathname)) throw new LiError('logged_out', 'LinkedIn is signed out in this browser.');
+      text = wordsOf(document.querySelector('main') || document.body);
+      if (/\bfollowers?\b/i.test(text) && /\bconnections?\b/i.test(text)) break;
+      await sleep(600);
+    }
+    const f = text.match(/([\d.,]+\s?[KkMm]?\+?)\s+followers?\b/i);
+    const c = text.match(/([\d.,]+\s?[KkMm]?\+?)\s+connections?\b/i);
+    const out = { followers: f ? countOf(f[1]) : null, connections: c ? countOf(c[1]) : null, via: 'page' };
+    if (out.followers === null && out.connections === null) {
+      throw new LiError('stats_unreadable', 'No follower or connection count was found on your profile page (' + location.pathname.slice(0, 60) + ').');
+    }
+    return { ok: true, result: out, summary: said(out) + ' (from your profile page)' };
+  }
+
   // -------------------------------------------------------------------------
 
   const STEPS = {
@@ -1682,6 +1855,10 @@
     comment_post: commentPost,
     engage_replies: engageReplies,
     engage_reply: engageReply,
+    view_profile: viewProfile,
+    follow: followProfile,
+    like_post: likePost,
+    read_my_stats: readMyStats,
   };
 
   async function run(task) {
@@ -1695,5 +1872,5 @@
     }
   }
 
-  globalThis.__axisLinkedin = { version: 15, run };
+  globalThis.__axisLinkedin = { version: 16, run };
 })();

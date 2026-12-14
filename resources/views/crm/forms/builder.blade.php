@@ -2278,7 +2278,7 @@ $(document).ready(function() {
                             <option value="">Choose an access tag...</option>
                             ${tagOptions}
                         </select>
-                        ${accessTags.length === 0 ? '<small class="text-warning">No access tags found. Create tags in Ani-Senso Course settings.</small>' : ''}
+                        ${accessTags.length === 0 ? '<small class="text-warning">No access tags found. Create tags in anee.io Course settings.</small>' : ''}
                     </div>
                     <div class="alert alert-info small mb-0">
                         <i class="bx bx-info-circle me-1"></i>

@@ -26,7 +26,8 @@ class StudioDesignController extends StudioBaseController
         if (! $this->installed() || ! Schema::hasColumn('studio_projects', 'kind')) {
             return view('studio.not-installed');
         }
-        // ?embed=1 (2026-12-09): inside the AI post maker's Design step; the maker hands the design in (no project)
+        // ?embed=1 (2026-12-09): inside the AI post maker's Design step; the maker hands the design in (no project).
+        // Since 2026-12-14 it fills the maker's whole window, with the designer's full top bar (Back to Pick / Next).
         $embed = $request->boolean('embed');
         $project = ! $embed && $request->filled('id') ? $this->ownProject($request->query('id')) : null;
         if (! $embed && $request->filled('id') && ! $project) {
@@ -83,8 +84,57 @@ class StudioDesignController extends StudioBaseController
             'ai' => ['image' => $offer['image'], 'text' => StudioText::available()],
             'embed' => $embed,
         ]);
+        // ?back=/studio-posts-item?id=5 (2026-12-14): the designer's Back returns where it was opened from
+        $back = $embed ? null : self::safeBack($request->query('back'));
+        $config['back'] = $back;
+        $config['backLabel'] = $back ? self::backLabel($back) : null;
+        // ?size=story (2026-12-14): the Scheduler opens a design in a platform's size; the page switches to it
+        // as the Size list does (undoable, saved). Only a known size key, only for a design that is open.
+        $size = $request->query('size');
+        $config['openSize'] = $project && ! $embed && is_string($size) && array_key_exists($size, (array) config('studio.design_sizes')) ? $size : null;
 
         return view('studio.design', ['project' => $project, 'config' => $config, 'embed' => $embed]);
+    }
+
+    /**
+     * A `back` address the designer may go to: only a path on this site
+     * ("/studio-posts-item?id=5#file-9"), never another site ("//x.com",
+     * "/\x.com", "https://..."), no spaces or control characters. Null otherwise.
+     */
+    public static function safeBack($raw): ?string
+    {
+        if (! is_string($raw)) {
+            return null;
+        }
+        $raw = trim($raw);
+        if ($raw === '' || strlen($raw) > 600 || $raw[0] !== '/' || str_starts_with($raw, '//') || str_contains($raw, '\\')) {
+            return null;
+        }
+        if (preg_match('/[\s\x00-\x1F\x7F]/', $raw) || preg_match('/%(0[0-9a-f]|1[0-9a-f]|2f|5c|7f)/i', $raw)) {
+            return null;
+        }
+        $parts = parse_url($raw);
+        if ($parts === false || isset($parts['scheme']) || isset($parts['host']) || isset($parts['user']) || ! isset($parts['path'])) {
+            return null;
+        }
+
+        return $raw;
+    }
+
+    /** What the Back button says for where it goes. */
+    public static function backLabel(string $back): string
+    {
+        $path = strtolower((string) parse_url($back, PHP_URL_PATH));
+
+        return match (true) {
+            $path === '/studio-posts-item' => 'Back to the post',
+            $path === '/studio-posts' => 'Back to the Post library',
+            $path === '/studio-scheduler' => 'Back to the Scheduler',
+            $path === '/studio-exports' => 'Back to Exports',
+            $path === '/studio-media-library' => 'Back to the Media library',
+            $path === '/studio-create' => 'Back to Studio',
+            default => 'Back',
+        };
     }
 
     /** {name?, sizeKey, brandId?, doc (JSON)} → a new design; answers with its address. */

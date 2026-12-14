@@ -1,6 +1,6 @@
 @extends('layouts.master')
 
-@section('title') AniSystem Clients @endsection
+@section('title') anee.io Clients @endsection
 
 @section('css')
 <link href="{{ URL::asset('build/libs/datatables.net-bs4/css/dataTables.bootstrap4.min.css') }}" rel="stylesheet" type="text/css" />
@@ -20,8 +20,8 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Ani-Senso @endslot
-        @slot('title') AniSystem Clients @endslot
+        @slot('li_1') anee.io @endslot
+        @slot('title') anee.io Clients @endslot
     @endcomponent
 
     <div class="row">
@@ -30,8 +30,8 @@
                 <div class="card-body">
                     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
                         <div>
-                            <h4 class="card-title mb-1 text-dark">AniSystem Clients</h4>
-                            <p class="text-secondary mb-0">Paying subscribers of the AniSystem schedule-manager SaaS. Manage their subscriptions here; payments are verified in <a href="{{ route('ecom-orders') }}">E-commerce → Orders</a>.</p>
+                            <h4 class="card-title mb-1 text-dark">anee.io Clients</h4>
+                            <p class="text-secondary mb-0">Paying subscribers of the anee.io schedule-manager SaaS. Manage their subscriptions here; payments are verified in <a href="{{ route('ecom-orders') }}">E-commerce → Orders</a>.</p>
                         </div>
                     </div>
 
@@ -247,7 +247,7 @@ $(document).ready(function() {
             { data: 'phone', name: 'anisystem_users.phone', orderable: false, render: function(d) { return esc(d || '—'); } },
             // Where the farm is (2026-09-16): the flag drawn from the ISO code, the code beside it.
             { data: 'country', name: 'anisystem_users.country', render: function(d) { const c = String(d || 'PH').toUpperCase(); const flag = (/^[A-Z]{2}$/.test(c) && !/Windows/i.test(navigator.userAgent)) ? String.fromCodePoint(...[...c].map((ch) => 0x1F1E6 + ch.charCodeAt(0) - 65)) : ''; return '<span title="' + esc(c) + '">' + flag + ' <small class="text-muted">' + esc(c) + '</small></span>'; } },
-            { data: null, orderable: false, searchable: false, render: function() { return '<span class="badge system-badge">AniSystem</span>'; } },
+            { data: null, orderable: false, searchable: false, render: function() { return '<span class="badge system-badge">anee.io</span>'; } },
             { data: 'subPlanName', name: 'sub.planName', orderable: false,
                 render: function(d, t, row) {
                     if (!d) return '<span class="text-secondary">—</span>';
@@ -439,7 +439,7 @@ $(document).ready(function() {
         let html = '';
 
         html += '<div class="row mb-3">';
-        html += '<div class="col-md-4 mb-2"><div class="client-detail-label">Client</div><div class="fw-semibold text-dark">' + esc(c.fullName) + ' <span class="badge system-badge ms-1">AniSystem</span></div></div>';
+        html += '<div class="col-md-4 mb-2"><div class="client-detail-label">Client</div><div class="fw-semibold text-dark">' + esc(c.fullName) + ' <span class="badge system-badge ms-1">anee.io</span></div></div>';
         html += '<div class="col-md-4 mb-2"><div class="client-detail-label">Email</div><div class="text-dark">' + esc(c.email) + '</div></div>';
         html += '<div class="col-md-4 mb-2"><div class="client-detail-label">Phone</div><div class="text-dark">' + esc(c.phone || '—') + '</div></div>';
         html += '<div class="col-md-4 mb-2"><div class="client-detail-label">Country</div><div class="text-dark">' + esc(String(c.country || 'PH').toUpperCase()) + '</div></div>';

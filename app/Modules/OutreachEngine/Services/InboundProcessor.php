@@ -7,6 +7,7 @@ use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
+use App\Modules\OutreachEngine\Services\Flows\FlowEngine;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
@@ -188,10 +189,24 @@ class InboundProcessor
         }
 
         if ($lead && $direction === OutreachInboundMessage::DIRECTION_INBOUND) {
-            if (!$isBounce && $this->isUnsubscribeRequest($message)) {
+            $unsubscribe = !$isBounce && $this->isUnsubscribeRequest($message);
+
+            if ($unsubscribe) {
                 $this->applyUnsubscribe($lead, $matchedLog);
             } else {
                 $this->applyAutoStop($lead, $isBounce, $matchedLog);
+            }
+
+            // Lead Finder > AI Flows: the lead's flow run hears about it (a reply moves it
+            // on, a bounce or an unsubscribe stops it). Never fails the poll.
+            try {
+                (new FlowEngine($this->settings))->onInbound(
+                    $lead->fresh() ?? $lead,
+                    $row,
+                    $isBounce ? 'bounce' : ($unsubscribe ? 'unsubscribe' : 'reply')
+                );
+            } catch (\Throwable $e) {
+                Log::error('[OutreachEngine] Flow hook failed for lead ' . $lead->id . ': ' . $e->getMessage());
             }
         }
 

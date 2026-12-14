@@ -104,7 +104,7 @@ class EcomThankYouPageSetting extends BaseModel
                 'savePhotoButtonText' => 'I-save bilang Photo',
                 'savingText' => 'Saving...',
                 'homeButtonText' => 'Bumalik sa Home',
-                'footerText' => 'Secured by Ani-Senso Academy',
+                'footerText' => 'Secured by anee.io',
                 'statusVerifiedText' => 'Payment Verified',
                 'statusPendingText' => 'Pending Verification',
             ]);

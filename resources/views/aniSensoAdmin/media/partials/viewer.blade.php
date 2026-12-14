@@ -31,7 +31,9 @@ document.addEventListener('error', function (e) {
     el.replaceWith(gone);
 }, true);
 
-$(function () {
+// This partial sits in the page body, above the layout's jQuery, so wait for the
+// whole page before using $ (it used to throw "$ is not defined").
+document.addEventListener('DOMContentLoaded', function () {
     $(document).on('click', '.js-open', function () {
         const url = $(this).data('url');
         const caption = $(this).data('caption') || '';

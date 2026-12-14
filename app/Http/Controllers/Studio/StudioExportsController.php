@@ -157,6 +157,17 @@ class StudioExportsController extends StudioBaseController
             : collect();
         $posts = $this->chunked($ids, fn ($part) => StudioPost::active()->forUser($uid)->whereIn('mediaId', $part)
             ->where('status', '!=', 'canceled')->with('targets')->orderByDesc('id')->get())->groupBy('mediaId');
+        // 2026-12-14: a post with several photos lists them all in mediaIds (mediaId is only the first)
+        $wanted = array_flip($ids);
+        $carousels = StudioPost::active()->forUser($uid)->whereNotNull('mediaIds')->where('status', '!=', 'canceled')
+            ->with('targets')->orderByDesc('id')->limit(2000)->get();
+        foreach ($carousels as $p) {
+            foreach ($p->mediaIdList() as $mid) {
+                if ($mid !== (int) $p->mediaId && isset($wanted[$mid])) {
+                    $posts->put($mid, $posts->get($mid, collect())->push($p));
+                }
+            }
+        }
         $brands = StudioBrand::active()->get(['id', 'name'])->keyBy('id');
 
         // the newest export of each project (a video and a photo of it count apart)

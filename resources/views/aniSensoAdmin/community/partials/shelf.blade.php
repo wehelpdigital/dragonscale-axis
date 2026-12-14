@@ -25,7 +25,6 @@
         ['plans', 'Shared plans', 'bx-spreadsheet', 'anisenso-community.plans'],
         ['reports', 'Reports', 'bx-flag', 'anisenso-community.reports'],
         ['announcements', 'Announcements', 'bx-broadcast', 'anisenso-community.announcements'],
-        ['ai', 'AI answers', 'bx-bot', 'anisenso-community.ai-answers'],
     ];
 @endphp
 <div class="cm-shelf">

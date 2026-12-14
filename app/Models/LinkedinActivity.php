@@ -24,6 +24,9 @@ class LinkedinActivity extends BaseModel
         'post_commented' => 'Commented on a prospect\'s post',
         'engage_reply_found' => 'Reply to your comment found',
         'engage_replied' => 'Answered a reply to your comment',
+        'profile_viewed' => 'Viewed a profile (LinkedIn flow)',
+        'profile_followed' => 'Followed someone (LinkedIn flow)',
+        'post_liked' => 'Liked a post (LinkedIn flow)',
         'post_published' => 'Post published',
         'post_failed' => 'Post failed',
         'paused' => 'Paused',
@@ -35,6 +38,7 @@ class LinkedinActivity extends BaseModel
         'message_sent' => 'bx-message-square-dots', 'followup_sent' => 'bx-message-square-add', 'reply_received' => 'bx-message-rounded-check',
         'comment_found' => 'bx-comment', 'comment_replied' => 'bx-comment-check', 'comment_dm_sent' => 'bx-send', 'post_commented' => 'bx-conversation',
         'engage_reply_found' => 'bx-message-rounded-dots', 'engage_replied' => 'bx-message-rounded-check',
+        'profile_viewed' => 'bx-show', 'profile_followed' => 'bx-user-voice', 'post_liked' => 'bx-like',
         'post_published' => 'bx-news', 'post_failed' => 'bx-error', 'paused' => 'bx-pause-circle', 'error' => 'bx-error-circle',
     ];
 

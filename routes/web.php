@@ -131,142 +131,12 @@ Route::post('/crypto-set-change', [App\Http\Controllers\CryptoSetChangeControlle
 Route::get('/crypto-set-update', [App\Http\Controllers\CryptoSetUpdateController::class, 'index'])->name('crypto-set-update.index')->middleware('auth');
 Route::post('/crypto-set-update', [App\Http\Controllers\CryptoSetUpdateController::class, 'update'])->name('crypto-set-update.update')->middleware('auth');
 
-// Ani-Senso Course routes
-Route::get('/anisenso-courses', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'index'])->name('anisenso-courses')->middleware('auth');
-Route::get('/anisenso-courses-create', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'create'])->name('anisenso-courses.create')->middleware('auth');
-Route::get('/anisenso-courses-add', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'create'])->name('anisenso-courses-add')->middleware('auth');
-Route::get('/anisenso-courses-edit', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'editPage'])->name('anisenso-courses-edit')->middleware('auth');
-Route::post('/anisenso-courses', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'store'])->name('anisenso-courses.store')->middleware('auth');
-// The page lives at /anisenso-courses-edit; this is the record behind it.
-Route::get('/anisenso-courses-one', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'edit'])->name('anisenso-courses.edit')->middleware('auth');
-Route::put('/anisenso-courses', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'update'])->name('anisenso-courses.update')->middleware('auth');
-Route::delete('/anisenso-courses', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'destroy'])->name('anisenso-courses.destroy')->middleware('auth');
-Route::put('/anisenso-courses-status', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'toggleStatus'])->name('anisenso-courses.status')->middleware('auth');
-
-// Ani-Senso Course Contents routes
-Route::get('/anisenso-courses-contents', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'contents'])->name('anisenso-courses.contents')->middleware('auth');
-Route::get('/anisenso-courses-contents-add-chapter', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'addChapter'])->name('anisenso-courses.chapters.add')->middleware('auth');
-Route::get('/anisenso-courses-contents-edit', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'editChapter'])->name('anisenso-courses.chapters.edit')->middleware('auth');
-Route::post('/anisenso-courses-chapters', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'storeChapter'])->name('anisenso-courses.chapters.store')->middleware('auth');
-Route::put('/anisenso-courses-chapters', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'updateChapter'])->name('anisenso-courses.chapters.update')->middleware('auth');
-Route::delete('/anisenso-courses-chapters', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'destroyChapter'])->name('anisenso-courses.chapters.destroy')->middleware('auth');
-Route::put('/anisenso-courses-chapters-order', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'updateChapterOrder'])->name('anisenso-courses.chapters.order')->middleware('auth');
-
-// Ani-Senso Course Topics routes
-Route::get('/anisenso-courses-topics', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'courseTopics'])->name('anisenso-courses-topics')->middleware('auth');
-Route::get('/anisenso-courses-all-topics', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'courseAllTopics'])->name('anisenso-courses.all-topics')->middleware('auth');
-Route::get('/anisenso-courses-topics-add', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'addTopic'])->name('anisenso-courses-topics-add')->middleware('auth');
-Route::get('/anisenso-courses-topics-edit', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'editTopic'])->name('anisenso-courses-topics-edit')->middleware('auth');
-Route::get('/anisenso-courses-topics-resources', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'topicResources'])->name('anisenso-courses-topics-resources')->middleware('auth');
-Route::post('/anisenso-courses-topics-resources-upload', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'uploadResource'])->name('anisenso-courses-topics-resources.upload')->middleware('auth');
-
-// Ani-Senso Course Access Tags routes
-Route::get('/anisenso-courses-tags', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseTagsController::class, 'index'])->name('anisenso-courses-tags')->middleware('auth');
-Route::get('/anisenso-courses-tags-add', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseTagsController::class, 'create'])->name('anisenso-courses-tags.create')->middleware('auth');
-Route::post('/anisenso-courses-tags', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseTagsController::class, 'store'])->name('anisenso-courses-tags.store')->middleware('auth');
-Route::get('/anisenso-courses-tags-edit', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseTagsController::class, 'edit'])->name('anisenso-courses-tags.edit')->middleware('auth');
-Route::put('/anisenso-courses-tags', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseTagsController::class, 'update'])->name('anisenso-courses-tags.update')->middleware('auth');
-Route::delete('/anisenso-courses-tags', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseTagsController::class, 'destroy'])->name('anisenso-courses-tags.destroy')->middleware('auth');
-Route::put('/anisenso-courses-topics-resources-order', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'updateResourceOrder'])->name('anisenso-courses-topics-resources.order')->middleware('auth');
-Route::post('/anisenso-courses-topics', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'storeTopic'])->name('anisenso-courses-topics.store')->middleware('auth');
-Route::put('/anisenso-courses-topics', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'updateTopic'])->name('anisenso-courses-topics.update')->middleware('auth');
-Route::delete('/anisenso-courses-topics', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'destroyTopic'])->name('anisenso-courses-topics.destroy')->middleware('auth');
-Route::put('/anisenso-topics-order', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'updateTopicOrder'])->name('anisenso-topics.order')->middleware('auth');
-
-// Ani-Senso Course Students routes
-Route::get('/anisenso-courses-students', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseStudentsController::class, 'getStudents'])->name('anisenso-courses.students')->middleware('auth');
-Route::get('/anisenso-courses-students-search', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseStudentsController::class, 'searchAvailableStudents'])->name('anisenso-courses.students.search')->middleware('auth');
-Route::post('/anisenso-courses-students-enroll', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseStudentsController::class, 'enrollStudent'])->name('anisenso-courses.students.enroll')->middleware('auth');
-Route::get('/anisenso-courses-enrollments', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseStudentsController::class, 'getEnrollment'])->name('anisenso-courses.enrollments.get')->middleware('auth');
-Route::put('/anisenso-courses-enrollments', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseStudentsController::class, 'updateEnrollment'])->name('anisenso-courses.enrollments.update')->middleware('auth');
-Route::delete('/anisenso-courses-enrollments', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseStudentsController::class, 'removeStudent'])->name('anisenso-courses.enrollments.delete')->middleware('auth');
-Route::post('/anisenso-courses-enrollments-reset-progress', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseStudentsController::class, 'resetProgress'])->name('anisenso-courses.enrollments.reset-progress')->middleware('auth');
-Route::post('/anisenso-courses-students-send-password-reset', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseStudentsController::class, 'sendPasswordResetEmail'])->name('anisenso-courses.students.send-password-reset')->middleware('auth');
-
-// Ani-Senso Course Audit routes
-Route::get('/anisenso-courses-audit', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseAuditController::class, 'getAuditLogs'])->name('anisenso-courses.audit')->middleware('auth');
-Route::get('/anisenso-courses-audit-users', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseAuditController::class, 'getUsers'])->name('anisenso-courses.audit.users')->middleware('auth');
-
-// Ani-Senso Course Reviews routes
-Route::get('/anisenso-courses-reviews', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseReviewsController::class, 'getReviews'])->name('anisenso-courses.reviews')->middleware('auth');
-Route::delete('/anisenso-courses-reviews', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseReviewsController::class, 'deleteReview'])->name('anisenso-courses.reviews.delete')->middleware('auth');
-Route::put('/anisenso-courses-reviews-approval', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseReviewsController::class, 'toggleApproval'])->name('anisenso-courses.reviews.approval')->middleware('auth');
-Route::put('/anisenso-courses-reviews-featured', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseReviewsController::class, 'toggleFeatured'])->name('anisenso-courses.reviews.featured')->middleware('auth');
-Route::post('/anisenso-courses-reviews-reply', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseReviewsController::class, 'addReply'])->name('anisenso-courses.reviews.reply')->middleware('auth');
-Route::delete('/anisenso-courses-review-replies', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseReviewsController::class, 'deleteReply'])->name('anisenso-courses.reviews.reply.delete')->middleware('auth');
-
-// Ani-Senso Course Settings routes
-Route::get('/anisenso-courses-settings', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseSettingsController::class, 'getSettings'])->name('anisenso-courses.settings')->middleware('auth');
-Route::put('/anisenso-courses-settings-course-flow', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseSettingsController::class, 'updateCourseFlow'])->name('anisenso-courses.settings.course-flow')->middleware('auth');
-
-// Ani-Senso Course Certificate routes
-Route::get('/anisenso-courses-certificate-designer', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseCertificatesController::class, 'designer'])->name('anisenso-courses.certificate.designer')->middleware('auth');
-Route::get('/anisenso-courses-certificate', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseCertificatesController::class, 'getTemplate'])->name('anisenso-courses.certificate.get')->middleware('auth');
-Route::put('/anisenso-courses-certificate', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseCertificatesController::class, 'saveTemplate'])->name('anisenso-courses.certificate.save')->middleware('auth');
-Route::post('/anisenso-courses-certificate-background', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseCertificatesController::class, 'uploadBackground'])->name('anisenso-courses.certificate.background')->middleware('auth');
-Route::delete('/anisenso-courses-certificate-background', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseCertificatesController::class, 'removeBackground'])->name('anisenso-courses.certificate.background.remove')->middleware('auth');
-Route::post('/anisenso-courses-certificate-assets', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseCertificatesController::class, 'uploadAsset'])->name('anisenso-courses.certificate.assets.upload')->middleware('auth');
-Route::get('/anisenso-courses-certificate-assets', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseCertificatesController::class, 'getAssets'])->name('anisenso-courses.certificate.assets')->middleware('auth');
-Route::delete('/anisenso-courses-certificate-assets', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseCertificatesController::class, 'deleteAsset'])->name('anisenso-courses.certificate.assets.delete')->middleware('auth');
-Route::put('/anisenso-courses-certificate-toggle-status', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseCertificatesController::class, 'toggleStatus'])->name('anisenso-courses.certificate.toggle-status')->middleware('auth');
-
-// Image upload route for TinyMCE
-Route::post('/upload-image', [App\Http\Controllers\aniSensoAdmin\AniSensoCourseController::class, 'uploadImage'])->name('upload-image')->middleware('auth');
-
-// Ani-Senso Website Pages
-Route::get('/anisenso-website-pages', [App\Http\Controllers\aniSensoAdmin\AniSensoWebsitePagesController::class, 'index'])->name('anisenso-website-pages')->middleware('auth');
-Route::get('/anisenso-website-pages-add', [App\Http\Controllers\aniSensoAdmin\AniSensoWebsitePagesController::class, 'create'])->name('anisenso-website-pages.create')->middleware('auth');
-Route::post('/anisenso-website-pages', [App\Http\Controllers\aniSensoAdmin\AniSensoWebsitePagesController::class, 'store'])->name('anisenso-website-pages.store')->middleware('auth');
-Route::get('/anisenso-website-pages-edit', [App\Http\Controllers\aniSensoAdmin\AniSensoWebsitePagesController::class, 'edit'])->name('anisenso-website-pages.edit')->middleware('auth');
-Route::put('/anisenso-website-pages', [App\Http\Controllers\aniSensoAdmin\AniSensoWebsitePagesController::class, 'update'])->name('anisenso-website-pages.update')->middleware('auth');
-Route::delete('/anisenso-website-pages', [App\Http\Controllers\aniSensoAdmin\AniSensoWebsitePagesController::class, 'destroy'])->name('anisenso-website-pages.destroy')->middleware('auth');
-Route::post('/anisenso-website-pages-toggle-status', [App\Http\Controllers\aniSensoAdmin\AniSensoWebsitePagesController::class, 'toggleStatus'])->name('anisenso-website-pages.toggle-status')->middleware('auth');
-Route::post('/anisenso-website-pages-update-order', [App\Http\Controllers\aniSensoAdmin\AniSensoWebsitePagesController::class, 'updateOrder'])->name('anisenso-website-pages.update-order')->middleware('auth');
-
-// Ani-Senso Homepage Settings
-Route::get('/anisenso-homepage-settings', [App\Http\Controllers\aniSensoAdmin\AniSensoHomepageSettingsController::class, 'index'])->name('anisenso-homepage-settings')->middleware('auth');
-Route::get('/anisenso-homepage-settings-section', [App\Http\Controllers\aniSensoAdmin\AniSensoHomepageSettingsController::class, 'getSectionData'])->name('anisenso-homepage-settings.section.data')->middleware('auth');
-Route::put('/anisenso-homepage-settings-section', [App\Http\Controllers\aniSensoAdmin\AniSensoHomepageSettingsController::class, 'updateSection'])->name('anisenso-homepage-settings.section.update')->middleware('auth');
-Route::post('/anisenso-homepage-settings-section-image', [App\Http\Controllers\aniSensoAdmin\AniSensoHomepageSettingsController::class, 'uploadSectionImage'])->name('anisenso-homepage-settings.section.image')->middleware('auth');
-Route::post('/anisenso-homepage-settings-section-items', [App\Http\Controllers\aniSensoAdmin\AniSensoHomepageSettingsController::class, 'storeItem'])->name('anisenso-homepage-settings.items.store')->middleware('auth');
-Route::put('/anisenso-homepage-settings-items', [App\Http\Controllers\aniSensoAdmin\AniSensoHomepageSettingsController::class, 'updateItem'])->name('anisenso-homepage-settings.items.update')->middleware('auth');
-Route::post('/anisenso-homepage-settings-items-image', [App\Http\Controllers\aniSensoAdmin\AniSensoHomepageSettingsController::class, 'uploadItemImage'])->name('anisenso-homepage-settings.items.image')->middleware('auth');
-Route::put('/anisenso-homepage-settings-items-extra', [App\Http\Controllers\aniSensoAdmin\AniSensoHomepageSettingsController::class, 'updateItemExtra'])->name('anisenso-homepage-settings.items.extra')->middleware('auth');
-Route::post('/anisenso-homepage-settings-items-reorder', [App\Http\Controllers\aniSensoAdmin\AniSensoHomepageSettingsController::class, 'reorderItems'])->name('anisenso-homepage-settings.items.reorder')->middleware('auth');
-Route::delete('/anisenso-homepage-settings-items', [App\Http\Controllers\aniSensoAdmin\AniSensoHomepageSettingsController::class, 'deleteItem'])->name('anisenso-homepage-settings.items.delete')->middleware('auth');
-Route::post('/anisenso-homepage-settings-sections-reorder', [App\Http\Controllers\aniSensoAdmin\AniSensoHomepageSettingsController::class, 'reorderSections'])->name('anisenso-homepage-settings.sections.reorder')->middleware('auth');
-Route::post('/anisenso-homepage-settings-toggle', [App\Http\Controllers\aniSensoAdmin\AniSensoHomepageSettingsController::class, 'toggleSection'])->name('anisenso-homepage-settings.toggle')->middleware('auth');
-Route::post('/anisenso-homepage-settings-upload-slide', [App\Http\Controllers\aniSensoAdmin\AniSensoHomepageSettingsController::class, 'uploadSlide'])->name('anisenso-homepage-settings.upload-slide')->middleware('auth');
-
-// Ani-Senso Blog routes
-Route::get('/anisenso-blogs', [App\Http\Controllers\aniSensoAdmin\BlogsController::class, 'index'])->name('anisenso-blogs')->middleware('auth');
-Route::get('/anisenso-blogs-add', [App\Http\Controllers\aniSensoAdmin\BlogsController::class, 'create'])->name('anisenso-blogs.create')->middleware('auth');
-Route::post('/anisenso-blogs', [App\Http\Controllers\aniSensoAdmin\BlogsController::class, 'store'])->name('anisenso-blogs.store')->middleware('auth');
-Route::get('/anisenso-blogs-edit', [App\Http\Controllers\aniSensoAdmin\BlogsController::class, 'edit'])->name('anisenso-blogs.edit')->middleware('auth');
-Route::put('/anisenso-blogs', [App\Http\Controllers\aniSensoAdmin\BlogsController::class, 'update'])->name('anisenso-blogs.update')->middleware('auth');
-Route::delete('/anisenso-blogs', [App\Http\Controllers\aniSensoAdmin\BlogsController::class, 'destroy'])->name('anisenso-blogs.destroy')->middleware('auth');
-Route::post('/anisenso-blogs-toggle-featured', [App\Http\Controllers\aniSensoAdmin\BlogsController::class, 'toggleFeatured'])->name('anisenso-blogs.toggle-featured')->middleware('auth');
-Route::patch('/anisenso-blogs-status', [App\Http\Controllers\aniSensoAdmin\BlogsController::class, 'updateStatus'])->name('anisenso-blogs.update-status')->middleware('auth');
-Route::delete('/anisenso-blogs-image', [App\Http\Controllers\aniSensoAdmin\BlogsController::class, 'removeImage'])->name('anisenso-blogs.remove-image')->middleware('auth');
-
-// Ani-Senso Chat Support
-Route::get('/anisenso-website-chat-support', [App\Http\Controllers\aniSensoAdmin\AniSensoChatSupportController::class, 'index'])->name('anisenso-website-chat-support')->middleware('auth');
-Route::get('/anisenso-website-chat-support-conversations', [App\Http\Controllers\aniSensoAdmin\AniSensoChatSupportController::class, 'getConversations'])->name('anisenso-website-chat-support.conversations')->middleware('auth');
-Route::get('/anisenso-website-chat-support-messages', [App\Http\Controllers\aniSensoAdmin\AniSensoChatSupportController::class, 'getMessages'])->name('anisenso-website-chat-support.messages')->middleware('auth');
-Route::post('/anisenso-website-chat-support-send', [App\Http\Controllers\aniSensoAdmin\AniSensoChatSupportController::class, 'sendMessage'])->name('anisenso-website-chat-support.send')->middleware('auth');
-Route::post('/anisenso-website-chat-support-close', [App\Http\Controllers\aniSensoAdmin\AniSensoChatSupportController::class, 'closeConversation'])->name('anisenso-website-chat-support.close')->middleware('auth');
-Route::post('/anisenso-website-chat-support-reopen', [App\Http\Controllers\aniSensoAdmin\AniSensoChatSupportController::class, 'reopenConversation'])->name('anisenso-website-chat-support.reopen')->middleware('auth');
-Route::delete('/anisenso-website-chat-support', [App\Http\Controllers\aniSensoAdmin\AniSensoChatSupportController::class, 'destroy'])->name('anisenso-website-chat-support.destroy')->middleware('auth');
-
-// Testimonials
-Route::get('/anisenso-website-testimonials', [App\Http\Controllers\aniSensoAdmin\TestimonialsController::class, 'index'])->name('anisenso-website-testimonials')->middleware('auth');
-Route::get('/anisenso-website-testimonials-list-for-picker', [App\Http\Controllers\aniSensoAdmin\TestimonialsController::class, 'listForPicker'])->name('anisenso-website-testimonials.picker')->middleware('auth');
-Route::post('/anisenso-website-testimonials-add-to-homepage', [App\Http\Controllers\aniSensoAdmin\TestimonialsController::class, 'addToHomepage'])->name('anisenso-website-testimonials.add-to-homepage')->middleware('auth');
-Route::post('/anisenso-website-testimonials', [App\Http\Controllers\aniSensoAdmin\TestimonialsController::class, 'store'])->name('anisenso-website-testimonials.store')->middleware('auth');
-Route::put('/anisenso-website-testimonials', [App\Http\Controllers\aniSensoAdmin\TestimonialsController::class, 'update'])->name('anisenso-website-testimonials.update')->middleware('auth');
-Route::delete('/anisenso-website-testimonials', [App\Http\Controllers\aniSensoAdmin\TestimonialsController::class, 'destroy'])->name('anisenso-website-testimonials.destroy')->middleware('auth');
-Route::post('/anisenso-website-testimonials-toggle', [App\Http\Controllers\aniSensoAdmin\TestimonialsController::class, 'toggleActive'])->name('anisenso-website-testimonials.toggle')->middleware('auth');
-Route::post('/anisenso-website-chat-support-settings', [App\Http\Controllers\aniSensoAdmin\AniSensoChatSupportController::class, 'saveSettings'])->name('anisenso-website-chat-support.settings')->middleware('auth');
+// anee.io (Ani-Senso code) admin pages removed on 2026-12-14: Course (and its
+// /upload-image), the old anisenso.com website (Pages, Homepage Settings, Blog,
+// Testimonials, Chat Support), Tutorials, Email Layouts, AI Answers, the DS
+// AXIS Support copy, Member Media Gallery/Drawings/Notes/Maps/Collab Rooms and
+// Knowledgebase > Crop Breeds. Every table they used is kept with its data;
+// the course models and the api.php course routes stay for e-commerce.
 
 /*
 |--------------------------------------------------------------------------
@@ -594,23 +464,13 @@ Route::delete('/anisenso-blog', [App\Http\Controllers\aniSensoAdmin\AniSensoBlog
 // written to from here and not moderated from here.
 Route::get('/anisenso-blog-comments', [App\Http\Controllers\aniSensoAdmin\AniSensoBlogController::class, 'comments'])->whereNumber('id')->name('anisenso-blog.comments')->middleware('auth');
 Route::delete('/anisenso-blog-comments', [App\Http\Controllers\aniSensoAdmin\AniSensoBlogController::class, 'deleteComment'])->whereNumber('id')->name('anisenso-blog.comments.delete')->middleware('auth');
-Route::get('/anisenso-tutorials', [App\Http\Controllers\aniSensoAdmin\AniSensoTutorialController::class, 'index'])->name('anisenso-tutorials.index')->middleware('auth');
-Route::get('/anisenso-tutorials-create', [App\Http\Controllers\aniSensoAdmin\AniSensoTutorialController::class, 'create'])->name('anisenso-tutorials.create')->middleware('auth');
-Route::post('/anisenso-tutorials', [App\Http\Controllers\aniSensoAdmin\AniSensoTutorialController::class, 'store'])->name('anisenso-tutorials.store')->middleware('auth');
-Route::get('/anisenso-tutorials-edit', [App\Http\Controllers\aniSensoAdmin\AniSensoTutorialController::class, 'edit'])->whereNumber('id')->name('anisenso-tutorials.edit')->middleware('auth');
-Route::put('/anisenso-tutorials', [App\Http\Controllers\aniSensoAdmin\AniSensoTutorialController::class, 'update'])->whereNumber('id')->name('anisenso-tutorials.update')->middleware('auth');
-Route::delete('/anisenso-tutorials', [App\Http\Controllers\aniSensoAdmin\AniSensoTutorialController::class, 'destroy'])->whereNumber('id')->name('anisenso-tutorials.destroy')->middleware('auth');
-// AniSystem's in-app "How to use" guides — one per module per device. The
-// Tutorials routes above are the YouTube library, which is a different thing.
-// Drag-and-drop editor for the same email templates Mail Settings edits by hand.
+// AniSystem's in-app "How to use" guides — one per module per device (below the mail book).
 /* The mail book: every email AniSystem has meant to send, and the button that
    does now what the cron does at ten past. One path segment, parameters in the
    query string, as every route in this admin is. */
 Route::get('/anisenso-mail-log', [App\Http\Controllers\aniSensoAdmin\AnisystemMailLogController::class, 'index'])->name('anisenso-mail-log.index')->middleware('auth');
 Route::post('/anisenso-mail-log-run', [App\Http\Controllers\aniSensoAdmin\AnisystemMailLogController::class, 'run'])->name('anisenso-mail-log.run')->middleware('auth');
 Route::post('/anisenso-mail-log-retry', [App\Http\Controllers\aniSensoAdmin\AnisystemMailLogController::class, 'retry'])->name('anisenso-mail-log.retry')->middleware('auth');
-Route::get('/anisenso-email-builder', [App\Http\Controllers\aniSensoAdmin\AniSensoEmailBuilderController::class, 'index'])->name('anisenso-email-builder.index')->middleware('auth');
-Route::put('/anisenso-email-builder', [App\Http\Controllers\aniSensoAdmin\AniSensoEmailBuilderController::class, 'update'])->whereNumber('id')->name('anisenso-email-builder.update')->middleware('auth');
 Route::get('/anisenso-help-guides', [App\Http\Controllers\aniSensoAdmin\AniSensoHelpGuideController::class, 'index'])->name('anisenso-help-guides.index')->middleware('auth');
 Route::put('/anisenso-help-guides', [App\Http\Controllers\aniSensoAdmin\AniSensoHelpGuideController::class, 'update'])->name('anisenso-help-guides.update')->middleware('auth');
 Route::post('/anisenso-help-guides-copy', [App\Http\Controllers\aniSensoAdmin\AniSensoHelpGuideController::class, 'copyFrom'])->name('anisenso-help-guides.copy')->middleware('auth');
@@ -621,26 +481,9 @@ Route::get('/anisenso-legal-edit', [App\Http\Controllers\aniSensoAdmin\AniSensoL
 Route::put('/anisenso-legal', [App\Http\Controllers\aniSensoAdmin\AniSensoLegalController::class, 'update'])->whereNumber('id')->name('anisenso-legal.update')->middleware('auth');
 Route::get('/anisenso-community-announcements', [App\Http\Controllers\aniSensoAdmin\AniSensoCommunityController::class, 'announcements'])->name('anisenso-community.announcements')->middleware('auth');
 Route::post('/anisenso-community-announcements', [App\Http\Controllers\aniSensoAdmin\AniSensoCommunityController::class, 'broadcast'])->name('anisenso-community.announcements.send')->middleware('auth');
-// AniSenso — AI answers for community questions
-Route::get('/anisenso-community-ai-answers', [App\Http\Controllers\aniSensoAdmin\CommunityAiAnswersController::class, 'index'])->name('anisenso-community.ai-answers')->middleware('auth');
-Route::post('/anisenso-community-ai-answers-generate', [App\Http\Controllers\aniSensoAdmin\CommunityAiAnswersController::class, 'generate'])->name('anisenso-community.ai-answers.generate')->middleware('auth');
-Route::get('/anisenso-community-ai-answers-posted', [App\Http\Controllers\aniSensoAdmin\CommunityAiAnswersController::class, 'posted'])->name('anisenso-community.ai-answers.posted')->middleware('auth');
-Route::put('/anisenso-community-ai-answers-posted-update', [App\Http\Controllers\aniSensoAdmin\CommunityAiAnswersController::class, 'updatePosted'])->name('anisenso-community.ai-answers.posted.update')->middleware('auth');
-Route::delete('/anisenso-community-ai-answers-unpost', [App\Http\Controllers\aniSensoAdmin\CommunityAiAnswersController::class, 'unpost'])->name('anisenso-community.ai-answers.unpost')->middleware('auth');
-Route::post('/anisenso-community-ai-answers-tidy', [App\Http\Controllers\aniSensoAdmin\CommunityAiAnswersController::class, 'tidy'])->name('anisenso-community.ai-answers.tidy')->middleware('auth');
-Route::post('/anisenso-community-ai-answers-regenerate', [App\Http\Controllers\aniSensoAdmin\CommunityAiAnswersController::class, 'regenerate'])->name('anisenso-community.ai-answers.regenerate')->middleware('auth');
-Route::post('/anisenso-community-ai-answers-post-all', [App\Http\Controllers\aniSensoAdmin\CommunityAiAnswersController::class, 'postAll'])->name('anisenso-community.ai-answers.post-all')->middleware('auth');
-Route::put('/anisenso-community-ai-answers', [App\Http\Controllers\aniSensoAdmin\CommunityAiAnswersController::class, 'update'])->whereNumber('id')->name('anisenso-community.ai-answers.update')->middleware('auth');
-Route::post('/anisenso-community-ai-answers-post', [App\Http\Controllers\aniSensoAdmin\CommunityAiAnswersController::class, 'post'])->whereNumber('id')->name('anisenso-community.ai-answers.post')->middleware('auth');
-Route::delete('/anisenso-community-ai-answers', [App\Http\Controllers\aniSensoAdmin\CommunityAiAnswersController::class, 'dismiss'])->whereNumber('id')->name('anisenso-community.ai-answers.dismiss')->middleware('auth');
 
-// AniSenso — Support desk (answer client tickets; replies ping their bell)
 // What growers think of the AniSystem app: ratings and written reviews.
 Route::get('/anisenso-reviews', [App\Http\Controllers\aniSensoAdmin\AniSensoReviewController::class, 'index'])->name('anisenso-reviews.index')->middleware('auth');
-Route::get('/anisenso-support', [App\Http\Controllers\aniSensoAdmin\AniSensoSupportController::class, 'index'])->name('anisenso-support.index')->middleware('auth');
-Route::post('/anisenso-support-reply', [App\Http\Controllers\aniSensoAdmin\AniSensoSupportController::class, 'reply'])->whereNumber('id')->name('anisenso-support.reply')->middleware('auth');
-Route::post('/anisenso-support-close', [App\Http\Controllers\aniSensoAdmin\AniSensoSupportController::class, 'close'])->whereNumber('id')->name('anisenso-support.close')->middleware('auth');
-Route::post('/anisenso-support-reopen', [App\Http\Controllers\aniSensoAdmin\AniSensoSupportController::class, 'reopen'])->whereNumber('id')->name('anisenso-support.reopen')->middleware('auth');
 
 //Language Translation
 Route::get('index/{locale}', [App\Http\Controllers\HomeController::class, 'lang']);
@@ -1072,52 +915,22 @@ Route::post('/api-docs/regenerate-key', [App\Http\Controllers\Api\ApiDocumentati
 // Recommendation Settings - API Provider routes (wildcard - MUST be after specific routes)
 
 // ==================== ANI-SENSO MEDIA ====================
-// What the members drew, photographed and mapped, and what their teams did in
-// the Collab Room. Read and remove; the apps themselves are where things are
-// made.
-Route::get('/anisenso-media-gallery', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'gallery'])->name('anisenso-media-gallery')->middleware('auth');
-Route::get('/anisenso-media-gallery-data', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'galleryData'])->name('anisenso-media-gallery.data')->middleware('auth');
-Route::delete('/anisenso-media-gallery-delete', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'galleryDestroy'])->name('anisenso-media-gallery.delete')->middleware('auth');
-
-Route::get('/anisenso-media-drawings', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'drawings'])->name('anisenso-media-drawings')->middleware('auth');
-Route::get('/anisenso-media-drawings-data', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'drawingsData'])->name('anisenso-media-drawings.data')->middleware('auth');
-Route::delete('/anisenso-media-drawings-delete', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'drawingDestroy'])->name('anisenso-media-drawings.delete')->middleware('auth');
-
-Route::get('/anisenso-media-maps', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'maps'])->name('anisenso-media-maps')->middleware('auth');
-Route::get('/anisenso-media-maps-data', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'mapsData'])->name('anisenso-media-maps.data')->middleware('auth');
-Route::get('/anisenso-media-maps-one', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'mapShow'])->name('anisenso-media-maps.show')->middleware('auth');
-Route::delete('/anisenso-media-maps-delete', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'mapDestroy'])->name('anisenso-media-maps.delete')->middleware('auth');
-
-Route::get('/anisenso-media-notes', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'notes'])->name('anisenso-media-notes')->middleware('auth');
-Route::get('/anisenso-media-notes-data', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'notesData'])->name('anisenso-media-notes.data')->middleware('auth');
-Route::get('/anisenso-media-notes-one', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'noteShow'])->name('anisenso-media-notes.show')->middleware('auth');
-Route::delete('/anisenso-media-notes-delete', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'noteDestroy'])->name('anisenso-media-notes.delete')->middleware('auth');
-
+// Reels & Stories (public content to moderate) and one season's Collab Room,
+// read from its Schedule Manager page. The Gallery, Drawings, Notes, Maps and
+// Collab Rooms lists were removed on 2026-12-14 (Schedule Manager shows the
+// same per season).
 Route::get('/anisenso-media-reels', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'reels'])->name('anisenso-media-reels')->middleware('auth');
 Route::get('/anisenso-media-reels-data', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'reelsData'])->name('anisenso-media-reels.data')->middleware('auth');
 Route::delete('/anisenso-media-reels-delete', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'reelDestroy'])->name('anisenso-media-reels.delete')->middleware('auth');
 
-Route::get('/anisenso-media-rooms', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'rooms'])->name('anisenso-media-rooms')->middleware('auth');
-Route::get('/anisenso-media-rooms-data', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'roomsData'])->name('anisenso-media-rooms.data')->middleware('auth');
 Route::get('/anisenso-media-rooms-one', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'roomShow'])->name('anisenso-media-rooms.show')->middleware('auth');
 Route::post('/anisenso-media-rooms-message-post', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'roomMessagePost'])->name('anisenso-media-rooms.message.post')
     ->middleware('auth');
 Route::delete('/anisenso-media-rooms-message-delete', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'roomMessageDestroy'])->name('anisenso-media-rooms.message.delete')->middleware('auth');
 Route::delete('/anisenso-media-rooms-recording-delete', [App\Http\Controllers\aniSensoAdmin\AnisystemMediaController::class, 'roomRecordingDestroy'])->name('anisenso-media-rooms.recording.delete')->middleware('auth');
 
-// ==================== KNOWLEDGEBASE MODULE ====================
-
-// Crop Breeds
-Route::get('/knowledgebase-crop-breeds', [App\Http\Controllers\Knowledgebase\CropBreedsController::class, 'index'])->name('knowledgebase.crop-breeds')->middleware('auth');
-Route::get('/knowledgebase-crop-breeds-create', [App\Http\Controllers\Knowledgebase\CropBreedsController::class, 'create'])->name('knowledgebase.crop-breeds.create')->middleware('auth');
-Route::post('/knowledgebase-crop-breeds-create', [App\Http\Controllers\Knowledgebase\CropBreedsController::class, 'store'])->name('knowledgebase.crop-breeds.store')->middleware('auth');
-Route::get('/knowledgebase-crop-breeds-view', [App\Http\Controllers\Knowledgebase\CropBreedsController::class, 'show'])->name('knowledgebase.crop-breeds.show')->middleware('auth');
-Route::get('/knowledgebase-crop-breeds-edit', [App\Http\Controllers\Knowledgebase\CropBreedsController::class, 'edit'])->name('knowledgebase.crop-breeds.edit')->middleware('auth');
-Route::put('/knowledgebase-crop-breeds-update', [App\Http\Controllers\Knowledgebase\CropBreedsController::class, 'update'])->name('knowledgebase.crop-breeds.update')->middleware('auth');
-Route::delete('/knowledgebase-crop-breeds-delete', [App\Http\Controllers\Knowledgebase\CropBreedsController::class, 'destroy'])->name('knowledgebase.crop-breeds.destroy')->middleware('auth');
-Route::post('/knowledgebase-crop-breeds-toggle-status', [App\Http\Controllers\Knowledgebase\CropBreedsController::class, 'toggleStatus'])->name('knowledgebase.crop-breeds.toggle-status')->middleware('auth');
-Route::get('/knowledgebase-crop-breeds-api-breeds', [App\Http\Controllers\Knowledgebase\CropBreedsController::class, 'getBreedsByCriteria'])->name('knowledgebase.crop-breeds.api.breeds')->middleware('auth');
-Route::get('/knowledgebase-crop-breeds-api-detail', [App\Http\Controllers\Knowledgebase\CropBreedsController::class, 'getBreedDetail'])->name('knowledgebase.crop-breeds.api.detail')->middleware('auth');
+// Knowledgebase > Crop Breeds was removed on 2026-12-14 (nothing had read
+// recom_crop_breeds since 2026-08-22); the table is kept.
 
 // ==================== RESORT GURU MODULE ====================
 // All routes use single-level URLs; IDs pass via ?id= query string (matches the knowledgebase + crm-forms convention).
@@ -1438,6 +1251,23 @@ Route::post('/linkedin-settings-resume', [App\Http\Controllers\Linkedin\Linkedin
 Route::post('/linkedin-settings-test-ai', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'testAi'])->name('linkedin-settings.test-ai')->middleware('auth');
 Route::get('/linkedin-settings-download', [App\Http\Controllers\Linkedin\LinkedinSettingsController::class, 'download'])->name('linkedin-settings.download')->middleware('auth');
 
+// LinkedIn > Flows (2026-12-14): AI-powered if/else per person, drawn with the shared flow builder (public/ai-flow).
+Route::get('/linkedin-flows', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'index'])->name('linkedin-flows.index')->middleware('auth');
+Route::get('/linkedin-flows-data', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'listData'])->name('linkedin-flows.data')->middleware('auth');
+Route::post('/linkedin-flows-create', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'create'])->name('linkedin-flows.create')->middleware('auth');
+Route::get('/linkedin-flow-edit', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'edit'])->name('linkedin-flows.edit')->middleware('auth');
+Route::get('/linkedin-flow-get', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'get'])->name('linkedin-flows.get')->middleware('auth');
+Route::post('/linkedin-flow-check', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'check'])->name('linkedin-flows.check')->middleware('auth');
+Route::post('/linkedin-flow-save', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'save'])->name('linkedin-flows.save')->middleware('auth');
+Route::post('/linkedin-flow-switch', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'switchFlow'])->name('linkedin-flows.switch')->middleware('auth');
+Route::post('/linkedin-flow-delete', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'destroy'])->name('linkedin-flows.delete')->middleware('auth');
+Route::get('/linkedin-flow-runs', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'runs'])->name('linkedin-flows.runs')->middleware('auth');
+Route::get('/linkedin-flow-timeline', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'timeline'])->name('linkedin-flows.timeline')->middleware('auth');
+Route::post('/linkedin-flow-run-action', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'runAction'])->name('linkedin-flows.run-action')->middleware('auth');
+Route::get('/linkedin-flow-review', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'review'])->name('linkedin-flows.review')->middleware('auth');
+Route::get('/linkedin-flow-review-data', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'reviewData'])->name('linkedin-flows.review-data')->middleware('auth');
+Route::post('/linkedin-flow-action', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'action'])->name('linkedin-flows.action')->middleware('auth');
+Route::post('/linkedin-flow-seen', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'seen'])->name('linkedin-flows.seen')->middleware('auth');
 // ==================== STUDIO MODULE ====================
 // Record, upload or make with AI; edit (sizes per platform, cuts, layers,
 // sound, trivia texts in each brand's theme); export; and schedule to every
@@ -1480,6 +1310,8 @@ Route::post('/studio-scheduler-save', [App\Http\Controllers\Studio\StudioSchedul
 Route::post('/studio-scheduler-action', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'action'])->name('studio-scheduler.action')->middleware('auth');
 Route::get('/studio-scheduler-tiktok', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'tiktok'])->name('studio-scheduler.tiktok')->middleware('auth');
 Route::get('/studio-settings', [App\Http\Controllers\Studio\StudioSettingsController::class, 'index'])->name('studio-settings.index')->middleware('auth');
+// Studio Scheduler composer (2026-12-14): "Best time (AI picks)" asks the best-time engine for each picked account
+Route::post('/studio-scheduler-best-time', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'bestTime'])->name('studio-scheduler.best-time')->middleware(['auth', 'throttle:60,1']);
 Route::post('/studio-settings-save', [App\Http\Controllers\Studio\StudioSettingsController::class, 'save'])->name('studio-settings.save')->middleware('auth');
 Route::post('/studio-settings-brand', [App\Http\Controllers\Studio\StudioSettingsController::class, 'brand'])->name('studio-settings.brand')->middleware('auth');
 Route::post('/studio-settings-theme', [App\Http\Controllers\Studio\StudioSettingsController::class, 'theme'])->name('studio-settings.theme')->middleware('auth');
@@ -1504,9 +1336,6 @@ Route::post('/studio-analytics-ai', [App\Http\Controllers\Studio\StudioAnalytics
 Route::get('/studio-growth', [App\Http\Controllers\Studio\StudioGrowthController::class, 'index'])->name('studio-growth.index')->middleware('auth');
 Route::get('/studio-growth-data', [App\Http\Controllers\Studio\StudioGrowthController::class, 'data'])->name('studio-growth.data')->middleware('auth');
 Route::post('/studio-growth-refresh', [App\Http\Controllers\Studio\StudioGrowthController::class, 'refresh'])->name('studio-growth.refresh')->middleware('auth');
-
-// Meet: video meetings by link, recorded as episodes, AI clips for reels (routes/meet.php).
-require __DIR__ . '/meet.php';
 
 // Studio, 2026-12-04: tracked short links (/go), Facebook Groups and the per-company flows.
 require __DIR__ . '/studio-links.php';

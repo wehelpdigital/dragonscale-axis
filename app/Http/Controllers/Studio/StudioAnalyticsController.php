@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Studio;
 
+use App\Models\StudioAccount;
 use App\Models\StudioBrand;
 use App\Models\StudioPostTarget;
+use App\Services\Studio\StudioBestTime;
 use App\Services\Studio\StudioInsights;
 use App\Services\Studio\StudioText;
 use Carbon\Carbon;
@@ -37,6 +39,8 @@ class StudioAnalyticsController extends StudioBaseController
             'installed' => StudioInsights::installed(),
             'textAi' => StudioText::available(),
             'metaInsights' => StudioInsights::metaInsightsOn(),
+            'bestTimes' => $this->bestTimes(),
+            'bestTimeMin' => StudioBestTime::MIN_RESULTS,
             'routes' => $this->routes() + [
                 'data' => route('studio-analytics.data'),
                 'refresh' => route('studio-analytics.refresh'),
@@ -44,6 +48,42 @@ class StudioAnalyticsController extends StudioBaseController
                 'show' => route('studio-scheduler.show'),
             ],
         ]);
+    }
+
+    /**
+     * The "Best times" card (2026-12-14): for each connected account, the hours
+     * its posts do best at (StudioBestTime) and the next time it would pick.
+     */
+    private function bestTimes(): array
+    {
+        $platforms = \App\Services\Studio\Platforms\StudioPlatforms::offered();
+        $engine = new StudioBestTime();
+        $out = [];
+        $accounts = StudioAccount::active()->forUser($this->uid())->with('brand')
+            ->whereIn('platform', array_keys($platforms))->orderBy('brandId')->orderBy('platform')->limit(40)->get();
+        foreach ($accounts as $a) {
+            try {
+                $sum = $engine->summary($a);
+            } catch (\Throwable $e) {
+                report($e);
+                continue;
+            }
+            $p = $platforms[$a->platform] ?? [];
+            $out[] = [
+                'name' => (string) ($a->name ?: $a->username ?: ($p['label'] ?? $a->platform)),
+                'platform' => (string) ($p['label'] ?? $a->platform),
+                'icon' => (string) ($p['icon'] ?? 'bx-globe'),
+                'brand' => (string) optional($a->brand)->name,
+                'noNumbers' => ($p['app'] ?? '') === 'extension', // posted through the Sharer extension: no numbers come back
+                'results' => $sum['results'],
+                'from' => $sum['from'],
+                'slots' => $sum['slots'],
+                'next' => $sum['next']['at']->format('D, M j, g:i A'),
+                'reason' => $sum['next']['reason'],
+            ];
+        }
+
+        return $out;
     }
 
     /** ?days=7|30|90&brand=&platform= */

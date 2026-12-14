@@ -53,7 +53,8 @@ final class LinkedinInviteNotes
     /** The campaign's next people without a note yet, in the order requests go out. */
     public static function waiting(LinkedinCampaign $campaign): \Illuminate\Database\Eloquent\Builder
     {
-        return LinkedinProspect::active()->forUser($campaign->usersId)->where('campaignId', $campaign->id)->where('status', 'new')
+        // People a LinkedIn flow took (flowRunId) get the flow's connect request, not the campaign's.
+        return LinkedinProspect::active()->forUser($campaign->usersId)->where('campaignId', $campaign->id)->where('status', 'new')->whereNull('flowRunId')
             ->where(fn ($q) => $q->whereNull('inviteNote')->orWhere('inviteNote', ''))
             ->where(fn ($q) => $q->whereNull('lastError')->orWhere(fn ($w) => $w->where('lastError', 'not like', 'ai_note_failed%')->where('lastError', 'not like', 'note_not_allowed%')))
             ->orderBy('id');

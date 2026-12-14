@@ -14,7 +14,7 @@
 |---------|-------------|--------|
 | Dragon Scale Crypto | Cryptocurrency investment tracking | Active |
 | Dragon Scale Store(s) | E-commerce product management | Active |
-| Ani-Senso Academy | Educational courses & memberships | Active |
+| anee.io (was Ani-Senso Academy) | Educational courses & memberships | Active |
 | CRM & Clients | Client relationship management | Active |
 | Access & Triggers | Cross-venture access control | Active |
 | Affiliates | Affiliate marketing system | Expanding |
@@ -370,7 +370,7 @@ Agents communicate through:
 | Core AXIS | (none) | `Controllers/` | `views/` |
 | Crypto | `task`, `historical_*`, `income_*` | `Controllers/Crypto*` | `crypto-*` |
 | E-commerce | `ecom_*` | `Controllers/Ecommerce/` | `ecommerce/` |
-| Ani-Senso | `as_*` | `Controllers/aniSensoAdmin/` | `aniSensoAdmin/` |
+| anee.io (Ani-Senso code) | `as_*` | `Controllers/aniSensoAdmin/` | `aniSensoAdmin/` |
 | Access/Tags | `axis_*`, `clients_*` | Various | Various |
 | Games (Salpakan Tactics! first; rows keyed by `gameKey`) | `games_*` | `Controllers/Games/` | `games/{game}/` |
 | New Venture | `{prefix}_*` | `Controllers/{Venture}/` | `{venture}/` |

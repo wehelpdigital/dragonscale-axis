@@ -8,6 +8,10 @@
  * 2026-12-09: the reel (the design moving at 9:16, studio-reel.js) with a
  * caption per platform (Facebook / Instagram Reels, YouTube Shorts, TikTok),
  * scheduled with the files; word fields for every part the layout shows.
+ * 2026-12-14: "Words only" (the captions go out with no picture), more photos
+ * after a file's picture (f.mediaIds), and Schedule hands everything to the
+ * Scheduler's composer (sessionStorage 'studio.sched.library', then
+ * /studio-scheduler?library=<id>): one way to schedule.
  */
 (function () {
     'use strict';
@@ -164,26 +168,50 @@
     function captionFor(f, text) {
         const cap = String(text === undefined ? f.caption || '' : text).trim();
         const credit = post.photo.needsCredit && post.photo.credit;
-        if (!credit || !usesPhoto(f) || cap.indexOf(credit) !== -1) return cap;
+        if (!credit || words() || !usesPhoto(f) || cap.indexOf(credit) !== -1) return cap;
         const max = plat(f.platform).captionMax || 2200;
         const full = cap + (cap ? '\n\n' : '') + credit;
         if (full.length <= max) return full;
         return cap + (cap ? '\n\n' : '') + 'Photo: ' + (post.photo.creator || 'see source') + ' (CC BY)';
     }
 
+    const words = () => post.format === 'words';
+    /** The more photos a file carries after its drawn picture (a carousel, 2026-12-14). */
+    function extrasHtml(f) {
+        const p = plat(f.platform);
+        const max = Math.max(0, Number(p.images || 1) - 1);
+        const list = f.extras || [];
+        if (!max) return '';
+        return '<div class="pi-extras" aria-label="More photos after the picture">' + list.map((m) => '<span class="pi-extra"><img src="' + esc(m.thumb || m.url) + '" alt="' + esc(m.name) + '">'
+            + '<button type="button" data-act="unextra" data-m="' + m.id + '" aria-label="Take this photo out"><i class="bx bx-x"></i></button></span>').join('')
+            + (list.length < max ? '<button type="button" class="btn btn-sm btn-light" data-act="extra" title="Photos that come after the picture (' + esc(p.label) + ' takes ' + (max + 1) + ' in one post)"><i class="bx bx-plus me-1"></i>Photos</button>' : '')
+            + '</div>';
+    }
+
     function fileHtml(f) {
         const p = plat(f.platform);
         const size = SIZES[f.sizeKey] || { width: 1080, height: 1350, label: f.sizeKey };
+        if (words()) {
+            return '<div class="pi-file is-words" id="file-' + f.id + '" data-file="' + f.id + '">'
+                + '<div><div class="pi-words-only"><i class="bx bx-text"></i><span>Words only: no picture</span></div>'
+                + '<div class="pi-actions"><button type="button" class="btn btn-sm btn-light text-danger" data-act="remove" title="Remove this file"><i class="bx bx-trash"></i></button></div></div>'
+                + '<div><div class="pi-file-head"><h6><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i> ' + esc(p.label) + '</h6>'
+                + (p.text === false ? '<span class="badge bg-warning text-dark">Takes no post with words only</span>' : '') + '</div>'
+                + '<label class="visually-hidden" for="piCap_' + f.id + '">' + esc(p.label) + ' caption</label>'
+                + '<textarea class="form-control" id="piCap_' + f.id + '" data-cap="' + f.id + '" rows="8">' + esc(f.caption) + '</textarea>'
+                + '<div class="d-flex align-items-center gap-2 mt-1"><span class="pi-count" id="piCapN_' + f.id + '"></span>'
+                + '<button type="button" class="btn btn-link btn-sm p-0 ms-auto" data-act="copy"><i class="bx bx-copy me-1"></i>Copy caption</button></div></div></div>';
+        }
         const last = f.lastPost ? '<div class="small text-dark mt-1"><i class="bx bx-calendar-check text-success me-1"></i>Last scheduled ' + esc(f.lastPost.at || f.lastScheduledAt || '') + ' (' + esc(f.lastPost.status) + ') · <a href="' + esc(f.lastPost.url) + '" target="_blank" rel="noopener">open in the Scheduler</a></div>' : '';
         const photoFlag = !f.doc && (post.photo.status === 'pending' || post.photo.status === 'fetching') ? '<span class="pl-flag"><i class="bx bx-loader-alt bx-spin"></i> Photo coming</span>' : '';
-        return '<div class="pi-file" data-file="' + f.id + '">'
+        return '<div class="pi-file" id="file-' + f.id + '" data-file="' + f.id + '">'
             + '<div><div class="pi-prev" style="aspect-ratio:' + size.width + '/' + size.height + '"><canvas aria-label="Preview of the ' + esc(p.label) + ' file"></canvas>' + photoFlag + '</div>'
             + '<div class="pi-actions">'
             + '<button type="button" class="btn btn-sm btn-primary" data-act="design"><i class="bx bx-palette me-1"></i>' + (f.projectId ? 'Open design' : 'Edit design') + '</button>'
             + '<button type="button" class="btn btn-sm btn-light" data-act="download" title="Download as JPG"><i class="bx bx-download"></i></button>'
             + (f.projectId ? '<button type="button" class="btn btn-sm btn-light" data-act="reset" title="Draw it from the post\'s words again"><i class="bx bx-reset"></i></button>' : '')
             + '<button type="button" class="btn btn-sm btn-light text-danger" data-act="remove" title="Remove this file"><i class="bx bx-trash"></i></button>'
-            + '</div></div>'
+            + '</div>' + extrasHtml(f) + '</div>'
             + '<div><div class="pi-file-head"><h6><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i> ' + esc(p.label) + '</h6>'
             + '<small class="text-secondary">' + size.width + '×' + size.height + '</small>'
             + (f.projectId ? '<span class="badge bg-warning text-dark">Edited design</span>' : '<span class="badge bg-light text-dark">From the words</span>') + '</div>'
@@ -301,6 +329,7 @@
 
     function fillForm() {
         $id('piTitle').value = post.title;
+        $id(post.format === 'words' ? 'piFormatWords' : 'piFormatPicture').checked = true;
         renderOccasion();
         $id('piPillar').innerHTML = pillars.map((p) => '<option value="' + p.id + '"' + (Number(p.id) === Number(post.pillarId) ? ' selected' : '') + '>' + esc(p.name) + '</option>').join('');
         const tpls = Object.keys(D.TEMPLATES).filter((k) => /^lib/.test(k));
@@ -473,7 +502,8 @@
             thinking: $id('piThinking').value,
             sources: $id('piSources').value.split('\n').map((s) => s.trim()).filter(Boolean),
             alt: $id('piAlt').value,
-            files: post.files.map((f) => ({ id: f.id, caption: ($id('piCap_' + f.id) || {}).value || '' }))
+            format: post.format || 'picture',
+            files: post.files.map((f) => ({ id: f.id, caption: ($id('piCap_' + f.id) || {}).value || '', mediaIds: (f.extras || []).map((m) => m.id) }))
                 .concat(reelFiles().map((f) => ({ id: f.id, caption: ($id('piRCap_' + f.id) || {}).value || '' }))),
         };
         const btn = $id('piSave');
@@ -499,24 +529,27 @@
         return res;
     }
 
+    /**
+     * The file's design opens in the Post designer, in this tab (2026-12-14):
+     * its Back comes back to this post, at this file (?back=, checked on the
+     * server). What is typed here is saved first.
+     */
     async function openDesign(f) {
+        if (dirty && !(await save(true))) return;
+        const back = location.pathname + location.search + '#file-' + f.id;
+        const withBack = (url) => url + (url.indexOf('?') === -1 ? '?' : '&') + 'back=' + encodeURIComponent(back);
         if (f.projectUrl) {
-            window.open(f.projectUrl, '_blank', 'noopener');
+            location.href = withBack(f.projectUrl);
             return;
         }
-        if (dirty && !(await save(true))) return;
-        const win = window.open('', '_blank'); // opened now, so the browser does not block it
         try {
             const doc = docFor(f);
             const res = await act('design', { fileId: f.id, doc: JSON.stringify(doc) });
             f.projectId = res.data.projectId;
             f.projectUrl = res.data.url;
             f.doc = doc;
-            if (win) win.location = res.data.url;
-            else location.href = res.data.url;
-            renderFiles();
+            location.href = withBack(res.data.url);
         } catch (e) {
-            if (win) win.close();
             Studio.toast('error', e.message);
         }
     }
@@ -557,125 +590,53 @@
     // Schedule
     // ------------------------------------------------------------------
 
-    function tomorrowAt(h) {
-        const d = new Date();
-        d.setDate(d.getDate() + 1);
-        d.setHours(h, 0, 0, 0);
-        const pad = (n) => String(n).padStart(2, '0');
-        return { date: d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), time: pad(h) + ':00' };
-    }
-
+    /**
+     * Schedule (2026-12-14): one way to schedule. Each picture is drawn and saved
+     * to the library, then the Scheduler's composer opens with the pictures (and
+     * their more photos), the reel and every caption ready; there the admin picks
+     * the accounts (of any company), the sharing and the time.
+     */
     function renderSchedule() {
-        const at = tomorrowAt(19);
-        const rows = ORDER.filter((k) => post.files.some((f) => f.platform === k)).map((k) => {
-            // an account posts its own platform's file, or the one it shares (a Facebook profile: the Facebook file)
-            const accs = (C.accounts || []).filter((a) => (a.file || a.platform) === k && a.image !== false);
-            const p = plat(k);
-            if (!accs.length) {
-                // saving the platform's app in Settings connects nothing: the company's own Connect button does
-                const button = (C.connect || {})[k] || ((k === 'facebook' || k === 'instagram') ? 'Facebook + Instagram' : p.label);
-                const who = brand().name || 'this company';
-                return '<div class="pi-acc is-off"><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i><span class="text-secondary small">No ' + esc(p.label) + ' connected for ' + esc(who) + ' yet. In <a href="' + esc(R.settings) + '" target="_blank" rel="noopener">Settings</a>, press <b>' + esc(button) + '</b> under ' + esc(who) + ' and tick its account.</span></div>';
-            }
-            return accs.map((a) => '<label class="pi-acc' + (a.connected ? '' : ' is-off') + '" for="piAcc_' + a.id + '">'
-                + '<input class="form-check-input mt-0" type="checkbox" id="piAcc_' + a.id + '" data-acc="' + a.id + '" data-platform="' + esc(k) + '"' + (a.connected ? ' checked' : '') + '>'
-                + '<i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i><span class="text-dark">' + esc(a.name) + (a.label && a.platform !== k ? ' <small class="text-secondary">(' + esc(a.label) + ')</small>' : '') + '</span>'
-                + (a.connected ? '' : '<span class="badge bg-warning text-dark ms-auto">Reconnect</span>') + '</label>').join('');
-        }).join('');
-        $id('piSchedule').innerHTML = '<div class="row g-2 mb-3"><div class="col-7"><label class="form-label small" for="piDate">Date</label><input type="date" class="form-control" id="piDate" value="' + at.date + '"></div>'
-            + '<div class="col-5"><label class="form-label small" for="piTime">Time</label><input type="time" class="form-control" id="piTime" value="' + at.time + '"></div></div>'
-            + (post.reel ? '<div class="pi-sched-h">Pictures</div>' : '')
-            + (rows || '<p class="text-secondary small">This post has no files.</p>')
-            + reelScheduleRows()
-            + '<div class="d-flex flex-wrap gap-2 mt-3"><button type="button" class="btn btn-success" data-when="later"><i class="bx bx-calendar-plus me-1"></i>Schedule</button>'
-            + '<button type="button" class="btn btn-outline-primary" data-when="now"><i class="bx bx-send me-1"></i>Post now</button>'
-            + '<button type="button" class="btn btn-light" data-when="draft"><i class="bx bx-edit me-1"></i>Save as drafts</button></div>'
+        const has = post.files.length || post.reel;
+        $id('piSchedule').innerHTML = (has ? '' : '<p class="text-dark small">This post has no files. Add one with "+ File".</p>')
+            + '<button type="button" class="btn btn-success" id="piToScheduler"' + (has ? '' : ' disabled') + '><i class="bx bx-calendar-plus me-1"></i>Schedule in the Scheduler</button>'
+            + (words() ? '<small class="text-dark d-block mt-2">Words only: the captions go out with no picture (Facebook, LinkedIn and Reddit take that).</small>' : '')
             + '<div class="pi-progress mt-2" id="piProgress"></div>';
     }
 
-    /**
-     * The reel's accounts (2026-12-09): every connected one ticked. Facebook and
-     * Instagram were left unticked at first (the picture goes there already), so
-     * reels never reached Facebook (the user: "the reels did not post in fb").
-     */
-    function reelScheduleRows() {
-        if (!post.reel) return '';
-        const who = brand().name || 'this company';
-        let tiktok = false;
-        const rows = REEL_ORDER.filter((k) => post.reel.files.some((f) => f.platform === k)).map((k) => {
-            const accs = (C.accounts || []).filter((a) => (a.file || a.platform) === k && a.video);
-            const p = reelPlat(k);
-            if (!accs.length) {
-                return '<div class="pi-acc is-off"><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i><span class="text-secondary small">' + esc(p.label) + ': no account connected for ' + esc(who) + ' yet (<a href="' + esc(R.settings) + '" target="_blank" rel="noopener">Settings</a>).</span></div>';
-            }
-            if (k === 'tiktok') tiktok = true;
-            return accs.map((a) => '<label class="pi-acc' + (a.connected ? '' : ' is-off') + '" for="piRAcc_' + a.id + '">'
-                + '<input class="form-check-input mt-0" type="checkbox" id="piRAcc_' + a.id + '" data-racc="' + a.id + '" data-platform="' + esc(k) + '"' + (a.connected ? ' checked' : '') + '>'
-                + '<i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i><span class="text-dark">' + esc(a.name) + ' <small class="text-secondary">(' + esc(p.label) + ')</small></span>'
-                + (a.connected ? '' : '<span class="badge bg-warning text-dark ms-auto">Reconnect</span>') + '</label>').join('');
-        }).join('');
-        const tt = tiktok ? '<div class="pi-tt"><label class="form-label small mb-1" for="piTTMode">TikTok</label>'
-            + '<select class="form-select form-select-sm" id="piTTMode"><option value="inbox">Send it to my TikTok inbox (I finish and post it in the app)</option><option value="direct">Post it directly</option></select>'
-            + '<div id="piTTDirect" class="mt-2" hidden><select class="form-select form-select-sm mb-2" id="piTTPrivacy" aria-label="Who can see it on TikTok"><option value="">Who can see it?</option>'
-            + '<option value="PUBLIC_TO_EVERYONE">Everyone</option><option value="MUTUAL_FOLLOW_FRIENDS">Friends</option><option value="FOLLOWER_OF_CREATOR">Followers</option><option value="SELF_ONLY">Only me</option></select>'
-            + '<div class="form-check"><input class="form-check-input" type="checkbox" id="piTTConsent"><label class="form-check-label small text-dark" for="piTTConsent">By posting, I agree to TikTok\'s <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a></label></div></div></div>' : '';
-        return '<div class="pi-sched-h">Reel</div>' + rows + tt;
-    }
-
     /** Each reel platform's Scheduler options. */
-    function reelOptions(f, accountId) {
-        const acc = (C.accounts || []).find((a) => Number(a.id) === Number(accountId)) || {};
-        if (acc.platform === 'facebook') return { as: 'reel' };
-        if (acc.platform === 'instagram') return { shareToFeed: true };
-        if (acc.platform === 'youtube') return { title: (reelTitle(f.caption) || String(post.title || '').replace(/\*/g, '')).slice(0, 100), privacy: 'public', madeForKids: false };
-        if (acc.platform === 'tiktok') {
-            const mode = ($id('piTTMode') || {}).value || 'inbox';
-            return mode === 'direct' ? { mode, privacy: $id('piTTPrivacy').value, consent: !!$id('piTTConsent').checked } : { mode: 'inbox' };
-        }
+    function reelOptions(f) {
+        if (f.platform === 'facebook') return { as: 'reel' };
+        if (f.platform === 'instagram') return { shareToFeed: true };
+        if (f.platform === 'youtube') return { title: (reelTitle(f.caption) || String(post.title || '').replace(/\*/g, '')).slice(0, 100), privacy: 'public', madeForKids: false };
+        if (f.platform === 'tiktok') return { mode: 'inbox' };
         return {};
     }
 
     /** Pinterest pins and Reddit posts carry their own title: the post's title, not "title · platform" (2026-12-09). */
-    function targetOptions(f, accountId) {
-        const acc = (C.accounts || []).find((a) => Number(a.id) === Number(accountId)) || {};
-        const max = { pinterest: 100, reddit: 300 }[acc.platform];
+    function targetOptions(f) {
+        const max = { pinterest: 100, reddit: 300 }[f.platform];
         if (!max) return {};
         const title = String(post.title || '').replace(/\*/g, '').trim();
         return title ? { title: title.length > max ? title.slice(0, max - 1).replace(/\s+\S*$/, '') + '…' : title } : {};
     }
 
-    async function schedule(when) {
+    async function toScheduler() {
         if (busy) return;
-        const picked = Array.from(document.querySelectorAll('[data-acc]:checked')).map((el) => ({ id: Number(el.dataset.acc), platform: el.dataset.platform }));
-        const jobs = post.files.filter((f) => picked.some((a) => a.platform === f.platform));
-        const rpicked = Array.from(document.querySelectorAll('[data-racc]:checked')).map((el) => ({ id: Number(el.dataset.racc), platform: el.dataset.platform }));
-        const rjobs = reelFiles().filter((f) => rpicked.some((a) => a.platform === f.platform));
-        if (!jobs.length && !rjobs.length) {
-            Studio.toast('warning', 'Tick at least one account.');
-            return;
-        }
-        let scheduledAt = null;
-        if (when === 'later') {
-            const d = $id('piDate').value, t = $id('piTime').value;
-            if (!d || !t) {
-                Studio.toast('warning', 'Pick the date and time.');
-                return;
-            }
-            scheduledAt = d + ' ' + t;
-            if (new Date(d + 'T' + t) < new Date()) {
-                Studio.toast('warning', 'That time has already passed.');
-                return;
-            }
-        }
-        for (const f of jobs) {
+        const asWords = words();
+        for (const f of post.files) {
             const ta = $id('piCap_' + f.id);
-            const full = captionFor(f, ta ? ta.value : f.caption);
+            const full = asWords ? String(ta ? ta.value : f.caption || '').trim() : captionFor(f, ta ? ta.value : f.caption);
+            if (asWords && plat(f.platform).text && !full) {
+                Studio.toast('warning', plat(f.platform).label + ': write the caption first. A post with words only needs words.');
+                return;
+            }
             if (full.length > (plat(f.platform).captionMax || 2200)) {
                 Studio.toast('warning', plat(f.platform).label + ': the caption is too long. Make it shorter first.');
                 return;
             }
         }
-        for (const f of rjobs) {
+        for (const f of reelFiles()) {
             const ta = $id('piRCap_' + f.id);
             const text = ta ? ta.value : f.caption;
             if (reelCaptionFor(f, text).length > (reelPlat(f.platform).captionMax || 2200)) {
@@ -686,91 +647,50 @@
                 Studio.toast('warning', 'YouTube Shorts: the first line (the title) can be 100 characters at most.');
                 return;
             }
-            if (f.platform === 'tiktok' && when !== 'draft' && ($id('piTTMode') || {}).value === 'direct') {
-                if (!$id('piTTPrivacy').value) {
-                    Studio.toast('warning', 'TikTok: choose who can see the video.');
-                    return;
-                }
-                if (!$id('piTTConsent').checked) {
-                    Studio.toast('warning', 'TikTok: tick that you agree to its Music Usage Confirmation.');
-                    return;
-                }
-            }
-        }
-        const n = jobs.length + rjobs.length;
-        if (when === 'now') {
-            const where = jobs.map((f) => plat(f.platform).label).concat(rjobs.map((f) => reelPlat(f.platform).label));
-            const yes = await Studio.confirm('These go out right away:\n' + where.map((w) => '• ' + w).join('\n'), {
-                title: 'Post ' + (n > 1 ? 'these ' + n + ' files' : 'this file') + ' now?', ok: 'Post now', icon: 'bx-send text-success',
-            });
-            if (!yes) return;
         }
         busy = true;
-        document.querySelectorAll('[data-when]').forEach((b) => (b.disabled = true));
+        const btn = $id('piToScheduler');
+        if (btn) btn.disabled = true;
         const box = $id('piProgress');
-        box.innerHTML = jobs.map((f) => '<div id="piJob_' + f.id + '" class="text-dark"><i class="bx ' + esc(plat(f.platform).icon) + ' me-1"></i>' + esc(plat(f.platform).label) + ': <span>waiting…</span></div>').join('')
-            + rjobs.map((f) => '<div id="piJob_' + f.id + '" class="text-dark"><i class="bx ' + esc(reelPlat(f.platform).icon) + ' me-1"></i>' + esc(reelPlat(f.platform).label) + ': <span>waiting…</span></div>').join('');
-        const say = (f, html) => { const el = document.querySelector('#piJob_' + f.id + ' span'); if (el) el.innerHTML = html; };
+        const say = (html) => { if (box) box.innerHTML = '<div class="text-dark">' + html + '</div>'; };
         try {
             if (!(await save(true))) throw new Error('The post could not be saved.');
-            const media = {}, postFor = {};
-            for (const f of post.files.filter((x) => jobs.some((j) => j.id === x.id))) {
-                try {
-                    say(f, '<i class="bx bx-loader-alt bx-spin"></i> drawing…');
-                    const img = await fullImage(f);
-                    const m = await Studio.upload(img.blob, {
-                        kind: 'image', name: fileName(f), source: 'export', projectId: f.projectId || null, width: img.doc.width, height: img.doc.height, duration: null,
-                        thumb: Studio.snapshot(img.canvas, img.canvas.width, img.canvas.height, 480), meta: { presetKey: f.sizeKey },
-                    }, (x) => say(f, '<i class="bx bx-loader-alt bx-spin"></i> saving to the library… ' + Math.round(x * 100) + '%'));
-                    say(f, '<i class="bx bx-loader-alt bx-spin"></i> handing it to the Scheduler…');
-                    const res = await Studio.api('POST', R.schedulerSave, {
-                        brandId: post.brandId,
-                        mediaId: m.id,
-                        title: (post.title + ' · ' + plat(f.platform).label).slice(0, 150),
-                        caption: captionFor(f),
-                        when,
-                        scheduledAt,
-                        targets: picked.filter((a) => a.platform === f.platform).map((a) => ({ accountId: a.id, options: targetOptions(f, a.id) })),
-                    });
-                    media[f.id] = m.id;
-                    postFor[f.id] = res.data.id;
-                    say(f, '<i class="bx bx-check text-success"></i> ' + esc(res.message) + ' <a href="' + esc(R.schedulerShow + '?id=' + res.data.id) + '" target="_blank" rel="noopener">Open</a>');
-                } catch (e) {
-                    say(f, '<i class="bx bx-error-circle text-danger"></i> <span class="text-danger">' + esc(e.message) + '</span>');
+            const slots = [];
+            for (const f of post.files) {
+                const ta = $id('piCap_' + f.id);
+                if (asWords) {
+                    slots.push({ fileId: f.id, platform: f.platform, variant: 'picture', media: [], caption: String(ta ? ta.value : f.caption || '').trim(), options: targetOptions(f) });
+                    continue;
                 }
+                say('<i class="bx bx-loader-alt bx-spin me-1"></i>' + esc(plat(f.platform).label) + ': drawing…');
+                const img = await fullImage(f);
+                const m = await Studio.upload(img.blob, {
+                    kind: 'image', name: fileName(f), source: 'export', projectId: f.projectId || null, width: img.doc.width, height: img.doc.height, duration: null,
+                    thumb: Studio.snapshot(img.canvas, img.canvas.width, img.canvas.height, 480), meta: { presetKey: f.sizeKey },
+                }, (x) => say('<i class="bx bx-loader-alt bx-spin me-1"></i>' + esc(plat(f.platform).label) + ': saving to the library… ' + Math.round(x * 100) + '%'));
+                slots.push({ fileId: f.id, platform: f.platform, variant: 'picture', media: [m].concat(f.extras || []), caption: captionFor(f, ta ? ta.value : f.caption), options: targetOptions(f) });
             }
-            // the reel is in the library already: each platform gets it with its own caption
-            for (const f of reelFiles().filter((x) => rjobs.some((j) => j.id === x.id))) {
-                try {
-                    say(f, '<i class="bx bx-loader-alt bx-spin"></i> handing it to the Scheduler…');
-                    const res = await Studio.api('POST', R.schedulerSave, {
-                        brandId: post.brandId,
-                        mediaId: post.reel.mediaId,
-                        title: (post.title + ' · ' + reelPlat(f.platform).label).slice(0, 150),
-                        caption: reelCaptionFor(f),
-                        when,
-                        scheduledAt,
-                        targets: rpicked.filter((a) => a.platform === f.platform).map((a) => ({ accountId: a.id, options: reelOptions(f, a.id) })),
-                    });
-                    media[f.id] = post.reel.mediaId;
-                    postFor[f.id] = res.data.id;
-                    say(f, '<i class="bx bx-check text-success"></i> ' + esc(res.message) + ' <a href="' + esc(R.schedulerShow + '?id=' + res.data.id) + '" target="_blank" rel="noopener">Open</a>');
-                } catch (e) {
-                    say(f, '<i class="bx bx-error-circle text-danger"></i> <span class="text-danger">' + esc(e.message) + '</span>');
-                }
+            if (post.reel) {
+                const r = post.reel;
+                const video = { id: r.mediaId, kind: 'video', url: r.url, thumb: r.thumb, duration: r.duration, width: r.width, height: r.height, mime: 'video/mp4', name: post.title + ' (reel)', status: 'ready', credits: r.credits || [] };
+                reelFiles().forEach((f) => {
+                    const ta = $id('piRCap_' + f.id);
+                    slots.push({ fileId: f.id, platform: f.platform, variant: 'reel', media: [video], caption: reelCaptionFor(f, ta ? ta.value : f.caption), options: reelOptions(Object.assign({}, f, { caption: ta ? ta.value : f.caption })) });
+                });
             }
-            if (Object.keys(postFor).length) {
-                const res = await act('scheduled', { media, postFor });
-                apply(res.data, true);
-                renderFiles();
-                renderReel();
-                Studio.toast('success', when === 'draft' ? 'Saved as drafts in the Scheduler.' : when === 'now' ? 'Posting now.' : 'Scheduled.');
+            const handoff = { id: post.id, brandId: post.brandId, brandName: brand().name || '', title: String(post.title || '').replace(/\*/g, ''), slots };
+            try {
+                sessionStorage.setItem('studio.sched.library', JSON.stringify(handoff));
+            } catch (e) {
+                throw new Error('The browser did not let this page hand the post over (private mode?). Try in a normal window.');
             }
+            say('<i class="bx bx-check text-success me-1"></i>Opening the Scheduler…');
+            dirty = false;
+            location.href = R.scheduler + '?library=' + post.id;
         } catch (e) {
-            Studio.toast('error', e.message);
-        } finally {
+            say('<span class="text-danger"><i class="bx bx-error-circle me-1"></i>' + esc(e.message) + '</span>');
             busy = false;
-            document.querySelectorAll('[data-when]').forEach((b) => (b.disabled = false));
+            if (btn) btn.disabled = false;
         }
     }
 
@@ -779,6 +699,7 @@
     // ------------------------------------------------------------------
 
     let pickSeq = 0;
+    let pickFor = null; // a file whose more photos are being picked (else the post's photo)
     async function loadPick(q) {
         const seq = ++pickSeq;
         const grid = $id('piPickGrid');
@@ -855,6 +776,20 @@
         const f = post.files.find((x) => String(x.id) === b.closest('[data-file]').dataset.file);
         if (!f) return;
         const what = b.dataset.act;
+        if (what === 'extra') {
+            // more photos after the picture: picked from the library
+            pickFor = f;
+            $id('piPickWhat').textContent = 'Add a photo after the ' + plat(f.platform).label + ' picture';
+            bootstrap.Modal.getOrCreateInstance($id('piPickModal')).show();
+            loadPick('');
+            return;
+        }
+        if (what === 'unextra') {
+            f.extras = (f.extras || []).filter((m) => String(m.id) !== b.dataset.m);
+            markDirty();
+            renderFiles();
+            return;
+        }
         if (what === 'design') openDesign(f);
         if (what === 'download') {
             b.disabled = true;
@@ -915,6 +850,8 @@
         const b = e.target.closest('[data-photo]');
         if (!b) return;
         if (b.dataset.photo === 'pick') {
+            pickFor = null;
+            $id('piPickWhat').textContent = 'Choose a photo';
             bootstrap.Modal.getOrCreateInstance($id('piPickModal')).show();
             loadPick('');
             return;
@@ -940,6 +877,18 @@
         const b = e.target.closest('[data-media]');
         if (!b) return;
         const m = ($id('piPickGrid')._list || []).find((x) => String(x.id) === b.dataset.media);
+        if (pickFor) {
+            const f = pickFor;
+            const max = Math.max(0, Number(plat(f.platform).images || 1) - 1);
+            f.extras = f.extras || [];
+            if (m && !f.extras.some((x) => x.id === m.id) && f.extras.length < max) f.extras.push(m);
+            pickFor = null;
+            bootstrap.Modal.getOrCreateInstance($id('piPickModal')).hide();
+            markDirty();
+            renderFiles();
+            Studio.toast('success', 'Added after the ' + plat(f.platform).label + ' picture. Save to keep it.');
+            return;
+        }
         try {
             if (m) D.addPhoto(m);
             const res = await act('setPhoto', { mediaId: Number(b.dataset.media) });
@@ -953,11 +902,15 @@
         }
     });
     $id('piSchedule').addEventListener('click', (e) => {
-        const b = e.target.closest('[data-when]');
-        if (b) schedule(b.dataset.when);
+        if (e.target.closest('#piToScheduler')) toScheduler();
     });
-    $id('piSchedule').addEventListener('change', (e) => {
-        if (e.target.id === 'piTTMode') $id('piTTDirect').hidden = e.target.value !== 'direct';
+    // Picture | Words only (2026-12-14)
+    $id('piFormat').addEventListener('change', (e) => {
+        if (e.target.name !== 'piFormat') return;
+        post.format = e.target.value;
+        markDirty();
+        renderFiles();
+        renderSchedule();
     });
     $id('piReelMake').addEventListener('click', makeReel);
     $id('piReel').addEventListener('input', (e) => {
@@ -1023,4 +976,18 @@
     }, 20000);
 
     fillForm();
+
+    // back from the Post designer (#file-<id>): bring that platform's file into view and flash it
+    function showHashFile() {
+        const m = /^#file-(\d+)$/.exec(location.hash || '');
+        const el = m ? $id('file-' + m[1]) : null;
+        if (!el) return;
+        el.scrollIntoView({ block: 'center' });
+        el.classList.remove('pi-flash');
+        void el.offsetWidth; // restart the flash
+        el.classList.add('pi-flash');
+        setTimeout(() => el.classList.remove('pi-flash'), 2200);
+    }
+    setTimeout(showHashFile, 150);
+    window.addEventListener('hashchange', showHashFile);
 })();

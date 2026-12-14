@@ -1,0 +1,269 @@
+@extends('layouts.master')
+
+@section('title') LinkedIn Flows @endsection
+
+@section('css')
+@include('linkedin._styles', ['tables' => false])
+<style>
+    #li .flow-nums { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
+    #li .flow-nums span { background: var(--bs-tertiary-bg); border-radius: .5rem; padding: .2rem .6rem; font-size: .8rem; color: var(--bs-body-color); }
+    #li .flow-nums span b { color: var(--bs-emphasis-color); }
+    #li .flow-nums span.hot { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
+    .li-modal .starter { border: 1px solid var(--bs-border-color); border-radius: .8rem; padding: .9rem 1rem; height: 100%; cursor: pointer; background: var(--bs-body-bg);
+        transition: border-color .2s ease, box-shadow .2s ease; display: flex; gap: .8rem; text-align: left; width: 100%; }
+    .li-modal .starter:hover, .li-modal .starter:focus-visible { border-color: var(--bs-primary); box-shadow: 0 0 0 .2rem rgb(var(--bs-primary-rgb) / .15); outline: 0; }
+    .li-modal .starter i { font-size: 1.7rem; color: var(--bs-primary); flex: none; }
+    .li-modal .starter h6 { margin: 0 0 .25rem; color: var(--bs-emphasis-color); }
+    .li-modal .starter p { margin: 0; font-size: .84rem; color: var(--bs-secondary-color); }
+    @media (prefers-reduced-motion: reduce) { .li-modal .starter { transition: none; } }
+</style>
+@endsection
+
+@section('content')
+    @component('components.breadcrumb')
+        @slot('li_1') LinkedIn @endslot
+        @slot('title') Flows @endslot
+    @endcomponent
+
+    <div id="li">
+        @if (session('error'))
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                <i class="bx bx-error-circle me-2"></i>{{ session('error') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        @endif
+
+        <div id="liSetup"></div>
+
+        <div class="card">
+            <div class="card-body">
+                <div class="bar">
+                    <div>
+                        <h4 class="card-title mb-1">Flows</h4>
+                        <p class="text-secondary mb-0 small">
+                            A flow is a path each person follows, one step at a time: view, follow, like, connect, wait, message, and let the AI read their
+                            reply and pick what happens next. Each person is only ever in one flow, and a person in a flow is left out of the campaigns'
+                            own invites, welcome messages and follow-ups. Everything goes through your Chrome extension, within your daily limits.
+                        </p>
+                    </div>
+                    <div class="push d-flex gap-2 flex-wrap">
+                        <a href="{{ route('linkedin-flows.review') }}" class="btn btn-light">
+                            <i class="bx bx-task me-1"></i>Review <span class="badge bg-danger ms-1 d-none" id="reviewBadge">0</span>
+                        </a>
+                        <button type="button" class="btn btn-primary" id="newFlow"><i class="bx bx-plus me-1"></i>New flow</button>
+                    </div>
+                </div>
+
+                <div id="flowList">
+                    <div class="skel"></div><div class="skel"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Pick a ready-made flow --}}
+    <div class="modal fade li-modal" id="starterModal" tabindex="-1" aria-labelledby="starterTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="starterTitle"><i class="bx bx-git-branch text-primary me-2"></i>New flow</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-dark mb-3">Start from a ready-made flow and change any step, or start blank. A new flow is off until you switch it on.</p>
+                    <div class="row g-3">
+                        @foreach ($starters as $key => $s)
+                            <div class="col-md-6">
+                                <button type="button" class="starter" data-starter="{{ $key }}">
+                                    <i class="bx {{ $s['icon'] }}"></i>
+                                    <span>
+                                        <h6>{{ $s['name'] }}</h6>
+                                        <p>{{ $s['about'] }}</p>
+                                    </span>
+                                </button>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Delete a flow --}}
+    <div class="modal fade li-modal" id="deleteModal" tabindex="-1" aria-labelledby="deleteTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="deleteTitle"><i class="bx bx-trash text-danger me-2"></i>Delete this flow?</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-dark mb-2">Delete <strong id="deleteName"></strong>?</p>
+                    <p class="text-secondary small mb-0" id="deleteNote">The flow stops for everyone in it. Nothing already sent is taken back, and they do not go into another flow.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="confirmDelete">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+@endsection
+
+@section('script')
+<script src="{{ URL::asset('build/libs/toastr/build/toastr.min.js') }}"></script>
+<script>
+$(document).ready(function () {
+@include('linkedin._script-helpers')
+
+    const U = {
+        data: @json(route('linkedin-flows.data')),
+        create: @json(route('linkedin-flows.create')),
+        toggle: @json(route('linkedin-flows.switch')),
+        remove: @json(route('linkedin-flows.delete')),
+        settings: @json(route('linkedin-settings.index'))
+    };
+    let flows = [];
+    let toDelete = null;
+
+    /* What the flows need, in plain words (the extension, its version, AI, the Messages switch). */
+    function renderSetup(s, anyOn) {
+        const notes = [];
+        const box = (tone, icon, html) => '<div class="alert alert-' + tone + ' d-flex align-items-start gap-2" role="alert"><i class="bx ' + icon + ' fs-4"></i><div class="text-dark">' + html + '</div></div>';
+        if (!s.extension) {
+            notes.push(box('warning', 'bx-plug', '<strong>The Chrome extension is not connected.</strong> Flows act through it. Connect it in <a href="' + esc(U.settings) + '" class="fw-semibold">Settings</a>.'));
+        } else if (!s.newSteps) {
+            notes.push(box('info', 'bx-download', '<strong>View, Follow and Like steps need the extension ' + esc(s.needVersion) + '</strong> (yours: ' + esc(s.version || 'unknown') + '). '
+                + 'Download it in <a href="' + esc(U.settings) + '" class="fw-semibold">Settings</a>, copy it over the old folder and press reload on it in chrome://extensions. '
+                + 'The other steps work with the one you have.'));
+        }
+        if (!s.messages) {
+            notes.push(box('warning', 'bx-message-square-x', '<strong>Messages are switched off</strong> (Settings &gt; What runs). Flow messages and AI replies wait at their step until you switch Messages on. '
+                + 'Connect requests, views, follows, likes and comments still go out.'));
+        }
+        if (!s.ai) {
+            notes.push(box('info', 'bx-bot', '<strong>No AI is set up.</strong> Flows with AI steps (AI messages, AI decision, AI reply, AI comments) cannot be switched on until you add an AI provider in <a href="' + esc(U.settings) + '" class="fw-semibold">Settings</a>.'));
+        }
+        if (anyOn && !s.comments) {
+            notes.push(box('info', 'bx-comment-dots', '<strong>Comments is switched off.</strong> Steps that look at comments on your posts only see new comments while Comments is on (Settings &gt; What runs).'));
+        }
+        $('#liSetup').html(notes.join(''));
+    }
+
+    function renderReview(r) {
+        const n = (r.approvals || 0) + (r.needsYou || 0) + (r.notices || 0);
+        $('#reviewBadge').text(n).toggleClass('d-none', n === 0);
+    }
+
+    function render() {
+        if (!flows.length) {
+            $('#flowList').html(emptyBox('bx-git-branch', 'No flows yet.', 'Press "New flow" and start from a ready-made one.'));
+            return;
+        }
+        $('#flowList').html(flows.map(function (f) {
+            const nums = [
+                '<span><b>' + num(f.inFlow) + '</b> in the flow</span>',
+                f.needsYou ? '<span class="hot"><b>' + num(f.needsYou) + '</b> waiting for you</span>' : '',
+                '<span><b>' + num(f.finished) + '</b> finished</span>',
+                '<span><b>' + num(f.sent) + '</b> messages sent</span>',
+                '<span>' + num(f.steps) + ' steps' + (f.usesAi ? ' · uses AI' : '') + '</span>'
+            ].join('');
+            return '<div class="item" data-id="' + f.id + '">'
+                + '<div class="d-flex flex-wrap align-items-start gap-3">'
+                + '<div class="flex-grow-1" style="min-width: 14rem">'
+                + '<h6><a href="' + esc(f.editUrl) + '" class="text-dark">' + esc(f.name) + '</a> '
+                + (f.on ? badge('bg-success', 'On') : badge('bg-light text-dark', 'Off')) + '</h6>'
+                + '<div class="meta">Changed ' + esc(f.updated) + '</div>'
+                + '<div class="flow-nums">' + nums + '</div>'
+                + '</div>'
+                + '<div class="actions align-items-center">'
+                + '<div class="form-check form-switch mb-0 me-2"><input class="form-check-input flow-switch" type="checkbox" role="switch" id="sw' + f.id + '" data-id="' + f.id + '"' + (f.on ? ' checked' : '') + '>'
+                + '<label class="form-check-label text-dark small" for="sw' + f.id + '">' + (f.on ? 'On' : 'Off') + '</label></div>'
+                + '<a href="' + esc(f.editUrl) + '" class="btn btn-sm btn-primary"><i class="bx bx-edit-alt me-1"></i>Open</a>'
+                + '<button type="button" class="btn btn-sm btn-light flow-delete" data-id="' + f.id + '" title="Delete"><i class="bx bx-trash text-danger"></i></button>'
+                + '</div></div></div>';
+        }).join(''));
+    }
+
+    function load() {
+        $.get(U.data).done(function (res) {
+            if (!res.success) { toastr.error(res.message); return; }
+            flows = res.data.flows;
+            renderSetup(res.data.setup, res.data.anyOn);
+            renderReview(res.data.review);
+            render();
+        }).fail(function (xhr) {
+            $('#flowList').html('<p class="text-danger text-center py-4 mb-0">Could not load the flows.</p>');
+            fail(xhr, 'Could not load the flows.');
+        });
+    }
+
+    $('#newFlow').on('click', function () { $('#starterModal').modal('show'); });
+
+    $('#starterModal').on('click', '.starter', function () {
+        const $b = $(this);
+        $('#starterModal .starter').prop('disabled', true);
+        post(U.create, { starter: $b.data('starter') }).done(function (res) {
+            if (res.success) {
+                window.location.href = res.data.editUrl;
+            } else {
+                toastr.error(res.message);
+                $('#starterModal .starter').prop('disabled', false);
+            }
+        }).fail(function (xhr) {
+            fail(xhr, 'Could not make the flow.');
+            $('#starterModal .starter').prop('disabled', false);
+        });
+    });
+
+    $('#flowList').on('change', '.flow-switch', function () {
+        const $sw = $(this).prop('disabled', true);
+        const on = this.checked;
+        post(U.toggle, { id: $sw.data('id'), on: on ? 1 : 0 }).done(function (res) {
+            if (res.success) {
+                toastr.success(res.message, '', { timeOut: 9000 });
+            } else {
+                toastr.error(res.message, '', { timeOut: 9000 });
+            }
+            load();
+        }).fail(function (xhr) {
+            fail(xhr, 'Could not switch the flow.');
+            load();
+        });
+    });
+
+    $('#flowList').on('click', '.flow-delete', function () {
+        const id = $(this).data('id');
+        toDelete = flows.find((f) => f.id === id) || null;
+        if (!toDelete) { return; }
+        $('#deleteName').text(toDelete.name);
+        $('#deleteModal').modal('show');
+    });
+
+    $('#confirmDelete').on('click', function () {
+        if (!toDelete) { return; }
+        const $btn = $(this);
+        busy($btn, true, 'Deleting');
+        post(U.remove, { id: toDelete.id }).done(function (res) {
+            if (res.success) {
+                $('#deleteModal').modal('hide');
+                toastr.success(res.message);
+                load();
+            } else {
+                toastr.error(res.message);
+            }
+        }).fail(function (xhr) {
+            fail(xhr, 'Could not delete the flow.');
+        }).always(function () {
+            busy($btn, false);
+            toDelete = null;
+        });
+    });
+
+    load();
+});
+</script>
+@endsection

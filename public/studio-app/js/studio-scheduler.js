@@ -1,0 +1,1753 @@
+/*
+ * DS AXIS Studio: the Scheduler (/studio-scheduler). The calendar, the list,
+ * a post's window, and the composer.
+ *
+ * 2026-12-14 (moved here from the page; the user: "do not lock per company ...
+ * first step is to select which platforms it will be posted ... then where it
+ * will be shared ... finalize the images first for each platform"): the
+ * composer goes in six steps.
+ *   1 Where to post: every account of every company, ticked across companies.
+ *   2 Where it gets shared: per Facebook Page post, the admin's own Facebook
+ *     profile yes / no and which Facebook groups (the system picks, these
+ *     ones, none). Saved on the target as options.shareProfile / shareGroups.
+ *   3 Files: none (words only), one video, or several photos in order.
+ *   4 Finish for each platform: the photos in each platform's shape (fit /
+ *     fill, drag to move, zoom to crop), drawn here and saved as that
+ *     platform's own files; or opened in the Post designer at that size.
+ *   5 Words: the caption, each account's own, and "Write with AI" with the
+ *     prompt and the result in separate boxes (the prompt stays).
+ *   6 When: a time, "Best time (AI picks)" (a time per account, may move
+ *     later), now, or a draft.
+ * Saving makes one post per company, all with one groupKey.
+ */
+$(function () {
+    'use strict';
+
+    const C = window.STUDIO_SCHED;
+    if (!C || !document.getElementById('schCalendar')) return;
+    Studio.routes = C.routes;
+    const esc = Studio.esc;
+    const P = C.platforms || {};
+    const SH = C.shares || {};
+    const SIZES = C.sizes || {};
+    const SHAPES = C.shapes || {};
+    const FILE_FOR = C.fileFor || {};
+    const media = new Map(C.media.map((m) => [m.id, m]));
+    const designs = new Set((C.designs || []).map(Number));
+    const MAX_FILES = 20;
+    const STEPS = [
+        [1, 'Where to post'],
+        [2, 'Where it gets shared'],
+        [3, 'Photos or video'],
+        [4, 'Finish for each'],
+        [5, 'Words'],
+        [6, 'When'],
+    ];
+    let brandFilter = '';
+    let st = null; // the composer's state
+    const tiktokInfo = {};
+    const finished = new Map(); // a photo drawn in a shape → its library id (kept while the page is open)
+    const imgCache = new Map();
+
+    const plat = (k) => P[k] || { label: k, icon: 'bx-globe', color: '#6c757d', captionMax: 2200 };
+    const brandOf = (id) => C.brands.find((b) => Number(b.id) === Number(id));
+    const plural = (n, one, many) => n + ' ' + (n === 1 ? one : (many || one + 's'));
+
+    // every account, by id, with its company
+    const ACC = new Map();
+    C.brands.forEach((b) => b.accounts.forEach((a) => ACC.set(a.id, Object.assign({}, a, { brandId: b.id, brandName: b.name }))));
+
+    /*
+     * The LinkedIn profile (config oneForAll) is ONE sign-in, kept as a copy of the
+     * account under every company that uses it. The composer shows it once ("Your
+     * LinkedIn profile"). The post goes out once, under the company picked in "Goes
+     * with": by default the first company with other accounts ticked (else the one
+     * the composer was opened for, else the first that has it). Its target is that
+     * company's copy of the account, so the LinkedIn post sits in that company's post
+     * of the group (and its numbers count for that company).
+     */
+    const oneForAll = (platform) => !!plat(platform).oneForAll;
+    const liRows = () => {
+        const seen = new Set();
+        return Array.from(ACC.values()).filter((a) => oneForAll(a.platform) && !seen.has(a.brandId) && seen.add(a.brandId));
+    };
+
+    function toLocal(d) {
+        const p = (n) => String(n).padStart(2, '0');
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+    }
+    function niceTime(value) {
+        const d = new Date(value);
+        if (isNaN(d)) return '';
+        return d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    }
+    /** "9:16" for the sizes the Studio makes, else width×height. */
+    function ratioOf(w, h) {
+        if (!w || !h) return '';
+        const r = w / h;
+        const known = [[9 / 16, '9:16'], [4 / 5, '4:5'], [1, '1:1'], [16 / 9, '16:9'], [1.91, '1.91:1'], [2 / 3, '2:3'], [3 / 4, '3:4'], [4 / 3, '4:3']];
+        const hit = known.find(([v]) => Math.abs(v - r) < 0.02);
+        return hit ? hit[1] : w + '×' + h;
+    }
+    const shortDate = (s) => String(s || '').replace(/, \d{4}.*$/, '');
+
+    // ==================================================================
+    // Calendar & list
+    // ==================================================================
+
+    const cal = new FullCalendar.Calendar(document.getElementById('schCalendar'), {
+        initialView: 'dayGridMonth',
+        height: 'auto',
+        headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,listWeek' },
+        timeZone: 'local',
+        events: (info, ok, bad) => {
+            $.getJSON(C.routes.data, { start: info.startStr, end: info.endStr, brand: brandFilter }).done(ok).fail(() => bad(new Error('load')));
+        },
+        eventContent: (arg) => {
+            const x = arg.event.extendedProps || {};
+            const icons = (x.icons || []).map((i) => '<i class="bx ' + esc(i) + '"></i>').join('');
+            const extra = (x.auto ? '<i class="bx bx-bot" title="The AI picked this time; it may move"></i>' : '')
+                + (x.group > 1 ? '<i class="bx bx-link-alt" title="Made together with ' + plural(x.group - 1, 'other company', 'other companies') + '"></i>' : '');
+            // the time first: a month cell is narrow and cuts the rest off
+            return { html: '<div class="st-ev">' + (arg.timeText ? '<b class="sc2-ev-t">' + esc(arg.timeText) + '</b>' : '') + icons + extra + '<span>' + esc(arg.event.title) + '</span></div>' };
+        },
+        eventClick: (arg) => showPost(Number(arg.event.id)),
+        dateClick: (arg) => {
+            const d = new Date(arg.date);
+            if (arg.allDay) d.setHours(10, 0, 0, 0);
+            if (d < new Date()) return;
+            openComposer({ at: toLocal(d) });
+        },
+    });
+    cal.render();
+
+    $('#schBrands').on('click', '.st-chip', function () {
+        $('#schBrands .st-chip').removeClass('is-on');
+        $(this).addClass('is-on');
+        brandFilter = String($(this).data('brand') || '');
+        $('#schList [data-post]').each(function () { $(this).toggle(!brandFilter || String($(this).data('brand')) === brandFilter); });
+        cal.refetchEvents();
+    });
+    $('#schList').on('click', '[data-post]', function () { showPost(Number($(this).data('post'))); });
+    $('#schNew').on('click', () => openComposer({}));
+
+    // ==================================================================
+    // The composer: state
+    // ==================================================================
+
+    function newSlot() {
+        return { caption: '', own: false, options: {}, fixed: null, files: null, mode: 'same', shape: null, crops: {}, out: null, libApplied: false };
+    }
+    function slot(key) {
+        return st.slots[key] || (st.slots[key] = newSlot());
+    }
+    /** The account a picked key posts with: 'a12' account 12, 'r12' account 12 with the Post library reel, 'li' the LinkedIn profile. */
+    function slotAcc(key) {
+        if (key === 'li') {
+            const rows = liRows();
+            return rows.find((a) => Number(a.brandId) === Number(st.liBrand)) || rows[0] || null;
+        }
+        return ACC.get(Number(String(key).slice(1))) || null;
+    }
+    const picked = () => st.pick.filter((k) => slotAcc(k) && !st.lockedKeys.includes(k));
+    const pickedBrands = () => Array.from(new Set(picked().map((k) => slotAcc(k).brandId)));
+
+    /** A Post library post's own file for this account (its picture, or its reel), when the composer came from one. */
+    function libSlot(key) {
+        if (!st.lib) return null;
+        const acc = slotAcc(key);
+        if (!acc || Number(acc.brandId) !== Number(st.lib.brandId)) return null;
+        if (key[0] === 'r') return st.lib.slots.find((s) => s.variant === 'reel' && s.platform === acc.platform) || null;
+        const file = FILE_FOR[acc.platform] || acc.platform;
+        return st.lib.slots.find((s) => s.variant === 'picture' && s.platform === file) || null;
+    }
+    function applyLib(key) {
+        const s = slot(key);
+        const ls = libSlot(key);
+        if (ls) {
+            s.fixed = ls.files.slice();
+            if (!s.libApplied) {
+                s.caption = ls.caption || '';
+                s.own = true;
+                s.options = Object.assign({}, ls.options || {}, s.options);
+                s.libApplied = true;
+            }
+        } else if (s.libApplied) {
+            s.fixed = null;
+        }
+    }
+
+    /** The files an account's post carries: the Post library's, its own saved ones, or the post's. */
+    function filesOf(key) {
+        const s = slot(key);
+        if (s.fixed) return s.fixed;
+        if (s.mode === 'saved' && s.files) return s.files;
+        return st.files;
+    }
+    const mediaOf = (ids) => ids.map((id) => media.get(Number(id))).filter(Boolean);
+    const hasVideo = (ids) => mediaOf(ids).some((m) => m.kind === 'video');
+
+    /** Whether an account takes what it would get, and in a few words why not. */
+    function fitOf(key) {
+        const acc = slotAcc(key);
+        const p = plat(acc.platform);
+        const s = slot(key);
+        const list = mediaOf(filesOf(key));
+        if (!list.length) {
+            return p.text ? { ok: true, text: 'words only' } : { ok: false, text: 'needs a photo or video', soft: !s.fixed };
+        }
+        const video = list.find((m) => m.kind === 'video');
+        if (video) {
+            if (!p.video) return { ok: false, text: 'does not take videos from the Studio' };
+            const max = acc.platform === 'facebook' && (s.options.as || 'reel') === 'reel' ? 90 : Number(p.maxSeconds || 0);
+            if (max && video.duration && video.duration > max + 0.5) {
+                return { ok: false, text: 'takes videos up to ' + Studio.time(max) + (acc.platform === 'facebook' ? ' as a Reel: post it as a regular video (step 5)' : ''), fix: acc.platform === 'facebook' };
+            }
+            return { ok: true, text: 'the video' };
+        }
+        const max = Number(p.images || (p.image ? 1 : 0));
+        if (!p.image || max < 1) return { ok: false, text: 'does not take photos from the Studio' };
+        if (list.length > max) return { ok: false, text: 'takes up to ' + plural(max, 'photo') + ' in one post' };
+        if (acc.platform === 'instagram' && !s.fixed && s.mode !== 'finish') {
+            const bad = list.find((m) => m.mime !== 'image/jpeg' || (m.width && m.height && (m.width / m.height < 0.79 || m.width / m.height > 1.92)));
+            if (bad) return { ok: false, text: 'needs its photos finished (4:5 or square, JPEG) in step 4', fix: true };
+        }
+        return { ok: true, text: plural(list.length, 'photo') };
+    }
+
+    function accLabel(key) {
+        const acc = slotAcc(key);
+        if (!acc) return '';
+        const p = plat(acc.platform);
+        if (key === 'li') return 'Your LinkedIn profile';
+        if (key[0] === 'r') return acc.platform === 'youtube' ? 'YouTube Short' : acc.platform === 'tiktok' ? 'TikTok' : p.label + ' Reel';
+        return p.label;
+    }
+    /** "anee.io · Facebook Page" */
+    function accTitle(key) {
+        const acc = slotAcc(key);
+        return acc ? (key === 'li' ? accLabel(key) + ' (with ' + acc.brandName + ')' : acc.brandName + ' · ' + accLabel(key)) : '';
+    }
+
+    // ==================================================================
+    // Opening the composer
+    // ==================================================================
+
+    /**
+     * o: {at, files: [ids], brand, lib: handoff from the Post library, edit: {groupKey, posts}}
+     */
+    function openComposer(o) {
+        o = o || {};
+        st = {
+            step: 1,
+            pick: [],
+            slots: {},
+            files: (o.files || []).map(Number).filter((id) => media.has(id)),
+            liBrand: null,
+            liChosen: false,
+            lib: o.lib || null,
+            groupKey: null,
+            editId: null,
+            locked: [],
+            lockedKeys: [],
+            caption: '',
+            title: '',
+            when: 'later',
+            at: o.at || C.now,
+            picks: {},
+            preBrand: Number(o.brand || C.preBrand || 0) || null,
+            designWait: null,
+            seen: {},
+        };
+        const rows = liRows();
+        st.liBrand = (st.preBrand && rows.some((a) => a.brandId === st.preBrand) ? st.preBrand : (rows[0] || {}).brandId) || null;
+
+        if (o.lib) {
+            o.lib.slots.forEach((s) => s.media.forEach((m) => media.set(m.id, m)));
+            o.lib.slots.forEach((s) => (s.files = s.media.map((m) => m.id)));
+            st.preBrand = Number(o.lib.brandId);
+            st.title = o.lib.title || '';
+            if (rows.some((a) => a.brandId === st.preBrand)) st.liBrand = st.preBrand;
+            // its accounts ticked: each takes its own picture or the reel, with its caption
+            const b = brandOf(o.lib.brandId);
+            (b ? b.accounts : []).forEach((a) => {
+                if (a.status !== 'connected') return;
+                const key = oneForAll(a.platform) ? 'li' : 'a' + a.id;
+                if (libSlot(key) && !st.pick.includes(key)) st.pick.push(key);
+                if (!oneForAll(a.platform) && libSlot('r' + a.id)) st.pick.push('r' + a.id);
+            });
+            st.pick.forEach(applyLib);
+            // a words-only post leaves out the accounts that need a photo (Instagram, Pinterest, ...)
+            const cannot = st.pick.filter((k) => { const f = fitOf(k); return !f.ok && !f.soft && !f.fix; });
+            st.pick = st.pick.filter((k) => !cannot.includes(k));
+            if (cannot.length) Studio.toast('info', 'Left out ' + cannot.map((k) => accLabel(k)).join(', ') + ': ' + (cannot.length > 1 ? 'they need' : 'it needs') + ' a photo or video.');
+        }
+        if (o.edit) fromEdit(o.edit);
+
+        $('#schModalTitle').text(o.edit ? (o.edit.posts.length > 1 ? 'Edit ' + o.edit.posts.length + ' posts made together' : 'Edit post') : o.lib ? 'Schedule a Post library post' : 'New post');
+        $('#schModalSub').text(o.lib ? '"' + (o.lib.title || 'Post') + '": its pictures and captions are ready. Check where it goes and when.' : 'Where it goes, what it shows, what it says, and when.');
+        $('#schCaption').val(st.caption);
+        $('#schTitle').val(st.title);
+        $('#schAt').val(st.at);
+        $('input[name="schWhen"][value="' + st.when + '"]').prop('checked', true);
+        $('#schAiOut').prop('hidden', true);
+        $('#schAiResult').val('');
+        $('#schErr').text('');
+        if (!o.edit) $('#schAiPrompt').val('');
+        go(1);
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('schModal')).show();
+    }
+
+    /** A group of posts (one per company) back into the composer. */
+    function fromEdit(edit) {
+        st.groupKey = edit.groupKey || null;
+        st.editId = edit.posts[0].id;
+        const open = edit.posts.filter((p) => p.editable);
+        const first = open[0] || edit.posts[0];
+        st.files = (first.postMediaIds || []).map(Number);
+        (first.postFiles || []).forEach((m) => media.set(m.id, m));
+        st.caption = first.caption || '';
+        st.title = first.title || '';
+        st.when = first.status === 'draft' ? 'draft' : first.autoTime ? 'auto' : 'later';
+        if (first.scheduledAt) st.at = first.scheduledAt;
+        st.preBrand = first.brandId;
+        edit.posts.forEach((p) => {
+            const locked = !p.editable;
+            if (locked) st.locked.push(p.brandId);
+            p.targets.forEach((t) => {
+                if (t.status === 'published' && !locked) return; // what went out stays; the rest is edited
+                (t.files || []).forEach((m) => media.set(m.id, m));
+                let key = oneForAll(t.platform) ? 'li' : 'a' + t.accountId;
+                if (key === 'li') st.liBrand = p.brandId;
+                if (st.pick.includes(key) && key[0] === 'a') key = 'r' + t.accountId; // the same account twice: a picture and a reel
+                if (!slotAcc(key)) return;
+                if (!st.pick.includes(key)) st.pick.push(key);
+                if (locked) {
+                    st.lockedKeys.push(key);
+                    return;
+                }
+                const s = slot(key);
+                s.caption = t.caption || '';
+                s.own = !!t.caption;
+                s.options = Object.assign({}, t.options || {});
+                if (t.mediaIds && t.mediaIds.length) {
+                    s.files = t.mediaIds.map(Number);
+                    s.mode = 'saved';
+                }
+                if (t.autoTime && t.scheduledAt) {
+                    const acc = slotAcc(key);
+                    st.picks[acc.id] = { at: t.scheduledAt, text: t.when, reason: t.timeReason || '', warn: null };
+                }
+            });
+        });
+        st.liChosen = true;
+    }
+
+    // ==================================================================
+    // Steps
+    // ==================================================================
+
+    function go(n) {
+        st.step = Math.min(6, Math.max(1, n));
+        $('#schModal .sc2-sec').each(function () { this.hidden = Number(this.dataset.sec) !== st.step; });
+        render(st.step);
+        renderSteps();
+        renderSummary();
+        const body = document.querySelector('#schModal .modal-body');
+        if (body) body.scrollTop = 0;
+    }
+    function render(n) {
+        if (n === 1) renderAccounts();
+        if (n === 2) renderShares();
+        if (n === 3) {
+            renderLibNote();
+            renderTray();
+            renderPick();
+            renderFits();
+        }
+        if (n === 4) renderFinish();
+        if (n === 5) {
+            renderTargets();
+            renderAiFor();
+            renderCount();
+        }
+        if (n === 6) renderWhen();
+    }
+
+    function stepInfo(n) {
+        const keys = picked();
+        if (n === 1) {
+            const b = pickedBrands().length;
+            return { note: keys.length ? plural(keys.length, 'account') + (b > 1 ? ', ' + b + ' companies' : '') : 'Nothing ticked', ok: keys.length > 0 };
+        }
+        if (n === 2) {
+            const fb = keys.filter((k) => slotAcc(k).platform === 'facebook');
+            return { note: fb.length ? 'Profile and groups' : 'Nothing to share', ok: true, skip: !fb.length };
+        }
+        if (n === 3) {
+            const bad = keys.some((k) => !fitOf(k).ok && !fitOf(k).fix);
+            const list = mediaOf(st.files);
+            const note = !list.length ? 'Words only' : list[0].kind === 'video' ? '1 video' : plural(list.length, 'photo');
+            return { note, ok: !bad, warn: bad };
+        }
+        if (n === 4) {
+            const withPhotos = keys.filter((k) => mediaOf(filesOf(k)).some((m) => m.kind === 'image') && !slot(k).fixed);
+            const fin = withPhotos.filter((k) => slot(k).mode !== 'same').length;
+            const needs = keys.some((k) => fitOf(k).fix && !fitOf(k).ok);
+            return { note: !withPhotos.length ? 'Nothing to finish' : fin ? fin + ' finished' : 'As they are', ok: !needs, warn: needs, skip: !withPhotos.length };
+        }
+        if (n === 5) {
+            const cap = String($('#schCaption').val() || '').trim();
+            const own = keys.filter((k) => slot(k).own).length;
+            return { note: cap ? cap.slice(0, 26) + (cap.length > 26 ? '…' : '') : own ? own + ' own caption' + (own === 1 ? '' : 's') : 'No caption yet', ok: !!cap || own > 0 };
+        }
+        const when = $('input[name="schWhen"]:checked').val();
+        return { note: when === 'now' ? 'Right away' : when === 'draft' ? 'Draft' : when === 'auto' ? 'AI picks' : niceTime($('#schAt').val()) || 'Pick a time', ok: true };
+    }
+    function renderSteps() {
+        $('#schSteps').html(STEPS.map(([n, label]) => {
+            const i = stepInfo(n);
+            const cls = n === st.step ? ' is-on' : i.warn ? ' is-warn' : i.skip ? ' is-skip' : n < st.step && i.ok ? ' is-done' : '';
+            return '<button type="button" class="sc2-step' + cls + '" data-go="' + n + '"' + (n === st.step ? ' aria-current="step"' : '') + '><span class="n">' + (cls === ' is-done' ? '<i class="bx bx-check"></i>' : n) + '</span>'
+                + '<span class="l"><b>' + esc(label) + '</b><small>' + esc(i.note) + '</small></span></button>';
+        }).join(''));
+        $('#schBack').prop('hidden', st.step === 1);
+        $('#schNext').prop('hidden', st.step === 6);
+        // a new post is saved from the last step; an edit can be saved from any
+        $('#schSave').prop('hidden', st.step !== 6 && !st.groupKey && !st.editId);
+    }
+    $('#schSteps').on('click', '[data-go]', function () { go(Number(this.dataset.go)); });
+    $('#schBack').on('click', () => go(st.step - 1));
+    $('#schNext').on('click', () => {
+        $('#schErr').text('');
+        if (st.step === 1 && !picked().length) {
+            $('#schErr').text('Tick at least one account to post to.');
+            return;
+        }
+        let next = st.step + 1;
+        // a step with nothing in it is passed by
+        while (next < 6 && stepInfo(next).skip) next++;
+        go(next);
+    });
+
+    // ==================================================================
+    // Step 1: where to post
+    // ==================================================================
+
+    function accItem(key) {
+        const acc = slotAcc(key);
+        const p = plat(acc.platform);
+        const on = st.pick.includes(key);
+        const locked = st.lockedKeys.includes(key);
+        const f = fitOf(key);
+        const notes = [];
+        let off = false;
+        let bad = false;
+        if (locked) {
+            off = true;
+            notes.push(['Its post has started going out: it cannot be changed.', false]);
+        } else {
+            if (!f.ok && !f.soft && !f.fix) {
+                if (on) bad = true;
+                else off = true;
+                notes.push([p.label + ' ' + f.text + '.', true]);
+            } else if (!f.ok && f.soft) {
+                notes.push(['Needs a photo or video (step 3).', false]);
+            } else if (!f.ok && f.fix) {
+                notes.push(['Its photos get finished for it in step 4.', false]);
+            }
+            if (acc.status !== 'connected') {
+                notes.push(['Needs to be connected again (Settings).', true]);
+                if (on) bad = true;
+            } else if (acc.daysLeft !== null && acc.daysLeft !== undefined && acc.daysLeft <= 7) {
+                notes.push(['Its sign-in runs out ' + (acc.endsText || 'soon') + '.', acc.daysLeft <= 2]);
+            }
+            const ls = libSlot(key);
+            if (ls) notes.push([key[0] === 'r' ? 'Takes the post\'s reel and its caption.' : ls.media.length ? 'Takes the post\'s own picture and caption.' : 'Takes the post\'s words.', false]);
+        }
+        const sub = key === 'li' ? acc.name + ' · one sign-in for every company' : acc.name;
+        return '<label class="sc2-acc' + (on && !off ? ' is-on' : '') + (off ? ' is-off' : '') + (bad ? ' is-bad' : '') + '" data-key="' + esc(key) + '">'
+            + '<input class="form-check-input" type="checkbox"' + (on ? ' checked' : '') + (off ? ' disabled' : '') + ' aria-label="' + esc(accTitle(key)) + '">'
+            + '<span class="ic" style="background:' + esc(p.color || '#777') + '"><i class="bx ' + esc(p.icon || 'bx-globe') + '"></i></span>'
+            + '<span class="who"><b>' + esc(accLabel(key)) + '</b><small>' + esc(sub) + '</small>'
+            + notes.map(([t, w]) => '<span class="why' + (w ? ' warn' : '') + '">' + esc(t) + '</span>').join('') + '</span></label>';
+    }
+
+    function brandLogo(b) {
+        return b.icon
+            ? '<span class="lg has-img"><img src="' + esc(b.icon) + '" alt=""></span>'
+            : '<span class="lg" style="background:' + esc(b.tile.bg) + ';color:' + esc(b.tile.ink) + '">' + esc(b.initials) + '</span>';
+    }
+
+    function renderAccounts() {
+        const order = C.brands.slice().sort((x, y) => (Number(y.id) === st.preBrand) - (Number(x.id) === st.preBrand));
+        let html = '';
+        let any = false;
+        order.forEach((b) => {
+            const keys = [];
+            b.accounts.forEach((a) => {
+                if (oneForAll(a.platform) || !P[a.platform]) return;
+                const k = 'a' + a.id;
+                // a Post library post: the account shows with its picture, its reel, or both
+                const pic = !st.lib || Number(b.id) !== Number(st.lib.brandId) || libSlot(k) || st.pick.includes(k);
+                if (pic) keys.push(k);
+                // the same account a second time: with the Post library post's reel
+                if ((st.lib && libSlot('r' + a.id)) || st.pick.includes('r' + a.id)) keys.push('r' + a.id);
+            });
+            if (!keys.length) return;
+            any = true;
+            html += '<div class="sc2-co"><div class="sc2-co-h">' + brandLogo(b) + '<b>' + esc(b.name) + '</b>'
+                + (st.locked.includes(b.id) ? '<span class="badge bg-warning text-dark">Going out</span>' : '')
+                + '<button type="button" class="btn btn-link ms-auto" data-all="' + b.id + '">Tick all that fit</button></div>'
+                + '<div class="sc2-accs">' + keys.map(accItem).join('') + '</div></div>';
+        });
+        const rows = liRows();
+        if (rows.length) {
+            any = true;
+            html += '<div class="sc2-co sc2-me"><div class="sc2-co-h"><span class="lg" style="background:#0a66c2;color:#fff"><i class="bx bxl-linkedin"></i></span><b>Your LinkedIn profile</b>'
+                + '<label class="ms-auto small text-dark d-flex align-items-center gap-2 mb-0 text-nowrap" for="schLiBrand">Goes with'
+                + '<select class="form-select form-select-sm w-auto" id="schLiBrand">' + rows.map((a) => '<option value="' + a.brandId + '"' + (Number(a.brandId) === Number(st.liBrand) ? ' selected' : '') + '>' + esc(a.brandName) + '\'s post</option>').join('') + '</select></label></div>'
+                + '<div class="sc2-accs">' + accItem('li') + '</div>'
+                + '<small class="text-secondary d-block mt-2">One post on your profile, made with the company you pick (it uses that company\'s caption and look, and counts for it).</small></div>';
+        }
+        if (!any) {
+            html = '<div class="st-empty"><i class="bx bx-link"></i><p class="text-dark mb-1">No accounts are connected yet.</p><small class="text-secondary">Connect each company\'s accounts in <a href="' + esc(C.routes.settings) + '">Studio &gt; Settings</a>.</small></div>';
+        }
+        $('#schAccounts').html(html);
+    }
+
+    function pickKey(key, on) {
+        const i = st.pick.indexOf(key);
+        if (on && i === -1) {
+            st.pick.push(key);
+            applyLib(key);
+            if (key === 'li' && !st.liChosen) {
+                // with the first company that has other accounts ticked
+                const rows = liRows();
+                const b = pickedBrands().find((id) => rows.some((a) => a.brandId === id));
+                if (b) st.liBrand = b;
+            }
+            const acc = slotAcc(key);
+            if (acc && acc.platform === 'tiktok' && tiktokInfo[acc.id] === undefined) loadTiktok(acc);
+        } else if (!on && i !== -1) {
+            st.pick.splice(i, 1);
+        }
+    }
+
+    $('#schAccounts').on('change', '.sc2-acc input', function () {
+        pickKey(String($(this).closest('[data-key]').data('key')), this.checked);
+        $('#schErr').text('');
+        renderAccounts();
+        renderSteps();
+        renderSummary();
+    });
+    $('#schAccounts').on('click', '[data-all]', function () {
+        const b = brandOf(this.dataset.all);
+        b.accounts.forEach((a) => {
+            if (oneForAll(a.platform) || a.status !== 'connected') return;
+            ['a' + a.id].concat(st.lib && libSlot('r' + a.id) ? ['r' + a.id] : []).forEach((k) => {
+                if (st.lockedKeys.includes(k)) return;
+                const f = fitOf(k);
+                if (f.ok || f.soft || f.fix) pickKey(k, true);
+            });
+        });
+        renderAccounts();
+        renderSteps();
+        renderSummary();
+    });
+    $('#schAccounts').on('change', '#schLiBrand', function () {
+        st.liBrand = Number(this.value);
+        st.liChosen = true;
+        applyLib('li');
+        renderAccounts();
+        renderSummary();
+    });
+
+    // ==================================================================
+    // Step 2: where it gets shared
+    // ==================================================================
+
+    function renderShares() {
+        const fb = picked().filter((k) => slotAcc(k).platform === 'facebook');
+        if (!fb.length) {
+            $('#schShares').html('<div class="sc2-banner"><i class="bx bx-info-circle"></i><div>Sharing is for Facebook Page posts, and none is ticked in step 1. Nothing to set here.</div></div>');
+            return;
+        }
+        let html = '';
+        if (!SH.set) {
+            html += '<div class="sc2-banner warn"><i class="bx bx-extension"></i><div>The Facebook Sharer extension is not set up yet (<a href="' + esc(C.routes.settings) + '#share" target="_blank" rel="noopener">Studio &gt; Settings</a>). What you choose here is kept, and nothing is shared until it is set up.</div></div>';
+        } else if (!SH.online) {
+            html += '<div class="sc2-banner warn"><i class="bx bx-extension"></i><div>The Sharer extension has not checked in lately. Shares wait until Chrome is open with it running.</div></div>';
+        }
+        const [dmin, dmax] = SH.delay || [20, 90];
+        const [h1, h2] = SH.hours || ['08:00', '21:00'];
+        html += fb.map((key) => {
+            const acc = slotAcc(key);
+            const o = slot(key).options;
+            const profDefault = !!(SH.profileOn && (SH.profileBrands || []).map(Number).includes(Number(acc.brandId)));
+            const prof = o.shareProfile === undefined ? profDefault : !!o.shareProfile;
+            const groups = (SH.groups || {})[acc.brandId] || [];
+            const g = o.shareGroups === undefined ? (SH.groupsOn ? 'auto' : 'none') : o.shareGroups;
+            const mode = Array.isArray(g) ? 'pick' : g;
+            const id = 'sh' + key;
+            const p = plat('facebook');
+            return '<div class="sc2-share" data-key="' + esc(key) + '">'
+                + '<div class="sc2-share-h"><span class="ic" style="background:' + esc(p.color) + '"><i class="bx ' + esc(p.icon) + '"></i></span><div><b class="text-dark">' + esc(accTitle(key)) + '</b><small class="text-secondary d-block">' + esc(acc.name) + '</small></div></div>'
+                + '<div class="sc2-share-row"><div><b>Your Facebook profile</b><small>' + esc(SH.me ? SH.me + ', as signed in to Facebook in your Chrome' : 'As signed in to Facebook in your Chrome') + '</small></div><div>'
+                + '<div class="btn-group btn-group-sm" role="radiogroup" aria-label="Share to your profile">'
+                + '<input type="radio" class="btn-check" name="' + id + 'p" id="' + id + 'py" value="1" data-sp' + (prof ? ' checked' : '') + '><label class="btn btn-outline-primary" for="' + id + 'py">Share it there</label>'
+                + '<input type="radio" class="btn-check" name="' + id + 'p" id="' + id + 'pn" value="0" data-sp' + (prof ? '' : ' checked') + '><label class="btn btn-outline-primary" for="' + id + 'pn">Don\'t</label></div>'
+                + '<small class="text-secondary d-block mt-1">' + (o.shareProfile === undefined ? 'As set in Settings for ' + esc(acc.brandName) + '. ' : '') + 'Shared ' + dmin + ' to ' + dmax + ' minutes after the Page post, between ' + esc(h1) + ' and ' + esc(h2) + '.</small></div></div>'
+                + '<div class="sc2-share-row"><div><b>Facebook groups</b><small>' + esc(acc.brandName) + '\'s groups you have joined</small></div><div>'
+                + '<div class="btn-group btn-group-sm flex-wrap" role="radiogroup" aria-label="Share to groups">'
+                + [['auto', 'Let the system pick'], ['pick', 'Pick the groups'], ['none', 'No groups']].map(([v, l]) => '<input type="radio" class="btn-check" name="' + id + 'g" id="' + id + 'g' + v + '" value="' + v + '" data-sg' + (mode === v ? ' checked' : '') + '><label class="btn btn-outline-primary" for="' + id + 'g' + v + '">' + l + '</label>').join('')
+                + '</div>'
+                + (mode === 'pick' ? (groups.length
+                    ? '<div class="sc2-groups">' + groups.map((gr) => '<label><input class="form-check-input mt-0" type="checkbox" data-gid="' + gr.id + '"' + (Array.isArray(g) && g.map(Number).includes(gr.id) ? ' checked' : '') + '><span>' + esc(gr.name) + ' <small>' + (gr.members ? Number(gr.members).toLocaleString() + ' members' : '') + (gr.approval ? ' · posts need approval' : '') + (gr.last ? ' · last shared ' + esc(gr.last) : '') + '</small></span></label>').join('') + '</div>'
+                    : '<small class="text-dark d-block mt-2">No joined groups for ' + esc(acc.brandName) + ' yet. Add them on the <a href="' + esc(C.routes.groups) + '" target="_blank" rel="noopener">Groups</a> page.</small>') : '')
+                + '<small class="text-secondary d-block mt-1">' + (SH.groupsOn ? 'Up to ' + plural(Number(SH.groupsDaily || 3), 'group') + ' a day in all; the same group at most once every ' + plural(Number(SH.groupsGap || 7), 'day') + '.' : 'Sharing to groups is turned off in Settings, so no group gets it until it is turned on.') + '</small>'
+                + '</div></div></div>';
+        }).join('');
+        $('#schShares').html(html);
+    }
+    $('#schShares').on('change', '[data-sp], [data-sg], [data-gid]', function () {
+        const key = String($(this).closest('[data-key]').data('key'));
+        const o = slot(key).options;
+        if (this.hasAttribute('data-sp')) {
+            o.shareProfile = this.value === '1';
+        } else if (this.hasAttribute('data-sg')) {
+            o.shareGroups = this.value === 'pick' ? (Array.isArray(o.shareGroups) ? o.shareGroups : []) : this.value;
+            renderShares();
+        } else {
+            const ids = $(this).closest('.sc2-groups').find('[data-gid]:checked').map(function () { return Number(this.dataset.gid); }).get();
+            o.shareGroups = ids;
+        }
+        renderSteps();
+    });
+
+    // ==================================================================
+    // Step 3: files
+    // ==================================================================
+
+    function renderLibNote() {
+        if (!st.lib) {
+            $('#schLibNote').html('');
+            return;
+        }
+        $('#schLibNote').html('<div class="sc2-banner"><i class="bx bx-library"></i><div>From the Post library: <b>' + esc(st.lib.title || 'the post') + '</b>. '
+            + esc(st.lib.brandName || 'Its company') + '\'s accounts take the post\'s own pictures, reel and captions. Files picked here go to any other account you ticked.</div></div>');
+    }
+
+    /** A tile: the picture whole on a blurred copy of itself, so every size fits the grid. */
+    function frame(thumb, kind, inner) {
+        return '<div class="fr' + (thumb ? '' : ' none ' + (kind === 'video' ? 'is-video' : 'is-image')) + '">'
+            + (thumb ? '<img class="bg" src="' + esc(thumb) + '" alt="" loading="lazy"><img class="fg" src="' + esc(thumb) + '" alt="" loading="lazy">'
+                : '<i class="bx ' + (kind === 'video' ? 'bx-movie-play' : 'bx-image') + '"></i>')
+            + inner + '</div>';
+    }
+
+    function renderTray() {
+        const list = mediaOf(st.files);
+        const tray = $('#schTray').toggleClass('has-files', list.length > 0);
+        if (!list.length) {
+            tray.html('<div class="sc2-none"><i class="bx bx-text"></i><div><b class="text-dark d-block">Words only</b><small class="text-secondary">No photo or video. Facebook, LinkedIn and Reddit take a post with words only; pick photos or a video below for the rest.</small></div></div>');
+            return;
+        }
+        tray.html(list.map((m, i) => '<div class="sc2-tf" draggable="' + (list.length > 1 ? 'true' : 'false') + '" data-i="' + i + '" title="' + esc(m.name) + '">'
+            + '<div class="fr">' + (m.thumb || m.kind === 'image' ? '<img src="' + esc(m.thumb || m.url) + '" alt="">' : '<i class="bx bx-movie-play"></i>')
+            + '<span class="no">' + (m.kind === 'video' ? '<i class="bx bx-play"></i>' : i + 1) + '</span>'
+            + '<button type="button" class="x" data-rm="' + m.id + '" aria-label="Take it out"><i class="bx bx-x"></i></button></div>'
+            + (list.length > 1 ? '<div class="mv"><button type="button" data-mv="-1" aria-label="Move left"' + (i === 0 ? ' disabled' : '') + '><i class="bx bx-chevron-left"></i></button><button type="button" data-mv="1" aria-label="Move right"' + (i === list.length - 1 ? ' disabled' : '') + '><i class="bx bx-chevron-right"></i></button></div>' : '')
+            + '<small>' + esc(ratioOf(m.width, m.height) || (m.kind === 'video' ? 'Video' : 'Photo')) + (m.duration ? ' · ' + esc(Studio.time(m.duration)) : '') + '</small></div>').join(''));
+    }
+
+    let kindFilter = '';
+    function renderPick() {
+        const q = String($('#schMediaQ').val() || '').toLowerCase();
+        const list = Array.from(media.values()).filter((m) => m.status !== 'generating' && m.url && (!q || String(m.name).toLowerCase().includes(q)) && (!kindFilter || m.kind === kindFilter) && (m.kind === 'video' || m.kind === 'image'));
+        // designs and videos saved in the Studio but never exported: only a file can be posted
+        const drafts = (C.unexported || []).filter((d) => (!q || d.name.toLowerCase().includes(q)) && (!kindFilter || (d.design ? 'image' : 'video') === kindFilter));
+        let html = list.map((m) => {
+            const at = st.files.indexOf(m.id);
+            const badge = m.kind === 'video'
+                ? '<span class="kind"><i class="bx bx-play"></i>' + (m.duration ? ' ' + esc(Studio.time(m.duration)) : '') + '</span>'
+                : '<span class="kind"><i class="bx bx-image"></i>' + (at !== -1 ? ' ' + (at + 1) : '') + '</span>';
+            const ratio = ratioOf(m.width, m.height);
+            return '<button type="button" class="sc-tile' + (at !== -1 ? ' is-on' : '') + '" data-m="' + m.id + '" title="' + esc(m.name) + '" aria-pressed="' + (at !== -1) + '">'
+                + frame(m.thumb || (m.kind === 'image' ? m.url : null), m.kind, badge + (ratio ? '<span class="ar">' + esc(ratio) + '</span>' : '') + '<span class="tick"><i class="bx bx-check"></i></span>')
+                + '<span class="cap"><b>' + esc(m.name) + '</b><small>' + esc(m.sourceLabel || '') + (m.createdAt ? ' · ' + esc(shortDate(m.createdAt)) : '') + '</small></span></button>';
+        }).join('');
+        if (!list.length) {
+            html += '<div class="sc-note">' + (q || kindFilter ? 'Nothing matches.' : drafts.length ? 'Nothing exported yet.' : '<i class="bx bx-info-circle"></i> No videos or photos yet. Upload one, or make one with <b>Design a post</b> or <b>Create &amp; edit</b>.') + '</div>';
+        }
+        if (drafts.length) {
+            html += '<div class="sc-note">Not exported yet: press one to export it and come back with it picked.</div>'
+                + drafts.map((d) => '<a class="sc-tile is-draft" href="' + esc(d.url) + '" data-draft="' + d.id + '" title="Open ' + esc(d.name) + ', export it, and come back">'
+                + frame(d.thumb, d.design ? 'image' : 'video', '<span class="kind"><i class="bx ' + (d.design ? 'bx-palette' : 'bx-movie') + '"></i></span><span class="go"><i class="bx bx-export"></i> Export &amp; schedule</span>')
+                + '<span class="cap"><b>' + esc(d.name) + '</b><small>' + (d.design ? 'Design' : 'Video') + ' · ' + esc(d.size) + '</small></span></a>').join('');
+        }
+        $('#schPick').html(html);
+    }
+
+    function renderFits() {
+        const keys = picked();
+        $('#schFits').html(keys.map((k) => {
+            const f = fitOf(k);
+            const acc = slotAcc(k);
+            const p = plat(acc.platform);
+            const cls = f.ok ? 'ok' : f.fix || f.soft ? '' : 'no';
+            return '<span class="sc2-fit ' + cls + '" title="' + esc(accTitle(k)) + '"><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i>'
+                + esc((pickedBrands().length > 1 && k !== 'li' ? acc.brandName + ' ' : '') + accLabel(k)) + ': ' + esc(slot(k).fixed ? 'its own ' + (hasVideo(slot(k).fixed) ? 'reel' : slot(k).fixed.length ? 'picture' : 'words') : slot(k).mode === 'saved' && slot(k).files ? 'its own ' + plural(slot(k).files.length, 'file') + ' (finished earlier)' : f.text)
+                + (f.ok ? ' <i class="bx bx-check"></i>' : f.fix ? ' <i class="bx bx-crop"></i>' : ' <i class="bx bx-error-circle"></i>') + '</span>';
+        }).join(''));
+    }
+
+    function filesChanged() {
+        // files picked again: crops of photos taken out go (files an account had finished
+        // earlier stay its own until "As they are" or "Finish" is picked for it in step 4)
+        Object.keys(st.slots).forEach((k) => {
+            const s = st.slots[k];
+            Object.keys(s.crops).forEach((id) => { if (!st.files.includes(Number(id))) delete s.crops[id]; });
+            if (hasVideo(st.files) && s.mode === 'finish') s.mode = 'same';
+        });
+        renderTray();
+        renderPick();
+        renderFits();
+        renderSteps();
+        renderSummary();
+        $('#schCredits').prop('hidden', !creditsOf().length);
+    }
+
+    async function addFile(id, ask) {
+        const m = media.get(id);
+        if (!m) return;
+        const i = st.files.indexOf(id);
+        if (i !== -1) {
+            st.files.splice(i, 1);
+            return filesChanged();
+        }
+        const video = hasVideo(st.files);
+        if (m.kind === 'video' && st.files.length) {
+            if (ask && !(await Studio.confirm('A video goes alone in a post.', { title: 'Use this video instead of the ' + (video ? 'video' : 'photos') + ' picked?', ok: 'Use the video' }))) return;
+            st.files = [id];
+        } else if (m.kind === 'image' && video) {
+            if (ask && !(await Studio.confirm('A video goes alone in a post.', { title: 'Use photos instead of the video?', ok: 'Use photos' }))) return;
+            st.files = [id];
+        } else {
+            if (st.files.length >= MAX_FILES) {
+                Studio.toast('warning', 'A post can have ' + MAX_FILES + ' photos at most.');
+                return;
+            }
+            st.files.push(id);
+        }
+        filesChanged();
+    }
+
+    $('#schKind').on('click', '[data-kind]', function () {
+        kindFilter = String($(this).data('kind') || '');
+        $('#schKind [data-kind]').removeClass('is-on');
+        $(this).addClass('is-on');
+        renderPick();
+    });
+    $('#schMediaQ').on('input', renderPick);
+    $('#schPick').on('click', '[data-m]', function () { addFile(Number($(this).data('m')), true); });
+    $('#schPick').on('click', '[data-draft]', async function (e) {
+        e.preventDefault();
+        const href = this.href;
+        if (await Studio.confirm('What you set up here is not kept. Export it there, then schedule it from the export.', { title: 'Leave this post to export it first?', ok: 'Leave and export' })) {
+            window.location.href = href;
+        }
+    });
+    $('#schTray').on('click', '[data-rm]', function (e) {
+        e.stopPropagation();
+        const id = Number(this.dataset.rm);
+        st.files = st.files.filter((x) => x !== id);
+        filesChanged();
+    });
+    $('#schTray').on('click', '[data-mv]', function () {
+        const i = Number($(this).closest('[data-i]').data('i'));
+        const j = i + Number(this.dataset.mv);
+        if (j < 0 || j >= st.files.length) return;
+        [st.files[i], st.files[j]] = [st.files[j], st.files[i]];
+        filesChanged();
+    });
+    // dragging the photos into order
+    let dragFrom = null;
+    const tray = document.getElementById('schTray');
+    tray.addEventListener('dragstart', (e) => {
+        const el = e.target.closest('[data-i]');
+        if (!el) return;
+        dragFrom = Number(el.dataset.i);
+        el.classList.add('is-drag');
+        e.dataTransfer.effectAllowed = 'move';
+        try { e.dataTransfer.setData('text/plain', String(dragFrom)); } catch (err) { /* old browsers */ }
+    });
+    tray.addEventListener('dragover', (e) => {
+        const el = e.target.closest('[data-i]');
+        if (dragFrom === null || !el) return;
+        e.preventDefault();
+        tray.querySelectorAll('.is-over').forEach((x) => x.classList.remove('is-over'));
+        el.classList.add('is-over');
+    });
+    tray.addEventListener('drop', (e) => {
+        const el = e.target.closest('[data-i]');
+        if (dragFrom === null || !el) return;
+        e.preventDefault();
+        const to = Number(el.dataset.i);
+        const [moved] = st.files.splice(dragFrom, 1);
+        st.files.splice(to, 0, moved);
+        dragFrom = null;
+        filesChanged();
+    });
+    tray.addEventListener('dragend', () => {
+        dragFrom = null;
+        tray.querySelectorAll('.is-drag, .is-over').forEach((x) => x.classList.remove('is-drag', 'is-over'));
+    });
+
+    $('#schUpload').on('change', async function () {
+        const files = Array.from(this.files || []);
+        this.value = '';
+        const prog = $('#schUpProg');
+        for (let i = 0; i < files.length; i++) {
+            const f = files[i];
+            try {
+                prog.html('<i class="bx bx-loader-alt bx-spin"></i> Uploading ' + esc(f.name) + (files.length > 1 ? ' (' + (i + 1) + ' of ' + files.length + ')' : '') + '…');
+                const row = await Studio.upload(f, { name: f.name, source: 'upload' }, (x) => prog.html('<i class="bx bx-loader-alt bx-spin"></i> Uploading ' + esc(f.name) + '… ' + Math.round(x * 100) + '%'));
+                media.set(row.id, row);
+                if (st) await addFile(row.id, i === 0);
+            } catch (e) {
+                Studio.toast('error', e.message, f.name);
+            }
+        }
+        prog.text('');
+        if (st) renderPick();
+    });
+
+    // ==================================================================
+    // Step 4: finish for each platform
+    // ==================================================================
+
+    let finTab = null;
+    const defaultCrop = () => ({ fit: 'fill', zoom: 1, x: 0.5, y: 0.5 });
+    function cropOf(s, id) {
+        return s.crops[id] || (s.crops[id] = defaultCrop());
+    }
+    function shapeOf(key) {
+        const s = slot(key);
+        const acc = slotAcc(key);
+        const list = SHAPES[acc.platform] || ['ig_portrait', 'ig_square'];
+        if (!s.shape || !list.includes(s.shape)) s.shape = list[0];
+        return s.shape;
+    }
+    /** The ratio a platform shows a video in (Reels, Shorts and TikTok: 9:16). */
+    function videoRatio(key, m) {
+        const acc = slotAcc(key);
+        const s = slot(key);
+        if (key[0] === 'r' || ['instagram', 'tiktok'].includes(acc.platform) || (acc.platform === 'facebook' && (s.options.as || 'reel') === 'reel')) return [9, 16];
+        if (acc.platform === 'youtube' && m.width && m.height && m.height > m.width) return [9, 16];
+        if (acc.platform === 'pinterest') return [2, 3];
+        return [m.width || 16, m.height || 9];
+    }
+
+    function renderFinish() {
+        const keys = picked().filter((k) => filesOf(k).length);
+        if (!keys.length) {
+            $('#schFinTabs').html('');
+            $('#schFin').html('<div class="sc2-banner"><i class="bx bx-text"></i><div>Nothing to finish: this post has no photos or video' + (picked().length ? '' : ' and no account ticked') + '.</div></div>');
+            return;
+        }
+        if (!finTab || !keys.includes(finTab)) finTab = keys.find((k) => fitOf(k).fix && !fitOf(k).ok) || keys[0];
+        $('#schFinTabs').html(keys.map((k) => {
+            const s = slot(k);
+            const f = fitOf(k);
+            const p = plat(slotAcc(k).platform);
+            const dot = !f.ok ? 'bad' : s.mode !== 'same' || s.fixed ? 'fin' : '';
+            return '<button type="button" class="sc2-tab' + (k === finTab ? ' is-on' : '') + '" role="tab" aria-selected="' + (k === finTab) + '" data-tab="' + esc(k) + '"><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i>'
+                + esc((pickedBrands().length > 1 && k !== 'li' ? slotAcc(k).brandName + ' · ' : '') + accLabel(k)) + '<span class="dot ' + dot + '"></span></button>';
+        }).join(''));
+        $('#schFin').html(finHtml(finTab));
+        drawCrops();
+    }
+
+    function asIsHtml(ids) {
+        return '<div class="sc2-asis">' + mediaOf(ids).map((m, i) => '<div><div class="fr" style="aspect-ratio:' + (m.width || 4) + '/' + (m.height || 5) + '">'
+            + (m.kind === 'video' ? '<video src="' + esc(m.url) + '"' + (m.thumb ? ' poster="' + esc(m.thumb) + '"' : '') + ' controls playsinline preload="none"></video>' : '<img src="' + esc(m.thumb || m.url) + '" alt="">')
+            + '</div><small>' + (i + 1) + ' · ' + esc(ratioOf(m.width, m.height) || '') + (m.kind === 'image' && m.mime && m.mime !== 'image/jpeg' ? ' · ' + esc(String(m.mime).replace('image/', '').toUpperCase()) : '') + '</small></div>').join('') + '</div>';
+    }
+
+    function finHtml(key) {
+        const acc = slotAcc(key);
+        const p = plat(acc.platform);
+        const s = slot(key);
+        const f = fitOf(key);
+        const list = mediaOf(filesOf(key));
+        let html = '';
+        if (!f.ok) html += '<div class="sc2-banner warn"><i class="bx bx-error-circle"></i><div>' + esc(p.label + ' ' + f.text) + '.</div></div>';
+        if (s.fixed) {
+            return html + '<p class="text-dark small">Made in the Post library for ' + esc(p.label) + ': posted as it is.</p>' + asIsHtml(s.fixed);
+        }
+        const video = list.find((m) => m.kind === 'video');
+        if (video) {
+            const [w, h] = videoRatio(key, video);
+            return html + '<div class="sc2-vid"><div class="fr" style="aspect-ratio:' + w + '/' + h + '"><video src="' + esc(video.url) + '"' + (video.thumb ? ' poster="' + esc(video.thumb) + '"' : '') + ' controls playsinline preload="metadata"></video></div>'
+                + '<div><p class="text-dark mb-2">Videos are posted as they are; this is how ' + esc(accLabel(key)) + ' shows it (' + w + ':' + h + ').</p>'
+                + '<small class="text-secondary d-block">To change its size, open it in the video editor (Create &amp; edit), pick the platform\'s size, and export it.</small></div></div>';
+        }
+        const shapes = SHAPES[acc.platform] || ['ig_portrait', 'ig_square'];
+        html += '<div class="sc2-modes"><div class="sc-seg" role="group" aria-label="How the photos go">'
+            + '<button type="button" data-mode="same" class="' + (s.mode === 'same' ? 'is-on' : '') + '">As they are</button>'
+            + '<button type="button" data-mode="finish" class="' + (s.mode === 'finish' ? 'is-on' : '') + '"><i class="bx bx-crop"></i> Finish for ' + esc(p.label) + '</button>'
+            + (s.files ? '<button type="button" data-mode="saved" class="' + (s.mode === 'saved' ? 'is-on' : '') + '">Finished earlier</button>' : '')
+            + '</div>';
+        if (s.mode === 'finish') {
+            const shape = shapeOf(key);
+            html += '<div class="sc2-shapes" role="group" aria-label="Shape">' + shapes.map((k) => {
+                const z = SIZES[k] || { width: 1, height: 1, label: k };
+                const r = z.width / z.height;
+                const sw = r >= 1 ? 1.1 : 1.1 * r;
+                const sh = r >= 1 ? 1.1 / r : 1.1;
+                return '<button type="button" data-shape="' + esc(k) + '" class="' + (k === shape ? 'is-on' : '') + '"><span class="sw" style="width:' + sw.toFixed(2) + 'em;height:' + sh.toFixed(2) + 'em"></span>' + esc(ratioOf(z.width, z.height)) + '</button>';
+            }).join('') + '</div>'
+                + (picked().filter((k) => k !== key && !slot(k).fixed && !hasVideo(filesOf(k)) && st.files.length).length ? '<button type="button" class="btn btn-sm btn-light" data-copy><i class="bx bx-copy me-1"></i>Same for every platform</button>' : '');
+        }
+        html += '</div>';
+        if (s.mode === 'same') {
+            html += '<p class="text-dark small mb-2">' + esc(accLabel(key)) + ' gets the photos as they are' + (st.files.length > 1 ? ', in this order' : '') + '.</p>' + asIsHtml(st.files);
+        } else if (s.mode === 'saved') {
+            html += '<p class="text-dark small mb-2">Finished for ' + esc(accLabel(key)) + ' when this post was saved. Press "Finish for ' + esc(p.label) + '" to do it again.</p>' + asIsHtml(s.files);
+        } else {
+            const z = SIZES[s.shape] || { width: 1080, height: 1350 };
+            html += '<p class="text-dark small mb-2">Drag a photo to move it in the frame; zoom to crop. Saved at ' + z.width + '×' + z.height + ' as JPEG when you save the post.</p>'
+                + '<div class="sc2-crops">' + mediaOf(st.files).map((m, i) => {
+                    const c = cropOf(s, m.id);
+                    const design = m.projectId && designs.has(Number(m.projectId));
+                    return '<div class="sc2-crop" data-mid="' + m.id + '"><div class="sc2-crop-stage" style="aspect-ratio:' + z.width + '/' + z.height + '"><canvas data-crop="' + m.id + '" aria-label="Photo ' + (i + 1) + ' in its frame: drag to move"></canvas><span class="no">' + (i + 1) + '</span></div>'
+                        + '<div class="sc2-crop-bar"><div class="sc-seg" role="group" aria-label="Fit"><button type="button" data-fit="fill" class="' + (c.fit === 'fill' ? 'is-on' : '') + '">Fill</button><button type="button" data-fit="fit" class="' + (c.fit === 'fit' ? 'is-on' : '') + '">Fit</button></div>'
+                        + '<i class="bx bx-zoom-in text-secondary" aria-hidden="true"></i><input type="range" class="form-range" min="1" max="3" step="0.01" value="' + c.zoom + '" data-zoom aria-label="Zoom">'
+                        + '<button type="button" class="btn btn-sm btn-light py-0" data-reset title="Back to the middle">Reset</button></div>'
+                        + (design ? '<a class="small d-inline-block mt-1" href="' + esc(designUrl(m, s.shape)) + '" target="_blank" rel="noopener" data-design="' + m.id + '"><i class="bx bx-palette me-1"></i>Open in Post designer at this size</a>' : '')
+                        + '</div>';
+                }).join('') + '</div>';
+        }
+        return html;
+    }
+
+    function designUrl(m, shape) {
+        // the designer's Back comes back here (agent D's ?back=); ?size= asks it for this platform's size
+        return C.routes.design + '?id=' + encodeURIComponent(m.projectId) + '&size=' + encodeURIComponent(shape || '') + '&back=' + encodeURIComponent('/studio-scheduler');
+    }
+
+    function loadImg(m) {
+        if (!imgCache.has(m.id)) {
+            imgCache.set(m.id, (async () => {
+                // through a blob: the picture never taints the canvas, wherever it is stored
+                const blob = await Studio.fetchBlob(m.url);
+                const img = new Image();
+                img.src = URL.createObjectURL(blob);
+                await img.decode();
+                return img;
+            })().catch((e) => {
+                imgCache.delete(m.id);
+                throw e;
+            }));
+        }
+        return imgCache.get(m.id);
+    }
+
+    /** One photo in a W×H frame: c = {fit: fill|fit, zoom 1..3, x, y 0..1}. The same here and for the saved file. */
+    function drawCrop(ctx, img, W, H, c) {
+        const iw = img.naturalWidth;
+        const ih = img.naturalHeight;
+        const cover = Math.max(W / iw, H / ih);
+        const contain = Math.min(W / iw, H / ih);
+        ctx.clearRect(0, 0, W, H);
+        if (c.fit === 'fit') {
+            ctx.save();
+            ctx.filter = 'blur(' + Math.round(Math.max(W, H) / 40) + 'px) brightness(0.7)';
+            const bw = iw * cover * 1.12;
+            const bh = ih * cover * 1.12;
+            ctx.drawImage(img, (W - bw) / 2, (H - bh) / 2, bw, bh);
+            ctx.restore();
+        }
+        const scale = (c.fit === 'fit' ? contain : cover) * c.zoom;
+        const dw = iw * scale;
+        const dh = ih * scale;
+        ctx.drawImage(img, (W - dw) * c.x, (H - dh) * c.y, dw, dh);
+    }
+
+    function drawOne(canvas) {
+        const key = finTab;
+        const s = slot(key);
+        const m = media.get(Number(canvas.dataset.crop));
+        const z = SIZES[s.shape] || { width: 1080, height: 1350 };
+        const W = 540;
+        const H = Math.round(W * z.height / z.width);
+        if (canvas.width !== W) canvas.width = W;
+        if (canvas.height !== H) canvas.height = H;
+        const img = canvas._img;
+        if (img) drawCrop(canvas.getContext('2d'), img, W, H, cropOf(s, m.id));
+    }
+
+    function drawCrops() {
+        document.querySelectorAll('#schFin canvas[data-crop]').forEach((cv) => {
+            const m = media.get(Number(cv.dataset.crop));
+            if (!m) return;
+            drawOne(cv);
+            loadImg(m).then((img) => {
+                cv._img = img;
+                drawOne(cv);
+            }).catch((e) => Studio.toast('error', 'Could not load ' + m.name + ': ' + e.message));
+        });
+    }
+
+    $('#schFinTabs').on('click', '[data-tab]', function () {
+        finTab = String(this.dataset.tab);
+        renderFinish();
+    });
+    $('#schFin').on('click', '[data-mode]', function () {
+        const s = slot(finTab);
+        s.mode = this.dataset.mode;
+        if (s.mode === 'finish') shapeOf(finTab);
+        renderFinish();
+        renderSteps();
+    });
+    $('#schFin').on('click', '[data-shape]', function () {
+        slot(finTab).shape = this.dataset.shape;
+        renderFinish();
+    });
+    $('#schFin').on('click', '[data-copy]', function () {
+        const s = slot(finTab);
+        let n = 0;
+        picked().forEach((k) => {
+            if (k === finTab || slot(k).fixed || hasVideo(filesOf(k))) return;
+            const o = slot(k);
+            const shapes = SHAPES[slotAcc(k).platform] || [];
+            o.mode = 'finish';
+            o.shape = shapes.includes(s.shape) ? s.shape : shapes[0];
+            o.crops = JSON.parse(JSON.stringify(s.crops));
+            n++;
+        });
+        Studio.toast('success', 'The same crops for ' + plural(n, 'other platform') + ' (each in its own shape where it takes another).');
+        renderFinish();
+        renderSteps();
+    });
+    $('#schFin').on('click', '[data-fit]', function () {
+        const id = Number($(this).closest('[data-mid]').data('mid'));
+        const c = cropOf(slot(finTab), id);
+        c.fit = this.dataset.fit;
+        c.zoom = 1;
+        c.x = 0.5;
+        c.y = 0.5;
+        $(this).closest('.sc2-crop').find('[data-zoom]').val(1);
+        $(this).siblings().removeClass('is-on');
+        $(this).addClass('is-on');
+        drawOne($(this).closest('.sc2-crop').find('canvas')[0]);
+    });
+    $('#schFin').on('input', '[data-zoom]', function () {
+        const id = Number($(this).closest('[data-mid]').data('mid'));
+        cropOf(slot(finTab), id).zoom = Number(this.value);
+        drawOne($(this).closest('.sc2-crop').find('canvas')[0]);
+    });
+    $('#schFin').on('click', '[data-reset]', function () {
+        const id = Number($(this).closest('[data-mid]').data('mid'));
+        const s = slot(finTab);
+        s.crops[id] = Object.assign(defaultCrop(), { fit: cropOf(s, id).fit });
+        $(this).closest('.sc2-crop').find('[data-zoom]').val(1);
+        drawOne($(this).closest('.sc2-crop').find('canvas')[0]);
+    });
+    // drag to move the photo in its frame
+    const fin = document.getElementById('schFin');
+    fin.addEventListener('pointerdown', (e) => {
+        const cv = e.target.closest('canvas[data-crop]');
+        if (!cv || !cv._img) return;
+        const c = cropOf(slot(finTab), Number(cv.dataset.crop));
+        cv.setPointerCapture(e.pointerId);
+        cv._drag = { x: e.clientX, y: e.clientY, cx: c.x, cy: c.y };
+        e.preventDefault();
+    });
+    fin.addEventListener('pointermove', (e) => {
+        const cv = e.target.closest('canvas[data-crop]');
+        if (!cv || !cv._drag) return;
+        const s = slot(finTab);
+        const c = cropOf(s, Number(cv.dataset.crop));
+        const img = cv._img;
+        const rect = cv.getBoundingClientRect();
+        const k = cv.width / rect.width;
+        const W = cv.width;
+        const H = cv.height;
+        const scale = (c.fit === 'fit' ? Math.min(W / img.naturalWidth, H / img.naturalHeight) : Math.max(W / img.naturalWidth, H / img.naturalHeight)) * c.zoom;
+        const roomX = W - img.naturalWidth * scale;
+        const roomY = H - img.naturalHeight * scale;
+        if (Math.abs(roomX) > 0.5) c.x = Studio.clamp(cv._drag.cx + ((e.clientX - cv._drag.x) * k) / roomX, 0, 1);
+        if (Math.abs(roomY) > 0.5) c.y = Studio.clamp(cv._drag.cy + ((e.clientY - cv._drag.y) * k) / roomY, 0, 1);
+        drawOne(cv);
+    });
+    const endDrag = (e) => {
+        const cv = e.target.closest && e.target.closest('canvas[data-crop]');
+        if (cv) cv._drag = null;
+    };
+    fin.addEventListener('pointerup', endDrag);
+    fin.addEventListener('pointercancel', endDrag);
+    fin.addEventListener('dblclick', (e) => {
+        const cv = e.target.closest('canvas[data-crop]');
+        if (!cv) return;
+        const s = slot(finTab);
+        const id = Number(cv.dataset.crop);
+        s.crops[id] = Object.assign(defaultCrop(), { fit: cropOf(s, id).fit });
+        $(cv).closest('.sc2-crop').find('[data-zoom]').val(1);
+        drawOne(cv);
+    });
+    // the Post designer opened at a platform's size: its next export comes back for that platform
+    $('#schFin').on('click', '[data-design]', function () {
+        const m = media.get(Number(this.dataset.design));
+        st.designWait = { key: finTab, mediaId: m.id, projectId: Number(m.projectId), since: Math.max.apply(null, Array.from(media.keys()).concat([0])) };
+    });
+    window.addEventListener('focus', async () => {
+        if (!st || !st.designWait) return;
+        const w = st.designWait;
+        try {
+            const res = await Studio.get(C.routes.library, { kind: 'image', per: 30 });
+            const fresh = (res.data || []).filter((m) => m.status === 'ready' && Number(m.projectId) === w.projectId && m.id > w.since).sort((a, b) => b.id - a.id)[0];
+            (res.data || []).forEach((m) => { if (m.status === 'ready' && !media.has(m.id)) media.set(m.id, m); });
+            if (!fresh || !st || st.designWait !== w) return;
+            const s = slot(w.key);
+            const base = (s.mode === 'saved' && s.files ? s.files : st.files).slice();
+            const i = base.indexOf(w.mediaId);
+            if (i !== -1) base[i] = fresh.id;
+            else base.unshift(fresh.id);
+            s.files = base;
+            s.mode = 'saved';
+            st.designWait = null;
+            Studio.toast('success', 'The new design is used for ' + accTitle(w.key) + '.');
+            if (st.step === 4) renderFinish();
+            renderSteps();
+        } catch (e) { /* offline for a moment */ }
+    });
+
+    /** Draws and saves the photos finished for one account; resolves with their library ids. */
+    async function finishSlot(key, say) {
+        const s = slot(key);
+        const acc = slotAcc(key);
+        const z = SIZES[shapeOf(key)];
+        const out = [];
+        const photos = mediaOf(st.files).filter((m) => m.kind === 'image');
+        for (let i = 0; i < photos.length; i++) {
+            const m = photos[i];
+            const c = cropOf(s, m.id);
+            const sig = [m.id, s.shape, c.fit, c.zoom.toFixed(3), c.x.toFixed(4), c.y.toFixed(4)].join('|');
+            if (finished.has(sig)) {
+                out.push(finished.get(sig));
+                continue;
+            }
+            say('Finishing ' + accTitle(key) + ': photo ' + (i + 1) + ' of ' + photos.length + '…');
+            const img = await loadImg(m);
+            const cv = document.createElement('canvas');
+            cv.width = z.width;
+            cv.height = z.height;
+            drawCrop(cv.getContext('2d'), img, z.width, z.height, c);
+            const blob = await new Promise((r) => cv.toBlob(r, 'image/jpeg', 0.92));
+            const name = (String(m.name || 'photo').replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 120) + ' (' + plat(acc.platform).label + ' ' + ratioOf(z.width, z.height) + ').jpg');
+            const row = await Studio.upload(blob, {
+                kind: 'image', name, source: 'upload', width: z.width, height: z.height, duration: null,
+                thumb: Studio.snapshot(cv, cv.width, cv.height, 480), meta: { presetKey: s.shape },
+            });
+            media.set(row.id, row);
+            finished.set(sig, row.id);
+            out.push(row.id);
+        }
+        return out;
+    }
+
+    // ==================================================================
+    // Step 5: words
+    // ==================================================================
+
+    function optHtml(key, acc, s) {
+        const o = s.options || {};
+        const id = 'o' + key;
+        const video = hasVideo(filesOf(key));
+        const chk = (k, label, def) => '<div class="form-check form-switch"><input class="form-check-input" type="checkbox" data-opt="' + k + '" id="' + id + k + '"' + ((o[k] === undefined ? def : o[k]) ? ' checked' : '') + '><label class="form-check-label text-dark" for="' + id + k + '">' + label + '</label></div>';
+        let h = '';
+        if (acc.platform === 'facebook' && video) {
+            h += '<div class="btn-group btn-group-sm mb-2" role="group"><input type="radio" class="btn-check" name="' + id + 'as" id="' + id + 'r" value="reel" data-opt="as"' + ((o.as || 'reel') === 'reel' ? ' checked' : '') + '><label class="btn btn-outline-primary" for="' + id + 'r">Reel (up to 90 s)</label>'
+                + '<input type="radio" class="btn-check" name="' + id + 'as" id="' + id + 'v" value="video" data-opt="as"' + (o.as === 'video' ? ' checked' : '') + '><label class="btn btn-outline-primary" for="' + id + 'v">Regular video</label></div>';
+        } else if (acc.platform === 'instagram' && video) {
+            h += chk('shareToFeed', 'Also show the Reel in the main feed', true);
+        } else if (acc.platform === 'youtube') {
+            h += '<input class="form-control form-control-sm mb-2" data-opt="title" maxlength="100" placeholder="Video title (the caption\'s first line if empty)" value="' + esc(o.title || '') + '" aria-label="YouTube title">'
+                + '<select class="form-select form-select-sm mb-2" data-opt="privacy" aria-label="Who can see it">' + [['public', 'Public'], ['unlisted', 'Unlisted'], ['private', 'Private']].map(([v, l]) => '<option value="' + v + '"' + ((o.privacy || 'public') === v ? ' selected' : '') + '>' + l + '</option>').join('') + '</select>'
+                + chk('madeForKids', 'Made for kids', false) + chk('aiGenerated', 'Contains AI-made or altered realistic content', false)
+                + '<div class="form-text">Vertical videos up to 3 minutes show as Shorts.</div>';
+        } else if (acc.platform === 'tiktok') {
+            const info = tiktokInfo[acc.id];
+            const privacy = info && info.privacy && info.privacy.length ? info.privacy : ['PUBLIC_TO_EVERYONE', 'MUTUAL_FOLLOW_FRIENDS', 'FOLLOWER_OF_CREATOR', 'SELF_ONLY'];
+            const labels = { PUBLIC_TO_EVERYONE: 'Everyone', MUTUAL_FOLLOW_FRIENDS: 'Friends', FOLLOWER_OF_CREATOR: 'Followers', SELF_ONLY: 'Only me' };
+            h += '<div class="small text-dark mb-2">' + (info ? 'Posting as <b>' + esc(info.nickname || info.username || acc.name) + '</b>' : '<i class="bx bx-loader-alt bx-spin"></i> Asking TikTok what this account may post…') + '</div>'
+                + '<div class="btn-group btn-group-sm mb-2" role="group"><input type="radio" class="btn-check" name="' + id + 'mode" id="' + id + 'md" value="direct" data-opt="mode"' + ((o.mode || 'direct') === 'direct' ? ' checked' : '') + '><label class="btn btn-outline-primary" for="' + id + 'md">Post it</label>'
+                + '<input type="radio" class="btn-check" name="' + id + 'mode" id="' + id + 'mi" value="inbox" data-opt="mode"' + (o.mode === 'inbox' ? ' checked' : '') + '><label class="btn btn-outline-primary" for="' + id + 'mi">Send to my TikTok drafts</label></div>'
+                + '<div class="st-tt-direct"' + (o.mode === 'inbox' ? ' hidden' : '') + '>'
+                + '<select class="form-select form-select-sm mb-2" data-opt="privacy" aria-label="Who can see it"><option value="">Who can see it? (choose)</option>' + privacy.map((v) => '<option value="' + v + '"' + (o.privacy === v ? ' selected' : '') + '>' + esc(labels[v] || v) + '</option>').join('') + '</select>'
+                + chk('allowComment', 'Allow comments', o.disableComment === false) + chk('allowDuet', 'Allow Duet', o.disableDuet === false) + chk('allowStitch', 'Allow Stitch', o.disableStitch === false)
+                + chk('aiGenerated', 'AI-generated content', false)
+                + '<div class="form-check mt-1"><input class="form-check-input" type="checkbox" data-opt="consent" id="' + id + 'consent"' + (o.consent ? ' checked' : '') + '><label class="form-check-label text-dark small" for="' + id + 'consent">By posting, I agree to TikTok\'s <a href="https://www.tiktok.com/legal/page/global/music-usage-confirmation/en" target="_blank" rel="noopener">Music Usage Confirmation</a>.</label></div>'
+                + (info && info.maxSeconds ? '<div class="form-text">This account can post videos up to ' + Studio.time(info.maxSeconds) + '.</div>' : '')
+                + '<div class="form-text">Until TikTok audits the app, it can only post "Only me" videos.</div></div>'
+                + '<div class="form-text st-tt-inbox"' + (o.mode === 'inbox' ? '' : ' hidden') + '>TikTok sends it to your inbox; you finish the post in the TikTok app.</div>';
+        } else if ((acc.platform === 'linkedin' || acc.platform === 'linkedin_page') && video) {
+            h += '<input class="form-control form-control-sm mb-2" data-opt="title" maxlength="150" placeholder="Video title (optional)" value="' + esc(o.title || '') + '" aria-label="Video title">';
+        } else if (acc.platform === 'pinterest') {
+            h += '<input class="form-control form-control-sm mb-2" data-opt="title" maxlength="100" placeholder="Pin title (the caption\'s first line if empty)" value="' + esc(o.title || '') + '" aria-label="Pin title">'
+                + '<input class="form-control form-control-sm mb-2" data-opt="link" maxlength="500" placeholder="Link the pin opens (the caption\'s first link, else the website)" value="' + esc(o.link || '') + '" aria-label="Pin link">'
+                + '<input class="form-control form-control-sm mb-2" data-opt="alt" maxlength="500" placeholder="Picture description for screen readers (optional)" value="' + esc(o.alt || '') + '" aria-label="Picture description">'
+                + '<div class="form-text">The caption is the pin\'s description (500 characters). Tall 2:3 pictures do best.</div>';
+        } else if (acc.platform === 'reddit') {
+            h += '<input class="form-control form-control-sm mb-2" data-opt="title" maxlength="300" placeholder="Post title (the caption\'s first line if empty)" value="' + esc(o.title || '') + '" aria-label="Reddit title">'
+                + '<div class="form-text">Posted by the DS AXIS Facebook Sharer extension, signed in to Reddit in your Chrome. Hashtags are left out; write it the way people talk in that subreddit.</div>';
+        } else if (acc.platform === 'fbprofile') {
+            h += '<div class="form-text">Posted on your own Facebook profile by the DS AXIS Facebook Sharer extension in your Chrome, at the time you pick.</div>';
+        }
+        return h;
+    }
+
+    function renderTargets() {
+        const keys = picked();
+        if (!keys.length) {
+            $('#schTargets').html('<div class="text-dark small">No account ticked yet (step 1).</div>');
+            return;
+        }
+        $('#schTargets').html(keys.map((key) => {
+            const acc = slotAcc(key);
+            const p = plat(acc.platform);
+            const s = slot(key);
+            const opts = optHtml(key, acc, s);
+            const id = 'c' + key;
+            return '<div class="sc2-pcap" data-key="' + esc(key) + '"><div class="sc2-pcap-h"><span class="ic" style="background:' + esc(p.color) + '"><i class="bx ' + esc(p.icon) + '"></i></span>'
+                + '<span class="who"><b>' + esc(accTitle(key)) + '</b><small>' + esc(acc.name) + (s.fixed ? ' · from the Post library' : '') + '</small></span>'
+                + '<span class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" data-own id="' + id + 'own"' + (s.own ? ' checked' : '') + '><label class="form-check-label small text-dark" for="' + id + 'own">Its own caption</label></span></div>'
+                + '<div' + (s.own ? '' : ' hidden') + ' data-capbox><textarea class="form-control form-control-sm mt-2" data-cap rows="4" placeholder="Caption for ' + esc(accLabel(key)) + ' only" aria-label="Caption for ' + esc(accTitle(key)) + '">' + esc(s.caption || '') + '</textarea>'
+                + '<small class="st-count" data-n></small></div>'
+                + (opts ? '<div class="opts">' + opts + '</div>' : '') + '</div>';
+        }).join(''));
+        keys.forEach(countOwn);
+        keys.map(slotAcc).filter((a) => a.platform === 'tiktok' && tiktokInfo[a.id] === undefined).forEach(loadTiktok);
+    }
+
+    function countOwn(key) {
+        const box = $('#schTargets [data-key="' + key + '"]');
+        const s = slot(key);
+        const max = plat(slotAcc(key).platform).captionMax || 2200;
+        const n = Array.from(s.caption || '').length;
+        box.find('[data-n]').text(n + ' / ' + max).toggleClass('over', n > max);
+    }
+
+    function loadTiktok(acc) {
+        tiktokInfo[acc.id] = null;
+        Studio.get(C.routes.tiktok, { account: acc.id }).then((res) => {
+            tiktokInfo[acc.id] = res.data;
+            if (st && st.step === 5) renderTargets();
+        }).catch((e) => {
+            tiktokInfo[acc.id] = { privacy: [], nickname: acc.name, error: e.message };
+            Studio.toast('warning', e.message, 'TikTok');
+            if (st && st.step === 5) renderTargets();
+        });
+    }
+
+    $('#schTargets').on('change input', '[data-opt], [data-own], [data-cap]', function () {
+        const box = $(this).closest('[data-key]');
+        const key = String(box.data('key'));
+        const s = slot(key);
+        if (this.hasAttribute('data-own')) {
+            s.own = this.checked;
+            if (s.own && !s.caption) s.caption = String($('#schCaption').val() || '');
+            box.find('[data-capbox]').prop('hidden', !this.checked);
+            box.find('[data-cap]').val(s.caption);
+            countOwn(key);
+        } else if (this.hasAttribute('data-cap')) {
+            s.caption = this.value;
+            countOwn(key);
+        } else {
+            const k = this.getAttribute('data-opt');
+            if (this.type === 'radio') {
+                if (this.checked) s.options[k] = this.value;
+                if (k === 'mode') {
+                    box.find('.st-tt-direct').prop('hidden', this.value === 'inbox');
+                    box.find('.st-tt-inbox').prop('hidden', this.value !== 'inbox');
+                }
+            } else if (this.type === 'checkbox') {
+                if (k === 'allowComment') s.options.disableComment = !this.checked;
+                else if (k === 'allowDuet') s.options.disableDuet = !this.checked;
+                else if (k === 'allowStitch') s.options.disableStitch = !this.checked;
+                else s.options[k] = this.checked;
+            } else {
+                s.options[k] = this.value;
+            }
+        }
+        renderCount();
+    });
+
+    function renderCount() {
+        const n = Array.from($('#schCaption').val() || '').length;
+        const limits = picked().filter((k) => !slot(k).own).map((k) => ({ name: accLabel(k), max: plat(slotAcc(k).platform).captionMax || 2200 }));
+        const tight = limits.sort((x, y) => x.max - y.max)[0];
+        $('#schCount').text(n + ' characters' + (tight ? ' · ' + tight.name + ' takes up to ' + tight.max : '')).toggleClass('over', !!tight && n > tight.max);
+        renderSteps();
+        renderSummary();
+    }
+    $('#schCaption').on('input', renderCount);
+
+    function creditsOf() {
+        const out = [];
+        mediaOf(st ? st.files : []).forEach((m) => (m.credits || []).forEach((c) => { if (!out.includes(c)) out.push(c); }));
+        return out;
+    }
+    $('#schTags').on('click', () => {
+        const b = brandOf(pickedBrands()[0] || st.preBrand);
+        if (!b || !b.hashtags) return Studio.toast('info', 'Add the company\'s usual hashtags in Settings first.');
+        const cap = String($('#schCaption').val() || '').trim();
+        $('#schCaption').val(cap + (cap ? '\n\n' : '') + b.hashtags).trigger('input');
+    });
+    $('#schCredits').on('click', () => {
+        const credits = creditsOf();
+        if (!credits.length) return;
+        const cap = String($('#schCaption').val() || '').trim();
+        $('#schCaption').val(cap + (cap ? '\n\n' : '') + '🎵 ' + credits.join('\n🎵 ')).trigger('input');
+    });
+
+    // Write with AI: the prompt stays in its own box; the result comes in another, to change and use
+    function renderAiFor() {
+        $('#schCredits').prop('hidden', !creditsOf().length);
+        const keys = picked();
+        const keep = $('#schAiFor').val();
+        $('#schAiFor').html('<option value="">Put it in the main caption</option>' + keys.map((k) => '<option value="' + esc(k) + '">Only ' + esc(accTitle(k)) + '</option>').join(''));
+        if (keep && keys.includes(keep)) $('#schAiFor').val(keep);
+        const brands = pickedBrands();
+        const keepB = Number($('#schAiBrand').val());
+        $('#schAiBrand').html(brands.map((id) => '<option value="' + id + '">In ' + esc((brandOf(id) || {}).name || '') + '\'s voice</option>').join('')).prop('hidden', brands.length < 2);
+        if (keepB && brands.includes(keepB)) $('#schAiBrand').val(keepB);
+    }
+    async function writeAi() {
+        const about = String($('#schAiPrompt').val() || '').trim();
+        const first = mediaOf(st.files)[0];
+        if (!about && !first) {
+            Studio.toast('warning', 'Say in a few words what the post is about.');
+            $('#schAiPrompt').trigger('focus');
+            return;
+        }
+        const brandId = Number($('#schAiBrand').val()) || pickedBrands()[0] || st.preBrand || null;
+        const forKey = $('#schAiFor').val();
+        const all = Array.from(new Set(picked().map((k) => slotAcc(k).platform)));
+        // One account: written for its platform. The main caption: written LONG for the platforms that take long
+        // words; one asked for together with Pinterest (500) or X (280) came out as short as the strictest one.
+        // Those get their own shorter caption when the long one is used (shortCaptions below).
+        const roomy = all.filter((p) => (plat(p).captionMax || 2200) >= 1000);
+        const platforms = forKey ? [slotAcc(forKey).platform] : (roomy.length ? roomy : all);
+        lastAi = { about: about.slice(0, 1500), mediaId: first ? first.id : null, brandId };
+        const btns = $('#schAiGo, #schAiAgain').prop('disabled', true);
+        const goHtml = $('#schAiGo').html();
+        $('#schAiGo').html('<i class="bx bx-loader-alt bx-spin me-1"></i>Writing…');
+        try {
+            const res = await Studio.api('POST', C.routes.aiText, { kind: 'caption', about: about.slice(0, 1500), mediaId: first ? first.id : null, brandId, platforms });
+            $('#schAiResult').val(res.data.caption || '');
+            $('#schAiOut').prop('hidden', false);
+            renderAiFor();
+        } catch (e) {
+            Studio.toast('error', e.message, 'Error!');
+        } finally {
+            btns.prop('disabled', false);
+            $('#schAiGo').html(goHtml);
+        }
+    }
+    $('#schAiGo, #schAiAgain').on('click', writeAi);
+    $('#schAiUse').on('click', () => {
+        const text = String($('#schAiResult').val() || '').trim();
+        if (!text) return;
+        const key = $('#schAiFor').val();
+        if (key) {
+            const s = slot(key);
+            s.own = true;
+            s.caption = text;
+            renderTargets();
+            Studio.toast('success', 'Put in ' + accTitle(key) + '\'s own caption.');
+        } else {
+            $('#schCaption').val(text).trigger('input');
+            Studio.toast('success', 'Put in the main caption.');
+            shortCaptions(text);
+        }
+        renderCount();
+    });
+
+    /** What the last "Write with AI" was asked, so short-limit platforms can get their own words from it. */
+    let lastAi = null;
+
+    /**
+     * After a long main caption is used: every picked account whose platform takes fewer characters
+     * (Pinterest 500, X 280) and has no caption of its own gets its own shorter one, written by the AI.
+     */
+    async function shortCaptions(text) {
+        if (!lastAi) return;
+        const n = Array.from(text).length;
+        const keys = picked().filter((k) => !slot(k).own && n > (plat(slotAcc(k).platform).captionMax || 2200));
+        const byPlatform = new Map();
+        keys.forEach((k) => {
+            const p = slotAcc(k).platform;
+            if (!byPlatform.has(p)) byPlatform.set(p, []);
+            byPlatform.get(p).push(k);
+        });
+        for (const [p, ks] of byPlatform) {
+            try {
+                const res = await Studio.api('POST', C.routes.aiText, Object.assign({ kind: 'caption', platforms: [p] }, lastAi));
+                const words = String((res.data && res.data.caption) || '').trim();
+                if (!words) continue;
+                ks.forEach((k) => {
+                    const s = slot(k);
+                    if (s.own) return; // typed in by hand meanwhile
+                    s.own = true;
+                    s.caption = words;
+                });
+                renderTargets();
+                renderCount();
+                Studio.toast('info', plat(p).label + ' takes at most ' + (plat(p).captionMax || 0) + ' characters, so it got its own shorter caption.');
+            } catch (e) {
+                Studio.toast('warning', plat(p).label + ' needs a shorter caption (at most ' + (plat(p).captionMax || 0) + ' characters): ' + e.message);
+            }
+        }
+    }
+
+    // ==================================================================
+    // Step 6: when
+    // ==================================================================
+
+    function renderWhen() {
+        const when = $('input[name="schWhen"]:checked').val();
+        $('#schAtRow').prop('hidden', when !== 'later');
+        $('#schAutoRow').prop('hidden', when !== 'auto');
+        if (when === 'auto') {
+            const missing = picked().some((k) => !st.picks[slotAcc(k).id]);
+            if (missing) fetchPicks();
+            else renderPicks();
+        }
+        renderReview();
+    }
+    $('input[name="schWhen"]').on('change', () => {
+        if (!st) return;
+        renderWhen();
+        renderSteps();
+        renderSummary();
+    });
+    $('#schAt').on('change input', () => {
+        if (!st) return;
+        renderReview();
+        renderSteps();
+        renderSummary();
+    });
+
+    let pickSeq = 0;
+    async function fetchPicks() {
+        const ids = Array.from(new Set(picked().map((k) => slotAcc(k).id)));
+        if (!ids.length) {
+            $('#schPicks').html('<div class="text-dark small">Tick the accounts first (step 1).</div>');
+            return;
+        }
+        const seq = ++pickSeq;
+        $('#schPickNote').html('<i class="bx bx-loader-alt bx-spin"></i> Picking the best times…');
+        try {
+            const res = await Studio.api('POST', C.routes.bestTime, { accountIds: ids });
+            if (seq !== pickSeq || !st) return;
+            Object.assign(st.picks, res.data.picks || {});
+            $('#schPickNote').text('');
+        } catch (e) {
+            if (seq !== pickSeq) return;
+            $('#schPickNote').html('<span class="text-danger">' + esc(e.message) + '</span>');
+        }
+        renderPicks();
+        renderReview();
+        renderSummary();
+    }
+    $('#schPickAgain').on('click', () => {
+        picked().forEach((k) => delete st.picks[slotAcc(k).id]);
+        fetchPicks();
+    });
+    function renderPicks() {
+        $('#schPicks').html(picked().map((k) => {
+            const acc = slotAcc(k);
+            const p = plat(acc.platform);
+            const x = st.picks[acc.id];
+            return '<div class="sc2-pick"><span class="ic" style="background:' + esc(p.color) + '"><i class="bx ' + esc(p.icon) + '"></i></span>'
+                + '<div><b>' + esc(accTitle(k)) + '</b><small>' + esc(x ? x.reason || 'Picked from when its posts do best.' : 'Not picked yet.') + '</small>'
+                + (x && x.warn ? '<small class="text-danger">' + esc(x.warn) + '</small>' : '') + '</div>'
+                + '<span class="t">' + esc(x ? x.text || niceTime(x.at) : '…') + '</span></div>';
+        }).join(''));
+    }
+
+    function whenText(k) {
+        const when = $('input[name="schWhen"]:checked').val();
+        if (when === 'now') return 'right away';
+        if (when === 'draft') return 'kept as a draft';
+        if (when === 'auto') {
+            const x = st.picks[slotAcc(k).id];
+            return x ? (x.text || niceTime(x.at)) + ' (AI)' : 'at the AI\'s best time';
+        }
+        return niceTime($('#schAt').val()) || 'pick a time';
+    }
+    function renderReview() {
+        const keys = picked();
+        if (!keys.length) {
+            $('#schReview').html('');
+            return;
+        }
+        const byBrand = {};
+        keys.forEach((k) => (byBrand[slotAcc(k).brandId] = byBrand[slotAcc(k).brandId] || []).push(k));
+        $('#schReview').html('<div class="sc2-sub mt-0">What happens</div><ul class="mb-0 ps-3">' + Object.keys(byBrand).map((b) => '<li><b class="text-dark">' + esc((brandOf(b) || {}).name || '') + ':</b> '
+            + byBrand[b].map((k) => {
+                const list = mediaOf(filesOf(k));
+                const what = !list.length ? 'words only' : list[0].kind === 'video' ? 'video' : plural(list.length, 'photo');
+                return esc(accLabel(k)) + ' (' + esc(what) + ', ' + esc(whenText(k)) + ')';
+            }).join('; ') + '</li>').join('') + '</ul>');
+    }
+
+    // ==================================================================
+    // The footer, saving
+    // ==================================================================
+
+    function renderSummary() {
+        if (!st) return;
+        const keys = picked();
+        const when = $('input[name="schWhen"]:checked').val();
+        const list = mediaOf(st.files);
+        const parts = [];
+        parts.push(list.length ? '<i class="bx ' + (list[0].kind === 'video' ? 'bx-video' : 'bx-image') + '"></i> ' + (list[0].kind === 'video' ? 'Video' : plural(list.length, 'photo')) : st.lib ? '<i class="bx bx-library"></i> Post library files' : '<i class="bx bx-text"></i> Words only');
+        const nb = pickedBrands().length;
+        parts.push(keys.length ? '<i class="bx bx-share-alt"></i> ' + plural(keys.length, 'account') + (nb > 1 ? ' in ' + nb + ' companies' : '') : '<span class="text-secondary">No account ticked</span>');
+        if (when === 'later') parts.push('<i class="bx bx-time-five"></i> ' + esc(niceTime($('#schAt').val()) || 'pick a time'));
+        else if (when === 'auto') parts.push('<i class="bx bx-bot"></i> best times');
+        else if (when === 'now') parts.push('<i class="bx bx-send"></i> right away');
+        else parts.push('<i class="bx bx-save"></i> kept as a draft');
+        $('#schSum').html(parts.join('<span class="dot">·</span>'));
+        if (!$('#schSave').prop('disabled')) $('#schSave').html(saveLabel());
+    }
+    function saveLabel() {
+        const when = $('input[name="schWhen"]:checked').val();
+        if (when === 'now') return '<i class="bx bx-send me-1"></i>Post now';
+        if (when === 'draft') return '<i class="bx bx-save me-1"></i>Save draft';
+        return '<i class="bx bx-calendar-check me-1"></i>' + (st && (st.groupKey || st.editId) ? 'Save changes' : 'Schedule');
+    }
+
+    $('#schSave').on('click', async function () {
+        const when = $('input[name="schWhen"]:checked').val();
+        const keys = picked();
+        $('#schErr').text('');
+        if (!keys.length && when !== 'draft') {
+            $('#schErr').text('Tick at least one account to post to (step 1).');
+            return;
+        }
+        if (when === 'later' && !$('#schAt').val()) {
+            $('#schErr').text('Pick the date and time.');
+            return;
+        }
+        const $btn = $(this).prop('disabled', true);
+        const say = (t) => $btn.html('<i class="bx bx-loader-alt bx-spin me-1"></i>' + esc(t));
+        try {
+            if (when === 'auto' && keys.some((k) => !st.picks[slotAcc(k).id])) {
+                say('Picking the best times…');
+                await fetchPicks();
+            }
+            // the photos finished for a platform are drawn and saved first
+            for (const k of keys) {
+                const s = slot(k);
+                s.out = null;
+                if (!s.fixed && s.mode === 'finish' && st.files.length && !hasVideo(st.files)) s.out = await finishSlot(k, say);
+            }
+            say('Saving…');
+            const targets = keys.map((k) => {
+                const acc = slotAcc(k);
+                const s = slot(k);
+                const options = Object.assign({}, s.options);
+                if (acc.platform === 'tiktok') {
+                    ['disableComment', 'disableDuet', 'disableStitch'].forEach((x) => { if (options[x] === undefined) options[x] = true; });
+                }
+                const own = s.fixed ? s.fixed : s.out ? s.out : s.mode === 'saved' && s.files ? s.files : null;
+                const pick = when === 'auto' ? st.picks[acc.id] : null;
+                return {
+                    accountId: acc.id,
+                    caption: s.own ? s.caption : null,
+                    options,
+                    mediaIds: own && own.length ? own : null,
+                    scheduledAt: pick ? pick.at : null,
+                    timeReason: pick ? (pick.reason || '').slice(0, 255) : null,
+                };
+            });
+            const res = await Studio.api('POST', C.routes.saveUrl, {
+                group: true,
+                groupKey: st.groupKey,
+                id: st.groupKey ? null : st.editId,
+                brandId: (st.lib && st.lib.brandId) || pickedBrands()[0] || st.preBrand || (C.brands[0] && C.brands[0].id),
+                mediaIds: st.files,
+                title: String($('#schTitle').val() || '').trim() || null,
+                caption: $('#schCaption').val(),
+                when,
+                scheduledAt: when === 'later' ? String($('#schAt').val()).replace('T', ' ') : null,
+                targets,
+            });
+            if (st.lib) await noteLibrary(res.data, keys);
+            Studio.toast('success', res.message, 'Saved');
+            bootstrap.Modal.getInstance(document.getElementById('schModal')).hide();
+            setTimeout(() => location.assign(C.routes.scheduler), 700);
+        } catch (e) {
+            $('#schErr').text(e.message);
+        } finally {
+            $btn.prop('disabled', false).html(saveLabel());
+        }
+    });
+
+    /** The Post library notes which post each of its files went into (and counts the scheduling). */
+    async function noteLibrary(data, keys) {
+        const mediaMap = {};
+        const postFor = {};
+        keys.forEach((k) => {
+            const ls = libSlot(k);
+            const acc = slotAcc(k);
+            const postId = data.posts && data.posts[acc.brandId];
+            if (!ls || !postId) return;
+            if (ls.media[0]) mediaMap[ls.fileId] = ls.media[0].id;
+            postFor[ls.fileId] = postId;
+        });
+        try {
+            sessionStorage.removeItem('studio.sched.library');
+        } catch (e) { /* private mode */ }
+        if (!Object.keys(postFor).length) return;
+        try {
+            await Studio.api('POST', C.routes.postsAction, { id: st.lib.id, action: 'scheduled', media: mediaMap, postFor });
+        } catch (e) {
+            Studio.toast('warning', 'Scheduled, but the Post library could not note it: ' + e.message);
+        }
+    }
+
+    // ==================================================================
+    // A post's window
+    // ==================================================================
+
+    const EXT = ['fbprofile', 'reddit'];
+    function strip(files) {
+        return '<div class="sc2-strip">' + files.map((m) => (m.kind === 'video' ? '<video src="' + esc(m.url) + '"' + (m.thumb ? ' poster="' + esc(m.thumb) + '"' : '') + ' controls playsinline preload="metadata"></video>' : '<img src="' + esc(m.thumb || m.url) + '" alt="">')).join('') + '</div>';
+    }
+
+    async function showPost(id) {
+        try {
+            const p = (await Studio.get(C.routes.show, { id })).data;
+            const statusMap = C.statuses;
+            const many = p.group && p.group.length > 0;
+            let files = p.postFiles && p.postFiles.length ? p.postFiles : [];
+            if (!files.length) {
+                const t = p.targets.find((x) => x.files && x.files.length);
+                files = t ? t.files : [];
+            }
+            let html = '<div class="row g-3"><div class="col-md-5">'
+                + (files.length === 1 ? '<div class="st-prev">' + (files[0].kind === 'video' ? '<video src="' + esc(files[0].url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(files[0].url) + '" alt="">') + '</div>'
+                    : files.length ? strip(files) : '<div class="sc2-words-only"><i class="bx bx-text fs-3 text-primary"></i><span>Words only: no photo or video.</span></div>')
+                + '</div><div class="col-md-7"><div class="mb-2"><span class="badge ' + esc((statusMap[p.status] || [])[1] || 'bg-secondary') + '">' + esc((statusMap[p.status] || [p.status])[0]) + '</span> '
+                + '<span class="text-secondary small">' + esc(p.brand || '') + (p.scheduledAt ? ' · ' + esc(niceTime(p.scheduledAt)) : '') + '</span>'
+                + (p.autoTime && ['scheduled', 'draft'].includes(p.status) ? ' <span class="sc2-ai-badge" title="It may move to a better time before it goes out"><i class="bx bx-bot"></i>AI-picked time</span>' : '') + '</div>'
+                + (p.autoTime && p.status === 'scheduled' ? '<div class="small text-dark mb-2">The AI picked each time from how past posts did; times still waiting may move to better ones (never within two hours of going out).</div>' : '')
+                + (many ? '<div class="small text-dark mb-2"><i class="bx bx-link-alt me-1"></i>Made together with ' + p.group.map((g) => '<a href="#" data-open="' + g.id + '">' + esc(g.brand) + '</a> (' + esc((statusMap[g.status] || [g.status])[0]) + ')').join(', ') + '.</div>' : '')
+                + '<div class="text-dark small mb-3" style="white-space:pre-wrap">' + esc(p.caption || '(no caption)') + '</div>';
+            html += p.targets.map((t) => '<div class="st-acc mb-2" style="display:flex;gap:.6rem;align-items:flex-start;border:1px solid var(--bs-border-color);border-radius:.7rem;padding:.55rem .7rem">'
+                + '<span class="ic" style="flex:0 0 2rem;width:2rem;height:2rem;border-radius:.5rem;display:grid;place-items:center;color:#fff;background:' + esc(plat(t.platform).color || '#777') + '"><i class="bx ' + esc(plat(t.platform).icon || 'bx-globe') + '"></i></span>'
+                + '<div class="flex-fill" style="min-width:0"><b class="text-dark">' + esc(plat(t.platform).label || t.platform) + '</b> <span class="text-secondary small">' + esc(t.account) + '</span>'
+                + '<div class="small"><span class="text-dark">' + esc(t.statusLabel) + '</span>' + (t.publishedAt ? ' · ' + esc(t.publishedAt) : t.when && ['scheduled', 'draft'].includes(t.status) ? ' · ' + esc(t.when) : '') + (t.externalUrl ? ' · <a href="' + esc(t.externalUrl) + '" target="_blank" rel="noopener">Open post <i class="bx bx-link-external"></i></a>' : '') + '</div>'
+                + (t.autoTime && t.timeReason && t.status === 'scheduled' ? '<div class="small text-secondary"><i class="bx bx-bot me-1"></i>' + esc(t.timeReason) + '</div>' : '')
+                + (t.files && t.files.length ? '<div class="d-flex gap-1 mt-1">' + t.files.slice(0, 6).map((m) => '<img src="' + esc(m.thumb || m.url) + '" alt="" style="height:2.6rem;border-radius:.3rem">').join('') + '<small class="text-secondary align-self-center">its own ' + (t.files.length === 1 ? 'file' : 'files') + '</small></div>' : '')
+                + (t.lastError ? '<div class="small text-danger mt-1" style="overflow-wrap:anywhere">' + esc(t.lastError) + '</div>' : '')
+                // the buttons under the message, in a row (2026-12-10: beside a long message they were squeezed thin)
+                + (() => {
+                    const acts = (t.status === 'failed' ? '<button type="button" class="btn btn-sm btn-warning text-nowrap" data-retry="' + t.id + '"><i class="bx bx-revision me-1"></i>Retry</button>' : '')
+                        // Facebook profile / Reddit: the Sharer extension posts them; a waiting one can be stopped, one finished by hand marked
+                        + (EXT.includes(t.platform) && t.status === 'processing' ? '<button type="button" class="btn btn-sm btn-light text-nowrap" data-stop="' + t.id + '" title="Take it back before the extension posts it"><i class="bx bx-block me-1"></i>Stop</button>' : '')
+                        + (EXT.includes(t.platform) && ['processing', 'failed'].includes(t.status) ? '<button type="button" class="btn btn-sm btn-light text-nowrap" data-posted="' + t.id + '" title="You posted it yourself in Chrome (e.g. after a captcha)"><i class="bx bx-check me-1"></i>It went out</button>' : '');
+                    return acts ? '<div class="d-flex flex-wrap gap-2 mt-2">' + acts + '</div>' : '';
+                })()
+                + '</div></div>').join('');
+            html += '</div></div>';
+            $('#schShowBody').html(html);
+            const editable = ['draft', 'scheduled', 'failed', 'canceled'].includes(p.status);
+            const scope = many ? '<div class="w-100 d-flex flex-wrap align-items-center gap-3 small mb-1" role="radiogroup" aria-label="Which posts"><span class="text-dark">Delete, cancel or post now:</span>'
+                + '<div class="form-check mb-0"><input class="form-check-input" type="radio" name="schScope" id="schScopeOne" value="one" checked><label class="form-check-label text-dark" for="schScopeOne">this post (' + esc(p.brand) + ')</label></div>'
+                + '<div class="form-check mb-0"><input class="form-check-input" type="radio" name="schScope" id="schScopeAll" value="group"><label class="form-check-label text-dark" for="schScopeAll">all ' + (p.group.length + 1) + ' made together</label></div></div>' : '';
+            $('#schShowActs').html(scope
+                + '<button type="button" class="btn btn-outline-danger me-auto" data-act="delete"><i class="bx bx-trash me-1"></i>Delete</button>'
+                + '<button type="button" class="btn btn-light" data-act="duplicate"><i class="bx bx-duplicate me-1"></i>Copy</button>'
+                + (['scheduled', 'draft'].includes(p.status) ? '<button type="button" class="btn btn-light" data-act="cancel"><i class="bx bx-block me-1"></i>Cancel</button><button type="button" class="btn btn-success" data-act="publishNow"><i class="bx bx-send me-1"></i>Post now</button>' : '')
+                + (editable || many ? '<button type="button" class="btn btn-primary" data-act="edit"><i class="bx bx-edit me-1"></i>Edit' + (many ? ' all' : '') + '</button>' : ''));
+            $('#schShowActs').off('click').on('click', '[data-act]', async function () {
+                const act = $(this).data('act');
+                const all = many && $('input[name="schScope"]:checked').val() === 'group';
+                const n = p.group.length + 1;
+                if (act === 'edit') {
+                    bootstrap.Modal.getInstance(document.getElementById('schShow')).hide();
+                    return editPost(p.id);
+                }
+                if (act === 'delete' && !(await Studio.confirm('Posts already published stay on the platforms.', { title: all ? 'Delete all ' + n + ' posts made together?' : 'Delete this post' + (many ? ' (' + p.brand + ' only)' : '') + '?', ok: 'Delete', danger: true }))) return;
+                if (act === 'cancel' && !(await Studio.confirm('Nothing more of ' + (all ? 'them' : 'it') + ' is posted. You can edit and schedule ' + (all ? 'them' : 'it') + ' again later.', { title: all ? 'Cancel all ' + n + ' posts made together?' : 'Cancel this post' + (many ? ' (' + p.brand + ' only)' : '') + '?', ok: 'Cancel ' + (all ? 'them' : 'it'), cancel: 'Keep', danger: true }))) return;
+                if (act === 'publishNow' && !(await Studio.confirm(all ? 'Every account of the ' + n + ' posts gets it in a minute.' : 'Every account of this post gets it in a minute.', { title: 'Post ' + (all ? 'them' : 'it') + ' now?', ok: 'Post now', icon: 'bx-send text-success' }))) return;
+                await doAction({ id: p.id, action: act, scope: all ? 'group' : 'one' });
+            });
+            $('#schShowBody').off('click').on('click', '[data-retry]', function () {
+                doAction({ id: p.id, action: 'retry', targetId: Number($(this).data('retry')) });
+            }).on('click', '[data-stop]', function () {
+                doAction({ id: p.id, action: 'stopTarget', targetId: Number($(this).data('stop')) });
+            }).on('click', '[data-posted]', async function () {
+                const targetId = Number($(this).data('posted'));
+                const url = await Studio.ask('The address of the post, to link it (optional).', { title: 'Mark it as posted', placeholder: 'https://', ok: 'Mark as posted', icon: 'bx-check-circle text-success' });
+                if (url === null) return;
+                doAction({ id: p.id, action: 'markPosted', targetId, url: url.trim() });
+            }).on('click', '[data-open]', function (e) {
+                e.preventDefault();
+                showPost(Number(this.dataset.open));
+            });
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('schShow')).show();
+        } catch (e) {
+            Studio.toast('error', e.message, 'Error!');
+        }
+    }
+
+    async function editPost(id) {
+        try {
+            const res = await Studio.get(C.routes.show, { id, group: 1 });
+            openComposer({ edit: res.data });
+        } catch (e) {
+            Studio.toast('error', e.message, 'Error!');
+        }
+    }
+
+    async function doAction(body) {
+        try {
+            const res = await Studio.api('POST', C.routes.action, body);
+            Studio.toast('success', res.message);
+            setTimeout(() => location.reload(), 700);
+        } catch (e) {
+            Studio.toast('error', e.message, 'Error!');
+        }
+    }
+
+    // ==================================================================
+    // Opened with ?media= / ?brand= / ?post= / ?library=
+    // ==================================================================
+
+    // After this whole script has run (2026-12-10: called earlier, the composer threw on
+    // something declared further down, never opened, and the page's buttons were never wired).
+    setTimeout(() => {
+        if (C.preLibrary) {
+            let lib = null;
+            try {
+                lib = JSON.parse(sessionStorage.getItem('studio.sched.library') || 'null');
+            } catch (e) { /* private mode */ }
+            if (lib && Number(lib.id) === Number(C.preLibrary)) openComposer({ lib });
+            else Studio.toast('warning', 'Open the post in the Post library and press Schedule there again.');
+        } else if (C.preMediaIds && C.preMediaIds.length) {
+            openComposer({ files: C.preMediaIds, brand: C.preBrand });
+        } else if (C.preMedia) {
+            openComposer({ files: [C.preMedia], brand: C.preBrand });
+        } else if (C.prePost) {
+            showPost(C.prePost);
+        }
+    }, 0);
+});

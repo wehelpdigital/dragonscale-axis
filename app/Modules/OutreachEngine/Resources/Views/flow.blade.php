@@ -444,6 +444,15 @@
 @slot('title') Email Flow @endslot
 @endcomponent
 
+<!-- AI Flows: when one is on, new leads go there instead of this sequence -->
+<div class="alert alert-info d-flex align-items-center gap-2 d-none" id="aiFlowOnNote" role="alert">
+    <i class="bx bx-git-branch fs-4"></i>
+    <div class="text-dark">
+        An <a href="{{ route('outreach.aiflows') }}" class="fw-semibold">AI flow</a> is on, so new leads go into it.
+        People already in these emails still get their follow-ups. The sending switch, hours and daily limit below work for both.
+    </div>
+</div>
+
 <!-- ==================== Status strip ==================== -->
 <div class="card">
     <div class="card-body py-3">
@@ -1019,9 +1028,10 @@ $(document).ready(function() {
         if (!setup.imap) {
             missing.push('Add your inbox (IMAP) in <a href="' + URLS.settings + '">Settings</a>, so replies are seen and stop the follow-ups.');
         }
-        if (!setup.hasEmail1) {
+        if (!setup.hasEmail1 && !setup.aiFlowOn) {
             missing.push('Write Email 1 below.');
         }
+        $('#aiFlowOnNote').toggleClass('d-none', !setup.aiFlowOn);
         if (state.verify && state.verify.enabled && !state.verify.configured) {
             missing.push('Add the Reoon key: set <code>REOON_API</code> in the Laravel Cloud environment (or save a key in <a href="' + URLS.settings + '">Settings</a>), so every email is checked before it is sent.');
         }

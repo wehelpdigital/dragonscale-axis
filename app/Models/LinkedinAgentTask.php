@@ -14,7 +14,7 @@ class LinkedinAgentTask extends BaseModel
     public const LEASE_MINUTES = 8;
 
     /** Steps that change something on LinkedIn (paced with the admin's delay). */
-    public const WRITE_TYPES = ['invite', 'message', 'reply_comment', 'withdraw', 'comment_post', 'engage_reply'];
+    public const WRITE_TYPES = ['invite', 'message', 'reply_comment', 'withdraw', 'comment_post', 'engage_reply', 'view_profile', 'follow', 'like_post'];
 
     public const TYPES = [
         'whoami' => 'Read my profile',
@@ -33,6 +33,11 @@ class LinkedinAgentTask extends BaseModel
         'read_feed' => 'Read my LinkedIn feed',
         'engage_replies' => 'Look for replies to my comment',
         'engage_reply' => 'Answer a reply to my comment',
+        // extension 1.8.0 (LinkedIn flows, Page growth)
+        'view_profile' => 'View a person\'s profile',
+        'follow' => 'Follow a person',
+        'like_post' => 'Like a person\'s post',
+        'read_my_stats' => 'Read my followers and connections',
     ];
 
     protected $fillable = ['usersId', 'type', 'subjectType', 'subjectId', 'payload', 'status', 'leasedAt', 'finishedAt', 'result', 'errorCode', 'error', 'delete_status'];

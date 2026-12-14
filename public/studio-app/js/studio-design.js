@@ -1456,6 +1456,8 @@
             box: { x: L.x + L.w / 2, y: y / H, w: L.w, rot: L.rot || 0 },
             text: { variant: L.variant || 'trivia', label: fillIn(doc, L.label), body: fillIn(doc, L.body), answer: L.answer || '', revealAt: 0, size: Number(L.size) || 1, align: L.align, themeId: themeOf(doc).id, bar: false },
         };
+        // line height (2026-12-14): unset keeps the card style's own spacing (studio-render.js text.lineHeight)
+        if (Number(L.lh) > 0) item.text.lineHeight = Number(L.lh);
         ctx.save();
         R.drawText(ctx, item, 100, project, env); // measures only (opacity 0)
         ctx.restore();

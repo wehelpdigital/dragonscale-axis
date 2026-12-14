@@ -18,9 +18,11 @@ class StudioLibraryFile extends BaseModel
     protected $fillable = [
         'usersId', 'postId', 'platform', 'kind', 'sizeKey', 'caption', 'projectId', 'mediaId', 'lastPostId',
         'lastScheduledAt', 'sortOrder', 'delete_status',
+        'mediaIds', // 2026-12-14: more photos after the drawn picture, in order (a carousel)
     ];
 
     protected $casts = [
+        'mediaIds' => 'array',
         'usersId' => 'integer',
         'postId' => 'integer',
         'projectId' => 'integer',

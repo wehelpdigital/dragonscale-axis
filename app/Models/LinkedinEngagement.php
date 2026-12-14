@@ -36,7 +36,7 @@ class LinkedinEngagement extends BaseModel
     protected $fillable = [
         'usersId', 'campaignId', 'prospectId', 'contactId', 'activityUrn', 'postUrl', 'postText', 'postedAt', 'authorName', 'authorHeadline',
         'status', 'statusNote', 'commentText', 'commentUrn', 'likeIt', 'liked', 'commentedAt', 'attempts', 'lastError', 'lockedUntil', 'delete_status',
-        'repliesCheckAt', 'repliesCheckedAt', 'repliesChecks', 'repliesMissed', 'replyCount',
+        'repliesCheckAt', 'repliesCheckedAt', 'repliesChecks', 'repliesMissed', 'replyCount', 'flowRunId',
     ];
 
     protected $casts = [

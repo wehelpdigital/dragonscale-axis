@@ -94,8 +94,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Ani-Senso @endslot
-        @slot('li_2') AniSystem @endslot
+        @slot('li_1') anee.io @endslot
         @slot('title') Orders @endslot
     @endcomponent
 

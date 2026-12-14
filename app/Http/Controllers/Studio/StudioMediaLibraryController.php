@@ -17,7 +17,7 @@ use Illuminate\Support\Collection;
  * out what nothing needs: one file or many at once. A deleted file waits in
  * "Recently deleted" for 30 days (put back, or delete forever), then
  * studio:media-purge removes its bytes (StudioMediaTrash). Files a post on its
- * way or a Meet recording uses cannot be deleted.
+ * way uses cannot be deleted.
  */
 class StudioMediaLibraryController extends StudioBaseController
 {
@@ -246,8 +246,6 @@ class StudioMediaLibraryController extends StudioBaseController
             'draft' => fn ($n) => $n === 1 ? 'a draft post' : $n . ' draft posts',
             'retry' => fn ($n) => $n === 1 ? 'a post to retry' : $n . ' posts to retry',
             'library' => fn ($n) => 'in the Post library',
-            'meet' => fn ($n) => 'a Meet recording',
-            'meet-clip' => fn ($n) => 'a Meet clip',
             'posted' => fn ($n) => 'posted' . ($n > 1 ? ' ' . $n . ' times' : ''),
             'export' => fn ($n) => 'the latest export of a project',
             'library-photo' => fn ($n) => 'drawn for a library post',

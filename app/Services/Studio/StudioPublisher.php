@@ -129,17 +129,18 @@ class StudioPublisher
             if (! $account || $account->delete_status !== 'active') {
                 throw new RuntimeException('The account this was going to was removed. Connect it again and add it to the post.');
             }
-            $media = $post->media;
             if (StudioPlatforms::isOff((string) $t->platform)) {
                 throw new RuntimeException(self::label($t->platform) . ' is turned off in Studio, so this was not posted.');
             }
+            $t->setRelation('post', $post);
             self::trackLinks($t);
-            self::validate($t, $media);
+            // 2026-12-14: the files this platform posts (its own finished files, else the post's): none = words only, several = an album / carousel
+            $files = self::validate($t);
 
             $platform = StudioPlatforms::forAccount($account);
             $reached = true;
             $platform->refreshIfNeeded($account);
-            $result = $platform->publish($t, $media);
+            $result = $platform->publish($t, $files[0] ?? null);
 
             self::store($t, $result, true);
             self::accountWorked($account);
@@ -306,8 +307,14 @@ class StudioPublisher
         }
     }
 
-    /** What can be known before calling the platform: the file, the kind, the caption, the length. */
-    private static function validate(StudioPostTarget $t, ?StudioMedia $m): void
+    /**
+     * What can be known before calling the platform: the files (none = a words-only
+     * post, several = photos only, up to the platform's most), their kinds, the
+     * caption, the length. Returns the files in order.
+     *
+     * @return list<StudioMedia>
+     */
+    private static function validate(StudioPostTarget $t): array
     {
         $info = (array) config('studio.platforms.' . $t->platform, []);
         if ($info === []) {
@@ -315,17 +322,51 @@ class StudioPublisher
         }
         $label = (string) ($info['label'] ?? $t->platform);
 
-        if (! $m || $m->delete_status !== 'active' || $m->status !== 'ready' || ! $m->path) {
-            throw new RuntimeException('The video or photo of this post is no longer in the library. Pick another one and retry.');
-        }
-        if (! in_array($m->kind, ['video', 'image'], true)) {
-            throw new RuntimeException('Only a video or a photo can be posted (this file is ' . $m->kind . ').');
-        }
-        if (empty($info[$m->kind])) {
-            throw new RuntimeException($label . ' does not take ' . ($m->kind === 'image' ? 'photos' : 'videos') . ' from the Studio. Take ' . $label . ' off this post, or post a ' . ($m->kind === 'image' ? 'video' : 'photo') . ' to it.');
+        $ids = $t->mediaIdList();
+        $rows = $ids ? StudioMedia::whereIn('id', $ids)->get()->keyBy('id') : collect();
+        $files = [];
+        foreach ($ids as $id) {
+            $m = $rows->get($id);
+            if (! $m || $m->delete_status !== 'active' || $m->status !== 'ready' || ! $m->path) {
+                throw new RuntimeException(count($ids) > 1
+                    ? 'A photo of this post is no longer in the library. Pick the photos again and retry.'
+                    : 'The video or photo of this post is no longer in the library. Pick another one and retry.');
+            }
+            if (! in_array($m->kind, ['video', 'image'], true)) {
+                throw new RuntimeException('Only a video or a photo can be posted (this file is ' . $m->kind . ').');
+            }
+            if (empty($info[$m->kind])) {
+                throw new RuntimeException($label . ' does not take ' . ($m->kind === 'image' ? 'photos' : 'videos') . ' from the Studio. Take ' . $label . ' off this post, or post a ' . ($m->kind === 'image' ? 'video' : 'photo') . ' to it.');
+            }
+            $files[] = $m;
         }
 
         $caption = $t->captionText();
+        if ($files === []) {
+            // a words-only post (2026-12-14)
+            if (empty($info['text'])) {
+                $needs = empty($info['image']) ? ['a video', 'a video'] : ['a photo or a video', 'a photo'];
+
+                throw new RuntimeException($label . ' needs ' . $needs[0] . ': it does not take a post with words only. Add ' . $needs[1] . ', or take ' . $label . ' off this post.');
+            }
+            if (trim($caption) === '') {
+                throw new RuntimeException('This post has no photo, no video and no words. Write the words (or add a photo) and retry.');
+            }
+        } elseif (count($files) > 1) {
+            $most = (int) ($info['images'] ?? 1);
+            foreach ($files as $m) {
+                if ($m->kind !== 'image') {
+                    throw new RuntimeException('A post with several files can only have photos: a video goes out on its own. Take the video off, or post it by itself.');
+                }
+            }
+            if ($most < 2) {
+                throw new RuntimeException($label . ' takes one photo per post; this one has ' . count($files) . '. Give ' . $label . ' its own photo, or take it off this post.');
+            }
+            if (count($files) > $most) {
+                throw new RuntimeException($label . ' takes at most ' . $most . ' photos in one post; this one has ' . count($files) . '. Take some off (or give ' . $label . ' its own set) and retry.');
+            }
+        }
+
         $max = (int) ($info['captionMax'] ?? 0);
         $length = mb_strlen($caption);
         if ($max > 0 && $length > $max) {
@@ -333,9 +374,13 @@ class StudioPublisher
         }
 
         $maxSeconds = (int) ($info['maxSeconds'] ?? 0);
-        if ($m->kind === 'video' && $maxSeconds > 0 && $m->durationMs && $m->durationMs > $maxSeconds * 1000) {
-            throw new RuntimeException('The video is ' . round($m->durationMs / 1000) . ' s long; ' . $label . ' takes at most ' . $maxSeconds . ' s. Trim it in the editor and retry.');
+        foreach ($files as $m) {
+            if ($m->kind === 'video' && $maxSeconds > 0 && $m->durationMs && $m->durationMs > $maxSeconds * 1000) {
+                throw new RuntimeException('The video is ' . round($m->durationMs / 1000) . ' s long; ' . $label . ' takes at most ' . $maxSeconds . ' s. Trim it in the editor and retry.');
+            }
         }
+
+        return $files;
     }
 
     /** Saves what the platform said: published (with its link), or processing until nextCheckAt. */

@@ -101,15 +101,27 @@ class StudioProfileShares
                 $since = $s->activeSince->copy();
             }
             $taken = StudioProfileShare::query()->select('targetId');
+            // (a wider look than the 20 made per run: posts the admin said no to are skipped below, never stored)
             $targets = StudioPostTarget::active()->forUser($s->usersId)->with('post')
                 ->where('platform', 'facebook')->where('status', 'published')
                 ->whereNotNull('externalUrl')->where('publishedAt', '>=', $since)
-                ->whereNotIn('id', $taken)->orderBy('publishedAt')->limit(20)->get();
+                ->whereNotIn('id', $taken)->orderBy('publishedAt')->limit(200)->get();
+            $planned = 0;
             foreach ($targets as $t) {
                 $post = $t->post;
-                if (! $post || $post->delete_status !== 'active' || ! $s->sharesBrand($post->brandId)) {
+                if (! $post || $post->delete_status !== 'active') {
                     continue;
                 }
+                // 2026-12-14: the composer's "Share it to your Facebook profile" for THIS post wins;
+                // no choice (older posts, the library) = the companies picked in Settings, as before
+                $choice = self::choice($t);
+                if ($choice === false || ($choice === null && ! $s->sharesBrand($post->brandId))) {
+                    continue;
+                }
+                if ($planned >= 20) {
+                    break;
+                }
+                $planned++;
                 StudioProfileShare::create([
                     'usersId' => $s->usersId,
                     'postId' => $post->id,
@@ -125,6 +137,20 @@ class StudioProfileShares
         }
 
         return $made;
+    }
+
+    /**
+     * The composer's choice for this Facebook Page post (2026-12-14, target option
+     * shareProfile): true = share it to the profile, false = do not, null = not
+     * chosen (Settings decide: the companies ticked there). Sharing itself must
+     * still be switched on and the extension set up; the delay, the hours and the
+     * day's limit apply either way.
+     */
+    public static function choice(StudioPostTarget $t): ?bool
+    {
+        $v = data_get((array) $t->options, 'shareProfile');
+
+        return $v === null ? null : filter_var($v, FILTER_VALIDATE_BOOLEAN);
     }
 
     /** A random 20-90 minutes (the admin's range) after $from, moved into the sharing hours. */

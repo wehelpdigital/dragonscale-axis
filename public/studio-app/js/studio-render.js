@@ -12,8 +12,9 @@
  *   { id, type: 'video'|'image'|'text'|'audio'|'sfx', mediaId?, sfx?,
  *     start (timeline s), in, out (source s; image/text: 0..length), speed,
  *     volume, muted, fadeIn, fadeOut,
- *     fit: 'cover'|'contain'|'blur', zoom, panX, panY          (main track)
+ *     fit: 'cover'|'contain'|'blur', zoom, panX, panY, rot (degrees, turned about the frame's middle)  (main track)
  *     box: { x, y, w, rot } (centre and width as fractions of the frame) (overlays, texts)
+ *     text.lineHeight (a multiple of the font size; unset = the style's own spacing)
  *     opacity, radius, filters: {brightness, contrast, saturate, grayscale, sepia, hue, blur}, look,
  *     enter: {type, dur}, exit: {type, dur}, sound (effect on enter),
  *     text: { variant, label, body, answer, revealAt, themeId, size, align, color } }
@@ -510,19 +511,32 @@
         ctx.globalAlpha = clamp((item.opacity === undefined ? 1 : item.opacity) * a.alpha, 0, 1);
         withAnim(ctx, a, W / 2, H / 2);
         revealClip(ctx, a, -W / 2, -H / 2, W, H);
+        // Turned (item.rot, degrees): the picture turns about the middle of the
+        // frame. "Fill" then covers the turned frame (FW x FH: the smallest box,
+        // turned with the picture, that holds the whole frame) and "Whole"
+        // keeps all of the turned picture inside the frame. Unturned: as before.
+        const rot = Number(item.rot) || 0;
+        let FW = W, FH = H, fitS = null;
+        if (rot) {
+            const r = rot * Math.PI / 180, kc = Math.abs(Math.cos(r)), ks = Math.abs(Math.sin(r));
+            ctx.rotate(r);
+            FW = W * kc + H * ks;
+            FH = W * ks + H * kc;
+            if (fit !== 'cover') fitS = Math.min(W / (src.w * kc + src.h * ks), H / (src.w * ks + src.h * kc));
+        }
         flip(ctx, item);
         if (fit === 'blur') {
-            const s = Math.max(W / src.w, H / src.h) * 1.08;
+            const s = Math.max(FW / src.w, FH / src.h) * 1.08;
             ctx.filter = 'blur(' + Math.round(W / 22) + 'px) brightness(0.62)';
             ctx.drawImage(src.el, -src.w * s / 2, -src.h * s / 2, src.w * s, src.h * s);
         }
-        const s = (fit === 'cover' ? Math.max(W / src.w, H / src.h) : Math.min(W / src.w, H / src.h)) * zoom;
+        const s = (fit === 'cover' ? Math.max(FW / src.w, FH / src.h) : (fitS !== null ? fitS : Math.min(W / src.w, H / src.h))) * zoom;
         const dw = src.w * s, dh = src.h * s;
-        const x = -W / 2 + (W - dw) * panX;
-        const y = -H / 2 + (H - dh) * panY;
+        const x = -FW / 2 + (FW - dw) * panX;
+        const y = -FH / 2 + (FH - dh) * panY;
         const filter = R.filterString(item, a.blur, a.bright);
         if (R.fx && R.fx.wants(item, a)) {
-            R.fx.drawSource(ctx, item, src, x, y, dw, dh, filter, { x: -W / 2, y: -H / 2, w: W, h: H }, t, a);
+            R.fx.drawSource(ctx, item, src, x, y, dw, dh, filter, { x: -FW / 2, y: -FH / 2, w: FW, h: FH }, t, a);
         } else {
             ctx.filter = filter;
             ctx.drawImage(src.el, x, y, dw, dh);
@@ -1286,6 +1300,27 @@
         return { a: clamp(b, 0, 1) * (1 - l), s: Math.max(0.01, (0.5 + 0.5 * b) * (1 - 0.5 * l)), rot: -20 * (1 - b) + 20 * l };
     }
 
+    /**
+     * Line height (2026-12-14): text.lineHeight is a multiple of the font
+     * size, like CSS (0.6-3). Unset, every style keeps its own spacing
+     * (R.LINE_HEIGHTS), so older projects do not move. lineK(tx, own): how
+     * much taller than the style's own spacing (1 = as designed); a card's
+     * answer lines follow the same share.
+     */
+    R.LINE_HEIGHTS = { classic: 1.26, glass: 1.2, pop: 1.16, pro: 1.18, arcade: 1.14, title: 1.08, lower: 1.2, bubble: 1.28, caption: 1.45, plain: 1.2 };
+    function lineK(tx, own) {
+        const v = Number(tx && tx.lineHeight);
+        return v > 0 ? clamp(v, 0.6, 3) / own : 1;
+    }
+    /** The line height a text shows when it has none of its own (its style's, in its theme). */
+    R.lineHeightOf = function (item, theme) {
+        const tx = (item && item.text) || {};
+        const v = tx.variant || 'trivia';
+        if (v !== 'trivia') return R.LINE_HEIGHTS[v] || 1.2;
+        const card = theme && theme.style && theme.style.card;
+        return R.LINE_HEIGHTS[card] || R.LINE_HEIGHTS.classic;
+    };
+
     function layoutTrivia(ctx, tx, theme, u, w, local, item, logo) {
         if (theme.style && theme.style.card === 'glass') return layoutTriviaGlass(ctx, tx, theme, u, w, local, logo);
         if (theme.style && theme.style.card === 'pop') return layoutTriviaPop(ctx, tx, theme, u, w, local, logo);
@@ -1293,7 +1328,8 @@
         if (theme.style && theme.style.card === 'arcade') return layoutTriviaArcade(ctx, tx, theme, u, w, local, logo);
         const P = 46 * u;               // room on every side, from the ink
         const stripe = 14 * u;          // the accent stripe down the left
-        const bodyPx = 54 * u, lineH = bodyPx * 1.26;
+        const lk = lineK(tx, 1.26);
+        const bodyPx = 54 * u, lineH = bodyPx * 1.26 * lk;
         const bodyFont = font(700, bodyPx, theme.bodyFont);
         const labelPx = 32 * u;
         const innerW = w - stripe - P * 2;
@@ -1301,7 +1337,7 @@
         const lines = R.wrap(ctx, tx.body || 'Your trivia here', innerW);
         const bi = ink(ctx, bodyFont);
         const answer = String(tx.answer || '').trim();
-        const answerPx = 48 * u, answerLineH = answerPx * 1.22, tick = 50 * u;
+        const answerPx = 48 * u, answerLineH = answerPx * 1.22 * lk, tick = 50 * u;
         const answerFont = font(800, answerPx, theme.headingFont);
         let answerLines = [];
         if (answer) {
@@ -1452,7 +1488,8 @@
         const label = String(tx.label === undefined ? (theme.triviaLabel || '') : (tx.label || '')).trim().toUpperCase();
         const labelFont = font(900, 30 * u, theme.headingFont);
         const li = ink(ctx, labelFont);
-        const bodyPx = 58 * u, lineH = bodyPx * 1.2;
+        const lk = lineK(tx, 1.2);
+        const bodyPx = 58 * u, lineH = bodyPx * 1.2 * lk;
         const bodyFont = font(800, bodyPx, theme.headingFont);
         const bi = ink(ctx, bodyFont);
         const innerW = w - P * 2;
@@ -1474,7 +1511,7 @@
         ctx.font = bodyFont;
         const lines = R.wrap(ctx, tx.body || 'Your trivia here', innerW);
         const answer = String(tx.answer || '').trim();
-        const answerPx = 50 * u, answerLineH = answerPx * 1.2, check = 60 * u, checkGap = 24 * u;
+        const answerPx = 50 * u, answerLineH = answerPx * 1.2 * lk, check = 60 * u, checkGap = 24 * u;
         const answerFont = font(800, answerPx, theme.headingFont);
         const ai = ink(ctx, answerFont);
         let answerLines = [];
@@ -1706,13 +1743,14 @@
         const iconW = mark ? markW : emoji ? tile : 0;
         const iconH = mark ? markH : emoji ? tile + tileLedge : 0;
         const headH = Math.max(iconH, label ? pillH : 0);
-        const bodyPx = 60 * u, lineH = bodyPx * 1.16;
+        const lk = lineK(tx, 1.16);
+        const bodyPx = 60 * u, lineH = bodyPx * 1.16 * lk;
         const bodyFont = font(400, bodyPx, theme.headingFont);
         const bi = ink(ctx, bodyFont);
         ctx.font = bodyFont;
         const lines = R.wrap(ctx, tx.body || 'Your trivia here', innerW);
         const answer = String(tx.answer || '').trim();
-        const answerPx = 52 * u, answerLineH = answerPx * 1.16, check = 58 * u, checkLedge = 5 * u, checkGap = 24 * u;
+        const answerPx = 52 * u, answerLineH = answerPx * 1.16 * lk, check = 58 * u, checkLedge = 5 * u, checkGap = 24 * u;
         const answerFont = font(400, answerPx, theme.headingFont);
         const ai = ink(ctx, answerFont);
         let answerLines = [];
@@ -1978,13 +2016,14 @@
             }
         }
         const headH = mark ? markH : (label ? li.cap : 0);
-        const bodyPx = 58 * u, lineH = bodyPx * 1.18;
+        const lk = lineK(tx, 1.18);
+        const bodyPx = 58 * u, lineH = bodyPx * 1.18 * lk;
         const bodyFont = font(800, bodyPx, theme.headingFont);
         const bi = ink(ctx, bodyFont);
         ctx.font = bodyFont;
         const lines = R.wrap(ctx, tx.body || 'Your trivia here', innerW);
         const answer = String(tx.answer || '').trim();
-        const answerPx = 50 * u, answerLineH = answerPx * 1.18, tile = 64 * u, tileGap = 24 * u;
+        const answerPx = 50 * u, answerLineH = answerPx * 1.18 * lk, tile = 64 * u, tileGap = 24 * u;
         const answerFont = font(800, answerPx, theme.headingFont);
         const ai = ink(ctx, answerFont);
         let answerLines = [];
@@ -2236,13 +2275,14 @@
         const iconW = mark ? markW : emoji ? tile : 0;
         const iconH = mark ? markH : emoji ? tile : 0;
         const headH = Math.max(iconH, label ? bandH + 16 * u : 0);
-        const bodyPx = 62 * u, lineH = bodyPx * 1.14;
+        const lk = lineK(tx, 1.14);
+        const bodyPx = 62 * u, lineH = bodyPx * 1.14 * lk;
         const bodyFont = font(400, bodyPx, theme.headingFont);
         const bi = ink(ctx, bodyFont);
         ctx.font = bodyFont;
         const lines = R.wrap(ctx, tx.body || 'Your trivia here', innerW);
         const answer = String(tx.answer || '').trim();
-        const answerPx = 52 * u, answerLineH = answerPx * 1.12, badge = 58 * u, badgeGap = 22 * u, bandPadX = 30 * u, bandPadY = 22 * u;
+        const answerPx = 52 * u, answerLineH = answerPx * 1.12 * lk, badge = 58 * u, badgeGap = 22 * u, bandPadX = 30 * u, bandPadY = 22 * u;
         const answerFont = font(400, answerPx, theme.headingFont);
         const ai = ink(ctx, answerFont);
         let answerLines = [];
@@ -2549,7 +2589,7 @@
 
     function layoutTitle(ctx, tx, theme, u, w) {
         const px = 100 * u;
-        const lineH = px * 1.08;
+        const lineH = px * 1.08 * lineK(tx, 1.08);
         ctx.font = font(900, px, theme.headingFont);
         const lines = R.wrap(ctx, tx.body || 'Big title', w);
         const label = String(tx.label || '').trim();
@@ -2588,8 +2628,9 @@
         const nameLines = R.wrap(ctx, tx.label || 'Name Here', w - 80 * u);
         ctx.font = font(600, subPx, theme.bodyFont);
         const subLines = String(tx.body || '').trim() ? R.wrap(ctx, tx.body, w - 80 * u) : [];
-        const nameH = nameLines.length * namePx * 1.2 + 34 * u;
-        const subH = subLines.length ? subLines.length * subPx * 1.25 + 26 * u : 0;
+        const lk = lineK(tx, 1.2), nameLH = namePx * 1.2 * lk, subLH = subPx * 1.25 * lk;
+        const nameH = nameLines.length * nameLH + 34 * u;
+        const subH = subLines.length ? subLines.length * subLH + 26 * u : 0;
         return {
             w, h: nameH + subH, chars: charCount(nameLines) + charCount(subLines),
             draw(ctx, x, y, c, style, align, budget) {
@@ -2607,7 +2648,7 @@
                 ctx.fillRect(x, y, 16 * u, nameH + subH);
                 ctx.restore();
                 ctx.font = font(800, namePx, theme.headingFont);
-                drawLines(ctx, nameLines, x + 44 * u, y + 17 * u, w - 80 * u, namePx * 1.2, align, c.text, c.accent, budget, false);
+                drawLines(ctx, nameLines, x + 44 * u, y + 17 * u, w - 80 * u, nameLH, align, c.text, c.accent, budget, false);
                 if (subLines.length) {
                     ctx.save();
                     ctx.globalAlpha *= 0.96 * ba;
@@ -2616,14 +2657,14 @@
                     ctx.fill();
                     ctx.restore();
                     ctx.font = font(600, subPx, theme.bodyFont);
-                    drawLines(ctx, subLines, x + 44 * u, y + nameH + 13 * u, w - 80 * u, subPx * 1.25, align, c.cardText, c.primary, budget === null ? null : Math.max(0, budget - charCount(nameLines)), false);
+                    drawLines(ctx, subLines, x + 44 * u, y + nameH + 13 * u, w - 80 * u, subLH, align, c.cardText, c.primary, budget === null ? null : Math.max(0, budget - charCount(nameLines)), false);
                 }
             },
         };
     }
 
     function layoutBubble(ctx, tx, theme, u, w) {
-        const px = 52 * u, pad = 40 * u, lineH = px * 1.28, tail = 46 * u;
+        const px = 52 * u, pad = 40 * u, lineH = px * 1.28 * lineK(tx, 1.28), tail = 46 * u;
         ctx.font = font(700, px, theme.bodyFont);
         const lines = R.wrap(ctx, tx.body || 'Hello!', w - pad * 2);
         const bodyH = lines.length * lineH + pad * 2;
@@ -2651,7 +2692,7 @@
     }
 
     function layoutCaption(ctx, tx, theme, u, w) {
-        const px = 58 * u, lineH = px * 1.45;
+        const px = 58 * u, lineH = px * 1.45 * lineK(tx, 1.45);
         ctx.font = font(800, px, theme.bodyFont);
         const lines = R.wrap(ctx, tx.body || 'Caption text', w - 40 * u);
         return {
@@ -2674,7 +2715,7 @@
     }
 
     function layoutPlain(ctx, tx, theme, u, w) {
-        const px = 68 * u, lineH = px * 1.2;
+        const px = 68 * u, lineH = px * 1.2 * lineK(tx, 1.2);
         ctx.font = font(800, px, theme.bodyFont);
         const lines = R.wrap(ctx, tx.body || 'Text', w);
         return {

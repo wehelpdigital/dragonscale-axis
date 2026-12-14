@@ -13,7 +13,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') Ani-Senso @endslot
+        @slot('li_1') anee.io @endslot
         @slot('li_2') Community @endslot
         @slot('title') Announcements @endslot
     @endcomponent
@@ -25,7 +25,7 @@
             <div class="card">
                 <div class="card-body">
                     <h4 class="card-title text-dark mb-1">Broadcast an announcement</h4>
-                    <p class="text-secondary small">Delivered into the notification bell of all <strong>{{ $memberCount }}</strong> AniSystem members.</p>
+                    <p class="text-secondary small">Delivered into the notification bell of all <strong>{{ $memberCount }}</strong> anee.io members.</p>
 
                     <form method="POST" action="{{ route('anisenso-community.announcements.send') }}">
                         @csrf

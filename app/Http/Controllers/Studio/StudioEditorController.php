@@ -7,6 +7,7 @@ use App\Models\StudioProject;
 use App\Services\Studio\StudioAi;
 use App\Services\Studio\StudioStorage;
 use App\Services\Studio\StudioText;
+use App\Services\Studio\StudioTrivia;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -46,7 +47,8 @@ class StudioEditorController extends StudioBaseController
             ->map->toLibrary()->values();
 
         $themes = $this->themes()->map->toEditor()->values();
-        $brands = $this->brands()->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'themeId' => $b->themeId])->values();
+        $brandRows = $this->brands();
+        $brands = $brandRows->map(fn ($b) => ['id' => $b->id, 'key' => $b->brandKey, 'name' => $b->name, 'themeId' => $b->themeId])->values();
         $offer = StudioAi::offer();
 
         $config = array_merge($this->vendor(), [
@@ -66,6 +68,8 @@ class StudioEditorController extends StudioBaseController
             'media' => $media,
             'themes' => $themes,
             'brands' => $brands,
+            // ready-made trivia cards per company, for the Trivia tab (database/data/studio-trivia)
+            'trivia' => StudioTrivia::forEditor($brandRows),
             'presets' => config('studio.presets'),
             'fonts' => config('studio.fonts'),
             'routes' => $this->routes(),

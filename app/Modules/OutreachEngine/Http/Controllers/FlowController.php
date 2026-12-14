@@ -5,6 +5,7 @@ namespace App\Modules\OutreachEngine\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
+use App\Modules\OutreachEngine\Models\OutreachFlow;
 use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSeedTest;
@@ -89,6 +90,7 @@ class FlowController extends Controller
                         'imap' => $settings->imapConfigured(),
                         'fromEmail' => (string) ($settings->smtpFromEmail ?? ''),
                         'hasEmail1' => $sequence->isNotEmpty(),
+                        'aiFlowOn' => OutreachFlow::tablesExist() && OutreachFlow::anyOn($userId),
                         'seeds' => array_map(function ($seed) {
                             return ['email' => $seed['email'], 'host' => $seed['host'], 'port' => $seed['port']];
                         }, $settings->seedInboxList()),
@@ -124,15 +126,16 @@ class FlowController extends Controller
                 }
 
                 $first = (new OutreachDecisionService($settings))->sequence()->first();
+                $flowOn = OutreachFlow::anyOn($userId);   // an AI flow brings its own emails
 
-                if (!$first) {
+                if (!$first && !$flowOn) {
                     return response()->json([
                         'success' => false,
                         'message' => 'Write Email 1 first, then switch sending on.',
                     ], 422);
                 }
 
-                if (trim((string) $first->subjectTemplate) === '') {
+                if ($first && !$flowOn && trim((string) $first->subjectTemplate) === '') {
                     return response()->json([
                         'success' => false,
                         'message' => 'Email 1 needs a subject line. Edit it below.',
@@ -445,8 +448,12 @@ class FlowController extends Controller
         }
 
         // How far each contacted person has got: emails received and the last one's time.
+        // AI flow emails are counted on the AI Flows page, not in this sequence's funnel.
         $perLead = OutreachEmailLog::query()->active()->forUser($userId)
             ->whereIn('status', [OutreachEmailLog::STATUS_SENT, OutreachEmailLog::STATUS_BOUNCED])
+            ->when(OutreachFlow::tablesExist(), function ($query) {
+                $query->whereNull('flowRunId');
+            })
             ->groupBy('leadId')
             ->selectRaw('leadId, COUNT(*) as emails, MAX(sentAt) as lastSent')
             ->get();

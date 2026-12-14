@@ -49,6 +49,9 @@ class Kernel extends ConsoleKernel
         // Games > Website: the web checkout's receipts, approvals and expired links.
         $schedule->command('games:payments')->everyMinute()->withoutOverlapping(10);
         $schedule->command('outreach:process-queue')->everyMinute()->withoutOverlapping();
+        // Lead Finder > AI Flows: moves each lead through its flow (waits, replies, AI
+        // decisions, AI replies) and readies emails; process-queue above sends them.
+        $schedule->command('outreach:flows --seconds=50')->everyMinute()->withoutOverlapping(10)->runInBackground();
         $schedule->command('outreach:fetch-replies')->everyFiveMinutes()->withoutOverlapping();
         $schedule->command('outreach:scrape-grids --limit=3')->everyTwoMinutes()->withoutOverlapping();
         // The free website check for new leads. Leads with no website (most of them) are
@@ -77,10 +80,6 @@ class Kernel extends ConsoleKernel
         $schedule->command('studio:run --ai')->everyMinute()->withoutOverlapping(30)->runInBackground();
         // Studio files deleted 30 days ago lose their bytes in storage (Media library > Recently deleted).
         $schedule->command('studio:media-purge')->dailyAt('03:40')->withoutOverlapping(60)->runInBackground();
-        // Meet: old WebRTC signals are pruned, people who stopped polling are
-        // marked gone, and recordings are transcribed and searched for reel
-        // clips by AI (a long transcription must not hold up the rest).
-        $schedule->command('meet:run')->everyMinute()->withoutOverlapping(30)->runInBackground();
         // Meetly: unpaid checkouts expire after 72 h, PayPal orders are followed up,
         // and events Meetly did not take are sent again (1 min, 5 min, 30 min, 2 h, 12 h).
         $schedule->command('meetly:run')->everyMinute()->withoutOverlapping(10);

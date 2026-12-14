@@ -8,6 +8,7 @@ use App\Models\StudioMedia;
 use App\Models\StudioPost;
 use App\Models\StudioPostTarget;
 use App\Models\StudioShareSetting;
+use App\Services\Studio\Platforms\StudioPlatform;
 use App\Services\Studio\Platforms\StudioPlatforms;
 use Carbon\Carbon;
 use Illuminate\Contracts\Cache\LockProvider;
@@ -48,6 +49,14 @@ use RuntimeException;
  * Reddit post in one day for the company; checked when the post is scheduled (the
  * Scheduler) and again when it is due (publish, and before it is handed out).
  *
+ * Since 2026-12-14 a post may have words only or several photos
+ * (StudioPostTarget::mediaIdList()): on the profile a words-only post or several
+ * photos in one post; on Reddit a text post, or a gallery (several pictures,
+ * www.reddit.com's submit page: old.reddit has no galleries) that falls back to
+ * the first picture on old.reddit when the gallery form cannot be used
+ * (processing.single). Those new kinds go only to extension NEW_KINDS_AGENT
+ * (1.6.0) or newer; one photo or one video still goes to MIN_AGENT.
+ *
  * State lives in studio_post_targets.processing (json), studio_accounts.meta and
  * the cache (the last step's time): no tables of its own.
  */
@@ -63,6 +72,18 @@ class StudioExtensionPosts
      * in the post box, then closed the tab). Older ones wait.
      */
     public const MIN_AGENT = '1.5.0';
+
+    /**
+     * 2026-12-14: the version that posts words only and several photos on the profile,
+     * and Reddit galleries. Only those posts wait for it; older ones keep going.
+     */
+    public const NEW_KINDS_AGENT = '1.6.0';
+
+    /** Most pictures the extension posts in one post (Facebook's post box, a Reddit gallery). */
+    public const MAX_PHOTOS = ['fbprofile' => 10, 'reddit' => 20];
+
+    /** A gallery that failed with one of these (nothing was pressed) goes as one picture next time. */
+    public const GALLERY_FALLBACK = ['no_form', 'no_file_input', 'upload_not_shown', 'gallery_off'];
 
     /** How often the publisher looks at a waiting target itself (the extension's report settles it at once). */
     public const CHECK_SECONDS = 300;
@@ -176,18 +197,38 @@ class StudioExtensionPosts
     // Before it is queued (ExtensionPlatform::publish)
     // ------------------------------------------------------------------
 
-    /** Throws (plain words, what to do) when the post cannot go this way. */
-    public static function checkFits(StudioPostTarget $t, StudioMedia $m): void
+    /**
+     * Throws (plain words, what to do) when the post cannot go this way. $m is the first
+     * file, null for words only; all of them are the target's files (2026-12-14).
+     */
+    public static function checkFits(StudioPostTarget $t, ?StudioMedia $m): void
     {
         $a = $t->account;
         if (! $a) {
             throw new RuntimeException('The account this was going to was removed. Add it again in Studio > Settings and add it to the post.');
         }
-        if ($t->platform === 'fbprofile') {
-            if (! in_array($m->kind, ['image', 'video'], true)) {
-                throw new RuntimeException('Only a photo or a video can be posted on your Facebook profile.');
+        $files = StudioPlatform::files($t, $m);
+        if (count($files) > 1) {
+            $max = self::MAX_PHOTOS[$t->platform] ?? 1;
+            foreach ($files as $f) {
+                if ($f->kind !== 'image') {
+                    throw new RuntimeException('A post with several files can only have photos: a video goes out on its own.');
+                }
             }
-            self::checkSize($m, $m->kind === 'video' ? self::$maxVideoBytes : self::MAX_IMAGE_BYTES, 'on your Facebook profile');
+            if (count($files) > $max) {
+                throw new RuntimeException('The Chrome extension posts at most ' . $max . ' photos in one post; this one has ' . count($files) . '. Take some off and press Retry.');
+            }
+        }
+        if ($t->platform === 'fbprofile') {
+            if ($files === [] && trim($t->captionText()) === '') {
+                throw new RuntimeException('This post has no photo, no video and no words. Write the words (or add a photo) and press Retry.');
+            }
+            foreach ($files as $f) {
+                if (! in_array($f->kind, ['image', 'video'], true)) {
+                    throw new RuntimeException('Only photos or a video can be posted on your Facebook profile.');
+                }
+                self::checkSize($f, $f->kind === 'video' ? self::$maxVideoBytes : self::MAX_IMAGE_BYTES, 'on your Facebook profile');
+            }
 
             return;
         }
@@ -200,12 +241,39 @@ class StudioExtensionPosts
         if (self::redditTitle($t) === '') {
             throw new RuntimeException('Reddit needs a title: give this post a Reddit title (or a caption whose first line can be the title), then press Retry.');
         }
-        if (self::postAs($a) === 'image') {
-            if ($m->kind !== 'image') {
-                throw new RuntimeException('Only a picture can be posted to ' . self::where($a) . ' (or set it to text posts in Studio > Settings).');
+        // words only (2026-12-14): a text post, whatever the subreddit is set to
+        if (self::postAs($a) === 'image' && $files !== []) {
+            foreach ($files as $f) {
+                if ($f->kind !== 'image') {
+                    throw new RuntimeException('Only a picture can be posted to ' . self::where($a) . ' (or set it to text posts in Studio > Settings).');
+                }
+                self::checkSize($f, self::MAX_IMAGE_BYTES, 'to Reddit');
             }
-            self::checkSize($m, self::MAX_IMAGE_BYTES, 'to Reddit');
         }
+    }
+
+    /**
+     * How the extension posts this target (2026-12-14): fbprofile words|one|photos;
+     * reddit text|image|gallery (a gallery that already failed goes as one image).
+     */
+    public static function shape(StudioPostTarget $t): string
+    {
+        $n = count($t->mediaIdList());
+        if ($t->platform === 'fbprofile') {
+            return $n === 0 ? 'words' : ($n === 1 ? 'one' : 'photos');
+        }
+        $a = $t->account;
+        if ($n === 0 || ! $a || self::postAs($a) !== 'image') {
+            return 'text';
+        }
+
+        return $n > 1 && empty(((array) $t->processing)['single']) ? 'gallery' : 'image';
+    }
+
+    /** The extension version this target needs: NEW_KINDS_AGENT for words only / several photos / a gallery, else MIN_AGENT. */
+    public static function agentFor(StudioPostTarget $t): string
+    {
+        return in_array(self::shape($t), ['words', 'photos', 'gallery'], true) ? self::NEW_KINDS_AGENT : self::MIN_AGENT;
     }
 
     private static function checkSize(StudioMedia $m, int $max, string $where): void
@@ -462,6 +530,7 @@ class StudioExtensionPosts
 
         $later = null;
         $laterTarget = null;
+        $held = null;
         foreach ($waiting as $t) {
             $post = $t->post;
             if (! $post || $post->delete_status !== 'active' || $post->status === 'canceled') {
@@ -478,6 +547,17 @@ class StudioExtensionPosts
             if ($notBefore && $notBefore->gt($now)) {
                 if (! $later || $notBefore->lt($later)) {
                     [$later, $laterTarget] = [$notBefore, $t];
+                }
+                continue;
+            }
+            // 2026-12-14: words only, several photos and galleries need the newer extension; the rest go on
+            $need = self::agentFor($t);
+            if (version_compare((string) ($s->agentVersion ?: '0'), $need, '<')) {
+                $held = 'Download the extension again (Studio > Settings) and reload it: version ' . $need . ' is needed to post '
+                    . self::shapeWords($t) . ' ' . self::onWhere($t) . '.';
+                $note = 'Waiting: the extension in your Chrome is version ' . $s->agentVersion . '. ' . $held;
+                if (self::note($t) !== $note) {
+                    self::change($t, fn (array $p) => ($p['step'] ?? '') === 'waiting' ? array_merge($p, ['note' => $note]) : null);
                 }
                 continue;
             }
@@ -514,18 +594,78 @@ class StudioExtensionPosts
         if ($later) {
             return StudioGroupShares::waitUntil($later, $now, 'Next try of a scheduled post ' . self::onWhere($laterTarget) . ' at ' . $later->format('g:i A') . '.');
         }
+        if ($held !== null) {
+            return ['task' => null, 'wait' => 900, 'held' => true, 'message' => $held];
+        }
 
         return StudioGroupShares::none();
     }
 
-    /** The step the extension runs (profile_post / reddit_post). */
+    /** "words only" / "several photos" / "a gallery of photos" / "a photo or video", for a message. */
+    private static function shapeWords(StudioPostTarget $t): string
+    {
+        return match (self::shape($t)) {
+            'words' => 'a post with words only',
+            'photos' => 'several photos in one post',
+            'gallery' => 'a gallery of photos',
+            default => 'this post',
+        };
+    }
+
+    /**
+     * The step the extension runs (profile_post / reddit_post). Since 2026-12-14 every task
+     * carries `media` (each file's mediaUrl, mediaKind, mime, fileName, sizeBytes, in order;
+     * [] = words only) and, for older extensions, the first file's fields at the top as before;
+     * a profile post with no file says `textOnly`; a Reddit gallery is kind "gallery" on
+     * www.reddit.com's submit page.
+     */
     private static function task(StudioPostTarget $t, StudioAccount $a, StudioPost $post): array
     {
-        $m = $post->media;
-        if (! $m || $m->delete_status !== 'active' || $m->status !== 'ready' || ! $m->path) {
-            throw new RuntimeException('The photo or video of this post is no longer in the library. Pick another one and press Retry.');
+        $t->setRelation('post', $post);
+        try {
+            $files = StudioPlatform::files($t);
+        } catch (RuntimeException $e) {
+            throw new RuntimeException('A photo or video of this post is no longer in the library. Pick it again (or another one) and press Retry.');
         }
-        $file = [
+        $media = array_map(fn (StudioMedia $m) => self::fileOf($m), $files);
+        if ($t->platform === 'fbprofile') {
+            $task = ['id' => 'pp-' . $t->id, 'type' => 'profile_post', 'url' => 'https://www.facebook.com/me', 'caption' => $t->captionText(), 'again' => false, 'media' => $media];
+            if ($files === []) {
+                return $task + ['textOnly' => true];
+            }
+
+            return $task + ['maxBytes' => $files[0]->kind === 'video' ? self::$maxVideoBytes : self::MAX_IMAGE_BYTES] + $media[0];
+        }
+        $sub = (string) $a->externalId;
+        $shape = self::shape($t);
+        $kind = $shape === 'text' ? 'text' : ($shape === 'gallery' ? 'gallery' : 'image');
+        $body = self::redditBody($t);
+        $url = match ($kind) {
+            // old.reddit has no galleries: Reddit's own submit page, on its "Images & Video" tab
+            'gallery' => 'https://www.reddit.com/r/' . rawurlencode($sub) . '/submit/?type=IMAGE',
+            'text' => 'https://old.reddit.com/r/' . rawurlencode($sub) . '/submit?selftext=true',
+            default => 'https://old.reddit.com/r/' . rawurlencode($sub) . '/submit',
+        };
+        $task = ['id' => 'rp-' . $t->id, 'type' => 'reddit_post', 'url' => $url,
+            'subreddit' => $sub, 'username' => self::username($a), 'title' => self::redditTitle($t), 'body' => $body, 'kind' => $kind,
+            'flair' => self::flair($a),
+            // picture posts (old.reddit's have no text; a gallery's text box is not typed into): the words go in the first comment
+            'bodyAsComment' => $kind !== 'text' && $body !== '',
+            'again' => false];
+        if ($kind === 'text') {
+            return $task + ['media' => []];
+        }
+        if ($kind === 'image') {
+            $media = array_slice($media, 0, 1);
+        }
+
+        return $task + ['media' => $media] + $media[0] + ['maxBytes' => self::MAX_IMAGE_BYTES];
+    }
+
+    /** One file as the extension downloads it. */
+    private static function fileOf(StudioMedia $m): array
+    {
+        return [
             // a signed address of this server: the extension's worker downloads it (it may reach this server; Facebook's page may not)
             'mediaUrl' => $m->publicUrl(6),
             'mediaKind' => $m->kind,
@@ -533,22 +673,6 @@ class StudioExtensionPosts
             'fileName' => (Str::slug(pathinfo((string) $m->name, PATHINFO_FILENAME)) ?: 'post') . '.' . $m->extension(),
             'sizeBytes' => StudioStorage::size((string) $m->path) ?: (int) $m->sizeBytes,
         ];
-        if ($t->platform === 'fbprofile') {
-            return ['id' => 'pp-' . $t->id, 'type' => 'profile_post', 'url' => 'https://www.facebook.com/me', 'caption' => $t->captionText(),
-                'maxBytes' => $m->kind === 'video' ? self::$maxVideoBytes : self::MAX_IMAGE_BYTES, 'again' => false] + $file;
-        }
-        $sub = (string) $a->externalId;
-        $kind = self::postAs($a) === 'image' && $m->kind === 'image' ? 'image' : 'text';
-        $body = self::redditBody($t);
-        $task = ['id' => 'rp-' . $t->id, 'type' => 'reddit_post',
-            'url' => 'https://old.reddit.com/r/' . rawurlencode($sub) . '/submit' . ($kind === 'text' ? '?selftext=true' : ''),
-            'subreddit' => $sub, 'username' => self::username($a), 'title' => self::redditTitle($t), 'body' => $body, 'kind' => $kind,
-            'flair' => self::flair($a),
-            // old.reddit's picture posts have no text: the words go in the first comment
-            'bodyAsComment' => $kind === 'image' && $body !== '',
-            'again' => false];
-
-        return $kind === 'image' ? $task + $file + ['maxBytes' => self::MAX_IMAGE_BYTES] : $task;
     }
 
     // ------------------------------------------------------------------
@@ -612,6 +736,9 @@ class StudioExtensionPosts
         if (! empty($result['commentError'])) {
             $notes[] = 'The words could not be added as its first comment: ' . mb_substr((string) $result['commentError'], 0, 160);
         }
+        if (! $fb && ! empty(((array) $t->processing)['single']) && count($t->mediaIdList()) > 1) {
+            $notes[] = 'Reddit\'s gallery form could not be used, so only the first picture went out.';
+        }
         $externalId = self::externalIdOf((string) $url, $t);
         $fields = ['step' => 'done', 'externalId' => $externalId, 'url' => $url, 'postedAt' => $now->format('Y-m-d H:i:s'), 'note' => $notes ? implode(' ', $notes) : null];
 
@@ -638,6 +765,16 @@ class StudioExtensionPosts
         }
         $p = (array) $t->processing;
         $tries = max(1, (int) ($p['tries'] ?? 1));
+        if ($t->platform === 'reddit' && in_array($code, self::GALLERY_FALLBACK, true) && self::shape($t) === 'gallery') {
+            // 2026-12-14: Reddit's gallery form could not be used (nothing was pressed): next time the first picture, on old.reddit
+            $at = $now->copy()->addMinutes(random_int(5, 10));
+            $new = self::change($t, fn (array $p) => ($p['step'] ?? '') === 'done' ? null : array_merge($p, ['step' => 'waiting', 'leasedAt' => null, 'single' => true,
+                'notBefore' => $at->format('Y-m-d H:i:s'), 'lastCode' => $code,
+                'note' => mb_substr('Reddit\'s gallery form could not be used (' . rtrim($message, '.') . '). Posting the first picture instead at ' . $at->format('g:i A') . '.', 0, 470)]));
+            if ($new) {
+                return $message . ' Posting the first picture instead at ' . $at->format('g:i A') . '.';
+            }
+        }
         // Reddit signed out / another account: the admin switches accounts, then presses Retry
         $safe = in_array($code, self::SAFE_RETRY, true) && ! ($t->platform === 'reddit' && $code === 'logged_out');
         if ($safe && $tries < self::MAX_TRIES) {
@@ -790,7 +927,7 @@ class StudioExtensionPosts
      * $platform for this admin, or null when it is ready (set up, version MIN_AGENT or newer,
      * checked in within the hour).
      */
-    public static function extensionNote(int $userId, string $platform): ?string
+    public static function extensionNote(int $userId, string $platform, ?StudioPostTarget $t = null): ?string
     {
         if (! in_array($platform, self::PLATFORMS, true)) {
             return null;
@@ -807,6 +944,11 @@ class StudioExtensionPosts
         if (! self::agentCan($s)) {
             return 'Download the extension again (Studio > Settings) and reload it in Chrome: version ' . self::MIN_AGENT . ' is needed to post on ' . $what
                 . ' (yours is ' . $s->agentVersion . ').';
+        }
+        // 2026-12-14: $t (optional): a post with words only / several photos needs NEW_KINDS_AGENT
+        if ($t && version_compare((string) $s->agentVersion, self::agentFor($t), '<')) {
+            return 'Download the extension again (Studio > Settings) and reload it in Chrome: version ' . self::agentFor($t) . ' is needed to post '
+                . self::shapeWords($t) . ' ' . self::onWhere($t) . ' (yours is ' . $s->agentVersion . ').';
         }
         if (! $s->agentSeenAt || $s->agentSeenAt->lt(self::now()->subHour())) {
             return 'The extension has not checked in since ' . ($s->agentSeenAt ? $s->agentSeenAt->format('M j, g:i A') : 'it was set up')

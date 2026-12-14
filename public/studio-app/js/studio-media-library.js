@@ -5,8 +5,8 @@
  * used and the space it takes. "Not used" lists what nothing needs any more;
  * tick files (or Select all, which takes the whole view, also what is not
  * shown yet) and delete them. Deleted files wait in "Recently deleted" for
- * C.days days: put back, or delete forever. A file a post on its way or a
- * Meet recording uses cannot be ticked. Questions in the Studio's modals.
+ * C.days days: put back, or delete forever. A file a post on its way uses
+ * cannot be ticked. Questions in the Studio's modals.
  * Data: window.STUDIO_MEDIA_LIBRARY.routes.data (?view=&kind=&source=&sort=&q=&page=),
  * actions: routes.action (POST action=delete|restore|forever, ids[]).
  *
@@ -149,7 +149,7 @@ $(function () {
             const empty = {
                 all: ['bx-images', 'No files yet.', 'Record, upload, make something with AI or export from the editor.'],
                 unused: ['bx-party', 'Every file is in use.', 'Nothing to clear out right now.'],
-                used: ['bx-folder-open', 'No file is in use.', 'Files in projects, designs, posts, the Post library or Meet show here.'],
+                used: ['bx-folder-open', 'No file is in use.', 'Files in projects, designs, posts or the Post library show here.'],
                 trash: ['bx-trash', 'Nothing deleted lately.', 'Deleted files wait here for ' + C.days + ' days.'],
             }[S.view];
             const filtered = S.kind !== 'all' || S.source !== 'all' || S.q;

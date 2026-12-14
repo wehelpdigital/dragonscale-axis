@@ -880,7 +880,7 @@
                         <span class="badge {{ $cls }} ms-1" style="text-transform:capitalize;">{{ $schedule->status }}</span>
                         @if($schedule->anisystemUserId)
                             <span class="badge bg-warning text-dark ms-1" title="{{ $schedule->anisystemUser->email ?? '' }}">
-                                <i class="bx bx-user-pin me-1"></i>AniSystem Client Schedule — owned by {{ $schedule->anisystemUser->fullName ?? 'Unknown client' }}
+                                <i class="bx bx-user-pin me-1"></i>anee.io Client Schedule — owned by {{ $schedule->anisystemUser->fullName ?? 'Unknown client' }}
                             </span>
                         @endif
                     </h4>

@@ -13,6 +13,9 @@ use App\Models\LinkedinPost;
 use App\Models\LinkedinProspect;
 use App\Models\LinkedinSetting;
 use App\Models\LinkedinTemplate;
+use App\Services\Linkedin\Flows\LinkedinFlowPlanner;
+use App\Services\Linkedin\Flows\LinkedinFlowResults;
+use App\Services\Linkedin\Flows\LinkedinFlows;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 
@@ -148,8 +151,17 @@ class LinkedinPlanner
                 return $task;
             }
         }
-        if (! $this->s->outreachEnabled && ! $this->s->commentsEnabled && ! $this->s->engageEnabled) {
-            return $this->needsWhoami() ? $this->lease('whoami', []) : $this->wait(600, 'Outreach, comment replies and Engage are all switched off.');
+        $flowsOn = LinkedinFlows::anyOn($this->s->usersId);
+        if (! $this->s->outreachEnabled && ! $this->s->commentsEnabled && ! $this->s->engageEnabled && ! $flowsOn) {
+            if ($this->needsWhoami()) {
+                return $this->lease('whoami', []);
+            }
+            // The follower count for Studio > Page growth is still read once a day (inside the active hours).
+            if ($this->s->withinActiveHours($this->now) && ! ($this->s->nextActionAt && $this->s->nextActionAt->gt($this->now)) && ($task = $this->myStats())) {
+                return $task;
+            }
+
+            return $this->wait(600, 'Outreach, comment replies, Engage and LinkedIn flows are all switched off.');
         }
         if (! $this->s->withinActiveHours($this->now)) {
             return $this->wait(min(1800, $this->s->secondsUntilActive($this->now)), 'Outside your active hours.');
@@ -161,12 +173,18 @@ class LinkedinPlanner
             return $this->wait(max(30, $this->now->diffInSeconds($this->s->nextActionAt)), 'Pausing between steps.');
         }
 
-        $steps = [];
+        $steps = [fn () => $this->myStats()];
         if ($this->s->commentsEnabled) {
             $steps[] = fn () => $this->replyToComment();
         }
         if (LinkedinEngageReplies::on($this->s)) {
             $steps[] = fn () => $this->answerEngageReply();
+        }
+        if ($flowsOn) {
+            // LinkedIn flows (LinkedIn > Flows): their checks, then their steps, inside the same limits.
+            $flows = new LinkedinFlowPlanner($this->s, $this->now, fn (string $type, array $payload, ?string $subjectType = null, ?int $subjectId = null) => $this->lease($type, $payload, $subjectType, $subjectId));
+            $steps[] = fn () => $flows->checks();
+            $steps[] = fn () => $flows->writes();
         }
         if ($this->s->commentsEnabled) {
             if ($this->messagesOn()) {
@@ -254,7 +272,24 @@ class LinkedinPlanner
             LinkedinEngagement::where('id', $task->subjectId)->update(['lockedUntil' => null]);
         } elseif ($task->subjectType === 'engage_reply' && $task->subjectId) {
             LinkedinEngageReply::where('id', $task->subjectId)->update(['lockedUntil' => null]);
+        } elseif ($task->subjectType === 'flow_action' && $task->subjectId && LinkedinFlows::installed()) {
+            // A flow step with no report: a write is never handed out again (it may have gone out), a read is.
+            $a = \App\Models\LinkedinFlowAction::find($task->subjectId);
+            if ($a && (int) $a->taskId === (int) $task->id) {
+                (new LinkedinFlowResults($this->s, $this->now))->lost($a);
+            }
         }
+    }
+
+    /** Today's read of the admin's own follower and connection counts (extension 1.8.0; Studio > Page growth). */
+    private function myStats(): ?array
+    {
+        if (! LinkedinMyStats::due($this->s, $this->now)) {
+            return null;
+        }
+        $this->s->update(['myStatsTriedAt' => $this->now]);
+
+        return $this->lease('read_my_stats', []);
     }
 
     private function needsWhoami(): bool
@@ -621,7 +656,7 @@ class LinkedinPlanner
      */
     public static function engageContactsFree(LinkedinSetting $s, Carbon $now): \Illuminate\Database\Eloquent\Builder
     {
-        return LinkedinContact::active()->forUser($s->usersId)->unlocked()
+        return LinkedinFlows::withoutLive(LinkedinContact::active()->forUser($s->usersId), $s->usersId)->unlocked()
             ->whereNotIn('profileId', LinkedinProspect::where('usersId', $s->usersId)->select('profileId'))
             ->where(fn ($q) => $q->whereNull('postsCheckedAt')->orWhere('postsCheckedAt', '<', $now->copy()->subDays(5)))
             ->where(fn ($q) => $q->whereNull('lastEngagedAt')->orWhere('lastEngagedAt', '<', $now->copy()->subDays(10)));
@@ -678,7 +713,9 @@ class LinkedinPlanner
      */
     public static function engageProspects(LinkedinSetting $s, Carbon $now): ?\Illuminate\Database\Eloquent\Builder
     {
-        return self::engageStage($s)?->unlocked()
+        $q = self::engageStage($s);
+
+        return ($q ? LinkedinFlows::withoutLive($q, $s->usersId) : null)?->unlocked()
             ->where(fn ($q) => $q->whereNull('postsCheckedAt')->orWhere('postsCheckedAt', '<', $now->copy()->subDays(5)))
             ->where(fn ($q) => $q->whereNull('lastEngagedAt')->orWhere('lastEngagedAt', '<', $now->copy()->subDays(10)));
     }
@@ -722,7 +759,8 @@ class LinkedinPlanner
         if ($templated === [] && $aiCampaigns === []) {
             return null;
         }
-        $candidates = LinkedinProspect::active()->forUser($this->s->usersId)->where('status', 'connected')->whereNotNull('connectedAt')
+        // People a LinkedIn flow took (flowRunId) get the flow's messages, not the campaign's.
+        $candidates = LinkedinProspect::active()->forUser($this->s->usersId)->where('status', 'connected')->whereNotNull('connectedAt')->whereNull('flowRunId')
             ->where(fn ($q) => $q->whereIn('campaignId', $templated)->orWhere(fn ($ai) => $ai->whereIn('campaignId', $aiCampaigns)
                 ->where('connectedAt', '>=', $this->now->copy()->subDays(LinkedinWelcomeMessages::WINDOW_DAYS))
                 ->whereNotNull('welcomeDraft')->where('welcomeDraft', '!=', '')))
@@ -771,7 +809,7 @@ class LinkedinPlanner
             return null;
         }
         // followedUpAt is also set when a follow-up was given up on, so nobody is tried for ever.
-        $candidates = LinkedinProspect::active()->forUser($this->s->usersId)->where('status', 'messaged')->whereNull('followedUpAt')
+        $candidates = LinkedinProspect::active()->forUser($this->s->usersId)->where('status', 'messaged')->whereNull('followedUpAt')->whereNull('flowRunId')
             ->whereIn('campaignId', $campaignIds)->whereNotNull('messagedAt')->unlocked()->orderBy('messagedAt')->limit(25)->get();
         foreach ($candidates as $p) {
             $campaign = LinkedinCampaign::find($p->campaignId);
@@ -820,7 +858,8 @@ class LinkedinPlanner
         if (! $this->due($this->s->lastRepliesCheckAt, (int) $this->s->repliesCheckMinutes)) {
             return null;
         }
-        $people = LinkedinProspect::active()->forUser($this->s->usersId)->whereIn('status', ['messaged', 'followed_up'])
+        // People in a LinkedIn flow: the flow looks for their replies itself.
+        $people = LinkedinProspect::active()->forUser($this->s->usersId)->whereIn('status', ['messaged', 'followed_up'])->whereNull('flowRunId')
             ->where('messagedAt', '>=', $this->now->copy()->subDays(30))->orderByDesc('messagedAt')->limit(40)->get();
         if ($people->isEmpty()) {
             return null;
@@ -858,7 +897,7 @@ class LinkedinPlanner
                 continue;
             }
             $p = LinkedinProspect::active()->forUser($this->s->usersId)->where('campaignId', $campaign->id)
-                ->where('status', 'new')->unlocked()->orderBy('id')->first();
+                ->where('status', 'new')->whereNull('flowRunId')->unlocked()->orderBy('id')->first();
             if (! $p) {
                 continue;
             }
@@ -1008,7 +1047,7 @@ class LinkedinPlanner
         if ((int) $this->s->withdrawAfterDays < 1 || $this->usageNow()['withdrawsToday'] >= (int) $this->s->dailyWithdrawLimit) {
             return null;
         }
-        $p = LinkedinProspect::active()->forUser($this->s->usersId)->where('status', 'invited')->where('attempts', '<', LinkedinResults::MAX_ATTEMPTS)
+        $p = LinkedinProspect::active()->forUser($this->s->usersId)->where('status', 'invited')->whereNull('flowRunId')->where('attempts', '<', LinkedinResults::MAX_ATTEMPTS)
             ->where('invitedAt', '<', $this->now->copy()->subDays((int) $this->s->withdrawAfterDays))->unlocked()->orderBy('invitedAt')->first();
         if (! $p) {
             return null;

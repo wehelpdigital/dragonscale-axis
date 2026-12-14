@@ -22,9 +22,15 @@ use RuntimeException;
  *
  * Target options: facebook `as` (reel | video, default reel), `title` (regular
  * video); instagram `shareToFeed` (default true).
+ *
+ * Since 2026-12-14 a post may have no file (a Page post with words only;
+ * Instagram refuses it) or several photos (a Page post with the photos attached;
+ * an Instagram carousel, InstagramCarousel).
  */
 class MetaPlatform extends StudioPlatform
 {
+    use InstagramCarousel;
+
     public const VERSION = 'v27.0';
 
     public const SCOPES = 'pages_show_list,pages_read_engagement,pages_manage_posts,instagram_basic,instagram_content_publish,business_management';
@@ -218,9 +224,27 @@ class MetaPlatform extends StudioPlatform
         return $out;
     }
 
-    public function publish(StudioPostTarget $t, StudioMedia $m): PublishResult
+    public function publish(StudioPostTarget $t, ?StudioMedia $m): PublishResult
     {
-        return $t->platform === 'instagram' ? $this->publishInstagram($t, $m) : $this->publishFacebook($t, $m);
+        $files = self::files($t, $m);
+        if ($t->platform === 'instagram') {
+            if ($files === []) {
+                throw self::noWordsOnly();
+            }
+            if (count($files) > 1) {
+                return $this->startCarousel($t, $files, (string) $t->account->externalId, $this->token($t->account));
+            }
+
+            return $this->publishInstagram($t, $files[0]);
+        }
+        if ($files === []) {
+            return $this->publishFacebookWords($t);
+        }
+        if (count($files) > 1) {
+            return $this->publishFacebookAlbum($t, $files);
+        }
+
+        return $this->publishFacebook($t, $files[0]);
     }
 
     public function check(StudioPostTarget $t): PublishResult
@@ -229,6 +253,7 @@ class MetaPlatform extends StudioPlatform
 
         return match ($state['step'] ?? '') {
             'fb_reel' => $this->checkReel($t, $state),
+            'ig_items' => $this->checkCarouselItems($t, $state, $this->token($t->account)),
             'ig_container' => $this->checkContainer($t, $state),
             default => throw new RuntimeException('The Studio lost track of what Facebook was doing with this post. Check the Page, then retry if it is not there.'),
         };
@@ -237,11 +262,77 @@ class MetaPlatform extends StudioPlatform
     // ------------------------------------------------------------------
     // Facebook Page
 
+    private function pageOf(StudioPostTarget $t): string
+    {
+        $a = $t->account;
+
+        return (string) ((($a->meta ?? [])['pageId'] ?? null) ?: $a->externalId);
+    }
+
+    /**
+     * A Page post with words only (2026-12-14): POST /{page-id}/feed with the
+     * message; Facebook answers its id, PAGEID_POSTID
+     * (https://developers.facebook.com/docs/pages-api/posts).
+     */
+    private function publishFacebookWords(StudioPostTarget $t): PublishResult
+    {
+        $res = $this->http()->asForm()->post($this->graph() . '/' . $this->pageOf($t) . '/feed', [
+            'message' => $t->captionText(),
+            'access_token' => $this->token($t->account),
+        ]);
+        $id = (string) $res->json('id');
+        if (! $res->successful() || $id === '') {
+            throw $this->graphError($res, 'Facebook would not post the words');
+        }
+
+        return PublishResult::done($id, 'https://www.facebook.com/' . $id);
+    }
+
+    /**
+     * Several photos in one Page post (2026-12-14), as Meta's Page Photos reference
+     * says ("Uploading an unpublished photo",
+     * https://developers.facebook.com/docs/graph-api/reference/page/photos): each photo
+     * up with published=false (Facebook keeps it about a day), then one feed post
+     * with the message and attached_media[i] = {"media_fbid": id}
+     * (https://developers.facebook.com/docs/graph-api/reference/page/feed).
+     */
+    private function publishFacebookAlbum(StudioPostTarget $t, array $files): PublishResult
+    {
+        self::photosOnly($files, (int) config('studio.platforms.facebook.images', 10), 'Facebook');
+        $token = $this->token($t->account);
+        $page = $this->pageOf($t);
+        $attached = [];
+        foreach ($files as $i => $f) {
+            $res = $this->http()->asForm()->post($this->graph() . '/' . $page . '/photos', [
+                'url' => $f->publicUrl(),
+                'published' => 'false',
+                'access_token' => $token,
+            ]);
+            $id = (string) $res->json('id');
+            if (! $res->successful() || $id === '') {
+                throw $this->graphError($res, 'Facebook would not take photo ' . ($i + 1) . ' of ' . count($files));
+            }
+            $attached[] = json_encode(['media_fbid' => $id]);
+            $this->stillWorking($t);
+        }
+        $res = $this->http()->asForm()->post($this->graph() . '/' . $page . '/feed', [
+            'message' => $t->captionText(),
+            'attached_media' => $attached,
+            'access_token' => $token,
+        ]);
+        $id = (string) $res->json('id');
+        if (! $res->successful() || $id === '') {
+            throw $this->graphError($res, 'Facebook took the photos but would not post them');
+        }
+
+        return PublishResult::done($id, 'https://www.facebook.com/' . $id);
+    }
+
     private function publishFacebook(StudioPostTarget $t, StudioMedia $m): PublishResult
     {
         $a = $t->account;
         $token = $this->token($a);
-        $page = (string) ((($a->meta ?? [])['pageId'] ?? null) ?: $a->externalId);
+        $page = $this->pageOf($t);
         $caption = $t->captionText();
 
         if ($m->kind === 'image') {
@@ -496,6 +587,12 @@ class MetaPlatform extends StudioPlatform
         }
 
         return in_array($m->extension(), ['jpg', 'jpeg'], true);
+    }
+
+    /** For InstagramCarousel. */
+    private function carouselError(Response $res, string $what): RuntimeException
+    {
+        return $this->graphError($res, $what);
     }
 
     private function graphError(Response $res, string $what): RuntimeException

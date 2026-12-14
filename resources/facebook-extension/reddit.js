@@ -21,12 +21,22 @@
  *                    from the tab (this script ends with the page).
  *  phase "comment"  on the new post: a picture post's words as its first comment (old.reddit's
  *               picture posts have no text of their own).
+ *  kind "gallery" (1.6.0, 2026-12-14)  several pictures in one post. old.reddit has no galleries,
+ *               so this runs on www.reddit.com's own submit page (?type=IMAGE, "Images & Video"):
+ *               the account check and the "already posted?" look as above, the title, every
+ *               picture through the page's file input at once, then Post once it turns on. That
+ *               page is built of web components, so its parts are found inside their shadow roots
+ *               by what they are (a file input for images, the title box, the "Post" button), not
+ *               by Reddit's names. The words go in the first comment, on the post's old.reddit
+ *               page (the worker moves the tab there). If the page cannot be used before anything
+ *               is pressed (no_form, gallery_off, upload_not_shown), DS AXIS sends the first
+ *               picture on old.reddit next time. Checked on stand-in pages only.
  *
  * It acts like a person: small pauses, the mouse over a button before pressing it, typing a few
  * letters at a time. Only "unsure" means submit may have gone through.
  */
 (() => {
-  const V = 1;
+  const V = 2;
   if (globalThis.__axisReddit && globalThis.__axisReddit.v >= V) return;
 
   // ---- time (as in facebook.js: a background tab's own timers are slowed, the worker's are not) ----
@@ -230,15 +240,15 @@
     return Array.from((form || document).querySelectorAll('.g-recaptcha, iframe[src*="recaptcha"], iframe[src*="hcaptcha"], .h-captcha, #captcha, .c-captcha, input[name="captcha"], img.capimage')).some(visible);
   }
 
-  /** The post's photo from the worker, a piece at a time (as in facebook.js). */
-  async function fileFromWorker(task) {
-    if (typeof globalThis.__axisTestFile === 'function') return globalThis.__axisTestFile(task);
+  /** The post's photo (file number `index` of a gallery) from the worker, a piece at a time (as in facebook.js). */
+  async function fileFromWorker(task, index = 0) {
+    if (typeof globalThis.__axisTestFile === 'function') return globalThis.__axisTestFile(task, index);
     if (!extension()) throw new RdError('no_media', 'The picture could not be handed to the tab (the extension is not running).');
     const pieces = [];
     let info = null;
     for (let part = 0; part < 1000; part++) {
       let a = null;
-      try { a = await chrome.runtime.sendMessage({ cmd: 'file', taskId: task.id, part }); } catch (e) { a = null; }
+      try { a = await chrome.runtime.sendMessage({ cmd: 'file', taskId: task.id, part, index }); } catch (e) { a = null; }
       if (!a || !a.ok || typeof a.data !== 'string') throw new RdError('no_media', 'The picture did not reach the Reddit tab' + (a && a.error ? ' (' + a.error + ')' : '') + '.');
       const bin = atob(a.data);
       const bytes = new Uint8Array(bin.length);
@@ -456,11 +466,138 @@
     return { ok: true, result: { commented: true, steps } };
   }
 
+  // ---- a gallery on www.reddit.com's submit page (1.6.0) ----
+
+  /** Every element matching `selector` in the page and inside every open shadow root under it. */
+  function deepAll(selector, root = document, out = []) {
+    for (const el of root.querySelectorAll(selector)) out.push(el);
+    for (const el of root.querySelectorAll('*')) {
+      if (el.shadowRoot) deepAll(selector, el.shadowRoot, out);
+    }
+    return out;
+  }
+
+  const galleryCount = (task) => (Array.isArray(task.media) ? task.media.length : 0);
+
+  /** The pictures' previews on the page (the file's own blob: picture, or Reddit's copy once uploaded). */
+  const previews = () => deepAll('img[src^="blob:"], img[src^="data:image"], img[src*="preview.redd.it"], img[src*="i.redd.it"]').filter(visible).length;
+
+  /** What Reddit says is wrong (an alert, a field's error), on its own page. */
+  function pageErrors() {
+    return deepAll('[role="alert"], .error, [slot="error"], faceplate-form-helper-text[aria-invalid="true"], [aria-live="assertive"]')
+      .filter(visible).map(textOf).filter((t) => t && t.length < 400 && !/^(submitting|posting|loading|uploading)/i.test(t));
+  }
+
+  /** The Post button, once it is on. */
+  const postButton = () => deepAll('button, [role="button"]').filter(visible)
+    .find((el) => /^post$/i.test(textOf(el)) && !el.disabled && el.getAttribute('aria-disabled') !== 'true') || null;
+
+  async function redditGallery(task, steps) {
+    const step = (t) => steps.push(t);
+    const n = galleryCount(task);
+    await waitFor(() => document.readyState !== 'loading' && document.body, 10000, 300);
+    if (n < 2) throw new RdError('bad_task', 'A gallery needs at least two pictures.');
+    await checkAccount(task, step);
+    const page = textOf(document.body).slice(0, 3000);
+    if (PAGE_GONE.test(page)) throw new RdError('no_subreddit', whereOf(task) + ' cannot be posted to: Reddit says "' + (page.match(PAGE_GONE) || [''])[0] + '". Check the subreddit\'s name in Studio > Settings.');
+
+    if (task.again) {
+      const found = await alreadyPosted(task);
+      if (found === undefined) {
+        throw new RdError('unsure', 'An earlier try may have posted this (the extension stopped half-way) and Reddit\'s list of your posts could not be read. Look at ' + whereOf(task) + '; press Retry only if it is not there.');
+      }
+      if (found) {
+        step('It is already in ' + whereOf(task) + ' (an earlier try posted it)');
+        return { ok: true, result: { posted: true, already: true, permalink: found, steps } };
+      }
+      step('Not posted yet: posting it');
+    }
+
+    const titleBox = await waitFor(() => deepAll('textarea[name="title"], input[name="title"]').find(visible) || null, 20000, 600);
+    if (!titleBox) throw new RdError('no_form', 'Reddit\'s submit page showed no title box (' + diag() + ').');
+    step('Reddit\'s submit page is open');
+    await pause(1200, 2600);
+
+    // the "Images & Video" tab (?type=IMAGE usually opens on it). Pressed unless it says it is
+    // already open: a file input can sit hidden in another tab (the text editor's inline picture).
+    const tabEl = deepAll('button, a, [role="tab"]').filter(visible).find((el) => /^images?(\s*(&|and)\s*videos?)?$/i.test(textOf(el)));
+    if (tabEl && tabEl.getAttribute('aria-selected') !== 'true') {
+      await humanPress(tabEl);
+      step('Picked the "' + textOf(tabEl) + '" tab');
+    }
+    // Only an input that takes several files is the gallery's (the text editor's picture button
+    // takes one; pictures put there would land in the body). None: gallery_off, and DS AXIS sends
+    // the first picture as a picture post instead.
+    const inputs = () => deepAll('input[type="file"]').filter((el) => !el.disabled && el.multiple && /image|^$/i.test(el.getAttribute('accept') || ''));
+    // file inputs are hidden themselves, so what counts is whether the place around one shows
+    const around = (el) => el.parentElement || (el.getRootNode() && el.getRootNode().host) || null;
+    const inputNow = () => inputs().find((el) => visible(around(el))) || null;
+    const input = await waitFor(() => inputNow(), 10000, 500) || inputs()[0] || null;
+    if (!input) throw new RdError('gallery_off', whereOf(task) + ' shows no place for several pictures on Reddit\'s submit page (' + diag() + ').');
+
+    if (!await typeInto(titleBox, String(task.title))) throw new RdError('no_form', 'The title could not be typed into Reddit\'s submit page.');
+    step('Typed the title');
+
+    const files = [];
+    for (let i = 0; i < n; i++) files.push(await fileFromWorker(task, i));
+    step('Got the ' + n + ' pictures (' + Math.max(1, Math.round(files.reduce((k, f) => k + f.size, 0) / 1024)) + ' KB)');
+    const before = previews();
+    const dt = new DataTransfer();
+    for (const f of files) dt.items.add(f);
+    input.files = dt.files;
+    input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+    input.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+    step('Added the pictures');
+    const shown = await waitFor(() => {
+      const errs = pageErrors();
+      if (errs.length) return { err: errs.join(' ') };
+      return previews() - before >= n ? { ok: true } : null;
+    }, 90000, 800);
+    if (!shown || !shown.ok) {
+      throw new RdError('upload_not_shown', 'Reddit did not show the ' + n + ' pictures' + (shown && shown.err ? ': ' + shown.err.slice(0, 160) : ' within a minute and a half') + '. Nothing was posted.');
+    }
+    step('Reddit shows the ' + n + ' pictures');
+    if (task.flair) step('The flair "' + task.flair + '" is not picked on Reddit\'s own submit page');
+
+    if (captchaShown(document)) {
+      throw new RdError('needs_you', 'Reddit asks you to prove you are a person (a captcha) before it takes the post. Everything is filled in, in the Reddit tab: solve it and press Post, then mark the post as posted in Studio.');
+    }
+    // Post stays off while the pictures upload
+    const submit = await waitFor(() => postButton(), 120000, 1000);
+    if (!submit) {
+      throw new RdError('needs_you', 'Reddit\'s Post button did not turn on in 2 minutes (' + diag() + '). The post is filled in, in the Reddit tab: press Post there, then mark it as posted in Studio.');
+    }
+    if (task.dryRun) {
+      step('Test run: stopped before pressing Post (nothing was posted)');
+      return { ok: true, result: { posted: false, dryRun: true, steps } };
+    }
+    const errorsBefore = new Set(pageErrors());
+    await pause(1200, 2600);
+    try { await chrome.runtime.sendMessage({ cmd: 'pressed', taskId: task.id }); } catch (e) { /* the step still reports */ }
+    await humanPress(submit);
+    step('Pressed Post');
+
+    const answer = await waitFor(() => {
+      if (/\/comments\/[a-z0-9]+/i.test(location.pathname)) return { posted: location.href };
+      const fresh = pageErrors().filter((t) => !errorsBefore.has(t));
+      if (fresh.length) return { error: fresh.join(' ') };
+      if (captchaShown(document)) return { captcha: true };
+      return null;
+    }, 45000, 500);
+    if (answer && answer.posted) {
+      step('Reddit opened the new post');
+      return { ok: true, result: { posted: true, permalink: answer.posted.replace(/^https:\/\/(old|new)\./, 'https://www.').split(/[?#]/)[0], steps } };
+    }
+    if (answer && answer.error) throw refusal(answer.error, task);
+    if (answer && answer.captcha) throw refusal('captcha', task);
+    throw new RdError('unsure', 'Post was pressed but Reddit neither opened the new post nor said why. Look at ' + whereOf(task) + ' before pressing Retry; the tab is left open in Chrome.');
+  }
+
   async function run(task) {
     const steps = [];
     try {
       if (!task || task.type !== 'reddit_post') throw new RdError('bad_task', 'Unknown step.');
-      return await (task.phase === 'comment' ? addComment(task, steps) : redditPost(task, steps));
+      return await (task.phase === 'comment' ? addComment(task, steps) : task.kind === 'gallery' ? redditGallery(task, steps) : redditPost(task, steps));
     } catch (e) {
       const code = e instanceof RdError ? e.code : 'extension_error';
       return { ok: false, error: { code, message: String((e && e.message) || e) }, result: Object.assign({ steps }, (e && e.extra) || {}) };

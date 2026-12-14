@@ -8,6 +8,8 @@
 
 @section('css')
 @include('studio._styles', ['fonts' => true])
+{{-- 2026-12-14: rulers, grid, the View menu, Back, the AI result box, the post maker's parts --}}
+<link href="{{ \App\Services\Studio\StudioStorage::versioned('studio-app/css/studio-design.css') }}" rel="stylesheet" type="text/css" />
 @endsection
 
 @section('content')

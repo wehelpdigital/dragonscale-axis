@@ -4,6 +4,15 @@
  * brand, AI), the canvas with move / resize / rotate handles and snapping,
  * the inspector and layers, autosave, and export to the library (JPG/PNG).
  * Drawing is studio-design.js (Studio.D).
+ *
+ * 2026-12-14: rulers (in the design's pixels), a grid, centre lines and
+ * thirds (View menu, Shift+R / Shift+G, kept in localStorage), snapping with
+ * guide lines to the grid, the centre, the edges and the other parts (Alt
+ * moves freely), drawn on their own layer so they are never in an export or
+ * a thumbnail; ?back= (a path on this site) for the Back button; the AI tab
+ * keeps the prompt and shows the words it wrote in their own boxes ("Use
+ * this", "Write again"); inside the AI post maker the designer fills the
+ * whole window with the same top bar, its Back to Pick and Next buttons.
  */
 (function () {
     'use strict';
@@ -29,6 +38,8 @@
             return null;
         }
     })() : null;
+    // where Back goes: ?back= (checked on the server: a path on this site), else the Studio
+    const BACK = !EMBED && C.back ? C.back : null;
 
     const st = {
         project: C.project,
@@ -43,7 +54,36 @@
         tab: 'templates',
         replaceTarget: null,
         crop: null, // a photo layer's id (or 'bg'): its photo moves and zooms inside its frame
+        layoutPick: false, // the change being made is the post maker's own layout (it stays "untouched")
+        // the AI tab's boxes live here, so switching tabs keeps them
+        ai: { topic: '', words: null, busy: false, error: '', imgPrompt: '' },
+        postPick: false, // the Photos tab is picking the post's own photo (post maker)
     };
+
+    /*
+     * Rulers, grid and guides (2026-12-14, the user: "add a ruler and grid
+     * feature to align things better"). Kept in the browser for next time.
+     */
+    const VIEW_KEY = 'studio-design-view-v1';
+    const GRID_SIZES = [20, 40, 60, 90, 120];
+    const RULER = 20; // px: the rulers' thickness
+    const view = Object.assign({ rulers: true, grid: false, gridSize: 60, center: false, thirds: false, snap: true }, (() => {
+        try {
+            return JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {};
+        } catch (e) {
+            return {};
+        }
+    })());
+    if (GRID_SIZES.indexOf(Number(view.gridSize)) === -1) view.gridSize = 60;
+    function saveView() {
+        try {
+            const keep = Object.assign({}, view);
+            delete keep.paintMenu;
+            localStorage.setItem(VIEW_KEY, JSON.stringify(keep));
+        } catch (e) { /* private mode: it still works, it just won't be remembered */ }
+    }
+    /** An address of the designer that keeps ?back= (so its Back still goes there). */
+    const withBack = (url) => (BACK ? url + (url.indexOf('?') === -1 ? '?' : '&') + 'back=' + encodeURIComponent(BACK) : url);
     const bounds = new Map();
     const placed = new Map(); // where each photo went in the last render (D.render's opts.placed)
     let canvas, ctx, needRender = true;
@@ -103,7 +143,7 @@
             const size = sizeOf(pick.sizeKey);
             const brand = brandList.find((b) => Number(b.id) === Number(pick.brandId));
             root.innerHTML = '<div class="sd-start">'
-                + '<div class="sd-start-head"><a href="' + esc(C.routes.studio) + '" class="se-icon" title="Back to Studio"><i class="bx bx-arrow-back"></i></a><h4>Design a post</h4><span>Branded images for your social media, ready in a minute.</span></div>'
+                + '<div class="sd-start-head"><a href="' + esc(BACK || C.routes.studio) + '" class="se-icon" title="' + esc(BACK ? C.backLabel || 'Back' : 'Back to Studio') + '"><i class="bx bx-arrow-back"></i></a><h4>Design a post</h4><span>Branded images for your social media, ready in a minute.</span></div>'
                 + '<div class="sd-step"><b>1. Company</b><div class="sd-brands">' + brandList.map((b) => {
                     const t = C.themes.find((x) => Number(x.id) === Number(b.themeId)) || C.themes[0];
                     return '<button type="button" data-brand="' + b.id + '" class="' + (Number(b.id) === Number(pick.brandId) ? 'is-on' : '') + '">'
@@ -139,7 +179,7 @@
                 doc.sizeKey = pick.sizeKey;
                 try {
                     const res = await Studio.api('POST', C.routes.designCreate, { sizeKey: pick.sizeKey, brandId: pick.brandId, doc: JSON.stringify(doc) });
-                    window.location.href = res.data.url;
+                    window.location.href = withBack(res.data.url);
                 } catch (err) {
                     Studio.toast('error', err.message);
                     btn.disabled = false;
@@ -257,38 +297,70 @@
         st.doc = doc;
     }
 
+    /** The View menu: rulers, grid (and its size), centre lines, thirds, snapping. */
+    function viewMenu() {
+        const row = (k, label, key) => '<label class="sd-vrow"><input type="checkbox" class="form-check-input mt-0" data-view="' + k + '"> <span>' + label + '</span>' + (key ? '<kbd>' + key + '</kbd>' : '') + '</label>';
+        return '<div class="dropdown sd-view"><button type="button" class="se-icon" id="sdViewBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="Rulers, grid and guides" aria-label="Rulers, grid and guides"><i class="bx bx-ruler"></i></button>'
+            + '<div class="dropdown-menu dropdown-menu-end sd-view-menu">'
+            + '<h6 class="dropdown-header">Rulers and grid</h6>'
+            + row('rulers', 'Rulers', 'Shift R')
+            + row('grid', 'Grid', 'Shift G')
+            + '<div class="sd-vsizes" role="group" aria-label="Grid size">' + GRID_SIZES.map((n) => '<button type="button" data-gsize="' + n + '">' + n + '</button>').join('') + '<small>px</small></div>'
+            + row('center', 'Centre lines')
+            + row('thirds', 'Thirds')
+            + '<div class="dropdown-divider"></div>'
+            + row('snap', 'Snap to the grid, centre, edges and other parts')
+            + '<p class="sd-vhint">Hold <kbd>Alt</kbd> while you drag to place it freely. These lines are only here to help: they are never in the picture.</p>'
+            + '</div></div>';
+    }
+
     function layout() {
         const size = sizeOf(st.doc.sizeKey);
-        const top = EMBED
-            ? '<div class="se-top">'
-                + '<span class="se-chip" title="The post maker shows every other size next"><i class="bx ' + esc(size.icon) + '"></i> ' + esc(size.label) + ' · ' + size.width + '×' + size.height + '</span>'
-                + '<span class="se-save is-saved d-none d-md-inline-flex"><i class="bx bx-check-circle"></i> Every change goes straight to your post</span>'
+        const sizeChip = '<button type="button" class="se-chip" id="sdSizeChip" title="' + (EMBED ? 'The size the post maker makes it in' : 'Change the size') + '"><i class="bx ' + esc(size.icon) + '"></i> ' + esc(size.label) + ' · ' + size.width + '×' + size.height + '</button>';
+        const undoRedo = '<button type="button" class="se-icon" id="sdUndo" title="Undo (Ctrl+Z)" aria-label="Undo"><i class="bx bx-undo"></i></button>'
+            + '<button type="button" class="se-icon" id="sdRedo" title="Redo (Ctrl+Shift+Z)" aria-label="Redo"><i class="bx bx-redo"></i></button>';
+        let top;
+        if (EMBED) {
+            // the AI post maker's step 3: the same bar, with its own way back and on
+            const b = brandById(st.doc.brandId);
+            top = '<div class="se-top">'
+                + '<button type="button" class="sd-back" id="sdBack" title="Step 2: the designs and the captions"><i class="bx bx-arrow-back"></i><span>Back to Pick</span></button>'
+                + '<input id="sdName" class="se-name" maxlength="150" value="' + esc(st.project.name) + '" aria-label="Post title" title="The post\'s title (only you see it)">'
+                + sizeChip
+                + '<span class="sd-brand-pick is-fixed" title="Picked in step 1: the captions are written for it">' + brandIcon(b, 'sd-brand-ic') + '<b>' + esc(b ? b.name : '') + '</b></span>'
                 + '<div class="se-grow"></div>'
-                + '<button type="button" class="se-icon" id="sdUndo" title="Undo (Ctrl+Z)"><i class="bx bx-undo"></i></button>'
-                + '<button type="button" class="se-icon" id="sdRedo" title="Redo (Ctrl+Shift+Z)"><i class="bx bx-redo"></i></button>'
-                + '</div>'
-            : null;
-        root.innerHTML = ''
-            + (top || '<div class="se-top">'
-            + '<a href="' + esc(C.routes.studio) + '" class="se-icon" title="Back to Studio"><i class="bx bx-arrow-back"></i></a>'
-            + '<input id="sdName" class="se-name" maxlength="150" value="' + esc(st.project.name) + '" aria-label="Design name">'
-            + '<button type="button" class="se-chip" id="sdSizeChip"><i class="bx ' + esc(size.icon) + '"></i> ' + esc(size.label) + ' · ' + size.width + '×' + size.height + '</button>'
-            + '<label class="sd-brand-pick" title="Company">' + brandIcon(brandById(st.doc.brandId), 'sd-brand-ic') + '<select id="sdBrand">' + brandList.map((b) => '<option value="' + b.id + '"' + (Number(b.id) === Number(st.doc.brandId) ? ' selected' : '') + '>' + esc(b.name) + '</option>').join('') + '</select></label>'
-            + '<div class="se-grow"></div>'
-            + '<span id="sdSave" class="se-save is-saved"><i class="bx bx-check-circle"></i> Saved</span>'
-            + '<button type="button" class="se-icon" id="sdUndo" title="Undo (Ctrl+Z)"><i class="bx bx-undo"></i></button>'
-            + '<button type="button" class="se-icon" id="sdRedo" title="Redo (Ctrl+Shift+Z)"><i class="bx bx-redo"></i></button>'
-            + '<div class="dropdown"><button type="button" class="btn btn-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown"><i class="bx bx-export me-1"></i>Export</button>'
-            + '<ul class="dropdown-menu dropdown-menu-end"><li><a class="dropdown-item" href="#" data-export="jpg"><i class="bx bx-image me-2"></i>JPG (for Instagram & every platform)</a></li>'
-            + '<li><a class="dropdown-item" href="#" data-export="png"><i class="bx bx-image-alt me-2"></i>PNG (sharpest)</a></li></ul></div>'
-            + '</div>')
+                + viewMenu()
+                + '<span id="sdSave" class="se-save is-saved"><i class="bx bx-check-circle"></i> Kept in your post</span>'
+                + undoRedo
+                + '<button type="button" class="btn btn-primary btn-sm sd-next" id="sdNext" title="Step 4: the words on the picture and the captions">Next: Words &amp; captions<i class="bx bx-right-arrow-alt ms-1"></i></button>'
+                + '</div>';
+        } else {
+            top = '<div class="se-top">'
+                + (BACK
+                    ? '<a href="' + esc(BACK) + '" class="sd-back" id="sdBack" title="Saves first"><i class="bx bx-arrow-back"></i><span>' + esc(C.backLabel || 'Back') + '</span></a>'
+                    : '<a href="' + esc(C.routes.studio) + '" class="se-icon" id="sdBack" title="Back to Studio" aria-label="Back to Studio"><i class="bx bx-arrow-back"></i></a>')
+                + '<input id="sdName" class="se-name" maxlength="150" value="' + esc(st.project.name) + '" aria-label="Design name">'
+                + sizeChip
+                + '<label class="sd-brand-pick" title="Company">' + brandIcon(brandById(st.doc.brandId), 'sd-brand-ic') + '<select id="sdBrand">' + brandList.map((b) => '<option value="' + b.id + '"' + (Number(b.id) === Number(st.doc.brandId) ? ' selected' : '') + '>' + esc(b.name) + '</option>').join('') + '</select></label>'
+                + '<div class="se-grow"></div>'
+                + viewMenu()
+                + '<span id="sdSave" class="se-save is-saved"><i class="bx bx-check-circle"></i> Saved</span>'
+                + undoRedo
+                + '<div class="dropdown"><button type="button" class="btn btn-primary btn-sm dropdown-toggle" data-bs-toggle="dropdown"><i class="bx bx-export me-1"></i>Export</button>'
+                + '<ul class="dropdown-menu dropdown-menu-end"><li><a class="dropdown-item" href="#" data-export="jpg"><i class="bx bx-image me-2"></i>JPG (for Instagram & every platform)</a></li>'
+                + '<li><a class="dropdown-item" href="#" data-export="png"><i class="bx bx-image-alt me-2"></i>PNG (sharpest)</a></li></ul></div>'
+                + '</div>';
+        }
+        root.innerHTML = top
             + '<div class="se-body">'
             + '<aside class="se-left"><nav class="se-tabs">'
             + [['templates', 'bx-grid-alt', 'Templates'], ['text', 'bx-text', 'Text'], ['elements', 'bx-shape-square', 'Elements'], ['photos', 'bx-image', 'Photos'], ['brand', 'bx-palette', 'Brand'], ['ai', 'bx-bot', 'AI']]
                 .map(([k, i, l]) => '<button type="button" data-tab="' + k + '"><i class="bx ' + i + '"></i><span>' + l + '</span></button>').join('')
             + '</nav><div class="se-panel" id="sdPanel"></div></aside>'
-            + '<section class="se-center"><div class="se-stage" id="sdStage"><div class="se-canvas-box" id="sdBox"><canvas id="sdCanvas"></canvas><div class="se-handles" id="sdHandles"></div></div></div>'
-            + '<div class="se-transport"><span class="se-timecode" id="sdInfo"></span><div class="se-grow"></div><span class="text-white-50 small me-2">Drag to move · corners resize · double-click a photo to crop · <kbd>Del</kbd> delete · <kbd>Ctrl D</kbd> copy</span></div></section>'
+            + '<section class="se-center"><div class="se-stage" id="sdStage">'
+            + '<canvas class="sd-ruler sd-ruler-h" id="sdRulerH" aria-hidden="true"></canvas><canvas class="sd-ruler sd-ruler-v" id="sdRulerV" aria-hidden="true"></canvas><span class="sd-ruler-corner" title="Rulers in the design\'s pixels"></span>'
+            + '<div class="se-canvas-box" id="sdBox"><canvas id="sdCanvas"></canvas><canvas class="sd-overlay" id="sdOverlay" aria-hidden="true"></canvas><div class="se-handles" id="sdHandles"></div></div></div>'
+            + '<div class="se-transport"><span class="se-timecode" id="sdInfo"></span><div class="se-grow"></div><span class="sd-keys text-white-50 small me-2">Drag to move · <kbd>Alt</kbd> no snapping · double-click a photo to crop · <kbd>Del</kbd> delete · <kbd>Ctrl D</kbd> copy · <kbd>Shift R</kbd> rulers · <kbd>Shift G</kbd> grid</span></div></section>'
             + '<aside class="se-right" id="sdInspector"></aside>'
             + '</div>';
     }
@@ -298,6 +370,12 @@
         ctx = canvas.getContext('2d');
         const name = document.getElementById('sdName');
         if (name) name.onchange = (e) => {
+            if (EMBED) {
+                // the post's title, kept by the maker
+                st.project.name = e.target.value.trim() || st.project.name;
+                if (bridge && bridge.rename) bridge.rename(st.project.name);
+                return;
+            }
             st.project.name = e.target.value.trim() || 'Untitled design';
             markDirty();
         };
@@ -307,6 +385,14 @@
         if (sizeChip) sizeChip.onclick = () => showTab('templates', true);
         document.getElementById('sdUndo').onclick = undo;
         document.getElementById('sdRedo').onclick = redo;
+        const back = document.getElementById('sdBack');
+        if (back) back.addEventListener('click', (e) => {
+            e.preventDefault();
+            leave('back');
+        });
+        const next = document.getElementById('sdNext');
+        if (next) next.onclick = () => leave('next');
+        wireView();
         root.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => showTab(b.getAttribute('data-tab'))));
         root.querySelectorAll('[data-export]').forEach((a) => a.addEventListener('click', (e) => {
             e.preventDefault();
@@ -341,13 +427,194 @@
         const stage = document.getElementById('sdStage');
         const box = document.getElementById('sdBox');
         if (!stage || !box) return;
-        const s = Math.min((stage.clientWidth - 48) / st.doc.width, (stage.clientHeight - 48) / st.doc.height);
+        const r = view.rulers ? RULER : 0;
+        stage.classList.toggle('has-rulers', !!view.rulers);
+        const s = Math.min((stage.clientWidth - r - 48) / st.doc.width, (stage.clientHeight - r - 48) / st.doc.height);
         st.scale = Math.max(0.05, s);
         box.style.width = Math.round(st.doc.width * st.scale) + 'px';
         box.style.height = Math.round(st.doc.height * st.scale) + 'px';
         const info = document.getElementById('sdInfo');
         if (info) info.textContent = st.doc.width + '×' + st.doc.height + ' · ' + Math.round(st.scale * 100) + '%';
+        drawOverlay();
         renderHandles();
+    }
+
+    // ------------------------------------------------------------------
+    // Rulers, grid, centre lines and thirds (2026-12-14). They are drawn on
+    // their own canvases over the design, never into it: exports, thumbnails
+    // and the post maker's previews draw the design alone.
+    // ------------------------------------------------------------------
+
+    function wireView() {
+        const menu = root.querySelector('.sd-view-menu');
+        if (!menu) return;
+        const paint = () => {
+            menu.querySelectorAll('[data-view]').forEach((cb) => (cb.checked = !!view[cb.getAttribute('data-view')]));
+            menu.querySelectorAll('[data-gsize]').forEach((b) => {
+                b.classList.toggle('is-on', Number(b.getAttribute('data-gsize')) === Number(view.gridSize));
+                b.disabled = !view.grid;
+            });
+            const btn = document.getElementById('sdViewBtn');
+            if (btn) btn.classList.toggle('is-on', !!(view.rulers || view.grid || view.center || view.thirds));
+        };
+        menu.querySelectorAll('[data-view]').forEach((cb) => cb.addEventListener('change', () => {
+            setView(cb.getAttribute('data-view'), cb.checked);
+            paint();
+        }));
+        menu.querySelectorAll('[data-gsize]').forEach((b) => (b.onclick = () => {
+            view.gridSize = Number(b.getAttribute('data-gsize'));
+            setView('grid', true);
+            paint();
+        }));
+        view.paintMenu = paint;
+        paint();
+    }
+
+    function setView(k, on) {
+        view[k] = !!on;
+        saveView();
+        if (view.paintMenu) view.paintMenu();
+        fit();
+    }
+
+    function drawOverlay() {
+        const c = document.getElementById('sdOverlay');
+        const box = document.getElementById('sdBox');
+        if (!c || !box || !st.doc) return;
+        const on = view.grid || view.center || view.thirds;
+        c.style.display = on ? '' : 'none';
+        if (!on) return;
+        const dpr = window.devicePixelRatio || 1;
+        const w = parseFloat(box.style.width) || box.clientWidth, h = parseFloat(box.style.height) || box.clientHeight;
+        c.width = Math.max(1, Math.round(w * dpr));
+        c.height = Math.max(1, Math.round(h * dpr));
+        const g = c.getContext('2d');
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.clearRect(0, 0, w, h);
+        const s = st.scale, W = st.doc.width, H = st.doc.height;
+        // a dark edge under each line: they show on light and dark designs alike
+        g.shadowColor = 'rgba(0,0,0,.45)';
+        g.shadowOffsetX = 1;
+        g.shadowOffsetY = 1;
+        g.lineWidth = 1;
+        const lines = (xs, ys, color, dash) => {
+            g.strokeStyle = color;
+            g.setLineDash(dash || []);
+            g.beginPath();
+            xs.forEach((x) => {
+                const p = Math.round(x * s) + 0.5;
+                g.moveTo(p, 0);
+                g.lineTo(p, h);
+            });
+            ys.forEach((y) => {
+                const p = Math.round(y * s) + 0.5;
+                g.moveTo(0, p);
+                g.lineTo(w, p);
+            });
+            g.stroke();
+        };
+        if (view.grid) {
+            const n = Number(view.gridSize) || 60;
+            const xs = [], ys = [];
+            for (let x = n; x < W - 0.5; x += n) xs.push(x);
+            for (let y = n; y < H - 0.5; y += n) ys.push(y);
+            // too close together to see on this screen: every other line
+            const skip = n * s < 6 ? Math.ceil(6 / (n * s)) : 1;
+            lines(xs.filter((x, i) => (i + 1) % skip === 0), ys.filter((y, i) => (i + 1) % skip === 0), 'rgba(160,176,255,.55)');
+        }
+        if (view.thirds) lines([W / 3, W * 2 / 3], [H / 3, H * 2 / 3], 'rgba(255,209,102,.95)', [6, 4]);
+        if (view.center) lines([W / 2], [H / 2], 'rgba(255,79,216,.95)', [6, 4]);
+    }
+
+    let mouseAt = null; // design pixels under the mouse, for the rulers
+    let rulerFrame = 0;
+    function rulersSoon() {
+        if (!rulerFrame) rulerFrame = requestAnimationFrame(() => {
+            rulerFrame = 0;
+            drawRulers();
+        });
+    }
+    function drawRulers() {
+        const stage = document.getElementById('sdStage');
+        const box = document.getElementById('sdBox');
+        const hC = document.getElementById('sdRulerH'), vC = document.getElementById('sdRulerV');
+        if (!stage || !box || !hC || !vC || !view.rulers || !st.doc) return;
+        const sr = stage.getBoundingClientRect(), br = box.getBoundingClientRect();
+        const L = selected(), b = L && !L.hidden ? bounds.get(L.id) : null;
+        let span = null;
+        if (b) {
+            // the part's extent (a turned part: the box around it)
+            const r = (b.rot || 0) * Math.PI / 180, cw = Math.abs(Math.cos(r)), sw = Math.abs(Math.sin(r));
+            const ew = b.w * cw + b.h * sw, eh = b.w * sw + b.h * cw;
+            span = { x: b.x + b.w / 2 - ew / 2, w: ew, y: b.y + b.h / 2 - eh / 2, h: eh };
+        }
+        paintRuler(hC, 'h', sr.width - RULER, br.left - sr.left - RULER, st.doc.width, span && [span.x, span.w], mouseAt && mouseAt.x);
+        paintRuler(vC, 'v', sr.height - RULER, br.top - sr.top - RULER, st.doc.height, span && [span.y, span.h], mouseAt && mouseAt.y);
+    }
+    /** One ruler: len (CSS px) along, o = where the design's 0 is, in design pixels at st.scale. */
+    function paintRuler(c, dir, len, o, max, span, mouse) {
+        const dpr = window.devicePixelRatio || 1, s = st.scale, T = RULER;
+        len = Math.max(1, Math.round(len));
+        const cw = dir === 'h' ? len : T, ch = dir === 'h' ? T : len;
+        if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(ch * dpr)) {
+            c.width = Math.round(cw * dpr);
+            c.height = Math.round(ch * dpr);
+        }
+        const g = c.getContext('2d');
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.clearRect(0, 0, cw, ch);
+        // along = position on the ruler (CSS px), across = 0 (far side) .. T (the side next to the design)
+        const rect = (a0, a1, c0, c1) => (dir === 'h' ? g.fillRect(a0, c0, a1 - a0, c1 - c0) : g.fillRect(c0, a0, c1 - c0, a1 - a0));
+        const line = (a, c0, c1) => {
+            g.beginPath();
+            if (dir === 'h') {
+                g.moveTo(Math.round(a) + 0.5, c0);
+                g.lineTo(Math.round(a) + 0.5, c1);
+            } else {
+                g.moveTo(c0, Math.round(a) + 0.5);
+                g.lineTo(c1, Math.round(a) + 0.5);
+            }
+            g.stroke();
+        };
+        g.fillStyle = '#161922';
+        rect(0, len, 0, T);
+        // the design's own stretch is lighter
+        g.fillStyle = '#232838';
+        rect(Math.max(0, o), Math.min(len, o + max * s), 0, T);
+        if (span) {
+            g.fillStyle = 'rgba(85,110,230,.55)';
+            rect(o + span[0] * s, o + (span[0] + span[1]) * s, 0, T);
+        }
+        // ticks: a number at least every 50 CSS px
+        const steps = [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000, 2000];
+        const step = steps.find((v) => v * s >= 50) || 5000;
+        const minor = (step / 5) * s >= 5 ? step / 5 : step / 2;
+        const from = Math.floor(-o / s / minor) * minor, to = (len - o) / s;
+        g.strokeStyle = '#5c6378';
+        g.lineWidth = 1;
+        g.fillStyle = '#a7aec0';
+        g.font = '9.5px system-ui, -apple-system, "Segoe UI", sans-serif';
+        g.textBaseline = 'top';
+        for (let v = from; v <= to; v += minor) {
+            const a = o + v * s;
+            const major = Math.abs(v / step - Math.round(v / step)) < 1e-6;
+            line(a, major ? 0 : T * 0.62, T);
+            if (major) {
+                const label = String(Math.round(v));
+                if (dir === 'h') g.fillText(label, Math.round(a) + 3, 2);
+                else {
+                    g.save();
+                    g.translate(2, Math.round(a) - 3);
+                    g.rotate(-Math.PI / 2);
+                    g.fillText(label, 0, 0);
+                    g.restore();
+                }
+            }
+        }
+        if (mouse !== null && mouse !== undefined) {
+            g.strokeStyle = '#ff4fd8';
+            line(o + mouse * s, 0, T);
+        }
     }
 
     // ------------------------------------------------------------------
@@ -361,6 +628,11 @@
     function commit(opts) {
         opts = opts || {};
         if (snapshot !== null && snapshot !== JSON.stringify(st.doc)) {
+            // the post maker's layout, as drawn from the words, until something is changed by hand
+            if (!st.layoutPick && st.doc.untouched) {
+                delete st.doc.untouched;
+                makerLayoutsSoon();
+            }
             st.undo.push(snapshot);
             if (st.undo.length > 100) st.undo.shift();
             st.redo = [];
@@ -390,6 +662,7 @@
         afterRestore();
     }
     function afterRestore() {
+        makerLayoutsSoon(); // undo / redo may go to or from a layout as drawn
         if (st.sel && !layer(st.sel)) st.sel = null;
         if (st.crop && !cropTarget()) endCrop(true);
         const brandPick = document.getElementById('sdBrand');
@@ -409,18 +682,22 @@
     let saveTimer = null;
     function markDirty() {
         st.dirty = true;
+        st.thumbStale = true;
         clearTimeout(saveTimer);
+        saveState('unsaved');
         if (EMBED) {
             saveTimer = setTimeout(save, 250);
             return;
         }
-        saveState('unsaved');
         saveTimer = setTimeout(save, 1500);
     }
     function saveState(s, text) {
         const el = document.getElementById('sdSave');
         if (!el) return;
-        const map = { unsaved: ['bx-pencil', 'Unsaved changes'], saving: ['bx-loader-alt bx-spin', 'Saving…'], saved: ['bx-check-circle', 'Saved'], error: ['bx-error-circle', text || 'Not saved'] };
+        const map = EMBED
+            // in the post maker every change goes straight into the post (kept in the browser)
+            ? { unsaved: ['bx-loader-alt bx-spin', 'Keeping…'], saving: ['bx-loader-alt bx-spin', 'Keeping…'], saved: ['bx-check-circle', 'Kept in your post'], error: ['bx-error-circle', text || 'Not kept'] }
+            : { unsaved: ['bx-pencil', 'Unsaved changes'], saving: ['bx-loader-alt bx-spin', 'Saving…'], saved: ['bx-check-circle', 'Saved'], error: ['bx-error-circle', text || 'Not saved'] };
         el.className = 'se-save is-' + s;
         el.innerHTML = '<i class="bx ' + map[s][0] + '"></i> ' + esc(map[s][1]);
     }
@@ -445,6 +722,7 @@
             // the maker keeps it (in the browser, with the rest of the post)
             if ((st.dirty || force) && bridge && bridge.change) bridge.change(JSON.parse(JSON.stringify(st.doc)));
             st.dirty = false;
+            saveState('saved');
             return;
         }
         if (st.saving) {
@@ -456,11 +734,13 @@
         saveState('saving');
         const json = JSON.stringify(st.doc);
         try {
+            const withThumb = force || Date.now() - st.savedAt > 30000;
             await Studio.api('POST', C.routes.designSave, {
                 id: st.project.id, name: st.project.name, sizeKey: st.doc.sizeKey, brandId: st.doc.brandId, themeId: st.doc.themeId || null,
-                doc: json, thumb: (force || Date.now() - st.savedAt > 30000) ? thumbData() : null,
+                doc: json, thumb: withThumb ? thumbData() : null,
             });
             st.savedAt = Date.now();
+            if (withThumb && JSON.stringify(st.doc) === json) st.thumbStale = false;
             if (JSON.stringify(st.doc) === json) st.dirty = false;
             saveState(st.dirty ? 'unsaved' : 'saved');
             if (st.dirty) saveTimer = setTimeout(save, 1500);
@@ -479,6 +759,50 @@
             e.returnValue = '';
         }
     });
+
+    /** Saves what is waiting (and the small picture); true when everything is saved. */
+    async function saveNow() {
+        for (let i = 0; i < 150 && st.saving; i++) await Studio.sleep(100);
+        if (st.dirty || st.thumbStale) await save(true);
+        for (let i = 0; i < 150 && st.saving; i++) await Studio.sleep(100);
+        return !st.dirty;
+    }
+
+    /**
+     * Back (and, in the post maker, Next): nothing is lost on the way. The
+     * plain designer saves first, then goes back where it was opened from
+     * (?back=, e.g. the post's page) or to the Studio.
+     */
+    let leaving = false;
+    async function leave(where) {
+        if (st.crop) endCrop(true);
+        if (EMBED) {
+            save(true);
+            const go = bridge && (where === 'next' ? bridge.next : bridge.back);
+            if (go) go();
+            return;
+        }
+        if (leaving) return;
+        leaving = true;
+        const to = BACK || C.routes.studio;
+        const btn = document.getElementById('sdBack');
+        if (btn) btn.classList.add('is-busy');
+        try {
+            if (st.dirty || st.thumbStale) saveState('saving');
+            if (await saveNow()) {
+                location.href = to;
+                return;
+            }
+            const sure = await Studio.confirm('Your last changes are not saved yet. If you go now, they are lost.', { title: 'Leave without saving?', ok: 'Leave anyway', danger: true });
+            if (sure) {
+                st.dirty = false; // no second question from the browser
+                location.href = to;
+            }
+        } finally {
+            leaving = false;
+            if (btn) btn.classList.remove('is-busy');
+        }
+    }
 
     // ------------------------------------------------------------------
     // Model helpers
@@ -551,12 +875,79 @@
         ({ templates: panelTemplates, text: panelText, elements: panelElements, photos: panelPhotos, brand: panelBrand, ai: panelAi })[tab](panel, sizes);
     }
 
+    /** The post maker's layouts for this post (its words drawn in each), and the way back to the one picked. */
+    function makerLayouts(panel) {
+        const host = panel.querySelector('#sdMkLayouts');
+        if (!host || !bridge || !bridge.layouts) return;
+        // the layout the design is drawn in (the maker hears of a change a moment later)
+        const cur = st.doc.template || (bridge.template ? bridge.template() : null);
+        const key = (st.doc.untouched ? 'u|' : 'e|') + cur;
+        if (host.getAttribute('data-for') === key && host.firstChild) return; // as it is
+        host.setAttribute('data-for', key);
+        const list = bridge.layouts() || [];
+        const tw = 130, th = Math.round(tw * st.doc.height / st.doc.width);
+        host.innerHTML = '<label class="se-lab mt-0">Layouts for this post</label>'
+            + '<p class="se-hint mb-2">Your words, drawn in each layout that suits this kind of post. Picking one starts the design again from it: <kbd>Ctrl Z</kbd> brings yours back.</p>'
+            + (st.doc.untouched ? '' : '<button type="button" class="btn btn-sm btn-outline-light w-100 mb-2" id="sdMkReset" title="The layout as drawn from your words, without your changes"><i class="bx bx-reset me-1"></i>Back to the layout as drawn</button>')
+            + '<div class="sd-tpls small">' + list.map((l) => '<button type="button" data-mklayout="' + esc(l.key) + '" class="' + (l.key === cur && st.doc.untouched ? 'is-on' : '') + '"><canvas width="' + tw + '" height="' + th + '"></canvas><b>' + esc(l.label) + '</b></button>').join('') + '</div>';
+        host.querySelectorAll('[data-mklayout]').forEach((b) => {
+            try {
+                thumb(b.querySelector('canvas'), bridge.layoutDoc(b.getAttribute('data-mklayout')), tw);
+            } catch (e) { /* drawn when it can be */ }
+            b.onclick = () => useMakerLayout(b.getAttribute('data-mklayout'));
+        });
+        const reset = host.querySelector('#sdMkReset');
+        if (reset) reset.onclick = () => useMakerLayout(cur, true);
+    }
+
+    /** The maker's layouts box again (its "Back to the layout as drawn" and the one picked), when Templates is open. */
+    function makerLayoutsSoon() {
+        if (!EMBED || st.tab !== 'templates') return;
+        setTimeout(() => {
+            const panel = document.getElementById('sdPanel');
+            if (panel && st.tab === 'templates') makerLayouts(panel);
+        }, 0);
+    }
+
+    /** The post maker's layout, drawn from the words (undoable: the design before it is one Ctrl+Z away). */
+    function useMakerLayout(key, reset) {
+        const fresh = bridge && bridge.layoutDoc ? bridge.layoutDoc(key) : null;
+        if (!fresh || !Array.isArray(fresh.layers)) return;
+        if (st.crop) endCrop(true);
+        for (const L of fresh.layers) L.id = L.id || Studio.uid('l');
+        st.layoutPick = true;
+        try {
+            change(() => {
+                fresh.width = st.doc.width;
+                fresh.height = st.doc.height;
+                fresh.sizeKey = st.doc.sizeKey;
+                fresh.brandId = st.doc.brandId;
+                fresh.themeId = st.doc.themeId;
+                fresh.untouched = true;
+                st.doc = fresh;
+                st.sel = null;
+            });
+        } finally {
+            st.layoutPick = false;
+        }
+        D.fontsFor(st.doc).then(render);
+        showTab('templates');
+        Studio.toast('success', (reset ? 'Back to the layout as drawn from your words.' : 'Laid out again from your words.') + ' Ctrl+Z brings your design back.');
+    }
+
     function panelTemplates(panel, focusSizes) {
+        const size = sizeOf(st.doc.sizeKey);
         panel.innerHTML = '<div class="se-ph"><h6>Templates</h6></div>'
+            + (EMBED && bridge && bridge.layouts ? '<div class="se-box mt-0 mb-3" id="sdMkLayouts"></div><label class="se-lab">All templates</label>' : '')
             + '<p class="se-hint mb-2">In this company\'s look. Picking one keeps the words and photos you already wrote.</p>'
             + '<div id="sdTpls"></div>'
-            + (EMBED ? '' : '<div class="se-box mt-3" id="sdSizes"><label class="se-lab">Size</label><div class="sd-size-list">' + Object.entries(C.sizes).map(([k, s]) => '<button type="button" data-size="' + k + '" class="' + (k === st.doc.sizeKey ? 'is-on' : '') + '"><i class="bx ' + esc(s.icon) + '"></i> ' + esc(s.label) + ' <small>' + s.width + '×' + s.height + '</small></button>').join('') + '</div>'
-            + '<p class="se-hint">After a size change, pick the template again to lay it out for the new shape.</p></div>');
+            + (EMBED
+                // one design, every size: the post maker lays it out for each platform in its last step
+                ? '<div class="se-box mt-3" id="sdSizes"><label class="se-lab">Size</label><div class="sd-size-list"><button type="button" class="is-on" disabled><i class="bx ' + esc(size.icon) + '"></i> ' + esc(size.label) + ' <small>' + size.width + '×' + size.height + '</small></button></div>'
+                    + '<p class="se-hint">You design it once, in this size. Step 5 (Every format) lays it out for each platform\'s size and makes the files, so there is no size list or Export here.</p></div>'
+                : '<div class="se-box mt-3" id="sdSizes"><label class="se-lab">Size</label><div class="sd-size-list">' + Object.entries(C.sizes).map(([k, s]) => '<button type="button" data-size="' + k + '" class="' + (k === st.doc.sizeKey ? 'is-on' : '') + '"><i class="bx ' + esc(s.icon) + '"></i> ' + esc(s.label) + ' <small>' + s.width + '×' + s.height + '</small></button>').join('') + '</div>'
+                    + '<p class="se-hint">After a size change, pick the template again to lay it out for the new shape.</p></div>');
+        makerLayouts(panel);
         gallery(panel.querySelector('#sdTpls'), {
             selected: st.doc.template, group: st.galGroup, size: { width: st.doc.width, height: st.doc.height }, width: 130, small: true,
             onGroup: (g) => (st.galGroup = g),
@@ -660,14 +1051,37 @@
         panel.querySelectorAll('[data-st]').forEach((b) => (b.onclick = () => add({ id: Studio.uid('l'), type: 'text', name: 'Sticker', text: b.getAttribute('data-st'), x: 0.42, y: 0.42, w: 0.2, size: 140, align: 'center', font: 'body', color: 'white' })));
     }
 
+    /** In the post maker: the post's own photo (the AI read it for the captions; it is saved with the post). */
+    function postPhotoBox() {
+        if (!EMBED || !bridge || !bridge.setPhoto) return '';
+        const p = bridge.postPhoto ? bridge.postPhoto() : null;
+        return '<div class="se-box mt-0 mb-3 sd-postphoto"><label class="se-lab mt-0">The post\'s photo</label>'
+            + '<div class="d-flex align-items-center gap-2">' + (p ? '<img src="' + esc(p.thumb || p.url) + '" alt="The post\'s photo">' : '<span class="sd-postphoto-none"><i class="bx bx-image"></i></span>')
+            + '<p class="se-hint m-0">' + (p ? 'It goes into the post\'s photo boxes, the AI wrote the captions for it, and it is saved with the post.' : 'No photo: the design uses the company\'s own look.') + '</p></div>'
+            + (st.postPick ? '<div class="alert alert-info py-1 px-2 small text-dark mt-2 mb-0">Pick the post\'s new photo below (<i class="bx bx-check"></i>), or upload one. <a href="#" id="sdPostPickCancel">Cancel</a></div>'
+                : '<div class="d-flex flex-wrap gap-2 mt-2"><button type="button" class="btn btn-sm btn-outline-light flex-fill" id="sdPostPick"><i class="bx bx-image me-1"></i>' + (p ? 'Change it' : 'Add a photo') + '</button>'
+                    + (p ? '<button type="button" class="btn btn-sm btn-outline-light" id="sdPostNone" title="No photo: the photo boxes are hidden"><i class="bx bx-x me-1"></i>No photo</button>' : '') + '</div>')
+            + '</div>';
+    }
+
+    /** The post maker changes the post's photo (and the design with it), then hands the design back. */
+    function setPostPhoto(m) {
+        st.postPick = false;
+        save(true); // the maker works from the latest design
+        bridge.setPhoto(m || null);
+    }
+
     function panelPhotos(panel) {
         const list = Array.from(D.photos.values()).sort((a, b) => b.id - a.id);
         const target = st.replaceTarget && layer(st.replaceTarget);
+        const pickPost = EMBED && st.postPick;
         panel.innerHTML = '<div class="se-ph"><h6>Photos</h6><label class="btn btn-sm btn-primary mb-0"><i class="bx bx-upload me-1"></i>Upload<input type="file" id="sdUp" accept="image/*" multiple hidden></label></div>'
-            + (target ? '<div class="alert alert-info py-1 px-2 small text-dark">Pick the photo for the selected box. <a href="#" id="sdCancelReplace">Cancel</a></div>' : '<p class="se-hint mb-2">Click a photo to add it, or use it as the background.</p>')
+            + postPhotoBox()
+            + (pickPost ? '' : target ? '<div class="alert alert-info py-1 px-2 small text-dark">Pick the photo for the selected box. <a href="#" id="sdCancelReplace">Cancel</a></div>' : '<p class="se-hint mb-2">Click a photo to add it, or use it as the background.</p>')
             + '<div id="sdUpList"></div>'
             + '<div class="se-grid">' + (list.length ? list.map((m) => '<div class="se-card" data-ph="' + m.id + '"><div class="pic"><img src="' + esc(m.thumb || m.url) + '" alt="" loading="lazy"></div><div class="nm">' + esc(m.name) + '</div>'
-                + '<div class="acts" style="opacity:1"><button type="button" data-phadd="' + m.id + '" title="' + (target ? 'Use in the box' : 'Add as a photo') + '"><i class="bx ' + (target ? 'bx-check' : 'bx-plus') + '"></i></button><button type="button" data-phbg="' + m.id + '" title="Use as the background"><i class="bx bx-landscape"></i></button></div></div>').join('')
+                + '<div class="acts" style="opacity:1">' + (pickPost ? '<button type="button" data-phpost="' + m.id + '" title="Make it the post\'s photo"><i class="bx bx-check"></i></button>'
+                    : '<button type="button" data-phadd="' + m.id + '" title="' + (target ? 'Use in the box' : 'Add as a photo') + '"><i class="bx ' + (target ? 'bx-check' : 'bx-plus') + '"></i></button><button type="button" data-phbg="' + m.id + '" title="Use as the background"><i class="bx bx-landscape"></i></button>') + '</div></div>').join('')
                 : '<div class="se-empty"><i class="bx bx-image"></i>No photos yet. Upload one, or make one with AI.</div>') + '</div>';
         const cancel = panel.querySelector('#sdCancelReplace');
         if (cancel) cancel.onclick = (e) => {
@@ -675,10 +1089,31 @@
             st.replaceTarget = null;
             panelPhotos(panel);
         };
+        const postPick = panel.querySelector('#sdPostPick');
+        if (postPick) postPick.onclick = () => {
+            st.postPick = true;
+            st.replaceTarget = null;
+            panelPhotos(panel);
+        };
+        const postCancel = panel.querySelector('#sdPostPickCancel');
+        if (postCancel) postCancel.onclick = (e) => {
+            e.preventDefault();
+            st.postPick = false;
+            panelPhotos(panel);
+        };
+        const postNone = panel.querySelector('#sdPostNone');
+        if (postNone) postNone.onclick = async () => {
+            if (await Studio.confirm('The post goes without a photo: its photo boxes are hidden, and the captions stay as they are.', { title: 'No photo for this post?', ok: 'No photo' })) setPostPhoto(null);
+        };
+        panel.querySelectorAll('[data-phpost]').forEach((b) => (b.onclick = () => {
+            const m = D.photos.get(Number(b.getAttribute('data-phpost')));
+            if (m) setPostPhoto(m);
+        }));
         panel.querySelectorAll('[data-phadd]').forEach((b) => (b.onclick = () => usePhoto(Number(b.getAttribute('data-phadd')), false)));
         panel.querySelectorAll('[data-phbg]').forEach((b) => (b.onclick = () => usePhoto(Number(b.getAttribute('data-phbg')), true)));
         panel.querySelector('#sdUp').onchange = async (e) => {
             const box = panel.querySelector('#sdUpList');
+            let last = null;
             for (const file of Array.from(e.target.files)) {
                 const row = document.createElement('div');
                 row.className = 'se-up';
@@ -687,11 +1122,14 @@
                 try {
                     const m = await Studio.upload(file, { name: file.name, source: 'upload', kind: 'image', projectId: st.project.id }, (f) => (row.querySelector('i').style.width = Math.round(f * 100) + '%'));
                     D.addPhoto(m);
+                    last = m;
                     row.remove();
                 } catch (err) {
                     row.innerHTML = '<div class="err">' + esc(err.message) + '</div>';
                 }
             }
+            // picking the post's photo: the one just uploaded is it
+            if (EMBED && st.postPick && last) return setPostPhoto(last);
             panelPhotos(panel);
         };
     }
@@ -758,35 +1196,62 @@
         }));
     }
 
+    // the AI's words, as boxes to read and change before they go on the design
+    const AI_FIELDS = [['label', 'Label'], ['headline', 'Headline'], ['sub', 'Line under it'], ['body', 'Body text', 'area'], ['points', 'Points (one per line)', 'area'], ['cta', 'Button'],
+        ['number', 'Number'], ['quote', 'Quote', 'area'], ['name', 'Who said it'], ['role', 'Their role'], ['date', 'Date'], ['details', 'Details'], ['hashtags', 'Hashtags']];
+    const POINT_ROLE = /^point[1-3]$/;
+    /** The word boxes this design has (by role), so the result shows what will change. */
+    function designRoles() {
+        const roles = new Set();
+        st.doc.layers.forEach((L) => {
+            if (L.hidden) return;
+            if (L.type === 'card') roles.add('headline'); // a theme card takes the headline
+            if (!L.role) return;
+            if (L.type === 'text') roles.add(POINT_ROLE.test(L.role) ? 'points' : L.role === 'month' || L.role === 'day' ? 'date' : L.role);
+            else if (L.type === 'list' && L.role === 'points') roles.add('points');
+        });
+        return roles;
+    }
+
     function panelAi(panel) {
         const brand = brandList.find((b) => Number(b.id) === Number(st.doc.brandId));
+        const ai = st.ai;
         panel.innerHTML = '<div class="se-ph"><h6>AI help</h6></div>'
-            + '<div class="se-box"><label class="se-lab"><i class="bx bx-text"></i> Write the words</label>'
-            + (C.ai.text ? '<textarea class="form-control form-control-sm" id="sdAiTopic" rows="3" placeholder="What is the post about? e.g. Our new season planner launches Dec 12, free for 30 days"></textarea>'
-                + '<button type="button" class="btn btn-sm btn-primary w-100 mt-2" id="sdAiWrite"><i class="bx bx-magic-wand me-1"></i>Write it for ' + esc(brand ? brand.name : 'the brand') + '</button>'
+            + '<div class="se-box"><label class="se-lab" for="sdAiTopic"><i class="bx bx-text"></i> Write the words</label>'
+            + (C.ai.text ? '<textarea class="form-control form-control-sm" id="sdAiTopic" rows="3" placeholder="Your prompt: what is the post about? e.g. Our new season planner launches Dec 12, free for 30 days">' + esc(ai.topic) + '</textarea>'
+                + '<button type="button" class="btn btn-sm btn-primary w-100 mt-2" id="sdAiWrite"' + (ai.busy ? ' disabled' : '') + '>' + (ai.busy ? '<i class="bx bx-loader-alt bx-spin me-1"></i>Writing…' : '<i class="bx bx-magic-wand me-1"></i>' + (ai.words ? 'Write again' : 'Write it for ' + esc(brand ? brand.name : 'the brand'))) + '</button>'
+                + '<p class="se-hint">Your prompt stays here: change it and write again as often as you like. Nothing on the design changes until you press <b>Use this</b>.</p>'
+                + (ai.error ? '<p class="se-hint text-danger">' + esc(ai.error) + '</p>' : '')
+                + '<div id="sdAiResult"></div>'
                 : '<p class="se-hint">Add a Claude, OpenAI or Gemini key in <a href="' + esc(C.routes.settings) + '#ai">Settings</a>.</p>')
             + '</div>'
-            + '<div class="se-box"><label class="se-lab"><i class="bx bx-image"></i> Make a background photo</label>'
-            + (C.ai.image.length ? '<textarea class="form-control form-control-sm" id="sdAiPrompt" rows="3" placeholder="e.g. Golden rice field at sunrise, soft light, no people"></textarea>'
+            + '<div class="se-box"><label class="se-lab" for="sdAiPrompt"><i class="bx bx-image"></i> Make a background photo</label>'
+            + (C.ai.image.length ? '<textarea class="form-control form-control-sm" id="sdAiPrompt" rows="3" placeholder="e.g. Golden rice field at sunrise, soft light, no people">' + esc(ai.imgPrompt) + '</textarea>'
                 + '<select class="form-select form-select-sm mt-2" id="sdAiModel">' + C.ai.image.map((m) => '<option value="' + esc(m.provider + '|' + m.model) + '">' + esc(m.label) + '</option>').join('') + '</select>'
                 + '<button type="button" class="btn btn-sm btn-primary w-100 mt-2" id="sdAiImg"><i class="bx bx-image-add me-1"></i>Make it</button><div id="sdAiImgState" class="se-hint mt-2"></div>'
                 : '<p class="se-hint">Add an OpenAI or Gemini key in <a href="' + esc(C.routes.settings) + '#ai">Settings</a>.</p>')
             + '</div>';
+        const topicBox = panel.querySelector('#sdAiTopic');
+        if (topicBox) topicBox.addEventListener('input', () => (ai.topic = topicBox.value));
+        const imgBox = panel.querySelector('#sdAiPrompt');
+        if (imgBox) imgBox.addEventListener('input', () => (ai.imgPrompt = imgBox.value));
+        aiResult(panel);
         const w = panel.querySelector('#sdAiWrite');
         if (w) w.onclick = async () => {
-            const topic = panel.querySelector('#sdAiTopic').value.trim();
-            if (topic.length < 3) return panel.querySelector('#sdAiTopic').focus();
-            w.disabled = true;
-            w.innerHTML = '<i class="bx bx-loader-alt bx-spin me-1"></i>Writing…';
+            const topic = topicBox.value.trim();
+            if (topic.length < 3) return topicBox.focus();
+            ai.topic = topicBox.value;
+            ai.busy = true;
+            ai.error = '';
+            panelAi(panel);
             try {
                 const res = await Studio.api('POST', C.routes.aiText, { kind: 'post', topic, brandId: st.doc.brandId, template: ((D.TEMPLATES[st.doc.template] || {}).ai || (D.TEMPLATES[st.doc.template] || {}).label || '').slice(0, 200) });
-                change(() => D.applyWords(st.doc, res.data.words));
-                Studio.toast('success', 'The words are in. Change anything you like.');
+                ai.words = res.data.words || {};
             } catch (e) {
-                Studio.toast('error', e.message);
+                ai.error = e.message;
             } finally {
-                w.disabled = false;
-                w.innerHTML = '<i class="bx bx-magic-wand me-1"></i>Write it for ' + esc(brand ? brand.name : 'the brand');
+                ai.busy = false;
+                if (st.tab === 'ai') panelAi(document.getElementById('sdPanel'));
             }
         };
         const im = panel.querySelector('#sdAiImg');
@@ -824,6 +1289,42 @@
         };
     }
 
+    /** What the AI wrote, in its own boxes (the prompt above stays as typed): change it, then "Use this". */
+    function aiResult(panel) {
+        const host = panel.querySelector('#sdAiResult');
+        const w = st.ai.words;
+        if (!host || !w) return;
+        const roles = designRoles();
+        const filled = (k) => (k === 'points' ? (w.points || []).filter((p) => String(p || '').trim()).length > 0 : String(w[k] || '').trim() !== '');
+        const on = AI_FIELDS.filter(([k]) => filled(k) && roles.has(k));
+        const off = AI_FIELDS.filter(([k]) => filled(k) && !roles.has(k));
+        host.innerHTML = '<div class="sd-ai-result"><div class="d-flex align-items-center mb-1"><label class="se-lab m-0 me-auto"><i class="bx bx-bot"></i> The AI wrote</label>'
+            + '<button type="button" class="se-icon sd-ai-x" id="sdAiClear" title="Clear the result" aria-label="Clear the result"><i class="bx bx-x"></i></button></div>'
+            + (on.length ? on.map(([k, label, kind]) => {
+                const v = k === 'points' ? (w.points || []).join('\n') : String(w[k] || '');
+                return '<div class="se-field"><label for="sdAiW_' + k + '">' + esc(label) + '</label>' + (kind === 'area'
+                    ? '<textarea class="form-control form-control-sm" rows="' + (k === 'points' ? 3 : 2) + '" id="sdAiW_' + k + '" data-aiw="' + k + '">' + esc(v) + '</textarea>'
+                    : '<input class="form-control form-control-sm" id="sdAiW_' + k + '" data-aiw="' + k + '" value="' + esc(v) + '">') + '</div>';
+            }).join('') : '<p class="se-hint mt-0">None of these words has a box on this design. Pick a template with a headline (Templates), then use them.</p>')
+            + (off.length ? '<p class="se-hint mt-0">Not on this design: ' + esc(off.map(([, l]) => l.replace(/ \(.*\)$/, '')).join(', ')) + '.</p>' : '')
+            + '<button type="button" class="btn btn-sm btn-success w-100 mt-2" id="sdAiUse"' + (on.length ? '' : ' disabled') + '><i class="bx bx-check me-1"></i>Use this</button></div>';
+        host.querySelectorAll('[data-aiw]').forEach((el) => el.addEventListener('input', () => {
+            const k = el.getAttribute('data-aiw');
+            w[k] = k === 'points' ? el.value.split('\n').map((p) => p.trim()).filter(Boolean) : el.value;
+        }));
+        host.querySelector('#sdAiClear').onclick = () => {
+            st.ai.words = null;
+            panelAi(panel);
+        };
+        host.querySelector('#sdAiUse').onclick = () => {
+            const use = {};
+            on.forEach(([k]) => (use[k] = w[k]));
+            change(() => D.applyWords(st.doc, use));
+            D.fontsFor(st.doc).then(render);
+            Studio.toast('success', 'The words are on the design. Ctrl+Z takes them off again.');
+        };
+    }
+
     // ------------------------------------------------------------------
     // Inspector and layers
     // ------------------------------------------------------------------
@@ -839,6 +1340,26 @@
     }
     const pct = (v) => Math.round(v * 100) + '%';
     const times = (v) => Number(v).toFixed(2) + '×';
+    /**
+     * Line height (2026-12-14, the user: "add line height options in text"):
+     * a slider and three quick picks. A layer without `lh` keeps the spacing it
+     * always had (def), so older designs do not move.
+     */
+    function lhField(L, def, label) {
+        const v = Number(L.lh) || def;
+        const picks = [[1, 'Tight'], [def, 'Normal'], [1.5, 'Loose']];
+        return '<div class="se-field sd-lh"><label>' + (label || 'Line height') + '<output>' + v.toFixed(2) + '</output></label>'
+            + '<input type="range" data-path="lh" min="0.7" max="2.4" step="0.01" value="' + v + '" data-fmt="1" aria-label="' + esc(label || 'Line height') + '">'
+            + '<div class="se-seg mt-1">' + picks.map(([n, l]) => '<button type="button" data-lh="' + n + '" class="' + (Math.abs(v - n) < 0.005 ? 'is-on' : '') + '">' + l + '</button>').join('') + '</div></div>';
+    }
+    /** A theme card's own line spacing (its style's, in the design's theme): what "Normal" means for it. */
+    function cardLh(L) {
+        try {
+            const R = Studio.R;
+            if (R && R.lineHeightOf) return Math.round(R.lineHeightOf({ text: { variant: L.variant || 'trivia' } }, D._.themeOf(st.doc)) * 100) / 100;
+        } catch (e) { /* the usual spacing */ }
+        return 1.2;
+    }
     function get(o, p) {
         return p.split('.').reduce((a, k) => (a === undefined || a === null ? undefined : a[k]), o);
     }
@@ -880,7 +1401,8 @@
                 + '<div class="se-field"><label>Photo</label>' + (bg.mediaId ? '<div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-light flex-fill" data-act="bgphoto">Change photo</button><button type="button" class="btn btn-sm btn-outline-light" data-act="bgnophoto">Remove</button></div>' : '<button type="button" class="btn btn-sm btn-outline-light w-100" data-act="bgphoto"><i class="bx bx-image me-1"></i>Use a photo</button>') + '</div>'
                 + (bg.mediaId ? rng('Darken', 'bg.tintAlpha', 0, 0.9, 0.05, bg.tintAlpha || 0, pct) + rng('Blur', 'bg.blur', 0, 40, 1, bg.blur || 0) + cropFields(bg, 'bg') : '')
                 + '</div><div class="se-tips"><b>Tips</b><ul><li>Click any text or shape on the picture to change it.</li>'
-                + (EMBED ? '<li>Drag a part to move it; pull a corner to resize it.</li><li>The post maker lays it out for every other size next.</li>'
+                + '<li>Drag a part to move it: it snaps to the centre, the edges and the other parts (hold <kbd>Alt</kbd> to place it freely). The ruler button at the top adds a grid.</li>'
+                + (EMBED ? '<li>The company was picked in step 1: the captions are written for it.</li><li>No Export here: step 5 lays the design out for every platform\'s size and saves the post.</li>'
                     : '<li>Switch company at the top: colours, fonts and logo follow.</li><li>Export as JPG for Instagram.</li>') + '</ul></div>';
         } else {
             const icon = ICON[L.type] || 'bx-square';
@@ -901,12 +1423,13 @@
                     + '<div class="se-field"><label>Text <small>*word* = highlight</small></label><textarea class="form-control form-control-sm" rows="3" data-path="text">' + esc(L.text || '') + '</textarea></div>'
                     + '<div class="se-field"><label>Font</label><select class="form-select form-select-sm" data-path="font">' + fonts + '</select></div>'
                     + rng('Size', 'size', 12, 320, 1, L.size || 60)
+                    + lhField(L, 1.2)
                     + '<div class="se-field"><label>Weight</label><div class="se-seg" data-seg="weight">' + [[400, 'Regular'], [600, 'Semi'], [800, 'Bold'], [900, 'Black']].map(([v, l]) => '<button type="button" data-v="' + v + '" class="' + (Number(L.weight || 700) === v ? 'is-on' : '') + '">' + l + '</button>').join('') + '</div></div>'
                     + '<div class="se-field"><label>Colour</label>' + swatchRow('color', L.color) + '</div>'
                     + '<div class="se-field"><label>Highlight colour</label>' + swatchRow('hl', L.hl || 'accent') + '</div>'
                     + '<div class="se-field"><label>Align</label><div class="se-seg" data-seg="align">' + [['left', 'bx-align-left'], ['center', 'bx-align-middle'], ['right', 'bx-align-right']].map(([v, i]) => '<button type="button" data-v="' + v + '" class="' + ((L.align || 'left') === v ? 'is-on' : '') + '"><i class="bx ' + i + '"></i></button>').join('') + '</div></div>'
                     + '<div class="d-flex flex-wrap gap-3"><label class="se-check"><input type="checkbox" data-bool="upper"' + (L.upper ? ' checked' : '') + '> CAPITALS</label><label class="se-check"><input type="checkbox" data-bool="italic"' + (L.italic ? ' checked' : '') + '> Italic</label><label class="se-check"><input type="checkbox" data-bool="shadow"' + (L.shadow ? ' checked' : '') + '> Shadow</label></div>'
-                    + rng('Line height', 'lh', 0.8, 2, 0.02, L.lh || 1.2) + rng('Letter spacing', 'ls', -0.05, 0.4, 0.01, L.ls || 0)
+                    + rng('Letter spacing', 'ls', -0.05, 0.4, 0.01, L.ls || 0)
                     + rng('Outline', 'stroke.w', 0, 30, 1, (L.stroke && L.stroke.w) || 0) + ((L.stroke && L.stroke.w) ? '<div class="se-field"><label>Outline colour</label>' + swatchRow('stroke.color', L.stroke.color || 'stroke') + '</div>' : '')
                     + '<div class="se-field"><label>Background (box / pill)</label>' + swatchRow('bg', L.bg, true) + '</div>'
                     + (L.bg ? '<div class="d-flex flex-wrap gap-3"><label class="se-check"><input type="checkbox" data-bool="pill"' + (L.pill ? ' checked' : '') + '> Round ends</label><label class="se-check"><input type="checkbox" data-bool="fitW"' + (L.fitW ? ' checked' : '') + '> As wide as the words</label><label class="se-check"><input type="checkbox" data-bool="bgShadow"' + (L.bgShadow ? ' checked' : '') + '> Shadow</label></div>' : '');
@@ -966,6 +1489,7 @@
                     + fieldOf('Highlight a column', pickList('hiCol', [['', 'None']].concat(head.map((c, i) => [i, c || ('Column ' + (i + 1))]))))
                     + fieldOf('Highlight a row', pickList('hiRow', [['', 'None']].concat((L.rows || []).slice(L.header !== false ? 1 : 0).map((r, i) => [i, (Array.isArray(r) ? r[0] : r) || ('Row ' + (i + 1))]))))
                     + rng('Text size', 'size', 14, 60, 1, L.size || 30)
+                    + lhField(L, 1.2, 'Row height')
                     + '<label class="se-check"><input type="checkbox" data-bool="card"' + (L.card !== false ? ' checked' : '') + '> Brand card behind</label>'
                     + '<p class="se-hint">✓ and ✕ turn green and red. Wrap a cell in *stars* to highlight it.</p>';
             } else if (L.type === 'list') {
@@ -974,6 +1498,7 @@
                     + '<div class="se-field"><label>Columns</label><div class="se-seg" data-seg="cols">' + [1, 2, 3].map((n) => '<button type="button" data-v="' + n + '" class="' + (Number(L.cols || 1) === n ? 'is-on' : '') + '">' + n + '</button>').join('') + '</div></div>'
                     + (L.style === 'cards' ? fieldOf('Highlight a card', pickList('hiItem', [['', 'None']].concat((L.items || []).map((t, i) => [i, String(t).slice(0, 30)])))) : '')
                     + rng('Text size', 'size', 14, 100, 1, L.size || 38)
+                    + (L.style === 'chips' ? '' : lhField(L, 1.22))
                     + '<p class="se-hint">"Title — more words" puts the words under the title. For emoji markers, start each line with the emoji. *Stars* highlight.</p>';
             } else if (L.type === 'calendar') {
                 const months = (D.MONTHS || []).map((m, i) => [i + 1, m]);
@@ -987,7 +1512,8 @@
                     + (L.variant === 'trivia' || L.variant === 'title' || L.variant === 'lower' ? '<div class="se-field"><label>' + (L.variant === 'lower' ? 'Name' : 'Label') + ' <small>(empty = theme label)</small></label><input class="form-control form-control-sm" data-path="label" value="' + esc(L.label || '') + '"></div>' : '')
                     + '<div class="se-field"><label>Text</label><textarea class="form-control form-control-sm" rows="3" data-path="body">' + esc(L.body || '') + '</textarea></div>'
                     + (L.variant === 'trivia' ? '<div class="se-field"><label>Answer (optional)</label><input class="form-control form-control-sm" data-path="answer" value="' + esc(L.answer || '') + '"></div>' : '')
-                    + rng('Size', 'size', 0.4, 2.5, 0.05, L.size || 1, (v) => Number(v).toFixed(2) + '×');
+                    + rng('Size', 'size', 0.4, 2.5, 0.05, L.size || 1, (v) => Number(v).toFixed(2) + '×')
+                    + lhField(L, cardLh(L));
             }
             html += '</div><details class="se-sec" open><summary>Position</summary><div class="se-sec-b">'
                 + rng('Across', 'x', -0.5, 1.2, 0.005, L.x, pct) + rng('Down', 'y', -0.5, 1.2, 0.005, L.y, pct) + rng('Width', 'w', 0.02, 1.6, 0.005, L.w, pct)
@@ -1042,7 +1568,8 @@
                 }
                 if (!L && path === 'bg.tintAlpha' && !st.doc.bg.tint) st.doc.bg.tint = 'black';
                 const out = input.parentElement.querySelector('output');
-                if (out) out.textContent = input.getAttribute('data-fmt') ? (path === 'rot' || path === 'bg.angle' || path === 'angle' ? v + '°' : (path === 'size' && L && L.type === 'card') || path === 'zoom' || path === 'bg.zoom' ? times(v) : pct(v)) : v;
+                if (out) out.textContent = input.getAttribute('data-fmt') ? (path === 'rot' || path === 'bg.angle' || path === 'angle' ? v + '°' : path === 'lh' ? Number(v).toFixed(2) : (path === 'size' && L && L.type === 'card') || path === 'zoom' || path === 'bg.zoom' ? times(v) : pct(v)) : v;
+                if (path === 'lh') input.parentElement.querySelectorAll('[data-lh]').forEach((b) => b.classList.toggle('is-on', Math.abs(Number(b.getAttribute('data-lh')) - Number(v)) < 0.005));
                 render();
             };
             input.addEventListener('input', apply);
@@ -1076,6 +1603,7 @@
                 }
             });
         }));
+        box.querySelectorAll('[data-lh]').forEach((b) => (b.onclick = () => change(() => (L.lh = Number(b.getAttribute('data-lh'))))));
         box.querySelectorAll('[data-seg]').forEach((seg) => seg.querySelectorAll('button').forEach((b) => (b.onclick = () => {
             const k = seg.getAttribute('data-seg');
             const v = b.getAttribute('data-v');
@@ -1354,16 +1882,17 @@
     function renderHandles() {
         const layerEl = document.getElementById('sdHandles');
         if (!layerEl) return;
+        rulersSoon();
         const L = selected();
         const b = L && bounds.get(L.id);
         if (!L || !b || L.hidden) {
-            layerEl.innerHTML = '';
+            layerEl.querySelectorAll('.se-sel').forEach((el) => el.remove());
             return;
         }
         const s = st.scale;
         let box = layerEl.querySelector('.se-sel');
         if (!box) {
-            layerEl.innerHTML = '<div class="se-sel sd-sel"><i class="nw"></i><i class="ne"></i><i class="sw"></i><i class="se"></i><i class="e"></i><i class="w"></i><i class="n"></i><i class="s"></i><b class="rot" title="Turn"></b></div>';
+            layerEl.insertAdjacentHTML('afterbegin', '<div class="se-sel sd-sel"><i class="nw"></i><i class="ne"></i><i class="sw"></i><i class="se"></i><i class="e"></i><i class="w"></i><i class="n"></i><i class="s"></i><b class="rot" title="Turn"></b></div>');
             box = layerEl.querySelector('.se-sel');
         }
         box.classList.toggle('is-locked', !!L.locked);
@@ -1402,12 +1931,95 @@
         const el = document.getElementById('sdHandles');
         el.querySelectorAll('.sd-guide').forEach((g) => g.remove());
         const s = st.scale;
-        xs.forEach((x) => el.insertAdjacentHTML('beforeend', '<div class="sd-guide v" style="left:' + (x * s) + 'px"></div>'));
-        ys.forEach((y) => el.insertAdjacentHTML('beforeend', '<div class="sd-guide h" style="top:' + (y * s) + 'px"></div>'));
+        const uniq = (a) => a.filter((v, i) => a.findIndex((w) => Math.abs(w - v) < 0.5) === i);
+        uniq(xs).forEach((x) => el.insertAdjacentHTML('beforeend', '<div class="sd-guide v" style="left:' + (x * s) + 'px"></div>'));
+        uniq(ys).forEach((y) => el.insertAdjacentHTML('beforeend', '<div class="sd-guide h" style="top:' + (y * s) + 'px"></div>'));
+    }
+
+    /**
+     * Snapping (2026-12-14): the lines a part may snap to while it moves or is
+     * resized: the design's edges and centre, the thirds (when shown), the
+     * other parts' edges and centres (a turned part: its centre), and the grid
+     * (when shown). The parts that move along with it are left out.
+     */
+    function snapLines(L) {
+        const W = st.doc.width, H = st.doc.height;
+        const xs = [0, W / 2, W], ys = [0, H / 2, H];
+        if (view.thirds) {
+            xs.push(W / 3, W * 2 / 3);
+            ys.push(H / 3, H * 2 / 3);
+        }
+        // what rides with it: parts flowing after it or with it, panels wrapped round it
+        const along = new Set([L.id]);
+        for (let grew = true; grew;) {
+            grew = false;
+            for (const A of st.doc.layers) {
+                if (along.has(A.id)) continue;
+                if (along.has(A.after) || along.has(A.with) || (Array.isArray(A.wrap) && A.wrap.some((id) => along.has(id)))) {
+                    along.add(A.id);
+                    grew = true;
+                }
+            }
+        }
+        for (const A of st.doc.layers) {
+            if (along.has(A.id) || A.hidden) continue;
+            const b = bounds.get(A.id);
+            if (!b || !b.w || !b.h) continue;
+            if (Math.abs(b.rot || 0) > 0.5) {
+                xs.push(b.x + b.w / 2);
+                ys.push(b.y + b.h / 2);
+                continue;
+            }
+            xs.push(b.x, b.x + b.w / 2, b.x + b.w);
+            ys.push(b.y, b.y + b.h / 2, b.y + b.h);
+        }
+        return { xs, ys, grid: view.grid ? Number(view.gridSize) || 60 : 0 };
+    }
+
+    /**
+     * The nudge (design px) that puts one of `at` (positions on one axis: an
+     * edge, the middle...) on the nearest line within tol, or null. The grid
+     * gives way to a real line at the same distance.
+     */
+    function snapTo(at, lines, grid, tol) {
+        let best = null;
+        for (const a of at) {
+            for (const t of lines) {
+                const d = t - a;
+                if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, line: t };
+            }
+            if (grid) {
+                const g = Math.round(a / grid) * grid, d = g - a;
+                if (Math.abs(d) <= tol && (!best || Math.abs(d) + 0.75 < Math.abs(best.d))) best = { d, line: g };
+            }
+        }
+        return best;
+    }
+
+    /** The guide lines to show: every line one of `at` sits on now. */
+    function onLines(at, lines, grid, snapped) {
+        const out = [];
+        for (const a of at) {
+            for (const t of lines) if (Math.abs(t - a) < 0.5) out.push(t);
+            if (grid && Math.abs(Math.round(a / grid) * grid - a) < 0.5) out.push(Math.round(a / grid) * grid);
+        }
+        if (snapped !== null && snapped !== undefined) out.push(snapped);
+        return out;
     }
 
     function initPointer() {
         const boxEl = document.getElementById('sdBox');
+        // the rulers mark where the mouse is
+        const stageEl = document.getElementById('sdStage');
+        stageEl.addEventListener('pointermove', (e) => {
+            if (!view.rulers) return;
+            mouseAt = point(e);
+            rulersSoon();
+        });
+        stageEl.addEventListener('pointerleave', () => {
+            mouseAt = null;
+            rulersSoon();
+        });
         boxEl.addEventListener('dblclick', () => {
             if (st.crop) return endCrop();
             const L = selected();
@@ -1452,6 +2064,8 @@
             const mode = handle ? (handle.classList.contains('rot') ? 'rot' : handle.className) : 'move';
             begin();
             let pinned = false;
+            const lines = snapLines(L);
+            const turned = Math.abs(b0.rot || 0) > 0.5;
             const move = (ev) => {
                 if (!pinned) {
                     // a layer that flowed below another stays where it is drawn now
@@ -1460,20 +2074,26 @@
                     pinned = true;
                 }
                 const q = point(ev);
-                const dx = q.x - p.x, dy = q.y - p.y;
+                let dx = q.x - p.x, dy = q.y - p.y;
+                const snapOn = view.snap && !ev.altKey;
+                const tol = 7 / st.scale;
                 if (mode === 'move') {
                     let nx = b0.x + dx, ny = b0.y + dy;
-                    const xs = [], ys = [];
-                    if (!ev.altKey) {
-                        const tol = 8 / st.scale;
-                        const snapX = [[0, 0], [W / 2 - b0.w / 2, W / 2], [W - b0.w, W]];
-                        const snapY = [[0, 0], [H / 2 - b0.h / 2, H / 2], [H - b0.h, H]];
-                        for (const [to, g] of snapX) if (Math.abs(nx - to) < tol) { nx = to; xs.push(g); break; }
-                        for (const [to, g] of snapY) if (Math.abs(ny - to) < tol) { ny = to; ys.push(g); break; }
+                    let xs = [], ys = [];
+                    if (snapOn) {
+                        // its left edge, middle or right edge (a turned part: its middle) onto the nearest line
+                        const ax = turned ? [nx + b0.w / 2] : [nx, nx + b0.w / 2, nx + b0.w];
+                        const ay = turned ? [ny + b0.h / 2] : [ny, ny + b0.h / 2, ny + b0.h];
+                        const sx = snapTo(ax, lines.xs, lines.grid, tol), sy = snapTo(ay, lines.ys, lines.grid, tol);
+                        if (sx) nx += sx.d;
+                        if (sy) ny += sy.d;
+                        xs = sx ? onLines(turned ? [nx + b0.w / 2] : [nx, nx + b0.w / 2, nx + b0.w], lines.xs, lines.grid, sx.line) : [];
+                        ys = sy ? onLines(turned ? [ny + b0.h / 2] : [ny, ny + b0.h / 2, ny + b0.h], lines.ys, lines.grid, sy.line) : [];
                     }
                     guides(xs, ys);
                     L.x = L0.x + (nx - b0.x) / W;
                     L.y = L0.y + (ny - b0.y) / H;
+                    mouseAt = q;
                 } else if (mode === 'rot') {
                     const cx = b0.x + b0.w / 2, cy = b0.y + b0.h / 2;
                     let deg = Math.atan2(q.y - cy, q.x - cx) * 180 / Math.PI + 90;
@@ -1494,10 +2114,31 @@
                     if (L0.h !== undefined) L.y = L0.y - (L.h - L0.h) / 2;
                     else L.y = (cy - (b0.h * f) / 2) / H;
                 } else if (mode === 'e' || mode === 'w') {
+                    // the edge being pulled snaps too (not on a turned part)
+                    let xs = [];
+                    if (snapOn && !turned) {
+                        const edge = (mode === 'e' ? b0.x + b0.w : b0.x) + dx;
+                        const sx = snapTo([edge], lines.xs, lines.grid, tol);
+                        if (sx) {
+                            dx += sx.d;
+                            xs = [sx.line];
+                        }
+                    }
+                    guides(xs, []);
                     const dw = (mode === 'e' ? dx : -dx) / W;
                     L.w = Math.max(0.02, L0.w + dw);
                     if (mode === 'w') L.x = L0.x - (L.w - L0.w);
                 } else if ((mode === 'n' || mode === 's') && L0.h !== undefined) {
+                    let ys = [];
+                    if (snapOn && !turned) {
+                        const edge = (mode === 's' ? b0.y + b0.h : b0.y) + dy;
+                        const sy = snapTo([edge], lines.ys, lines.grid, tol);
+                        if (sy) {
+                            dy += sy.d;
+                            ys = [sy.line];
+                        }
+                    }
+                    guides([], ys);
                     const dh = (mode === 's' ? dy : -dy) / H;
                     L.h = Math.max(0.005, L0.h + dh);
                     if (mode === 'n') L.y = L0.y - (L.h - L0.h);
@@ -1525,6 +2166,14 @@
             const mod = e.ctrlKey || e.metaKey;
             const L = selected();
             if (st.crop && !mod && cropKey(e)) return;
+            // Shift+R rulers, Shift+G grid
+            if (e.shiftKey && !mod && !e.altKey && (e.code === 'KeyR' || e.code === 'KeyG')) {
+                e.preventDefault();
+                const k = e.code === 'KeyR' ? 'rulers' : 'grid';
+                setView(k, !view[k]);
+                Studio.toast('info', (k === 'rulers' ? 'Rulers ' : 'Grid ') + (view[k] ? 'on' : 'off') + ' (Shift+' + (k === 'rulers' ? 'R' : 'G') + ').');
+                return;
+            }
             if (mod && (e.key === 'z' || e.key === 'Z')) {
                 e.preventDefault();
                 e.shiftKey ? redo() : undo();
@@ -1632,6 +2281,23 @@
             bridge.flush = () => {
                 if (st.dirty) save(true);
             };
+            // the maker changed the design itself (the post's photo): start from it, as when the designer opens
+            bridge.reload = (next) => {
+                if (!next || !Array.isArray(next.layers)) return;
+                ((bridge.photos && bridge.photos()) || []).forEach((m) => D.addPhoto(m));
+                if (st.crop) endCrop(true);
+                st.project.doc = next;
+                loadDoc();
+                st.undo = [];
+                st.redo = [];
+                st.sel = null;
+                st.dirty = false;
+                D.fontsFor(st.doc).then(render);
+                render();
+                renderInspector();
+                renderUndo();
+                showTab(st.tab);
+            };
         } else if (!st.project) {
             startScreen();
             return;
@@ -1643,7 +2309,31 @@
         renderInspector();
         renderUndo();
         fit();
+        openAtSize();
         autoExport();
+        if (EMBED && bridge.ready) bridge.ready();
+    }
+
+    /**
+     * ?size= (2026-12-14, the Scheduler's "Finish for each platform", checked
+     * on the server: a known size key): the design in that platform's size,
+     * made as pressing it in the Size list makes it (laid out again, undoable,
+     * saved), and a note on what to do next with Export at hand.
+     */
+    function openAtSize() {
+        const key = !EMBED && C.openSize && C.sizes[C.openSize] ? C.openSize : null;
+        const stage = document.getElementById('sdStage');
+        if (!key || !stage) return;
+        if (st.doc.sizeKey !== key) setSize(C.openSize);
+        const s = sizeOf(key);
+        const forScheduler = /^\/studio-scheduler/i.test(BACK || '');
+        stage.insertAdjacentHTML('beforeend', '<div class="sd-opennote" id="sdOpenNote" role="status"><i class="bx bx-info-circle"></i>'
+            + '<span>Opened at <b>' + esc(s.label) + '</b> (' + s.width + '×' + s.height + ')' + (forScheduler ? ' for the Scheduler. Export it, then go back to the Scheduler tab: it picks up the new picture.' : '. Export it when it is ready.') + '</span>'
+            + '<button type="button" class="btn btn-sm btn-primary" data-open-export="jpg"><i class="bx bx-export me-1"></i>Export JPG</button>'
+            + '<button type="button" class="se-icon" id="sdOpenNoteX" title="Hide this" aria-label="Hide this"><i class="bx bx-x"></i></button></div>');
+        const note = document.getElementById('sdOpenNote');
+        note.querySelector('[data-open-export]').onclick = () => exportImage('jpg');
+        note.querySelector('#sdOpenNoteX').onclick = () => note.remove();
     }
 
     /** ?export=jpg|png[&schedule=1]: the Scheduler sent a design that has no exported image yet. */
@@ -1659,7 +2349,7 @@
         setTimeout(() => exportImage(kind, thenSchedule), 400);
     }
 
-    D.debug = { st, select, change, applyTemplate, setBrand, setSize, exportImage, bounds, placed, startCrop, endCrop };
+    D.debug = { st, select, change, applyTemplate, setBrand, setSize, exportImage, bounds, placed, startCrop, endCrop, view, setView, snapLines, leave, useMakerLayout };
 
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
     else boot();

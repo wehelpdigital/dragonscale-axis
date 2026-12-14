@@ -128,7 +128,8 @@
             + '<div class="body"><span class="pl-pillar" style="--pc:' + esc(pl.color) + '"><i class="bx ' + esc(pl.icon) + '"></i>' + esc(pl.name) + '</span>'
             + '<b title="' + esc(p.title) + '">' + esc(p.title) + '</b>'
             + '<small class="pl-meta">' + p.platforms.map((k) => '<i class="bx ' + (PLATFORM[k] || ['bx-globe'])[0] + '" title="' + esc((PLATFORM[k] || [k, k])[1]) + '"></i>').join('')
-            + (p.reel ? '<i class="bx bx-movie-play" title="Has a reel (Facebook / Instagram Reels, YouTube Shorts, TikTok)"></i>' : '') + when + sched + '</small></div></a>';
+            + (p.reel ? '<i class="bx bx-movie-play" title="Has a reel (Facebook / Instagram Reels, YouTube Shorts, TikTok)"></i>' : '')
+            + (p.format === 'words' ? '<i class="bx bx-text" title="Words only: the captions go out with no picture"></i>' : '') + when + sched + '</small></div></a>';
     }
 
     // drawn when it scrolls into view, one at a time

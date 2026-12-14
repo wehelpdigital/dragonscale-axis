@@ -54,7 +54,7 @@ class GamesReceiptCheck
 
         $settings = AsAiSetting::current();
         if (! $settings->isUsable()) {
-            return $this->report('error', 'The AI is not switched on (AniSystem > AI Settings), so this payment waits for a person.', [], null);
+            return $this->report('error', 'The AI is not switched on (anee.io > anee.io AI), so this payment waits for a person.', [], null);
         }
 
         $result = $this->ai->ask(

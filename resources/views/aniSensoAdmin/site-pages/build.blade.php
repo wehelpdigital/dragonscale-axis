@@ -107,7 +107,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') AniSystem @endslot
+        @slot('li_1') anee.io @endslot
         @slot('li_2') <a href="{{ route('anisenso-site-pages.index') }}">Website pages</a> @endslot
         @slot('title') Build @endslot
     @endcomponent
@@ -250,7 +250,7 @@
                                 <label class="form-label d-flex align-items-center gap-2">Keywords to use
                                     <button type="button" class="btn btn-link btn-sm p-0 ms-auto" id="aiFind"><i class="bx bx-refresh"></i> Find keywords for this topic</button></label>
                                 <div class="kws" id="aiKws"><span class="text-secondary small">Type the topic, then find keywords.</span></div>
-                                <div class="form-text">From AniSystem › SEO keywords, nearest to the topic first. Tap to choose. Anee uses the ones that read naturally.</div>
+                                <div class="form-text">From anee.io › SEO keywords, nearest to the topic first. Tap to choose. Anee uses the ones that read naturally.</div>
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Notes for Anee <span class="text-secondary">(optional)</span></label>
