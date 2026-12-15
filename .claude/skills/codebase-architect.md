@@ -66,7 +66,7 @@ DS AXIS is the **main centralized admin system** for Dragon Scale Web Company. I
 
 | Module | Sub-Venture | Purpose | Table Prefix | Namespace |
 |--------|-------------|---------|--------------|-----------|
-| **Crypto Investment** | Dragon Scale Crypto | Monitor prices, thresholds, income logging | `task`, `income_logger`, `historical_*` | `App\Http\Controllers\Crypto*` |
+| **Crypto Investment** (removed 2026-12-15) | Dragon Scale Crypto | Was the Crypto Checker: prices, thresholds, income logging. Its pages, sidebar group, `/api/check-process`, controllers and models were removed on 2026-12-15; its tables were kept with their data and nothing reads them | `task`, `income_logger`, `historical_*` (kept, unread) | none |
 | **E-commerce** | Dragon Scale Store(s) | Products, Orders, Shipping, Discounts | `ecom_*` | `App\Http\Controllers\Ecommerce\*` |
 | **anee.io Courses** | anee.io (was Ani-Senso Academy) | Educational content, memberships | `as_*` | `App\Http\Controllers\aniSensoAdmin\*` |
 | **Access & Memberships** | Cross-Venture | Access tags, triggers, client management | `axis_tags`, `clients_*` | Various |
@@ -107,13 +107,10 @@ ds-axis/  (btc-check folder - legacy name)
 │   │   │   │   └── TriggersController.php
 │   │   │   ├── Api/                     # API endpoints
 │   │   │   ├── Games/                   # Games module (Salpakan* controllers)
-│   │   │   ├── Crypto*Controller.php    # Crypto-related features
 │   │   │   └── [Core controllers]
 │   │   └── Middleware/
 │   └── Models/
 │       ├── BaseModel.php                # IMPORTANT: Extend this for new models
-│       ├── Task.php                     # Crypto trading tasks
-│       ├── IncomeLogger.php             # Income logging
 │       ├── Ecom*.php                    # E-commerce models
 │       ├── As*.php                      # Ani-Senso models
 │       ├── Game*.php                    # Games models (games_* tables)
@@ -139,7 +136,6 @@ ds-axis/  (btc-check folder - legacy name)
 │       │   ├── discounts/
 │       │   └── shipping.blade.php
 │       ├── aniSensoAdmin/               # Course views
-│       ├── crypto-*.blade.php           # Crypto feature views
 │       └── [template demo pages]        # Skote template examples
 ├── routes/
 │   ├── web.php                          # All web routes
@@ -244,11 +240,11 @@ class NewFeature extends BaseModel
 
 | Module | Column | Active Value | Deleted Value |
 |--------|--------|--------------|---------------|
-| **Crypto/Income** (Recommended) | `delete_status` | `'active'` | `'deleted'` |
+| **`delete_status`** (Recommended; users, Streamr, Studio, Meetly, and the kept Crypto tables) | `delete_status` | `'active'` | `'deleted'` |
 | E-commerce | `deleteStatus` | `1` (true) | `0` (false) |
 | anee.io (Ani-Senso code) | `deleteStatus` | `true` | `false` |
 
-**For NEW features**: Use the Crypto/Income pattern:
+**For NEW features**: Use the `delete_status` pattern:
 - Column: `delete_status` (enum)
 - Values: `'active'` or `'deleted'`
 - Scope: `->where('delete_status', 'active')` or `Model::active()`
@@ -800,17 +796,11 @@ The following views are Skote template demos and should NOT be modified:
 
 ## 10. Module-Specific Reference
 
-### 10.1 Crypto Module
+### 10.1 Crypto Module (removed 2026-12-15)
 
-**Tables**: `task`, `income_logger`, `historical_prices`, `historical_ladder`, `difference_history`, `notification_history`, `threshold_task`
+The Crypto Checker was removed on 2026-12-15 (DS AXIS no longer does crypto): the sidebar group, every `/crypto-*` page, the `/api/check-process` price checker (called by an outside cron with an `access-token` token), the 14 `Crypto*Controller`s, `Api\CheckProcessController`, the models `Task`, `ThresholdTask`, `HistoricalPrice`, `HistoricalLadder`, `DifferenceHistory`, `IncomeLogger`, `NotificationHistory`, `NotificationEmail`, `NotificationReceiver`, `AccessToken`, and Skote's demo crypto pages (`crypto-wallet`, `crypto-exchange`, `crypto-lending`, `crypto-orders`, `crypto-kyc-application`, `crypto-buy-sell`, `crypto-ico-landing`, `dashboard-crypto`) with their `js/pages/crypto-*.init.js`.
 
-**Key Models**:
-- `Task`: Trading tasks with buy/sell thresholds
-- `IncomeLogger`: Transaction income records
-- `HistoricalPrice`: Price snapshots
-- `DifferenceHistory`: Price difference analysis
-
-**User Scoping**: All crypto data is scoped by `usersId`
+**Tables kept with their data, nothing reads them**: `task`, `threshold_task`, `income_logger`, `historical_price`, `historical_ladder`, `difference_history`, `notification_history`, `notification_email`, `notification_receiver`, `access-token`. Do not drop them without asking.
 
 ### 10.2 E-commerce Module
 

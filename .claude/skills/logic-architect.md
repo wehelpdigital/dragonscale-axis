@@ -11,7 +11,7 @@
 ### 1.1 DS AXIS Purpose
 
 DS AXIS serves as the **centralized admin backend** for Dragon Scale Web Company, managing:
-- **Crypto Investment** (Dragon Scale Crypto)
+- ~~Crypto Investment~~ (Dragon Scale Crypto: the Crypto Checker, removed 2026-12-15; its tables kept with their data, nothing reads them)
 - **E-commerce** (Dragon Scale Store(s))
 - **Courses & Memberships** (Ani-Senso Academy)
 - **CRM & Client Management** (Cross-Venture)
@@ -114,374 +114,23 @@ This skill works in conjunction with companion skills:
 
 **Authorization Pattern**: All protected routes use `->middleware('auth')` which redirects to `/login` if unauthenticated.
 
-### 2.2 API Token Authentication Flow
+### 2.2 API Token Authentication Flow (removed 2026-12-15)
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                      API TOKEN AUTHENTICATION                           │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  External Request                                                       │
-│    │                                                                    │
-│    ▼                                                                    │
-│  [GET /api/check-process?token=xxx]                                    │
-│                │                                                        │
-│                ▼                                                        │
-│  ┌──────────────────────────────┐                                      │
-│  │  CheckProcessController      │                                      │
-│  │  checkProcess()              │                                      │
-│  └──────────────┬───────────────┘                                      │
-│                 │                                                       │
-│                 ▼                                                       │
-│  ┌──────────────────────────────────────┐                              │
-│  │  $token = $request->get('token')     │                              │
-│  └──────────────┬───────────────────────┘                              │
-│                 │                                                       │
-│                 ▼                                                       │
-│  ┌──────────────────────────────────────┐                              │
-│  │  AccessToken::where('token', $token) │                              │
-│  │  ->first()                           │                              │
-│  └──────────────┬───────────────────────┘                              │
-│                 │                                                       │
-│      ┌──────────┴──────────┐                                           │
-│      ▼                     ▼                                            │
-│  [Token Valid]        [Token Invalid]                                  │
-│      │                     │                                            │
-│      ▼                     ▼                                            │
-│  Continue                401 JSON Response                             │
-│  Processing              "Invalid token"                               │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-**Table**: `access-token` (legacy hyphenated name)
+This was the Crypto Checker's `GET /api/check-process?token=xxx` (`Api\CheckProcessController`, token looked up in the legacy `access-token` table). It was removed with the crypto feature on 2026-12-15 and now answers 404; the `access-token` table was kept with its data and nothing reads it. Machine callers now use per-module bearer tokens (Streamr, Meetly, games-site, LinkedIn and Studio extensions: see routes/api.php).
 
 ---
 
-## 3. Crypto Module Logic Flows
+## 3. Crypto Module Logic Flows (removed)
 
-### 3.1 Main API Processing Flow (CheckProcessController)
-
-This is the **core business logic** that runs periodically to check crypto prices and trigger notifications.
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                    CRYPTO CHECK PROCESS FLOW                            │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  [GET /api/check-process?token=xxx]                                    │
-│                │                                                        │
-│                ▼                                                        │
-│  ┌─────────────────────────────┐                                       │
-│  │    Validate Token           │                                       │
-│  │    (access-token table)     │                                       │
-│  └──────────────┬──────────────┘                                       │
-│                 │                                                       │
-│                 ▼                                                       │
-│  ┌─────────────────────────────┐                                       │
-│  │  Task::current()->get()     │                                       │
-│  │  Get all active tasks       │                                       │
-│  └──────────────┬──────────────┘                                       │
-│                 │                                                       │
-│                 ▼                                                       │
-│  ┌─────────────────────────────┐                                       │
-│  │  foreach ($currentTasks)    │◄────────────────┐                     │
-│  │     processTask($task)      │                 │                     │
-│  └──────────────┬──────────────┘                 │                     │
-│                 │                                │                     │
-│                 ▼                                │                     │
-│     ┌───────────────────────┐                   │                     │
-│     │ Is taskCoin == 'btc'? │                   │                     │
-│     └───────────┬───────────┘                   │                     │
-│           Yes   │   No                          │                     │
-│          ┌──────┴──────┐                        │                     │
-│          ▼             ▼                        │                     │
-│    processBtc()   Log & Return                  │                     │
-│          │                                      │                     │
-│          ▼                                      │                     │
-│  ┌───────────────────────┐                     │                     │
-│  │ Check taskType        │                     │                     │
-│  └───────────┬───────────┘                     │                     │
-│        ┌─────┴─────┐                           │                     │
-│        ▼           ▼                           │ Loop                │
-│  'to buy'     'to sell'                        │                     │
-│        │           │                           │                     │
-│        ▼           ▼                           │                     │
-│  toBuyProcess() toSellProcess()                │                     │
-│        │           │                           │                     │
-│        └─────┬─────┘                           │                     │
-│              │                                 │                     │
-│              ▼                                 │                     │
-│      $processedTasks[]────────────────────────►┘                     │
-│                                                                       │
-│  ┌────────────────────────────────────────────────────────────┐      │
-│  │                    POST-PROCESSING                          │      │
-│  │                                                              │      │
-│  │  saveCryptoPrice($processedTasks)   ──► historical_price    │      │
-│  │  saveCryptoLadder($processedTasks)  ──► historical_ladder   │      │
-│  │  saveDifferenceHistory($processedTasks) ──► difference_history │   │
-│  │                                                              │      │
-│  └──────────────────────────────────────────────────────────────┘      │
-│                                                                         │
-│  Return JSON Response with all processed task results                  │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-**Key File**: `app/Http/Controllers/Api/CheckProcessController.php`
-
-### 3.2 "To Buy" Logic Flow
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                         TO BUY PROCESS FLOW                             │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  Input: Task with taskType = 'to buy'                                  │
-│                                                                         │
-│  Task Fields Used:                                                     │
-│  • toBuyCurrentCashValue (PHP amount to invest)                        │
-│  • toBuyStartingCoinValue (BTC baseline)                               │
-│  • toBuyMinThreshold (minimum PHP difference to notify)                │
-│  • toBuyIntervalThreshold (interval for notification grouping)         │
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │                    CALCULATION FLOW                              │   │
-│  │                                                                   │   │
-│  │  1. Get BTC Price from CoinGecko API                             │   │
-│  │     ──► btcToPhpRate = PHP price per 1 BTC                       │   │
-│  │                                                                   │   │
-│  │  2. Calculate potential BTC purchase                              │   │
-│  │     toBuyCoinAmount = toBuyCurrentCashValue / btcToPhpRate       │   │
-│  │                                                                   │   │
-│  │  3. Calculate CoinsPH fee (0.5%)                                  │   │
-│  │     coinsChargeInBtc = (toBuyCurrentCashValue * 0.005) / rate    │   │
-│  │                                                                   │   │
-│  │  4. Calculate final BTC after fee                                 │   │
-│  │     finalBtcAmount = toBuyCoinAmount - coinsChargeInBtc          │   │
-│  │                                                                   │   │
-│  │  5. Calculate difference from starting value                      │   │
-│  │     btcDifference = finalBtcAmount - toBuyStartingCoinValue      │   │
-│  │                                                                   │   │
-│  │  6. Convert difference to PHP                                     │   │
-│  │     differenceInPhp = btcDifference * btcToPhpRate               │   │
-│  │                                                                   │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │                    THRESHOLD CHECK                               │   │
-│  │                                                                   │   │
-│  │  if (differenceInPhp > toBuyMinThreshold) {                      │   │
-│  │      thresholdQuotient = floor(differenceInPhp / intervalThreshold) │
-│  │                                                                   │   │
-│  │      // Check if already notified today at this level            │   │
-│  │      ThresholdTask::where([                                      │   │
-│  │          'usersId' => task.usersId,                              │   │
-│  │          'taskId' => task.id,                                    │   │
-│  │          'thresholdQuotient' => thresholdQuotient,               │   │
-│  │          'date' => today                                         │   │
-│  │      ])->first()                                                 │   │
-│  │                                                                   │   │
-│  │      if NOT exists:                                              │   │
-│  │          - Create ThresholdTask record                           │   │
-│  │          - sendNotificationToBuy() ──► Send Email                │   │
-│  │  }                                                               │   │
-│  │                                                                   │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-### 3.3 "To Sell" Logic Flow
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                         TO SELL PROCESS FLOW                            │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  Input: Task with taskType = 'to sell'                                 │
-│                                                                         │
-│  Task Fields Used:                                                     │
-│  • currentCoinValue (BTC amount held)                                  │
-│  • startingPhpValue (PHP baseline)                                     │
-│  • minThreshold (minimum PHP difference to notify)                     │
-│  • intervalThreshold (interval for notification grouping)              │
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │                    CALCULATION FLOW                              │   │
-│  │                                                                   │   │
-│  │  1. Get BTC Price from CoinGecko API                             │   │
-│  │     ──► btcToPhpRate = PHP price per 1 BTC                       │   │
-│  │                                                                   │   │
-│  │  2. Calculate potential PHP value                                 │   │
-│  │     potentialValue = currentCoinValue * btcToPhpRate             │   │
-│  │                                                                   │   │
-│  │  3. Calculate CoinsPH fee (0.5%)                                  │   │
-│  │     coinsCharge = potentialValue * 0.005                         │   │
-│  │                                                                   │   │
-│  │  4. Calculate final PHP after fee                                 │   │
-│  │     finalAmount = potentialValue - coinsCharge                   │   │
-│  │                                                                   │   │
-│  │  5. Calculate difference from starting value                      │   │
-│  │     difference = finalAmount - startingPhpValue                  │   │
-│  │                                                                   │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │                    THRESHOLD CHECK                               │   │
-│  │                                                                   │   │
-│  │  if (difference > minThreshold) {                                │   │
-│  │      thresholdQuotient = floor(difference / intervalThreshold)   │   │
-│  │                                                                   │   │
-│  │      // Check if already notified today at this level            │   │
-│  │      ThresholdTask::where([...same as buy...])->first()          │   │
-│  │                                                                   │   │
-│  │      if NOT exists:                                              │   │
-│  │          - Create ThresholdTask record                           │   │
-│  │          - sendNotificationToSell() ──► Send Email               │   │
-│  │  }                                                               │   │
-│  │                                                                   │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-### 3.4 Historical Data Saving Flow
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                    HISTORICAL DATA PERSISTENCE                          │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  After all tasks processed:                                            │
-│                                                                         │
-│  ┌────────────────────────────────────────────────────────────────┐    │
-│  │  saveBTCPrice()                                                 │    │
-│  │                                                                  │    │
-│  │  • Fetch BTC price from CoinGecko                               │    │
-│  │  • INSERT INTO historical_price (coinType, valueInPhp)          │    │
-│  │                                                                  │    │
-│  │  Result: New row every 5 minutes (via cron)                     │    │
-│  └────────────────────────────────────────────────────────────────┘    │
-│                                                                         │
-│  ┌────────────────────────────────────────────────────────────────┐    │
-│  │  saveBTCLadder()                                                │    │
-│  │                                                                  │    │
-│  │  • Get last 72 historical_price records                         │    │
-│  │  • Calculate percentage changes from current price              │    │
-│  │  • Build ladder structure with diffs                            │    │
-│  │  • INSERT INTO historical_ladder (data JSON)                    │    │
-│  │                                                                  │    │
-│  │  Ladder Data Structure:                                         │    │
-│  │  {                                                              │    │
-│  │    "id": "btc-2024-01-15T10:30:00Z",                           │    │
-│  │    "values": [0.00123, 0.00234, ...],  // 72 pct changes       │    │
-│  │    "metadata": {                                                │    │
-│  │      "asset": "BTC",                                           │    │
-│  │      "interval_min": 5,                                        │    │
-│  │      "ts": "2024-01-15T10:30:00Z",                             │    │
-│  │      "close": 6490512.70,                                      │    │
-│  │      "diffs": {                                                │    │
-│  │        "5": {"ts": "...", "abs": 1234.56, "pct": 0.0012},     │    │
-│  │        "10": {...},                                            │    │
-│  │        ...                                                     │    │
-│  │      }                                                         │    │
-│  │    }                                                           │    │
-│  │  }                                                              │    │
-│  └────────────────────────────────────────────────────────────────┘    │
-│                                                                         │
-│  ┌────────────────────────────────────────────────────────────────┐    │
-│  │  saveDifferenceHistory()                                        │    │
-│  │                                                                  │    │
-│  │  • For each processed task result:                              │    │
-│  │  • Extract task data and calculate cash difference              │    │
-│  │  • INSERT INTO difference_history:                              │    │
-│  │    - usersId                                                    │    │
-│  │    - taskType ('to buy' or 'to sell')                          │    │
-│  │    - toSellCurrentCoinValue / toBuyCurrentCashValue            │    │
-│  │    - toSellStartingPhpValue / toBuyStartingCoinValue           │    │
-│  │    - cashDifference                                            │    │
-│  └────────────────────────────────────────────────────────────────┘    │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+The Crypto Checker was removed on 2026-12-15 (DS AXIS no longer does crypto): the `/api/check-process` price checker (an outside cron called it every 5 minutes; it read BTC prices from CoinGecko, emailed buy / sell alerts through each user's own SMTP row, and wrote price, ladder and difference history), the `/crypto-*` pages and the sidebar group, the `Crypto*` controllers and the models `Task`, `ThresholdTask`, `HistoricalPrice`, `HistoricalLadder`, `DifferenceHistory`, `IncomeLogger`, `NotificationHistory`, `NotificationEmail`, `NotificationReceiver`, `AccessToken`. Its tables (`task`, `threshold_task`, `historical_price`, `historical_ladder`, `difference_history`, `income_logger`, `notification_history`, `notification_email`, `notification_receiver`, `access-token`) were kept with their data; nothing reads them.
 
 ---
 
 ## 4. External API Integrations
 
-### 4.1 CoinGecko API Integration
+### 4.1 CoinGecko API Integration (removed)
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                      COINGECKO API INTEGRATION                          │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  Endpoint: https://api.coingecko.com/api/v3/simple/price               │
-│                                                                         │
-│  Parameters:                                                           │
-│  • ids=bitcoin                                                         │
-│  • vs_currencies=php                                                   │
-│  • x_cg_demo_api_key={API_KEY}                                        │
-│                                                                         │
-│  API Key: CG-k3ZFMjdtUQf6a1XNNAA4ajc2 (Demo tier)                     │
-│                                                                         │
-│  Response Format:                                                      │
-│  {                                                                     │
-│    "bitcoin": {                                                        │
-│      "php": 6490512.70                                                │
-│    }                                                                   │
-│  }                                                                     │
-│                                                                         │
-│  Usage in Code:                                                        │
-│  ┌──────────────────────────────────────────────────────────────────┐ │
-│  │  private function getBtcPriceFromCoinGecko(): array              │ │
-│  │  {                                                                │ │
-│  │      $response = file_get_contents($url);                        │ │
-│  │      $data = json_decode($response, true);                       │ │
-│  │      return [                                                    │ │
-│  │          'btc_to_php_rate' => $data['bitcoin']['php'],          │ │
-│  │          'coingecko_data' => $data                               │ │
-│  │      ];                                                          │ │
-│  │  }                                                                │ │
-│  └──────────────────────────────────────────────────────────────────┘ │
-│                                                                         │
-│  Error Handling:                                                       │
-│  • Catches exceptions from file_get_contents                          │
-│  • Returns error array if API fails                                   │
-│  • Logs errors to Laravel log                                         │
-│                                                                         │
-│  Call Frequency: Every API request (5-minute cron interval)           │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-### 4.2 CoinsPH Fee Calculation
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                      COINSPH FEE CALCULATIONS                           │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  Fee Rate: 0.5% (0.005)                                                │
-│                                                                         │
-│  For BUYING:                                                           │
-│  ┌──────────────────────────────────────────────────────────────────┐ │
-│  │  chargeInPhp = cashValue * 0.005                                 │ │
-│  │  chargeInBtc = chargeInPhp / (cashValue / btcAmount)            │ │
-│  │                                                                   │ │
-│  │  Final BTC = purchasedBtc - chargeInBtc                          │ │
-│  └──────────────────────────────────────────────────────────────────┘ │
-│                                                                         │
-│  For SELLING:                                                          │
-│  ┌──────────────────────────────────────────────────────────────────┐ │
-│  │  charge = potentialValue * 0.005                                 │ │
-│  │                                                                   │ │
-│  │  Final PHP = potentialValue - charge                             │ │
-│  └──────────────────────────────────────────────────────────────────┘ │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+The BTC price lookup and the 0.5% CoinsPH fee maths (old §4.2) were part of the Crypto Checker, removed on 2026-12-15. Nothing calls CoinGecko any more.
 
 ---
 
@@ -535,104 +184,9 @@ This is the **core business logic** that runs periodically to check crypto price
 
 ---
 
-## 5. Notification System Flow
+## 5. Notification System Flow (removed)
 
-### 5.1 Email Notification Architecture
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                      EMAIL NOTIFICATION SYSTEM                          │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │  PER-USER SMTP CONFIGURATION                                    │   │
-│  │                                                                   │   │
-│  │  notification_email table:                                       │   │
-│  │  • usersId ──► Links to users.id                                │   │
-│  │  • email ──► SMTP sender email                                  │   │
-│  │  • password ──► SMTP password (stored plain!)                   │   │
-│  │  • smtp_host ──► e.g., "smtp.gmail.com"                         │   │
-│  │  • smtp_port ──► e.g., 587                                      │   │
-│  │                                                                   │   │
-│  │  notification_receiver table:                                    │   │
-│  │  • usersId ──► Links to users.id                                │   │
-│  │  • emailRecipient ──► Where to send alerts                      │   │
-│  │                                                                   │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │  NOTIFICATION SEND FLOW                                         │   │
-│  │                                                                   │   │
-│  │  1. Get NotificationEmail for task's usersId                    │   │
-│  │  2. Get NotificationReceiver for task's usersId                 │   │
-│  │  3. Validate SMTP configuration exists                          │   │
-│  │  4. Dynamically configure Laravel mailer:                       │   │
-│  │                                                                   │   │
-│  │     config(['mail.mailers.smtp' => [                            │   │
-│  │         'transport' => 'smtp',                                  │   │
-│  │         'host' => $notificationEmail->smtp_host,                │   │
-│  │         'port' => $notificationEmail->smtp_port,                │   │
-│  │         'username' => $notificationEmail->email,                │   │
-│  │         'password' => $notificationEmail->password,             │   │
-│  │         'encryption' => 'tls',                                  │   │
-│  │     ]]);                                                        │   │
-│  │                                                                   │   │
-│  │  5. Send email via Mail::raw()                                  │   │
-│  │  6. Save to notification_history table                          │   │
-│  │                                                                   │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  Email Templates:                                                      │
-│                                                                         │
-│  BUY Alert:                                                            │
-│  ┌──────────────────────────────────────────────────────────────┐     │
-│  │ Subject: Buy Crypto To Earn - {difference}                   │     │
-│  │ Body: The earning you will get if you buy now is {diff} PHP. │     │
-│  └──────────────────────────────────────────────────────────────┘     │
-│                                                                         │
-│  SELL Alert:                                                           │
-│  ┌──────────────────────────────────────────────────────────────┐     │
-│  │ Subject: Sell Your Crypto To Earn - {difference}             │     │
-│  │ Body: The earning you will get if you sell now is {diff} PHP.│     │
-│  └──────────────────────────────────────────────────────────────┘     │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
-
-### 5.2 Threshold Deduplication Logic
-
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                    THRESHOLD DEDUPLICATION                              │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  Purpose: Prevent sending duplicate notifications for the same         │
-│           threshold level on the same day.                             │
-│                                                                         │
-│  threshold_task table:                                                 │
-│  • usersId                                                             │
-│  • taskId                                                              │
-│  • thresholdQuotient ──► floor(difference / intervalThreshold)        │
-│  • date                                                                │
-│                                                                         │
-│  Logic:                                                                │
-│  ┌──────────────────────────────────────────────────────────────────┐ │
-│  │  Example: intervalThreshold = 100 PHP                            │ │
-│  │                                                                   │ │
-│  │  If difference = 250 PHP:                                        │ │
-│  │  • thresholdQuotient = floor(250 / 100) = 2                     │ │
-│  │                                                                   │ │
-│  │  If difference = 350 PHP:                                        │ │
-│  │  • thresholdQuotient = floor(350 / 100) = 3                     │ │
-│  │                                                                   │ │
-│  │  Notification sent only when:                                    │ │
-│  │  • New quotient level reached today                              │ │
-│  │  • No existing record for (usersId, taskId, quotient, date)     │ │
-│  │                                                                   │ │
-│  └──────────────────────────────────────────────────────────────────┘ │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+This was the Crypto Checker's buy / sell email alerts (per-user SMTP in `notification_email`, recipient in `notification_receiver`, log in `notification_history`, one alert per threshold level per day via `threshold_task`). Removed with the crypto feature on 2026-12-15; the four tables were kept with their data and nothing reads them. Each module now sends its own mail (Lead Finder, AniSystem mail, e-commerce store SMTP, Meetly / Streamr events).
 
 ---
 
@@ -943,54 +497,9 @@ This is the **core business logic** that runs periodically to check crypto price
 
 ---
 
-## 8. Income Logger Flow
+## 8. Income Logger Flow (removed)
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                    INCOME LOGGER FLOW                                   │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  Purpose: Manual logging of crypto trading income                      │
-│                                                                         │
-│  CREATE INCOME LOG                                                     │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │  Route: POST /crypto-income-logger-add                          │   │
-│  │  Controller: CryptoIncomeLoggerController@store                 │   │
-│  │                                                                   │   │
-│  │  Input Fields:                                                   │   │
-│  │  • taskCoin: required|string|max:10                             │   │
-│  │  • taskType: required|in:to buy,to sell                         │   │
-│  │  • transactionDate: required|date                               │   │
-│  │  • transactionTime: required|date_format:H:i                    │   │
-│  │  • originalPhpValue: required|numeric|min:0|regex:/^\d+(\.\d{1,2})?$/ │
-│  │  • newPhpValue: required|numeric|min:0|regex:/^\d+(\.\d{1,2})?$/│   │
-│  │                                                                   │   │
-│  │  Processing:                                                     │   │
-│  │  • Combine date + time into transactionDateTime                 │   │
-│  │  • Set usersId = Auth::user()->id                               │   │
-│  │  • Set delete_status = 'active'                                 │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-│  LIST WITH FILTERS                                                     │
-│  ┌─────────────────────────────────────────────────────────────────┐   │
-│  │  Route: GET /crypto-income-logger                               │   │
-│  │                                                                   │   │
-│  │  Available Filters:                                              │   │
-│  │  • start_date, end_date (date range)                            │   │
-│  │  • task_type ('to buy' or 'to sell')                            │   │
-│  │  • coin_type (BTC, ETH, etc.)                                   │   │
-│  │                                                                   │   │
-│  │  Aggregations Calculated:                                        │   │
-│  │  • totalToBuyDifference (all time, all buy transactions)       │   │
-│  │  • totalToSellDifference (all time, all sell transactions)     │   │
-│  │  • filteredToBuyDifference (filtered buy transactions)         │   │
-│  │  • filteredToSellDifference (filtered sell transactions)       │   │
-│  │                                                                   │   │
-│  │  Formula: sum(newPhpValue - originalPhpValue)                   │   │
-│  └─────────────────────────────────────────────────────────────────┘   │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+The crypto Income Logger (`/crypto-income-logger`, `CryptoIncomeLoggerController`, `IncomeLogger` model) was removed with the Crypto Checker on 2026-12-15; the `income_logger` table was kept with its data and nothing reads it.
 
 ---
 
@@ -1265,41 +774,9 @@ Never twice through the move: a person's run starts at the step after what was a
 
 ## 9. Data Flow Diagrams
 
-### 9.1 Crypto Module Data Flow
+### 9.1 Crypto Module Data Flow (removed)
 
-```
-┌─────────────────────────────────────────────────────────────────────────┐
-│                    CRYPTO MODULE DATA FLOW                              │
-├─────────────────────────────────────────────────────────────────────────┤
-│                                                                         │
-│  External                Internal                   Storage             │
-│  ┌─────────┐            ┌─────────────────────┐    ┌─────────────────┐ │
-│  │CoinGecko│───────────►│CheckProcessController│───►│historical_price │ │
-│  │   API   │ BTC Price  │                     │    │                 │ │
-│  └─────────┘            │ ┌─────────────────┐ │    ├─────────────────┤ │
-│                         │ │Process Buy/Sell │ │───►│historical_ladder│ │
-│  ┌─────────┐            │ │Calculate Diff   │ │    │                 │ │
-│  │  task   │───────────►│ │Check Threshold  │ │    ├─────────────────┤ │
-│  │ table   │ Task Data  │ └────────┬────────┘ │───►│difference_history│
-│  └─────────┘            │          │          │    │                 │ │
-│                         │          ▼          │    ├─────────────────┤ │
-│  ┌─────────┐            │ ┌─────────────────┐ │───►│threshold_task   │ │
-│  │threshold│◄───────────│ │Send Notification│ │    │                 │ │
-│  │  _task  │ Dedup Check│ └────────┬────────┘ │    ├─────────────────┤ │
-│  └─────────┘            │          │          │───►│notification_    │ │
-│                         │          ▼          │    │     history     │ │
-│  ┌─────────┐            │ ┌─────────────────┐ │    └─────────────────┘ │
-│  │notif_   │───────────►│ │Configure SMTP   │ │                        │
-│  │ email   │ SMTP Config│ │Send Email       │ │                        │
-│  └─────────┘            │ └─────────────────┘ │                        │
-│                         │          │          │                        │
-│  ┌─────────┐            │          ▼          │                        │
-│  │notif_   │───────────►│   [Email Sent]     │                        │
-│  │receiver │ Recipient  └─────────────────────┘                        │
-│  └─────────┘                                                           │
-│                                                                         │
-└─────────────────────────────────────────────────────────────────────────┘
-```
+Removed with the Crypto Checker on 2026-12-15 (see Section 3); its tables were kept with their data and nothing reads them.
 
 ### 9.2 E-commerce Order Data Flow
 
@@ -1346,10 +823,10 @@ Never twice through the move: a person's run starts at the step after what was a
 
 ## 10. Common Query Patterns by Module
 
-### 10.1 User-Scoped Queries (Crypto/Income)
+### 10.1 User-Scoped Queries (`delete_status` + `usersId` modules)
 
 ```php
-// Standard pattern for user-specific data
+// Standard pattern for user-specific data (the crypto models that first used it were removed 2026-12-15)
 $data = Model::active()
     ->forUser(Auth::id())
     ->orderBy('created_at', 'desc')
@@ -1358,15 +835,8 @@ $data = Model::active()
 // With date filtering
 $data = Model::active()
     ->forUser(Auth::id())
-    ->whereBetween('transactionDateTime', [$start, $end])
+    ->whereBetween('created_at', [$start, $end])
     ->get();
-
-// Aggregation with filters
-$total = Model::active()
-    ->forUser($userId)
-    ->byTaskType('to buy')
-    ->get()
-    ->sum(fn($item) => $item->newPhpValue - $item->originalPhpValue);
 ```
 
 ### 10.2 E-commerce Queries
@@ -1416,15 +886,9 @@ $chapters = AsCourseChapter::where('asCoursesId', $courseId)
 
 ## 11. Critical Business Rules
 
-### 11.1 Crypto Module Rules
+### 11.1 Crypto Module Rules (removed)
 
-| Rule | Implementation | Location |
-|------|---------------|----------|
-| Notify only on new threshold level | ThresholdTask deduplication check | `CheckProcessController::checkToBuyThresholdTask()` |
-| One notification per quotient per day | date + quotient uniqueness | `threshold_task` table |
-| CoinsPH fee is 0.5% | Hardcoded constant | `getCoinsCharge()`, `getCoinsChargeForBuy()` |
-| Per-user SMTP configuration | Dynamic mail config | `sendNotificationToBuy()`, `sendNotificationToSell()` |
-| All crypto data is user-scoped | `usersId` filter | All crypto queries |
+The Crypto Checker and its rules were removed on 2026-12-15; its tables were kept with their data and nothing reads them.
 
 ### 11.2 E-commerce Rules
 
@@ -1453,15 +917,15 @@ $chapters = AsCourseChapter::where('asCoursesId', $courseId)
 | Entry Point | Protection | Notes |
 |-------------|------------|-------|
 | Web routes | `->middleware('auth')` | Redirects to login |
-| API `/check-process` | Token-based via `access-token` table | No expiration |
+| API `/check-process` | Removed 2026-12-15 with the Crypto Checker (404 now) | `access-token` table kept, unread |
 | File uploads | Auth middleware + validation | Size/type limits |
 
 ### 12.2 Authorization Gaps (Known Issues)
 
 1. **No role-based access control** - All authenticated users have same permissions
 2. **No ownership validation in some e-commerce routes** - Products not user-scoped
-3. **API token has no expiration** - Security risk
-4. **SMTP passwords stored in plain text** - `notification_email.password`
+3. ~~API token has no expiration~~ - gone with `/api/check-process` (removed 2026-12-15)
+4. **SMTP passwords stored in plain text** - `notification_email.password` (the crypto alerts' table: kept with its data after 2026-12-15, nothing reads it; clear the passwords if they are still real)
 
 ### 12.3 Input Validation
 
@@ -1477,26 +941,12 @@ $chapters = AsCourseChapter::where('asCoursesId', $courseId)
 
 | Service | Purpose | Failure Handling |
 |---------|---------|------------------|
-| CoinGecko API | BTC price data | Returns error array, logged |
-| User SMTP servers | Email notifications | Catches exception, logs error |
 | Salpakan Tactics! game server (`/api/axis/v1`) | Players, activity, orders, analytics codes | `SalpakanApiException`; step marked failed in `games_sync_states`, next sync carries on from its cursor |
 | Acumbamail API | Adds game players to list 1571430 (games_salpakan) | `AcumbamailException`; 400 counted per player, 401/429/unreachable stop the batch |
 
 ### 13.2 Internal Dependencies
 
-```
-CheckProcessController depends on:
-├── Task model (data source)
-├── AccessToken model (authentication)
-├── ThresholdTask model (deduplication)
-├── NotificationEmail model (SMTP config)
-├── NotificationReceiver model (recipients)
-├── NotificationHistory model (logging)
-├── HistoricalPrice model (persistence)
-├── HistoricalLadder model (persistence)
-├── DifferenceHistory model (persistence)
-└── CoinGecko API (external)
-```
+CheckProcessController and the ten crypto models it depended on were removed on 2026-12-15 (see Section 3).
 
 ---
 
@@ -1506,8 +956,6 @@ CheckProcessController depends on:
 
 | Symptom | Likely Cause | Solution |
 |---------|--------------|----------|
-| No notifications sent | Missing `notification_email` record | Check user has SMTP config |
-| Duplicate notifications | `threshold_task` not being created | Check date format matches |
 | Wrong soft delete behavior | Module uses different pattern | Check codebase-architect for correct pattern |
 | Empty product list | `deleteStatus` value mismatch | Use `1` not `'active'` for e-commerce |
 | Chapters not ordered | Missing `orderBy('chapterOrder')` | Add to query |
@@ -1519,11 +967,6 @@ CheckProcessController depends on:
 DB::enableQueryLog();
 // ... execute queries
 Log::info(DB::getQueryLog());
-
-// Check notification flow
-Log::info("Task usersId: {$task->usersId}");
-Log::info("Notification email found: " . ($notificationEmail ? 'YES' : 'NO'));
-Log::info("SMTP config: " . json_encode($notificationEmail->toArray()));
 ```
 
 ---
@@ -1534,8 +977,6 @@ Log::info("SMTP config: " . json_encode($notificationEmail->toArray()));
 
 | Controller | Primary Logic | Key Methods |
 |------------|---------------|-------------|
-| `CheckProcessController` | Crypto price checking, notifications | `checkProcess()`, `toBuyProcess()`, `toSellProcess()` |
-| `CryptoIncomeLoggerController` | Income logging CRUD | `index()`, `store()`, `destroy()` |
 | `ProductsController` | E-commerce product management | Full CRUD + variants, images, shipping |
 | `OrdersCustomAddController` | Order creation wizard | Multi-step order creation |
 | `AniSensoCourseController` | Removed 2026-12-14 (course data stays for e-commerce) | — |
@@ -1548,7 +989,7 @@ Log::info("SMTP config: " . json_encode($notificationEmail->toArray()));
 
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
-| `/api/check-process` | GET | Trigger crypto price check (cron) |
+| `/api/check-process` | GET | Removed 2026-12-15 with the Crypto Checker (404 now) |
 | `/api/user` | GET | Get authenticated user (Sanctum) |
 | `/api/streamr/v1/*` | GET/POST/PUT | Streamr only (StreamrApiToken: bearer + timestamp + HMAC; 120/min) — see Section 8c |
 
@@ -1556,7 +997,7 @@ Log::info("SMTP config: " . json_encode($notificationEmail->toArray()));
 
 | Schedule | Endpoint | Purpose |
 |----------|----------|---------|
-| Every 5 min | `/api/check-process?token=xxx` | Update prices, check thresholds |
+| ~~Every 5 min~~ | ~~`/api/check-process?token=xxx`~~ | Removed 2026-12-15 with the Crypto Checker: switch off the outside cron that called it |
 | Every 15 min | `games:sync salpakan --seconds=720 --by=scheduler` (App\Console\Kernel) | Salpakan Tactics! players, activity, orders → AXIS; sales → /ecom-orders; players → Acumbamail; analytics codes read back |
 
 ---

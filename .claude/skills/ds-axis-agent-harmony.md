@@ -12,7 +12,7 @@
 
 | Venture | Description | Status |
 |---------|-------------|--------|
-| Dragon Scale Crypto | Cryptocurrency investment tracking | Active |
+| Dragon Scale Crypto | Cryptocurrency investment tracking (the Crypto Checker) | Removed 2026-12-15; its tables were kept with their data, nothing reads them |
 | Dragon Scale Store(s) | E-commerce product management | Active |
 | anee.io (was Ani-Senso Academy) | Educational courses & memberships | Active |
 | CRM & Clients | Client relationship management | Active |
@@ -368,7 +368,7 @@ Agents communicate through:
 | Sub-Venture | Table Prefix | Controller Folder | View Folder |
 |-------------|--------------|-------------------|-------------|
 | Core AXIS | (none) | `Controllers/` | `views/` |
-| Crypto | `task`, `historical_*`, `income_*` | `Controllers/Crypto*` | `crypto-*` |
+| Crypto (removed 2026-12-15; tables kept with their data, nothing reads them) | `task`, `historical_*`, `income_*` | none | none |
 | E-commerce | `ecom_*` | `Controllers/Ecommerce/` | `ecommerce/` |
 | anee.io (Ani-Senso code) | `as_*` | `Controllers/aniSensoAdmin/` | `aniSensoAdmin/` |
 | Access/Tags | `axis_*`, `clients_*` | Various | Various |

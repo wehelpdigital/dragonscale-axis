@@ -3,21 +3,21 @@
         <div class="d-flex">
             <!-- LOGO -->
             <div class="navbar-brand-box">
-                <a href="index" class="logo logo-dark">
+                <a href="{{ route('root') }}" class="logo logo-dark">
                     <span class="logo-sm">
-                        <img src="{{ URL::asset ('build/images/logo.svg') }}" alt="" height="22">
+                        <img src="{{ URL::asset('build/images/axis-mark.svg') }}" alt="DS AXIS" height="30">
                     </span>
                     <span class="logo-lg">
-                        <img src="{{ URL::asset ('build/images/logo-dark.png') }}" alt="" height="17">
+                        <img src="{{ URL::asset('build/images/axis-logo-dark.svg') }}" alt="DS AXIS" height="30">
                     </span>
                 </a>
 
-                <a href="index" class="logo logo-light">
+                <a href="{{ route('root') }}" class="logo logo-light">
                     <span class="logo-sm">
-                        <img src="{{ URL::asset ('build/images/logo-light.svg') }}" alt="" height="22">
+                        <img src="{{ URL::asset('build/images/axis-mark.svg') }}" alt="DS AXIS" height="30">
                     </span>
                     <span class="logo-lg">
-                        <img src="{{ URL::asset ('build/images/logo-light.png') }}" alt="" height="19">
+                        <img src="{{ URL::asset('build/images/axis-logo-light.svg') }}" alt="DS AXIS" height="30">
                     </span>
                 </a>
             </div>
@@ -288,7 +288,6 @@
 
                             <a href="index" class="dropdown-item" key="t-default">@lang('translation.Default')</a>
                             <a href="dashboard-saas" class="dropdown-item" key="t-saas">@lang('translation.Saas')</a>
-                            <a href="dashboard-crypto" class="dropdown-item" key="t-crypto">@lang('translation.Crypto')</a>
                             <a href="dashboard-blog" class="dropdown-item" key="t-blog">@lang('translation.Blog')</a>
                             <a href="dashboard-job" class="dropdown-item" key="t-Jobs">@lang('translation.Jobs')</a>
                         </div>
@@ -398,22 +397,6 @@
                                     <a href="ecommerce-checkout" class="dropdown-item" key="t-checkout">@lang('translation.Checkout')</a>
                                     <a href="ecommerce-shops" class="dropdown-item" key="t-shops">@lang('translation.Shops')</a>
                                     <a href="ecommerce-add-product" class="dropdown-item" key="t-add-product">@lang('translation.Add_Product')</a>
-                                </div>
-                            </div>
-
-                            <div class="dropdown">
-                                <a class="dropdown-item dropdown-toggle arrow-none" href="#" id="topnav-crypto" role="button">
-                                    <span key="t-crypto">@lang('translation.Crypto')</span>
-                                    <div class="arrow-down"></div>
-                                </a>
-                                <div class="dropdown-menu" aria-labelledby="topnav-crypto">
-                                    <a href="crypto-wallet" class="dropdown-item" key="t-wallet">@lang('translation.Wallet')</a>
-                                    <a href="crypto-buy-sell" class="dropdown-item" key="t-buy">@lang('translation.Buy_Sell')</a>
-                                    <a href="crypto-exchange" class="dropdown-item" key="t-exchange">@lang('translation.Exchange')</a>
-                                    <a href="crypto-lending" class="dropdown-item" key="t-lending">@lang('translation.Lending')</a>
-                                    <a href="crypto-orders" class="dropdown-item" key="t-orders">@lang('translation.Orders')</a>
-                                    <a href="crypto-kyc-application" class="dropdown-item" key="t-kyc">@lang('translation.KYC_Application')</a>
-                                    <a href="crypto-ico-landing" class="dropdown-item" key="t-ico">@lang('translation.ICO_Landing')</a>
                                 </div>
                             </div>
 

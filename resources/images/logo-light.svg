@@ -1,14 +1,11 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Generator: Adobe Illustrator 22.0.1, SVG Export Plug-In . SVG Version: 6.00 Build 0)  -->
-<svg version="1.1" id="Layer_1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px"
-	 viewBox="0 0 225 225" style="enable-background:new 0 0 225 225;" xml:space="preserve">
-<style type="text/css">
-	.st0{fill:none;stroke:#ffffff;stroke-width:20;stroke-linecap:round;stroke-miterlimit:3;}
-</style>
-<g transform="matrix( 1, 0, 0, 1, 0,0) ">
-	<g>
-		<path id="Layer0_0_1_STROKES" class="st0" d="M173.8,151.5l13.6-13.6 M35.4,89.9l29.1-29 M89.4,34.9v1 M137.4,187.9l-0.6-0.4
-			 M36.6,138.7l0.2-0.2 M56.1,169.1l27.7-27.6 M63.8,111.5l74.3-74.4 M87.1,188.1L187.6,87.6 M110.8,114.5l57.8-57.8"/>
-	</g>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>DS AXIS</title>
+  <defs>
+    <linearGradient id="axisFront" x1="12" y1="10" x2="52" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6E80F2"/><stop offset="1" stop-color="#3F57D8"/></linearGradient>
+    <linearGradient id="axisBack" x1="12" y1="2" x2="52" y2="20" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#35D0DF"/><stop offset="1" stop-color="#1A9FB5"/></linearGradient>
+  </defs>
+  <path d="M32.0 2.0C47.5 2.0 58.0 10.6 58.0 24.2C58.0 40.2 46.6 51.6 32.0 60.0C17.4 51.6 6.0 40.2 6.0 24.2C6.0 10.6 16.5 2.0 32.0 2.0Z" fill="url(#axisBack)"/>
+  <path d="M32.0 5.0C47.5 5.0 58.0 13.6 58.0 27.2C58.0 43.2 46.6 54.6 32.0 63.0C17.4 54.6 6.0 43.2 6.0 27.2C6.0 13.6 16.5 5.0 32.0 5.0Z" fill="url(#axisFront)"/>
+  <path d="M21.5 47.5L32 24L42.5 47.5" fill="none" stroke="#FFFFFF" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="miter"/>
+  <circle cx="32" cy="43" r="3.1" fill="#FFFFFF"/>
 </svg>

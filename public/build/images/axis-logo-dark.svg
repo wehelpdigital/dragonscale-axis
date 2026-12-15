@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 246 64" width="246" height="64">
+  <title>DS AXIS</title>
+  <defs>
+    <linearGradient id="axisFront" x1="12" y1="10" x2="52" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6E80F2"/><stop offset="1" stop-color="#3F57D8"/></linearGradient>
+    <linearGradient id="axisBack" x1="12" y1="2" x2="52" y2="20" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#35D0DF"/><stop offset="1" stop-color="#1A9FB5"/></linearGradient>
+    <linearGradient id="axisText" x1="78" y1="17" x2="138" y2="47" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4F63E0"/><stop offset="1" stop-color="#1A9FB5"/></linearGradient>
+  </defs>
+  <path d="M32.0 2.0C47.5 2.0 58.0 10.6 58.0 24.2C58.0 40.2 46.6 51.6 32.0 60.0C17.4 51.6 6.0 40.2 6.0 24.2C6.0 10.6 16.5 2.0 32.0 2.0Z" fill="url(#axisBack)"/>
+  <path d="M32.0 5.0C47.5 5.0 58.0 13.6 58.0 27.2C58.0 43.2 46.6 54.6 32.0 63.0C17.4 54.6 6.0 43.2 6.0 27.2C6.0 13.6 16.5 5.0 32.0 5.0Z" fill="url(#axisFront)"/>
+  <path d="M21.5 47.5L32 24L42.5 47.5" fill="none" stroke="#FFFFFF" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="miter"/>
+  <circle cx="32" cy="43" r="3.1" fill="#FFFFFF"/>
+  <g fill="url(#axisText)" stroke="url(#axisText)" stroke-width="0">
+    <path fill-rule="evenodd" d="M78 17H88C99 17 105 23 105 32C105 41 99 47 88 47H78Z M84.2 23V41H88C95 41 98.8 37.5 98.8 32C98.8 26.5 95 23 88 23Z"/>
+    <path fill="none" stroke-width="6" stroke-linecap="butt" d="M131.1 24.6C129.6 21.4 126.1 20 121.7 20C116.3 20 112.7 22.4 112.7 25.9C112.7 29.6 116.0 30.9 121.7 32C127.6 33.1 130.9 34.6 130.9 38.4C130.9 42.1 127.1 44 121.7 44C116.6 44 113.2 42.4 112.1 39.2"/>
+  </g>
+  <g fill="#2A3042" stroke="#2A3042" stroke-width="0">
+    <path d="M147.1 47L158.29999999999998 17H164.9L176.1 47H169.7L161.6 25.3L153.5 47Z"/>
+    <path d="M178.29999999999998 17H185.39999999999998L191.79999999999998 27.2L198.2 17H205.29999999999998L195.6 32L205.29999999999998 47H198.2L191.79999999999998 36.8L185.39999999999998 47H178.29999999999998L187.99999999999997 32Z"/>
+    <path d="M209.49999999999997 17H215.69999999999996V47H209.49999999999997Z"/>
+    <path fill="none" stroke-width="6" stroke-linecap="butt" d="M241.89999999999998 24.6C240.39999999999998 21.4 236.89999999999998 20 232.49999999999997 20C227.1 20 223.49999999999997 22.4 223.49999999999997 25.9C223.49999999999997 29.6 226.79999999999998 30.9 232.49999999999997 32C238.39999999999998 33.1 241.7 34.6 241.7 38.4C241.7 42.1 237.89999999999998 44 232.49999999999997 44C227.39999999999998 44 223.99999999999997 42.4 222.89999999999998 39.2"/>
+  </g>
+</svg>

@@ -37,14 +37,14 @@ As DS AXIS is the **centralized admin system** for Dragon Scale Web Company, the
 │  ┌─────────────────────────────────────────────────────────────────┐   │
 │  │                                                                   │   │
 │  │  ┌───────────────┐  ┌───────────────┐  ┌───────────────┐        │   │
-│  │  │  Core Tables  │  │ Crypto Venture│  │E-com Venture  │        │   │
+│  │  │  Core Tables  │  │Crypto (unread)│  │E-com Venture  │        │   │
 │  │  │  • users      │  │ • task        │  │ • ecom_*      │        │   │
 │  │  │  • axis_tags  │  │ • historical_*│  │               │        │   │
 │  │  │  • clients_*  │  │ • income_*    │  │               │        │   │
 │  │  └───────────────┘  └───────────────┘  └───────────────┘        │   │
 │  │                                                                   │   │
 │  │  ┌───────────────┐  ┌───────────────┐  ┌───────────────┐        │   │
-│  │  │Ani-Senso Vent.│  │ Notification  │  │Future Ventures│        │   │
+│  │  │Ani-Senso Vent.│  │Notif. (unread)│  │Future Ventures│        │   │
 │  │  │ • as_*        │  │ • notification│  │ • [expandable]│        │   │
 │  │  │               │  │ • threshold_* │  │               │        │   │
 │  │  └───────────────┘  └───────────────┘  └───────────────┘        │   │
@@ -59,11 +59,11 @@ As DS AXIS is the **centralized admin system** for Dragon Scale Web Company, the
 | Table | Records | Notes |
 |-------|---------|-------|
 | `users` | 6 | Admin users |
-| `task` | 1 | Active crypto trading task |
-| `historical_price` | 31,445 | High-volume price snapshots |
-| `historical_ladder` | 31,440 | High-volume ladder data |
-| `difference_history` | 31,443 | High-volume difference tracking |
-| `notification_history` | 41 | Alert notifications |
+| `task` | 1 | Crypto trading task (Crypto Checker removed 2026-12-15: kept, nothing reads it) |
+| `historical_price` | 31,445 | Price snapshots (crypto: kept, nothing reads or writes it since 2026-12-15) |
+| `historical_ladder` | 31,440 | Ladder data (crypto: kept, unread, no longer written) |
+| `difference_history` | 31,443 | Difference tracking (crypto: kept, unread, no longer written) |
+| `notification_history` | 41 | Crypto alert notifications (kept, unread) |
 | `ecom_products` | 8 | Products catalog |
 | `ecom_products_variants` | 9 | Product variations |
 | `ecom_orders` | 0 | Orders (new module) |
@@ -113,7 +113,9 @@ personal_access_tokens (Laravel Sanctum)
 
 ---
 
-### 2.2 Crypto Tracking Module
+### 2.2 Crypto Tracking Module (removed 2026-12-15; tables kept)
+
+The Crypto Checker was removed on 2026-12-15 (DS AXIS no longer does crypto). Every table below was kept with its data, but nothing reads or writes them any more: the models (`Task`, `ThresholdTask`, `IncomeLogger`, `HistoricalPrice`, `HistoricalLadder`, `DifferenceHistory`, `NotificationHistory`, `NotificationEmail`, `NotificationReceiver`, `AccessToken`), the `Crypto*` controllers and `/api/check-process` are gone. The schemas stay here for reference. Do not drop these tables without asking the user.
 
 #### Core Task Table
 ```
@@ -140,8 +142,7 @@ task
 └── updated_at (datetime)
 ```
 
-**Model Mapping**: `App\Models\Task` → `task` table
-**Controller**: `CryptoSetController`, `CryptoCheckerController`
+**Model Mapping**: none (`App\Models\Task` was removed 2026-12-15)
 
 #### Threshold Tracking
 ```
@@ -155,7 +156,7 @@ threshold_task
 └── updated_at (datetime)
 ```
 
-**Model Mapping**: `App\Models\ThresholdTask` → `threshold_task` table
+**Model Mapping**: none (`App\Models\ThresholdTask` was removed 2026-12-15)
 
 #### Income Logging
 ```
@@ -173,8 +174,7 @@ income_logger
 └── updated_at (datetime)
 ```
 
-**Model Mapping**: `App\Models\IncomeLogger` → `income_logger` table
-**Controller**: `CryptoIncomeLoggerController`
+**Model Mapping**: none (`App\Models\IncomeLogger` and `CryptoIncomeLoggerController` were removed 2026-12-15)
 
 #### Historical Data (High-Volume Tables)
 ```
@@ -204,10 +204,7 @@ difference_history (~31K records)
 └── updated_at (datetime)
 ```
 
-**Model Mapping**:
-- `App\Models\HistoricalPrice` → `historical_price`
-- `App\Models\HistoricalLadder` → `historical_ladder`
-- `App\Models\DifferenceHistory` → `difference_history`
+**Model Mapping**: none (`HistoricalPrice`, `HistoricalLadder`, `DifferenceHistory` were removed 2026-12-15; the tables are no longer written)
 
 #### Notification System
 ```
@@ -234,10 +231,7 @@ notification_receiver
 └── emailRecipient (text) ← Recipient email
 ```
 
-**Model Mapping**:
-- `App\Models\NotificationHistory` → `notification_history`
-- `App\Models\NotificationEmail` → `notification_email`
-- `App\Models\NotificationReceiver` → `notification_receiver`
+**Model Mapping**: none (`NotificationHistory`, `NotificationEmail`, `NotificationReceiver` were removed 2026-12-15)
 
 ---
 
@@ -831,7 +825,7 @@ customers (Skote Demo - may be unused)
 ├── created_at (timestamp)
 └── updated_at (timestamp)
 
-access-token (Legacy - hyphenated name)
+access-token (Legacy - hyphenated name; only /api/check-process read it, removed 2026-12-15: kept, unread)
 ├── id (PK, int)
 ├── userid (int) ← FK to users.id
 └── token (text)
@@ -908,6 +902,8 @@ Module migrations in `app/Modules/OutreachEngine/Database/Migrations` (hasTable/
          │                            │                           │
          └────────────────────────────┴───────────────────────────┘
                               (All scoped by usersId)
+          (crypto tables: kept with their data, unread since the
+           Crypto Checker was removed on 2026-12-15)
 
                     ecom_products
                          │
@@ -957,6 +953,8 @@ Module migrations in `app/Modules/OutreachEngine/Database/Migrations` (hasTable/
 | `users` | `notification_receiver` | `usersId` | `id` |
 | `task` | `notification_history` | `taskId` | `id` |
 | `task` | `threshold_task` | `taskId` | `id` |
+
+The `task`, `income_logger`, `notification_*`, `difference_history` and `threshold_task` rows above are the removed Crypto Checker's (2026-12-15): the tables are kept, nothing reads them.
 | `ecom_products` | `ecom_products_variants` | `ecomProductsId` | `id` |
 | `ecom_products_variants` | `*_images` | `ecomVariantsId` | `id` |
 | `ecom_products_variants` | `*_videos` | `ecomVariantsId` | `id` |
@@ -977,13 +975,13 @@ Module migrations in `app/Modules/OutreachEngine/Database/Migrations` (hasTable/
 
 | Module | Column | Type | Active Value | Deleted Value |
 |--------|--------|------|--------------|---------------|
-| **Users/Crypto** | `delete_status` | text | `'active'` | `'deleted'` |
+| **Users (and the kept Crypto tables, unread since 2026-12-15)** | `delete_status` | text | `'active'` | `'deleted'` |
 | **E-commerce** | `deleteStatus` | int | `1` | `0` |
 | **anee.io (Ani-Senso code)** | `deleteStatus` | varchar(5)/int | `'true'`/`1` | `'false'`/`0` |
 
 ### Recommended Pattern for NEW Tables
 
-Use the Users/Crypto pattern for consistency:
+Use the Users `delete_status` pattern for consistency (as Streamr, Studio and Meetly do):
 ```sql
 delete_status ENUM('active', 'deleted') NOT NULL DEFAULT 'active'
 ```
@@ -1014,11 +1012,6 @@ Model::active()->get();
 For optimal query performance, consider adding:
 
 ```sql
--- Crypto module (high-volume tables)
-ALTER TABLE historical_price ADD INDEX idx_coinType_created (coinType(10), created_at);
-ALTER TABLE difference_history ADD INDEX idx_usersId_created (usersId, created_at);
-ALTER TABLE income_logger ADD INDEX idx_usersId_deleteStatus (usersId, delete_status(10));
-
 -- E-commerce
 ALTER TABLE ecom_products ADD INDEX idx_productStore_deleteStatus (productStore(50), deleteStatus);
 ALTER TABLE ecom_products_variants ADD INDEX idx_ecomProductsId_deleteStatus (ecomProductsId, deleteStatus);
@@ -1065,10 +1058,6 @@ ALTER TABLE [table_name] ADD INDEX idx_usersId (usersId);
 | Model (app/Models/) | Table | Extends | Soft Delete |
 |---------------------|-------|---------|-------------|
 | `User` | `users` | Model | `delete_status='active'` |
-| `Task` | `task` | BaseModel | None (uses `status`) |
-| `IncomeLogger` | `income_logger` | BaseModel | `delete_status='active'` |
-| `HistoricalPrice` | `historical_price` | BaseModel | None |
-| `DifferenceHistory` | `difference_history` | BaseModel | None |
 | `EcomProduct` | `ecom_products` | Model | `deleteStatus=1` |
 | `EcomProductVariant` | `ecom_products_variants` | Model | `deleteStatus=1` |
 | `EcomOrder` | `ecom_orders` | Model | None |
@@ -1076,10 +1065,10 @@ ALTER TABLE [table_name] ADD INDEX idx_usersId (usersId);
 
 ### 7.2 Query Patterns by Module
 
-**Crypto Module (Recommended Pattern)**
+**`delete_status` modules (Recommended Pattern; the crypto models that first used it were removed 2026-12-15)**
 ```php
 // User-scoped with soft delete
-$data = IncomeLogger::active()
+$data = Model::active()
     ->forUser(Auth::id())
     ->orderBy('created_at', 'desc')
     ->get();
@@ -1131,9 +1120,9 @@ These tables accumulate data rapidly and need special attention:
 
 | Table | Records | Growth Rate | Optimization |
 |-------|---------|-------------|--------------|
-| `historical_price` | ~31K | Continuous | Consider partitioning by date |
-| `historical_ladder` | ~31K | Continuous | Archive old data |
-| `difference_history` | ~31K | Continuous | Add composite indexes |
+| `historical_price` | ~31K | None since 2026-12-15 (Crypto Checker removed; kept, unread) | None needed |
+| `historical_ladder` | ~31K | None since 2026-12-15 (kept, unread) | None needed |
+| `difference_history` | ~31K | None since 2026-12-15 (kept, unread) | None needed |
 
 ### 8.2 Query Optimization Tips
 
@@ -1225,7 +1214,7 @@ When creating new database structures, verify:
 
 | Table | Issue | Recommendation |
 |-------|-------|----------------|
-| `access-token` | Hyphenated name (non-standard) | Create new `access_tokens` if needed |
+| `access-token` | Hyphenated name (non-standard); unread since `/api/check-process` was removed 2026-12-15 | Create new `access_tokens` if needed |
 | `main-account` | Hyphenated name (non-standard) | Create new `accounts` if needed |
 | `customers` | Skote demo table | Use `clients_all_database` instead |
 | `domain_access` | Minimal structure | Expand or replace |

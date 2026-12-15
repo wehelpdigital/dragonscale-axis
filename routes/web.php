@@ -77,59 +77,13 @@ Route::delete('/users/{id}', [App\Http\Controllers\UsersController::class, 'dest
 Route::post('/update-profile/{id}', [App\Http\Controllers\HomeController::class, 'updateProfile'])->name('updateProfile');
 Route::post('/update-password/{id}', [App\Http\Controllers\HomeController::class, 'updatePassword'])->name('updatePassword');
 
-// crypto checker route
-Route::get('/crypto-checker', [App\Http\Controllers\CryptoCheckerController::class, 'index'])->name('crypto-checker')->middleware('auth');
-
-// crypto set route
-Route::get('/crypto-set', [App\Http\Controllers\CryptoSetController::class, 'index'])->name('crypto-set')->middleware('auth');
-
-// crypto notification history route
-Route::get('/crypto-notification-history', [App\Http\Controllers\CryptoNotificationHistoryController::class, 'index'])->name('crypto-notification-history')->middleware('auth');
-
-// crypto history route
-Route::get('/crypto-history', [App\Http\Controllers\CryptoHistoryController::class, 'index'])->name('crypto-history')->middleware('auth');
-Route::get('/crypto-history/data', [App\Http\Controllers\CryptoHistoryController::class, 'getData'])->name('crypto-history.data')->middleware('auth');
-
-// crypto pricing history route
-Route::get('/crypto-pricing-history', [App\Http\Controllers\CryptoPricingHistoryController::class, 'index'])->name('crypto-pricing-history')->middleware('auth');
-Route::get('/crypto-pricing-history/data', [App\Http\Controllers\CryptoPricingHistoryController::class, 'getData'])->name('crypto-pricing-history.data')->middleware('auth');
-
-// crypto income logger routes
-Route::get('/crypto-income-logger', [App\Http\Controllers\CryptoIncomeLoggerController::class, 'index'])->name('crypto-income-logger')->middleware('auth');
-Route::get('/crypto-income-logger-add', [App\Http\Controllers\CryptoIncomeLoggerController::class, 'create'])->name('crypto-income-logger-add')->middleware('auth');
-Route::post('/crypto-income-logger-add', [App\Http\Controllers\CryptoIncomeLoggerController::class, 'store'])->name('crypto-income-logger-store')->middleware('auth');
-Route::post('/crypto-income-logger-delete/{id}', [App\Http\Controllers\CryptoIncomeLoggerController::class, 'destroy'])->name('crypto-income-logger-delete')->middleware('auth');
-
-// crypto difference analysis route
-Route::get('/crypto-difference-analysis', [App\Http\Controllers\CryptoDifferenceAnalysisController::class, 'index'])->name('crypto-difference-analysis')->middleware('auth');
-Route::post('/crypto-difference-analysis/generate', [App\Http\Controllers\CryptoDifferenceAnalysisController::class, 'generateAnalysis'])->name('crypto-difference-analysis.generate')->middleware('auth');
-
-// crypto tutorials route
-Route::get('/crypto-tutorials', [App\Http\Controllers\CryptoTutorialsController::class, 'index'])->name('crypto-tutorials')->middleware('auth');
-Route::get('/crypto-difference-analysis/current-task', [App\Http\Controllers\CryptoDifferenceAnalysisController::class, 'getCurrentTask'])->name('crypto-difference-analysis.current-task')->middleware('auth');
-
-// crypto difference history routes
-Route::get('/crypto-difference-history-to-buy', [App\Http\Controllers\CryptoDifferenceHistoryToBuyController::class, 'index'])->name('crypto-difference-history-to-buy')->middleware('auth');
-Route::get('/crypto-difference-history-to-buy/data', [App\Http\Controllers\CryptoDifferenceHistoryToBuyController::class, 'getData'])->name('crypto-difference-history-to-buy.data')->middleware('auth');
-Route::get('/crypto-difference-history-to-sell', [App\Http\Controllers\CryptoDifferenceHistoryToSellController::class, 'index'])->name('crypto-difference-history-to-sell')->middleware('auth');
-Route::get('/crypto-difference-history-to-sell/data', [App\Http\Controllers\CryptoDifferenceHistoryToSellController::class, 'getData'])->name('crypto-difference-history-to-sell.data')->middleware('auth');
-
-// crypto difference calculation route
-Route::post('/crypto-difference-calculation', [App\Http\Controllers\CryptoPricingHistoryController::class, 'calculateDifference'])->name('crypto-difference-calculation')->middleware('auth');
-
-// crypto AI analysis route
-Route::get('/crypto-ai-analysis', [App\Http\Controllers\CryptoAiAnalysisController::class, 'index'])->name('crypto-ai-analysis')->middleware('auth');
-
-// crypto settings route
-Route::get('/crypto-settings', [App\Http\Controllers\CryptoSettingsController::class, 'index'])->name('crypto-settings')->middleware('auth');
-
-// crypto set change routes
-Route::get('/crypto-set-change', [App\Http\Controllers\CryptoSetChangeController::class, 'index'])->name('crypto-set-change.index')->middleware('auth');
-Route::post('/crypto-set-change', [App\Http\Controllers\CryptoSetChangeController::class, 'update'])->name('crypto-set-change.update')->middleware('auth');
-
-// crypto set update routes
-Route::get('/crypto-set-update', [App\Http\Controllers\CryptoSetUpdateController::class, 'index'])->name('crypto-set-update.index')->middleware('auth');
-Route::post('/crypto-set-update', [App\Http\Controllers\CryptoSetUpdateController::class, 'update'])->name('crypto-set-update.update')->middleware('auth');
+// Crypto Checker removed on 2026-12-15 (DS AXIS no longer does crypto): its
+// pages (Set, Notification History, Coin Price History, Ladder History,
+// Difference History, Difference Analysis, Income Logger, Tutorials) and the
+// api.php /check-process price checker. Its tables (task, threshold_task,
+// historical_price, historical_ladder, difference_history, income_logger,
+// notification_history / _email / _receiver, access-token) are kept with
+// their data; nothing reads them.
 
 // anee.io (Ani-Senso code) admin pages removed on 2026-12-14: Course (and its
 // /upload-image), the old anisenso.com website (Pages, Homepage Settings, Blog,
@@ -1259,7 +1213,6 @@ Route::get('/linkedin-flow-review', [App\Http\Controllers\Linkedin\LinkedinFlows
 Route::get('/linkedin-flow-review-data', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'reviewData'])->name('linkedin-flows.review-data')->middleware('auth');
 Route::post('/linkedin-flow-action', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'action'])->name('linkedin-flows.action')->middleware('auth');
 Route::post('/linkedin-flow-seen', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'seen'])->name('linkedin-flows.seen')->middleware('auth');
-// ==================== STUDIO MODULE ====================
 Route::post('/linkedin-flow-search-now', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'searchNow'])->name('linkedin-flows.search-now')->middleware('auth');
 Route::post('/linkedin-flow-try-ai', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'tryAi'])->name('linkedin-flows.try-ai')->middleware('auth');
 // The comment flow ("Comment on people's posts", what Engage was): its comments and the answers to replies under them.
@@ -1271,6 +1224,7 @@ Route::post('/linkedin-flow-comments-reply-action', [App\Http\Controllers\Linked
 Route::post('/linkedin-flow-comments-check-replies', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'checkReplies'])->name('linkedin-flows.comments-check-replies')->middleware('auth');
 
 // Record, upload or make with AI; edit (sizes per platform, cuts, layers,
+// ==================== STUDIO MODULE ====================
 // sound, trivia texts in each brand's theme); export; and schedule to every
 // connected account of anee.io, John Tugare and Dragon Scale Games.
 // Single-level URLs, ids after "?". The only page without a login is the
@@ -1312,9 +1266,9 @@ Route::post('/studio-scheduler-action', [App\Http\Controllers\Studio\StudioSched
 Route::get('/studio-scheduler-tiktok', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'tiktok'])->name('studio-scheduler.tiktok')->middleware('auth');
 // Studio Scheduler composer (2026-12-14): "Best time (AI picks)" asks the best-time engine for each picked account
 Route::post('/studio-scheduler-best-time', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'bestTime'])->name('studio-scheduler.best-time')->middleware(['auth', 'throttle:60,1']);
-Route::post('/studio-settings-save', [App\Http\Controllers\Studio\StudioSettingsController::class, 'save'])->name('studio-settings.save')->middleware('auth');
 Route::get('/studio-settings', [App\Http\Controllers\Studio\StudioSettingsController::class, 'index'])->name('studio-settings.index')->middleware('auth');
 Route::post('/studio-settings-brand', [App\Http\Controllers\Studio\StudioSettingsController::class, 'brand'])->name('studio-settings.brand')->middleware('auth');
+Route::post('/studio-settings-save', [App\Http\Controllers\Studio\StudioSettingsController::class, 'save'])->name('studio-settings.save')->middleware('auth');
 Route::post('/studio-settings-theme', [App\Http\Controllers\Studio\StudioSettingsController::class, 'theme'])->name('studio-settings.theme')->middleware('auth');
 Route::post('/studio-settings-account', [App\Http\Controllers\Studio\StudioSettingsController::class, 'account'])->name('studio-settings.account')->middleware('auth');
 Route::get('/studio-oauth-start', [App\Http\Controllers\Studio\StudioSettingsController::class, 'oauthStart'])->name('studio-oauth.start')->middleware('auth');

@@ -2,7 +2,6 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\CheckProcessController;
 use App\Http\Controllers\Api\AniSensoApiController;
 
 /*
@@ -20,8 +19,8 @@ Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
     return $request->user();
 });
 
-// Check Process API endpoint
-Route::get('/check-process', [CheckProcessController::class, 'checkProcess']);
+// The Crypto Checker's price checker (GET /check-process?token=...) was removed
+// on 2026-12-15 with the rest of the crypto feature; it now answers 404.
 
 // Tourist Guide PH frontend: "List your business" inquiries (shared key in X-RG-Inquiry-Key)
 Route::post('/resort-guru/inquiries', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'intake'])

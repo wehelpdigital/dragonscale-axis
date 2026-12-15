@@ -23,7 +23,7 @@ DS AXIS is the **main centralized admin system** for Dragon Scale Web Company. I
 
 | Sub-Venture | Module | Purpose |
 |-------------|--------|---------|
-| Dragon Scale Crypto | Crypto Investment | Price tracking, thresholds, income logging |
+| Dragon Scale Crypto | Crypto Checker (removed 2026-12-15) | Was price tracking, thresholds, income logging. The pages, the sidebar group, the `/api/check-process` price checker, the controllers and models were removed on 2026-12-15; its tables were kept with their data and nothing reads them |
 | Dragon Scale Store(s) | E-commerce | Products, orders, shipping, discounts |
 | anee.io | anee.io | The farm app's back office: Schedule Manager, clients, AI, orders, landing page, website pages and blog, newsletter, mail, community moderation (the app was called Ani-Senso: its code, URLs, routes and `as_` tables keep that name; the Course and old anisenso.com website pages were removed 2026-12-14, their tables kept) |
 | Cross-Venture | CRM & Access | Client management, access tags, triggers |
@@ -419,8 +419,8 @@ toastr.options = {
 
 | Module | Prefix | Example |
 |--------|--------|---------|
-| Core | (none) | `users`, `task` |
-| Crypto | `historical_`, `income_` | `historical_price`, `income_logger` |
+| Core | (none) | `users` |
+| Crypto (removed 2026-12-15; its tables were kept with their data, nothing reads them) | `historical_`, `income_`, and the unprefixed `task`, `threshold_task`, `difference_history`, `notification_history`, `notification_email`, `notification_receiver`, `access-token` | `historical_price`, `income_logger` |
 | E-commerce | `ecom_` | `ecom_products`, `ecom_orders` |
 | anee.io | `as_` | `as_courses`, `as_topics` |
 | Access/Tags | `axis_`, `clients_` | `axis_tags`, `clients_all_database` |
@@ -467,7 +467,6 @@ ds-axis/
 │   ├── Http/Controllers/
 │   │   ├── Auth/                    # Authentication
 │   │   ├── Api/                     # API endpoints
-│   │   ├── Crypto*Controller.php    # Crypto module
 │   │   ├── Ecommerce/               # E-commerce module
 │   │   └── aniSensoAdmin/           # anee.io module
 │   └── Models/
@@ -480,8 +479,7 @@ ds-axis/
 │   ├── components/
 │   │   └── breadcrumb.blade.php     # Reusable breadcrumb
 │   ├── ecommerce/                   # E-commerce views
-│   ├── aniSensoAdmin/               # Course views
-│   └── crypto-*.blade.php           # Crypto views
+│   └── aniSensoAdmin/               # anee.io views
 ├── routes/
 │   ├── web.php                      # Web routes
 │   └── api.php                      # API routes
@@ -692,7 +690,7 @@ When `ui-ux-engineer`, `pact-frontend-coder`, or `code-consistency-analyzer` rev
 ### Soft Delete Inconsistencies (Existing Code)
 | Module | Pattern | New Code Should Use |
 |--------|---------|---------------------|
-| Crypto/Users | `delete_status = 'active'/'deleted'` | **This one (preferred)** |
+| Users (and the Crypto tables, kept with their data after the feature was removed on 2026-12-15; nothing reads them) | `delete_status = 'active'/'deleted'` | **This one (preferred)** |
 | E-commerce | `deleteStatus = 1/0` | Match existing for this module |
 | anee.io (Ani-Senso code) | Mixed boolean/string | Match existing for this module |
 

@@ -192,7 +192,7 @@ Invoke `pact-skills-updater` after:
 
 **Sections to check:**
 - Section 2: Authentication & Authorization Flows
-- Section 3: Crypto Module Logic Flows
+- Section 3: Crypto Module Logic Flows (removed 2026-12-15; the section only records the removal)
 - Section 4: External API Integrations
 - Section 5: Notification System Flow
 - Section 6: E-commerce Module Logic Flows
