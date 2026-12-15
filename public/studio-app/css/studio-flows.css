@@ -142,9 +142,10 @@
 #studio .fl-lines .fl-ar-off { fill: var(--bs-border-color); }
 #studio .fl-lines.is-enter .fl-edge { animation: fl-fade .45s ease-out backwards; animation-delay: calc(180ms + var(--i, 0) * 55ms); }
 
-/* one column on a phone (in page order); on a tablet three: Scheduled, the platforms stacked, the rest
-   stacked; on a wide screen Scheduled, the platforms stacked, then the rest in one row after the Page.
-   Each box carries its place (--c3/--r3, --c6/--r6), set by studio-flows.js (2026-12-09: every platform). */
+/* one column on a phone (in page order); from 600px three: Scheduled, the platforms stacked, the rest
+   stacked; from 1150px (2026-12-16: the old six-column row made the boxes 120-210px wide on a desktop,
+   too narrow for their words) four: the rest two by two, My profile → Groups, then Clicks → Analysis.
+   Each box carries its place (--c3/--r3, --c4/--r4), set by studio-flows.js (2026-12-09: every platform). */
 /* the gaps are the arrows' room: wide enough for a comet to be seen running along them */
 #studio .fl-cols { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.8rem; }
 @container (min-width: 600px) {
@@ -154,11 +155,10 @@
     /* room for the arrows fanning out to the platforms: Scheduled stops short of its column */
     #studio .fl-cols.is-fan .fl-node[data-node="scheduled"] { width: auto; margin-right: 3rem; }
 }
-@container (min-width: 1060px) {
-    #studio .fl-cols { grid-template-columns: repeat(var(--fl-cols6, 6), minmax(0, 1fr)); gap: 1.6rem 3.2rem; }
-    #studio .fl-node[data-node] { grid-column: var(--c6, auto); grid-row: var(--r6, auto); }
-    #studio .fl-cols:not(.is-fan) { row-gap: 3rem; }
-    #studio .fl-cols.is-fan .fl-node[data-node="scheduled"] { margin-right: 2.6rem; }
+@container (min-width: 1150px) {
+    #studio .fl-cols { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2.8rem 3.4rem; }
+    #studio .fl-node[data-node] { grid-column: var(--c4, auto); grid-row: var(--r4, auto); }
+    #studio .fl-cols.is-fan .fl-node[data-node="scheduled"] { margin-right: 2.4rem; }
 }
 
 /* the first load: grey boxes with a soft light passing over them */
@@ -168,7 +168,9 @@
 
 /* ---------------- a box ---------------- */
 /* --n-line: the box's own line colour (its place's, else the company's); --nf / --ni its icon tile */
-#studio .fl-node { --n-line: var(--nl, var(--fl-deep)); position: relative; display: flex; flex-direction: column; align-items: stretch; gap: .3rem; width: 100%; min-width: 0; text-align: left; border: 1px solid var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-body-color); border-radius: .9rem; padding: .7rem .75rem .75rem; cursor: pointer; transition: transform .2s var(--fl-ease); }
+/* a stripe of its colour along the top and a soft tint of it fading down the box */
+#studio .fl-node { --n-line: var(--nl, var(--fl-deep)); position: relative; display: flex; flex-direction: column; align-items: stretch; gap: .3rem; width: 100%; min-width: 0; text-align: left; border: 1px solid var(--bs-border-color); background: linear-gradient(var(--n-line), var(--n-line)) top / 100% 3px no-repeat, linear-gradient(180deg, color-mix(in srgb, var(--n-line) 7%, var(--bs-body-bg)), var(--bs-body-bg) 4.5rem); color: var(--bs-body-color); border-radius: .9rem; padding: .8rem .8rem .8rem; cursor: pointer; transition: transform .2s var(--fl-ease); }
+#studio .fl-node.is-quiet { background: linear-gradient(var(--bs-border-color), var(--bs-border-color)) top / 100% 3px no-repeat, var(--bs-body-bg); }
 [data-bs-theme="dark"] #studio .fl-node { --n-line: var(--nld, var(--fl-bright)); }
 /* the lift on hover: the shadow is faded in, not animated */
 #studio .fl-node::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--n-line) 55%, rgba(0, 0, 0, .35)); opacity: 0; transition: opacity .2s; pointer-events: none; }
@@ -191,9 +193,9 @@
 #studio .fl-node .s:empty { display: none; }
 /* busy (posting / sharing, or clicks in the last day): a ring grows out of the icon */
 #studio .fl-node.is-busy .ic::after, #studio .fl-node.is-ring .ic::after { content: ''; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--n-line); animation: fl-ring 2s ease-out infinite; pointer-events: none; }
-/* posting / sharing: a bar slides along the top edge */
-#studio .fl-shine { position: absolute; top: 0; left: .9rem; right: .9rem; height: 2px; overflow: hidden; border-radius: 0 0 2px 2px; background: var(--fl-go-bg); pointer-events: none; }
-#studio .fl-shine::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 30%; border-radius: inherit; background: var(--fl-go); animation: fl-sweep 1.8s ease-in-out infinite; }
+/* posting / sharing: a light slides along the colour stripe on top */
+#studio .fl-shine { position: absolute; top: 0; left: 0; right: 0; height: 3px; overflow: hidden; border-radius: .9rem .9rem 0 0; pointer-events: none; }
+#studio .fl-shine::before { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .95), transparent); animation: fl-sweep 1.8s ease-in-out infinite; }
 #studio .fl-node .badge-dot { position: absolute; z-index: 2; top: -.45rem; right: -.45rem; min-width: 1.35rem; height: 1.35rem; padding: 0 .3rem; border-radius: 999px; background: #f1b44c; color: #1b1300; font-size: .7rem; font-weight: 700; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--bs-card-bg, var(--bs-body-bg)); }
 
 /* first picture: the boxes rise in one after the other, their numbers count up (studio-flows.js) */
@@ -216,7 +218,7 @@
 #studio .fl-cols.is-enter .fl-chips > span { animation: fl-fade .3s ease-out backwards; animation-delay: calc(140ms + var(--i, 0) * 45ms); }
 
 /* how far its posts / shares got: done, on the way, waiting, failed (the chips say it in words) */
-#studio .fl-meter { display: block; height: 4px; margin-top: .3rem; border-radius: 999px; background: var(--bs-tertiary-bg); overflow: hidden; }
+#studio .fl-meter { display: block; height: 4px; margin-top: auto; border-radius: 999px; background: var(--bs-tertiary-bg); overflow: hidden; }
 #studio .fl-meter > span { display: flex; height: 100%; gap: 2px; transform-origin: left center; }
 #studio .fl-meter > span > i { display: block; min-width: 3px; height: 100%; }
 #studio .fl-meter .ok { background: var(--fl-ok-fill); }
@@ -226,16 +228,31 @@
 #studio .fl-cols.is-enter .fl-meter > span, #studio .fl-node.is-new .fl-meter > span, #studio .fl-node.is-bump .fl-meter > span { animation: fl-fill .6s var(--fl-ease) backwards; animation-delay: calc(220ms + var(--i, 0) * 45ms); }
 #studio .fl-node.is-bump .fl-meter > span { animation-delay: 0s; }
 
-/* a phone: each box as one line (icon, words, number) */
+/* a phone, and a laptop or desktop (boxes 240px and wider): each box's head is one line (icon, the
+   title over its line, the number), the counts under it, the bar at the very bottom (so the bars of
+   boxes side by side line up) */
 @container (max-width: 599.98px) {
-    #studio .fl-node { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ic t n" "ic s n" "ch ch ch" "mt mt mt"; column-gap: .7rem; row-gap: .1rem; align-items: center; }
+    #studio .fl-node { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ic t n" "ic s n" "ch ch ch" "mt mt mt"; grid-template-rows: auto auto auto 1fr; column-gap: .7rem; row-gap: .1rem; align-items: center; }
     #studio .fl-node .top { display: contents; }
     #studio .fl-node .ic { grid-area: ic; }
     #studio .fl-node .n { grid-area: n; }
     #studio .fl-node .t { grid-area: t; }
     #studio .fl-node .s { grid-area: s; }
-    #studio .fl-node .fl-chips { grid-area: ch; }
-    #studio .fl-node .fl-meter { grid-area: mt; }
+    #studio .fl-node .fl-chips { grid-area: ch; margin-top: .4rem; }
+    #studio .fl-node .fl-meter { grid-area: mt; align-self: end; margin-top: .5rem; }
+}
+@container (min-width: 900px) {
+    #studio .fl-node { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ic t n" "ic s n" "ch ch ch" "mt mt mt"; grid-template-rows: auto auto auto 1fr; column-gap: .75rem; row-gap: .12rem; align-items: center; padding: .95rem 1rem .9rem; }
+    #studio .fl-node .top { display: contents; }
+    #studio .fl-node .ic { grid-area: ic; width: 2.6rem; height: 2.6rem; border-radius: .75rem; font-size: 1.35rem; }
+    #studio .fl-node .n { grid-area: n; font-size: 1.6rem; padding-left: .25rem; }
+    #studio .fl-node .t { grid-area: t; align-self: end; font-size: .95rem; }
+    #studio .fl-node .s { grid-area: s; align-self: start; font-size: .78rem; }
+    #studio .fl-node .s:empty { display: block; }
+    #studio .fl-node .fl-chips { grid-area: ch; gap: .3rem; margin-top: .65rem; }
+    #studio .fl-node .fl-chips > span { font-size: .72rem; line-height: 1.65; padding: 0 .5rem; }
+    #studio .fl-node .fl-chips i { font-size: .85rem; }
+    #studio .fl-node .fl-meter { grid-area: mt; align-self: end; height: 5px; margin-top: .75rem; }
 }
 
 /* ---------------- the panel ---------------- */

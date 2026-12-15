@@ -592,10 +592,11 @@
 .afb-node {
     position: relative;
     width: var(--afb-node-width);
-    background: var(--afb-card);
     border: 1px solid var(--afb-card-border);
     border-top: 4px solid var(--afb-kind, #556ee6);
     border-radius: 10px;
+    /* a soft tint of the step's colour under its head */
+    background: linear-gradient(180deg, color-mix(in srgb, var(--afb-kind, #556ee6) 6%, var(--afb-card)), var(--afb-card) 56px);
     box-shadow: var(--afb-shadow);
     padding: 9px 12px 10px;
     cursor: pointer;
@@ -1430,6 +1431,80 @@ body.afb-drawer-open {
 @keyframes afb-modal-in {
     from { opacity: 0; transform: translateY(8px) scale(0.98); }
     to { opacity: 1; transform: none; }
+}
+
+/*
+ * Laptops and desktops (2026-12-16, the user: "make each element in the flows wider in desktop so
+ * that text fits"): wider steps with a little more room and larger words inside.
+ */
+@media (min-width: 1200px) {
+    .afb {
+        --afb-node-width: 318px;
+    }
+
+    .afb-node {
+        border-radius: 12px;
+        padding: 11px 14px 12px;
+    }
+
+    .afb-node-head {
+        gap: 9px;
+        margin-bottom: 7px;
+    }
+
+    .afb-node-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        font-size: 16px;
+    }
+
+    .afb-node-kind {
+        font-size: 11.5px;
+    }
+
+    .afb-node-title {
+        font-size: 14.5px;
+        line-height: 1.35;
+    }
+
+    .afb-node-summary {
+        margin-top: 4px;
+        font-size: 12.5px;
+        line-height: 1.45;
+    }
+
+    .afb-node-stats {
+        gap: 5px;
+        margin-top: 9px;
+        padding-top: 9px;
+    }
+
+    .afb-stat {
+        padding: 1px 8px;
+        font-size: 11.5px;
+        line-height: 18px;
+    }
+
+    .afb-node-problem {
+        margin-top: 8px;
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
+    .afb-branch {
+        padding: 0 18px;
+    }
+
+    .afb-branch-head {
+        font-size: 12.5px;
+    }
+}
+
+@media (min-width: 1600px) {
+    .afb {
+        --afb-node-width: 340px;
+    }
 }
 
 @media (max-width: 576px) {

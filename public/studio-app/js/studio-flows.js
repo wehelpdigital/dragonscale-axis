@@ -287,7 +287,7 @@ $(function () {
      */
     function node(id, o) {
         const at = o.at || {};
-        const style = ['c3', 'r3', 'c6', 'r6'].filter((k) => at[k]).map((k) => '--' + k + ':' + at[k]).concat(placeVars(o.place) || []).join(';');
+        const style = ['c3', 'r3', 'c4', 'r4'].filter((k) => at[k]).map((k) => '--' + k + ':' + at[k]).concat(placeVars(o.place) || []).join(';');
         return '<button type="button" class="fl-node' + (o.quiet ? ' is-quiet' : '') + (o.busy ? ' is-busy' : '') + (o.ring ? ' is-ring' : '') + (id.indexOf('pl-') === 0 ? ' is-platform' : '')
             + (o.bad ? ' has-bad' : '') + (o.you ? ' has-you' : '') + '" data-node="' + id + '" aria-pressed="false" aria-controls="flDetail"'
             + (style ? ' style="' + esc(style) + '"' : '') + '>'
@@ -340,19 +340,20 @@ $(function () {
         const add = (id, o) => list.push([id, node(id, Object.assign({ place: placeOf(id) }, o))]);
         const fb = !!d.fbChain;
         const pls = d.platforms || [];
-        // where each box sits: one column on a phone (in this order); on a tablet Scheduled, then the
-        // platforms stacked, then the rest stacked; on a wide screen the rest in one row after the Page
+        // where each box sits: one column on a phone (in this order); on a tablet and a laptop Scheduled,
+        // then the platforms stacked, then the rest stacked; on a wide screen (2026-12-16, four columns, so
+        // every box is wide enough for its words) the rest two by two: My profile → Groups, then down and
+        // back to Clicks → Analysis, so Clicks stays next to the platforms whose links lead into it
         const channels = (fb ? 1 : 0) + pls.length;
         const after = fb ? ['profile', 'groups', 'clicks', 'analysis'] : ['clicks', 'analysis'];
         const span = Math.max(1, channels);
         const at = {
-            scheduled: { c3: 1, r3: '1 / span ' + Math.max(span, after.length), c6: 1, r6: '1 / span ' + span },
+            scheduled: { c3: 1, r3: '1 / span ' + Math.max(span, after.length), c4: 1, r4: '1 / span ' + Math.max(span, Math.ceil(after.length / 2)) },
         };
         let row = 1;
-        if (fb) at.page = { c3: 2, r3: row, c6: 2, r6: row++ };
-        pls.forEach((x) => { at['pl-' + x.key] = { c3: 2, r3: row, c6: 2, r6: row++ }; });
-        after.forEach((id, i) => { at[id] = { c3: 3, r3: i + 1, c6: 3 + i, r6: 1 }; });
-        page.style.setProperty('--fl-cols6', String(2 + after.length));
+        if (fb) at.page = { c3: 2, r3: row, c4: 2, r4: row++ };
+        pls.forEach((x) => { at['pl-' + x.key] = { c3: 2, r3: row, c4: 2, r4: row++ }; });
+        after.forEach((id, i) => { at[id] = { c3: 3, r3: i + 1, c4: 3 + (i % 2), r4: Math.floor(i / 2) + 1 }; });
         $('#flCols').toggleClass('is-fan', channels > 1 || !fb);
 
         add('scheduled', {
@@ -535,7 +536,10 @@ $(function () {
             if (!A || !B) return;
             const ra = rect(A);
             const rb = rect(B);
-            const dir = rb.left >= ra.right - 4 ? 'r' : (rb.right <= ra.left + 4 ? 'l' : 'd');
+            // a box below and back to the left (Groups to Clicks, four columns) is reached from the bottom
+            // to its top, across the gap between the rows, so its side stays free for the line leaving it
+            const below = rb.top >= ra.bottom - 4;
+            const dir = rb.left >= ra.right - 4 ? 'r' : (rb.right <= ra.left + 4 && !below ? 'l' : 'd');
             lines.push({ a, b, w, moving, n, ra, rb, dir, o: 0, i: 0 });
         });
         // spread the ends that share a side of a box, up to 18px apart, within the middle 60% of that side;

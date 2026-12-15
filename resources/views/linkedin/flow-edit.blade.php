@@ -5,7 +5,7 @@
 @section('css')
 @include('linkedin._styles', ['tables' => false])
 <!-- Shared flow builder -->
-<link href="{{ asset('ai-flow/ai-flow-builder.css') }}?v=1.2.0" rel="stylesheet" type="text/css" />
+<link href="{{ asset('ai-flow/ai-flow-builder.css') }}?v=1.2.1" rel="stylesheet" type="text/css" />
 <style>
     #li .lif-name { font-size: 17px; font-weight: 600; }
     #li .lif-builder .card-body { padding: 12px; }
