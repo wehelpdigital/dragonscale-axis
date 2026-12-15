@@ -1,11 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
   <title>DS AXIS</title>
-  <defs>
-    <linearGradient id="axisFront" x1="12" y1="10" x2="52" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6E80F2"/><stop offset="1" stop-color="#3F57D8"/></linearGradient>
-    <linearGradient id="axisBack" x1="12" y1="2" x2="52" y2="20" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#35D0DF"/><stop offset="1" stop-color="#1A9FB5"/></linearGradient>
-  </defs>
-  <path d="M32.0 2.0C47.5 2.0 58.0 10.6 58.0 24.2C58.0 40.2 46.6 51.6 32.0 60.0C17.4 51.6 6.0 40.2 6.0 24.2C6.0 10.6 16.5 2.0 32.0 2.0Z" fill="url(#axisBack)"/>
-  <path d="M32.0 5.0C47.5 5.0 58.0 13.6 58.0 27.2C58.0 43.2 46.6 54.6 32.0 63.0C17.4 54.6 6.0 43.2 6.0 27.2C6.0 13.6 16.5 5.0 32.0 5.0Z" fill="url(#axisFront)"/>
-  <path d="M21.5 47.5L32 24L42.5 47.5" fill="none" stroke="#FFFFFF" stroke-width="6.2" stroke-linecap="round" stroke-linejoin="miter"/>
-  <circle cx="32" cy="43" r="3.1" fill="#FFFFFF"/>
+  <defs><linearGradient id="axisHex" x1="10" y1="4" x2="54" y2="60" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#19C3B1"/><stop offset="0.5" stop-color="#128A9C"/><stop offset="1" stop-color="#0F4C81"/></linearGradient></defs>
+  <path d="M32.00 4.50 L55.82 18.25 L55.82 45.75 L32.00 59.50 L8.18 45.75 L8.18 18.25Z" fill="url(#axisHex)" stroke="url(#axisHex)" stroke-width="5" stroke-linejoin="round"/><path d="M32.00 4.50 L55.82 18.25 L32 32 L8.18 18.25Z" fill="#FFFFFF" fill-opacity="0.10"/><g fill="#FFFFFF" stroke="#FFFFFF"><path fill-rule="evenodd" d="M13.56 21.8H20.36C27.840000000000003 21.8 31.92 25.880000000000003 31.92 32.0C31.92 38.120000000000005 27.840000000000003 42.2 20.36 42.2H13.56Z M17.776 25.880000000000003V38.120000000000005H20.36C25.12 38.120000000000005 27.704 35.74 27.704 32.0C27.704 28.26 25.12 25.880000000000003 20.36 25.880000000000003Z"/><path fill="none" stroke-width="4.08" stroke-linecap="butt" d="M49.208000000000006 26.968C48.188 24.792 45.80800000000001 23.84 42.816 23.84C39.144000000000005 23.84 36.696000000000005 25.472 36.696000000000005 27.852C36.696000000000005 30.368000000000002 38.940000000000005 31.252000000000002 42.816 32.0C46.828 32.748000000000005 49.072 33.768 49.072 36.352000000000004C49.072 38.868 46.48800000000001 40.160000000000004 42.816 40.160000000000004C39.348000000000006 40.160000000000004 37.036 39.072 36.288000000000004 36.896"/></g>
 </svg>
