@@ -78,7 +78,11 @@ class StudioFlowsController extends StudioBaseController
             'days' => $this->days($request),
             'parts' => $this->parts(),
             'colors' => $brands->mapWithKeys(fn (StudioBrand $b) => [$b->id => $this->colors($b)]),
+            // 2026-12-15: the Reports tab (?tab=reports opens it; Flow stays the default)
+            'tab' => $request->query('tab') === 'reports' ? 'reports' : 'flow',
+            'reportPlaces' => StudioFlowsReportController::places(),
             'routes' => $this->routes() + [
+                'report' => route('studio-flows.report'),
                 'data' => route('studio-flows.data'),
                 'flows' => route('studio-flows.index'),
                 'analytics' => route('studio-analytics.index'),

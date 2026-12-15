@@ -12,6 +12,7 @@ use App\Models\LinkedinProspect;
 use App\Models\LinkedinTemplate;
 use App\Services\Linkedin\Flows\LinkedinFlowEngine;
 use App\Services\Linkedin\Flows\LinkedinFlowGraph;
+use App\Services\Linkedin\Flows\LinkedinFlowReports;
 use App\Services\Linkedin\Flows\LinkedinFlows;
 use App\Services\Linkedin\Flows\LinkedinFlowStarters;
 use App\Services\Linkedin\Flows\LinkedinPostsFlow;
@@ -48,7 +49,9 @@ class LinkedinFlowsController extends LinkedinController
         }
 
         return view('linkedin.flows', ['starters' => LinkedinFlowStarters::list(), 'status' => LinkedinPlanner::status($this->settings()),
-            'hasPosts' => LinkedinFlows::postsFlow($this->userId()) !== null]);
+            'hasPosts' => LinkedinFlows::postsFlow($this->userId()) !== null,
+            // ?tab=reports opens the Reports tab (charts load the first time it opens)
+            'tab' => request()->query('tab') === 'reports' ? 'reports' : 'flows']);
     }
 
     public function edit(Request $request)
@@ -141,6 +144,23 @@ class LinkedinFlowsController extends LinkedinController
             Log::error('[Linkedin] flows list failed: ' . $e->getMessage());
 
             return $this->fail('Could not load the flows.', 500);
+        }
+    }
+
+    /**
+     * The Reports tab's numbers (LinkedinFlowReports): range 7 | 30 | 90 | all (days, default
+     * 30), flow all | a flow id of this admin (another admin's id reads as all).
+     */
+    public function reportsData(Request $request)
+    {
+        try {
+            $data = (new LinkedinFlowReports($this->userId()))->build((string) $request->query('range', LinkedinFlowReports::DEFAULT_RANGE), $request->query('flow', 'all'));
+
+            return $this->json($data);
+        } catch (\Throwable $e) {
+            Log::error('[Linkedin] flow reports failed: ' . $e->getMessage());
+
+            return $this->fail('Could not load the reports.', 500);
         }
     }
 

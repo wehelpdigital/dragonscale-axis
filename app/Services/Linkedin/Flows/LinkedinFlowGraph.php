@@ -167,6 +167,15 @@ class LinkedinFlowGraph
         return array_map(fn ($e) => $e['node'], $this->index);
     }
 
+    /**
+     * The steps a person passes before this one, from the Start down: [[stepId, branchKey|null], ...]
+     * (a branch key when the step is inside that branching step's path).
+     */
+    public function path(string $id): array
+    {
+        return $this->index[$id]['ancestors'] ?? [];
+    }
+
     public function number(string $id): int
     {
         return (int) ($this->index[$id]['number'] ?? 0);

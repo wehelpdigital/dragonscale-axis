@@ -764,10 +764,21 @@ $(function () {
         new ResizeObserver(() => { clearTimeout(resizeT); resizeT = setTimeout(drawLines, 60); }).observe(document.getElementById('flWrap'));
     }
 
+    // 2026-12-15: the Flow tab can be hidden behind Reports (studio-flows-report.js): no loading or
+    // drawing then (hidden boxes have no size for the arrows); back on Flow, its address and a fresh picture
+    const flowPane = document.getElementById('flViewFlow');
+    const flowHidden = () => !!(flowPane && flowPane.hidden);
+    document.addEventListener('studio:flows-view', (e) => {
+        if (e.detail !== 'flow') return;
+        remember();
+        if (!S.data || Date.now() - S.loadedAt > 30000) load(!!S.data);
+        else requestAnimationFrame(drawLines);
+    });
+
     // every 30 seconds while the page is in view; at once when it comes back after a while
-    setInterval(() => { if (!document.hidden) load(true); }, 30000);
+    setInterval(() => { if (!document.hidden && !flowHidden()) load(true); }, 30000);
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && Date.now() - S.loadedAt > 30000) load(true);
+        if (!document.hidden && !flowHidden() && Date.now() - S.loadedAt > 30000) load(true);
     });
 
     // a box can be opened from the address: /studio-flows?brand=1#groups
@@ -776,5 +787,5 @@ $(function () {
         S.sel = asked;
         S.picked = true;
     }
-    load();
+    if (!flowHidden()) load();
 });

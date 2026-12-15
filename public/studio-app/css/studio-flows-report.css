@@ -1,0 +1,51 @@
+/* DS AXIS Studio > Flows > Reports (2026-12-15): the tab's own bits around the shared chart look
+   (public/axis-charts/axis-charts.css, not edited here: LinkedIn and Lead Finder use it too).
+   Loaded after studio.css and studio-flows.css. */
+
+/* ---------------- the Flow / Reports tabs ---------------- */
+#studio .fr-views { border-bottom-color: var(--bs-border-color); }
+#studio .fr-views .nav-link { font-weight: 600; color: var(--bs-secondary-color); }
+#studio .fr-views .nav-link:hover { color: var(--bs-emphasis-color); }
+#studio .fr-views .nav-link.active { color: var(--bs-emphasis-color); }
+
+/* ---------------- the pane ---------------- */
+#studio .fr-pane .min-w-0 { min-width: 0; }
+#studio .fr-pane .axc-filters .form-select { min-width: 190px; }
+/* on a phone the pickers take the full row, so the longest name never runs under the arrow */
+@media (max-width: 575.98px) {
+    #studio .fr-pane .axc-filters .form-select { width: 100%; min-width: 0; }
+}
+#studio .fr-pane .axc-kpis, #studio .fr-pane .fr-card { transition: opacity .2s; }
+#studio .fr-pane.is-loading .axc-kpis, #studio .fr-pane.is-loading .fr-card { opacity: .6; }
+
+/* cards in a row keep one height */
+#studio .fr-pane [data-card-wrap] { display: flex; }
+#studio .fr-pane [data-card-wrap][hidden] { display: none; }
+#studio .fr-pane .fr-card { flex: 1 1 auto; min-width: 0; }
+#studio .fr-pane .axc-card-head > div { min-width: 0; }
+#studio .fr-pane .fr-chart { min-height: 150px; }
+#studio .fr-pane .fr-table { max-height: 380px; overflow: auto; }
+#studio .fr-pane .fr-table thead th { position: sticky; top: 0; z-index: 1; background: var(--bs-card-bg, #fff); }
+#studio .fr-pane .fr-meters { padding-top: .35rem; }
+#studio .fr-pane .fr-meters .axc-meter:focus-visible { outline: 2px solid #556ee6; outline-offset: 2px; border-radius: 4px; }
+
+/* KPI tiles: icons, status words, the compact empty state */
+#studio .fr-pane .axc-tile-label i { margin-right: 5px; vertical-align: -1px; }
+#studio .fr-pane .fr-bad { color: #b42318; }
+#studio .fr-pane .fr-good { color: #006c10; }
+#studio .fr-pane .axc-tile-note i { vertical-align: -1px; }
+#studio .fr-pane .fr-tile-empty { text-align: left; padding: 6px 0 0; }
+#studio .fr-pane .fr-tile-empty p { margin: 0; font-size: 14px; font-weight: 600; }
+#studio .fr-pane .fr-tile-empty p i { font-size: 1rem; margin-right: 5px; vertical-align: -2px; }
+#studio .fr-pane .fr-tile-empty small { display: block; margin-top: 3px; font-size: 12px; line-height: 1.35; }
+
+/* ---------------- dark mode (axis-charts.css is light only): surfaces and inks step down ---------------- */
+[data-bs-theme="dark"] #studio .fr-pane.axc { --axc-ink: #e9ecef; --axc-ink2: #a6b0cf; --axc-grid: #32394e; --axc-track: #32394e; }
+[data-bs-theme="dark"] #studio .fr-pane .axc-tile { background: var(--bs-card-bg, #2a3042); border-color: var(--bs-border-color); }
+[data-bs-theme="dark"] #studio .fr-pane .axc-range { border-color: var(--bs-border-color); }
+[data-bs-theme="dark"] #studio .fr-pane .axc-range button { background: transparent; color: #a6b0cf; }
+[data-bs-theme="dark"] #studio .fr-pane .axc-range button + button { border-left-color: var(--bs-border-color); }
+[data-bs-theme="dark"] #studio .fr-pane .axc-range button.active { background: #32394e; color: #fff; }
+[data-bs-theme="dark"] #studio .fr-pane .fr-bad { color: #f39c9c; }
+[data-bs-theme="dark"] #studio .fr-pane .fr-good { color: #7ddc8a; }
+[data-bs-theme="dark"] #studio .fr-pane .axc-empty i { color: #a6b0cf; }

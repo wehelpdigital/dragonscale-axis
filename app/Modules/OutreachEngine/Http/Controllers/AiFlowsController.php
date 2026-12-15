@@ -16,6 +16,7 @@ use App\Modules\OutreachEngine\Services\Flows\EmailFlowConversion;
 use App\Modules\OutreachEngine\Services\Flows\FlowAi;
 use App\Modules\OutreachEngine\Services\Flows\FlowEngine;
 use App\Modules\OutreachEngine\Services\Flows\FlowGraph;
+use App\Modules\OutreachEngine\Services\Flows\FlowReport;
 use App\Modules\OutreachEngine\Services\Flows\FlowStarters;
 use App\Modules\OutreachEngine\Services\Flows\FlowStats;
 use App\Modules\OutreachEngine\Services\Flows\FlowText;
@@ -47,10 +48,12 @@ class AiFlowsController extends Controller
 
     // ==================== PAGES ====================
 
-    public function index()
+    public function index(Request $request)
     {
         return view('outreach::ai-flows', [
             'starters' => FlowStarters::list(),
+            // ?tab=reports opens the Reports tab directly
+            'tab' => $request->query('tab') === 'reports' ? 'reports' : 'flows',
         ]);
     }
 
@@ -130,6 +133,46 @@ class AiFlowsController extends Controller
             Log::error('[OutreachEngine] Flows list failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'Could not load the flows.'], 500);
+        }
+    }
+
+    /**
+     * The Reports tab: every number behind its tiles and charts, for a period
+     * (range = 7 | 30 | 90 | all) and all flows or one flow (flowId).
+     */
+    public function reportData(Request $request)
+    {
+        $validator = Validator::make($request->query(), [
+            'range' => 'nullable|in:' . implode(',', FlowReport::RANGES),
+            'flowId' => 'nullable|integer|min:0',
+        ], [
+            'range.in' => 'Pick 7, 30 or 90 days, or All.',
+            'flowId.integer' => 'That flow was not found.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
+        }
+
+        $userId = (int) Auth::id();
+        $flow = null;
+
+        if ((int) $request->query('flowId', 0) > 0) {
+            $flow = $this->ownedFlow((int) $request->query('flowId'));
+
+            if (!$flow) {
+                return response()->json(['success' => false, 'message' => 'That flow was not found.'], 404);
+            }
+        }
+
+        try {
+            $report = new FlowReport($userId, (string) $request->query('range', '30'), $flow, $this->resolver->forUser($userId));
+
+            return response()->json(['success' => true, 'message' => 'Loaded.', 'data' => $report->build()]);
+        } catch (\Throwable $e) {
+            Log::error('[OutreachEngine] Flows report failed: ' . $e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'Could not load the report.'], 500);
         }
     }
 

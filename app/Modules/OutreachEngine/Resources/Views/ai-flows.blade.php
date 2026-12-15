@@ -5,8 +5,28 @@
 @section('css')
 <!-- Toastr -->
 <link href="{{ URL::asset('build/libs/toastr/build/toastr.min.css') }}" rel="stylesheet" type="text/css" />
+<!-- Reports tab: the shared DS AXIS chart pieces -->
+<link href="{{ URL::asset('axis-charts/axis-charts.css') }}" rel="stylesheet" type="text/css" />
 
 <style>
+/* ==================== Tabs + Reports ==================== */
+#paneReports .axc-kpis { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+/* seven tiles: one row on wide screens, four and three below that */
+@media (min-width: 1400px) { #paneReports .axc-kpis { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+@media (min-width: 992px) and (max-width: 1399.98px) { #paneReports .axc-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+#paneReports .axc-tile-note { min-height: 2.6em; }
+#reportsRoot.rpt-loading .rpt-card, #reportsRoot.rpt-loading .axc-kpis { opacity: .55; transition: opacity .15s ease; }
+#reportsRoot .rpt-rate { font-size: 15px; font-weight: 500; color: var(--axc-ink2); margin-left: .4rem; }
+#reportsRoot .rpt-h { font-size: 15px; font-weight: 600; }
+.rpt-card .min-w-0 { min-width: 0; }
+.rpt-card .axc-card-head { align-items: flex-start; }
+.rpt-part-title { color: #191919; font-size: 13px; font-weight: 600; margin: 4px 0 2px; }
+.rpt-table { max-height: 320px; overflow: auto; }
+.rpt-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 2px 0 6px; font-size: 13px; color: #191919; }
+.rpt-key { display: inline-flex; align-items: center; gap: 5px; }
+.rpt-key i { font-size: 15px; color: #495057; }
+.rpt-swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
 /* ==================== New flow ==================== */
 .aif-starter {
     display: block;
@@ -237,6 +257,25 @@
     </div>
 @endif
 
+<!-- ==================== Tabs: the flows (default) and Reports (?tab=reports) ==================== -->
+<ul class="nav nav-tabs nav-tabs-custom mb-3" role="tablist" id="flowTabs">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link {{ $tab === 'reports' ? '' : 'active' }}" id="tabFlows" data-bs-toggle="tab" data-bs-target="#paneFlows"
+                type="button" role="tab" aria-controls="paneFlows" aria-selected="{{ $tab === 'reports' ? 'false' : 'true' }}">
+            <i class="bx bx-git-branch me-1"></i>Flows
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link {{ $tab === 'reports' ? 'active' : '' }}" id="tabReports" data-bs-toggle="tab" data-bs-target="#paneReports"
+                type="button" role="tab" aria-controls="paneReports" aria-selected="{{ $tab === 'reports' ? 'true' : 'false' }}">
+            <i class="bx bx-bar-chart-alt-2 me-1"></i>Reports
+        </button>
+    </li>
+</ul>
+
+<div class="tab-content">
+<div id="paneFlows" class="tab-pane fade {{ $tab === 'reports' ? '' : 'show active' }}" role="tabpanel" aria-labelledby="tabFlows">
+
 <!-- ==================== Sending ==================== -->
 <div class="card" id="sendingCard">
     <div class="card-body py-3">
@@ -393,6 +432,14 @@
     </div>
 </div>
 
+</div><!-- /#paneFlows -->
+
+<!-- ==================== Reports ==================== -->
+<div id="paneReports" class="tab-pane fade {{ $tab === 'reports' ? 'show active' : '' }}" role="tabpanel" aria-labelledby="tabReports">
+    @include('outreach::partials._flow-reports')
+</div>
+</div><!-- /.tab-content -->
+
 <!-- ==================== Modals ==================== -->
 
 <!-- New flow -->
@@ -542,6 +589,9 @@
 @section('script')
 <!-- Toastr -->
 <script src="{{ URL::asset('build/libs/toastr/build/toastr.min.js') }}"></script>
+<!-- Reports tab: ApexCharts, then the shared DS AXIS chart helpers -->
+<script src="{{ URL::asset('build/libs/apexcharts/apexcharts.min.js') }}"></script>
+<script src="{{ URL::asset('axis-charts/axis-charts.js') }}"></script>
 
 <script>
 $(document).ready(function() {
@@ -1200,10 +1250,18 @@ $(document).ready(function() {
         loadData();
     }
 
+    // The flows tab polls only while it is the one showing; Reports loads its own numbers.
+    function flowsShowing() {
+        return $('#paneFlows').hasClass('active');
+    }
+
     loadAll();
     setInterval(function() {
-        if (!document.hidden) { loadAll(); }
+        if (!document.hidden && flowsShowing()) { loadAll(); }
     }, POLL_MS);
+    $('#tabFlows').on('shown.bs.tab', loadAll);
 });
 </script>
+
+@include('outreach::partials._flow-reports-js')
 @endsection

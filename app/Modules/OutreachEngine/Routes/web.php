@@ -55,6 +55,9 @@ Route::get('/outreach-flow-spamcheck-status', [FlowController::class, 'seedTestS
 // timelines, and Review (AI emails waiting for an OK, leads that need a decision, notices).
 Route::get('/outreach-ai-flows', [AiFlowsController::class, 'index'])->name('outreach.aiflows')->middleware('auth');
 Route::get('/outreach-ai-flows-data', [AiFlowsController::class, 'listData'])->name('outreach.aiflows.data')->middleware('auth');
+// The Reports tab (/outreach-ai-flows?tab=reports): every number behind its charts, for a
+// period (?range=7|30|90|all) and all flows or one (?flowId=).
+Route::get('/outreach-ai-flows-report', [AiFlowsController::class, 'reportData'])->name('outreach.aiflows.report')->middleware('auth');
 Route::post('/outreach-ai-flows-create', [AiFlowsController::class, 'create'])->name('outreach.aiflows.create')->middleware('auth');
 Route::get('/outreach-ai-flow-edit', [AiFlowsController::class, 'edit'])->name('outreach.aiflows.edit')->middleware('auth');
 Route::get('/outreach-ai-flow-get', [AiFlowsController::class, 'get'])->name('outreach.aiflows.get')->middleware('auth');

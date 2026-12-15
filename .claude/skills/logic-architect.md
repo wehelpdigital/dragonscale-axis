@@ -647,6 +647,20 @@ Streamr is a separate app with its own database. Every call between it and AXIS 
 
 **Media library** (2026-12-10): Studio > Media library lists every file with where it is used (`StudioMediaUses`: projects and designs, posts by status, the Post library; Meet's recordings no longer count since Meet was removed on 2026-12-14). "Not used" = no needed use; the latest export of a project and a post that already went out do not count. Deleting puts a file in "Recently deleted" for 30 days (Put back / Delete forever); a file that a post on its way uses cannot be deleted (also refused by the Create page's delete). `studio:media-purge` (daily 03:40) removes the bytes of files deleted over 30 days ago, unless a blocking use or another live row sharing the same path keeps them, and marks the row `meta.purgedAt` (the row stays for history).
 
+**Flows > Reports** (2026-12-15): the second tab of Studio > Flows (`?tab=reports`). The first time it opens, `studio-flows-report.js` calls GET `/studio-flows-report?days=&brand=&platform=` (`StudioFlowsReportController::data`); a filter change calls it again (no page reload) and rewrites the address. The answer comes from aggregate queries, each GROUP BY day (Manila wall time, `DATE()`), place and company, scoped to the admin and with deleted rows left out:
+```
+studio_post_targets ⋈ studio_posts (p.usersId, both active)  published → DATE(publishedAt) │ failed → DATE(updated_at)
+studio_group_shares ⟕ studio_fb_groups (usersId, group not deleted)  company = COALESCE(gs.brandId, g.brandId)
+     published → COALESCE(publishedAt, sharedAt) │ failed → updated_at │ pending / declined → sharedAt   (place "group")
+studio_profile_shares (usersId)  shared → sharedAt │ failed → updated_at                                  (place "profile")
+studio_link_clicks ⋈ studio_links (l.usersId, active) ⟕ studio_posts (none or active), isBot = 0
+     company = COALESCE(post's brand, link's brand), place = l.channel; + SUM(isUnique), by hour, by postId, by groupId
+studio_account_stats (the companies' shared accounts)  the last read before the range + the reads in it,
+     carried forward per account → followers gained per company (or per page when a company is picked);
+     views / engagements by insightsDate
+```
+Range: `from = today − (days − 1)`; "All" (0) starts at the first result of any of those (≤ 365 days, ≥ 7); past 90 days the buckets are Monday weeks. The page draws: the KPI tiles (a tile = the sum of its chart), what went out each day (stacked per place in the fixed order facebook, group, profile, instagram, youtube, tiktok, linkedin, fbprofile, then pinterest, reddit, linkedin_page, x folded into "Other"), clicks each day, followers gained, clicks by hour, went out vs failed and clicks per place and per company, top 10 posts and groups + "Other", clicks by kind of post (from the post's media: video / photo / several photos / words only).
+
 ### 8d+. Studio Post library (2026-12-07)
 
 ```
@@ -710,6 +724,16 @@ IMAP reader → InboundProcessor::ingest → FlowEngine::onInbound(lead, row, re
 
 **Controls**: Flows page = sending switch (needs SMTP; says when no flow is on), sent today / cap, slow start, hours, pipeline with the Reoon check, spam check (Email 1 of the ON flow: its template, or its written subject / body), activity. Settings = hours, days, cap, delays, slow start, the email check. Flow Start = let new leads in, only checked emails, kinds of business, searches, a day. Send step = template / written / AI, thread, "Edit this template". Saving a flow that removes steps leads are on asks first (409), then stops those runs. Switching a flow on checks SMTP, a valid graph and (if it uses AI) the AI key.
 
+**Reports tab (2026-12-15, `FlowReport`, GET `/outreach-ai-flows-report?range=7|30|90|all&flowId=`)**: aggregate queries for the signed-in account (`usersId`), deleted rows left out, days in Asia/Manila. Where each number comes from:
+- **Emails sent** = `outreach_email_logs` with status sent or bounced, `sentAt` in the range, the lead active (a deleted lead takes its emails out); one flow = its `flowId`. **Businesses emailed** = the distinct leads of those emails (the cohort for the rates).
+- **Replies / unsubscribes** = leads of that cohort whose status is replied / unsubscribed, dated by their first inbound non-bounce `receivedAt` (else `repliedAt`, else `updated_at`) / the suppression date (else `updated_at`). Reply and unsubscribe rates are out of the businesses emailed; the bounce rate is out of the emails sent; **delivered** = sent − bounced. Bounces are dated by the day the email went.
+- **Daily limit** (the dashed line, all flows only) = today's settings for each day: no line on non-sending days, `dailySendCap` (at most 50), or the slow start (`startCap + inc × days since warmupStartedOn`, at least 1) when lower; summed per week.
+- **Stages** = leads created in the range (one flow: its runs started in the range, without the first three stages): has an email, checked safe, went into a flow, Email 1 sent, a follow-up sent, replied (each an `EXISTS`, summed in one query).
+- **Each email step**: all flows group by the step's place in the flow's main sends (Email 1, Follow-up N), the AI's answers to replies, and other emails; one flow by its own steps (Email 1 named by its template / subject). A reply counts for the last email before it (reply drafts left out).
+- **Side by side**: per flow (emails sent before Flows existed are "Emails from before Flows"; deleted flows say so), per kind of business (`aiCategory`, else Google's `category` made readable, merged case-blind) and per place (city, else province): the 10 most emailed, ranked by reply rate.
+- **Email check** = leads checked in the range (`verifiedAt`), grouped safe (safe / valid), catch-all, role address, unknown, invalid (invalid / disabled), other risky (disposable / spamtrap / inbox full). **Spam checks** = finished seed tests (done / failed) sent in the range, the last 12, inbox / spam / not found / could not check (account-wide; none for one flow). **Replies by hour** = first replies with an inbox time (replies marked by hand have none).
+- **Range**: 7 / 30 / 90 days end today; All runs from the first lead or email (at most 730 days, at least 7). Past 90 days the buckets are weeks starting Monday.
+
 ## 8g. LinkedIn Flows + my follower count (2026-12-14; Campaigns and Engage moved into Flows 2026-12-15)
 
 Per-person if/else flows on LinkedIn, drawn with the same shared builder as 8f (codebase-architect §10.7 "Flows", tables database-architect §2.5d). Code: `app/Services/Linkedin/Flows/*`, `app/Services/Linkedin/LinkedinMyStats.php`.
@@ -769,6 +793,25 @@ LinkedinFlowConversion::run() (migration 2026_12_14_170200; linkedin:run again w
 ```
 
 Never twice through the move: a person's run starts at the step after what was already sent (invites, messages and follow-ups are dated from the prospect's own times); someone whose campaign invite was leased at the move waits at the connect step until that lease ends. If the extension's report came in, the step moves on ("A connect request to them is already waiting."). If it was lost, the step sends one, as the campaigns would have, and the extension reads the relationship first (a pending request answers `already_invited`).
+
+**Reports tab (2026-12-15)** (codebase-architect §10.7 "Reports tab"): read-only, nothing is stored.
+
+```text
+/linkedin-flows?tab=reports (or the Reports tab) → first open only: load ApexCharts + axis-charts
+   → GET /linkedin-flow-reports-data?range&flow (each filter change; the previous request aborted)
+   → LinkedinFlowReports(admin)->build(range, flow)
+        range 7 | 30 | 90 | all (from the first day anything happened, max 730 days); else 30; > 90 days → weeks (Monday)
+        scope all flows | one people flow | the comment flow (an unknown / deleted flow → all)
+        per day (GROUP BY DATE, Manila): invites (runs.invitedAt), accepted (runs.connectedAt, invited), replies (runs.replyAt),
+             messages (flow actions message / ai_reply done|unknown by doneAt + prospects messagedAt / followedUpAt before
+             flowsConvertedAt), comments (activity post_commented), answered (engage replies replied, not like-only)
+        tiles = the sums of those + people live now (+ waiting for me) + followers (linkedin_my_stats, change in range)
+        rates per flow (cohorts): accepted / invited in range; replied / last messaged in range (sentCount > 0)
+        steps (one flow): runs started in range → distinct (run, step) from enter / step events, plus each run's first
+             step's ancestors (LinkedinFlowGraph::path; people the conversion placed part-way down); goto left out
+        AI choices: branch events of decision steps; hours: HOUR(connectedAt / replyAt) per hour
+   → tiles, line charts, stage bars, meters, hour columns; each card "Show as table"; empty → "No results yet" + hint
+```
 
 **My follower count** (`LinkedinMyStats`): due once a day inside the active hours (also with outreach and comments off), retried after 3 h when a read fails; the extension (1.8.0) reads LinkedIn's `networkinfo` API, else my own profile page; `store()` keeps settings + `linkedin_my_stats` (day row) + today's `studio_account_stats` row for every Studio `linkedin` account of the same admin; Studio's Page growth (`StudioAccountStats`) reads LinkedIn through `LinkedinMyStats::forStudio()` with a plain note when there is no number yet.
 

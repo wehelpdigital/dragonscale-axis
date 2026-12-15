@@ -16,7 +16,16 @@
     .li-modal .starter h6 { margin: 0 0 .25rem; color: var(--bs-emphasis-color); }
     .li-modal .starter p { margin: 0; font-size: .84rem; color: var(--bs-secondary-color); }
     @media (prefers-reduced-motion: reduce) { .li-modal .starter { transition: none; } }
+    /* Reports tab (public/axis-charts carries the tiles, meters, filters and table view) */
+    #liReports.rep-loading #repKpis, #liReports.rep-loading #repSections { opacity: .5; pointer-events: none; transition: opacity .15s ease; }
+    #liReports .rep-rate { font-size: 15px; font-weight: 500; color: var(--axc-ink2); margin-left: .4rem; }
+    #liReports .rep-h { font-size: 15px; font-weight: 600; }
+    #liReports .rep-chart { min-height: 120px; }
+    #liReports .axc-kpis .skel { min-height: 96px; margin: 0; }
+    @media (min-width: 1200px) { #liReports .axc-kpis.rep-k8 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }   /* eight tiles: two even rows of four */
+    @media (prefers-reduced-motion: reduce) { #liReports.rep-loading #repKpis, #liReports.rep-loading #repSections { transition: none; } }
 </style>
+<link href="{{ URL::asset('axis-charts/axis-charts.css') }}" rel="stylesheet" type="text/css" />
 @endsection
 
 @section('content')
@@ -37,6 +46,19 @@
 
         <div id="liSetup"></div>
 
+        <ul class="nav nav-tabs nav-tabs-custom mb-3" role="tablist" id="liFlowTabs">
+            <li class="nav-item" role="presentation">
+                <button type="button" class="nav-link {{ $tab === 'reports' ? '' : 'active' }}" id="tabFlowsBtn" data-bs-toggle="tab" data-bs-target="#tabFlows"
+                        role="tab" aria-controls="tabFlows" aria-selected="{{ $tab === 'reports' ? 'false' : 'true' }}"><i class="bx bx-git-branch me-1"></i>Flows</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button type="button" class="nav-link {{ $tab === 'reports' ? 'active' : '' }}" id="tabReportsBtn" data-bs-toggle="tab" data-bs-target="#tabReports"
+                        role="tab" aria-controls="tabReports" aria-selected="{{ $tab === 'reports' ? 'true' : 'false' }}"><i class="bx bx-bar-chart-alt-2 me-1"></i>Reports</button>
+            </li>
+        </ul>
+
+        <div class="tab-content">
+        <div class="tab-pane {{ $tab === 'reports' ? '' : 'active' }}" id="tabFlows" role="tabpanel" aria-labelledby="tabFlowsBtn">
         <div class="card">
             <div class="card-body">
                 <div class="bar">
@@ -64,6 +86,12 @@
                     <div class="skel"></div><div class="skel"></div>
                 </div>
             </div>
+        </div>
+        </div>
+
+        <div class="tab-pane {{ $tab === 'reports' ? 'active' : '' }}" id="tabReports" role="tabpanel" aria-labelledby="tabReportsBtn">
+            @include('linkedin._flow-reports')
+        </div>
         </div>
     </div>
 
@@ -297,6 +325,8 @@ $(document).ready(function () {
     });
 
 @include('linkedin._check-accepted-script')
+
+@include('linkedin._flow-reports-script')
 
     load();
 });

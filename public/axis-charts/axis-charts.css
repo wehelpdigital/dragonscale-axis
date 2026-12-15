@@ -1,0 +1,50 @@
+/*
+ * DS AXIS charts: the pieces around a chart (KPI tiles, meter lists, the filter row, the
+ * table view) for every "Reports" tab. Pairs with axis-charts.js.
+ */
+.axc { --axc-ink: #191919; --axc-ink2: #666666; --axc-grid: #e7e7e7; --axc-track: #eef0f4; --axc-accent: #257de0; }
+
+/* Filter row: one row above the charts (range + flow / company / platform pickers). */
+.axc-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 16px; }
+.axc-filters .form-select, .axc-filters .form-control { width: auto; min-width: 160px; }
+.axc-range { display: inline-flex; border: 1px solid #ced4da; border-radius: 6px; overflow: hidden; }
+.axc-range button { border: 0; background: #fff; color: var(--axc-ink2); padding: 6px 12px; font-size: 13px; }
+.axc-range button + button { border-left: 1px solid #ced4da; }
+.axc-range button.active { background: #eef2ff; color: #2a3042; font-weight: 600; }
+
+/* KPI row of stat tiles: label, value, a delta or note, optional sparkline. */
+.axc-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.axc-tile { background: #fff; border: 1px solid rgba(11, 11, 11, .08); border-radius: 8px; padding: 14px 16px; min-height: 96px; }
+.axc-tile-label { color: var(--axc-ink2); font-size: 13px; margin-bottom: 4px; }
+.axc-tile-value { color: var(--axc-ink); font-size: 26px; font-weight: 600; line-height: 1.15; }
+.axc-tile-note { color: var(--axc-ink2); font-size: 12px; margin-top: 4px; }
+.axc-tile-note .up { color: #006c10; }
+.axc-tile-note .down { color: #b42318; }
+.axc-tile-spark { height: 34px; margin-top: 6px; }
+
+/* Meter list: a name, a bar and a figure per row (rates, shares, progress). */
+.axc-meters { display: flex; flex-direction: column; gap: 10px; }
+.axc-meter { display: grid; grid-template-columns: minmax(120px, 34%) 1fr auto; align-items: center; gap: 12px; }
+.axc-meter-name { color: var(--axc-ink); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.axc-meter-track { height: 8px; background: var(--axc-track); border-radius: 4px; overflow: hidden; }
+.axc-meter-fill { height: 100%; background: var(--axc-accent); border-radius: 4px; }
+.axc-meter-figure { color: var(--axc-ink); font-size: 13px; font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
+@media (max-width: 575.98px) {
+    .axc-meter { grid-template-columns: 1fr auto; }
+    .axc-meter-track { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* A chart card's header line and the "Show as table" switch. */
+.axc-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.axc-card-title { color: var(--axc-ink); font-size: 15px; font-weight: 600; margin: 0; }
+.axc-card-sub { color: var(--axc-ink2); font-size: 12px; }
+.axc-table-toggle { font-size: 12px; color: #556ee6; background: none; border: 0; padding: 0; }
+.axc-table { font-size: 13px; }
+.axc-table th { color: var(--axc-ink2); font-weight: 600; }
+.axc-table td { color: var(--axc-ink); font-variant-numeric: tabular-nums; }
+
+/* Empty state inside a chart card. */
+.axc-empty { text-align: center; padding: 36px 12px; }
+.axc-empty i { font-size: 2.2rem; color: #74788d; }
+.axc-empty p { color: var(--axc-ink); margin: 8px 0 2px; }
+.axc-empty small { color: var(--axc-ink2); }

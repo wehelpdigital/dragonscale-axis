@@ -1199,6 +1199,7 @@ Route::get('/linkedin-settings-download', [App\Http\Controllers\Linkedin\Linkedi
 // LinkedIn > Flows (2026-12-14): AI-powered if/else per person, drawn with the shared flow builder (public/ai-flow).
 Route::get('/linkedin-flows', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'index'])->name('linkedin-flows.index')->middleware('auth');
 Route::get('/linkedin-flows-data', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'listData'])->name('linkedin-flows.data')->middleware('auth');
+Route::get('/linkedin-flow-reports-data', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'reportsData'])->name('linkedin-flows.reports-data')->middleware('auth');
 Route::post('/linkedin-flows-create', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'create'])->name('linkedin-flows.create')->middleware('auth');
 Route::get('/linkedin-flow-edit', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'edit'])->name('linkedin-flows.edit')->middleware('auth');
 Route::get('/linkedin-flow-get', [App\Http\Controllers\Linkedin\LinkedinFlowsController::class, 'get'])->name('linkedin-flows.get')->middleware('auth');
@@ -1223,8 +1224,8 @@ Route::post('/linkedin-flow-comments-check-stop', [App\Http\Controllers\Linkedin
 Route::post('/linkedin-flow-comments-reply-action', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'replyAction'])->name('linkedin-flows.comments-reply-action')->middleware('auth');
 Route::post('/linkedin-flow-comments-check-replies', [App\Http\Controllers\Linkedin\LinkedinEngageController::class, 'checkReplies'])->name('linkedin-flows.comments-check-replies')->middleware('auth');
 
-// Record, upload or make with AI; edit (sizes per platform, cuts, layers,
 // ==================== STUDIO MODULE ====================
+// Record, upload or make with AI; edit (sizes per platform, cuts, layers,
 // sound, trivia texts in each brand's theme); export; and schedule to every
 // connected account of anee.io, John Tugare and Dragon Scale Games.
 // Single-level URLs, ids after "?". The only page without a login is the
@@ -1267,8 +1268,8 @@ Route::get('/studio-scheduler-tiktok', [App\Http\Controllers\Studio\StudioSchedu
 // Studio Scheduler composer (2026-12-14): "Best time (AI picks)" asks the best-time engine for each picked account
 Route::post('/studio-scheduler-best-time', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'bestTime'])->name('studio-scheduler.best-time')->middleware(['auth', 'throttle:60,1']);
 Route::get('/studio-settings', [App\Http\Controllers\Studio\StudioSettingsController::class, 'index'])->name('studio-settings.index')->middleware('auth');
-Route::post('/studio-settings-brand', [App\Http\Controllers\Studio\StudioSettingsController::class, 'brand'])->name('studio-settings.brand')->middleware('auth');
 Route::post('/studio-settings-save', [App\Http\Controllers\Studio\StudioSettingsController::class, 'save'])->name('studio-settings.save')->middleware('auth');
+Route::post('/studio-settings-brand', [App\Http\Controllers\Studio\StudioSettingsController::class, 'brand'])->name('studio-settings.brand')->middleware('auth');
 Route::post('/studio-settings-theme', [App\Http\Controllers\Studio\StudioSettingsController::class, 'theme'])->name('studio-settings.theme')->middleware('auth');
 Route::post('/studio-settings-account', [App\Http\Controllers\Studio\StudioSettingsController::class, 'account'])->name('studio-settings.account')->middleware('auth');
 Route::get('/studio-oauth-start', [App\Http\Controllers\Studio\StudioSettingsController::class, 'oauthStart'])->name('studio-oauth.start')->middleware('auth');

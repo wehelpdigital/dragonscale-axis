@@ -5,6 +5,9 @@
 @section('css')
 @include('studio._styles')
 <link href="{{ \App\Services\Studio\StudioStorage::versioned('studio-app/css/studio-flows.css') }}" rel="stylesheet" type="text/css" />
+{{-- 2026-12-15: the Reports tab (the shared DS AXIS chart look, then the tab's own bits) --}}
+<link href="{{ \App\Services\Studio\StudioStorage::versioned('axis-charts/axis-charts.css') }}" rel="stylesheet" type="text/css" />
+<link href="{{ \App\Services\Studio\StudioStorage::versioned('studio-app/css/studio-flows-report.css') }}" rel="stylesheet" type="text/css" />
 @endsection
 
 @php
@@ -13,6 +16,10 @@
         'brandId' => $brandId,
         'days' => $days,
         'platforms' => config('studio.platforms'),
+        // the Reports tab: which tab opened, the places in their fixed colour order, the companies in theirs
+        'tab' => $tab,
+        'reportPlaces' => $reportPlaces,
+        'companies' => $brands->map(fn ($b) => ['id' => $b->id, 'name' => $b->name])->values(),
     ];
     $first = $brandId ? ($colors[$brandId] ?? null) : null;
     $vars = fn ($c) => $c ? '--fl-c: ' . $c['color'] . '; --fl-ink: ' . $c['ink'] . '; --fl-deep: ' . $c['deep'] . '; --fl-bright: ' . $c['bright'] . '; --fl-accent: ' . $c['accent'] . ';' : '';
@@ -31,6 +38,17 @@
                 <div class="st-empty"><i class="bx bx-buildings"></i><p class="text-dark mb-1">No companies yet.</p><small class="text-secondary d-block">Add a company in Studio &gt; Settings, connect its Facebook Page, and its flow shows here.</small><div class="mt-2"><a href="{{ route('studio-settings.index') }}" class="btn btn-sm btn-primary"><i class="bx bx-cog me-1"></i>Open Settings</a></div></div>
             </div></div>
         @else
+            {{-- 2026-12-15: Flow (the moving picture, the default) and Reports (charts of the results so far). ?tab=reports opens Reports. --}}
+            <ul class="nav nav-tabs fr-views mb-3" role="tablist" aria-label="Flows views">
+                <li class="nav-item" role="presentation">
+                    <button type="button" class="nav-link{{ $tab === 'flow' ? ' active' : '' }}" id="flViewFlowTab" data-view="flow" role="tab" aria-controls="flViewFlow" aria-selected="{{ $tab === 'flow' ? 'true' : 'false' }}"><i class="bx bx-git-merge me-1"></i>Flow</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button type="button" class="nav-link{{ $tab === 'reports' ? ' active' : '' }}" id="flViewReportsTab" data-view="reports" role="tab" aria-controls="flViewReports" aria-selected="{{ $tab === 'reports' ? 'true' : 'false' }}"><i class="bx bx-bar-chart-alt-2 me-1"></i>Reports</button>
+                </li>
+            </ul>
+
+            <div id="flViewFlow" role="tabpanel" aria-labelledby="flViewFlowTab" @if ($tab !== 'flow') hidden @endif>
             <div class="st-bar fl-top">
                 <div class="fl-tabs" id="flTabs" role="tablist" aria-label="Companies">
                     @foreach ($brands as $b)
@@ -69,12 +87,16 @@
                     <div class="fl-detail" id="flDetail" aria-live="polite"></div>
                 </div>
             </div>
+            </div>
+
+            @include('studio._flows-report')
         @endif
     </div>
 @endsection
 
 @section('script')
 <script src="{{ URL::asset('build/libs/apexcharts/apexcharts.min.js') }}"></script>
+<script src="{{ \App\Services\Studio\StudioStorage::versioned('axis-charts/axis-charts.js') }}"></script>
 <script>window.STUDIO_FLOWS = @json($pageData);</script>
-@include('studio._scripts', ['files' => ['studio-flows']])
+@include('studio._scripts', ['files' => ['studio-flows', 'studio-flows-report']])
 @endsection
