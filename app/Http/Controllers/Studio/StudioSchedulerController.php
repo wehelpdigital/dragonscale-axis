@@ -116,12 +116,13 @@ class StudioSchedulerController extends StudioBaseController
                 'brandId' => $p->brandId,
                 'url' => $p->openUrl() . '&export=' . ($p->isDesign() ? 'jpg' : 'video') . '&schedule=1',
             ])->values();
+        // 2026-12-16 (the user: "the scheduler module looks too cluttered"): the calendar shows every
+        // post; the page lists only the posts that wait for the admin (failed, partly published, drafts),
+        // in the toolbar's "need you" menu: failed ones first, then drafts, newest first
         $list = StudioPost::active()->forUser($uid)->with(['brand', 'media', 'targets.account'])
-            ->where(function ($q) {
-                $q->whereIn('status', ['draft', 'scheduled', 'publishing', 'failed', 'partial'])
-                    ->orWhere('updated_at', '>=', now('Asia/Manila')->subDays(14));
-            })
-            ->orderByRaw('case when scheduledAt is null then 1 else 0 end')->orderByDesc('scheduledAt')->limit(80)->get();
+            ->whereIn('status', ['failed', 'partial', 'draft'])
+            ->orderByRaw("case when status = 'draft' then 1 else 0 end")
+            ->orderByRaw('case when scheduledAt is null then 1 else 0 end')->orderByDesc('scheduledAt')->orderByDesc('id')->limit(60)->get();
         $thumbs = $this->listThumbs($list);
         $groupNames = $this->groupNames($list);
 
@@ -168,10 +169,28 @@ class StudioSchedulerController extends StudioBaseController
             // shares to the profile or groups waiting for the admin: handled in Flows
             'waitingShares' => \App\Services\Studio\StudioBadges::counts()['review'] + StudioGroupShares::reviewCount($uid),
             // Facebook profile / Reddit accounts need the Sharer extension running (2026-12-09)
-            'extensionNotes' => collect(StudioExtensionPosts::PLATFORMS)
-                ->filter(fn ($p) => StudioAccount::active()->where('platform', $p)->exists())
-                ->map(fn ($p) => StudioExtensionPosts::extensionNote($uid, $p))->filter()->unique()->values()->all(),
+            'extensionNotes' => $this->extensionNotes($uid),
         ]);
+    }
+
+    /**
+     * The Sharer extension's notes for the platforms that post through it (Facebook profile, Reddit).
+     * 2026-12-16: the "set it up first" note says the same for each platform but its name, so it
+     * comes once, naming them all ("Posts to your Facebook profile and Reddit go out ...").
+     */
+    private function extensionNotes(int $uid): array
+    {
+        $notes = collect(StudioExtensionPosts::PLATFORMS)
+            ->filter(fn ($p) => StudioAccount::active()->where('platform', $p)->exists())
+            ->mapWithKeys(fn ($p) => [$p => StudioExtensionPosts::extensionNote($uid, $p)])->filter();
+        $setup = $notes->filter(fn ($n) => str_starts_with($n, 'Posts to '));
+        if ($setup->count() > 1) {
+            $names = $setup->keys()->map(fn ($p) => $p === 'fbprofile' ? 'your Facebook profile' : 'Reddit')->implode(' and ');
+            $one = preg_replace('/^Posts to .+? go out /', 'Posts to ' . $names . ' go out ', (string) $setup->first());
+            $notes = $notes->reject(fn ($n) => str_starts_with($n, 'Posts to '))->prepend($one, 'setup');
+        }
+
+        return $notes->unique()->values()->all();
     }
 
     /**

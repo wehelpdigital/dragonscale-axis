@@ -1,20 +1,146 @@
 /*
- * AI Flow Builder 1.0 - styles for ai-flow-builder.js (same folder).
- * Every class starts with "afb-". Works inside Bootstrap 5 / Skote pages.
+ * AI Flow Builder 1.1 - styles for ai-flow-builder.js (same folder).
+ * Every class starts with "afb-". Works inside Bootstrap 5 / Skote pages, light and dark
+ * ([data-bs-theme="dark"] on <html>): every colour is a variable below, set once per mode.
+ *
+ * Motion (all of it off under prefers-reduced-motion):
+ *   - connectors: a slow dash flowing down the line while the flow is live (.afb-live)
+ *   - steps, links, path labels: fade / slide in, top to bottom, on the first draw; later only
+ *     the piece that is new (the script keeps the timing across re-draws, see _appear)
+ *   - a step added, moved or removed: the others glide to their new place (the script, FLIP)
+ *   - numbers on the steps count up when they first show or change (the script)
  */
 
-.afb {
+.afb,
+.afb-menu,
+.afb-drawer,
+.afb-backdrop,
+.afb-modal-back {
     --afb-line: #c3cbe4;
+    --afb-line-strong: #9aa6cf;
+    --afb-flow: #6f82e9;
     --afb-bg: #f5f6fb;
+    --afb-dot: #d9dded;
     --afb-card: #ffffff;
+    --afb-surface: #ffffff;
+    --afb-surface-2: #fafbfe;
+    --afb-border: #e3e6f0;
+    --afb-card-border: #e1e5f0;
     --afb-text: #343a40;
     --afb-muted: #5b626b;
     --afb-primary: #556ee6;
+    --afb-primary-ink: #3f55c9;
+    --afb-ring: rgba(85, 110, 230, 0.38);
+    --afb-hover: #f1f3fb;
+    --afb-chip-bg: #eef1fc;
+    --afb-chip-border: #dde3f8;
+    --afb-chip-text: #2f3e9e;
+    --afb-live: #1f9d6b;
+    --afb-live-ring: rgba(31, 157, 107, 0.35);
+    --afb-end-bg: #e9ecf5;
+    --afb-end-text: #495057;
+    --afb-shadow: 0 1px 2px rgba(30, 40, 80, 0.05), 0 2px 8px rgba(30, 40, 80, 0.06);
+    --afb-shadow-hover: 0 4px 10px rgba(30, 40, 80, 0.08), 0 12px 26px rgba(30, 40, 80, 0.12);
     --afb-error: #d63939;
     --afb-warning: #b7791f;
+    --afb-error-border: #f1a5a5;
+    --afb-warning-border: #f3d8a4;
+    --afb-error-ink: #a11d1d;
+    --afb-warning-ink: #7a4f00;
+    --afb-pill-error-bg: #fde2e2;
+    --afb-pill-warning-bg: #fdf0d5;
+    --afb-bar-error-bg: #fff5f5;
+    --afb-bar-warning-bg: #fffaf0;
+    --afb-note-info-bg: #eef2fd;
+    --afb-note-info-ink: #2b3a7a;
+    --afb-note-warning-bg: #fff6e5;
+    --afb-note-warning-ink: #6b4500;
+    --afb-note-error-bg: #fdeaea;
+    --afb-note-error-ink: #8f1b1b;
+    --afb-saved: #1f7a54;
+    --afb-dirty: #8a5a00;
+    --afb-dirty-dot: #f1b44c;
+    --afb-scrim: rgba(20, 24, 40, 0.28);
+    --afb-scrim-strong: rgba(20, 24, 40, 0.45);
     --afb-node-width: 264px;
+    --afb-ease: cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+[data-bs-theme="dark"] .afb,
+[data-bs-theme="dark"] .afb-menu,
+[data-bs-theme="dark"] .afb-drawer,
+[data-bs-theme="dark"] .afb-backdrop,
+[data-bs-theme="dark"] .afb-modal-back {
+    --afb-line: #4a5376;
+    --afb-line-strong: #6e79a6;
+    --afb-flow: #93a3f3;
+    --afb-bg: #232838;
+    --afb-dot: #343b55;
+    --afb-card: #2a3042;
+    --afb-surface: #2a3042;
+    --afb-surface-2: #262c3c;
+    --afb-border: #39405a;
+    --afb-card-border: #3a4260;
+    --afb-text: #e1e5ef;
+    --afb-muted: #a9b1c7;
+    --afb-primary: #6f84ec;
+    --afb-primary-ink: #a9b6f6;
+    --afb-ring: rgba(125, 143, 240, 0.5);
+    --afb-hover: #323a52;
+    --afb-chip-bg: rgba(125, 143, 240, 0.16);
+    --afb-chip-border: rgba(125, 143, 240, 0.3);
+    --afb-chip-text: #c8d0fb;
+    --afb-live: #4fd39e;
+    --afb-live-ring: rgba(79, 211, 158, 0.35);
+    --afb-end-bg: #343b52;
+    --afb-end-text: #cdd3e4;
+    --afb-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 2px 8px rgba(0, 0, 0, 0.22);
+    --afb-shadow-hover: 0 6px 14px rgba(0, 0, 0, 0.35), 0 14px 30px rgba(0, 0, 0, 0.3);
+    --afb-error: #f07a7a;
+    --afb-warning: #e2b057;
+    --afb-error-border: #7a3a3f;
+    --afb-warning-border: #6e5a2c;
+    --afb-error-ink: #ffb8b8;
+    --afb-warning-ink: #f3d08e;
+    --afb-pill-error-bg: #4a2a2e;
+    --afb-pill-warning-bg: #463a20;
+    --afb-bar-error-bg: #33262c;
+    --afb-bar-warning-bg: #332f24;
+    --afb-note-info-bg: #2d3555;
+    --afb-note-info-ink: #ccd5ff;
+    --afb-note-warning-bg: #3d3420;
+    --afb-note-warning-ink: #f2d49d;
+    --afb-note-error-bg: #45282c;
+    --afb-note-error-ink: #ffbcbc;
+    --afb-saved: #6ed6ae;
+    --afb-dirty: #f0c274;
+    --afb-dirty-dot: #f0c274;
+    --afb-scrim: rgba(5, 8, 16, 0.5);
+    --afb-scrim-strong: rgba(5, 8, 16, 0.62);
+}
+
+.afb {
     position: relative;
     color: var(--afb-text);
+}
+
+/* Bootstrap's text classes (kept on the markup for the house rules) take this palette here:
+   the builder's own greys are darker than .text-secondary on white, and follow the mode. */
+.afb .afb-node-title.text-dark,
+.afb .afb-problems-list .text-dark,
+.afb-menu .afb-menu-title.text-dark,
+.afb-menu .afb-menu-label.text-dark {
+    color: var(--afb-text) !important;
+}
+
+.afb .afb-node-summary.text-secondary,
+.afb-menu .afb-menu-hint.text-secondary,
+.afb-menu .afb-menu-empty.text-secondary {
+    color: var(--afb-muted) !important;
+}
+
+.afb .afb-problems-ok .text-success {
+    color: var(--afb-saved) !important;
 }
 
 /* ---------- toolbar ---------- */
@@ -26,10 +152,10 @@
     flex-wrap: wrap;
     gap: 8px;
     padding: 8px 10px;
-    border: 1px solid #e3e6f0;
+    border: 1px solid var(--afb-border);
     border-bottom: 0;
-    border-radius: 6px 6px 0 0;
-    background: #fff;
+    border-radius: 8px 8px 0 0;
+    background: var(--afb-surface);
 }
 
 .afb-toolbar-group {
@@ -47,6 +173,14 @@
     min-width: 32px;
 }
 
+/* Bootstrap keeps a light grey on disabled .btn-light in dark mode */
+[data-bs-theme="dark"] .afb .btn-light:disabled,
+[data-bs-theme="dark"] .afb-drawer .btn-light:disabled {
+    background-color: var(--afb-surface-2);
+    border-color: var(--afb-border);
+    color: var(--afb-muted);
+}
+
 .afb-tool i {
     font-size: 16px;
     vertical-align: middle;
@@ -60,42 +194,65 @@
 .afb-sep {
     width: 1px;
     height: 22px;
-    background: #e3e6f0;
+    background: var(--afb-border);
     margin: 0 6px;
 }
 
 .afb-status {
+    display: inline-flex;
+    align-items: center;
     font-size: 12.5px;
     color: var(--afb-muted);
+    transition: color 0.2s ease;
 }
 
 .afb-status-dirty {
-    color: #8a5a00;
+    color: var(--afb-dirty);
     font-weight: 600;
 }
 
-.afb-status-dirty::before {
+.afb-status-dirty::before,
+.afb-status-saved::before,
+.afb-status-saving::before {
     content: '';
     display: inline-block;
+    flex: 0 0 auto;
     width: 8px;
     height: 8px;
     margin-right: 6px;
     border-radius: 50%;
-    background: #f1b44c;
+}
+
+.afb-status-dirty::before {
+    background: var(--afb-dirty-dot);
 }
 
 .afb-status-saved {
-    color: #1f7a54;
+    color: var(--afb-saved);
+}
+
+.afb-status-saved::before {
+    background: var(--afb-saved);
+    animation: afb-pop 0.3s var(--afb-ease);
+}
+
+.afb-status-saving::before {
+    width: 10px;
+    height: 10px;
+    border: 2px solid var(--afb-line);
+    border-top-color: var(--afb-primary);
+    animation: afb-spin 0.8s linear infinite;
 }
 
 /* ---------- problems bar ---------- */
 
 .afb-problems {
-    border: 1px solid #e3e6f0;
+    border: 1px solid var(--afb-border);
     border-bottom: 0;
     padding: 6px 12px;
     font-size: 13px;
-    background: #fff;
+    background: var(--afb-surface);
+    color: var(--afb-text);
 }
 
 .afb-problems-ok {
@@ -103,11 +260,11 @@
 }
 
 .afb-problems-error {
-    background: #fff5f5;
+    background: var(--afb-bar-error-bg);
 }
 
 .afb-problems-warning {
-    background: #fffaf0;
+    background: var(--afb-bar-warning-bg);
 }
 
 .afb-problems-head {
@@ -119,6 +276,7 @@
 .afb-problems-toggle {
     padding: 0 4px;
     font-size: 12.5px;
+    color: var(--afb-primary-ink);
 }
 
 .afb-pill {
@@ -129,16 +287,17 @@
     border-radius: 20px;
     font-weight: 600;
     font-size: 12.5px;
+    animation: afb-pop 0.25s var(--afb-ease);
 }
 
 .afb-pill-error {
-    background: #fde2e2;
-    color: #a11d1d;
+    background: var(--afb-pill-error-bg);
+    color: var(--afb-error-ink);
 }
 
 .afb-pill-warning {
-    background: #fdf0d5;
-    color: #7a4f00;
+    background: var(--afb-pill-warning-bg);
+    color: var(--afb-warning-ink);
 }
 
 .afb-problems-list {
@@ -163,6 +322,7 @@
 
 .afb-problem-link {
     font-weight: 600;
+    color: var(--afb-primary-ink) !important;
 }
 
 /* ---------- canvas ---------- */
@@ -172,10 +332,10 @@
     height: 640px;
     min-height: 360px;
     overflow: auto;
-    border: 1px solid #e3e6f0;
-    border-radius: 0 0 6px 6px;
+    border: 1px solid var(--afb-border);
+    border-radius: 0 0 8px 8px;
     background-color: var(--afb-bg);
-    background-image: radial-gradient(#d9dded 1px, transparent 1px);
+    background-image: radial-gradient(var(--afb-dot) 1px, transparent 1px);
     background-size: 18px 18px;
     cursor: grab;
 }
@@ -186,9 +346,11 @@
 }
 
 .afb-stage {
+    position: relative;
+    isolation: isolate; /* a removed step's ghost fades under the steps gliding over it */
     display: inline-block;
     min-width: 100%;
-    padding: 24px 32px 48px;
+    padding: 28px 32px 56px;
     box-sizing: border-box;
 }
 
@@ -204,7 +366,7 @@
     align-items: center;
 }
 
-/* ---------- links and "+" ---------- */
+/* ---------- links, arrows and "+" ---------- */
 
 .afb-link {
     display: flex;
@@ -212,10 +374,42 @@
     align-items: center;
 }
 
+/* the arrowhead into the next step */
+.afb-link::after {
+    content: '';
+    width: 0;
+    height: 0;
+    margin-top: -1px;
+    border-left: 5px solid transparent;
+    border-right: 5px solid transparent;
+    border-top: 6px solid var(--afb-line-strong);
+}
+
 .afb-line {
+    position: relative;
     width: 2px;
-    height: 14px;
+    height: 16px;
+    border-radius: 1px;
     background: var(--afb-line);
+    overflow: hidden;
+}
+
+/* the flowing dash: shown while the flow is live */
+.afb-line::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -14px;
+    bottom: 0;
+    background: repeating-linear-gradient(to bottom, var(--afb-flow) 0 5px, transparent 5px 14px);
+    opacity: 0;
+    transition: opacity 0.4s ease;
+}
+
+.afb-live .afb-line::after {
+    opacity: 0.85;
+    animation: afb-flow 1.5s linear infinite;
 }
 
 .afb-readonly .afb-link .afb-line {
@@ -223,15 +417,16 @@
 }
 
 .afb-line-short {
-    height: 14px;
+    height: 16px;
 }
 
 .afb-add {
-    width: 26px;
-    height: 26px;
+    position: relative;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     border: 2px solid var(--afb-line);
-    background: #fff;
+    background: var(--afb-card);
     color: var(--afb-primary);
     font-weight: 700;
     font-size: 16px;
@@ -241,68 +436,99 @@
     justify-content: center;
     padding: 0;
     cursor: pointer;
-    transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    transition: transform 0.16s var(--afb-ease), border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.afb-add span {
+    margin-top: -1px;
 }
 
 .afb-add:hover,
 .afb-add:focus-visible {
-    border-color: var(--afb-primary);
-    background: var(--afb-primary);
+    border-color: #556ee6;
+    background: #556ee6;
     color: #fff;
-    transform: scale(1.12);
+    transform: scale(1.15);
+    box-shadow: 0 0 0 4px var(--afb-ring);
     outline: none;
 }
 
+.afb-add:active {
+    transform: scale(1.02);
+}
+
 .afb-end {
-    margin-top: 2px;
-    padding: 2px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+    padding: 2px 12px 2px 9px;
     border-radius: 12px;
-    background: #e9ecf5;
-    color: #495057;
+    background: var(--afb-end-bg);
+    color: var(--afb-end-text);
     font-size: 11.5px;
     font-weight: 600;
     cursor: default;
 }
 
+.afb-end::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    background: currentColor;
+    opacity: 0.55;
+}
+
 /* ---------- step cards ---------- */
 
 .afb-node {
+    position: relative;
     width: var(--afb-node-width);
     background: var(--afb-card);
-    border: 1px solid #e1e5f0;
+    border: 1px solid var(--afb-card-border);
     border-top: 4px solid var(--afb-kind, #556ee6);
-    border-radius: 8px;
-    box-shadow: 0 2px 6px rgba(30, 40, 80, 0.07);
+    border-radius: 10px;
+    box-shadow: var(--afb-shadow);
     padding: 9px 12px 10px;
     cursor: pointer;
     text-align: left;
-    transition: box-shadow 0.12s ease, transform 0.12s ease;
+    color: var(--afb-text);
+    transition: box-shadow 0.2s ease, translate 0.2s var(--afb-ease), border-color 0.2s ease;
 }
 
-.afb-node:hover,
+.afb-node:hover {
+    translate: 0 -2px;
+    box-shadow: var(--afb-shadow-hover);
+}
+
 .afb-node:focus-visible {
-    box-shadow: 0 6px 18px rgba(30, 40, 80, 0.14);
     outline: none;
+    box-shadow: 0 0 0 3px var(--afb-ring), var(--afb-shadow-hover);
 }
 
-.afb-node-active {
-    box-shadow: 0 0 0 3px rgba(85, 110, 230, 0.35), 0 6px 18px rgba(30, 40, 80, 0.14);
+/* the step whose editor is open */
+.afb-node-active,
+.afb-node-active:hover {
+    translate: 0 -2px;
+    border-color: var(--afb-kind, #556ee6);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--afb-kind, #556ee6) 32%, transparent), var(--afb-shadow-hover);
 }
 
 .afb-node.afb-has-error {
-    border-color: #f1a5a5;
+    border-color: var(--afb-error-border);
     border-top-color: var(--afb-error);
 }
 
 .afb-node.afb-has-warning {
-    border-color: #f3d8a4;
+    border-color: var(--afb-warning-border);
 }
 
 .afb-node-head {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 4px;
+    margin-bottom: 5px;
 }
 
 .afb-node-icon {
@@ -316,19 +542,29 @@
     background: var(--afb-kind, #556ee6);
     color: #fff;
     font-size: 15px;
+    box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.12);
 }
 
 .afb-node-kind {
     flex: 1 1 auto;
+    min-width: 0;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
     color: var(--afb-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .afb-node-num {
+    flex: 0 0 auto;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--afb-hover);
     font-size: 11px;
+    line-height: 17px;
     color: var(--afb-muted);
     font-variant-numeric: tabular-nums;
 }
@@ -352,13 +588,52 @@
     word-break: break-word;
 }
 
+/* per-step numbers: one tidy chip each ("12 passed", "3 here") */
 .afb-node-stats {
-    margin-top: 6px;
-    padding-top: 5px;
-    border-top: 1px dashed #e3e6f0;
-    font-size: 11.5px;
-    font-weight: 600;
-    color: #2f5bb7;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 7px;
+    padding-top: 7px;
+    border-top: 1px dashed var(--afb-border);
+}
+
+.afb-stat {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 1px 7px;
+    border: 1px solid var(--afb-chip-border);
+    border-radius: 10px;
+    background: var(--afb-chip-bg);
+    color: var(--afb-chip-text);
+    font-size: 11px;
+    line-height: 16px;
+    font-weight: 500;
+}
+
+.afb-num {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* people at this step now */
+.afb-stat-live::before {
+    content: '';
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--afb-live);
+}
+
+.afb-live .afb-stat-live::before {
+    animation: afb-pulse 1.8s ease-out infinite;
+}
+
+.afb-num-bump {
+    animation: afb-bump 0.7s ease-out;
 }
 
 .afb-node-problem {
@@ -368,20 +643,24 @@
 }
 
 .afb-problem-error {
-    color: #a11d1d;
+    color: var(--afb-error-ink);
 }
 
 .afb-problem-warning {
-    color: #7a4f00;
-}
-
-@keyframes afb-flash {
-    0% { box-shadow: 0 0 0 0 rgba(85, 110, 230, 0.7); }
-    100% { box-shadow: 0 0 0 14px rgba(85, 110, 230, 0); }
+    color: var(--afb-warning-ink);
 }
 
 .afb-flash {
     animation: afb-flash 0.9s ease-out 2;
+}
+
+/* a removed step, fading where it was while the rest closes up */
+.afb-ghost {
+    position: absolute !important;
+    margin: 0 !important;
+    pointer-events: none;
+    z-index: -1;
+    animation: afb-out 0.24s ease-in forwards;
 }
 
 /* ---------- branches ---------- */
@@ -416,6 +695,7 @@
 
 .afb-branch:first-child::before {
     left: 50%;
+    border-top-left-radius: 2px;
 }
 
 .afb-branch:last-child::before {
@@ -431,19 +711,31 @@
     align-items: center;
     gap: 6px;
     max-width: var(--afb-node-width);
-    padding: 3px 12px;
+    padding: 3px 6px 3px 9px;
     border-radius: 14px;
-    border: 1.5px solid var(--afb-line);
-    background: #fff;
+    border: 1.5px solid color-mix(in srgb, var(--afb-kind, #556ee6) 45%, var(--afb-line));
+    background: var(--afb-card);
+    box-shadow: var(--afb-shadow);
     font-size: 12px;
     font-weight: 600;
-    color: #343a40;
+    color: var(--afb-text);
+    cursor: default;
+}
+
+.afb-branch-head::before {
+    content: '';
+    flex: 0 0 auto;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--afb-kind, #556ee6);
 }
 
 .afb-branch-label {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    padding-right: 4px;
 }
 
 .afb-branch-count {
@@ -451,10 +743,13 @@
     min-width: 20px;
     padding: 0 6px;
     border-radius: 10px;
-    background: #e8ecfb;
-    color: #2f3e9e;
+    background: var(--afb-chip-bg);
+    color: var(--afb-chip-text);
     font-size: 11px;
+    line-height: 16px;
+    font-weight: 700;
     text-align: center;
+    font-variant-numeric: tabular-nums;
 }
 
 /* ---------- add menu ---------- */
@@ -466,10 +761,17 @@
     max-height: 72vh;
     overflow-y: auto;
     padding: 8px;
-    background: #fff;
-    border: 1px solid #dfe3ee;
-    border-radius: 10px;
-    box-shadow: 0 12px 32px rgba(20, 30, 60, 0.2);
+    background: var(--afb-surface);
+    color: var(--afb-text);
+    border: 1px solid var(--afb-border);
+    border-radius: 12px;
+    box-shadow: 0 14px 36px rgba(20, 30, 60, 0.22);
+    transform-origin: 50% 0;
+    animation: afb-menu-in 0.16s var(--afb-ease);
+}
+
+.afb-menu-up {
+    transform-origin: 50% 100%;
 }
 
 .afb-menu-title {
@@ -494,16 +796,29 @@
     width: 100%;
     padding: 7px 8px;
     border: 0;
-    border-radius: 7px;
+    border-radius: 8px;
     background: transparent;
     text-align: left;
     cursor: pointer;
+    transition: background-color 0.12s ease;
 }
 
 .afb-menu-item:hover,
 .afb-menu-item:focus-visible {
-    background: #f1f3fb;
+    background: var(--afb-hover);
     outline: none;
+}
+
+.afb-menu-item:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--afb-ring);
+}
+
+.afb-menu-item .afb-node-icon {
+    transition: transform 0.16s var(--afb-ease);
+}
+
+.afb-menu-item:hover .afb-node-icon {
+    transform: scale(1.08);
 }
 
 .afb-menu-text {
@@ -533,7 +848,8 @@
     position: fixed;
     inset: 0;
     z-index: 1055;
-    background: rgba(20, 24, 40, 0.28);
+    background: var(--afb-scrim);
+    animation: afb-fade 0.2s ease;
 }
 
 .afb-drawer {
@@ -545,9 +861,21 @@
     width: min(520px, 100vw);
     display: flex;
     flex-direction: column;
-    background: #fff;
+    background: var(--afb-surface);
+    color: var(--afb-text);
     box-shadow: -10px 0 30px rgba(20, 30, 60, 0.18);
     border-top: 4px solid var(--afb-kind, #556ee6);
+    animation: afb-drawer-in 0.24s var(--afb-ease);
+}
+
+.afb-drawer.afb-closing {
+    pointer-events: none;
+    animation: afb-drawer-out 0.18s ease-in forwards;
+}
+
+.afb-backdrop.afb-closing {
+    pointer-events: none;
+    animation: afb-fade-out 0.18s ease-in forwards;
 }
 
 body.afb-drawer-open {
@@ -559,7 +887,7 @@ body.afb-drawer-open {
     align-items: center;
     gap: 10px;
     padding: 14px 16px;
-    border-bottom: 1px solid #eef0f6;
+    border-bottom: 1px solid var(--afb-border);
 }
 
 .afb-drawer-head .afb-node-icon {
@@ -594,8 +922,8 @@ body.afb-drawer-open {
     justify-content: space-between;
     gap: 8px;
     padding: 12px 16px;
-    border-top: 1px solid #eef0f6;
-    background: #fafbfe;
+    border-top: 1px solid var(--afb-border);
+    background: var(--afb-surface-2);
 }
 
 .afb-foot-left,
@@ -634,18 +962,18 @@ body.afb-drawer-open {
 }
 
 .afb-note-info {
-    background: #eef2fd;
-    color: #2b3a7a;
+    background: var(--afb-note-info-bg);
+    color: var(--afb-note-info-ink);
 }
 
 .afb-note-warning {
-    background: #fff6e5;
-    color: #6b4500;
+    background: var(--afb-note-warning-bg);
+    color: var(--afb-note-warning-ink);
 }
 
 .afb-note-error {
-    background: #fdeaea;
-    color: #8f1b1b;
+    background: var(--afb-note-error-bg);
+    color: var(--afb-note-error-ink);
 }
 
 .afb-radios {
@@ -659,10 +987,15 @@ body.afb-drawer-open {
     align-items: flex-start;
     gap: 8px;
     padding: 8px 10px;
-    border: 1px solid #e1e5f0;
-    border-radius: 7px;
+    border: 1px solid var(--afb-card-border);
+    border-radius: 8px;
     cursor: pointer;
     margin: 0;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.afb-radio:hover {
+    border-color: var(--afb-line-strong);
 }
 
 .afb-radio .form-check-input {
@@ -670,9 +1003,10 @@ body.afb-drawer-open {
     flex: 0 0 auto;
 }
 
-.afb-radio-on {
+.afb-radio-on,
+.afb-radio-on:hover {
     border-color: var(--afb-primary);
-    background: #f4f6fe;
+    background: var(--afb-chip-bg);
 }
 
 .afb-radio-text {
@@ -693,7 +1027,7 @@ body.afb-drawer-open {
     max-height: 180px;
     overflow-y: auto;
     padding: 8px 10px;
-    border: 1px solid #e1e5f0;
+    border: 1px solid var(--afb-card-border);
     border-radius: 6px;
 }
 
@@ -706,16 +1040,19 @@ body.afb-drawer-open {
 
 .afb-token {
     padding: 1px 8px;
-    border: 1px solid #d6dcef;
+    border: 1px solid var(--afb-chip-border);
     border-radius: 10px;
-    background: #f5f7fd;
-    color: #2f3e9e;
+    background: var(--afb-chip-bg);
+    color: var(--afb-chip-text);
     font-size: 11.5px;
     cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
-.afb-token:hover {
-    background: #e8ecfb;
+.afb-token:hover,
+.afb-token:focus-visible {
+    border-color: var(--afb-primary);
+    outline: none;
 }
 
 .afb-list {
@@ -726,9 +1063,9 @@ body.afb-drawer-open {
 
 .afb-list-item {
     padding: 8px 10px 10px;
-    border: 1px solid #e1e5f0;
-    border-radius: 7px;
-    background: #fafbfe;
+    border: 1px solid var(--afb-card-border);
+    border-radius: 8px;
+    background: var(--afb-surface-2);
 }
 
 .afb-list-head {
@@ -767,9 +1104,9 @@ body.afb-drawer-open {
 .afb-try {
     margin-top: 16px;
     padding: 10px 12px;
-    border: 1px dashed #c9d0ea;
+    border: 1px dashed var(--afb-line);
     border-radius: 8px;
-    background: #fbfcff;
+    background: var(--afb-surface-2);
 }
 
 .afb-try-title {
@@ -782,12 +1119,13 @@ body.afb-drawer-open {
     margin-top: 10px;
     padding: 10px 12px;
     border-radius: 6px;
-    background: #f1f4fd;
+    background: var(--afb-note-info-bg);
     font-size: 13px;
+    animation: afb-rise 0.22s var(--afb-ease);
 }
 
 .afb-try-error {
-    background: #fdeaea;
+    background: var(--afb-note-error-bg);
 }
 
 .afb-try-result-title {
@@ -814,15 +1152,18 @@ body.afb-drawer-open {
     align-items: center;
     justify-content: center;
     padding: 16px;
-    background: rgba(20, 24, 40, 0.45);
+    background: var(--afb-scrim-strong);
+    animation: afb-fade 0.16s ease;
 }
 
 .afb-modal {
     width: min(460px, 100%);
     padding: 18px 20px 16px;
-    border-radius: 10px;
-    background: #fff;
+    border-radius: 12px;
+    background: var(--afb-surface);
+    color: var(--afb-text);
     box-shadow: 0 20px 50px rgba(20, 30, 60, 0.3);
+    animation: afb-modal-in 0.2s var(--afb-ease);
 }
 
 .afb-modal-title {
@@ -858,13 +1199,151 @@ body.afb-drawer-open {
     font-size: 12px;
 }
 
+/* ---------- motion ---------- */
+
+/* first draw / something new: set by the script with a (possibly negative) delay */
+.afb-enter {
+    animation: afb-in 0.34s var(--afb-ease) backwards;
+}
+
+.afb-link.afb-enter,
+.afb-end.afb-enter,
+.afb-line-short.afb-enter {
+    animation-name: afb-fade;
+    animation-duration: 0.3s;
+}
+
+.afb-branch-head.afb-enter {
+    animation-name: afb-pop-in;
+}
+
+/* a copied step both comes in and flashes */
+.afb-node.afb-enter.afb-flash {
+    animation: afb-in 0.34s var(--afb-ease) backwards, afb-flash 0.9s ease-out 2;
+}
+
+.afb-branch.afb-enter-bar::before {
+    animation: afb-fade 0.3s ease backwards;
+    animation-delay: var(--afb-bar-delay, 0ms);
+}
+
+@keyframes afb-in {
+    from { opacity: 0; translate: 0 10px; scale: 0.97; }
+    to { opacity: 1; translate: 0 0; scale: 1; }
+}
+
+@keyframes afb-pop-in {
+    from { opacity: 0; scale: 0.85; }
+    to { opacity: 1; scale: 1; }
+}
+
+@keyframes afb-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes afb-fade-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+
+@keyframes afb-out {
+    from { opacity: 1; scale: 1; }
+    to { opacity: 0; scale: 0.94; }
+}
+
+@keyframes afb-rise {
+    from { opacity: 0; translate: 0 4px; }
+    to { opacity: 1; translate: 0 0; }
+}
+
+@keyframes afb-pop {
+    from { opacity: 0; scale: 0.6; }
+    to { opacity: 1; scale: 1; }
+}
+
+@keyframes afb-flow {
+    from { transform: translateY(0); }
+    to { transform: translateY(14px); }
+}
+
+@keyframes afb-pulse {
+    0% { box-shadow: 0 0 0 0 var(--afb-live-ring); }
+    70% { box-shadow: 0 0 0 5px transparent; }
+    100% { box-shadow: 0 0 0 0 transparent; }
+}
+
+@keyframes afb-bump {
+    0% { color: var(--afb-primary); }
+    100% { color: inherit; }
+}
+
+@keyframes afb-spin {
+    to { transform: rotate(360deg); }
+}
+
+@keyframes afb-flash {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--afb-kind, #556ee6) 70%, transparent); }
+    100% { box-shadow: 0 0 0 14px transparent; }
+}
+
+@keyframes afb-menu-in {
+    from { opacity: 0; transform: translateY(-4px) scale(0.97); }
+    to { opacity: 1; transform: none; }
+}
+
+@keyframes afb-drawer-in {
+    from { transform: translateX(32px); opacity: 0; }
+    to { transform: none; opacity: 1; }
+}
+
+@keyframes afb-drawer-out {
+    from { transform: none; opacity: 1; }
+    to { transform: translateX(32px); opacity: 0; }
+}
+
+@keyframes afb-modal-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: none; }
+}
+
 @media (max-width: 576px) {
     .afb {
         --afb-node-width: 230px;
     }
 
+    .afb-stage {
+        padding: 20px 16px 48px;
+    }
+
     .afb-drawer-foot {
         flex-direction: column;
         align-items: stretch;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .afb *,
+    .afb *::before,
+    .afb *::after,
+    .afb-menu,
+    .afb-drawer,
+    .afb-backdrop,
+    .afb-modal-back,
+    .afb-modal,
+    .afb-menu *,
+    .afb-drawer * {
+        animation: none !important;
+        transition: none !important;
+    }
+
+    .afb-node:hover,
+    .afb-node-active {
+        translate: none;
+    }
+
+    /* the dash stays, still: the direction still shows */
+    .afb-live .afb-line::after {
+        opacity: 0.5;
     }
 }

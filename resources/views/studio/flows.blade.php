@@ -20,6 +20,8 @@
         'tab' => $tab,
         'reportPlaces' => $reportPlaces,
         'companies' => $brands->map(fn ($b) => ['id' => $b->id, 'name' => $b->name])->values(),
+        // 2026-12-16: each place's colours (its tile, the ink on it, its line on a light / dark page), as on the Scheduler
+        'places' => collect(\App\Services\Studio\StudioColors::places())->map(fn ($p) => \Illuminate\Support\Arr::only($p, ['fill', 'ink', 'line', 'lineDark', 'icon'])),
     ];
     $first = $brandId ? ($colors[$brandId] ?? null) : null;
     $vars = fn ($c) => $c ? '--fl-c: ' . $c['color'] . '; --fl-ink: ' . $c['ink'] . '; --fl-deep: ' . $c['deep'] . '; --fl-bright: ' . $c['bright'] . '; --fl-accent: ' . $c['accent'] . ';' : '';
@@ -65,7 +67,7 @@
                             <button type="button" class="st-chip{{ $d === $days ? ' is-on' : '' }}" data-days="{{ $d }}">{{ $label }}</button>
                         @endforeach
                     </div>
-                    <small class="text-secondary" id="flUpdated"></small>
+                    <small class="text-secondary fl-updated" id="flUpdated"></small>
                     <a href="{{ route('studio-scheduler.index') }}" class="btn btn-sm btn-light"><i class="bx bx-calendar me-1"></i>Scheduler</a>
                     @if ($routes['groups'])<a href="{{ $routes['groups'] }}" class="btn btn-sm btn-light"><i class="bx bx-group me-1"></i>Groups</a>@endif
                     <a href="{{ route('studio-analytics.index') }}" class="btn btn-sm btn-light"><i class="bx bx-bar-chart-alt-2 me-1"></i>Results</a>
@@ -82,7 +84,7 @@
                     <div class="alert alert-warning py-2 d-none fl-banner" id="flBanner"></div>
                     <div class="fl-wrap" id="flWrap">
                         <svg class="fl-lines" id="flLines" aria-hidden="true"></svg>
-                        <div class="fl-cols" id="flCols"><div class="st-empty"><i class="bx bx-loader-alt bx-spin"></i><p class="text-dark mb-0">Loading…</p></div></div>
+                        <div class="fl-cols" id="flCols"><div class="fl-skel-set" role="status"><span class="visually-hidden">Loading…</span>@for ($i = 0; $i < 6; $i++)<span class="fl-skel" aria-hidden="true"></span>@endfor</div></div>
                     </div>
                     <div class="fl-detail" id="flDetail" aria-live="polite"></div>
                 </div>

@@ -278,16 +278,52 @@ class StudioSchedulerCalendarTest extends StudioTestCase
         }
     }
 
-    public function test_the_page_has_the_legend_and_the_colour_map(): void
+    public function test_the_page_has_the_colour_key_and_the_colour_map(): void
     {
         $this->seedWeeks();
         $res = $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk();
-        $res->assertSee('Colour by')->assertSee('All done')->assertSee('Facebook groups')->assertSee('Shared to my profile')
+        // 2026-12-16: the key is a menu in the toolbar (no "Colour by" switch: the item is the company's tint, its platforms tiles)
+        $res->assertSee('Key')->assertDontSee('Colour by')->assertSee('All done')->assertSee('Facebook groups')->assertSee('Shared to my profile')
             ->assertSee('Friday Tech Tambayan')->assertSee('id="schLegend"', false);
         $page = $res->viewData('colors');
         $this->assertSame(StudioColors::places()['instagram'], $page['places']['instagram']);
         $this->assertSame('#4a7c2a', ((array) $page['companies'])[$this->brand('aneeio')->id]['color']);
         // the colours reach the script
         $res->assertSee('"places":', false)->assertSee('"lineDark":', false);
+    }
+
+    /**
+     * 2026-12-16 (the user: "the scheduler module looks too cluttered please fix and make it look better"):
+     * one toolbar over the calendar; the page lists only the posts that wait for the admin (failed, partly
+     * published, drafts: failed ones first, newest first), in the toolbar's "need you" menu.
+     */
+    public function test_the_toolbar_lists_only_what_waits_for_the_admin(): void
+    {
+        $s = $this->seedWeeks();
+        $res = $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk();
+        $posts = $res->viewData('posts');
+        // Nov 23 John Tugare failed, Nov 20 partly published, Nov 10 failed, then the Nov 27 draft;
+        // not the published / scheduled ones, not another admin's, not deleted ones
+        $this->assertSame(['failed', 'partial', 'failed', 'draft'], $posts->pluck('status')->all());
+        $this->assertSame([$s['p20']->id, $s['p27']->id], [$posts[1]->id, $posts[3]->id]);
+        $this->assertNotContains($s['otherPost']->id, $posts->pluck('id')->all());
+        $res->assertSee('4 need you')->assertSee('Failed, or not scheduled yet')->assertSee('Nov 27, 10:00 AM')
+            ->assertSee('id="schPrev"', false)->assertSee('id="schToday"', false)->assertSee('data-view="dayGridWeek"', false)
+            ->assertSee('data-view="listWeek"', false)->assertSee('id="schBrands"', false)->assertSee('All companies');
+
+        // nothing waiting: the menu is there but hidden
+        StudioPost::query()->whereIn('status', ['failed', 'partial', 'draft'])->update(['status' => 'published']);
+        $html = $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk()->assertDontSee('data-post=', false)->getContent();
+        $this->assertMatchesRegularExpression('/id="schNeedWrap"\s+hidden/', $html);
+    }
+
+    /** The Sharer extension's "set it up first" note comes once for the Facebook profile and Reddit. */
+    public function test_the_extension_set_up_note_comes_once_for_both_platforms(): void
+    {
+        $this->account('fbprofile', ['brandId' => $this->brand('johntugare')->id, 'name' => 'John Tugare', 'externalId' => 'fbp-1']);
+        $this->account('reddit', ['brandId' => $this->brand('aneeio')->id, 'name' => 'u/aneeio', 'externalId' => 'rd-1']);
+        $html = $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk()
+            ->assertSee('Posts to your Facebook profile and Reddit go out through the DS AXIS Facebook Sharer extension')->getContent();
+        $this->assertSame(1, substr_count($html, 'go out through the DS AXIS Facebook Sharer extension'));
     }
 }

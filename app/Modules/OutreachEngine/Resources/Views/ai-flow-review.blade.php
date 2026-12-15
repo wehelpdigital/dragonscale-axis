@@ -7,17 +7,32 @@
 <link href="{{ URL::asset('build/libs/toastr/build/toastr.min.css') }}" rel="stylesheet" type="text/css" />
 
 <style>
+/* Colours for light and dark ([data-bs-theme="dark"] on <html>) */
+:root {
+    --aifr-reply-bg: #f5f6fb; --aifr-choice-bg: #f4f0fd; --aifr-muted: #5b626b; --aifr-tile: #fff; --aifr-border: #e9ebf3;
+    --aifr-msg: #3f55c9; --aifr-msg-bg: #eef1fc; --aifr-need: #a15c00; --aifr-need-bg: #fdf3e1; --aifr-note: #1f6f9a; --aifr-note-bg: #e5f3fa;
+    --aifr-ok: #1a7a4c; --aifr-ok-bg: #e3f4ec; --aifr-ease: cubic-bezier(.2, .7, .3, 1);
+    --aifr-shadow: 0 1px 2px rgba(30, 40, 80, .05), 0 2px 8px rgba(30, 40, 80, .05);
+    --aifr-shadow-hover: 0 6px 14px rgba(30, 40, 80, .08), 0 12px 24px rgba(30, 40, 80, .08);
+}
+[data-bs-theme="dark"] {
+    --aifr-reply-bg: #262c3c; --aifr-choice-bg: rgba(124, 92, 219, .16); --aifr-muted: #b4bbd0; --aifr-tile: #2a3042; --aifr-border: #3a4260;
+    --aifr-msg: #a9b6f6; --aifr-msg-bg: rgba(125, 143, 240, .16); --aifr-need: #f3c77a; --aifr-need-bg: rgba(241, 180, 76, .14); --aifr-note: #8fd3f5; --aifr-note-bg: rgba(80, 165, 241, .14);
+    --aifr-ok: #6ee0ad; --aifr-ok-bg: rgba(52, 195, 143, .16);
+    --aifr-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 2px 8px rgba(0, 0, 0, .2);
+    --aifr-shadow-hover: 0 8px 18px rgba(0, 0, 0, .35), 0 12px 24px rgba(0, 0, 0, .25);
+}
 .aif-their-reply {
     white-space: pre-wrap;
     word-break: break-word;
-    background: #f5f6fb;
+    background: var(--aifr-reply-bg);
     border-left: 3px solid #50a5f1;
     border-radius: 6px;
     padding: 10px 12px;
     font-size: 13.5px;
 }
 .aif-choice {
-    background: #f4f0fd;
+    background: var(--aifr-choice-bg);
     border-left: 3px solid #7c5cdb;
     border-radius: 6px;
     padding: 8px 12px;
@@ -25,6 +40,51 @@
 }
 .aif-approval .form-control { font-size: 14px; }
 .aif-notice.is-new { border-left: 3px solid #f46a6a; }
+
+/* Status strip: one tile per tab, a click opens that tab */
+.aifr-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 14px; }
+.aifr-sum {
+    display: flex; align-items: center; gap: 12px; min-width: 0; text-align: left; width: 100%;
+    padding: 10px 14px; border-radius: 12px; border: 1px solid var(--aifr-border); background: var(--aifr-tile); box-shadow: var(--aifr-shadow);
+    transition: translate .2s var(--aifr-ease), box-shadow .2s ease, border-color .2s ease;
+}
+.aifr-sum:hover { translate: 0 -2px; box-shadow: var(--aifr-shadow-hover); }
+.aifr-sum:focus-visible { outline: 0; border-color: #556ee6; box-shadow: 0 0 0 .2rem rgba(85, 110, 230, .25); }
+.aifr-sum.is-active { border-color: rgba(85, 110, 230, .55); }
+.aifr-sum-icon { flex: none; width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center; font-size: 20px;
+    background: var(--aifr-tone-bg); color: var(--aifr-tone); transition: background-color .3s ease, color .3s ease; }
+.aifr-sum b { display: block; font-size: 20px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
+.aifr-sum small { display: block; font-size: 12.5px; color: var(--aifr-muted); }
+.aifr-sum[data-sum="approvals"] { --aifr-tone: var(--aifr-msg); --aifr-tone-bg: var(--aifr-msg-bg); }
+.aifr-sum[data-sum="needs"] { --aifr-tone: var(--aifr-need); --aifr-tone-bg: var(--aifr-need-bg); }
+.aifr-sum[data-sum="notices"] { --aifr-tone: var(--aifr-note); --aifr-tone-bg: var(--aifr-note-bg); }
+.aifr-sum.is-clear { --aifr-tone: var(--aifr-ok); --aifr-tone-bg: var(--aifr-ok-bg); }
+
+/* Cards: an accent by kind; what is new comes in, what is handled slides out */
+.card.aif-approval { position: relative; overflow: hidden; border-left: 4px solid var(--aifr-accent, #556ee6); }
+.card.aif-approval.is-answer { --aifr-accent: #50a5f1; }
+.aif-approval .text-secondary, .aifr-needs .text-secondary, .aifr-notices .text-secondary { color: var(--aifr-muted) !important; }
+.aifr-needs-card, .aifr-notices-card { border-left: 4px solid var(--aifr-accent); }
+.aifr-needs-card { --aifr-accent: #f1b44c; }
+.aifr-notices-card { --aifr-accent: #50a5f1; }
+.aifr-enter { animation: aifr-in .34s var(--aifr-ease) backwards; animation-delay: var(--aifr-delay, 0ms); }
+.aifr-out { animation: aifr-out .22s ease-in forwards; pointer-events: none; }
+.aifr-bump { animation: aifr-bump .4s var(--aifr-ease); }
+@keyframes aifr-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes aifr-out { to { opacity: 0; translate: 14px 0; } }
+@keyframes aifr-bump { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@media (max-width: 767.98px) {
+    .aifr-summary { gap: 8px; }
+    .aifr-sum { flex-direction: column; align-items: flex-start; gap: 6px; padding: 9px 10px; }
+    .aifr-sum-icon { width: 32px; height: 32px; font-size: 17px; border-radius: 9px; }
+    .aifr-sum b { font-size: 18px; }
+    .aifr-sum small { font-size: 11.5px; line-height: 1.25; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .aifr-sum, .aifr-sum-icon { transition: none; }
+    .aifr-sum:hover { translate: none; }
+    .aifr-enter, .aifr-out, .aifr-bump { animation: none; }
+}
 </style>
 @endsection
 
@@ -46,6 +106,14 @@
                 <button type="button" class="btn btn-light btn-sm" id="reload"><i class="bx bx-refresh me-1"></i>Refresh</button>
                 <a href="{{ route('outreach.aiflows') }}" class="btn btn-light btn-sm"><i class="bx bx-list-ul me-1"></i>All flows</a>
             </div>
+        </div>
+        <div class="aifr-summary" id="reviewSummary">
+            <button type="button" class="aifr-sum is-active" data-sum="approvals" data-tab="#tabApprovals"><span class="aifr-sum-icon" aria-hidden="true"><i class="bx bx-message-square-check"></i></span>
+                <span><b class="text-dark" id="sumApprovals">0</b><small>replies to approve</small></span></button>
+            <button type="button" class="aifr-sum" data-sum="needs" data-tab="#tabNeeds"><span class="aifr-sum-icon" aria-hidden="true"><i class="bx bx-user-voice"></i></span>
+                <span><b class="text-dark" id="sumNeeds">0</b><small>leads that need you</small></span></button>
+            <button type="button" class="aifr-sum" data-sum="notices" data-tab="#tabNotices"><span class="aifr-sum-icon" aria-hidden="true"><i class="bx bx-bell"></i></span>
+                <span><b class="text-dark" id="sumNotices">0</b><small>new for you</small></span></button>
         </div>
         <ul class="nav nav-tabs nav-tabs-custom" role="tablist">
             <li class="nav-item" role="presentation">
@@ -105,6 +173,93 @@ $(document).ready(function() {
         return $('<div>').text(text === null || text === undefined ? '' : String(text)).html();
     }
 
+    function calm() {
+        return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    // Entrances: the first load staggers in; later only what is new comes in. A refresh replays nothing.
+    var seen = {};
+    function entering(list, key, i) {
+        if (calm() || (seen[list] && seen[list][key])) {
+            return { cls: '', style: '' };
+        }
+        return { cls: ' aifr-enter', style: ' style="--aifr-delay: ' + (seen[list] ? 0 : Math.min(i, 6) * 50) + 'ms"' };
+    }
+    function remember(list, keys) {
+        seen[list] = {};
+        keys.forEach(function(k) { seen[list][k] = true; });
+    }
+
+    // Tab badges pop when their number changes; the status strip counts from what was shown.
+    var shown = {};
+    function setBadge(id, n) {
+        var $b = $(id);
+        var was = $b.data('n');
+        $b.text(n).toggleClass('d-none', !n).data('n', n);
+        if (was !== undefined && was !== n && n && !calm()) {
+            $b.removeClass('aifr-bump');
+            void $b[0].offsetWidth;
+            $b.addClass('aifr-bump');
+        }
+    }
+    function countTo(id, to) {
+        var el = document.getElementById(id);
+        var from = shown[id] === undefined ? 0 : shown[id];
+        shown[id] = to;
+        $(el).closest('.aifr-sum').toggleClass('is-clear', !to);
+        if (calm() || from === to || !window.requestAnimationFrame) {
+            el.textContent = Number(to).toLocaleString();
+            return;
+        }
+        var start = null;
+        var frame = function(ts) {
+            if (start === null) { start = ts; }
+            var t = Math.min(1, (ts - start) / 650);
+            el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - t, 3))).toLocaleString();
+            if (t < 1) { window.requestAnimationFrame(frame); }
+        };
+        window.requestAnimationFrame(frame);
+    }
+
+    // A handled card slides out; the ones below glide up into its place.
+    function leave($el, done) {
+        var el = $el[0];
+        if (!el || calm()) {
+            $el.remove();
+            if (done) { done(); }
+            return;
+        }
+        el.classList.add('aifr-out');
+        setTimeout(function() {
+            var parent = el.parentNode;
+            var sibs = parent ? Array.prototype.filter.call(parent.children, function(x) { return x !== el; }) : [];
+            var tops = sibs.map(function(x) { return x.getBoundingClientRect().top; });
+            $(el).remove();
+            sibs.forEach(function(x, i) {
+                var dy = tops[i] - x.getBoundingClientRect().top;
+                if (Math.abs(dy) > .5) { x.style.transition = 'none'; x.style.transform = 'translateY(' + dy + 'px)'; }
+            });
+            if (parent) { void parent.offsetWidth; }
+            sibs.forEach(function(x) {
+                if (x.style.transform) {
+                    x.style.transition = 'transform .28s cubic-bezier(.2, .7, .3, 1)';
+                    x.style.transform = '';
+                    setTimeout(function() { x.style.transition = ''; }, 320);
+                }
+            });
+            if (done) { done(); }
+        }, 220);
+    }
+
+    $('#reviewSummary').on('click', '.aifr-sum', function() {
+        var link = document.querySelector('.nav-tabs a[href="' + $(this).data('tab') + '"]');
+        if (link) { bootstrap.Tab.getOrCreateInstance(link).show(); }
+    });
+    $(document).on('shown.bs.tab', '.nav-tabs a[data-bs-toggle="tab"]', function() {
+        var target = $(this).attr('href');
+        $('#reviewSummary .aifr-sum').each(function() { $(this).toggleClass('is-active', $(this).data('tab') === target); });
+    });
+
     function empty(icon, title, text) {
         return '<div class="card"><div class="card-body text-center py-5">' +
             '<i class="' + icon + ' text-secondary" style="font-size: 2.5rem;"></i>' +
@@ -125,16 +280,21 @@ $(document).ready(function() {
     }
 
     function render(d) {
-        $('#countApprovals').text(d.counts.approvals).toggleClass('d-none', !d.counts.approvals);
-        $('#countNeeds').text(d.counts.needsYou).toggleClass('d-none', !d.counts.needsYou);
-        $('#countNotices').text(d.counts.notices).toggleClass('d-none', !d.counts.notices);
+        setBadge('#countApprovals', d.counts.approvals);
+        setBadge('#countNeeds', d.counts.needsYou);
+        setBadge('#countNotices', d.counts.notices);
+        countTo('sumApprovals', d.counts.approvals);
+        countTo('sumNeeds', d.counts.needsYou);
+        countTo('sumNotices', d.counts.notices);
 
         // ---------- approvals ----------
         if (!d.approvals.length) {
             $('#approvals').html(empty('bx bx-check-circle', 'Nothing waits for your OK.', 'AI emails set to "Let me approve it first" show up here.'));
+            remember('approvals', []);
         } else {
-            $('#approvals').html(d.approvals.map(function(a) {
-                var html = '<div class="card aif-approval" data-id="' + a.id + '"><div class="card-body">';
+            $('#approvals').html(d.approvals.map(function(a, i) {
+                var e = entering('approvals', a.id, i);
+                var html = '<div class="card aif-approval' + (a.reply ? ' is-answer' : '') + e.cls + '"' + e.style + ' data-id="' + a.id + '"><div class="card-body">';
                 html += '<div class="d-flex flex-wrap justify-content-between gap-2 mb-2">' +
                     '<div><h5 class="mb-0 text-dark">' + esc(a.lead) + '</h5><small class="text-secondary">' + esc(a.email) + '</small></div>' +
                     '<div class="text-end small"><span class="text-dark">' + esc(a.flow) + '</span>' + (a.flowOn ? '' : ' <span class="badge bg-light text-dark">flow off</span>') +
@@ -171,15 +331,18 @@ $(document).ready(function() {
                 html += '</div></div>';
                 return html;
             }).join(''));
+            remember('approvals', d.approvals.map(function(a) { return a.id; }));
         }
 
         // ---------- needs you ----------
         if (!d.needsYou.length) {
             $('#needs').html(empty('bx bx-happy', 'Nothing needs you.', 'When the flow cannot go on by itself (for example the AI failed), the lead shows up here.'));
+            remember('needs', []);
         } else {
-            $('#needs').html('<div class="card"><div class="card-body"><div class="table-responsive"><table class="table align-middle mb-0"><thead class="table-light"><tr>' +
+            $('#needs').html('<div class="card aifr-needs-card aifr-needs"><div class="card-body"><div class="table-responsive"><table class="table align-middle mb-0"><thead class="table-light"><tr>' +
                 '<th class="text-dark">Lead</th><th class="text-dark">Where</th><th class="text-dark">What happened</th><th class="text-dark text-end">What to do</th></tr></thead><tbody>' +
-                d.needsYou.map(function(n) {
+                d.needsYou.map(function(n, i) {
+                    var e = entering('needs', n.runId, i);
                     var buttons = '';
                     $.each(n.branches || {}, function(key, label) {
                         buttons += '<button type="button" class="btn btn-sm btn-outline-primary run-act mb-1" data-run="' + n.runId + '" data-act="branch" data-branch="' + esc(key) + '">' + esc(label) + '</button> ';
@@ -187,26 +350,30 @@ $(document).ready(function() {
                     buttons += '<button type="button" class="btn btn-sm btn-primary run-act mb-1" data-run="' + n.runId + '" data-act="retry"><i class="bx bx-refresh me-1"></i>Try again</button> ' +
                         '<button type="button" class="btn btn-sm btn-outline-danger run-act mb-1" data-run="' + n.runId + '" data-act="stop">Stop</button> ' +
                         '<button type="button" class="btn btn-sm btn-light open-timeline mb-1" data-run="' + n.runId + '">Timeline</button>';
-                    return '<tr><td><span class="fw-semibold text-dark">' + esc(n.lead) + '</span><br><small class="text-secondary">' + esc(n.email) + '</small></td>' +
+                    return '<tr class="' + e.cls.trim() + '"' + e.style + '><td><span class="fw-semibold text-dark">' + esc(n.lead) + '</span><br><small class="text-secondary">' + esc(n.email) + '</small></td>' +
                         '<td><span class="small text-dark">' + esc(n.flow) + '</span><br><small class="text-secondary">' + esc(n.step) + '</small></td>' +
                         '<td class="small text-dark">' + esc(n.note) + '</td>' +
                         '<td class="text-end">' + buttons + '</td></tr>';
                 }).join('') + '</tbody></table></div></div></div>');
+            remember('needs', d.needsYou.map(function(n) { return n.runId; }));
         }
 
         // ---------- notices ----------
         if (!d.notices.length) {
             $('#notices').html(empty('bx bx-bell', 'No notices yet.', '"Notify me" steps and replies that stopped a flow show up here.'));
+            remember('notices', []);
         } else {
-            $('#notices').html('<div class="card"><div class="card-body"><ul class="list-group list-group-flush">' +
-                d.notices.map(function(n) {
-                    return '<li class="list-group-item aif-notice' + (n.seen ? '' : ' is-new') + ' d-flex justify-content-between align-items-start gap-2">' +
+            $('#notices').html('<div class="card aifr-notices-card aifr-notices"><div class="card-body"><ul class="list-group list-group-flush">' +
+                d.notices.map(function(n, i) {
+                    var e = entering('notices', n.id, i);
+                    return '<li class="list-group-item aif-notice' + (n.seen ? '' : ' is-new') + e.cls + ' d-flex justify-content-between align-items-start gap-2"' + e.style + '>' +
                         '<div><div class="text-dark' + (n.seen ? '' : ' fw-semibold') + '">' + esc(n.text) + '</div>' +
                         '<small class="text-secondary">' + esc(n.flow) + ' · ' + esc(n.when) + '</small></div>' +
                         '<div class="text-nowrap">' + (n.runId ? '<button type="button" class="btn btn-sm btn-light open-timeline" data-run="' + n.runId + '" data-notice="' + n.id + '">Timeline</button> ' : '') +
                         (n.seen ? '' : '<button type="button" class="btn btn-sm btn-light notice-seen" data-id="' + n.id + '" title="Mark as seen" aria-label="Mark as seen"><i class="bx bx-check"></i></button>') +
                         '</div></li>';
                 }).join('') + '</ul></div></div>');
+            remember('notices', d.notices.map(function(n) { return n.id; }));
         }
     }
 
@@ -239,7 +406,7 @@ $(document).ready(function() {
                 }
                 $card.find('.draft-note').val('');
             } else {
-                $card.fadeOut(300, function() { load(); });
+                leave($card, load);
             }
         }).fail(function(xhr) {
             toastr.error(xhr.responseJSON?.message || 'Could not do that.');

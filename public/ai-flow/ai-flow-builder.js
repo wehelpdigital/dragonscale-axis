@@ -1,11 +1,19 @@
 /*!
- * AI Flow Builder 1.0 - a reusable visual editor for step-by-step flows with branches
+ * AI Flow Builder 1.1 - a reusable visual editor for step-by-step flows with branches
  * (DS AXIS). No dependencies. Uses Bootstrap 5 class names for form controls and buttons
  * (it does not need Bootstrap's JavaScript). Styles: ai-flow-builder.css (same folder).
  *
  * Nothing in this file knows about any one module. The page tells it which kinds of
  * steps exist, what each one looks like and which settings it has. Used by
- * Lead Finder > AI Flows (resources: app/Modules/OutreachEngine/Resources/Views/ai-flow-edit.blade.php).
+ * Lead Finder > Flows (app/Modules/OutreachEngine/Resources/Views/ai-flow-edit.blade.php)
+ * and LinkedIn > Flows (resources/views/linkedin/flow-edit.blade.php).
+ *
+ * Motion (1.1): steps, links and path labels fade in top to bottom on the first draw, and
+ * after that only what is new; when a step is added, moved or removed the others glide to
+ * their place; the numbers on the steps count up when they first show or change; while
+ * the flow is live a slow dash runs down the connectors. Redrawing (setFlow, setStats,
+ * setProblems, a check) never replays an entrance. All of it is off when the browser asks
+ * for reduced motion.
  *
  * ------------------------------------------------------------------------------------
  * FLOW JSON (version 1) - what getFlow() returns and setFlow() / options.flow take
@@ -37,6 +45,12 @@
  *       kinds:    { start: {...}, send: {...}, ... },   // REQUIRED, see KIND below
  *       flow:     { version: 1, steps: [...] },         // the saved flow
  *       stats:    { nodes: { s2: { text: '12 passed · 3 here', branches: { replied: 4 } } } },
+ *                                                       // text: parts split on " · ", each a chip;
+ *                                                       // a chip's first whole number counts up
+ *       statsLive: /^\s*[\d,]+\s+here\b/i,              // optional: chips that mean "people at this
+ *                                                       // step now" (a dot, pulsing while live)
+ *       live:     true,                                 // optional: the flow is running (flowing
+ *                                                       // connectors); setLive() changes it
  *       context:  { anything: 'the kinds need' },        // passed to every kind callback
  *       readOnly: false,
  *       height:   'calc(100vh - 300px)',                // canvas height (CSS)
@@ -67,6 +81,7 @@
  *   nodes()                      [{id, kind, number, title, label}] in step order
  *   nodeLabel(id)                'Step 4 · Send email: Quick question'
  *   setReadOnly(bool) / setContext(obj) / destroy()
+ *   setLive(bool)                the flow is running: the connectors show a slow flowing dash
  *   confirm({title, text, okText, cancelText, danger, choices:[{value,label}]})
  *                                Promise -> false, true, or the picked choice's value.
  *                                Also AiFlowBuilder.confirm(...) without a builder.
@@ -119,7 +134,16 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.0.0';
+    var VERSION = '1.1.0';
+
+    // Motion timings (ms). Keep in step with ai-flow-builder.css.
+    var ENTER_MS = 360;        // .afb-enter
+    var ROW_MS = 60;           // first draw: each row down starts this much later
+    var MAX_DELAY = 600;       // ... up to this
+    var MOVE_MS = 280;         // a step gliding to its new place
+    var GHOST_MS = 240;        // a removed step fading out (.afb-ghost)
+    var COUNT_MS = 700;        // a number counting up
+    var DRAWER_OUT_MS = 180;   // .afb-closing
 
     var TEXTS = {
         addStep: 'Add a step',
@@ -273,6 +297,23 @@
         return (prefix || 'n') + Math.random().toString(36).slice(2, 9);
     }
 
+    /** The browser (or the person) asks for less motion: no entrances, glides or counting. */
+    function calm() {
+        return !!(global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    function remove(node) {
+        if (node && node.parentNode) {
+            node.parentNode.removeChild(node);
+        }
+    }
+
+    /** A counted number as the stats text wrote it: "1,234" keeps its comma. */
+    function numText(value, grouped) {
+        var n = Math.round(value);
+        return grouped ? n.toLocaleString('en-US') : String(n);
+    }
+
     function isEditable(target) {
         if (!target || !target.tagName) {
             return false;
@@ -387,6 +428,16 @@
         this.drawer = null;
         this.menu = null;
         this.openId = null;
+        this.live = this.o.live !== false;
+        this.statsLive = this.o.statsLive instanceof RegExp ? this.o.statsLive : /^\s*[\d,]+\s+here\b/i;
+        // motion state: when each piece first showed (entrances survive redraws), the numbers'
+        // count-up, and whether this is the first draw (top-to-bottom stagger)
+        this.shownAt = {};
+        this.drawn = {};
+        this.countState = {};
+        this.counters = [];
+        this.rafId = 0;
+        this.firstPaint = true;
 
         this.flow = this._clean(this.o.flow);
         this.savedJson = this._json();
@@ -582,11 +633,21 @@
             this.render();
         },
 
+        setLive: function (live) {
+            this.live = !!live;
+            this.root.classList.toggle('afb-live', this.live);
+        },
+
         confirm: function (opts) {
             return modal(opts, this.t);
         },
 
         destroy: function () {
+            if (this.rafId && global.cancelAnimationFrame) {
+                global.cancelAnimationFrame(this.rafId);
+            }
+            this.rafId = 0;
+            this.counters = [];
             this._closeMenu();
             this._closeDrawer();
             document.removeEventListener('keydown', this._onKeyBound);
@@ -862,7 +923,7 @@
         _build: function () {
             var self = this;
             this.host.innerHTML = '';
-            this.root = el('div', {class: 'afb' + (this.readOnly ? ' afb-readonly' : '')});
+            this.root = el('div', {class: 'afb' + (this.readOnly ? ' afb-readonly' : '') + (this.live ? ' afb-live' : '')});
             this.toolbar = el('div', {class: 'afb-toolbar'});
             this.problemBar = el('div', {class: 'afb-problems'});
             this.canvas = el('div', {class: 'afb-canvas'});
@@ -1072,50 +1133,249 @@
         render: function () {
             var left = this.canvas.scrollLeft;
             var top = this.canvas.scrollTop;
+            var still = calm();
+            // where every piece is now (mid-glide pieces where they are seen), to glide from
+            var before = !still && !this.firstPaint ? this._measure() : null;
+
             this.index = this._index();
+            this.drawn = {};
+            this.counters = [];
             this.stage.innerHTML = '';
-            this.stage.appendChild(el('div', {class: 'afb-tree'}, [this._lane(this.flow.steps)]));
+            this.stage.appendChild(el('div', {class: 'afb-tree'}, [this._lane(this.flow.steps, 'root', 0)]));
             this.stage.style.zoom = this.zoom;
             this.canvas.scrollLeft = left;
             this.canvas.scrollTop = top;
+            this._forget();
+
+            if (before) {
+                this._glide(before);
+            }
+            this.firstPaint = false;
+            this._count();
             this._renderStatus();
             this._renderProblems();
         },
 
-        _lane: function (steps) {
+        // ==================== motion ====================
+
+        /**
+         * Marks a piece of the drawing for the glide (data-afb-key) and gives it its entrance:
+         * on the first draw after `delay` ms (rows further down later), later only when the
+         * key is new. A redraw while it is still coming in carries on where it was (a negative
+         * animation-delay), so stats, checks and saves never replay it.
+         */
+        _appear: function (node, key, delay) {
+            node.setAttribute('data-afb-key', key);
+            this.drawn[key] = true;
+            var at = this._shownAt(key, delay);
+            var since = Date.now() - at;
+            if (since < ENTER_MS && !calm()) {
+                node.classList.add('afb-enter');
+                node.style.animationDelay = (-since) + 'ms';
+            }
+            return node;
+        },
+
+        _shownAt: function (key, delay) {
+            if (this.shownAt[key] === undefined) {
+                this.shownAt[key] = Date.now() + (this.firstPaint ? Math.max(0, Math.min(MAX_DELAY, delay || 0)) : 0);
+            }
+            return this.shownAt[key];
+        },
+
+        /** The first-draw delay of row `depth` (a row = a step, a link or a path label). */
+        _rowDelay: function (depth) {
+            return Math.min(MAX_DELAY, Math.max(0, depth) * ROW_MS);
+        },
+
+        /** Pieces gone from the flow lose their timing (an undo brings them back with an entrance). */
+        _forget: function () {
+            var self = this;
+            Object.keys(this.shownAt).forEach(function (key) {
+                if (!self.drawn[key]) {
+                    delete self.shownAt[key];
+                }
+            });
+            Object.keys(this.countState).forEach(function (key) {
+                if (!self.index[key.split('|')[0]]) {
+                    delete self.countState[key];
+                }
+            });
+        },
+
+        _measure: function () {
+            var out = {};
+            var pieces = this.stage.querySelectorAll('[data-afb-key]');
+            for (var i = 0; i < pieces.length; i++) {
+                out[pieces[i].getAttribute('data-afb-key')] = {el: pieces[i], rect: pieces[i].getBoundingClientRect()};
+            }
+            return out;
+        },
+
+        /** FLIP: what moved starts where it was and glides to its new place; a removed step fades out. */
+        _glide: function (before) {
+            var self = this;
+            var zoom = this.zoom || 1;
+            var moved = [];
+            var pieces = this.stage.querySelectorAll('[data-afb-key]');
+
+            for (var i = 0; i < pieces.length; i++) {
+                var was = before[pieces[i].getAttribute('data-afb-key')];
+                if (!was) {
+                    continue;
+                }
+                var now = pieces[i].getBoundingClientRect();
+                var dx = (was.rect.left - now.left) / zoom;
+                var dy = (was.rect.top - now.top) / zoom;
+                if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+                    pieces[i].style.transition = 'none';
+                    pieces[i].style.transform = 'translate(' + dx + 'px, ' + dy + 'px)';
+                    moved.push(pieces[i]);
+                }
+            }
+
+            var stageBox = null;
+            Object.keys(before).forEach(function (key) {
+                if (key.indexOf('n:') !== 0 || self.drawn[key]) {
+                    return;
+                }
+                // a step that is gone: its old card fades where it was
+                var ghost = before[key].el;
+                var r = before[key].rect;
+                stageBox = stageBox || self.stage.getBoundingClientRect();
+                ghost.removeAttribute('data-afb-key');
+                ghost.removeAttribute('tabindex');
+                ghost.setAttribute('aria-hidden', 'true');
+                ghost.classList.remove('afb-enter', 'afb-node-active', 'afb-flash');
+                ghost.style.animationDelay = '';
+                ghost.style.transition = 'none';
+                ghost.style.transform = 'none';
+                ghost.style.left = ((r.left - stageBox.left) / zoom) + 'px';
+                ghost.style.top = ((r.top - stageBox.top) / zoom) + 'px';
+                ghost.style.width = (r.width / zoom) + 'px';
+                ghost.classList.add('afb-ghost');
+                self.stage.appendChild(ghost);
+                setTimeout(function () { remove(ghost); }, GHOST_MS + 40);
+            });
+
+            if (!moved.length) {
+                return;
+            }
+            void this.stage.offsetWidth;
+            moved.forEach(function (piece) {
+                piece.style.transition = 'transform ' + MOVE_MS + 'ms cubic-bezier(0.2, 0.7, 0.3, 1)';
+                piece.style.transform = '';
+                var done = function (e) {
+                    if (e && e.target !== piece) {
+                        return;
+                    }
+                    piece.style.transition = '';
+                    piece.removeEventListener('transitionend', done);
+                };
+                piece.addEventListener('transitionend', done);
+                setTimeout(done, MOVE_MS + 60);
+            });
+        },
+
+        /**
+         * A number that counts up: from 0 when it first shows (once its step is in), from the
+         * number shown before when it changes. key starts with the step id ("s2|reached").
+         */
+        _num: function (key, value, grouped, startAt) {
+            var span = el('span', {class: 'afb-num'});
+            var now = Date.now();
+            var st = this.countState[key];
+            var changed = false;
+
+            if (calm()) {
+                st = {from: value, to: value, t0: 0};
+            } else if (!st) {
+                st = {from: 0, to: value, t0: Math.max(now, startAt || now)};
+            } else if (st.to !== value) {
+                st = {from: this._countAt(st, now), to: value, t0: now};
+                changed = true;
+            }
+            this.countState[key] = st;
+
+            span.textContent = numText(this._countAt(st, now), grouped);
+            if (st.from !== st.to && now - st.t0 < COUNT_MS) {
+                this.counters.push({el: span, st: st, grouped: grouped});
+                if (changed) {
+                    span.classList.add('afb-num-bump');
+                }
+            }
+            return span;
+        },
+
+        _countAt: function (st, now) {
+            var t = Math.max(0, Math.min(1, (now - st.t0) / COUNT_MS));
+            return st.from + (st.to - st.from) * (1 - Math.pow(1 - t, 3));
+        },
+
+        _count: function () {
+            var self = this;
+            if (this.rafId || !this.counters.length) {
+                return;
+            }
+            if (!global.requestAnimationFrame) {
+                this.counters.forEach(function (c) { c.el.textContent = numText(c.st.to, c.grouped); });
+                this.counters = [];
+                return;
+            }
+            var frame = function () {
+                var now = Date.now();
+                self.counters = self.counters.filter(function (c) {
+                    if (!c.el.isConnected) {
+                        return false;
+                    }
+                    c.el.textContent = numText(self._countAt(c.st, now), c.grouped);
+                    return now - c.st.t0 < COUNT_MS;
+                });
+                self.rafId = self.counters.length ? global.requestAnimationFrame(frame) : 0;
+            };
+            this.rafId = global.requestAnimationFrame(frame);
+        },
+
+        // ==================== the drawing ====================
+
+        /** laneKey names the lane ("root", or "<step id>/<path key>"); depth is its first row. */
+        _lane: function (steps, laneKey, depth) {
             var self = this;
             var lane = el('div', {class: 'afb-lane'});
             var lockedFirst = steps.length && this._kind(steps[0].kind).fixed;
+            var row = depth;
 
             if (!lockedFirst) {
-                lane.appendChild(this._slot(steps, 0));
+                lane.appendChild(this._slot(steps, 0, 'l:in:' + (steps.length ? steps[0].id : laneKey + '>'), row));
             }
 
             steps.forEach(function (node, i) {
-                lane.appendChild(self._card(node));
+                lane.appendChild(self._card(node, row));
 
                 if (self._isBranching(node.kind)) {
-                    lane.appendChild(self._split(node));
+                    lane.appendChild(self._split(node, row + 1));
                     return;
                 }
                 if (self._isTerminal(node.kind)) {
                     return;
                 }
 
-                lane.appendChild(self._slot(steps, i + 1));
+                row++;
+                var next = steps[i + 1];
+                lane.appendChild(self._slot(steps, i + 1, 'l:' + (next ? 'in:' + next.id : 'tail:' + laneKey), row));
                 if (i === steps.length - 1) {
-                    lane.appendChild(self._endMark());
+                    lane.appendChild(self._endMark(laneKey, row));
                 }
             });
 
             if (!steps.length) {
-                lane.appendChild(this._endMark());
+                lane.appendChild(this._endMark(laneKey, row));
             }
 
             return lane;
         },
 
-        _slot: function (steps, index) {
+        _slot: function (steps, index, key, row) {
             var self = this;
             var wrap = el('div', {class: 'afb-link'}, [el('div', {class: 'afb-line'})]);
 
@@ -1126,17 +1386,17 @@
                     self._openMenu(add, steps, index);
                 });
                 wrap.appendChild(add);
-                wrap.appendChild(el('div', {class: 'afb-line'}));
+                wrap.appendChild(el('div', {class: 'afb-line afb-line-in'}));
             }
 
-            return wrap;
+            return this._appear(wrap, key, this._rowDelay(row) - ROW_MS / 2);
         },
 
-        _endMark: function () {
-            return el('div', {class: 'afb-end', title: this.t.endOfPathTitle}, [el('span', {text: this.t.endOfPath})]);
+        _endMark: function (laneKey, row) {
+            return this._appear(el('div', {class: 'afb-end', title: this.t.endOfPathTitle}, [el('span', {text: this.t.endOfPath})]), 'e:' + laneKey, this._rowDelay(row) + ROW_MS / 2);
         },
 
-        _card: function (node) {
+        _card: function (node, row) {
             var self = this;
             var kind = this._kind(node.kind);
             var info = this.index[node.id];
@@ -1144,6 +1404,8 @@
             var stat = ((this.stats && this.stats.nodes) || {})[node.id] || null;
             var data = node.data || {};
             var summary = String(callOr(kind.summary, [data, node, this.ctx, this], '') || '');
+            var key = 'n:' + node.id;
+            var appearsAt = this._shownAt(key, this._rowDelay(row));
 
             var classes = 'afb-node';
             if (problems.errors.length) {
@@ -1163,7 +1425,7 @@
                 ]),
                 el('div', {class: 'afb-node-title text-dark', text: clip(this._title(node), 90)}),
                 summary ? el('div', {class: 'afb-node-summary text-secondary', text: summary}) : null,
-                stat && stat.text ? el('div', {class: 'afb-node-stats', text: stat.text}) : null,
+                stat && stat.text ? this._stats(node.id, String(stat.text), appearsAt + ENTER_MS / 2) : null,
                 problems.errors.length
                     ? el('div', {class: 'afb-node-problem afb-problem-error'}, [icon(this.icons.error), ' ', el('span', {text: problems.errors[0].message})])
                     : problems.warnings.length
@@ -1179,28 +1441,72 @@
                 }
             });
 
-            return card;
+            return this._appear(card, key, this._rowDelay(row));
         },
 
-        _split: function (node) {
+        /** "12 passed · 3 here" as chips; each chip's first whole number counts up. */
+        _stats: function (id, text, startAt) {
             var self = this;
+            var box = el('div', {class: 'afb-node-stats'});
+            text.split(/\s*·\s*/).forEach(function (part) {
+                part = part.trim();
+                if (!part) {
+                    return;
+                }
+                var chip = el('span', {class: 'afb-stat' + (self.statsLive.test(part) ? ' afb-stat-live' : ''), title: part});
+                var m = /\d\.\d/.test(part) ? null : part.match(/^(.*?)(\d{1,3}(?:,\d{3})+|\d+)(.*)$/);
+                if (m) {
+                    if (m[1].trim()) {
+                        chip.appendChild(document.createTextNode(m[1].trim()));
+                    }
+                    chip.appendChild(self._num(id + '|' + (m[1] + '#' + m[3]).trim(), parseInt(m[2].replace(/,/g, ''), 10), m[2].indexOf(',') >= 0, startAt));
+                    if (m[3].trim()) {
+                        chip.appendChild(document.createTextNode(m[3].trim()));
+                    }
+                } else {
+                    chip.textContent = part;
+                }
+                box.appendChild(chip);
+            });
+            return box;
+        },
+
+        _split: function (node, row) {
+            var self = this;
+            var kind = this._kind(node.kind);
             var stat = ((this.stats && this.stats.nodes) || {})[node.id] || {};
             var counts = stat.branches || {};
-            var row = el('div', {class: 'afb-branches'});
+            var branchRows = el('div', {class: 'afb-branches'});
 
             (node.branches || []).forEach(function (branch) {
+                var laneKey = node.id + '/' + branch.key;
+                var headKey = 'h:' + laneKey;
                 var head = el('div', {class: 'afb-branch-head', title: branch.label}, [el('span', {class: 'afb-branch-label', text: branch.label})]);
                 if (counts[branch.key] !== undefined && counts[branch.key] !== null) {
-                    head.appendChild(el('span', {class: 'afb-branch-count', text: String(counts[branch.key])}));
+                    var n = parseInt(counts[branch.key], 10);
+                    head.appendChild(el('span', {class: 'afb-branch-count'}, [
+                        isNaN(n) ? String(counts[branch.key]) : self._num(node.id + '|b:' + branch.key, n, false, self._shownAt(headKey, self._rowDelay(row)) + ENTER_MS / 2)
+                    ]));
                 }
-                row.appendChild(el('div', {class: 'afb-branch'}, [
-                    el('div', {class: 'afb-line afb-line-short'}),
-                    head,
-                    self._lane(branch.steps)
-                ]));
+                var lane = el('div', {class: 'afb-branch'}, [
+                    self._appear(el('div', {class: 'afb-line afb-line-short'}), 'b:' + laneKey, self._rowDelay(row) - ROW_MS / 2),
+                    self._appear(head, headKey, self._rowDelay(row)),
+                    self._lane(branch.steps, laneKey, row + 1)
+                ]);
+                // the path's stretch of the bar fades in with its label
+                var barAt = self._shownAt('bar:' + laneKey, self._rowDelay(row) - ROW_MS / 2);
+                self.drawn['bar:' + laneKey] = true;
+                if (Date.now() - barAt < ENTER_MS && !calm()) {
+                    lane.classList.add('afb-enter-bar');
+                    lane.style.setProperty('--afb-bar-delay', (barAt - Date.now()) + 'ms');
+                }
+                branchRows.appendChild(lane);
             });
 
-            return el('div', {class: 'afb-split'}, [el('div', {class: 'afb-line afb-line-short'}), row]);
+            return el('div', {class: 'afb-split', style: {'--afb-kind': kind.color || '#556ee6'}}, [
+                this._appear(el('div', {class: 'afb-line afb-line-short'}), 's:' + node.id, this._rowDelay(row) - ROW_MS),
+                branchRows
+            ]);
         },
 
         _renderProblems: function () {
@@ -1316,6 +1622,7 @@
             var top = rect.bottom + 6;
             if (top + height > window.innerHeight - 8) {
                 top = Math.max(8, rect.top - height - 6);
+                menu.classList.add('afb-menu-up');
             }
             menu.style.left = left + 'px';
             menu.style.top = top + 'px';
@@ -1406,6 +1713,13 @@
             backdrop.addEventListener('mousedown', function () { self._requestClose(); });
 
             var drawer = el('div', {class: 'afb-drawer', role: 'dialog', 'aria-modal': 'true', style: {'--afb-kind': kind.color || '#556ee6'}});
+            // straight from one step's editor to another's: no slide out and in again
+            var closing = document.querySelectorAll('.afb-drawer.afb-closing, .afb-backdrop.afb-closing');
+            if (closing.length) {
+                Array.prototype.forEach.call(closing, remove);
+                drawer.style.animation = 'none';
+                backdrop.style.animation = 'none';
+            }
             var head = el('div', {class: 'afb-drawer-head'}, [
                 el('span', {class: 'afb-node-icon'}, [icon(kind.icon || 'bx bx-square')]),
                 el('div', {class: 'afb-drawer-titles'}, [
@@ -1455,11 +1769,13 @@
             if (!d) {
                 return;
             }
-            [d.el, d.backdrop].forEach(function (node) {
-                if (node && node.parentNode) {
-                    node.parentNode.removeChild(node);
-                }
-            });
+            var gone = [d.el, d.backdrop];
+            if (calm()) {
+                gone.forEach(remove);
+            } else {
+                gone.forEach(function (node) { node.classList.add('afb-closing'); });
+                setTimeout(function () { gone.forEach(remove); }, DRAWER_OUT_MS);
+            }
             document.body.classList.remove('afb-drawer-open');
             var card = this._cardEl(this.openId);
             if (card) {

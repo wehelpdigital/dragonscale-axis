@@ -5,7 +5,7 @@
 @section('css')
 @include('linkedin._styles', ['tables' => false])
 <!-- Shared flow builder -->
-<link href="{{ asset('ai-flow/ai-flow-builder.css') }}?v=1.0.0" rel="stylesheet" type="text/css" />
+<link href="{{ asset('ai-flow/ai-flow-builder.css') }}?v=1.1.0" rel="stylesheet" type="text/css" />
 <style>
     #li .lif-name { font-size: 17px; font-weight: 600; }
     #li .lif-builder .card-body { padding: 12px; }
@@ -196,7 +196,7 @@
 @section('script')
 <script src="{{ URL::asset('build/libs/toastr/build/toastr.min.js') }}"></script>
 <!-- Shared flow builder -->
-<script src="{{ asset('ai-flow/ai-flow-builder.js') }}?v=1.0.0"></script>
+<script src="{{ asset('ai-flow/ai-flow-builder.js') }}?v=1.1.0"></script>
 <script>
 $(document).ready(function () {
 @include('linkedin._script-helpers')
@@ -893,6 +893,7 @@ $(document).ready(function () {
     function setSwitch(on) {
         $('#flowSwitch').prop('checked', on);
         $('#flowSwitchLabel').text(on ? (POSTS ? 'On: comments go out' : 'On: new people go in') : 'Off');
+        if (builder) { builder.setLive(on); }   // the connectors flow while it is on
     }
 
     function save(flow, confirmed) {
@@ -958,6 +959,7 @@ $(document).ready(function () {
                 kinds: POSTS ? POSTS_KINDS : KINDS,
                 flow: d.graph,
                 stats: d.stats,
+                live: !!d.flow.on,
                 context: CTX,
                 height: 'calc(100vh - 230px)',
                 validate: validate,

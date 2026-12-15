@@ -27,6 +27,56 @@
 .rpt-key i { font-size: 15px; color: #495057; }
 .rpt-swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 
+/* ==================== Colours (light / dark) ==================== */
+:root {
+    --aifp-stage-bg: #fafbfd;
+    --aifp-stage-border: #eef0f4;
+    --aifp-card: #fff;
+    --aifp-border: #e9ebf0;
+    --aifp-title: #343a40;
+    --aifp-count: #212529;
+    --aifp-muted: #5b626b;
+    --aifp-meta: #495057;
+    --aifp-link: #ced4da;
+    --aifp-divider: #f1f3f6;
+    --aifp-tile: #f6f7fb;
+    --aifp-track: #e8ebf3;
+    --aifp-bar: #556ee6;
+    --aifp-on: #1a7a4c;
+    --aifp-on-bg: #e3f4ec;
+    --aifp-on-stripe: #34c38f;
+    --aifp-off: #5b626b;
+    --aifp-off-bg: #eef0f4;
+    --aifp-hot: #a12a2a;
+    --aifp-hot-bg: #fdecec;
+    --aifp-shadow: 0 1px 2px rgba(30, 40, 80, .05), 0 2px 8px rgba(30, 40, 80, .05);
+    --aifp-shadow-hover: 0 6px 14px rgba(30, 40, 80, .08), 0 14px 28px rgba(30, 40, 80, .1);
+    --aifp-ease: cubic-bezier(.2, .7, .3, 1);
+}
+[data-bs-theme="dark"] {
+    --aifp-stage-bg: #262c3c;
+    --aifp-stage-border: #32394e;
+    --aifp-card: #2a3042;
+    --aifp-border: #3a4260;
+    --aifp-title: #e1e5ef;
+    --aifp-count: #f6f6f6;
+    --aifp-muted: #b4bbd0;
+    --aifp-meta: #c3cbe4;
+    --aifp-link: #4a5376;
+    --aifp-divider: #32394e;
+    --aifp-tile: #262c3c;
+    --aifp-track: #343b52;
+    --aifp-bar: #7d8ff0;
+    --aifp-on: #6ee0ad;
+    --aifp-on-bg: rgba(52, 195, 143, .16);
+    --aifp-off: #a9b1c7;
+    --aifp-off-bg: #32394e;
+    --aifp-hot: #ffb3b3;
+    --aifp-hot-bg: rgba(244, 106, 106, .16);
+    --aifp-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 2px 8px rgba(0, 0, 0, .2);
+    --aifp-shadow-hover: 0 8px 18px rgba(0, 0, 0, .35), 0 14px 30px rgba(0, 0, 0, .25);
+}
+
 /* ==================== New flow ==================== */
 .aif-starter {
     display: block;
@@ -34,25 +84,110 @@
     height: 100%;
     text-align: left;
     padding: 14px 16px;
-    border: 1px solid #e3e6f0;
+    border: 1px solid var(--aifp-border);
     border-radius: 10px;
-    background: #fff;
-    transition: border-color .12s ease, box-shadow .12s ease;
+    background: var(--aifp-card);
+    transition: border-color .15s ease, box-shadow .2s ease, translate .2s var(--aifp-ease);
 }
 .aif-starter:hover, .aif-starter:focus-visible {
     border-color: #556ee6;
-    box-shadow: 0 6px 18px rgba(30, 40, 80, .12);
+    box-shadow: var(--aifp-shadow-hover);
+    translate: 0 -2px;
     outline: none;
 }
 .aif-starter i { font-size: 26px; color: #556ee6; }
 .aif-starter.is-busy { opacity: .6; pointer-events: none; }
 .aif-flow-name { font-weight: 600; }
 
+/* ==================== Flow cards ==================== */
+/* A status pill (a slow pulsing dot while on), numbers that count up, a progress bar.
+   Entrances play on the first load only, then only for a flow that is new; a poll that
+   changes nothing leaves the list alone. */
+.aifl-list .aifl-skel {
+    height: 92px;
+    border-radius: 12px;
+    margin-bottom: 10px;
+    background: linear-gradient(90deg, var(--aifp-tile) 0%, var(--aifp-stage-border) 50%, var(--aifp-tile) 100%);
+    background-size: 200% 100%;
+    animation: aifl-shim 1.2s linear infinite;
+}
+@keyframes aifl-shim { to { background-position: -200% 0; } }
+.aifl-card {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--aifp-border);
+    border-radius: 12px;
+    background: var(--aifp-card);
+    box-shadow: var(--aifp-shadow);
+    padding: 14px 16px 14px 20px;
+    margin-bottom: 10px;
+    transition: box-shadow .2s ease, border-color .2s ease, translate .2s var(--aifp-ease);
+}
+.aifl-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--aifp-border); transition: background .3s ease; }
+.aifl-card.is-on::before { background: var(--aifp-on-stripe); }
+.aifl-card:hover { translate: 0 -2px; box-shadow: var(--aifp-shadow-hover); border-color: rgba(85, 110, 230, .35); }
+.aifl-card:focus-within { border-color: rgba(85, 110, 230, .55); }
+.aifl-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 14px; }
+.aifl-icon {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    display: grid;
+    place-items: center;
+    font-size: 20px;
+    background: rgba(85, 110, 230, .12);
+    color: #556ee6;
+    transition: filter .3s ease, opacity .3s ease;
+}
+[data-bs-theme="dark"] .aifl-icon { color: #a9b6f6; background: rgba(125, 143, 240, .16); }
+.aifl-card.is-off .aifl-icon { filter: grayscale(1); opacity: .65; }
+.aifl-main { flex: 1 1 14rem; min-width: 0; }
+.aifl-main .aif-flow-name { font-size: 15px; word-break: break-word; }
+.aifl-main .aif-flow-name:hover { color: #556ee6 !important; }
+.aifl-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 5px; }
+.aifl-tags .aifl-changed { font-size: 12px; color: var(--aifp-muted); }
+.aifl-status { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; line-height: 1.4; }
+.aifl-status.is-on { background: var(--aifp-on-bg); color: var(--aifp-on); }
+.aifl-status.is-off { background: var(--aifp-off-bg); color: var(--aifp-off); }
+.aifl-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.aifl-status.is-off .aifl-dot { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+.aifl-status.is-on .aifl-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: currentColor; animation: aifl-ping 1.8s ease-out infinite; }
+.aifl-status.aifl-flip { animation: aifl-pop .36s var(--aifp-ease); }
+.aifl-actions { display: flex; gap: 6px; align-items: center; margin-left: auto; }
+.aifl-stats, .aifl-foot { margin-left: 54px; }
+.aifl-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 168px)); gap: 8px; margin-top: 12px; }
+.aifl-stat { background: var(--aifp-tile); border-radius: 9px; padding: 7px 11px; min-width: 0; }
+.aifl-stat b { display: block; font-size: 18px; line-height: 1.25; font-weight: 600; color: var(--aifp-count); font-variant-numeric: tabular-nums; }
+.aifl-stat span { display: block; font-size: 12px; color: var(--aifp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aifl-stat.is-hot { background: var(--aifp-hot-bg); }
+.aifl-stat.is-hot b, .aifl-stat.is-hot span { color: var(--aifp-hot); }
+.aifl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 10px; font-size: 12.5px; color: var(--aifp-muted); }
+.aifl-foot i { vertical-align: -2px; margin-right: 3px; }
+.aifl-prog { display: flex; align-items: center; gap: 10px; flex: 1 1 12rem; min-width: 10rem; }
+.aifl-track { flex: 1 1 auto; height: 6px; border-radius: 999px; background: var(--aifp-track); overflow: hidden; }
+.aifl-track i { display: block; height: 100%; border-radius: 999px; background: var(--aifp-bar); transform-origin: left center; transition: transform .8s var(--aifp-ease); transition-delay: var(--aifl-delay, 0ms); }
+.aifl-card.is-off .aifl-track i { background: var(--aifp-muted); opacity: .55; }
+.aifl-prog b { color: var(--aifp-count); font-variant-numeric: tabular-nums; }
+.aifl-empty { text-align: center; padding: 36px 16px; border: 1px dashed var(--aifp-border); border-radius: 12px; }
+.aifl-enter { animation: aifl-in .34s var(--aifp-ease) backwards; animation-delay: var(--aifl-delay, 0ms); }
+.aifl-bump { animation: aifl-pop .4s var(--aifp-ease); }
+@keyframes aifl-in { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+@keyframes aifl-ping { 0% { transform: scale(1); opacity: .6; } 75%, 100% { transform: scale(2.8); opacity: 0; } }
+@keyframes aifl-pop { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@media (max-width: 575.98px) {
+    .aifl-actions { margin-left: 0; width: 100%; }
+    .aifl-stats, .aifl-foot { margin-left: 0; }
+    .aifl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .aifl-icon { width: 34px; height: 34px; font-size: 18px; border-radius: 9px; }
+    .aifl-main { flex-basis: 0; }
+}
+
 /* ==================== Pipeline ==================== */
 .flow-stage {
-    border: 1px solid #eef0f4;
+    border: 1px solid var(--aifp-stage-border);
     border-radius: 12px;
-    background: #fafbfd;
+    background: var(--aifp-stage-bg);
     padding: 14px 14px 16px;
 }
 .flow-stage-label {
@@ -60,14 +195,14 @@
     font-weight: 600;
     letter-spacing: .4px;
     text-transform: uppercase;
-    color: #495057;
+    color: var(--aifp-meta);
     margin-bottom: 12px;
 }
 .flow-stage-label small {
     text-transform: none;
     letter-spacing: 0;
     font-weight: 400;
-    color: #6c757d;
+    color: var(--aifp-muted);
     margin-left: 6px;
 }
 .flow-row { display: flex; align-items: stretch; }
@@ -76,13 +211,15 @@
     position: relative;
     flex: 1 1 0;
     min-width: 0;
-    background: #fff;
-    border: 1px solid #e9ebf0;
+    background: var(--aifp-card);
+    border: 1px solid var(--aifp-border);
     border-top: 3px solid var(--c);
     border-radius: 10px;
     padding: 12px 12px 10px;
-    box-shadow: 0 1px 2px rgba(18, 38, 63, .04);
+    box-shadow: var(--aifp-shadow);
+    transition: box-shadow .2s ease, translate .2s var(--aifp-ease);
 }
+.flow-node:hover { translate: 0 -2px; box-shadow: var(--aifp-shadow-hover); }
 .flow-node-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
 .flow-node-icon {
     width: 28px;
@@ -96,29 +233,33 @@
     background: color-mix(in srgb, var(--c) 12%, transparent);
     font-size: 16px;
 }
-.flow-node-title { font-size: 13px; font-weight: 600; color: #343a40; line-height: 1.2; }
-.flow-node-count { font-size: 26px; font-weight: 700; color: #212529; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.flow-node-sub { font-size: 12px; color: #6c757d; margin-top: 2px; }
+.flow-node-title { font-size: 13px; font-weight: 600; color: var(--aifp-title); line-height: 1.2; }
+.flow-node-count { font-size: 26px; font-weight: 700; color: var(--aifp-count); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.flow-node-sub { font-size: 12px; color: var(--aifp-muted); margin-top: 2px; }
 .flow-node-meta {
     font-size: 12px;
-    color: #495057;
+    color: var(--aifp-meta);
     margin-top: 8px;
     padding-top: 8px;
-    border-top: 1px dashed #e9ebf0;
+    border-top: 1px dashed var(--aifp-border);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
 }
 .flow-node-meta.is-wrap { white-space: normal; overflow: visible; }
+/* Bootstrap's warning yellow is too light for small text on white */
+.flow-node-meta.text-warning { color: #8a5a00 !important; }
+[data-bs-theme="dark"] .flow-node-meta.text-warning { color: #f3c77a !important; }
 .flow-node-actions { margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
 .flow-node-actions .btn { padding: 2px 8px; font-size: 12px; }
-.flow-node.is-goal { flex-grow: 1.6; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 7%, #fff), #fff); }
-.flow-node::after { content: ''; position: absolute; inset: -1px; border-radius: 10px; pointer-events: none; opacity: 0; }
-.flow-node.flow-bump::after { animation: flow-ring 1s ease-out; }
+.flow-node.is-goal { flex-grow: 1.6; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 7%, var(--aifp-card)), var(--aifp-card)); }
+.flow-node::after, .flow-exit::after { content: ''; position: absolute; inset: -1px; border-radius: 10px; border: 2px solid var(--c); pointer-events: none; opacity: 0; }
+.flow-node.flow-bump::after, .flow-exit.flow-bump::after { animation: flow-ring 1s ease-out; }
 @keyframes flow-ring {
-    0%   { opacity: .55; box-shadow: 0 0 0 0 var(--c); }
-    100% { opacity: 0;   box-shadow: 0 0 0 12px var(--c); }
+    0%   { opacity: .6; transform: scale(1); }
+    100% { opacity: 0;  transform: scale(1.04, 1.12); }
 }
+.flow-node.aifp-enter, .flow-exit.aifp-enter, .flow-link.aifp-enter { animation: aifl-in .34s var(--aifp-ease) backwards; animation-delay: var(--aifl-delay, 0ms); }
 .flow-plus {
     position: absolute;
     top: -11px;
@@ -144,27 +285,35 @@
     flex: 0 0 52px;
     align-self: center;
     height: 2px;
-    background: repeating-linear-gradient(90deg, #ced4da 0 6px, transparent 6px 12px);
+    background: repeating-linear-gradient(90deg, var(--aifp-link) 0 6px, transparent 6px 12px);
 }
+/* A dot travelling along a link: the span spans the link and slides (transform only); the dot is its end. */
 .flow-dot {
     position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    animation: flow-x 2.4s linear infinite;
+}
+.flow-dot::after {
+    content: '';
+    position: absolute;
     top: 50%;
-    left: 0;
+    right: 0;
     width: 8px;
     height: 8px;
     margin-top: -4px;
     border-radius: 50%;
     background: var(--c);
     box-shadow: 0 0 6px var(--c);
-    animation: flow-x 2.4s linear infinite;
 }
 .flow-dot:nth-of-type(2) { animation-delay: .8s; }
 .flow-dot:nth-of-type(3) { animation-delay: 1.6s; }
 @keyframes flow-x {
-    0%   { left: 0; opacity: 0; }
+    0%   { transform: translateX(-100%); opacity: 0; }
     15%  { opacity: 1; }
     85%  { opacity: 1; }
-    100% { left: calc(100% - 8px); opacity: 0; }
+    100% { transform: translateX(0); opacity: 0; }
 }
 .flow-link.is-idle .flow-dot, .flow-down.is-idle .flow-dot { display: none; }
 .flow-down {
@@ -173,15 +322,16 @@
     width: 2px;
     height: 34px;
     margin: 0 auto;
-    background: repeating-linear-gradient(180deg, #ced4da 0 6px, transparent 6px 12px);
+    background: repeating-linear-gradient(180deg, var(--aifp-link) 0 6px, transparent 6px 12px);
 }
-.flow-down .flow-dot { left: 50%; top: 0; margin-left: -4px; margin-top: 0; animation-name: flow-y; animation-duration: 1.8s; }
+.flow-down .flow-dot { animation-name: flow-y; animation-duration: 1.8s; }
+.flow-down .flow-dot::after { top: auto; right: auto; bottom: 0; left: 50%; margin: 0 0 0 -4px; }
 .flow-down .flow-dot:nth-of-type(2) { animation-delay: .9s; }
 @keyframes flow-y {
-    0%   { top: 0; opacity: 0; }
+    0%   { transform: translateY(-100%); opacity: 0; }
     20%  { opacity: 1; }
     80%  { opacity: 1; }
-    100% { top: calc(100% - 8px); opacity: 0; }
+    100% { transform: translateY(0); opacity: 0; }
 }
 .flow-exits { display: flex; flex-direction: column; gap: 8px; flex: 1 1 0; min-width: 0; justify-content: center; }
 .flow-exit {
@@ -189,24 +339,32 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    background: #fff;
-    border: 1px solid #e9ebf0;
+    background: var(--aifp-card);
+    border: 1px solid var(--aifp-border);
     border-left: 3px solid var(--c);
     border-radius: 8px;
     padding: 8px 12px;
     position: relative;
 }
 .flow-exit i { color: var(--c); font-size: 18px; }
-.flow-exit-count { margin-left: auto; font-weight: 700; color: #212529; font-variant-numeric: tabular-nums; }
+.flow-exit-count { margin-left: auto; font-weight: 700; color: var(--aifp-count); font-variant-numeric: tabular-nums; }
 @media (max-width: 991.98px) {
     .flow-row { flex-direction: column; }
-    .flow-link { flex: 0 0 40px; width: 2px; height: auto; background: repeating-linear-gradient(180deg, #ced4da 0 6px, transparent 6px 12px); }
-    .flow-dot { left: 50%; top: 0; margin-left: -4px; margin-top: 0; animation-name: flow-y; }
+    .flow-link { flex: 0 0 40px; width: 2px; height: auto; background: repeating-linear-gradient(180deg, var(--aifp-link) 0 6px, transparent 6px 12px); }
+    .flow-link .flow-dot { animation-name: flow-y; }
+    .flow-link .flow-dot::after { top: auto; right: auto; bottom: 0; left: 50%; margin: 0 0 0 -4px; }
     .flow-exits { margin-top: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    .flow-dot { animation: none; opacity: .8; left: calc(50% - 4px); }
-    .flow-node.flow-bump::after, .flow-plus { animation: none; }
+    .flow-dot { animation: none !important; opacity: .8; transform: translateX(calc(-50% + 4px)); }
+    .flow-down .flow-dot { transform: translateY(calc(-50% + 4px)); }
+    .flow-node.flow-bump::after, .flow-exit.flow-bump::after, .flow-plus { animation: none; }
+    .flow-node, .aif-starter, .aifl-card, .aifl-icon, .aifl-track i, .aifl-card::before { transition: none; }
+    .flow-node:hover, .aif-starter:hover, .aifl-card:hover { translate: none; }
+    .aifl-enter, .aifp-enter, .aifl-bump, .aifl-status.aifl-flip, .aifl-status.is-on .aifl-dot::after, .aifl-list .aifl-skel { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 991.98px) {
+    .flow-link .flow-dot { transform: translateY(calc(-50% + 4px)); }
 }
 
 /* ==================== Activity + spam check ==================== */
@@ -215,7 +373,7 @@
     gap: 10px;
     align-items: center;
     padding: 7px 0;
-    border-bottom: 1px solid #f1f3f6;
+    border-bottom: 1px solid var(--aifp-divider);
     font-size: 13px;
 }
 .activity-item:last-child { border-bottom: 0; }
@@ -234,7 +392,7 @@
     align-items: center;
     gap: 8px;
     padding: 8px 10px;
-    border: 1px solid #e9ebf0;
+    border: 1px solid var(--aifp-border);
     border-radius: 8px;
     margin-bottom: 6px;
     font-size: 13px;
@@ -340,24 +498,9 @@
                 </button>
             </div>
         </div>
-        <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
-                    <tr>
-                        <th class="text-dark">Flow</th>
-                        <th class="text-dark text-center">Steps</th>
-                        <th class="text-dark text-center">In the flow</th>
-                        <th class="text-dark text-center">Needs you</th>
-                        <th class="text-dark text-center">Finished</th>
-                        <th class="text-dark text-center">Emails sent</th>
-                        <th class="text-dark">Changed</th>
-                        <th class="text-dark text-end">Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="flowRows">
-                    <tr><td colspan="8" class="text-center text-secondary py-4"><i class="bx bx-loader-alt bx-spin me-1"></i>Loading&hellip;</td></tr>
-                </tbody>
-            </table>
+        <div id="flowRows" class="aifl-list">
+            <div class="aifl-skel"></div><div class="aifl-skel"></div>
+            <span class="visually-hidden">Loading&hellip;</span>
         </div>
         <p class="text-body-secondary small mb-0 mt-3">
             A lead is in one flow at a time, and only leads that were never emailed go into a flow.
@@ -625,6 +768,7 @@ $(document).ready(function() {
     var state = null;       // sending, pipeline, spam check, activity (outreach.flow.data)
     var built = null;       // rebuild the pipeline only when the Reoon requirement changes
     var shownCounts = {};
+    var chartShown = false;
     var spamTimer = null;
     var seedToRemove = null;
 
@@ -644,6 +788,36 @@ $(document).ready(function() {
 
     function errorText(xhr, fallback) {
         return (xhr && xhr.responseJSON && xhr.responseJSON.message) || fallback;
+    }
+
+    function calm() {
+        return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    // a number that counts from `from` to `to` (easing out); lands on the number even in a background tab
+    function countUp(el, from, to, delay) {
+        if (calm() || from === to || !window.requestAnimationFrame) {
+            el.textContent = fmt(to);
+            return;
+        }
+        var start = null;
+        var duration = 700;
+        el.textContent = fmt(from);
+        function frame(ts) {
+            if (start === null) { start = ts + (delay || 0); }
+            var t = Math.max(0, Math.min(1, (ts - start) / duration));
+            el.textContent = fmt(Math.round(from + (to - from) * (1 - Math.pow(1 - t, 3))));
+            if (t < 1) { window.requestAnimationFrame(frame); }
+        }
+        window.requestAnimationFrame(frame);
+        setTimeout(function() { if (el.isConnected) { el.textContent = fmt(to); } }, (delay || 0) + duration + 150);
+    }
+
+    function bump($el) {
+        if (calm() || !$el.length) { return; }
+        $el.removeClass('aifl-bump');
+        void $el[0].offsetWidth;
+        $el.addClass('aifl-bump');
     }
 
     function nodeHtml(o) {
@@ -672,41 +846,109 @@ $(document).ready(function() {
 
     // ==================== the flows ====================
 
+    // The cards: the first load staggers in; later only a new flow comes in. Numbers count from what
+    // was shown before. The 15-second poll redraws only when something changed, and replays nothing.
+    var listSeen = {};
+    var listShown = {};
+    var listWasOn = {};
+    var listFirst = true;
+    var listDrawn = null;
+    var reviewShown;
+
+    function listCounted(key, value) {
+        var to = Number(value || 0);
+        var from = calm() ? to : (listShown[key] === undefined ? 0 : listShown[key]);
+        listShown[key] = to;
+        return '<b data-from="' + from + '" data-to="' + to + '">' + fmt(from) + '</b>';
+    }
+
+    function listTile(key, value, label, hot) {
+        return '<div class="aifl-stat' + (hot ? ' is-hot' : '') + '">' + listCounted(key, value) + '<span>' + esc(label) + '</span></div>';
+    }
+
     function renderList() {
         var waiting = list.review.approvals + list.review.needsYou + list.review.notices;
         $('#reviewBadge').text(waiting).toggleClass('d-none', waiting === 0);
+        if (reviewShown !== undefined && reviewShown !== waiting && waiting) { bump($('#reviewBadge')); }
+        reviewShown = waiting;
         setCount('review', waiting, false);
+
+        var drawn = JSON.stringify(list.flows);
+        if (drawn === listDrawn) {
+            return;
+        }
+        listDrawn = drawn;
 
         if (!list.flows.length) {
             $('#flowRows').html(
-                '<tr><td colspan="8" class="text-center py-5">' +
+                '<div class="aifl-empty">' +
                 '<i class="bx bx-git-branch text-secondary" style="font-size: 2.5rem;"></i>' +
                 '<p class="text-dark mt-2 mb-1">No flows yet.</p>' +
                 '<small class="text-secondary">Click "New flow" and pick a ready-made one to start.</small>' +
-                '</td></tr>'
+                '</div>'
             );
             return;
         }
 
+        var order = 0;
         $('#flowRows').html(list.flows.map(function(f) {
-            var badges = (f.on ? '<span class="badge bg-success">On</span>' : '<span class="badge bg-light text-dark">Off</span>') +
-                (f.usesAi ? ' <span class="badge bg-info text-white"><i class="bx bx-bot"></i> AI</span>' : '') +
-                (f.emailFlow ? ' <span class="badge bg-light text-dark" title="Made from your old Email Flow when it moved into Flows">From Email Flow</span>' : '') +
-                (!f.newLeads ? ' <span class="badge bg-warning text-dark" title="Its Start lets no new leads in: only the leads already in it carry on">No new leads</span>' : '');
+            var k = function(name) { return f.id + ':' + name; };
+            var isNew = !listSeen[f.id] && !calm();
+            var delay = isNew && listFirst ? Math.min(order++, 6) * 60 : 0;
+            var flipped = listWasOn[f.id] !== undefined && listWasOn[f.id] !== !!f.on && !calm();
+            listSeen[f.id] = true;
+            listWasOn[f.id] = !!f.on;
 
-            return '<tr>' +
-                '<td><a href="' + esc(f.editUrl) + '" class="aif-flow-name text-dark">' + esc(f.name) + '</a><br>' + badges + '</td>' +
-                '<td class="text-center text-dark">' + f.steps + '</td>' +
-                '<td class="text-center">' + num(f.inFlow) + '</td>' +
-                '<td class="text-center">' + num(f.needsYou, 'text-danger') + '</td>' +
-                '<td class="text-center">' + num(f.finished) + '</td>' +
-                '<td class="text-center">' + num(f.sent) + '</td>' +
-                '<td class="text-secondary small">' + esc(f.updated) + '</td>' +
-                '<td class="text-end text-nowrap">' +
-                    '<a href="' + esc(f.editUrl) + '" class="btn btn-sm btn-primary"><i class="bx bx-edit-alt me-1"></i>Open</a> ' +
-                    '<button type="button" class="btn btn-sm btn-outline-danger delete-btn" data-id="' + f.id + '" data-name="' + esc(f.name) + '" aria-label="Delete"><i class="bx bx-trash"></i></button>' +
-                '</td></tr>';
+            var tags = '<span class="aifl-status ' + (f.on ? 'is-on' : 'is-off') + (flipped ? ' aifl-flip' : '') + '"><span class="aifl-dot" aria-hidden="true"></span>' + (f.on ? 'On' : 'Off') + '</span>' +
+                (f.usesAi ? '<span class="badge bg-info text-white"><i class="bx bx-bot"></i> AI</span>' : '') +
+                (f.emailFlow ? '<span class="badge bg-light text-dark" title="Made from your old Email Flow when it moved into Flows">From Email Flow</span>' : '') +
+                (!f.newLeads ? '<span class="badge bg-warning text-dark" title="Its Start lets no new leads in: only the leads already in it carry on">No new leads</span>' : '') +
+                '<span class="aifl-changed">Changed ' + esc(f.updated) + '</span>';
+
+            var stats = listTile(k('in'), f.inFlow, 'in the flow') +
+                (f.needsYou ? listTile(k('needs'), f.needsYou, 'need you', true) : '') +
+                listTile(k('done'), f.finished, 'finished') +
+                listTile(k('sent'), f.sent, 'emails sent');
+
+            var total = Number(f.inFlow || 0) + Number(f.finished || 0);
+            var share = total ? Math.max(0, Math.min(1, Number(f.finished || 0) / total)) : 0;
+            var before = calm() ? share : (listShown[k('bar')] === undefined ? 0 : listShown[k('bar')]);
+            listShown[k('bar')] = share;
+
+            var foot = '<div class="aifl-prog" title="' + esc(fmt(f.finished) + ' of ' + fmt(total) + ' finished') + '">' +
+                    '<div class="aifl-track" role="progressbar" aria-label="Finished" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(share * 100) + '">' +
+                    '<i style="transform: scaleX(' + before + ')" data-to="' + share + '"></i></div>' +
+                    '<span>' + (total ? '<b>' + Math.round(share * 100) + '%</b> finished' : 'No leads in it yet') + '</span></div>' +
+                '<span><i class="bx bx-git-commit"></i>' + fmt(f.steps) + ' step' + (Number(f.steps) === 1 ? '' : 's') + '</span>';
+
+            return '<div class="aifl-card ' + (f.on ? 'is-on' : 'is-off') + (isNew ? ' aifl-enter' : '') + '" data-id="' + f.id + '" style="--aifl-delay: ' + delay + 'ms">' +
+                '<div class="aifl-top">' +
+                    '<div class="aifl-icon" aria-hidden="true"><i class="bx bx-git-branch"></i></div>' +
+                    '<div class="aifl-main"><a href="' + esc(f.editUrl) + '" class="aif-flow-name text-dark">' + esc(f.name) + '</a>' +
+                        '<div class="aifl-tags">' + tags + '</div></div>' +
+                    '<div class="aifl-actions">' +
+                        '<a href="' + esc(f.editUrl) + '" class="btn btn-sm btn-primary"><i class="bx bx-edit-alt me-1"></i>Open</a>' +
+                        '<button type="button" class="btn btn-sm btn-outline-danger delete-btn" data-id="' + f.id + '" data-name="' + esc(f.name) + '" aria-label="Delete ' + esc(f.name) + '"><i class="bx bx-trash"></i></button>' +
+                    '</div>' +
+                '</div>' +
+                '<div class="aifl-stats">' + stats + '</div>' +
+                '<div class="aifl-foot">' + foot + '</div>' +
+            '</div>';
         }).join(''));
+        listFirst = false;
+
+        var root = document.getElementById('flowRows');
+        $(root).find('[data-to]').each(function() {
+            if (this.tagName === 'I') { return; }
+            var card = this.closest('.aifl-card');
+            var delay = card ? (parseInt(card.style.getPropertyValue('--aifl-delay'), 10) || 0) + 120 : 0;
+            countUp(this, Number(this.getAttribute('data-from')), Number(this.getAttribute('data-to')), delay);
+        });
+        var bars = $(root).find('.aifl-track i[data-to]').get();
+        if (bars.length) {
+            void root.offsetWidth;
+            bars.forEach(function(b) { b.style.transform = 'scaleX(' + b.getAttribute('data-to') + ')'; });
+        }
     }
 
     function loadList() {
@@ -806,6 +1048,20 @@ $(document).ready(function() {
         $('#rowEnd').html(end);
 
         shownCounts = {};
+
+        // the first build comes in row by row; a later rebuild (the Reoon setting changed) does not
+        if (!chartShown && !calm()) {
+            $('#rowFind, #rowFlows, #rowEnd').each(function(row) {
+                $(this).children('.flow-node, .flow-link, .flow-exits').each(function(i) {
+                    var pieces = $(this).hasClass('flow-exits') ? $(this).children('.flow-exit').get() : [this];
+                    pieces.forEach(function(piece, j) {
+                        piece.classList.add('aifp-enter');
+                        piece.style.setProperty('--aifl-delay', Math.min(row * 120 + (i + j) * 45, 600) + 'ms');
+                    });
+                });
+            });
+        }
+        chartShown = true;
     }
 
     function setCount(key, value, isFirstPaint) {
@@ -815,27 +1071,18 @@ $(document).ready(function() {
         var from = shownCounts[key];
         shownCounts[key] = value;
 
+        // the first paint counts up from 0; later polls count from what was shown and mark what grew
         if (from === undefined || isFirstPaint) {
-            $el.text(fmt(value));
+            var $node0 = $el.closest('.flow-node, .flow-exit');
+            var delay = parseInt(($node0[0] && $node0[0].style.getPropertyValue('--aifl-delay')) || '0', 10) || 0;
+            countUp($el[0], 0, value, delay + 150);
             return;
         }
         if (value === from) { return; }
 
-        var start = null;
-        var duration = 700;
-        function frame(ts) {
-            if (start === null) { start = ts; }
-            var t = Math.min(1, (ts - start) / duration);
-            $el.text(fmt(Math.round(from + (value - from) * t)));
-            if (t < 1) { window.requestAnimationFrame(frame); }
-        }
-        window.requestAnimationFrame(frame);
-        // Browsers pause animation frames in background tabs; always land on the number.
-        setTimeout(function() {
-            if (shownCounts[key] === value) { $el.text(fmt(value)); }
-        }, duration + 100);
+        countUp($el[0], from, value, 0);
 
-        if (value > from) {
+        if (value > from && !calm()) {
             var $node = $el.closest('.flow-node, .flow-exit');
             $node.removeClass('flow-bump');
             void $node[0].offsetWidth;

@@ -6,14 +6,38 @@
 <!-- Toastr -->
 <link href="{{ URL::asset('build/libs/toastr/build/toastr.min.css') }}" rel="stylesheet" type="text/css" />
 <!-- Shared flow builder -->
-<link href="{{ asset('ai-flow/ai-flow-builder.css') }}?v=1.0.0" rel="stylesheet" type="text/css" />
+<link href="{{ asset('ai-flow/ai-flow-builder.css') }}?v=1.1.0" rel="stylesheet" type="text/css" />
 
 <style>
 .aif-name { font-size: 17px; font-weight: 600; }
-.aif-totals { display: flex; flex-wrap: wrap; gap: 10px; }
-.aif-total { min-width: 120px; padding: 8px 14px; border: 1px solid #e9ebf3; border-radius: 8px; background: #fff; }
-.aif-total small { display: block; font-size: 12px; }
-.aif-total strong { font-size: 18px; }
+/* Totals: tiles whose numbers count from what was shown before (the 15-second refresh replays nothing) */
+.aif-totals {
+    --aif-tile: #fff; --aif-border: #e9ebf3; --aif-muted: #5b626b; --aif-hot: #a12a2a; --aif-hot-bg: #fdecec;
+    --aif-icon: #556ee6; --aif-icon-bg: rgba(85, 110, 230, .12);
+    --aif-shadow: 0 1px 2px rgba(30, 40, 80, .05), 0 2px 8px rgba(30, 40, 80, .05);
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px;
+}
+[data-bs-theme="dark"] .aif-totals {
+    --aif-tile: #2a3042; --aif-border: #3a4260; --aif-muted: #b4bbd0; --aif-hot: #ffb3b3; --aif-hot-bg: rgba(244, 106, 106, .16);
+    --aif-icon: #a9b6f6; --aif-icon-bg: rgba(125, 143, 240, .16);
+    --aif-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 2px 8px rgba(0, 0, 0, .2);
+}
+.aif-total { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--aif-border); border-radius: 10px;
+    background: var(--aif-tile); box-shadow: var(--aif-shadow); transition: background-color .3s ease, border-color .3s ease; }
+.aif-total-icon { flex: none; width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-size: 18px;
+    background: var(--aif-icon-bg); color: var(--aif-icon); transition: background-color .3s ease, color .3s ease; }
+.aif-total > span:last-child { min-width: 0; }
+.aif-total small.text-secondary { display: block; font-size: 12px; line-height: 1.25; color: var(--aif-muted) !important; }
+.aif-total strong { display: block; font-size: 18px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.aif-total.is-hot { background: var(--aif-hot-bg); border-color: transparent; }
+.aif-total.is-hot .aif-total-icon { background: rgba(244, 106, 106, .18); color: var(--aif-hot); }
+.aif-total.is-hot strong, .aif-total.is-hot small.text-secondary { color: var(--aif-hot) !important; }
+.aif-total.aif-enter { animation: aif-in .34s cubic-bezier(.2, .7, .3, 1) backwards; animation-delay: var(--aif-delay, 0ms); }
+@keyframes aif-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+    .aif-total, .aif-total-icon { transition: none; }
+    .aif-total.aif-enter { animation: none; }
+}
 .aif-builder-card .card-body { padding: 12px; }
 .aif-runs-table td { vertical-align: middle; }
 /* The template editor opens over the step editor (z-index 1056). */
@@ -195,7 +219,7 @@
 <!-- TinyMCE (the template editor) -->
 <script src="{{ URL::asset('build/libs/tinymce/tinymce.min.js') }}"></script>
 <!-- Shared flow builder -->
-<script src="{{ asset('ai-flow/ai-flow-builder.js') }}?v=1.0.0"></script>
+<script src="{{ asset('ai-flow/ai-flow-builder.js') }}?v=1.1.0"></script>
 
 @include('outreach::partials._ai-flow-timeline')
 
@@ -741,22 +765,55 @@ $(document).ready(function() {
         $sel.prop('disabled', $('input[name=replyRule]:checked').val() !== 'goto');
     }
 
+    var TOTALS = [
+        ['inFlow', 'In the flow', 'bx-git-branch'],
+        ['approval', 'Waiting for your OK', 'bx-message-square-check', true],
+        ['needsYou', 'Needs you', 'bx-user-voice', true],
+        ['finished', 'Finished', 'bx-flag'],
+        ['entered', 'Went in (all time)', 'bx-log-in-circle'],
+        ['sent', 'Emails sent', 'bx-paper-plane'],
+        ['replied', 'Replied', 'bx-conversation']
+    ];
+    var totalsShown = null;
+
     function renderTotals(t) {
         if (!t) {
             return;
         }
-        var items = [
-            ['In the flow', t.inFlow, 'text-dark'],
-            ['Waiting for your OK', t.approval, t.approval ? 'text-danger' : 'text-dark'],
-            ['Needs you', t.needsYou, t.needsYou ? 'text-danger' : 'text-dark'],
-            ['Finished', t.finished, 'text-dark'],
-            ['Went in (all time)', t.entered, 'text-dark'],
-            ['Emails sent', t.sent, 'text-dark'],
-            ['Replied', t.replied, 'text-dark']
-        ];
-        $('#totals').html(items.map(function(i) {
-            return '<div class="aif-total"><small class="text-secondary">' + i[0] + '</small><strong class="' + i[2] + '">' + (i[1] || 0) + '</strong></div>';
-        }).join(''));
+        var still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        var first = totalsShown === null;
+        if (first) {
+            totalsShown = {};
+            $('#totals').html(TOTALS.map(function(d, i) {
+                return '<div class="aif-total' + (still ? '' : ' aif-enter') + '" data-total="' + d[0] + '" style="--aif-delay: ' + (i * 45) + 'ms">' +
+                    '<span class="aif-total-icon" aria-hidden="true"><i class="bx ' + d[2] + '"></i></span>' +
+                    '<span><small class="text-secondary">' + d[1] + '</small><strong class="text-dark">0</strong></span></div>';
+            }).join(''));
+        }
+        TOTALS.forEach(function(d, i) {
+            var to = Number(t[d[0]] || 0);
+            var from = first ? 0 : (totalsShown[d[0]] || 0);
+            totalsShown[d[0]] = to;
+            var $tile = $('#totals [data-total="' + d[0] + '"]').toggleClass('is-hot', !!d[3] && to > 0);
+            var el = $tile.find('strong')[0];
+            if (!el) {
+                return;
+            }
+            if (still || from === to || !window.requestAnimationFrame) {
+                el.textContent = to.toLocaleString();
+                return;
+            }
+            var delay = first ? i * 45 + 150 : 0;
+            var start = null;
+            var frame = function(ts) {
+                if (start === null) { start = ts + delay; }
+                var p = Math.max(0, Math.min(1, (ts - start) / 700));
+                el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3))).toLocaleString();
+                if (p < 1) { window.requestAnimationFrame(frame); }
+            };
+            window.requestAnimationFrame(frame);
+            setTimeout(function() { if (totalsShown[d[0]] === to) { el.textContent = to.toLocaleString(); } }, delay + 850);
+        });
     }
 
     function renderReview(counts) {
@@ -776,6 +833,7 @@ $(document).ready(function() {
     function setSwitch(on) {
         $('#flowSwitch').prop('checked', on);
         $('#flowSwitchLabel').text(on ? (letsNewLeadsIn() ? 'On: new leads go in' : 'On: only the leads already in it carry on') : 'Off');
+        if (builder) { builder.setLive(on); }   // the connectors flow while it is on
     }
 
     function save(flow, confirmed) {
@@ -842,6 +900,7 @@ $(document).ready(function() {
                 kinds: KINDS,
                 flow: d.graph,
                 stats: d.stats,
+                live: !!d.flow.on,
                 context: CTX,
                 height: 'calc(100vh - 230px)',
                 validate: validate,

@@ -5,16 +5,76 @@
 @section('css')
 @include('linkedin._styles', ['tables' => false])
 <style>
-    #li .flow-nums { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .55rem; }
-    #li .flow-nums span { background: var(--bs-tertiary-bg); border-radius: .5rem; padding: .2rem .6rem; font-size: .8rem; color: var(--bs-body-color); }
-    #li .flow-nums span b { color: var(--bs-emphasis-color); }
-    #li .flow-nums span.hot { background: var(--bs-danger-bg-subtle); color: var(--bs-danger-text-emphasis); }
+    /* Flow cards: a status pill (a slow pulsing dot while on), numbers that count up, a progress bar.
+       Entrances play on the first load only, then only for a flow that is new. */
+    #li { --lif-muted: #5b626b; --lif-on: #1a7a4c; --lif-on-bg: #e3f4ec; --lif-on-stripe: #34c38f; --lif-off: #5b626b; --lif-off-bg: #eef0f4;
+        --lif-hot: #a12a2a; --lif-hot-bg: #fdecec; --lif-tile: #f6f7fb; --lif-card: #fff; --lif-track: #e8ebf3; --lif-bar: #556ee6;
+        --lif-shadow: 0 1px 2px rgb(30 40 80 / .05), 0 2px 8px rgb(30 40 80 / .05); --lif-shadow-hover: 0 6px 14px rgb(30 40 80 / .08), 0 14px 28px rgb(30 40 80 / .1);
+        --lif-ease: cubic-bezier(.2, .7, .3, 1); }
+    [data-bs-theme="dark"] #li { --lif-muted: #b4bbd0; --lif-on: #6ee0ad; --lif-on-bg: rgb(52 195 143 / .16); --lif-on-stripe: #34c38f; --lif-off: #a9b1c7; --lif-off-bg: #32394e;
+        --lif-hot: #ffb3b3; --lif-hot-bg: rgb(244 106 106 / .16); --lif-tile: #262c3c; --lif-card: #2a3042; --lif-track: #343b52; --lif-bar: #7d8ff0;
+        --lif-shadow: 0 1px 2px rgb(0 0 0 / .3), 0 2px 8px rgb(0 0 0 / .2); --lif-shadow-hover: 0 8px 18px rgb(0 0 0 / .35), 0 14px 30px rgb(0 0 0 / .25); }
+    #li .item.lif-card { position: relative; overflow: hidden; background: var(--lif-card); box-shadow: var(--lif-shadow); padding: 1rem 1.1rem 1rem 1.35rem;
+        transition: box-shadow .2s ease, border-color .2s ease, translate .2s var(--lif-ease); }
+    #li .item.lif-card::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--bs-border-color); transition: background .3s ease; }
+    #li .item.lif-card.is-on::before { background: var(--lif-on-stripe); }
+    #li .item.lif-card:hover { translate: 0 -2px; box-shadow: var(--lif-shadow-hover); }
+    #li .item.lif-card:focus-within { border-color: rgba(var(--bs-primary-rgb), .55); }
+    #li .lif-top { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem 1rem; }
+    #li .lif-icon { flex: none; width: 2.5rem; height: 2.5rem; border-radius: .7rem; display: grid; place-items: center; font-size: 1.3rem;
+        background: rgba(var(--bs-primary-rgb), .12); color: var(--bs-primary); transition: filter .3s ease, opacity .3s ease; }
+    #li .lif-icon.is-posts { background: rgba(var(--bs-info-rgb), .14); color: var(--bs-info); }
+    #li .lif-card.is-off .lif-icon { filter: grayscale(1); opacity: .65; }
+    #li .lif-main { flex: 1 1 14rem; min-width: 0; }
+    #li .lif-main h6 a { word-break: break-word; }
+    #li .lif-main h6 a:hover { color: var(--bs-primary) !important; }
+    #li .lif-tags { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; margin-top: .35rem; }
+    #li .lif-status { display: inline-flex; align-items: center; gap: .4rem; padding: .16rem .6rem .16rem .5rem; border-radius: 999px; font-size: .74rem; font-weight: 600; line-height: 1.35; }
+    #li .lif-status.is-on { background: var(--lif-on-bg); color: var(--lif-on); }
+    #li .lif-status.is-off { background: var(--lif-off-bg); color: var(--lif-off); }
+    #li .lif-dot { position: relative; width: .5rem; height: .5rem; border-radius: 50%; background: currentColor; flex: none; }
+    #li .lif-status.is-off .lif-dot { background: transparent; box-shadow: inset 0 0 0 1.5px currentColor; }
+    #li .lif-status.is-on .lif-dot::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: currentColor; animation: lifPing 1.8s ease-out infinite; }
+    #li .lif-status.lif-flip { animation: lifPop .36s var(--lif-ease); }
+    #li .lif-tags .meta { margin-left: .15rem; color: var(--lif-muted); }
+    #li .lif-card .actions { margin-left: auto; }
+    #li .lif-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.5rem, 10.5rem)); gap: .5rem; margin-top: .85rem; }
+    #li .lif-stats, #li .lif-foot { margin-left: 3.5rem; }
+    #li .lif-stat { background: var(--lif-tile); border-radius: .6rem; padding: .45rem .7rem; min-width: 0; }
+    #li .lif-stat b { display: block; font-size: 1.15rem; line-height: 1.25; font-weight: 600; color: var(--bs-emphasis-color); font-variant-numeric: tabular-nums; }
+    #li .lif-stat span { display: block; font-size: .76rem; color: var(--lif-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #li .lif-stat.is-hot { background: var(--lif-hot-bg); }
+    #li .lif-stat.is-hot b, #li .lif-stat.is-hot span { color: var(--lif-hot); }
+    #li .lif-foot { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem; margin-top: .7rem; font-size: .8rem; color: var(--lif-muted); }
+    #li .lif-foot i { vertical-align: -2px; margin-right: .2rem; }
+    #li .lif-prog { display: flex; align-items: center; gap: .6rem; flex: 1 1 12rem; min-width: 10rem; }
+    #li .lif-track { flex: 1 1 auto; height: .4rem; border-radius: 999px; background: var(--lif-track); overflow: hidden; }
+    #li .lif-track i { display: block; height: 100%; border-radius: 999px; background: var(--lif-bar); transform-origin: left center;
+        transition: transform .8s var(--lif-ease); transition-delay: var(--lif-delay, 0ms); }
+    #li .lif-card.is-off .lif-track i { background: var(--lif-muted); opacity: .55; }
+    #li .lif-prog b { color: var(--bs-emphasis-color); font-variant-numeric: tabular-nums; }
+    #li .lif-enter { animation: lifIn .34s var(--lif-ease) backwards; animation-delay: var(--lif-delay, 0ms); }
+    @keyframes lifIn { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+    @keyframes lifPing { 0% { transform: scale(1); opacity: .6; } 75%, 100% { transform: scale(2.8); opacity: 0; } }
+    @keyframes lifPop { 0% { transform: scale(.85); } 60% { transform: scale(1.06); } 100% { transform: scale(1); } }
+    @media (max-width: 575.98px) {
+        #li .lif-card .actions { margin-left: 0; width: 100%; }
+        #li .lif-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        #li .lif-stats, #li .lif-foot { margin-left: 0; }
+        #li .lif-icon { width: 2.1rem; height: 2.1rem; font-size: 1.1rem; border-radius: .6rem; }
+        #li .lif-main { flex-basis: 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        #li .item.lif-card, #li .lif-icon, #li .lif-track i, #li .item.lif-card::before { transition: none; }
+        #li .item.lif-card:hover { translate: none; }
+        #li .lif-enter, #li .lif-status.lif-flip, #li .lif-status.is-on .lif-dot::after { animation: none; }
+    }
     .li-modal .starter { border: 1px solid var(--bs-border-color); border-radius: .8rem; padding: .9rem 1rem; height: 100%; cursor: pointer; background: var(--bs-body-bg);
         transition: border-color .2s ease, box-shadow .2s ease; display: flex; gap: .8rem; text-align: left; width: 100%; }
-    .li-modal .starter:hover, .li-modal .starter:focus-visible { border-color: var(--bs-primary); box-shadow: 0 0 0 .2rem rgb(var(--bs-primary-rgb) / .15); outline: 0; }
+    .li-modal .starter:hover, .li-modal .starter:focus-visible { border-color: var(--bs-primary); box-shadow: 0 0 0 .2rem rgba(var(--bs-primary-rgb), .15); outline: 0; }
     .li-modal .starter i { font-size: 1.7rem; color: var(--bs-primary); flex: none; }
     .li-modal .starter h6 { margin: 0 0 .25rem; color: var(--bs-emphasis-color); }
-    .li-modal .starter p { margin: 0; font-size: .84rem; color: var(--bs-secondary-color); }
+    .li-modal .starter p { margin: 0; font-size: .84rem; color: var(--lif-muted); }
     @media (prefers-reduced-motion: reduce) { .li-modal .starter { transition: none; } }
     /* Reports tab (public/axis-charts carries the tiles, meters, filters and table view) */
     #liReports.rep-loading #repKpis, #liReports.rep-loading #repSections { opacity: .5; pointer-events: none; transition: opacity .15s ease; }
@@ -194,43 +254,127 @@ $(document).ready(function () {
         $('#reviewBadge').text(n).toggleClass('d-none', n === 0);
     }
 
+    /* Motion: entrances on the first load (staggered) and later only for a flow that is new; numbers count
+       from what was shown before; nothing replays when the list is drawn again (a switch, a delete). */
+    const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const seen = {};
+    const shown = {};
+    const wasOn = {};
+    let firstPaint = true;
+
+    const counted = (key, value) => {
+        const to = Number(value || 0);
+        const from = calm() ? to : (shown[key] === undefined ? 0 : shown[key]);
+        shown[key] = to;
+        return '<b data-from="' + from + '" data-to="' + to + '">' + num(from) + '</b>';
+    };
+
+    const tile = (key, value, label, hot) => '<div class="lif-stat' + (hot ? ' is-hot' : '') + '">' + counted(key, value) + '<span>' + esc(label) + '</span></div>';
+
+    function runCounts($root) {
+        const items = [];
+        $root.find('[data-to]').each(function () {
+            const from = Number(this.getAttribute('data-from'));
+            const to = Number(this.getAttribute('data-to'));
+            const card = this.closest('.lif-card');
+            const delay = card ? parseInt(card.style.getPropertyValue('--lif-delay') || '0', 10) || 0 : 0;
+            if (from !== to && !calm()) {
+                items.push({ el: this, from: from, to: to, delay: delay });
+            } else {
+                this.textContent = num(to);
+            }
+        });
+        if (!items.length || !window.requestAnimationFrame) {
+            items.forEach((c) => { c.el.textContent = num(c.to); });
+            return;
+        }
+        const t0 = performance.now();
+        const frame = (now) => {
+            let more = false;
+            items.forEach((c) => {
+                if (!c.el.isConnected) { return; }
+                const t = Math.min(1, Math.max(0, (now - t0 - c.delay - 120) / 700));
+                c.el.textContent = num(Math.round(c.from + (c.to - c.from) * (1 - Math.pow(1 - t, 3))));
+                if (t < 1) { more = true; }
+            });
+            if (more) { requestAnimationFrame(frame); }
+        };
+        requestAnimationFrame(frame);
+    }
+
+    function runBars($root) {
+        const bars = $root.find('.lif-track i[data-to]').get();
+        if (!bars.length) { return; }
+        void $root[0].offsetWidth;
+        bars.forEach((b) => { b.style.transform = 'scaleX(' + b.getAttribute('data-to') + ')'; });
+    }
+
     function render() {
         if (!flows.length) {
             $('#flowList').html(emptyBox('bx-git-branch', 'No flows yet.', 'Press "New flow" and start from a ready-made one.'));
             return;
         }
+        let order = 0;
         $('#flowList').html(flows.map(function (f) {
             const posts = f.kind === 'posts';
-            const nums = (posts ? [
-                '<span><b>' + num(f.sent) + '</b> comments posted</span>',
-                f.needsYou ? '<span class="hot"><b>' + num(f.needsYou) + '</b> waiting for you</span>' : '',
-                f.inFlow ? '<span><b>' + num(f.inFlow) + '</b> ready to post</span>' : '',
-                '<span>Comments on people\'s posts · uses AI</span>'
+            const k = (name) => f.id + ':' + name;
+            const isNew = !seen[f.id] && !calm();
+            const delay = isNew && firstPaint ? Math.min(order++, 6) * 60 : 0;
+            const flipped = wasOn[f.id] !== undefined && wasOn[f.id] !== !!f.on && !calm();
+            seen[f.id] = true;
+            wasOn[f.id] = !!f.on;
+
+            const stats = posts ? [
+                tile(k('sent'), f.sent, 'comments posted'),
+                f.needsYou ? tile(k('needs'), f.needsYou, 'waiting for you', true) : '',
+                f.inFlow ? tile(k('in'), f.inFlow, 'ready to post') : ''
             ] : [
-                '<span><b>' + num(f.inFlow) + '</b> in the flow</span>',
-                f.needsYou ? '<span class="hot"><b>' + num(f.needsYou) + '</b> waiting for you</span>' : '',
-                '<span><b>' + num(f.finished) + '</b> finished</span>',
-                '<span><b>' + num(f.sent) + '</b> messages sent</span>',
-                f.search ? '<span><i class="bx bx-search-alt"></i> ' + esc(f.search) + '</span>' : '',
-                '<span>' + num(f.steps) + ' steps' + (f.usesAi ? ' · uses AI' : '') + '</span>'
-            ]).join('');
-            return '<div class="item" data-id="' + f.id + '">'
-                + '<div class="d-flex flex-wrap align-items-start gap-3">'
-                + '<div class="flex-grow-1" style="min-width: 14rem">'
-                + '<h6><a href="' + esc(f.editUrl) + '" class="text-dark">' + esc(f.name) + '</a> '
-                + (f.on ? badge('bg-success', 'On') : badge('bg-light text-dark', 'Off'))
-                + (posts ? ' ' + badge('bg-info text-white', 'Comment flow') : (f.search ? ' ' + badge('bg-primary', 'LinkedIn search') : '')) + '</h6>'
-                + '<div class="meta">Changed ' + esc(f.updated) + '</div>'
-                + '<div class="flow-nums">' + nums + '</div>'
-                + '</div>'
+                tile(k('in'), f.inFlow, 'in the flow'),
+                f.needsYou ? tile(k('needs'), f.needsYou, 'waiting for you', true) : '',
+                tile(k('done'), f.finished, 'finished'),
+                tile(k('sent'), f.sent, 'messages sent')
+            ];
+
+            const foot = [];
+            if (!posts) {
+                const total = Number(f.inFlow || 0) + Number(f.finished || 0);
+                const share = total ? Math.max(0, Math.min(1, Number(f.finished || 0) / total)) : 0;
+                const before = calm() ? share : (shown[k('bar')] === undefined ? 0 : shown[k('bar')]);
+                shown[k('bar')] = share;
+                foot.push('<div class="lif-prog" title="' + esc(num(f.finished) + ' of ' + num(total) + ' finished') + '">'
+                    + '<div class="lif-track" role="progressbar" aria-label="Finished" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(share * 100) + '">'
+                    + '<i style="transform: scaleX(' + before + ')" data-to="' + share + '"></i></div>'
+                    + '<span>' + (total ? '<b>' + Math.round(share * 100) + '%</b> finished' : 'No one in it yet') + '</span></div>');
+                if (f.search) { foot.push('<span><i class="bx bx-search-alt"></i>' + esc(f.search) + '</span>'); }
+                foot.push('<span><i class="bx bx-git-commit"></i>' + num(f.steps) + ' steps' + (f.usesAi ? ' · uses AI' : '') + '</span>');
+            } else {
+                foot.push('<span><i class="bx bx-comment-dots"></i>Comments on people\'s posts · uses AI</span>');
+            }
+
+            return '<div class="item lif-card ' + (f.on ? 'is-on' : 'is-off') + (isNew ? ' lif-enter' : '') + '" data-id="' + f.id + '" style="--lif-delay: ' + delay + 'ms">'
+                + '<div class="lif-top">'
+                + '<div class="lif-icon' + (posts ? ' is-posts' : '') + '" aria-hidden="true"><i class="bx ' + (posts ? 'bx-comment-dots' : 'bx-git-branch') + '"></i></div>'
+                + '<div class="lif-main">'
+                + '<h6><a href="' + esc(f.editUrl) + '" class="text-dark">' + esc(f.name) + '</a></h6>'
+                + '<div class="lif-tags">'
+                + '<span class="lif-status ' + (f.on ? 'is-on' : 'is-off') + (flipped ? ' lif-flip' : '') + '"><span class="lif-dot" aria-hidden="true"></span>' + (f.on ? 'On' : 'Off') + '</span>'
+                + (posts ? badge('bg-info text-white', 'Comment flow') : (f.search ? badge('bg-primary', 'LinkedIn search') : ''))
+                + '<span class="meta">Changed ' + esc(f.updated) + '</span>'
+                + '</div></div>'
                 + '<div class="actions align-items-center">'
                 + '<div class="form-check form-switch mb-0 me-2"><input class="form-check-input flow-switch" type="checkbox" role="switch" id="sw' + f.id + '" data-id="' + f.id + '"' + (f.on ? ' checked' : '') + '>'
                 + '<label class="form-check-label text-dark small" for="sw' + f.id + '">' + (f.on ? 'On' : 'Off') + '</label></div>'
                 + (f.search && f.on ? '<button type="button" class="btn btn-sm btn-light flow-search" data-id="' + f.id + '" title="Read one page of this flow\'s LinkedIn search now"><i class="bx bx-search-alt me-1"></i>Search now</button>' : '')
                 + '<a href="' + esc(f.editUrl) + '" class="btn btn-sm btn-primary"><i class="bx bx-edit-alt me-1"></i>Open</a>'
-                + '<button type="button" class="btn btn-sm btn-light flow-delete" data-id="' + f.id + '" title="Delete"><i class="bx bx-trash text-danger"></i></button>'
-                + '</div></div></div>';
+                + '<button type="button" class="btn btn-sm btn-light flow-delete" data-id="' + f.id + '" title="Delete" aria-label="Delete ' + esc(f.name) + '"><i class="bx bx-trash text-danger"></i></button>'
+                + '</div></div>'
+                + '<div class="lif-stats">' + stats.join('') + '</div>'
+                + '<div class="lif-foot">' + foot.join('') + '</div>'
+                + '</div>';
         }).join(''));
+        firstPaint = false;
+        runCounts($('#flowList'));
+        runBars($('#flowList'));
     }
 
     function load() {

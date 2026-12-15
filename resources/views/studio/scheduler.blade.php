@@ -51,9 +51,14 @@
     $statusBadge = fn ($s, $map) => '<span class="badge ' . ($map[$s][1] ?? 'bg-secondary') . '">' . e($map[$s][0] ?? $s) . '</span>';
     // 2026-12-15: a place's / company's colours as CSS variables (StudioColors; studio-scheduler.css reads them)
     $placeVars = fn ($k) => ($p = $colors['places'][$k] ?? $colors['places']['none'])
-        ? '--p-fill:' . $p['fill'] . ';--p-ink:' . $p['ink'] . ';--p-line:' . $p['line'] . ';--p-line-dk:' . $p['lineDark'] : '';
+        ? '--q-fill:' . $p['fill'] . ';--q-ink:' . $p['ink'] . ';--p-line:' . $p['line'] . ';--p-line-dk:' . $p['lineDark'] : '';
     $companyVars = fn ($id) => ($c = ((array) $colors['companies'])[$id] ?? null)
-        ? '--c-fill:' . $c['fill'] . ';--c-ink:' . $c['ink'] . ';--c-line:' . $c['line'] . ';--c-line-dk:' . $c['lineDark'] : '';
+        ? '--c-line:' . $c['line'] . ';--c-line-dk:' . $c['lineDark'] : '';
+    // "All companies": a dot of every company's colour
+    $coLines = collect((array) $colors['companies'])->pluck('line')->values();
+    $allDot = $coLines->isEmpty() ? '' : 'background:conic-gradient(' . $coLines->map(fn ($c, $i) => $c . ' ' . round($i * 100 / $coLines->count(), 2) . '% ' . round(($i + 1) * 100 / $coLines->count(), 2) . '%')->implode(',') . ')';
+    $noAccounts = $brands->every(fn ($b) => $b->accounts->isEmpty());
+    $needN = $posts->count();
 @endphp
 
 @section('content')
@@ -62,108 +67,116 @@
         @slot('title') Scheduler @endslot
     @endcomponent
 
+    {{--
+        2026-12-16 (the user: "the scheduler module looks too cluttered please fix and make it look better"):
+        the notes in one quiet box; the calendar alone across the page with one toolbar (move, the view,
+        the company, what waits for you, the colour key, New post); each post once per time on the
+        calendar with its platforms as small coloured tiles, tinted in its company's colour.
+    --}}
     <div id="studio">
-        <div class="st-bar">
-            <div class="st-chips" id="schBrands">
-                <button type="button" class="st-chip is-on" data-brand="">All companies</button>
-                @foreach ($brands as $b)
-                    <button type="button" class="st-chip" data-brand="{{ $b->id }}"><span class="sch-co-dot me-1" style="{{ $companyVars($b->id) }}" aria-hidden="true"></span>{{ $b->name }}</button>
+        @if ($noAccounts || ! empty($extensionNotes) || $waitingShares > 0)
+            <div class="sch-notes">
+                @if ($noAccounts)
+                    <div class="sch-note"><i class="bx bx-info-circle" aria-hidden="true"></i><span>No social accounts are connected yet. Connect each company's accounts in Studio &gt; Settings, then schedule here.</span><a href="{{ route('studio-settings.index') }}" class="btn btn-sm btn-light">Settings</a></div>
+                @endif
+                @foreach ($extensionNotes ?? [] as $note)
+                    <div class="sch-note"><i class="bx bx-extension" aria-hidden="true"></i><span>{{ $note }}</span><a href="{{ route('studio-settings.index') }}#share" class="btn btn-sm btn-light">Settings</a></div>
                 @endforeach
+                @if ($waitingShares > 0)
+                    <div class="sch-note"><i class="bx bx-check-shield" aria-hidden="true"></i><span>{{ $waitingShares }} {{ $waitingShares === 1 ? 'share' : 'shares' }} to your Facebook profile or groups {{ $waitingShares === 1 ? 'waits' : 'wait' }} for you. Where each post went, and what still needs your OK, is in Flows.</span><a href="{{ route('studio-flows.index') }}" class="btn btn-sm btn-light"><i class="bx bx-git-branch me-1"></i>Open Flows</a></div>
+                @endif
             </div>
-            <div class="push d-flex gap-2">
-                <a href="{{ route('studio-flows.index') }}" class="btn btn-sm btn-light"><i class="bx bx-git-repo-forked me-1"></i>Flows</a>
-                <a href="{{ route('studio-settings.index') }}" class="btn btn-sm btn-light"><i class="bx bx-link me-1"></i>Accounts</a>
-                <button type="button" class="btn btn-sm btn-primary" id="schNew"><i class="bx bx-plus me-1"></i>New post</button>
-            </div>
-        </div>
-
-        @if ($brands->every(fn ($b) => $b->accounts->isEmpty()))
-            <div class="alert alert-warning text-dark"><i class="bx bx-info-circle me-1"></i>No social accounts are connected yet. Connect each company's accounts in <a href="{{ route('studio-settings.index') }}">Studio &gt; Settings</a>, then schedule here.</div>
         @endif
 
-        @foreach ($extensionNotes ?? [] as $note)
-            <div class="alert alert-warning text-dark d-flex align-items-center gap-2"><i class="bx bx-extension fs-5"></i><span class="flex-fill">{{ $note }}</span><a href="{{ route('studio-settings.index') }}#share" class="btn btn-sm btn-dark">Settings</a></div>
-        @endforeach
-        @if ($waitingShares > 0)
-            <div class="alert alert-warning text-dark d-flex align-items-center gap-2"><i class="bx bx-check-shield fs-5"></i><span class="flex-fill">{{ $waitingShares }} {{ $waitingShares === 1 ? 'share' : 'shares' }} to your Facebook profile or groups {{ $waitingShares === 1 ? 'waits' : 'wait' }} for you. Where each post went, and what still needs your OK, is in Flows.</span><a href="{{ route('studio-flows.index') }}" class="btn btn-sm btn-dark"><i class="bx bx-git-branch me-1"></i>Open Flows</a></div>
-        @endif
-
-        <div class="row">
-            <div class="col-xl-8">
-                <div class="card"><div class="card-body">
-                    {{-- 2026-12-15: what the colours and the greyed days mean; "Colour by" swaps fill and stripe (studio-scheduler.js) --}}
-                    <div class="sch-legend" id="schLegend">
-                        <div class="sch-lg-top">
-                            <div class="sch-lg-row" aria-label="What the days show">
-                                <span class="sch-lg-h">Days</span>
-                                <span class="sch-db is-open"><i class="bx bx-time-five" aria-hidden="true"></i><span>3 to go</span></span>
-                                <span class="sch-db is-attn"><i class="bx bx-error-circle" aria-hidden="true"></i><span>1 needs you</span></span>
-                                <span class="sch-db is-done"><i class="bx bx-check-circle" aria-hidden="true"></i><span>All done</span></span>
-                                <small class="text-secondary">a done day is greyed out</small>
-                            </div>
-                            <div class="sch-by" role="group" aria-label="Colour the posts by">
-                                <span class="sch-lg-h">Colour by</span>
-                                <button type="button" data-by="platform" aria-pressed="true">Platform</button>
-                                <button type="button" data-by="company" aria-pressed="false">Company</button>
-                            </div>
-                        </div>
-                        <div class="sch-lg-row" aria-label="Platforms">
-                            <span class="sch-lg-h">Platforms</span>
-                            @foreach ($colors['places'] as $key => $pl)
-                                <span class="sch-sw is-pl" data-place="{{ $key }}" style="{{ $placeVars($key) }}" @if ($pl['off'] || $key === 'none') hidden data-only-used @endif><span class="sw" aria-hidden="true"><i class="bx {{ $pl['icon'] }}"></i></span>{{ $pl['label'] }}</span>
-                            @endforeach
-                        </div>
-                        <div class="sch-lg-row" aria-label="Companies">
-                            <span class="sch-lg-h">Companies</span>
-                            @foreach ($brands as $b)
-                                <span class="sch-sw is-co" style="{{ $companyVars($b->id) }}"><span class="sw" aria-hidden="true">{{ $b->initials() }}</span>{{ $b->name }}</span>
-                            @endforeach
-                        </div>
-                        <small class="sch-by-note text-secondary" id="schByNote">Each post is filled with its platform's colour; the stripe on its left edge is its company.</small>
-                        <div class="sch-cal-err text-danger small" id="schCalErr" role="alert"></div>
+        <div class="card sch-card"><div class="card-body">
+            <div class="sch-tb">
+                <div class="sch-tb-l">
+                    <div class="btn-group" role="group" aria-label="Move the calendar">
+                        <button type="button" class="btn btn-light btn-sm" id="schPrev" aria-label="Back"><i class="bx bx-chevron-left"></i></button>
+                        <button type="button" class="btn btn-light btn-sm" id="schFwd" aria-label="Forward"><i class="bx bx-chevron-right"></i></button>
                     </div>
-                    <div id="schCalendar" class="sch-by-platform"></div>
-                </div></div>
-            </div>
-            <div class="col-xl-4">
-                <div class="card">
-                    <div class="card-body">
-                        <h5 class="card-title text-dark mb-3"><i class="bx bx-list-ul me-1"></i>Posts</h5>
-                        <div id="schList">
-                            @forelse ($posts as $p)
+                    <button type="button" class="btn btn-light btn-sm" id="schToday">Today</button>
+                    <h2 class="sch-title" id="schTitle" aria-live="polite"></h2>
+                </div>
+                <div class="sch-tb-r">
+                    {{-- what waits for you: failed, partly published, drafts (the rest is on the calendar) --}}
+                    <div class="dropdown" id="schNeedWrap" @if (! $needN) hidden @endif>
+                        <button type="button" class="btn btn-sm sch-need-btn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" id="schNeedBtn">
+                            <i class="bx bx-error-circle" aria-hidden="true"></i><span id="schNeedLabel">{{ $needN }} {{ $needN === 1 ? 'needs' : 'need' }} you</span>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end sch-need-menu" id="schList">
+                            <div class="sch-menu-h">Failed, or not scheduled yet</div>
+                            @foreach ($posts as $p)
                                 @php
                                     $th = $thumbs[$p->id] ?? ['thumb' => null, 'kind' => 'text', 'more' => 0];
                                     $with = $p->groupKey && isset($groupNames[$p->groupKey]) ? collect($groupNames[$p->groupKey])->except($p->id)->values() : collect();
                                 @endphp
-                                <div class="st-post" data-post="{{ $p->id }}" data-brand="{{ $p->brandId }}" role="button">
-                                    <div class="pic">
-                                        @if ($th['thumb'])<img src="{{ $th['thumb'] }}" alt="">@else<i class="bx {{ $th['kind'] === 'video' ? 'bx-video' : ($th['kind'] === 'text' ? 'bx-text' : 'bx-image') }}" @if ($th['kind'] === 'text') title="Words only" @endif></i>@endif
-                                        @if ($th['more'] > 0)<span class="more">+{{ $th['more'] }}</span>@endif
-                                    </div>
-                                    <div class="txt">
+                                <button type="button" class="sch-need-row" data-post="{{ $p->id }}" data-brand="{{ $p->brandId }}" style="{{ $companyVars($p->brandId) }}">
+                                    <span class="pic" aria-hidden="true">@if ($th['thumb'])<img src="{{ $th['thumb'] }}" alt="">@else<i class="bx {{ $th['kind'] === 'video' ? 'bx-video' : ($th['kind'] === 'text' ? 'bx-text' : 'bx-image') }}"></i>@endif</span>
+                                    <span class="txt">
                                         <b>{{ $p->excerpt(60) }}</b>
-                                        <small class="text-secondary d-block"><span class="sch-co-dot me-1" style="{{ $companyVars($p->brandId) }}" aria-hidden="true"></span>{{ optional($p->brand)->name }} · {{ $p->scheduledAt ? $p->scheduledAt->format('M j, g:i A') : 'No time yet' }}</small>
-                                        @if ($with->isNotEmpty())<span class="grp"><i class="bx bx-link-alt me-1"></i>With {{ $with->implode(', ') }}</span>@endif
-                                        {!! $statusBadge($p->status, \App\Models\StudioPost::STATUSES) !!}
-                                        @if ($p->autoTime && in_array($p->status, ['scheduled', 'draft'], true))<span class="sc2-ai-badge" title="The AI picked this time; it may move to a better one"><i class="bx bx-bot"></i>AI time</span>@endif
-                                        <div>
+                                        <small><span class="sch-co-dot" aria-hidden="true"></span>{{ optional($p->brand)->name }} · {{ $p->scheduledAt ? $p->scheduledAt->format('M j, g:i A') : 'No time yet' }}@if ($with->isNotEmpty()) · with {{ $with->implode(', ') }}@endif</small>
+                                        <span class="pls">
                                             @foreach ($p->targets as $t)
-                                                <span class="tg" title="{{ \App\Models\StudioPostTarget::STATUSES[$t->status][0] ?? $t->status }}{{ $t->lastError ? ': ' . $t->lastError : '' }}">
-                                                    <i class="bx {{ config('studio.platforms.' . $t->platform . '.icon') }} sch-pl-ic" style="{{ $placeVars($t->platform) }}"></i>
-                                                    <i class="bx {{ ['published' => 'bx-check text-success', 'failed' => 'bx-x text-danger', 'processing' => 'bx-loader-alt bx-spin', 'publishing' => 'bx-loader-alt bx-spin'][$t->status] ?? 'bx-time-five text-secondary' }}"></i>
-                                                </span>
+                                                <span class="sch-pq @if ($t->status === 'failed') is-bad @endif" style="{{ $placeVars($t->platform) }}" title="{{ config('studio.platforms.' . $t->platform . '.label') }}: {{ \App\Models\StudioPostTarget::STATUSES[$t->status][0] ?? $t->status }}{{ $t->lastError ? ' (' . $t->lastError . ')' : '' }}"><i class="bx {{ config('studio.platforms.' . $t->platform . '.icon') }}"></i></span>
                                             @endforeach
-                                        </div>
-                                    </div>
-                                </div>
-                            @empty
-                                <div class="st-empty"><i class="bx bx-calendar"></i><p class="text-dark mb-1">No posts yet.</p><small class="text-secondary">Press "New post", or export a video in the editor and press "Schedule this post".</small></div>
-                            @endforelse
+                                        </span>
+                                    </span>
+                                    {!! $statusBadge($p->status, \App\Models\StudioPost::STATUSES) !!}
+                                </button>
+                            @endforeach
                         </div>
                     </div>
+
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-sm btn-light dropdown-toggle sch-co-btn" data-bs-toggle="dropdown" aria-expanded="false" id="schCoBtn" aria-label="Company shown">
+                            <span class="sch-co-dot" id="schCoDot" style="{{ $allDot }}" data-all="{{ $allDot }}" aria-hidden="true"></span><span id="schCoName">All companies</span>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end" id="schBrands">
+                            <button type="button" class="dropdown-item is-on" data-brand="" aria-pressed="true"><span class="sch-co-dot" style="{{ $allDot }}" aria-hidden="true"></span>All companies</button>
+                            @foreach ($brands as $b)
+                                <button type="button" class="dropdown-item" data-brand="{{ $b->id }}" data-name="{{ $b->name }}" style="{{ $companyVars($b->id) }}" aria-pressed="false"><span class="sch-co-dot" aria-hidden="true"></span>{{ $b->name }}</button>
+                            @endforeach
+                        </div>
+                    </div>
+
+                    <div class="btn-group sch-views" role="group" aria-label="View">
+                        <button type="button" class="btn btn-sm btn-light" data-view="dayGridMonth" aria-pressed="false">Month</button>
+                        <button type="button" class="btn btn-sm btn-light" data-view="dayGridWeek" aria-pressed="false">Week</button>
+                        <button type="button" class="btn btn-sm btn-light" data-view="listWeek" aria-pressed="false">List</button>
+                    </div>
+
+                    {{-- what the colours and the greyed days mean --}}
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-sm btn-light sch-key-btn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" title="What the colours mean" aria-label="Colour key"><i class="bx bx-palette" aria-hidden="true"></i><span class="t ms-1">Key</span></button>
+                        <div class="dropdown-menu dropdown-menu-end sch-key" id="schLegend">
+                            <div class="sch-key-h">Companies <small>the post's tint and edge</small></div>
+                            <div class="sch-key-g">
+                                @foreach ($brands as $b)
+                                    <span class="sch-key-co" style="{{ $companyVars($b->id) }}"><span class="sw" aria-hidden="true"></span>{{ $b->name }}</span>
+                                @endforeach
+                            </div>
+                            <div class="sch-key-h">Platforms <small>the small tiles</small></div>
+                            <div class="sch-key-g">
+                                @foreach ($colors['places'] as $key => $pl)
+                                    <span class="sch-key-pl" data-place="{{ $key }}" @if ($pl['off'] || $key === 'none') hidden data-only-used @endif><span class="sch-pq" style="{{ $placeVars($key) }}" aria-hidden="true"><i class="bx {{ $pl['icon'] }}"></i></span>{{ $pl['label'] }}</span>
+                                @endforeach
+                            </div>
+                            <div class="sch-key-h">Days</div>
+                            <div class="sch-key-days">
+                                <span><span class="sw is-done" aria-hidden="true"></span><span class="sch-dm is-done"><i class="bx bx-check" aria-hidden="true"></i>All done</span> greyed out</span>
+                                <span><span class="sw is-open" aria-hidden="true"></span>Still to go</span>
+                                <span><span class="sch-dm is-attn"><i class="bx bx-error-circle" aria-hidden="true"></i>2 need you</span> something failed or waits for you</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button type="button" class="btn btn-sm btn-primary" id="schNew"><i class="bx bx-plus me-1"></i>New<span class="d-none d-sm-inline"> post</span></button>
                 </div>
             </div>
-        </div>
+            <div class="sch-cal-err text-danger small" id="schCalErr" role="alert"></div>
+            <div id="schCalendar"></div>
+        </div></div>
     </div>
 
     {{-- The composer (2026-12-14): six steps; studio-scheduler.js builds each one --}}
