@@ -69,7 +69,31 @@
         height: 32px;
         width: 60%;
     }
+
+    /* Reports tab (public/axis-charts carries the tiles, filters, empty states and table view) */
+    #dashReports.dr-loading #drKpis, #dashReports.dr-loading #drMoney, #dashReports.dr-loading #drSections { opacity: .5; pointer-events: none; transition: opacity .15s ease; }
+    #dashReports .dr-skel { min-height: 96px; border-radius: 8px; background: #f3f4f7; }
+    #dashReports .dr-rate { font-size: 15px; font-weight: 500; color: var(--axc-ink2); margin-left: .4rem; }
+    #dashReports .axc-tile-note i { vertical-align: -2px; }
+    #dashReports .axc-tile-note + .axc-tile-note { margin-top: 2px; }
+    #dashReports #drKpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+    #dashReports .dr-tiles { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom: 0; }
+    #dashReports .dr-tiles.dr-tiles-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #dashReports .dr-tiles .axc-tile { min-height: 0; padding: 12px 14px; }
+    #dashReports .dr-tiles .axc-tile-value { font-size: 22px; }
+    #dashReports .dr-biz-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 12px; }
+    #dashReports .dr-biz-icon { width: 28px; height: 28px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; background: #f3f4f7; flex: 0 0 auto; }
+    #dashReports .dr-biz-icon img { width: 20px; height: 20px; }
+    #dashReports .dr-biz-icon i { font-size: 18px; color: #495057; }
+    #dashReports .dr-biz-name { font-size: 16px; font-weight: 600; margin: 0; color: var(--axc-ink); }
+    #dashReports .dr-key { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+    #dashReports .dr-open { margin-left: auto; font-size: 13px; white-space: nowrap; }
+    #dashReports .dr-chart-box { border: 1px solid rgba(11, 11, 11, .08); border-radius: 8px; padding: 12px 14px 4px; height: 100%; }
+    #dashReports .dr-notes { margin: 8px 0 0; padding-left: 18px; }
+    #dashReports .dr-notes li { color: var(--axc-ink2); font-size: 12px; }
+    @media (prefers-reduced-motion: reduce) { #dashReports.dr-loading #drKpis, #dashReports.dr-loading #drMoney, #dashReports.dr-loading #drSections { transition: none; } }
 </style>
+<link href="{{ URL::asset('axis-charts/axis-charts.css') }}" rel="stylesheet" type="text/css" />
 @endsection
 
 @section('content')
@@ -78,6 +102,20 @@
     @slot('li_1') DS AXIS @endslot
     @slot('title') Dashboard @endslot
 @endcomponent
+
+<ul class="nav nav-tabs nav-tabs-custom mb-3" role="tablist" id="dashTabs">
+    <li class="nav-item" role="presentation">
+        <button type="button" class="nav-link {{ $tab === 'reports' ? '' : 'active' }}" id="tabOverviewBtn" data-bs-toggle="tab" data-bs-target="#tabOverview"
+                role="tab" aria-controls="tabOverview" aria-selected="{{ $tab === 'reports' ? 'false' : 'true' }}"><i class="bx bx-home-circle me-1"></i>Overview</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button type="button" class="nav-link {{ $tab === 'reports' ? 'active' : '' }}" id="tabReportsBtn" data-bs-toggle="tab" data-bs-target="#tabReports"
+                role="tab" aria-controls="tabReports" aria-selected="{{ $tab === 'reports' ? 'true' : 'false' }}"><i class="bx bx-bar-chart-alt-2 me-1"></i>Reports</button>
+    </li>
+</ul>
+
+<div class="tab-content">
+<div class="tab-pane {{ $tab === 'reports' ? '' : 'active' }}" id="tabOverview" role="tabpanel" aria-labelledby="tabOverviewBtn">
 
 <!-- Date Filter Row -->
 <div class="row mb-3">
@@ -414,6 +452,13 @@
     </div>
 </div>
 
+</div>{{-- #tabOverview --}}
+
+<div class="tab-pane {{ $tab === 'reports' ? 'active' : '' }}" id="tabReports" role="tabpanel" aria-labelledby="tabReportsBtn">
+    @include('dashboard._reports')
+</div>
+</div>{{-- .tab-content --}}
+
 @endsection
 
 @section('script')
@@ -442,8 +487,16 @@ $(document).ready(function() {
     let salesByStoreChart = null;
     let leadsStatusChart = null;
 
-    // Load dashboard data
-    loadDashboardData();
+    // Load dashboard data: now when Overview is the open tab, else the first time it is opened
+    // (charts drawn in a hidden tab have no width).
+    let overviewLoaded = false;
+    const openOverview = () => {
+        if (!overviewLoaded) { overviewLoaded = true; loadDashboardData(); }
+    };
+    if (@json($tab) !== 'reports') {
+        openOverview();
+    }
+    $('#tabOverviewBtn').on('shown.bs.tab', openOverview);
 
     // Filter form submit
     $('#filterForm').on('submit', function(e) {
@@ -823,4 +876,5 @@ $(document).ready(function() {
     }
 });
 </script>
+@include('dashboard._reports-script')
 @endsection

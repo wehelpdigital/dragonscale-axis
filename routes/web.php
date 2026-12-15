@@ -50,6 +50,7 @@ Route::post('/admin-heartbeat', function () {
 Route::get('/', [App\Http\Controllers\DashboardController::class, 'index'])->name('root')->middleware('auth');
 Route::get('/dashboard', [App\Http\Controllers\DashboardController::class, 'index'])->name('dashboard')->middleware('auth');
 Route::get('/dashboard/data', [App\Http\Controllers\DashboardController::class, 'getData'])->name('dashboard.data')->middleware('auth');
+Route::get('/dashboard-reports-data', [App\Http\Controllers\DashboardController::class, 'reportsData'])->name('dashboard.reports-data')->middleware('auth');
 
 // welcome route
 Route::get('/welcome', [App\Http\Controllers\WelcomeController::class, 'index'])->name('welcome')->middleware('auth');

@@ -101,22 +101,31 @@
     }
 
     var charts = new WeakMap();
-    /** Draw (or redraw) a chart into el; an earlier chart in the same element is destroyed first. */
+    /**
+     * Remove the chart drawn into el by render(), if any (e.g. before el's HTML is replaced or it
+     * shows an empty state instead). ApexCharts queues a redraw 150 ms after a window resize;
+     * destroying the chart with that redraw still queued logs "NaN" errors, so it is cancelled first.
+     */
+    function clear(el) {
+        if (typeof el === 'string') { el = document.querySelector(el); }
+        if (!el) { return; }
+        var old = charts.get(el);
+        if (!old) { return; }
+        try { clearTimeout(old.w && old.w.globals && old.w.globals.resizeTimer); } catch (e) { /* ignore */ }
+        try { old.destroy(); } catch (e) { /* already gone */ }
+        charts.delete(el);
+    }
+
+    /** Draw (or redraw) a chart into el; an earlier chart in the same element is removed first. */
     function render(el, opts) {
         if (typeof el === 'string') { el = document.querySelector(el); }
         if (!el || typeof w.ApexCharts === 'undefined') { return null; }
-        var old = charts.get(el);
-        if (old) {
-            // ApexCharts queues a redraw 150 ms after a window resize; destroying the chart
-            // with that redraw still queued logs "NaN" errors, so cancel it first.
-            try { clearTimeout(old.w && old.w.globals && old.w.globals.resizeTimer); } catch (e) { /* ignore */ }
-            old.destroy();
-        }
+        clear(el);
         var chart = new w.ApexCharts(el, opts);
         chart.render();
         charts.set(el, chart);
         return chart;
     }
 
-    w.AxisCharts = { palette: P, base: base, render: render, colorsFor: colorsFor, ramp: ramp, fmt: fmt, pct: pct, merge: merge };
+    w.AxisCharts = { palette: P, base: base, render: render, clear: clear, colorsFor: colorsFor, ramp: ramp, fmt: fmt, pct: pct, merge: merge };
 })(window);

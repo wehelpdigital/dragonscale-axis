@@ -437,6 +437,7 @@ The Streamr module's tests likewise: `vendor/bin/phpunit -c phpunit.streamr.xml`
 The Studio module's tests likewise: `vendor/bin/phpunit -c phpunit.studio.xml` (see codebase-architect §10.8).
 The Lead Finder (OutreachEngine) module's tests likewise: `vendor/bin/phpunit -c phpunit.outreach.xml` (Google Places API (New) Text Search, faked).
 The Meetly module's tests likewise: `vendor/bin/phpunit -c phpunit.meetly.xml` (Meetly, PayPal's sandbox and the receipt AI faked; see codebase-architect §10.10).
+The main dashboard's Reports tab tests likewise: `vendor/bin/phpunit -c phpunit.dashboard.xml` (RG_DB_HOST emptied so the rg_ tables are in-memory too; see codebase-architect §6.1).
 
 ---
 

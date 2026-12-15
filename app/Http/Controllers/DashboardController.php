@@ -9,6 +9,7 @@ use App\Models\EcomRefundRequest;
 use App\Models\EcomAffiliate;
 use App\Models\CrmLead;
 use App\Models\AsCourseEnrollment;
+use App\Services\Dashboard\DashboardReports;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -18,16 +19,39 @@ use Carbon\Carbon;
 class DashboardController extends Controller
 {
     /**
-     * Display the main dashboard.
+     * Display the main dashboard: the Overview tab (default) and the Reports tab (?tab=reports).
      */
-    public function index()
+    public function index(Request $request)
     {
         $stores = EcomProductStore::where('deleteStatus', 1)
             ->where('isActive', 1)
             ->orderBy('storeName')
             ->get();
+        $tab = $request->query('tab') === 'reports' ? 'reports' : 'overview';
 
-        return view('dashboard', compact('stores'));
+        return view('dashboard', compact('stores', 'tab'));
+    }
+
+    /**
+     * The Reports tab's numbers (every business at a glance) for a range: 7, 30, 90 or all.
+     * Cached per admin and range for a few minutes; ?refresh=1 skips the cache.
+     */
+    public function reportsData(Request $request)
+    {
+        $range = (string) $request->query('range', DashboardReports::DEFAULT_RANGE);
+        if (! array_key_exists($range, DashboardReports::RANGES)) {
+            return response()->json(['success' => false, 'message' => 'Pick 7, 30 or 90 days, or All.'], 422);
+        }
+
+        try {
+            $data = DashboardReports::cached((int) Auth::id(), $range, $request->boolean('refresh'));
+
+            return response()->json(['success' => true, 'data' => $data]);
+        } catch (\Throwable $e) {
+            Log::error('Dashboard reports: ' . $e->getMessage(), ['exception' => $e]);
+
+            return response()->json(['success' => false, 'message' => 'Could not load the report.'], 500);
+        }
     }
 
     /**
