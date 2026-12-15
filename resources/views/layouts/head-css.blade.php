@@ -9,6 +9,19 @@
 
 <!-- Global Custom Styles -->
 <style>
+/* Sidebar: a venture's own icon (anee.io, TouristGuidePh, Games, Streamr, Meetly, LinkedIn)
+   sits where a font icon would, at the same size, expanded or collapsed. */
+#sidebar-menu ul li a i.sb-brand-icon {
+    display: inline-flex;
+    align-items: center;
+}
+#sidebar-menu ul li a i.sb-brand-icon img {
+    width: 1.15em;
+    height: 1.15em;
+    display: block;
+    border-radius: .22em;
+}
+
 /* Fix unnecessary horizontal scrollbar in DataTables */
 .dataTables_wrapper {
     overflow: visible;

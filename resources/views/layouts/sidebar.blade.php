@@ -14,7 +14,7 @@
                 <!-- anee.io Navigation (the app was called Ani-Senso: its URLs and route names keep that name) -->
                 <li class="{{ request()->is('anisenso*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('anisenso*') ? 'mm-active' : '' }}">
-                        <i class="bx bx-play-circle"></i>
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/anee.svg') }}" alt=""></i>
                         <span key="t-ani-senso">anee.io</span>
                     </a>
                     <ul class="sub-menu {{ request()->is('anisenso*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('anisenso*') ? 'true' : 'false' }}">
@@ -189,7 +189,7 @@
                 <!-- TouristGuidePh (Resort Guru) Navigation -->
                 <li class="{{ request()->is('resort-guru*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('resort-guru*') ? 'mm-active' : '' }}">
-                        <i class="bx bx-buildings"></i>
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/touristguideph.svg') }}" alt=""></i>
                         <span key="t-resort-guru">TouristGuidePh</span>
                     </a>
                     <ul class="sub-menu {{ request()->is('resort-guru*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('resort-guru*') ? 'true' : 'false' }}">
@@ -311,7 +311,7 @@
                 @endphp
                 <li class="{{ request()->is('games-*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('games-*') ? 'mm-active' : '' }}">
-                        <i class="bx bx-joystick"></i>
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/dragonscale-games.svg') }}" alt=""></i>
                         <span key="t-games">Games</span>
                     </a>
                     <ul class="sub-menu {{ request()->is('games-*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('games-*') ? 'true' : 'false' }}">
@@ -397,7 +397,7 @@
                 @endphp
                 <li class="{{ request()->is('streamr*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('streamr*') ? 'mm-active' : '' }}">
-                        <i class="bx bx-video-recording"></i>
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/streamr.svg') }}" alt=""></i>
                         <span key="t-streamr">Streamr</span>
                         @if ($streamrBadges['total'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto me-2">{{ $streamrBadges['total'] }}</span>@endif
                     </a>
@@ -446,7 +446,7 @@
                 @endphp
                 <li class="{{ request()->is('saas-meetly*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('saas-meetly*') ? 'mm-active' : '' }}">
-                        <i class="bx bx-video"></i>
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/meetly.svg') }}" alt=""></i>
                         <span key="t-meetly">Meetly</span>
                         @if ($meetlyBadges['total'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto me-2">{{ $meetlyBadges['total'] }}</span>@endif
                     </a>
@@ -507,7 +507,7 @@
                 @endphp
                 <li class="{{ request()->is('linkedin*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('linkedin*') ? 'mm-active' : '' }}">
-                        <i class="bx bxl-linkedin-square"></i>
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/linkedin.svg') }}" alt=""></i>
                         <span key="t-linkedin">LinkedIn</span>
                         @if ($linkedinBadges['review'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto me-2">{{ $linkedinBadges['review'] }}</span>@endif
                     </a>

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Dragon Scale Games">
+  <!-- The studio mark: a board-game piece with a dragon's head (website/public/images/brand). -->
+  <defs>
+    <path id="body" d="M19.4 48 C15.6 37.6 16.4 27 22.6 19.6 C25.8 15.2 30.8 11.8 36.8 11.4 C42.2 11 46.2 12.4 49.2 14.8 L56 18.8 C58.1 20 58 22.8 55.8 23.6 L47.2 26.6 C45.2 27.3 44.4 29.1 45.3 30.8 C47.6 35.4 49.4 41.6 48.6 48 Z"/>
+    <path id="hornA" d="M30.6 12.6 C27 8.8 23.4 6 17.6 3.8 C20.6 8.4 22.4 12.2 23.6 16.8 Z"/>
+    <path id="hornB" d="M37.2 11.5 C35.8 7.8 33.6 5 30.4 3 C31.4 6.8 31.8 9.8 31.8 12.4 Z"/>
+    <path id="spikes" d="M18.6 44.8 L11.8 41.4 L17.6 37.8 Z M17.4 35.8 L11.2 31.1 L18.4 28.8 Z M20.4 27 L15.4 21 L23.1 21.2 Z"/>
+    <rect id="collar" x="15.5" y="45.2" width="35" height="5.2" rx="2.6"/>
+    <rect id="base" x="9.5" y="50.6" width="47" height="7.4" rx="3.7"/>
+    <clipPath id="clip"><use href="#body"/></clipPath>
+  </defs>
+  <!-- White sticker edge, so the piece sits on light pages and the dark footer alike. -->
+  <g fill="#fff" stroke="#fff" stroke-width="5" stroke-linejoin="round">
+    <use href="#hornA"/><use href="#hornB"/><use href="#spikes"/><use href="#body"/>
+    <use href="#collar"/><use href="#base" transform="translate(0 2.6)"/><use href="#base"/>
+  </g>
+  <use href="#hornB" fill="#ffd36e"/>
+  <use href="#hornA" fill="#ffbf2f"/>
+  <use href="#spikes" fill="#ff4f86" stroke="#ff4f86" stroke-width="1.6" stroke-linejoin="round"/>
+  <use href="#body" fill="#13b39c"/>
+  <g clip-path="url(#clip)">
+    <!-- Scales on the neck, and the belly plates down the throat. -->
+    <g fill="#33c8b3">
+      <path d="M24.6 29.5 a3.6 3.6 0 0 0 7.2 0 Z M31.8 29.5 a3.6 3.6 0 0 0 7.2 0 Z"/>
+      <path d="M21.2 36 a3.6 3.6 0 0 0 7.2 0 Z M28.4 36 a3.6 3.6 0 0 0 7.2 0 Z"/>
+      <path d="M24.6 42.5 a3.6 3.6 0 0 0 7.2 0 Z M31.8 42.5 a3.6 3.6 0 0 0 7.2 0 Z"/>
+    </g>
+    <path d="M44.6 28.6 C47.6 34.4 50 41 49.2 48 L40.4 48 C41.2 41.6 39.8 35.6 37.4 30.6 Z" fill="#b8f1e6"/>
+    <g stroke="#33c8b3" stroke-width="1.5" stroke-linecap="round">
+      <path d="M39.4 34.2 L47.4 32.8"/><path d="M40.6 39 L48.8 38.2"/><path d="M41.2 43.8 L49.4 43.6"/>
+    </g>
+  </g>
+  <!-- Face: eye, brow, nostril, a smile and one small fang. -->
+  <circle cx="39.4" cy="18.2" r="3.5" fill="#fff"/>
+  <circle cx="40.3" cy="18.6" r="2" fill="#1d1640"/>
+  <circle cx="41" cy="17.8" r=".7" fill="#fff"/>
+  <path d="M35.8 13.6 Q38.8 12.4 42.4 13.8" fill="none" stroke="#0a5a51" stroke-width="1.5" stroke-linecap="round"/>
+  <ellipse cx="52.8" cy="20" rx="1.2" ry=".95" fill="#0a5a51"/>
+  <path d="M54.6 22.4 L48.4 24.2 Q46.6 24.6 46.2 23.1" fill="none" stroke="#0a5a51" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M50.6 23.3 L52.2 22.9 L51.5 25.2 Z" fill="#fff"/>
+  <!-- The piece's base. -->
+  <use href="#collar" transform="translate(0 1.6)" fill="#d99a00"/>
+  <use href="#collar" fill="#ffbf2f"/>
+  <use href="#base" transform="translate(0 2.6)" fill="#d99a00"/>
+  <use href="#base" fill="#ffbf2f"/>
+  <path d="M13.5 53.2 H52.5" stroke="#ffd98a" stroke-width="1.8" stroke-linecap="round"/>
+</svg>
