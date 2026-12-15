@@ -1,5 +1,5 @@
 /*!
- * AI Flow Builder 1.1 - a reusable visual editor for step-by-step flows with branches
+ * AI Flow Builder 1.2 - a reusable visual editor for step-by-step flows with branches
  * (DS AXIS). No dependencies. Uses Bootstrap 5 class names for form controls and buttons
  * (it does not need Bootstrap's JavaScript). Styles: ai-flow-builder.css (same folder).
  *
@@ -11,7 +11,10 @@
  * Motion (1.1): steps, links and path labels fade in top to bottom on the first draw, and
  * after that only what is new; when a step is added, moved or removed the others glide to
  * their place; the numbers on the steps count up when they first show or change; while
- * the flow is live a slow dash runs down the connectors. Redrawing (setFlow, setStats,
+ * the flow is live (1.2) glowing comets run down the connectors row by row, the arrowheads
+ * pulse as they land, a light runs out along the bar over the paths and steps with people
+ * at them now glow softly; each line is shaded from the colour of the step above to the
+ * step below, and the steps sit further apart. Redrawing (setFlow, setStats,
  * setProblems, a check) never replays an entrance. All of it is off when the browser asks
  * for reduced motion.
  *
@@ -81,7 +84,7 @@
  *   nodes()                      [{id, kind, number, title, label}] in step order
  *   nodeLabel(id)                'Step 4 · Send email: Quick question'
  *   setReadOnly(bool) / setContext(obj) / destroy()
- *   setLive(bool)                the flow is running: the connectors show a slow flowing dash
+ *   setLive(bool)                the flow is running: comets run down the connectors
  *   confirm({title, text, okText, cancelText, danger, choices:[{value,label}]})
  *                                Promise -> false, true, or the picked choice's value.
  *                                Also AiFlowBuilder.confirm(...) without a builder.
@@ -134,7 +137,7 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.1.0';
+    var VERSION = '1.2.0';
 
     // Motion timings (ms). Keep in step with ai-flow-builder.css.
     var ENTER_MS = 360;        // .afb-enter
@@ -635,6 +638,7 @@
 
         setLive: function (live) {
             this.live = !!live;
+            this._beat();
             this.root.classList.toggle('afb-live', this.live);
         },
 
@@ -1141,6 +1145,7 @@
             this.drawn = {};
             this.counters = [];
             this.stage.innerHTML = '';
+            this._beat();
             this.stage.appendChild(el('div', {class: 'afb-tree'}, [this._lane(this.flow.steps, 'root', 0)]));
             this.stage.style.zoom = this.zoom;
             this.canvas.scrollLeft = left;
@@ -1159,6 +1164,17 @@
         // ==================== motion ====================
 
         /**
+         * The live connectors' beat, on the clock: every comet, landing and glow repeats every
+         * 0.85s (CSS --afb-hop) or a whole number of those, so a delay of minus (now mod 6.8s)
+         * puts what is drawn now in step with what was drawn before.
+         */
+        _beat: function () {
+            if (this.stage) {
+                this.stage.style.setProperty('--afb-t0', -(Date.now() % 6800) + 'ms');
+            }
+        },
+
+        /**
          * Marks a piece of the drawing for the glide (data-afb-key) and gives it its entrance:
          * on the first draw after `delay` ms (rows further down later), later only when the
          * key is new. A redraw while it is still coming in carries on where it was (a negative
@@ -1172,6 +1188,15 @@
             if (since < ENTER_MS && !calm()) {
                 node.classList.add('afb-enter');
                 node.style.animationDelay = (-since) + 'ms';
+                // once in, it drops the entrance, so the live glow (on the clock) can take over
+                node.addEventListener('animationend', function done(e) {
+                    if (e.target !== node || node.classList.contains('afb-flash')) {
+                        return;
+                    }
+                    node.removeEventListener('animationend', done);
+                    node.classList.remove('afb-enter');
+                    node.style.animationDelay = '';
+                });
             }
             return node;
         },
@@ -1377,7 +1402,15 @@
 
         _slot: function (steps, index, key, row) {
             var self = this;
-            var wrap = el('div', {class: 'afb-link'}, [el('div', {class: 'afb-line'})]);
+            // the line is shaded from the step above to the step below; its row sets when its comets run
+            var style = {'--afb-row': String(row)};
+            if (index > 0 && steps[index - 1]) {
+                style['--afb-from'] = this._kind(steps[index - 1].kind).color || '#556ee6';
+            }
+            if (steps[index]) {
+                style['--afb-to'] = this._kind(steps[index].kind).color || '#556ee6';
+            }
+            var wrap = el('div', {class: 'afb-link', style: style}, [el('div', {class: 'afb-line'})]);
 
             if (!this.readOnly) {
                 var add = el('button', {type: 'button', class: 'afb-add', title: this.t.addTitle, 'aria-label': this.t.addTitle}, [el('span', {text: '+'})]);
@@ -1408,6 +1441,9 @@
             var appearsAt = this._shownAt(key, this._rowDelay(row));
 
             var classes = 'afb-node';
+            if (stat && stat.text && this._busy(String(stat.text))) {
+                classes += ' afb-node-busy';
+            }
             if (problems.errors.length) {
                 classes += ' afb-has-error';
             } else if (problems.warnings.length) {
@@ -1444,6 +1480,15 @@
             return this._appear(card, key, this._rowDelay(row));
         },
 
+        /** True when a "here now" chip of the step's stats counts someone (not "0 here"). */
+        _busy: function (text) {
+            var live = this.statsLive;
+            return text.split(/\s*·\s*/).some(function (part) {
+                var n = part.match(/\d[\d,]*/);
+                return live.test(part) && !!n && parseInt(n[0].replace(/,/g, ''), 10) > 0;
+            });
+        },
+
         /** "12 passed · 3 here" as chips; each chip's first whole number counts up. */
         _stats: function (id, text, startAt) {
             var self = this;
@@ -1477,8 +1522,9 @@
             var stat = ((this.stats && this.stats.nodes) || {})[node.id] || {};
             var counts = stat.branches || {};
             var branchRows = el('div', {class: 'afb-branches'});
+            var middle = ((node.branches || []).length - 1) / 2;
 
-            (node.branches || []).forEach(function (branch) {
+            (node.branches || []).forEach(function (branch, j) {
                 var laneKey = node.id + '/' + branch.key;
                 var headKey = 'h:' + laneKey;
                 var head = el('div', {class: 'afb-branch-head', title: branch.label}, [el('span', {class: 'afb-branch-label', text: branch.label})]);
@@ -1488,7 +1534,9 @@
                         isNaN(n) ? String(counts[branch.key]) : self._num(node.id + '|b:' + branch.key, n, false, self._shownAt(headKey, self._rowDelay(row)) + ENTER_MS / 2)
                     ]));
                 }
-                var lane = el('div', {class: 'afb-branch'}, [
+                // which way the light runs along the bar: out from the middle towards this path
+                var side = j < middle ? ' afb-branch-l' : (j > middle ? ' afb-branch-r' : '');
+                var lane = el('div', {class: 'afb-branch' + side}, [
                     self._appear(el('div', {class: 'afb-line afb-line-short'}), 'b:' + laneKey, self._rowDelay(row) - ROW_MS / 2),
                     self._appear(head, headKey, self._rowDelay(row)),
                     self._lane(branch.steps, laneKey, row + 1)
@@ -1503,7 +1551,7 @@
                 branchRows.appendChild(lane);
             });
 
-            return el('div', {class: 'afb-split', style: {'--afb-kind': kind.color || '#556ee6'}}, [
+            return el('div', {class: 'afb-split', style: {'--afb-kind': kind.color || '#556ee6', '--afb-row': String(row)}}, [
                 this._appear(el('div', {class: 'afb-line afb-line-short'}), 's:' + node.id, this._rowDelay(row) - ROW_MS),
                 branchRows
             ]);

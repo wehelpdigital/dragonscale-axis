@@ -11,10 +11,15 @@
    (its icon tile) and --nl / --nld (its line on a light / dark page); Scheduled, Clicks
    and Analysis keep the company's. Motion: boxes, lines and panel rows fade and rise in
    (only on the first picture, a company or range change, a box or tab picked; never on
-   the 30 s refresh, where only what changed is marked), numbers count up, a slow
-   travelling dash and dots on the lines where something is on its way, a sliding bar on
+   the 30 s refresh, where only what changed is marked), numbers count up, a sliding bar on
    a box that is posting or sharing, a check that draws in for what is done. Only
-   transform and opacity move (and the lines' dash); prefers-reduced-motion stops it all. */
+   transform and opacity move (and the lines' dashes); prefers-reduced-motion stops it all.
+
+   2026-12-16, later (the user: "flow animation is too simple, arrows are too near from each
+   other"): the boxes sit further apart (Scheduled keeps a wide lane for its fan of lines),
+   the lines leaving or entering one side of a box spread out along it, and where something
+   is on its way a line glows, its dash flows, comets with fading tails run along it and a
+   ring spreads where each lands (studio-flows.js drawLines). */
 
 #studio.fl-page {
     --fl-c: #556ee6; --fl-ink: #fff; --fl-deep: #3e54c8; --fl-bright: #8396f0; --fl-accent: #f1b44c; --fl-line: var(--fl-deep);
@@ -45,7 +50,7 @@
 @keyframes fl-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes fl-draw { from { stroke-dashoffset: 14; } to { stroke-dashoffset: 0; } }
 @keyframes fl-dash { from { stroke-dashoffset: 32; } to { stroke-dashoffset: 0; } }
-@keyframes fl-hop { 0% { opacity: 0; transform: translateY(0); } 25%, 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(8px); } }
+@keyframes fl-hop { 0% { opacity: 0; transform: translateY(0); } 20%, 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(1.05rem); } }
 @keyframes fl-spin { to { transform: rotate(360deg); } }
 
 /* the Flow and Reports panes come in softly when their tab is picked (they are display: none while hidden) */
@@ -122,29 +127,38 @@
 #studio .fl-lines path { fill: none; stroke-linecap: round; }
 #studio .fl-edge.is-off .trk { stroke: var(--bs-border-color); stroke-dasharray: 2 6; }
 #studio .fl-edge.is-on .trk { stroke: var(--e); opacity: .7; }
-#studio .fl-edge.is-flow .trk { opacity: .28; }
-#studio .fl-edge .flw { stroke: var(--e); stroke-dasharray: 9 7; animation: fl-dash 1.6s linear infinite; }
+#studio .fl-edge.is-flow .trk { opacity: .42; }
+#studio .fl-edge .glo { stroke: var(--e); opacity: .12; }
+#studio .fl-edge .flw { stroke: var(--e); stroke-dasharray: 9 7; opacity: .55; animation: fl-dash 1.6s linear infinite; }
+/* a comet: two tail pieces (long and faint, short and stronger) and a head of three dots (glow, colour, white core) */
+#studio .fl-comet .tl { stroke: var(--e); opacity: .26; }
+#studio .fl-comet .tm { stroke: var(--e); opacity: .5; }
+#studio .fl-comet .hl { stroke: var(--e); opacity: .3; }
+#studio .fl-comet .hh { stroke: var(--e); }
+#studio .fl-comet .hc { stroke: #fff; opacity: .95; }
+#studio .fl-lines .fl-land { fill: none; stroke: var(--e); stroke-width: 2; opacity: 0; }
 #studio .fl-lines .fl-ar { fill: var(--el, var(--fl-line)); }
 [data-bs-theme="dark"] #studio .fl-lines .fl-ar { fill: var(--eld, var(--fl-line)); }
 #studio .fl-lines .fl-ar-off { fill: var(--bs-border-color); }
-#studio .fl-lines .fl-dot { fill: var(--e); stroke: var(--bs-card-bg, var(--bs-body-bg)); stroke-width: 2; }
 #studio .fl-lines.is-enter .fl-edge { animation: fl-fade .45s ease-out backwards; animation-delay: calc(180ms + var(--i, 0) * 55ms); }
 
 /* one column on a phone (in page order); on a tablet three: Scheduled, the platforms stacked, the rest
    stacked; on a wide screen Scheduled, the platforms stacked, then the rest in one row after the Page.
    Each box carries its place (--c3/--r3, --c6/--r6), set by studio-flows.js (2026-12-09: every platform). */
-#studio .fl-cols { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.7rem; }
+/* the gaps are the arrows' room: wide enough for a comet to be seen running along them */
+#studio .fl-cols { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.8rem; }
 @container (min-width: 600px) {
-    #studio .fl-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem 2.6rem; }
+    #studio .fl-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3.4rem 3.2rem; }
     #studio .fl-node[data-node] { grid-column: var(--c3, auto); grid-row: var(--r3, auto); }
     #studio .fl-node[data-node="scheduled"] { align-self: center; }
-    #studio .fl-cols.is-fan { column-gap: 4.2rem; } /* room for the arrows fanning out to the platforms */
+    /* room for the arrows fanning out to the platforms: Scheduled stops short of its column */
+    #studio .fl-cols.is-fan .fl-node[data-node="scheduled"] { width: auto; margin-right: 3rem; }
 }
 @container (min-width: 1060px) {
-    #studio .fl-cols { grid-template-columns: repeat(var(--fl-cols6, 6), minmax(0, 1fr)); gap: 1.2rem 2.1rem; }
+    #studio .fl-cols { grid-template-columns: repeat(var(--fl-cols6, 6), minmax(0, 1fr)); gap: 1.6rem 3.2rem; }
     #studio .fl-node[data-node] { grid-column: var(--c6, auto); grid-row: var(--r6, auto); }
-    #studio .fl-cols:not(.is-fan) { row-gap: 2.1rem; }
-    #studio .fl-cols.is-fan { column-gap: 3.4rem; }
+    #studio .fl-cols:not(.is-fan) { row-gap: 3rem; }
+    #studio .fl-cols.is-fan .fl-node[data-node="scheduled"] { margin-right: 2.6rem; }
 }
 
 /* the first load: grey boxes with a soft light passing over them */
@@ -297,12 +311,13 @@
 #studio .fl-step.is-wait, #studio .fl-step.is-you { background: var(--fl-wait-bg); color: var(--fl-wait); }
 #studio .fl-step.is-go { background: var(--fl-go-bg); color: var(--bs-emphasis-color); }
 #studio .fl-step.is-go .fl-pulse { width: .45rem; height: .45rem; margin-top: .3rem; }
-/* the link down to the next step: a short arrow; a dot runs down it while the next step is on its way */
-#studio .fl-hop { position: relative; width: 1.6rem; height: .7rem; flex: none; color: var(--bs-secondary-color); }
+/* the link down to the next step: an arrow; a comet runs down it while the next step is on its way */
+#studio .fl-hop { position: relative; width: 1.6rem; height: 1.5rem; flex: none; color: var(--bs-secondary-color); }
 #studio .fl-hop::before { content: ''; position: absolute; left: calc(.8rem - .75px); top: 1px; bottom: 4px; border-left: 1.5px solid currentColor; opacity: .55; }
 #studio .fl-hop::after { content: ''; position: absolute; left: calc(.8rem - 3.5px); bottom: 0; border: 3.5px solid transparent; border-top: 4px solid currentColor; border-bottom: 0; opacity: .75; }
 #studio .fl-hop.is-go { color: var(--fl-go); }
-#studio .fl-hop.is-go > i { position: absolute; left: calc(.8rem - 2.5px); top: -2px; width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: fl-hop 1.6s ease-in-out infinite; }
+#studio .fl-hop.is-go > i { position: absolute; left: calc(.8rem - 3px); top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px currentColor, 0 0 7px 2px color-mix(in srgb, currentColor 60%, transparent); animation: fl-hop 1.3s ease-in infinite; }
+#studio .fl-hop.is-go > i::before { content: ''; position: absolute; left: 50%; bottom: 50%; width: 2px; height: .8rem; margin-left: -1px; border-radius: 1px; background: linear-gradient(transparent, currentColor); }
 
 @media (max-width: 575.98px) {
     #studio .fl-top .push { margin-left: 0; width: 100%; }
@@ -317,5 +332,5 @@
     #studio .fl-node:hover, #studio .fl-tab:hover, #studio .fl-detail .sf-row:hover, #studio #flRange .st-chip:hover { transform: none; }
     #studio .fl-node:hover .ic, #studio .fl-tab:hover .st-brand .st-logo, #studio .fl-tab.is-on .st-brand .st-logo { transform: none; }
     #studio .fl-shine::before { left: 35%; }
-    #studio .fl-hop.is-go > i { top: 2px; }
+    #studio .fl-hop.is-go > i { top: .45rem; }
 }

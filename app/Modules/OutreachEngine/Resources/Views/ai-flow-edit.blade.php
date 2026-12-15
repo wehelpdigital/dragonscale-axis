@@ -6,7 +6,7 @@
 <!-- Toastr -->
 <link href="{{ URL::asset('build/libs/toastr/build/toastr.min.css') }}" rel="stylesheet" type="text/css" />
 <!-- Shared flow builder -->
-<link href="{{ asset('ai-flow/ai-flow-builder.css') }}?v=1.1.0" rel="stylesheet" type="text/css" />
+<link href="{{ asset('ai-flow/ai-flow-builder.css') }}?v=1.2.0" rel="stylesheet" type="text/css" />
 
 <style>
 .aif-name { font-size: 17px; font-weight: 600; }
@@ -219,7 +219,7 @@
 <!-- TinyMCE (the template editor) -->
 <script src="{{ URL::asset('build/libs/tinymce/tinymce.min.js') }}"></script>
 <!-- Shared flow builder -->
-<script src="{{ asset('ai-flow/ai-flow-builder.js') }}?v=1.1.0"></script>
+<script src="{{ asset('ai-flow/ai-flow-builder.js') }}?v=1.2.0"></script>
 
 @include('outreach::partials._ai-flow-timeline')
 

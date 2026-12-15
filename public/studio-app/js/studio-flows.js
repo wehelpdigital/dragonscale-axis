@@ -478,11 +478,32 @@ $(function () {
         markSel();
     }
 
+    /** A cubic's length, near enough (24 straight pieces). */
+    function curveLength(p) {
+        let len = 0;
+        let px = p[0];
+        let py = p[1];
+        for (let k = 1; k <= 24; k++) {
+            const t = k / 24;
+            const u = 1 - t;
+            const x = u * u * u * p[0] + 3 * u * u * t * p[2] + 3 * u * t * t * p[4] + t * t * t * p[6];
+            const y = u * u * u * p[1] + 3 * u * u * t * p[3] + 3 * u * t * t * p[5] + t * t * t * p[7];
+            len += Math.hypot(x - px, y - py);
+            px = x;
+            py = y;
+        }
+        return len;
+    }
+
     /**
      * The arrows between the boxes, from the boxes' layout places (offsets: a box rising in or lifted on
-     * hover is not measured mid-move). Each line takes the colour of the box it goes into, is thicker
-     * with more items, and where something is on its way a dash flows along it and dots travel it.
-     * Written again only when it comes out different, so the dots keep going through a refresh.
+     * hover is not measured mid-move). Each line takes the colour of the box it goes into and is thicker
+     * with more items. Lines leaving (or coming into) the same side of a box spread out along it, in the
+     * order of their other ends, so they do not bunch up or cross. Where something is on its way the line
+     * glows, a dash flows along it, comets (a bright head with a fading tail: more when more is on its
+     * way) run along it at an even speed, and a ring spreads where each lands. All of it is SMIL on the
+     * page's clock, and the picture is written again only when it comes out different, so the comets
+     * keep going through a refresh.
      */
     function drawLines() {
         const wrap = document.getElementById('flWrap');
@@ -497,7 +518,7 @@ $(function () {
                 x += e.offsetLeft;
                 y += e.offsetTop;
             }
-            return { left: x, top: y, right: x + el.offsetWidth, bottom: y + el.offsetHeight, width: el.offsetWidth, height: el.offsetHeight };
+            return { left: x, top: y, right: x + el.offsetWidth, bottom: y + el.offsetHeight, width: el.offsetWidth, height: el.offsetHeight, cx: x + el.offsetWidth / 2, cy: y + el.offsetHeight / 2 };
         };
         // one arrowhead per colour (a marker is drawn where it is defined, so it cannot take the line's colour)
         const heads = [];
@@ -506,45 +527,105 @@ $(function () {
             if (i < 0) i = heads.push(key) - 1;
             return 'fl-ar-' + i;
         };
-        let body = '';
+        // where each line runs: to the right, to the left (the second row runs back) or down
+        const lines = [];
         S.edges.forEach(([a, b, w, moving], n) => {
             const A = wrap.querySelector('.fl-node[data-node="' + a + '"]');
             const B = wrap.querySelector('.fl-node[data-node="' + b + '"]');
             if (!A || !B) return;
             const ra = rect(A);
             const rb = rect(B);
-            let d;
-            if (rb.left >= ra.right - 4) { // to the right
-                const x1 = ra.right, y1 = ra.top + ra.height / 2, x2 = rb.left - 3, y2 = rb.top + rb.height / 2;
+            const dir = rb.left >= ra.right - 4 ? 'r' : (rb.right <= ra.left + 4 ? 'l' : 'd');
+            lines.push({ a, b, w, moving, n, ra, rb, dir, o: 0, i: 0 });
+        });
+        // spread the ends that share a side of a box, up to 18px apart, within the middle 60% of that side;
+        // not when their other ends all line up too (one column on a phone: the lines run as one)
+        const spread = (group, end) => {
+            if (group.length < 2) return;
+            const across = group[0].dir === 'd' ? 'cx' : 'cy';
+            const other = (l) => (end === 'o' ? l.rb[across] : l.ra[across]);
+            if (Math.max(...group.map(other)) - Math.min(...group.map(other)) < 4) return;
+            group.sort((p, q) => other(p) - other(q));
+            const box = end === 'o' ? group[0].ra : group[0].rb;
+            const step = Math.min(18, (across === 'cx' ? box.width : box.height) * 0.6 / (group.length - 1));
+            group.forEach((l, k) => { l[end] = (k - (group.length - 1) / 2) * step; });
+        };
+        const outs = {};
+        const ins = {};
+        lines.forEach((l) => {
+            (outs[l.a + l.dir] = outs[l.a + l.dir] || []).push(l);
+            (ins[l.b + l.dir] = ins[l.b + l.dir] || []).push(l);
+        });
+        Object.values(outs).forEach((g) => spread(g, 'o'));
+        Object.values(ins).forEach((g) => spread(g, 'i'));
+
+        let body = '';
+        let rings = '';
+        const f2 = (v) => (Math.round(v * 100) / 100).toString();
+        lines.forEach((l) => {
+            const { ra, rb, w, moving, n } = l;
+            let p;
+            if (l.dir === 'r') {
+                const x1 = ra.right, y1 = ra.cy + l.o, x2 = rb.left - 3, y2 = rb.cy + l.i;
                 const dx = Math.max(14, (x2 - x1) / 2);
-                d = 'M' + x1 + ',' + y1 + ' C' + (x1 + dx) + ',' + y1 + ' ' + (x2 - dx) + ',' + y2 + ' ' + x2 + ',' + y2;
-            } else if (rb.right <= ra.left + 4) { // to the left (the second row runs back)
-                const x1 = ra.left, y1 = ra.top + ra.height / 2, x2 = rb.right + 3, y2 = rb.top + rb.height / 2;
+                p = [x1, y1, x1 + dx, y1, x2 - dx, y2, x2, y2];
+            } else if (l.dir === 'l') {
+                const x1 = ra.left, y1 = ra.cy + l.o, x2 = rb.right + 3, y2 = rb.cy + l.i;
                 const dx = Math.max(14, (x1 - x2) / 2);
-                d = 'M' + x1 + ',' + y1 + ' C' + (x1 - dx) + ',' + y1 + ' ' + (x2 + dx) + ',' + y2 + ' ' + x2 + ',' + y2;
-            } else { // below
-                const x1 = ra.left + ra.width / 2, y1 = ra.bottom, x2 = rb.left + rb.width / 2, y2 = rb.top - 3;
+                p = [x1, y1, x1 - dx, y1, x2 + dx, y2, x2, y2];
+            } else {
+                const x1 = ra.cx + l.o, y1 = ra.bottom, x2 = rb.cx + l.i, y2 = rb.top - 3;
                 const dy = Math.max(10, (y2 - y1) / 2);
-                d = 'M' + x1 + ',' + y1 + ' C' + x1 + ',' + (y1 + dy) + ' ' + x2 + ',' + (y2 - dy) + ' ' + x2 + ',' + y2;
+                p = [x1, y1, x1, y1 + dy, x2, y2 - dy, x2, y2];
             }
+            const pt = (k) => f2(p[k]) + ',' + f2(p[k + 1]);
+            const d = 'M' + pt(0) + ' C' + pt(2) + ' ' + pt(4) + ' ' + pt(6);
             const on = w > 0;
             const width = on ? Math.min(6, 1.8 + Math.log2(1 + w) * 1.2) : 1.4;
             const move = moving && on && !reduced;
-            const place = placeOf(b);
+            const place = placeOf(l.b);
             const colour = placeVars(place) ? '--el:' + PL[place].line + ';--eld:' + PL[place].lineDark + ';' : '';
-            body += '<g class="fl-edge ' + (on ? 'is-on' : 'is-off') + (move ? ' is-flow' : '') + '" style="' + colour + '--i:' + n + '">'
-                + '<path class="trk" d="' + d + '" stroke-width="' + width.toFixed(1) + '" marker-end="url(#' + (on ? headId(place || '') : 'fl-ar-off') + ')"></path>';
+            body += '<g class="fl-edge ' + (on ? 'is-on' : 'is-off') + (move ? ' is-flow' : '') + '" style="' + colour + '--i:' + n + '">';
+            if (move) body += '<path class="glo" d="' + d + '" stroke-width="' + (width + 7).toFixed(1) + '"></path>';
+            body += '<path class="trk" d="' + d + '" stroke-width="' + width.toFixed(1) + '" marker-end="url(#' + (on ? headId(place || '') : 'fl-ar-off') + ')"></path>';
             if (move) {
-                // a dash flows along it, and dots travel it: more when more is on its way; negative begins
-                // so every dot is already on the line
-                body += '<path class="flw" d="' + d + '" stroke-width="' + Math.max(1.6, width - 1).toFixed(1) + '"></path>';
+                body += '<path class="flw" d="' + d + '" stroke-width="' + Math.max(1.4, width - 1.2).toFixed(1) + '"></path>';
+                // comets at an even speed (about 95px a second); a few, evenly spaced; negative begins, so
+                // they are already on the line. A dash's offset of (its length - h) puts its far end at h.
+                const len = curveLength(p);
+                const tail = Math.max(14, Math.min(56, len * 0.42));
+                const run = len + tail; // the head goes from the start to the end, then the tail runs out
+                const dur = Math.max(1.1, Math.min(4.4, run / 95));
                 const dots = Math.min(3, 1 + Math.floor(Math.log2(1 + w) / 1.5));
-                for (let i = 0; i < dots; i++) {
-                    body += '<circle r="3.8" class="fl-dot"><animateMotion dur="2.8s" begin="-' + (i * 2.8 / dots).toFixed(2) + 's" repeatCount="indefinite" path="' + d + '"></animateMotion></circle>';
+                const per = dur / dots;
+                const gap = (run + tail + 40).toFixed(1);
+                const seg = (L, cls, sw, begin) => '<path class="' + cls + '" d="' + d + '"' + (sw ? ' stroke-width="' + sw.toFixed(1) + '"' : '')
+                    + ' stroke-dasharray="' + f2(L) + ' ' + gap + '" stroke-dashoffset="' + f2(L) + '">'
+                    + '<animate attributeName="stroke-dashoffset" from="' + f2(L) + '" to="' + f2(L - run) + '" dur="' + f2(dur) + 's" begin="' + begin + 's" repeatCount="indefinite"></animate></path>';
+                for (let k = 0; k < dots; k++) {
+                    const begin = k ? '-' + f2(k * per) : '0';
+                    body += '<g class="fl-comet">'
+                        + seg(tail, 'tl', width, begin)
+                        + seg(tail * 0.45, 'tm', width + 0.6, begin)
+                        // the head: a glow, the colour, a white core (three round dots on one moving dash)
+                        + '<g class="hd" stroke-dasharray="0.1 ' + gap + '" stroke-dashoffset="0.1">'
+                        + '<animate attributeName="stroke-dashoffset" from="0.1" to="' + f2(0.1 - run) + '" dur="' + f2(dur) + 's" begin="' + begin + 's" repeatCount="indefinite"></animate>'
+                        + '<path class="hl" d="' + d + '" stroke-width="' + (width + 9).toFixed(1) + '"></path>'
+                        + '<path class="hh" d="' + d + '" stroke-width="' + (width + 3).toFixed(1) + '"></path>'
+                        + '<path class="hc" d="' + d + '" stroke-width="' + Math.max(1.6, width * 0.55).toFixed(1) + '"></path>'
+                        + '</g></g>';
                 }
+                // a ring where each comet lands: the head is at the end len/run of the way through its run
+                const land = ((len / run) * dur) % per;
+                const at = '-' + f2(per - land);
+                rings += '<g class="fl-edge" style="' + colour + '"><circle class="fl-land" cx="' + f2(p[6]) + '" cy="' + f2(p[7]) + '" r="3">'
+                    + '<animate attributeName="r" values="3;15;15" keyTimes="0;0.55;1" dur="' + f2(per) + 's" begin="' + at + 's" repeatCount="indefinite"></animate>'
+                    + '<animate attributeName="opacity" values="0.7;0;0" keyTimes="0;0.55;1" dur="' + f2(per) + 's" begin="' + at + 's" repeatCount="indefinite"></animate>'
+                    + '</circle></g>';
             }
             body += '</g>';
         });
+        body = rings + body;
         const marker = (id, style, cls) => '<marker id="' + id + '" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">'
             + '<path d="M0,1 L9,5 L0,9 z" class="' + cls + '"' + (style ? ' style="' + style + '"' : '') + '></path></marker>';
         const defs = '<defs>' + marker('fl-ar-off', '', 'fl-ar-off')

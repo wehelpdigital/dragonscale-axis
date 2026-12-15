@@ -1,10 +1,12 @@
 /*
- * AI Flow Builder 1.1 - styles for ai-flow-builder.js (same folder).
+ * AI Flow Builder 1.2 - styles for ai-flow-builder.js (same folder).
  * Every class starts with "afb-". Works inside Bootstrap 5 / Skote pages, light and dark
  * ([data-bs-theme="dark"] on <html>): every colour is a variable below, set once per mode.
  *
  * Motion (all of it off under prefers-reduced-motion):
- *   - connectors: a slow dash flowing down the line while the flow is live (.afb-live)
+ *   - connectors: while the flow is live (.afb-live) glowing comets run down every line, row by row,
+ *     the arrowheads pulse as they land, a light runs out along the bar over the paths, and steps
+ *     with people at them now glow softly (.afb-node-busy)
  *   - steps, links, path labels: fade / slide in, top to bottom, on the first draw; later only
  *     the piece that is new (the script keeps the timing across re-draws, see _appear)
  *   - a step added, moved or removed: the others glide to their new place (the script, FLIP)
@@ -374,7 +376,7 @@
     align-items: center;
 }
 
-/* the arrowhead into the next step */
+/* the arrowhead into the next step: the colour of that step; it pulses as each comet lands */
 .afb-link::after {
     content: '';
     width: 0;
@@ -382,42 +384,147 @@
     margin-top: -1px;
     border-left: 5px solid transparent;
     border-right: 5px solid transparent;
-    border-top: 6px solid var(--afb-line-strong);
+    border-top: 7px solid var(--afb-line-strong);
+    transition: border-top-color 0.4s ease;
+}
+
+.afb-live .afb-link::after {
+    border-top-color: var(--afb-c-arrow);
+    animation: afb-land var(--afb-hop) ease-out infinite;
+    animation-delay: var(--afb-lag);
+}
+
+/*
+ * A line is 16px wide for the comets' glow; the rail is the 2px stripe in its middle, shaded from
+ * the colour of the step above (--afb-from) to the step below (--afb-to). While the flow is live two
+ * comets run down every line, half a beat apart, each row a little after the one above, so the
+ * light runs down the whole flow.
+ */
+.afb-link {
+    --afb-c-from: var(--afb-from, var(--afb-kind, var(--afb-flow)));
+    --afb-c-to: var(--afb-to, var(--afb-c-from));
+    --afb-c-arrow: var(--afb-c-to);
 }
 
 .afb-line {
+    --afb-len: 34px;
+    --afb-c: var(--afb-c-to, var(--afb-kind, var(--afb-flow)));
+    --afb-rail-a: var(--afb-c-from, var(--afb-kind, var(--afb-flow)));
+    --afb-rail-b: var(--afb-c);
     position: relative;
-    width: 2px;
-    height: 16px;
-    border-radius: 1px;
-    background: var(--afb-line);
+    width: 16px;
+    height: var(--afb-len);
     overflow: hidden;
+    background: linear-gradient(color-mix(in srgb, var(--afb-rail-a) 30%, var(--afb-line)), color-mix(in srgb, var(--afb-rail-b) 30%, var(--afb-line))) center / 2px 100% no-repeat;
+    transition: background-size 0.4s ease;
 }
 
-/* the flowing dash: shown while the flow is live */
+/* with a "+" in the middle: the upper half shades to half-way, the lower half on to the next step */
+.afb-link > .afb-line:first-child:not(:last-child) {
+    --afb-rail-b: color-mix(in srgb, var(--afb-c-from) 50%, var(--afb-c-to));
+    --afb-c: var(--afb-c-from);
+}
+
+.afb-link > .afb-line-in {
+    --afb-rail-a: color-mix(in srgb, var(--afb-c-from) 50%, var(--afb-c-to));
+}
+
+.afb-live .afb-line {
+    background-image: linear-gradient(color-mix(in srgb, var(--afb-rail-a) 62%, var(--afb-line)), color-mix(in srgb, var(--afb-rail-b) 62%, var(--afb-line)));
+    background-size: 3px 100%;
+}
+
+/* the comets: a bright head with a fading tail */
+.afb-line::before,
 .afb-line::after {
     content: '';
     position: absolute;
-    left: 0;
-    right: 0;
-    top: -14px;
-    bottom: 0;
-    background: repeating-linear-gradient(to bottom, var(--afb-flow) 0 5px, transparent 5px 14px);
+    left: 50%;
+    top: 0;
+    width: 12px;
+    height: 28px;
+    margin-left: -6px;
+    background:
+        radial-gradient(circle at 50% calc(100% - 6px), #fff 0 1.9px, var(--afb-c) 2.6px 4.4px, transparent 5.2px),
+        linear-gradient(to bottom, transparent, color-mix(in srgb, var(--afb-c) 90%, transparent)) center top / 4px calc(100% - 6px) no-repeat;
+    border-radius: 6px;
+    filter: drop-shadow(0 0 4px var(--afb-c));
     opacity: 0;
-    transition: opacity 0.4s ease;
+    transform: translateY(-100%);
+    pointer-events: none;
+}
+
+.afb-live .afb-line::before,
+.afb-live .afb-line::after {
+    animation: afb-comet calc(var(--afb-hop) * 2) linear infinite;
+    animation-delay: var(--afb-lag);
 }
 
 .afb-live .afb-line::after {
-    opacity: 0.85;
-    animation: afb-flow 1.5s linear infinite;
+    animation-delay: calc(var(--afb-lag) - var(--afb-hop));
+}
+
+/*
+ * One beat (the script counts on 0.85s: keep them together). --afb-t0, set by the script on every
+ * draw, keeps the beat on the clock, so a redraw (new numbers, a check, a save) never restarts it;
+ * the row number puts each row a little behind the one above.
+ */
+.afb {
+    --afb-hop: 0.85s;
+}
+
+.afb-link,
+.afb-split {
+    --afb-lag: calc(var(--afb-row, 0) * 0.16s + var(--afb-t0, 0s));
 }
 
 .afb-readonly .afb-link .afb-line {
-    height: 26px;
+    --afb-len: 60px;
 }
 
 .afb-line-short {
-    height: 16px;
+    --afb-len: 26px;
+}
+
+/* the bar over the paths takes the colour of the step that splits */
+.afb-live .afb-branch::before {
+    border-top-color: color-mix(in srgb, var(--afb-kind, var(--afb-flow)) 55%, var(--afb-line));
+}
+
+/* the bar over the paths: a light runs out along it from the middle to each path */
+.afb-live .afb-branch-l::after,
+.afb-live .afb-branch-r::after {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, transparent, var(--afb-kind, var(--afb-flow)) 40%, #fff 50%, var(--afb-kind, var(--afb-flow)) 60%, transparent) no-repeat;
+    background-size: 64px 4px;
+    border-radius: 2px;
+    filter: drop-shadow(0 0 3px var(--afb-kind, var(--afb-flow)));
+    pointer-events: none;
+    animation: afb-run calc(var(--afb-hop) * 2) linear infinite;
+    animation-delay: var(--afb-lag);
+}
+
+.afb-live .afb-branch-l::after {
+    animation-direction: reverse;
+}
+
+.afb-live .afb-branch-l:first-child::after {
+    left: 50%;
+}
+
+.afb-live .afb-branch-r:last-child::after {
+    right: 50%;
+}
+
+/* a step with people at it now glows softly in its colour while the flow is live */
+.afb-live .afb-node-busy:not(.afb-enter):not(.afb-node-active):not(:hover) {
+    animation: afb-breathe calc(var(--afb-hop) * 4) ease-in-out infinite;
+    animation-delay: var(--afb-t0, 0s);
 }
 
 .afb-add {
@@ -1262,9 +1369,27 @@ body.afb-drawer-open {
     to { opacity: 1; scale: 1; }
 }
 
-@keyframes afb-flow {
-    from { transform: translateY(0); }
-    to { transform: translateY(14px); }
+@keyframes afb-comet {
+    0% { transform: translateY(-100%); opacity: 0; }
+    8% { opacity: 1; }
+    50% { transform: translateY(calc(var(--afb-len) - 100%)); opacity: 1; }
+    56%, 100% { transform: translateY(calc(var(--afb-len) - 100%)); opacity: 0; }
+}
+
+@keyframes afb-land {
+    0% { transform: scale(1); filter: none; }
+    12% { transform: scale(1.45); filter: drop-shadow(0 0 4px var(--afb-c-arrow)); }
+    45%, 100% { transform: scale(1); filter: none; }
+}
+
+@keyframes afb-run {
+    from { background-position: -64px 0; }
+    to { background-position: calc(100% + 64px) 0; }
+}
+
+@keyframes afb-breathe {
+    0%, 100% { box-shadow: var(--afb-shadow), 0 0 0 0 color-mix(in srgb, var(--afb-kind, #556ee6) 0%, transparent); }
+    50% { box-shadow: var(--afb-shadow), 0 0 0 5px color-mix(in srgb, var(--afb-kind, #556ee6) 22%, transparent), 0 0 22px 2px color-mix(in srgb, var(--afb-kind, #556ee6) 30%, transparent); }
 }
 
 @keyframes afb-pulse {
@@ -1342,8 +1467,11 @@ body.afb-drawer-open {
         translate: none;
     }
 
-    /* the dash stays, still: the direction still shows */
-    .afb-live .afb-line::after {
-        opacity: 0.5;
+    /* no comets; the coloured rail and the arrowheads still show the way */
+    .afb-live .afb-line::before,
+    .afb-live .afb-line::after,
+    .afb-live .afb-branch-l::after,
+    .afb-live .afb-branch-r::after {
+        display: none;
     }
 }
