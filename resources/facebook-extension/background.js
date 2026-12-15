@@ -27,7 +27,13 @@
  *                 (task.media: each file downloaded here, handed over by index), and
  *                 reddit_post kind "gallery": several pictures on www.reddit.com's submit
  *                 page (old.reddit has no galleries), the words then as the first comment
- *                 on the old.reddit page of the new post
+ *   (1.7.0, 2026-12-15) reddit_post all on www.reddit.com: Reddit closed old.reddit.com
+ *                 (sign-in only from about July 2026, then only for accounts that used it
+ *                 in the six months before: "forbidden"). Text, picture and gallery posts on
+ *                 its submit page, a picture post's words in its "Body text" box or else the
+ *                 first comment on the new post's www page. old.reddit (task.fallbackUrl) is
+ *                 tried once only when the new page could not be used before anything was
+ *                 pressed, and not for 30 days once it answered "closed" (oldRedditClosed).
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -62,14 +68,20 @@ const TIMEOUTS = {
 };
 /** Steps that press something that cannot be taken back (Post, Join): a time-out before it is safe to retry, after it is "unsure". */
 const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post'];
-const PRESS_WORD = { group_join: 'Join', reddit_post: 'Submit' };
+const PRESS_WORD = { group_join: 'Join' };
 const LOG_SIZE = 40;
 const FACEBOOK = /^https:\/\/(www|web|m)\.facebook\.com\//;
 const FACEBOOK_URL = /^https:\/\/(www\.|web\.|m\.)?facebook\.com\//;
 const GROUP_URL = /^https:\/\/(www\.|web\.|m\.)?facebook\.com\/groups\/[^/?#]+/;
 const REDDIT = /^https:\/\/(old|www)\.reddit\.com\//;
-/** The new Reddit post's address in the tab once Reddit took it (old.reddit moves to it). */
+/** The new Reddit post's address in the tab once Reddit took it (Reddit opens it after Post). */
 const REDDIT_POST = /^https:\/\/(old|www)\.reddit\.com\/(r|user|u)\/[^/]+\/comments\/[a-z0-9]+/i;
+/** old.reddit.com, only as the fallback of a Reddit post (1.7.0: Reddit closed it to most accounts). */
+const OLD_REDDIT = /^https:\/\/old\.reddit\.com\//;
+/** What www.reddit.com's submit page answered that old.reddit may still get past (nothing pressed yet). */
+const OLD_FALLBACK = ['no_form', 'no_file_input'];
+/** A picture post whose words went in its own text box (from reddit.js with "pressed"): no comment then. */
+const wordsInPost = {};
 /** Largest files the worker downloads and hands to the tab. */
 const MAX_BYTES = { video: 200 * 1024 * 1024, image: 20 * 1024 * 1024 };
 /** All the photos of one post together (1.6.0). */
@@ -236,7 +248,7 @@ async function runInTab(tabId, task) {
   try {
     await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: frameShim });
   } catch (e) { /* the step still runs */ }
-  // Reddit's steps live in reddit.js (1.4.0), Facebook's in facebook.js
+  // Reddit's steps live in reddit.js (1.7.0: www.reddit.com), Facebook's in facebook.js
   const reddit = task.type === 'reddit_post';
   await chrome.scripting.executeScript({ target: { tabId }, files: [reddit ? 'reddit.js' : 'facebook.js'] });
   const [injection] = await chrome.scripting.executeScript({
@@ -319,6 +331,7 @@ function badTask(task) {
     if (!REDDIT.test(url)) return { code: 'bad_task', message: 'The submit address is not a Reddit one.' };
     if (!String(task.title || '').trim() || !String(task.username || '').trim()) return { code: 'bad_task', message: 'The Reddit post needs a title and the Reddit account to post as.' };
     if ((task.kind === 'image' || task.kind === 'gallery') && !linksOk()) return { code: 'bad_task', message: 'The Reddit picture post has no picture to download.' };
+    if (task.fallbackUrl && !OLD_REDDIT.test(String(task.fallbackUrl))) return { code: 'bad_task', message: 'The old.reddit address is not an old.reddit.com one.' };
     return null;
   }
   if (!GROUP_URL.test(url)) return { code: 'bad_task', message: 'The group address is not a Facebook group one.' };
@@ -407,14 +420,14 @@ async function recoverPostTask() {
   if (!postTask || !postTask.taskId) return;
   const reddit = postTask.type === 'reddit_post';
   const error = postTask.pressed
-    ? { code: 'unsure', message: (reddit ? 'Submit' : 'Post') + ' was pressed, then Chrome or the extension stopped. Look at ' + (reddit ? 'the subreddit on Reddit.' : 'your Facebook profile.') }
+    ? { code: 'unsure', message: 'Post was pressed, then Chrome or the extension stopped. Look at ' + (reddit ? 'the subreddit on Reddit.' : 'your Facebook profile.') }
     : { code: 'no_tab', message: 'Chrome or the extension stopped before anything was posted.' };
   const { outbox } = await getState();
   await chrome.storage.local.set({ outbox: outbox.concat([{ taskId: postTask.taskId, ok: false, result: {}, error }]) });
   await chrome.storage.local.remove('postTask');
 }
 
-/** Where the tab is once Reddit took the post (old.reddit moves to the new post), or null after `ms`. */
+/** Where the tab is once Reddit took the post (Reddit opens the new post), or null after `ms`. */
 async function landed(tabId, ms) {
   const until = Date.now() + ms;
   while (Date.now() < until) {
@@ -427,8 +440,8 @@ async function landed(tabId, ms) {
 }
 
 /**
- * reddit.js in the tab until it answers or the tab moves on (old.reddit opens the new post
- * after submit): Chrome never settles a script whose page went away, so waiting for it alone
+ * reddit.js in the tab until it answers or the tab moves on (Reddit opens the new post
+ * after Post): Chrome never settles a script whose page went away, so waiting for it alone
  * would run into the step's time limit. null when the tab moved on.
  */
 async function runUntilMoved(tabId, task) {
@@ -477,16 +490,67 @@ async function redditRun(tabId, task) {
 }
 
 /**
- * reddit_post: the submit form (reddit.js). When Reddit takes the post, old.reddit moves the
- * tab to it, which ends the script there: the post's address is read from the tab. A picture
- * post's words then go in its first comment (reddit.js again, on the new post); a comment
- * that fails never makes the post itself fail.
+ * old.reddit.com instead, once, when www.reddit.com's submit page could not be used and nothing
+ * was pressed (task.fallbackUrl; never for a gallery). Not for 30 days after old.reddit answered
+ * that it is closed to the account ("forbidden", or its sign-in page): reddit.js says old_closed.
+ * The new page's own answer is kept then, with a note.
+ */
+async function oldRedditFallback(tabId, task, answer) {
+  // the note goes before reddit.js's "Open … press Retry" advice, so the message still ends with what to do
+  const said = (note) => {
+    const m = String(answer.error.message || '');
+    const at = m.indexOf(' Open ');
+    return Object.assign({}, answer, { error: Object.assign({}, answer.error, { message: at > 0 ? m.slice(0, at) + ' ' + note + m.slice(at) : m + ' ' + note }) });
+  };
+  const { oldRedditClosed } = await chrome.storage.local.get('oldRedditClosed');
+  if (oldRedditClosed && Date.now() - Number(oldRedditClosed) < 30 * 24 * 60 * MINUTE) {
+    return said('(old.reddit.com, the old way in, is closed to this account, so it was not tried.)');
+  }
+  const steps = ((answer.result && answer.result.steps) || []).concat(['www.reddit.com: ' + String(answer.error.message || '').slice(0, 160), 'Tried old.reddit.com instead']);
+  try {
+    await navigate(tabId, String(task.fallbackUrl), REDDIT);
+    const old = await redditRun(tabId, Object.assign({}, task, { url: String(task.fallbackUrl), oldReddit: true }));
+    if (old && old.error && old.error.code === 'old_closed') {
+      await chrome.storage.local.set({ oldRedditClosed: Date.now() });
+      return said('(old.reddit.com, tried instead, is closed to this account too.)');
+    }
+    // old.reddit's form did not show either: the new page's own words, which say what to do
+    if (old && old.ok === false && old.error && OLD_FALLBACK.concat(['page_not_loaded', 'extension_error']).includes(old.error.code) && !pressed[String(task.id)]) {
+      return said('(old.reddit.com, tried instead, did not work either.)');
+    }
+    if (old && typeof old === 'object') {
+      old.result = Object.assign({}, old.result || {});
+      old.result.steps = steps.concat(old.result.steps || []);
+      return old;
+    }
+    // submit was pressed there and the tab moved on: "unsure" until redditStep reads the new post from the tab
+    if (pressed[String(task.id)]) {
+      return { ok: false, error: { code: 'unsure', message: 'Submit was pressed on old.reddit.com but Reddit did not open the new post. Look at the subreddit before pressing Retry.' }, result: { steps } };
+    }
+  } catch (e) {
+    // after Post was pressed there, whatever broke goes up ("unsure")
+    if (pressed[String(task.id)]) throw e;
+  }
+  return said('(old.reddit.com was tried instead and did not answer either.)');
+}
+
+/**
+ * reddit_post: www.reddit.com's submit page (reddit.js). When Reddit takes the post it opens
+ * it, which may end the script there: the post's address is then read from the tab. A picture
+ * post's words go in its own text box when the page has one, else in its first comment
+ * (reddit.js again, on the new post's www page); a comment that fails never makes the post
+ * itself fail.
  */
 async function redditStep(tabId, task, deadline) {
   const id = String(task.id);
+  delete wordsInPost[id];
   let answer = null;
   let broke = null;
   try { answer = await redditRun(tabId, task); } catch (e) { broke = e; }
+  if (!broke && !pressed[id] && answer && answer.ok === false && answer.error && OLD_FALLBACK.includes(answer.error.code)
+    && task.fallbackUrl && task.kind !== 'gallery') {
+    try { answer = await oldRedditFallback(tabId, task, answer); } catch (e) { broke = e; answer = null; }
+  }
   const code = answer && answer.error && answer.error.code;
   let result = null;
   if (answer && typeof answer === 'object' && answer.ok) {
@@ -504,14 +568,18 @@ async function redditStep(tabId, task, deadline) {
   }
   if (result) {
     const steps = result.steps = result.steps || [];
-    if (task.bodyAsComment && String(task.body || '').trim()) {
+    if (wordsInPost[id]) result.bodyInPost = true;
+    if (task.bodyAsComment && String(task.body || '').trim() && result.bodyInPost) {
+      steps.push('The words are in the post itself (no comment needed)');
+    } else if (task.bodyAsComment && String(task.body || '').trim()) {
       if (deadline - Date.now() < 45000) {
         result.commentError = 'There was no time left to add the words as a comment.';
       } else {
         try {
-          if (task.kind === 'gallery' && result.permalink) {
-            // the comment box of old.reddit (reddit.js knows it): the new post's page there
-            await navigate(tabId, String(result.permalink).replace(/^https:\/\/(www\.)?reddit\.com\//, 'https://old.reddit.com/'), REDDIT);
+          const now = await chrome.tabs.get(tabId).catch(() => null);
+          if (result.permalink && !REDDIT_POST.test(String((now && now.url) || ''))) {
+            // the new post's own page (www.reddit.com): its comment box
+            await navigate(tabId, String(result.permalink), REDDIT);
           }
           await waitLoaded(tabId, { site: REDDIT, dwell: [2000, 4000] });
           const c = await runInTab(tabId, Object.assign({}, task, { phase: 'comment' }));
@@ -528,7 +596,7 @@ async function redditStep(tabId, task, deadline) {
   return answer && typeof answer === 'object' ? answer : {
     ok: false,
     error: pressed[id]
-      ? { code: 'unsure', message: 'Submit was pressed but Reddit did not open the new post. Look at the subreddit.' }
+      ? { code: 'unsure', message: 'Post was pressed but Reddit did not open the new post. Look at the subreddit before pressing Retry.' }
       : { code: 'page_not_loaded', message: 'The Reddit tab did not answer.' },
   };
 }
@@ -593,6 +661,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (!msg || !sender || sender.id !== chrome.runtime.id) return undefined;
   if (msg.cmd === 'pressed') {
     pressed[String(msg.taskId)] = true;
+    // (reddit.js, 1.7.0: a picture post's words went in the post's own text box, so no comment)
+    if (msg.bodyInPost) wordsInPost[String(msg.taskId)] = true;
     // a scheduled post: kept in storage too, so a worker that dies now reports "unsure" later (recoverPostTask)
     chrome.storage.local.get('postTask')
       .then(({ postTask }) => (postTask && postTask.taskId === String(msg.taskId) ? chrome.storage.local.set({ postTask: Object.assign({}, postTask, { pressed: true }) }) : null))

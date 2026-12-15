@@ -169,7 +169,187 @@
     .sc2 .sc2-step .l small { display: none; }
 }
 
-/* calendar: the time first, never cut; the title ends in dots */
-#studio .fc .st-ev .sc2-ev-t { flex: none; font-weight: 600; }
-#studio .fc .st-ev i { flex: none; }
-#studio .fc .st-ev span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ==========================================================================
+   The calendar (2026-12-15): an item per place a post goes, filled with its
+   platform's colour (or its company's: "Colour by") with the other as a
+   stripe on its left edge; done items grey with a check, failed / needs-you
+   ones in their status colour with words; done days greyed with "All done",
+   past days with nothing quietly muted. The colours come from StudioColors as
+   CSS variables on each item (--p-* platform, --c-* company: fill, ink, line,
+   line-dk). Contrast: every fill/ink pair is 4.5:1 or more (StudioColors), the
+   greys and status tints below 7:1 or more.
+   ========================================================================== */
+#studio #schCalendar {
+    --fc-event-bg-color: transparent; --fc-event-border-color: transparent; --fc-event-text-color: inherit;
+    --sch-done-bg: #e9ecf0; --sch-done-ink: #464d55; --sch-done-ok: #1b7a4b;
+    --sch-done-day: #eceef2; --sch-quiet-day: #f6f7f9; --sch-quiet-num: #5c636a;
+    --sch-bad-bg: #fdecea; --sch-bad-ink: #8a1c1c; --sch-bad: #c62828;
+    --sch-need-bg: #fff3d6; --sch-need-ink: #5c3b00; --sch-need: #b07600;
+    --sch-today: #3d51c2; --sch-today-ink: #3d51c2;
+}
+[data-bs-theme="dark"] #studio #schCalendar {
+    --sch-done-bg: #353b4f; --sch-done-ink: #bcc3d6; --sch-done-ok: #6fd6a4;
+    --sch-done-day: #222736; --sch-quiet-day: #262b3b; --sch-quiet-num: #a3abbe;
+    --sch-bad-bg: #4b2027; --sch-bad-ink: #ffd5d5; --sch-bad: #ff7070;
+    --sch-need-bg: #45391b; --sch-need-ink: #ffe6ad; --sch-need: #f0b429;
+    --sch-today-ink: #a9b7ff;
+}
+
+/* ---------- an item (month and week) ---------- */
+#studio .fc .fc-event.sch-fc { padding: 0; border: 0; background: transparent; box-shadow: none; }
+#studio .fc .fc-event.sch-fc .fc-event-main { padding: 0; color: inherit; }
+#studio .fc .sch-ev {
+    --fill: var(--p-fill); --ink: var(--p-ink); --stripe: var(--c-line);
+    display: flex; align-items: center; gap: .22rem; min-width: 0; overflow: hidden;
+    font-size: .74rem; line-height: 1.35; padding: .08rem .3rem .08rem .3rem; border-radius: .3rem;
+    background: var(--fill); color: var(--ink); border-left: 4px solid var(--stripe);
+    box-shadow: inset 1.5px 0 0 var(--bs-card-bg, #fff);
+}
+#studio .sch-by-company .sch-ev { --fill: var(--c-fill); --ink: var(--c-ink); --stripe: var(--p-line); }
+[data-bs-theme="dark"] #studio .fc .sch-ev { --stripe: var(--c-line-dk); }
+[data-bs-theme="dark"] #studio .sch-by-company .sch-ev { --stripe: var(--p-line-dk); }
+[data-bs-theme="dark"] #studio .fc .is-todo .sch-ev { outline: 1px solid rgb(255 255 255 / .16); outline-offset: -1px; }
+#studio .fc .sch-ev i { flex: none; font-size: .86rem; }
+#studio .fc .sch-ev .sch-ev-t { flex: none; font-weight: 600; }
+#studio .fc .sch-ev .sch-ev-w { flex: none; font-weight: 700; font-size: .7rem; letter-spacing: -.01em; }
+/* a failed / needs-you item: its icon and word on the first line, the rest on the second */
+#studio .fc .sch-ev.is-2l { flex-wrap: wrap; row-gap: 0; }
+#studio .fc .sch-ev.is-2l .sch-ev-br { flex: 0 0 100%; height: 0; }
+#studio .fc .sch-ev.is-2l .sch-ev-x { flex: 1 1 0; }
+#studio .fc .fc-timegrid-event.sch-fc .sch-ev.is-2l .sch-ev-x { flex: 1 1 100%; }
+#studio .fc .sch-ev .sch-ev-co { flex: none; font-size: .6rem; font-weight: 700; letter-spacing: .02em; padding: 0 .2rem; border-radius: .2rem; background: rgb(255 255 255 / .22); }
+#studio .sch-by-company .sch-ev .sch-ev-co { background: transparent; padding: 0; }
+#studio .fc .sch-ev .sch-ev-n { flex: none; font-weight: 700; }
+#studio .fc .sch-ev .sch-ev-x { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#studio .fc .fc-event.sch-fc:hover .sch-ev, #studio .fc .fc-event.sch-fc:focus-visible .sch-ev { filter: brightness(.94); }
+#studio .fc .fc-timegrid-event.sch-fc .sch-ev { height: 100%; align-items: flex-start; flex-wrap: wrap; align-content: flex-start; }
+#studio .fc .fc-timegrid-event.sch-fc .sch-ev .sch-ev-x { flex-basis: 100%; white-space: normal; }
+
+/* done: grey with a check; the platform icon keeps its colour so it still says where it went */
+#studio .fc .is-done .sch-ev {
+    --fill: var(--sch-done-bg); --ink: var(--sch-done-ink);
+    border-left-color: color-mix(in srgb, var(--stripe) 40%, var(--sch-done-bg));
+}
+#studio .fc .is-done .sch-ev .sch-ev-pl { color: var(--p-line); }
+[data-bs-theme="dark"] #studio .fc .is-done .sch-ev .sch-ev-pl { color: var(--p-line-dk); }
+#studio .fc .is-done .sch-ev .sch-ev-st { color: var(--sch-done-ok); }
+#studio .fc .is-done .sch-ev .sch-ev-co { background: transparent; padding: 0; }
+/* failed / needs you: their status colour, an icon and a word */
+#studio .fc .is-failed .sch-ev { --fill: var(--sch-bad-bg); --ink: var(--sch-bad-ink); box-shadow: inset 0 0 0 1.5px var(--sch-bad); }
+#studio .fc .is-needs .sch-ev { --fill: var(--sch-need-bg); --ink: var(--sch-need-ink); box-shadow: inset 0 0 0 1.5px var(--sch-need); }
+#studio .fc .is-failed .sch-ev .sch-ev-st { color: var(--sch-bad); }
+#studio .fc .is-needs .sch-ev .sch-ev-st { color: var(--sch-need); }
+#studio .fc .is-failed .sch-ev .sch-ev-pl, #studio .fc .is-needs .sch-ev .sch-ev-pl { color: var(--p-line); }
+[data-bs-theme="dark"] #studio .fc .is-failed .sch-ev .sch-ev-pl, [data-bs-theme="dark"] #studio .fc .is-needs .sch-ev .sch-ev-pl { color: var(--p-line-dk); }
+#studio .fc .is-failed .sch-ev .sch-ev-co, #studio .fc .is-needs .sch-ev .sch-ev-co { background: transparent; padding: 0; }
+
+/* ---------- a day's badge ---------- */
+#studio .sch-db { display: inline-flex; align-items: center; gap: .2rem; font-size: .68rem; font-weight: 600; line-height: 1.1; padding: .16rem .42rem; border-radius: 999px; white-space: nowrap; }
+#studio .sch-db i { font-size: .82rem; }
+#studio .sch-db b { font-weight: 800; }
+#studio .sch-db.is-done { background: #e0e3e8; color: #3d434a; }
+#studio .sch-db.is-done i { color: #1b7a4b; }
+#studio .sch-db.is-attn { background: #c62828; color: #fff; }
+#studio .sch-db.is-open { background: #e6eafc; color: #2f3fa0; }
+[data-bs-theme="dark"] #studio .sch-db.is-done { background: #3a4056; color: #c9cfdd; }
+[data-bs-theme="dark"] #studio .sch-db.is-done i { color: #6fd6a4; }
+[data-bs-theme="dark"] #studio .sch-db.is-attn { background: #e05252; color: #1a0606; }
+[data-bs-theme="dark"] #studio .sch-db.is-open { background: #333d6b; color: #d5dcff; }
+/* month: the day number on top, its badge on a line of its own under it (the same in every cell) */
+#studio .fc .fc-daygrid-day-top { align-items: flex-start; flex-wrap: wrap; }
+#studio .fc .fc-daygrid-day-top::after { content: ""; order: 1; flex: 0 0 100%; height: 0; }
+#studio .fc .fc-daygrid-day-top .fc-daygrid-day-number { flex: none; white-space: nowrap; }
+#studio .fc .fc-daygrid-day-top .sch-db { order: 2; margin: 0 auto .15rem .3rem; }
+#studio .fc .fc-col-header-cell .sch-db { margin: .1rem 0 .3rem; }
+#studio .fc .fc-list-day-cushion .sch-db { margin-left: .6rem; vertical-align: middle; }
+
+/* ---------- days: done greyed, past and empty quietly muted, today always marked ---------- */
+#studio #schCalendar .fc-daygrid-day[data-sch="done"] { background: var(--sch-done-day); }
+#studio #schCalendar .fc-daygrid-day[data-sch="done"] .fc-daygrid-day-number { color: var(--sch-quiet-num); }
+#studio #schCalendar .fc-daygrid-day[data-sch="quiet"] { background: var(--sch-quiet-day); }
+#studio #schCalendar .fc-daygrid-day[data-sch="quiet"] .fc-daygrid-day-number { color: var(--sch-quiet-num); font-weight: 400; }
+#studio #schCalendar .fc-daygrid-day[data-sch="attention"] { box-shadow: inset 0 3px 0 var(--sch-bad); }
+#studio #schCalendar .fc-timegrid-col[data-sch="done"], #studio #schCalendar .fc-col-header-cell[data-sch="done"] { background: rgb(108 117 125 / .13); }
+#studio #schCalendar .fc-timegrid-col[data-sch="quiet"], #studio #schCalendar .fc-col-header-cell[data-sch="quiet"] { background: rgb(108 117 125 / .06); }
+#studio #schCalendar .fc-col-header-cell[data-sch="attention"] { box-shadow: inset 0 3px 0 var(--sch-bad); }
+#studio #schCalendar .fc-list-day .fc-list-day-cushion a { color: var(--sch-today-ink); }
+#studio #schCalendar .fc-list-day[data-sch="done"] .fc-list-day-cushion { background: var(--sch-done-day); }
+#studio #schCalendar .fc-list-day[data-sch="done"] .fc-list-day-cushion a { color: var(--sch-quiet-num); }
+#studio #schCalendar .fc-daygrid-day.fc-day-today { box-shadow: inset 0 0 0 2px rgba(var(--bs-primary-rgb), .7); }
+#studio #schCalendar .fc-daygrid-day.fc-day-today[data-sch="attention"] { box-shadow: inset 0 0 0 2px rgba(var(--bs-primary-rgb), .7), inset 0 5px 0 var(--sch-bad); }
+#studio #schCalendar .fc-day-today .fc-daygrid-day-number, #studio #schCalendar .fc-daygrid-day.fc-day-today[data-sch] .fc-daygrid-day-number { background: var(--sch-today); color: #fff; border-radius: 999px; min-width: 1.6rem; text-align: center; font-weight: 700; margin: .2rem; padding: .1rem .45rem; }
+#studio #schCalendar .fc-col-header-cell.fc-day-today .fc-col-header-cell-cushion { color: var(--sch-today-ink); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+#studio #schCalendar .fc-list-day.fc-day-today .fc-list-day-text::after { content: " · Today"; color: var(--sch-today-ink); font-weight: 800; }
+
+/* ---------- the list view ---------- */
+#studio .fc .fc-list-event.sch-fc .fc-list-event-graphic { display: none; }
+#studio .fc .fc-list-event.sch-fc td { color: var(--bs-body-color); }
+#studio .fc .fc-list-event.sch-fc .fc-list-event-time { font-weight: 600; color: var(--bs-emphasis-color); }
+#studio .fc .sch-li { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; font-size: .82rem; }
+#studio .fc .sch-li-pl { display: inline-flex; align-items: center; gap: .3rem; padding: .12rem .5rem .12rem .35rem; border-radius: .35rem; font-weight: 600; font-size: .76rem; background: var(--p-fill); color: var(--p-ink); border-left: 4px solid var(--c-line); }
+#studio .sch-by-company .sch-li-pl { background: var(--c-fill); color: var(--c-ink); border-left-color: var(--p-line); }
+[data-bs-theme="dark"] #studio .fc .sch-li-pl { border-left-color: var(--c-line-dk); }
+[data-bs-theme="dark"] #studio .sch-by-company .sch-li-pl { border-left-color: var(--p-line-dk); }
+#studio .fc .sch-li-co { display: inline-flex; align-items: center; gap: .3rem; color: var(--bs-emphasis-color); font-weight: 600; font-size: .78rem; }
+#studio .fc .sch-li-x { flex: 1 1 12rem; min-width: 0; color: var(--bs-body-color); }
+#studio .fc .sch-li-x small { color: var(--bs-secondary-color); }
+#studio .fc .sch-li-x i { margin-left: .3rem; color: var(--bs-secondary-color); }
+#studio .fc .sch-li-st { display: inline-flex; align-items: center; gap: .25rem; font-size: .74rem; font-weight: 600; padding: .12rem .5rem; border-radius: 999px; background: var(--bs-tertiary-bg); color: var(--bs-emphasis-color); }
+#studio .fc .sch-li-st.is-done { background: var(--sch-done-bg); color: var(--sch-done-ink); }
+#studio .fc .sch-li-st.is-done i { color: var(--sch-done-ok); }
+#studio .fc .sch-li-st.is-failed { background: var(--sch-bad-bg); color: var(--sch-bad-ink); box-shadow: inset 0 0 0 1px var(--sch-bad); }
+#studio .fc .sch-li-st.is-needs { background: var(--sch-need-bg); color: var(--sch-need-ink); box-shadow: inset 0 0 0 1px var(--sch-need); }
+#studio .fc .fc-list-event.is-done td { background: color-mix(in srgb, var(--sch-done-day) 70%, transparent); }
+#studio .fc .fc-list-event.is-done .sch-li-pl { background: var(--sch-done-bg); color: var(--sch-done-ink); border-left-color: color-mix(in srgb, var(--c-line) 40%, var(--sch-done-bg)); }
+#studio .fc .fc-list-event.is-done .sch-li-pl i { color: var(--p-line); }
+[data-bs-theme="dark"] #studio .fc .fc-list-event.is-done .sch-li-pl i { color: var(--p-line-dk); }
+#studio .fc .fc-list-event.is-done .sch-li-x, #studio .fc .fc-list-event.is-done .fc-list-event-time { color: var(--sch-done-ink); }
+
+/* ---------- company dots, platform icons (chips, the list beside the calendar, the list view) ---------- */
+#studio .sch-co-dot { display: inline-block; width: .62rem; height: .62rem; border-radius: 50%; background: var(--c-line); vertical-align: -.05em; flex: none; box-shadow: 0 0 0 1px rgb(255 255 255 / .6); }
+[data-bs-theme="dark"] #studio .sch-co-dot { background: var(--c-line-dk); box-shadow: none; }
+#studio .sch-pl-ic { color: var(--p-line); }
+[data-bs-theme="dark"] #studio .sch-pl-ic { color: var(--p-line-dk); }
+
+/* ---------- the legend ---------- */
+#studio .sch-legend { display: grid; gap: .4rem; margin-bottom: .8rem; padding: .55rem .7rem; border: 1px solid var(--bs-border-color); border-radius: .7rem; background: var(--bs-tertiary-bg); font-size: .78rem; }
+#studio .sch-lg-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; }
+#studio .sch-lg-row { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem .6rem; }
+#studio .sch-lg-h { font-weight: 700; color: var(--bs-emphasis-color); text-transform: uppercase; letter-spacing: .05em; font-size: .66rem; min-width: 4.6rem; }
+#studio .sch-sw { display: inline-flex; align-items: center; gap: .3rem; color: var(--bs-body-color); white-space: nowrap; }
+#studio .sch-sw[hidden] { display: none; }
+#studio .sch-sw .sw { display: inline-grid; place-items: center; min-width: 1.3rem; height: 1.3rem; padding: 0 .2rem; border-radius: .3rem; font-size: .82rem; font-weight: 700; }
+#studio .sch-sw.is-co .sw { font-size: .6rem; letter-spacing: .02em; }
+/* filled = the colour that fills the items; the other shows as a stripe */
+#studio .sch-sw.is-pl .sw { background: var(--p-fill); color: var(--p-ink); }
+#studio .sch-sw.is-co .sw { background: transparent; color: var(--bs-emphasis-color); border-left: 4px solid var(--c-line); border-radius: .15rem; }
+#studio .sch-legend.sch-by-company .sch-sw.is-co .sw { background: var(--c-fill); color: var(--c-ink); border-left: 0; border-radius: .3rem; }
+#studio .sch-legend.sch-by-company .sch-sw.is-pl .sw { background: transparent; color: var(--p-line); border-left: 4px solid var(--p-line); border-radius: .15rem; }
+[data-bs-theme="dark"] #studio .sch-sw.is-co .sw { border-left-color: var(--c-line-dk); }
+[data-bs-theme="dark"] #studio .sch-legend.sch-by-company .sch-sw.is-pl .sw { color: var(--p-line-dk); border-left-color: var(--p-line-dk); }
+#studio .sch-by { display: inline-flex; align-items: center; gap: .35rem; }
+#studio .sch-by .sch-lg-h { min-width: 0; }
+#studio .sch-by button { border: 1px solid var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-body-color); font-size: .76rem; padding: .18rem .6rem; border-radius: 999px; }
+#studio .sch-by button[aria-pressed="true"] { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; font-weight: 600; }
+#studio .sch-by button:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+#studio .sch-by-note { font-size: .74rem; }
+#studio .sch-cal-err:empty { display: none; }
+
+/* ---------- small screens ---------- */
+@media (max-width: 575.98px) {
+    #studio .fc .fc-daygrid-day-top .fc-daygrid-day-number { font-size: .78rem; padding: 2px 3px; }
+    #studio .fc .fc-daygrid-day-top .sch-db { padding: .12rem .25rem; margin: 0 .15rem .1rem auto; }
+    #studio .fc .fc-daygrid-day-top .sch-db > span { font-size: 0; }
+    #studio .fc .fc-daygrid-day-top .sch-db > span b { font-size: .68rem; }
+    #studio .fc .sch-ev { font-size: .66rem; padding: .05rem .15rem; gap: .12rem; border-left-width: 3px; }
+    #studio .fc .fc-daygrid-event.sch-fc .sch-ev .sch-ev-co, #studio .fc .fc-daygrid-event.sch-fc .sch-ev .sch-ev-t { display: none; }
+    /* a narrow day: the word alone on top (it may wrap at its space), the icons under it */
+    #studio .fc .fc-daygrid-event.sch-fc .sch-ev.is-2l > * { order: 3; }
+    #studio .fc .fc-daygrid-event.sch-fc .sch-ev.is-2l .sch-ev-w { order: 0; flex: 1 1 100%; min-width: 0; white-space: normal; word-break: normal; overflow-wrap: normal; font-size: .58rem; letter-spacing: -.02em; line-height: 1.15; }
+    #studio .fc .fc-daygrid-event.sch-fc .sch-ev.is-2l .sch-ev-br { order: 1; }
+    #studio .fc .fc-daygrid-event.sch-fc .sch-ev.is-2l .sch-ev-st { order: 2; }
+    #studio .fc .fc-toolbar { flex-wrap: wrap; gap: .4rem; }
+    #studio .fc .fc-toolbar-title { font-size: 1.05rem; }
+    #studio .sch-lg-h { min-width: 0; }
+}

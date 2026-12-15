@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Studio\StudioAi;
+use App\Services\Studio\StudioGroupRank;
 use App\Services\Studio\StudioGroupShares;
 use App\Services\Studio\StudioAccountStats;
 use App\Services\Studio\StudioBestTime;
@@ -21,8 +22,10 @@ use Illuminate\Support\Facades\Schema;
  *                       are checked, abandoned uploads are thrown away,
  *                       Facebook Page posts that went live get their share to
  *                       the admin's profile planned (and its words written),
- *                       the day's shares into the companies' Facebook Groups
- *                       planned (and their words written),
+ *                       the Facebook groups' scores worked out (hourly:
+ *                       StudioGroupRank) and the day's shares into the
+ *                       companies' Facebook Groups planned in rank order
+ *                       (and their words written),
  *                       published posts' views/likes are read back,
  *                       each connected account's followers and daily
  *                       numbers are read once a day (Page growth), and
@@ -73,6 +76,15 @@ class StudioRunCommand extends Command
         try {
             $shares = StudioProfileShares::run();
             $this->info('Profile shares: planned ' . $shares['planned'] . ', words written for ' . $shares['written'] . '.');
+        } catch (\Throwable $e) {
+            report($e);
+        }
+        // 2026-12-15: the Facebook groups' scores, standings and rests, once an hour (also after every result)
+        try {
+            $ranked = StudioGroupRank::recomputeDue();
+            if ($ranked) {
+                $this->info('Group scores worked out for ' . $ranked . ' admin(s).');
+            }
         } catch (\Throwable $e) {
             report($e);
         }

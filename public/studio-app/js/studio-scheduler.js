@@ -93,25 +93,206 @@ $(function () {
 
     // ==================================================================
     // Calendar & list
+    //
+    // 2026-12-15 (the user: "in the scheduler, grey out already posted or done
+    // days with all of the days done in it so that you know what is still in
+    // process. also change colors based on the platform and the company"):
+    // an item is one place a post goes (an account at its own time, a post's
+    // Facebook group shares of a day, its profile share), filled with its
+    // platform's colour (or its company's: "Colour by", kept in localStorage)
+    // with the other as the stripe on its left edge; done items are grey with
+    // a check, failed / needs-you ones in their status colour with words. A
+    // day's state comes with the data (StudioCalendar::days, for the company
+    // chosen): done days are greyed with "All done", others say "N to go" /
+    // "N need you"; past days with nothing are quietly muted. The colours are
+    // Studio's one map (StudioColors), handed in as C.colors.
     // ==================================================================
 
-    const cal = new FullCalendar.Calendar(document.getElementById('schCalendar'), {
+    const COL = C.colors || { places: {}, order: [], companies: {} };
+    const GREY = { label: '', icon: 'bx-globe', fill: '#6c757d', ink: '#ffffff', line: '#6c757d', lineDark: '#9aa1a8', name: '', initials: '?' };
+    const placeOf = (k) => COL.places[k] || COL.places.none || GREY;
+    const companyOf = (id) => COL.companies[id] || GREY;
+    const BY_KEY = 'studio.sched.colorBy';
+    const calEl = document.getElementById('schCalendar');
+    let colorBy = 'platform';
+    try {
+        if (localStorage.getItem(BY_KEY) === 'company') colorBy = 'company';
+    } catch (e) { /* private mode: platform */ }
+    let days = {};          // 'Y-m-d' → {state, total, done, todo, needs, failed} of the last load
+    let loaded = null;      // the range that load covered: {from, to} ('Y-m-d', to not included)
+    let loadSeq = 0;
+    let loadedAt = 0;
+
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const dayKey = (d) => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    const BUSY = ['publishing', 'processing', 'sharing', 'writing'];
+    const need = (d) => d.needs + d.failed;
+
+    /** The small day badge: "All done", "N need you" or "N to go" (icon + words, never colour alone). */
+    function dayBadge(d) {
+        const parts = [];
+        if (d.done) parts.push(d.done + ' done');
+        if (d.todo) parts.push(d.todo + ' to go');
+        if (d.needs) parts.push(plural(d.needs, 'needs you', 'need you'));
+        if (d.failed) parts.push(d.failed + ' failed');
+        const title = esc(parts.join(', '));
+        if (d.state === 'done') return '<span class="sch-db is-done" title="Every post of this day is done: ' + title + '"><i class="bx bx-check-circle" aria-hidden="true"></i><span>All done</span></span>';
+        if (need(d)) {
+            const words = !d.needs ? ' failed' : (need(d) === 1 ? ' needs you' : ' need you');
+            return '<span class="sch-db is-attn" title="' + title + '"><i class="bx ' + (d.needs ? 'bx-error-circle' : 'bx-x-circle') + '" aria-hidden="true"></i><span><b>' + need(d) + '</b>' + words + '</span></span>';
+        }
+        return '<span class="sch-db is-open" title="' + title + '"><i class="bx bx-time-five" aria-hidden="true"></i><span><b>' + d.todo + '</b> to go</span></span>';
+    }
+
+    /**
+     * Marks every day the view shows (month cells, week columns and their headers, list day rows)
+     * with data-sch = done | attention | open | quiet (a past day with nothing) and puts its badge in.
+     * Days outside what was loaded are left alone until their data comes.
+     */
+    function paintDays() {
+        if (!calEl) return;
+        const today = dayKey(new Date());
+        calEl.querySelectorAll('[data-date]').forEach((el) => {
+            const cls = el.classList;
+            let host = null;
+            if (cls.contains('fc-daygrid-day')) host = el.querySelector('.fc-daygrid-day-top');
+            else if (cls.contains('fc-col-header-cell')) host = el.querySelector('.fc-scrollgrid-sync-inner');
+            else if (cls.contains('fc-list-day')) host = el.querySelector('.fc-list-day-cushion');
+            else if (!cls.contains('fc-timegrid-col')) return;
+            const key = el.getAttribute('data-date');
+            if (!loaded || key < loaded.from || key >= loaded.to) return;
+            const d = days[key];
+            const state = d ? d.state : (key < today ? 'quiet' : '');
+            if (state) el.setAttribute('data-sch', state);
+            else el.removeAttribute('data-sch');
+            if (!host) return;
+            const html = d ? dayBadge(d) : '';
+            let b = host.querySelector(':scope > .sch-db');
+            if (b && b.dataset.html === html) return;
+            if (b) b.remove();
+            if (!html) return;
+            const wrap = document.createElement('span');
+            wrap.innerHTML = html;
+            b = wrap.firstChild;
+            b.dataset.html = html;
+            host.appendChild(b);
+        });
+    }
+
+    let paintTimer = 0;
+    /** Once, after FullCalendar has drawn what it is drawing now. */
+    function paintSoon() {
+        if (paintTimer) return;
+        paintTimer = setTimeout(() => {
+            paintTimer = 0;
+            paintDays();
+        }, 0);
+    }
+
+    /** The colour switch: which of platform / company fills an item (the other is its stripe). */
+    function setColorBy(by, save) {
+        colorBy = by === 'company' ? 'company' : 'platform';
+        calEl.classList.toggle('sch-by-company', colorBy === 'company');
+        calEl.classList.toggle('sch-by-platform', colorBy === 'platform');
+        $('#schLegend').toggleClass('sch-by-company', colorBy === 'company');
+        $('#schLegend [data-by]').each(function () { this.setAttribute('aria-pressed', String(this.dataset.by === colorBy)); });
+        $('#schByNote').text(colorBy === 'company'
+            ? 'Each post is filled with its company\'s colour; the stripe on its left edge is its platform.'
+            : 'Each post is filled with its platform\'s colour; the stripe on its left edge is its company.');
+        if (save) {
+            try {
+                localStorage.setItem(BY_KEY, colorBy);
+            } catch (e) { /* private mode: for this visit only */ }
+        }
+    }
+    $('#schLegend').on('click', '[data-by]', function () { setColorBy(this.dataset.by, true); });
+    setColorBy(colorBy, false);
+
+    /** Turned-off places (X, LinkedIn Page) and "No account yet" show in the legend only when the calendar has them. */
+    function legendPlaces(events) {
+        const used = new Set(events.map((e) => (e.extendedProps || {}).place));
+        document.querySelectorAll('#schLegend [data-only-used]').forEach((el) => { el.hidden = !used.has(el.dataset.place); });
+    }
+
+    function stateIcon(x) {
+        if (x.state === 'done') return x.status === 'canceled' || x.status === 'skipped' ? 'bx-block' : 'bx-check-circle';
+        if (x.state === 'failed') return 'bx-x-circle';
+        if (x.state === 'needs') return 'bx-error';
+        if (x.status === 'pending') return 'bx-hourglass';
+        return BUSY.includes(x.status) ? 'bx-loader-alt' : '';
+    }
+
+    const cal = new FullCalendar.Calendar(calEl, {
         initialView: 'dayGridMonth',
         height: 'auto',
         headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,listWeek' },
         timeZone: 'local',
+        eventDisplay: 'block',
+        views: {
+            // the worst first in a month cell, so "+N more" hides done ones
+            dayGridMonth: { eventOrder: 'rank,start,title', dayMaxEvents: 4 },
+            timeGridWeek: { allDaySlot: false, eventMaxStack: 3, eventOrder: 'rank,title' },
+        },
         events: (info, ok, bad) => {
-            $.getJSON(C.routes.data, { start: info.startStr, end: info.endStr, brand: brandFilter }).done(ok).fail(() => bad(new Error('load')));
+            const seq = ++loadSeq;
+            Studio.get(C.routes.data, { start: info.startStr, end: info.endStr, brand: brandFilter }).then((res) => {
+                const data = res.data || {};
+                if (seq === loadSeq) {
+                    days = data.days || {};
+                    loaded = { from: dayKey(info.start), to: dayKey(info.end) };
+                    loadedAt = Date.now();
+                    legendPlaces(data.events || []);
+                    $('#schCalErr').text('');
+                }
+                ok(data.events || []);
+                paintSoon();
+            }).catch((e) => {
+                if (seq === loadSeq) $('#schCalErr').text('The calendar could not be loaded: ' + e.message);
+                bad(e);
+            });
+        },
+        eventClassNames: (arg) => ['sch-fc', 'is-' + (arg.event.extendedProps.state || 'todo')],
+        eventDidMount: (arg) => {
+            const x = arg.event.extendedProps || {};
+            const p = placeOf(x.place);
+            const c = companyOf(x.brandId);
+            const s = arg.el.style;
+            s.setProperty('--p-fill', p.fill); s.setProperty('--p-ink', p.ink); s.setProperty('--p-line', p.line); s.setProperty('--p-line-dk', p.lineDark);
+            s.setProperty('--c-fill', c.fill); s.setProperty('--c-ink', c.ink); s.setProperty('--c-line', c.line); s.setProperty('--c-line-dk', c.lineDark);
+            arg.el.title = [arg.timeText, p.label + (x.account ? ' (' + x.account + ')' : ''), c.name, x.label, x.text].filter(Boolean).join(' · ')
+                + (x.detail ? '\n' + x.detail : '');
         },
         eventContent: (arg) => {
             const x = arg.event.extendedProps || {};
-            const icons = (x.icons || []).map((i) => '<i class="bx ' + esc(i) + '"></i>').join('');
+            const p = placeOf(x.place);
+            const c = companyOf(x.brandId);
+            const icon = stateIcon(x);
+            const st = icon ? '<i class="bx ' + icon + ' sch-ev-st" aria-hidden="true"></i>' : '';
             const extra = (x.auto ? '<i class="bx bx-bot" title="The AI picked this time; it may move"></i>' : '')
                 + (x.group > 1 ? '<i class="bx bx-link-alt" title="Made together with ' + plural(x.group - 1, 'other company', 'other companies') + '"></i>' : '');
-            // the time first: a month cell is narrow and cuts the rest off
-            return { html: '<div class="st-ev">' + (arg.timeText ? '<b class="sc2-ev-t">' + esc(arg.timeText) + '</b>' : '') + icons + extra + '<span>' + esc(arg.event.title) + '</span></div>' };
+            const sr = '<span class="visually-hidden">' + esc([p.label, c.name, x.label].filter(Boolean).join(', ')) + '. </span>';
+            if (arg.view.type.indexOf('list') === 0) {
+                return { html: '<div class="sch-li">' + sr
+                    + '<span class="sch-li-pl" aria-hidden="true"><i class="bx ' + esc(p.icon) + '"></i>' + esc(p.label) + '</span>'
+                    + '<span class="sch-li-co" aria-hidden="true"><span class="sch-co-dot"></span>' + esc(c.name) + '</span>'
+                    + '<span class="sch-li-x">' + esc(x.text || arg.event.title) + (x.account ? ' <small>· ' + esc(x.account) + '</small>' : '') + extra + '</span>'
+                    + '<span class="sch-li-st is-' + esc(x.state) + '">' + st + esc(x.label) + '</span></div>' };
+            }
+            // the time first (a month cell is narrow and cuts the rest off); a failed / needs-you
+            // item gets a line of its own for its icon and word, so the word is never cut off
+            const word = x.state === 'failed' ? 'Failed' : x.state === 'needs' ? 'Needs you' : '';
+            const time = arg.timeText ? '<b class="sch-ev-t">' + esc(arg.timeText) + '</b>' : '';
+            const pl = '<i class="bx ' + esc(p.icon) + ' sch-ev-pl" aria-hidden="true"></i>';
+            return { html: '<div class="sch-ev' + (word ? ' is-2l' : '') + '">' + sr
+                + (word ? st + '<b class="sch-ev-w">' + word + '</b><span class="sch-ev-br"></span>' + pl + time : pl + time + st)
+                + '<span class="sch-ev-co" aria-hidden="true">' + esc(c.initials) + '</span>'
+                + (x.count > 1 ? '<span class="sch-ev-n" aria-hidden="true">×' + x.count + '</span>' : '')
+                + extra + '<span class="sch-ev-x">' + esc(x.text || arg.event.title) + '</span></div>' };
         },
-        eventClick: (arg) => showPost(Number(arg.event.id)),
+        eventsSet: () => paintSoon(),
+        datesSet: () => paintSoon(),
+        dayCellDidMount: () => paintSoon(),
+        eventClick: (arg) => showPost(Number(arg.event.extendedProps.postId)),
         dateClick: (arg) => {
             const d = new Date(arg.date);
             if (arg.allDay) d.setHours(10, 0, 0, 0);
@@ -120,6 +301,15 @@ $(function () {
         },
     });
     cal.render();
+
+    // what is going out changes on its own: read it again every minute while the page is in view
+    // (not under an open window), and on coming back to the tab
+    setInterval(() => {
+        if (!document.hidden && !document.querySelector('.modal.show')) cal.refetchEvents();
+    }, 60000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && Date.now() - loadedAt > 30000 && !document.querySelector('.modal.show')) cal.refetchEvents();
+    });
 
     $('#schBrands').on('click', '.st-chip', function () {
         $('#schBrands .st-chip').removeClass('is-on');

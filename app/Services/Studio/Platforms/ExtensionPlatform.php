@@ -16,9 +16,11 @@ use RuntimeException;
  *              video (several photos, or none: words only, since 2026-12-14)
  *              > the caption > Post
  *   reddit     a subreddit, or the Reddit account's own profile (u_<name>):
- *              old.reddit.com's submit form (Reddit's API needs Reddit's own
- *              approval since 2023); a gallery of several pictures on
- *              www.reddit.com's submit page (2026-12-14)
+ *              www.reddit.com's submit page (Reddit's API needs Reddit's own
+ *              approval since 2023): text, one picture, or a gallery of several
+ *              (2026-12-14). Until 2026-12-15 (extension 1.7.0) text and one
+ *              picture went on old.reddit.com's form, which Reddit has since
+ *              closed to most accounts ("forbidden")
  *
  * There is nothing to sign in to: an account is added on Studio > Settings
  * (StudioExtensionPosts::addAccount). publish() only queues the target

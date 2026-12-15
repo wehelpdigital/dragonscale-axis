@@ -26,7 +26,10 @@ use RuntimeException;
  *                   for groupsGapDays gets the newest Page post of its company
  *                   (last 7 days) it has not had yet, at a random time in the
  *                   sharing hours, at least groupsMinGapMinutes from any other
- *                   share (profile or group)
+ *                   share (profile or group); since 2026-12-15 the groups are
+ *                   tried in rank order (StudioGroupRank: proven groups by
+ *                   score, a part of each round for groups being tested,
+ *                   rested and "never" groups left out)
  *   writeCaptions() the AI writes the words for that group (first person,
  *                   short, fits the group, never the same words twice), with a
  *                   tracked link at the end; then they wait for the admin's OK
@@ -136,6 +139,8 @@ class StudioGroupShares
             'link' => (bool) $s->groupsLink,
             'minGap' => max(1, (int) ($s->groupsMinGapMinutes ?? 60)),
             'metricsDays' => self::metricsDays($s->metricsDays ?? '1,3,7'),
+            // 2026-12-15: the part of each round for groups still being tested (StudioGroupRank)
+            'explorePct' => StudioGroupRank::explorePct($s),
         ];
     }
 
@@ -238,10 +243,15 @@ class StudioGroupShares
             return 0;
         }
 
+        // 2026-12-15: each group's score and standing, worked out within the hour (StudioGroupRank)
+        $ranked = StudioGroupRank::installed();
+        if ($ranked) {
+            StudioGroupRank::ensureFresh($uid, $now);
+        }
         $groups = StudioFbGroup::active()->forUser($uid)->where('status', 'active')->where('membership', 'member')
             // never one marked unjoinable (asked to join, not let in for 30 days), even if it was switched back on
             ->when(StudioGroupFinder::installed(), fn ($q) => $q->where(fn ($q) => $q->whereNull('joinStatus')->orWhere('joinStatus', '!=', 'unjoinable')))
-            ->get();
+            ->orderBy('id')->get();
         if ($groups->isEmpty()) {
             return 0;
         }
@@ -271,8 +281,17 @@ class StudioGroupShares
             ->reject(fn ($t) => isset($had[$g->id . ':' . $t->id]))
             ->filter(fn ($t) => self::groupAllows($t, $g))->values();
         $named = fn ($g) => $fresh($g)->contains(fn ($t) => is_array(self::groupChoice($t)));
+        if ($ranked) {
+            // 2026-12-15: the groups that can take a share today, in rank order: "always" groups, tested groups by
+            // score with a part of the round (groupsExplorePct) kept for groups being tested, then the rest being
+            // tested, then low interaction; rested and "never" groups left out (a rested one a post named stays in)
+            $open = $groups->reject(fn ($g) => isset($recent[self::fbKey($g)]) || $fresh($g)->isEmpty())->values();
+            $order = StudioGroupRank::order($open, $room, StudioGroupRank::explorePct($s), $named, $now);
+        } else {
+            $order = $groups->shuffle();
+        }
         $made = 0;
-        foreach ($groups->shuffle()->sortBy(fn ($g) => $named($g) ? 0 : 1)->values() as $g) {
+        foreach ($order->sortBy(fn ($g) => $named($g) ? 0 : 1)->values() as $g) {
             if ($room <= 0) {
                 break;
             }
@@ -1268,16 +1287,26 @@ class StudioGroupShares
             if (! $share) {
                 return null;
             }
+            $message = $m[1] === 'gs' ? self::reportShare($s, $share, $ok, $code, $said, $result) : self::reportCheck($s, $share, $ok, $code, $said, $result);
+            // 2026-12-15: a result changed, so the groups' scores and standings are worked out again
+            StudioGroupRank::afterResult($uid);
 
-            return $m[1] === 'gs' ? self::reportShare($s, $share, $ok, $code, $said, $result) : self::reportCheck($s, $share, $ok, $code, $said, $result);
+            return $message;
         }
         if (preg_match('/^(gf|gj)-\d+$/', $id)) {
             return StudioGroupFinder::report($s, $id, $ok, $code, $said, $result);
         }
         if (preg_match('/^pm-([gp])(\d+)$/', $id, $m)) {
             $row = $m[1] === 'g' ? StudioGroupShare::active()->forUser($uid)->find((int) $m[2]) : StudioProfileShare::active()->forUser($uid)->find((int) $m[2]);
+            if (! $row) {
+                return null;
+            }
+            $message = self::reportMetrics($s, $row, $ok, $code, $said, $result);
+            if ($row instanceof StudioGroupShare) {
+                StudioGroupRank::afterResult($uid); // new numbers (or the post is gone)
+            }
 
-            return $row ? self::reportMetrics($s, $row, $ok, $code, $said, $result) : null;
+            return $message;
         }
 
         return null;
@@ -1338,6 +1367,9 @@ class StudioGroupShares
         $g = $share->group;
         $days = self::cfg($s)['metricsDays'];
         if ($ok) {
+            if (StudioGroupRank::installed()) {
+                $share->forceFill(['errorCode' => null]);
+            }
             $pending = ! empty($result['pending']);
             $posted = array_key_exists('posted', $result) ? (bool) $result['posted'] : true;
             $permalink = self::permalink($result['permalink'] ?? null);
@@ -1372,6 +1404,10 @@ class StudioGroupShares
         }
 
         $message = $said !== '' ? $said : 'The extension could not share it.';
+        // 2026-12-15: why it failed (cannot_post counts against the group's score, StudioGroupRank)
+        if (StudioGroupRank::installed()) {
+            $share->forceFill(['errorCode' => $code !== '' ? $code : null]);
+        }
         if ($code === 'not_member') {
             $share->update(['status' => 'failed', 'lastError' => mb_substr('Your Facebook is not a member of this group. ' . $message, 0, 500)]);
             if ($g) {
@@ -1458,7 +1494,9 @@ class StudioGroupShares
         $now = self::now();
         if (! $ok) {
             $gone = in_array($code, ['not_found', 'post_missing'], true);
-            $row->update(['nextMetricsAt' => $gone ? null : StudioProfileShares::intoWindow($s, $now->copy()->addHours(6))]);
+            // 2026-12-15: a group post that went up and is gone now counts against the group (StudioGroupRank)
+            $removed = $gone && $row instanceof StudioGroupShare && $row->status === 'published' && StudioGroupRank::installed() ? ['removedAt' => $row->removedAt ?: $now] : [];
+            $row->update(['nextMetricsAt' => $gone ? null : StudioProfileShares::intoWindow($s, $now->copy()->addHours(6))] + $removed);
 
             return $said !== '' ? $said : ($gone ? 'The post is gone.' : 'The numbers could not be read.');
         }
@@ -1587,6 +1625,7 @@ class StudioGroupShares
                 if ($g = $share->group) {
                     $g->forceFill(['lastSharedAt' => $share->sharedAt, 'sharesCount' => (int) $g->sharesCount + 1])->save();
                 }
+                StudioGroupRank::afterResult((int) $share->usersId);
 
                 return 'Marked as in the group.';
         }

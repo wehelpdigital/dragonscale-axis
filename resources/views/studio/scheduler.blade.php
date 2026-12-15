@@ -46,8 +46,14 @@
         'fileFor' => $fileFor ?? [],
         'now' => now('Asia/Manila')->addMinutes(30)->format('Y-m-d\TH:i'),
         'statuses' => \App\Models\StudioPost::STATUSES,
+        'colors' => $colors,
     ];
     $statusBadge = fn ($s, $map) => '<span class="badge ' . ($map[$s][1] ?? 'bg-secondary') . '">' . e($map[$s][0] ?? $s) . '</span>';
+    // 2026-12-15: a place's / company's colours as CSS variables (StudioColors; studio-scheduler.css reads them)
+    $placeVars = fn ($k) => ($p = $colors['places'][$k] ?? $colors['places']['none'])
+        ? '--p-fill:' . $p['fill'] . ';--p-ink:' . $p['ink'] . ';--p-line:' . $p['line'] . ';--p-line-dk:' . $p['lineDark'] : '';
+    $companyVars = fn ($id) => ($c = ((array) $colors['companies'])[$id] ?? null)
+        ? '--c-fill:' . $c['fill'] . ';--c-ink:' . $c['ink'] . ';--c-line:' . $c['line'] . ';--c-line-dk:' . $c['lineDark'] : '';
 @endphp
 
 @section('content')
@@ -61,7 +67,7 @@
             <div class="st-chips" id="schBrands">
                 <button type="button" class="st-chip is-on" data-brand="">All companies</button>
                 @foreach ($brands as $b)
-                    <button type="button" class="st-chip" data-brand="{{ $b->id }}"><span class="d-inline-block rounded-circle me-1" style="width:.6rem;height:.6rem;background:{{ optional($b->theme)->colors['primary'] ?? '#556ee6' }}"></span>{{ $b->name }}</button>
+                    <button type="button" class="st-chip" data-brand="{{ $b->id }}"><span class="sch-co-dot me-1" style="{{ $companyVars($b->id) }}" aria-hidden="true"></span>{{ $b->name }}</button>
                 @endforeach
             </div>
             <div class="push d-flex gap-2">
@@ -84,7 +90,40 @@
 
         <div class="row">
             <div class="col-xl-8">
-                <div class="card"><div class="card-body"><div id="schCalendar"></div></div></div>
+                <div class="card"><div class="card-body">
+                    {{-- 2026-12-15: what the colours and the greyed days mean; "Colour by" swaps fill and stripe (studio-scheduler.js) --}}
+                    <div class="sch-legend" id="schLegend">
+                        <div class="sch-lg-top">
+                            <div class="sch-lg-row" aria-label="What the days show">
+                                <span class="sch-lg-h">Days</span>
+                                <span class="sch-db is-open"><i class="bx bx-time-five" aria-hidden="true"></i><span>3 to go</span></span>
+                                <span class="sch-db is-attn"><i class="bx bx-error-circle" aria-hidden="true"></i><span>1 needs you</span></span>
+                                <span class="sch-db is-done"><i class="bx bx-check-circle" aria-hidden="true"></i><span>All done</span></span>
+                                <small class="text-secondary">a done day is greyed out</small>
+                            </div>
+                            <div class="sch-by" role="group" aria-label="Colour the posts by">
+                                <span class="sch-lg-h">Colour by</span>
+                                <button type="button" data-by="platform" aria-pressed="true">Platform</button>
+                                <button type="button" data-by="company" aria-pressed="false">Company</button>
+                            </div>
+                        </div>
+                        <div class="sch-lg-row" aria-label="Platforms">
+                            <span class="sch-lg-h">Platforms</span>
+                            @foreach ($colors['places'] as $key => $pl)
+                                <span class="sch-sw is-pl" data-place="{{ $key }}" style="{{ $placeVars($key) }}" @if ($pl['off'] || $key === 'none') hidden data-only-used @endif><span class="sw" aria-hidden="true"><i class="bx {{ $pl['icon'] }}"></i></span>{{ $pl['label'] }}</span>
+                            @endforeach
+                        </div>
+                        <div class="sch-lg-row" aria-label="Companies">
+                            <span class="sch-lg-h">Companies</span>
+                            @foreach ($brands as $b)
+                                <span class="sch-sw is-co" style="{{ $companyVars($b->id) }}"><span class="sw" aria-hidden="true">{{ $b->initials() }}</span>{{ $b->name }}</span>
+                            @endforeach
+                        </div>
+                        <small class="sch-by-note text-secondary" id="schByNote">Each post is filled with its platform's colour; the stripe on its left edge is its company.</small>
+                        <div class="sch-cal-err text-danger small" id="schCalErr" role="alert"></div>
+                    </div>
+                    <div id="schCalendar" class="sch-by-platform"></div>
+                </div></div>
             </div>
             <div class="col-xl-4">
                 <div class="card">
@@ -103,14 +142,14 @@
                                     </div>
                                     <div class="txt">
                                         <b>{{ $p->excerpt(60) }}</b>
-                                        <small class="text-secondary d-block">{{ optional($p->brand)->name }} · {{ $p->scheduledAt ? $p->scheduledAt->format('M j, g:i A') : 'No time yet' }}</small>
+                                        <small class="text-secondary d-block"><span class="sch-co-dot me-1" style="{{ $companyVars($p->brandId) }}" aria-hidden="true"></span>{{ optional($p->brand)->name }} · {{ $p->scheduledAt ? $p->scheduledAt->format('M j, g:i A') : 'No time yet' }}</small>
                                         @if ($with->isNotEmpty())<span class="grp"><i class="bx bx-link-alt me-1"></i>With {{ $with->implode(', ') }}</span>@endif
                                         {!! $statusBadge($p->status, \App\Models\StudioPost::STATUSES) !!}
                                         @if ($p->autoTime && in_array($p->status, ['scheduled', 'draft'], true))<span class="sc2-ai-badge" title="The AI picked this time; it may move to a better one"><i class="bx bx-bot"></i>AI time</span>@endif
                                         <div>
                                             @foreach ($p->targets as $t)
                                                 <span class="tg" title="{{ \App\Models\StudioPostTarget::STATUSES[$t->status][0] ?? $t->status }}{{ $t->lastError ? ': ' . $t->lastError : '' }}">
-                                                    <i class="bx {{ config('studio.platforms.' . $t->platform . '.icon') }}"></i>
+                                                    <i class="bx {{ config('studio.platforms.' . $t->platform . '.icon') }} sch-pl-ic" style="{{ $placeVars($t->platform) }}"></i>
                                                     <i class="bx {{ ['published' => 'bx-check text-success', 'failed' => 'bx-x text-danger', 'processing' => 'bx-loader-alt bx-spin', 'publishing' => 'bx-loader-alt bx-spin'][$t->status] ?? 'bx-time-five text-secondary' }}"></i>
                                                 </span>
                                             @endforeach

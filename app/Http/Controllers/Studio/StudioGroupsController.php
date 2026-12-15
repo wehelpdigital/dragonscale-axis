@@ -10,6 +10,7 @@ use App\Models\StudioShareSetting;
 use App\Models\StudioShortLink;
 use App\Services\Studio\StudioErrors;
 use App\Services\Studio\StudioGroupFinder;
+use App\Services\Studio\StudioGroupRank;
 use App\Services\Studio\StudioGroupShares;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -58,6 +59,7 @@ class StudioGroupsController extends StudioBaseController
             'cfg' => $s ? StudioGroupShares::cfg($s) : null,
             'finder' => $s && StudioGroupFinder::installed(),
             'join' => $s && StudioGroupFinder::installed() ? StudioGroupFinder::cfg($s) : null,
+            'ranking' => $s && StudioGroupRank::installed(),
             'routes' => [
                 'terms' => route('studio-groups.terms'),
                 'joinSettings' => route('studio-groups.join-settings'),
@@ -82,6 +84,15 @@ class StudioGroupsController extends StudioBaseController
         $s = $this->settings();
         $cfg = StudioGroupShares::cfg($s);
         $now = StudioGroupShares::now();
+        // 2026-12-15: each group's rank, score and standing (worked out within the hour; StudioGroupRank)
+        $ranked = StudioGroupRank::installed();
+        if ($ranked) {
+            try {
+                StudioGroupRank::ensureFresh($uid, $now);
+            } catch (\Throwable $e) {
+                report($e); // the page still shows the last scores
+            }
+        }
 
         $groups = StudioFbGroup::active()->forUser($uid)->orderBy('sortOrder')->orderBy('id')->get();
         $shares = StudioGroupShare::active()->forUser($uid)->whereIn('groupId', $groups->pluck('id'))->get(['id', 'groupId', 'status', 'metrics']);
@@ -98,7 +109,7 @@ class StudioGroupsController extends StudioBaseController
         $byGroup = $shares->groupBy('groupId');
         $finder = StudioGroupFinder::installed();
         $terms = $finder ? StudioGroupSearch::forUser($uid)->pluck('term', 'id') : collect();
-        $rows = $groups->map(function (StudioFbGroup $g) use ($byGroup, $clicks, $finder, $terms) {
+        $rows = $groups->map(function (StudioFbGroup $g) use ($byGroup, $clicks, $finder, $terms, $ranked, $now) {
             $mine = $byGroup->get($g->id, collect());
             $measured = $mine->filter(fn ($x) => is_array($x->metrics) && (isset($x->metrics['reactions']) || isset($x->metrics['comments'])));
             $avg = fn (string $k) => $measured->isEmpty() ? null : round($measured->avg(fn ($x) => (int) ($x->metrics[$k] ?? 0)), 1);
@@ -140,6 +151,8 @@ class StudioGroupsController extends StudioBaseController
                 'joinError' => $finder ? $g->joinError : null,
                 'joinRequestedAt' => $finder ? optional($g->joinRequestedAt)->diffForHumans() : null,
                 'joinAnswers' => $finder && is_array($g->joinAnswers) ? $g->joinAnswers : [],
+                // 2026-12-15: rank, standing, approval, interactions, the admin's override
+                'rank' => $ranked ? StudioGroupRank::view($g, $now) : null,
             ];
         })->values();
 
@@ -277,6 +290,21 @@ class StudioGroupsController extends StudioBaseController
                 $g->update(['joinStatus' => 'skipped', 'joinError' => 'You chose not to join it.']);
 
                 return $this->ok(null, 'It will not be joined. It stays on the list, so it is not found again.');
+            case 'rank_always':
+            case 'rank_never':
+            case 'rank_auto':
+            case 'rank_reset':
+                // 2026-12-15: the admin's say over the ranking (StudioGroupRank)
+                if (! StudioGroupRank::installed()) {
+                    return $this->fail('Group ranking is not installed on this server yet (php artisan migrate).');
+                }
+                try {
+                    $message = StudioGroupRank::override($g, substr((string) $request->input('action'), 5));
+                } catch (\Throwable $e) {
+                    return $this->fail(StudioErrors::say($e, 'The ranking could not be changed. Try again.'));
+                }
+
+                return $this->ok(StudioGroupRank::view($g->fresh()), $message);
             case 'check':
                 $g->update(['checkedAt' => null, 'checkError' => null]);
                 $s = $this->settings();
@@ -308,7 +336,11 @@ class StudioGroupsController extends StudioBaseController
             'groupsLink' => 'nullable|boolean',
             'groupsMinGapMinutes' => 'required|integer|min:15|max:720',
             'metricsDays' => ['nullable', 'string', 'max:20', 'regex:/^\s*(\d{1,2}\s*(,\s*\d{1,2}\s*){0,4})?$/'],
+            'groupsExplorePct' => 'nullable|integer|min:0|max:' . StudioGroupRank::EXPLORE_MAX,
         ], [
+            'groupsExplorePct.integer' => 'Write the part for groups being tested as a whole number, like 20.',
+            'groupsExplorePct.min' => 'The part for groups being tested cannot be below 0 %.',
+            'groupsExplorePct.max' => 'At most ' . StudioGroupRank::EXPLORE_MAX . ' % of the shares go to groups being tested.',
             'groupsDailyMax.max' => 'Ten group shares a day is the most (3 or fewer is safer).',
             'groupsDailyMax.min' => 'At least one group share a day.',
             'groupsGapDays.min' => 'Wait at least a day before the same group again.',
@@ -334,7 +366,7 @@ class StudioGroupsController extends StudioBaseController
             'groupsLink' => $request->boolean('groupsLink'),
             'groupsMinGapMinutes' => (int) $request->input('groupsMinGapMinutes'),
             'metricsDays' => implode(',', $days),
-        ]);
+        ] + ($request->filled('groupsExplorePct') && StudioGroupRank::installed() ? ['groupsExplorePct' => (int) $request->input('groupsExplorePct')] : []));
 
         // no more asking: what waits for an OK goes out as if approved
         $released = $asked && ! $request->boolean('groupsReviewFirst') ? StudioGroupShares::approveWaiting($s->fresh()) : 0;

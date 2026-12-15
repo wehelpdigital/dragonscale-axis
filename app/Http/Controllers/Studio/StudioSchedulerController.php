@@ -12,6 +12,8 @@ use App\Models\StudioProject;
 use App\Models\StudioShareSetting;
 use App\Services\Studio\Platforms\StudioPlatforms;
 use App\Services\Studio\StudioBestTime;
+use App\Services\Studio\StudioCalendar;
+use App\Services\Studio\StudioColors;
 use App\Services\Studio\StudioErrors;
 use App\Services\Studio\StudioExtensionPosts;
 use App\Services\Studio\StudioGroupFinder;
@@ -138,6 +140,8 @@ class StudioSchedulerController extends StudioBaseController
             // ?library= opens the composer with a Post library post's files and captions (handed over by its page)
             'preLibrary' => $request->filled('library') ? (int) $request->query('library') : null,
             'platforms' => StudioPlatforms::offered() + ['x' => config('studio.platforms.x')], // X only to draw old posts
+            // 2026-12-15: the calendar's colours by platform and by company (Studio's one map)
+            'colors' => StudioColors::forPage($brands),
             'routes' => $this->routes() + [
                 'data' => route('studio-scheduler.data'),
                 'show' => route('studio-scheduler.show'),
@@ -258,43 +262,29 @@ class StudioSchedulerController extends StudioBaseController
         return array_filter($out, fn ($names) => count($names) > 1);
     }
 
-    /** FullCalendar's feed: ?start=&end=&brand= */
+    /**
+     * FullCalendar's feed: ?start=&end=&brand= → {events, days} (2026-12-15).
+     * One event per place a post goes (each account at its own time, the
+     * Facebook group shares of a post per day, its profile share), each with
+     * its place, company and state; and each day's state (done / attention /
+     * open) with its counts, for what is asked (StudioCalendar).
+     */
     public function data(Request $request)
     {
         $start = $this->date($request->query('start')) ?: now('Asia/Manila')->startOfMonth()->subWeek();
         $end = $this->date($request->query('end')) ?: now('Asia/Manila')->endOfMonth()->addWeek();
-        $q = StudioPost::active()->forUser($this->uid())->with(['brand', 'targets'])
-            ->whereNotNull('scheduledAt')->whereBetween('scheduledAt', [$start, $end]);
-        if ($request->filled('brand')) {
-            $q->where('brandId', (int) $request->query('brand'));
+        if ($end->lte($start) || $start->diffInDays($end) > 120) {
+            return $this->fail('Pick a shorter stretch of days (at most 120).');
         }
-        $colors = ['draft' => '#74788d', 'scheduled' => '#50a5f1', 'publishing' => '#556ee6', 'published' => '#34c38f', 'partial' => '#f1b44c', 'failed' => '#f46a6a', 'canceled' => '#a6b0cf'];
-        $posts = $q->get();
-        $groups = $this->groupNames($posts);
+        try {
+            $events = StudioCalendar::items($this->uid(), $start, $end, $request->filled('brand') ? (int) $request->query('brand') : null);
+        } catch (\Throwable $e) {
+            report($e);
 
-        $events = $posts->map(function (StudioPost $p) use ($colors, $groups) {
-            $icons = $p->targets->pluck('platform')->unique()->map(fn ($pl) => config('studio.platforms.' . $pl . '.icon'))->filter()->values();
-            $files = $p->mediaIdList();
+            return $this->fail(StudioErrors::say($e, 'The calendar could not be read (the error is in the server log). Try again.'), 500);
+        }
 
-            return [
-                'id' => $p->id,
-                'title' => ($p->brand ? $p->brand->name . ': ' : '') . $p->excerpt(50),
-                'start' => $p->scheduledAt->format('Y-m-d\TH:i:s'),
-                'backgroundColor' => $colors[$p->status] ?? '#74788d',
-                'borderColor' => $colors[$p->status] ?? '#74788d',
-                'textColor' => $p->status === 'partial' ? '#1b1300' : '#ffffff',
-                'extendedProps' => [
-                    'status' => $p->status,
-                    'icons' => $icons,
-                    // 2026-12-14: the time was picked by the best-time engine (it may move); made with other companies' posts
-                    'auto' => (bool) $p->autoTime,
-                    'group' => $p->groupKey && isset($groups[$p->groupKey]) ? count($groups[$p->groupKey]) : 0,
-                    'files' => count($files),
-                ],
-            ];
-        })->values();
-
-        return response()->json($events);
+        return $this->ok(['events' => $events, 'days' => (object) StudioCalendar::days($events)]);
     }
 
     /**

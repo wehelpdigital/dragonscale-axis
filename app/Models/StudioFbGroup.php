@@ -18,7 +18,13 @@ class StudioFbGroup extends BaseModel
         'memberCount', 'checkedAt', 'checkError', 'lastSharedAt', 'sharesCount', 'sortOrder', 'delete_status',
         // found and joined by the extension (2026-12-08, StudioGroupFinder)
         'source', 'searchId', 'postsWeek', 'joinStatus', 'joinStartedAt', 'joinRequestedAt', 'joinAttempts', 'joinError', 'joinAnswers', 'unjoinableAt',
+        // ranked by how well sharing to it works (2026-12-15, StudioGroupRank)
+        'rankMode', 'rankScore', 'rankApproval', 'rankInteraction', 'rankPos', 'rankStanding', 'rankStats', 'rankAt', 'rankResetAt',
+        'restedAt', 'restedUntil', 'restReason',
     ];
+
+    /** The admin's say over the ranking (2026-12-15). */
+    public const RANK_MODES = ['auto' => 'Let Studio decide', 'always' => 'Always include', 'never' => 'Never share'];
 
     /** How joining a found group went (null: added by hand). */
     public const JOIN = [
@@ -41,6 +47,15 @@ class StudioFbGroup extends BaseModel
         'joinAttempts' => 'integer',
         'joinAnswers' => 'array',
         'unjoinableAt' => 'datetime',
+        'rankScore' => 'float',
+        'rankApproval' => 'float',
+        'rankInteraction' => 'float',
+        'rankPos' => 'integer',
+        'rankStats' => 'array',
+        'rankAt' => 'datetime',
+        'rankResetAt' => 'datetime',
+        'restedAt' => 'datetime',
+        'restedUntil' => 'datetime',
     ];
 
     public function scopeActive($query)

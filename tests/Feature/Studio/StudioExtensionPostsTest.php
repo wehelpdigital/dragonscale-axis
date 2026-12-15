@@ -26,7 +26,8 @@ class StudioExtensionPostsTest extends StudioTestCase
 {
     private string $key = '';
 
-    private string $version = StudioExtensionPosts::MIN_AGENT;
+    // (2026-12-15: Reddit posts need REDDIT_AGENT; the profile's older versions are tested on their own)
+    private string $version = StudioExtensionPosts::REDDIT_AGENT;
 
     protected function tearDown(): void
     {
@@ -35,7 +36,7 @@ class StudioExtensionPostsTest extends StudioTestCase
         parent::tearDown();
     }
 
-    private function paired(string $version = StudioExtensionPosts::MIN_AGENT): StudioShareSetting
+    private function paired(string $version = StudioExtensionPosts::REDDIT_AGENT): StudioShareSetting
     {
         $s = StudioShareSetting::for($this->admin()->id);
         // profile sharing off: scheduled posts go anyway (the admin picked their time)
@@ -266,6 +267,49 @@ class StudioExtensionPostsTest extends StudioTestCase
         $this->assertNull(StudioExtensionPosts::extensionNote($this->admin()->id, 'instagram'));
     }
 
+    public function test_reddit_posts_wait_for_the_extension_that_posts_on_www_reddit(): void
+    {
+        // 2026-12-15: Reddit closed old.reddit.com, where 1.4-1.6 posted ("forbidden"): Reddit posts wait for 1.7.0
+        $this->paired('1.6.0');
+        $t = $this->schedule($this->subreddit('PHFarming'));
+        $p = $this->schedule($this->profile());
+        StudioPublisher::publishDue();
+        // the profile's post still goes to 1.6.0; the Reddit one waits, saying why
+        $this->assertSame('pp-' . $p->id, $this->api('POST', '/next')->json('data.task.id'));
+        $this->api('POST', '/report', ['taskId' => 'pp-' . $p->id, 'ok' => true])->assertOk();
+        $this->travel(StudioExtensionPosts::GAP_MINUTES + 1)->minutes();
+        $this->api('POST', '/next')->assertOk()->assertJsonPath('data.task', null)
+            ->assertJsonPath('data.message', 'Download the extension again (Studio > Settings) and reload it: version 1.7.0 is needed to post to r/PHFarming (Reddit closed old.reddit.com, where older versions posted).');
+        $this->assertSame('waiting', $this->step($t));
+        $this->assertStringContainsString('the extension in your Chrome is version 1.6.0', (string) StudioExtensionPosts::note($t->fresh()));
+        $this->assertStringContainsString('version 1.7.0 is needed to post to Reddit (Reddit closed old.reddit.com', (string) StudioExtensionPosts::extensionNote($this->admin()->id, 'reddit'));
+        $this->assertStringContainsString('version 1.7.0 is needed to post to r/PHFarming', (string) StudioExtensionPosts::extensionNote($this->admin()->id, 'reddit', $t->fresh()));
+        $this->assertNull(StudioExtensionPosts::extensionNote($this->admin()->id, 'fbprofile'));
+
+        $this->version = StudioExtensionPosts::REDDIT_AGENT;
+        $task = $this->api('POST', '/next')->json('data.task');
+        $this->assertSame(['rp-' . $t->id, 'https://www.reddit.com/r/PHFarming/submit/?type=IMAGE'], [$task['id'], $task['url']]);
+        $this->assertNull(StudioExtensionPosts::extensionNote($this->admin()->id, 'reddit'));
+    }
+
+    public function test_a_failure_that_already_says_what_to_do_is_not_told_twice(): void
+    {
+        $this->paired();
+        $t = $this->schedule($this->subreddit('PHFarming', ['postAs' => 'text']), null, "Soil tips\nTest it first.");
+        StudioPublisher::publishDue();
+        $said = 'Reddit\'s submit page showed no title box (page www.reddit.com/r/PHFarming/submit/, tab hidden). Open www.reddit.com/r/PHFarming/submit/ in this Chrome: if Reddit shows a message there, do what it says; once it shows the post form, press Retry.';
+        foreach ([1, 2, 3] as $try) {
+            $task = $this->api('POST', '/next')->json('data.task');
+            $this->assertSame('rp-' . $t->id, $task['id'], 'try ' . $try);
+            $this->assertSame('https://old.reddit.com/r/PHFarming/submit?selftext=true', $task['fallbackUrl']);
+            $this->api('POST', '/report', ['taskId' => $task['id'], 'ok' => false, 'error' => ['code' => 'no_form', 'message' => $said]])->assertOk();
+            $this->travel(25)->minutes();
+        }
+        $t->refresh();
+        $this->assertSame('failed', $t->status);
+        $this->assertSame('Tried 3 times. ' . $said, $t->lastError);
+    }
+
     public function test_it_waits_a_few_minutes_after_the_last_step_and_before_anything_else(): void
     {
         $this->paired();
@@ -307,8 +351,9 @@ class StudioExtensionPostsTest extends StudioTestCase
         $this->assertSame('processing', $t->fresh()->status, (string) $t->fresh()->lastError);
 
         $task = $this->api('POST', '/next')->json('data.task');
-        $this->assertSame(['rp-' . $t->id, 'reddit_post', 'https://old.reddit.com/r/PHFarming/submit', 'PHFarming', 'anee_io', 'image', 'Tips'],
-            [$task['id'], $task['type'], $task['url'], $task['subreddit'], $task['username'], $task['kind'], $task['flair']]);
+        // 2026-12-15: www.reddit.com's submit page (Reddit closed old.reddit.com); old.reddit's form only as the fallback
+        $this->assertSame(['rp-' . $t->id, 'reddit_post', 'https://www.reddit.com/r/PHFarming/submit/?type=IMAGE', 'https://old.reddit.com/r/PHFarming/submit', 'PHFarming', 'anee_io', 'image', 'Tips'],
+            [$task['id'], $task['type'], $task['url'], $task['fallbackUrl'], $task['subreddit'], $task['username'], $task['kind'], $task['flair']]);
         $this->assertSame('Plant before the rains', $task['title']);
         $this->assertSame("Water at dusk, not at noon.  \nIt saves water.\n\nMore on anee.io https://anee.io/rains", $task['body']);
         $this->assertTrue($task['bodyAsComment']);
@@ -331,7 +376,8 @@ class StudioExtensionPostsTest extends StudioTestCase
         $task = $this->api('POST', '/next')->json('data.task');
         $this->assertSame(['My own for Reddit', "First line stays in the text  \nSecond line", 'text', false],
             [$task['title'], $task['body'], $task['kind'], $task['bodyAsComment']]);
-        $this->assertSame('https://old.reddit.com/r/u_anee_io/submit?selftext=true', $task['url']);
+        // the account's own profile has its own submit page on www.reddit.com
+        $this->assertSame(['https://www.reddit.com/user/anee_io/submit/?type=TEXT', 'https://old.reddit.com/r/u_anee_io/submit?selftext=true'], [$task['url'], $task['fallbackUrl']]);
         $this->assertArrayNotHasKey('mediaUrl', $task);
 
         // a very long first line: cut at 300, and the whole line starts the text

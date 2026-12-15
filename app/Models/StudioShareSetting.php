@@ -20,6 +20,8 @@ class StudioShareSetting extends BaseModel
         'testUrl', 'testRequestedAt', 'testStartedAt', 'testResult', 'delete_status',
         // Facebook Groups (2026-12-04)
         'groupsEnabled', 'groupsDailyMax', 'groupsGapDays', 'groupsReviewFirst', 'groupsLink', 'groupsMinGapMinutes', 'metricsDays',
+        // 2026-12-15: the part of each day's group shares that goes to groups still being tested (StudioGroupRank)
+        'groupsExplorePct',
         // Finding and joining groups (2026-12-08)
         'joinEnabled', 'joinDailyMax', 'joinSearchesPerDay', 'joinGapMin', 'joinGapMax', 'joinMinMembers', 'joinMaxMembers', 'joinPrivacy',
         'joinMinPostsWeek', 'joinSkipWords', 'joinAnswer', 'joinAbout', 'joinNextAt',
@@ -36,6 +38,7 @@ class StudioShareSetting extends BaseModel
         'groupsReviewFirst' => 'boolean',
         'groupsLink' => 'boolean',
         'groupsMinGapMinutes' => 'integer',
+        'groupsExplorePct' => 'integer',
         'joinEnabled' => 'boolean',
         'joinDailyMax' => 'integer',
         'joinSearchesPerDay' => 'integer',

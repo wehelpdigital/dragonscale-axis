@@ -51,11 +51,17 @@ use RuntimeException;
  *
  * Since 2026-12-14 a post may have words only or several photos
  * (StudioPostTarget::mediaIdList()): on the profile a words-only post or several
- * photos in one post; on Reddit a text post, or a gallery (several pictures,
- * www.reddit.com's submit page: old.reddit has no galleries) that falls back to
- * the first picture on old.reddit when the gallery form cannot be used
+ * photos in one post; on Reddit a text post, or a gallery (several pictures) that
+ * falls back to the first picture alone when the gallery form cannot be used
  * (processing.single). Those new kinds go only to extension NEW_KINDS_AGENT
  * (1.6.0) or newer; one photo or one video still goes to MIN_AGENT.
+ *
+ * Since 2026-12-15 every Reddit post goes on www.reddit.com's submit page
+ * (REDDIT_AGENT, 1.7.0): Reddit closed old.reddit.com, where 1.4–1.6 posted (sign-in
+ * only from about July 2026, then only for accounts that used it in the six months
+ * before; others get "forbidden"). old.reddit's address still rides along as the
+ * task's fallbackUrl, used by the extension only when the new page could not be used
+ * and old.reddit still lets the account in.
  *
  * State lives in studio_post_targets.processing (json), studio_accounts.meta and
  * the cache (the last step's time): no tables of its own.
@@ -78,6 +84,13 @@ class StudioExtensionPosts
      * and Reddit galleries. Only those posts wait for it; older ones keep going.
      */
     public const NEW_KINDS_AGENT = '1.6.0';
+
+    /**
+     * 2026-12-15: the version that posts to Reddit on www.reddit.com. Reddit closed
+     * old.reddit.com, where older versions posted ("forbidden"), so every Reddit post
+     * waits for it; the profile's posts do not.
+     */
+    public const REDDIT_AGENT = '1.7.0';
 
     /** Most pictures the extension posts in one post (Facebook's post box, a Reddit gallery). */
     public const MAX_PHOTOS = ['fbprofile' => 10, 'reddit' => 20];
@@ -189,7 +202,7 @@ class StudioExtensionPosts
             . ' within ' . self::WAIT_HOURS . ' hours of its time, so Studio stopped waiting.'
             . ($note ? ' (' . rtrim($note, '.') . '.)' : '')
             . ' Check that Chrome is open with the DS AXIS Facebook Sharer extension connected (its key from Studio > Settings, version '
-            . self::MIN_AGENT . ' or newer) and signed in to ' . ($fb ? 'Facebook' : 'Reddit' . ($a && self::username($a) !== '' ? ' as u/' . self::username($a) : ''))
+            . self::agentFor($t) . ' or newer) and signed in to ' . ($fb ? 'Facebook' : 'Reddit' . ($a && self::username($a) !== '' ? ' as u/' . self::username($a) : ''))
             . ', then press Retry.';
     }
 
@@ -270,10 +283,27 @@ class StudioExtensionPosts
         return $n > 1 && empty(((array) $t->processing)['single']) ? 'gallery' : 'image';
     }
 
-    /** The extension version this target needs: NEW_KINDS_AGENT for words only / several photos / a gallery, else MIN_AGENT. */
+    /**
+     * The extension version this target needs: REDDIT_AGENT for any Reddit post (2026-12-15),
+     * NEW_KINDS_AGENT for words only / several photos on the profile, else MIN_AGENT.
+     */
     public static function agentFor(StudioPostTarget $t): string
     {
+        if ($t->platform === 'reddit') {
+            return self::REDDIT_AGENT;
+        }
+
         return in_array(self::shape($t), ['words', 'photos', 'gallery'], true) ? self::NEW_KINDS_AGENT : self::MIN_AGENT;
+    }
+
+    /** Why a target waits for a newer extension, for a message ("to post ... "). */
+    private static function needWords(StudioPostTarget $t): string
+    {
+        if ($t->platform === 'reddit') {
+            return 'to post ' . self::onWhere($t) . ' (Reddit closed old.reddit.com, where older versions posted)';
+        }
+
+        return 'to post ' . self::shapeWords($t) . ' ' . self::onWhere($t);
     }
 
     private static function checkSize(StudioMedia $m, int $max, string $where): void
@@ -551,10 +581,10 @@ class StudioExtensionPosts
                 continue;
             }
             // 2026-12-14: words only, several photos and galleries need the newer extension; the rest go on
+            // (2026-12-15: every Reddit post needs REDDIT_AGENT)
             $need = self::agentFor($t);
             if (version_compare((string) ($s->agentVersion ?: '0'), $need, '<')) {
-                $held = 'Download the extension again (Studio > Settings) and reload it: version ' . $need . ' is needed to post '
-                    . self::shapeWords($t) . ' ' . self::onWhere($t) . '.';
+                $held = 'Download the extension again (Studio > Settings) and reload it: version ' . $need . ' is needed ' . self::needWords($t) . '.';
                 $note = 'Waiting: the extension in your Chrome is version ' . $s->agentVersion . '. ' . $held;
                 if (self::note($t) !== $note) {
                     self::change($t, fn (array $p) => ($p['step'] ?? '') === 'waiting' ? array_merge($p, ['note' => $note]) : null);
@@ -640,16 +670,18 @@ class StudioExtensionPosts
         $shape = self::shape($t);
         $kind = $shape === 'text' ? 'text' : ($shape === 'gallery' ? 'gallery' : 'image');
         $body = self::redditBody($t);
-        $url = match ($kind) {
-            // old.reddit has no galleries: Reddit's own submit page, on its "Images & Video" tab
-            'gallery' => 'https://www.reddit.com/r/' . rawurlencode($sub) . '/submit/?type=IMAGE',
-            'text' => 'https://old.reddit.com/r/' . rawurlencode($sub) . '/submit?selftext=true',
-            default => 'https://old.reddit.com/r/' . rawurlencode($sub) . '/submit',
-        };
+        // 2026-12-15: www.reddit.com's submit page, on its "Text" or "Images & Video" tab (Reddit closed
+        // old.reddit.com, where 1.4–1.6 posted); the account's own profile (u_<name>) has its own submit page there
+        $base = stripos($sub, 'u_') === 0
+            ? 'https://www.reddit.com/user/' . rawurlencode(substr($sub, 2))
+            : 'https://www.reddit.com/r/' . rawurlencode($sub);
+        $url = $base . '/submit/?type=' . ($kind === 'text' ? 'TEXT' : 'IMAGE');
         $task = ['id' => 'rp-' . $t->id, 'type' => 'reddit_post', 'url' => $url,
+            // old.reddit's form: only when the new page cannot be used and old.reddit still lets the account in (no galleries there)
+            'fallbackUrl' => $kind === 'gallery' ? null : 'https://old.reddit.com/r/' . rawurlencode($sub) . '/submit' . ($kind === 'text' ? '?selftext=true' : ''),
             'subreddit' => $sub, 'username' => self::username($a), 'title' => self::redditTitle($t), 'body' => $body, 'kind' => $kind,
             'flair' => self::flair($a),
-            // picture posts (old.reddit's have no text; a gallery's text box is not typed into): the words go in the first comment
+            // picture posts: the words in the post's own text box when the page shows one, else its first comment
             'bodyAsComment' => $kind !== 'text' && $body !== '',
             'again' => false];
         if ($kind === 'text') {
@@ -766,7 +798,7 @@ class StudioExtensionPosts
         $p = (array) $t->processing;
         $tries = max(1, (int) ($p['tries'] ?? 1));
         if ($t->platform === 'reddit' && in_array($code, self::GALLERY_FALLBACK, true) && self::shape($t) === 'gallery') {
-            // 2026-12-14: Reddit's gallery form could not be used (nothing was pressed): next time the first picture, on old.reddit
+            // 2026-12-14: Reddit's gallery form could not be used (nothing was pressed): next time the first picture alone
             $at = $now->copy()->addMinutes(random_int(5, 10));
             $new = self::change($t, fn (array $p) => ($p['step'] ?? '') === 'done' ? null : array_merge($p, ['step' => 'waiting', 'leasedAt' => null, 'single' => true,
                 'notBefore' => $at->format('Y-m-d H:i:s'), 'lastCode' => $code,
@@ -793,7 +825,10 @@ class StudioExtensionPosts
         } elseif ($code === 'wrong_account' || ($t->platform === 'reddit' && $code === 'logged_out')) {
             $reason = $said !== '' ? $said : 'Chrome is not signed in to Reddit as u/' . ($a ? self::username($a) : '?') . ': sign in to that account on reddit.com, then press Retry.';
         } elseif ($safe) {
-            $reason = rtrim($message, '.') . ' (tried ' . $tries . ' times). Press Retry once it is fixed.';
+            // (the extension's own words may already say what to do and to press Retry: not said twice)
+            $reason = stripos($message, 'retry') !== false
+                ? 'Tried ' . $tries . ' times. ' . $message
+                : rtrim($message, '.') . ' (tried ' . $tries . ' times). Press Retry once it is fixed.';
         } else {
             $reason = $message . (stripos($message, 'retry') === false ? ' Press Retry to try again.' : '');
         }
@@ -945,10 +980,15 @@ class StudioExtensionPosts
             return 'Download the extension again (Studio > Settings) and reload it in Chrome: version ' . self::MIN_AGENT . ' is needed to post on ' . $what
                 . ' (yours is ' . $s->agentVersion . ').';
         }
-        // 2026-12-14: $t (optional): a post with words only / several photos needs NEW_KINDS_AGENT
+        // 2026-12-15: Reddit closed old.reddit.com: every Reddit post needs REDDIT_AGENT
+        if ($platform === 'reddit' && ! $t && version_compare((string) $s->agentVersion, self::REDDIT_AGENT, '<')) {
+            return 'Download the extension again (Studio > Settings) and reload it in Chrome: version ' . self::REDDIT_AGENT . ' is needed to post to Reddit'
+                . ' (Reddit closed old.reddit.com, where older versions posted; yours is ' . $s->agentVersion . ').';
+        }
+        // 2026-12-14: $t (optional): a post with words only / several photos needs NEW_KINDS_AGENT (a Reddit post REDDIT_AGENT)
         if ($t && version_compare((string) $s->agentVersion, self::agentFor($t), '<')) {
-            return 'Download the extension again (Studio > Settings) and reload it in Chrome: version ' . self::agentFor($t) . ' is needed to post '
-                . self::shapeWords($t) . ' ' . self::onWhere($t) . ' (yours is ' . $s->agentVersion . ').';
+            return 'Download the extension again (Studio > Settings) and reload it in Chrome: version ' . self::agentFor($t) . ' is needed '
+                . self::needWords($t) . ' (yours is ' . $s->agentVersion . ').';
         }
         if (! $s->agentSeenAt || $s->agentSeenAt->lt(self::now()->subHour())) {
             return 'The extension has not checked in since ' . ($s->agentSeenAt ? $s->agentSeenAt->format('M j, g:i A') : 'it was set up')

@@ -15,6 +15,7 @@
         'brands' => $brands->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'website' => $b->website])->values(),
         'membership' => \App\Models\StudioFbGroup::MEMBERSHIP,
         'finder' => $finder,
+        'ranking' => $ranking,
     ];
 @endphp
 
@@ -86,6 +87,31 @@
                             <textarea class="form-control form-control-sm" name="notes" rows="2" maxlength="2000" placeholder="What the group is about and its rules, e.g. &quot;Farming tips only. No selling on weekdays. Taglish is fine.&quot; The AI follows them when it writes the words."></textarea>
                         </div>
                     </form>
+                    @if ($ranking)
+                        {{-- 2026-12-15: groups ranked by how well sharing to them works (StudioGroupRank) --}}
+                        <div class="st-bar mb-2 sg-rankbar">
+                            <button type="button" class="btn btn-sm btn-light" data-bs-toggle="collapse" data-bs-target="#sgRankHow" aria-expanded="false" aria-controls="sgRankHow"><i class="bx bx-help-circle me-1"></i>How groups are ranked</button>
+                            <div class="st-chips push" id="sgSort" role="group" aria-label="Sort the groups">
+                                <span class="small text-secondary me-1">Sort:</span>
+                                <button type="button" class="st-chip is-on" data-sort="rank" aria-pressed="true"><i class="bx bx-sort-up" aria-hidden="true"></i> By rank</button>
+                                <button type="button" class="st-chip" data-sort="added" aria-pressed="false"><i class="bx bx-list-ol" aria-hidden="true"></i> Order added</button>
+                            </div>
+                        </div>
+                        <div class="collapse" id="sgRankHow">
+                            <div class="sg-rank-how small mb-3">
+                                <p class="text-dark mb-2"><b>In one sentence:</b> a group's score is what one share there is worth, the chance a share goes up in the group times (1 + the reactions, comments, shares and link clicks a share that went up gets there), with recent shares counting more and every group starting from a fair guess, so one result never makes or breaks it.</p>
+                                <ul class="text-secondary mb-2 ps-3">
+                                    <li><b class="text-dark">Goes up</b>: the share is in the group. <b class="text-dark">Held back</b>: declined by the group's admins, removed after it went up, still waiting for the admins after {{ \App\Services\Studio\StudioGroupRank::PENDING_DAYS }} days, or Facebook did not let you post. Shares still on their way, waiting less than {{ \App\Services\Studio\StudioGroupRank::PENDING_DAYS }} days, or that failed on our side do not count.</li>
+                                    <li><b class="text-dark">Recent counts more</b>: a share from {{ \App\Services\Studio\StudioGroupRank::HALF_LIFE_DAYS }} days ago counts half, from {{ 2 * \App\Services\Studio\StudioGroupRank::HALF_LIFE_DAYS }} days ago a quarter.</li>
+                                    <li><b class="text-dark">A fair start</b>: every group starts as if {{ \App\Services\Studio\StudioGroupRank::PRIOR_LIVE }} shares went up and {{ \App\Services\Studio\StudioGroupRank::PRIOR_BLOCKED }} did not, and as if {{ \App\Services\Studio\StudioGroupRank::PRIOR_SHARES }} shares got your groups' average interactions.</li>
+                                    <li><b class="text-dark">Each day</b>: groups already tested go first, best score first; about <b class="text-dark" data-explore-pct>{{ $cfg['explorePct'] ?? \App\Services\Studio\StudioGroupRank::EXPLORE_DEFAULT }}</b>% of the shares go to groups <b class="text-dark">being tested</b> (fewer than {{ \App\Services\Studio\StudioGroupRank::TEST_TRIES }} results, such as newly joined ones), picked with a fair draw that favours the promising ones; groups with <b class="text-dark">low interaction</b> come last. The daily limit, the days between shares to a group, the minutes between shares and your hours always hold.</li>
+                                    <li><b class="text-dark">Rested</b>: after {{ \App\Services\Studio\StudioGroupRank::REST_IN_A_ROW }} shares in a row are held back, or when under {{ (int) (\App\Services\Studio\StudioGroupRank::REST_BELOW * 100) }}% went up after {{ \App\Services\Studio\StudioGroupRank::REST_MIN_TRIES }} or more, a group is not shared to for {{ \App\Services\Studio\StudioGroupRank::REST_DAYS }} days, then it is tested again.</li>
+                                    <li><b class="text-dark">Low interaction</b>: shares go up, but {{ \App\Services\Studio\StudioGroupRank::LOW_MIN_MEASURED }} or more with numbers average under {{ (int) \App\Services\Studio\StudioGroupRank::LOW_AVG }} reaction, comment, share or click each. It stays on the list and moves down.</li>
+                                </ul>
+                                <p class="text-secondary mb-0">Numbers come from the extension (it reads each group post {{ implode(', ', $cfg['metricsDays'] ?? [1, 3, 7]) }} days after it went up) and from tracked-link clicks. Use <i class="bx bx-slider-alt"></i> on a group to always include it, never share to it, or reset its score.</p>
+                            </div>
+                        </div>
+                    @endif
                     <div id="sgGroups"></div>
                 </div>
             </div>
@@ -187,7 +213,7 @@
                             <button type="button" class="st-chip" data-filter="all">All</button>
                         </div>
                     </div>
-                    <p class="text-secondary small mb-2">Each day up to your limit of group shares is planned across all companies: a joined group gets the newest Page post of its company it has not had yet, with words the AI writes for that group. Edit the words, then approve; or share now, write again, or skip.</p>
+                    <p class="text-secondary small mb-2">Each day up to your limit of group shares is planned across all companies{{ $ranking ? ', best-ranked groups first, with a part for groups still being tested' : '' }}: a joined group gets the newest Page post of its company it has not had yet, with words the AI writes for that group. Edit the words, then approve; or share now, write again, or skip.</p>
                     <div id="sgQueue"></div>
                 </div>
             </div>
@@ -235,6 +261,13 @@
                                             <input type="text" class="form-control form-control-sm" id="sgDays" name="metricsDays" maxlength="20" value="{{ implode(',', $cfg['metricsDays']) }}" placeholder="1,3,7">
                                             <div class="form-text text-body-secondary">Reactions, comments, shares and views, read by the extension.</div>
                                         </div>
+                                        @if ($ranking)
+                                            <div class="col-sm-4">
+                                                <label class="form-label text-dark small mb-1" for="sgExplore">Shares for groups being tested (%)</label>
+                                                <input type="number" class="form-control form-control-sm" id="sgExplore" name="groupsExplorePct" min="0" max="{{ \App\Services\Studio\StudioGroupRank::EXPLORE_MAX }}" value="{{ $cfg['explorePct'] }}">
+                                                <div class="form-text text-body-secondary">The rest go to the best-ranked groups. 20 keeps trying new groups; 0 only when no tested group is free.</div>
+                                            </div>
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -274,6 +307,42 @@
             </form>
         </div>
     </div>
+
+    @if ($ranking)
+        {{-- 2026-12-15: the admin's say over one group's ranking --}}
+        <div class="modal fade st-modal" id="sgRankModal" tabindex="-1" aria-labelledby="sgRankTitle">
+            <div class="modal-dialog modal-dialog-centered">
+                <form class="modal-content" id="sgRankForm">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="sgRankTitle"><i class="bx bx-slider-alt me-2"></i>Ranking of <span data-rank-name></span></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="id">
+                        <div class="sg-rank-now mb-3" data-rank-now></div>
+                        <fieldset>
+                            <legend class="form-label text-dark small fw-semibold mb-1">Who decides when it gets a share</legend>
+                            @foreach (\App\Models\StudioFbGroup::RANK_MODES as $k => $label)
+                                <label class="form-check mb-1">
+                                    <input class="form-check-input" type="radio" name="rankMode" value="{{ $k }}">
+                                    <span class="form-check-label text-dark">{{ $label }}
+                                        <small class="d-block text-secondary">{{ ['auto' => 'By its score: tested groups first, a part of each day for groups being tested, rested when it keeps holding posts back.', 'always' => 'First in line whenever it can take a share (the daily limit, the days between shares and your hours still hold). Never rested.', 'never' => 'Never planned. It stays on the list, and its numbers stay.'][$k] }}</small>
+                                    </span>
+                                </label>
+                            @endforeach
+                        </fieldset>
+                    </div>
+                    <div class="modal-footer justify-content-between">
+                        <button type="button" class="btn btn-light text-danger" data-rank-reset><i class="bx bx-reset me-1"></i>Reset the score</button>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary"><i class="bx bx-save me-1"></i>Save</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    @endif
 @endsection
 
 @section('script')

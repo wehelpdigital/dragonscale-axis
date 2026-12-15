@@ -159,8 +159,9 @@ class StudioComposerTest extends StudioTestCase
         $this->assertSame('Para sa mga gamer!', $posts[$dsg->id]->targets->firstWhere('platform', 'facebook')->caption);
 
         // the list and the calendar say they were made together
-        $events = collect($this->actingAs($this->admin())->getJson(route('studio-scheduler.data', ['start' => '2026-11-20', 'end' => '2026-12-05']))->assertOk()->json());
-        $this->assertSame([3, 3, 3], $events->pluck('extendedProps.group')->all());
+        // (2026-12-15: an event per account, so one per post here)
+        $events = collect($this->actingAs($this->admin())->getJson(route('studio-scheduler.data', ['start' => '2026-11-20', 'end' => '2026-12-05']))->assertOk()->json('data.events'));
+        $this->assertSame([3, 3, 3], $events->unique('extendedProps.postId')->pluck('extendedProps.group')->values()->all());
         $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk()->assertSee('With Dragon Scale Games, John Tugare');
 
         // editing opens the whole group; John Tugare taken out, the rest changed
@@ -274,7 +275,7 @@ class StudioComposerTest extends StudioTestCase
         $this->assertSame(min($igT->scheduledAt->timestamp, $fbT->scheduledAt->timestamp), $post->scheduledAt->timestamp, 'the post shows its first time');
 
         // the calendar and the list say the time was AI-picked
-        $this->assertTrue(collect($this->actingAs($this->admin())->getJson(route('studio-scheduler.data', ['start' => '2026-11-20', 'end' => '2026-12-31']))->json())->firstWhere('id', $post->id)['extendedProps']['auto']);
+        $this->assertTrue(collect($this->actingAs($this->admin())->getJson(route('studio-scheduler.data', ['start' => '2026-11-20', 'end' => '2026-12-31']))->json('data.events'))->firstWhere('extendedProps.postId', $post->id)['extendedProps']['auto']);
         $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk()->assertSee('AI time');
     }
 

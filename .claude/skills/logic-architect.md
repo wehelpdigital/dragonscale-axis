@@ -661,6 +661,51 @@ studio_account_stats (the companies' shared accounts)  the last read before the 
 ```
 Range: `from = today − (days − 1)`; "All" (0) starts at the first result of any of those (≤ 365 days, ≥ 7); past 90 days the buckets are Monday weeks. The page draws: the KPI tiles (a tile = the sum of its chart), what went out each day (stacked per place in the fixed order facebook, group, profile, instagram, youtube, tiktok, linkedin, fbprofile, then pinterest, reddit, linkedin_page, x folded into "Other"), clicks each day, followers gained, clicks by hour, went out vs failed and clicks per place and per company, top 10 posts and groups + "Other", clicks by kind of post (from the post's media: video / photo / several photos / words only).
 
+**Group ranking** (2026-12-15, `StudioGroupRank`; details in codebase-architect §10.8): which Facebook groups get each day's shares first.
+```
+a share's result ── gs/gc/pm-g report, queue "done" ──► StudioGroupRank::afterResult(uid) ─► recompute(uid)
+  published = live │ declined │ published + gone (removedAt) │ pending > 7 days │ failed cannot_post  = blocked
+  pending < 7 days = waiting (not counted yet) │ other failures = not counted
+recompute (also ensureFresh: rows > 60 min old, in planFor and /studio-groups-data; studio:run hourly)
+  per group (pooled by company + fbKey, since the owner's reset), each result weighted w = 0.5^(days/30):
+    p = (Σw live + 2) / (Σw live + Σw blocked + 3)
+    I = (Σw·e + 2μ) / (Σw + 2)   e = reactions + comments + shares + link clicks of a measured live share
+    μ = (others' Σw·e + 3) / (others' Σw + 3)   (the company's other groups, or every company's when < 3 measured)
+    score = p × (1 + I)
+  standing: rested (until restedUntil) │ testing (< 3 results since the last rest) │ low (≥ 3 measured, avg < 1)
+            │ top (p ≥ 0.5) │ mixed
+  auto mode: last 3 results blocked, or < 25 % live after ≥ 6 ──► rested 30 days, planned shares skipped
+planFor(uid) ── groups that can take a share now ──► order(open, room, groupsExplorePct, named)
+  always (by score) → proven (top/mixed) by score for room − E − always → E groups being tested
+  (Thompson draw, best first; E = room × pct, fraction rounded up at random) → the rest → low
+  never and rested left out (a rested group named by the composer stays); composer-named first;
+  daily limit, 7-day gap per group, minutes between shares and hours unchanged
+owner: rank_always │ rank_never │ rank_auto │ rank_reset  (POST /studio-groups-action)
+```
+
+**Reddit posts through the Sharer extension** (1.7.0, 2026-12-15; details in codebase-architect §10.8 "Reddit on www.reddit.com"). Reddit closed old.reddit.com, where 1.4–1.6 posted (sign-in only from about July 2026, then only for accounts that used it in the six months before; the user's account got "forbidden (reddit.com)" three times), so every Reddit post now goes on www.reddit.com and waits for extension `REDDIT_AGENT` 1.7.0.
+```
+StudioExtensionPosts::dueTask ── agentVersion < 1.7.0 ──► held: "version 1.7.0 is needed to post to r/x (Reddit closed old.reddit.com ...)"
+   └─ task rp-<id>: url = www.reddit.com/r/<sub>/submit/?type=TEXT|IMAGE  (u_<name>: /user/<name>/submit/)
+                    fallbackUrl = old.reddit.com/r/<sub>/submit[?selftext=true]  (null for a gallery)
+background.js redditStep ──► reddit.js on the www tab:
+   account: /api/me.json → /user/me/ (moves to /user/<name>/ or sign-in) → #login-button   wrong/none → stop
+   again: /user/<name>/submitted.json → else /user/<name>/submitted/ (shreddit-post attributes)   found → done
+   Text / Images & Video tab → title → words (Switch to Markdown → textarea, else paste into the rich box)
+   → pictures (the page's own file input; gallery = multiple) → flair → Post when on ──"pressed" (+bodyInPost)
+   answers: new post page → posted │ toast/alert words → refusal(): rate_limited (retryMinutes) │ not_allowed │
+            flair_required │ text_off │ images_off │ no_subreddit │ needs_you (human check, post check) │ reddit_refused
+            no answer → the account's posts (15 min) → posted, else unsure
+   no_form / no_file_input before any press, fallbackUrl, old.reddit not marked closed in the last 30 days:
+      navigate once to old.reddit ── "forbidden" / its sign-in / www's sign-in → old_closed ──► the www words +
+      "(old.reddit.com, tried instead, is closed to this account too.)", oldRedditClosed = now (30 days)
+      ── its form works → 1.4.0's steps there │ its form fails too → the www words + a note        (never a loop)
+   posted, words not in the post (bodyInPost false) → the new post's www page: comment-body-header
+      comment-composer-host → Markdown → Comment (a failed comment never fails the post: commentError)
+StudioExtensionPosts::report → reportOk (link normalised to www) │ reportFail (safe codes retried ≤ 3, "Tried N times. " +
+   the extension's words when they already say Retry; the rest fail at once with what to do)
+```
+
 ### 8d+. Studio Post library (2026-12-07)
 
 ```

@@ -21,6 +21,8 @@ class StudioGroupShare extends BaseModel
         'usersId', 'brandId', 'groupId', 'postId', 'targetId', 'postUrl', 'text', 'linkId', 'status', 'dueAt', 'startedAt',
         'sharedAt', 'publishedAt', 'permalink', 'attempts', 'aiAttempts', 'lastError', 'nextCheckAt', 'checks', 'metrics',
         'metricsAt', 'nextMetricsAt', 'metricsReads', 'delete_status',
+        // 2026-12-15 (StudioGroupRank): why it failed, and when a post that went up was found gone
+        'errorCode', 'removedAt',
     ];
 
     protected $casts = [
@@ -41,6 +43,7 @@ class StudioGroupShare extends BaseModel
         'aiAttempts' => 'integer',
         'checks' => 'integer',
         'metricsReads' => 'integer',
+        'removedAt' => 'datetime',
     ];
 
     public function scopeActive($query)

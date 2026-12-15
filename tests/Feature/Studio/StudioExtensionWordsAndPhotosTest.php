@@ -15,9 +15,10 @@ use App\Services\Studio\StudioPublisher;
  * Facebook profile and on Reddit, through the Sharer extension (1.6.0):
  * the task carries every file (`media`), a profile post with none says
  * `textOnly`, several photos on Reddit are a gallery on Reddit's own submit
- * page (falling back to the first picture on old.reddit when the gallery form
- * cannot be used). Only those new kinds wait for 1.6.0: an older extension
- * keeps posting what it already could.
+ * page (falling back to the first picture alone when the gallery form cannot
+ * be used). Only those new kinds wait for 1.6.0: an older extension keeps
+ * posting what it already could. Since 2026-12-15 every Reddit post waits for
+ * 1.7.0 (www.reddit.com: Reddit closed old.reddit.com, where older ones posted).
  */
 class StudioExtensionWordsAndPhotosTest extends StudioTestCase
 {
@@ -127,7 +128,7 @@ class StudioExtensionWordsAndPhotosTest extends StudioTestCase
 
     public function test_several_photos_on_reddit_are_a_gallery_on_reddits_own_submit_page(): void
     {
-        $this->paired();
+        $this->paired(StudioExtensionPosts::REDDIT_AGENT);
         $t = $this->due($this->subreddit(), $this->photos(2), "Soil test results\nWhat I learned this season. #farm");
         StudioPublisher::publishDue();
 
@@ -137,11 +138,13 @@ class StudioExtensionWordsAndPhotosTest extends StudioTestCase
             [$task['id'], $task['type'], $task['kind'], $task['url'], $task['title'], $task['bodyAsComment']]);
         $this->assertCount(2, $task['media']);
         $this->assertSame('What I learned this season.', $task['body']);
+        // old.reddit has no galleries: no fallback there
+        $this->assertNull($task['fallbackUrl']);
     }
 
     public function test_a_gallery_reddit_cannot_take_goes_as_its_first_picture_next_time(): void
     {
-        $this->paired();
+        $this->paired(StudioExtensionPosts::REDDIT_AGENT);
         $t = $this->due($this->subreddit(), $this->photos(3), 'Soil test results');
         StudioPublisher::publishDue();
         $this->assertSame('gallery', $this->api('POST', '/next')->json('data.task.kind'));
@@ -155,7 +158,7 @@ class StudioExtensionWordsAndPhotosTest extends StudioTestCase
 
         $this->travel(11)->minutes();
         $task = $this->api('POST', '/next')->json('data.task');
-        $this->assertSame(['image', 'https://old.reddit.com/r/PHFarming/submit'], [$task['kind'], $task['url']]);
+        $this->assertSame(['image', 'https://www.reddit.com/r/PHFarming/submit/?type=IMAGE', 'https://old.reddit.com/r/PHFarming/submit'], [$task['kind'], $task['url'], $task['fallbackUrl']]);
         $this->assertCount(1, $task['media']);
 
         $msg = $this->api('POST', '/report', ['taskId' => 'rp-' . $t->id, 'ok' => true, 'result' => ['permalink' => 'https://old.reddit.com/r/PHFarming/comments/1h9x/soil/']])
@@ -164,16 +167,16 @@ class StudioExtensionWordsAndPhotosTest extends StudioTestCase
         $this->assertSame('published', $t->fresh()->status);
     }
 
-    public function test_words_only_on_reddit_is_a_text_post_any_extension_can_make(): void
+    public function test_words_only_on_reddit_is_a_text_post(): void
     {
-        $this->paired('1.5.0');
+        $this->paired(StudioExtensionPosts::REDDIT_AGENT);
         $t = $this->due($this->subreddit(), [], "Asking the community\nHow do you test your soil?");
         StudioPublisher::publishDue();
 
         $task = $this->api('POST', '/next')->json('data.task');
 
-        $this->assertSame(['text', 'https://old.reddit.com/r/PHFarming/submit?selftext=true', 'Asking the community', 'How do you test your soil?', [], false],
-            [$task['kind'], $task['url'], $task['title'], $task['body'], $task['media'], $task['bodyAsComment']]);
+        $this->assertSame(['text', 'https://www.reddit.com/r/PHFarming/submit/?type=TEXT', 'https://old.reddit.com/r/PHFarming/submit?selftext=true', 'Asking the community', 'How do you test your soil?', [], false],
+            [$task['kind'], $task['url'], $task['fallbackUrl'], $task['title'], $task['body'], $task['media'], $task['bodyAsComment']]);
         $this->assertSame('rp-' . $t->id, $task['id']);
     }
 

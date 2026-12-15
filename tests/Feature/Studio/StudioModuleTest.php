@@ -590,7 +590,7 @@ class StudioModuleTest extends StudioTestCase
         $this->assertSame('deleted', StudioPost::find($id)->delete_status);
 
         $this->as()->getJson(route('studio-scheduler.data', ['start' => now()->subMonth()->toIso8601String(), 'end' => now()->addMonth()->toIso8601String()]))
-            ->assertOk()->assertJsonCount(0);
+            ->assertOk()->assertJsonCount(0, 'data.events');
     }
 
     // ------------------------------------------------------------------
