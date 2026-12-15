@@ -4,7 +4,9 @@ namespace App\Services\Games;
 
 /**
  * The first game on the studio website, as the migration that made
- * games_site_games adds it. Edited from then on in Games > Website. The
+ * games_site_games adds it (renamed from Salpakan Tactics! to Salpak Generals!
+ * on 2026-12-15; 2026_12_15_100000_salpak_generals_on_the_website moves a
+ * database that still has the old words). Edited from then on in Games > Website. The
  * pictures are the website's own (/images/games/salpakan/...); the website
  * carries the same words as its fallback when DS AXIS can't be reached.
  */
@@ -14,17 +16,17 @@ class GamesSiteDefaults
     {
         return [
             'gameKey' => 'salpakan',
-            'slug' => 'salpakan-tactics',
-            'name' => 'Salpakan Tactics!',
+            'slug' => 'salpak-generals',
+            'name' => 'Salpak Generals!',
             'tagline' => 'Hidden ranks. Bold bluffs. One flag to capture.',
             'genre' => 'Strategy · 2 players',
             'status' => 'live',
             'playUrl' => rtrim((string) config('games.salpakan.api_url'), '/') . '/play/',
             'accent' => '#ff5a8a',
-            'summary' => 'The Filipino battlefield classic, rebuilt as a bright 3D board game. Hide your ranks, read your rival, and send your Spy at their Five-Star General. Play the AI in your browser, or anyone online.',
+            'summary' => 'The classic board game of hidden ranks, rebuilt in bright 3D. Hide your ranks, read your rival, and send your Spy at their Five-Star General. Play the AI in your browser, or anyone online.',
             'description' => "Two armies of 21 pieces face each other across a board, every rank hidden from the other side. When two pieces meet, a referee compares them in secret: the higher rank stays, the lower one leaves, and equals knock each other out. Only the result is ever shown.\n\n"
                 . "Win by capturing the enemy Flag, or by marching your own Flag across to the far row. Privates are many and brave, Spies take out any officer, and Generals rule the board -- until a Spy finds them.\n\n"
-                . "Salpakan Tactics! keeps the game you grew up with and adds a little mischief: optional powerups (fog, decoys, intel, traps), ranked seasons, guilds, a world of hometown leaderboards, and a shop of boards, arenas and pieces from cultures all over the world. Every match is free to play.",
+                . "Salpak Generals! keeps the game you grew up with and adds a little mischief: optional powerups (fog, decoys, intel, traps), ranked seasons, guilds, a world of hometown leaderboards, and a shop of boards, arenas and pieces from cultures all over the world. Every match is free to play.",
             'platforms' => [
                 ['key' => 'web', 'status' => 'live', 'url' => ''],
                 ['key' => 'android', 'status' => 'soon', 'url' => ''],

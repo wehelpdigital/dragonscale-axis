@@ -256,8 +256,8 @@ class GamesWebsiteTest extends GamesTestCase
         $admin = $this->admin();
         $this->site('POST', '/checkouts/' . self::TOKEN);
 
-        $this->actingAs($admin)->get(route('games-site.index'))->assertOk()->assertSee('Salpakan Tactics!');
-        $this->actingAs($admin)->get(route('games-site.edit', ['id' => GameSiteGame::first()->id]))->assertOk()->assertSee('salpakan-tactics');
+        $this->actingAs($admin)->get(route('games-site.index'))->assertOk()->assertSee('Salpak Generals!');
+        $this->actingAs($admin)->get(route('games-site.edit', ['id' => GameSiteGame::first()->id]))->assertOk()->assertSee('salpak-generals');
         $this->actingAs($admin)->get(route('games-payments.index'))->assertOk()->assertSee('Lava Pit');
         $this->actingAs($admin)->getJson(route('games-payments.show', ['id' => GamePayment::first()->id]))->assertOk()->assertJsonPath('payment.total', 291);
 
@@ -268,7 +268,7 @@ class GamesWebsiteTest extends GamesTestCase
         $this->assertFalse(GamesSiteSettings::pay()['aiAutoApprove']);
 
         $this->actingAs($admin)->post(route('games-site.save'), [
-            'id' => GameSiteGame::first()->id, 'name' => 'Salpakan Tactics!', 'gameKey' => 'salpakan', 'slug' => 'salpakan-tactics',
+            'id' => GameSiteGame::first()->id, 'name' => 'Salpak Generals!', 'gameKey' => 'salpakan', 'slug' => 'salpak-generals',
             'status' => 'live', 'tagline' => 'A new line', 'platforms' => [['key' => 'web', 'status' => 'live', 'url' => '']],
             'features' => [['title' => 'One', 'text' => 'Two']], 'screenshots' => [['url' => '/images/games/salpakan/01-match.webp', 'caption' => 'Kept']],
         ])->assertRedirect(route('games-site.index'));
@@ -277,6 +277,34 @@ class GamesWebsiteTest extends GamesTestCase
         $this->actingAs($admin)->postJson(route('games-salpakan-settings.rate'), ['usdToPhpRate' => 59.5])->assertOk();
         $this->assertSame(['php_per_usd' => 59.5], $this->game->settingsPut);
         $this->assertSame('59.5', GameSetting::getValue('salpakan', 'usdToPhpRate'));
+    }
+
+    public function test_an_entry_still_named_salpakan_tactics_takes_the_new_name(): void
+    {
+        $game = GameSiteGame::first();
+        DB::table('games_site_games')->where('id', $game->id)->update([
+            'name' => 'Salpakan Tactics!', 'slug' => 'salpakan-tactics', 'tagline' => 'Typed in by hand.',
+            'summary' => 'The Filipino battlefield classic, rebuilt as a bright 3D board game. Hide your ranks.',
+            'description' => "Salpakan Tactics! keeps the game you grew up with.\n\nSalpakan is the classic.",
+            'features' => json_encode([['title' => 'Why Salpakan Tactics?', 'text' => 'Because.']]),
+        ]);
+
+        (require database_path('migrations/2026_12_15_100000_salpak_generals_on_the_website.php'))->up();
+
+        $game->refresh();
+        $this->assertSame('Salpak Generals!', $game->name);
+        $this->assertSame('salpak-generals', $game->slug);
+        $this->assertSame('Typed in by hand.', $game->tagline);
+        $this->assertSame('The classic board game of hidden ranks, rebuilt in bright 3D. Hide your ranks.', $game->summary);
+        $this->assertSame("Salpak Generals! keeps the game you grew up with.\n\nSalpakan is the classic.", $game->description);
+        $this->assertSame('Why Salpak Generals?', $game->features[0]['title']);
+        $this->site('GET', '/site')->assertOk()
+            ->assertJsonPath('data.games.0.slug', 'salpak-generals')->assertJsonPath('data.games.0.name', 'Salpak Generals!');
+
+        // Run again, or on an entry someone already renamed: nothing changes.
+        DB::table('games_site_games')->where('id', $game->id)->update(['name' => 'My own name']);
+        (require database_path('migrations/2026_12_15_100000_salpak_generals_on_the_website.php'))->up();
+        $this->assertSame('My own name', $game->fresh()->name);
     }
 
     // ---- The GCash fee: what the AI's reading costs ----
