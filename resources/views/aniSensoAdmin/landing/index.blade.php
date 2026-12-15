@@ -455,7 +455,7 @@
                 {{-- ===== 5. Testimonials ===== --}}
                 <div class="card lp-sec" id="sec-testimonials"><div class="card-body">
                     <h4 class="card-title"><span class="n">5</span> Testimonials</h4>
-                    <p class="lp-lead">Real farmers only, with their consent: a name, a photo, what they do and where, and a result that can be counted. The first three show. With none, the section is not shown at all.</p>
+                    <p class="lp-lead">Real farmers only, with their consent: a name, a photo, what they do and where, and a result that can be counted (their yield, like 6.8 t/ha this wet season). The first three show on this page, and every one slides under the plan card on the Pricing page, Sign up and the Plans page. With none, they are not shown at all.</p>
                     <div class="row g-3 mb-2">
                         @include('aniSensoAdmin.landing.field', ['name' => 'testimonials[headline]', 'label' => 'Headline', 'value' => $page['testimonials']['headline'], 'default' => $d['testimonials']['headline']])
                     </div>
