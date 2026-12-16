@@ -225,6 +225,7 @@ class OutreachSetting extends BaseModel
             'warmupStartCap' => 5,
             'warmupIncrementPerDay' => 2,
             'aiRephraseEnabled' => true,
+            'trackOpens' => true,
             'aiWebSearchEnabled' => true,
             'aiSearchesPerLead' => 3,
             'outreachEnabled' => false,

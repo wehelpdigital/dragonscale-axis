@@ -7,6 +7,7 @@ use App\Modules\OutreachEngine\Http\Controllers\DashboardController;
 use App\Modules\OutreachEngine\Http\Controllers\FlowController;
 use App\Modules\OutreachEngine\Http\Controllers\InboxController;
 use App\Modules\OutreachEngine\Http\Controllers\LeadsController;
+use App\Modules\OutreachEngine\Http\Controllers\OpenController;
 use App\Modules\OutreachEngine\Http\Controllers\ScraperController;
 use App\Modules\OutreachEngine\Http\Controllers\SettingsController;
 use App\Modules\OutreachEngine\Http\Controllers\TemplatesController;
@@ -170,3 +171,17 @@ Route::get('/outreach-unsubscribe', [UnsubscribeController::class, 'show'])->nam
 Route::post('/outreach-unsubscribe', [UnsubscribeController::class, 'confirm'])
     ->name('outreach.unsubscribe.confirm')
     ->middleware('throttle:30,1');
+
+// The open tracker's 1x1 picture in every flow email (?t= the send's random trackingId).
+// No login, no session, no cookies (as Studio's /go): an email client loading a picture
+// costs no session row and gets no cookie. Always the same tiny GIF.
+Route::get('/outreach-open', [OpenController::class, 'pixel'])->name('outreach.open')->withoutMiddleware([
+    App\Http\Middleware\EncryptCookies::class,
+    Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+    Illuminate\Session\Middleware\StartSession::class,
+    Illuminate\View\Middleware\ShareErrorsFromSession::class,
+    App\Http\Middleware\VerifyCsrfToken::class,
+    App\Http\Middleware\Localization::class,
+    App\Http\Middleware\SingleSession::class,
+    App\Http\Middleware\TouchScheduleSync::class,
+])->middleware('throttle:300,1');

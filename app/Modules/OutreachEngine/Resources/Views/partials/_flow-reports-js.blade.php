@@ -208,6 +208,8 @@
                 spark: s.sent, sparkName: 'Emails sent', color: color('Sent') },
             { key: 'delivered', label: 'Delivered', value: k.delivered, rate: k.sent ? k.deliveredRate : null,
                 note: k.sent ? 'of ' + num(k.sent) + ' sent' : 'Emails that did not bounce.' },
+            { key: 'opened', label: 'Opened', value: k.opened, rate: k.tracked ? k.openRate : null,
+                note: k.tracked ? 'of ' + plural(k.tracked, 'email', 'emails') + ' with the open tracker (a rough sign)' : 'Shows once emails with the open tracker go out.' },
             { key: 'replies', label: 'Replies', value: k.replied, rate: k.emailed ? k.replyRate : null,
                 note: k.emailed ? 'of ' + plural(k.emailed, 'business', 'businesses') + ' emailed' : 'They show once emails go out.',
                 spark: s.replies, sparkName: 'Replies', color: color('Replies') },
@@ -386,8 +388,8 @@
                 } }
             ],
             table: {
-                head: ['Step', 'Sent', 'Replies', 'Reply rate', 'Bounces', 'Bounce rate'],
-                rows: steps.map(function (st) { return [st.label, num(st.sent), num(st.replied), rate(st.replyRate), num(st.bounced), rate(st.bounceRate)]; })
+                head: ['Step', 'Sent', 'Opened', 'Open rate', 'Replies', 'Reply rate', 'Bounces', 'Bounce rate'],
+                rows: steps.map(function (st) { return [st.label, num(st.sent), num(st.opened), rate(st.openRate), num(st.replied), rate(st.replyRate), num(st.bounced), rate(st.bounceRate)]; })
             }
         });
 

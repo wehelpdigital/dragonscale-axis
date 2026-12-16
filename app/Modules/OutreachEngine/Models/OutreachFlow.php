@@ -3,6 +3,7 @@
 namespace App\Modules\OutreachEngine\Models;
 
 use App\Models\BaseModel;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -23,6 +24,13 @@ class OutreachFlow extends BaseModel
     const REPLY_STOP = 'stop';
     const REPLY_GOTO = 'goto';
 
+    // What the flow does on Saturday and Sunday, Philippine time (2026-12-17)
+    const WEEKENDS_RUN = 'run';         // every day (emails still only on Settings > Sending's days)
+    const WEEKENDS_NO_SEND = 'nosend';  // no emails on weekends; the rest goes on
+    const WEEKENDS_PAUSE = 'pause';     // nothing at all on weekends
+
+    const WEEKEND_CHOICES = [self::WEEKENDS_RUN, self::WEEKENDS_NO_SEND, self::WEEKENDS_PAUSE];
+
     protected $fillable = [
         'usersId',
         'name',
@@ -31,6 +39,7 @@ class OutreachFlow extends BaseModel
         'aboutOffer',
         'replyRule',
         'replyTarget',
+        'weekends',
         'source',
         'switchedOnAt',
         // The company it emails for (its sender); null = the main mailbox
@@ -66,6 +75,43 @@ class OutreachFlow extends BaseModel
     public function isOn(): bool
     {
         return $this->status === self::STATUS_ON;
+    }
+
+    /** run | nosend | pause (an older row, or anything else, is run). */
+    public function weekendRule(): string
+    {
+        return in_array($this->weekends, self::WEEKEND_CHOICES, true) ? $this->weekends : self::WEEKENDS_RUN;
+    }
+
+    /** Saturday or Sunday in the Philippines. */
+    public static function isWeekend(?Carbon $at = null): bool
+    {
+        return ($at ? $at->copy() : Carbon::now())->timezone('Asia/Manila')->isWeekend();
+    }
+
+    /** The whole flow rests now: nobody goes in, no step runs. */
+    public function pausedAt(?Carbon $at = null): bool
+    {
+        return $this->weekendRule() === self::WEEKENDS_PAUSE && self::isWeekend($at);
+    }
+
+    /** Its emails wait now (they go out from Monday). */
+    public function holdsEmailsAt(?Carbon $at = null): bool
+    {
+        return $this->weekendRule() !== self::WEEKENDS_RUN && self::isWeekend($at);
+    }
+
+    /** For the pages: what it does on weekends, or '' when it runs every day. */
+    public function weekendsLabel(): string
+    {
+        switch ($this->weekendRule()) {
+            case self::WEEKENDS_NO_SEND:
+                return 'No emails on weekends';
+            case self::WEEKENDS_PAUSE:
+                return 'Paused on weekends';
+            default:
+                return '';
+        }
     }
 
     /** The flow JSON as an array (never null). */

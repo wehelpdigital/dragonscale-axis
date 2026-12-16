@@ -823,6 +823,20 @@
                                     </label>
                                     <div><small class="text-body-secondary">Identical copies of one message landing in fifty inboxes is the single loudest spam signal there is.</small></div>
                                 </div>
+
+                                <div class="form-check form-switch mt-3 mb-0">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="trackOpens"
+                                           name="trackOpens" value="1" {{ $settings->trackOpens === null || $settings->trackOpens ? 'checked' : '' }}>
+                                    <label class="form-check-label text-dark" for="trackOpens">
+                                        Track when flow emails are opened
+                                    </label>
+                                    <div><small class="text-body-secondary">
+                                        Each flow email gets a tiny invisible picture. When the lead's email app shows it, the email
+                                        counts as opened: in Flows, the lead's timeline, the Inbox and Reports. It is a rough sign:
+                                        Apple Mail opens every email by itself, and some inboxes block pictures, so an email can be
+                                        read without showing as opened. Turn it off to send emails without the picture.
+                                    </small></div>
+                                </div>
                             </div>
 
                             <div class="col-lg-5">

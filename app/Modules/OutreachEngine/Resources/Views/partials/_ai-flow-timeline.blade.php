@@ -43,6 +43,7 @@ window.AiFlowTimeline = (function () {
         enter: ['bx bx-log-in', '#34c38f'],
         step: ['bx bx-right-arrow-alt', '#74788d'],
         sent: ['bx bx-send', '#556ee6'],
+        opened: ['bx bx-envelope-open', '#1f8f6a'],
         wait: ['bx bx-time-five', '#f1b44c'],
         reply: ['bx bx-reply', '#50a5f1'],
         branch: ['bx bx-git-branch', '#7c5cdb'],
@@ -118,7 +119,8 @@ window.AiFlowTimeline = (function () {
                 var t = (e.type === 'end' && e.kind === 'handoff' ? TYPES.handoff : TYPES[e.type]) || TYPES.step;
                 return '<li>' +
                     '<span class="aif-tl-dot" style="background:' + t[1] + '"><i class="' + t[0] + '"></i></span>' +
-                    '<div class="text-dark">' + esc(e.summary) + (e.ai ? ' <span class="badge bg-info text-white">AI</span>' : '') + '</div>' +
+                    '<div class="text-dark">' + esc(e.summary) + (e.ai ? ' <span class="badge bg-info text-white">AI</span>' : '') +
+                        (e.opens ? ' <span class="badge bg-success" title="The lead\'s email app showed this email (a rough sign)"><i class="bx bx-envelope-open me-1"></i>Opened' + (e.opens > 1 ? ' ' + e.opens + '×' : '') + '</span>' : '') + '</div>' +
                     '<div class="small text-secondary">' + esc(e.at) + (e.step ? ' · ' + esc(e.step) : '') + '</div>' +
                     (e.text ? '<div class="aif-tl-text text-dark">' + esc(e.text) + '</div>' : '') +
                     '</li>';

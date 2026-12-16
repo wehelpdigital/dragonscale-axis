@@ -124,7 +124,12 @@ class FlowEngine
         }
 
         $deadline = microtime(true) + max(5, $seconds);
-        $flows = OutreachFlow::query()->active()->forUser($this->userId)->on()->orderBy('id')->get()->keyBy('id');
+        $at = $this->now();
+        // a flow set to pause on weekends rests then: no step runs, nobody goes in (2026-12-17)
+        $flows = OutreachFlow::query()->active()->forUser($this->userId)->on()->orderBy('id')->get()
+            ->reject(function (OutreachFlow $flow) use ($at) {
+                return $flow->pausedAt($at);
+            })->keyBy('id');
 
         if ($flows->isEmpty()) {
             return $stats;
@@ -1176,10 +1181,13 @@ class FlowEngine
             $draft->save();
 
             $run = OutreachFlowRun::query()->find($draft->runId);
+            $flow = OutreachFlow::query()->find($draft->flowId);
+            // a flow that sends nothing on weekends keeps it until Monday (2026-12-17)
+            $monday = $flow && $flow->holdsEmailsAt($now);
 
             if ($run && $run->status === OutreachFlowRun::STATUS_APPROVAL) {
                 $run->status = OutreachFlowRun::STATUS_ACTIVE;
-                $run->note = 'Approved. Goes out at the next free sending minute.';
+                $run->note = $monday ? 'Approved. Goes out on Monday (this flow sends no emails on weekends).' : 'Approved. Goes out at the next free sending minute.';
                 $run->save();
             }
 
@@ -1187,7 +1195,9 @@ class FlowEngine
                 $this->event($run, OutreachFlowEvent::TYPE_APPROVED, 'You approved the email.', $draft->nodeId, $draft->kind, null, [], ['draftId' => $draft->id]);
             }
 
-            return ['ok' => true, 'message' => 'Approved. It goes out at the next free sending minute (within your sending hours and daily limit).'];
+            return ['ok' => true, 'message' => $monday
+                ? 'Approved. This flow sends no emails on weekends, so it goes out from Monday (within your sending hours and daily limit).'
+                : 'Approved. It goes out at the next free sending minute (within your sending hours and daily limit).'];
         }, 10) ?? ['ok' => false, 'message' => 'This lead is busy right now. Try again in a moment.'];
     }
 

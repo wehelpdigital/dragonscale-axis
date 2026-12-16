@@ -11,9 +11,8 @@
 <style>
 /* ==================== Tabs + Reports ==================== */
 #paneReports .axc-kpis { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-/* seven tiles: one row on wide screens, four and three below that */
-@media (min-width: 1400px) { #paneReports .axc-kpis { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
-@media (min-width: 992px) and (max-width: 1399.98px) { #paneReports .axc-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* eight tiles (with Opened): two even rows of four on wider screens */
+@media (min-width: 992px) { #paneReports .axc-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 #paneReports .axc-tile-note { min-height: 2.6em; }
 #reportsRoot.rpt-loading .rpt-card, #reportsRoot.rpt-loading .axc-kpis { opacity: .55; transition: opacity .15s ease; }
 #reportsRoot .rpt-rate { font-size: 15px; font-weight: 500; color: var(--axc-ink2); margin-left: .4rem; }
@@ -903,6 +902,7 @@ $(document).ready(function() {
             var tags = '<span class="aifl-status ' + (f.on ? 'is-on' : 'is-off') + (flipped ? ' aifl-flip' : '') + '"><span class="aifl-dot" aria-hidden="true"></span>' + (f.on ? 'On' : 'Off') + '</span>' +
                 (f.company ? '<span class="badge text-white" style="background:' + esc(f.company.color) + ';" title="Sends from ' + esc(f.mailbox ? f.mailbox.label : '') + '">' + esc(f.company.name) + '</span>' : '') +
                 (f.mailbox && !f.mailbox.ready ? '<span class="badge bg-warning text-dark" title="' + esc(f.mailbox.label) + '">Mailbox not set up</span>' : '') +
+                (f.weekendsLabel ? '<span class="badge bg-light text-dark"><i class="bx bx-calendar-x me-1"></i>' + esc(f.weekendsLabel) + '</span>' : '') +
                 (f.usesAi ? '<span class="badge bg-info text-white"><i class="bx bx-bot"></i> AI</span>' : '') +
                 (f.emailFlow ? '<span class="badge bg-light text-dark" title="Made from your old Email Flow when it moved into Flows">From Email Flow</span>' : '') +
                 (!f.newLeads ? '<span class="badge bg-warning text-dark" title="Its Start lets no new leads in: only the leads already in it carry on">No new leads</span>' : '') +
@@ -911,7 +911,8 @@ $(document).ready(function() {
             var stats = listTile(k('in'), f.inFlow, 'in the flow') +
                 (f.needsYou ? listTile(k('needs'), f.needsYou, 'need you', true) : '') +
                 listTile(k('done'), f.finished, 'finished') +
-                listTile(k('sent'), f.sent, 'emails sent');
+                listTile(k('sent'), f.sent, 'emails sent') +
+                listTile(k('opened'), f.opened, 'opened');
 
             var total = Number(f.inFlow || 0) + Number(f.finished || 0);
             var share = total ? Math.max(0, Math.min(1, Number(f.finished || 0) / total)) : 0;

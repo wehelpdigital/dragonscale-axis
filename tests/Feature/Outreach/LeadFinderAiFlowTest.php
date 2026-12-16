@@ -820,6 +820,220 @@ class LeadFinderAiFlowTest extends OutreachTestCase
         $this->sendOne();
         $this->assertCount(1, FakeAiFlowMailer::$sent);
     }
+
+    // ==================== weekends ====================
+
+    public function test_a_flow_set_to_send_nothing_on_weekends_keeps_its_emails_until_monday(): void
+    {
+        // (sending days in Settings are every day here: only the flow's own rule holds them)
+        $this->sendingSettings();
+        $this->at('2026-12-19 10:00:00'); // Saturday
+        $email = $this->email1();
+        $email['data']['approval'] = 'approve';
+        $this->flow([$this->start(), $email, FlowStarters::end('s3')], ['weekends' => OutreachFlow::WEEKENDS_NO_SEND]);
+        $this->lead(1);
+
+        // the flow still runs: the lead goes in and the email waits for my OK
+        $this->tick();
+        $this->assertSame(1, OutreachFlowRun::query()->count());
+        $draft = OutreachFlowDraft::query()->where('status', OutreachFlowDraft::STATUS_APPROVAL)->firstOrFail();
+
+        // approved on Saturday: ready, but it does not go out
+        $said = (new FlowEngine(OutreachSetting::query()->where('usersId', $this->admin()->id)->first()))->approve($draft, null, null);
+        $this->assertTrue($said['ok']);
+        $this->assertStringContainsString('sends no emails on weekends, so it goes out from Monday', $said['message']);
+        $this->sendOne();
+        $this->assertSame(OutreachFlowDraft::STATUS_READY, $draft->fresh()->status);
+        $this->assertCount(0, FakeAiFlowMailer::$sent);
+
+        $this->at('2026-12-20 16:00:00'); // Sunday
+        $this->sendOne();
+        $this->assertCount(0, FakeAiFlowMailer::$sent);
+
+        $this->at('2026-12-21 08:00:00'); // Monday
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+    }
+
+    public function test_a_flow_set_to_pause_on_weekends_does_nothing_until_monday(): void
+    {
+        $this->sendingSettings();
+        $this->at('2026-12-18 10:00:00'); // Friday
+        $flow = $this->flow([
+            $this->start(),
+            $this->email1(),
+            FlowStarters::wait('s3', 1, 'days'),
+            FlowStarters::send('s4', ['body' => 'Following up.']),
+            FlowStarters::end('s5'),
+        ], ['weekends' => OutreachFlow::WEEKENDS_PAUSE]);
+        $first = $this->lead(1);
+
+        $this->tick();
+        $this->sendOne();
+        $this->tick();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+        $run = OutreachFlowRun::query()->where('leadId', $first->id)->first();
+        $this->assertSame('s3', $run->currentNodeId);
+
+        // Saturday: the wait is over, but nothing moves and nobody new goes in
+        $this->at('2026-12-19 11:00:00');
+        $second = $this->lead(2);
+        $this->tick();
+        $this->sendOne();
+        $this->assertSame('s3', $run->fresh()->currentNodeId);
+        $this->assertNull(OutreachFlowRun::query()->where('leadId', $second->id)->first());
+        $this->assertSame(0, OutreachFlowDraft::query()->where('status', OutreachFlowDraft::STATUS_READY)->count());
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+
+        // Monday: it carries on: the follow-up, and the new lead's first email
+        $this->at('2026-12-21 09:00:00');
+        $this->tick();
+        $this->sendOne();
+        $this->at('2026-12-21 09:45:00');
+        $this->sendOne();
+        $this->assertNotNull(OutreachFlowRun::query()->where('leadId', $second->id)->first());
+        $this->assertCount(3, FakeAiFlowMailer::$sent);
+        $toFirst = array_values(array_filter(FakeAiFlowMailer::$sent, function ($sent) use ($first) {
+            return $sent['to'] === $first->email;
+        }));
+        $this->assertCount(2, $toFirst);
+        $this->assertStringContainsString('Following up.', $toFirst[1]['body']);
+
+        // The editor saves the rule; the list shows it; anything else is refused
+        $this->actingAs($this->admin());
+        $graph = $flow->fresh()->graph;
+        $this->postJson(route('outreach.aiflows.save'), ['id' => $flow->id, 'name' => 'Test flow', 'graph' => $graph, 'weekends' => 'nosend'])
+            ->assertOk()->assertJsonPath('data.flow.weekends', 'nosend')->assertJsonPath('data.flow.weekendsLabel', 'No emails on weekends');
+        $this->assertSame(OutreachFlow::WEEKENDS_NO_SEND, $flow->fresh()->weekends);
+        $this->getJson(route('outreach.aiflows.data'))->assertOk()->assertJsonPath('data.flows.0.weekendsLabel', 'No emails on weekends');
+        $this->postJson(route('outreach.aiflows.save'), ['id' => $flow->id, 'name' => 'Test flow', 'graph' => $graph, 'weekends' => 'sometimes'])
+            ->assertStatus(422)->assertJsonPath('message', 'Pick what the flow does on weekends.');
+        // a save without it keeps it
+        $this->postJson(route('outreach.aiflows.save'), ['id' => $flow->id, 'name' => 'Test flow', 'graph' => $graph])->assertOk();
+        $this->assertSame(OutreachFlow::WEEKENDS_NO_SEND, $flow->fresh()->weekends);
+    }
+
+    // ==================== the open tracker ====================
+
+    private function pixel(string $trackingId, string $userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36')
+    {
+        return $this->withHeaders(['User-Agent' => $userAgent])->get('/outreach-open?t=' . $trackingId);
+    }
+
+    public function test_the_open_tracker_marks_a_flow_email_opened_and_shows_it(): void
+    {
+        $this->sendingSettings();
+        $this->at('2026-12-15 09:00:00');
+        $flow = $this->flow([$this->start(), $this->email1(), FlowStarters::handoff('s3')]);
+        $lead = $this->lead(1);
+
+        $this->tick();
+        $this->sendOne();
+        $this->tick();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+        $log = OutreachEmailLog::query()->firstOrFail();
+
+        // The email carries the picture (its address has only the send's random id); the
+        // copy kept here does not, so looking at it in the admin never counts as an open.
+        $body = FakeAiFlowMailer::$sent[0]['body'];
+        $this->assertMatchesRegularExpression('#<img src="[^"]*/outreach-open\?t=' . $log->trackingId . '" width="1" height="1" alt=""#', $body);
+        $this->assertStringNotContainsString($lead->email, substr($body, strpos($body, '<img')));
+        $this->assertTrue($log->openTracked);
+        $this->assertStringNotContainsString('outreach-open', (string) $log->bodyUsed);
+        $this->assertStringContainsString('/outreach-unsubscribe?t=', (string) $log->bodyUsed);
+
+        // A mail scanner loading it right when the email arrives is not an open; the answer
+        // is always the same tiny GIF, with no cookie and no caching.
+        $this->at('2026-12-15 09:00:40');
+        $hit = $this->pixel($log->trackingId)->assertOk();
+        $this->assertSame('image/gif', $hit->headers->get('Content-Type'));
+        $this->assertSame(base64_decode(\App\Modules\OutreachEngine\Services\OpenTracker::GIF), $hit->getContent());
+        $this->assertStringContainsString('no-store', (string) $hit->headers->get('Cache-Control'));
+        $this->assertEmpty($hit->headers->getCookies());
+        $this->assertNull($log->fresh()->openedAt);
+
+        // Opened two hours later, then again (from Apple Mail): one timeline line, two opens.
+        $this->at('2026-12-15 11:00:00');
+        $this->pixel($log->trackingId)->assertOk();
+        $this->at('2026-12-15 12:30:00');
+        $this->pixel(strtoupper($log->trackingId), 'Mozilla/5.0')->assertOk();
+        $this->call('HEAD', '/outreach-open?t=' . $log->trackingId)->assertOk();
+
+        $log->refresh();
+        $this->assertSame('2026-12-15 11:00:00', (string) $log->openedAt);
+        $this->assertSame('2026-12-15 12:30:00', (string) $log->lastOpenedAt);
+        $this->assertSame(2, (int) $log->openCount);
+        $opened = OutreachFlowEvent::query()->where('type', OutreachFlowEvent::TYPE_OPENED)->get();
+        $this->assertCount(1, $opened);
+        $this->assertSame('s2', $opened[0]->nodeId);
+        $this->assertSame((int) $log->id, (int) $opened[0]->emailLogId);
+        $this->assertSame('Opened the email "Quick question about Sunset Resort 1".', $opened[0]->summary);
+
+        // Unknown or broken ids get the same picture and change nothing.
+        $this->pixel(str_repeat('a', 32))->assertOk();
+        $this->pixel('not-an-id')->assertOk();
+        $this->get('/outreach-open')->assertOk();
+
+        // Shown in the flow (step, totals, list, the lead's row and timeline), the Inbox and Reports.
+        $this->actingAs($this->admin());
+        $this->getJson(route('outreach.aiflows.get', ['id' => $flow->id]))->assertOk()
+            ->assertJsonPath('data.stats.totals.opened', 1)
+            ->assertJsonPath('data.stats.nodes.s2.text', '1 sent · 1 opened');
+        $this->getJson(route('outreach.aiflows.data'))->assertOk()->assertJsonPath('data.flows.0.opened', 1);
+        $run = OutreachFlowRun::query()->firstOrFail();
+        $this->getJson(route('outreach.aiflows.runs', ['id' => $flow->id, 'show' => 'all']))->assertOk()
+            ->assertJsonPath('data.runs.0.opened', 1);
+        $events = collect($this->getJson(route('outreach.aiflows.timeline', ['runId' => $run->id]))->assertOk()->json('data.events'));
+        $this->assertSame(2, $events->firstWhere('type', 'sent')['opens']);
+        $this->assertNotNull($events->firstWhere('type', 'opened'));
+
+        $conversation = \App\Modules\OutreachEngine\Models\OutreachConversation::query()->where('leadId', $lead->id)->firstOrFail();
+        $entries = collect($this->getJson(route('outreach.inbox.thread', ['conversationId' => $conversation->id]))->assertOk()->json('data.entries'));
+        $this->assertSame(2, $entries->firstWhere('type', 'flow')['opens']);
+
+        $report = $this->getJson(route('outreach.aiflows.report', ['range' => '7']))->assertOk();
+        $report->assertJsonPath('data.kpis.tracked', 1)->assertJsonPath('data.kpis.opened', 1);
+        $this->assertEquals(100, $report->json('data.kpis.openRate'));
+        $this->assertSame(1, $report->json('data.steps.0.opened'));
+    }
+
+    public function test_with_the_open_tracker_off_emails_go_without_the_picture(): void
+    {
+        $settings = $this->sendingSettings(['trackOpens' => false]);
+        $this->at('2026-12-15 09:00:00');
+        $this->flow([$this->start(), $this->email1(), FlowStarters::end('s3')]);
+        $this->lead(1);
+
+        $this->tick();
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+        $this->assertStringNotContainsString('outreach-open', FakeAiFlowMailer::$sent[0]['body']);
+        $log = OutreachEmailLog::query()->firstOrFail();
+        $this->assertFalse($log->openTracked);
+
+        // its id (it is also in the unsubscribe link) cannot mark it opened
+        $this->at('2026-12-15 11:00:00');
+        $this->pixel($log->trackingId)->assertOk();
+        $this->assertNull($log->fresh()->openedAt);
+        $this->assertSame(0, OutreachFlowEvent::query()->where('type', OutreachFlowEvent::TYPE_OPENED)->count());
+
+        // Reports count opens only out of the emails that carried the picture.
+        $this->actingAs($this->admin());
+        $this->getJson(route('outreach.aiflows.report', ['range' => '7']))->assertOk()
+            ->assertJsonPath('data.kpis.tracked', 0)->assertJsonPath('data.kpis.openRate', null);
+
+        // Settings > Sending switches it (on here; a save without it turns it off).
+        $form = [
+            'llmProvider' => 'claude', 'smtpEncryption' => 'tls', 'imapEncryption' => 'ssl', 'dailySendCap' => 20,
+            'sendWindowStart' => '08:30', 'sendWindowEnd' => '17:00', 'sendDays' => [1, 2, 3, 4, 5],
+            'minDelayMinutes' => 3, 'maxDelayMinutes' => 17, 'defaultGridRadiusKm' => 30, 'minGridRadiusKm' => 0.25,
+            'maxSubdivisionDepth' => 7, 'warmupStartCap' => 5, 'warmupIncrementPerDay' => 2,
+        ];
+        $this->postJson(route('outreach.settings.save'), $form + ['trackOpens' => '1'])->assertOk()->assertJsonPath('success', true);
+        $this->assertTrue((bool) $settings->fresh()->trackOpens);
+        $this->postJson(route('outreach.settings.save'), $form)->assertOk();
+        $this->assertFalse((bool) $settings->fresh()->trackOpens);
+    }
 }
 
 class FakeAiFlowMailer extends SmtpMailerService

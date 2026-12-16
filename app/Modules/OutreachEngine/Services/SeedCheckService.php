@@ -76,8 +76,14 @@ class SeedCheckService
         $subject = mb_substr($subject, 0, 500);
 
         $unsubscribe = new UnsubscribeService();
-        $url = $unsubscribe->url($settings, UnsubscribeService::newTrackingId());
+        $trackingId = UnsubscribeService::newTrackingId();
+        $url = $unsubscribe->url($settings, $trackingId);
         $body = $unsubscribe->apply($renderer->render($bodyHtml, $sample), $url);
+        // With the open tracker on, real emails carry its picture: so does the check (its id
+        // belongs to no send, so loading it counts nothing).
+        if (OpenTracker::enabled($settings)) {
+            $body = OpenTracker::apply($body, OpenTracker::url($settings, $trackingId));
+        }
         $headers = $unsubscribe->headers($settings, $url);
 
         $results = [];

@@ -25,6 +25,9 @@ use Illuminate\Support\Facades\DB;
  *    unsubscribed (at any time since), by the day of their first reply / the unsubscribe;
  *    reply and unsubscribe rates are out of the businesses emailed, the bounce rate out
  *    of the emails sent;
+ *  - opens (the open tracker): of the emails delivered that carried its picture, the ones
+ *    whose picture was loaded; a rough sign (Apple Mail loads every picture itself, some
+ *    inboxes block pictures), never a count of people who read it;
  *  - the stages: the businesses found in the period (one flow: the leads that went into
  *    it in the period) and how far they got;
  *  - the email check: the addresses Reoon checked in the period;
@@ -46,6 +49,13 @@ class FlowReport
     const MAX_SEED_TESTS = 12;
 
     const SENT = ['sent', 'bounced'];
+
+    /**
+     * The open tracker's numbers (two 'sent' bindings): delivered emails that carried its
+     * picture (tracked), and those of them whose picture was loaded (opened).
+     */
+    const OPENS_SQL = 'SUM(CASE WHEN g.status = ? AND g.openTracked = 1 THEN 1 ELSE 0 END) as tracked, '
+        . 'SUM(CASE WHEN g.status = ? AND g.openTracked = 1 AND g.openedAt IS NOT NULL THEN 1 ELSE 0 END) as opened';
 
     /** Reoon's verdicts in the groups the owner reads, in this order. */
     const CHECK_GROUPS = [
@@ -87,12 +97,15 @@ class FlowReport
     public function build(): array
     {
         $totals = $this->logs()
-            ->selectRaw('COUNT(*) as sent, SUM(CASE WHEN g.status = ? THEN 1 ELSE 0 END) as bounced, COUNT(DISTINCT g.leadId) as emailed', ['bounced'])
+            ->selectRaw('COUNT(*) as sent, SUM(CASE WHEN g.status = ? THEN 1 ELSE 0 END) as bounced, COUNT(DISTINCT g.leadId) as emailed, '
+                . self::OPENS_SQL, ['bounced', 'sent', 'sent'])
             ->first();
 
         $sent = (int) ($totals->sent ?? 0);
         $bounced = (int) ($totals->bounced ?? 0);
         $emailed = (int) ($totals->emailed ?? 0);
+        $tracked = (int) ($totals->tracked ?? 0);
+        $opened = (int) ($totals->opened ?? 0);
 
         $replied = $this->repliedLeads();
         $unsubscribed = $this->unsubscribedLeads();
@@ -129,6 +142,10 @@ class FlowReport
                 'deliveredRate' => $this->rate($sent - $bounced, $sent),
                 'bounced' => $bounced,
                 'bounceRate' => $this->rate($bounced, $sent),
+                // The open tracker: of the delivered emails that carried its picture
+                'tracked' => $tracked,
+                'opened' => $opened,
+                'openRate' => $this->rate($opened, $tracked),
                 'emailed' => $emailed,
                 'replied' => count($replied),
                 'replyRate' => $this->rate(count($replied), $emailed),
@@ -545,23 +562,26 @@ class FlowReport
         }
 
         $steps = [];
-        $add = function (array $def, int $sent, int $bounced, int $replies) use (&$steps) {
+        $add = function (array $def, int $sent, int $bounced, int $replies, int $tracked = 0, int $opened = 0) use (&$steps) {
             $key = $def['key'];
             if (!isset($steps[$key])) {
-                $steps[$key] = $def + ['sent' => 0, 'bounced' => 0, 'replied' => 0];
+                $steps[$key] = $def + ['sent' => 0, 'bounced' => 0, 'replied' => 0, 'tracked' => 0, 'opened' => 0];
             }
             $steps[$key]['sent'] += $sent;
             $steps[$key]['bounced'] += $bounced;
             $steps[$key]['replied'] += $replies;
+            $steps[$key]['tracked'] += $tracked;
+            $steps[$key]['opened'] += $opened;
         };
 
         $rows = $this->logs()
-            ->selectRaw('g.flowId as flowId, g.flowNodeId as nodeId, COUNT(*) as sent, SUM(CASE WHEN g.status = ? THEN 1 ELSE 0 END) as bounced', ['bounced'])
+            ->selectRaw('g.flowId as flowId, g.flowNodeId as nodeId, COUNT(*) as sent, SUM(CASE WHEN g.status = ? THEN 1 ELSE 0 END) as bounced, '
+                . self::OPENS_SQL, ['bounced', 'sent', 'sent'])
             ->groupBy('g.flowId', 'g.flowNodeId')
             ->get();
 
         foreach ($rows as $row) {
-            $add($this->stepOf($row->flowId, $row->nodeId), (int) $row->sent, (int) $row->bounced, 0);
+            $add($this->stepOf($row->flowId, $row->nodeId), (int) $row->sent, (int) $row->bounced, 0, (int) $row->tracked, (int) $row->opened);
         }
 
         if (!empty($replied)) {
@@ -604,6 +624,7 @@ class FlowReport
             unset($step['order']);
             $step['replyRate'] = $this->rate($step['replied'], $step['sent']);
             $step['bounceRate'] = $this->rate($step['bounced'], $step['sent']);
+            $step['openRate'] = $this->rate($step['opened'], $step['tracked']);
 
             return $step;
         }, $steps));

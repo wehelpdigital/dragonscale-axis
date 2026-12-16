@@ -151,6 +151,7 @@ class SettingsController extends Controller
                 'warmupIncrementPerDay' => 'required|integer|min:0|max:50',
                 'warmupStartedOn' => 'nullable|date',
                 'aiRephraseEnabled' => 'nullable|boolean',
+                'trackOpens' => 'nullable|boolean',
                 'outreachEnabled' => 'nullable|boolean',
 
                 'googleMonthlyLimitPhp' => 'nullable|numeric|min:0|max:10000000',
@@ -245,6 +246,7 @@ class SettingsController extends Controller
             $settings->warmupStartCap = (int) $request->input('warmupStartCap');
             $settings->warmupIncrementPerDay = (int) $request->input('warmupIncrementPerDay');
             $settings->aiRephraseEnabled = $request->boolean('aiRephraseEnabled');
+            $settings->trackOpens = $request->boolean('trackOpens');
             $settings->outreachEnabled = $request->boolean('outreachEnabled');
 
             // Blank or 0 = no limit.

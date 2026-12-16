@@ -553,13 +553,17 @@ $(document).ready(function () {
         var flush = function () {
             if (!fold.length) return;
             var first = fold[0], last = fold[fold.length - 1];
+            var opened = fold.filter(function (e) { return e.opens > 0; }).length;
             html += '<div class="flow-fold"><button type="button" class="flow-fold-toggle"><i class="bx bx-chevron-right me-1"></i>' +
                 '<i class="bx bx-git-branch me-1 text-primary"></i><span class="text-dark">' + fold.length + ' email' + (fold.length === 1 ? '' : 's') +
                 ' from the flow "' + esc(first.flowName) + '"</span> <span class="text-secondary">&middot; ' + esc(first.atLabel) +
-                (fold.length > 1 ? ' to ' + esc(last.atLabel) : '') + '</span></button><div class="flow-fold-items d-none">' +
+                (fold.length > 1 ? ' to ' + esc(last.atLabel) : '') + '</span>' +
+                (opened ? ' <span class="text-success">&middot; <i class="bx bx-envelope-open"></i> ' + (fold.length === 1 ? 'opened' : opened + ' opened') + '</span>' : '') +
+                '</button><div class="flow-fold-items d-none">' +
                 fold.map(function (e) {
                     return '<div class="flow-fold-item"><div class="d-flex flex-wrap justify-content-between gap-2"><span class="text-dark fw-semibold">' + esc(e.subject || '(no subject)') + '</span>' +
-                        '<span class="text-secondary">' + esc(e.atLabel) + (e.status && e.status !== 'sent' ? ' &middot; ' + esc(e.status) : '') + '</span></div>' +
+                        '<span class="text-secondary">' + esc(e.atLabel) + (e.status && e.status !== 'sent' ? ' &middot; ' + esc(e.status) : '') +
+                        (e.opens ? ' &middot; <span class="text-success" title="' + esc('Last opened ' + e.openedLabel) + '"><i class="bx bx-envelope-open"></i> Opened' + (e.opens > 1 ? ' ' + e.opens + '&times;' : '') + '</span>' : '') + '</span></div>' +
                         (e.errorMessage ? '<div class="text-danger" style="font-size:12px;">' + esc(e.errorMessage) + '</div>' : '') +
                         '<div class="msg-body text-dark">' + esc(e.body) + '</div></div>';
                 }).join('') + '</div></div>';

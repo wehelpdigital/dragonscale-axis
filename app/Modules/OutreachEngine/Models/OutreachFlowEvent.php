@@ -26,6 +26,8 @@ class OutreachFlowEvent extends BaseModel
     const TYPE_BLOCKED = 'blocked';
     const TYPE_ERROR = 'error';
     const TYPE_END = 'end';
+    /** The lead's email client loaded the picture in a flow email (the first time only). */
+    const TYPE_OPENED = 'opened';
 
     protected $fillable = [
         'usersId',

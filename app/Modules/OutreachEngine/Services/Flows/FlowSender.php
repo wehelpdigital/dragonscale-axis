@@ -14,6 +14,7 @@ use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
 use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
 use App\Modules\OutreachEngine\Services\Mailboxes;
+use App\Modules\OutreachEngine\Services\OpenTracker;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
 use App\Modules\OutreachEngine\Services\UnsubscribeService;
 use Carbon\Carbon;
@@ -79,9 +80,11 @@ class FlowSender
             return null;
         }
 
-        $flowIds = OutreachFlow::query()->active()->forUser($this->userId)->on()->get(['id', 'companyId'])
-            ->filter(function (OutreachFlow $flow) use ($mailbox) {
-                return $mailbox === null || $this->mailboxes->forFlow($flow)->key === $mailbox;
+        $at = $this->now();
+        // a flow set to send nothing (or to pause) on weekends keeps its emails until Monday (2026-12-17)
+        $flowIds = OutreachFlow::query()->active()->forUser($this->userId)->on()->get(['id', 'companyId', 'weekends'])
+            ->filter(function (OutreachFlow $flow) use ($mailbox, $at) {
+                return !$flow->holdsEmailsAt($at) && ($mailbox === null || $this->mailboxes->forFlow($flow)->key === $mailbox);
             })->pluck('id')->all();
 
         if (empty($flowIds)) {
@@ -199,11 +202,16 @@ class FlowSender
         $body = $unsubscribe->apply((string) $draft->body, $url);
         $isFollowUp = $draft->purpose !== OutreachFlowDraft::PURPOSE_FIRST;
 
+        // The open tracker's 1x1 picture goes in the email only: the copy kept (bodyUsed)
+        // has none, so looking at a sent email here never counts as the lead opening it.
+        $tracked = OpenTracker::enabled($this->settings);
+        $sentBody = $tracked ? OpenTracker::apply($body, OpenTracker::url($mailbox->settings, $trackingId)) : $body;
+
         $result = $mailer->send(
             (string) $lead->email,
             (string) $lead->businessName,
             $subject,
-            $body,
+            $sentBody,
             $headers['inReplyTo'],
             $headers['references'],
             $unsubscribe->headers($mailbox->settings, $url)
@@ -220,6 +228,7 @@ class FlowSender
             'trackingId' => $trackingId,
             'subjectUsed' => $subject,
             'bodyUsed' => $body,
+            'openTracked' => $tracked,
             'status' => $success ? OutreachEmailLog::STATUS_SENT : OutreachEmailLog::STATUS_FAILED,
             'smtpResponse' => $result['response'] ?? null,
             'errorMessage' => $result['error'] ?? null,

@@ -71,6 +71,7 @@ class AiFlowsController extends Controller
 
         return view('outreach::ai-flow-edit', [
             'flow' => $flow,
+            'sendDaysLabel' => $this->resolver->forUser($userId)->send_days_label,
             'options' => $this->builderOptions($userId),
             'placeholders' => OutreachEmailTemplate::PLACEHOLDERS,
         ]);
@@ -94,10 +95,12 @@ class AiFlowsController extends Controller
                 ->groupBy('flowId', 'status')->selectRaw('flowId, status, COUNT(*) as n')->get();
             $sent = OutreachEmailLog::query()->active()->forUser($userId)->whereNotNull('flowId')->sent()
                 ->groupBy('flowId')->selectRaw('flowId, COUNT(*) as n')->pluck('n', 'flowId');
+            $opened = OutreachEmailLog::query()->active()->forUser($userId)->whereNotNull('flowId')->sent()->whereNotNull('openedAt')
+                ->groupBy('flowId')->selectRaw('flowId, COUNT(*) as n')->pluck('n', 'flowId');
 
             $boxes = new Mailboxes($settings);
 
-            $list = $flows->map(function (OutreachFlow $flow) use ($runs, $sent, $boxes) {
+            $list = $flows->map(function (OutreachFlow $flow) use ($runs, $sent, $opened, $boxes) {
                 $mine = $runs->where('flowId', $flow->id);
                 $graph = FlowGraph::from($flow->graph);
                 $start = $graph->start();
@@ -114,12 +117,15 @@ class AiFlowsController extends Controller
                     'mailbox' => ['key' => $mailbox->key, 'label' => $mailbox->label(), 'ready' => $mailbox->smtpReady()],
                     'newLeads' => $start ? !array_key_exists('newLeads', (array) $start['data']) || !empty($start['data']['newLeads']) : true,
                     'emailFlow' => $flow->source === EmailFlowConversion::SOURCE,
+                    'weekends' => $flow->weekendRule(),
+                    'weekendsLabel' => $flow->weekendsLabel(),
                     'steps' => count($graph->nodes()),
                     'usesAi' => $graph->usesAi(),
                     'inFlow' => (int) $mine->whereIn('status', OutreachFlowRun::LIVE_STATUSES)->sum('n'),
                     'needsYou' => (int) $mine->whereIn('status', [OutreachFlowRun::STATUS_APPROVAL, OutreachFlowRun::STATUS_NEEDS_YOU])->sum('n'),
                     'finished' => (int) $mine->whereIn('status', [OutreachFlowRun::STATUS_DONE, OutreachFlowRun::STATUS_STOPPED])->sum('n'),
                     'sent' => (int) ($sent[$flow->id] ?? 0),
+                    'opened' => (int) ($opened[$flow->id] ?? 0),
                     'updated' => $flow->updated_at ? $flow->updated_at->diffForHumans() : '',
                     'editUrl' => route('outreach.aiflows.edit', ['id' => $flow->id]),
                 ];
@@ -288,7 +294,9 @@ class AiFlowsController extends Controller
                 'replyRule' => 'nullable|in:stop,goto',
                 'replyTarget' => 'nullable|string|max:40',
                 'companyId' => 'nullable|integer',
+                'weekends' => 'nullable|in:' . implode(',', OutreachFlow::WEEKEND_CHOICES),
             ], [
+                'weekends.in' => 'Pick what the flow does on weekends.',
                 'name.required' => 'Give the flow a name.',
                 'graph.required' => 'The flow is empty.',
                 'aboutOffer.max' => '"About your offer" can be at most 6,000 characters.',
@@ -365,6 +373,9 @@ class AiFlowsController extends Controller
             $flow->replyRule = $replyRule;
             $flow->replyTarget = $replyRule === OutreachFlow::REPLY_GOTO ? $replyTarget : null;
             $flow->companyId = $companyId;
+            if ($request->filled('weekends')) {
+                $flow->weekends = (string) $request->input('weekends');
+            }
             $flow->save();
 
             if ($orphans->isNotEmpty()) {
@@ -746,9 +757,15 @@ class AiFlowsController extends Controller
             $runs = $query->orderByDesc('updated_at')->orderByDesc('id')->limit(200)->get();
             $leads = OutreachLead::query()->forUser($userId)->whereIn('id', $runs->pluck('leadId')->all())->get()->keyBy('id');
             $labels = OutreachFlowRun::statusLabels();
+            // Per lead: how many of its emails were opened (the open tracker), and when last.
+            $opens = $runs->isEmpty() ? collect() : OutreachEmailLog::query()->active()->forUser($userId)
+                ->whereIn('flowRunId', $runs->pluck('id')->all())->whereNotNull('openedAt')
+                ->groupBy('flowRunId')->selectRaw('flowRunId, COUNT(*) as n, MAX(lastOpenedAt) as last')
+                ->get()->keyBy('flowRunId');
 
             return response()->json(['success' => true, 'message' => 'Loaded.', 'data' => [
-                'runs' => $runs->map(function (OutreachFlowRun $run) use ($leads, $graph, $labels) {
+                'runs' => $runs->map(function (OutreachFlowRun $run) use ($leads, $graph, $labels, $opens) {
+                    $open = $opens[$run->id] ?? null;
                     $lead = $leads[$run->leadId] ?? null;
                     $handed = $run->status === OutreachFlowRun::STATUS_DONE && $run->currentKind === 'handoff';
 
@@ -764,6 +781,8 @@ class AiFlowsController extends Controller
                         'inboxUrl' => $handed || ($run->status === OutreachFlowRun::STATUS_STOPPED && $lead) ? route('outreach.inbox', ['lead' => $run->leadId]) : null,
                         'note' => (string) ($run->isLive() ? $run->note : $run->endReason),
                         'sent' => (int) $run->sentCount,
+                        'opened' => $open ? (int) $open->n : 0,
+                        'openedWhen' => $open && $open->last ? Carbon::parse($open->last)->diffForHumans() : '',
                         'when' => $run->updated_at ? $run->updated_at->diffForHumans() : '',
                     ];
                 })->values()->all(),
@@ -791,6 +810,9 @@ class AiFlowsController extends Controller
             $labels = OutreachFlowRun::statusLabels();
 
             $events = OutreachFlowEvent::query()->forUser($userId)->where('runId', $run->id)->orderBy('id')->limit(500)->get();
+            // How often each sent email was opened (the open tracker), shown on its "Sent" line.
+            $sentIds = $events->where('type', OutreachFlowEvent::TYPE_SENT)->pluck('emailLogId')->filter()->all();
+            $opens = $sentIds ? OutreachEmailLog::query()->forUser($userId)->whereIn('id', $sentIds)->pluck('openCount', 'id') : collect();
 
             return response()->json(['success' => true, 'message' => 'Loaded.', 'data' => [
                 'run' => [
@@ -814,7 +836,7 @@ class AiFlowsController extends Controller
                     'stage' => (string) $lead->flowStage,
                     'interest' => (string) $lead->interestStatus,
                 ] : null,
-                'events' => $events->map(function (OutreachFlowEvent $event) use ($graph) {
+                'events' => $events->map(function (OutreachFlowEvent $event) use ($graph, $opens) {
                     $detail = $event->detailArray();
                     $known = $event->nodeId && $graph->has($event->nodeId);
                     // "Moved to a step" lines carry the step's name at that time; show today's
@@ -829,6 +851,7 @@ class AiFlowsController extends Controller
                         'branch' => (string) $event->branch,
                         'ai' => !empty($detail['ai']),
                         'text' => isset($detail['text']) ? (string) $detail['text'] : '',
+                        'opens' => $event->type === OutreachFlowEvent::TYPE_SENT && $event->emailLogId ? (int) ($opens[$event->emailLogId] ?? 0) : 0,
                         'at' => $event->created_at ? $event->created_at->format('D j M, g:i A') : '',
                     ];
                 })->values()->all(),
@@ -1056,6 +1079,8 @@ class AiFlowsController extends Controller
             'replyRule' => (string) ($flow->replyRule ?: OutreachFlow::REPLY_STOP),
             'replyTarget' => (string) $flow->replyTarget,
             'companyId' => $flow->companyId ? (int) $flow->companyId : null,
+            'weekends' => $flow->weekendRule(),
+            'weekendsLabel' => $flow->weekendsLabel(),
             'updated' => $flow->updated_at ? $flow->updated_at->diffForHumans() : '',
         ];
     }

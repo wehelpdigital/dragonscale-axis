@@ -35,6 +35,12 @@ class UnsubscribeService
      */
     public function url(OutreachSetting $settings, string $trackingId): string
     {
+        return self::base($settings) . '/outreach-unsubscribe?t=' . $trackingId;
+    }
+
+    /** The public address emails link to: trackingDomain when set, else APP_URL (no trailing slash). */
+    public static function base(OutreachSetting $settings): string
+    {
         $base = trim((string) ($settings->trackingDomain ?? ''));
 
         if ($base === '') {
@@ -43,7 +49,7 @@ class UnsubscribeService
             $base = 'https://' . $base;
         }
 
-        return rtrim($base, '/') . '/outreach-unsubscribe?t=' . $trackingId;
+        return rtrim($base, '/');
     }
 
     /**

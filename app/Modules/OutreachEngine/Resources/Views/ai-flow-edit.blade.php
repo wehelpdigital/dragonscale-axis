@@ -33,6 +33,8 @@
 .aif-total.is-hot .aif-total-icon { background: rgba(244, 106, 106, .18); color: var(--aif-hot); }
 .aif-total.is-hot strong, .aif-total.is-hot small.text-secondary { color: var(--aif-hot) !important; }
 .aif-total.aif-enter { animation: aif-in .34s cubic-bezier(.2, .7, .3, 1) backwards; animation-delay: var(--aif-delay, 0ms); }
+/* eight tiles: two even rows of four on wider screens (auto-fit left one alone on a second row) */
+@media (min-width: 992px) { .aif-totals { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @keyframes aif-in { from { opacity: 0; translate: 0 8px; } to { opacity: 1; translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
     .aif-total, .aif-total-icon { transition: none; }
@@ -91,16 +93,16 @@
 
         <div class="mt-3">
             <a class="fw-semibold" data-bs-toggle="collapse" href="#flowSettings" role="button" aria-expanded="false" aria-controls="flowSettings">
-                <i class="bx bx-cog me-1"></i>Flow settings: your offer, and replies at other steps
+                <i class="bx bx-cog me-1"></i>Flow settings: your offer, replies at other steps, and weekends
             </a>
             <div class="collapse mt-3" id="flowSettings">
                 <div class="row g-3">
-                    <div class="col-lg-7">
+                    <div class="col-lg-5">
                         <label for="aboutOffer" class="form-label text-dark fw-semibold">About your offer</label>
                         <textarea class="form-control" id="aboutOffer" rows="5" maxlength="6000" placeholder="What you sell, for whom, prices, trial, links, how to book a call. The AI uses only this and each step's facts; it does not make things up.">{{ $flow->aboutOffer }}</textarea>
                         <div class="form-text text-body-secondary">Every AI step in this flow reads this.</div>
                     </div>
-                    <div class="col-lg-5">
+                    <div class="col-lg-4">
                         <label class="form-label text-dark fw-semibold">When they reply while the flow is at another step</label>
                         <div class="form-text text-body-secondary mt-0 mb-2">For example during a Wait, or while an email waits to go out. ("Wait for a reply" and AI steps handle replies themselves.)</div>
                         <div class="form-check mb-2">
@@ -112,6 +114,25 @@
                             <label class="form-check-label text-dark" for="replyGoto">Go to a step:</label>
                         </div>
                         <select class="form-select mt-2" id="replyTarget" aria-label="Step to go to when they reply"></select>
+                    </div>
+                    <div class="col-lg-3">
+                        <label class="form-label text-dark fw-semibold">On weekends</label>
+                        <div class="form-text text-body-secondary mt-0 mb-2">Saturday and Sunday, Philippine time.</div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="radio" name="weekends" id="weekendsRun" value="run" @checked($flow->weekendRule() === 'run')>
+                            <label class="form-check-label text-dark" for="weekendsRun">Run as usual</label>
+                            <div class="form-text text-body-secondary mt-0">Emails still go out only on your sending days ({{ $sendDaysLabel }}, in Settings &gt; Sending).</div>
+                        </div>
+                        <div class="form-check mb-2">
+                            <input class="form-check-input" type="radio" name="weekends" id="weekendsNoSend" value="nosend" @checked($flow->weekendRule() === 'nosend')>
+                            <label class="form-check-label text-dark" for="weekendsNoSend">Send no emails</label>
+                            <div class="form-text text-body-secondary mt-0">The rest goes on (waits, the AI sorting replies, emails waiting for your OK). The emails go out from Monday.</div>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="radio" name="weekends" id="weekendsPause" value="pause" @checked($flow->weekendRule() === 'pause')>
+                            <label class="form-check-label text-dark" for="weekendsPause">Pause the whole flow</label>
+                            <div class="form-text text-body-secondary mt-0">Nobody goes in, no step runs, no email goes out. What came due carries on from Monday. A "please stop" reply still stops it at once.</div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -800,7 +821,8 @@ $(document).ready(function() {
             aboutOffer: $('#aboutOffer').val(),
             replyRule: $('input[name=replyRule]:checked').val() || 'stop',
             replyTarget: $('#replyTarget').val() || '',
-            companyId: $('#flowCompany').val() || ''
+            companyId: $('#flowCompany').val() || '',
+            weekends: $('input[name=weekends]:checked').val() || 'run'
         };
     }
 
@@ -816,6 +838,11 @@ $(document).ready(function() {
                 : ' <span class="badge bg-warning text-dark ms-1">Not set up</span> <a href="{{ route('outreach.settings') }}?tab=' + (id ? 'companies' : 'smtp') + '">Set it up</a>');
         if (!COMPANIES.length) {
             html += '<span class="text-secondary"> &middot; to send as anee.io, TouristGuide.ph, Meetly and our other businesses from their own addresses, set them up in <a href="{{ route('outreach.settings') }}?tab=companies">Settings &gt; Companies</a></span>';
+        }
+        var weekends = $('input[name=weekends]:checked').val() || 'run';
+        if (weekends !== 'run') {
+            html += '<br><i class="bx bx-calendar-x me-1 text-primary"></i><span class="text-dark">' + (weekends === 'pause' ? 'Paused on weekends' : 'No emails on weekends') + '</span>' +
+                '<span class="text-secondary"> &middot; ' + (weekends === 'pause' ? 'nothing happens on Saturday and Sunday; it carries on from Monday' : 'its emails wait until Monday') + '</span>';
         }
         $('#flowMailboxHint').html(html);
     }
@@ -840,6 +867,7 @@ $(document).ready(function() {
         ['finished', 'Finished', 'bx-flag'],
         ['entered', 'Went in (all time)', 'bx-log-in-circle'],
         ['sent', 'Emails sent', 'bx-paper-plane'],
+        ['opened', 'Opened', 'bx-envelope-open'],
         ['replied', 'Replied', 'bx-conversation']
     ];
     var totalsShown = null;
@@ -1003,6 +1031,13 @@ $(document).ready(function() {
     });
     mailboxHint();
 
+    $('input[name=weekends]').on('change', function() {
+        mailboxHint();
+        if (builder) {
+            builder.setDirty(true);
+        }
+    });
+
     $('input[name=replyRule], #replyTarget').on('change', function() {
         $('#replyTarget').prop('disabled', $('input[name=replyRule]:checked').val() !== 'goto');
         if (builder) {
@@ -1072,7 +1107,8 @@ $(document).ready(function() {
                         (r.stage ? ' <span class="badge bg-light text-dark">' + esc(r.stage) + '</span>' : '') + '</td>' +
                     '<td><span class="text-dark small">' + esc(r.step || '-') + '</span>' + (r.note ? '<br><small class="text-secondary">' + esc(r.note) + '</small>' : '') + '</td>' +
                     '<td><span class="badge ' + (STATUS_BADGE[r.status] || 'bg-light text-dark') + '">' + esc(r.statusLabel) + '</span></td>' +
-                    '<td class="text-center text-dark">' + r.sent + '</td>' +
+                    '<td class="text-center text-dark">' + r.sent +
+                        (r.opened ? '<br><small class="text-success text-nowrap" title="' + esc('Last opened ' + r.openedWhen) + '"><i class="bx bx-envelope-open"></i> ' + r.opened + ' opened</small>' : '') + '</td>' +
                     '<td class="text-secondary small">' + esc(r.when) + '</td>' +
                     '<td class="text-end"><button type="button" class="btn btn-sm btn-light open-timeline" data-run="' + r.id + '"><i class="bx bx-history me-1"></i>Timeline</button></td>' +
                     '</tr>';

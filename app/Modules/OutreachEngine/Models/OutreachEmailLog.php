@@ -38,6 +38,8 @@ class OutreachEmailLog extends BaseModel
         'openedAt',
         'lastOpenedAt',
         'openCount',
+        // The email carried the open tracker's picture (OpenTracker)
+        'openTracked',
         'bouncedAt',
         'bounceType',
         'complainedAt',
@@ -65,6 +67,7 @@ class OutreachEmailLog extends BaseModel
         'templateId' => 'integer',
         'companyId' => 'integer',
         'aiRephrased' => 'boolean',
+        'openTracked' => 'boolean',
         'sentAt' => 'datetime:Y-m-d H:i:s',
         'created_at' => 'datetime:Y-m-d H:i:s',
         'updated_at' => 'datetime:Y-m-d H:i:s',

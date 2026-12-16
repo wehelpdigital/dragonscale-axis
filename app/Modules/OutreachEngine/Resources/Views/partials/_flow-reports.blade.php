@@ -16,7 +16,7 @@
         ['title' => 'How far they got', 'cards' => [
             ['key' => 'stages', 'col' => 'col-xl-6', 'title' => 'From finding to a reply', 'sub' => 'Businesses found in this period, and how far they got'],
             ['key' => 'check', 'col' => 'col-xl-6', 'title' => 'Email check results', 'sub' => 'What the email check (Reoon) said about the addresses it checked. Role addresses are info@, sales@ and the like.'],
-            ['key' => 'steps', 'col' => 'col-12', 'title' => 'Each email step', 'sub' => 'Sent, replies and bounces for each email. A reply counts for the last email before it.', 'split' => [
+            ['key' => 'steps', 'col' => 'col-12', 'title' => 'Each email step', 'sub' => 'Sent, opens, replies and bounces for each email. A reply counts for the last email before it.', 'split' => [
                 ['slot' => 'sent', 'title' => 'Emails sent'],
                 ['slot' => 'answers', 'title' => 'Replies and bounces'],
             ]],

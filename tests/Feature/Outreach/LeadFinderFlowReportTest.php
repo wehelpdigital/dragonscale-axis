@@ -166,27 +166,27 @@ class LeadFinderFlowReportTest extends OutreachTestCase
         $sends = FlowGraph::from($this->f1->graph)->mainSends();
         $this->node = ['e1' => $sends[0]['id'], 'fu1' => $sends[1]['id'], 'f2e1' => FlowGraph::from($this->f2->graph)->mainSends()[0]['id']];
 
-        // L1: Email 1 + follow-up, replied from the inbox after the follow-up (twice)
+        // L1: Email 1 + follow-up (both with the open tracker, Email 1 opened), replied from the inbox after the follow-up (twice)
         $l1 = $this->lead('L1', '2026-11-20 08:00:00', ['category' => 'restaurant', 'aiCategory' => 'Restaurant', 'city' => 'Cebu City', 'outreachStatus' => 'replied', 'repliedAt' => '2026-11-25 08:00:00']);
         $this->verified($l1, 'safe', '2026-11-20 09:00:00');
         $this->runIn($l1, $this->f1, 'done', '2026-11-21 09:00:00');
-        $this->email($l1, $this->f1, $this->node['e1'], '2026-11-21 09:00:00');
-        $this->email($l1, $this->f1, $this->node['fu1'], '2026-11-24 09:00:00', ['isFollowUp' => true]);
+        $this->email($l1, $this->f1, $this->node['e1'], '2026-11-21 09:00:00', ['openTracked' => true, 'openedAt' => '2026-11-21 10:00:00', 'openCount' => 2]);
+        $this->email($l1, $this->f1, $this->node['fu1'], '2026-11-24 09:00:00', ['isFollowUp' => true, 'openTracked' => true]);
         $this->inbound($l1, '2026-11-24 14:30:00');
         $this->inbound($l1, '2026-11-25 08:00:00');
 
-        // L2: Email 1, waiting; a deleted email and a failed one never count
+        // L2: Email 1 (opened), waiting; a deleted email and a failed one never count
         $l2 = $this->lead('L2', '2026-11-20 08:00:00', ['aiCategory' => 'Restaurant', 'city' => 'Cebu City']);
         $this->verified($l2, 'safe', '2026-11-20 09:00:00');
         $this->runIn($l2, $this->f1, 'active', '2026-11-28 09:00:00');
-        $this->email($l2, $this->f1, $this->node['e1'], '2026-11-28 09:00:00');
+        $this->email($l2, $this->f1, $this->node['e1'], '2026-11-28 09:00:00', ['openTracked' => true, 'openedAt' => '2026-11-28 12:00:00', 'openCount' => 1]);
         $this->email($l2, $this->f1, $this->node['fu1'], '2026-11-29 09:00:00', ['isFollowUp' => true, 'delete_status' => 'deleted']);
 
         // L3: Email 1 bounced (raw Google type "cafe", place only a province)
         $l3 = $this->lead('L3', '2026-11-22 08:00:00', ['category' => 'cafe', 'city' => null, 'province' => 'Bohol', 'outreachStatus' => 'bounced']);
         $this->verified($l3, 'catch_all', '2026-11-22 09:00:00');
         $this->runIn($l3, $this->f1, 'stopped', '2026-11-27 10:00:00');
-        $this->email($l3, $this->f1, $this->node['e1'], '2026-11-27 10:00:00', ['status' => 'bounced', 'bouncedAt' => '2026-11-27 10:05:00']);
+        $this->email($l3, $this->f1, $this->node['e1'], '2026-11-27 10:00:00', ['status' => 'bounced', 'bouncedAt' => '2026-11-27 10:05:00', 'openTracked' => true]);
         $this->inbound($l3, '2026-11-27 10:05:00', true);
 
         // L4: the other flow's Email 1, then unsubscribed
@@ -211,7 +211,7 @@ class LeadFinderFlowReportTest extends OutreachTestCase
 
         // L8: a deleted lead takes its email out of the report
         $l8 = $this->lead('L8', '2026-11-30 08:00:00', ['delete_status' => 'deleted']);
-        $this->email($l8, $this->f1, $this->node['e1'], '2026-11-30 09:00:00');
+        $this->email($l8, $this->f1, $this->node['e1'], '2026-11-30 09:00:00', ['openTracked' => true, 'openedAt' => '2026-11-30 10:00:00', 'openCount' => 1]);
 
         // L9: in a flow, its only send failed
         $l9 = $this->lead('L9', '2026-11-28 08:00:00', ['outreachStatus' => 'queued']);
@@ -244,7 +244,7 @@ class LeadFinderFlowReportTest extends OutreachTestCase
         $bl = $this->lead('B1', '2026-11-20 08:00:00', ['outreachStatus' => 'replied', 'aiCategory' => 'Restaurant', 'city' => 'Cebu City'], $b);
         $this->verified($bl, 'safe', '2026-11-20 09:00:00');
         $this->runIn($bl, $bf, 'active', '2026-11-21 09:00:00');
-        $this->email($bl, $bf, FlowGraph::from($bf->graph)->mainSends()[0]['id'], '2026-11-21 09:00:00');
+        $this->email($bl, $bf, FlowGraph::from($bf->graph)->mainSends()[0]['id'], '2026-11-21 09:00:00', ['openTracked' => true, 'openedAt' => '2026-11-21 11:00:00', 'openCount' => 1]);
         $this->inbound($bl, '2026-11-21 15:00:00');
         OutreachSeedTest::create(['usersId' => $b->id, 'subject' => 'Theirs', 'status' => 'done', 'sentAt' => '2026-11-25 10:00:00',
             'results' => [['email' => 'z@x.test', 'result' => 'spam']], 'delete_status' => 'active']);
@@ -264,6 +264,8 @@ class LeadFinderFlowReportTest extends OutreachTestCase
 
         $this->assertSame([
             'sent' => 8, 'delivered' => 7, 'deliveredRate' => 87.5, 'bounced' => 1, 'bounceRate' => 12.5,
+            // the open tracker: out of the 3 delivered emails that carried it (L3's bounced)
+            'tracked' => 3, 'opened' => 2, 'openRate' => 66.7,
             'emailed' => 6, 'replied' => 3, 'replyRate' => 50, 'unsubscribed' => 1, 'unsubRate' => 16.7,
             'waiting' => 4, 'needsYou' => 1, 'checked' => 6, 'checkedSafe' => 4, 'safeRate' => 66.7,
         ], $data['kpis']);
@@ -314,6 +316,9 @@ class LeadFinderFlowReportTest extends OutreachTestCase
         $this->assertSame(['Follow-up 1', 2, 0, 2], [$steps['pos1']['label'], $steps['pos1']['sent'], $steps['pos1']['bounced'], $steps['pos1']['replied']]);
         $this->assertSame([1, 0], [$steps['_other']['sent'], $steps['_other']['replied']]);
         $this->assertSame(100, $steps['pos1']['replyRate']);
+        $this->assertSame([2, 2, 100], [$steps['pos0']['tracked'], $steps['pos0']['opened'], $steps['pos0']['openRate']]);
+        $this->assertSame([1, 0, 0], [$steps['pos1']['tracked'], $steps['pos1']['opened'], $steps['pos1']['openRate']]);
+        $this->assertNull($steps['_other']['openRate']);
 
         // flows compared, best reply rate first
         $this->assertSame([
@@ -472,7 +477,8 @@ class LeadFinderFlowReportTest extends OutreachTestCase
         $this->assertSame([30, 50], [$data['series']['limit'][0], $data['series']['limit'][1]]);
         $this->assertSame(20, end($data['series']['limit']));
         // emails outside a flow step (whole-number rates come back from JSON as integers)
-        $this->assertSame([['key' => '_other', 'label' => 'Other emails', 'sent' => 3, 'bounced' => 0, 'replied' => 0, 'replyRate' => 0, 'bounceRate' => 0]], $data['steps']);
+        $this->assertSame([['key' => '_other', 'label' => 'Other emails', 'sent' => 3, 'bounced' => 0, 'replied' => 0, 'tracked' => 0, 'opened' => 0,
+            'replyRate' => 0, 'bounceRate' => 0, 'openRate' => null]], $data['steps']);
         $this->assertSame('Emails from before Flows', $data['compare']['flows'][0]['name']);
         $this->assertSame($a->id, $lead->usersId);
     }

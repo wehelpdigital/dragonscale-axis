@@ -10,7 +10,7 @@ use App\Modules\OutreachEngine\Models\OutreachFlowRun;
 
 /**
  * Simple numbers for a flow: per step (how many leads passed, how many are there now,
- * emails sent, waiting for approval, branch counts) and for the whole flow.
+ * emails sent and opened, waiting for approval, branch counts) and for the whole flow.
  *
  * The per-step part is in the shared builder's stats shape:
  *   { stepId: { text: "12 passed · 3 here", branches: { branchKey: 5 } } }
@@ -35,6 +35,13 @@ class FlowStats
 
         $sent = OutreachEmailLog::query()->where('flowId', $flowId)->active()
             ->whereIn('status', [OutreachEmailLog::STATUS_SENT, OutreachEmailLog::STATUS_BOUNCED])
+            ->groupBy('flowNodeId')
+            ->selectRaw('flowNodeId, COUNT(*) as n')
+            ->pluck('n', 'flowNodeId');
+
+        // Emails whose open tracker picture was loaded (OpenTracker): a rough sign.
+        $opened = OutreachEmailLog::query()->where('flowId', $flowId)->active()
+            ->where('status', OutreachEmailLog::STATUS_SENT)->whereNotNull('openedAt')
             ->groupBy('flowNodeId')
             ->selectRaw('flowNodeId, COUNT(*) as n')
             ->pluck('n', 'flowNodeId');
@@ -70,6 +77,9 @@ class FlowStats
                 case 'send':
                 case 'ai_reply':
                     $parts[] = (int) ($sent[$id] ?? 0) . ' sent';
+                    if ((int) ($opened[$id] ?? 0) > 0) {
+                        $parts[] = (int) $opened[$id] . ' opened';
+                    }
                     if ((int) ($approval[$id] ?? 0) > 0) {
                         $parts[] = (int) $approval[$id] . ' to approve';
                     }
@@ -110,6 +120,7 @@ class FlowStats
                 'finished' => (clone $runs)->whereIn('status', [OutreachFlowRun::STATUS_DONE, OutreachFlowRun::STATUS_STOPPED])->count(),
                 'entered' => (clone $runs)->count(),
                 'sent' => (int) array_sum($sent->all()),
+                'opened' => (int) array_sum($opened->all()),
                 'replied' => (int) $replied,
             ],
         ];

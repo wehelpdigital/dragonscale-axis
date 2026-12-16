@@ -321,6 +321,9 @@ class InboxController extends Controller
                     'status' => (string) $log->status,
                     'isBounce' => false,
                     'errorMessage' => $log->errorMessage ? mb_substr((string) $log->errorMessage, 0, 500) : null,
+                    // The open tracker: how often the lead's email app showed it, and when last.
+                    'opens' => $log->openedAt ? max(1, (int) $log->openCount) : 0,
+                    'openedLabel' => $log->lastOpenedAt ? $this->humanTime(Carbon::parse($log->lastOpenedAt)) : '',
                     'at' => $when ? $when->format('Y-m-d H:i:s') : null,
                     'atLabel' => $when ? $this->humanTime($when) : '',
                     'sortKey' => $when ? $when->getTimestamp() : 0,
