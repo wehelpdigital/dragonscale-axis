@@ -28,7 +28,7 @@ class FlowStarters
             self::FOLLOWUPS => [
                 'name' => 'Follow-ups only',
                 'icon' => 'bx bx-envelope',
-                'text' => 'Email 1 and two follow-ups in the same thread. A reply stops the emails and tells you.',
+                'text' => 'Email 1 and two follow-ups in the same thread. A reply stops the emails and hands them to you in the Inbox.',
             ],
             self::SEQUENCE => [
                 'name' => 'From my templates',
@@ -64,7 +64,7 @@ class FlowStarters
 
     /**
      * The old sequence as a flow: Email 1, then for each follow-up "Wait for a reply" (its
-     * waitDays) with "Replied" ending the flow (the inbox takes over, as before) and "No
+     * waitDays) with "Replied" handing them over to the Inbox and "No
      * reply" sending the next one. After the last email it waits $noReplyAfterDays.
      *
      * @param  array<int, array{id: int, name: string, waitDays: int}>  $templates  enabled, in send order
@@ -86,7 +86,7 @@ class FlowStarters
         // Built from the end backwards: each email's "No reply" lane holds the rest.
         $tail = [
             self::waitReply($id(), max(1, $noReplyAfterDays), false,
-                [self::end($id(), 'Replied (in your Inbox)')],
+                [self::handoff($id(), ['note' => 'They replied'])],
                 [self::end($id(), 'No reply')]
             ),
         ];
@@ -107,7 +107,7 @@ class FlowStarters
 
             $tail = [
                 self::waitReply($id(), max(1, (int) $templates[$i]['waitDays']), false,
-                    [self::end($id(), 'Replied (in your Inbox)')],
+                    [self::handoff($id(), ['note' => 'They replied'])],
                     $lane
                 ),
             ];
@@ -175,8 +175,7 @@ class FlowStarters
                     self::end('s29', 'Asked to stop'),
                 ],
                 FlowGraph::OTHER_BRANCH => [
-                    self::mark('s30', ['notify' => true, 'message' => 'They replied with something the AI could not sort. Please read it in the Inbox.']),
-                    self::end('s31', 'Handed to you'),
+                    self::handoff('s30', ['note' => 'A reply the AI could not sort']),
                 ],
             ]
         );
@@ -205,26 +204,23 @@ class FlowStarters
 
     protected static function followUps(?array $email1): array
     {
-        $replied = function (string $a, string $b) {
-            return [
-                self::mark($a, ['notify' => true, 'message' => 'They replied. It is in your Inbox.']),
-                self::end($b, 'Replied (in your Inbox)'),
-            ];
+        $replied = function (string $id) {
+            return [self::handoff($id, ['note' => 'They replied'])];
         };
 
         return ['version' => 1, 'steps' => [
             self::start('f1'),
             self::email1('f2', $email1),
             self::waitReply('f3', 3, true,
-                $replied('f4', 'f5'),
+                $replied('f4'),
                 [
                     self::send('f6', ['body' => "Hi {business_name} team,\n\nJust following up on my note below. Would it be helpful if I sent a short example?\n\nThanks,\n{sender_name}"]),
                     self::waitReply('f7', 4, true,
-                        $replied('f8', 'f9'),
+                        $replied('f8'),
                         [
                             self::send('f10', ['body' => "Hi {business_name} team,\n\nLast note from me. If now is not a good time, no worries. Just reply whenever it suits you.\n\nThanks,\n{sender_name}"]),
                             self::waitReply('f11', 7, true,
-                                $replied('f12', 'f13'),
+                                $replied('f12'),
                                 [self::end('f14', 'No reply')]
                             ),
                         ]
@@ -323,6 +319,17 @@ class FlowStarters
             'emailMe' => false,
             'interest' => '',
             'stage' => '',
+        ], $data)];
+    }
+
+    /** "Hand over to me": the flow stops and the conversation opens in the Inbox (2026-12-16). */
+    public static function handoff(string $id, array $data = []): array
+    {
+        return ['id' => $id, 'kind' => 'handoff', 'data' => array_merge([
+            'note' => '',
+            'notify' => true,
+            'emailMe' => false,
+            'interest' => '',
         ], $data)];
     }
 

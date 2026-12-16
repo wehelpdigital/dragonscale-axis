@@ -421,6 +421,96 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->assertSame(1, OutreachConversation::query()->count());
     }
 
+    public function test_the_follow_ups_starter_hands_a_reply_over_to_the_inbox(): void
+    {
+        $this->sendingSettings();
+        $steps = FlowStarters::graph(FlowStarters::FOLLOWUPS)['steps'];
+        $steps[0] = $this->start();
+        $flow = $this->flow('Follow-ups', $steps);
+        $lead = $this->lead(1);
+
+        // every "Replied" path ends with "Hand over to me", not an End step
+        $replied = array_map(function (array $branch) {
+            return $branch['steps'][0]['kind'] ?? null;
+        }, array_filter(FlowGraph::from($flow->graph)->toArray()['steps'][2]['branches'], function ($branch) {
+            return $branch['key'] === 'replied';
+        }));
+        $this->assertSame(['handoff'], array_values($replied));
+
+        $this->tick();
+        $this->sendAll(1);
+        $this->at('2026-12-01 11:00:00');
+        $this->reply($lead, 'How much is it?');
+        $this->tick();
+
+        $run = OutreachFlowRun::query()->where('leadId', $lead->id)->first();
+        $this->assertSame(OutreachFlowRun::STATUS_DONE, $run->status);
+        $this->assertSame('handoff', $run->currentKind);
+
+        $conversation = $this->conversation($lead);
+        $this->assertNotNull($conversation);
+        $this->assertSame(OutreachConversation::SOURCE_HANDOFF, $conversation->source);
+        $this->assertSame('They replied', $conversation->note);
+        $this->assertSame(1, OutreachFlowEvent::query()->where('runId', $run->id)->where('type', OutreachFlowEvent::TYPE_NOTIFY)->count());
+    }
+
+    public function test_old_replied_end_steps_become_hand_over_and_their_replies_get_a_conversation(): void
+    {
+        $this->sendingSettings();
+        $flow = $this->flow('Old flow', [
+            $this->start(),
+            $this->email1(),
+            FlowStarters::waitReply('s3', 3, false,
+                [FlowStarters::mark('s4', ['notify' => true, 'message' => 'They replied. It is in your Inbox.']), FlowStarters::end('s5', 'Replied (in your Inbox)')],
+                [FlowStarters::wait('s6', 1), FlowStarters::waitReply('s7', 3, false,
+                    [FlowStarters::end('s8', 'Replied (in your Inbox)')],
+                    [FlowStarters::end('s9', 'No reply')])]
+            ),
+        ]);
+        $other = $this->flow('Cold AI', [
+            $this->start(),
+            $this->email1(),
+            FlowStarters::waitReply('s3', 3, false, [FlowStarters::end('s4', 'Handed to you')], [FlowStarters::goto('s5', 's4')]),
+        ], null, ['status' => OutreachFlow::STATUS_OFF]);
+        $lead = $this->lead(1);
+
+        // Before: an End step took the reply, and nothing reached the Inbox.
+        $this->tick();
+        $this->sendAll(1);
+        $this->at('2026-12-01 11:00:00');
+        $this->reply($lead, 'Yes, send the example.');
+        $this->tick();
+        $this->assertSame('end', OutreachFlowRun::query()->where('leadId', $lead->id)->value('currentKind'));
+        $this->assertNull($this->conversation($lead));
+
+        (require base_path('app/Modules/OutreachEngine/Database/Migrations/2026_12_17_100000_replied_paths_hand_over.php'))->up();
+
+        $graph = FlowGraph::from($flow->fresh()->graph);
+        $this->assertSame('handoff', $graph->node('s5')['kind']);
+        $this->assertSame('They replied', $graph->node('s5')['data']['note']);
+        $this->assertFalse($graph->node('s5')['data']['notify']);    // the Mark before it notifies
+        $this->assertSame('mark', $graph->node('s4')['kind']);
+        $this->assertSame('handoff', $graph->node('s8')['kind']);
+        $this->assertTrue($graph->node('s8')['data']['notify']);
+        $this->assertSame('end', $graph->node('s9')['kind']);
+        $this->assertTrue($graph->validate(['templates' => [0 => ['subject' => '']]])->isValid());
+
+        $otherGraph = FlowGraph::from($other->fresh()->graph);
+        $this->assertSame('handoff', $otherGraph->node('s4')['kind']);
+        $this->assertSame('', $otherGraph->node('s4')['data']['note']);
+        $this->assertSame('s4', $otherGraph->node('s5')['data']['target']);
+        $this->assertTrue($otherGraph->validate(['templates' => [0 => ['subject' => '']]])->isValid());
+
+        // The swallowed reply is in the Inbox now, unread; running it again adds nothing.
+        $conversation = $this->conversation($lead);
+        $this->assertNotNull($conversation);
+        $this->assertSame(OutreachConversation::STATUS_OPEN, $conversation->status);
+        $this->assertSame(OutreachConversation::SOURCE_REPLY, $conversation->source);
+
+        (require base_path('app/Modules/OutreachEngine/Database/Migrations/2026_12_17_100000_replied_paths_hand_over.php'))->up();
+        $this->assertSame(1, OutreachConversation::query()->count());
+    }
+
     public function test_a_reply_no_flow_takes_opens_a_conversation_in_the_mailbox_it_came_into(): void
     {
         $this->sendingSettings();

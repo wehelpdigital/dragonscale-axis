@@ -35,6 +35,9 @@
  *   Rules the builder keeps: a step that branches, and a "terminal" step (End, Go to), is
  *   always the LAST step of its lane. A lane that runs out of steps means "the flow ends
  *   here" for whoever reaches it. Branch keys/labels come from the kind (see branches).
+ *   The add menu offers terminal kinds at the end of a lane; at the "+" just before a
+ *   lane's last step, when that step is terminal, they take its place; elsewhere they are
+ *   listed greyed out with a hint (1.3.0).
  *   Steps are numbered top to bottom, each branch fully before the next ("Step 7").
  *
  * ------------------------------------------------------------------------------------
@@ -137,7 +140,7 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.2.0';
+    var VERSION = '1.3.0';
 
     // Motion timings (ms). Keep in step with ai-flow-builder.css.
     var ENTER_MS = 360;        // .afb-enter
@@ -190,6 +193,9 @@
         ok: 'OK',
         running: 'Working...',
         nothingToAdd: 'Nothing can be added here.',
+        swapsEnd: 'Takes the place of "{label}" here.',
+        onlyAtEnd: 'Goes last on a path: add it with the + after the last step, or at an "{label}" step.',
+        onlyAtEndPlain: 'Goes last on a path: add it with the + after the last step.',
         pickStep: '- Pick a step -',
         addItem: 'Add',
         stepsCount: '{n} step(s)',
@@ -1619,18 +1625,41 @@
             var following = index < steps.length;
             var groups = [];
             var byGroup = {};
+            // 1.3.0: a step that ends a path (End, Go to, Hand over...) never comes before other
+            // steps. Where the rest of the path is one such step, picking another takes its place;
+            // elsewhere they show greyed out, so they can still be found.
+            var swap = following && steps.length - index === 1 && this._isTerminal(steps[index].kind) ? steps[index] : null;
+            var endLabel = '';
+            Object.keys(this.kinds).forEach(function (key) {
+                if (!endLabel && self.kinds[key].terminal && self.kinds[key].addable !== false && key === 'end') {
+                    endLabel = self.kinds[key].label;
+                }
+            });
 
             Object.keys(this.kinds).forEach(function (key) {
                 var kind = self.kinds[key];
-                if (kind.addable === false || (kind.single && self._countKind(key) > 0) || (kind.terminal && following)) {
+                if (kind.addable === false || (kind.single && self._countKind(key) > 0)) {
                     return;
+                }
+                if (kind.terminal && swap && swap.kind === key) {
+                    return; // already there
+                }
+                var item = {key: key, hint: kind.hint, mode: 'add'};
+                if (kind.terminal && following) {
+                    if (swap) {
+                        item.mode = 'swap';
+                        item.hint = fmt(self.t.swapsEnd, {label: self._kind(swap.kind).label});
+                    } else {
+                        item.mode = 'off';
+                        item.hint = endLabel ? fmt(self.t.onlyAtEnd, {label: endLabel}) : self.t.onlyAtEndPlain;
+                    }
                 }
                 var group = kind.group || '';
                 if (!byGroup[group]) {
                     byGroup[group] = [];
                     groups.push(group);
                 }
-                byGroup[group].push(key);
+                byGroup[group].push(item);
             });
 
             var menu = el('div', {class: 'afb-menu', role: 'menu'}, [el('div', {class: 'afb-menu-title text-dark', text: this.t.addStep})]);
@@ -1643,18 +1672,32 @@
                 if (group) {
                     menu.appendChild(el('div', {class: 'afb-menu-group', text: group}));
                 }
-                byGroup[group].forEach(function (key) {
+                byGroup[group].forEach(function (entry) {
+                    var key = entry.key;
                     var kind = self.kinds[key];
-                    var item = el('button', {type: 'button', class: 'afb-menu-item', role: 'menuitem', style: {'--afb-kind': kind.color || '#556ee6'}}, [
+                    var off = entry.mode === 'off';
+                    var attrs = {type: 'button', class: 'afb-menu-item' + (off ? ' afb-menu-item-off' : ''), role: 'menuitem', style: {'--afb-kind': kind.color || '#556ee6'}};
+                    if (off) {
+                        attrs['aria-disabled'] = 'true';
+                        attrs.tabindex = '-1';
+                    }
+                    var item = el('button', attrs, [
                         el('span', {class: 'afb-node-icon'}, [icon(kind.icon || 'bx bx-square')]),
                         el('span', {class: 'afb-menu-text'}, [
                             el('span', {class: 'afb-menu-label text-dark', text: kind.label}),
-                            kind.hint ? el('span', {class: 'afb-menu-hint text-secondary', text: kind.hint}) : null
+                            entry.hint ? el('span', {class: 'afb-menu-hint text-secondary', text: entry.hint}) : null
                         ])
                     ]);
                     item.addEventListener('click', function () {
+                        if (off) {
+                            return;
+                        }
                         self._closeMenu();
-                        self._insert(key, steps, index);
+                        if (entry.mode === 'swap') {
+                            self._swapEnd(key, steps, index);
+                        } else {
+                            self._insert(key, steps, index);
+                        }
                     });
                     menu.appendChild(item);
                 });
@@ -1684,7 +1727,7 @@
                 document.addEventListener('mousedown', self._menuAway);
             }, 0);
 
-            var first = menu.querySelector('.afb-menu-item');
+            var first = menu.querySelector('.afb-menu-item:not(.afb-menu-item-off)');
             if (first) {
                 first.focus();
             }
@@ -1698,6 +1741,20 @@
                 this.menu = null;
                 document.removeEventListener('mousedown', this._menuAway);
             }
+        },
+
+        /** Puts a path-ending step in place of the one ending the path at steps[index] (1.3.0). */
+        _swapEnd: function (kindKey, steps, index) {
+            var old = steps[index];
+            this._snapshot();
+            var node = this._newNode(kindKey);
+            // "Go to" steps pointing at the old one keep working
+            if (old && this._refsTo(old.id)) {
+                node.id = old.id;
+            }
+            steps.splice(index, 1, node);
+            this._changed();
+            this.openNode(node.id);
         },
 
         _insert: function (kindKey, steps, index) {
