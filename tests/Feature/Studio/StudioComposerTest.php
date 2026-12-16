@@ -280,6 +280,48 @@ class StudioComposerTest extends StudioTestCase
         $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk();
     }
 
+    public function test_best_day_and_time_picks_a_day_and_hour_and_saves_it_as_ai_picked(): void
+    {
+        $fb = $this->account('facebook');
+        $li = $this->account('linkedin');
+        $pic = $this->photo();
+
+        $route = route('studio-scheduler.best-time');
+        $picks = $this->actingAs($this->admin())->postJson($route, ['accountIds' => [$fb->id, $li->id], 'mode' => 'day'])->assertOk()->json('data.picks');
+        $this->assertCount(2, $picks);
+        foreach ($picks as $p) {
+            $this->assertTrue(Carbon::parse($p['at'], 'Asia/Manila')->gt(now('Asia/Manila')), 'never in the past');
+            $this->assertStringContainsString('no day stands out', $p['reason']);
+        }
+        $this->actingAs($this->admin())->postJson($route, ['accountIds' => [$fb->id], 'mode' => 'month'])->assertStatus(422);
+        $time = $this->actingAs($this->admin())->postJson($route, ['accountIds' => [$fb->id], 'mode' => 'time'])->assertOk()->json('data.picks');
+        $this->assertStringNotContainsString('no day stands out', $time[$fb->id]['reason']);
+
+        // saved with the day the composer showed (LinkedIn's), or picked on the spot (Facebook's)
+        $res = $this->save(['when' => 'autoday', 'scheduledAt' => null, 'mediaIds' => [$pic->id], 'targets' => [
+            ['accountId' => $fb->id],
+            ['accountId' => $li->id, 'scheduledAt' => '2026-11-29 08:00', 'timeReason' => 'Sunday is its best day this week.'],
+        ]])->assertOk();
+        $this->assertStringStartsWith('Scheduled at the best days and times the AI picked', $res->json('message'));
+        $post = StudioPost::findOrFail($res->json('data.id'));
+        $this->assertTrue((bool) $post->autoTime);
+        $this->assertTrue((bool) $post->autoDay);
+        $liT = $post->targets->firstWhere('platform', 'linkedin');
+        $fbT = $post->targets->firstWhere('platform', 'facebook');
+        $this->assertSame(['2026-11-29 08:00', true], [$liT->scheduledAt->format('Y-m-d H:i'), (bool) $liT->autoTime]);
+        $this->assertTrue((bool) $fbT->autoTime);
+        $this->assertStringContainsString('no day stands out', $fbT->timeReason);
+
+        // the post's details say so, so editing it keeps the choice
+        $this->actingAs($this->admin())->getJson(route('studio-scheduler.show', ['id' => $post->id]))->assertOk()
+            ->assertJsonPath('data.autoTime', true)->assertJsonPath('data.autoDay', true);
+
+        // plain Best time is not a best-day post
+        $plain = $this->save(['when' => 'auto', 'scheduledAt' => null, 'mediaIds' => [$pic->id], 'targets' => [['accountId' => $fb->id]]])->assertOk();
+        $this->assertStringStartsWith('Scheduled at the best times the AI picked', $plain->json('message'));
+        $this->assertFalse((bool) StudioPost::findOrFail($plain->json('data.id'))->autoDay);
+    }
+
     public function test_the_older_one_company_shape_still_saves(): void
     {
         $fb = $this->account('facebook');

@@ -138,7 +138,7 @@
 .sc2 .sc2-pcap .opts { margin-top: .55rem; padding-top: .55rem; border-top: 1px dashed var(--bs-border-color); }
 
 /* ---------- step 6: when ---------- */
-.sc2 .sc-when { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sc2 .sc-when { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .sc2 .sc2-picks { display: grid; gap: .45rem; margin-top: .8rem; }
 .sc2 .sc2-pick { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; gap: .65rem; align-items: center; border: 1px solid var(--bs-border-color); border-radius: .75rem; padding: .5rem .7rem; background: var(--bs-body-bg); }
 .sc2 .sc2-pick .ic { width: 2rem; height: 2rem; border-radius: .55rem; display: grid; place-items: center; color: #fff; font-size: 1.05rem; }

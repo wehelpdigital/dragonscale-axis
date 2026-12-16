@@ -22,6 +22,18 @@ use Illuminate\Support\Facades\Schema;
  *   pickMany(array $accounts, ?Carbon $after = null, ?Carbon $before = null): array
  *       => [accountId => ['at' => Carbon, 'reason' => string]]
  *
+ *   pickDay(StudioAccount $account, ?Carbon $after = null): array   (2026-12-16, "Best day & time")
+ *       => ['at' => Carbon, 'reason' => string]
+ *       The best day of the coming week and its best hour: every hour from $after (default:
+ *       now + 20 min) to WEEK_DAYS later is scored with no cost for later days, so a day
+ *       that does better wins even when it is days away. While no day does better (an
+ *       account with no results yet scores every day alike), it is the soonest good time,
+ *       and the reason says so. It never tries a new time ($explore): the admin asked
+ *       for the best day, so it is the best one known (Best time does the trying).
+ *
+ *   pickManyDays(array $accounts, ?Carbon $after = null): array
+ *       => [accountId => ['at' => Carbon, 'reason' => string]]
+ *
  * How it learns:
  *   - Every published post of the last LOOKBACK_DAYS that is at least a day old
  *     and has numbers (StudioInsights) is one result, at its hour of the week
@@ -83,6 +95,9 @@ class StudioBestTime
     /** A post the daily re-pick may move is at least this far away. */
     public const KEEP_HOURS = 2;
 
+    /** "Best day & time" looks this many days ahead. */
+    public const WEEK_DAYS = 7;
+
     /** How many posts' worth the level below counts for. */
     protected const K = 5.0;
 
@@ -112,6 +127,46 @@ class StudioBestTime
         $out = [];
         foreach ($accounts as $account) {
             $out[$account->id] = $this->pick($account, $after, $before);
+        }
+
+        return $out;
+    }
+
+    public function pickDay(StudioAccount $account, ?Carbon $after = null): array
+    {
+        $after = $after ? $after->copy()->timezone(self::TZ) : self::now()->addMinutes(20);
+        $before = $after->copy()->addDays(self::WEEK_DAYS);
+        // the best known, never an experiment: a "Trying a new time" pick could land
+        // on today and contradict the "best day" the admin asked for
+        $c = $this->choose($account, $after, $before, false, [], 0.0);
+
+        // what "Best time" would take: the soonest good time
+        $soon = $this->choose($account, $after, $before, false);
+        $learned = $this->learn($account);
+        if (! empty($c['spaced'])) {
+            // its best hour already has a post on this account: say so first
+            $lead = $c['score'] >= $c['topScore'] - 1e-6
+                ? $c['at']->format('l') . ' is one of its best days this week (another already has a post on this account). '
+                : 'Its best times this week already have a post on this account, so ' . $c['at']->format('l') . ' at the best hour left. ';
+
+            return ['at' => $c['at'], 'reason' => self::cut($lead . str_replace(self::spacedText(), '', $c['reason']))];
+        }
+        if ($c['at']->toDateString() !== $soon['at']->toDateString() && $c['score'] > $soon['score'] + 1e-6) {
+            $lead = $c['at']->format('l') . ' is its best day this week. ';
+        } elseif ($learned['ownCount'] >= self::MIN_RESULTS || $learned['poolCount'] >= self::MIN_RESULTS) {
+            $lead = 'No later day this week does better, so the soonest best time. ';
+        } else {
+            return ['at' => $c['at'], 'reason' => self::cut($c['reason'] . ' Until its posts have results no day stands out, so it is the soonest good time.')];
+        }
+
+        return ['at' => $c['at'], 'reason' => self::cut($lead . $c['reason'])];
+    }
+
+    public function pickManyDays(array $accounts, ?Carbon $after = null): array
+    {
+        $out = [];
+        foreach ($accounts as $account) {
+            $out[$account->id] = $this->pickDay($account, $after);
         }
 
         return $out;
@@ -180,10 +235,10 @@ class StudioBestTime
 
         $reason = $this->reason($best, $learned, $label);
         if ($spaced) {
-            $reason .= ' Kept ' . self::SPACING_HOURS . ' hours away from your other post on this account.';
+            $reason .= self::spacedText();
         }
 
-        return $best + ['reason' => self::cut($reason)];
+        return $best + ['reason' => self::cut($reason), 'spaced' => $spaced, 'topScore' => $top['score']];
     }
 
     /** The candidate with the highest adjusted score (the earliest on a tie). */
@@ -326,6 +381,11 @@ class StudioBestTime
     protected static function daysText(Carbon $at): string
     {
         return self::weekend($at->dayOfWeekIso - 1) ? 'weekends' : 'weekdays';
+    }
+
+    protected static function spacedText(): string
+    {
+        return ' Kept ' . self::SPACING_HOURS . ' hours away from your other post on this account.';
     }
 
     protected static function posts(int $n): string

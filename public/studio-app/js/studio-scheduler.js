@@ -537,7 +537,8 @@ $(function () {
             title: '',
             when: 'later',
             at: o.at || C.now,
-            picks: {},
+            picks: {}, // "Best time (AI picks)": accountId -> {at, text, reason, warn}
+            dayPicks: {}, // "Best day & time (AI picks)" (2026-12-16): the same, the best day of the coming week too
             preBrand: Number(o.brand || C.preBrand || 0) || null,
             designWait: null,
             seen: {},
@@ -591,7 +592,7 @@ $(function () {
         (first.postFiles || []).forEach((m) => media.set(m.id, m));
         st.caption = first.caption || '';
         st.title = first.title || '';
-        st.when = first.status === 'draft' ? 'draft' : first.autoTime ? 'auto' : 'later';
+        st.when = first.status === 'draft' ? 'draft' : first.autoTime ? (first.autoDay ? 'autoday' : 'auto') : 'later';
         if (first.scheduledAt) st.at = first.scheduledAt;
         st.preBrand = first.brandId;
         edit.posts.forEach((p) => {
@@ -619,7 +620,7 @@ $(function () {
                 }
                 if (t.autoTime && t.scheduledAt) {
                     const acc = slotAcc(key);
-                    st.picks[acc.id] = { at: t.scheduledAt, text: t.when, reason: t.timeReason || '', warn: null };
+                    (first.autoDay ? st.dayPicks : st.picks)[acc.id] = { at: t.scheduledAt, text: t.when, reason: t.timeReason || '', warn: null };
                 }
             });
         });
@@ -685,7 +686,7 @@ $(function () {
             return { note: cap ? cap.slice(0, 26) + (cap.length > 26 ? '…' : '') : own ? own + ' own caption' + (own === 1 ? '' : 's') : 'No caption yet', ok: !!cap || own > 0 };
         }
         const when = $('input[name="schWhen"]:checked').val();
-        return { note: when === 'now' ? 'Right away' : when === 'draft' ? 'Draft' : when === 'auto' ? 'AI picks' : niceTime($('#schAt').val()) || 'Pick a time', ok: true };
+        return { note: when === 'now' ? 'Right away' : when === 'draft' ? 'Draft' : when === 'auto' ? 'AI picks the time' : when === 'autoday' ? 'AI picks day + time' : niceTime($('#schAt').val()) || 'Pick a time', ok: true };
     }
     function renderSteps() {
         $('#schSteps').html(STEPS.map(([n, label]) => {
@@ -1700,13 +1701,25 @@ $(function () {
     // Step 6: when
     // ==================================================================
 
+    /** The AI choice on: 'time' (Best time), 'day' (Best day & time) or null. */
+    function aiMode(when) {
+        when = when || $('input[name="schWhen"]:checked').val();
+        return when === 'autoday' ? 'day' : when === 'auto' ? 'time' : null;
+    }
+    function picksOf(mode) {
+        return mode === 'day' ? st.dayPicks : st.picks;
+    }
+
     function renderWhen() {
-        const when = $('input[name="schWhen"]:checked').val();
-        $('#schAtRow').prop('hidden', when !== 'later');
-        $('#schAutoRow').prop('hidden', when !== 'auto');
-        if (when === 'auto') {
-            const missing = picked().some((k) => !st.picks[slotAcc(k).id]);
-            if (missing) fetchPicks();
+        const mode = aiMode();
+        $('#schAtRow').prop('hidden', $('input[name="schWhen"]:checked').val() !== 'later');
+        $('#schAutoRow').prop('hidden', !mode);
+        if (mode) {
+            $('#schAutoHow').text(mode === 'day'
+                ? 'The AI looks at when each account\'s past posts did best and picks the best day of the coming week for each, at its best hour, even when that day is a few days away.'
+                : 'The AI looks at when each account\'s past posts did best and picks the soonest good time for each.');
+            const missing = picked().some((k) => !picksOf(mode)[slotAcc(k).id]);
+            if (missing) fetchPicks(mode);
             else renderPicks();
         }
         renderReview();
@@ -1725,18 +1738,20 @@ $(function () {
     });
 
     let pickSeq = 0;
-    async function fetchPicks() {
+    async function fetchPicks(mode) {
+        mode = mode || aiMode() || 'time';
         const ids = Array.from(new Set(picked().map((k) => slotAcc(k).id)));
         if (!ids.length) {
             $('#schPicks').html('<div class="text-dark small">Tick the accounts first (step 1).</div>');
             return;
         }
         const seq = ++pickSeq;
-        $('#schPickNote').html('<i class="bx bx-loader-alt bx-spin"></i> Picking the best times…');
+        $('#schPickNote').html('<i class="bx bx-loader-alt bx-spin"></i> ' + (mode === 'day' ? 'Picking the best days and times…' : 'Picking the best times…'));
         try {
-            const res = await Studio.api('POST', C.routes.bestTime, { accountIds: ids });
-            if (seq !== pickSeq || !st) return;
-            Object.assign(st.picks, res.data.picks || {});
+            const res = await Studio.api('POST', C.routes.bestTime, { accountIds: ids, mode });
+            if (!st) return;
+            Object.assign(picksOf(mode), res.data.picks || {}); // kept even when the other choice was clicked meanwhile
+            if (seq !== pickSeq) return;
             $('#schPickNote').text('');
         } catch (e) {
             if (seq !== pickSeq) return;
@@ -1747,14 +1762,16 @@ $(function () {
         renderSummary();
     }
     $('#schPickAgain').on('click', () => {
-        picked().forEach((k) => delete st.picks[slotAcc(k).id]);
-        fetchPicks();
+        const mode = aiMode() || 'time';
+        picked().forEach((k) => delete picksOf(mode)[slotAcc(k).id]);
+        fetchPicks(mode);
     });
     function renderPicks() {
+        const bag = picksOf(aiMode());
         $('#schPicks').html(picked().map((k) => {
             const acc = slotAcc(k);
             const p = plat(acc.platform);
-            const x = st.picks[acc.id];
+            const x = bag[acc.id];
             return '<div class="sc2-pick"><span class="ic" style="background:' + esc(p.color) + '"><i class="bx ' + esc(p.icon) + '"></i></span>'
                 + '<div><b>' + esc(accTitle(k)) + '</b><small>' + esc(x ? x.reason || 'Picked from when its posts do best.' : 'Not picked yet.') + '</small>'
                 + (x && x.warn ? '<small class="text-danger">' + esc(x.warn) + '</small>' : '') + '</div>'
@@ -1766,9 +1783,9 @@ $(function () {
         const when = $('input[name="schWhen"]:checked').val();
         if (when === 'now') return 'right away';
         if (when === 'draft') return 'kept as a draft';
-        if (when === 'auto') {
-            const x = st.picks[slotAcc(k).id];
-            return x ? (x.text || niceTime(x.at)) + ' (AI)' : 'at the AI\'s best time';
+        if (aiMode(when)) {
+            const x = picksOf(aiMode(when))[slotAcc(k).id];
+            return x ? (x.text || niceTime(x.at)) + ' (AI)' : aiMode(when) === 'day' ? 'on the AI\'s best day and time' : 'at the AI\'s best time';
         }
         return niceTime($('#schAt').val()) || 'pick a time';
     }
@@ -1803,6 +1820,7 @@ $(function () {
         parts.push(keys.length ? '<i class="bx bx-share-alt"></i> ' + plural(keys.length, 'account') + (nb > 1 ? ' in ' + nb + ' companies' : '') : '<span class="text-secondary">No account ticked</span>');
         if (when === 'later') parts.push('<i class="bx bx-time-five"></i> ' + esc(niceTime($('#schAt').val()) || 'pick a time'));
         else if (when === 'auto') parts.push('<i class="bx bx-bot"></i> best times');
+        else if (when === 'autoday') parts.push('<i class="bx bx-calendar-star"></i> best days and times');
         else if (when === 'now') parts.push('<i class="bx bx-send"></i> right away');
         else parts.push('<i class="bx bx-save"></i> kept as a draft');
         $('#schSum').html(parts.join('<span class="dot">·</span>'));
@@ -1830,9 +1848,10 @@ $(function () {
         const $btn = $(this).prop('disabled', true);
         const say = (t) => $btn.html('<i class="bx bx-loader-alt bx-spin me-1"></i>' + esc(t));
         try {
-            if (when === 'auto' && keys.some((k) => !st.picks[slotAcc(k).id])) {
-                say('Picking the best times…');
-                await fetchPicks();
+            const mode = aiMode(when);
+            if (mode && keys.some((k) => !picksOf(mode)[slotAcc(k).id])) {
+                say(mode === 'day' ? 'Picking the best days and times…' : 'Picking the best times…');
+                await fetchPicks(mode);
             }
             // the photos finished for a platform are drawn and saved first
             for (const k of keys) {
@@ -1849,7 +1868,7 @@ $(function () {
                     ['disableComment', 'disableDuet', 'disableStitch'].forEach((x) => { if (options[x] === undefined) options[x] = true; });
                 }
                 const own = s.fixed ? s.fixed : s.out ? s.out : s.mode === 'saved' && s.files ? s.files : null;
-                const pick = when === 'auto' ? st.picks[acc.id] : null;
+                const pick = mode ? picksOf(mode)[acc.id] : null;
                 return {
                     accountId: acc.id,
                     caption: s.own ? s.caption : null,
@@ -1929,7 +1948,7 @@ $(function () {
                     : files.length ? strip(files) : '<div class="sc2-words-only"><i class="bx bx-text fs-3 text-primary"></i><span>Words only: no photo or video.</span></div>')
                 + '</div><div class="col-md-7"><div class="mb-2"><span class="badge ' + esc((statusMap[p.status] || [])[1] || 'bg-secondary') + '">' + esc((statusMap[p.status] || [p.status])[0]) + '</span> '
                 + '<span class="text-secondary small">' + esc(p.brand || '') + (p.scheduledAt ? ' · ' + esc(niceTime(p.scheduledAt)) : '') + '</span>'
-                + (p.autoTime && ['scheduled', 'draft'].includes(p.status) ? ' <span class="sc2-ai-badge" title="It may move to a better time before it goes out"><i class="bx bx-bot"></i>AI-picked time</span>' : '') + '</div>'
+                + (p.autoTime && ['scheduled', 'draft'].includes(p.status) ? ' <span class="sc2-ai-badge" title="It may move to a better time before it goes out"><i class="bx ' + (p.autoDay ? 'bx-calendar-star' : 'bx-bot') + '"></i>' + (p.autoDay ? 'AI-picked day and time' : 'AI-picked time') + '</span>' : '') + '</div>'
                 + (p.autoTime && p.status === 'scheduled' ? '<div class="small text-dark mb-2">The AI picked each time from how past posts did; times still waiting may move to better ones (never within two hours of going out).</div>' : '')
                 + (many ? '<div class="small text-dark mb-2"><i class="bx bx-link-alt me-1"></i>Made together with ' + p.group.map((g) => '<a href="#" data-open="' + g.id + '">' + esc(g.brand) + '</a> (' + esc((statusMap[g.status] || [g.status])[0]) + ')').join(', ') + '.</div>' : '')
                 + '<div class="text-dark small mb-3" style="white-space:pre-wrap">' + esc(p.caption || '(no caption)') + '</div>';

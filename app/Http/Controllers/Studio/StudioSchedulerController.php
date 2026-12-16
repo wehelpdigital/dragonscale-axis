@@ -358,6 +358,7 @@ class StudioSchedulerController extends StudioBaseController
             'status' => $post->status,
             'editable' => in_array($post->status, ['draft', 'scheduled', 'failed', 'canceled'], true),
             'autoTime' => (bool) $post->autoTime,
+            'autoDay' => (bool) $post->autoDay,
             'scheduledAt' => optional($post->scheduledAt)->format('Y-m-d\TH:i'),
             'targets' => $post->targets->map(fn (StudioPostTarget $t) => [
                 'id' => $t->id,
@@ -385,9 +386,10 @@ class StudioSchedulerController extends StudioBaseController
     /**
      * Two shapes:
      *  - the composer's (2026-12-14, `group: true`): {groupKey?, brandId? (a draft with no account),
-     *    mediaIds: [] (none = words only), title?, caption, when: now|later|auto|draft, scheduledAt?,
+     *    mediaIds: [] (none = words only), title?, caption, when: now|later|auto|autoday|draft, scheduledAt?,
      *    targets: [{accountId, caption?, options?, mediaIds?: [] (its own files), scheduledAt?, timeReason?}]}
-     *    → one post per company of the accounts, sharing a groupKey;
+     *    → one post per company of the accounts, sharing a groupKey (auto = the soonest best time,
+     *    autoday = the best day of the coming week and its best hour, 2026-12-16);
      *  - the older one-company one: {id?, brandId, mediaId, title?, caption, when, scheduledAt, targets}.
      */
     public function save(Request $request)
@@ -402,7 +404,7 @@ class StudioSchedulerController extends StudioBaseController
             'mediaIds.*' => 'integer',
             'title' => 'nullable|string|max:150',
             'caption' => 'nullable|string|max:65000',
-            'when' => 'required|in:now,later,draft,auto',
+            'when' => 'required|in:now,later,draft,auto,autoday',
             'scheduledAt' => 'required_if:when,later|nullable|date',
             'targets' => 'required_unless:when,draft|array',
             'targets.*.accountId' => 'required|integer',
@@ -432,7 +434,13 @@ class StudioSchedulerController extends StudioBaseController
             }
         }
         $when = (string) $request->input('when');
+        // "Best day & time" is a Best-time post whose day the AI picks too
+        $autoDay = $when === 'autoday';
+        if ($autoDay) {
+            $when = 'auto';
+        }
         if ($when === 'auto' && ! $composer) {
+            $autoDay = false;
             $when = 'later';
         }
         $onlyBrand = ! $composer ? StudioBrand::active()->find((int) $request->input('brandId')) : null;
@@ -532,7 +540,8 @@ class StudioSchedulerController extends StudioBaseController
                     $reason = mb_substr(trim((string) ($t['timeReason'] ?? '')), 0, 255) ?: null;
                 } else {
                     try {
-                        $pick = ($engine ??= app(StudioBestTime::class))->pick($account);
+                        $engine ??= app(StudioBestTime::class);
+                        $pick = $autoDay ? $engine->pickDay($account) : $engine->pick($account);
                         $time = Carbon::instance($pick['at'])->timezone('Asia/Manila');
                         $reason = mb_substr((string) ($pick['reason'] ?? ''), 0, 255) ?: null;
                     } catch (\Throwable $e) {
@@ -583,7 +592,7 @@ class StudioSchedulerController extends StudioBaseController
         $groupKey = $composer ? ($editing->first()?->groupKey ?: (string) Str::uuid()) : $editing->first()?->groupKey;
         $saved = [];
         $failed = null;
-        DB::transaction(function () use ($byBrand, $editing, $locked, $files, $title, $caption, $when, $at, $groupKey, $composer, &$saved, &$failed) {
+        DB::transaction(function () use ($byBrand, $editing, $locked, $files, $title, $caption, $when, $autoDay, $at, $groupKey, $composer, &$saved, &$failed) {
             foreach ($byBrand as $brandId => $list) {
                 $times = array_values(array_filter(array_map(fn ($t) => $t['at'], $list)));
                 usort($times, fn ($a, $b) => $a <=> $b);
@@ -599,6 +608,7 @@ class StudioSchedulerController extends StudioBaseController
                     'caption' => $caption,
                     'scheduledAt' => $when === 'draft' ? null : ($times[0] ?? $at),
                     'autoTime' => $when === 'auto',
+                    'autoDay' => $when === 'auto' && $autoDay,
                     'status' => $when === 'draft' ? 'draft' : 'scheduled',
                     'groupKey' => $groupKey,
                 ];
@@ -653,7 +663,7 @@ class StudioSchedulerController extends StudioBaseController
         $message = match ($when) {
             'now' => 'Posting now' . $companies . '. Each platform\'s result shows here in a minute or two.',
             'draft' => 'Saved as a draft' . $companies . '.',
-            'auto' => 'Scheduled at the best times the AI picked' . $companies . ($first ? ': the first goes out ' . $first->format('D, M j, g:i A') . '.' : '.'),
+            'auto' => 'Scheduled at the best ' . ($autoDay ? 'days and times' : 'times') . ' the AI picked' . $companies . ($first ? ': the first goes out ' . $first->format('D, M j, g:i A') . '.' : '.'),
             default => 'Scheduled for ' . $at->format('D, M j, g:i A') . $companies . '.',
         };
         if ($failed) {
@@ -815,12 +825,13 @@ class StudioSchedulerController extends StudioBaseController
     }
 
     /**
-     * {accountIds: [...]}: the best-time engine's pick for each account (2026-12-14,
-     * "Best time (AI picks)"): {picks: {accountId: {at, text, reason, warn}}}.
+     * {accountIds: [...], mode?: time|day}: the best-time engine's pick for each account (2026-12-14,
+     * "Best time (AI picks)"; mode day, 2026-12-16: "Best day & time", the best day of the coming
+     * week too): {picks: {accountId: {at, text, reason, warn}}}.
      */
     public function bestTime(Request $request)
     {
-        $v = Validator::make($request->all(), ['accountIds' => 'required|array|min:1|max:60', 'accountIds.*' => 'integer'],
+        $v = Validator::make($request->all(), ['accountIds' => 'required|array|min:1|max:60', 'accountIds.*' => 'integer', 'mode' => 'nullable|in:time,day'],
             ['accountIds.required' => 'Tick at least one account first.']);
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
@@ -831,7 +842,8 @@ class StudioSchedulerController extends StudioBaseController
             return $this->fail('None of those accounts is connected any more.');
         }
         try {
-            $picks = app(StudioBestTime::class)->pickMany($accounts->all());
+            $engine = app(StudioBestTime::class);
+            $picks = $request->input('mode') === 'day' ? $engine->pickManyDays($accounts->all()) : $engine->pickMany($accounts->all());
         } catch (\Throwable $e) {
             return $this->fail(StudioErrors::say($e, 'The best time could not be worked out right now (the error is in the server log). Pick a time yourself.'), 502);
         }
@@ -917,6 +929,7 @@ class StudioSchedulerController extends StudioBaseController
                 $copy->scheduledAt = null;
                 $copy->groupKey = null; // a copy stands on its own
                 $copy->autoTime = false;
+                $copy->autoDay = false;
                 $copy->save();
                 foreach ($post->targets as $t) {
                     $c = $t->replicate(['externalId', 'externalUrl', 'processing', 'lastError', 'publishedAt', 'nextCheckAt']);

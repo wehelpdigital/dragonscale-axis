@@ -295,6 +295,83 @@ class StudioBestTimeTest extends StudioTestCase
         $this->assertSame(['at', 'reason'], array_keys($picks[$li->id]));
     }
 
+    /*
+     * 2026-12-16, the user: "in scheduler, have best day and time not only best
+     * time option when posting". pickDay looks a whole week ahead and takes the
+     * best day and hour in it, however far off; pick takes the soonest good time.
+     */
+
+    public function test_best_day_takes_a_later_day_when_it_does_better(): void
+    {
+        $fb = $this->account('facebook');
+        foreach ($this->pastWeekdays() as $day) {
+            $this->wentOut($fb, $day . ' 19:00', 20);
+        }
+        foreach (['2026-11-07', '2026-11-08', '2026-11-14', '2026-11-15', '2026-11-21', '2026-11-22'] as $day) {
+            $this->wentOut($fb, $day . ' 19:00', 60);
+        }
+
+        $soon = $this->engine()->pick($fb);
+        $this->assertSame('2026-11-25', $soon['at']->toDateString(), 'Best time stays soon');
+
+        $day = $this->engine()->pickDay($fb);
+        $this->assertSame('2026-11-28 19:00', $day['at']->format('Y-m-d H:i'), 'the first weekend day, at its best hour');
+        $this->assertSame('Asia/Manila', $day['at']->getTimezone()->getName());
+        $this->assertStringStartsWith('Saturday is its best day this week. Your Facebook Page posts around 7 PM on weekends get about ', $day['reason']);
+
+        // a later start moves the week with it
+        $next = $this->engine()->pickDay($fb, $this->at('2026-11-30 08:00'));
+        $this->assertSame('2026-12-05 19:00', $next['at']->format('Y-m-d H:i'));
+
+        $many = $this->engine()->pickManyDays([$fb, $this->account('linkedin')]);
+        $this->assertSame('2026-11-28 19:00', $many[$fb->id]['at']->format('Y-m-d H:i'));
+        $this->assertCount(2, $many);
+
+        // it never experiments: the admin asked for the best day (Best time does the trying)
+        StudioBestTime::$explore = 1.0;
+        $this->assertStringStartsWith('Trying a new time', $this->engine()->pick($fb)['reason']);
+        $this->assertSame('2026-11-28 19:00', $this->engine()->pickDay($fb)['at']->format('Y-m-d H:i'));
+        StudioBestTime::$explore = 0.0;
+
+        // Saturday evening already has a post: Sunday does as well, and it says so
+        $this->waiting($fb, '2026-11-28 19:00', ['autoTime' => false]);
+        $sun = $this->engine()->pickDay($fb);
+        $this->assertSame('2026-11-29 19:00', $sun['at']->format('Y-m-d H:i'));
+        $this->assertStringStartsWith('Sunday is one of its best days this week (another already has a post on this account). Your Facebook Page posts around 7 PM on weekends ', $sun['reason']);
+
+        // both weekend evenings already have a post: the best hour left, and it says why first
+        $this->waiting($fb, '2026-11-29 19:00', ['autoTime' => false]);
+        $left = $this->engine()->pickDay($fb);
+        $this->assertStringStartsWith('Its best times this week already have a post on this account, so ' . $left['at']->format('l') . ' at the best hour left. ', $left['reason']);
+        $this->assertStringNotContainsString('Kept 3 hours', $left['reason']);
+        foreach (['2026-11-28 19:00', '2026-11-29 19:00'] as $taken) {
+            $this->assertGreaterThanOrEqual(3 * 3600, abs($left['at']->getTimestamp() - $this->at($taken)->getTimestamp()), $left['at']->format('D H:i'));
+        }
+    }
+
+    public function test_best_day_with_no_results_is_the_soonest_good_time_and_says_so(): void
+    {
+        $pick = $this->engine()->pickDay($this->account('facebook'));
+
+        $this->assertSame('2026-11-25 12:00', $pick['at']->format('Y-m-d H:i'));
+        $this->assertSame('A usual good time for Facebook Page in the Philippines (no results of your own yet). Until its posts have results no day stands out, so it is the soonest good time.', $pick['reason']);
+    }
+
+    public function test_best_day_keeps_the_soonest_day_when_no_later_day_does_better(): void
+    {
+        $fb = $this->account('facebook');
+        foreach ($this->pastWeekdays() as $day) {
+            $this->wentOut($fb, $day . ' 19:00', 30);
+            $this->wentOut($fb, $day . ' 13:00', 10);
+        }
+
+        $pick = $this->engine()->pickDay($fb);
+
+        $this->assertSame('2026-11-25 19:00', $pick['at']->format('Y-m-d H:i'));
+        $this->assertStringStartsWith('No later day this week does better, so the soonest best time. Your Facebook Page posts around 7 PM on weekdays ', $pick['reason']);
+        $this->assertLessThanOrEqual(255, mb_strlen($pick['reason']));
+    }
+
     public function test_the_results_page_shows_each_accounts_best_times(): void
     {
         $fb = $this->account('facebook', ['name' => 'anee Page']);

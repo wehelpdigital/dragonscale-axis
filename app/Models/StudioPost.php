@@ -23,13 +23,14 @@ class StudioPost extends BaseModel
         'canceled' => ['Canceled', 'bg-light text-dark'],
     ];
 
-    protected $fillable = ['usersId', 'brandId', 'mediaId', 'mediaIds', 'groupKey', 'title', 'caption', 'scheduledAt', 'autoTime', 'status', 'publishedAt', 'delete_status'];
+    protected $fillable = ['usersId', 'brandId', 'mediaId', 'mediaIds', 'groupKey', 'title', 'caption', 'scheduledAt', 'autoTime', 'autoDay', 'status', 'publishedAt', 'delete_status'];
 
     protected $casts = [
         'brandId' => 'integer',
         'mediaId' => 'integer',
         'mediaIds' => 'array', // 2026-12-14: the post's files in order (a carousel); null = only mediaId, or words only
         'autoTime' => 'boolean', // 2026-12-14: the best-time engine picks (and may move) the time
+        'autoDay' => 'boolean', // 2026-12-16: ... and the best day of the coming week ("Best day & time"); autoTime is true too
         'scheduledAt' => 'datetime',
         'publishedAt' => 'datetime',
     ];

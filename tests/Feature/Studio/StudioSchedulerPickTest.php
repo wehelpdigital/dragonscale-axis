@@ -58,7 +58,7 @@ class StudioSchedulerPickTest extends StudioTestCase
         $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk()
             ->assertSee('id="schAccounts"', false)->assertSee('id="schSteps"', false)->assertSee('studio-scheduler.js?v=', false)->assertSee('studio-scheduler.css?v=', false);
         $js = file_get_contents(public_path('studio-app/js/studio-scheduler.js'));
-        foreach (['function frame(thumb, kind, inner)', 'function renderSummary()', 'function renderAccounts()', 'function renderShares()', 'function renderFinish()', 'function fetchPicks()'] as $fn) {
+        foreach (['function frame(thumb, kind, inner)', 'function renderSummary()', 'function renderAccounts()', 'function renderShares()', 'function renderFinish()', 'function fetchPicks(mode)', 'function aiMode(when)'] as $fn) {
             $this->assertStringContainsString($fn, $js);
         }
     }
