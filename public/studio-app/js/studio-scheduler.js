@@ -140,6 +140,27 @@ $(function () {
     const WORDS = { done: 'Done', todo: 'To go', needs: 'Needs you', failed: 'Failed' };
     const need = (d) => d.needs + d.failed;
 
+    // 2026-12-16 (the user: "have filters by default to hide failed or greyed out or done"): the
+    // toolbar's "Show" menu; done items (posted / shared), greyed-out ones (canceled, skipped,
+    // declined) and failed ones are hidden until it is ticked there. Each visit starts hidden;
+    // the "need you" menu still lists the failed posts.
+    const SHOW = { posted: false, stopped: false, failed: false };
+    let lastEvents = [];    // every item of the last load, hidden ones too (to count what the menu hides)
+    /** Whether an item (one place of a post) is shown under the "Show" menu. */
+    function shown(e) {
+        const x = e.extendedProps || {};
+        if (x.state === 'failed') return SHOW.failed;
+        if (x.state === 'done') return x.posted ? SHOW.posted : SHOW.stopped;
+        return true;
+    }
+    /** A day as the page shows it: with failed items hidden, they no longer make it need you. */
+    function dayView(d) {
+        if (!d || SHOW.failed || !d.failed) return d;
+        const v = Object.assign({}, d, { failed: 0, hiddenFailed: d.failed });
+        v.state = v.needs ? 'attention' : (v.todo ? 'open' : 'done');
+        return v;
+    }
+
     /** A day's mark: "All done" or "N need(s) you" / "N failed" (an icon and words, never colour alone); none while it is still going. */
     function dayMark(d) {
         const parts = [];
@@ -147,7 +168,9 @@ $(function () {
         if (d.todo) parts.push(d.todo + ' to go');
         if (d.needs) parts.push(plural(d.needs, 'needs you', 'need you'));
         if (d.failed) parts.push(d.failed + ' failed');
+        if (d.hiddenFailed) parts.push(d.hiddenFailed + ' failed (hidden: tick Failed under Show)');
         const title = esc(parts.join(', '));
+        if (d.state === 'done' && d.hiddenFailed) return '<span class="sch-dm is-done" title="' + title + '"><i class="bx bx-check" aria-hidden="true"></i>Done</span>';
         if (d.state === 'done') return '<span class="sch-dm is-done" title="Every post of this day is done: ' + title + '"><i class="bx bx-check" aria-hidden="true"></i>All done</span>';
         if (need(d)) {
             const words = !d.needs ? ' failed' : (need(d) === 1 ? ' needs you' : ' need you');
@@ -174,7 +197,7 @@ $(function () {
             else return;
             const key = el.getAttribute('data-date');
             if (!loaded || key < loaded.from || key >= loaded.to) return;
-            const d = days[key];
+            const d = dayView(days[key]);
             const state = d ? d.state : (key < today ? 'quiet' : '');
             if (state) el.setAttribute('data-sch', state);
             else el.removeAttribute('data-sch');
@@ -217,7 +240,8 @@ $(function () {
         const byKey = new Map();
         list.forEach((e) => {
             const x = e.extendedProps || {};
-            const key = x.postId + '|' + e.start + '|' + x.state;
+            // a group campaign's day is its own item (it has no post)
+            const key = x.kind === 'campaign' ? 'c|' + e.id : x.postId + '|' + e.start + '|' + x.state;
             let m = byKey.get(key);
             if (!m) {
                 m = { id: 'm-' + e.id, title: e.title, start: e.start, extendedProps: Object.assign({}, x, { places: [] }) };
@@ -286,12 +310,21 @@ $(function () {
                     keyPlaces(events);
                     $('#schCalErr').text('');
                 }
-                ok(mergeItems(events));
+                if (seq === loadSeq) {
+                    lastEvents = events;
+                    setTimeout(() => showCount(hiddenInView()), 0);
+                }
+                ok(mergeItems(events.filter(shown)));
                 paintSoon();
             }).catch((e) => {
                 if (seq === loadSeq) $('#schCalErr').text('The calendar could not be loaded: ' + e.message);
                 bad(e);
             });
+        },
+        // an empty list: say when the "Show" menu hides what is there
+        noEventsContent: () => {
+            const n = hiddenInView();
+            return n ? 'Nothing still to go this week. ' + plural(n, 'done, greyed-out or failed item is', 'done, greyed-out or failed items are') + ' hidden: turn them on under Show.' : 'No posts this week.';
         },
         eventClassNames: (arg) => ['sch-fc', 'is-' + (arg.event.extendedProps.state || 'todo')],
         eventDidMount: (arg) => {
@@ -346,9 +379,17 @@ $(function () {
             });
             calEl.dataset.view = arg.view.type;
             paintSoon();
+            showCount(hiddenInView()); // a view inside what was loaded fetches nothing: count again here
         },
         dayCellDidMount: () => paintSoon(),
-        eventClick: (arg) => showPost(Number(arg.event.extendedProps.postId)),
+        eventClick: (arg) => {
+            const x = arg.event.extendedProps || {};
+            if (x.kind === 'campaign' && x.url) {
+                window.location.href = x.url; // a group campaign's day: its page
+                return;
+            }
+            showPost(Number(x.postId));
+        },
         dateClick: (arg) => {
             const d = new Date(arg.date);
             if (arg.allDay) d.setHours(10, 0, 0, 0);
@@ -376,6 +417,32 @@ $(function () {
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden && Date.now() - loadedAt > 30000 && !document.querySelector('.modal.show')) cal.refetchEvents();
     });
+
+    /** How many items (as the calendar draws them) the "Show" menu hides in the days the view shows now. */
+    function hiddenInView() {
+        const v = cal && cal.view;
+        if (!v || !lastEvents.length) return 0;
+        return mergeItems(lastEvents.filter((e) => {
+            const at = new Date(e.start);
+            return !shown(e) && at >= v.activeStart && at < v.activeEnd;
+        })).length;
+    }
+
+    /** The "Show" menu: what it hides now (its button's title), and how many items of this view that hides (its count). */
+    function showCount(n) {
+        const off = [['posted', 'done'], ['stopped', 'greyed out'], ['failed', 'failed']].filter(([k]) => !SHOW[k]).map(([, w]) => w);
+        const words = off.length ? 'Hiding ' + off.join(', ').replace(/, ([^,]+)$/, ' and $1') + ' posts' : 'Showing every post';
+        $('#schShowBtn').toggleClass('is-filtering', off.length > 0).attr('title', words);
+        if (n === undefined) return;
+        $('#schShowN').text(n + ' hidden').prop('hidden', !n);
+        $('#schHiddenN').text(n ? plural(n, 'item') + ' hidden in this view.' : 'Nothing hidden in this view.');
+    }
+    $('#schShow').on('change', 'input[data-show]', function () {
+        SHOW[this.dataset.show] = this.checked;
+        showCount();
+        cal.refetchEvents();
+    });
+    showCount();
 
     /** The "need you" menu: only the company shown; hidden when nothing is left in it. */
     function filterNeeds() {

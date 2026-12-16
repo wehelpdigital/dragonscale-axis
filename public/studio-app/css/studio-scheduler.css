@@ -228,6 +228,16 @@
 
 /* the "need you" menu */
 #studio .sch-need-menu { width: min(27rem, 92vw); max-height: min(70vh, 34rem); overflow: auto; padding: .35rem; }
+/* 2026-12-16: the "Show" menu (done, greyed-out and failed items hidden by default) */
+#studio .sch-show-btn { display: inline-flex; align-items: center; max-width: 19rem; }
+#studio .sch-show-btn .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#studio .sch-show-btn.is-filtering { box-shadow: inset 0 0 0 1px var(--bs-primary); }
+#studio .sch-show-n { margin-left: .4rem; padding: .05rem .4rem; border-radius: 999px; font-size: .7rem; font-weight: 600; background: var(--bs-primary); color: #fff; }
+#studio .sch-show { width: min(19rem, 92vw); padding: .4rem .75rem .6rem; }
+#studio .sch-show .sch-menu-h { padding-left: 0; padding-right: 0; }
+#studio .sch-show .form-check { display: flex; gap: .5rem; align-items: flex-start; margin: 0 0 .45rem; padding-left: 2.5em; cursor: pointer; }
+#studio .sch-show .form-check-label { line-height: 1.25; }
+#studio .sch-show .form-check-label small { display: block; }
 #studio .sch-menu-h { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--bs-secondary-color); padding: .35rem .5rem .3rem; }
 #studio .sch-need-row { display: flex; align-items: center; gap: .65rem; width: 100%; text-align: left; border: 0; background: transparent; padding: .45rem .5rem; border-radius: .5rem; color: var(--bs-body-color); }
 #studio .sch-need-row:hover, #studio .sch-need-row:focus-visible { background: var(--bs-tertiary-bg); }
@@ -398,6 +408,7 @@
     #studio .sch-note { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: .4rem; }
     #studio .sch-note > .btn { grid-column: 2; justify-self: start; }
     #studio .sch-key-btn .t { display: none; }
+    #studio .sch-show-btn .t { display: none; }
     #studio #schCalendar[data-view="dayGridMonth"] .sch-ev-pqs .sch-pq:nth-child(n+2), #studio #schCalendar[data-view="dayGridMonth"] .sch-pq-more { display: none; }
     #studio #schCalendar .fc-daygrid-day-top { padding: .15rem .1rem 0; min-height: 1.6rem; }
     #studio #schCalendar .fc-daygrid-day-number { font-size: .72rem; padding: .1rem .2rem; }

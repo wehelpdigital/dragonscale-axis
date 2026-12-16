@@ -5,12 +5,15 @@ namespace Tests\Feature\Studio;
 use App\Models\StudioAccount;
 use App\Models\StudioBrand;
 use App\Models\StudioFbGroup;
+use App\Models\StudioGroupCampaign;
 use App\Models\StudioGroupShare;
 use App\Models\StudioPost;
 use App\Models\StudioPostTarget;
 use App\Models\StudioProfileShare;
+use App\Models\StudioShareSetting;
 use App\Models\User;
 use App\Services\Studio\StudioColors;
+use App\Services\Studio\StudioGroupCampaigns;
 use Carbon\Carbon;
 use Illuminate\Support\Str;
 
@@ -315,6 +318,100 @@ class StudioSchedulerCalendarTest extends StudioTestCase
         StudioPost::query()->whereIn('status', ['failed', 'partial', 'draft'])->update(['status' => 'published']);
         $html = $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk()->assertDontSee('data-post=', false)->getContent();
         $this->assertMatchesRegularExpression('/id="schNeedWrap"\s+hidden/', $html);
+    }
+
+    /**
+     * 2026-12-16, the user: "in the group campaign, make sure that it also appears in the scheduler, then the
+     * scheduled group shares will be removed to avoid cluttering". A campaign's shares of a day are one
+     * "campaign" item (not group items of their posts); while it runs, each day still to come up to its end
+     * day has an "up to N shares" item at the start of the sharing hours; a paused one has one item today;
+     * the shares it took back (skipped, HELD) are not on the calendar.
+     */
+    public function test_a_group_campaign_is_on_the_calendar_as_its_own_days(): void
+    {
+        $s = $this->seedWeeks();
+        $u = $s['u'];
+        StudioShareSetting::for($u->id)->update(['dayStart' => '09:00', 'dayEnd' => '21:00']);
+        $g = StudioFbGroup::active()->where('name', 'Farmers PH')->first();
+        $g2 = StudioFbGroup::active()->where('name', 'Rice Growers')->first();
+        $camp = StudioGroupCampaign::create(['usersId' => $u->id, 'brandId' => $s['anee']->id, 'name' => 'December push', 'status' => 'running',
+            'groupMode' => 'pick', 'groupIds' => [$g->id, $g2->id], 'dailyMax' => 3, 'gapDays' => 2, 'startedAt' => $this->at('2026-11-24', '08:00:00'),
+            'endsAt' => $this->at('2026-11-27', '23:59:59'), 'delete_status' => 'active']);
+        $t18 = $s['p18']->targets()->where('platform', 'facebook')->first();
+        $t21 = $s['p21']->targets()->first();
+        $t22 = $s['p22']->targets()->first();
+        $share = fn (StudioFbGroup $grp, StudioPostTarget $t, string $status, Carbon $when, array $over = []) => StudioGroupShare::create(array_merge(['usersId' => $u->id,
+            'brandId' => $s['anee']->id, 'groupId' => $grp->id, 'postId' => $t->postId, 'targetId' => $t->id, 'postUrl' => 'https://www.facebook.com/' . $t->postId,
+            'status' => $status, 'dueAt' => $when, 'sharedAt' => $status === 'published' ? $when : null, 'delete_status' => 'active'], $over));
+        $share($g, $t18, 'published', $this->at('2026-11-24', '09:30:00'), ['campaignId' => $camp->id]);
+        $share($g2, $t21, 'published', $this->at('2026-11-24', '11:00:00'), ['campaignId' => $camp->id]);
+        $share($g, $t21, 'writing', $this->at('2026-11-25', '11:00:00'), ['campaignId' => $camp->id]);
+        // a regular share the campaign took back when it started: gone; one skipped for its own reason: still there
+        $share($g, $t21, 'skipped', $this->at('2026-11-26', '12:00:00'), ['errorCode' => StudioGroupCampaigns::HELD]);
+        $share($g2, $t22, 'skipped', $this->at('2026-11-26', '13:00:00'), ['errorCode' => 'left_group']);
+
+        $data = $this->feed();
+        $events = collect($data['events'])->keyBy('id');
+        $mine = $events->filter(fn ($e) => $e['extendedProps']['kind'] === 'campaign');
+        $this->assertSame(['c' . $camp->id . '-2026-11-24', 'c' . $camp->id . '-2026-11-25', 'c' . $camp->id . '-2026-11-26', 'c' . $camp->id . '-2026-11-27'],
+            $mine->keys()->sort()->values()->all(), 'its days, up to its end day');
+
+        $done = $events['c' . $camp->id . '-2026-11-24'];
+        $this->assertSame(['2026-11-24T09:30:00', 'anee.io: Campaign: December push', 'Campaign: December push'], [$done['start'], $done['title'], $done['extendedProps']['text']]);
+        $this->assertSame(['group', 'done', true, 2, '2 groups: 2 in the group', 0, route('studio-group-campaign.index')],
+            [$done['extendedProps']['place'], $done['extendedProps']['state'], $done['extendedProps']['posted'], $done['extendedProps']['count'],
+                $done['extendedProps']['label'], $done['extendedProps']['postId'], $done['extendedProps']['url']]);
+        $this->assertStringContainsString('Rice Growers: In the group', $done['extendedProps']['detail']);
+        $this->assertSame(['todo', 'Writing the words', '2026-11-25T11:00:00'], [$events['c' . $camp->id . '-2026-11-25']['extendedProps']['state'],
+            $events['c' . $camp->id . '-2026-11-25']['extendedProps']['label'], $events['c' . $camp->id . '-2026-11-25']['start']]);
+        $next = $events['c' . $camp->id . '-2026-11-26'];
+        $this->assertSame(['2026-11-26T09:00:00', 'todo', 'planned', 'Up to 3 group shares'], [$next['start'], $next['extendedProps']['state'], $next['extendedProps']['status'], $next['extendedProps']['label']]);
+
+        // its shares are not group items of their posts; the held one is nowhere; the other skipped one stays
+        $groups = collect($data['events'])->filter(fn ($e) => $e['extendedProps']['kind'] === 'group');
+        $this->assertSame(['g' . $s['p18']->id . '-2026-11-18', 'g' . $s['p21']->id . '-2026-11-21', 'g' . $s['p22']->id . '-2026-11-26'], $groups->pluck('id')->sort()->values()->all());
+        $this->assertSame(['done', false], [$groups->last()['extendedProps']['state'], $groups->last()['extendedProps']['posted']]);
+        $this->assertSame(['total' => 3, 'done' => 1, 'todo' => 2, 'needs' => 0, 'failed' => 0, 'state' => 'open'], $data['days']['2026-11-26']);
+
+        // another company: not there
+        $this->assertSame([], collect($this->feed(['brand' => $s['jt']->id])['events'])->where('extendedProps.kind', 'campaign')->all());
+
+        // paused: no days to come; today, a "Paused" item when it made no share today
+        $camp->update(['status' => 'paused']);
+        $ids = collect($this->feed()['events'])->where('extendedProps.kind', 'campaign')->pluck('id')->sort()->values()->all();
+        $this->assertSame(['c' . $camp->id . '-2026-11-24', 'c' . $camp->id . '-2026-11-25'], $ids);
+        StudioGroupShare::where('campaignId', $camp->id)->where('status', 'writing')->update(['status' => 'skipped', 'errorCode' => StudioGroupCampaigns::HELD]);
+        $paused = collect($this->feed()['events'])->firstWhere('id', 'c' . $camp->id . '-2026-11-25');
+        $this->assertSame(['2026-11-25T09:00:00', 'paused', 'Paused: no group shares until you resume it'], [$paused['start'], $paused['extendedProps']['status'], $paused['extendedProps']['label']]);
+
+        // ended: only what it shared
+        $camp->update(['status' => 'ended', 'endedAt' => now()]);
+        $this->assertSame(['c' . $camp->id . '-2026-11-24'], collect($this->feed()['events'])->where('extendedProps.kind', 'campaign')->pluck('id')->values()->all());
+    }
+
+    /**
+     * 2026-12-16, the user: "have filters by default to hide failed or greyed out or done". The page's "Show"
+     * menu starts with all three off (the script hides them); each done item says whether it went out.
+     */
+    public function test_done_items_say_whether_they_went_out_and_the_show_menu_starts_off(): void
+    {
+        $s = $this->seedWeeks();
+        $events = collect($this->feed()['events']);
+        $posted = fn ($id) => $events->firstWhere('id', $id)['extendedProps']['posted'];
+        $done = $events->where('extendedProps.state', 'done');
+        $this->assertTrue($done->every(fn ($e) => array_key_exists('posted', $e['extendedProps'])));
+        $this->assertTrue($posted('g' . $s['p18']->id . '-2026-11-18'), 'one in the group, one declined: it went out');
+        $this->assertSame([true, false], [
+            $done->first(fn ($e) => $e['extendedProps']['place'] === 'profile' && $e['extendedProps']['status'] === 'shared')['extendedProps']['posted'],
+            $done->first(fn ($e) => $e['extendedProps']['place'] === 'profile' && $e['extendedProps']['status'] === 'skipped')['extendedProps']['posted'],
+        ]);
+        $this->assertFalse($done->first(fn ($e) => $e['extendedProps']['status'] === 'canceled')['extendedProps']['posted']);
+
+        $html = $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk()
+            ->assertSee('id="schShow"', false)->assertSee('Hiding done, greyed out and failed posts')->getContent();
+        foreach (['posted', 'stopped', 'failed'] as $k) {
+            $this->assertMatchesRegularExpression('/<input class="form-check-input" type="checkbox" data-show="' . $k . '">/', $html, $k . ' starts off');
+        }
     }
 
     /** The Sharer extension's "set it up first" note comes once for the Facebook profile and Reddit. */

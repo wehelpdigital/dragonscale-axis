@@ -140,6 +140,20 @@
                         </div>
                     </div>
 
+                    {{-- 2026-12-16 (the user: "have filters by default to hide failed or greyed out or done"): all three hidden on each visit --}}
+                    <div class="dropdown">
+                        <button type="button" class="btn btn-sm btn-light dropdown-toggle sch-show-btn is-filtering" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" id="schShowBtn" title="Hiding done, greyed out and failed posts">
+                            <i class="bx bx-filter-alt" aria-hidden="true"></i><span class="t ms-1">Show</span><span class="sch-show-n" id="schShowN" hidden></span>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end sch-show" id="schShow">
+                            <div class="sch-menu-h">Show on the calendar</div>
+                            <label class="form-check form-switch"><input class="form-check-input" type="checkbox" data-show="posted"><span class="form-check-label text-dark">Done <small class="text-secondary">posted, shared, in the group</small></span></label>
+                            <label class="form-check form-switch"><input class="form-check-input" type="checkbox" data-show="stopped"><span class="form-check-label text-dark">Greyed out <small class="text-secondary">canceled, skipped, declined</small></span></label>
+                            <label class="form-check form-switch"><input class="form-check-input" type="checkbox" data-show="failed"><span class="form-check-label text-dark">Failed <small class="text-secondary">also listed under "need you"</small></span></label>
+                            <small class="text-secondary d-block mt-2" id="schHiddenN" aria-live="polite"></small>
+                        </div>
+                    </div>
+
                     <div class="btn-group sch-views" role="group" aria-label="View">
                         <button type="button" class="btn btn-sm btn-light" data-view="dayGridMonth" aria-pressed="false">Month</button>
                         <button type="button" class="btn btn-sm btn-light" data-view="dayGridWeek" aria-pressed="false">Week</button>

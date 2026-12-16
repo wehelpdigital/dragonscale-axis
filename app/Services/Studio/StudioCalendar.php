@@ -2,10 +2,12 @@
 
 namespace App\Services\Studio;
 
+use App\Models\StudioGroupCampaign;
 use App\Models\StudioGroupShare;
 use App\Models\StudioPost;
 use App\Models\StudioPostTarget;
 use App\Models\StudioProfileShare;
+use App\Models\StudioShareSetting;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +27,14 @@ use Illuminate\Support\Str;
  *   group    a company Facebook Page post's shares to Facebook groups, one item
  *            per post and day (sharedAt, else dueAt, else when it was planned)
  *   profile  its share to the admin's own Facebook profile
+ *   campaign a group campaign's day (2026-12-16, the user: "in the group campaign,
+ *            make sure that it also appears in the scheduler, then the scheduled
+ *            group shares will be removed to avoid cluttering"): its shares of
+ *            that day as one item (they are not group items of their posts), and
+ *            while it runs one "up to N shares" item for each day still to come
+ *            (it plans a day's shares on that day); a paused one, one item today.
+ *            Shares a campaign took back (skipped, HELD: planned again later) are
+ *            not on the calendar at all.
  * Each item has a state:
  *   done     finished: posted / shared / in the group, or deliberately not:
  *            canceled, skipped, declined by the group admins (nothing is left
@@ -37,6 +47,11 @@ use Illuminate\Support\Str;
  * A day is "done" when it has items and every one is done, "attention" when
  * any failed or needs the admin, else "open". Only the admin's own posts and
  * shares count, and only those of the company asked for (the page's filter).
+ *
+ * A done item also says whether it went out (posted: posted, shared, in the
+ * group) or was stopped (canceled, skipped, declined): the page's "Show" menu
+ * hides done, greyed-out and failed items by default (2026-12-16, the user:
+ * "have filters by default to hide failed or greyed out or done").
  */
 final class StudioCalendar
 {
@@ -85,6 +100,7 @@ final class StudioCalendar
             self::targetItems($uid, $start, $end, $brandId),
             self::groupItems($uid, $start, $end, $brandId),
             self::profileItems($uid, $start, $end, $brandId),
+            self::campaignItems($uid, $start, $end, $brandId),
         );
         usort($items, fn ($a, $b) => [$a['start'], $a['extendedProps']['rank'], $a['id']] <=> [$b['start'], $b['extendedProps']['rank'], $b['id']]);
 
@@ -144,7 +160,7 @@ final class StudioCalendar
                 }
                 $state = self::TARGET[$p->status] ?? self::TODO;
                 $out[] = self::item('p' . $p->id, $title, $at, $base + [
-                    'kind' => 'post', 'place' => 'none', 'status' => (string) $p->status, 'state' => $state,
+                    'kind' => 'post', 'place' => 'none', 'status' => (string) $p->status, 'state' => $state, 'posted' => $p->status === 'published',
                     'label' => StudioPost::STATUSES[$p->status][0] ?? self::WORDS[$state], 'account' => '', 'auto' => (bool) $p->autoTime,
                 ]);
 
@@ -157,7 +173,7 @@ final class StudioCalendar
                 }
                 [$status, $state, $label] = self::targetState($p, $t);
                 $out[] = self::item('t' . $t->id, $title, $at, $base + [
-                    'kind' => 'target', 'place' => (string) $t->platform, 'status' => $status, 'state' => $state, 'label' => $label,
+                    'kind' => 'target', 'place' => (string) $t->platform, 'status' => $status, 'state' => $state, 'label' => $label, 'posted' => $status === 'published',
                     'account' => $t->account ? $t->account->displayName() : '(account removed)',
                     'auto' => (bool) ($t->autoTime || $p->autoTime),
                 ]);
@@ -204,27 +220,19 @@ final class StudioCalendar
             ->selectRaw('groupKey, count(*) as n')->groupBy('groupKey')->pluck('n', 'groupKey')->map(fn ($n) => (int) $n)->all();
     }
 
-    /** One item per post and day for its group shares; the worst state of them. */
+    /** One item per post and day for its group shares (the regular ones: not a campaign's); the worst state of them. */
     private static function groupItems(int $uid, Carbon $start, Carbon $end, ?int $brandId): array
     {
         if (! self::has('studio_group_shares')) {
             return [];
         }
-        $rows = DB::table('studio_group_shares as gs')
-            ->join('studio_posts as p', 'p.id', '=', 'gs.postId')
-            ->leftJoin('studio_brands as b', 'b.id', '=', 'p.brandId')
-            ->when(self::has('studio_fb_groups'), fn ($q) => $q->leftJoin('studio_fb_groups as g', 'g.id', '=', 'gs.groupId')
-                ->where(fn ($q) => $q->whereNull('g.id')->orWhere('g.delete_status', 'active'))
-                ->addSelect('g.name as groupName'))
-            ->where('gs.usersId', $uid)->where('gs.delete_status', 'active')
-            ->where('p.usersId', $uid)->where('p.delete_status', 'active')
-            ->when($brandId, fn ($q) => $q->where('p.brandId', $brandId))
-            ->addSelect('gs.id', 'gs.postId', 'gs.status', 'gs.dueAt', 'gs.sharedAt', 'gs.created_at', 'p.brandId', 'p.title', 'p.caption', 'p.groupKey', 'b.name as company')
+        $rows = self::shareRows($uid, $brandId)
+            ->when(self::campaigns(), fn ($q) => $q->whereNull('gs.campaignId'))
             ->get();
 
         $bucket = [];
         foreach ($rows as $r) {
-            $at = self::time($r->sharedAt ?? null) ?? self::time($r->dueAt ?? null) ?? self::time($r->created_at ?? null);
+            $at = self::shareTime($r);
             if (! $at || $at->lt($start) || $at->gte($end)) {
                 continue;
             }
@@ -236,21 +244,148 @@ final class StudioCalendar
         foreach ($bucket as $key => $list) {
             usort($list, fn ($a, $b) => $a[1] <=> $b[1]);
             [$first, $at] = $list[0];
-            $state = collect($list)->sortBy(fn ($x) => self::RANK[$x[2]])->first()[2];
             $n = count($list);
-            $words = collect($list)->map(fn ($x) => trim(($x[0]->groupName ?? 'A group') . ': ' . (StudioGroupShare::STATUSES[$x[0]->status] ?? $x[0]->status)));
-            $counts = collect($list)->countBy(fn ($x) => StudioGroupShare::STATUSES[$x[0]->status] ?? $x[0]->status);
-            $out[] = self::item('g' . $key, self::shareTitle($first), $at, [
+            $out[] = self::item('g' . $key, self::shareTitle($first), $at, self::sharesProps($list) + [
                 'postId' => (int) $first->postId, 'brandId' => (int) $first->brandId, 'company' => (string) ($first->company ?? ''),
-                'kind' => 'group', 'place' => 'group', 'status' => $n === 1 ? (string) $first->status : 'mixed', 'state' => $state,
-                'label' => $n === 1 ? (StudioGroupShare::STATUSES[$first->status] ?? self::WORDS[$state])
-                    : $n . ' groups: ' . $counts->map(fn ($c, $w) => $c . ' ' . lcfirst($w))->implode(', '),
+                'kind' => 'group', 'place' => 'group',
                 'account' => $n === 1 ? (string) ($first->groupName ?? '') : $n . ' groups',
-                'count' => $n, 'detail' => $words->implode("\n"), 'auto' => false, 'group' => 0, 'files' => 0, 'text' => self::excerpt($first),
+                'detail' => collect($list)->map(fn ($x) => trim(($x[0]->groupName ?? 'A group') . ': ' . (StudioGroupShare::STATUSES[$x[0]->status] ?? $x[0]->status)))->implode("\n"),
+                'auto' => false, 'group' => 0, 'files' => 0, 'text' => self::excerpt($first),
             ]);
         }
 
         return $out;
+    }
+
+    /**
+     * A group campaign's days: its shares of a day as one item, and while it runs one item for each day
+     * still to come (it plans a day's shares on that day, so they are not rows yet): "up to N shares".
+     * A paused campaign: one item today. Clicking one opens the Group campaign page.
+     */
+    private static function campaignItems(int $uid, Carbon $start, Carbon $end, ?int $brandId): array
+    {
+        if (! self::campaigns()) {
+            return [];
+        }
+        $camps = StudioGroupCampaign::active()->forUser($uid)->with('brand')->where('status', '!=', 'draft')
+            ->when($brandId, fn ($q) => $q->where('brandId', $brandId))->get()->keyBy('id');
+        if ($camps->isEmpty()) {
+            return [];
+        }
+        $url = route('studio-group-campaign.index');
+        // "Campaign: …" (short, so a month's day box still shows the word)
+        $words = fn (StudioGroupCampaign $c) => 'Campaign: ' . $c->name;
+        $title = fn (StudioGroupCampaign $c) => ($c->brand ? $c->brand->name . ': ' : '') . $words($c);
+        $base = fn (StudioGroupCampaign $c) => [
+            'postId' => 0, 'campaignId' => (int) $c->id, 'url' => $url, 'brandId' => (int) $c->brandId,
+            'company' => $c->brand ? (string) $c->brand->name : '', 'kind' => 'campaign', 'place' => 'group',
+            'auto' => false, 'group' => 0, 'files' => 0, 'text' => $words($c),
+        ];
+
+        // the shares it made, one item per campaign and day
+        $bucket = [];
+        foreach (self::shareRows($uid, null)->whereIn('gs.campaignId', $camps->keys()->all())->addSelect('gs.campaignId')->get() as $r) {
+            $at = self::shareTime($r);
+            if (! $at || $at->lt($start) || $at->gte($end)) {
+                continue;
+            }
+            $bucket[$r->campaignId . '-' . $at->format('Y-m-d')][] = [$r, $at, self::GROUP[$r->status] ?? self::TODO];
+        }
+        $out = [];
+        $hasDay = [];
+        foreach ($bucket as $key => $list) {
+            usort($list, fn ($a, $b) => $a[1] <=> $b[1]);
+            [$first, $at] = $list[0];
+            $c = $camps->get((int) $first->campaignId);
+            $n = count($list);
+            $hasDay[$key] = true;
+            $out[] = self::item('c' . $key, $title($c), $at, self::sharesProps($list) + $base($c) + [
+                'account' => $n === 1 ? (string) ($first->groupName ?? '') : $n . ' groups',
+                'detail' => collect($list)->map(fn ($x) => trim(($x[0]->groupName ?? 'A group') . ': ' . (StudioGroupShare::STATUSES[$x[0]->status] ?? $x[0]->status)
+                    . ' (' . self::excerpt($x[0]) . ')'))->implode("\n"),
+            ]);
+        }
+
+        // the days still to come
+        $s = StudioShareSetting::active()->forUser($uid)->first();
+        $today = Carbon::now('Asia/Manila')->startOfDay();
+        foreach ($camps as $c) {
+            if (! $c->isOn()) {
+                continue;
+            }
+            if ($c->status === 'paused') {
+                if ($today->gte($start) && $today->lt($end) && ! isset($hasDay[$c->id . '-' . $today->format('Y-m-d')])) {
+                    $at = $s ? $s->window($today)[0] : $today->copy()->setTime(8, 0);
+                    $out[] = self::item('c' . $c->id . '-' . $today->format('Y-m-d'), $title($c), $at, $base($c) + [
+                        'status' => 'paused', 'state' => self::TODO, 'label' => 'Paused: no group shares until you resume it', 'account' => 'Paused',
+                        'posted' => false, 'count' => 0, 'detail' => 'The regular group sharing stays off while it is paused.',
+                    ]);
+                }
+
+                continue;
+            }
+            $last = $c->endsAt ? $c->endsAt->copy()->timezone('Asia/Manila')->startOfDay() : null;
+            $day = $today->copy()->addDay()->max($start->copy()->startOfDay());
+            for ($i = 0; $i < 130 && $day->lt($end) && (! $last || $day->lte($last)); $i++, $day = $day->copy()->addDay()) {
+                if (isset($hasDay[$c->id . '-' . $day->format('Y-m-d')])) {
+                    continue;
+                }
+                $at = $s ? $s->window($day)[0] : $day->copy()->setTime(8, 0);
+                $n = max(1, (int) $c->dailyMax);
+                $out[] = self::item('c' . $c->id . '-' . $day->format('Y-m-d'), $title($c), $at, $base($c) + [
+                    'status' => 'planned', 'state' => self::TODO, 'label' => 'Up to ' . $n . ' group ' . ($n === 1 ? 'share' : 'shares'),
+                    'account' => 'Its groups', 'posted' => false, 'count' => 0,
+                    'detail' => 'It picks the day\'s groups and posts on the day, in the sharing hours.',
+                ]);
+            }
+        }
+
+        return $out;
+    }
+
+    /** A day's group shares (worst state first): status, state, words, count, posted. */
+    private static function sharesProps(array $list): array
+    {
+        [$first] = $list[0];
+        $state = collect($list)->sortBy(fn ($x) => self::RANK[$x[2]])->first()[2];
+        $n = count($list);
+        $counts = collect($list)->countBy(fn ($x) => StudioGroupShare::STATUSES[$x[0]->status] ?? $x[0]->status);
+
+        return [
+            'status' => $n === 1 ? (string) $first->status : 'mixed', 'state' => $state,
+            'label' => $n === 1 ? (StudioGroupShare::STATUSES[$first->status] ?? self::WORDS[$state])
+                : $n . ' groups: ' . $counts->map(fn ($c, $w) => $c . ' ' . lcfirst($w))->implode(', '),
+            'count' => $n, 'posted' => collect($list)->contains(fn ($x) => $x[0]->status === 'published'),
+        ];
+    }
+
+    /** The admin's group shares with their post, company and group; never those a campaign took back (planned again later). */
+    private static function shareRows(int $uid, ?int $brandId)
+    {
+        return DB::table('studio_group_shares as gs')
+            ->join('studio_posts as p', 'p.id', '=', 'gs.postId')
+            ->leftJoin('studio_brands as b', 'b.id', '=', 'p.brandId')
+            ->when(self::has('studio_fb_groups'), fn ($q) => $q->leftJoin('studio_fb_groups as g', 'g.id', '=', 'gs.groupId')
+                ->where(fn ($q) => $q->whereNull('g.id')->orWhere('g.delete_status', 'active'))
+                ->addSelect('g.name as groupName'))
+            ->where('gs.usersId', $uid)->where('gs.delete_status', 'active')
+            ->where('p.usersId', $uid)->where('p.delete_status', 'active')
+            ->when($brandId, fn ($q) => $q->where('p.brandId', $brandId))
+            ->when(self::campaigns(), fn ($q) => $q->where(fn ($q) => $q->where('gs.status', '!=', 'skipped')->orWhereNull('gs.errorCode')
+                ->orWhere('gs.errorCode', '!=', StudioGroupCampaigns::HELD)))
+            ->addSelect('gs.id', 'gs.postId', 'gs.status', 'gs.dueAt', 'gs.sharedAt', 'gs.created_at', 'p.brandId', 'p.title', 'p.caption', 'p.groupKey', 'b.name as company');
+    }
+
+    /** When a share went (or goes, or was planned): Manila. */
+    private static function shareTime(object $r): ?Carbon
+    {
+        return self::time($r->sharedAt ?? null) ?? self::time($r->dueAt ?? null) ?? self::time($r->created_at ?? null);
+    }
+
+    /** Group campaigns are installed (the campaign tables and studio_group_shares.campaignId). */
+    private static function campaigns(): bool
+    {
+        return StudioGroupCampaigns::installed();
     }
 
     private static function profileItems(int $uid, Carbon $start, Carbon $end, ?int $brandId): array
@@ -277,7 +412,7 @@ final class StudioCalendar
             $out[] = self::item('s' . $r->id, self::shareTitle($r), $at, [
                 'postId' => (int) $r->postId, 'brandId' => (int) $r->brandId, 'company' => (string) ($r->company ?? ''),
                 'kind' => 'profile', 'place' => 'profile', 'status' => (string) $r->status, 'state' => $state,
-                'label' => StudioProfileShare::STATUSES[$r->status][0] ?? self::WORDS[$state], 'account' => 'Your Facebook profile',
+                'label' => StudioProfileShare::STATUSES[$r->status][0] ?? self::WORDS[$state], 'account' => 'Your Facebook profile', 'posted' => $r->status === 'shared',
                 'auto' => false, 'group' => 0, 'files' => 0, 'text' => self::excerpt($r),
             ]);
         }
