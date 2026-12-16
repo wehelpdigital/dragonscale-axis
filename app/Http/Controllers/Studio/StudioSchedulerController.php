@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Studio;
 use App\Models\StudioAccount;
 use App\Models\StudioBrand;
 use App\Models\StudioFbGroup;
+use App\Models\StudioGroupCampaign;
 use App\Models\StudioMedia;
 use App\Models\StudioPost;
 use App\Models\StudioPostTarget;
@@ -216,7 +217,9 @@ class StudioSchedulerController extends StudioBaseController
                 ];
             }
         }
-        $c = $s && StudioGroupShares::installed() ? StudioGroupShares::cfg($s) : null;
+        $c = $s && StudioGroupShares::installed() ? StudioGroupShares::live($s) : null;
+        // 2026-12-16: while a group campaign is on, the regular group sharing is off
+        $camp = $c && $c['campaignId'] ? StudioGroupCampaign::find($c['campaignId']) : null;
 
         return [
             'set' => (bool) ($s && $s->paired()),
@@ -226,7 +229,9 @@ class StudioSchedulerController extends StudioBaseController
             'profileBrands' => $brands->filter(fn ($b) => $s && $s->sharesBrand($b->id))->pluck('id')->values()->all(),
             'delay' => $s ? [(int) $s->delayMin, (int) $s->delayMax] : [20, 90],
             'hours' => $s ? [(string) ($s->dayStart ?: '08:00'), (string) ($s->dayEnd ?: '21:00')] : ['08:00', '21:00'],
-            'groupsOn' => $c ? $c['enabled'] : false,
+            'groupsOn' => $c ? $c['regular'] : false,
+            'groupsSwitch' => $c ? (bool) StudioGroupShares::cfg($s)['enabled'] : false,
+            'campaign' => $camp ? ['name' => $camp->name, 'status' => $camp->status, 'url' => route('studio-group-campaign.index')] : null,
             'groupsDaily' => $c ? $c['dailyMax'] : 3,
             'groupsGap' => $c ? $c['gapDays'] : 7,
             'groups' => (object) $groups,

@@ -12,6 +12,7 @@ use App\Models\StudioPostTarget;
 use App\Models\StudioProfileShare;
 use App\Models\StudioShareSetting;
 use App\Models\StudioShortLink;
+use App\Services\Studio\StudioGroupCampaigns;
 use App\Services\Studio\StudioGroupShares;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -464,9 +465,13 @@ class StudioFlowsController extends StudioBaseController
         }
         $groupName = fn (?StudioFbGroup $g) => $g ? ($g->name ?: ($g->fbGroupId ? 'Group ' . $g->fbGroupId : 'Group #' . $g->id)) : 'A removed group';
         $gOrder = ['review' => 0, 'pending' => 1, 'sharing' => 2, 'ready' => 3, 'writing' => 4, 'unsure' => 5, 'failed' => 6, 'declined' => 7, 'published' => 8, 'skipped' => 9];
+        // 2026-12-16: a group campaign that is on: the regular group sharing is off meanwhile
+        $camp = StudioGroupCampaigns::on($uid);
         $groupsNode = [
             'n' => (int) ($gc['published'] ?? 0),
-            'enabled' => $setting ? (bool) ($setting->groupsEnabled ?? true) : null,
+            'enabled' => $setting ? ($camp ? true : (bool) ($setting->groupsEnabled ?? true)) : null,
+            'campaign' => $camp ? ['name' => $camp->name, 'status' => $camp->status, 'mine' => (int) $camp->brandId === (int) $brand->id,
+                'url' => route('studio-group-campaign.index', ['id' => $camp->id])] : null,
             'paired' => (bool) ($setting && $setting->paired()),
             'planned' => (int) ($gc['writing'] ?? 0) + (int) ($gc['review'] ?? 0) + (int) ($gc['ready'] ?? 0),
             'review' => (int) ($gc['review'] ?? 0),

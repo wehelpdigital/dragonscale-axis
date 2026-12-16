@@ -37,7 +37,8 @@ class StudioShareAgentController extends Controller
     {
         $s = $this->setting($request);
         $user = User::find($s->usersId);
-        $groups = StudioGroupShares::installed() ? StudioGroupShares::cfg($s) : null;
+        // 2026-12-16: a group campaign's say counts (live)
+        $groups = StudioGroupShares::installed() ? StudioGroupShares::live($s) : null;
 
         return response()->json(['success' => true, 'data' => [
             'account' => $user ? $user->name : 'your account',

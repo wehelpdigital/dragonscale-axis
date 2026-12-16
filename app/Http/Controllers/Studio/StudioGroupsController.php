@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Studio;
 
 use App\Models\StudioBrand;
 use App\Models\StudioFbGroup;
+use App\Models\StudioGroupCampaign;
 use App\Models\StudioGroupSearch;
 use App\Models\StudioGroupShare;
 use App\Models\StudioShareSetting;
 use App\Models\StudioShortLink;
 use App\Services\Studio\StudioErrors;
+use App\Services\Studio\StudioGroupCampaigns;
 use App\Services\Studio\StudioGroupFinder;
 use App\Services\Studio\StudioGroupRank;
 use App\Services\Studio\StudioGroupShares;
@@ -60,6 +62,9 @@ class StudioGroupsController extends StudioBaseController
             'finder' => $s && StudioGroupFinder::installed(),
             'join' => $s && StudioGroupFinder::installed() ? StudioGroupFinder::cfg($s) : null,
             'ranking' => $s && StudioGroupRank::installed(),
+            // 2026-12-16: a group campaign that is on turns the regular group sharing off
+            'campaign' => $s ? StudioGroupCampaigns::on($this->uid()) : null,
+            'campaigns' => StudioGroupCampaigns::installed(),
             'routes' => [
                 'terms' => route('studio-groups.terms'),
                 'joinSettings' => route('studio-groups.join-settings'),
@@ -70,6 +75,7 @@ class StudioGroupsController extends StudioBaseController
                 'share' => route('studio-groups.share'),
                 'shareSettings' => route('studio-settings.index') . '#share',
                 'scheduler' => route('studio-scheduler.index'),
+                'campaign' => route('studio-group-campaign.index'),
             ],
         ]);
     }
@@ -83,6 +89,7 @@ class StudioGroupsController extends StudioBaseController
         $uid = $this->uid();
         $s = $this->settings();
         $cfg = StudioGroupShares::cfg($s);
+        $live = StudioGroupShares::live($s);
         $now = StudioGroupShares::now();
         // 2026-12-15: each group's rank, score and standing (worked out within the hour; StudioGroupRank)
         $ranked = StudioGroupRank::installed();
@@ -157,7 +164,7 @@ class StudioGroupsController extends StudioBaseController
         })->values();
 
         $order = ['review' => 0, 'unsure' => 1, 'failed' => 2, 'writing' => 3, 'ready' => 4, 'sharing' => 5, 'pending' => 6, 'published' => 7, 'declined' => 8, 'skipped' => 9];
-        $queue = StudioGroupShare::active()->forUser($uid)->with(['group', 'post'])
+        $queue = StudioGroupShare::active()->forUser($uid)->with(StudioGroupCampaigns::installed() ? ['group', 'post', 'campaign'] : ['group', 'post'])
             ->where(fn ($q) => $q->whereIn('status', ['writing', 'review', 'ready', 'sharing', 'unsure', 'failed'])
                 ->orWhere('updated_at', '>=', $now->copy()->subDays(14)))
             ->orderByDesc('id')->limit(150)->get()
@@ -165,9 +172,13 @@ class StudioGroupsController extends StudioBaseController
             ->map(fn ($x) => StudioGroupShares::row($x))->values();
 
         $dayStart = $now->copy()->startOfDay();
+        $camp = $live['campaignId'] ? StudioGroupCampaign::find($live['campaignId']) : null;
 
         return $this->ok([
             'groups' => $rows,
+            // 2026-12-16: the group campaign that is on (the regular group sharing is off meanwhile)
+            'campaign' => $camp ? ['id' => $camp->id, 'name' => $camp->name, 'status' => $camp->status, 'brandId' => (int) $camp->brandId,
+                'statusLabel' => StudioGroupCampaign::STATUSES[$camp->status] ?? $camp->status, 'dailyMax' => (int) $camp->dailyMax, 'gapDays' => (int) $camp->gapDays] : null,
             'queue' => $queue,
             'settings' => $cfg + ['dayStart' => $s->dayStart ?: '08:00', 'dayEnd' => $s->dayEnd ?: '21:00'],
             'agent' => [
@@ -182,7 +193,7 @@ class StudioGroupsController extends StudioBaseController
             'today' => [
                 'shared' => StudioGroupShares::sharedToday($uid, $now),
                 'planned' => StudioGroupShare::active()->forUser($uid)->whereIn('status', ['writing', 'review', 'ready'])->whereBetween('dueAt', [$dayStart, $dayStart->copy()->addDay()])->count(),
-                'max' => $cfg['dailyMax'],
+                'max' => $live['dailyMax'],
             ],
         ]);
     }
@@ -311,7 +322,7 @@ class StudioGroupsController extends StudioBaseController
                 if (! $s->paired()) {
                     return $this->ok(null, 'Queued, but the extension is not set up yet: set it up in Studio > Settings > Share to my Facebook profile.');
                 }
-                if (! StudioGroupShares::cfg($s)['enabled']) {
+                if (! StudioGroupShares::live($s)['enabled']) {
                     return $this->ok(null, 'Queued, but Facebook Groups are switched off below: switch them on for the extension to check it.');
                 }
 
@@ -371,9 +382,13 @@ class StudioGroupsController extends StudioBaseController
         // no more asking: what waits for an OK goes out as if approved
         $released = $asked && ! $request->boolean('groupsReviewFirst') ? StudioGroupShares::approveWaiting($s->fresh()) : 0;
 
-        return $this->ok(StudioGroupShares::cfg($s->fresh()), ($request->boolean('groupsEnabled')
-            ? 'Saved. Page posts are shared into the groups within these limits.'
-            : 'Saved. Facebook Groups are off: nothing is shared to or checked in them.')
+        $camp = StudioGroupCampaigns::on($this->uid());
+
+        return $this->ok(StudioGroupShares::cfg($s->fresh()), ($camp
+            ? 'Saved. The group campaign "' . $camp->name . '" is on, so the regular group sharing waits for it to end; then these settings hold.'
+            : ($request->boolean('groupsEnabled')
+                ? 'Saved. Page posts are shared into the groups within these limits.'
+                : 'Saved. Facebook Groups are off: nothing is shared to or checked in them.'))
             . ($released ? ' The ' . $released . ' share' . ($released === 1 ? '' : 's') . ' waiting for your OK will go out on their own.' : ''));
     }
 

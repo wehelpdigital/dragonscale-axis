@@ -14,6 +14,8 @@
  * interaction, Mixed results), how many shares went up and the interactions
  * a live share gets, sorted by rank (or as added), and a modal per group to
  * always include it, never share to it, or reset its score.
+ * 2026-12-16: a group campaign that is on (studio-group-campaign.js) shows as a
+ * badge in the top bar, and its shares carry the campaign's name.
  * Data: window.STUDIO_GROUPS (routes, brands, the picked brand) and
  * GET routes.data, refreshed every 30 s (not while words are being edited).
  */
@@ -63,7 +65,10 @@
                 + (a.seen ? '<span class="text-secondary">last seen ' + esc(a.seen) + (a.version ? ' · version ' + esc(a.version) : '') + '</span>' : '');
             if (a.state === 'logged_out' || a.state === 'challenge') h += '<span class="text-danger">' + esc(a.stateMessage || 'Facebook needs you to sign in again in Chrome.') + '</span>';
         }
-        if (!st.enabled) h += '<span class="badge bg-secondary">Groups are off</span>';
+        // 2026-12-16: a group campaign that is on turns the regular group sharing off
+        const camp = S.data.campaign;
+        if (camp) h += '<a class="badge ' + (camp.status === 'running' ? 'bg-primary' : 'bg-warning text-dark') + ' text-decoration-none" href="' + esc(C.routes.campaign) + '"><i class="bx bx-target-lock"></i> Campaign ' + esc(camp.statusLabel.toLowerCase()) + ': ' + esc(camp.name) + '</a>';
+        else if (!st.enabled) h += '<span class="badge bg-secondary">Groups are off</span>';
         $('#sgAgent').html(h);
         $('#sgToday').html('Today: <b class="text-dark">' + num(t.shared) + '</b> of ' + num(t.max) + ' group shares done, ' + num(t.planned) + ' still planned · hours ' + esc(st.dayStart || '') + '–' + esc(st.dayEnd || ''));
     }
@@ -298,7 +303,8 @@
         return '<div class="sf-row" data-share="' + s.id + '"><div class="pic"><i class="bx bx-group"></i></div><div class="txt">'
             + '<b title="' + esc(s.excerpt) + '">' + esc(s.groupName) + '</b>'
             + '<small>' + esc(s.excerpt || 'Page post') + '</small>'
-            + '<small><span class="badge ' + esc(s.statusClass) + '">' + esc(s.statusLabel) + '</span>' + esc(when) + '</small>'
+            + '<small><span class="badge ' + esc(s.statusClass) + '">' + esc(s.statusLabel) + '</span>'
+            + (s.campaignId ? ' <span class="badge bg-primary-subtle text-primary" title="Planned by the group campaign"><i class="bx bx-target-lock"></i> ' + esc(s.campaign || 'Campaign') + '</span>' : '') + esc(when) + '</small>'
             + words + numbers
             + (s.lastError ? '<div class="err">' + esc(s.lastError) + '</div>' : '')
             + '<div class="acts">' + acts + '</div></div></div>';

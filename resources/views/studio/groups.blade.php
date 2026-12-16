@@ -32,11 +32,26 @@
             <div class="st-bar">
                 <div id="sgAgent" class="d-flex flex-wrap align-items-center gap-2 small"><span class="text-secondary"><i class="bx bx-loader-alt bx-spin"></i> Loading…</span></div>
                 <div id="sgToday" class="small text-secondary"></div>
-                <div class="push d-flex gap-2">
+                <div class="push d-flex flex-wrap gap-2">
+                    @if ($campaigns)
+                        <a class="btn btn-sm {{ $campaign ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ $routes['campaign'] }}"><i class="bx bx-target-lock me-1"></i>Group campaign</a>
+                    @endif
                     <a class="btn btn-sm btn-light" href="{{ $routes['scheduler'] }}"><i class="bx bx-calendar me-1"></i>Scheduler</a>
                     <a class="btn btn-sm btn-light" href="{{ $routes['shareSettings'] }}"><i class="bx bx-extension me-1"></i>Extension &amp; sharing hours</a>
                 </div>
             </div>
+
+            @if ($campaign)
+                {{-- 2026-12-16: a group campaign is on, so the regular group sharing is off --}}
+                <div class="alert alert-info text-dark sg-campaign-on d-flex flex-wrap align-items-center gap-2" role="status">
+                    <i class="bx bx-target-lock fs-4"></i>
+                    <div class="flex-grow-1 small">
+                        <b>The group campaign "{{ $campaign->name }}" is {{ $campaign->status === 'paused' ? 'paused' : 'running' }}.</b>
+                        The regular group sharing below is off until it ends: no group shares are planned here, and only the campaign's shares go out. Membership checks, approval checks and number reads go on.
+                    </div>
+                    <a class="btn btn-sm btn-primary" href="{{ $routes['campaign'] }}"><i class="bx bx-right-arrow-alt me-1"></i>Open the campaign</a>
+                </div>
+            @endif
 
             <div class="alert alert-warning text-dark sg-risk" role="note">
                 <div class="d-flex gap-2">

@@ -4,6 +4,7 @@ namespace App\Services\Studio;
 
 use App\Models\StudioBrand;
 use App\Models\StudioFbGroup;
+use App\Models\StudioGroupCampaign;
 use App\Models\StudioGroupShare;
 use App\Models\StudioPost;
 use App\Models\StudioPostTarget;
@@ -44,6 +45,11 @@ use RuntimeException;
  * Facebook safety: shares only in the hours, the day's caps and gaps; checks
  * and reads only in the hours, at most READS_PER_DAY a day, READ_GAP_MINUTES
  * apart; nothing while another step is going.
+ *
+ * 2026-12-16, group campaigns (StudioGroupCampaigns): while an admin's campaign
+ * is on (running or paused), plan() plans nothing for them and only the
+ * campaign's shares go out, with the campaign's shares a day and days between
+ * shares to a group (live()); checks and number reads go on.
  */
 class StudioGroupShares
 {
@@ -144,6 +150,34 @@ class StudioGroupShares
         ];
     }
 
+    /**
+     * The settings that hold now (2026-12-16): cfg() with a group campaign's say. While a
+     * campaign is on, 'regular' is false (the regular group sharing is off), 'enabled' is
+     * true (the steps go on for the campaign) and a running campaign's shares a day and
+     * days between shares to a group hold. 'campaignId' / 'campaignStatus': the campaign.
+     */
+    public static function live(StudioShareSetting $s): array
+    {
+        $c = self::cfg($s);
+        $camp = StudioGroupCampaigns::on((int) $s->usersId);
+        $c['regular'] = $c['enabled'] && ! $camp;
+        $c['campaignId'] = $camp ? (int) $camp->id : null;
+        $c['campaignStatus'] = $camp ? $camp->status : null;
+        if ($camp) {
+            $c['enabled'] = true;
+            $c['dailyMax'] = max(1, min(StudioGroupCampaigns::DAILY_MAX, (int) $camp->dailyMax));
+            $c['gapDays'] = max(1, (int) $camp->gapDays);
+        }
+
+        return $c;
+    }
+
+    /** When a group shared at $last may have its next share: gapDays later (a campaign counts whole days: Monday, gap 2, Wednesday). */
+    public static function nextAllowed(Carbon $last, array $c): Carbon
+    {
+        return ! empty($c['campaignId']) ? $last->copy()->timezone('Asia/Manila')->startOfDay()->addDays($c['gapDays']) : $last->copy()->addDays($c['gapDays']);
+    }
+
     /** "1,3,7" → [1, 3, 7] (1-60, at most 5, sorted). */
     public static function metricsDays(?string $text): array
     {
@@ -197,8 +231,10 @@ class StudioGroupShares
             return ['planned' => 0, 'written' => 0, 'expired' => 0];
         }
         $expired = self::expireReviews();
+        // 2026-12-16: group campaigns plan their own shares (and end on their day)
+        $planned = self::plan() + StudioGroupCampaigns::run();
 
-        return ['planned' => self::plan(), 'written' => self::writeCaptions(5), 'expired' => $expired];
+        return ['planned' => $planned, 'written' => self::writeCaptions(5), 'expired' => $expired];
     }
 
     /** Words nobody approved within REVIEW_EXPIRE_DAYS of their time: skipped (they can still be approved). */
@@ -216,7 +252,8 @@ class StudioGroupShares
         $now = self::now();
         foreach (StudioShareSetting::active()->whereNotNull('agentTokenHash')->get() as $s) {
             $c = self::cfg($s);
-            if ($c['enabled']) {
+            // 2026-12-16: off while a group campaign is on (it plans its own)
+            if ($c['enabled'] && ! StudioGroupCampaigns::on((int) $s->usersId)) {
                 $made += self::planFor($s, $c, $now);
             }
         }
@@ -267,7 +304,11 @@ class StudioGroupShares
         }
         $byBrand = $targets->groupBy(fn ($t) => (int) $t->post->brandId);
         $had = [];
-        foreach ($mine()->whereIn('targetId', $targets->pluck('id'))->get(['groupId', 'targetId']) as $r) {
+        $held = StudioGroupCampaigns::installed();
+        foreach ($mine()->whereIn('targetId', $targets->pluck('id'))
+            // 2026-12-16: a share a group campaign took back does not count as had: it is planned again when it fits
+            ->when($held, fn ($q) => $q->where(fn ($q) => $q->where('status', '!=', 'skipped')->orWhereNull('errorCode')->orWhere('errorCode', '!=', StudioGroupCampaigns::HELD)))
+            ->get(['groupId', 'targetId']) as $r) {
             $had[$r->groupId . ':' . $r->targetId] = true;
         }
         $keys = self::groupKeys($uid);
@@ -357,7 +398,7 @@ class StudioGroupShares
     }
 
     /** group row id → its Facebook group key, removed groups included (their history still counts). */
-    private static function groupKeys(int $uid): array
+    public static function groupKeys(int $uid): array
     {
         $out = [];
         foreach (StudioFbGroup::forUser($uid)->get(['id', 'fbGroupId', 'url']) as $g) {
@@ -368,7 +409,7 @@ class StudioGroupShares
     }
 
     /** The Facebook groups that had a share since $since, or have one planned or going. */
-    private static function recentKeys(int $uid, Carbon $since, array $keys): array
+    public static function recentKeys(int $uid, Carbon $since, array $keys): array
     {
         $out = [];
         $rows = StudioGroupShare::active()->forUser($uid)->where('status', '!=', 'skipped')
@@ -553,6 +594,8 @@ class StudioGroupShares
         $brand = $post->brand ?: $group->brand;
         $voice = trim((string) $s->voice);
         $notes = trim((string) $group->notes);
+        $camp = $share->campaignId && StudioGroupCampaigns::installed() ? StudioGroupCampaign::find($share->campaignId) : null;
+        $brief = $camp ? trim((string) $camp->brief) : '';
         $earlier = StudioGroupShare::active()->forUser($share->usersId)->where('id', '!=', $share->id)->whereNotNull('text')
             ->orderByDesc('id')->limit(8)->pluck('text')->map(fn ($t) => self::stripLinks((string) $t))->filter()->values()->all();
 
@@ -561,6 +604,8 @@ class StudioGroupShares
             . ($brand ? "\nThe company: " . $brand->name . '. ' . trim((string) $brand->description) . ($brand->website ? ' (' . $brand->website . ')' : '') : '')
             . "\nThe group: " . ($group->name ? '"' . $group->name . '"' : 'a Facebook group (its name is not known yet)') . '.'
             . ($notes !== '' ? "\nWhat the group is about and its rules: " . mb_substr($notes, 0, 1500) : '')
+            // 2026-12-16: a group campaign's note for the words
+            . ($brief !== '' ? "\nWhat the person wants these group posts to lead to (weave it in naturally, in your own words, never pushy, no links): " . mb_substr($brief, 0, StudioGroupCampaigns::BRIEF_MAX) : '')
             . "\nRules:"
             . "\n- First person, natural and friendly, like a member talking to the group. Not the company's voice, not an ad."
             . "\n- One to three short sentences, at most 280 characters in all."
@@ -984,7 +1029,7 @@ class StudioGroupShares
     public static function verifyTask(StudioShareSetting $s, Carbon $now): array
     {
         $finder = StudioGroupFinder::installed();
-        $sharing = (bool) self::cfg($s)['enabled'];
+        $sharing = (bool) self::live($s)['enabled'];
         if (! $sharing && ! ($finder && StudioGroupFinder::cfg($s)['enabled'])) {
             return self::none();
         }
@@ -1063,7 +1108,7 @@ class StudioGroupShares
     /** group_share: the next due, approved share, inside the hours, the day's limit and the gaps. */
     public static function shareTask(StudioShareSetting $s, Carbon $now): array
     {
-        $c = self::cfg($s);
+        $c = self::live($s);
         if (! $c['enabled']) {
             return self::none();
         }
@@ -1097,6 +1142,12 @@ class StudioGroupShares
         }
         $reelWaits = false;
         foreach ($due as $share) {
+            // 2026-12-16: while a group campaign is on, only its shares go, and only while it runs
+            $held = self::campaignHold($share, $c);
+            if ($held) {
+                $share->forceFill(['status' => 'skipped', 'errorCode' => StudioGroupCampaigns::HELD, 'lastError' => $held])->save();
+                continue;
+            }
             $g = $share->group;
             if (! $g || $g->delete_status !== 'active') {
                 $share->update(['status' => 'skipped', 'lastError' => 'The group was removed from the list.']);
@@ -1115,8 +1166,8 @@ class StudioGroupShares
                 continue;
             }
             $lastHere = self::groupLastShared($g, $share->id);
-            if ($lastHere && $lastHere->gt($now->copy()->subDays($c['gapDays']))) {
-                $share->update(['dueAt' => self::slotSoon($s, $now, $c['minGap'], $lastHere->copy()->addDays($c['gapDays']))]);
+            if ($lastHere && self::nextAllowed($lastHere, $c)->gt($now)) {
+                $share->update(['dueAt' => self::slotSoon($s, $now, $c['minGap'], self::nextAllowed($lastHere, $c))]);
                 continue;
             }
             $text = (string) $share->text;
@@ -1146,6 +1197,32 @@ class StudioGroupShares
         return $up ? self::waitUntil($up->dueAt, $now, 'Next group share at ' . $up->dueAt->format('g:i A') . '.') : self::none();
     }
 
+    /**
+     * Why $share may not go now because of a group campaign (2026-12-16), or null: while a
+     * campaign is on, a regular share waits for it to end; a campaign's share goes only
+     * while its campaign runs. $c: live().
+     */
+    public static function campaignHold(StudioGroupShare $share, array $c): ?string
+    {
+        if (! StudioGroupCampaigns::installed()) {
+            return null;
+        }
+        $mine = $share->campaignId ? (int) $share->campaignId : null;
+        if ($c['campaignId'] && $mine !== $c['campaignId']) {
+            $camp = StudioGroupCampaign::find($c['campaignId']);
+
+            return 'The group campaign "' . ($camp ? $camp->name : 'on now') . '" is on, so the regular group sharing is off until it ends.';
+        }
+        if ($mine && $c['campaignStatus'] !== 'running') {
+            $camp = $share->campaign;
+            $state = $camp ? ($camp->status === 'paused' ? 'paused' : ($camp->status === 'ended' ? 'over' : 'not running')) : 'gone';
+
+            return 'Its campaign' . ($camp ? ' "' . $camp->name . '"' : '') . ' is ' . $state . ', so it does not go.';
+        }
+
+        return null;
+    }
+
     /** The first ~60 characters of the words (no link), for finding the post in the group. */
     public static function matchOf(?string $text): string
     {
@@ -1162,7 +1239,7 @@ class StudioGroupShares
     /** group_check: is a pending share approved yet (or where did a share land)? */
     public static function checkTask(StudioShareSetting $s, Carbon $now): array
     {
-        if (! self::cfg($s)['enabled']) {
+        if (! self::live($s)['enabled']) {
             return self::none();
         }
         $q = fn () => StudioGroupShare::active()->forUser($s->usersId)->whereIn('status', ['pending', 'published', 'unsure'])->whereNotNull('nextCheckAt')->orderBy('nextCheckAt')->orderBy('id');
@@ -1201,7 +1278,7 @@ class StudioGroupShares
     {
         $uid = (int) $s->usersId;
         $g = null;
-        if (self::cfg($s)['enabled']) {
+        if (self::live($s)['enabled']) {
             $g = StudioGroupShare::active()->forUser($uid)->where('status', 'published')->whereNotNull('permalink')->whereNotNull('nextMetricsAt')
                 ->orderBy('nextMetricsAt')->orderBy('id')->first();
         }
@@ -1540,7 +1617,7 @@ class StudioGroupShares
     public static function act(StudioGroupShare $share, StudioShareSetting $s, string $action, ?string $text = null): string
     {
         $now = self::now();
-        $c = self::cfg($s);
+        $c = self::live($s);
         $label = mb_strtolower(StudioGroupShare::STATUSES[$share->status] ?? $share->status);
         switch ($action) {
             case 'save':
@@ -1571,6 +1648,11 @@ class StudioGroupShares
                 if ($g->status !== 'active') {
                     throw new RuntimeException('The group is paused. Resume it first.');
                 }
+                // 2026-12-16: while a group campaign is on, only its shares go, and only while it runs
+                $held = self::campaignHold($share, $c);
+                if ($held) {
+                    throw new RuntimeException($held);
+                }
                 if ($action === 'now') {
                     $due = $now;
                 } elseif ($share->dueAt && $share->dueAt->gt($now) && $s->inWindow($share->dueAt)) {
@@ -1581,9 +1663,12 @@ class StudioGroupShares
                 // the same group again only after the gap
                 $last = self::groupLastShared($g, $share->id);
                 $moved = false;
-                if ($last && $last->copy()->addDays($c['gapDays'])->gt($due)) {
-                    $due = self::slotSoon($s, $now, $c['minGap'], $last->copy()->addDays($c['gapDays']));
+                if ($last && self::nextAllowed($last, $c)->gt($due)) {
+                    $due = self::slotSoon($s, $now, $c['minGap'], self::nextAllowed($last, $c));
                     $moved = true;
+                }
+                if ($share->errorCode === StudioGroupCampaigns::HELD) {
+                    $share->forceFill(['errorCode' => null]); // taken back by a campaign, now the admin's again
                 }
                 $share->update(['text' => $words, 'status' => 'ready', 'dueAt' => $due, 'lastError' => null,
                     'attempts' => in_array($share->status, ['failed', 'unsure'], true) ? 0 : $share->attempts]);
@@ -1696,6 +1781,9 @@ class StudioGroupShares
             'lastError' => $share->lastError,
             'metrics' => ['reactions' => $m['reactions'] ?? null, 'comments' => $m['comments'] ?? null, 'shares' => $m['shares'] ?? null, 'views' => $m['views'] ?? null],
             'metricsAt' => optional($share->metricsAt)->format('M j, g:i A'),
+            // 2026-12-16: planned by a group campaign
+            'campaignId' => $share->campaignId ? (int) $share->campaignId : null,
+            'campaign' => $share->campaignId ? optional($share->campaign)->name : null,
         ];
     }
 }

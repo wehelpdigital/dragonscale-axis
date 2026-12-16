@@ -683,6 +683,24 @@ planFor(uid) ── groups that can take a share now ──► order(open, room,
 owner: rank_always │ rank_never │ rank_auto │ rank_reset  (POST /studio-groups-action)
 ```
 
+**Group campaigns** (2026-12-16, `StudioGroupCampaigns`; details in codebase-architect §10.8): one company's Page posts shared more often into a few groups; the regular group sharing is off while one is on.
+```
+start (draft|paused, none other on, end day not passed)
+  ├─ regular planned shares (writing|review|ready) ──► skipped, errorCode campaign_held
+  └─ planFor now
+studio:run ─► StudioGroupShares::run = plan() [skips admins with one on] + StudioGroupCampaigns::run()
+  endDue (endsAt ≤ now ─► end) ─► planFor each running campaign (paired admins)
+planFor: inside hours │ room = dailyMax − today's non-skipped − older waiting
+  groups = pick: ticked & blocked()==null │ auto: best autoCount by tier, score (ensureFresh first)
+           sorted by lastSharedAt (never first), score
+  posts  = newest: Page posts of postDays (not "No groups") │ pick: targetIds in order
+  each group: not shared since dayStart − (gapDays − 1) days, a post it has not had
+             (held shares don't count) ─► share {campaignId, status writing, dueAt = slot}
+while on: live() = regular false, enabled true, campaign dailyMax/gapDays
+  shareTask/act: campaignHold ─► a regular share is skipped/refused; a campaign share goes only while running
+pause / end / edit ─► its planned shares skipped (campaign_held); end ─► the regular sharing is back
+```
+
 **Reddit posts through the Sharer extension** (1.7.0, 2026-12-15; details in codebase-architect §10.8 "Reddit on www.reddit.com"). Reddit closed old.reddit.com, where 1.4–1.6 posted (sign-in only from about July 2026, then only for accounts that used it in the six months before; the user's account got "forbidden (reddit.com)" three times), so every Reddit post now goes on www.reddit.com and waits for extension `REDDIT_AGENT` 1.7.0.
 ```
 StudioExtensionPosts::dueTask ── agentVersion < 1.7.0 ──► held: "version 1.7.0 is needed to post to r/x (Reddit closed old.reddit.com ...)"

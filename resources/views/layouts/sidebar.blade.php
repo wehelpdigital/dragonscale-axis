@@ -633,6 +633,15 @@
                             </a>
                         </li>
                         @endif
+                        @if (Route::has('studio-group-campaign.index'))
+                        {{-- 2026-12-16: one company's Page posts shared more often into a few groups (the regular group sharing is off meanwhile) --}}
+                        <li class="{{ request()->is('studio-group-campaign*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-group-campaign.index') }}" class="waves-effect {{ request()->is('studio-group-campaign*') ? 'active' : '' }}">
+                                <i class="bx bx-target-lock"></i>
+                                <span key="t-studio-group-campaign">Group campaign</span>
+                            </a>
+                        </li>
+                        @endif
                         @if (Route::has('studio-flows.index'))
                         <li class="{{ request()->is('studio-flows*') ? 'mm-active' : '' }}">
                             <a href="{{ route('studio-flows.index') }}" class="waves-effect {{ request()->is('studio-flows*') ? 'active' : '' }}">

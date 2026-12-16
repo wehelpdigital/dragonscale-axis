@@ -1,0 +1,62 @@
+/* DS AXIS Studio: Group campaign page (/studio-group-campaign), 2026-12-16. Loaded after studio.css; uses Bootstrap's variables so it follows the dark mode. */
+#studio.gc-page .gc-intro .card-body { padding: 1.1rem 1.25rem; }
+#studio.gc-page .gc-intro-ic { flex: none; width: 2.8rem; height: 2.8rem; border-radius: .8rem; display: grid; place-items: center; font-size: 1.4rem; background: rgba(var(--bs-primary-rgb), .12); color: var(--bs-primary); }
+
+/* the list */
+#studio.gc-page .gc-list { display: flex; flex-direction: column; gap: .5rem; }
+#studio.gc-page .gc-item { display: block; width: 100%; text-align: left; border: 1px solid var(--bs-border-color); border-radius: .7rem; padding: .6rem .75rem; background: var(--bs-body-bg); color: var(--bs-body-color); }
+#studio.gc-page .gc-item:hover { border-color: rgba(var(--bs-primary-rgb), .5); }
+#studio.gc-page .gc-item:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+#studio.gc-page .gc-item.is-on { border-color: var(--bs-primary); box-shadow: inset 3px 0 0 var(--bs-primary); background: rgba(var(--bs-primary-rgb), .05); }
+#studio.gc-page .gc-item b { overflow-wrap: anywhere; font-size: .9rem; }
+#studio.gc-page .gc-item small { font-size: .76rem; margin-top: .15rem; }
+
+/* the campaign */
+#studio.gc-page .gc-title { overflow-wrap: anywhere; }
+#studio.gc-page .min-w-0 { min-width: 0; }
+#studio.gc-page .gc-kpis { margin-bottom: 1.5rem; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); }
+#studio.gc-page .gc-kpis .sa-kpi small, #studio.gc-page .gc-kpis .sa-kpi .sub { white-space: normal; overflow: visible; }
+#studio.gc-page .gc-kpis .sa-kpi .card-body { flex-direction: column; align-items: flex-start; gap: .45rem; padding: .85rem .95rem; }
+#studio.gc-page .gc-kpis .sa-kpi .ic { width: 2.2rem; height: 2.2rem; font-size: 1.1rem; border-radius: .65rem; }
+#studio.gc-page .gc-table td { vertical-align: top; }
+#studio.gc-page .gc-table .gc-name { min-width: 15rem; max-width: 26rem; }
+#studio.gc-page .gc-table .badge { white-space: normal; text-align: left; line-height: 1.25; }
+#studio.gc-page .gc-out td { opacity: .78; }
+#studio.gc-page .gc-rank { display: inline-flex; align-items: center; justify-content: center; min-width: 1.7rem; height: 1.7rem; padding: 0 .35rem; border-radius: 999px; background: var(--bs-primary-bg-subtle, rgba(85, 110, 230, .12)); color: var(--bs-emphasis-color, #212529); font-weight: 700; font-size: .8rem; }
+#studio.gc-page .gc-rank.sm { min-width: 1.4rem; height: 1.4rem; font-size: .72rem; }
+#studio.gc-page .gc-order { display: inline-flex; align-items: center; justify-content: center; min-width: 1.35rem; height: 1.35rem; padding: 0 .3rem; border-radius: 999px; background: var(--bs-primary); color: #fff; font-size: .72rem; font-weight: 700; }
+#studio.gc-page .gc-words { white-space: pre-line; overflow-wrap: anywhere; }
+#studio.gc-page .sf-row textarea { white-space: pre-wrap; }
+
+/* the editor (the modal sits outside #studio) */
+#gcModal .gc-sec { border-top: 1px solid var(--bs-border-color); margin-top: 1.1rem; padding-top: 1rem; }
+#gcModal .gc-sec > h6 { display: flex; align-items: center; gap: .5rem; margin-bottom: .7rem; }
+#gcModal .gc-step { display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; background: var(--bs-primary); color: #fff; font-size: .78rem; font-weight: 700; }
+#gcModal .st-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+#gcModal .st-chip { border: 1px solid var(--bs-border-color); background: var(--bs-body-bg); color: var(--bs-body-color); border-radius: 999px; padding: .32rem .9rem; font-size: .86rem; cursor: pointer; margin: 0; }
+#gcModal .st-chip.is-on { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; }
+#gcModal .st-chip:has(input:focus-visible) { outline: 2px solid var(--bs-primary); outline-offset: 2px; }
+#gcModal .gc-num { width: 5.2rem; }
+#gcModal .gc-filter { flex: 1 1 14rem; max-width: 22rem; }
+#gcModal input.is-warn { border-color: var(--bs-warning); box-shadow: 0 0 0 .15rem rgba(241, 180, 76, .25); }
+#gcModal .gc-pick { max-height: 22rem; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: .45rem; padding: .15rem; }
+#gcModal .gc-opt { display: flex; align-items: flex-start; gap: .55rem; border: 1px solid var(--bs-border-color); border-radius: .6rem; padding: .5rem .6rem; margin: 0; cursor: pointer; background: var(--bs-body-bg); min-width: 0; }
+#gcModal .gc-opt:hover { border-color: rgba(var(--bs-primary-rgb), .5); }
+#gcModal .gc-opt.is-on { border-color: var(--bs-primary); background: rgba(var(--bs-primary-rgb), .06); }
+#gcModal .gc-opt.is-blocked:not(.is-on) { opacity: .8; }
+#gcModal .gc-opt .form-check-input { flex: none; margin-top: .2rem; }
+#gcModal .gc-opt-txt { flex: 1 1 auto; min-width: 0; font-size: .84rem; overflow-wrap: anywhere; }
+#gcModal .gc-opt-tag { flex: none; max-width: 9rem; }
+#gcModal .gc-opt-tag .badge { white-space: normal; text-align: left; line-height: 1.25; }
+#gcModal .gc-thumb { position: relative; flex: none; width: 3.2rem; height: 3.2rem; border-radius: .45rem; overflow: hidden; background: #1d2130; display: grid; place-items: center; color: #8b93a7; font-size: 1.2rem; }
+#gcModal .gc-thumb img { width: 100%; height: 100%; object-fit: cover; }
+#gcModal .gc-thumb .gc-order { position: absolute; top: .15rem; left: .15rem; display: inline-flex; align-items: center; justify-content: center; min-width: 1.3rem; height: 1.3rem; padding: 0 .3rem; border-radius: 999px; background: var(--bs-primary); color: #fff; font-size: .7rem; font-weight: 700; }
+#gcModal .gc-rank { display: inline-flex; align-items: center; justify-content: center; min-width: 1.4rem; height: 1.4rem; padding: 0 .3rem; border-radius: 999px; background: var(--bs-primary-bg-subtle, rgba(85, 110, 230, .12)); color: var(--bs-emphasis-color, #212529); font-weight: 700; font-size: .72rem; }
+#gcModal .gc-preview .gc-top { padding-left: 1.2rem; font-size: .84rem; }
+#gcModal .gc-preview .gc-top li + li { margin-top: .2rem; }
+#gcModal .gc-pace { padding: .6rem .75rem; border-radius: .6rem; background: var(--bs-tertiary-bg, var(--bs-light)); height: 100%; }
+@media (max-width: 575.98px) {
+  #studio.gc-page .gc-table .gc-name { min-width: 12rem; }
+  #gcModal .gc-pick { grid-template-columns: 1fr; }
+  #gcModal .gc-filter { max-width: none; }
+}

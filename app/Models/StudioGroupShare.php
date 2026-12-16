@@ -23,6 +23,8 @@ class StudioGroupShare extends BaseModel
         'metricsAt', 'nextMetricsAt', 'metricsReads', 'delete_status',
         // 2026-12-15 (StudioGroupRank): why it failed, and when a post that went up was found gone
         'errorCode', 'removedAt',
+        // 2026-12-16: the group campaign that planned it (null: the regular group sharing; StudioGroupCampaigns)
+        'campaignId',
     ];
 
     protected $casts = [
@@ -44,6 +46,7 @@ class StudioGroupShare extends BaseModel
         'checks' => 'integer',
         'metricsReads' => 'integer',
         'removedAt' => 'datetime',
+        'campaignId' => 'integer',
     ];
 
     public function scopeActive($query)
@@ -74,5 +77,10 @@ class StudioGroupShare extends BaseModel
     public function link()
     {
         return $this->belongsTo(StudioShortLink::class, 'linkId');
+    }
+
+    public function campaign()
+    {
+        return $this->belongsTo(StudioGroupCampaign::class, 'campaignId');
     }
 }

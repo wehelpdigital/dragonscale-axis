@@ -871,7 +871,8 @@ $(function () {
             const profDefault = !!(SH.profileOn && (SH.profileBrands || []).map(Number).includes(Number(acc.brandId)));
             const prof = o.shareProfile === undefined ? profDefault : !!o.shareProfile;
             const groups = (SH.groups || {})[acc.brandId] || [];
-            const g = o.shareGroups === undefined ? (SH.groupsOn ? 'auto' : 'none') : o.shareGroups;
+            // 2026-12-16: while a group campaign is on, the regular group sharing is off; the choice counts after it ends
+            const g = o.shareGroups === undefined ? (SH.groupsOn || (SH.campaign && SH.groupsSwitch) ? 'auto' : 'none') : o.shareGroups;
             const mode = Array.isArray(g) ? 'pick' : g;
             const id = 'sh' + key;
             const p = plat('facebook');
@@ -889,7 +890,8 @@ $(function () {
                 + (mode === 'pick' ? (groups.length
                     ? '<div class="sc2-groups">' + groups.map((gr) => '<label><input class="form-check-input mt-0" type="checkbox" data-gid="' + gr.id + '"' + (Array.isArray(g) && g.map(Number).includes(gr.id) ? ' checked' : '') + '><span>' + esc(gr.name) + ' <small>' + (gr.members ? Number(gr.members).toLocaleString() + ' members' : '') + (gr.approval ? ' · posts need approval' : '') + (gr.last ? ' · last shared ' + esc(gr.last) : '') + '</small></span></label>').join('') + '</div>'
                     : '<small class="text-dark d-block mt-2">No joined groups for ' + esc(acc.brandName) + ' yet. Add them on the <a href="' + esc(C.routes.groups) + '" target="_blank" rel="noopener">Groups</a> page.</small>') : '')
-                + '<small class="text-secondary d-block mt-1">' + (SH.groupsOn ? 'Up to ' + plural(Number(SH.groupsDaily || 3), 'group') + ' a day in all; the same group at most once every ' + plural(Number(SH.groupsGap || 7), 'day') + '.' : 'Sharing to groups is turned off in Settings, so no group gets it until it is turned on.') + '</small>'
+                + (SH.campaign ? '<small class="text-dark d-block mt-1"><i class="bx bx-target-lock me-1"></i>The group campaign <a href="' + esc(SH.campaign.url) + '" target="_blank" rel="noopener">' + esc(SH.campaign.name) + '</a> is on, so the regular group sharing is off until it ends. What you pick here counts after that, for Page posts up to 7 days old.</small>'
+                    : '<small class="text-secondary d-block mt-1">' + (SH.groupsOn ? 'Up to ' + plural(Number(SH.groupsDaily || 3), 'group') + ' a day in all; the same group at most once every ' + plural(Number(SH.groupsGap || 7), 'day') + '.' : 'Sharing to groups is turned off in Settings, so no group gets it until it is turned on.') + '</small>')
                 + '</div></div></div>';
         }).join('');
         $('#schShares').html(html);

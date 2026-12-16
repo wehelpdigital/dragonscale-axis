@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Studio\StudioGroupCampaignController;
 use App\Http\Controllers\Studio\StudioGroupsController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,3 +18,9 @@ Route::post('/studio-groups-share', [StudioGroupsController::class, 'share'])->n
 // 2026-12-08: finding and joining groups (search words per company, the joining settings)
 Route::post('/studio-groups-terms', [StudioGroupsController::class, 'terms'])->name('studio-groups.terms')->middleware('auth');
 Route::post('/studio-groups-join-settings', [StudioGroupsController::class, 'joinSettingsSave'])->name('studio-groups.join-settings')->middleware('auth');
+// 2026-12-16: group campaigns: one company's Page posts shared more often into a few chosen groups (StudioGroupCampaigns)
+Route::get('/studio-group-campaign', [StudioGroupCampaignController::class, 'index'])->name('studio-group-campaign.index')->middleware('auth');
+Route::get('/studio-group-campaign-data', [StudioGroupCampaignController::class, 'data'])->name('studio-group-campaign.data')->middleware('auth');
+Route::get('/studio-group-campaign-options', [StudioGroupCampaignController::class, 'options'])->name('studio-group-campaign.options')->middleware('auth');
+Route::post('/studio-group-campaign-save', [StudioGroupCampaignController::class, 'save'])->name('studio-group-campaign.save')->middleware('auth');
+Route::post('/studio-group-campaign-action', [StudioGroupCampaignController::class, 'action'])->name('studio-group-campaign.action')->middleware('auth');

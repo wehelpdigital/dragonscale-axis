@@ -832,7 +832,10 @@ $(function () {
             };
         }
         let note = '';
-        if (g.enabled === false) note = '<div class="alert alert-info text-dark py-2 mb-2"><i class="bx bx-info-circle me-1"></i>Sharing into groups is switched off.' + (L.groups ? ' <a href="' + esc(L.groups) + '">Turn it on on the Groups page</a>.' : '') + '</div>';
+        // 2026-12-16: a group campaign is on, so the regular group sharing is off until it ends
+        if (g.campaign) note = '<div class="alert alert-info text-dark py-2 mb-2"><i class="bx bx-target-lock me-1"></i>The group campaign "' + esc(g.campaign.name) + '" is ' + (g.campaign.status === 'paused' ? 'paused' : 'running')
+            + (g.campaign.mine ? '' : ' (for another company)') + ': the regular group sharing is off until it ends. <a href="' + esc(g.campaign.url) + '">Open the campaign</a>.</div>';
+        else if (g.enabled === false) note = '<div class="alert alert-info text-dark py-2 mb-2"><i class="bx bx-info-circle me-1"></i>Sharing into groups is switched off.' + (L.groups ? ' <a href="' + esc(L.groups) + '">Turn it on on the Groups page</a>.' : '') + '</div>';
         else if (!g.paired) note = '<div class="alert alert-info text-dark py-2 mb-2"><i class="bx bx-info-circle me-1"></i>The Chrome extension does the sharing into groups. <a href="' + esc(L.share) + '">Set it up in Studio > Settings</a>.</div>';
         if (g.groups.notJoined) note += '<div class="alert alert-warning text-dark py-2 mb-2"><i class="bx bx-error me-1"></i>' + esc(plural(g.groups.notJoined, 'group') + ' ' + (g.groups.notJoined === 1 ? 'has' : 'have') + ' not been joined by your Facebook account, so nothing is shared there. Join ' + (g.groups.notJoined === 1 ? 'it' : 'them') + ' on Facebook first.') + '</div>';
 
