@@ -7,6 +7,7 @@ use App\Modules\OutreachEngine\Models\OutreachSenderDomain;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Services\DnsAuthService;
 use App\Modules\OutreachEngine\Services\SenderDns;
+use App\Modules\OutreachEngine\Services\SpamScore;
 use App\Modules\OutreachEngine\Support\Businesses;
 
 /**
@@ -70,7 +71,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         $this->assertSame('cloudflare', $data['settings']['dnsHost']);
         $this->assertSame('none', $data['settings']['dmarcPolicy']);
         $this->assertSame('john@johntugare.test', $data['settings']['dmarcReportEmail']);
-        $this->assertNull($data['checkedAt']);
+        $this->assertNotNull($data['checkedAt']); // read when opened
         $this->assertSame('v=DMARC1; p=none; rua=mailto:john@johntugare.test', $this->record($data, 'DMARC')['value']);
         $this->assertSame('_dmarc', $this->record($data, 'DMARC')['name']);
         $this->assertStringContainsString('dash.cloudflare.com', implode(' ', $data['hostSteps']));
@@ -248,6 +249,52 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
         $this->assertStringContainsString('nothing of yours passes it yet', $data['stage']['now']);
         $this->assertStringContainsString('SPF and DKIM do not pass yet', $data['stage']['caution']);
+    }
+
+    public function test_a_record_added_later_shows_without_pressing_check_again(): void
+    {
+        // (the user: "No DMARC record found ... even if i already set it up in the settings")
+        $this->mainMailbox();
+        $this->google();
+        FakeDns::txt('johntugare.test', ['v=spf1 include:_spf.google.com ~all']);
+
+        // opened: read at once
+        $data = $this->getJson(route('outreach.senderDns', ['mailbox' => 'main']))->assertOk()->json('data');
+        $this->assertNotNull($data['checkedAt']);
+        $this->assertSame('missing', $data['summary']['state']);
+        $this->assertStringContainsString('No DMARC record found at _dmarc.johntugare.test', $data['check']['dmarc']['message']);
+        $this->assertSame('fail', collect(SpamScore::sender('john@johntugare.test'))->firstWhere('key', 'dmarc')['status']);
+
+        // the owner adds it where the DNS is kept
+        FakeDns::txt('_dmarc.johntugare.test', ['v=DMARC1; p=reject; rua=mailto:john@johntugare.test']);
+
+        // opened again a minute later: the read is kept
+        $this->travel(1)->minutes();
+        $this->getJson(route('outreach.senderDns', ['mailbox' => 'main']))->assertOk()->assertJsonPath('data.summary.state', 'missing');
+
+        // saving reads again
+        $data = $this->postJson(route('outreach.senderDns.save'), [
+            'mailbox' => 'main', 'mailProvider' => 'google', 'dnsHost' => 'cloudflare', 'dmarcPolicy' => 'reject', 'dmarcPct' => 100,
+            'dmarcReportEmail' => 'john@johntugare.test',
+        ])->assertOk()->json('data');
+        $this->assertSame('enforcing', $data['summary']['state']);
+        $this->assertSame('ok', $this->record($data, 'DMARC')['state']);
+
+        // taken away again: opened after 5 minutes, it reads again
+        unset(FakeDns::$records['_dmarc.johntugare.test']);
+        $this->getJson(route('outreach.senderDns', ['mailbox' => 'main']))->assertOk()->assertJsonPath('data.summary.state', 'enforcing');
+        $this->travel(6)->minutes();
+        $this->getJson(route('outreach.senderDns', ['mailbox' => 'main']))->assertOk()->assertJsonPath('data.summary.state', 'missing');
+
+        // the company cards read a problem again after 10 minutes
+        FakeDns::txt('_dmarc.johntugare.test', ['v=DMARC1; p=reject; rua=mailto:john@johntugare.test']);
+        $dns = app(SenderDns::class);
+        $this->assertSame('missing', $dns->summaryFor($this->admin()->id, 'john@johntugare.test')['state']);
+        $this->travel(11)->minutes();
+        $this->assertSame('enforcing', $dns->summaryFor($this->admin()->id, 'john@johntugare.test')['state']);
+
+        // the spam check keeps a missing record 5 minutes, not 6 hours
+        $this->assertSame('pass', collect(SpamScore::sender('john@johntugare.test'))->firstWhere('key', 'dmarc')['status']);
     }
 
     public function test_a_server_that_cannot_look_records_up_says_so_instead_of_missing(): void

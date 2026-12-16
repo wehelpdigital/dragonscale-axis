@@ -58,6 +58,9 @@ class ImapClientService
     /** UIDVALIDITY of the selected mailbox, captured from the SELECT response. */
     private ?string $uidValidity = null;
 
+    /** How many emails the last fetchUnseen() search found, before the known ones were left out. */
+    private ?int $lastFound = null;
+
     public function __construct(OutreachSetting $settings)
     {
         $this->settings = $settings;
@@ -80,6 +83,18 @@ class ImapClientService
     public function lastError(): ?string
     {
         return $this->lastError;
+    }
+
+    /** The emails in the folder in the last fetchUnseen()'s window, stored or not (null: it did not search). */
+    public function lastFound(): ?int
+    {
+        return $this->lastFound;
+    }
+
+    /** The folder fetchUnseen() reads. */
+    public function folderName(): string
+    {
+        return trim((string) $this->settings->imapFolder) ?: 'INBOX';
     }
 
     /**
@@ -133,6 +148,7 @@ class ImapClientService
     public function fetchUnseen(int $limit = 50, int $sinceDays = 0, array $skipUids = []): array
     {
         $this->lastError = null;
+        $this->lastFound = null;
 
         if (!$this->isConfigured()) {
             return $this->fail('IMAP is not configured.', []);
@@ -155,7 +171,9 @@ class ImapClientService
                 ? 'SINCE ' . Carbon::now('Asia/Manila')->subDays($sinceDays)->locale('en')->format('d-M-Y')
                 : 'UNSEEN';
 
-            $uids = self::withoutKnown($this->searchUnseen($criteria), $skipUids, $this->uidValidity);
+            $found = $this->searchUnseen($criteria);
+            $this->lastFound = count($found);
+            $uids = self::withoutKnown($found, $skipUids, $this->uidValidity);
 
             if (empty($uids)) {
                 return [];

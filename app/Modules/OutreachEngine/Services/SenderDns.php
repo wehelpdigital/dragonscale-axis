@@ -205,8 +205,9 @@ class SenderDns
     }
 
     /**
-     * The short DMARC state of the domain an address sends from, as last checked (no DNS
-     * lookup: for the company cards). 'domain' is added; null when there is no address.
+     * The short DMARC state of the domain an address sends from, as last checked (for the
+     * company cards). Read again only when that showed a problem more than 10 minutes ago:
+     * the owner may have fixed it since. 'domain' is added; null when there is no address.
      */
     public function summaryFor(int $userId, string $email): ?array
     {
@@ -219,8 +220,18 @@ class SenderDns
             ? OutreachSenderDomain::query()->active()->forUser($userId)->where('domain', $domain)->first()
             : null;
 
-        return ($row ? $this->summary($row) : ['state' => 'unknown', 'label' => 'DMARC not checked yet', 'tone' => 'secondary'])
-            + ['domain' => $domain];
+        $summary = $row ? $this->summary($row) : ['state' => 'unknown', 'label' => 'DMARC not checked yet', 'tone' => 'secondary'];
+
+        if ($row && in_array($summary['state'], ['missing', 'duplicates', 'unread'], true)
+            && (!$row->checkedAt || Carbon::parse($row->checkedAt)->lt(Carbon::now('Asia/Manila')->subMinutes(10)))) {
+            try {
+                $summary = $this->summary($this->check($row));
+            } catch (\Throwable $e) {
+                // keep what was read last
+            }
+        }
+
+        return $summary + ['domain' => $domain];
     }
 
     /** ['mailProvider' => key, 'dnsHost' => key], from the domain's MX and NS ('other' when unknown). */

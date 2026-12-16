@@ -15,6 +15,7 @@ use App\Modules\OutreachEngine\Services\Flows\FlowText;
 use App\Modules\OutreachEngine\Services\ImapClientService;
 use App\Modules\OutreachEngine\Services\InboundProcessor;
 use App\Modules\OutreachEngine\Services\Inbox\Conversations;
+use App\Modules\OutreachEngine\Services\Inbox\WhereItIs;
 use App\Modules\OutreachEngine\Services\Mailbox;
 use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
@@ -826,37 +827,8 @@ class InboxMailController extends Controller
 
         if ($stored) {
             $in = $stored->created_at ? $this->shortTime(Carbon::parse($stored->created_at)) : '';
-            $lead = $stored->leadId ? OutreachLead::query()->forUser($userId)->where('id', $stored->leadId)->first() : null;
 
-            if (!$lead) {
-                $out['state'] = 'other';
-                $out['text'] = 'It came in ' . $in . ' under Other mail: it matched no lead.';
-
-                return $out;
-            }
-
-            $name = (string) ($lead->businessName ?: $lead->email);
-            $out['leadId'] = (int) $lead->id;
-            $conversation = OutreachConversation::query()->active()->forUser($userId)
-                ->where('leadId', $lead->id)->where('mailbox', $box->key)->orderByDesc('id')->first();
-
-            if ($conversation) {
-                $out['state'] = 'in';
-                $out['conversationId'] = (int) $conversation->id;
-                $out['text'] = 'It came in ' . $in . ' and is in the conversation with ' . $name
-                    . ($conversation->trashedAt ? ' (in the Trash)' : '') . '.';
-
-                return $out;
-            }
-
-            $run = OutreachFlowRun::query()->forUser($userId)->where('leadId', $lead->id)->orderByDesc('id')->first();
-            $flow = $run ? OutreachFlow::query()->forUser($userId)->where('id', $run->flowId)->value('name') : null;
-            $out['state'] = $flow ? 'flow' : 'lead';
-            $out['text'] = $flow
-                ? 'It came in ' . $in . ' for ' . $name . ', who is in the flow "' . $flow . '", so the flow took the answer (see Flows). Open it here to answer it yourself.'
-                : 'It came in ' . $in . ' for ' . $name . ', but no conversation was opened for it. Open it here.';
-
-            return $out;
+            return array_merge($out, WhereItIs::stored($userId, $box->key, $stored, $in));
         }
 
         $read = trim((string) $box->settings->imapFolder) ?: 'INBOX';

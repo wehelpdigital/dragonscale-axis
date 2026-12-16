@@ -1976,7 +1976,10 @@ $(document).ready(function () {
         var $btn = $(this);
         busy($btn, 'Checking...');
         $.post(URLS.fetch, { mailbox: view.mailbox }).done(function (res) {
-            toastr[res && res.success ? 'success' : 'warning']((res && res.message) || 'Checked.');
+            // what each mailbox saw and where its newest emails are, one line each
+            var lines = (res && res.data && res.data.lines) || [];
+            toastr[res && res.success ? 'success' : 'warning']([esc((res && res.message) || 'Checked.')].concat(lines.map(esc)).join('<br>'), '',
+                lines.length ? { escapeHtml: false, timeOut: 20000, extendedTimeOut: 10000 } : { escapeHtml: false });
             loadList(true);
             if (currentId) openConversation(currentId, true);
         }).fail(function (xhr) { fail(xhr, 'Could not check the mailboxes.'); }).always(function () { restore($btn); });

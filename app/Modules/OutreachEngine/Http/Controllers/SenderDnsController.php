@@ -8,6 +8,7 @@ use App\Modules\OutreachEngine\Services\Mailbox;
 use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\SenderDns;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
@@ -32,9 +33,18 @@ class SenderDnsController extends Controller
         $this->resolver = $resolver;
     }
 
+    /** Read again when opened, unless read in the last few minutes: records added since must show as there. */
+    const FRESH_MINUTES = 5;
+
     public function show(Request $request)
     {
         return $this->respond($request, function (OutreachSenderDomain $row, SenderDns $dns, Mailbox $box, array $shared) {
+            // (2026-12-17, the user: "No DMARC record found ... even if i already set it up": the
+            // window showed the first read until "Check again" was pressed.)
+            if (!$row->checkedAt || Carbon::parse($row->checkedAt)->lt(Carbon::now('Asia/Manila')->subMinutes(self::FRESH_MINUTES))) {
+                $dns->check($row);
+            }
+
             return $this->payload($row, $dns, $box, $shared);
         });
     }
@@ -71,10 +81,9 @@ class SenderDnsController extends Controller
                 'dmarcReportEmail' => $report !== '' ? mb_strtolower($report) : null,
             ])->save();
 
-            // A new selector or provider changes what DKIM is looked for under: read again.
-            if ($row->wasChanged(['mailProvider', 'dkimSelector']) && $row->checkedAt) {
-                $dns->check($row);
-            }
+            // Read again: the records may have been added meanwhile, and a new selector or
+            // provider changes what DKIM is looked for under.
+            $dns->check($row);
 
             return $this->payload($row, $dns, $box, $shared, 'Saved. Now add or change the records below where ' . $row->domain . '\'s DNS is kept.');
         });

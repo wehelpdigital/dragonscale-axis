@@ -18,6 +18,7 @@ use App\Modules\OutreachEngine\Services\Flows\FlowEngine;
 use App\Modules\OutreachEngine\Services\Flows\FlowText;
 use App\Modules\OutreachEngine\Services\ImapClientService;
 use App\Modules\OutreachEngine\Services\Inbox\Conversations;
+use App\Modules\OutreachEngine\Services\Inbox\WhereItIs;
 use App\Modules\OutreachEngine\Services\InboundProcessor;
 use App\Modules\OutreachEngine\Services\Mailbox;
 use App\Modules\OutreachEngine\Services\Mailboxes;
@@ -616,6 +617,7 @@ class InboxController extends Controller
             $read = 0;
             $errors = [];
             $unread = [];
+            $lines = [];
 
             foreach ($boxes->all() as $key => $mailbox) {
                 if ($only !== 'all' && $only !== $key) {
@@ -630,10 +632,12 @@ class InboxController extends Controller
                 }
 
                 $read++;
+                $before = $mailbox->lastCheck();
                 $imap = app()->makeWith(ImapClientService::class, ['settings' => $mailbox->settings]);
                 $result = (new InboundProcessor($mailbox->settings, $imap, $mailbox))->run($userId, $limit);
                 $stored += (int) ($result['stored'] ?? 0);
                 $mailbox->recordCheck(!empty($result['error']) ? (string) $result['error'] : null);
+                $lines = array_merge($lines, $this->checkLines($userId, $mailbox, $imap, $result, $before['at']));
 
                 if (!empty($result['error'])) {
                     $errors[] = $mailbox->label() . ': ' . $result['error'];
@@ -655,13 +659,65 @@ class InboxController extends Controller
             return response()->json([
                 'success' => empty($errors) || $stored > 0,
                 'message' => $message . (!empty($errors) ? ' ' . implode(' ', $errors) : '') . $notRead,
-                'data' => ['stored' => $stored, 'mailboxes' => $read, 'errors' => $errors, 'notRead' => $unread],
+                'data' => ['stored' => $stored, 'mailboxes' => $read, 'errors' => $errors, 'notRead' => $unread, 'lines' => $lines],
             ], empty($errors) || $stored > 0 ? 200 : 422);
         } catch (\Throwable $e) {
             Log::error('[OutreachEngine] Manual inbox check failed: ' . $e->getMessage());
 
             return response()->json(['success' => false, 'message' => 'An error occurred while checking the mailboxes.'], 500);
         }
+    }
+
+    /**
+     * What "Check for replies" saw in one mailbox (2026-12-17, the user: "i sent an email to ...
+     * and did not receive anything in the inbox module"): the account it signs in as, the
+     * emails in the folder in the window and how many were new, where the newest ones are (an
+     * email that came in but went to Other mail or a flow is not in the list), and a 5-minute
+     * check that has not run lately.
+     *
+     * @return string[]
+     */
+    protected function checkLines(int $userId, Mailbox $mailbox, ImapClientService $imap, array $result, ?Carbon $lastBefore): array
+    {
+        $who = trim((string) $mailbox->settings->imapUsername);
+        $other = $who !== '' && mb_strtolower($who) !== $mailbox->address();
+        // the account it reads, when that is not the address it sends from
+        $head = $mailbox->label() . ($other ? ' (signed in as ' . $who . ')' : '') . ': ';
+
+        if (!empty($result['error'])) {
+            return [$head . 'could not check: ' . $result['error']];
+        }
+
+        $days = InboundProcessor::RECENT_DAYS;
+        $found = $result['found'] ?? null;
+        $new = (int) ($result['stored'] ?? 0);
+        $lines = [$head . ($found !== null ? $found . ' ' . ($found === 1 ? 'email' : 'emails') . ' in ' . $imap->folderName() . ' in the last ' . $days . ' days, ' : '')
+            . ($new === 0 ? 'nothing new.' : $new . ' new.')];
+
+        $newest = OutreachInboundMessage::query()->active()->forUser($userId)->where('mailbox', $mailbox->key)
+            ->where('direction', OutreachInboundMessage::DIRECTION_INBOUND)
+            ->where('created_at', '>=', Carbon::now('Asia/Manila')->subDays($days)->format('Y-m-d H:i:s'))
+            ->orderByDesc('id')->limit(3)->get();
+
+        foreach ($newest as $row) {
+            $at = $row->receivedAt ? $this->shortTime(Carbon::parse($row->receivedAt)) : '';
+            $lines[] = '· ' . $row->senderEmail . ($row->subject ? ' "' . FlowText::clip((string) $row->subject, 50) . '"' : '') . ($at !== '' ? ', ' . $at : '')
+                . ': ' . WhereItIs::stored($userId, $mailbox->key, $row)['short'] . '.';
+        }
+
+        if ($found === 0) {
+            $lines[] = 'Nothing at all came into ' . $imap->folderName() . ' in the last ' . $days . ' days: '
+                . ($other ? 'check that ' . $who . ' is the account that gets ' . $mailbox->address() . '\'s mail.'
+                    : 'mail sent to ' . $mailbox->address() . ' is not reaching it (another folder, or a forward?).');
+        }
+
+        // The 5-minute check reads every mailbox by itself; one not read for a while means it is not running.
+        if (!$lastBefore || $lastBefore->lt(Carbon::now('Asia/Manila')->subMinutes(20))) {
+            $lines[] = 'The 5-minute check had ' . ($lastBefore ? 'not read it since ' . $this->shortTime($lastBefore) : 'never read it')
+                . ': new mail only comes in when you press Check for replies until the scheduler runs again.';
+        }
+
+        return $lines;
     }
 
     /** Mark a conversation's replies as read. */

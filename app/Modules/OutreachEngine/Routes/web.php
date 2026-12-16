@@ -153,7 +153,7 @@ Route::get('/outreach-inbox', [InboxController::class, 'index'])->name('outreach
 Route::get('/outreach-inbox-threads', [InboxController::class, 'threads'])->name('outreach.inbox.threads')->middleware('auth');
 Route::get('/outreach-inbox-thread', [InboxController::class, 'thread'])->name('outreach.inbox.thread')->middleware('auth');
 Route::post('/outreach-inbox-reply', [InboxController::class, 'reply'])->name('outreach.inbox.reply')->middleware(['auth', 'throttle:20,1']);
-Route::post('/outreach-inbox-fetch', [InboxController::class, 'fetchNow'])->name('outreach.inbox.fetch')->middleware(['auth', 'throttle:10,1']);
+Route::post('/outreach-inbox-fetch', [InboxController::class, 'fetchNow'])->name('outreach.inbox.fetch')->middleware(['auth', 'throttle:10,1,lf-fetch']);
 Route::post('/outreach-inbox-read', [InboxController::class, 'markRead'])->name('outreach.inbox.read')->middleware('auth');
 Route::post('/outreach-inbox-status', [InboxController::class, 'status'])->name('outreach.inbox.status')->middleware('auth');
 Route::post('/outreach-inbox-open', [InboxController::class, 'open'])->name('outreach.inbox.open')->middleware('auth');

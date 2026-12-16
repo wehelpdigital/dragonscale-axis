@@ -66,7 +66,8 @@ class InboundProcessor
      */
     public function run(int $userId, int $limit = 50): array
     {
-        $result = ['fetched' => 0, 'stored' => 0, 'matched' => 0, 'bounces' => 0, 'error' => null];
+        // found: the emails in the folder in the window, stored before or not (null: not searched)
+        $result = ['fetched' => 0, 'stored' => 0, 'matched' => 0, 'bounces' => 0, 'error' => null, 'found' => null];
 
         if ($userId <= 0) {
             $result['error'] = 'No user was given for the inbound run.';
@@ -99,6 +100,7 @@ class InboundProcessor
 
             $messages = $this->imap->fetchUnseen($limit, self::RECENT_DAYS, $known);
             $result['fetched'] = count($messages);
+            $result['found'] = $this->imap->lastFound();
 
             // fetchUnseen() returns [] for both "empty mailbox" and "server refused us",
             // so the client's own error is the only way to report the second.

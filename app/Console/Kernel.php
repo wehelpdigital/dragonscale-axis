@@ -53,8 +53,10 @@ class Kernel extends ConsoleKernel
         // decisions, AI replies) and readies emails; process-queue above sends them.
         $schedule->command('outreach:flows --seconds=50')->everyMinute()->withoutOverlapping(10)->runInBackground();
         // Reads every mailbox's replies. Its lock lasts 15 minutes, not the default day: a run
-        // cut off by a deploy must not stop the replies coming in until tomorrow.
-        $schedule->command('outreach:fetch-replies')->everyFiveMinutes()->withoutOverlapping(15);
+        // cut off by a deploy must not stop the replies coming in until tomorrow. Its own lock
+        // name, so a day-long lock left from before that change does not hold it either.
+        $schedule->command('outreach:fetch-replies')->everyFiveMinutes()
+            ->createMutexNameUsing('outreach-fetch-replies-15m')->withoutOverlapping(15);
         $schedule->command('outreach:scrape-grids --limit=3')->everyTwoMinutes()->withoutOverlapping();
         // The free website check for new leads. Leads with no website (most of them) are
         // handed to the AI research in an instant, so it can take 30 a minute; in the

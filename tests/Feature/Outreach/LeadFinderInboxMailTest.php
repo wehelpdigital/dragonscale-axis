@@ -394,6 +394,58 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->get(route('outreach.inbox'))->assertOk()->assertSee('id="lookModal"', false)->assertSee('Missing an answer?');
     }
 
+    public function test_check_for_replies_says_what_each_mailbox_saw_and_where_the_newest_emails_are(): void
+    {
+        $this->sendingSettings();
+        $this->app->bind(ImapClientService::class, function ($app, $params) {
+            return new FakeCheckImap($params['settings']);
+        });
+        $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => 'wehelp@gmail.test', 'subject' => 'Test', 'body' => 'Hello there.'])->assertOk();
+
+        // a new email from the lead (not an answer), and one from someone who is no lead
+        $now = Carbon::now('Asia/Manila');
+        $mail = function ($uid, $from, $subject, $minutes) use ($now) {
+            return ['uid' => $uid, 'uidValidity' => '1', 'messageId' => 'm' . $uid . '@mail.test', 'inReplyTo' => null, 'references' => '', 'from' => $from,
+                'fromName' => '', 'subject' => $subject, 'text' => 'Hello', 'html' => null, 'date' => $now->copy()->subMinutes($minutes)->format('Y-m-d H:i:s'), 'isBounce' => false];
+        };
+        FakeCheckImap::$found = 4;
+        FakeCheckImap::$messages = [$mail('21', 'wehelp@gmail.test', 'A new email', 5), $mail('22', 'stranger@else.test', 'Who is this', 1)];
+
+        $res = $this->postJson(route('outreach.inbox.fetch'))->assertOk()->assertJsonPath('message', '2 new messages.');
+        $lines = $res->json('data.lines');
+        $this->assertSame('Main mailbox <john@johntugare.test>: 4 emails in INBOX in the last 3 days, 2 new.', $lines[0]);
+        $this->assertStringStartsWith('· stranger@else.test "Who is this"', $lines[1]);
+        $this->assertStringEndsWith(': in Other mail (from no lead).', $lines[1]);
+        $this->assertStringStartsWith('· wehelp@gmail.test "A new email"', $lines[2]);
+        $this->assertStringEndsWith(': in the conversation with wehelp@gmail.test, in the Inbox.', $lines[2]);
+        // the 5-minute check never read it
+        $this->assertStringContainsString('The 5-minute check had never read it', end($lines));
+
+        // read again by the 5-minute check; the folder is empty now
+        $settings = OutreachSetting::query()->where('usersId', $this->admin()->id)->first();
+        (new Mailboxes($settings))->byKey('main')->recordCheck(null);
+        FakeCheckImap::$found = 0;
+        FakeCheckImap::$messages = [];
+        $lines = $this->postJson(route('outreach.inbox.fetch'))->assertOk()->json('data.lines');
+        $this->assertSame('Main mailbox <john@johntugare.test>: 0 emails in INBOX in the last 3 days, nothing new.', $lines[0]);
+        $this->assertCount(4, $lines); // the two stored still listed
+        $this->assertSame('Nothing at all came into INBOX in the last 3 days: mail sent to john@johntugare.test is not reaching it (another folder, or a forward?).', $lines[3]);
+        $this->assertStringNotContainsString('5-minute check', implode("\n", $lines));
+
+        // it reads another account than the one it sends from
+        $settings->update(['imapUsername' => 'me@gmail.test']);
+        $lines = $this->postJson(route('outreach.inbox.fetch'))->assertOk()->json('data.lines');
+        $this->assertStringStartsWith('Main mailbox <john@johntugare.test> (signed in as me@gmail.test): 0 emails', $lines[0]);
+        $this->assertStringEndsWith('check that me@gmail.test is the account that gets john@johntugare.test\'s mail.', $lines[3]);
+
+        // a sign-in that fails says so
+        FakeCheckImap::$error = 'IMAP login failed.';
+        $res = $this->postJson(route('outreach.inbox.fetch'))->assertStatus(422);
+        $this->assertSame(['Main mailbox <john@johntugare.test> (signed in as me@gmail.test): could not check: IMAP login failed.'], $res->json('data.lines'));
+        $this->assertStringContainsString('IMAP login failed.', $res->json('message'));
+        FakeCheckImap::$error = null;
+    }
+
     public function test_the_inbox_says_when_a_mailbox_cannot_read_its_replies(): void
     {
         // the main mailbox sends but has no IMAP
@@ -567,6 +619,38 @@ class RecordingImap extends ImapClientService
         $this->skipped = $skipUids;
 
         return [];
+    }
+}
+
+/** "Check for replies" without a mail server: the emails in the window and how many the folder has. */
+class FakeCheckImap extends ImapClientService
+{
+    public static array $messages = [];
+
+    public static int $found = 0;
+
+    public static ?string $error = null;
+
+    public function isConfigured(): bool
+    {
+        return true;
+    }
+
+    public function fetchUnseen(int $limit = 50, int $sinceDays = 0, array $skipUids = []): array
+    {
+        return array_values(array_filter(self::$messages, function ($m) use ($skipUids) {
+            return !in_array($m['uid'] . '@' . $m['uidValidity'], $skipUids, true) && !in_array($m['uid'], $skipUids, true);
+        }));
+    }
+
+    public function lastFound(): ?int
+    {
+        return self::$error ? null : self::$found;
+    }
+
+    public function lastError(): ?string
+    {
+        return self::$error;
     }
 }
 

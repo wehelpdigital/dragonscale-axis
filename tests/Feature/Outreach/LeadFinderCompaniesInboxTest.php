@@ -870,7 +870,7 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->tick();
         $conversation = $this->conversation($lead);
 
-        Cache::put('outreach:spam:dns:johntugare.test', [
+        Cache::put('outreach:spam:dns:v2:johntugare.test', [
             ['key' => 'spf', 'label' => 'SPF', 'status' => 'pass', 'message' => 'SPF is set up.'],
             ['key' => 'dmarc', 'label' => 'DMARC', 'status' => 'warn', 'message' => 'DMARC is p=none.'],
         ], now()->addHour());

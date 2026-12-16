@@ -114,30 +114,40 @@ class SpamScore
      */
     public static function sender(string $fromEmail): array
     {
-        $dns = new DnsAuthService();
+        $dns = app(DnsAuthService::class);
         $domain = $dns->domainFromEmail($fromEmail);
 
         if ($domain === '') {
             return [['key' => 'from', 'label' => 'Sending address', 'status' => 'fail', 'message' => 'This mailbox has no From address yet.']];
         }
 
-        return Cache::remember('outreach:spam:dns:' . $domain, now()->addHours(6), function () use ($dns, $domain) {
-            try {
-                $check = $dns->check($domain, 'google');
-            } catch (\Throwable $e) {
-                return [['key' => 'dns', 'label' => 'Sender records', 'status' => 'warn', 'message' => 'Could not read ' . $domain . '\'s DNS just now.']];
-            }
+        // Kept 6 hours when all is well, 5 minutes when something is missing: the owner is
+        // likely adding it right now (2026-12-17: "No DMARC record found" stayed 6 hours after
+        // the record was added). v2: drops what the 6-hour keep still held.
+        $key = 'outreach:spam:dns:v2:' . $domain;
+        $kept = Cache::get($key);
+        if (is_array($kept)) {
+            return $kept;
+        }
 
-            $rows = [];
-            foreach (['spf' => 'SPF', 'dmarc' => 'DMARC', 'mx' => 'MX (can receive replies)'] as $key => $label) {
-                $row = $check[$key] ?? null;
-                if ($row) {
-                    $rows[] = ['key' => $key, 'label' => $label, 'status' => (string) $row['status'], 'message' => (string) $row['message']];
-                }
-            }
+        try {
+            $check = $dns->check($domain, 'google');
+        } catch (\Throwable $e) {
+            return [['key' => 'dns', 'label' => 'Sender records', 'status' => 'warn', 'message' => 'Could not read ' . $domain . '\'s DNS just now.']];
+        }
 
-            return $rows;
-        });
+        $rows = [];
+        foreach (['spf' => 'SPF', 'dmarc' => 'DMARC', 'mx' => 'MX (can receive replies)'] as $part => $label) {
+            $row = $check[$part] ?? null;
+            if ($row) {
+                $rows[] = ['key' => $part, 'label' => $label, 'status' => (string) $row['status'], 'message' => (string) $row['message']];
+            }
+        }
+
+        $allWell = !empty($rows) && !in_array(false, array_map(function ($r) { return $r['status'] === DnsAuthService::STATUS_PASS; }, $rows), true);
+        Cache::put($key, $rows, $allWell ? now()->addHours(6) : now()->addMinutes(5));
+
+        return $rows;
     }
 
     /** The reply as an inbox receives it (a placeholder recipient, never the lead's address). */
