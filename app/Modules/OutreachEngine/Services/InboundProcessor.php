@@ -10,6 +10,8 @@ use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
 use App\Modules\OutreachEngine\Services\Flows\FlowEngine;
+use App\Modules\OutreachEngine\Services\Inbox\Contacts;
+use App\Modules\OutreachEngine\Services\Inbox\Conversations;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
@@ -108,6 +110,9 @@ class InboundProcessor
             if ($imapError !== null) {
                 $result['error'] = $imapError;
             }
+
+            // emails from people who were no lead, stored before every email came into the Inbox
+            $this->takeInOtherMail($userId);
 
             foreach ($messages as $message) {
                 $row = $this->ingest($userId, $message);
@@ -220,6 +225,22 @@ class InboundProcessor
             Log::error('[OutreachEngine] Could not store inbound message from ' . $senderEmail . ': ' . $e->getMessage());
 
             return null;
+        }
+
+        // Every email that comes into the mailbox shows in the Inbox (2026-12-17, the user: "any
+        // email should also go to the inbox as long as it is sent to hello@..."): a sender who
+        // matches no lead becomes a contact (status replied, so no flow writes to them) and the
+        // email opens their conversation below. A bounce that matches no lead stays in Other mail.
+        if (!$lead && $direction === OutreachInboundMessage::DIRECTION_INBOUND && !$isBounce && filter_var($senderEmail, FILTER_VALIDATE_EMAIL)) {
+            try {
+                $lead = Contacts::forSender($userId, $senderEmail, (string) ($message['fromName'] ?? ''));
+                $row->leadId = $lead->id;
+                $row->companyId = $row->companyId ?: $this->companyFor($lead);
+                $row->save();
+            } catch (\Throwable $e) {
+                Log::error('[OutreachEngine] Could not make ' . $senderEmail . ' a contact: ' . $e->getMessage());
+                $lead = null;   // it stays in Other mail
+            }
         }
 
         if ($lead && $direction === OutreachInboundMessage::DIRECTION_INBOUND) {
@@ -359,6 +380,43 @@ class InboundProcessor
             ->sortByDesc(function ($l) { return (string) $l->lastContactedAt; })->first();
 
         return $emailed ?: $leads->first();
+    }
+
+    /**
+     * Other mail of this mailbox from the last 30 days (stored before every email came into the
+     * Inbox, 2026-12-17): each sender a contact with a conversation here, as answering them
+     * from Other mail does. Bounces stay. A few hundred at a time.
+     */
+    private function takeInOtherMail(int $userId): int
+    {
+        try {
+            $rows = OutreachInboundMessage::query()->active()->forUser($userId)->whereNull('leadId')->inbound()
+                ->where('isBounce', false)->where('mailbox', $this->mailbox->key)
+                ->where('created_at', '>=', Carbon::now('Asia/Manila')->subDays(30)->format('Y-m-d H:i:s'))
+                ->orderBy('id')->limit(300)->get(['id', 'senderEmail', 'senderName', 'companyId', 'receivedAt']);
+        } catch (\Throwable $e) {
+            return 0;
+        }
+
+        $taken = 0;
+        foreach ($rows->groupBy(function ($r) { return strtolower(trim((string) $r->senderEmail)); }) as $email => $theirs) {
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                continue;
+            }
+
+            try {
+                $last = $theirs->last();
+                $lead = Contacts::forSender($userId, $email, (string) $last->senderName);
+                OutreachInboundMessage::query()->forUser($userId)->whereIn('id', $theirs->pluck('id')->all())->update(['leadId' => $lead->id]);
+                Conversations::open($userId, (int) $lead->id, $this->mailbox->key, $last->companyId ? (int) $last->companyId : $this->mailbox->companyId(),
+                    OutreachConversation::SOURCE_REPLY, ['at' => $last->receivedAt ? Carbon::parse($last->receivedAt) : null]);
+                $taken += $theirs->count();
+            } catch (\Throwable $e) {
+                Log::error('[OutreachEngine] Taking Other mail from ' . $email . ' into the Inbox failed: ' . $e->getMessage());
+            }
+        }
+
+        return $taken;
     }
 
     /** The UIDs stored for this mailbox lately, as fetchUnseen() takes them. */

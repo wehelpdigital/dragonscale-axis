@@ -369,7 +369,7 @@ class SenderDns
     /**
      * Reports sent to an address on another domain only arrive when that domain allows it
      * (RFC 7489 7.1: a TXT "v=DMARC1" at {domain}._report._dmarc.{its domain}); Gmail and the
-     * like never do. Reports to the mailbox Lead Finder reads land in Inbox > Other mail.
+     * like never do. Reports to the mailbox Lead Finder reads land in its Inbox (every email does).
      */
     protected function reportNote(string $domain, string $report, string $address): ?string
     {
@@ -392,9 +392,9 @@ class SenderDns
         }
 
         if ($address !== '' && $report === strtolower($address)) {
-            return 'The reports come to the address Lead Finder reads, so they show up in Inbox > Other mail '
+            return 'The reports come to the address Lead Finder reads, so they show up in its Inbox '
                 . '(an email a day or so from Google, Microsoft and Yahoo, with a .zip or .gz attached). '
-                . 'A separate address on ' . $domain . ' (like dmarc@' . $domain . ') keeps them apart.';
+                . 'A separate address on ' . $domain . ' (like dmarc@' . $domain . ') keeps them out of it.';
         }
 
         return null;

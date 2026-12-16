@@ -14,6 +14,7 @@ use App\Modules\OutreachEngine\Models\OutreachSuppression;
 use App\Modules\OutreachEngine\Services\Flows\FlowText;
 use App\Modules\OutreachEngine\Services\ImapClientService;
 use App\Modules\OutreachEngine\Services\InboundProcessor;
+use App\Modules\OutreachEngine\Services\Inbox\Contacts;
 use App\Modules\OutreachEngine\Services\Inbox\Conversations;
 use App\Modules\OutreachEngine\Services\Inbox\WhereItIs;
 use App\Modules\OutreachEngine\Services\Mailbox;
@@ -38,8 +39,10 @@ use Illuminate\Support\Facades\Validator;
  *    conversation as "forwarded to"; it is no part of the lead's thread.
  *  - folders and the bulk actions (organize): read / unread, star, a folder, done / open,
  *    Trash / restore, delete forever (from the Trash only).
- *  - "Other mail": emails from addresses that match no lead. They can be answered (the sender
- *    becomes a contact and the emails their conversation) or deleted.
+ *  - "Other mail": bounces that match no lead, and emails from addresses that matched no lead
+ *    before every email came into the Inbox (2026-12-17: now a sender that matches no lead
+ *    becomes a contact and the email their conversation, see InboundProcessor). They can be
+ *    answered (the same) or deleted.
  *
  * Everything is the signed-in owner's only: ids are always looked up with forUser().
  */
@@ -972,24 +975,7 @@ class InboxMailController extends Controller
      */
     protected function contactLead(int $userId, string $email, string $name, string $status): OutreachLead
     {
-        $email = strtolower(trim($email));
-        $now = Carbon::now('Asia/Manila');
-        $lead = new OutreachLead();
-        $lead->forceFill([
-            'usersId' => $userId,
-            'placeId' => 'inbox:' . $userId . ':' . sha1($email),
-            'businessName' => mb_substr(trim($name) !== '' ? trim($name) : $email, 0, 255),
-            'email' => $email,
-            'emailSource' => 'inbox',
-            'enrichmentStatus' => OutreachLead::ENRICHMENT_SKIPPED,
-            'outreachStatus' => $status,
-            'lastContactedAt' => $status === OutreachLead::OUTREACH_CONTACTED ? $now : null,
-            'repliedAt' => $status === OutreachLead::OUTREACH_REPLIED ? $now : null,
-            'notes' => 'Added from the Inbox on ' . $now->format('M j, Y') . '.',
-            'delete_status' => 'active',
-        ])->save();
-
-        return $lead;
+        return Contacts::make($userId, $email, $name, $status);
     }
 
     protected function conversation(int $id, int $userId): ?OutreachConversation

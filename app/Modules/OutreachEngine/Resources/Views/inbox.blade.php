@@ -202,8 +202,9 @@
                 </div>
             </div>
             <small class="text-body-secondary d-block mt-2">
-                Conversations you carry on yourself: a flow's <strong class="text-dark">Hand over to me</strong> step, a reply no flow takes,
-                or an email you write here. The flow's own emails show folded in each conversation.
+                Every email that comes into your mailboxes, and the conversations you carry on yourself: a flow's
+                <strong class="text-dark">Hand over to me</strong> step, a reply no flow takes, or an email you write here.
+                The flow's own emails show folded in each conversation.
             </small>
         </div>
     </div>
@@ -251,7 +252,7 @@
                         <div id="folderNav"></div>
 
                         <div class="ibx-sep"></div>
-                        <button type="button" class="ibx-view" data-view="other" title="Emails from addresses that match no lead">
+                        <button type="button" class="ibx-view" data-view="other" title="Bounces that match no lead, and older emails from people who were no lead">
                             <i class="bx bx-user-voice"></i><span class="ibx-label">Other mail</span><span class="ibx-n text-secondary" data-view-count="other"></span>
                         </button>
                     </div>

@@ -76,7 +76,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         $this->assertSame('_dmarc', $this->record($data, 'DMARC')['name']);
         $this->assertStringContainsString('dash.cloudflare.com', implode(' ', $data['hostSteps']));
         $this->assertStringContainsString('admin.google.com', implode(' ', $data['dkimSteps']));
-        $this->assertStringContainsString('Inbox > Other mail', $data['reportNote']);
+        $this->assertStringContainsString('show up in its Inbox', $data['reportNote']);
 
         $res = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk();
         $data = $res->json('data');

@@ -278,7 +278,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertContains('Yes, send the details.', array_map('trim', $bodies));
         $this->assertSame([], $this->getJson(route('outreach.inbox.other'))->assertOk()->json('data.senders'));
 
-        // an answer to a forward is the colleague's: Other mail, not the lead's conversation
+        // an answer to a forward is the colleague's: their own conversation, not the lead's
         $lead = $this->lead(1);
         $conversation = $this->talking($lead, 'Do you list resorts?');
         $message = OutreachInboundMessage::query()->inbound()->where('leadId', $lead->id)->firstOrFail();
@@ -286,7 +286,8 @@ class LeadFinderInboxMailTest extends OutreachTestCase
             ->assertOk();
         $forwardId = end(FakeInboxMailer::$sent)['messageId'];
         $theirs = $this->incoming('colleague@ours.test', 'I will call them.', ['subject' => 'Re: Fwd: Re: Quick question', 'inReplyTo' => $forwardId]);
-        $this->assertNull($theirs->leadId);
+        $this->assertNotSame((int) $lead->id, (int) $theirs->leadId);
+        $this->assertSame('colleague@ours.test', OutreachLead::query()->find($theirs->leadId)->email);
     }
 
     public function test_an_answer_goes_to_the_lead_whose_email_it_answers_when_several_share_the_address(): void
@@ -419,7 +420,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $lines = $res->json('data.lines');
         $this->assertSame('Main mailbox <john@johntugare.test>: 4 emails in INBOX in the last 3 days, 2 new.', $lines[0]);
         $this->assertStringStartsWith('· stranger@else.test "Who is this"', $lines[1]);
-        $this->assertStringEndsWith(': in Other mail (from no lead).', $lines[1]);
+        $this->assertStringEndsWith(': in the conversation with stranger@else.test, in the Inbox.', $lines[1]);
         $this->assertStringStartsWith('· wehelp@gmail.test "A new email"', $lines[2]);
         $this->assertStringEndsWith(': in the conversation with wehelp@gmail.test, in the Inbox.', $lines[2]);
         // the 5-minute check never read it
@@ -595,12 +596,61 @@ class LeadFinderInboxMailTest extends OutreachTestCase
 
     // ==================== other mail ====================
 
-    public function test_other_mail_lists_senders_that_match_no_lead_to_answer_or_delete(): void
+    public function test_every_email_that_comes_in_shows_in_the_inbox(): void
     {
+        // (the user: "any email should also go to the inbox as long as it is sent to hello@...")
         $this->sendingSettings();
         $this->incoming('new.client@gmail.test', 'Hi, can you list my homestay?', ['fromName' => 'Ana Cruz', 'subject' => 'Listing']);
         $this->incoming('new.client@gmail.test', 'Hello? Any news?', ['fromName' => 'Ana Cruz', 'subject' => 'Re: Listing']);
-        $this->incoming('promo@spammy.test', 'Buy followers now', ['subject' => 'Promo']);
+        $this->incoming('noreply-dmarc-support@google.test', 'Report', ['fromName' => 'Google DMARC', 'subject' => 'Report domain: johntugare.test']);
+        $bounce = $this->incoming('mailer-daemon@mail.test', 'Undelivered', ['subject' => 'Mail delivery failed', 'isBounce' => true]);
+
+        // Ana is a contact (no flow writes to her), her two emails one conversation in the Inbox
+        $ana = OutreachLead::query()->where('email', 'new.client@gmail.test')->firstOrFail();
+        $this->assertSame(['Ana Cruz', OutreachLead::OUTREACH_REPLIED, 'inbox'], [$ana->businessName, $ana->outreachStatus, $ana->emailSource]);
+        $this->assertSame(2, OutreachInboundMessage::query()->where('leadId', $ana->id)->count());
+        $threads = collect($this->getJson(route('outreach.inbox.threads'))->assertOk()->json('data.threads'));
+        $this->assertSame(['Ana Cruz', 'Google DMARC'], $threads->pluck('businessName')->sort()->values()->all());
+        $this->assertSame(2, $threads->firstWhere('businessName', 'Ana Cruz')['unreadCount']);
+        $this->assertSame(1, OutreachLead::query()->where('email', 'new.client@gmail.test')->count());
+
+        // a bounce that matches no lead stays in Other mail
+        $this->assertNull($bounce->leadId);
+        $this->assertSame(['mailer-daemon@mail.test'], collect($this->getJson(route('outreach.inbox.other'))->assertOk()->json('data.senders'))->pluck('email')->all());
+
+        // Other mail stored before this: the next check takes the last 30 days into the Inbox (bounces stay)
+        $old = function ($email, $subject, $days) {
+            return OutreachInboundMessage::create(['usersId' => $this->admin()->id, 'leadId' => null, 'mailbox' => 'main', 'senderEmail' => $email,
+                'senderName' => 'Old Sender', 'subject' => $subject, 'bodyText' => 'Hello', 'direction' => OutreachInboundMessage::DIRECTION_INBOUND,
+                'isBounce' => false, 'isReplied' => false, 'receivedAt' => Carbon::now('Asia/Manila')->subDays($days), 'delete_status' => 'active']);
+        };
+        $recent = $old('gowebdevhero@gmail.test', 'Hello Sir,', 0);
+        $stale = $old('long.ago@gmail.test', 'Old', 0);
+        $stale->forceFill(['created_at' => Carbon::now('Asia/Manila')->subDays(40)])->save();
+        $this->app->bind(ImapClientService::class, function ($app, $params) {
+            return new FakeCheckImap($params['settings']);
+        });
+        FakeCheckImap::$found = 0;
+        FakeCheckImap::$messages = [];
+        $this->postJson(route('outreach.inbox.fetch'))->assertOk();
+        $this->assertNotNull($recent->fresh()->leadId);
+        $this->assertContains('Old Sender', collect($this->getJson(route('outreach.inbox.threads'))->json('data.threads'))->pluck('businessName')->all());
+        $this->assertNull($stale->fresh()->leadId);
+        $this->assertNull($bounce->fresh()->leadId);
+    }
+
+    public function test_other_mail_lists_senders_that_match_no_lead_to_answer_or_delete(): void
+    {
+        $this->sendingSettings();
+        // stored before every email came into the Inbox
+        $other = function ($email, $name, $text, $subject) {
+            return OutreachInboundMessage::create(['usersId' => $this->admin()->id, 'leadId' => null, 'mailbox' => 'main', 'messageUid' => (string) (++$this->uid),
+                'senderEmail' => $email, 'senderName' => $name, 'subject' => $subject, 'bodyText' => $text, 'direction' => OutreachInboundMessage::DIRECTION_INBOUND,
+                'isBounce' => false, 'isReplied' => false, 'receivedAt' => Carbon::now('Asia/Manila'), 'delete_status' => 'active']);
+        };
+        $other('new.client@gmail.test', 'Ana Cruz', 'Hi, can you list my homestay?', 'Listing');
+        $other('new.client@gmail.test', 'Ana Cruz', 'Hello? Any news?', 'Re: Listing');
+        $other('promo@spammy.test', '', 'Buy followers now', 'Promo');
 
         $senders = collect($this->getJson(route('outreach.inbox.other'))->assertOk()->json('data.senders'));
         $this->assertCount(2, $senders);
