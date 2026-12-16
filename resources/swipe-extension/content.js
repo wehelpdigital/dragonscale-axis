@@ -264,19 +264,78 @@
     },
   };
 
+  // LinkedIn's classic feed marks each post with its id (data-urn). The newer feed (rolled out account by
+  // account since 2026-09) has no id, no role="article" and no readable class names on a post: a post is a
+  // list item (componentkey="update-card…") holding one "Open control menu for post by <name>" button, its
+  // words are in [data-testid="expandable-text-box"], and its id, when the page shows it at all, is in a link
+  // to the post or its analytics, or in its comments' keys ("replaceableComment_urn:li:comment:(activity:1,2)").
   const LI_POST = '[data-urn^="urn:li:activity:"], [data-id^="urn:li:activity:"], [data-urn^="urn:li:ugcPost:"], [data-urn^="urn:li:share:"], [data-id^="urn:li:aggregate:"]';
+  const LI_MENU = 'button[aria-label^="Open control menu for post"]';
+  // a comment inside a post (not "commentary": that is the post's own words)
+  const LI_COMMENT = '[componentkey^="replaceableComment_"], [componentkey*="urn:li:comment:"], article.comments-comment-entity, .comments-comments-list';
+  const liKind = (t) => (String(t).toLowerCase() === 'ugcpost' ? 'ugcPost' : String(t).toLowerCase());
+  const LI_URN = /urn(?::|%3A)li(?::|%3A)(activity|ugcPost|share)(?::|%3A)(\d{15,})/i;
+  const liFound = new WeakMap();
   const linkedin = {
     id: 'linkedin', hosts: /(^|\.)linkedin\.com$/, top: 52,
     post(el) {
       const p = el.closest(LI_POST) || el.closest('.feed-shared-update-v2');
-      return p && big(p, 240, 80) ? p : null;
+      if (p && big(p, 240, 80)) return p;
+      // the newer feed
+      const card = el.closest('[componentkey^="update-card"]');
+      if (card && big(card, 240, 80)) return card;
+      for (let li = el.closest('[role="listitem"]'); li; li = li.parentElement && li.parentElement.closest('[role="listitem"]')) {
+        if (li.querySelector(LI_MENU) && big(li, 240, 80)) return li;
+      }
+      // else the highest box over the mouse that holds one post's menu button (worked out once a second per element)
+      const kept = liFound.get(el);
+      if (kept && Date.now() - kept.at < 1000) return kept.post;
+      let best = null;
+      if (document.querySelector(LI_MENU)) {
+        for (let c = el; c && c !== document.body && c !== document.documentElement; c = c.parentElement) {
+          const n = c.querySelectorAll(LI_MENU).length;
+          if (n > 1) break;
+          if (n === 1) best = c;
+        }
+      }
+      const post = best && big(best, 240, 80) ? best : null;
+      liFound.set(el, { at: Date.now(), post });
+      return post;
+    },
+    classic(post) {
+      return post.matches(LI_POST) || post.matches('.feed-shared-update-v2') || !!post.querySelector('.update-components-actor, .feed-shared-actor');
     },
     urnOf(post) {
       const own = (attr(post, 'data-urn') + ' ' + attr(post, 'data-id')).match(/urn:li:(activity|ugcPost|share):\d+/);
       if (own) return own[0];
       const inner = post.querySelector('[data-urn^="urn:li:activity:"], [data-id^="urn:li:activity:"]');
       const m = inner && (attr(inner, 'data-urn') + ' ' + attr(inner, 'data-id')).match(/urn:li:activity:\d+/);
-      return m ? m[0] : null;
+      if (m) return m[0];
+      // the newer feed: a link to the post or to its analytics (not one inside a comment)
+      const one = (v) => {
+        const x = String(v || '').match(LI_URN);
+        if (x) return 'urn:li:' + liKind(x[1]) + ':' + x[2];
+        const y = String(v || '').match(/\/posts\/[^/?#]*?activity-(\d{15,})/);
+        return y ? 'urn:li:activity:' + y[1] : null;
+      };
+      for (const a of post.querySelectorAll('a[href]')) {
+        const h = attr(a, 'href');
+        if (!/\/feed\/update\/|\/posts\/|post-summary/.test(h) || nestedIn(a, post, LI_COMMENT)) continue;
+        const u = one(h);
+        if (u) return u;
+      }
+      // the card's own key, then its comments' keys: "urn:li:comment:(activity:123,456)" is a comment on post 123
+      const key = one(attr(post, 'componentkey'));
+      if (key) return key;
+      for (const c of post.querySelectorAll('[componentkey*="urn:li:comment:("]')) {
+        const k = attr(c, 'componentkey').match(/urn:li:comment:\((activity|ugcPost|share):(\d{15,}),/i);
+        if (k) return 'urn:li:' + liKind(k[1]) + ':' + k[2];
+      }
+      for (const c of post.querySelectorAll('[componentkey*="urn:li:"]')) {
+        const u = one(attr(c, 'componentkey'));
+        if (u) return u;
+      }
+      return null;
     },
     urlOf(post) {
       const urn = this.urnOf(post);
@@ -284,34 +343,64 @@
       return /^\/(feed\/update|posts)\//.test(location.pathname) ? location.origin + location.pathname : null;
     },
     async read(post) {
-      const toggle = post.querySelector('.feed-shared-inline-show-more-text__see-more-less-toggle, button[aria-label*="see more" i]');
+      const classic = this.classic(post);
+      const toggle = classic && post.querySelector('.feed-shared-inline-show-more-text__see-more-less-toggle, button[aria-label*="see more" i]');
       if (toggle && /more/i.test(norm(toggle.textContent))) {
         try { toggle.click(); } catch (e) { /* the words as they are */ }
         await sleep(400);
       } else {
-        await expand(post, /^(…\s*|\.\.\.\s*)?(see )?more$/i);
+        await expand(post, /^(…\s*|\.\.\.\s*)?(see )?more$/i, LI_COMMENT);
       }
-      const actor = post.querySelector('.update-components-actor, .feed-shared-actor') || post;
-      // the name without the words only a screen reader hears ("View Maria's profile")
-      const nameEl = pick(actor, ['.update-components-actor__title span[aria-hidden="true"]', '.update-components-actor__name span[aria-hidden="true"]', '.update-components-actor__title', '.feed-shared-actor__name'], true);
-      const link = actor.querySelector('a[href*="/in/"], a[href*="/company/"], a[href*="/school/"], a[href*="/showcase/"]');
-      let authorUrl = link ? abs(link.getAttribute('href')) : null;
-      if (authorUrl) authorUrl = authorUrl.split('?')[0];
-      const textEl = pick(post, ['.update-components-text', '.feed-shared-update-v2__description', '.feed-shared-inline-show-more-text', '.feed-shared-text'], true);
-      const text = textEl ? textIn(textEl).replace(/(…|\.\.\.)?\s*(see\s+)?(more|less)\s*$/i, '').trim() : '';
       const urn = this.urnOf(post);
       let postedAt = null;
       const id = urn && urn.match(/(\d{15,})$/);
       if (id && typeof BigInt === 'function') postedAt = safe(() => Number(BigInt(id[1]) >> 22n), null);
-      const doc = post.querySelector('.update-components-document__container, .document-s-container');
-      const img = bigImage(post, { skip: (i) => !!i.closest('.update-components-actor, .feed-shared-actor, .comments-comments-list') });
-      const counts = post.querySelector('.social-details-social-counts');
-      const reactions = post.querySelector('.social-details-social-counts__reactions-count, .social-details-social-counts__social-proof-fallback-number');
-      const stats = statsIn(counts ? textIn(counts) : '', ['comments', 'reposts']);
-      if (reactions && /\d/.test(reactions.textContent)) stats.likes = norm(reactions.textContent);
+      const cleanText = (el) => (el ? textIn(el).replace(/(…|\.\.\.)?\s*(see\s+)?(more|less)\s*$/i, '').trim() : '');
+      const profileLinks = 'a[href*="/in/"], a[href*="/company/"], a[href*="/school/"], a[href*="/showcase/"]';
+      const authorLink = (a) => {
+        const u = a ? abs(a.getAttribute('href')) : null;
+        return u ? u.split('?')[0] : null;
+      };
+
+      if (classic) {
+        const actor = post.querySelector('.update-components-actor, .feed-shared-actor') || post;
+        // the name without the words only a screen reader hears ("View Maria's profile")
+        const nameEl = pick(actor, ['.update-components-actor__title span[aria-hidden="true"]', '.update-components-actor__name span[aria-hidden="true"]', '.update-components-actor__title', '.feed-shared-actor__name'], true);
+        const link = actor.querySelector(profileLinks);
+        const textEl = pick(post, ['.update-components-text', '.feed-shared-update-v2__description', '.feed-shared-inline-show-more-text', '.feed-shared-text'], true);
+        const doc = post.querySelector('.update-components-document__container, .document-s-container');
+        const img = bigImage(post, { skip: (i) => !!i.closest('.update-components-actor, .feed-shared-actor, .comments-comments-list') });
+        const counts = post.querySelector('.social-details-social-counts');
+        const reactions = post.querySelector('.social-details-social-counts__reactions-count, .social-details-social-counts__social-proof-fallback-number');
+        const stats = statsIn(counts ? textIn(counts) : '', ['comments', 'reposts']);
+        if (reactions && /\d/.test(reactions.textContent)) stats.likes = norm(reactions.textContent);
+        return {
+          url: this.urlOf(post), authorName: nameEl ? norm(nameEl.textContent) : null, authorUrl: authorLink(link), text: cleanText(textEl), postedAt,
+          mediaType: doc ? 'photos' : post.querySelector('video, .update-components-linkedin-video') ? 'video' : post.querySelector('.update-components-article') ? 'link' : img.count ? 'image' : 'text',
+          mediaUrl: img.src, stats,
+        };
+      }
+
+      // the newer feed: the author's name is on the post's menu button ("Open control menu for post by Maria Santos")
+      const menu = first(post, LI_MENU, LI_COMMENT);
+      const name = menu ? norm(attr(menu, 'aria-label').replace(/^Open control menu for post\s*(by\s*)?/i, '')) : '';
+      const links = Array.from(post.querySelectorAll(profileLinks)).filter((a) => !nestedIn(a, post, LI_COMMENT));
+      // not the first profile link when it is someone who liked or commented on it ("Juan likes this")
+      const who = (name && links.find((a) => norm(a.textContent).includes(name) || attr(a, 'aria-label').includes(name))) || (name ? null : links.find((a) => norm(a.textContent)));
+      const textEl = first(post, '[data-testid="expandable-text-box"]', LI_COMMENT);
+      const all = textIn(post);
+      const stats = statsIn(all, ['likes', 'comments', 'reposts']);
+      if (!stats.likes) {
+        for (const el of post.querySelectorAll('[aria-label]')) {
+          if (nestedIn(el, post, LI_COMMENT)) continue;
+          const m = attr(el, 'aria-label').match(/(\d[\d,.]*\s?[KkMm]?)\s+reactions?\b/i);
+          if (m) { stats.likes = m[1].replace(/\s/g, ''); break; }
+        }
+      }
+      const img = bigImage(post, { nest: LI_COMMENT });
       return {
-        url: this.urlOf(post), authorName: nameEl ? norm(nameEl.textContent) : null, authorUrl, text, postedAt,
-        mediaType: doc ? 'photos' : post.querySelector('video, .update-components-linkedin-video') ? 'video' : post.querySelector('.update-components-article') ? 'link' : img.count ? 'image' : 'text',
+        url: this.urlOf(post), authorName: name || (who ? norm(textIn(who).split('\n')[0]) : null) || null, authorUrl: authorLink(who), text: cleanText(textEl), postedAt,
+        mediaType: hasVideo(post, LI_COMMENT) ? 'video' : img.count > 1 ? 'photos' : img.count ? 'image' : 'text',
         mediaUrl: img.src, stats,
       };
     },
@@ -886,7 +975,8 @@
 
   function preview() {
     if (open.post) {
-      const t = norm(open.post.innerText || '').slice(0, 140);
+      // (LinkedIn's newer feed starts each post with a hidden "Feed post" heading)
+      const t = norm(open.post.innerText || '').replace(/^Feed post\s*/i, '').slice(0, 140);
       return t || 'This post';
     }
     const d = pageData(open.info);
@@ -1007,7 +1097,7 @@
       if (job.post) {
         data = Object.assign({}, await site.read(job.post).catch(() => null), { platform: site.id, pageUrl: location.href });
         // nothing read: the post's words as they show
-        if (!data.text && !data.title) data.text = textIn(job.post).slice(0, 5000);
+        if (!data.text && !data.title) data.text = textIn(job.post).replace(/^Feed post\s*/i, '').slice(0, 5000);
         if (!data.url) data.url = job.url || null;
       } else {
         data = pageData(job.info);
@@ -1019,7 +1109,11 @@
         const top = (site && site.top) || 0;
         let r = job.post.getBoundingClientRect();
         if (r.top < top || r.top > innerHeight * 0.7) {
-          window.scrollBy({ top: r.top - top - 8, behavior: 'instant' });
+          // whatever scrolls it (the window, or a box of the site's own), with room for the site's top bar
+          const margin = job.post.style.scrollMarginTop;
+          job.post.style.scrollMarginTop = (top + 8) + 'px';
+          job.post.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
+          job.post.style.scrollMarginTop = margin;
           await sleep(260);
           r = job.post.getBoundingClientRect();
         }

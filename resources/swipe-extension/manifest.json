@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "DS AXIS Swipe File",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A Save button on posts on Facebook, Instagram, LinkedIn, X, TikTok, YouTube, Reddit, Pinterest and Threads: keeps the post, with a picture of it, in your DS AXIS swipe file, in the category you pick.",
   "minimum_chrome_version": "116",
   "permissions": ["storage", "contextMenus", "scripting"],
