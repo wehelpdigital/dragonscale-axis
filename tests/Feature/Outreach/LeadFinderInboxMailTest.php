@@ -13,6 +13,7 @@ use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
 use App\Modules\OutreachEngine\Services\Flows\FlowGraph;
 use App\Modules\OutreachEngine\Services\Flows\FlowStarters;
+use App\Modules\OutreachEngine\Services\DnsAuthService;
 use App\Modules\OutreachEngine\Services\ImapClientService;
 use App\Modules\OutreachEngine\Services\Inbox\Conversations;
 use App\Modules\OutreachEngine\Services\InboundProcessor;
@@ -40,6 +41,9 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->app->bind(SmtpMailerService::class, function ($app, $params) {
             return new FakeInboxMailer($params['settings']);
         });
+        // no DNS lookup leaves the test (the spam check, where email to a domain goes)
+        InboxDns::$records = [];
+        $this->app->instance(DnsAuthService::class, new InboxDns());
         $this->actingAs($this->admin());
     }
 
@@ -446,6 +450,43 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         FakeCheckImap::$error = null;
     }
 
+    public function test_a_mailbox_whose_domain_sends_its_email_to_the_website_says_so(): void
+    {
+        // (johntugare.com: the MX named the domain itself, which had moved to the website's server)
+        $settings = $this->sendingSettings();
+        $settings->update(['imapHost' => 'mail.johntugare.test']);
+        InboxDns::$records = [
+            'johntugare.test' => [DNS_MX => [['host' => 'johntugare.test', 'type' => 'MX', 'pri' => 0, 'target' => 'johntugare.test']],
+                DNS_A => [['host' => 'johntugare.test', 'type' => 'A', 'ip' => '103.133.1.1']]],
+            'mail.johntugare.test' => [DNS_A => [['host' => 'mail.johntugare.test', 'type' => 'A', 'ip' => '15.235.219.232']]],
+        ];
+        $flag = 'Email to johntugare.test is delivered to johntugare.test (103.133.1.1), which is your website\'s address, not the mail server this mailbox reads (mail.johntugare.test, 15.235.219.232).';
+
+        // "Missing an answer?" finds nothing, and says why
+        $this->app->bind(ImapClientService::class, function ($app, $params) {
+            return new FakeLookImap($params['settings']);
+        });
+        FakeLookImap::$folders = [['kind' => 'inbox', 'folder' => 'INBOX', 'uidValidity' => '1', 'messages' => []]];
+        $main = collect($this->postJson(route('outreach.inbox.look'), ['email' => 'wehelp@gmail.test'])->assertOk()->json('data.mailboxes'))->firstWhere('key', 'main');
+        $this->assertStringContainsString('No email from wehelp@gmail.test reached this mailbox', $main['note']);
+        $this->assertStringContainsString($flag . ' So no email sent to a johntugare.test address reaches it. Change the MX record to mail.johntugare.test.', $main['note']);
+        $this->assertStringNotContainsString('check the answer was sent to that address', $main['note']);
+
+        // so does Check for replies, right under what it read
+        $this->app->bind(ImapClientService::class, function ($app, $params) {
+            return new FakeCheckImap($params['settings']);
+        });
+        FakeCheckImap::$found = 0;
+        FakeCheckImap::$messages = [];
+        $lines = $this->postJson(route('outreach.inbox.fetch'))->assertOk()->json('data.lines');
+        $this->assertStringStartsWith('Answers do not arrive: ' . $flag, $lines[1]);
+
+        // fixed: neither says it
+        InboxDns::$records['johntugare.test'][DNS_MX][0]['target'] = 'mail.johntugare.test';
+        $lines = $this->postJson(route('outreach.inbox.fetch'))->assertOk()->json('data.lines');
+        $this->assertStringNotContainsString('Answers do not arrive', implode("\n", $lines));
+    }
+
     public function test_the_inbox_says_when_a_mailbox_cannot_read_its_replies(): void
     {
         // the main mailbox sends but has no IMAP
@@ -619,6 +660,17 @@ class RecordingImap extends ImapClientService
         $this->skipped = $skipUids;
 
         return [];
+    }
+}
+
+/** DNS without the network: the records set by the test (none by default). */
+class InboxDns extends DnsAuthService
+{
+    public static array $records = [];
+
+    protected function rawLookup(string $name, int $type): ?array
+    {
+        return self::$records[strtolower($name)][$type] ?? [];
     }
 }
 

@@ -246,11 +246,21 @@ class SenderDns
         ];
     }
 
-    /** Read the domain's records now and keep the result on its row. */
-    public function check(OutreachSenderDomain $row): OutreachSenderDomain
+    /**
+     * Read the domain's records now and keep the result on its row. With the server the mailbox
+     * reads ($imapHost; else the one read last time), it also checks email to the domain is
+     * delivered there (MailRoute): an MX record that names the website fails the MX check.
+     */
+    public function check(OutreachSenderDomain $row, ?string $imapHost = null): OutreachSenderDomain
     {
         $domain = (string) $row->domain;
         $all = $this->dns->check($domain, 'default');
+        $before = is_array($row->checkResult) ? $row->checkResult : [];
+        $imapHost = $imapHost ?? (string) ($before['route']['imap'] ?? '');
+        $route = trim($imapHost) !== '' ? (new MailRoute($this->dns))->check($domain, $imapHost) : null;
+        if ($route && in_array($route['state'], ['website', 'nowhere'], true)) {
+            $all['mx'] = ['found' => true, 'record' => $route['mx'], 'status' => DnsAuthService::STATUS_FAIL, 'message' => (string) $route['message']];
+        }
         $dkim = $this->dns->dkimAny($domain, $this->selectors($row));
         // null: this server could not read them (not the same as "there are none")
         $dmarcTxt = $this->dns->txtRecords('_dmarc.' . $domain);
@@ -275,6 +285,7 @@ class SenderDns
             'mx' => $all['mx'],
             'dmarcRecords' => $dmarcAll,
             'spfRecords' => $spfAll,
+            'route' => $route,
         ];
         $row->checkedAt = Carbon::now('Asia/Manila');
         $row->save();
@@ -517,6 +528,19 @@ class SenderDns
             'value' => $want, 'live' => $dmarcLive, 'state' => $state, 'note' => $note,
         ]];
 
+        // MX: email to the domain goes to a server the mailbox does not read (MailRoute)
+        $route = $check['route'] ?? null;
+        if ($checked && is_array($route) && in_array($route['state'] ?? '', ['website', 'nowhere'], true)) {
+            array_unshift($records, [
+                'what' => 'MX (where email to ' . $domain . ' goes)', 'type' => 'MX', 'name' => ltrim(self::sub($domain), '.') ?: '@', 'fqdn' => $domain,
+                'value' => $route['fix'] ?: 'your mail provider\'s mail server', 'live' => array_values(array_filter([(string) ($route['mx'] ?? '')])),
+                'state' => 'fix',
+                'note' => 'Change the MX record there (now "' . $route['mx'] . '"' . (($route['state'] ?? '') === 'website' ? ', your website' : ', which has no address')
+                    . ') to this value; keep its priority. Edit it, do not add a second one.'
+                    . ($route['fix'] ? ' If your host uses cPanel, also set Email Routing to "Local Mail Exchanger".' : ''),
+            ]);
+        }
+
         // SPF: the provider's include in the domain's one SPF record
         $provider = self::PROVIDERS[$row->mailProvider] ?? self::PROVIDERS['other'];
         $spfLive = $check['spfRecords'] ?? [];
@@ -690,6 +714,8 @@ class SenderDns
         // An email passes DMARC when SPF or DKIM passes for the domain, so one of them missing is
         // a risk (a forwarded email loses SPF) and both missing fails every email.
         $caution = null;
+        $route = $check['route'] ?? null;
+        $lost = is_array($route) && in_array($route['state'] ?? '', ['website', 'nowhere'], true) ? (string) $route['message'] : null;
         $livePolicy = strtolower($tags['p'] ?? 'none');
         $enforcing = in_array($livePolicy, ['quarantine', 'reject'], true) ? $livePolicy
             : ($row->dmarcPolicy !== 'none' ? (string) $row->dmarcPolicy : null);
@@ -703,6 +729,11 @@ class SenderDns
             } elseif (!$spfOk) {
                 $caution = 'SPF does not pass yet. Your emails still pass DMARC through DKIM; fix SPF too, so one problem does not send them to spam.';
             }
+        }
+
+        // email to the domain lost on the way comes before anything about DMARC
+        if ($lost) {
+            $caution = 'Answers do not arrive: ' . $lost . ($caution ? ' ' . $caution : '');
         }
 
         return ['now' => $now, 'caution' => $caution];

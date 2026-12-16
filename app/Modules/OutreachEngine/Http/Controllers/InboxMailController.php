@@ -17,6 +17,7 @@ use App\Modules\OutreachEngine\Services\InboundProcessor;
 use App\Modules\OutreachEngine\Services\Inbox\Conversations;
 use App\Modules\OutreachEngine\Services\Inbox\WhereItIs;
 use App\Modules\OutreachEngine\Services\Mailbox;
+use App\Modules\OutreachEngine\Services\MailRoute;
 use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
@@ -717,11 +718,14 @@ class InboxMailController extends Controller
                 if (!$entry['emails'] && !$entry['error']) {
                     $looked = implode(', ', array_map(function ($f) { return $f['folder']; }, $found['folders'] ?? []));
                     $signedIn = mb_strtolower(trim($entry['signedInAs']));
+                    // email to the domain goes to another server (its MX names the website, say)
+                    $lost = MailRoute::lostFor($box);
                     $entry['note'] = 'No email from ' . $email . ' reached this mailbox in the last ' . $days . ' days'
                         . ($looked !== '' ? ' (looked in ' . $looked . ')' : '') . '.'
-                        . ($signedIn !== '' && strpos($signedIn, '@') !== false && $signedIn !== $box->address()
+                        . ($lost ? ' ' . $lost : '')
+                        . ($lost ? '' : ($signedIn !== '' && strpos($signedIn, '@') !== false && $signedIn !== $box->address()
                             ? ' It signs in as ' . $signedIn . ', but its emails go out from ' . $box->address() . ' and answers go there: they only come here if ' . $signedIn . ' gets ' . $box->address() . '\'s mail.'
-                            : ' Answers go to ' . $box->address() . ': check the answer was sent to that address.');
+                            : ' Answers go to ' . $box->address() . ': check the answer was sent to that address.'));
                 }
 
                 $mailboxes[] = $entry;

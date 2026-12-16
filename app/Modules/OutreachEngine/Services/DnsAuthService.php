@@ -121,6 +121,35 @@ class DnsAuthService
         return $host === '' ? null : $this->lookupMx($host);
     }
 
+    /** A host's IPv4 addresses (null: the lookup could not run). An address given as the host is its own. */
+    public function addresses(string $host): ?array
+    {
+        $host = strtolower(rtrim(trim($host), '.'));
+
+        if ($host === '') {
+            return [];
+        }
+
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            return [$host];
+        }
+
+        $records = $this->rawLookup($host, DNS_A);
+        if ($records === null) {
+            return null;
+        }
+
+        $ips = [];
+        foreach ($records as $record) {
+            $ip = trim((string) ($record['ip'] ?? ''));
+            if ($ip !== '' && (!isset($record['type']) || $record['type'] === 'A')) {
+                $ips[] = $ip;
+            }
+        }
+
+        return array_values(array_unique($ips));
+    }
+
     /**
      * The domain's name servers (where its DNS is kept), trying the parent domain when a
      * sub-domain has none of its own (null: the lookup could not run).

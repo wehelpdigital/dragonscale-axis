@@ -21,6 +21,7 @@ use App\Modules\OutreachEngine\Services\Inbox\Conversations;
 use App\Modules\OutreachEngine\Services\Inbox\WhereItIs;
 use App\Modules\OutreachEngine\Services\InboundProcessor;
 use App\Modules\OutreachEngine\Services\Mailbox;
+use App\Modules\OutreachEngine\Services\MailRoute;
 use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
@@ -693,6 +694,12 @@ class InboxController extends Controller
         $new = (int) ($result['stored'] ?? 0);
         $lines = [$head . ($found !== null ? $found . ' ' . ($found === 1 ? 'email' : 'emails') . ' in ' . $imap->folderName() . ' in the last ' . $days . ' days, ' : '')
             . ($new === 0 ? 'nothing new.' : $new . ' new.')];
+
+        // email to its address goes to another server (its MX names the website, say)
+        $lost = MailRoute::lostFor($mailbox);
+        if ($lost) {
+            $lines[] = 'Answers do not arrive: ' . $lost;
+        }
 
         $newest = OutreachInboundMessage::query()->active()->forUser($userId)->where('mailbox', $mailbox->key)
             ->where('direction', OutreachInboundMessage::DIRECTION_INBOUND)

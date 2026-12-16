@@ -42,7 +42,7 @@ class SenderDnsController extends Controller
             // (2026-12-17, the user: "No DMARC record found ... even if i already set it up": the
             // window showed the first read until "Check again" was pressed.)
             if (!$row->checkedAt || Carbon::parse($row->checkedAt)->lt(Carbon::now('Asia/Manila')->subMinutes(self::FRESH_MINUTES))) {
-                $dns->check($row);
+                $dns->check($row, (string) $box->settings->imapHost);
             }
 
             return $this->payload($row, $dns, $box, $shared);
@@ -83,7 +83,7 @@ class SenderDnsController extends Controller
 
             // Read again: the records may have been added meanwhile, and a new selector or
             // provider changes what DKIM is looked for under.
-            $dns->check($row);
+            $dns->check($row, (string) $box->settings->imapHost);
 
             return $this->payload($row, $dns, $box, $shared, 'Saved. Now add or change the records below where ' . $row->domain . '\'s DNS is kept.');
         });
@@ -92,7 +92,7 @@ class SenderDnsController extends Controller
     public function check(Request $request)
     {
         return $this->respond($request, function (OutreachSenderDomain $row, SenderDns $dns, Mailbox $box, array $shared) {
-            $dns->check($row);
+            $dns->check($row, (string) $box->settings->imapHost);
             $summary = $dns->summary($row);
 
             return $this->payload($row, $dns, $box, $shared, 'Read ' . $row->domain . '\'s records: ' . $summary['label'] . '.');

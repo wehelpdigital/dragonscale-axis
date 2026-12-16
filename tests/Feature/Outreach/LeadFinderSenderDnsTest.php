@@ -54,7 +54,7 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         FakeDns::txt('google._domainkey.' . $domain, ['v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAs']);
     }
 
-    private function record(array $data, string $what): array
+    private function record(array $data, string $what): ?array
     {
         return collect($data['records'])->firstWhere('what', $what);
     }
@@ -297,6 +297,56 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         $this->assertSame('pass', collect(SpamScore::sender('john@johntugare.test'))->firstWhere('key', 'dmarc')['status']);
     }
 
+    public function test_email_to_the_domain_that_goes_to_the_website_is_flagged_with_the_mx_to_fix(): void
+    {
+        // (johntugare.com: its MX named johntugare.com, which had moved to the website's server)
+        $settings = $this->mainMailbox('hello@johntugare.test');
+        $settings->update(['imapHost' => 'mail.johntugare.test', 'imapPort' => 993, 'imapUsername' => 'hello@johntugare.test', 'imapPassword' => 'secret']);
+        FakeDns::mx('johntugare.test', ['johntugare.test']);
+        FakeDns::a('johntugare.test', ['103.133.1.1']);          // the website
+        FakeDns::a('mail.johntugare.test', ['15.235.219.232']);  // the mail server it reads
+        FakeDns::txt('_dmarc.johntugare.test', ['v=DMARC1; p=reject; rua=mailto:hello@johntugare.test']);
+        $what = 'MX (where email to johntugare.test goes)';
+
+        $data = $this->getJson(route('outreach.senderDns', ['mailbox' => 'main']))->assertOk()->json('data');
+        $this->assertSame('fail', $data['check']['mx']['status']);
+        $this->assertStringContainsString('delivered to johntugare.test (103.133.1.1), which is your website\'s address, not the mail server this mailbox reads (mail.johntugare.test, 15.235.219.232)', $data['check']['mx']['message']);
+        $mx = $this->record($data, $what);
+        $this->assertSame(['fix', 'MX', '@', 'mail.johntugare.test'], [$mx['state'], $mx['type'], $mx['name'], $mx['value']]);
+        $this->assertStringContainsString('now "johntugare.test", your website', $mx['note']);
+        $this->assertStringContainsString('Email Routing', $mx['note']);
+        $this->assertStringStartsWith('Answers do not arrive: Email to johntugare.test is delivered to johntugare.test', $data['stage']['caution']);
+
+        // the MX fixed: saving reads again, nothing flagged
+        FakeDns::mx('johntugare.test', ['mail.johntugare.test']);
+        $data = $this->postJson(route('outreach.senderDns.save'), [
+            'mailbox' => 'main', 'mailProvider' => 'other', 'dnsHost' => 'other', 'dmarcPolicy' => 'reject', 'dmarcPct' => 100,
+            'dmarcReportEmail' => 'hello@johntugare.test',
+        ])->assertOk()->json('data');
+        $this->assertSame('pass', $data['check']['mx']['status']);
+        $this->assertNull($this->record($data, $what));
+        $this->assertStringNotContainsString('Answers do not arrive', (string) $data['stage']['caution']);
+
+        // the website and the mail on one server (shared hosting): fine
+        FakeDns::mx('johntugare.test', ['johntugare.test']);
+        FakeDns::a('johntugare.test', ['15.235.219.232']);
+        $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->assertJsonPath('data.check.mx.status', 'pass');
+
+        // an MX that has no address
+        FakeDns::mx('johntugare.test', ['mx.gone.test']);
+        $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
+        $this->assertSame('fail', $data['check']['mx']['status']);
+        $this->assertStringContainsString('mx.gone.test (its MX record), which has no address', $data['check']['mx']['message']);
+
+        // Google Workspace reads on imap.gmail.com and receives on aspmx: never flagged
+        $settings->update(['imapHost' => 'imap.gmail.com']);
+        $this->google();
+        FakeDns::a('aspmx.l.google.com', ['142.250.4.26']);
+        FakeDns::a('imap.gmail.com', ['142.250.4.108']);
+        FakeDns::a('johntugare.test', ['103.133.1.1']);
+        $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->assertJsonPath('data.check.mx.status', 'pass');
+    }
+
     public function test_a_server_that_cannot_look_records_up_says_so_instead_of_missing(): void
     {
         $this->mainMailbox();
@@ -354,6 +404,13 @@ class FakeDns extends DnsAuthService
         self::$records[$name][DNS_TXT] = array_map(function ($v) use ($name) {
             return ['host' => $name, 'type' => 'TXT', 'txt' => $v, 'entries' => [$v]];
         }, $values);
+    }
+
+    public static function a(string $name, array $ips): void
+    {
+        self::$records[$name][DNS_A] = array_map(function ($ip) use ($name) {
+            return ['host' => $name, 'type' => 'A', 'ip' => $ip];
+        }, $ips);
     }
 
     public static function mx(string $name, array $hosts): void
