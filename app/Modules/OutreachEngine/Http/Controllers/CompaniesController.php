@@ -10,6 +10,7 @@ use App\Modules\OutreachEngine\Models\OutreachFlow;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Services\CompanyTagger;
 use App\Modules\OutreachEngine\Services\ImapClientService;
+use App\Modules\OutreachEngine\Services\SenderDns;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
 use App\Modules\OutreachEngine\Support\Businesses;
@@ -473,7 +474,22 @@ class CompaniesController extends Controller
             'flows' => $flows->map(function ($f) {
                 return ['id' => (int) $f->id, 'name' => (string) $f->name, 'on' => $f->status === OutreachFlow::STATUS_ON];
             })->values(),
+            // DMARC of the domain it sends from, as last checked (Settings > DNS & DMARC)
+            'dmarc' => self::dmarcOf($c, $userId),
         ];
+    }
+
+    protected static function dmarcOf(OutreachCompany $c, int $userId): ?array
+    {
+        try {
+            $address = $c->usesMainMailbox()
+                ? (string) app(SettingsResolver::class)->forUser($userId)->smtpFromEmail
+                : (string) $c->fromEmail;
+
+            return app(SenderDns::class)->summaryFor($userId, $address);
+        } catch (\Throwable $e) {
+            return null;
+        }
     }
 
     protected function find(Request $request, int $userId): ?OutreachCompany

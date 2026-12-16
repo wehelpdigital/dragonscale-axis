@@ -68,6 +68,91 @@ class DnsAuthService
         return $this->normalizeDomain($email);
     }
 
+    /**
+     * DKIM under the first of these selectors that has a key (2026-12-17: each mail provider
+     * uses its own names, Microsoft 365 two, Hostinger three). Adds 'selector' (the one
+     * found, else the first tried).
+     *
+     * @param  string[]  $selectors
+     * @return array{found:bool,record:?string,status:string,message:string,selector:string}
+     */
+    public function dkimAny(string $domain, array $selectors): array
+    {
+        $host = $this->normalizeDomain($domain);
+        $selectors = array_values(array_unique(array_map(function ($s) {
+            return $this->normalizeSelector((string) $s);
+        }, $selectors ?: ['default'])));
+
+        if ($host === '') {
+            return $this->result(false, null, self::STATUS_FAIL, 'No domain to check.') + ['selector' => $selectors[0]];
+        }
+
+        $first = null;
+        foreach ($selectors as $selector) {
+            $result = $this->checkDkim($host, $selector) + ['selector' => $selector];
+            if ($result['found']) {
+                return $result;
+            }
+            $first = $first ?? $result;
+        }
+
+        if (count($selectors) > 1 && $first && $first['status'] === self::STATUS_WARN) {
+            $first['message'] = 'No DKIM key found under ' . implode(', ', array_map(function ($s) use ($host) {
+                return $s . '._domainkey.' . $host;
+            }, $selectors)) . '. Turn DKIM on in your mail provider and add the record it gives you, or type the selector it uses.';
+        }
+
+        return $first;
+    }
+
+    /** The domain's TXT records (null: the lookup could not run). */
+    public function txtRecords(string $name): ?array
+    {
+        $host = $this->normalizeDomain($name) ?: (preg_match('/^_[a-z0-9\-]+\./i', $name) ? strtolower($name) : '');
+
+        return $host === '' ? null : $this->lookupTxt($host);
+    }
+
+    /** The domain's mail servers, best first (null: the lookup could not run). */
+    public function mxHosts(string $domain): ?array
+    {
+        $host = $this->normalizeDomain($domain);
+
+        return $host === '' ? null : $this->lookupMx($host);
+    }
+
+    /**
+     * The domain's name servers (where its DNS is kept), trying the parent domain when a
+     * sub-domain has none of its own (null: the lookup could not run).
+     */
+    public function nameServers(string $domain): ?array
+    {
+        $host = $this->normalizeDomain($domain);
+
+        while ($host !== '' && substr_count($host, '.') >= 1) {
+            $records = $this->rawLookup($host, DNS_NS);
+            if ($records === null) {
+                return null;
+            }
+
+            $servers = [];
+            foreach ($records as $record) {
+                $target = strtolower(trim((string) ($record['target'] ?? '')));
+                if ($target !== '') {
+                    $servers[] = $target;
+                }
+            }
+
+            if ($servers) {
+                return $servers;
+            }
+
+            $host = substr($host, strpos($host, '.') + 1);
+        }
+
+        return [];
+    }
+
     // ==================== INDIVIDUAL CHECKS ====================
 
     /**
@@ -206,6 +291,14 @@ class DnsAuthService
         $records = array_values(array_filter($lookup, function ($txt) {
             return stripos($txt, 'v=DMARC1') === 0;
         }));
+
+        // Two DMARC records: receivers then act as if there were none (RFC 7489 6.6.3), so
+        // the domain is unprotected however good each one is (2026-12-17).
+        if (count($records) > 1) {
+            return $this->result(true, implode(' | ', $records), self::STATUS_FAIL,
+                'There are ' . count($records) . ' DMARC records at ' . $name . ', and receivers ignore DMARC '
+                . 'completely when there is more than one. Delete all but one.');
+        }
 
         if (empty($records)) {
             return $this->result(false, null, self::STATUS_FAIL,

@@ -10,6 +10,7 @@ use App\Modules\OutreachEngine\Http\Controllers\InboxMailController;
 use App\Modules\OutreachEngine\Http\Controllers\LeadsController;
 use App\Modules\OutreachEngine\Http\Controllers\OpenController;
 use App\Modules\OutreachEngine\Http\Controllers\ScraperController;
+use App\Modules\OutreachEngine\Http\Controllers\SenderDnsController;
 use App\Modules\OutreachEngine\Http\Controllers\SettingsController;
 use App\Modules\OutreachEngine\Http\Controllers\TemplatesController;
 use App\Modules\OutreachEngine\Http\Controllers\UnsubscribeController;
@@ -129,6 +130,13 @@ Route::post('/outreach-companies-delete', [CompaniesController::class, 'destroy'
 Route::post('/outreach-companies-apply-tags', [CompaniesController::class, 'applyTags'])->name('outreach.companies.applyTags')->middleware('auth');
 Route::post('/outreach-companies-test-smtp', [CompaniesController::class, 'testSmtp'])->name('outreach.companies.testSmtp')->middleware(['auth', 'throttle:10,1']);
 Route::post('/outreach-companies-test-imap', [CompaniesController::class, 'testImap'])->name('outreach.companies.testImap')->middleware(['auth', 'throttle:10,1']);
+
+// Settings > "DNS & DMARC" per mailbox (?mailbox=main|c{companyId}): the sending domain's
+// DMARC settings, the records to add (SPF, DMARC) with the steps for its DNS host and mail
+// provider, and a check of what is there now.
+Route::get('/outreach-sender-dns', [SenderDnsController::class, 'show'])->name('outreach.senderDns')->middleware('auth');
+Route::post('/outreach-sender-dns-save', [SenderDnsController::class, 'save'])->name('outreach.senderDns.save')->middleware('auth');
+Route::post('/outreach-sender-dns-check', [SenderDnsController::class, 'check'])->name('outreach.senderDns.check')->middleware(['auth', 'throttle:20,1']);
 
 // Email templates
 Route::get('/outreach-templates', [TemplatesController::class, 'index'])->name('outreach.templates')->middleware('auth');

@@ -111,6 +111,24 @@
     .mailbox-note { border-left: 3px solid #556ee6; background: #f5f7ff; padding: 8px 12px; border-radius: 4px; font-size: 12.5px; }
     [data-bs-theme="dark"] .mailbox-note { background: rgba(85, 110, 230, .12); }
     [data-bs-theme="dark"] .company-card { border-color: #32394e; }
+    /* DNS & DMARC window */
+    .sd-checks { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+    .sd-check { border: 1px solid #e9ecef; border-radius: 6px; padding: 8px 10px; font-size: 12px; overflow-wrap: anywhere; min-width: 0; }
+    .sd-check strong { font-size: 13px; }
+    .sd-check.is-pass { border-left: 3px solid #34c38f; }
+    .sd-check.is-warn { border-left: 3px solid #f1b44c; }
+    .sd-check.is-fail { border-left: 3px solid #f46a6a; }
+    .sd-policy { border: 1px solid #e9ecef; border-radius: 6px; padding: 8px 10px; cursor: pointer; height: 100%; display: block; }
+    .sd-policy.is-picked { border-color: #556ee6; background: #f5f7ff; }
+    .sd-policy small { display: block; }
+    .sd-value { font-family: monospace; font-size: 12px; word-break: break-all; background: #f8f9fa; border: 1px solid #e9ecef;
+        border-radius: 4px; padding: 4px 6px; color: #2a3042; }
+    .sd-records td { vertical-align: top; font-size: 12.5px; }
+    .sd-steps { padding-left: 18px; margin-bottom: 0; font-size: 12.5px; }
+    .sd-steps li { margin-bottom: 4px; }
+    [data-bs-theme="dark"] .sd-check, [data-bs-theme="dark"] .sd-policy { border-color: #32394e; }
+    [data-bs-theme="dark"] .sd-policy.is-picked { background: rgba(85, 110, 230, .12); }
+    [data-bs-theme="dark"] .sd-value { background: #2a3042; border-color: #32394e; color: #e9ecef; }
     .save-bar {
         position: sticky;
         bottom: 0;
@@ -463,6 +481,20 @@
 
                                     <div id="smtpResult" class="mt-3"></div>
                                     <div id="dnsResult" class="mt-3"></div>
+                                </div>
+
+                                <div class="test-panel mt-3">
+                                    <div class="form-section-title"><i class="bx bx-shield-quarter"></i>DNS &amp; DMARC set-up</div>
+                                    <p class="text-secondary mb-2" style="font-size: 12.5px;">
+                                        The records your sending domain needs (SPF, DKIM, DMARC), worked out for your mail
+                                        provider and where your DNS is kept, with the steps, your DMARC policy and a check.
+                                        Companies with their own mailbox have the same button on their card.
+                                    </p>
+                                    <div class="d-grid">
+                                        <button type="button" class="btn btn-outline-primary btn-sm sd-open" data-mailbox="main">
+                                            <i class="bx bx-shield-quarter me-1"></i> DNS &amp; DMARC for the main mailbox
+                                        </button>
+                                    </div>
                                 </div>
 
                                 <div class="mt-3" style="font-size: 12.5px;">
@@ -1344,6 +1376,104 @@
             </div>
         </div>
     </div>
+
+    <!-- ============ DNS & DMARC (per mailbox) ============ -->
+    <div class="modal fade" id="senderDnsModal" tabindex="-1">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark"><i class="bx bx-shield-quarter me-2"></i>DNS &amp; DMARC for <span id="sdDomain"></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="sdLoading" class="text-center py-5">
+                        <i class="bx bx-loader-alt bx-spin text-secondary" style="font-size: 2rem;"></i>
+                        <p class="text-secondary mt-2 mb-0">Loading...</p>
+                    </div>
+                    <div id="sdBody" class="d-none">
+                        <p class="text-dark mb-1" id="sdFor"></p>
+                        <p class="text-secondary small mb-3" id="sdShared"></p>
+
+                        <!-- what is there now -->
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                            <div class="form-section-title border-0 mb-0 pb-0"><i class="bx bx-search-alt"></i>What is there now</div>
+                            <div class="d-flex align-items-center gap-2">
+                                <small class="text-secondary" id="sdCheckedAt"></small>
+                                <button type="button" class="btn btn-sm btn-primary" id="sdCheck"><i class="bx bx-refresh me-1"></i>Check now</button>
+                            </div>
+                        </div>
+                        <div class="sd-checks mb-2" id="sdChecks"></div>
+                        <div id="sdStage" class="mb-3"></div>
+
+                        <div class="row g-4">
+                            <!-- settings -->
+                            <div class="col-lg-5">
+                                <div class="form-section-title"><i class="bx bx-slider-alt"></i>Your settings</div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-sm-6">
+                                        <label for="sdProvider" class="form-label text-dark small mb-1">Email is with</label>
+                                        <select class="form-select form-select-sm" id="sdProvider"></select>
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label for="sdHost" class="form-label text-dark small mb-1">DNS is kept at</label>
+                                        <select class="form-select form-select-sm" id="sdHost"></select>
+                                    </div>
+                                </div>
+                                <small class="text-body-secondary d-block mb-2">Guessed from the domain's mail servers and name servers. Change them if they are wrong.</small>
+                                <div class="mb-3">
+                                    <label for="sdSelector" class="form-label text-dark small mb-1">DKIM selector <span class="text-secondary">(optional)</span></label>
+                                    <input type="text" class="form-control form-control-sm" id="sdSelector" maxlength="63">
+                                    <small class="text-body-secondary" id="sdSelectorHint"></small>
+                                </div>
+
+                                <label class="form-label text-dark small mb-1">DMARC policy</label>
+                                <div class="row g-2 mb-2" id="sdPolicies"></div>
+                                <div class="row g-2 mb-2">
+                                    <div class="col-sm-5" id="sdPctWrap">
+                                        <label for="sdPct" class="form-label text-dark small mb-1">For how much failing email</label>
+                                        <select class="form-select form-select-sm" id="sdPct"></select>
+                                    </div>
+                                    <div class="col">
+                                        <label for="sdReport" class="form-label text-dark small mb-1">Send the daily reports to</label>
+                                        <input type="email" class="form-control form-control-sm" id="sdReport" maxlength="190" placeholder="dmarc@yourdomain.com">
+                                    </div>
+                                </div>
+                                <div id="sdReportNote" class="mb-2"></div>
+                                <button type="button" class="btn btn-sm btn-success" id="sdSave"><i class="bx bx-save me-1"></i>Save</button>
+                            </div>
+
+                            <!-- records + steps -->
+                            <div class="col-lg-7">
+                                <div class="form-section-title"><i class="bx bx-list-check"></i>Records to add or change</div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm sd-records mb-2">
+                                        <thead><tr><th class="text-dark">Record</th><th class="text-dark">Type</th><th class="text-dark">Name</th><th class="text-dark">Value</th></tr></thead>
+                                        <tbody id="sdRecords"></tbody>
+                                    </table>
+                                </div>
+
+                                <div class="form-section-title mt-3"><i class="bx bx-world"></i>Adding a record at <span id="sdHostName"></span></div>
+                                <ol class="sd-steps text-dark mb-3" id="sdHostSteps"></ol>
+
+                                <div class="form-section-title"><i class="bx bx-key"></i>DKIM at <span id="sdProviderName"></span></div>
+                                <div id="sdDkimNow" class="mb-2"></div>
+                                <ol class="sd-steps text-dark mb-3" id="sdDkimSteps"></ol>
+
+                                <div class="mailbox-note text-dark">
+                                    <strong>The order to go in:</strong> SPF and DKIM first, then DMARC on "Monitor only".
+                                    After a week or two of clean reports, "Quarantine" at 25%, then 100%, then "Reject".
+                                    Changes in DNS can take a few minutes to a few hours to show; press "Check now" after.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @section('script')
@@ -1902,11 +2032,14 @@ $(document).ready(function () {
             '<div class="co-line text-secondary mt-1"><i class="bx bx-purchase-tag-alt me-1"></i>' + escapeHtml(c.tagRule) +
               ' &middot; <a href="' + CO_URLS.batches + '" class="text-primary">' + c.searches + ' ' + (c.searches === 1 ? 'search' : 'searches') + ' tagged</a></div>' +
             '<div class="co-line text-secondary mt-1"><i class="bx bx-git-branch me-1"></i>Flows: ' + flows + '</div>' +
+            (c.dmarc ? '<div class="co-line text-secondary mt-1"><i class="bx bx-shield-quarter me-1"></i>' + escapeHtml(c.dmarc.domain) + ': ' +
+                sdBadge(c.dmarc) + (own ? '' : ' <span class="text-secondary">(the main mailbox\'s domain)</span>') + '</div>' : '') +
             errors +
             '<div class="d-flex flex-wrap gap-1 mt-3">' +
               '<button type="button" class="btn btn-sm btn-primary co-edit" data-id="' + c.id + '"><i class="bx bx-edit me-1"></i>Edit</button>' +
               (own ? '<button type="button" class="btn btn-sm btn-outline-primary co-test-smtp" data-id="' + c.id + '"><i class="bx bx-paper-plane me-1"></i>Test sending</button>' +
                      '<button type="button" class="btn btn-sm btn-outline-primary co-test-imap" data-id="' + c.id + '"><i class="bx bx-download me-1"></i>Test reading</button>' : '') +
+              ((own ? c.fromEmail : c.dmarc) ? '<button type="button" class="btn btn-sm btn-outline-primary sd-open" data-mailbox="c' + c.id + '"><i class="bx bx-shield-quarter me-1"></i>DNS &amp; DMARC</button>' : '') +
               (c.autoTag !== 'off' ? '<button type="button" class="btn btn-sm btn-outline-secondary co-apply" data-id="' + c.id + '"><i class="bx bx-purchase-tag-alt me-1"></i>Tag past searches</button>' : '') +
               '<button type="button" class="btn btn-sm btn-outline-danger co-delete ms-auto" data-id="' + c.id + '" title="Stop emailing for it"><i class="bx bx-trash"></i></button>' +
             '</div>' +
@@ -2140,6 +2273,171 @@ $(document).ready(function () {
             })
             .fail(function (xhr) { toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not remove it.'); })
             .always(function () { $btn.prop('disabled', false).html('Remove'); coDeleteTarget = null; });
+    });
+
+    // ==================== DNS & DMARC (per mailbox) ====================
+
+    var SD_URLS = {
+        show: '{{ route('outreach.senderDns') }}',
+        save: '{{ route('outreach.senderDns.save') }}',
+        check: '{{ route('outreach.senderDns.check') }}'
+    };
+    var sdMailbox = null, sdData = null;
+
+    function sdBadge(s) {
+        var cls = { success: 'bg-success', warning: 'bg-warning text-dark', danger: 'bg-danger', secondary: 'bg-light text-dark border' }[s.tone] || 'bg-light text-dark border';
+        return '<span class="badge ' + cls + '">' + escapeHtml(s.label) + '</span>';
+    }
+
+    var SD_STATE = {
+        ok: '<span class="badge bg-success">Already there</span>',
+        add: '<span class="badge bg-warning text-dark">Add</span>',
+        change: '<span class="badge bg-warning text-dark">Change</span>',
+        fix: '<span class="badge bg-danger">Fix</span>'
+    };
+    var SD_ICON = { pass: 'bx-check-circle text-success', warn: 'bx-error text-warning', fail: 'bx-x-circle text-danger' };
+
+    function sdOptions($sel, map, picked) {
+        $sel.html(Object.keys(map).map(function (k) {
+            return '<option value="' + escapeHtml(k) + '"' + (k === picked ? ' selected' : '') + '>' + escapeHtml(map[k]) + '</option>';
+        }).join(''));
+    }
+
+    function sdPolicyPicked() { return $('input[name="sdPolicy"]:checked').val() || 'none'; }
+
+    function sdRender(d) {
+        sdData = d;
+        var s = d.settings;
+        $('#sdDomain').text(d.domain);
+        $('#sdFor').html('For <strong class="text-dark">' + escapeHtml(d.mailboxLabel) + '</strong>. The records are for the whole domain <strong class="text-dark">' + escapeHtml(d.domain) + '</strong>.');
+        $('#sdShared').text((d.sharedWith || []).length ? 'They cover these mailboxes too: ' + d.sharedWith.join(', ') + '.' : '');
+        $('#sdCheckedAt').text(d.checkedAt ? 'Last checked ' + d.checkedAt : 'Not checked yet');
+
+        // what is there now
+        var names = { spf: 'SPF', dkim: 'DKIM', dmarc: 'DMARC', mx: 'MX (replies)' };
+        $('#sdChecks').html(Object.keys(names).map(function (k) {
+            var c = d.check[k];
+            if (!c) return '<div class="sd-check"><strong class="text-dark">' + names[k] + '</strong><div class="text-secondary">Not checked yet</div></div>';
+            return '<div class="sd-check is-' + escapeHtml(c.status) + '"><strong class="text-dark"><i class="bx ' + (SD_ICON[c.status] || '') + ' me-1"></i>' + names[k] +
+                (k === 'dkim' && c.selector ? ' <span class="text-secondary fw-normal">(' + escapeHtml(c.selector) + ')</span>' : '') + '</strong>' +
+                '<div class="text-dark mt-1">' + escapeHtml(c.message) + '</div>' +
+                (c.record ? '<div class="sd-value mt-1">' + escapeHtml(c.record) + '</div>' : '') + '</div>';
+        }).join(''));
+        $('#sdStage').html(
+            '<div class="alert alert-info text-dark py-2 px-3 mb-' + (d.stage.caution ? '2' : '0') + '" style="font-size:12.5px;"><i class="bx bx-navigation me-1"></i><strong>Next:</strong> ' + escapeHtml(d.stage.now) + '</div>' +
+            (d.stage.caution ? '<div class="alert alert-warning text-dark py-2 px-3 mb-0" style="font-size:12.5px;"><i class="bx bx-error me-1"></i>' + escapeHtml(d.stage.caution) + '</div>' : ''));
+
+        // settings
+        sdOptions($('#sdProvider'), d.providers, s.mailProvider);
+        sdOptions($('#sdHost'), d.hosts, s.dnsHost);
+        $('#sdSelector').val(s.dkimSelector).attr('placeholder', (d.dkimSelectors || []).join(', '));
+        $('#sdSelectorHint').text(s.dkimSelector ? 'DKIM is looked for under this name only.' : 'Blank: looked for under ' + (d.dkimSelectors || []).join(', ') + '.');
+        $('#sdPolicies').html(d.rollout.map(function (r) {
+            return '<div class="col-md-4"><label class="sd-policy' + (r.policy === s.dmarcPolicy ? ' is-picked' : '') + '">' +
+                '<input type="radio" class="form-check-input me-1" name="sdPolicy" value="' + escapeHtml(r.policy) + '"' + (r.policy === s.dmarcPolicy ? ' checked' : '') + '>' +
+                '<strong class="text-dark small">' + escapeHtml(r.name) + '</strong><small class="text-secondary mt-1">' + escapeHtml(r.text) + '</small></label></div>';
+        }).join(''));
+        $('#sdPct').html(d.percents.map(function (p) {
+            return '<option value="' + p + '"' + (p === s.dmarcPct ? ' selected' : '') + '>' + p + '%' + (p === 100 ? ' (all of it)' : '') + '</option>';
+        }).join(''));
+        $('#sdPctWrap').toggleClass('d-none', s.dmarcPolicy === 'none');
+        $('#sdReport').val(s.dmarcReportEmail);
+        $('#sdReportNote').html(d.reportNote ? '<small class="text-dark d-block mailbox-note">' + escapeHtml(d.reportNote) + '</small>' : '');
+
+        // records + steps
+        $('#sdRecords').html(d.records.map(function (r, i) {
+            return '<tr><td class="text-dark"><strong>' + escapeHtml(r.what) + '</strong><div class="mt-1">' + (SD_STATE[r.state] || '') + '</div></td>' +
+                '<td class="text-dark">' + escapeHtml(r.type) + '</td>' +
+                '<td class="text-nowrap"><span class="sd-value d-inline-block">' + escapeHtml(r.name) + '</span>' +
+                    ' <button type="button" class="btn btn-sm btn-link p-0 sd-copy" data-copy="' + escapeHtml(r.name) + '" title="Copy the name"><i class="bx bx-copy"></i></button></td>' +
+                '<td><div class="d-flex gap-1 align-items-start"><div class="sd-value flex-grow-1">' + escapeHtml(r.value) + '</div>' +
+                    '<button type="button" class="btn btn-sm btn-outline-primary sd-copy" data-copy="' + escapeHtml(r.value) + '" title="Copy the value"><i class="bx bx-copy"></i></button></div>' +
+                    '<small class="d-block mt-1 ' + (r.state === 'ok' ? 'text-secondary' : 'text-dark') + '">' + escapeHtml(r.note) + '</small></td></tr>';
+        }).join(''));
+        $('#sdHostName').text(d.hosts[s.dnsHost] || '');
+        $('#sdHostSteps').html(d.hostSteps.map(function (t) { return '<li>' + escapeHtml(t) + '</li>'; }).join(''));
+        $('#sdProviderName').text(d.providers[s.mailProvider] || '');
+        var dk = d.check.dkim;
+        $('#sdDkimNow').html(dk && dk.status === 'pass'
+            ? '<small class="text-success"><i class="bx bx-check-circle me-1"></i>DKIM is on (selector "' + escapeHtml(dk.selector || '') + '"). Nothing to do here.</small>'
+            : '<small class="text-dark">' + (dk ? 'Not found yet. ' : '') + 'Your mail provider makes the DKIM record; it cannot be written here:</small>');
+        $('#sdDkimSteps').toggleClass('d-none', !!(dk && dk.status === 'pass'))
+            .html(d.dkimSteps.map(function (t) { return '<li>' + escapeHtml(t) + '</li>'; }).join(''));
+
+        $('#sdLoading').addClass('d-none');
+        $('#sdBody').removeClass('d-none');
+    }
+
+    $(document).on('click', '.sd-open', function () {
+        sdMailbox = String($(this).attr('data-mailbox') || 'main');
+        $('#sdDomain').text('');
+        $('#sdBody').addClass('d-none');
+        $('#sdLoading').removeClass('d-none');
+        $('#senderDnsModal').modal('show');
+        $.get(SD_URLS.show, { mailbox: sdMailbox })
+            .done(function (res) {
+                if (!res || !res.success) { $('#senderDnsModal').modal('hide'); toastr.error((res && res.message) || 'Could not load it.'); return; }
+                sdRender(res.data);
+                // never read yet: read it now
+                if (!res.data.checkedAt) $('#sdCheck').trigger('click');
+            })
+            .fail(function (xhr) {
+                $('#senderDnsModal').modal('hide');
+                toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not load it.');
+            });
+    });
+
+    $('#senderDnsModal').on('change', 'input[name="sdPolicy"]', function () {
+        $('#sdPolicies .sd-policy').removeClass('is-picked');
+        $(this).closest('.sd-policy').addClass('is-picked');
+        $('#sdPctWrap').toggleClass('d-none', sdPolicyPicked() === 'none');
+    });
+
+    $('#sdCheck').on('click', function () {
+        if (!sdMailbox) return;
+        var $btn = $(this);
+        busy($btn, 'Reading...');
+        $.post(SD_URLS.check, { _token: CSRF_TOKEN, mailbox: sdMailbox })
+            .done(function (res) {
+                if (!res || !res.success) { toastr.error((res && res.message) || 'The check could not run.'); return; }
+                sdRender(res.data);
+                if (res.message) toastr.info(res.message);
+                coLoad();
+            })
+            .fail(function (xhr) { toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'The check could not run.'); })
+            .always(function () { restore($btn); });
+    });
+
+    $('#sdSave').on('click', function () {
+        if (!sdMailbox) return;
+        var $btn = $(this);
+        busy($btn, 'Saving...');
+        $.post(SD_URLS.save, {
+            _token: CSRF_TOKEN, mailbox: sdMailbox,
+            mailProvider: $('#sdProvider').val(), dnsHost: $('#sdHost').val(), dkimSelector: $.trim($('#sdSelector').val() || ''),
+            dmarcPolicy: sdPolicyPicked(), dmarcPct: $('#sdPct').val(), dmarcReportEmail: $.trim($('#sdReport').val() || '')
+        })
+            .done(function (res) {
+                if (!res || !res.success) { toastr.error((res && res.message) || 'Could not save it.'); return; }
+                sdRender(res.data);
+                toastr.success(res.message || 'Saved.');
+                coLoad();
+            })
+            .fail(function (xhr) { toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not save it.'); })
+            .always(function () { restore($btn); });
+    });
+
+    $('#senderDnsModal').on('click', '.sd-copy', function () {
+        var text = String($(this).attr('data-copy') || '');
+        var done = function () { toastr.success('Copied.'); };
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(text).then(done, function () { toastr.error('Could not copy. Select the text and copy it.'); });
+        } else {
+            var $t = $('<textarea class="position-fixed" style="top:-1000px;">').val(text).appendTo('body');
+            $t[0].select();
+            try { document.execCommand('copy'); done(); } catch (e) { toastr.error('Could not copy. Select the text and copy it.'); }
+            $t.remove();
+        }
     });
 
     // The settings save bar is for the other tabs; companies save from their own form.
