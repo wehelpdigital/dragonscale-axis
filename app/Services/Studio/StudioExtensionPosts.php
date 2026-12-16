@@ -92,6 +92,13 @@ class StudioExtensionPosts
      */
     public const REDDIT_AGENT = '1.7.0';
 
+    /**
+     * 2026-12-17: the version that sees a video in Facebook's newer post box (/post/create
+     * shows it as a still with "Edit video" / "Remove video"; 1.7.0 looked for a <video>,
+     * waited 2 minutes and gave up). A video on the profile waits for it; the rest do not.
+     */
+    public const PROFILE_VIDEO_AGENT = '1.7.1';
+
     /** Most pictures the extension posts in one post (Facebook's post box, a Reddit gallery). */
     public const MAX_PHOTOS = ['fbprofile' => 10, 'reddit' => 20];
 
@@ -285,15 +292,29 @@ class StudioExtensionPosts
 
     /**
      * The extension version this target needs: REDDIT_AGENT for any Reddit post (2026-12-15),
-     * NEW_KINDS_AGENT for words only / several photos on the profile, else MIN_AGENT.
+     * PROFILE_VIDEO_AGENT for a video on the profile (2026-12-17), NEW_KINDS_AGENT for words
+     * only / several photos on the profile, else MIN_AGENT.
      */
     public static function agentFor(StudioPostTarget $t): string
     {
         if ($t->platform === 'reddit') {
             return self::REDDIT_AGENT;
         }
+        if (self::profileVideo($t)) {
+            return self::PROFILE_VIDEO_AGENT;
+        }
 
         return in_array(self::shape($t), ['words', 'photos', 'gallery'], true) ? self::NEW_KINDS_AGENT : self::MIN_AGENT;
+    }
+
+    /** A profile post of one video. */
+    private static function profileVideo(StudioPostTarget $t): bool
+    {
+        if ($t->platform !== 'fbprofile' || self::shape($t) !== 'one') {
+            return false;
+        }
+
+        return StudioMedia::query()->whereKey($t->mediaIdList()[0])->value('kind') === 'video';
     }
 
     /** Why a target waits for a newer extension, for a message ("to post ... "). */
@@ -640,7 +661,7 @@ class StudioExtensionPosts
             'words' => 'a post with words only',
             'photos' => 'several photos in one post',
             'gallery' => 'a gallery of photos',
-            default => 'this post',
+            default => self::profileVideo($t) ? 'a video (Facebook\'s newer post box)' : 'this post',
         };
     }
 

@@ -26,8 +26,8 @@ class StudioExtensionPostsTest extends StudioTestCase
 {
     private string $key = '';
 
-    // (2026-12-15: Reddit posts need REDDIT_AGENT; the profile's older versions are tested on their own)
-    private string $version = StudioExtensionPosts::REDDIT_AGENT;
+    // (2026-12-15: Reddit posts need REDDIT_AGENT, 2026-12-17: profile videos PROFILE_VIDEO_AGENT; older versions are tested on their own)
+    private string $version = StudioExtensionPosts::PROFILE_VIDEO_AGENT;
 
     protected function tearDown(): void
     {
@@ -36,7 +36,7 @@ class StudioExtensionPostsTest extends StudioTestCase
         parent::tearDown();
     }
 
-    private function paired(string $version = StudioExtensionPosts::REDDIT_AGENT): StudioShareSetting
+    private function paired(string $version = StudioExtensionPosts::PROFILE_VIDEO_AGENT): StudioShareSetting
     {
         $s = StudioShareSetting::for($this->admin()->id);
         // profile sharing off: scheduled posts go anyway (the admin picked their time)
@@ -290,6 +290,31 @@ class StudioExtensionPostsTest extends StudioTestCase
         $task = $this->api('POST', '/next')->json('data.task');
         $this->assertSame(['rp-' . $t->id, 'https://www.reddit.com/r/PHFarming/submit/?type=IMAGE'], [$task['id'], $task['url']]);
         $this->assertNull(StudioExtensionPosts::extensionNote($this->admin()->id, 'reddit'));
+    }
+
+    public function test_a_video_on_the_profile_waits_for_the_extension_that_sees_it_in_facebooks_newer_post_box(): void
+    {
+        // 2026-12-17: Facebook's /post/create box shows a video as a still with "Edit video" / "Remove video";
+        // 1.7.0 looked for a <video>, gave up after 2 minutes ("did not show the video"): videos wait for 1.7.1
+        $this->paired(StudioExtensionPosts::REDDIT_AGENT);
+        $video = $this->schedule($this->profile(), $this->media('video', 4000), 'A video for the profile.');
+        $photo = $this->schedule($this->profile(), null, 'A photo for the profile.');
+        StudioPublisher::publishDue();
+
+        // the photo still goes to 1.7.0; the video waits, saying why
+        $this->assertSame('pp-' . $photo->id, $this->api('POST', '/next')->json('data.task.id'));
+        $this->api('POST', '/report', ['taskId' => 'pp-' . $photo->id, 'ok' => true])->assertOk();
+        $this->travel(StudioExtensionPosts::GAP_MINUTES + 1)->minutes();
+        $this->api('POST', '/next')->assertOk()->assertJsonPath('data.task', null)
+            ->assertJsonPath('data.message', 'Download the extension again (Studio > Settings) and reload it: version 1.7.1 is needed to post a video (Facebook\'s newer post box) on your Facebook profile.');
+        $this->assertSame('waiting', $this->step($video));
+        $this->assertStringContainsString('the extension in your Chrome is version 1.7.0', (string) StudioExtensionPosts::note($video->fresh()));
+        $this->assertStringContainsString('version 1.7.1 is needed to post a video', (string) StudioExtensionPosts::extensionNote($this->admin()->id, 'fbprofile', $video->fresh()));
+        $this->assertNull(StudioExtensionPosts::extensionNote($this->admin()->id, 'fbprofile'));
+
+        $this->version = StudioExtensionPosts::PROFILE_VIDEO_AGENT;
+        $task = $this->api('POST', '/next')->json('data.task');
+        $this->assertSame(['pp-' . $video->id, 'video'], [$task['id'], $task['mediaKind']]);
     }
 
     public function test_a_failure_that_already_says_what_to_do_is_not_told_twice(): void

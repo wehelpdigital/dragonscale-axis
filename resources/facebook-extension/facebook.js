@@ -38,6 +38,10 @@
  *                (1.6.0, 2026-12-14) A post with words only (task.textOnly: no file, the words
  *                and Post), or several photos in one post (task.media: all of them through the
  *                box's file input at once, then the caption and Post).
+ *                (1.7.1, 2026-12-17) Facebook's newer post box (/post/create) shows an added
+ *                video as a still picture with "Edit video" / "Remove video" (no <video>, no
+ *                blob: preview), so 1.7.0 waited 2 minutes and gave up: those buttons now say
+ *                the video (or photo) is in.
  *
  * It acts like a person: looks around (scrolls down with pauses, sometimes back up),
  * waits a little before every press, types the words a few letters at a time
@@ -54,7 +58,7 @@
  * to the page's own timer when the worker cannot answer.
  */
 (() => {
-  const V = 10;
+  const V = 11;
   if (globalThis.__axisFacebook && globalThis.__axisFacebook.v >= V) return;
 
   // ---- time ----
@@ -2001,14 +2005,22 @@
     input.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
-  /** Pictures in the box: the file's own preview (blob:/data: images, a video, a blob background) and big images. */
+  /**
+   * The buttons Facebook puts on a photo or video once it is in the box ("Edit video", "Remove
+   * video", "Edit photo"...). 1.7.1: the newer post box (/post/create) shows a video as a still
+   * with these and no <video> or blob: preview.
+   */
+  const MEDIA_CONTROL = /^(edit|remove|delete)( the)? (video|reel|photo|picture)s?$|^(i-edit|alisin|tanggalin|burahin) ang (video|larawan|reel)$/i;
+  const mediaControls = (scope) => (scope ? clickables(scope).filter((el) => MEDIA_CONTROL.test(said(el))).length : 0);
+
+  /** Pictures in the box: the file's own preview (blob:/data: images, a video, a blob background), big images and the file's own buttons. */
   function mediaState(dialog) {
     const blobs = dialog.querySelectorAll('img[src^="blob:"], img[src^="data:image"], video, [style*="blob:"]').length;
     const imgs = Array.from(dialog.querySelectorAll('img, [role="img"]'))
       .filter((el) => { const r = el.getBoundingClientRect(); return r.width >= 60 && r.height >= 40; }).length;
-    return { blobs, imgs };
+    return { blobs, imgs, ctl: mediaControls(dialog) };
   }
-  const mediaShown = (dialog, base) => { const n = mediaState(dialog); return n.blobs > base.blobs || n.imgs > base.imgs; };
+  const mediaShown = (dialog, base) => { const n = mediaState(dialog); return n.blobs > base.blobs || n.imgs > base.imgs || n.ctl > (base.ctl || 0); };
 
   /** The place to type in this dialog (Facebook may draw a new one once the picture is in). */
   function composerIn(dialog) {
@@ -2086,8 +2098,8 @@
   const FINAL_WORD = /^(post|i-post|mag-post|ipost|share|share now|publish|i-publish|ibahagi|ibahagi ngayon|ibahagi na)$/i;
   const REEL_WORD = /\breels?\b/i;
 
-  /** Shows the video: a <video>, or the file's own preview. */
-  const hasVideo = (scope) => !!scope && !!scope.querySelector('video, img[src^="blob:"], [style*="blob:"]');
+  /** Shows the video: a <video>, the file's own preview, or (1.7.1) its "Edit video" / "Remove video" buttons. */
+  const hasVideo = (scope) => !!scope && (!!scope.querySelector('video, img[src^="blob:"], [style*="blob:"]') || mediaControls(scope) > 0);
 
   /** The newest visible dialog opened after `since` (a Set of the dialogs before), else null. */
   function newestDialog(since) {

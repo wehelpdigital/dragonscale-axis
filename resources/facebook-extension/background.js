@@ -34,6 +34,8 @@
  *                 first comment on the new post's www page. old.reddit (task.fallbackUrl) is
  *                 tried once only when the new page could not be used before anything was
  *                 pressed, and not for 30 days once it answered "closed" (oldRedditClosed).
+ *   (1.7.1, 2026-12-17) profile_post: a video in Facebook's newer post box (/post/create),
+ *                 shown as a still with "Edit video" / "Remove video", counts as added.
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
