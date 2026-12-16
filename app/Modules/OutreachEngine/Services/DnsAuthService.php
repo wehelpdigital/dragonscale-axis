@@ -121,6 +121,27 @@ class DnsAuthService
         return $host === '' ? null : $this->lookupMx($host);
     }
 
+    /**
+     * How many more seconds this server's DNS keeps its answer for a name before asking again
+     * (null: unknown). A record just changed shows the old value until then.
+     */
+    public function ttl(string $name, int $type): ?int
+    {
+        $records = $this->rawLookup(strtolower(rtrim(trim($name), '.')), $type);
+        if (!$records) {
+            return null;
+        }
+
+        $ttls = [];
+        foreach ($records as $record) {
+            if (isset($record['ttl']) && is_numeric($record['ttl'])) {
+                $ttls[] = (int) $record['ttl'];
+            }
+        }
+
+        return $ttls ? min($ttls) : null;
+    }
+
     /** A host's IPv4 addresses (null: the lookup could not run). An address given as the host is its own. */
     public function addresses(string $host): ?array
     {

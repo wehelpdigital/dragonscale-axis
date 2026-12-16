@@ -62,7 +62,7 @@ class MailRoute
         if (!$mxIps) {
             $out['state'] = 'nowhere';
             $out['message'] = 'Email to ' . $domain . ' is delivered to ' . $top . ' (its MX record), which has no address, so no email sent to a '
-                . $domain . ' address arrives anywhere. ' . $pointAt;
+                . $domain . ' address arrives anywhere. ' . $pointAt . $this->justChanged($domain);
 
             return $out;
         }
@@ -83,7 +83,8 @@ class MailRoute
             $out['state'] = 'website';
             $out['message'] = 'Email to ' . $domain . ' is delivered to ' . $top . ' (' . $mxIps[0] . '), which is your website\'s address, not the mail server this mailbox reads ('
                 . $imap . ', ' . $imapIps[0] . '). So no email sent to a ' . $domain . ' address reaches it. ' . $pointAt
-                . ($out['fix'] ? ' If your host uses cPanel, also set Email Routing to "Local Mail Exchanger".' : '');
+                . ($out['fix'] ? ' If your host uses cPanel, also set Email Routing to "Local Mail Exchanger".' : '')
+                . $this->justChanged($domain);
 
             return $out;
         }
@@ -91,6 +92,35 @@ class MailRoute
         $out['state'] = 'ok'; // another server (a mail filter in front, say): not ours to call wrong
 
         return $out;
+    }
+
+    /**
+     * The MX record may be fixed already, and the old one still kept by DNS (2026-12-17: the
+     * user changed it, and this server kept reading the old one for up to 4 hours).
+     */
+    protected function justChanged(string $domain): string
+    {
+        $ttl = $this->dns->ttl($domain, DNS_MX);
+        if (!$ttl || $ttl <= 0) {
+            return '';
+        }
+
+        return ' Changed it already? DNS keeps the old record for a while: this server reads it again in about ' . self::duration($ttl)
+            . ', and email may go to the old place until DNS everywhere has the new one.';
+    }
+
+    /** "a minute", "25 minutes", "1 hour 20 minutes". */
+    public static function duration(int $seconds): string
+    {
+        $minutes = max(1, (int) ceil($seconds / 60));
+        if ($minutes < 60) {
+            return $minutes === 1 ? 'a minute' : $minutes . ' minutes';
+        }
+
+        $hours = intdiv($minutes, 60);
+        $rest = $minutes % 60;
+
+        return $hours . ' ' . ($hours === 1 ? 'hour' : 'hours') . ($rest ? ' ' . $rest . ' ' . ($rest === 1 ? 'minute' : 'minutes') : '');
     }
 
     /** For a mailbox that is read: the problem with where email to its address goes, or null. */

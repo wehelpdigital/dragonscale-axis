@@ -316,6 +316,14 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         $this->assertStringContainsString('now "johntugare.test", your website', $mx['note']);
         $this->assertStringContainsString('Email Routing', $mx['note']);
         $this->assertStringStartsWith('Answers do not arrive: Email to johntugare.test is delivered to johntugare.test', $data['stage']['caution']);
+        $this->assertStringNotContainsString('Changed it already?', $data['check']['mx']['message']);
+
+        // changed at the DNS host, but this server's DNS still keeps the old record (80 more minutes)
+        FakeDns::$records['johntugare.test'][DNS_MX][0]['ttl'] = 4800;
+        $data = $this->postJson(route('outreach.senderDns.check'), ['mailbox' => 'main'])->assertOk()->json('data');
+        $this->assertStringEndsWith('Changed it already? DNS keeps the old record for a while: this server reads it again in about 1 hour 20 minutes, and email may go to the old place until DNS everywhere has the new one.', $data['check']['mx']['message']);
+        $this->assertSame('a minute', \App\Modules\OutreachEngine\Services\MailRoute::duration(20));
+        $this->assertSame('4 hours', \App\Modules\OutreachEngine\Services\MailRoute::duration(14400));
 
         // the MX fixed: saving reads again, nothing flagged
         FakeDns::mx('johntugare.test', ['mail.johntugare.test']);
