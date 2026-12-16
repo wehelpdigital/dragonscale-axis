@@ -39,9 +39,34 @@ class SmtpMailerService
     /** @var \App\Modules\OutreachEngine\Models\OutreachSetting */
     protected $settings;
 
+    /** @var string[] copies (Cc) for the next send() only; the Inbox sets them (2026-12-17) */
+    protected array $cc = [];
+
     public function __construct(OutreachSetting $settings)
     {
         $this->settings = $settings;
+    }
+
+    /**
+     * Copies (Cc) for the next send(), then forgotten. Invalid addresses are dropped.
+     *
+     * @param  string[]  $addresses
+     */
+    public function withCc(array $addresses): self
+    {
+        $this->cc = array_values(array_unique(array_filter(array_map(function ($address) {
+            $address = strtolower(trim((string) $address));
+
+            return filter_var($address, FILTER_VALIDATE_EMAIL) ? $address : null;
+        }, $addresses))));
+
+        return $this;
+    }
+
+    /** @return string[] the copies the next send() adds */
+    public function cc(): array
+    {
+        return $this->cc;
     }
 
     /**
@@ -95,6 +120,13 @@ class SmtpMailerService
                 $this->settings->smtpFromName ?: $this->settings->smtpFromEmail
             );
             $mail->addAddress($toEmail, $this->headerSafe($toName));
+
+            foreach ($this->cc as $copy) {
+                if (strcasecmp($copy, $toEmail) !== 0) {
+                    $mail->addCC($copy);
+                }
+            }
+            $this->cc = [];
 
             // Replies have to land in the mailbox IMAP polls, which is the From
             // address unless the operator deliberately sends from a no-reply alias.

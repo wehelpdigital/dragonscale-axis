@@ -6,6 +6,7 @@ use App\Modules\OutreachEngine\Http\Controllers\CompaniesController;
 use App\Modules\OutreachEngine\Http\Controllers\DashboardController;
 use App\Modules\OutreachEngine\Http\Controllers\FlowController;
 use App\Modules\OutreachEngine\Http\Controllers\InboxController;
+use App\Modules\OutreachEngine\Http\Controllers\InboxMailController;
 use App\Modules\OutreachEngine\Http\Controllers\LeadsController;
 use App\Modules\OutreachEngine\Http\Controllers\OpenController;
 use App\Modules\OutreachEngine\Http\Controllers\ScraperController;
@@ -152,6 +153,17 @@ Route::get('/outreach-inbox-move-options', [InboxController::class, 'moveOptions
 Route::post('/outreach-inbox-move', [InboxController::class, 'move'])->name('outreach.inbox.move')->middleware('auth');
 // SpamAssassin (Postmark's free checker) + the sender's DNS, asked a moment after typing stops.
 Route::post('/outreach-inbox-spamcheck', [InboxController::class, 'spamCheck'])->name('outreach.inbox.spamcheck')->middleware(['auth', 'throttle:30,1']);
+// The Inbox as a mailbox (2026-12-17): new emails, forwards, folders, bulk actions, Other mail.
+Route::get('/outreach-inbox-contacts', [InboxMailController::class, 'contacts'])->name('outreach.inbox.contacts')->middleware(['auth', 'throttle:120,1']);
+Route::post('/outreach-inbox-compose', [InboxMailController::class, 'compose'])->name('outreach.inbox.compose')->middleware(['auth', 'throttle:20,1']);
+Route::post('/outreach-inbox-forward', [InboxMailController::class, 'forward'])->name('outreach.inbox.forward')->middleware(['auth', 'throttle:20,1']);
+Route::post('/outreach-inbox-folder-save', [InboxMailController::class, 'folderSave'])->name('outreach.inbox.folderSave')->middleware('auth');
+Route::post('/outreach-inbox-folder-delete', [InboxMailController::class, 'folderDelete'])->name('outreach.inbox.folderDelete')->middleware('auth');
+Route::post('/outreach-inbox-organize', [InboxMailController::class, 'organize'])->name('outreach.inbox.organize')->middleware('auth');
+Route::get('/outreach-inbox-other', [InboxMailController::class, 'other'])->name('outreach.inbox.other')->middleware('auth');
+Route::get('/outreach-inbox-other-thread', [InboxMailController::class, 'otherThread'])->name('outreach.inbox.otherThread')->middleware('auth');
+Route::post('/outreach-inbox-other-claim', [InboxMailController::class, 'otherClaim'])->name('outreach.inbox.otherClaim')->middleware('auth');
+Route::post('/outreach-inbox-other-delete', [InboxMailController::class, 'otherDelete'])->name('outreach.inbox.otherDelete')->middleware('auth');
 
 // Inbound webhook for mail providers that push instead of waiting to be polled.
 // There is no admin session to authenticate against and no CSRF token to

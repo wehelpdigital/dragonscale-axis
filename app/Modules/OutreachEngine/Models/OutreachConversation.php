@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Schema;
  *
  * status: open (to answer), done (put away; a new reply opens it again), moved (the lead
  * went into another flow from here: movedToFlowId / movedRunId).
+ *
+ * As in a mailbox (2026-12-17): folderId (one of the owner's folders), starred, trashedAt
+ * (in the Trash: hidden from every other view until restored; a new reply brings it back).
  */
 class OutreachConversation extends BaseModel
 {
@@ -25,10 +28,11 @@ class OutreachConversation extends BaseModel
     const SOURCE_REPLY = 'reply';
     const SOURCE_SKIP = 'skip';
     const SOURCE_MANUAL = 'manual';
+    const SOURCE_COMPOSED = 'composed';  // the owner wrote them a new email from the Inbox
 
     protected $fillable = [
-        'usersId', 'leadId', 'companyId', 'mailbox', 'status', 'source', 'flowId', 'runId', 'note',
-        'handedAt', 'lastMessageAt', 'movedToFlowId', 'movedRunId', 'movedAt', 'doneAt', 'delete_status',
+        'usersId', 'leadId', 'companyId', 'mailbox', 'status', 'folderId', 'starred', 'source', 'flowId', 'runId', 'note',
+        'handedAt', 'lastMessageAt', 'movedToFlowId', 'movedRunId', 'movedAt', 'doneAt', 'trashedAt', 'delete_status',
     ];
 
     protected $casts = [
@@ -39,6 +43,9 @@ class OutreachConversation extends BaseModel
         'runId' => 'integer',
         'movedToFlowId' => 'integer',
         'movedRunId' => 'integer',
+        'folderId' => 'integer',
+        'starred' => 'boolean',
+        'trashedAt' => 'datetime:Y-m-d H:i:s',
         'handedAt' => 'datetime:Y-m-d H:i:s',
         'lastMessageAt' => 'datetime:Y-m-d H:i:s',
         'movedAt' => 'datetime:Y-m-d H:i:s',
@@ -79,6 +86,7 @@ class OutreachConversation extends BaseModel
             self::SOURCE_REPLY => 'Replied',
             self::SOURCE_SKIP => 'You took it over',
             self::SOURCE_MANUAL => 'Opened by you',
+            self::SOURCE_COMPOSED => 'Written by you',
         ];
     }
 }

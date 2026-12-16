@@ -14,33 +14,89 @@
     .ibx-box:hover { border-color: #556ee6; }
     .ibx-box.is-on { background: #556ee6; border-color: #556ee6; color: #fff; }
     .ibx-box.is-on .text-secondary { color: rgba(255, 255, 255, .8) !important; }
-    .ibx-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+    .ibx-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
     .ibx-box .badge { font-size: 11px; }
 
-    .ibx-tabs .nav-link { padding: 6px 10px; font-size: 13px; }
+    /* ---- the folder list on the left (a row of pills under 1400px) ---- */
+    .ibx-nav-list { display: flex; flex-direction: column; gap: 2px; }
+    .ibx-view {
+        display: flex; align-items: center; gap: 9px; width: 100%; border: 0; background: none; text-align: left;
+        padding: 7px 10px; border-radius: 6px; font-size: 13px; color: var(--bs-body-color); cursor: pointer;
+        transition: background-color .12s ease;
+    }
+    .ibx-view:hover { background: var(--bs-tertiary-bg); }
+    .ibx-view.is-on { background: rgba(85, 110, 230, .12); color: #556ee6; font-weight: 600; }
+    .ibx-view > i { font-size: 17px; flex: 0 0 auto; }
+    .ibx-view .ibx-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ibx-view .ibx-n { font-size: 11.5px; font-variant-numeric: tabular-nums; }
+    .ibx-view.is-drop { background: rgba(85, 110, 230, .2); outline: 2px dashed #556ee6; }
+    .ibx-nav-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; text-transform: uppercase; letter-spacing: .4px; padding: 10px 10px 4px; }
+    .ibx-nav-head .btn { padding: 0 6px; line-height: 1.4; }
+    .ibx-folder-row { display: flex; align-items: center; }
+    .ibx-folder-row .ibx-view { flex: 1 1 auto; min-width: 0; }
+    .folder-edit { border: 0; background: none; color: var(--bs-secondary-color); padding: 4px 6px; border-radius: 4px; opacity: 0; transition: opacity .12s ease; }
+    .ibx-folder-row:hover .folder-edit, .folder-edit:focus { opacity: 1; }
+    .folder-edit:hover { background: var(--bs-tertiary-bg); color: #556ee6; }
+    .ibx-sep { border-top: 1px solid var(--bs-border-color); margin: 6px 0; }
+
+    @media (max-width: 1399.98px) {
+        .ibx-nav-list { flex-direction: row; flex-wrap: wrap; gap: 6px; align-items: center; }
+        .ibx-view { width: auto; border: 1px solid var(--bs-border-color); border-radius: 999px; padding: 5px 12px; }
+        .ibx-nav-list .ibx-sep { display: none; }
+        .ibx-nav-head { padding: 0 4px; }
+        .ibx-nav-head > span { display: none; }
+        #folderNav { display: contents; }
+        .ibx-folder-row .folder-edit { opacity: 1; }
+        #btnCompose { width: auto !important; }
+    }
+
+    /* ---- the conversation list ---- */
     .thread-list { max-height: 640px; overflow-y: auto; }
     .thread-item {
-        display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--bs-border-color);
-        background: var(--bs-body-bg); padding: 11px 14px; cursor: pointer; border-left: 3px solid transparent;
+        display: flex; gap: 10px; width: 100%; text-align: left; border-bottom: 1px solid var(--bs-border-color);
+        background: var(--bs-body-bg); padding: 10px 12px 10px 10px; cursor: pointer; border-left: 3px solid transparent; outline: none;
     }
     .thread-item:hover { background: var(--bs-tertiary-bg); }
+    .thread-item:focus-visible { box-shadow: inset 0 0 0 2px rgba(85, 110, 230, .5); }
     .thread-item.is-active { background: rgba(85, 110, 230, .09); border-left-color: #556ee6; }
+    .thread-item.is-checked { background: rgba(85, 110, 230, .05); }
     .thread-item.is-unread .thread-name { font-weight: 700; }
+    .thread-side { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 2px; flex: 0 0 auto; }
+    .thread-side .form-check-input { margin: 0; cursor: pointer; }
+    .thread-main { flex: 1 1 auto; min-width: 0; }
     .thread-name { font-size: 13.5px; font-weight: 600; color: var(--bs-emphasis-color); }
     .thread-snippet { font-size: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
     .thread-time { font-size: 11px; white-space: nowrap; }
     .unread-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #556ee6; flex: 0 0 auto; }
     .co-chip { font-size: 10.5px; font-weight: 500; color: #fff; }
     .src-chip { font-size: 10.5px; }
+    .badge.folder-chip { font-size: 10.5px; font-weight: 500; background: var(--bs-body-bg); color: var(--bs-emphasis-color); border: 1px solid var(--bs-border-color); }
+    .folder-chip .ibx-dot { width: 8px; height: 8px; margin-right: 4px; vertical-align: 0; }
+    .star-btn { border: 0; background: none; padding: 0; line-height: 1; font-size: 17px; color: #a6b0cf; cursor: pointer; }
+    .star-btn:hover { color: #f1b44c; }
+    .star-btn.is-starred { color: #f1b44c; }
+    .thread-group {
+        position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 6px 12px;
+        background: var(--bs-tertiary-bg); border-bottom: 1px solid var(--bs-border-color);
+        font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .3px; color: var(--bs-emphasis-color);
+    }
+    .thread-group .form-check-input { margin: 0; }
+    .bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; margin: 0 -1.25rem; background: rgba(85, 110, 230, .07); border-top: 1px solid rgba(85, 110, 230, .2); }
+    .bulk-bar .btn { padding: 3px 9px; font-size: 12px; }
+    .list-tools { font-size: 12.5px; }
 
+    /* ---- one conversation ---- */
     .conversation { max-height: 560px; overflow-y: auto; padding: 8px 6px; background: var(--bs-tertiary-bg); border-radius: 6px; }
     .msg-row { display: flex; margin-bottom: 14px; }
     .msg-row.is-out { justify-content: flex-end; }
     .msg-bubble { max-width: 80%; border-radius: 10px; padding: 10px 14px; border: 1px solid var(--bs-border-color); word-break: break-word; background: var(--bs-body-bg); }
     .msg-row.is-in .msg-bubble { border-top-left-radius: 2px; }
     .msg-row.is-out .msg-bubble { background: rgba(85, 110, 230, .1); border-color: rgba(85, 110, 230, .3); border-top-right-radius: 2px; }
+    .msg-row.is-fwd .msg-bubble { background: var(--bs-body-bg); border-style: dashed; border-color: rgba(85, 110, 230, .45); }
     .msg-row.is-bounce .msg-bubble { background: rgba(244, 106, 106, .08); border-color: rgba(244, 106, 106, .4); }
     .msg-meta { font-size: 11px; margin-bottom: 4px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .msg-act { font-size: 11.5px; text-decoration: none; margin-left: auto; white-space: nowrap; }
+    .msg-act:hover { text-decoration: underline; }
     .msg-subject { font-size: 12.5px; font-weight: 600; color: var(--bs-emphasis-color); margin-bottom: 4px; }
     .msg-body { font-size: 13px; color: var(--bs-body-color); white-space: pre-wrap; }
     .msg-quoted { font-size: 12px; white-space: pre-wrap; border-left: 3px solid var(--bs-border-color); padding-left: 10px; margin-top: 8px; }
@@ -58,6 +114,7 @@
     .composer-wrap { border-top: 1px solid var(--bs-border-color); padding-top: 14px; margin-top: 14px; }
     #replyBody { min-height: 170px; font-size: 13.5px; }
     .from-line { font-size: 12.5px; }
+    .field-label { font-size: 12.5px; }
 
     .spam-card { border: 1px solid var(--bs-border-color); border-radius: 8px; padding: 12px 14px; background: var(--bs-body-bg); }
     .spam-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
@@ -74,14 +131,30 @@
     .spam-list li:first-child { border-top: 0; }
     .spam-list .pts { flex: 0 0 42px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
     .spam-sub { font-size: 11.5px; text-transform: uppercase; letter-spacing: .3px; margin-top: 10px; }
+    .quick-spam { font-size: 12.5px; border: 1px solid var(--bs-border-color); border-radius: 8px; padding: 8px 12px; }
+    .quick-spam ul { margin: 4px 0 0; padding-left: 18px; }
 
     .move-flow { border: 1px solid var(--bs-border-color); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; display: flex; gap: 10px; align-items: flex-start; }
     .move-flow:hover { border-color: #556ee6; }
     .move-flow.is-off { opacity: .55; cursor: not-allowed; }
     .move-flow input { margin-top: 3px; }
 
+    /* ---- the "To" suggestions, the forward preview, folder colours ---- */
+    .to-wrap { position: relative; }
+    .to-suggest { position: absolute; left: 0; right: 0; top: 100%; z-index: 1060; max-height: 260px; overflow-y: auto; box-shadow: 0 6px 18px rgba(0, 0, 0, .12); }
+    .to-suggest .list-group-item { font-size: 13px; cursor: pointer; padding: 7px 12px; }
+    .to-suggest .list-group-item.is-hover { background: rgba(85, 110, 230, .1); }
+    .fwd-preview { border-left: 3px solid #556ee6; background: var(--bs-tertiary-bg); border-radius: 0 6px 6px 0; padding: 8px 12px; font-size: 12.5px; }
+    .fwd-preview .msg-body { font-size: 12.5px; max-height: 160px; overflow-y: auto; }
+    .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+    .swatch { position: relative; }
+    .swatch input { position: absolute; opacity: 0; }
+    .swatch span { display: block; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; box-shadow: 0 0 0 1px var(--bs-border-color); }
+    .swatch input:checked + span { border-color: var(--bs-body-bg); box-shadow: 0 0 0 2px var(--bs-emphasis-color); }
+    .swatch input:focus-visible + span { outline: 2px solid #556ee6; outline-offset: 2px; }
+
     @media (max-width: 991.98px) {
-        .thread-list { max-height: 340px; }
+        .thread-list { max-height: 360px; }
         .conversation { max-height: 440px; }
         .msg-bubble { max-width: 94%; }
     }
@@ -122,33 +195,114 @@
                 </div>
             </div>
             <small class="text-body-secondary d-block mt-2">
-                Conversations you carry on yourself: a flow's <strong class="text-dark">Hand over to me</strong> step, or a reply no flow takes.
-                The flow's own emails show folded in each conversation.
+                Conversations you carry on yourself: a flow's <strong class="text-dark">Hand over to me</strong> step, a reply no flow takes,
+                or an email you write here. The flow's own emails show folded in each conversation.
             </small>
         </div>
     </div>
 
     <div class="row">
+        <!-- ==================== FOLDERS ==================== -->
+        <div class="col-xxl-2">
+            <div class="card">
+                <div class="card-body p-2">
+                    <div class="ibx-nav-list" id="viewNav">
+                        <button type="button" class="btn btn-primary w-100 mb-1" id="btnCompose" {{ $anySmtp ? '' : 'disabled' }}
+                                title="{{ $anySmtp ? 'Write a new email to a lead or any address' : 'No mailbox can send yet: add SMTP in Settings' }}">
+                            <i class="bx bx-edit me-1"></i>New email
+                        </button>
+
+                        <button type="button" class="ibx-view is-on" data-view="inbox" data-drop="open">
+                            <i class="bx bx-envelope"></i><span class="ibx-label">Inbox</span>
+                            <span class="badge bg-danger d-none" data-view-unread="inbox"></span>
+                            <span class="ibx-n text-secondary" data-view-count="inbox"></span>
+                        </button>
+                        <button type="button" class="ibx-view" data-view="starred" data-drop="star">
+                            <i class="bx bx-star"></i><span class="ibx-label">Starred</span><span class="ibx-n text-secondary" data-view-count="starred"></span>
+                        </button>
+                        <button type="button" class="ibx-view" data-view="sent">
+                            <i class="bx bx-send"></i><span class="ibx-label">Sent</span><span class="ibx-n text-secondary" data-view-count="sent"></span>
+                        </button>
+                        <button type="button" class="ibx-view" data-view="done" data-drop="done">
+                            <i class="bx bx-check-double"></i><span class="ibx-label">Done</span><span class="ibx-n text-secondary" data-view-count="done"></span>
+                        </button>
+                        <button type="button" class="ibx-view" data-view="moved">
+                            <i class="bx bx-transfer-alt"></i><span class="ibx-label">Moved to a flow</span><span class="ibx-n text-secondary" data-view-count="moved"></span>
+                        </button>
+                        <button type="button" class="ibx-view" data-view="all">
+                            <i class="bx bx-archive"></i><span class="ibx-label">All mail</span><span class="ibx-n text-secondary" data-view-count="all"></span>
+                        </button>
+                        <button type="button" class="ibx-view" data-view="trash" data-drop="trash">
+                            <i class="bx bx-trash"></i><span class="ibx-label">Trash</span><span class="ibx-n text-secondary" data-view-count="trash"></span>
+                        </button>
+
+                        <div class="ibx-sep"></div>
+                        <div class="ibx-nav-head text-secondary">
+                            <span>Folders</span>
+                            <button type="button" class="btn btn-sm btn-light" id="btnNewFolder" title="New folder"><i class="bx bx-folder-plus"></i><span class="d-xxl-none ms-1">Folder</span></button>
+                        </div>
+                        <div id="folderNav"></div>
+
+                        <div class="ibx-sep"></div>
+                        <button type="button" class="ibx-view" data-view="other" title="Emails from addresses that match no lead">
+                            <i class="bx bx-user-voice"></i><span class="ibx-label">Other mail</span><span class="ibx-n text-secondary" data-view-count="other"></span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- ==================== CONVERSATIONS ==================== -->
-        <div class="col-lg-4">
+        <div class="col-xxl-4 col-lg-5">
             <div class="card">
                 <div class="card-body pb-0">
-                    <ul class="nav nav-pills ibx-tabs mb-2" id="statusTabs">
-                        <li class="nav-item"><a class="nav-link active" href="#" data-status="open">Open <span class="badge bg-light text-dark ms-1" data-count="open">0</span></a></li>
-                        <li class="nav-item"><a class="nav-link" href="#" data-status="done">Done <span class="badge bg-light text-dark ms-1" data-count="done">0</span></a></li>
-                        <li class="nav-item"><a class="nav-link" href="#" data-status="moved">Moved <span class="badge bg-light text-dark ms-1" data-count="moved">0</span></a></li>
-                        <li class="nav-item"><a class="nav-link" href="#" data-status="all">All</a></li>
-                    </ul>
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                        <h5 class="mb-0 text-dark text-truncate" id="listTitle">Inbox</h5>
+                        <div class="d-flex align-items-center gap-1" id="groupWrap">
+                            <label for="groupBy" class="text-secondary mb-0 list-tools text-nowrap"><i class="bx bx-layer me-1"></i>Group</label>
+                            <select class="form-select form-select-sm" id="groupBy" style="width: auto;">
+                                <option value="none">None</option>
+                                <option value="date">By date</option>
+                                <option value="company">By company</option>
+                                <option value="folder">By folder</option>
+                                <option value="status">By lead status</option>
+                                <option value="kind">By kind of business</option>
+                            </select>
+                        </div>
+                    </div>
                     <div class="input-group input-group-sm mb-2">
                         <span class="input-group-text"><i class="bx bx-search"></i></span>
-                        <input type="text" class="form-control" id="threadSearch" placeholder="Search business, email or town" maxlength="120">
+                        <input type="text" class="form-control" id="threadSearch" placeholder="Search business, email, town or words in the emails" maxlength="120">
                     </div>
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <div class="form-check form-switch mb-0">
-                            <input class="form-check-input" type="checkbox" role="switch" id="unreadOnly">
-                            <label class="form-check-label text-dark" for="unreadOnly" style="font-size: 12.5px;">Unread only</label>
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2 list-tools">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="form-check mb-0" id="selectAllWrap">
+                                <input class="form-check-input" type="checkbox" id="selectAll">
+                                <label class="form-check-label text-dark" for="selectAll">All</label>
+                            </div>
+                            <div class="form-check form-switch mb-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="unreadOnly">
+                                <label class="form-check-label text-dark" for="unreadOnly">Unread only</label>
+                            </div>
                         </div>
                         <small class="text-body-secondary" id="threadCount"></small>
+                    </div>
+
+                    <!-- shown while conversations are ticked -->
+                    <div class="bulk-bar d-none" id="bulkBar">
+                        <strong class="text-dark me-1" id="bulkCount" style="font-size: 12.5px;"></strong>
+                        <button type="button" class="btn btn-light" data-bulk="read" title="Mark as read"><i class="bx bx-envelope-open"></i> Read</button>
+                        <button type="button" class="btn btn-light" data-bulk="unread" title="Mark as unread"><i class="bx bx-envelope"></i> Unread</button>
+                        <button type="button" class="btn btn-light" data-bulk="star" id="bulkStar"><i class="bx bx-star"></i> <span>Star</span></button>
+                        <div class="dropdown">
+                            <button type="button" class="btn btn-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bx bx-folder"></i> Folder</button>
+                            <ul class="dropdown-menu" id="bulkFolderMenu"></ul>
+                        </div>
+                        <button type="button" class="btn btn-light" data-bulk="done" id="bulkDone"><i class="bx bx-check"></i> <span>Done</span></button>
+                        <button type="button" class="btn btn-light" data-bulk="trash" title="Move to the Trash"><i class="bx bx-trash"></i> Trash</button>
+                        <button type="button" class="btn btn-light d-none" data-bulk="restore"><i class="bx bx-undo"></i> Restore</button>
+                        <button type="button" class="btn btn-outline-danger d-none" data-bulk="forget"><i class="bx bx-x-circle"></i> Delete forever</button>
+                        <button type="button" class="btn btn-link text-secondary ms-auto p-0" id="bulkClear" title="Untick all"><i class="bx bx-x"></i></button>
                     </div>
                 </div>
 
@@ -157,38 +311,62 @@
                 </div>
 
                 <div class="card-body pt-2">
-                    <small class="text-body-secondary d-block" id="unmatchedNote"></small>
-                    <small class="text-body-secondary d-block">The list refreshes on its own every minute. Replies are read every 5 minutes.</small>
+                    <small class="text-body-secondary d-block">The list refreshes on its own every minute. Replies are read every 5 minutes. Drag a conversation onto a folder, Starred, Done or the Trash.</small>
                 </div>
             </div>
         </div>
 
         <!-- ==================== ONE CONVERSATION ==================== -->
-        <div class="col-lg-8">
-            <div class="card">
+        <div class="col-xxl-6 col-lg-7">
+            <div class="card" id="paneCard">
                 <div class="card-body">
                     <div id="threadHeader" class="d-none">
                         <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
-                            <div>
+                            <div style="min-width: 0;">
                                 <h5 class="mb-1 text-dark" id="threadName">&mdash;</h5>
                                 <div class="text-secondary" style="font-size: 12.5px;" id="threadContact"></div>
                                 <div class="d-flex flex-wrap gap-1 mt-2" id="threadChips"></div>
                             </div>
-                            <div class="d-flex flex-wrap align-items-center gap-2">
-                                <button type="button" class="btn btn-sm btn-outline-primary" id="btnMove"><i class="bx bx-transfer-alt me-1"></i>Move to another flow</button>
-                                <button type="button" class="btn btn-sm btn-success" id="btnDone"><i class="bx bx-check me-1"></i>Mark done</button>
+                            <div class="d-flex flex-wrap align-items-center gap-1">
+                                <button type="button" class="btn btn-sm btn-light" id="btnStar" title="Star"><i class="bx bx-star"></i></button>
+                                <div class="dropdown">
+                                    <button type="button" class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" id="btnFolder" title="Put it in a folder">
+                                        <i class="bx bx-folder me-1"></i><span id="folderLabel">Folder</span>
+                                    </button>
+                                    <ul class="dropdown-menu dropdown-menu-end" id="folderMenu"></ul>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-primary" id="btnMove"><i class="bx bx-transfer-alt me-1"></i>Move to a flow</button>
+                                <button type="button" class="btn btn-sm btn-success" id="btnDone"><i class="bx bx-check me-1"></i>Done</button>
                                 <button type="button" class="btn btn-sm btn-light d-none" id="btnReopen"><i class="bx bx-undo me-1"></i>Reopen</button>
+                                <button type="button" class="btn btn-sm btn-light" id="btnTrash" title="Move to the Trash"><i class="bx bx-trash"></i></button>
+                                <button type="button" class="btn btn-sm btn-light d-none" id="btnRestore"><i class="bx bx-undo me-1"></i>Restore</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger d-none" id="btnForget"><i class="bx bx-x-circle me-1"></i>Delete forever</button>
                                 <a href="#" class="btn btn-sm btn-light d-none" id="threadWebsite" target="_blank" rel="noopener noreferrer" title="Website"><i class="bx bx-link-external"></i></a>
                             </div>
                         </div>
                         <div id="threadNotice"></div>
                     </div>
 
+                    <!-- a sender in "Other mail" -->
+                    <div id="otherHeader" class="d-none">
+                        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+                            <div style="min-width: 0;">
+                                <h5 class="mb-1 text-dark" id="otherName">&mdash;</h5>
+                                <div class="text-secondary" style="font-size: 12.5px;" id="otherContact"></div>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-1">
+                                <button type="button" class="btn btn-sm btn-primary" id="btnOtherClaim"><i class="bx bx-reply me-1"></i>Answer</button>
+                                <button type="button" class="btn btn-sm btn-outline-danger" id="btnOtherDelete"><i class="bx bx-trash me-1"></i>Delete</button>
+                            </div>
+                        </div>
+                        <div class="alert alert-light border py-2 mb-2 text-dark" style="font-size: 12.5px;" id="otherNote"></div>
+                    </div>
+
                     <div class="conversation" id="threadMessages">
                         <div class="empty-state">
                             <i class="bx bx-conversation"></i>
                             <p class="text-dark mt-2 mb-1">No conversation selected.</p>
-                            <small class="text-secondary">Pick one on the left.</small>
+                            <small class="text-secondary">Pick one on the left, or write a new email.</small>
                         </div>
                     </div>
 
@@ -196,14 +374,21 @@
                     <div class="composer-wrap d-none" id="composer">
                         <div class="row g-3">
                             <div class="col-xl-7">
-                                <div class="from-line text-secondary mb-2" id="fromLine"></div>
+                                <div class="from-line text-secondary mb-2 d-flex flex-wrap align-items-center gap-2">
+                                    <span id="fromLine"></span>
+                                    <a href="#" class="small ms-auto" id="replyCcToggle">Cc</a>
+                                </div>
                                 <div id="liveFlowNote"></div>
+                                <div class="mb-2 d-none" id="replyCcWrap">
+                                    <label for="replyCc" class="form-label text-dark mb-1 field-label">Cc <small class="text-body-secondary">(up to 5, separated by commas)</small></label>
+                                    <input type="text" class="form-control form-control-sm" id="replyCc" maxlength="1000" placeholder="colleague@example.com">
+                                </div>
                                 <div class="mb-2">
-                                    <label for="replySubject" class="form-label text-dark mb-1" style="font-size: 12.5px;">Subject</label>
+                                    <label for="replySubject" class="form-label text-dark mb-1 field-label">Subject</label>
                                     <input type="text" class="form-control form-control-sm" id="replySubject" maxlength="500">
                                 </div>
                                 <div class="mb-2">
-                                    <label for="replyBody" class="form-label text-dark mb-1" style="font-size: 12.5px;">Message <small class="text-body-secondary">(plain text; a blank line starts a new paragraph)</small></label>
+                                    <label for="replyBody" class="form-label text-dark mb-1 field-label">Message <small class="text-body-secondary">(plain text; a blank line starts a new paragraph)</small></label>
                                     <textarea id="replyBody" class="form-control" maxlength="50000"></textarea>
                                 </div>
                                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -244,6 +429,137 @@
         </div>
     </div>
 
+    <!-- ==================== NEW EMAIL ==================== -->
+    <div class="modal fade" id="composeModal" tabindex="-1" aria-labelledby="composeTitle">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark" id="composeTitle"><i class="bx bx-edit me-2"></i>New email</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label for="cmpFrom" class="form-label text-dark mb-1 field-label">From</label>
+                            <select class="form-select form-select-sm" id="cmpFrom"></select>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="cmpTo" class="form-label text-dark mb-1 field-label">To</label>
+                            <div class="to-wrap">
+                                <input type="text" class="form-control form-control-sm" id="cmpTo" maxlength="190" autocomplete="off"
+                                       placeholder="A lead's name, or any email address" role="combobox" aria-autocomplete="list" aria-controls="cmpToList" aria-expanded="false">
+                                <div class="list-group to-suggest d-none" id="cmpToList" role="listbox"></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="small mb-2" id="cmpToNote"></div>
+                    <div class="mb-2">
+                        <label for="cmpCc" class="form-label text-dark mb-1 field-label">Cc <small class="text-body-secondary">(optional, up to 5, separated by commas)</small></label>
+                        <input type="text" class="form-control form-control-sm" id="cmpCc" maxlength="1000">
+                    </div>
+                    <div class="mb-2">
+                        <label for="cmpSubject" class="form-label text-dark mb-1 field-label">Subject</label>
+                        <input type="text" class="form-control form-control-sm" id="cmpSubject" maxlength="500">
+                    </div>
+                    <div class="mb-2">
+                        <label for="cmpBody" class="form-label text-dark mb-1 field-label">Message <small class="text-body-secondary">(plain text; web and email addresses become links)</small></label>
+                        <textarea class="form-control" id="cmpBody" rows="10" maxlength="50000"></textarea>
+                    </div>
+                    <div class="quick-spam" id="cmpSpam"></div>
+                    <small class="text-body-secondary d-block mt-2">
+                        An address that is not one of your leads is added to your leads as a contact, so its replies land here.
+                        No flow ever sends a first email to a contact.
+                    </small>
+                </div>
+                <div class="modal-footer">
+                    <a href="#" class="me-auto small text-secondary" id="cmpDiscard">Discard draft</a>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" id="cmpSend"><i class="bx bx-send me-1"></i>Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== FORWARD ==================== -->
+    <div class="modal fade" id="forwardModal" tabindex="-1" aria-labelledby="forwardTitle">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark" id="forwardTitle"><i class="bx bx-share me-2"></i>Forward an email</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="fwd-preview mb-3" id="fwdPreview"></div>
+                    <p class="text-secondary small mb-2" id="fwdFrom"></p>
+                    <div class="row g-2 mb-2">
+                        <div class="col-md-6">
+                            <label for="fwdTo" class="form-label text-dark mb-1 field-label">To</label>
+                            <input type="email" class="form-control form-control-sm" id="fwdTo" maxlength="190" placeholder="colleague@example.com">
+                        </div>
+                        <div class="col-md-6">
+                            <label for="fwdCc" class="form-label text-dark mb-1 field-label">Cc <small class="text-body-secondary">(optional)</small></label>
+                            <input type="text" class="form-control form-control-sm" id="fwdCc" maxlength="1000">
+                        </div>
+                    </div>
+                    <label for="fwdNote" class="form-label text-dark mb-1 field-label">Your note <small class="text-body-secondary">(optional, above the forwarded email)</small></label>
+                    <textarea class="form-control" id="fwdNote" rows="4" maxlength="20000"></textarea>
+                    <small class="text-body-secondary d-block mt-2">The forward is not part of the lead's thread: they do not see it, and your next reply to them threads on as before.</small>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="fwdSend"><i class="bx bx-share me-1"></i>Forward</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== FOLDER ==================== -->
+    <div class="modal fade" id="folderModal" tabindex="-1" aria-labelledby="folderTitle">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark" id="folderTitle"><i class="bx bx-folder-plus me-2"></i>New folder</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <label for="folderName" class="form-label text-dark mb-1 field-label">Name</label>
+                    <input type="text" class="form-control mb-3" id="folderName" maxlength="60" placeholder="Hot leads, Waiting on them, Partners...">
+                    <div class="form-label text-dark mb-1 field-label">Colour</div>
+                    <div class="swatches" id="folderSwatches">
+                        @foreach(\App\Modules\OutreachEngine\Models\OutreachInboxFolder::COLORS as $i => $hex)
+                            <label class="swatch" title="{{ $hex }}">
+                                <input type="radio" name="folderColor" value="{{ $hex }}" {{ $i === 0 ? 'checked' : '' }}>
+                                <span style="background: {{ $hex }};"></span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-outline-danger me-auto d-none" id="folderDelete"><i class="bx bx-trash me-1"></i>Delete folder</button>
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="folderSave"><i class="bx bx-save me-1"></i>Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== CONFIRM ==================== -->
+    <div class="modal fade" id="confirmModal" tabindex="-1" aria-labelledby="confirmTitle">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark" id="confirmTitle"><i class="bx bx-error-circle text-danger me-2"></i><span></span></h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body"><p class="text-dark mb-0" id="confirmText"></p></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="confirmGo">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== MOVE TO ANOTHER FLOW ==================== -->
     <div class="modal fade" id="moveModal" tabindex="-1">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -255,7 +571,7 @@
                 <div class="modal-body">
                     <p class="text-secondary" style="font-size: 13px;">
                         They start at that flow's Start, and its emails go out from that flow's company mailbox at that mailbox's own slow
-                        pace, like any new lead. This conversation goes to <strong class="text-dark">Moved</strong>. For example: a resort
+                        pace, like any new lead. This conversation goes to <strong class="text-dark">Moved to a flow</strong>. For example: a resort
                         that said no to John Tugare goes into TouristGuide.ph's flow.
                     </p>
                     <div id="moveBody"><div class="text-center text-secondary py-4"><i class="bx bx-loader-alt bx-spin me-1"></i>Loading the flows&hellip;</div></div>
@@ -287,18 +603,43 @@ $(document).ready(function () {
         moveOptions: '{{ route('outreach.inbox.moveOptions') }}',
         move: '{{ route('outreach.inbox.move') }}',
         spam: '{{ route('outreach.inbox.spamcheck') }}',
-        leads: '{{ route('outreach.leads') }}'
+        contacts: '{{ route('outreach.inbox.contacts') }}',
+        compose: '{{ route('outreach.inbox.compose') }}',
+        forward: '{{ route('outreach.inbox.forward') }}',
+        folderSave: '{{ route('outreach.inbox.folderSave') }}',
+        folderDelete: '{{ route('outreach.inbox.folderDelete') }}',
+        organize: '{{ route('outreach.inbox.organize') }}',
+        other: '{{ route('outreach.inbox.other') }}',
+        otherThread: '{{ route('outreach.inbox.otherThread') }}',
+        otherClaim: '{{ route('outreach.inbox.otherClaim') }}',
+        otherDelete: '{{ route('outreach.inbox.otherDelete') }}'
     };
     var MAILBOXES = @json($mailboxes);
     var POLL_MS = 60000;
     var SPAM_AT = 5, CHECK_AT = 2.5;
+    var FORWARD_MARK = '---------- Forwarded message ----------';
 
-    var view = { mailbox: @json($startMailbox), status: 'open', search: '', unreadOnly: false };
+    var VIEW_NAMES = { inbox: 'Inbox', starred: 'Starred', sent: 'Sent', done: 'Done', moved: 'Moved to a flow', all: 'All mail', trash: 'Trash', other: 'Other mail' };
+    var STATUS_LABELS = { replied: 'Replied', contacted: 'Contacted', uncontacted: 'Not contacted yet', queued: 'Queued', unsubscribed: 'Unsubscribed', bounced: 'Bounced', failed: 'Failed' };
+    var SOURCE_ICON = { handoff: 'bx-user-check', reply: 'bx-reply', skip: 'bx-hand', manual: 'bx-edit-alt', composed: 'bx-edit' };
+
+    var view = { mailbox: @json($startMailbox), name: 'inbox', folderId: 0, search: '', unreadOnly: false };
     var current = null;          // the open conversation's data
     var currentId = {{ $openConversationId ? (int) $openConversationId : 'null' }};
     var openLeadId = {{ $openLeadId ? (int) $openLeadId : 'null' }};
-    var counts = { statuses: {}, mailboxes: {} };
+    var otherOpen = null;        // the open "Other mail" sender: { email, mailbox, ... }
+    var counts = { statuses: {}, mailboxes: {}, views: {} };
+    var folders = [];
+    var threads = [];
+    var senders = [];
+    var selected = {};           // ticked conversation ids
+    var groupBy = 'none';
     var searchTimer = null, spamTimer = null, spamXhr = null, lastSpamKey = '', assassin = null, sender = null;
+    var listXhr = null;
+
+    try { groupBy = localStorage.getItem('lf-inbox-group') || 'none'; } catch (e) { groupBy = 'none'; }
+    if (!$('#groupBy option[value="' + groupBy + '"]').length) groupBy = 'none';
+    $('#groupBy').val(groupBy);
 
     if (view.mailbox !== 'all' && !MAILBOXES.some(function (m) { return m.key === view.mailbox; })) {
         view.mailbox = 'all';
@@ -322,6 +663,33 @@ $(document).ready(function () {
     function fail(xhr, fallback) {
         toastr.error((xhr && xhr.responseJSON && xhr.responseJSON.message) || fallback);
     }
+
+    function mailbox(key) {
+        return MAILBOXES.filter(function (m) { return m.key === key; })[0] || null;
+    }
+
+    function folderById(id) {
+        return folders.filter(function (f) { return f.id === id; })[0] || null;
+    }
+
+    // ==================== CONFIRM (a modal, never a browser dialog) ====================
+
+    var confirmAction = null;
+
+    function askConfirm(title, text, button, action) {
+        confirmAction = action;
+        $('#confirmTitle span').text(title);
+        $('#confirmText').text(text);
+        $('#confirmGo').text(button);
+        $('#confirmModal').modal('show');
+    }
+
+    $('#confirmGo').on('click', function () {
+        var action = confirmAction;
+        confirmAction = null;
+        $('#confirmModal').modal('hide');
+        if (action) action();
+    });
 
     // ==================== MAILBOX PILLS ====================
 
@@ -350,82 +718,449 @@ $(document).ready(function () {
     $('#mailboxPills').on('click', '.ibx-box', function () {
         view.mailbox = String($(this).data('mailbox'));
         renderPills();
-        loadThreads();
+        loadList();
     });
 
-    // ==================== CONVERSATION LIST ====================
+    // ==================== FOLDERS AND VIEWS (the left column) ====================
 
-    function loadThreads(quiet) {
-        return $.get(URLS.threads, { mailbox: view.mailbox, status: view.status, search: view.search, unreadOnly: view.unreadOnly ? 1 : 0 })
-            .done(function (res) {
-                if (!res || !res.success) { if (!quiet) toastr.error((res && res.message) || 'Could not load the conversations.'); return; }
-                counts = res.data.counts || counts;
-                renderPills();
-                $.each(['open', 'done', 'moved'], function (i, s) { $('[data-count="' + s + '"]').text((counts.statuses || {})[s] || 0); });
-                renderThreads(res.data.threads || []);
-                $('#unmatchedNote').text(res.data.unmatchedCount
-                    ? res.data.unmatchedCount + ' email(s) came from addresses that match no lead: they are kept, not shown here.' : '');
-            })
-            .fail(function (xhr) { if (!quiet) fail(xhr, 'Could not load the conversations.'); });
+    function renderNav(unmatched) {
+        var v = counts.views || {};
+        $.each(['inbox', 'starred', 'sent', 'done', 'moved', 'all', 'trash'], function (i, key) {
+            $('[data-view-count="' + key + '"]').text(v[key] ? v[key] : '');
+        });
+
+        var unread = 0;
+        $.each(counts.mailboxes || {}, function (k, c) { if (view.mailbox === 'all' || view.mailbox === k) unread += c.unread || 0; });
+        $('[data-view-unread="inbox"]').toggleClass('d-none', !unread).text(unread ? unread + ' new' : '');
+        if (typeof unmatched === 'number') $('[data-view-count="other"]').text(unmatched || '');
+
+        $('#folderNav').html(folders.map(function (f) {
+            var on = view.name === 'folder' && view.folderId === f.id;
+            return '<div class="ibx-folder-row">' +
+                '<button type="button" class="ibx-view' + (on ? ' is-on' : '') + '" data-folder="' + f.id + '" data-drop="folder:' + f.id + '">' +
+                  '<span class="ibx-dot" style="background:' + esc(f.color) + ';"></span><span class="ibx-label">' + esc(f.name) + '</span>' +
+                  (f.unread ? '<span class="badge bg-danger">' + f.unread + '</span>' : '') +
+                  '<span class="ibx-n text-secondary">' + (f.count || '') + '</span>' +
+                '</button>' +
+                '<button type="button" class="folder-edit" data-edit-folder="' + f.id + '" title="Rename, recolour or delete" aria-label="Edit the folder ' + esc(f.name) + '"><i class="bx bx-pencil"></i></button>' +
+            '</div>';
+        }).join(''));
+
+        $('#viewNav .ibx-view[data-view]').each(function () {
+            $(this).toggleClass('is-on', $(this).data('view') === view.name);
+        });
+
+        renderFolderMenus();
     }
 
-    var SOURCE_ICON = { handoff: 'bx-user-check', reply: 'bx-reply', skip: 'bx-hand', manual: 'bx-edit-alt' };
+    function renderFolderMenus() {
+        var items = folders.map(function (f) {
+            return '<li><a class="dropdown-item" href="#" data-folder-pick="' + f.id + '"><span class="ibx-dot me-2" style="background:' + esc(f.color) + ';"></span>' +
+                '<span class="text-dark">' + esc(f.name) + '</span><i class="bx bx-check ms-2 text-primary d-none" data-folder-tick="' + f.id + '"></i></a></li>';
+        }).join('');
+        var html = (items || '<li><span class="dropdown-item-text text-secondary small">No folders yet.</span></li>') +
+            '<li><hr class="dropdown-divider"></li>' +
+            '<li><a class="dropdown-item" href="#" data-folder-pick="0"><i class="bx bx-x me-2"></i><span class="text-dark">No folder</span></a></li>' +
+            '<li><a class="dropdown-item" href="#" data-folder-new="1"><i class="bx bx-folder-plus me-2"></i><span class="text-dark">New folder&hellip;</span></a></li>';
+        $('#folderMenu, #bulkFolderMenu').html(html);
+        markCurrentFolder();
+    }
 
-    function renderThreads(threads) {
-        $('#threadCount').text(threads.length + (threads.length === 1 ? ' conversation' : ' conversations'));
+    function markCurrentFolder() {
+        var id = current ? current.conversation.folderId : null;
+        var f = id ? folderById(id) : null;
+        $('#folderMenu [data-folder-tick]').addClass('d-none');
+        if (f) $('#folderMenu [data-folder-tick="' + f.id + '"]').removeClass('d-none');
+        $('#folderLabel').html(f ? '<span class="ibx-dot me-1" style="background:' + esc(f.color) + ';"></span>' + esc(f.name) : 'Folder');
+    }
 
-        if (!threads.length) {
-            var words = { open: 'Nothing to answer.', done: 'Nothing marked done.', moved: 'Nobody moved to another flow yet.', all: 'No conversations yet.' };
+    function setView(name, folderId) {
+        view.name = name;
+        view.folderId = name === 'folder' ? (folderId || 0) : 0;
+        selected = {};
+        var f = name === 'folder' ? folderById(view.folderId) : null;
+        $('#listTitle').text(f ? f.name : (VIEW_NAMES[name] || 'Inbox'));
+        var other = name === 'other';
+        $('#groupWrap, #selectAllWrap').toggleClass('d-none', other);
+        renderNav();
+        syncSelection();
+        return loadList();
+    }
+
+    $('#viewNav').on('click', '.ibx-view[data-view]', function () { setView(String($(this).data('view'))); });
+    $('#viewNav').on('click', '.ibx-view[data-folder]', function () { setView('folder', parseInt($(this).data('folder'), 10)); });
+
+    // ==================== THE LIST ====================
+
+    function loadList(quiet) {
+        return view.name === 'other' ? loadOther(quiet) : loadThreads(quiet);
+    }
+
+    function loadThreads(quiet) {
+        if (listXhr) listXhr.abort();
+        var asked = view.name + ':' + view.folderId;
+        listXhr = $.get(URLS.threads, {
+            mailbox: view.mailbox, view: view.name, folderId: view.folderId || 0, search: view.search, unreadOnly: view.unreadOnly ? 1 : 0
+        }).done(function (res) {
+            if (!res || !res.success) { if (!quiet) toastr.error((res && res.message) || 'Could not load the conversations.'); return; }
+            if (asked !== view.name + ':' + view.folderId) return;   // the view changed meanwhile
+            counts = res.data.counts || counts;
+            folders = res.data.folders || [];
+            if (view.name === 'folder' && !folderById(view.folderId)) { setView('inbox'); return; }
+            renderPills();
+            renderNav(res.data.unmatchedCount);
+            threads = res.data.threads || [];
+            renderThreads();
+        }).fail(function (xhr) {
+            if (xhr.statusText !== 'abort' && !quiet) fail(xhr, 'Could not load the conversations.');
+        }).always(function () { listXhr = null; });
+
+        return listXhr;
+    }
+
+    function dateGroup(at) {
+        if (!at) return [9, 'Older'];
+        var d = new Date(at.replace(' ', 'T'));
+        var today = new Date(); today.setHours(0, 0, 0, 0);
+        var days = Math.floor((today - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
+        if (days <= 0) return [0, 'Today'];
+        if (days === 1) return [1, 'Yesterday'];
+        if (days < 7) return [2, 'This week'];
+        if (d.getMonth() === today.getMonth() && d.getFullYear() === today.getFullYear()) return [3, 'Earlier this month'];
+        if (days < 62) return [4, 'Last month'];
+        return [9, 'Older'];
+    }
+
+    // [sort, label] of a conversation's group
+    function groupOf(t) {
+        switch (groupBy) {
+            case 'date': return dateGroup(t.lastAt);
+            case 'company': return [0, t.companyName || 'Main mailbox'];
+            case 'folder':
+                if (!t.folderId) return [999, 'No folder'];
+                var pos = folders.map(function (f) { return f.id; }).indexOf(t.folderId);
+                return [pos < 0 ? 998 : pos, t.folderName || 'A folder'];
+            case 'status':
+                var order = Object.keys(STATUS_LABELS);
+                var at = order.indexOf(t.leadStatus);
+                return [at < 0 ? 99 : at, STATUS_LABELS[t.leadStatus] || (t.leadStatus || 'Unknown')];
+            case 'kind': return [0, t.kind || 'Kind not known'];
+        }
+        return [0, ''];
+    }
+
+    var EMPTY = {
+        inbox: ['Nothing to answer.', 'A flow\'s "Hand over to me" step, a reply no flow takes, or an email you write opens a conversation here.'],
+        starred: ['No starred conversations.', 'Star one (the star beside it) to find it here.'],
+        sent: ['Nothing sent from the Inbox yet.', 'Replies, new emails and forwards you send show here.'],
+        done: ['Nothing marked done.', 'Done ones come back to the Inbox when they write again.'],
+        moved: ['Nobody moved to another flow yet.', 'Use "Move to a flow" on a conversation.'],
+        all: ['No conversations yet.', 'Everything but the Trash shows here.'],
+        trash: ['The Trash is empty.', 'A conversation in the Trash comes back when they write again.'],
+        folder: ['This folder is empty.', 'Tick conversations and pick Folder, or drag them onto the folder.']
+    };
+
+    function renderThreads() {
+        var list = threads;
+        $('#threadCount').text(list.length + (list.length === 1 ? ' conversation' : ' conversations'));
+
+        if (!list.length) {
+            var words = view.search ? ['Nothing matches "' + view.search + '".', 'Search looks in names, addresses, towns and the emails\' words.'] : (EMPTY[view.name] || EMPTY.all);
             $('#threadList').html('<div class="empty-state"><i class="bx bx-envelope-open"></i><p class="text-dark mt-2 mb-1">' +
-                esc(words[view.status] || words.all) + '</p><small class="text-secondary">A flow\'s "Hand over to me" step, or a reply no flow takes, opens a conversation here.</small></div>');
+                esc(words[0]) + '</p><small class="text-secondary">' + esc(words[1]) + '</small></div>');
+            syncSelection();
             return;
         }
 
-        $('#threadList').html(threads.map(function (t) {
+        var item = function (t) {
             var unread = t.unreadCount > 0;
-            return '<button type="button" class="thread-item' + (unread ? ' is-unread' : '') + (t.id === currentId ? ' is-active' : '') + '" data-id="' + t.id + '">' +
-                '<div class="d-flex align-items-center justify-content-between gap-2">' +
-                  '<div class="d-flex align-items-center gap-2" style="min-width:0;">' + (unread ? '<span class="unread-dot"></span>' : '') +
-                    '<span class="thread-name text-truncate">' + esc(t.businessName) + '</span></div>' +
-                  '<span class="thread-time text-secondary">' + esc(t.lastAtLabel) + '</span>' +
+            return '<div class="thread-item' + (unread ? ' is-unread' : '') + (t.id === currentId ? ' is-active' : '') + (selected[t.id] ? ' is-checked' : '') +
+                '" role="button" tabindex="0" draggable="true" data-id="' + t.id + '">' +
+                '<div class="thread-side">' +
+                  '<input type="checkbox" class="form-check-input thread-check" data-id="' + t.id + '"' + (selected[t.id] ? ' checked' : '') + ' aria-label="Tick ' + esc(t.businessName) + '">' +
+                  '<button type="button" class="star-btn' + (t.starred ? ' is-starred' : '') + '" data-star="' + t.id + '" title="' + (t.starred ? 'Starred' : 'Star it') + '" aria-label="Star"><i class="bx ' + (t.starred ? 'bxs-star' : 'bx-star') + '"></i></button>' +
                 '</div>' +
-                '<div class="d-flex flex-wrap gap-1 my-1">' +
-                  '<span class="badge co-chip" style="background:' + esc(t.color) + ';">' + esc(t.companyName || 'Main mailbox') + '</span>' +
-                  '<span class="badge bg-light text-dark src-chip"><i class="bx ' + (SOURCE_ICON[t.source] || 'bx-chat') + ' me-1"></i>' + esc(t.sourceLabel) + '</span>' +
-                  (t.status === 'moved' && t.movedToFlowName ? '<span class="badge bg-info text-white src-chip">To ' + esc(t.movedToFlowName) + '</span>' : '') +
-                  (t.status === 'done' ? '<span class="badge bg-success src-chip">Done</span>' : '') +
-                  (unread ? '<span class="badge bg-danger src-chip">' + t.unreadCount + ' new</span>' : '') +
+                '<div class="thread-main">' +
+                  '<div class="d-flex align-items-center justify-content-between gap-2">' +
+                    '<div class="d-flex align-items-center gap-2" style="min-width:0;">' + (unread ? '<span class="unread-dot"></span>' : '') +
+                      '<span class="thread-name text-truncate">' + esc(t.businessName) + '</span></div>' +
+                    '<span class="thread-time text-secondary">' + esc(t.lastAtLabel) + '</span>' +
+                  '</div>' +
+                  '<div class="d-flex flex-wrap gap-1 my-1">' +
+                    '<span class="badge co-chip" style="background:' + esc(t.color) + ';">' + esc(t.companyName || 'Main mailbox') + '</span>' +
+                    '<span class="badge bg-light text-dark src-chip"><i class="bx ' + (SOURCE_ICON[t.source] || 'bx-chat') + ' me-1"></i>' + esc(t.sourceLabel) + '</span>' +
+                    (t.folderName && !(view.name === 'folder' && t.folderId === view.folderId) ? '<span class="badge folder-chip text-dark"><span class="ibx-dot" style="background:' + esc(t.folderColor) + ';"></span>' + esc(t.folderName) + '</span>' : '') +
+                    (t.status === 'moved' && t.movedToFlowName ? '<span class="badge bg-info text-white src-chip">To ' + esc(t.movedToFlowName) + '</span>' : '') +
+                    (t.status === 'done' && view.name !== 'done' ? '<span class="badge bg-success src-chip">Done</span>' : '') +
+                    (t.trashed && view.name !== 'trash' ? '<span class="badge bg-secondary text-white src-chip">Trash</span>' : '') +
+                    (unread ? '<span class="badge bg-danger src-chip">' + t.unreadCount + ' new</span>' : '') +
+                  '</div>' +
+                  '<div class="thread-snippet text-secondary">' +
+                    (t.lastDirection === 'outbound' ? '<span class="text-dark">You: </span>' : '') + esc(t.snippet || t.subject) +
+                  '</div>' +
                 '</div>' +
-                '<div class="thread-snippet text-secondary">' +
-                  (t.lastDirection === 'outbound' ? '<span class="text-dark">You: </span>' : '') + esc(t.snippet || t.subject) +
-                '</div>' +
-            '</button>';
-        }).join(''));
+            '</div>';
+        };
+
+        if (groupBy === 'none') {
+            $('#threadList').html(list.map(item).join(''));
+        } else {
+            var groups = {}, order = [];
+            list.forEach(function (t) {
+                var g = groupOf(t), key = g[1];
+                if (!groups[key]) { groups[key] = { sort: g[0], label: g[1], at: order.length, items: [] }; order.push(key); }
+                groups[key].items.push(t);
+            });
+            order.sort(function (a, b) { return (groups[a].sort - groups[b].sort) || (groups[a].at - groups[b].at); });
+            $('#threadList').html(order.map(function (key) {
+                var g = groups[key];
+                var ids = g.items.map(function (t) { return t.id; }).join(',');
+                return '<div class="thread-group"><input type="checkbox" class="form-check-input group-check" data-ids="' + ids + '" aria-label="Tick everything in ' + esc(g.label) + '">' +
+                    '<span class="text-truncate">' + esc(g.label) + '</span><span class="text-secondary fw-normal ms-auto">' + g.items.length + '</span></div>' +
+                    g.items.map(item).join('');
+            }).join(''));
+        }
+
+        syncSelection();
     }
 
-    $('#statusTabs').on('click', '.nav-link', function (e) {
-        e.preventDefault();
-        $('#statusTabs .nav-link').removeClass('active');
-        $(this).addClass('active');
-        view.status = $(this).data('status');
-        loadThreads();
+    $('#groupBy').on('change', function () {
+        groupBy = $(this).val();
+        try { localStorage.setItem('lf-inbox-group', groupBy); } catch (e) { /* private browsing */ }
+        renderThreads();
     });
 
     $('#threadSearch').on('input', function () {
         clearTimeout(searchTimer);
         var value = $(this).val();
-        searchTimer = setTimeout(function () { view.search = value; loadThreads(); }, 350);
+        searchTimer = setTimeout(function () { view.search = $.trim(value); loadList(); }, 350);
     });
 
-    $('#unreadOnly').on('change', function () { view.unreadOnly = this.checked; loadThreads(); });
+    $('#unreadOnly').on('change', function () { view.unreadOnly = this.checked; loadList(); });
 
-    $('#threadList').on('click', '.thread-item', function () {
-        openConversation(parseInt($(this).data('id'), 10));
+    function bringPaneIntoView() {
         // On a phone the conversation sits under the list: bring it into view.
         if (window.innerWidth < 992) {
-            var card = document.getElementById('threadHeader').closest('.card');
+            var card = document.getElementById('paneCard');
             if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
+    }
+
+    $('#threadList').on('click', '.thread-item[data-id]', function (e) {
+        if ($(e.target).closest('.thread-check, .star-btn').length) return;
+        openConversation(parseInt($(this).data('id'), 10));
+        bringPaneIntoView();
+    });
+
+    $('#threadList').on('keydown', '.thread-item', function (e) {
+        if (e.target !== this || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        $(this).trigger('click');
+    });
+
+    // ==================== TICKING AND BULK ACTIONS ====================
+
+    function selectedIds() {
+        var shown = {};
+        threads.forEach(function (t) { shown[t.id] = true; });
+        return Object.keys(selected).map(Number).filter(function (id) { return shown[id]; });
+    }
+
+    function syncSelection() {
+        var ids = view.name === 'other' ? [] : selectedIds();
+        var n = ids.length, total = view.name === 'other' ? 0 : threads.length;
+
+        $('#bulkBar').toggleClass('d-none', n === 0);
+        $('#bulkCount').text(n + ' ticked');
+        $('#selectAll').prop('checked', n > 0 && n === total).prop('indeterminate', n > 0 && n < total);
+        $('.group-check').each(function () {
+            var g = String($(this).data('ids')).split(',').map(Number);
+            var on = g.filter(function (id) { return selected[id]; }).length;
+            $(this).prop('checked', on > 0 && on === g.length).prop('indeterminate', on > 0 && on < g.length);
+        });
+
+        var inTrash = view.name === 'trash';
+        $('#bulkBar [data-bulk]').each(function () {
+            var a = $(this).data('bulk');
+            $(this).toggleClass('d-none', inTrash ? (a !== 'restore' && a !== 'forget') : (a === 'restore' || a === 'forget'));
+        });
+        $('#bulkBar .dropdown').toggleClass('d-none', inTrash);
+
+        var allStarred = n > 0 && threads.filter(function (t) { return selected[t.id]; }).every(function (t) { return t.starred; });
+        $('#bulkStar').data('bulk', allStarred ? 'unstar' : 'star').find('span').text(allStarred ? 'Unstar' : 'Star');
+        $('#bulkDone').data('bulk', view.name === 'done' ? 'open' : 'done').find('span').text(view.name === 'done' ? 'Back to Inbox' : 'Done');
+    }
+
+    $('#threadList').on('change', '.thread-check', function () {
+        var id = parseInt($(this).data('id'), 10);
+        if (this.checked) selected[id] = true; else delete selected[id];
+        $(this).closest('.thread-item').toggleClass('is-checked', this.checked);
+        syncSelection();
+    });
+
+    $('#threadList').on('change', '.group-check', function () {
+        var on = this.checked;
+        String($(this).data('ids')).split(',').map(Number).forEach(function (id) {
+            if (on) selected[id] = true; else delete selected[id];
+            $('.thread-check[data-id="' + id + '"]').prop('checked', on).closest('.thread-item').toggleClass('is-checked', on);
+        });
+        syncSelection();
+    });
+
+    $('#selectAll').on('change', function () {
+        var on = this.checked;
+        selected = {};
+        if (on) threads.forEach(function (t) { selected[t.id] = true; });
+        $('.thread-check').prop('checked', on).closest('.thread-item').toggleClass('is-checked', on);
+        syncSelection();
+    });
+
+    $('#bulkClear').on('click', function () {
+        selected = {};
+        $('.thread-check').prop('checked', false).closest('.thread-item').removeClass('is-checked');
+        syncSelection();
+    });
+
+    // One action on some conversations; refreshes the list (and the open one if it is among them).
+    function organize(ids, action, extra, quiet) {
+        return $.post(URLS.organize, $.extend({ ids: ids, action: action }, extra || {})).done(function (res) {
+            if (!res || !res.success) { toastr.error((res && res.message) || 'Could not update them.'); return; }
+            if (!quiet) toastr.success(res.message);
+            if (['trash', 'restore', 'forget', 'done', 'open', 'folder'].indexOf(action) >= 0) {
+                ids.forEach(function (id) { delete selected[id]; });
+            }
+            if (action === 'forget' && currentId && ids.indexOf(currentId) >= 0) {
+                clearPane();
+            } else if (currentId && ids.indexOf(currentId) >= 0) {
+                openConversation(currentId, true);
+            }
+            loadThreads(true);
+        }).fail(function (xhr) { fail(xhr, 'Could not update them.'); });
+    }
+
+    $('#bulkBar').on('click', '[data-bulk]', function () {
+        var ids = selectedIds(), action = $(this).data('bulk');
+        if (!ids.length) return;
+        if (action === 'forget') {
+            askConfirm('Delete forever', 'Delete ' + ids.length + ' conversation' + (ids.length === 1 ? '' : 's') +
+                ' for good? Their emails stay on record with each lead, but the conversations are gone from the Inbox.', 'Delete forever', function () { organize(ids, 'forget'); });
+            return;
+        }
+        organize(ids, action);
+    });
+
+    // the star beside a conversation: flips at once, put back if the server says no
+    $('#threadList').on('click', '.star-btn', function (e) {
+        e.stopPropagation();
+        var $b = $(this), id = parseInt($b.data('star'), 10);
+        var t = threads.filter(function (x) { return x.id === id; })[0];
+        var on = !$b.hasClass('is-starred');
+        $b.toggleClass('is-starred', on).find('i').attr('class', 'bx ' + (on ? 'bxs-star' : 'bx-star'));
+        if (t) t.starred = on;
+        $.post(URLS.organize, { ids: [id], action: on ? 'star' : 'unstar' }).done(function () {
+            if (current && currentId === id) { current.conversation.starred = on; renderStar(); }
+            loadThreads(true);
+        }).fail(function (xhr) {
+            $b.toggleClass('is-starred', !on).find('i').attr('class', 'bx ' + (!on ? 'bxs-star' : 'bx-star'));
+            if (t) t.starred = !on;
+            fail(xhr, 'Could not star it.');
+        });
+    });
+
+    // ---- drag conversations onto a folder, Starred, Done, the Inbox or the Trash ----
+
+    $('#threadList').on('dragstart', '.thread-item[data-id]', function (e) {
+        var id = parseInt($(this).data('id'), 10);
+        var ids = selected[id] ? selectedIds() : [id];
+        e.originalEvent.dataTransfer.setData('text/plain', ids.join(','));
+        e.originalEvent.dataTransfer.effectAllowed = 'move';
+    });
+
+    $('#viewNav').on('dragover', '[data-drop]', function (e) {
+        e.preventDefault();
+        $(this).addClass('is-drop');
+    }).on('dragleave drop', '[data-drop]', function () {
+        $(this).removeClass('is-drop');
+    }).on('drop', '[data-drop]', function (e) {
+        e.preventDefault();
+        var ids = String(e.originalEvent.dataTransfer.getData('text/plain') || '').split(',').map(Number).filter(Boolean);
+        if (!ids.length) return;
+        var target = String($(this).data('drop'));
+        if (target.indexOf('folder:') === 0) {
+            organize(ids, 'folder', { folderId: parseInt(target.slice(7), 10) });
+        } else {
+            organize(ids, target === 'open' ? (view.name === 'trash' ? 'restore' : 'open') : target);
+        }
+    });
+
+    // ==================== FOLDERS ====================
+
+    var folderEdit = { id: null, then: null };
+
+    function openFolderModal(folder, then) {
+        folderEdit = { id: folder ? folder.id : null, then: then || null };
+        $('#folderTitle').html('<i class="bx ' + (folder ? 'bx-folder' : 'bx-folder-plus') + ' me-2"></i>' + (folder ? 'Edit the folder' : 'New folder'));
+        $('#folderName').val(folder ? folder.name : '');
+        var color = folder ? folder.color : $('#folderSwatches input').first().val();
+        $('#folderSwatches input').each(function () { this.checked = this.value.toLowerCase() === String(color).toLowerCase(); });
+        if (!$('#folderSwatches input:checked').length) $('#folderSwatches input').first().prop('checked', true);
+        $('#folderDelete').toggleClass('d-none', !folder);
+        $('#folderModal').modal('show');
+    }
+
+    $('#folderModal').on('shown.bs.modal', function () { $('#folderName').trigger('focus'); });
+    $('#btnNewFolder').on('click', function () { openFolderModal(null); });
+    $('#viewNav').on('click', '[data-edit-folder]', function (e) {
+        e.stopPropagation();
+        openFolderModal(folderById(parseInt($(this).data('edit-folder'), 10)));
+    });
+
+    function saveFolder() {
+        var name = $.trim($('#folderName').val());
+        if (!name) { toastr.warning('Give the folder a name.'); return; }
+        var $btn = $('#folderSave');
+        busy($btn, 'Saving...');
+        $.post(URLS.folderSave, { id: folderEdit.id || '', name: name, color: $('#folderSwatches input:checked').val() }).done(function (res) {
+            if (!res || !res.success) { toastr.error((res && res.message) || 'The folder was not saved.'); return; }
+            $('#folderModal').modal('hide');
+            toastr.success(res.message);
+            var then = folderEdit.then;
+            if (then) then(res.data.id); else loadThreads(true);
+            if (view.name === 'folder' && view.folderId === folderEdit.id) $('#listTitle').text(name);
+        }).fail(function (xhr) { fail(xhr, 'The folder was not saved.'); }).always(function () { restore($btn); });
+    }
+
+    $('#folderSave').on('click', saveFolder);
+    $('#folderName').on('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); saveFolder(); } });
+
+    $('#folderDelete').on('click', function () {
+        var f = folderById(folderEdit.id);
+        if (!f) return;
+        $('#folderModal').modal('hide');
+        askConfirm('Delete the folder', 'Delete the folder "' + f.name + '"? Its ' + (f.count || 0) + ' conversation' + (f.count === 1 ? '' : 's') +
+            ' stay in your Inbox views, just without a folder.', 'Delete folder', function () {
+            $.post(URLS.folderDelete, { id: f.id }).done(function (res) {
+                if (!res || !res.success) { toastr.error((res && res.message) || 'The folder was not deleted.'); return; }
+                toastr.success(res.message);
+                if (view.name === 'folder' && view.folderId === f.id) setView('inbox'); else loadThreads(true);
+                if (current && current.conversation.folderId === f.id) current.conversation.folderId = null;
+            }).fail(function (xhr) { fail(xhr, 'The folder was not deleted.'); });
+        });
+    });
+
+    // the Folder menus: the open conversation's, and the ticked ones'
+    $(document).on('click', '#folderMenu [data-folder-pick], #bulkFolderMenu [data-folder-pick]', function (e) {
+        e.preventDefault();
+        var ids = $(this).closest('#bulkFolderMenu').length ? selectedIds() : (currentId ? [currentId] : []);
+        if (ids.length) organize(ids, 'folder', { folderId: parseInt($(this).data('folder-pick'), 10) });
+    });
+
+    $(document).on('click', '#folderMenu [data-folder-new], #bulkFolderMenu [data-folder-new]', function (e) {
+        e.preventDefault();
+        var ids = $(this).closest('#bulkFolderMenu').length ? selectedIds() : (currentId ? [currentId] : []);
+        openFolderModal(null, function (folderId) {
+            if (ids.length) organize(ids, 'folder', { folderId: folderId }); else loadThreads(true);
+        });
     });
 
     // ==================== ONE CONVERSATION ====================
@@ -433,13 +1168,13 @@ $(document).ready(function () {
     function draftKey(id) { return 'lf-inbox-draft-' + id; }
 
     function saveDraft() {
-        if (!currentId) return;
+        if (!currentId || !current) return;
         try {
-            var body = $('#replyBody').val(), subject = $('#replySubject').val();
-            if (body.trim() === '' || (current && body === initialBody(current))) {
+            var body = $('#replyBody').val(), subject = $('#replySubject').val(), cc = $('#replyCc').val();
+            if ((body.trim() === '' || body === initialBody(current)) && !cc.trim()) {
                 localStorage.removeItem(draftKey(currentId));
             } else {
-                localStorage.setItem(draftKey(currentId), JSON.stringify({ subject: subject, body: body }));
+                localStorage.setItem(draftKey(currentId), JSON.stringify({ subject: subject, body: body, cc: cc }));
             }
         } catch (e) { /* private browsing */ }
     }
@@ -448,15 +1183,28 @@ $(document).ready(function () {
         return d.compose.signature ? '\n\n' + d.compose.signature : '';
     }
 
+    function clearPane() {
+        current = null;
+        currentId = null;
+        otherOpen = null;
+        $('#threadHeader, #otherHeader, #composer, #cannotReply').addClass('d-none');
+        $('#threadMessages').html('<div class="empty-state"><i class="bx bx-conversation"></i><p class="text-dark mt-2 mb-1">No conversation selected.</p>' +
+            '<small class="text-secondary">Pick one on the left, or write a new email.</small></div>');
+        try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+    }
+
     function openConversation(id, keepDraft) {
-        if (!id) return;
+        if (!id) return $.Deferred().resolve().promise();
         if (!keepDraft) saveDraft();
         currentId = id;
+        otherOpen = null;
         $('.thread-item').removeClass('is-active');
         $('.thread-item[data-id="' + id + '"]').addClass('is-active');
         try { history.replaceState(null, '', '?c=' + id); } catch (e) { /* ignore */ }
 
-        $('#threadMessages').html('<div class="empty-state"><i class="bx bx-loader-alt bx-spin"></i><p class="text-dark mt-2 mb-0">Loading...</p></div>');
+        if (!keepDraft) {
+            $('#threadMessages').html('<div class="empty-state"><i class="bx bx-loader-alt bx-spin"></i><p class="text-dark mt-2 mb-0">Loading...</p></div>');
+        }
 
         return $.get(URLS.thread, { conversationId: id }).done(function (res) {
             if (!res || !res.success) { toastr.error((res && res.message) || 'Could not load the conversation.'); return; }
@@ -472,9 +1220,16 @@ $(document).ready(function () {
         });
     }
 
+    function renderStar() {
+        var on = current && current.conversation.starred;
+        $('#btnStar').toggleClass('text-warning', !!on).attr('title', on ? 'Starred: click to unstar' : 'Star it')
+            .find('i').attr('class', 'bx ' + (on ? 'bxs-star' : 'bx-star'));
+    }
+
     function renderConversation(d, keepDraft) {
         var c = d.conversation, lead = d.lead, compose = d.compose;
 
+        $('#otherHeader').addClass('d-none');
         $('#threadHeader').removeClass('d-none');
         $('#threadName').text(lead.businessName);
         $('#threadContact').html([esc(lead.email), esc(lead.location), esc(lead.phone)].filter(Boolean).join(' &middot; '));
@@ -486,6 +1241,9 @@ $(document).ready(function () {
             chips += '<span class="badge bg-info text-white src-chip"><i class="bx bx-transfer-alt me-1"></i>Moved to ' + esc(c.movedToFlowName || 'another flow') + '</span>';
         } else if (c.status === 'done') {
             chips += '<span class="badge bg-secondary text-white src-chip"><i class="bx bx-check me-1"></i>Done</span>';
+        }
+        if (c.trashed) {
+            chips += '<span class="badge bg-secondary text-white src-chip"><i class="bx bx-trash me-1"></i>In the Trash</span>';
         }
         if (lead.companies && lead.companies.length) {
             chips += '<span class="badge bg-light text-dark src-chip" title="The companies its search is for">Search for: ' +
@@ -500,8 +1258,13 @@ $(document).ready(function () {
             $('#threadWebsite').addClass('d-none');
         }
 
-        $('#btnDone').toggleClass('d-none', c.status !== 'open');
-        $('#btnReopen').toggleClass('d-none', c.status === 'open');
+        renderStar();
+        markCurrentFolder();
+        $('#btnDone').toggleClass('d-none', c.status !== 'open' || c.trashed);
+        $('#btnReopen').toggleClass('d-none', c.status === 'open' || c.trashed);
+        $('#btnTrash').toggleClass('d-none', c.trashed);
+        $('#btnRestore, #btnForget').toggleClass('d-none', !c.trashed);
+        $('#btnMove').toggleClass('d-none', c.trashed);
 
         var notice = '';
         if (c.note) {
@@ -509,7 +1272,11 @@ $(document).ready(function () {
         }
         if (c.status === 'moved') {
             notice += '<div class="alert alert-info py-2 mb-2 text-dark" style="font-size:12.5px;"><i class="bx bx-transfer-alt me-1"></i>Moved into the flow "' +
-                esc(c.movedToFlowName || 'another flow') + '". It comes back to Open if they write to this mailbox again.</div>';
+                esc(c.movedToFlowName || 'another flow') + '". It comes back to the Inbox if they write to this mailbox again.</div>';
+        }
+        if (c.trashed) {
+            notice += '<div class="alert alert-light border py-2 mb-2 text-dark" style="font-size:12.5px;"><i class="bx bx-trash me-1"></i>In the Trash. ' +
+                'Restore it, or delete it forever. It comes back by itself if they write again.</div>';
         }
         $('#threadNotice').html(notice);
 
@@ -529,11 +1296,13 @@ $(document).ready(function () {
             if (!keepDraft) {
                 $('#replySubject').val(draft && draft.subject ? draft.subject : compose.subject);
                 $('#replyBody').val(draft && draft.body ? draft.body : initialBody(d));
+                $('#replyCc').val(draft && draft.cc ? draft.cc : '');
+                $('#replyCcWrap').toggleClass('d-none', !(draft && draft.cc));
+                sender = null;
+                assassin = null;
+                lastSpamKey = '';
+                $('#senderList').html('<li class="text-secondary">Checked when you start typing.</li>');
             }
-            sender = null;
-            assassin = null;
-            lastSpamKey = '';
-            $('#senderList').html('<li class="text-secondary">Checked when you start typing.</li>');
             scoreNow();
             scheduleServerCheck();
         } else {
@@ -549,6 +1318,9 @@ $(document).ready(function () {
         }
 
         var html = '', fold = [];
+        var forwardLink = function (id) {
+            return '<a href="#" class="msg-act" data-forward="' + esc(id) + '" title="Forward it to someone"><i class="bx bx-share"></i> Forward</a>';
+        };
 
         var flush = function () {
             if (!fold.length) return;
@@ -563,7 +1335,8 @@ $(document).ready(function () {
                 fold.map(function (e) {
                     return '<div class="flow-fold-item"><div class="d-flex flex-wrap justify-content-between gap-2"><span class="text-dark fw-semibold">' + esc(e.subject || '(no subject)') + '</span>' +
                         '<span class="text-secondary">' + esc(e.atLabel) + (e.status && e.status !== 'sent' ? ' &middot; ' + esc(e.status) : '') +
-                        (e.opens ? ' &middot; <span class="text-success" title="' + esc('Last opened ' + e.openedLabel) + '"><i class="bx bx-envelope-open"></i> Opened' + (e.opens > 1 ? ' ' + e.opens + '&times;' : '') + '</span>' : '') + '</span></div>' +
+                        (e.opens ? ' &middot; <span class="text-success" title="' + esc('Last opened ' + e.openedLabel) + '"><i class="bx bx-envelope-open"></i> Opened' + (e.opens > 1 ? ' ' + e.opens + '&times;' : '') + '</span>' : '') +
+                        ' &middot; ' + forwardLink(e.id) + '</span></div>' +
                         (e.errorMessage ? '<div class="text-danger" style="font-size:12px;">' + esc(e.errorMessage) + '</div>' : '') +
                         '<div class="msg-body text-dark">' + esc(e.body) + '</div></div>';
                 }).join('') + '</div></div>';
@@ -585,17 +1358,30 @@ $(document).ready(function () {
             }
 
             var out = e.type === 'reply';
+            var fwd = out && e.outKind === 'forward';
             var body = out ? e.body : (e.newPart || e.body);
             var quoted = !out && e.newPart && e.body && e.body.length > e.newPart.length + 20;
+            var who = !out ? (e.fromName || e.from) : (fwd ? 'You forwarded it' : (e.outKind === 'new' ? 'You (new email)' : 'You'));
+            var rest = '';
 
-            html += '<div class="msg-row ' + (out ? 'is-out' : 'is-in') + (e.isBounce ? ' is-bounce' : '') + '"><div class="msg-bubble">' +
-                '<div class="msg-meta text-secondary"><strong class="text-dark">' + esc(out ? 'You' : (e.fromName || e.from)) + '</strong>' +
-                (out ? '' : '<span>' + esc(e.from) + '</span>') + '<span>' + esc(e.atLabel) + '</span>' +
+            if (fwd) {
+                var at = (e.body || '').indexOf(FORWARD_MARK);
+                if (at >= 0) { rest = e.body.slice(at); body = $.trim(e.body.slice(0, at)); }
+            }
+
+            html += '<div class="msg-row ' + (out ? 'is-out' : 'is-in') + (fwd ? ' is-fwd' : '') + (e.isBounce ? ' is-bounce' : '') + '"><div class="msg-bubble">' +
+                '<div class="msg-meta text-secondary"><strong class="text-dark">' + esc(who) + '</strong>' +
+                (out ? '' : '<span>' + esc(e.from) + '</span>') +
+                (out && (fwd || e.outKind === 'new') && e.to ? '<span>to ' + esc(e.to) + '</span>' : '') +
+                (e.cc ? '<span>Cc ' + esc(e.cc) + '</span>' : '') +
+                '<span>' + esc(e.atLabel) + '</span>' +
                 (e.isBounce ? '<span class="badge bg-warning text-dark">Bounce</span>' : '') +
-                (e.unread ? '<span class="badge bg-danger">New</span>' : '') + '</div>' +
+                (e.unread ? '<span class="badge bg-danger">New</span>' : '') +
+                (fwd ? '' : forwardLink(e.id)) + '</div>' +
                 (e.subject ? '<div class="msg-subject">' + esc(e.subject) + '</div>' : '') +
-                '<div class="msg-body">' + esc(body) + '</div>' +
+                (body ? '<div class="msg-body">' + esc(body) + '</div>' : '') +
                 (quoted ? '<a href="#" class="small show-quoted">Show the quoted email</a><div class="msg-quoted text-secondary d-none">' + esc(e.body) + '</div>' : '') +
+                (rest ? '<a href="#" class="small show-quoted">Show the forwarded email</a><div class="msg-quoted text-secondary d-none">' + esc(rest) + '</div>' : '') +
                 '</div></div>';
         });
         flush();
@@ -614,22 +1400,42 @@ $(document).ready(function () {
         $(this).next('.msg-quoted').toggleClass('d-none');
     });
 
-    // ==================== SEND ====================
+    // ---- the header buttons ----
+
+    $('#btnStar').on('click', function () {
+        if (!current) return;
+        var on = !current.conversation.starred;
+        current.conversation.starred = on;
+        renderStar();
+        organize([currentId], on ? 'star' : 'unstar', null, true);
+    });
+    $('#btnTrash').on('click', function () { if (currentId) organize([currentId], 'trash'); });
+    $('#btnRestore').on('click', function () { if (currentId) organize([currentId], 'restore'); });
+    $('#btnForget').on('click', function () {
+        if (!currentId || !current) return;
+        var id = currentId;
+        askConfirm('Delete forever', 'Delete the conversation with ' + current.lead.businessName + ' for good? Their emails stay on record with the lead, but the conversation is gone from the Inbox.',
+            'Delete forever', function () { organize([id], 'forget'); });
+    });
+
+    // ==================== REPLY ====================
 
     function send() {
         if (!current || !current.compose.canReply) return;
-        var subject = $.trim($('#replySubject').val()), body = $('#replyBody').val();
+        var subject = $.trim($('#replySubject').val()), body = $('#replyBody').val(), cc = $.trim($('#replyCc').val());
 
         if (!subject) { toastr.warning('Add a subject.'); return; }
         if (!$.trim(body.replace(current.compose.signature || '', ''))) { toastr.warning('Write your reply first.'); return; }
 
         var $btn = $('#btnSendReply');
         busy($btn, 'Sending...');
-        $.post(URLS.reply, { conversationId: currentId, subject: subject, body: body }).done(function (res) {
+        $.post(URLS.reply, { conversationId: currentId, subject: subject, body: body, cc: cc }).done(function (res) {
             if (!res || !res.success) { toastr.error((res && res.message) || 'The reply was not sent.'); return; }
             toastr.success(res.message, 'Sent');
             try { localStorage.removeItem(draftKey(currentId)); } catch (e) { /* ignore */ }
             $('#replyBody').val('');
+            $('#replyCc').val('');
+            $('#replyCcWrap').addClass('d-none');
             openConversation(currentId, true).done(function () {
                 $('#replyBody').val(initialBody(current));
                 scoreNow();
@@ -639,8 +1445,14 @@ $(document).ready(function () {
     }
 
     $('#btnSendReply').on('click', send);
-    $('#replyBody, #replySubject').on('keydown', function (e) {
+    $('#replyBody, #replySubject, #replyCc').on('keydown', function (e) {
         if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); send(); }
+    });
+
+    $('#replyCcToggle').on('click', function (e) {
+        e.preventDefault();
+        $('#replyCcWrap').toggleClass('d-none');
+        if (!$('#replyCcWrap').hasClass('d-none')) $('#replyCc').trigger('focus');
     });
 
     // ==================== STATUS ====================
@@ -723,6 +1535,364 @@ $(document).ready(function () {
         }).fail(function (xhr) { fail(xhr, 'Could not move them.'); }).always(function () { restore($btn); $btn.prop('disabled', !$('input[name="moveFlow"]:checked').length); });
     });
 
+    // ==================== NEW EMAIL ====================
+
+    var COMPOSE_DRAFT = 'lf-inbox-compose';
+    var picked = null;           // the lead picked in "To": { id, name, email, location, status }
+    var suggestXhr = null, suggestTimer = null, suggestions = [], suggestAt = -1;
+
+    function sendingBoxes() {
+        return MAILBOXES.filter(function (m) { return m.smtp; });
+    }
+
+    function composeSignature() {
+        var m = mailbox($('#cmpFrom').val());
+        return m && m.signature ? m.signature : '';
+    }
+
+    function openCompose() {
+        var boxes = sendingBoxes();
+        $('#cmpFrom').html(boxes.map(function (m) {
+            return '<option value="' + esc(m.key) + '">' + esc(m.name) + (m.address ? ' (' + esc(m.address) + ')' : '') + '</option>';
+        }).join(''));
+
+        var draft = null;
+        try { draft = JSON.parse(localStorage.getItem(COMPOSE_DRAFT) || 'null'); } catch (e) { draft = null; }
+        var start = draft && mailbox(draft.from) ? draft.from
+            : (current && mailbox(current.conversation.mailbox) && mailbox(current.conversation.mailbox).smtp ? current.conversation.mailbox
+            : (view.mailbox !== 'all' && mailbox(view.mailbox) && mailbox(view.mailbox).smtp ? view.mailbox : (boxes[0] ? boxes[0].key : '')));
+        $('#cmpFrom').val(start);
+        $('#cmpFrom').data('signature', composeSignature());
+
+        picked = draft && draft.picked ? draft.picked : null;
+        $('#cmpTo').val(draft ? draft.to || '' : '');
+        $('#cmpCc').val(draft ? draft.cc || '' : '');
+        $('#cmpSubject').val(draft ? draft.subject || '' : '');
+        $('#cmpBody').val(draft && draft.body ? draft.body : (composeSignature() ? '\n\n' + composeSignature() : ''));
+        hideSuggestions();
+        toNote();
+        composeScore();
+        $('#cmpSend').prop('disabled', !boxes.length);
+        $('#composeModal').modal('show');
+    }
+
+    $('#btnCompose').on('click', openCompose);
+    $('#composeModal').on('shown.bs.modal', function () {
+        ($('#cmpTo').val() ? $('#cmpSubject').val() ? $('#cmpBody') : $('#cmpSubject') : $('#cmpTo')).trigger('focus');
+    });
+
+    function saveComposeDraft() {
+        try {
+            var body = $('#cmpBody').val(), sig = composeSignature();
+            var empty = !$.trim($('#cmpTo').val()) && !$.trim($('#cmpSubject').val()) && !$.trim($('#cmpCc').val()) && (!$.trim(body) || $.trim(body) === $.trim(sig));
+            if (empty) { localStorage.removeItem(COMPOSE_DRAFT); return; }
+            localStorage.setItem(COMPOSE_DRAFT, JSON.stringify({ from: $('#cmpFrom').val(), to: $('#cmpTo').val(), picked: picked, cc: $('#cmpCc').val(), subject: $('#cmpSubject').val(), body: body }));
+        } catch (e) { /* private browsing */ }
+    }
+
+    $('#cmpDiscard').on('click', function (e) {
+        e.preventDefault();
+        try { localStorage.removeItem(COMPOSE_DRAFT); } catch (err) { /* ignore */ }
+        $('#composeModal').modal('hide');
+        toastr.info('Draft discarded.');
+    });
+
+    // a new From: swap the signature if the message is still only the old one
+    $('#cmpFrom').on('change', function () {
+        var before = $(this).data('signature') || '', after = composeSignature();
+        var body = $('#cmpBody').val();
+        if (!$.trim(body) || $.trim(body) === $.trim(before)) {
+            $('#cmpBody').val(after ? '\n\n' + after : '');
+        } else if (before && body.indexOf(before) >= 0) {
+            $('#cmpBody').val(body.replace(before, after));
+        }
+        $(this).data('signature', after);
+        composeScore();
+        saveComposeDraft();
+    });
+
+    function toNote() {
+        var to = $.trim($('#cmpTo').val());
+        if (picked && picked.email.toLowerCase() === to.toLowerCase()) {
+            $('#cmpToNote').html('<i class="bx bx-user-check text-success me-1"></i><span class="text-dark">' + esc(picked.name) + '</span>' +
+                (picked.location ? ' <span class="text-secondary">&middot; ' + esc(picked.location) + '</span>' : '') +
+                ' <span class="badge bg-light text-dark">' + esc(STATUS_LABELS[picked.status] || picked.status) + '</span>');
+        } else if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+            $('#cmpToNote').html('<span class="text-secondary"><i class="bx bx-info-circle me-1"></i>If this address is not one of your leads, it becomes a contact when you send.</span>');
+        } else {
+            $('#cmpToNote').html('');
+        }
+    }
+
+    function hideSuggestions() {
+        suggestions = [];
+        suggestAt = -1;
+        $('#cmpToList').addClass('d-none').empty();
+        $('#cmpTo').attr('aria-expanded', 'false');
+    }
+
+    function showSuggestions(list) {
+        suggestions = list;
+        suggestAt = -1;
+        if (!list.length) { hideSuggestions(); return; }
+        $('#cmpToList').removeClass('d-none').html(list.map(function (c, i) {
+            return '<div class="list-group-item" role="option" data-at="' + i + '"><div class="text-dark fw-semibold">' + esc(c.name) + '</div>' +
+                '<div class="text-secondary small">' + esc(c.email) + (c.location ? ' &middot; ' + esc(c.location) : '') + '</div></div>';
+        }).join(''));
+        $('#cmpTo').attr('aria-expanded', 'true');
+    }
+
+    function pick(i) {
+        var c = suggestions[i];
+        if (!c) return;
+        picked = c;
+        $('#cmpTo').val(c.email);
+        hideSuggestions();
+        toNote();
+        saveComposeDraft();
+        $('#cmpSubject').trigger('focus');
+    }
+
+    $('#cmpTo').on('input', function () {
+        var q = $.trim($(this).val());
+        if (picked && picked.email.toLowerCase() !== q.toLowerCase()) picked = null;
+        toNote();
+        saveComposeDraft();
+        clearTimeout(suggestTimer);
+        if (q.length < 2) { hideSuggestions(); return; }
+        suggestTimer = setTimeout(function () {
+            if (suggestXhr) suggestXhr.abort();
+            suggestXhr = $.get(URLS.contacts, { q: q }).done(function (res) {
+                if (res && res.success && $.trim($('#cmpTo').val()) === q) showSuggestions(res.data.contacts || []);
+            }).always(function () { suggestXhr = null; });
+        }, 250);
+    });
+
+    $('#cmpTo').on('keydown', function (e) {
+        if (!suggestions.length) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            suggestAt = (suggestAt + (e.key === 'ArrowDown' ? 1 : -1) + suggestions.length) % suggestions.length;
+            $('#cmpToList .list-group-item').removeClass('is-hover').eq(suggestAt).addClass('is-hover');
+        } else if (e.key === 'Enter' && suggestAt >= 0) {
+            e.preventDefault();
+            pick(suggestAt);
+        } else if (e.key === 'Escape') {
+            e.stopPropagation();
+            hideSuggestions();
+        }
+    });
+
+    $('#cmpToList').on('mousedown', '.list-group-item', function (e) {
+        e.preventDefault();   // keep the focus in "To" until it is picked
+        pick(parseInt($(this).data('at'), 10));
+    });
+    $('#cmpTo').on('blur', function () { setTimeout(hideSuggestions, 150); });
+
+    function composeScore() {
+        var subject = $('#cmpSubject').val() || '', text = $('#cmpBody').val() || '';
+        var found = localFindings(subject, text, composeSignature());
+        var score = found.reduce(function (s, f) { return s + f.points; }, 0);
+        $('#cmpSpam').html('<div class="d-flex flex-wrap align-items-center gap-2"><i class="bx bx-shield-quarter text-primary"></i>' +
+            '<span class="text-dark fw-semibold">Spam score ' + score.toFixed(1) + '</span>' + verdict(score)[1] +
+            '<span class="text-secondary small">(quick check: 5 or more reads as spam)</span></div>' +
+            (found.length ? '<ul>' + found.slice(0, 4).map(function (f) {
+                return '<li class="text-dark">' + esc(f.plain) + ' <span class="text-secondary">' + esc(f.fix) + '</span></li>';
+            }).join('') + '</ul>' : ''));
+    }
+
+    $('#cmpSubject, #cmpBody, #cmpCc').on('input', function () {
+        composeScore();
+        clearTimeout($(this).data('draftTimer'));
+        $(this).data('draftTimer', setTimeout(saveComposeDraft, 500));
+    });
+
+    function sendCompose() {
+        var to = $.trim($('#cmpTo').val()), subject = $.trim($('#cmpSubject').val()), body = $('#cmpBody').val();
+        if (!to) { toastr.warning('Who is it to?'); $('#cmpTo').trigger('focus'); return; }
+        if (!subject) { toastr.warning('Add a subject.'); $('#cmpSubject').trigger('focus'); return; }
+        if (!$.trim(body.replace(composeSignature(), ''))) { toastr.warning('Write the email first.'); $('#cmpBody').trigger('focus'); return; }
+
+        var $btn = $('#cmpSend');
+        busy($btn, 'Sending...');
+        $.post(URLS.compose, {
+            mailbox: $('#cmpFrom').val(), to: to, toName: picked ? picked.name : '', leadId: picked ? picked.id : '',
+            cc: $.trim($('#cmpCc').val()), subject: subject, body: body
+        }).done(function (res) {
+            if (!res || !res.success) { toastr.error((res && res.message) || 'The email was not sent.'); return; }
+            try { localStorage.removeItem(COMPOSE_DRAFT); } catch (e) { /* ignore */ }
+            $('#composeModal').modal('hide');
+            toastr.success(res.message, 'Sent', { timeOut: 7000 });
+            loadList(true);
+            if (res.data.conversationId) openConversation(res.data.conversationId);
+        }).fail(function (xhr) { fail(xhr, 'The email was not sent.'); }).always(function () { restore($btn); });
+    }
+
+    $('#cmpSend').on('click', sendCompose);
+    $('#composeModal').on('keydown', 'input, textarea', function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); sendCompose(); }
+    });
+
+    // ==================== FORWARD ====================
+
+    var forwarding = null;
+
+    $('#threadMessages').on('click', '[data-forward]', function (e) {
+        e.preventDefault();
+        if (!current) return;
+        var id = String($(this).data('forward'));
+        var entry = (current.entries || []).filter(function (x) { return x.id === id; })[0];
+        if (!entry) return;
+        forwarding = { conversationId: currentId, entryId: id };
+
+        var from = entry.type === 'received' ? (entry.fromName ? entry.fromName + ' <' + entry.from + '>' : entry.from) : 'You (' + (entry.from || current.compose.fromEmail) + ')';
+        $('#fwdPreview').html('<div class="text-dark fw-semibold">' + esc(entry.subject || '(no subject)') + '</div>' +
+            '<div class="text-secondary mb-1">From ' + esc(from) + ' &middot; ' + esc(entry.atLabel) + '</div>' +
+            '<div class="msg-body text-dark">' + esc(entry.body) + '</div>');
+        $('#fwdFrom').html('<i class="bx bx-envelope me-1"></i>It goes from <strong class="text-dark">' + esc(current.compose.fromLabel) + '</strong>.');
+        $('#fwdTo, #fwdCc, #fwdNote').val('');
+        $('#forwardModal').modal('show');
+    });
+
+    $('#forwardModal').on('shown.bs.modal', function () { $('#fwdTo').trigger('focus'); });
+
+    $('#fwdSend').on('click', function () {
+        if (!forwarding) return;
+        var to = $.trim($('#fwdTo').val());
+        if (!to) { toastr.warning('Who is it to?'); $('#fwdTo').trigger('focus'); return; }
+        var $btn = $(this);
+        busy($btn, 'Forwarding...');
+        $.post(URLS.forward, $.extend({}, forwarding, { to: to, cc: $.trim($('#fwdCc').val()), note: $('#fwdNote').val() })).done(function (res) {
+            if (!res || !res.success) { toastr.error((res && res.message) || 'It was not forwarded.'); return; }
+            $('#forwardModal').modal('hide');
+            toastr.success(res.message, 'Forwarded');
+            if (currentId === forwarding.conversationId) openConversation(currentId, true);
+            loadThreads(true);
+        }).fail(function (xhr) { fail(xhr, 'It was not forwarded.'); }).always(function () { restore($btn); });
+    });
+
+    // ==================== OTHER MAIL ====================
+
+    function loadOther(quiet) {
+        if (listXhr) listXhr.abort();
+        listXhr = $.get(URLS.other, { mailbox: view.mailbox, search: view.search }).done(function (res) {
+            if (!res || !res.success) { if (!quiet) toastr.error((res && res.message) || 'Could not load the other mail.'); return; }
+            if (view.name !== 'other') return;
+            senders = res.data.senders || [];
+            threads = [];
+            var total = senders.reduce(function (n, s) { return n + s.count; }, 0);
+            if (view.mailbox === 'all' && !view.search) $('[data-view-count="other"]').text(total || '');
+            renderOther();
+        }).fail(function (xhr) {
+            if (xhr.statusText !== 'abort' && !quiet) fail(xhr, 'Could not load the other mail.');
+        }).always(function () { listXhr = null; });
+
+        return listXhr;
+    }
+
+    function renderOther() {
+        $('#threadCount').text(senders.length + (senders.length === 1 ? ' sender' : ' senders'));
+        var list = view.unreadOnly ? senders.filter(function (s) { return s.unreadCount > 0; }) : senders;
+
+        if (!list.length) {
+            $('#threadList').html('<div class="empty-state"><i class="bx bx-user-voice"></i><p class="text-dark mt-2 mb-1">No other mail.</p>' +
+                '<small class="text-secondary">Emails from addresses that match none of your leads show here, to answer or delete.</small></div>');
+            syncSelection();
+            return;
+        }
+
+        $('#threadList').html(list.map(function (s) {
+            var unread = s.unreadCount > 0;
+            var on = otherOpen && otherOpen.key === s.key;
+            return '<div class="thread-item' + (unread ? ' is-unread' : '') + (on ? ' is-active' : '') + '" role="button" tabindex="0" data-other="' + esc(s.key) + '">' +
+                '<div class="thread-main">' +
+                  '<div class="d-flex align-items-center justify-content-between gap-2">' +
+                    '<div class="d-flex align-items-center gap-2" style="min-width:0;">' + (unread ? '<span class="unread-dot"></span>' : '') +
+                      '<span class="thread-name text-truncate">' + esc(s.name) + '</span></div>' +
+                    '<span class="thread-time text-secondary">' + esc(s.lastAtLabel) + '</span>' +
+                  '</div>' +
+                  '<div class="text-secondary small text-truncate">' + esc(s.email) + '</div>' +
+                  '<div class="d-flex flex-wrap gap-1 my-1">' +
+                    '<span class="badge co-chip" style="background:' + esc(s.color) + ';">' + esc(s.companyName || 'Main mailbox') + '</span>' +
+                    '<span class="badge bg-light text-dark src-chip">' + s.count + ' email' + (s.count === 1 ? '' : 's') + '</span>' +
+                    (s.isBounce ? '<span class="badge bg-warning text-dark src-chip">Bounce</span>' : '') +
+                    (unread ? '<span class="badge bg-danger src-chip">' + s.unreadCount + ' new</span>' : '') +
+                  '</div>' +
+                  '<div class="thread-snippet text-secondary">' + esc(s.snippet || s.subject) + '</div>' +
+                '</div>' +
+            '</div>';
+        }).join(''));
+        syncSelection();
+    }
+
+    $('#threadList').on('click', '.thread-item[data-other]', function () {
+        var key = String($(this).data('other'));
+        var s = senders.filter(function (x) { return x.key === key; })[0];
+        if (s) { openOther(s); bringPaneIntoView(); }
+    });
+
+    function openOther(s) {
+        saveDraft();
+        current = null;
+        currentId = null;
+        otherOpen = s;
+        $('.thread-item').removeClass('is-active');
+        $('.thread-item[data-other="' + s.key + '"]').addClass('is-active').removeClass('is-unread');
+        try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+
+        $('#threadHeader, #composer, #cannotReply').addClass('d-none');
+        $('#otherHeader').removeClass('d-none');
+        $('#otherName').text(s.name);
+        $('#otherContact').html(esc(s.email) + ' &middot; to ' + esc(s.mailboxName));
+        $('#otherNote').html('<i class="bx bx-info-circle me-1"></i>This address matches none of your leads. <strong>Answer</strong> adds them to your leads as a contact ' +
+            '(no flow emails them) and moves these emails into a conversation, where you reply as usual.');
+        $('#btnOtherClaim').prop('disabled', false);
+        $('#threadMessages').html('<div class="empty-state"><i class="bx bx-loader-alt bx-spin"></i><p class="text-dark mt-2 mb-0">Loading...</p></div>');
+
+        $.get(URLS.otherThread, { email: s.email, mailbox: s.mailbox }).done(function (res) {
+            if (!res || !res.success || otherOpen !== s) return;
+            var d = res.data;
+            if (d.blocked) {
+                $('#otherNote').html('<i class="bx bx-block me-1"></i>This address is on the do-not-email list, so it cannot be answered from here.');
+                $('#btnOtherClaim').prop('disabled', true);
+            }
+            renderEntries(d.entries.map(function (e) { return $.extend({ type: 'received' }, e); }));
+            $('#threadMessages [data-forward]').remove();   // forwarding works inside a conversation
+            s.unreadCount = 0;
+        }).fail(function (xhr) {
+            $('#threadMessages').html('<div class="empty-state"><i class="bx bx-error-circle"></i><p class="text-dark mt-2 mb-0">' +
+                esc((xhr.responseJSON && xhr.responseJSON.message) || 'Could not load the emails.') + '</p></div>');
+        });
+    }
+
+    $('#btnOtherClaim').on('click', function () {
+        if (!otherOpen) return;
+        var s = otherOpen, $btn = $(this);
+        busy($btn, 'Adding...');
+        $.post(URLS.otherClaim, { email: s.email, mailbox: s.mailbox }).done(function (res) {
+            if (!res || !res.success) { toastr.error((res && res.message) || 'That could not be done.'); return; }
+            toastr.success(res.message);
+            otherOpen = null;
+            setView('inbox');
+            if (res.data.conversationId) {
+                openConversation(res.data.conversationId).done(function () { $('#replyBody').trigger('focus'); });
+            }
+        }).fail(function (xhr) { fail(xhr, 'That could not be done.'); }).always(function () { restore($btn); });
+    });
+
+    $('#btnOtherDelete').on('click', function () {
+        if (!otherOpen) return;
+        var s = otherOpen;
+        askConfirm('Delete their emails', 'Delete the ' + s.count + ' email' + (s.count === 1 ? '' : 's') + ' from ' + s.email + ' in "Other mail"?', 'Delete', function () {
+            $.post(URLS.otherDelete, { email: s.email, mailbox: s.mailbox }).done(function (res) {
+                if (!res || !res.success) { toastr.error((res && res.message) || 'They were not deleted.'); return; }
+                toastr.success(res.message);
+                clearPane();
+                loadOther(true);
+            }).fail(function (xhr) { fail(xhr, 'They were not deleted.'); });
+        });
+    });
+
     // ==================== CHECK FOR REPLIES ====================
 
     $('#btnFetchNow').on('click', function () {
@@ -730,7 +1900,7 @@ $(document).ready(function () {
         busy($btn, 'Checking...');
         $.post(URLS.fetch, { mailbox: view.mailbox }).done(function (res) {
             toastr[res && res.success ? 'success' : 'warning']((res && res.message) || 'Checked.');
-            loadThreads(true);
+            loadList(true);
             if (currentId) openConversation(currentId, true);
         }).fail(function (xhr) { fail(xhr, 'Could not check the mailboxes.'); }).always(function () { restore($btn); });
     });
@@ -750,10 +1920,10 @@ $(document).ready(function () {
     ];
     var SHORTENERS = /\b(bit\.ly|tinyurl\.com|goo\.gl|t\.co|ow\.ly|is\.gd|buff\.ly|rebrand\.ly|cutt\.ly|shorturl\.at|rb\.gy)\b/i;
 
-    function localFindings(subject, text) {
+    function localFindings(subject, text, signature) {
         var out = [];
         var add = function (points, plain, fix) { out.push({ points: points, plain: plain, fix: fix }); };
-        var body = text.replace(current && current.compose.signature ? current.compose.signature : '\u0000', ' ');
+        var body = text.replace(signature ? signature : '\u0000', ' ');
         var words = body.trim() ? body.trim().split(/\s+/) : [];
         var all = (subject + ' ' + body).toLowerCase();
 
@@ -794,7 +1964,7 @@ $(document).ready(function () {
     function scoreNow() {
         if (!current) return;
         var subject = $('#replySubject').val() || '', text = $('#replyBody').val() || '';
-        var local = localFindings(subject, text);
+        var local = localFindings(subject, text, current.compose.signature);
         var localScore = local.reduce(function (sum, f) { return sum + f.points; }, 0);
         var key = subject + '\u0001' + text;
         var useServer = assassin && assassin.available && assassin.key === key;
@@ -872,18 +2042,20 @@ $(document).ready(function () {
         scheduleServerCheck();
     });
 
-    $('#replyBody, #replySubject').on('input', function () {
+    $('#replyBody, #replySubject, #replyCc').on('input', function () {
         scoreNow();
         scheduleServerCheck();
         clearTimeout($(this).data('draftTimer'));
         $(this).data('draftTimer', setTimeout(saveDraft, 600));
     });
 
-    $(window).on('beforeunload', saveDraft);
+    $(window).on('beforeunload', function () { saveDraft(); saveComposeDraft(); });
 
     // ==================== START ====================
 
     renderPills();
+    renderNav();
+    syncSelection();
 
     var first = loadThreads();
 
@@ -892,11 +2064,9 @@ $(document).ready(function () {
     } else if (openLeadId) {
         $.post(URLS.open, { leadId: openLeadId }).done(function (res) {
             if (res && res.success) {
-                if (res.data.status && res.data.status !== 'open') {
-                    $('#statusTabs .nav-link[data-status="all"]').trigger('click');
-                }
+                if (res.data.status && res.data.status !== 'open') setView('all');
                 openConversation(res.data.conversationId);
-                first.always(function () { loadThreads(true); });
+                if (first) first.always(function () { loadThreads(true); });
             } else {
                 toastr.error((res && res.message) || 'That lead has no conversation.');
             }
@@ -905,7 +2075,8 @@ $(document).ready(function () {
 
     setInterval(function () {
         if (document.hidden) return;
-        loadThreads(true);
+        // a quiet refresh keeps the ticks; a sender's emails stay where they are
+        loadList(true);
     }, POLL_MS);
 });
 </script>

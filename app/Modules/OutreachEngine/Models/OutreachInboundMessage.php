@@ -28,6 +28,11 @@ class OutreachInboundMessage extends BaseModel
         'inReplyTo',
         'senderEmail',
         'senderName',
+        // What was sent from the Inbox (2026-12-17): reply | new | forward, the address a
+        // forward went to (null = the lead), and copies
+        'outKind',
+        'toEmail',
+        'ccEmails',
         'subject',
         'bodyText',
         'bodyHtml',
@@ -66,6 +71,11 @@ class OutreachInboundMessage extends BaseModel
     // Which way the message travelled.
     const DIRECTION_INBOUND = 'inbound';
     const DIRECTION_OUTBOUND = 'outbound';
+
+    // What an outbound row was.
+    const OUT_REPLY = 'reply';
+    const OUT_NEW = 'new';
+    const OUT_FORWARD = 'forward';
 
     // ==================== SCOPES ====================
 

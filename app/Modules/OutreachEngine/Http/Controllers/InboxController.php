@@ -9,6 +9,7 @@ use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachFlow;
 use App\Modules\OutreachEngine\Models\OutreachFlowRun;
 use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
+use App\Modules\OutreachEngine\Models\OutreachInboxFolder;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
@@ -27,6 +28,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -43,6 +45,10 @@ use Illuminate\Support\Facades\Validator;
  * Replies typed here go out of the conversation's mailbox and are stored as outbound
  * outreach_inbound_messages rows, not email logs, so a human answering never uses up the
  * automated daily limit. Every body is shown as plain text (a reply comes from a stranger).
+ *
+ * Like a mailbox (2026-12-17): views (Inbox = open, Starred, Sent, Done, Moved, All mail,
+ * Trash, and the owner's folders), search through the emails too, copies (Cc). New emails,
+ * forwards, folders, the bulk actions and "Other mail" are InboxMailController's.
  *
  * webhook() is the one unauthenticated action in the module. It carries no session and
  * no CSRF token, so it proves itself with a shared secret derived from the settings row
@@ -69,6 +75,12 @@ class InboxController extends Controller
     const BOUNCE_SUBJECT_PATTERN = '/undeliverable|delivery status notification|returned mail|delivery has failed|mail delivery failed|failure notice/i';
 
     const STATUSES = ['open', 'done', 'moved', 'all'];
+
+    /** The list's views; "folder" takes a folderId. */
+    const VIEWS = ['inbox', 'starred', 'sent', 'done', 'moved', 'all', 'trash', 'folder'];
+
+    /** Most addresses in Cc. */
+    const MAX_CC = 5;
 
     /** @var \App\Modules\OutreachEngine\Services\SettingsResolver */
     protected $resolver;
@@ -118,8 +130,9 @@ class InboxController extends Controller
         $all = $boxes->all();
 
         return view('outreach::inbox', [
+            // with each company's signature, for a new email from the Inbox
             'mailboxes' => array_values(array_map(function (Mailbox $m) {
-                return $m->present();
+                return $m->present() + ['signature' => $m->company ? (string) $m->company->signature : ''];
             }, $all)),
             'anyImap' => collect($all)->contains(function (Mailbox $m) {
                 return $m->imapReady();
@@ -146,14 +159,20 @@ class InboxController extends Controller
 
             if (!OutreachConversation::tableExists()) {
                 return response()->json(['success' => true, 'message' => 'No conversations yet.', 'data' => [
-                    'threads' => [], 'counts' => ['statuses' => [], 'mailboxes' => []], 'unreadTotal' => 0, 'unmatchedCount' => 0]]);
+                    'threads' => [], 'counts' => ['statuses' => [], 'mailboxes' => [], 'views' => []], 'folders' => [], 'unreadTotal' => 0, 'unmatchedCount' => 0]]);
             }
 
             $mailbox = (string) $request->query('mailbox', 'all');
             $status = in_array($request->query('status'), self::STATUSES, true) ? (string) $request->query('status') : 'open';
+            // ?view= (the page) wins over the older ?status=
+            $view = in_array($request->query('view'), self::VIEWS, true) ? (string) $request->query('view')
+                : ['open' => 'inbox', 'done' => 'done', 'moved' => 'moved', 'all' => 'all'][$status];
+            $folderId = (int) $request->query('folderId', 0);
             $search = trim((string) $request->query('search', ''));
 
-            $base = OutreachConversation::query()->active()->forUser($userId);
+            $all = OutreachConversation::query()->active()->forUser($userId);
+            // Everything but the Trash
+            $base = (clone $all)->whereNull('trashedAt');
 
             // Unread replies per lead and mailbox. The unread set is small: it is read
             // whole and matched to the conversations here.
@@ -176,30 +195,49 @@ class InboxController extends Controller
                     $unreadTotal += $n;
                 });
 
+            $inMailbox = function ($q) use ($mailbox) {
+                if ($mailbox !== 'all') {
+                    $q->where('mailbox', $mailbox);
+                }
+            };
+
             $statusCounts = ['open' => 0, 'done' => 0, 'moved' => 0, 'all' => 0];
-            (clone $base)->when($mailbox !== 'all', function ($q) use ($mailbox) {
-                $q->where('mailbox', $mailbox);
-            })->selectRaw('status, COUNT(*) as n')->groupBy('status')->get()
+            (clone $base)->where($inMailbox)->selectRaw('status, COUNT(*) as n')->groupBy('status')->get()
                 ->each(function ($row) use (&$statusCounts) {
                     $statusCounts[(string) $row->status] = (int) $row->n;
                     $statusCounts['all'] += (int) $row->n;
                 });
 
-            $conversations = (clone $base)
-                ->when($mailbox !== 'all', function ($q) use ($mailbox) {
-                    $q->where('mailbox', $mailbox);
-                })
-                ->when($status !== 'all', function ($q) use ($status) {
-                    $q->where('status', $status);
-                })
+            $viewCounts = [
+                'inbox' => $statusCounts['open'],
+                'done' => $statusCounts['done'],
+                'moved' => $statusCounts['moved'],
+                'all' => $statusCounts['all'],
+                'starred' => (clone $base)->where($inMailbox)->where('starred', true)->count(),
+                'sent' => (clone $base)->where($inMailbox)->whereExists($this->sentByMe($userId))->count(),
+                'trash' => (clone $all)->where($inMailbox)->whereNotNull('trashedAt')->count(),
+            ];
+
+            $conversations = $this->inView(clone $all, $view, $folderId, $userId)
+                ->where($inMailbox)
                 ->when($search !== '', function ($q) use ($search, $userId) {
                     $like = '%' . addcslashes($search, '%_\\') . '%';
-                    $q->whereIn('leadId', OutreachLead::query()->forUser($userId)->where(function ($w) use ($like) {
-                        $w->where('businessName', 'like', $like)->orWhere('email', 'like', $like)->orWhere('city', 'like', $like);
-                    })->select('id'));
+                    // the lead, or anything in its emails
+                    $q->where(function ($w) use ($like, $userId) {
+                        $w->whereIn('leadId', OutreachLead::query()->forUser($userId)->where(function ($w) use ($like) {
+                            $w->where('businessName', 'like', $like)->orWhere('email', 'like', $like)->orWhere('city', 'like', $like);
+                        })->select('id'))
+                            ->orWhereIn('leadId', OutreachInboundMessage::query()->active()->forUser($userId)->whereNotNull('leadId')
+                                ->where(function ($w) use ($like) {
+                                    $w->where('subject', 'like', $like)->orWhere('bodyText', 'like', $like)->orWhere('toEmail', 'like', $like);
+                                })->select('leadId'))
+                            ->orWhereIn('leadId', OutreachEmailLog::query()->active()->forUser($userId)->whereNotNull('leadId')
+                                ->where('subjectUsed', 'like', $like)->select('leadId'));
+                    });
                 })
                 ->orderByRaw('COALESCE(lastMessageAt, handedAt, created_at) DESC')->orderByDesc('id')
                 ->limit(self::MAX_THREADS)->get();
+            $folders = $this->folderList($userId, $mailbox, $unread);
 
             $leadIds = $conversations->pluck('leadId')->map(function ($id) {
                 return (int) $id;
@@ -230,6 +268,7 @@ class InboxController extends Controller
                 $company = $c->companyId ? $boxes->company((int) $c->companyId) : null;
                 $last = $latest[(int) $c->leadId . '|' . $key] ?? null;
                 $at = $c->lastMessageAt ?: ($c->handedAt ?: $c->created_at);
+                $folder = $c->folderId ? ($folders[(int) $c->folderId] ?? null) : null;
 
                 $threads[] = [
                     'id' => (int) $c->id,
@@ -253,6 +292,13 @@ class InboxController extends Controller
                     'lastDirection' => $last['direction'] ?? null,
                     'subject' => $last['subject'] ?? '',
                     'snippet' => $last['snippet'] ?? ((string) $c->note),
+                    'starred' => (bool) $c->starred,
+                    'trashed' => $c->trashedAt !== null,
+                    'folderId' => $folder ? (int) $folder['id'] : null,
+                    'folderName' => $folder ? $folder['name'] : null,
+                    'folderColor' => $folder ? $folder['color'] : null,
+                    'leadStatus' => (string) $lead->outreachStatus,
+                    'kind' => (string) $lead->display_category,
                 ];
             }
 
@@ -261,7 +307,9 @@ class InboxController extends Controller
                 'message' => count($threads) . ' ' . (count($threads) === 1 ? 'conversation' : 'conversations') . '.',
                 'data' => [
                     'threads' => $threads,
-                    'counts' => ['statuses' => $statusCounts, 'mailboxes' => $perMailbox],
+                    'view' => $view,
+                    'counts' => ['statuses' => $statusCounts, 'mailboxes' => $perMailbox, 'views' => $viewCounts],
+                    'folders' => array_values($folders),
                     'unreadTotal' => $unreadTotal,
                     'unmatchedCount' => $this->unmatchedCount($userId),
                 ],
@@ -344,6 +392,10 @@ class InboxController extends Controller
                     'newPart' => $isOutbound ? $plain : FlowText::newPart($plain),
                     'from' => (string) $message->senderEmail,
                     'fromName' => (string) $message->senderName,
+                    // sent from the Inbox: a reply, a new email or a forward (to toEmail), and its copies
+                    'outKind' => $isOutbound ? ((string) $message->outKind ?: OutreachInboundMessage::OUT_REPLY) : null,
+                    'to' => $isOutbound ? ((string) $message->toEmail ?: (string) $lead->email) : null,
+                    'cc' => (string) $message->ccEmails,
                     'status' => $isOutbound ? 'sent' : 'received',
                     'isBounce' => (bool) $message->isBounce,
                     'unread' => $message->isUnread(),
@@ -396,6 +448,9 @@ class InboxController extends Controller
                         'color' => $company ? $company->badgeColor() : '#74788d',
                         'flowName' => $conversation->flowId ? ($flowNames[(int) $conversation->flowId] ?? null) : null,
                         'movedToFlowName' => $conversation->movedToFlowId ? ($flowNames[(int) $conversation->movedToFlowId] ?? null) : null,
+                        'starred' => (bool) $conversation->starred,
+                        'folderId' => $conversation->folderId ? (int) $conversation->folderId : null,
+                        'trashed' => $conversation->trashedAt !== null,
                     ],
                     'lead' => [
                         'id' => (int) $lead->id,
@@ -450,6 +505,7 @@ class InboxController extends Controller
                 'conversationId' => 'required|integer|min:1',
                 'subject' => 'required|string|max:500',
                 'body' => 'required|string|max:50000',
+                'cc' => 'nullable|string|max:1000',
             ], [
                 'conversationId.required' => 'No conversation was selected.',
                 'subject.required' => 'A subject line is required.',
@@ -458,6 +514,12 @@ class InboxController extends Controller
 
             if ($validator->fails()) {
                 return response()->json(['success' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
+            }
+
+            [$cc, $ccError] = self::copies((string) $request->input('cc', ''), $userId);
+
+            if ($ccError !== null) {
+                return response()->json(['success' => false, 'message' => $ccError], 422);
             }
 
             $conversation = $this->findConversation((int) $request->input('conversationId'), $userId);
@@ -482,7 +544,7 @@ class InboxController extends Controller
             [$inReplyTo, $references] = $this->threadReferences($userId, (int) $lead->id, $key);
 
             $mailer = app()->makeWith(SmtpMailerService::class, ['settings' => $mailbox->settings]);
-            $sent = $mailer->send((string) $lead->email, (string) $lead->businessName, $subject, $html, $inReplyTo, $references);
+            $sent = $mailer->withCc($cc)->send((string) $lead->email, (string) $lead->businessName, $subject, $html, $inReplyTo, $references);
 
             if (empty($sent['success'])) {
                 Log::warning('[OutreachEngine] Inbox reply to lead ' . $lead->id . ' failed: ' . (string) ($sent['error'] ?? ''));
@@ -506,10 +568,12 @@ class InboxController extends Controller
                 'inReplyTo' => $inReplyTo,
                 'senderEmail' => $mailbox->address(),
                 'senderName' => $mailbox->fromName(),
+                'ccEmails' => $cc ? implode(', ', $cc) : null,
                 'subject' => $subject,
                 'bodyText' => $text,
                 'bodyHtml' => $html,
                 'direction' => OutreachInboundMessage::DIRECTION_OUTBOUND,
+                'outKind' => OutreachInboundMessage::OUT_REPLY,
                 'isBounce' => false,
                 'readAt' => $now,
                 'isReplied' => false,
@@ -915,6 +979,81 @@ class InboxController extends Controller
 
     // ==================== INTERNALS ====================
 
+    /** The conversations of one view of the list. */
+    protected function inView($query, string $view, int $folderId, int $userId)
+    {
+        if ($view === 'trash') {
+            return $query->whereNotNull('trashedAt');
+        }
+
+        $query->whereNull('trashedAt');
+
+        switch ($view) {
+            case 'inbox':
+                return $query->where('status', OutreachConversation::STATUS_OPEN);
+            case 'done':
+                return $query->where('status', OutreachConversation::STATUS_DONE);
+            case 'moved':
+                return $query->where('status', OutreachConversation::STATUS_MOVED);
+            case 'starred':
+                return $query->where('starred', true);
+            case 'sent':
+                return $query->whereExists($this->sentByMe($userId));
+            case 'folder':
+                return $query->where('folderId', $folderId > 0 ? $folderId : -1);
+            default:
+                return $query;
+        }
+    }
+
+    /** A where-exists: something was sent from the Inbox in this conversation (its lead and mailbox). */
+    protected function sentByMe(int $userId): \Closure
+    {
+        return function ($q) use ($userId) {
+            $q->selectRaw('1')->from('outreach_inbound_messages')
+                ->whereColumn('outreach_inbound_messages.leadId', 'outreach_conversations.leadId')
+                ->whereColumn('outreach_inbound_messages.mailbox', 'outreach_conversations.mailbox')
+                ->where('outreach_inbound_messages.usersId', $userId)
+                ->where('outreach_inbound_messages.direction', OutreachInboundMessage::DIRECTION_OUTBOUND)
+                ->where('outreach_inbound_messages.delete_status', 'active');
+        };
+    }
+
+    /**
+     * The owner's folders with how many conversations (not in the Trash) and unread replies
+     * each holds, in this mailbox view.
+     *
+     * @param  array<string, int>  $unread  "leadId|mailbox" => unread replies
+     * @return array<int, array{id: int, name: string, color: string, count: int, unread: int}>
+     */
+    protected function folderList(int $userId, string $mailbox, array $unread): array
+    {
+        if (!Schema::hasTable('outreach_inbox_folders')) {
+            return [];
+        }
+
+        $folders = [];
+        foreach (OutreachInboxFolder::query()->active()->forUser($userId)->ordered()->get() as $folder) {
+            $folders[(int) $folder->id] = ['id' => (int) $folder->id, 'name' => (string) $folder->name,
+                'color' => (string) ($folder->color ?: '#556ee6'), 'count' => 0, 'unread' => 0];
+        }
+
+        if (empty($folders)) {
+            return [];
+        }
+
+        OutreachConversation::query()->active()->forUser($userId)->whereNull('trashedAt')->whereIn('folderId', array_keys($folders))
+            ->when($mailbox !== 'all', function ($q) use ($mailbox) {
+                $q->where('mailbox', $mailbox);
+            })->get(['folderId', 'leadId', 'mailbox'])
+            ->each(function ($c) use (&$folders, $unread) {
+                $folders[(int) $c->folderId]['count']++;
+                $folders[(int) $c->folderId]['unread'] += $unread[(int) $c->leadId . '|' . ($c->mailbox ?: 'main')] ?? 0;
+            });
+
+        return $folders;
+    }
+
     /**
      * Resolve the settings row a webhook call is speaking for, or null.
      *
@@ -1134,7 +1273,12 @@ class InboxController extends Controller
 
         $inReplyTo = null;
         foreach (OutreachInboundMessage::query()->active()->forUser($userId)->where('leadId', $leadId)->where('mailbox', $mailbox)
-            ->where('isBounce', false)->whereNotNull('messageId')->orderByDesc('id')->limit(10)
+            ->where('isBounce', false)->whereNotNull('messageId')
+            ->where(function ($q) {
+                // a forward went to someone else: not part of the lead's thread
+                $q->whereNull('outKind')->orWhere('outKind', '!=', OutreachInboundMessage::OUT_FORWARD);
+            })
+            ->orderByDesc('id')->limit(10)
             ->get(['id', 'messageId', 'direction', 'receivedAt', 'created_at']) as $message) {
             $when = $message->receivedAt ?: $message->created_at;
             $chain[($when ? $when->getTimestamp() : 0) . '-m' . $message->id] = (string) $message->messageId;
@@ -1152,6 +1296,35 @@ class InboxController extends Controller
         }
 
         return [$inReplyTo, array_slice($chain, -10)];
+    }
+
+    /**
+     * "a@x.com, b@y.com" as checked copies (Cc): at most MAX_CC valid addresses, none on the
+     * do-not-email list.
+     *
+     * @return array{0: string[], 1: ?string} the addresses, or an error to show
+     */
+    public static function copies(string $raw, int $userId): array
+    {
+        $list = array_values(array_unique(array_filter(array_map(function ($address) {
+            return strtolower(trim($address));
+        }, preg_split('/[\s,;]+/', $raw)))));
+
+        if (count($list) > self::MAX_CC) {
+            return [[], 'At most ' . self::MAX_CC . ' addresses in Cc.'];
+        }
+
+        foreach ($list as $address) {
+            if (!filter_var($address, FILTER_VALIDATE_EMAIL)) {
+                return [[], '"' . mb_substr($address, 0, 80) . '" in Cc is not an email address.'];
+            }
+
+            if (OutreachSuppression::blocks($userId, $address)) {
+                return [[], $address . ' is on the do-not-email list.'];
+            }
+        }
+
+        return [$list, null];
     }
 
     /** @return array<int, string> flow id => name */
