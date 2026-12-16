@@ -315,7 +315,9 @@ class StudioExtensionPosts
         if ($size > $max) {
             $kind = $m->kind === 'video' ? 'video' : 'picture';
             throw new RuntimeException('This ' . $kind . ' is ' . self::mb($size) . '; the Chrome extension posts ' . $kind . 's of up to ' . self::mb($max) . ' ' . $where
-                . '. Export a ' . ($m->kind === 'video' ? 'shorter or smaller one (720p)' : 'smaller one') . ' and press Retry.');
+                . ($m->kind === 'video'
+                    ? '. Press Optimize video in the post (Scheduler) to post a smaller copy, or export a shorter or smaller one (720p) and press Retry.'
+                    : '. Export a smaller one and press Retry.'));
         }
     }
 

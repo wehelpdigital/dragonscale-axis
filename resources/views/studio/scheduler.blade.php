@@ -342,5 +342,5 @@
 @section('script')
 <script src="{{ URL::asset('build/libs/fullcalendar/index.global.min.js') }}"></script>
 <script>window.STUDIO_SCHED = @json($pageData);</script>
-@include('studio._scripts', ['files' => ['studio-scheduler']])
+@include('studio._scripts', ['files' => ['studio-shrink', 'studio-scheduler']])
 @endsection

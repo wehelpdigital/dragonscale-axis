@@ -2028,9 +2028,12 @@ $(function () {
                 + (t.autoTime && t.timeReason && t.status === 'scheduled' ? '<div class="small text-secondary"><i class="bx bx-bot me-1"></i>' + esc(t.timeReason) + '</div>' : '')
                 + (t.files && t.files.length ? '<div class="d-flex gap-1 mt-1">' + t.files.slice(0, 6).map((m) => '<img src="' + esc(m.thumb || m.url) + '" alt="" style="height:2.6rem;border-radius:.3rem">').join('') + '<small class="text-secondary align-self-center">its own ' + (t.files.length === 1 ? 'file' : 'files') + '</small></div>' : '')
                 + (t.lastError ? '<div class="small text-danger mt-1" style="overflow-wrap:anywhere">' + esc(t.lastError) + '</div>' : '')
+                + shrinkBox(t)
                 // the buttons under the message, in a row (2026-12-10: beside a long message they were squeezed thin)
                 + (() => {
-                    const acts = (t.status === 'failed' ? '<button type="button" class="btn btn-sm btn-warning text-nowrap" data-retry="' + t.id + '"><i class="bx bx-revision me-1"></i>Retry</button>' : '')
+                    if (shrinking.has(t.id)) return '';
+                    const acts = (t.status === 'failed' && t.shrink ? '<button type="button" class="btn btn-sm btn-primary text-nowrap" data-shrink="' + t.id + '" title="Makes a smaller copy of the video here (' + esc(Studio.bytes(t.shrink.size)) + ' now; ' + esc(plat(t.platform).label || t.platform) + ' takes up to ' + esc(Studio.bytes(t.shrink.maxBytes)) + ') and posts that"><i class="bx bx-collapse-alt me-1"></i>Optimize video &amp; repost</button>' : '')
+                        + (t.status === 'failed' ? '<button type="button" class="btn btn-sm btn-warning text-nowrap" data-retry="' + t.id + '"><i class="bx bx-revision me-1"></i>Retry</button>' : '')
                         // Facebook profile / Reddit: the Sharer extension posts them; a waiting one can be stopped, one finished by hand marked
                         + (EXT.includes(t.platform) && t.status === 'processing' ? '<button type="button" class="btn btn-sm btn-light text-nowrap" data-stop="' + t.id + '" title="Take it back before the extension posts it"><i class="bx bx-block me-1"></i>Stop</button>' : '')
                         + (EXT.includes(t.platform) && ['processing', 'failed'].includes(t.status) ? '<button type="button" class="btn btn-sm btn-light text-nowrap" data-posted="' + t.id + '" title="You posted it yourself in Chrome (e.g. after a captcha)"><i class="bx bx-check me-1"></i>It went out</button>' : '');
@@ -2063,6 +2066,12 @@ $(function () {
             });
             $('#schShowBody').off('click').on('click', '[data-retry]', function () {
                 doAction({ id: p.id, action: 'retry', targetId: Number($(this).data('retry')) });
+            }).on('click', '[data-shrink]', function () {
+                const t = p.targets.find((x) => x.id === Number($(this).data('shrink')));
+                if (t && t.shrink) shrinkAndRepost(p, t);
+            }).on('click', '[data-shrink-cancel]', function () {
+                const job = shrinking.get(Number($(this).data('shrink-cancel')));
+                if (job) job.ctl.abort();
             }).on('click', '[data-stop]', function () {
                 doAction({ id: p.id, action: 'stopTarget', targetId: Number($(this).data('stop')) });
             }).on('click', '[data-posted]', async function () {
@@ -2086,6 +2095,88 @@ $(function () {
             openComposer({ edit: res.data });
         } catch (e) {
             Studio.toast('error', e.message, 'Error!');
+        }
+    }
+
+    // ==================================================================
+    // "Optimize video & repost" (2026-12-17): a platform refused the video as too big
+    // (the Sharer extension posts up to 200 MB on a Facebook profile, Instagram takes
+    // 300 MB). A smaller copy is made in this tab (studio-shrink.js), saved to the
+    // library, put on that platform and posted again. Progress shows in the post window,
+    // and carries on if the window is closed and opened again.
+    // ==================================================================
+
+    const shrinking = new Map(); // targetId -> { ctl, f, text }
+
+    function shrinkBox(t) {
+        return '<div data-shrink-box="' + t.id + '"' + (shrinking.has(t.id) ? '>' + shrinkInner(t.id) : ' hidden>') + '</div>';
+    }
+
+    function shrinkInner(id) {
+        const job = shrinking.get(id);
+        if (!job) return '';
+        return '<div class="progress mt-2 mb-1" style="height:6px"><div class="progress-bar" style="width:' + Math.round(job.f * 100) + '%"></div></div>'
+            + '<div class="d-flex align-items-center gap-2"><small class="text-dark flex-fill" data-shrink-text>' + esc(job.text) + '</small>'
+            + '<button type="button" class="btn btn-sm btn-light" data-shrink-cancel="' + id + '">Cancel</button></div>'
+            + '<small class="text-secondary d-block">Keep this tab open until it is done. The original video stays in your library.</small>';
+    }
+
+    function shrinkShow(id, f, text) {
+        const job = shrinking.get(id);
+        if (!job) return;
+        job.f = Math.max(0, Math.min(1, f));
+        if (text) job.text = text;
+        document.querySelectorAll('[data-shrink-box="' + id + '"]').forEach((box) => {
+            const bar = box.querySelector('.progress-bar');
+            const label = box.querySelector('[data-shrink-text]');
+            if (bar && label) {
+                bar.style.width = Math.round(job.f * 100) + '%';
+                label.textContent = job.text;
+            } else {
+                box.hidden = false;
+                box.innerHTML = shrinkInner(id);
+            }
+        });
+    }
+
+    async function shrinkAndRepost(p, t) {
+        if (shrinking.has(t.id)) return;
+        const s = t.shrink;
+        const ctl = new AbortController();
+        shrinking.set(t.id, { ctl, f: 0, text: 'Getting the video (' + Studio.bytes(s.size) + ')…' });
+        // the row's buttons (d-flex: a hidden attribute would not hide it) go while it runs
+        document.querySelectorAll('[data-shrink="' + t.id + '"]').forEach((b) => b.parentElement.classList.add('d-none'));
+        shrinkShow(t.id, 0);
+        const pct = (f) => Math.round(f * 100) + '%';
+        try {
+            const blob = await Studio.fetchBlob(s.url, (f) => shrinkShow(t.id, f * 0.15, 'Getting the video… ' + pct(f)), ctl.signal);
+            if (ctl.signal.aborted) throw new Error('Canceled.');
+            const small = await Studio.shrinkVideo(blob, {
+                maxBytes: s.maxBytes,
+                signal: ctl.signal,
+                onProgress: (f, label) => shrinkShow(t.id, 0.15 + f * 0.7, label + ' · ' + pct(f)),
+            });
+            if (ctl.signal.aborted) throw new Error('Canceled.');
+            const name = String(s.name || 'video').replace(/\.[a-z0-9]{2,4}$/i, '') + ' (smaller).mp4';
+            const media = await Studio.upload(small, {
+                kind: 'video', name, source: 'export', projectId: s.projectId || null,
+                meta: { attributions: s.credits || [], coverMs: s.coverMs || null },
+            }, (f) => shrinkShow(t.id, 0.85 + f * 0.15, 'Saving the smaller video (' + Studio.bytes(small.size) + ') to your library… ' + pct(f)));
+            shrinkShow(t.id, 1, 'Posting it…');
+            const res = await Studio.api('POST', C.routes.action, { id: p.id, action: 'useSmaller', targetId: t.id, mediaId: media.id });
+            shrinking.delete(t.id);
+            Studio.toast('success', res.message);
+            setTimeout(() => location.reload(), 900);
+        } catch (e) {
+            shrinking.delete(t.id);
+            const canceled = ctl.signal.aborted;
+            document.querySelectorAll('[data-shrink-box="' + t.id + '"]').forEach((box) => {
+                box.hidden = false;
+                box.innerHTML = '<div class="small mt-2 ' + (canceled ? 'text-secondary' : 'text-danger') + '" style="overflow-wrap:anywhere">'
+                    + (canceled ? 'Canceled: nothing was changed.' : 'Could not optimize it: ' + esc(e.message || String(e))) + '</div>';
+            });
+            document.querySelectorAll('[data-shrink="' + t.id + '"]').forEach((b) => b.parentElement.classList.remove('d-none'));
+            if (!canceled) Studio.toast('error', e.message || String(e), 'Not optimized');
         }
     }
 

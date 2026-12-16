@@ -546,7 +546,56 @@ class StudioExtensionPostsTest extends StudioTestCase
         $t->refresh();
         $this->assertSame('failed', $t->status);
         $this->assertStringContainsString('posts videos of up to 1.0 MB on your Facebook profile', $t->lastError);
-        $this->assertStringContainsString('Export a shorter or smaller one', $t->lastError);
+        $this->assertStringContainsString('Press Optimize video', $t->lastError);
+        $this->assertStringContainsString('export a shorter or smaller one', $t->lastError);
         $this->api('POST', '/next')->assertOk()->assertJsonPath('data.task', null);
+    }
+
+    public function test_a_video_too_big_is_optimized_in_the_browser_and_posted_again(): void
+    {
+        $this->paired();
+        StudioExtensionPosts::$maxVideoBytes = 1024 * 1024;
+        $big = $this->media('video', 1024 * 1024 + 1, ['meta' => ['attributions' => ['Music: Kevin MacLeod'], 'coverMs' => 1200]]);
+        $t = $this->schedule($this->profile(), $big);
+        StudioPublisher::publishDue();
+        $this->assertSame('failed', $t->fresh()->status);
+        $post = $t->post;
+        $this->actingAs($this->admin());
+
+        // The post window learns what to make smaller, and to what size.
+        $shrink = $this->getJson(route('studio-scheduler.show', ['id' => $post->id]))->assertOk()->json('data.targets.0.shrink');
+        $this->assertSame($big->id, $shrink['mediaId']);
+        $this->assertSame(1024 * 1024, $shrink['maxBytes']);
+        $this->assertSame(1024 * 1024 + 1, $shrink['size']);
+        $this->assertSame(['Music: Kevin MacLeod'], $shrink['credits']);
+        $this->assertSame(1200, $shrink['coverMs']);
+        $this->assertSame($big->fileUrl(), $shrink['url']);
+
+        // A copy still too big, or someone else's file, is refused.
+        $still = $this->media('video', 1024 * 1024 + 5);
+        $this->postJson(route('studio-scheduler.action'), ['id' => $post->id, 'action' => 'useSmaller', 'targetId' => $t->id, 'mediaId' => $still->id])
+            ->assertStatus(422)->assertJsonPath('message', 'The smaller video is still 1 MB; Facebook profile takes up to 1 MB. Trim it in the editor and post that.');
+        $other = $this->media('video', 500, ['usersId' => $this->admin('someone@example.test')->id]);
+        $this->postJson(route('studio-scheduler.action'), ['id' => $post->id, 'action' => 'useSmaller', 'targetId' => $t->id, 'mediaId' => $other->id])
+            ->assertStatus(422);
+        $this->assertSame('failed', $t->fresh()->status);
+
+        // The smaller copy goes on this platform, and it is posted again.
+        $small = $this->media('video', 800 * 1024);
+        $this->postJson(route('studio-scheduler.action'), ['id' => $post->id, 'action' => 'useSmaller', 'targetId' => $t->id, 'mediaId' => $small->id])
+            ->assertOk()->assertJsonPath('message', 'Posting the smaller video (800 KB) to Facebook profile again.');
+        $t->refresh();
+        $this->assertSame([$small->id], $t->mediaIdList());
+        // posted again at once (the publisher runs when the request ends): it passed the size check
+        // and waits for the extension
+        $this->assertSame('processing', $t->status);
+        $this->assertNull($t->lastError);
+        $this->assertSame($big->id, (int) $post->fresh()->mediaId); // the post keeps its own file
+        $this->assertSame($big->id, ((array) $small->fresh()->meta)['shrunkFrom']);
+        $this->assertNull($this->getJson(route('studio-scheduler.show', ['id' => $post->id]))->json('data.targets.0.shrink'));
+
+        // Only a failed platform takes a smaller copy.
+        $this->postJson(route('studio-scheduler.action'), ['id' => $post->id, 'action' => 'useSmaller', 'targetId' => $t->id, 'mediaId' => $small->id])
+            ->assertStatus(422);
     }
 }

@@ -20,6 +20,7 @@ use App\Services\Studio\StudioExtensionPosts;
 use App\Services\Studio\StudioGroupFinder;
 use App\Services\Studio\StudioGroupShares;
 use App\Services\Studio\StudioPublisher;
+use App\Services\Studio\StudioStorage;
 use App\Services\Studio\StudioText;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -84,6 +85,9 @@ class StudioSchedulerController extends StudioBaseController
 
     /** The longest a free-text option may be (others: 150). */
     private const OPTION_MAX = ['title' => 300, 'link' => 500, 'alt' => 500];
+
+    /** Instagram takes videos of up to this (as MetaPlatform / InstagramLoginPlatform check). */
+    public const INSTAGRAM_MAX_VIDEO_BYTES = 300 * 1024 * 1024;
 
     public function index(Request $request)
     {
@@ -384,8 +388,93 @@ class StudioSchedulerController extends StudioBaseController
                 'externalUrl' => $t->externalUrl,
                 'lastError' => $t->lastError,
                 'publishedAt' => optional($t->publishedAt)->format('M j, g:i A'),
+                'shrink' => $this->shrinkInfo($t, $t->mediaIds ? array_values(array_map('intval', (array) $t->mediaIds)) : $post->mediaIdList(), $files),
             ])->values(),
         ];
+    }
+
+    /**
+     * A failed platform whose one video is bigger than the platform takes (2026-12-17): what the
+     * post window needs to make a smaller copy in the browser and post that ("Optimize video").
+     */
+    private function shrinkInfo(StudioPostTarget $t, array $list, Collection $files): ?array
+    {
+        $limit = self::videoLimit($t->platform);
+        $m = count($list) === 1 ? $files->get($list[0]) : null;
+        if ($t->status !== 'failed' || ! $limit || ! $m || $m->kind !== 'video' || $m->status !== 'ready' || (int) $m->sizeBytes <= $limit) {
+            return null;
+        }
+        $meta = (array) $m->meta;
+
+        return [
+            'mediaId' => $m->id,
+            'url' => $m->fileUrl(),
+            'name' => $m->name,
+            'size' => (int) $m->sizeBytes,
+            'maxBytes' => $limit,
+            'duration' => $m->durationSeconds(),
+            'projectId' => $m->projectId,
+            'credits' => array_values(array_filter((array) ($meta['attributions'] ?? []), 'is_string')),
+            'coverMs' => $meta['coverMs'] ?? null,
+        ];
+    }
+
+    /** The biggest video a platform takes, where a video from here can be over it (null: no such limit). */
+    public static function videoLimit(string $platform): ?int
+    {
+        return match ($platform) {
+            'fbprofile' => StudioExtensionPosts::$maxVideoBytes,
+            'instagram' => self::INSTAGRAM_MAX_VIDEO_BYTES,
+            default => null,
+        };
+    }
+
+    /**
+     * "Optimize video" (2026-12-17): the browser made a smaller copy of a video that $target refused
+     * as too big. The copy goes on $target, and on any other failed platform of the post that refused
+     * the same video for its size and takes the copy; then they post again.
+     */
+    private function useSmaller(StudioPost $post, StudioPostTarget $target, int $mediaId)
+    {
+        if ($target->status !== 'failed') {
+            return $this->fail('Only a failed platform can be tried again.');
+        }
+        $from = $target->mediaIdList();
+        $limit = self::videoLimit($target->platform);
+        if (count($from) !== 1 || ! $limit) {
+            return $this->fail('This platform has no single video to make smaller.');
+        }
+        $small = StudioMedia::active()->forUser($this->uid())->find($mediaId);
+        $size = $small && $small->path ? StudioStorage::size((string) $small->path) : 0;
+        if (! $small || $small->kind !== 'video' || $small->status !== 'ready' || $size <= 0) {
+            return $this->fail('The smaller video was not found. Press Optimize video again.');
+        }
+        $label = fn (StudioPostTarget $t) => $t->account?->platformInfo()['label'] ?? $t->platform;
+        if ($size > $limit) {
+            return $this->fail('The smaller video is still ' . round($size / 1048576) . ' MB; ' . $label($target) . ' takes up to ' . round($limit / 1048576) . ' MB. Trim it in the editor and post that.');
+        }
+        $original = StudioMedia::forUser($this->uid())->find((int) $from[0]);
+        $done = [];
+        foreach ($post->targets()->where('status', 'failed')->get() as $t) {
+            $max = self::videoLimit($t->platform);
+            $same = $t->id === $target->id
+                || ($max && $original && $t->mediaIdList() === [(int) $original->id] && (int) $original->sizeBytes > $max && $size <= $max);
+            if (! $same) {
+                continue;
+            }
+            $t->forceFill(['mediaIds' => [(int) $small->id]])->save();
+            if (StudioPublisher::retry($t)) {
+                $done[] = $label($t);
+            }
+        }
+        $small->forceFill(['meta' => array_merge((array) $small->meta, ['shrunkFrom' => (int) $from[0]])])->save();
+        if ($done === []) {
+            return $this->fail('It is no longer waiting to be tried again.');
+        }
+        $post->forceFill(['status' => 'publishing'])->save();
+        $this->publishSoon();
+
+        return $this->ok(['mediaId' => $small->id], 'Posting the smaller video (' . $small->humanSize() . ') to ' . implode(' and ', array_unique($done)) . ' again.');
     }
 
     /**
@@ -912,6 +1001,13 @@ class StudioSchedulerController extends StudioBaseController
                 $this->publishSoon();
 
                 return $this->ok(null, 'Trying ' . $target->account?->platformInfo()['label'] . ' again.');
+            case 'useSmaller':
+                $target = $post->targets()->where('id', (int) $request->input('targetId'))->first();
+                if (! $target) {
+                    return $this->fail('That platform of the post was not found.', 404);
+                }
+
+                return $this->useSmaller($post, $target, (int) $request->input('mediaId'));
             case 'publishNow':
                 $ready = $posts->filter(fn ($p) => in_array($p->status, ['scheduled', 'draft'], true));
                 if ($ready->isEmpty()) {
