@@ -37,6 +37,103 @@ class FlowText
         return (bool) preg_match('/<(p|br|div|table|ul|ol|li|a|strong|b|em|i|span|h[1-6])\b[^>]*>/i', $text);
     }
 
+    /**
+     * Endings a bare "name.ending" needs to become a link, so "TouristGuide.ph" or
+     * "johntugare.com/pricing" does, and "e.g.", "Node.js" or "3.14" stay text.
+     */
+    const LINK_ENDINGS = 'com|net|org|ph|io|co|app|dev|ai|info|biz|me|us|uk|au|sg|ca|asia|shop|store|online|site|website|xyz|tech|travel|page|digital|agency|cloud|email|live|tv|link';
+
+    /**
+     * Web addresses and email addresses in email HTML as links (2026-12-17, the user: "links
+     * should be automatically be sent as links"): https://..., www...., a bare
+     * "name.com/path" (https:// added) and name@domain (mailto:). Only text is changed:
+     * tags, their attributes, existing <a> links and <style> / <script> are left alone, and
+     * a link's words are its address, so nothing hides where it goes. Safe to run twice.
+     */
+    public static function linkify(string $html): string
+    {
+        if ($html === '' || !preg_match('~https?://|www\.|@|\.[a-z]{2}~i', $html)) {
+            return $html;
+        }
+
+        $parts = preg_split('/(<[^>]*>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+        $inLink = 0;
+        $skip = 0;
+
+        foreach ($parts as $i => $part) {
+            if ($part === '') {
+                continue;
+            }
+
+            if ($part[0] === '<') {
+                if (preg_match('#^<a[\s>]#i', $part)) {
+                    $inLink++;
+                } elseif (preg_match('#^</a\s*>#i', $part)) {
+                    $inLink = max(0, $inLink - 1);
+                } elseif (preg_match('#^<(style|script|head|title|textarea)[\s>]#i', $part)) {
+                    $skip++;
+                } elseif (preg_match('#^</(style|script|head|title|textarea)\s*>#i', $part)) {
+                    $skip = max(0, $skip - 1);
+                }
+
+                continue;
+            }
+
+            if ($inLink === 0 && $skip === 0) {
+                $parts[$i] = self::linkText($part);
+            }
+        }
+
+        return implode('', $parts);
+    }
+
+    /** One run of (HTML-escaped) text with its addresses made into links. */
+    protected static function linkText(string $text): string
+    {
+        $pattern = '~(?<![\w@/.\-])(?:'
+            . '(?<email>[a-z0-9._%+\-]+@[a-z0-9\-]+(?:\.[a-z0-9\-]+)*\.[a-z]{2,})(?![\w\-])'
+            . '|(?<url>(?:https?://|www\.)[^\s\x{00A0}<>"]+)'
+            . '|(?<bare>(?:[a-z0-9](?:[a-z0-9\-]*[a-z0-9])?\.)+(?:' . self::LINK_ENDINGS . ')(?![\w\-])(?:[/?#][^\s\x{00A0}<>"]*)?)'
+            . ')~iu';
+
+        $out = preg_replace_callback($pattern, function ($m) {
+            if (!empty($m['email'])) {
+                return '<a href="mailto:' . $m['email'] . '">' . $m['email'] . '</a>';
+            }
+
+            $address = !empty($m['url']) ? $m['url'] : $m['bare'];
+            $rest = '';
+
+            // An escaped quote or bracket ends the address ("&quot;https://x.com&quot;").
+            if (preg_match('/&(quot|#0*39|apos|lt|gt|nbsp);/i', $address, $cut, PREG_OFFSET_CAPTURE)) {
+                $rest = substr($address, $cut[0][1]);
+                $address = substr($address, 0, $cut[0][1]);
+            }
+
+            // So do the full stop, comma or closing bracket after it.
+            while ($address !== '') {
+                $last = substr($address, -1);
+                if (strpos('.,;:!?\'"]}*', $last) !== false
+                    || ($last === ')' && substr_count($address, '(') < substr_count($address, ')'))) {
+                    $rest = $last . $rest;
+                    $address = substr($address, 0, -1);
+                    continue;
+                }
+                break;
+            }
+
+            if ($address === '' || !preg_match('~[a-z0-9]\.[a-z]|^https?://[^/\s]~i', $address) || preg_match('~^https?://$~i', $address)) {
+                return $m[0];
+            }
+
+            $href = preg_match('~^https?://~i', $address) ? $address : 'https://' . $address;
+
+            return '<a href="' . $href . '">' . $address . '</a>' . $rest;
+        }, $text);
+
+        return $out === null ? $text : $out;
+    }
+
     /** Email HTML as readable plain text. */
     public static function toPlain(string $html): string
     {

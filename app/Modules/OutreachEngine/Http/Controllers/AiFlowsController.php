@@ -560,16 +560,19 @@ class AiFlowsController extends Controller
                     }
 
                     $subject = $renderer->renderSubject((string) $template->subjectTemplate, $lead);
-                    $text = FlowText::toPlain($renderer->render((string) $template->bodyTemplate, $lead));
+                    $html = FlowText::linkify($renderer->render((string) $template->bodyTemplate, $lead));
                 } else {
                     $subject = $renderer->renderSubject((string) $data['subject'], $lead);
-                    $text = FlowText::toPlain($renderer->render(FlowText::toHtml((string) $data['body']), $lead));
+                    $html = FlowText::linkify($renderer->render(FlowText::toHtml((string) $data['body']), $lead));
                 }
 
+                // html: the email as it goes out, its addresses as links (the builder shows
+                // only simple tags and links of it); text: the same as plain text.
                 return response()->json(['success' => true, 'message' => 'Preview for a sample business.', 'data' => [
                     'title' => 'How it looks for "' . $lead->businessName . '"',
                     'subject' => $subject,
-                    'text' => $text,
+                    'text' => FlowText::toPlain($html),
+                    'html' => $html,
                 ]]);
             }
 
@@ -621,6 +624,7 @@ class AiFlowsController extends Controller
                 return response()->json(['success' => true, 'message' => 'Tried.', 'data' => [
                     'title' => 'The AI would answer',
                     'text' => $result['text'],
+                    'html' => FlowText::linkify(FlowText::toHtml($result['text'])),
                 ]]);
             }
 
@@ -635,6 +639,7 @@ class AiFlowsController extends Controller
                     'title' => 'The AI would write',
                     'subject' => $result['subject'],
                     'text' => $result['text'],
+                    'html' => FlowText::linkify(FlowText::toHtml($result['text'])),
                 ]]);
             }
 

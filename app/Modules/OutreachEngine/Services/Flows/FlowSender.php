@@ -199,7 +199,8 @@ class FlowSender
         $unsubscribe = new UnsubscribeService();
         $trackingId = UnsubscribeService::newTrackingId();
         $url = $unsubscribe->url($mailbox->settings, $trackingId);
-        $body = $unsubscribe->apply((string) $draft->body, $url);
+        // Web and email addresses go out as links (also a {unsubscribe_link} written in the text).
+        $body = FlowText::linkify($unsubscribe->apply((string) $draft->body, $url));
         $isFollowUp = $draft->purpose !== OutreachFlowDraft::PURPOSE_FIRST;
 
         // The open tracker's 1x1 picture goes in the email only: the copy kept (bodyUsed)

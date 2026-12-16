@@ -2,6 +2,7 @@
 
 namespace App\Modules\OutreachEngine\Services;
 
+use App\Modules\OutreachEngine\Services\Flows\FlowText;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -175,7 +176,7 @@ class SpamScore
         ]);
     }
 
-    /** Plain text typed in the Inbox as the HTML that is sent: paragraphs, line breaks, nothing else. */
+    /** Plain text typed in the Inbox as the HTML that is sent: paragraphs, line breaks and its addresses as links. */
     public static function toHtml(string $text): string
     {
         $text = trim(str_replace(["\r\n", "\r"], "\n", $text));
@@ -184,9 +185,9 @@ class SpamScore
             return '';
         }
 
-        return implode("\n", array_map(function ($paragraph) {
+        return FlowText::linkify(implode("\n", array_map(function ($paragraph) {
             return '<p>' . nl2br(e(trim($paragraph)), false) . '</p>';
-        }, preg_split("/\n\s*\n/", $text)));
+        }, preg_split("/\n\s*\n/", $text))));
     }
 
     /** SpamAssassin's report table: " pts rule  description", a description running on over lines. */

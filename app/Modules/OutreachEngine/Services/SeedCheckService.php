@@ -5,6 +5,7 @@ namespace App\Modules\OutreachEngine\Services;
 use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
 use App\Modules\OutreachEngine\Models\OutreachSeedTest;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
+use App\Modules\OutreachEngine\Services\Flows\FlowText;
 use App\Modules\OutreachEngine\Support\OutreachException;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -78,7 +79,7 @@ class SeedCheckService
         $unsubscribe = new UnsubscribeService();
         $trackingId = UnsubscribeService::newTrackingId();
         $url = $unsubscribe->url($settings, $trackingId);
-        $body = $unsubscribe->apply($renderer->render($bodyHtml, $sample), $url);
+        $body = FlowText::linkify($unsubscribe->apply($renderer->render($bodyHtml, $sample), $url));
         // With the open tracker on, real emails carry its picture: so does the check (its id
         // belongs to no send, so loading it counts nothing).
         if (OpenTracker::enabled($settings)) {

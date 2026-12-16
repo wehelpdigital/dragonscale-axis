@@ -119,8 +119,11 @@
  *                 input: { label: 'A sample reply', placeholder: '...', rows: 3 },   // optional
  *                 showIf: function (data) { return true; },
  *                 run: function (node, inputText, builder) {
- *                     return Promise resolving to 'text' or { title, subject, text };
+ *                     return Promise resolving to 'text' or { title, subject, text, html };
  *                 } }]
+ *              // html (1.3.1): shown instead of text, e.g. an email with its links. Only
+ *              // paragraphs, line breaks, lists, bold / italic and http(s) / mailto links are
+ *              // kept (links open in a new tab); anything else shows as its text.
  *   }
  *
  * FIELD - one setting in a step's editor; it reads/writes node.data[key]
@@ -140,7 +143,7 @@
 (function (global) {
     'use strict';
 
-    var VERSION = '1.3.0';
+    var VERSION = '1.3.1';
 
     // Motion timings (ms). Keep in step with ai-flow-builder.css.
     var ENTER_MS = 360;        // .afb-enter
@@ -259,6 +262,55 @@
             node.appendChild(typeof kid === 'string' ? document.createTextNode(kid) : kid);
         });
         return node;
+    }
+
+    var SAFE_TAGS = {P: 1, BR: 1, DIV: 1, SPAN: 1, STRONG: 1, B: 1, EM: 1, I: 1, U: 1, UL: 1, OL: 1, LI: 1, BLOCKQUOTE: 1, A: 1};
+    var DROP_TAGS = {SCRIPT: 1, STYLE: 1, HEAD: 1, TITLE: 1, TEMPLATE: 1, NOSCRIPT: 1, IFRAME: 1, OBJECT: 1, SVG: 1, MATH: 1, TEXTAREA: 1, SELECT: 1};
+
+    /**
+     * A Try it result's html as safe nodes (1.3.1): parsed in an inert document (nothing
+     * runs or loads), then rebuilt with SAFE_TAGS only, without attributes, except a link's
+     * http(s) / mailto address. Other tags give their text; DROP_TAGS give nothing.
+     */
+    function safeHtml(html) {
+        var out = document.createDocumentFragment();
+        var parsed;
+        try {
+            parsed = new DOMParser().parseFromString('<!DOCTYPE html><body>' + String(html), 'text/html');
+        } catch (e) {
+            out.appendChild(document.createTextNode(String(html)));
+            return out;
+        }
+        var copy = function (from, to) {
+            Array.prototype.forEach.call(from.childNodes, function (n) {
+                if (n.nodeType === 3) {
+                    to.appendChild(document.createTextNode(n.nodeValue));
+                    return;
+                }
+                if (n.nodeType !== 1 || DROP_TAGS[n.tagName]) {
+                    return;
+                }
+                if (!SAFE_TAGS[n.tagName]) {
+                    copy(n, to);
+                    return;
+                }
+                var made = document.createElement(n.tagName.toLowerCase());
+                if (n.tagName === 'A') {
+                    var href = (n.getAttribute('href') || '').trim();
+                    if (/^(https?:\/\/|mailto:)/i.test(href)) {
+                        made.setAttribute('href', href);
+                        made.setAttribute('target', '_blank');
+                        made.setAttribute('rel', 'noopener noreferrer');
+                    } else {
+                        made = document.createElement('span');
+                    }
+                }
+                copy(n, made);
+                to.appendChild(made);
+            });
+        };
+        copy(parsed.body, out);
+        return out;
     }
 
     /** appendChild that skips null (optional label / help). */
@@ -2474,7 +2526,11 @@
                     if (r.subject) {
                         result.appendChild(el('div', {class: 'afb-try-subject text-dark'}, [el('strong', {text: 'Subject: '}), r.subject]));
                     }
-                    if (r.text) {
+                    if (r.html && !r.error) {
+                        var shown = el('div', {class: 'afb-try-text afb-try-html text-dark'});
+                        shown.appendChild(safeHtml(r.html));
+                        result.appendChild(shown);
+                    } else if (r.text) {
                         result.appendChild(el('div', {class: 'afb-try-text text-dark', text: r.text}));
                     }
                 };

@@ -913,6 +913,73 @@ class LeadFinderAiFlowTest extends OutreachTestCase
         $this->assertSame(OutreachFlow::WEEKENDS_NO_SEND, $flow->fresh()->weekends);
     }
 
+    // ==================== addresses as links ====================
+
+    public function test_web_and_email_addresses_in_flow_emails_go_out_as_links_and_try_it_shows_them(): void
+    {
+        $this->sendingSettings();
+        $this->at('2026-12-15 09:00:00');
+        $body = "Hi {business_name},\n\nHere is an example: https://johntugare.com/demo. Or see www.touristguide.ph and anee.io.\n"
+            . "Write to john@johntugare.com (or not: {unsubscribe_link})\n\nJohn";
+        $this->flow([$this->start(), FlowStarters::send('s2', ['subject' => 'Quick question about {business_name}', 'body' => $body]), FlowStarters::end('s3')]);
+        $this->lead(1);
+
+        $this->tick();
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+        $sent = FakeAiFlowMailer::$sent[0]['body'];
+
+        $this->assertStringContainsString('example: <a href="https://johntugare.com/demo">https://johntugare.com/demo</a>. Or', $sent);
+        $this->assertStringContainsString('<a href="https://www.touristguide.ph">www.touristguide.ph</a>', $sent);
+        $this->assertStringContainsString('<a href="https://anee.io">anee.io</a>.', $sent);
+        $this->assertStringContainsString('<a href="mailto:john@johntugare.com">john@johntugare.com</a>', $sent);
+        // the unsubscribe link written in the text is a link too; the footer one is not wrapped twice
+        $this->assertMatchesRegularExpression('#\(or not: <a href="(http[^"]+/outreach-unsubscribe\?t=[a-f0-9]{32})">\1</a>\)#', $sent);
+        $this->assertStringNotContainsString('<a href="<a', $sent);
+        $this->assertSame(1, substr_count($sent, 'If you would rather not') + substr_count($sent, '(or not:'));
+        // the kept copy is the email as it went (links, no open tracker picture)
+        $kept = (string) OutreachEmailLog::query()->firstOrFail()->bodyUsed;
+        $this->assertStringContainsString('<a href="https://www.touristguide.ph">www.touristguide.ph</a>', $kept);
+
+        // "Try it" shows the same links (html) and the plain text
+        $this->actingAs($this->admin());
+        $try = $this->postJson(route('outreach.aiflows.try'), [
+            'kind' => 'send',
+            'data' => json_encode(['mode' => 'write', 'subject' => 'Hello {business_name}', 'body' => 'Book at https://anee.io/book?ref=lf&x=1, or email john@johntugare.com.']),
+        ])->assertOk()->assertJsonPath('success', true);
+        $this->assertStringContainsString('<a href="https://anee.io/book?ref=lf&amp;x=1">https://anee.io/book?ref=lf&amp;x=1</a>, or email <a href="mailto:john@johntugare.com">john@johntugare.com</a>.', $try->json('data.html'));
+        $this->assertSame('Book at https://anee.io/book?ref=lf&x=1, or email john@johntugare.com.', $try->json('data.text'));
+
+        // Inbox replies (plain text) go out the same way
+        $this->assertSame('<p>See <a href="https://johntugare.com">johntugare.com</a>.</p>', \App\Modules\OutreachEngine\Services\SpamScore::toHtml('See johntugare.com.'));
+    }
+
+    public function test_linkify_changes_only_addresses_in_text(): void
+    {
+        $same = [
+            '<p><a href="https://x.com">https://x.com</a> and <img src="https://x.com/a.png" alt="www.x.com"></p>',
+            '<p>e.g. Node.js 3.14 example.community a.m. U.S. 9.30am</p>',
+            '<style>a{background:url(https://x.com/b.png)}</style><p>x</p>',
+            '<p>https:// and www. alone</p>',
+            '<p>No addresses here.</p>',
+        ];
+        foreach ($same as $html) {
+            $this->assertSame($html, FlowText::linkify($html));
+        }
+
+        $this->assertSame(
+            '<p>(see <a href="https://x.com/a">https://x.com/a</a>) and &quot;<a href="https://y.com">https://y.com</a>&quot; and &#039;<a href="https://anee.io">anee.io</a>&#039;</p>',
+            FlowText::linkify('<p>(see https://x.com/a) and &quot;https://y.com&quot; and &#039;anee.io&#039;</p>')
+        );
+        $this->assertSame(
+            '<p><a href="https://TouristGuide.ph/claim?x=1&amp;y=2">TouristGuide.ph/claim?x=1&amp;y=2</a>, <a href="https://x.com/path_(foo)">https://x.com/path_(foo)</a>!</p>',
+            FlowText::linkify('<p>TouristGuide.ph/claim?x=1&amp;y=2, https://x.com/path_(foo)!</p>')
+        );
+        $once = FlowText::linkify('<p>Visit https://johntugare.com or mail me@johntugare.com.</p>');
+        $this->assertSame('<p>Visit <a href="https://johntugare.com">https://johntugare.com</a> or mail <a href="mailto:me@johntugare.com">me@johntugare.com</a>.</p>', $once);
+        $this->assertSame($once, FlowText::linkify($once));
+    }
+
     // ==================== the open tracker ====================
 
     private function pixel(string $trackingId, string $userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36')
