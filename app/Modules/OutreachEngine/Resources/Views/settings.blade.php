@@ -100,10 +100,14 @@
         font-weight: 500;
     }
     .company-card { border: 1px solid #e9ecef; border-left: 4px solid var(--co, #556ee6); border-radius: 6px; }
-    .company-card .co-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; background: var(--co, #556ee6); }
     .company-card .co-line { font-size: 12.5px; }
-    .co-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; display: inline-block; }
-    .co-swatch.is-on { border-color: #2a3042; box-shadow: 0 0 0 2px #fff inset; }
+    .co-logo { width: 34px; height: 34px; border-radius: 8px; flex: 0 0 34px; display: inline-flex; align-items: center; justify-content: center;
+        background: var(--co, #556ee6); color: #fff; font-weight: 600; font-size: 15px; overflow: hidden; }
+    .co-logo img { width: 100%; height: 100%; object-fit: contain; background: #fff; padding: 3px; }
+    .co-biz { border: 1px dashed #ced4da; border-radius: 6px; padding: 10px 12px; height: 100%; display: flex; align-items: center; gap: 10px; }
+    .co-biz .co-biz-text { min-width: 0; flex: 1; }
+    .co-biz small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    [data-bs-theme="dark"] .co-biz { border-color: #32394e; }
     .mailbox-note { border-left: 3px solid #556ee6; background: #f5f7ff; padding: 8px 12px; border-radius: 4px; font-size: 12.5px; }
     [data-bs-theme="dark"] .mailbox-note { background: rgba(85, 110, 230, .12); }
     [data-bs-theme="dark"] .company-card { border-color: #32394e; }
@@ -582,19 +586,23 @@
                     <div class="tab-pane {{ $activeTab === 'companies' ? 'active' : '' }}" id="tab-companies" role="tabpanel">
                         <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
                             <div style="max-width: 780px;">
-                                <div class="form-section-title"><i class="bx bx-buildings"></i>Companies you email for</div>
+                                <div class="form-section-title"><i class="bx bx-buildings"></i>Our businesses you email for</div>
                                 <p class="text-secondary mb-0">
-                                    Each company sends from <strong class="text-dark">its own mailbox</strong> (its own address, daily
-                                    limit and slow start, so a new address starts low and climbs a little each day) or from the main
-                                    mailbox in the SMTP / IMAP tabs. A flow picks the company it emails for. New searches are tagged
-                                    with every company whose rule matches (a resort search can be for John Tugare and TouristGuide.ph).
+                                    Set up each of our businesses that Lead Finder emails for. Each one sends from
+                                    <strong class="text-dark">its own mailbox</strong> (its own address, daily limit and slow start,
+                                    so a new address starts low and climbs a little each day) or from the main mailbox in the
+                                    SMTP / IMAP tabs. A flow picks the business it emails for. New searches are tagged with every
+                                    business whose rule matches (a resort search can be for John Tugare and TouristGuide.ph).
                                     Replies come into the Inbox under each mailbox.
                                 </p>
                             </div>
-                            <button type="button" class="btn btn-primary" id="addCompanyBtn"><i class="bx bx-plus me-1"></i>Add company</button>
                         </div>
                         <div id="companyCards" class="row g-3">
                             <div class="col-12 text-center py-4 text-secondary"><i class="bx bx-loader-alt bx-spin me-1"></i>Loading companies&hellip;</div>
+                        </div>
+                        <div id="companyToSetUp" class="d-none mt-4">
+                            <div class="form-section-title"><i class="bx bx-plus-circle"></i>Not set up yet</div>
+                            <div id="companyBizTiles" class="row g-2"></div>
                         </div>
                     </div>
 
@@ -1072,30 +1080,26 @@
             <div class="modal-content">
                 <form id="companyForm" autocomplete="off" novalidate>
                     <div class="modal-header">
-                        <h5 class="modal-title text-dark"><i class="bx bx-buildings me-2"></i><span id="companyModalTitle">Add company</span></h5>
+                        <h5 class="modal-title text-dark d-flex align-items-center gap-2 mb-0">
+                            <span class="co-logo" id="coModalLogo"></span>
+                            <span>
+                                <span id="companyModalTitle">Set up</span>
+                                <small class="d-block text-secondary fw-normal" id="coModalWebsite" style="font-size:12.5px;"></small>
+                            </span>
+                        </h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                     </div>
                     <div class="modal-body">
                         <input type="hidden" name="id" id="coId">
-                        <input type="hidden" name="color" id="coColor">
 
-                        <div class="form-section-title"><i class="bx bx-id-card"></i>Company</div>
-                        <div class="row">
-                            <div class="col-md-6 mb-3">
-                                <label for="coName" class="form-label text-dark">Name <span class="text-danger">*</span></label>
-                                <input type="text" class="form-control" id="coName" name="name" maxlength="120" placeholder="TouristGuide.ph">
-                            </div>
-                            <div class="col-md-6 mb-3">
-                                <label for="coWebsite" class="form-label text-dark">Website</label>
-                                <input type="text" class="form-control" id="coWebsite" name="website" maxlength="255" placeholder="https://touristguide.ph">
-                            </div>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label text-dark d-block">Colour</label>
-                            <div class="d-flex flex-wrap gap-2" id="coSwatches"></div>
+                        {{-- Shown only for a company typed in before the list of our businesses, which matched none of them. --}}
+                        <div id="coBusinessWrap" class="mb-3 d-none">
+                            <label for="coBusiness" class="form-label text-dark">Which of our businesses is it? <span class="text-danger">*</span></label>
+                            <select class="form-select" id="coBusiness" name="businessKey"></select>
+                            <small class="text-body-secondary">Its name, website and colour come from the business.</small>
                         </div>
 
-                        <div class="form-section-title mt-2"><i class="bx bx-purchase-tag-alt"></i>Which searches are for it</div>
+                        <div class="form-section-title"><i class="bx bx-purchase-tag-alt"></i>Which searches are for it</div>
                         <div class="mb-2">
                             <div class="form-check">
                                 <input class="form-check-input" type="radio" name="autoTag" id="coTagWords" value="words">
@@ -1294,17 +1298,18 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title text-dark"><i class="bx bx-trash text-danger me-2"></i>Delete company</h5>
+                    <h5 class="modal-title text-dark"><i class="bx bx-trash text-danger me-2"></i>Stop emailing for a business</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="text-dark mb-1">Delete <strong id="coDeleteName" class="text-dark"></strong>?</p>
+                    <p class="text-dark mb-1">Stop emailing for <strong id="coDeleteName" class="text-dark"></strong> and remove its mailbox here?</p>
                     <small class="text-secondary">Its searches lose this tag. Its conversations stay in the Inbox (under All),
-                    and nothing already sent is touched. Flows that email for it must be given another company first.</small>
+                    and nothing already sent is touched. Flows that email for it must be given another business first.
+                    You can set it up again any time.</small>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="button" class="btn btn-danger" id="coDeleteGo">Delete</button>
+                    <button type="button" class="btn btn-danger" id="coDeleteGo">Remove</button>
                 </div>
             </div>
         </div>
@@ -1811,7 +1816,22 @@ $(document).ready(function () {
         privateemail: { smtpHost: 'mail.privateemail.com', smtpPort: 465, smtpEnc: 'ssl', imapHost: 'mail.privateemail.com', imapPort: 993, imapEnc: 'ssl',
             hint: 'Use the full address as the username.' }
     };
-    var coList = [], coColors = [], coById = {}, coTestTarget = null, coDeleteTarget = null;
+    var coList = [], coBiz = [], coBizByKey = {}, coById = {}, coTestTarget = null, coDeleteTarget = null;
+
+    // A business's icon, or its first letter on its colour.
+    function coLogo(item) {
+        item = item || {};
+        return '<span class="co-logo" style="--co:' + escapeHtml(item.color || '#556ee6') + ';">' +
+            (item.icon ? '<img src="' + escapeHtml(item.icon) + '" alt="">' : escapeHtml(String(item.name || '?').charAt(0).toUpperCase())) +
+            '</span>';
+    }
+
+    function coWebsiteLink(url) {
+        if (!url) return '';
+        var href = /^https?:\/\//i.test(url) ? url : 'https://' + url;
+        return '<small><a class="text-secondary" href="' + escapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' +
+            escapeHtml(url.replace(/^https?:\/\//i, '')) + '</a></small>';
+    }
 
     function coBadge(ok, tested, label) {
         if (tested === 'success') return '<span class="badge bg-success">' + label + ' tested</span>';
@@ -1839,12 +1859,14 @@ $(document).ready(function () {
 
         return '<div class="col-xl-6"><div class="company-card p-3 h-100" style="--co:' + escapeHtml(c.color) + ';">' +
             '<div class="d-flex align-items-start justify-content-between gap-2">' +
-              '<div><h5 class="mb-0 text-dark"><span class="co-dot me-2"></span>' + escapeHtml(c.name) + '</h5>' +
-              (c.website ? '<small class="text-secondary">' + escapeHtml(c.website) + '</small>' : '') + '</div>' +
+              '<div class="d-flex align-items-center gap-2">' + coLogo(c) +
+                '<div><h5 class="mb-0 text-dark">' + escapeHtml(c.name) + '</h5>' + coWebsiteLink(c.website) + '</div></div>' +
               '<div class="d-flex flex-wrap gap-1 justify-content-end">' +
                 (own ? coBadge(c.smtpReady, c.smtpTestStatus, 'Sending') + coBadge(c.imapReady, c.imapTestStatus, 'Reading') : '') +
               '</div>' +
             '</div>' +
+            (c.businessKey ? '' : '<div class="alert alert-warning text-dark co-line py-1 px-2 mt-2 mb-0"><i class="bx bx-info-circle me-1"></i>' +
+                'Typed in by hand before. Press Edit and pick which of our businesses it is.</div>') +
             '<div class="co-line text-secondary mt-2">' + mailbox + '</div>' +
             '<div class="co-line text-secondary mt-1"><i class="bx bx-trending-up me-1"></i>' + pace + '</div>' +
             '<div class="co-line text-secondary mt-1"><i class="bx bx-purchase-tag-alt me-1"></i>' + escapeHtml(c.tagRule) +
@@ -1856,7 +1878,7 @@ $(document).ready(function () {
               (own ? '<button type="button" class="btn btn-sm btn-outline-primary co-test-smtp" data-id="' + c.id + '"><i class="bx bx-paper-plane me-1"></i>Test sending</button>' +
                      '<button type="button" class="btn btn-sm btn-outline-primary co-test-imap" data-id="' + c.id + '"><i class="bx bx-download me-1"></i>Test reading</button>' : '') +
               (c.autoTag !== 'off' ? '<button type="button" class="btn btn-sm btn-outline-secondary co-apply" data-id="' + c.id + '"><i class="bx bx-purchase-tag-alt me-1"></i>Tag past searches</button>' : '') +
-              '<button type="button" class="btn btn-sm btn-outline-danger co-delete ms-auto" data-id="' + c.id + '"><i class="bx bx-trash"></i></button>' +
+              '<button type="button" class="btn btn-sm btn-outline-danger co-delete ms-auto" data-id="' + c.id + '" title="Stop emailing for it"><i class="bx bx-trash"></i></button>' +
             '</div>' +
         '</div></div>';
     }
@@ -1864,25 +1886,36 @@ $(document).ready(function () {
     function coRender() {
         var $cards = $('#companyCards').empty();
         coById = {};
+        coBizByKey = {};
         coList.forEach(function (c) { coById[c.id] = c; });
+        coBiz.forEach(function (b) { coBizByKey[b.key] = b; });
 
         if (!coList.length) {
             $cards.html('<div class="col-12"><div class="text-center py-4 border rounded">' +
                 '<i class="bx bx-buildings text-secondary" style="font-size:2.5rem;"></i>' +
-                '<p class="text-dark mt-2 mb-1">No companies yet.</p>' +
-                '<small class="text-secondary">Add John Tugare, TouristGuide.ph and the others you email for. Until then every flow sends from the main mailbox.</small>' +
+                '<p class="text-dark mt-2 mb-1">None of our businesses is set up yet.</p>' +
+                '<small class="text-secondary">Set up the ones you email for below. Until then every flow sends from the main mailbox.</small>' +
                 '</div></div>');
-            return;
+        } else {
+            $cards.html(coList.map(coCard).join(''));
         }
 
-        $cards.html(coList.map(coCard).join(''));
+        var todo = coBiz.filter(function (b) { return !b.companyId; });
+        $('#companyToSetUp').toggleClass('d-none', !todo.length);
+        $('#companyBizTiles').html(todo.map(function (b) {
+            return '<div class="col-md-6 col-xl-4"><div class="co-biz">' + coLogo(b) +
+                '<div class="co-biz-text"><strong class="text-dark">' + escapeHtml(b.name) + '</strong>' +
+                (b.website ? '<small class="text-secondary">' + escapeHtml(b.website.replace(/^https?:\/\//i, '')) + '</small>' : '') + '</div>' +
+                '<button type="button" class="btn btn-sm btn-primary co-setup" data-key="' + escapeHtml(b.key) + '"><i class="bx bx-plus me-1"></i>Set up</button>' +
+                '</div></div>';
+        }).join(''));
     }
 
     function coLoad() {
         $.get(CO_URLS.data).done(function (res) {
             if (!res || !res.success) { toastr.error((res && res.message) || 'The companies could not be loaded.'); return; }
             coList = res.data.companies || [];
-            coColors = res.data.colors || [];
+            coBiz = res.data.businesses || [];
             coRender();
         }).fail(function () {
             $('#companyCards').html('<div class="col-12"><p class="text-danger">The companies could not be loaded.</p></div>');
@@ -1916,25 +1949,40 @@ $(document).ready(function () {
         $('.co-imap-login').toggleClass('d-none', $('#coImapSame').is(':checked'));
     }
 
-    function coSwatches(selected) {
-        $('#coColor').val(selected || '');
-        $('#coSwatches').html(coColors.map(function (color) {
-            return '<span class="co-swatch' + (color === selected ? ' is-on' : '') + '" data-color="' + color + '" style="background:' + color + ';" title="' + color + '"></span>';
-        }).join(''));
-    }
+    // c: a company that is set up; bizKey: the business to set up (c null).
+    function coOpen(c, bizKey) {
+        var key = c ? c.businessKey : bizKey;
+        var biz = key ? coBizByKey[key] : null;
+        var shown = biz || c || {};
+        if (!c && !biz) return;
 
-    function coOpen(c) {
         var f = $('#companyForm')[0];
         f.reset();
         $('#coId').val(c ? c.id : '');
-        $('#companyModalTitle').text(c ? 'Edit ' + c.name : 'Add company');
-        $('#coName').val(c ? c.name : '');
-        $('#coWebsite').val(c ? c.website : '');
-        coSwatches(c ? c.color : (coColors[coList.length % Math.max(1, coColors.length)] || ''));
+
+        var logo = $('#coModalLogo')[0];
+        logo.style.setProperty('--co', shown.color || '#556ee6');
+        logo.innerHTML = shown.icon ? '<img src="' + escapeHtml(shown.icon) + '" alt="">' : escapeHtml(String(shown.name || '?').charAt(0).toUpperCase());
+        $('#companyModalTitle').text(c ? shown.name : 'Set up ' + shown.name);
+        $('#coModalWebsite').text(String(shown.website || '').replace(/^https?:\/\//i, ''));
+
+        // Only a company typed in by hand before (no business yet) is asked which business it is.
+        var choices = coBiz.filter(function (b) { return !b.companyId || b.key === key || (c && b.companyId === c.id); });
+        $('#coBusiness').html((biz ? '' : '<option value="">Choose...</option>') + choices.map(function (b) {
+            return '<option value="' + escapeHtml(b.key) + '">' + escapeHtml(b.name) + '</option>';
+        }).join('')).val(key || '');
+        $('#coBusinessWrap').toggleClass('d-none', !!biz);
+
+        var host = String(shown.website || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/[\/?#].*$/, '');
+        var mail = 'hello@' + (host && !/\.laravel\.cloud$/i.test(host) ? host : 'yourdomain.com');
+        $('#coFromName').attr('placeholder', 'Your name from ' + (shown.name || 'the business'));
+        $('#coFromEmail, #coSmtpUser').attr('placeholder', mail);
+        $('#coSignature').attr('placeholder', 'Your name\n' + (shown.name || ''));
+
         $('input[name="autoTag"][value="' + (c ? c.autoTag : 'words') + '"]').prop('checked', true);
         $('#coTagText').val(c ? c.autoTagWords : '');
         $('#coApplyPast').prop('checked', !c);
-        $('input[name="mailboxMode"][value="' + (c ? c.mailboxMode : 'own') + '"]').prop('checked', true);
+        $('input[name="mailboxMode"][value="' + (c ? c.mailboxMode : (biz.mailboxMode || 'own')) + '"]').prop('checked', true);
         $('#coFromName').val(c ? c.fromName : '');
         $('#coFromEmail').val(c ? c.fromEmail : '');
         $('#coPreset').val('');
@@ -1963,9 +2011,8 @@ $(document).ready(function () {
         $('#companyModal').modal('show');
     }
 
-    $('#addCompanyBtn').on('click', function () { coOpen(null); });
+    $('#companyBizTiles').on('click', '.co-setup', function () { coOpen(null, String($(this).data('key'))); });
     $('#companyCards').on('click', '.co-edit', function () { coOpen(coById[$(this).data('id')]); });
-    $('#coSwatches').on('click', '.co-swatch', function () { coSwatches($(this).data('color')); });
     $('input[name="mailboxMode"]').on('change', coModeToggle);
     $('#coImapSame').on('change', coSameToggle);
     $('#coCap, #coWarmStart, #coWarmStep').on('input', coPace);
@@ -2053,16 +2100,16 @@ $(document).ready(function () {
 
     $('#coDeleteGo').on('click', function () {
         if (!coDeleteTarget) return;
-        var $btn = $(this).prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin"></i> Deleting...');
+        var $btn = $(this).prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin"></i> Removing...');
         $.post(CO_URLS.destroy, { _token: CSRF_TOKEN, id: coDeleteTarget.id })
             .done(function (res) {
-                if (!res || !res.success) { toastr.error((res && res.message) || 'Could not delete.'); return; }
+                if (!res || !res.success) { toastr.error((res && res.message) || 'Could not remove it.'); return; }
                 $('#companyDeleteModal').modal('hide');
                 toastr.success(res.message);
                 coLoad();
             })
-            .fail(function (xhr) { toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not delete.'); })
-            .always(function () { $btn.prop('disabled', false).html('Delete'); coDeleteTarget = null; });
+            .fail(function (xhr) { toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not remove it.'); })
+            .always(function () { $btn.prop('disabled', false).html('Remove'); coDeleteTarget = null; });
     });
 
     // The settings save bar is for the other tabs; companies save from their own form.

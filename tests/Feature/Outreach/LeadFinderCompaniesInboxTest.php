@@ -20,6 +20,7 @@ use App\Modules\OutreachEngine\Services\ImapClientService;
 use App\Modules\OutreachEngine\Services\InboundProcessor;
 use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
+use App\Modules\OutreachEngine\Support\Businesses;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -85,6 +86,7 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
 
         return OutreachCompany::create(array_merge([
             'usersId' => $this->admin()->id,
+            'businessKey' => Businesses::guess($name, null),
             'name' => $name,
             'color' => '#34c38f',
             'autoTag' => OutreachCompany::TAG_OFF,
@@ -639,7 +641,7 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->sendingSettings();
         $this->actingAs($this->admin());
         $base = [
-            'name' => 'TouristGuide.ph',
+            'businessKey' => 'touristguideph',
             'autoTag' => 'words',
             'autoTagWords' => 'resort, hotel',
             'mailboxMode' => 'own',
@@ -667,10 +669,20 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->postJson(route('outreach.companies.save'), array_merge($base, ['autoTagWords' => '']))->assertStatus(422);
         // More than 50 a day is never allowed.
         $this->postJson(route('outreach.companies.save'), array_merge($base, ['dailySendCap' => 80]))->assertStatus(422);
+        // A company is one of our businesses, picked, never typed in.
+        $this->postJson(route('outreach.companies.save'), array_merge($base, ['businessKey' => '']))->assertStatus(422)
+            ->assertJson(['message' => 'Choose which of our businesses this is.']);
+        $this->postJson(route('outreach.companies.save'), array_merge($base, ['businessKey' => 'acme']))->assertStatus(422);
 
-        $saved = $this->postJson(route('outreach.companies.save'), $base)->assertOk()->assertJson(['success' => true]);
+        $saved = $this->postJson(route('outreach.companies.save'), array_merge($base, ['name' => 'Typed in', 'website' => 'https://typed.test', 'color' => '#000000']))
+            ->assertOk()->assertJson(['success' => true, 'message' => 'Set up TouristGuide.ph.']);
         $id = $saved->json('data.id');
         $company = OutreachCompany::find($id);
+        // The name, website and colour come from the business, whatever the form sends.
+        $this->assertSame('touristguideph', $company->businessKey);
+        $this->assertSame('TouristGuide.ph', $company->name);
+        $this->assertSame('https://touristguide.ph', $company->website);
+        $this->assertSame('#1f6fa3', $company->color);
         $this->assertSame('tg-app-password', $company->smtpPassword);
         $this->assertSame('tg-app-password', $company->imapPassword);
         $this->assertSame('hello@touristguide.test', $company->imapUsername);
@@ -680,12 +692,28 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $data = $this->getJson(route('outreach.companies.data'))->assertOk();
         $this->assertStringNotContainsString('tg-app-password', $data->getContent());
         $this->assertTrue($data->json('data.companies.0.smtpPasswordSet'));
+        $this->assertSame('touristguideph', $data->json('data.companies.0.businessKey'));
+        // Every business is listed; the ones not set up yet have no company.
+        $listed = collect($data->json('data.businesses'))->keyBy('key');
+        $this->assertSame(Businesses::keys(), collect($data->json('data.businesses'))->pluck('key')->all());
+        $this->assertSame($id, $listed['touristguideph']['companyId']);
+        $this->assertNull($listed['meetly']['companyId']);
+        $this->assertSame('main', $listed['johntugare']['mailboxMode']);
+        $this->assertStringEndsWith('/images/ventures/meetly.svg', $listed['meetly']['icon']);
         $this->postJson(route('outreach.companies.save'), array_merge($base, ['id' => $id, 'smtpPassword' => '', 'dailySendCap' => 30]))->assertOk();
         $this->assertSame('tg-app-password', $company->fresh()->smtpPassword);
         $this->assertSame(30, $company->fresh()->dailySendCap);
 
-        // Another company cannot take the same address.
-        $this->postJson(route('outreach.companies.save'), array_merge($base, ['name' => 'Copy']))->assertStatus(422);
+        // Another business cannot take the same address, and a business is set up once.
+        $this->postJson(route('outreach.companies.save'), array_merge($base, ['businessKey' => 'meetly']))->assertStatus(422);
+        $this->postJson(route('outreach.companies.save'), array_merge($base, ['fromEmail' => 'other@touristguide.test', 'smtpUsername' => 'other@touristguide.test']))
+            ->assertStatus(422)->assertJson(['message' => 'TouristGuide.ph is already set up. Edit it instead.']);
+
+        // A business renamed in the list is shown so everywhere.
+        config(['outreach.businesses.touristguideph.name' => 'TouristGuide PH']);
+        $this->assertSame('TouristGuide PH', $this->getJson(route('outreach.companies.data'))->json('data.companies.0.name'));
+        $this->assertSame('TouristGuide PH', $company->fresh()->name);
+        config(['outreach.businesses.touristguideph.name' => 'TouristGuide.ph']);
 
         // Test sending: through the company's own server and address.
         $this->postJson(route('outreach.companies.testSmtp'), ['id' => $id, 'testEmail' => 'me@owner.test'])
@@ -707,6 +735,36 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->assertNull($flow->fresh()->companyId);
         $this->postJson(route('outreach.companies.destroy'), ['id' => $id])->assertOk();
         $this->assertSame('deleted', $company->fresh()->delete_status);
+
+        // Once removed, it can be set up again.
+        $this->postJson(route('outreach.companies.save'), $base)->assertOk();
+    }
+
+    public function test_a_company_typed_in_before_is_matched_to_our_business_and_others_are_asked(): void
+    {
+        $this->assertSame('touristguideph', Businesses::guess('TouristGuide.ph', null));
+        $this->assertSame('touristguideph', Businesses::guess('Tourist Guide PH', ''));
+        $this->assertSame('johntugare', Businesses::guess('Cold email', 'https://www.johntugare.com/contact'));
+        $this->assertSame('anee', Businesses::guess('Anee', null));
+        $this->assertSame('dragonscalegames', Businesses::guess('DSG', null));
+        $this->assertNull(Businesses::guess('Acme Hotels', 'https://acme.test'));
+        $this->assertNull(Businesses::guess('', null));
+
+        // A row from before the list has no business: the page says so and asks for one on Edit.
+        $this->sendingSettings();
+        $this->actingAs($this->admin());
+        $old = $this->company('Acme Hotels');
+        $this->assertNull($old->businessKey);
+        $data = $this->getJson(route('outreach.companies.data'))->assertOk();
+        $this->assertNull($data->json('data.companies.0.businessKey'));
+        $this->assertSame('Acme Hotels', $data->json('data.companies.0.name'));
+
+        $this->postJson(route('outreach.companies.save'), [
+            'id' => $old->id, 'businessKey' => 'streamr', 'autoTag' => 'off', 'mailboxMode' => 'main',
+            'dailySendCap' => 20, 'warmupStartCap' => 5, 'warmupIncrementPerDay' => 1,
+        ])->assertOk();
+        $this->assertSame('streamr', $old->fresh()->businessKey);
+        $this->assertSame('Streamr', $old->fresh()->name);
     }
 
     // ==================== the spam scorer ====================

@@ -3,12 +3,16 @@
 namespace App\Modules\OutreachEngine\Models;
 
 use App\Models\BaseModel;
+use App\Modules\OutreachEngine\Support\Businesses;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * A business Lead Finder emails for (John Tugare, TouristGuide.ph, ...).
+ * One of our businesses Lead Finder emails for (John Tugare, TouristGuide.ph, ...).
+ * businessKey names it in config/outreach.php 'businesses', which gives its name, website
+ * and colour; a row typed in before 2026-12-17 that matched none has a NULL key until it
+ * is edited.
  *
  * It sends from its own mailbox (SMTP to send, IMAP to read the replies, its own slow
  * start) or, with mailboxMode = main, from the main mailbox in Settings > SMTP / IMAP.
@@ -32,7 +36,7 @@ class OutreachCompany extends BaseModel
     const COLORS = ['#556ee6', '#34c38f', '#f46a6a', '#7c5cdb', '#e83e8c', '#0f9d8a', '#d9822b', '#343a40'];
 
     protected $fillable = [
-        'usersId', 'name', 'website', 'color', 'autoTag', 'autoTagWords', 'mailboxMode',
+        'usersId', 'businessKey', 'name', 'website', 'color', 'autoTag', 'autoTagWords', 'mailboxMode',
         'fromName', 'fromEmail',
         'smtpHost', 'smtpPort', 'smtpUsername', 'smtpPassword', 'smtpEncryption',
         'imapHost', 'imapPort', 'imapUsername', 'imapPassword', 'imapEncryption', 'imapFolder',
@@ -90,6 +94,29 @@ class OutreachCompany extends BaseModel
     public function scopeOrdered($query)
     {
         return $query->orderBy('sortOrder')->orderBy('name')->orderBy('id');
+    }
+
+    // ==================== BUSINESS ====================
+
+    public function business(): ?array
+    {
+        return Businesses::get($this->businessKey);
+    }
+
+    /** Take the name, website and colour from its business. True when one of them changed. */
+    public function followBusiness(): bool
+    {
+        $business = $this->business();
+
+        if (!$business) {
+            return false;
+        }
+
+        $this->name = $business['name'];
+        $this->website = $business['website'];
+        $this->color = $business['color'];
+
+        return $this->isDirty(['name', 'website', 'color']);
     }
 
     // ==================== SECRETS ====================

@@ -815,7 +815,7 @@ $(document).ready(function() {
             (box.ready ? '<span class="text-secondary"> &middot; today up to ' + esc(box.capToday) + ' emails from this mailbox, for all its flows</span>'
                 : ' <span class="badge bg-warning text-dark ms-1">Not set up</span> <a href="{{ route('outreach.settings') }}?tab=' + (id ? 'companies' : 'smtp') + '">Set it up</a>');
         if (!COMPANIES.length) {
-            html += '<span class="text-secondary"> &middot; to send as John Tugare, TouristGuide.ph and others from their own addresses, add them in <a href="{{ route('outreach.settings') }}?tab=companies">Settings &gt; Companies</a></span>';
+            html += '<span class="text-secondary"> &middot; to send as anee.io, TouristGuide.ph, Meetly and our other businesses from their own addresses, set them up in <a href="{{ route('outreach.settings') }}?tab=companies">Settings &gt; Companies</a></span>';
         }
         $('#flowMailboxHint').html(html);
     }

@@ -22,4 +22,66 @@ return [
         'timeout_seconds' => (int) env('REOON_TIMEOUT', 90),
     ],
 
+    /*
+     * Our businesses: the only companies Lead Finder emails for (Settings > Companies).
+     * A company there is one of these plus its mailbox; its name, website and colour come
+     * from here and are never typed in. The key is stored (outreach_companies.businessKey):
+     * never rename one. To add a business, add an entry.
+     *
+     *  - website_config: read the address from that config value (an app whose address is
+     *    in the environment) when website is empty.
+     *  - color: its badge, white text on it (4.5:1 or better).
+     *  - icon: under public/.
+     *  - mailbox: the default when it is set up (main = the main mailbox in the SMTP tab).
+     *  - aliases: other names an older, typed-in company row may have, for the 2026-12-17
+     *    migration that matched those rows to a business.
+     */
+    'businesses' => [
+        'johntugare' => [
+            'name' => 'John Tugare',
+            'website' => 'https://johntugare.com',
+            'color' => '#556ee6',
+            'mailbox' => 'main',
+            'aliases' => ['johntugare.com', 'john'],
+        ],
+        'anee' => [
+            'name' => 'anee.io',
+            'website' => 'https://anee.io',
+            'color' => '#2b3a1c',
+            'icon' => 'images/ventures/anee.svg',
+            'aliases' => ['anee', 'ani-senso', 'anisenso'],
+        ],
+        'touristguideph' => [
+            'name' => 'TouristGuide.ph',
+            'website' => 'https://touristguide.ph',
+            'color' => '#1f6fa3',
+            'icon' => 'images/ventures/touristguideph.svg',
+            'aliases' => ['touristguide', 'tourist guide ph', 'resort guru', 'resortguru', 'resortguruph'],
+        ],
+        'meetly' => [
+            'name' => 'Meetly',
+            'website_config' => 'meetly.app_url',
+            'color' => '#5b45f2',
+            'icon' => 'images/ventures/meetly.svg',
+        ],
+        'streamr' => [
+            'name' => 'Streamr',
+            'website_config' => 'streamr.app_url',
+            'color' => '#7c3aed',
+            'icon' => 'images/ventures/streamr.svg',
+        ],
+        'dragonscalegames' => [
+            'name' => 'Dragon Scale Games',
+            'website_config' => 'games.site.url',
+            'color' => '#c2255c',
+            'icon' => 'images/ventures/dragonscale-games.svg',
+            'aliases' => ['dsg', 'games', 'salpakan', 'salpakan tactics'],
+        ],
+        'fridaytechtambayan' => [
+            'name' => 'Friday Tech Tambayan',
+            'color' => '#0a6e99',
+            'aliases' => ['ftt'],
+        ],
+    ],
+
 ];

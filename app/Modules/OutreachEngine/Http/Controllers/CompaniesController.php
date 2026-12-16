@@ -12,16 +12,20 @@ use App\Modules\OutreachEngine\Services\CompanyTagger;
 use App\Modules\OutreachEngine\Services\ImapClientService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
+use App\Modules\OutreachEngine\Support\Businesses;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
- * Settings > Companies: the businesses Lead Finder emails for, each with its own mailbox
- * (SMTP to send, IMAP to read the replies, its own daily limit and slow start) or the
- * main one, and the rule that tags new searches with it.
+ * Settings > Companies: which of our businesses (config/outreach.php 'businesses') Lead
+ * Finder emails for, each with its own mailbox (SMTP to send, IMAP to read the replies,
+ * its own daily limit and slow start) or the main one, and the rule that tags new searches
+ * with it. A business is picked, never typed in: its name, website and colour come from
+ * the list, and each one is set up once.
  *
  * As in Settings, passwords are write-only: a blank password field keeps the stored one,
  * and the browser only ever learns whether one is set.
@@ -45,17 +49,39 @@ class CompaniesController extends Controller
         try {
             $userId = (int) Auth::id();
 
+            $businesses = Businesses::all();
+
             if (!OutreachCompany::tableExists()) {
-                return response()->json(['success' => true, 'data' => ['companies' => [], 'colors' => OutreachCompany::COLORS]]);
+                return response()->json(['success' => true, 'data' => ['companies' => [], 'businesses' => array_values($businesses)]]);
             }
 
             $companies = OutreachCompany::query()->active()->forUser($userId)->ordered()->get();
+            $setUp = [];
+
+            foreach ($companies as $company) {
+                // A business renamed (or given a new colour) in the list shows so everywhere.
+                if ($company->followBusiness()) {
+                    $company->save();
+                }
+
+                if ($company->businessKey) {
+                    $setUp[$company->businessKey] = (int) $company->id;
+                }
+            }
+
+            // Set-up ones first, in the list's order; then the ones still to set up.
+            $order = array_flip(array_keys($businesses));
+            $companies = $companies->sortBy(function ($c) use ($order) {
+                return isset($order[$c->businessKey]) ? $order[$c->businessKey] : 1000 + (int) $c->id;
+            });
 
             return response()->json(['success' => true, 'data' => [
                 'companies' => $companies->map(function ($c) use ($userId) {
                     return self::present($c, $userId);
                 })->values(),
-                'colors' => OutreachCompany::COLORS,
+                'businesses' => array_values(array_map(function ($b) use ($setUp) {
+                    return $b + ['companyId' => $setUp[$b['key']] ?? null];
+                }, $businesses)),
             ]]);
         } catch (\Throwable $e) {
             Log::error('[OutreachEngine] Companies list failed: ' . $e->getMessage());
@@ -72,9 +98,7 @@ class CompaniesController extends Controller
 
             $validator = Validator::make($request->all(), [
                 'id' => 'nullable|integer',
-                'name' => 'required|string|max:120',
-                'website' => 'nullable|string|max:255',
-                'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+                'businessKey' => ['required', 'string', Rule::in(Businesses::keys())],
                 'autoTag' => 'required|in:all,words,off',
                 'autoTagWords' => 'nullable|string|max:2000',
                 'mailboxMode' => 'required|in:own,main',
@@ -100,17 +124,29 @@ class CompaniesController extends Controller
                 'signature' => 'nullable|string|max:2000',
                 'applyToPast' => 'nullable|boolean',
             ], [
-                'name.required' => 'Give the company a name.',
+                'businessKey.required' => 'Choose which of our businesses this is.',
+                'businessKey.in' => 'That is not one of our businesses.',
                 'autoTag.in' => 'Choose how searches are tagged.',
                 'mailboxMode.in' => 'Choose its own mailbox or the main one.',
                 'fromEmail.email' => 'The From address must be a valid email address.',
                 'dailySendCap.max' => 'The daily limit cannot be over ' . $max . ' a mailbox: more than that gets an address marked as a spam source.',
                 'dailySendCap.min' => 'The daily limit must be at least 1.',
                 'warmupStartCap.min' => 'The slow start must begin at 1 email a day or more.',
-                'color.regex' => 'Pick one of the colours.',
             ]);
 
             $validator->after(function ($v) use ($request, $userId) {
+                // Each business is set up once: one mailbox, one daily limit, one Inbox.
+                $twin = OutreachCompany::query()->active()->forUser($userId)
+                    ->where('businessKey', (string) $request->input('businessKey'))
+                    ->when($request->filled('id'), function ($q) use ($request) {
+                        $q->where('id', '!=', (int) $request->input('id'));
+                    })->exists();
+
+                if ($twin) {
+                    $business = Businesses::get((string) $request->input('businessKey'));
+                    $v->errors()->add('businessKey', ($business['name'] ?? 'That business') . ' is already set up. Edit it instead.');
+                }
+
                 if ($request->input('autoTag') === OutreachCompany::TAG_WORDS && trim((string) $request->input('autoTagWords')) === '') {
                     $v->errors()->add('autoTagWords', 'Type the words that tag a search (like resort, hotel), or choose another way.');
                 }
@@ -164,9 +200,8 @@ class CompaniesController extends Controller
             };
 
             $company->usersId = $userId;
-            $company->name = $str('name', 120);
-            $company->website = $str('website');
-            $company->color = $str('color', 7) ?: ($company->color ?: OutreachCompany::COLORS[OutreachCompany::query()->forUser($userId)->count() % count(OutreachCompany::COLORS)]);
+            $company->businessKey = (string) $request->input('businessKey');
+            $company->followBusiness();
             $company->autoTag = $request->input('autoTag');
             $company->autoTagWords = $str('autoTagWords', 2000);
             $company->mailboxMode = $request->input('mailboxMode');
@@ -229,7 +264,7 @@ class CompaniesController extends Controller
 
             Log::info('[OutreachEngine] Company ' . ($isNew ? 'added' : 'saved') . ': ' . $company->id . ' for user ' . $userId);
 
-            $message = ($isNew ? 'Added ' : 'Saved ') . $company->name . '.';
+            $message = ($isNew ? 'Set up ' : 'Saved ') . $company->name . '.';
             if ($request->boolean('applyToPast')) {
                 $message .= ' ' . ($tagged === 1 ? '1 past search' : $tagged . ' past searches') . ' tagged.';
             }
@@ -263,7 +298,7 @@ class CompaniesController extends Controller
             $company->update(['delete_status' => 'deleted']);
             OutreachBatchCompany::query()->forUser($userId)->where('companyId', $company->id)->delete();
 
-            return response()->json(['success' => true, 'message' => $company->name . ' deleted. Its conversations stay in the Inbox under All.']);
+            return response()->json(['success' => true, 'message' => $company->name . ' is no longer set up here. Its conversations stay in the Inbox under All.']);
         } catch (\Throwable $e) {
             Log::error('[OutreachEngine] Deleting a company failed: ' . $e->getMessage());
 
@@ -388,12 +423,15 @@ class CompaniesController extends Controller
     public static function present(OutreachCompany $c, int $userId): array
     {
         $flows = OutreachFlow::query()->active()->forUser($userId)->where('companyId', $c->id)->get(['id', 'name', 'status']);
+        $business = $c->business();
 
         return [
             'id' => (int) $c->id,
+            'businessKey' => $business ? (string) $c->businessKey : null,
             'name' => (string) $c->name,
             'website' => (string) $c->website,
             'color' => $c->badgeColor(),
+            'icon' => $business['icon'] ?? null,
             'autoTag' => (string) $c->autoTag,
             'autoTagWords' => (string) $c->autoTagWords,
             'tagRule' => $c->tagRuleText(),
