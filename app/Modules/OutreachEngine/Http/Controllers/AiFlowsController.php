@@ -22,6 +22,7 @@ use App\Modules\OutreachEngine\Services\Flows\FlowStarters;
 use App\Modules\OutreachEngine\Services\Flows\FlowStats;
 use App\Modules\OutreachEngine\Services\Flows\FlowText;
 use App\Modules\OutreachEngine\Services\Flows\FlowThread;
+use App\Modules\OutreachEngine\Services\Flows\SendTime;
 use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\OutreachDecisionService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
@@ -68,10 +69,15 @@ class AiFlowsController extends Controller
         }
 
         $userId = (int) Auth::id();
+        $settings = $this->resolver->forUser($userId);
+        $sendTime = new SendTime($settings);
 
         return view('outreach::ai-flow-edit', [
             'flow' => $flow,
-            'sendDaysLabel' => $this->resolver->forUser($userId)->send_days_label,
+            'sendDaysLabel' => $settings->send_days_label,
+            'sendWindowLabel' => $settings->send_window_label,
+            'readingTimes' => array_values($sendTime->windows()),
+            'readingFit' => $sendTime->perWindow(),
             'options' => $this->builderOptions($userId),
             'placeholders' => OutreachEmailTemplate::PLACEHOLDERS,
         ]);
@@ -119,6 +125,8 @@ class AiFlowsController extends Controller
                     'emailFlow' => $flow->source === EmailFlowConversion::SOURCE,
                     'weekends' => $flow->weekendRule(),
                     'weekendsLabel' => $flow->weekendsLabel(),
+                    'sendTimes' => $flow->sendTimesRule(),
+                    'sendTimesLabel' => $flow->sendTimesLabel(),
                     'steps' => count($graph->nodes()),
                     'usesAi' => $graph->usesAi(),
                     'inFlow' => (int) $mine->whereIn('status', OutreachFlowRun::LIVE_STATUSES)->sum('n'),
@@ -295,8 +303,10 @@ class AiFlowsController extends Controller
                 'replyTarget' => 'nullable|string|max:40',
                 'companyId' => 'nullable|integer',
                 'weekends' => 'nullable|in:' . implode(',', OutreachFlow::WEEKEND_CHOICES),
+                'sendTimes' => 'nullable|in:' . implode(',', OutreachFlow::SEND_TIME_CHOICES),
             ], [
                 'weekends.in' => 'Pick what the flow does on weekends.',
+                'sendTimes.in' => 'Pick when the flow\'s emails go out.',
                 'name.required' => 'Give the flow a name.',
                 'graph.required' => 'The flow is empty.',
                 'aboutOffer.max' => '"About your offer" can be at most 6,000 characters.',
@@ -375,6 +385,9 @@ class AiFlowsController extends Controller
             $flow->companyId = $companyId;
             if ($request->filled('weekends')) {
                 $flow->weekends = (string) $request->input('weekends');
+            }
+            if ($request->filled('sendTimes')) {
+                $flow->sendTimes = (string) $request->input('sendTimes');
             }
             $flow->save();
 
@@ -1086,6 +1099,8 @@ class AiFlowsController extends Controller
             'companyId' => $flow->companyId ? (int) $flow->companyId : null,
             'weekends' => $flow->weekendRule(),
             'weekendsLabel' => $flow->weekendsLabel(),
+            'sendTimes' => $flow->sendTimesRule(),
+            'sendTimesLabel' => $flow->sendTimesLabel(),
             'updated' => $flow->updated_at ? $flow->updated_at->diffForHumans() : '',
         ];
     }

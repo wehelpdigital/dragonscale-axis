@@ -903,6 +903,7 @@ $(document).ready(function() {
                 (f.company ? '<span class="badge text-white" style="background:' + esc(f.company.color) + ';" title="Sends from ' + esc(f.mailbox ? f.mailbox.label : '') + '">' + esc(f.company.name) + '</span>' : '') +
                 (f.mailbox && !f.mailbox.ready ? '<span class="badge bg-warning text-dark" title="' + esc(f.mailbox.label) + '">Mailbox not set up</span>' : '') +
                 (f.weekendsLabel ? '<span class="badge bg-light text-dark"><i class="bx bx-calendar-x me-1"></i>' + esc(f.weekendsLabel) + '</span>' : '') +
+                (f.sendTimes === 'reading' ? '<span class="badge bg-light text-dark" title="First emails and follow-ups go in each lead\'s morning reading time, picked by the system"><i class="bx bx-alarm me-1"></i>Reading times</span>' : '') +
                 (f.usesAi ? '<span class="badge bg-info text-white"><i class="bx bx-bot"></i> AI</span>' : '') +
                 (f.emailFlow ? '<span class="badge bg-light text-dark" title="Made from your old Email Flow when it moved into Flows">From Email Flow</span>' : '') +
                 (!f.newLeads ? '<span class="badge bg-warning text-dark" title="Its Start lets no new leads in: only the leads already in it carry on">No new leads</span>' : '') +

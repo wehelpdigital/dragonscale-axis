@@ -5,6 +5,7 @@ namespace App\Modules\OutreachEngine\Services;
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
+use App\Modules\OutreachEngine\Services\Flows\SendTime;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
@@ -38,6 +39,8 @@ class OutreachDecisionService
      */
     protected ?string $mailbox;
 
+    protected ?SendTime $sendTime = null;
+
     public function __construct(OutreachSetting $settings, ?string $mailbox = null)
     {
         $this->settings = $settings;
@@ -49,6 +52,10 @@ class OutreachDecisionService
      *
      * Checks in order, first failure wins: master switch, sending day, business
      * hours, daily cap, per-send throttle.
+     *
+     * The hours are the sending hours of Settings > Sending, plus the reading times when a
+     * switched-on flow sends at reading times (2026-12-17): FlowSender then lets each email
+     * go only in its own time (SendTime::waitUntil).
      *
      * @return array ['allowed'=>bool,'reason'=>string,'sentToday'=>int,'cap'=>int,'nextEligibleAt'=>?Carbon]
      */
@@ -69,14 +76,7 @@ class OutreachDecisionService
             return $this->windowResult(false, self::REASON_NOT_SENDING_DAY, $sentToday, $cap, $this->nextWindowOpening($now));
         }
 
-        // sendWindowStart / sendWindowEnd are MySQL TIME columns and reach us as raw
-        // 'HH:MM:SS' strings, never Carbon. Compare seconds-of-day so only the clock
-        // time matters and the calendar date never enters into it.
-        $nowSeconds = $now->hour * 3600 + $now->minute * 60 + $now->second;
-        $startSeconds = $this->timeOfDaySeconds($this->settings->sendWindowStart, 8 * 3600 + 30 * 60);
-        $endSeconds = $this->timeOfDaySeconds($this->settings->sendWindowEnd, 17 * 3600);
-
-        if ($nowSeconds < $startSeconds || $nowSeconds > $endSeconds) {
+        if (!$this->inHours($now) && !$this->inReadingTime($now)) {
             return $this->windowResult(false, self::REASON_OUTSIDE_HOURS, $sentToday, $cap, $this->nextWindowOpening($now));
         }
 
@@ -140,7 +140,58 @@ class OutreachDecisionService
             ->count();
     }
 
+    /**
+     * Inside the sending hours of Settings > Sending, on a sending day (the reading times
+     * left out): replies and "any time in sending hours" flows send only then.
+     */
+    public function inSendingHours(?Carbon $now = null): bool
+    {
+        $now = $now ? $now->copy()->timezone('Asia/Manila') : Carbon::now('Asia/Manila');
+
+        return in_array((int) $now->isoWeekday(), $this->settings->sendDaysArray(), true) && $this->inHours($now);
+    }
+
+    /** When the sending hours of Settings > Sending next open (the reading times left out). */
+    public function nextSendingHours(?Carbon $now = null): ?Carbon
+    {
+        $now = $now ? $now->copy()->timezone('Asia/Manila') : Carbon::now('Asia/Manila');
+
+        return $this->nextOpening($now, [intdiv($this->timeOfDaySeconds($this->settings->sendWindowStart, 8 * 3600 + 30 * 60), 60)]);
+    }
+
     // ==================== INTERNALS ====================
+
+    /** The clock is inside the sending window (the day not checked). */
+    private function inHours(Carbon $now): bool
+    {
+        // sendWindowStart / sendWindowEnd are MySQL TIME columns and reach us as raw
+        // 'HH:MM:SS' strings, never Carbon. Compare seconds-of-day so only the clock
+        // time matters and the calendar date never enters into it.
+        $nowSeconds = $now->hour * 3600 + $now->minute * 60 + $now->second;
+        $startSeconds = $this->timeOfDaySeconds($this->settings->sendWindowStart, 8 * 3600 + 30 * 60);
+        $endSeconds = $this->timeOfDaySeconds($this->settings->sendWindowEnd, 17 * 3600);
+
+        return $nowSeconds >= $startSeconds && $nowSeconds <= $endSeconds;
+    }
+
+    /** Inside a reading time, when a switched-on flow sends at reading times. */
+    private function inReadingTime(Carbon $now): bool
+    {
+        $minute = SendTime::minuteOfDay($now);
+
+        foreach ($this->sendTime()->spans() as [$start, $end]) {
+            if ($minute >= $start && $minute < $end) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function sendTime(): SendTime
+    {
+        return $this->sendTime ??= new SendTime($this->settings);
+    }
 
     /**
      * Shape one evaluateWindow() answer.
@@ -199,9 +250,27 @@ class OutreachDecisionService
      * The next moment the window opens, searching today plus the coming week.
      *
      * Covers every "come back later" case: before today's start, after today's end,
-     * a non-sending day, and a cap that is already spent.
+     * a non-sending day, and a cap that is already spent. The reading times count as
+     * openings too when a switched-on flow sends at reading times.
      */
     private function nextWindowOpening(Carbon $now): ?Carbon
+    {
+        $starts = [intdiv($this->timeOfDaySeconds($this->settings->sendWindowStart, 8 * 3600 + 30 * 60), 60)];
+
+        foreach ($this->sendTime()->spans() as [$start, $end]) {
+            $starts[] = $start;
+        }
+
+        return $this->nextOpening($now, $starts);
+    }
+
+    /**
+     * The first of these clock times (minutes past midnight) after now, on a sending day,
+     * searching today plus the coming week.
+     *
+     * @param  int[]  $starts
+     */
+    private function nextOpening(Carbon $now, array $starts): ?Carbon
     {
         $sendDays = $this->settings->sendDaysArray();
 
@@ -209,17 +278,21 @@ class OutreachDecisionService
             return null;
         }
 
-        $startSeconds = $this->timeOfDaySeconds($this->settings->sendWindowStart, 8 * 3600 + 30 * 60);
+        sort($starts);
 
         for ($offset = 0; $offset <= 7; $offset++) {
-            $candidate = $now->copy()->addDays($offset)->startOfDay()->addSeconds($startSeconds);
+            $day = $now->copy()->addDays($offset)->startOfDay();
 
-            if (!in_array((int) $candidate->isoWeekday(), $sendDays, true)) {
+            if (!in_array((int) $day->isoWeekday(), $sendDays, true)) {
                 continue;
             }
 
-            if ($candidate->greaterThan($now)) {
-                return $candidate;
+            foreach ($starts as $minutes) {
+                $candidate = $day->copy()->addMinutes($minutes);
+
+                if ($candidate->greaterThan($now)) {
+                    return $candidate;
+                }
             }
         }
 

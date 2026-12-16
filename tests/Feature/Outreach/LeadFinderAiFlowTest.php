@@ -16,7 +16,9 @@ use App\Modules\OutreachEngine\Services\Flows\FlowGraph;
 use App\Modules\OutreachEngine\Services\Flows\FlowStarters;
 use App\Modules\OutreachEngine\Services\Flows\FlowText;
 use App\Modules\OutreachEngine\Services\ImapClientService;
+use App\Modules\OutreachEngine\Services\Flows\SendTime;
 use App\Modules\OutreachEngine\Services\InboundProcessor;
+use App\Modules\OutreachEngine\Services\OutreachDecisionService;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -911,6 +913,262 @@ class LeadFinderAiFlowTest extends OutreachTestCase
         // a save without it keeps it
         $this->postJson(route('outreach.aiflows.save'), ['id' => $flow->id, 'name' => 'Test flow', 'graph' => $graph])->assertOk();
         $this->assertSame(OutreachFlow::WEEKENDS_NO_SEND, $flow->fresh()->weekends);
+    }
+
+    // ==================== reading times ====================
+
+    /** Sending hours 8:30-17:00 on weekdays, as an account usually has them. */
+    private function officeHours(array $over = []): OutreachSetting
+    {
+        return $this->sendingSettings(array_merge(['sendWindowStart' => '08:30:00', 'sendWindowEnd' => '17:00:00', 'sendDays' => '1,2,3,4,5'], $over));
+    }
+
+    private function readingFlow(array $steps = null, array $over = []): OutreachFlow
+    {
+        return $this->flow($steps ?? [$this->start(), $this->email1(), FlowStarters::end('s3')], array_merge(['sendTimes' => OutreachFlow::SEND_READING], $over));
+    }
+
+    private function between(Carbon $at, string $from, string $to): void
+    {
+        $clock = $at->copy()->timezone('Asia/Manila')->format('H:i');
+        $this->assertTrue($clock >= $from && $clock <= $to, 'Expected a time from ' . $from . ' to ' . $to . ', got ' . $clock . '.');
+    }
+
+    public function test_each_kind_of_business_gets_its_reading_time(): void
+    {
+        $kinds = [
+            'Beach Resort' => 'stay', 'resort_hotel' => 'stay', 'Pension House' => 'stay',
+            'Dental Clinic' => 'health', 'veterinary_care' => 'health', 'Pharmacy' => 'health',
+            'Coffee shop' => 'food', 'restaurant' => 'food', 'meal_takeaway' => 'food', 'Resto Bar' => 'food',
+            'Barber shop' => 'beauty', 'Gym' => 'beauty', 'Nail salon' => 'beauty',
+            'Law firm' => 'office', 'Real estate agency' => 'office',
+            'Hardware store' => 'shop', 'Car wash' => 'shop',
+            'Barangay hall' => 'other', '' => 'other',
+        ];
+        foreach ($kinds as $kind => $group) {
+            $this->assertSame($group, SendTime::groupOfText($kind), $kind);
+        }
+
+        // the AI's kind of business first, Google's type when the AI's says nothing
+        $this->assertSame('food', SendTime::groupOf($this->lead(1, ['aiCategory' => 'Restaurant', 'category' => 'lodging'])));
+        $this->assertSame('health', SendTime::groupOf($this->lead(2, ['aiCategory' => 'Something odd', 'category' => 'dentist'])));
+        $this->assertSame('other', SendTime::groupOf($this->lead(3)));
+    }
+
+    public function test_a_flow_at_reading_times_sends_the_first_email_in_the_lead_s_reading_time(): void
+    {
+        $settings = $this->officeHours();
+        $this->readingFlow();
+        $this->lead(1, ['category' => 'resort_hotel']);
+
+        // Tuesday 10:00: the email is ready, for a minute in tomorrow's reading time
+        $this->tick();
+        $draft = OutreachFlowDraft::query()->firstOrFail();
+        $at = Carbon::parse($draft->sendAfter, 'Asia/Manila');
+        $this->assertSame('2026-12-02', $at->toDateString());
+        $this->between($at, '05:30', '07:15');
+        $event = OutreachFlowEvent::query()->where('type', OutreachFlowEvent::TYPE_DRAFT)->firstOrFail();
+        $this->assertSame('Email ready. Goes out tomorrow ' . $at->format('g:i A')
+            . ", in the lead's reading time (Resorts, hotels and places to stay: 5:30 AM to 7:30 AM, a starting guess).", $event->summary);
+        $this->assertSame("Waiting for the lead's reading time: tomorrow " . $at->format('g:i A') . '.', OutreachFlowRun::query()->first()->note);
+
+        // in the sending hours, but not its time
+        $this->sendOne();
+        $this->assertCount(0, FakeAiFlowMailer::$sent);
+
+        // the sending gate opens at the first reading time, before the sending hours
+        $this->at('2026-12-02 05:29:00');
+        $window = (new OutreachDecisionService($settings->fresh()))->evaluateWindow();
+        $this->assertFalse($window['allowed']);
+        $this->assertSame('2026-12-02 05:30', $window['nextEligibleAt']->format('Y-m-d H:i'));
+        $this->at('2026-12-02 05:30:00');
+        $this->assertTrue((new OutreachDecisionService($settings->fresh()))->evaluateWindow()['allowed']);
+
+        $this->travelTo($at->copy()->subMinute());
+        $this->sendOne();
+        $this->assertCount(0, FakeAiFlowMailer::$sent);
+        $this->travelTo($at);
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+    }
+
+    public function test_an_email_that_missed_its_reading_time_goes_first_in_the_next_one(): void
+    {
+        $this->officeHours();
+        $this->readingFlow();
+        $this->lead(1, ['category' => 'resort_hotel']);
+        $this->tick();
+        $draft = OutreachFlowDraft::query()->firstOrFail();
+        $draft->update(['sendAfter' => '2026-12-02 06:00:00']);   // say the daily limit was spent then
+
+        // Wednesday 9:00: in the sending hours, after the resorts' reading time
+        $this->at('2026-12-02 09:00:00');
+        $this->sendOne();
+        $this->assertCount(0, FakeAiFlowMailer::$sent);
+        $this->assertSame('2026-12-03 05:30', $draft->fresh()->sendAfter->format('Y-m-d H:i'));
+        $this->assertSame("Waiting for the lead's reading time: tomorrow 5:30 AM.", OutreachFlowRun::query()->first()->note);
+
+        $this->at('2026-12-03 05:30:00');
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+    }
+
+    public function test_a_flow_at_sending_hours_sends_as_before_and_opens_no_reading_times(): void
+    {
+        $settings = $this->officeHours();
+        $this->flow([$this->start(), $this->email1(), FlowStarters::end('s3')], ['sendTimes' => OutreachFlow::SEND_HOURS]);
+        $this->lead(1, ['category' => 'resort_hotel']);
+
+        $this->tick();
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+        $this->assertSame('Email ready. Goes out at the next free sending minute.',
+            OutreachFlowEvent::query()->where('type', OutreachFlowEvent::TYPE_DRAFT)->value('summary'));
+
+        $this->at('2026-12-02 06:00:00');
+        $window = (new OutreachDecisionService($settings->fresh()))->evaluateWindow();
+        $this->assertFalse($window['allowed']);
+        $this->assertSame(OutreachDecisionService::REASON_OUTSIDE_HOURS, $window['reason']);
+        $this->assertSame('2026-12-02 08:30', $window['nextEligibleAt']->format('Y-m-d H:i'));
+    }
+
+    public function test_replies_to_people_who_wrote_back_keep_to_the_sending_hours(): void
+    {
+        $this->officeHours($this->withClaude());
+        $this->fakeClaude(['branch' => 'interested', 'reason' => 'Asked the price.', 'optOut' => false], "Hi,\n\nIt is 1,500 pesos a month.\n\nJohn");
+        $this->decisionFlow('auto', 10)->update(['sendTimes' => OutreachFlow::SEND_READING]);
+        $lead = $this->lead(1, ['category' => 'resort_hotel']);
+
+        $this->tick();
+        $this->travelTo(Carbon::parse(OutreachFlowDraft::query()->firstOrFail()->sendAfter, 'Asia/Manila'));
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+
+        // they answer at 7:20; the AI's reply is due at 7:30, before the sending hours
+        $this->at('2026-12-02 07:20:00');
+        $this->reply($lead, 'How much is it?', ['inReplyTo' => FakeAiFlowMailer::$sent[0]['messageId']]);
+        $this->tick();
+        $draft = OutreachFlowDraft::query()->where('kind', 'ai_reply')->firstOrFail();
+        $this->assertSame('2026-12-02 07:30', $draft->sendAfter->format('Y-m-d H:i'));
+
+        // 7:35: the gate is open (other kinds' reading times), the reply waits for 8:30
+        $this->at('2026-12-02 07:35:00');
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+        $this->assertSame('2026-12-02 08:30', $draft->fresh()->sendAfter->format('Y-m-d H:i'));
+
+        $this->at('2026-12-02 08:30:00');
+        $this->sendOne();
+        $this->assertCount(2, FakeAiFlowMailer::$sent);
+        $this->assertStringContainsString('1,500 pesos a month', FakeAiFlowMailer::$sent[1]['body']);
+    }
+
+    public function test_the_picked_time_skips_days_the_flow_sends_nothing(): void
+    {
+        $this->officeHours(['sendDays' => '1,2,3,4,5,6,7']);
+        $this->readingFlow(null, ['weekends' => OutreachFlow::WEEKENDS_NO_SEND]);
+        $this->lead(1, ['aiCategory' => 'Dental Clinic']);
+
+        $this->at('2026-12-04 10:00:00'); // Friday
+        $this->tick();
+        $at = Carbon::parse(OutreachFlowDraft::query()->firstOrFail()->sendAfter, 'Asia/Manila');
+        $this->assertSame('2026-12-07', $at->toDateString()); // Monday
+        $this->between($at, '05:30', '07:15');
+    }
+
+    public function test_an_email_approved_after_its_reading_time_goes_in_the_next_one(): void
+    {
+        $this->officeHours();
+        $email = $this->email1();
+        $email['data']['approval'] = 'approve';
+        $this->readingFlow([$this->start(), $email, FlowStarters::end('s3')]);
+        $this->lead(1, ['category' => 'resort_hotel']);
+
+        $this->tick();
+        $this->assertSame("Email ready. Waiting for your OK, then it goes out in the lead's reading time (Resorts, hotels and places to stay: 5:30 AM to 7:30 AM, a starting guess).",
+            OutreachFlowEvent::query()->where('type', OutreachFlowEvent::TYPE_DRAFT)->value('summary'));
+        $draft = OutreachFlowDraft::query()->where('status', OutreachFlowDraft::STATUS_APPROVAL)->firstOrFail();
+
+        $this->at('2026-12-02 15:00:00');
+        $said = (new FlowEngine(OutreachSetting::query()->where('usersId', $this->admin()->id)->first()))->approve($draft, null, null);
+        $this->assertSame("Approved. It goes out tomorrow 5:30 AM, in the lead's reading time (within your daily limit).", $said['message']);
+        $this->assertSame('2026-12-03 05:30', $draft->fresh()->sendAfter->format('Y-m-d H:i'));
+        $this->assertSame("Approved. Goes out tomorrow 5:30 AM, in the lead's reading time.", OutreachFlowRun::query()->first()->note);
+
+        $this->sendOne();
+        $this->assertCount(0, FakeAiFlowMailer::$sent);
+        $this->at('2026-12-03 05:31:00');
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+    }
+
+    public function test_reading_times_are_learned_from_the_opens_of_each_kind_of_business(): void
+    {
+        $this->officeHours();
+        $open = function (int $n, string $sent, string $opened) {
+            $lead = $this->lead($n, ['category' => 'restaurant']);
+            OutreachEmailLog::create([
+                'usersId' => $lead->usersId, 'leadId' => $lead->id, 'subjectUsed' => 'Hello', 'bodyUsed' => '<p>Hi</p>',
+                'status' => OutreachEmailLog::STATUS_SENT, 'sentAt' => $sent, 'openedAt' => $opened, 'openCount' => 1,
+                'openTracked' => true, 'delete_status' => 'active',
+            ]);
+        };
+
+        // restaurant owners open at lunch, 13:20 to 13:53; one open came a minute after
+        // sending (a mail app fetching pictures) and does not count
+        for ($i = 0; $i < 11; $i++) {
+            $open($i + 1, '2026-11-20 07:45:00', '2026-11-' . (20 + $i % 5) . ' 13:' . (20 + $i * 3) . ':00');
+        }
+        $open(20, '2026-11-25 08:00:00', '2026-11-25 08:01:00');
+
+        $food = (new SendTime(OutreachSetting::query()->first()))->windows()['food'];
+        $this->assertFalse($food['learned']);
+        $this->assertSame(11, $food['opens']);
+        $this->assertSame('7:30 AM to 9:30 AM', $food['text']);
+
+        $open(12, '2026-11-26 07:45:00', '2026-11-26 13:53:00');
+        $food = (new SendTime(OutreachSetting::query()->first()))->windows()['food'];
+        $this->assertTrue($food['learned']);
+        $this->assertSame(12, $food['opens']);
+        $this->assertSame('12:00 PM to 2:00 PM', $food['text']);
+        $this->assertFalse((new SendTime(OutreachSetting::query()->first()))->windows()['stay']['learned']);
+
+        // a restaurant's email now goes at lunch
+        $this->readingFlow();
+        $this->lead(30, ['category' => 'restaurant', 'email' => 'owner@newresto.test']);
+        $this->tick();
+        $draft = OutreachFlowDraft::query()->firstOrFail();
+        $this->assertStringContainsString('Restaurants, cafés and bars: 12:00 PM to 2:00 PM, learned from 12 opens',
+            OutreachFlowEvent::query()->where('type', OutreachFlowEvent::TYPE_DRAFT)->value('summary'));
+        $this->assertSame('2026-12-01', $draft->sendAfter->toDateString());
+        $this->between($draft->sendAfter, '12:00', '13:45');
+    }
+
+    public function test_the_flow_editor_saves_when_emails_go_out_and_shows_the_reading_times(): void
+    {
+        $this->sendingSettings();
+        $this->actingAs($this->admin());
+        $flow = $this->flow([$this->start(), $this->email1(), FlowStarters::end('s3')], ['status' => OutreachFlow::STATUS_OFF]);
+        $graph = $flow->graph;
+
+        $this->postJson(route('outreach.aiflows.save'), ['id' => $flow->id, 'name' => 'Test flow', 'graph' => $graph, 'sendTimes' => 'reading'])
+            ->assertOk()->assertJsonPath('data.flow.sendTimes', 'reading')->assertJsonPath('data.flow.sendTimesLabel', 'At reading times');
+        $this->assertTrue($flow->fresh()->usesReadingTimes());
+        $this->getJson(route('outreach.aiflows.data'))->assertOk()->assertJsonPath('data.flows.0.sendTimes', 'reading');
+        $this->postJson(route('outreach.aiflows.save'), ['id' => $flow->id, 'name' => 'Test flow', 'graph' => $graph, 'sendTimes' => 'whenever'])
+            ->assertStatus(422)->assertJsonPath('message', "Pick when the flow's emails go out.");
+        // a save without it keeps it
+        $this->postJson(route('outreach.aiflows.save'), ['id' => $flow->id, 'name' => 'Test flow', 'graph' => $graph])->assertOk();
+        $this->assertTrue($flow->fresh()->usesReadingTimes());
+
+        $this->get(route('outreach.aiflows.edit', ['id' => $flow->id]))->assertOk()
+            ->assertSee("At each lead's reading time (the system picks)", false)
+            ->assertSee('Resorts, hotels and places to stay')->assertSee('5:30 AM to 7:30 AM');
+        $this->get(route('outreach.settings'))->assertOk()
+            ->assertSee('Reading times (Asia/Manila)')->assertSee('Restaurants, cafés and bars')->assertSee('A starting guess');
+
+        // a row from before (no choice stored) reads as reading times
+        $this->assertTrue((new OutreachFlow())->usesReadingTimes());
     }
 
     // ==================== addresses as links ====================

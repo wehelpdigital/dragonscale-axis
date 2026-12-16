@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Services\DnsAuthService;
 use App\Modules\OutreachEngine\Services\EmailVerifierService;
+use App\Modules\OutreachEngine\Services\Flows\SendTime;
 use App\Modules\OutreachEngine\Services\GooglePlacesService;
 use App\Modules\OutreachEngine\Services\ImapClientService;
 use App\Modules\OutreachEngine\Services\LlmService;
@@ -77,6 +78,7 @@ class SettingsController extends Controller
             'dayLabels' => OutreachSetting::getDayLabels(),
             'selectedDays' => $settings->sendDaysArray(),
             'effectiveDailyCap' => $settings->effectiveDailyCap(),
+            'readingTimes' => array_values((new SendTime($settings))->windows()),
             'sendingDomain' => $dns->domainFromEmail((string) $settings->smtpFromEmail),
             'webhookToken' => InboxController::webhookToken($settings),
             'webhookUrl' => InboxController::webhookUrl($settings),

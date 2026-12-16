@@ -31,6 +31,12 @@ class OutreachFlow extends BaseModel
 
     const WEEKEND_CHOICES = [self::WEEKENDS_RUN, self::WEEKENDS_NO_SEND, self::WEEKENDS_PAUSE];
 
+    // When its first emails and follow-ups go out (2026-12-17; see Services/Flows/SendTime)
+    const SEND_READING = 'reading';     // in each lead's reading time, picked by the system (default)
+    const SEND_HOURS = 'hours';         // any time in Settings > Sending's hours (as before)
+
+    const SEND_TIME_CHOICES = [self::SEND_READING, self::SEND_HOURS];
+
     protected $fillable = [
         'usersId',
         'name',
@@ -40,6 +46,7 @@ class OutreachFlow extends BaseModel
         'replyRule',
         'replyTarget',
         'weekends',
+        'sendTimes',
         'source',
         'switchedOnAt',
         // The company it emails for (its sender); null = the main mailbox
@@ -99,6 +106,24 @@ class OutreachFlow extends BaseModel
     public function holdsEmailsAt(?Carbon $at = null): bool
     {
         return $this->weekendRule() !== self::WEEKENDS_RUN && self::isWeekend($at);
+    }
+
+    /** reading | hours (an older row, or anything else, is reading: the column's default). */
+    public function sendTimesRule(): string
+    {
+        return in_array($this->sendTimes, self::SEND_TIME_CHOICES, true) ? $this->sendTimes : self::SEND_READING;
+    }
+
+    /** Its first emails and follow-ups wait for each lead's reading time. */
+    public function usesReadingTimes(): bool
+    {
+        return $this->sendTimesRule() === self::SEND_READING;
+    }
+
+    /** For the pages. */
+    public function sendTimesLabel(): string
+    {
+        return $this->usesReadingTimes() ? 'At reading times' : 'Any time in sending hours';
     }
 
     /** For the pages: what it does on weekends, or '' when it runs every day. */

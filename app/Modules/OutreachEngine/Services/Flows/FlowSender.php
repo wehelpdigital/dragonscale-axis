@@ -30,6 +30,10 @@ use Illuminate\Support\Facades\Log;
  * MAX_PER_LEAD_PER_DAY in 24 hours, and a first email only to a verified, never-emailed
  * address. Order: replies to people who answered, then follow-ups, then first emails.
  *
+ * And per email its time (SendTime): a flow at reading times sends first emails and
+ * follow-ups only in the lead's reading time; replies, and every email of a flow at "any
+ * time in sending hours", only in the sending hours. One that may not go now waits.
+ *
  * Each flow sends from its company's mailbox (Mailboxes): the email goes out through that
  * mailbox's SMTP, with its From address, and is logged under its key, which is what that
  * mailbox's daily limit, slow start and gap count. A lead moved here from the Inbox
@@ -55,12 +59,18 @@ class FlowSender
 
     protected Mailboxes $mailboxes;
 
+    protected SendTime $sendTime;
+
+    /** @var array<int, OutreachFlow> the switched-on flows of this sendNext() */
+    protected array $flows = [];
+
     public function __construct(OutreachSetting $settings)
     {
         $this->settings = $settings instanceof MailboxSettings && $settings->base ? $settings->base : $settings;
         $this->userId = (int) $this->settings->usersId;
         $this->engine = new FlowEngine($this->settings);
         $this->mailboxes = $this->engine->mailboxes();
+        $this->sendTime = new SendTime($this->settings);
     }
 
     public function accountUsesFlows(): bool
@@ -82,10 +92,11 @@ class FlowSender
 
         $at = $this->now();
         // a flow set to send nothing (or to pause) on weekends keeps its emails until Monday (2026-12-17)
-        $flowIds = OutreachFlow::query()->active()->forUser($this->userId)->on()->get(['id', 'companyId', 'weekends'])
+        $this->flows = OutreachFlow::query()->active()->forUser($this->userId)->on()->get(['id', 'companyId', 'weekends', 'sendTimes'])
             ->filter(function (OutreachFlow $flow) use ($mailbox, $at) {
                 return !$flow->holdsEmailsAt($at) && ($mailbox === null || $this->mailboxes->forFlow($flow)->key === $mailbox);
-            })->pluck('id')->all();
+            })->keyBy('id')->all();
+        $flowIds = array_keys($this->flows);
 
         if (empty($flowIds)) {
             return null;
@@ -148,6 +159,11 @@ class FlowSender
                 }
             } elseif (!$dryRun && $block['until']) {
                 $draft->update(['sendAfter' => $block['until']]);
+
+                if (!empty($block['note']) && $run->note !== $block['note']) {
+                    $run->note = $block['note'];
+                    $run->save();
+                }
             }
 
             return $skip;
@@ -345,9 +361,10 @@ class FlowSender
     }
 
     /**
-     * Why this email may not go now. final = stop the lead's run; until = try again then.
+     * Why this email may not go now. final = stop the lead's run; until = try again then
+     * (note = the lead's new line in the flow's people list).
      *
-     * @return array{final: bool, reason: string, until: ?Carbon}|null
+     * @return array{final: bool, reason: string, until: ?Carbon, note?: string}|null
      */
     protected function blockReason(OutreachFlowRun $run, OutreachFlowDraft $draft, ?OutreachLead $lead): ?array
     {
@@ -399,6 +416,19 @@ class FlowSender
         }
 
         $now = $this->now();
+
+        // Not its time: a flow at reading times waits for the lead's reading time; replies
+        // and "any time in sending hours" flows for the sending hours (2026-12-17).
+        $flow = $this->flows[(int) $draft->flowId] ?? OutreachFlow::query()->find($draft->flowId);
+        $wait = $this->sendTime->waitUntil($flow, $draft, $lead, $now);
+
+        if ($wait !== null) {
+            $reading = $flow && $flow->usesReadingTimes() && $draft->purpose !== OutreachFlowDraft::PURPOSE_REPLY;
+
+            return ['final' => false, 'reason' => 'Not its sending time.', 'until' => $wait,
+                'note' => $reading ? 'Waiting for the lead\'s reading time: ' . SendTime::when($wait, $now) . '.' : 'Waiting for your sending hours: ' . SendTime::when($wait, $now) . '.'];
+        }
+
         $last = (clone $sent)->max('sentAt');
 
         if ($last && Carbon::parse($last, 'Asia/Manila')->addMinutes(self::MIN_GAP_MINUTES)->greaterThan($now)) {

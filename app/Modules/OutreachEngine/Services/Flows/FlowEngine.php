@@ -78,6 +78,8 @@ class FlowEngine
     /** @var array<string, int[]>|null mailbox key => ids of the flows that send from it */
     protected ?array $mailboxFlows = null;
 
+    protected ?SendTime $sendTime = null;
+
     public function __construct(OutreachSetting $settings)
     {
         // A company mailbox's view of the settings: the engine runs on the account's own row.
@@ -92,6 +94,12 @@ class FlowEngine
         }
 
         return $this->mailboxes;
+    }
+
+    /** When emails go out: each lead's reading time, or the sending hours. */
+    public function sendTime(): SendTime
+    {
+        return $this->sendTime ??= new SendTime($this->settings);
     }
 
     /** Ids of every flow (on or off) that sends from this mailbox. */
@@ -649,6 +657,9 @@ class FlowEngine
 
         $approve = ($data['approval'] ?? 'auto') === 'approve';
 
+        // A flow at reading times: the system picks a minute in the lead's reading time.
+        $slot = $flow->usesReadingTimes() ? $this->sendTime()->slot($flow, $lead, $this->now()) : null;
+
         $draft = OutreachFlowDraft::create([
             'usersId' => $this->userId,
             'flowId' => $flow->id,
@@ -664,13 +675,20 @@ class FlowEngine
             'bodyText' => $bodyText,
             'aiWritten' => $aiWritten,
             'status' => $approve ? OutreachFlowDraft::STATUS_APPROVAL : OutreachFlowDraft::STATUS_READY,
-            'sendAfter' => $this->now(),
+            'sendAfter' => $slot ?? $this->now(),
             'attempts' => 0,
             'delete_status' => 'active',
         ]);
 
-        $this->event($run, OutreachFlowEvent::TYPE_DRAFT,
-            ($aiWritten ? 'The AI wrote the email' : 'Email ready') . ($approve ? '. Waiting for your OK.' : '. Goes out at the next free sending minute.'),
+        if ($slot) {
+            $when = $approve
+                ? '. Waiting for your OK, then it goes out in the lead\'s reading time (' . $this->sendTime()->describe($lead) . ').'
+                : '. Goes out ' . SendTime::when($slot, $this->now()) . ', in the lead\'s reading time (' . $this->sendTime()->describe($lead) . ').';
+        } else {
+            $when = $approve ? '. Waiting for your OK.' : '. Goes out at the next free sending minute.';
+        }
+
+        $this->event($run, OutreachFlowEvent::TYPE_DRAFT, ($aiWritten ? 'The AI wrote the email' : 'Email ready') . $when,
             $node['id'], 'send', null, [], ['draftId' => $draft->id]);
 
         $this->waitForDraft($run, $draft);
@@ -1175,24 +1193,39 @@ class FlowEngine
             }
 
             $now = $this->now();
+            $flow = OutreachFlow::query()->find($draft->flowId);
             $draft->status = OutreachFlowDraft::STATUS_READY;
             $draft->approvedAt = $now;
             $draft->sendAfter = $draft->sendAfter && $draft->sendAfter->greaterThan($now) ? $draft->sendAfter : $now;
+
+            // A flow at reading times: it goes in the lead's next reading time (2026-12-17).
+            $slot = null;
+            if ($flow && $flow->usesReadingTimes() && $draft->purpose !== OutreachFlowDraft::PURPOSE_REPLY) {
+                $lead = OutreachLead::query()->forUser($this->userId)->where('id', $draft->leadId)->first();
+                // its picked minute when that is still ahead, else the first free one from now
+                $slot = $this->sendTime()->slot($flow, $lead, $draft->sendAfter->copy()->subMinute(), false);
+                $draft->sendAfter = $slot ?? $draft->sendAfter;
+            }
             $draft->save();
 
             $run = OutreachFlowRun::query()->find($draft->runId);
-            $flow = OutreachFlow::query()->find($draft->flowId);
             // a flow that sends nothing on weekends keeps it until Monday (2026-12-17)
-            $monday = $flow && $flow->holdsEmailsAt($now);
+            $monday = !$slot && $flow && $flow->holdsEmailsAt($now);
+            $when = $slot ? SendTime::when($slot, $now) : '';
 
             if ($run && $run->status === OutreachFlowRun::STATUS_APPROVAL) {
                 $run->status = OutreachFlowRun::STATUS_ACTIVE;
-                $run->note = $monday ? 'Approved. Goes out on Monday (this flow sends no emails on weekends).' : 'Approved. Goes out at the next free sending minute.';
+                $run->note = $slot ? 'Approved. Goes out ' . $when . ', in the lead\'s reading time.'
+                    : ($monday ? 'Approved. Goes out on Monday (this flow sends no emails on weekends).' : 'Approved. Goes out at the next free sending minute.');
                 $run->save();
             }
 
             if ($run) {
                 $this->event($run, OutreachFlowEvent::TYPE_APPROVED, 'You approved the email.', $draft->nodeId, $draft->kind, null, [], ['draftId' => $draft->id]);
+            }
+
+            if ($slot) {
+                return ['ok' => true, 'message' => 'Approved. It goes out ' . $when . ', in the lead\'s reading time (within your daily limit).'];
             }
 
             return ['ok' => true, 'message' => $monday
@@ -1412,9 +1445,13 @@ class FlowEngine
     protected function waitForDraft(OutreachFlowRun $run, OutreachFlowDraft $draft): void
     {
         $run->status = $draft->status === OutreachFlowDraft::STATUS_APPROVAL ? OutreachFlowRun::STATUS_APPROVAL : OutreachFlowRun::STATUS_ACTIVE;
+        $later = $draft->sendAfter && $draft->sendAfter->greaterThan($this->now());
+        $reading = $later && $draft->purpose !== OutreachFlowDraft::PURPOSE_REPLY
+            && optional(OutreachFlow::query()->find($draft->flowId, ['id', 'sendTimes']))->usesReadingTimes();
         $run->note = $draft->status === OutreachFlowDraft::STATUS_APPROVAL
             ? 'Waiting for your OK (Review).'
-            : 'Waiting to be sent' . ($draft->sendAfter && $draft->sendAfter->greaterThan($this->now()) ? ' after ' . $draft->sendAfter->format('g:i A') : '') . '.';
+            : ($reading ? 'Waiting for the lead\'s reading time: ' . SendTime::when($draft->sendAfter, $this->now()) . '.'
+                : 'Waiting to be sent' . ($later ? ' ' . SendTime::when($draft->sendAfter, $this->now()) : '') . '.');
         $run->nextAt = $this->now()->addHours(self::DRAFT_HEARTBEAT_HOURS);
         $run->save();
     }

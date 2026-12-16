@@ -709,6 +709,11 @@
                                 </div>
 
                                 <div class="form-section-title mt-4"><i class="bx bx-time"></i>Sending window (Asia/Manila)</div>
+                                <p class="text-body-secondary small mb-2">
+                                    A flow set to send at reading times (the default, in each flow's settings) sends first emails and
+                                    follow-ups only in each lead's reading time below, on your sending days. Replies to people who
+                                    wrote back, and flows set to "any time in your sending hours", go within this window.
+                                </p>
 
                                 <div class="row">
                                     <div class="col-sm-6 mb-3">
@@ -750,6 +755,17 @@
                                                min="0" max="1440" value="{{ (int) $settings->maxDelayMinutes }}" required>
                                         <small class="text-body-secondary">The cron picks a random gap in this range so the send pattern never looks mechanical.</small>
                                     </div>
+                                </div>
+
+                                <div class="form-section-title mt-4"><i class="bx bx-alarm"></i>Reading times (Asia/Manila)</div>
+                                <p class="text-body-secondary small mb-2">
+                                    When each kind of business wakes up and checks email, so a flow's email is on top of the inbox.
+                                    The system picks a minute in it for each lead. Each starts as a guess; once the open tracker has
+                                    seen {{ \App\Modules\OutreachEngine\Services\Flows\SendTime::LEARN_MIN_OPENS }} opens from a kind of business,
+                                    the hour they open most decides (from an hour before it to an hour into it).
+                                </p>
+                                <div class="mb-3">
+                                    @include('outreach::partials._reading-times', ['readingTimes' => $readingTimes])
                                 </div>
 
                                 <div class="form-section-title mt-4"><i class="bx bx-trending-up"></i>Warm-up ramp</div>

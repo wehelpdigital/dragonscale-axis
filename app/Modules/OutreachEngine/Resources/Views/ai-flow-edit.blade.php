@@ -93,7 +93,7 @@
 
         <div class="mt-3">
             <a class="fw-semibold" data-bs-toggle="collapse" href="#flowSettings" role="button" aria-expanded="false" aria-controls="flowSettings">
-                <i class="bx bx-cog me-1"></i>Flow settings: your offer, replies at other steps, and weekends
+                <i class="bx bx-cog me-1"></i>Flow settings: your offer, replies at other steps, weekends and when emails go out
             </a>
             <div class="collapse mt-3" id="flowSettings">
                 <div class="row g-3">
@@ -121,7 +121,7 @@
                         <div class="form-check mb-2">
                             <input class="form-check-input" type="radio" name="weekends" id="weekendsRun" value="run" @checked($flow->weekendRule() === 'run')>
                             <label class="form-check-label text-dark" for="weekendsRun">Run as usual</label>
-                            <div class="form-text text-body-secondary mt-0">Emails still go out only on your sending days ({{ $sendDaysLabel }}, in Settings &gt; Sending).</div>
+                            <div class="form-text text-body-secondary mt-0">Emails still go out only on your sending days ({{ $sendDaysLabel }}, in Settings &gt; Limits &amp; Safety).</div>
                         </div>
                         <div class="form-check mb-2">
                             <input class="form-check-input" type="radio" name="weekends" id="weekendsNoSend" value="nosend" @checked($flow->weekendRule() === 'nosend')>
@@ -132,6 +132,33 @@
                             <input class="form-check-input" type="radio" name="weekends" id="weekendsPause" value="pause" @checked($flow->weekendRule() === 'pause')>
                             <label class="form-check-label text-dark" for="weekendsPause">Pause the whole flow</label>
                             <div class="form-text text-body-secondary mt-0">Nobody goes in, no step runs, no email goes out. What came due carries on from Monday. A "please stop" reply still stops it at once.</div>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="row g-3">
+                            <div class="col-lg-5">
+                                <label class="form-label text-dark fw-semibold">When emails go out</label>
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="radio" name="sendTimes" id="sendTimesReading" value="reading" @checked($flow->usesReadingTimes())>
+                                    <label class="form-check-label text-dark" for="sendTimesReading">At each lead's reading time (the system picks)</label>
+                                    <div class="form-text text-body-secondary mt-0">
+                                        First emails and follow-ups go only in the morning hours when that kind of business wakes up and checks email, so yours is on top of the inbox.
+                                        The system picks a minute for each lead; once the open tracker has seen enough opens from a kind of business, their real reading hour decides.
+                                        Replies to people who wrote back still go within your sending hours.
+                                        About {{ $readingFit }} emails fit in one reading time from each mailbox (with your gap between sends); the rest go the next morning.
+                                    </div>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="radio" name="sendTimes" id="sendTimesHours" value="hours" @checked(!$flow->usesReadingTimes())>
+                                    <label class="form-check-label text-dark" for="sendTimesHours">Any time in your sending hours</label>
+                                    <div class="form-text text-body-secondary mt-0">{{ $sendWindowLabel }} on {{ $sendDaysLabel }} (Settings &gt; Limits &amp; Safety), as soon as a sending minute is free.</div>
+                                </div>
+                            </div>
+                            <div class="col-lg-7">
+                                <div class="form-label text-dark fw-semibold">Reading times (Philippine time)</div>
+                                @include('outreach::partials._reading-times', ['readingTimes' => $readingTimes])
+                                <div class="form-text text-body-secondary">The kind of business comes from the AI's sorting of the lead, else Google's type. Sending days and the weekend choice above still apply.</div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -822,7 +849,8 @@ $(document).ready(function() {
             replyRule: $('input[name=replyRule]:checked').val() || 'stop',
             replyTarget: $('#replyTarget').val() || '',
             companyId: $('#flowCompany').val() || '',
-            weekends: $('input[name=weekends]:checked').val() || 'run'
+            weekends: $('input[name=weekends]:checked').val() || 'run',
+            sendTimes: $('input[name=sendTimes]:checked').val() || 'reading'
         };
     }
 
@@ -843,6 +871,10 @@ $(document).ready(function() {
         if (weekends !== 'run') {
             html += '<br><i class="bx bx-calendar-x me-1 text-primary"></i><span class="text-dark">' + (weekends === 'pause' ? 'Paused on weekends' : 'No emails on weekends') + '</span>' +
                 '<span class="text-secondary"> &middot; ' + (weekends === 'pause' ? 'nothing happens on Saturday and Sunday; it carries on from Monday' : 'its emails wait until Monday') + '</span>';
+        }
+        if (($('input[name=sendTimes]:checked').val() || 'reading') === 'reading') {
+            html += '<br><i class="bx bx-alarm me-1 text-primary"></i><span class="text-dark">Sends at reading times</span>' +
+                '<span class="text-secondary"> &middot; first emails and follow-ups go in each lead\'s morning reading time, picked by the system</span>';
         }
         $('#flowMailboxHint').html(html);
     }
@@ -1031,7 +1063,7 @@ $(document).ready(function() {
     });
     mailboxHint();
 
-    $('input[name=weekends]').on('change', function() {
+    $('input[name=weekends], input[name=sendTimes]').on('change', function() {
         mailboxHint();
         if (builder) {
             builder.setDirty(true);

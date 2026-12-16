@@ -29,6 +29,13 @@ abstract class OutreachTestCase extends TestCase
 {
     public const NOW = '2026-12-01 10:00:00';
 
+    /**
+     * The tests written before reading times (2026-12-17) send at fixed clock times (10:00) to
+     * test other rules, so a flow they make sends any time in the sending hours unless it says
+     * otherwise. A test of the real default sets this to false.
+     */
+    protected bool $flowsSendInHours = true;
+
     /** The module's migrations that only change MySQL column defaults (raw ALTER). */
     private const MYSQL_ONLY_MIGRATIONS = [
         '2026_08_21_000020_widen_default_grid_radius.php',
@@ -82,6 +89,12 @@ abstract class OutreachTestCase extends TestCase
         Sleep::fake();
         $this->travelTo(Carbon::parse(self::NOW, 'Asia/Manila'));
         $this->createTables();
+
+        if ($this->flowsSendInHours) {
+            Schema::table('outreach_flows', function (Blueprint $table) {
+                $table->string('sendTimes', 10)->default('hours')->change();
+            });
+        }
     }
 
     protected function admin(string $email = 'admin@example.test'): User
