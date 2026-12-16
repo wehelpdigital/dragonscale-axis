@@ -504,12 +504,12 @@
                 {{-- ===== Ad tracking ===== --}}
                 <div class="card lp-sec" id="sec-tracking"><div class="card-body">
                     <h4 class="card-title">Ad tracking</h4>
-                    <p class="lp-lead">So the ad networks see who signed up and can find more people like them. Leave blank to send them nothing. The tags run only on the landing page, the signup form and the "check your inbox" page, never inside the app.</p>
+                    <p class="lp-lead">So the ad networks see who signed up and who bought, and can find more people like them. Leave blank to send them nothing. The Meta Pixel runs on every public page of anee.io, never inside the app. The Google tags run on the landing page, the signup form and the page after it.</p>
                     <div class="row g-3">
                         <div class="col-md-4">
                             <label class="form-label" for="tkMeta">Meta Pixel id</label>
                             <input class="form-control" id="tkMeta" name="tracking[metaPixel]" value="{{ old('tracking.metaPixel', $tracking['metaPixel']) }}" placeholder="123456789012345" inputmode="numeric" maxlength="20">
-                            <div class="form-text">Facebook and Instagram ads. Events Manager › your pixel › its id.</div>
+                            <div class="form-text">Facebook and Instagram ads. Events Manager › Data sources › your dataset › its id. For purchases, the anee.io server also needs the dataset's Conversions API token (META_CAPI_TOKEN in its settings, never here).</div>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label" for="tkGoogle">Google tag id</label>
@@ -522,7 +522,7 @@
                             <div class="form-text">Optional: the "send to" of a sign-up conversion action.</div>
                         </div>
                     </div>
-                    <div class="form-text mt-2">A signup is reported as <code>CompleteRegistration</code> to Meta and <code>sign_up</code> to Google, the moment the form is sent.</div>
+                    <div class="form-text mt-2">Meta hears every step: <code>Lead</code> when the account form is sent, <code>InitiateCheckout</code> when an order is opened, <code>AddPaymentInfo</code> when the payment is sent, <code>Purchase</code> with the amount when it is approved, and <code>CompleteRegistration</code> when the account is finished. Google hears <code>sign_up</code> when the form is sent.</div>
                 </div></div>
 
                 <div class="lp-savebar">
