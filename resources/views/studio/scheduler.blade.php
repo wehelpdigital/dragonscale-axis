@@ -295,6 +295,8 @@
                             <label for="schWhenAuto"><i class="bx bx-bot"></i><b>Best time (AI picks)</b><small>The soonest good time for each account</small></label>
                             <input type="radio" class="btn-check" name="schWhen" id="schWhenDay" value="autoday">
                             <label for="schWhenDay"><i class="bx bx-calendar-star"></i><b>Best day &amp; time (AI picks)</b><small>The best day this week, at its best hour</small></label>
+                            <input type="radio" class="btn-check" name="schWhen" id="schWhenPrio" value="priority">
+                            <label for="schWhenPrio"><i class="bx bx-flag"></i><b>Priority (AI picks)</b><small>The nearest AI time; AI-picked posts after it move back</small></label>
                             <input type="radio" class="btn-check" name="schWhen" id="schWhenNow" value="now">
                             <label for="schWhenNow"><i class="bx bx-send"></i><b>Post now</b><small>Goes out in a minute</small></label>
                             <input type="radio" class="btn-check" name="schWhen" id="schWhenDraft" value="draft">
@@ -304,7 +306,7 @@
                             <div class="sc-field" style="max-width:20rem"><i class="bx bx-calendar"></i><input type="datetime-local" class="form-control" id="schAt" aria-label="Date and time"></div>
                         </div>
                         <div id="schAutoRow" hidden>
-                            <div class="sc2-banner mt-3"><i class="bx bx-bot"></i><div><span id="schAutoHow">The AI looks at when each account's past posts did best and picks a time for each.</span> After posts go out, the times of posts still waiting can move to better ones (never into the past, never within two hours of going out).</div></div>
+                            <div class="sc2-banner mt-3"><i class="bx bx-bot"></i><div><span id="schAutoHow">The AI looks at when each account's past posts did best and picks a time for each.</span> <span id="schAutoAfter">After posts go out, the times of posts still waiting can move to better ones (never into the past, never within two hours of going out).</span></div></div>
                             <div class="d-flex align-items-center gap-2"><button type="button" class="btn btn-sm btn-outline-primary" id="schPickAgain"><i class="bx bx-refresh me-1"></i>Pick again</button><small class="text-secondary" id="schPickNote"></small></div>
                             <div class="sc2-picks" id="schPicks"></div>
                         </div>

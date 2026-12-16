@@ -34,6 +34,12 @@ use Illuminate\Support\Facades\Schema;
  *   pickManyDays(array $accounts, ?Carbon $after = null): array
  *       => [accountId => ['at' => Carbon, 'reason' => string]]
  *
+ *   soonest(StudioAccount $account, Carbon $after, array $ignore = [], array $extra = []): array   (2026-12-17, "Priority")
+ *       => ['at' => Carbon, 'reason' => string]
+ *       The soonest good time from $after (Best time's pick, never a try), leaving the post
+ *       targets in $ignore out of the spacing check and keeping away from the $extra times
+ *       (timestamps) as if they were posts. StudioPriority plans with it.
+ *
  * How it learns:
  *   - Every published post of the last LOOKBACK_DAYS that is at least a day old
  *     and has numbers (StudioInsights) is one result, at its hour of the week
@@ -162,6 +168,13 @@ class StudioBestTime
         return ['at' => $c['at'], 'reason' => self::cut($lead . $c['reason'])];
     }
 
+    public function soonest(StudioAccount $account, Carbon $after, array $ignore = [], array $extra = []): array
+    {
+        $c = $this->choose($account, $after, null, false, $ignore, self::DAY_COST, $extra);
+
+        return ['at' => $c['at'], 'reason' => $c['reason']];
+    }
+
     public function pickManyDays(array $accounts, ?Carbon $after = null): array
     {
         $out = [];
@@ -182,16 +195,17 @@ class StudioBestTime
      * @param  bool  $explore  may try a promising untested time
      * @param  int[]  $ignore  post targets left out of the spacing check (the one being moved)
      * @param  float  $dayCost  how much better a later day has to be (0: the best score wins anywhere in the window)
+     * @param  int[]  $extra  more times (timestamps) to keep away from, as if posts were there (a plan not saved yet)
      */
     protected function choose(StudioAccount $account, ?Carbon $after = null, ?Carbon $before = null,
-        bool $explore = true, array $ignore = [], float $dayCost = self::DAY_COST): array
+        bool $explore = true, array $ignore = [], float $dayCost = self::DAY_COST, array $extra = []): array
     {
         $after = $after ? $after->copy()->timezone(self::TZ) : self::now()->addMinutes(20);
         $before = $before ? $before->copy()->timezone(self::TZ) : $after->copy()->addDays(3);
         $learned = $this->learn($account);
         $label = $this->label((string) $account->platform);
 
-        $busy = $this->busy($account, $after, $before, $ignore);
+        $busy = array_merge($this->busy($account, $after, $before, $ignore), array_map('intval', $extra));
         $cands = [];
         $at = $after->copy()->setTime($after->hour, 0);
         if ($at->lt($after)) {
@@ -568,6 +582,8 @@ class StudioBestTime
         $soonest = $now->copy()->addHours(self::KEEP_HOURS);
         $targets = StudioPostTarget::active()
             ->where('autoTime', true)
+            // a priority time stays (2026-12-17): it was given the nearest time on purpose
+            ->when(Schema::hasColumn('studio_post_targets', 'priority'), fn ($q) => $q->where('priority', false))
             ->where('status', 'scheduled')
             ->whereNotNull('scheduledAt')
             ->where('scheduledAt', '>', $soonest)

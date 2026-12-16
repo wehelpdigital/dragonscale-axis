@@ -250,6 +250,7 @@ $(function () {
             }
             m.extendedProps.places.push({ place: x.place, account: x.account || '', label: x.label || '', status: x.status, detail: x.detail || '', count: x.count || 0 });
             if (x.auto) m.extendedProps.auto = true;
+            if (x.priority) m.extendedProps.priority = true;
         });
         const pos = (k) => {
             const i = ORDER.indexOf(k);
@@ -335,7 +336,8 @@ $(function () {
             const lines = [[arg.timeText, c.name, x.label].filter(Boolean).join(' · '), x.text || arg.event.title];
             x.places.forEach((q) => lines.push(placeOf(q.place).label + (q.account ? ' (' + q.account + ')' : '') + (q.label && q.label !== x.label ? ': ' + q.label : '')));
             x.places.forEach((q) => { if (q.detail) lines.push(q.detail); });
-            if (x.auto) lines.push('The AI picked this time; it may move to a better one.');
+            if (x.priority) lines.push('Priority post: it took the nearest AI-picked time; it stays at this time.');
+            else if (x.auto) lines.push('The AI picked this time; it may move to a better one.');
             if (x.group > 1) lines.push('Made together with ' + plural(x.group - 1, 'other company', 'other companies') + '.');
             arg.el.title = lines.join('\n');
         },
@@ -349,7 +351,7 @@ $(function () {
                 // where it went: each account's name, or its platform where the name is just the company's
                 const where = Array.from(new Set(x.places.map((q) => (q.account && q.account !== c.name ? q.account : placeOf(q.place).label))));
                 const more = [c.name, where.join(', ')]
-                    .concat(x.auto ? ['AI-picked time'] : []).concat(x.group > 1 ? ['made with ' + plural(x.group - 1, 'other company', 'other companies')] : []);
+                    .concat(x.priority ? ['priority'] : x.auto ? ['AI-picked time'] : []).concat(x.group > 1 ? ['made with ' + plural(x.group - 1, 'other company', 'other companies')] : []);
                 return { html: '<div class="sch-li">' + sr
                     + '<span class="sch-li-pqs" aria-hidden="true">' + tiles(x.places) + '</span>'
                     + '<span class="sch-li-x" aria-hidden="true"><b>' + esc(x.text || arg.event.title) + '</b>'
@@ -606,6 +608,8 @@ $(function () {
             at: o.at || C.now,
             picks: {}, // "Best time (AI picks)": accountId -> {at, text, reason, warn}
             dayPicks: {}, // "Best day & time (AI picks)" (2026-12-16): the same, the best day of the coming week too
+            prioPicks: {}, // "Priority (AI picks)" (2026-12-17): accountId -> {at, text, reason, kept, times[], moves[], warn}
+            prioSig: null, // the accounts (one per ticked place) the priority picks were worked out for
             preBrand: Number(o.brand || C.preBrand || 0) || null,
             designWait: null,
             seen: {},
@@ -659,7 +663,7 @@ $(function () {
         (first.postFiles || []).forEach((m) => media.set(m.id, m));
         st.caption = first.caption || '';
         st.title = first.title || '';
-        st.when = first.status === 'draft' ? 'draft' : first.autoTime ? (first.autoDay ? 'autoday' : 'auto') : 'later';
+        st.when = first.status === 'draft' ? 'draft' : first.priority ? 'priority' : first.autoTime ? (first.autoDay ? 'autoday' : 'auto') : 'later';
         if (first.scheduledAt) st.at = first.scheduledAt;
         st.preBrand = first.brandId;
         edit.posts.forEach((p) => {
@@ -685,7 +689,7 @@ $(function () {
                     s.files = t.mediaIds.map(Number);
                     s.mode = 'saved';
                 }
-                if (t.autoTime && t.scheduledAt) {
+                if (t.autoTime && t.scheduledAt && !first.priority) { // a priority post's times come from the server (it keeps them)
                     const acc = slotAcc(key);
                     (first.autoDay ? st.dayPicks : st.picks)[acc.id] = { at: t.scheduledAt, text: t.when, reason: t.timeReason || '', warn: null };
                 }
@@ -753,7 +757,7 @@ $(function () {
             return { note: cap ? cap.slice(0, 26) + (cap.length > 26 ? '…' : '') : own ? own + ' own caption' + (own === 1 ? '' : 's') : 'No caption yet', ok: !!cap || own > 0 };
         }
         const when = $('input[name="schWhen"]:checked').val();
-        return { note: when === 'now' ? 'Right away' : when === 'draft' ? 'Draft' : when === 'auto' ? 'AI picks the time' : when === 'autoday' ? 'AI picks day + time' : niceTime($('#schAt').val()) || 'Pick a time', ok: true };
+        return { note: when === 'now' ? 'Right away' : when === 'draft' ? 'Draft' : when === 'auto' ? 'AI picks the time' : when === 'autoday' ? 'AI picks day + time' : when === 'priority' ? 'Priority (AI time)' : niceTime($('#schAt').val()) || 'Pick a time', ok: true };
     }
     function renderSteps() {
         $('#schSteps').html(STEPS.map(([n, label]) => {
@@ -1770,13 +1774,33 @@ $(function () {
     // Step 6: when
     // ==================================================================
 
-    /** The AI choice on: 'time' (Best time), 'day' (Best day & time) or null. */
+    /** The AI choice on: 'time' (Best time), 'day' (Best day & time), 'priority' (Priority) or null. */
     function aiMode(when) {
         when = when || $('input[name="schWhen"]:checked').val();
-        return when === 'autoday' ? 'day' : when === 'auto' ? 'time' : null;
+        return when === 'autoday' ? 'day' : when === 'auto' ? 'time' : when === 'priority' ? 'priority' : null;
     }
     function picksOf(mode) {
-        return mode === 'day' ? st.dayPicks : st.picks;
+        return mode === 'day' ? st.dayPicks : mode === 'priority' ? st.prioPicks : st.picks;
+    }
+    /** Priority: one account id per ticked place (an account ticked twice, for a picture and a reel, takes two times). */
+    function prioIds() {
+        return picked().map((k) => slotAcc(k).id);
+    }
+    function prioSig() {
+        return prioIds().slice().sort((a, b) => a - b).join(',');
+    }
+    /** Priority: the time of this ticked place ({at, text}), or null before the AI has worked it out. */
+    function prioAt(k) {
+        const acc = slotAcc(k);
+        const x = st.prioPicks[acc.id];
+        if (!x || st.prioSig !== prioSig()) return null;
+        const i = Math.max(0, picked().filter((j) => slotAcc(j).id === acc.id).indexOf(k));
+        return (x.times || [])[i] || { at: x.at, text: x.text };
+    }
+    /** Every ticked place has its AI time. */
+    function picksReady(mode) {
+        if (mode === 'priority') return st.prioSig === prioSig() && picked().every((k) => st.prioPicks[slotAcc(k).id]);
+        return picked().every((k) => picksOf(mode)[slotAcc(k).id]);
     }
 
     function renderWhen() {
@@ -1786,9 +1810,13 @@ $(function () {
         if (mode) {
             $('#schAutoHow').text(mode === 'day'
                 ? 'The AI looks at when each account\'s past posts did best and picks the best day of the coming week for each, at its best hour, even when that day is a few days away.'
-                : 'The AI looks at when each account\'s past posts did best and picks the soonest good time for each.');
-            const missing = picked().some((k) => !picksOf(mode)[slotAcc(k).id]);
-            if (missing) fetchPicks(mode);
+                : mode === 'priority'
+                    ? 'Priority: on each account this post takes the nearest time the AI picks (not right away), and the AI-picked posts waiting after it each move back one time to make room. Posts at a time you set never move.'
+                    : 'The AI looks at when each account\'s past posts did best and picks the soonest good time for each.');
+            $('#schAutoAfter').text(mode === 'priority'
+                ? 'A priority post keeps its time; the posts it moved back can still move to better times later (never within two hours of going out).'
+                : 'After posts go out, the times of posts still waiting can move to better ones (never into the past, never within two hours of going out).');
+            if (!picksReady(mode)) fetchPicks(mode);
             else renderPicks();
         }
         renderReview();
@@ -1815,11 +1843,22 @@ $(function () {
             return;
         }
         const seq = ++pickSeq;
-        $('#schPickNote').html('<i class="bx bx-loader-alt bx-spin"></i> ' + (mode === 'day' ? 'Picking the best days and times…' : 'Picking the best times…'));
+        $('#schPickNote').html('<i class="bx bx-loader-alt bx-spin"></i> ' + (mode === 'day' ? 'Picking the best days and times…' : mode === 'priority' ? 'Finding the nearest AI time and what moves for it…' : 'Picking the best times…'));
         try {
-            const res = await Studio.api('POST', C.routes.bestTime, { accountIds: ids, mode });
-            if (!st) return;
-            Object.assign(picksOf(mode), res.data.picks || {}); // kept even when the other choice was clicked meanwhile
+            if (mode === 'priority') {
+                // the whole set at once: an account ticked twice takes two times, and the post being edited keeps its own
+                const sig = prioSig();
+                const res = await Studio.api('POST', C.routes.bestTime, { accountIds: prioIds(), mode, groupKey: st.groupKey, id: st.groupKey ? null : st.editId });
+                if (!st) return;
+                if (sig === prioSig()) {
+                    st.prioPicks = res.data.picks || {};
+                    st.prioSig = sig;
+                }
+            } else {
+                const res = await Studio.api('POST', C.routes.bestTime, { accountIds: ids, mode });
+                if (!st) return;
+                Object.assign(picksOf(mode), res.data.picks || {}); // kept even when the other choice was clicked meanwhile
+            }
             if (seq !== pickSeq) return;
             $('#schPickNote').text('');
         } catch (e) {
@@ -1832,19 +1871,32 @@ $(function () {
     }
     $('#schPickAgain').on('click', () => {
         const mode = aiMode() || 'time';
-        picked().forEach((k) => delete picksOf(mode)[slotAcc(k).id]);
+        if (mode === 'priority') st.prioSig = null;
+        else picked().forEach((k) => delete picksOf(mode)[slotAcc(k).id]);
         fetchPicks(mode);
     });
     function renderPicks() {
-        const bag = picksOf(aiMode());
+        const mode = aiMode();
+        const bag = picksOf(mode);
+        const shown = {};
         $('#schPicks').html(picked().map((k) => {
             const acc = slotAcc(k);
             const p = plat(acc.platform);
-            const x = bag[acc.id];
+            const x = mode === 'priority' && st.prioSig !== prioSig() ? null : bag[acc.id];
+            const at = mode === 'priority' ? prioAt(k) : x;
+            let more = '';
+            if (mode === 'priority' && x && !shown[acc.id]) {
+                shown[acc.id] = true; // what moves is shown once for each account
+                if (x.kept) more += '<small class="text-dark"><i class="bx bx-flag me-1"></i>It keeps its priority time; nothing moves again.</small>';
+                if (x.moves && x.moves.length) {
+                    more += '<ul class="sc2-moves" aria-label="Posts that move back">' + x.moves.slice(0, 3).map((m) => '<li><i class="bx bx-right-arrow-alt"></i> "' + esc(m.title) + '": ' + esc(m.from) + ' → <b class="text-dark">' + esc(m.to) + '</b></li>').join('')
+                        + (x.moves.length > 3 ? '<li>and ' + plural(x.moves.length - 3, 'more post') + ' move back one time each</li>' : '') + '</ul>';
+                }
+            }
             return '<div class="sc2-pick"><span class="ic" style="background:' + esc(p.color) + '"><i class="bx ' + esc(p.icon) + '"></i></span>'
                 + '<div><b>' + esc(accTitle(k)) + '</b><small>' + esc(x ? x.reason || 'Picked from when its posts do best.' : 'Not picked yet.') + '</small>'
-                + (x && x.warn ? '<small class="text-danger">' + esc(x.warn) + '</small>' : '') + '</div>'
-                + '<span class="t">' + esc(x ? x.text || niceTime(x.at) : '…') + '</span></div>';
+                + (x && x.warn ? '<small class="text-danger">' + esc(x.warn) + '</small>' : '') + more + '</div>'
+                + '<span class="t">' + esc(at ? at.text || niceTime(at.at) : '…') + '</span></div>';
         }).join(''));
     }
 
@@ -1852,6 +1904,10 @@ $(function () {
         const when = $('input[name="schWhen"]:checked').val();
         if (when === 'now') return 'right away';
         if (when === 'draft') return 'kept as a draft';
+        if (aiMode(when) === 'priority') {
+            const x = prioAt(k);
+            return x ? (x.text || niceTime(x.at)) + ' (priority)' : 'at the nearest AI time (priority)';
+        }
         if (aiMode(when)) {
             const x = picksOf(aiMode(when))[slotAcc(k).id];
             return x ? (x.text || niceTime(x.at)) + ' (AI)' : aiMode(when) === 'day' ? 'on the AI\'s best day and time' : 'at the AI\'s best time';
@@ -1890,6 +1946,7 @@ $(function () {
         if (when === 'later') parts.push('<i class="bx bx-time-five"></i> ' + esc(niceTime($('#schAt').val()) || 'pick a time'));
         else if (when === 'auto') parts.push('<i class="bx bx-bot"></i> best times');
         else if (when === 'autoday') parts.push('<i class="bx bx-calendar-star"></i> best days and times');
+        else if (when === 'priority') parts.push('<i class="bx bx-flag"></i> priority, nearest AI time');
         else if (when === 'now') parts.push('<i class="bx bx-send"></i> right away');
         else parts.push('<i class="bx bx-save"></i> kept as a draft');
         $('#schSum').html(parts.join('<span class="dot">·</span>'));
@@ -1918,8 +1975,8 @@ $(function () {
         const say = (t) => $btn.html('<i class="bx bx-loader-alt bx-spin me-1"></i>' + esc(t));
         try {
             const mode = aiMode(when);
-            if (mode && keys.some((k) => !picksOf(mode)[slotAcc(k).id])) {
-                say(mode === 'day' ? 'Picking the best days and times…' : 'Picking the best times…');
+            if (mode && !picksReady(mode)) {
+                say(mode === 'day' ? 'Picking the best days and times…' : mode === 'priority' ? 'Finding the nearest AI time…' : 'Picking the best times…');
                 await fetchPicks(mode);
             }
             // the photos finished for a platform are drawn and saved first
@@ -1937,7 +1994,7 @@ $(function () {
                     ['disableComment', 'disableDuet', 'disableStitch'].forEach((x) => { if (options[x] === undefined) options[x] = true; });
                 }
                 const own = s.fixed ? s.fixed : s.out ? s.out : s.mode === 'saved' && s.files ? s.files : null;
-                const pick = mode ? picksOf(mode)[acc.id] : null;
+                const pick = mode && mode !== 'priority' ? picksOf(mode)[acc.id] : null; // a priority time is worked out again when it is saved
                 return {
                     accountId: acc.id,
                     caption: s.own ? s.caption : null,
@@ -2017,15 +2074,17 @@ $(function () {
                     : files.length ? strip(files) : '<div class="sc2-words-only"><i class="bx bx-text fs-3 text-primary"></i><span>Words only: no photo or video.</span></div>')
                 + '</div><div class="col-md-7"><div class="mb-2"><span class="badge ' + esc((statusMap[p.status] || [])[1] || 'bg-secondary') + '">' + esc((statusMap[p.status] || [p.status])[0]) + '</span> '
                 + '<span class="text-secondary small">' + esc(p.brand || '') + (p.scheduledAt ? ' · ' + esc(niceTime(p.scheduledAt)) : '') + '</span>'
-                + (p.autoTime && ['scheduled', 'draft'].includes(p.status) ? ' <span class="sc2-ai-badge" title="It may move to a better time before it goes out"><i class="bx ' + (p.autoDay ? 'bx-calendar-star' : 'bx-bot') + '"></i>' + (p.autoDay ? 'AI-picked day and time' : 'AI-picked time') + '</span>' : '') + '</div>'
-                + (p.autoTime && p.status === 'scheduled' ? '<div class="small text-dark mb-2">The AI picked each time from how past posts did; times still waiting may move to better ones (never within two hours of going out).</div>' : '')
+                + (p.priority && ['scheduled', 'draft'].includes(p.status) ? ' <span class="sc2-ai-badge" title="It took the nearest AI-picked time and stays there"><i class="bx bx-flag"></i>Priority</span>'
+                    : p.autoTime && ['scheduled', 'draft'].includes(p.status) ? ' <span class="sc2-ai-badge" title="It may move to a better time before it goes out"><i class="bx ' + (p.autoDay ? 'bx-calendar-star' : 'bx-bot') + '"></i>' + (p.autoDay ? 'AI-picked day and time' : 'AI-picked time') + '</span>' : '') + '</div>'
+                + (p.priority && p.status === 'scheduled' ? '<div class="small text-dark mb-2">A priority post: on each account it took the nearest time the AI picked, and the AI-picked posts after it moved back to make room. It stays at this time.</div>'
+                    : p.autoTime && p.status === 'scheduled' ? '<div class="small text-dark mb-2">The AI picked each time from how past posts did; times still waiting may move to better ones (never within two hours of going out).</div>' : '')
                 + (many ? '<div class="small text-dark mb-2"><i class="bx bx-link-alt me-1"></i>Made together with ' + p.group.map((g) => '<a href="#" data-open="' + g.id + '">' + esc(g.brand) + '</a> (' + esc((statusMap[g.status] || [g.status])[0]) + ')').join(', ') + '.</div>' : '')
                 + '<div class="text-dark small mb-3" style="white-space:pre-wrap">' + esc(p.caption || '(no caption)') + '</div>';
             html += p.targets.map((t) => '<div class="st-acc mb-2" style="display:flex;gap:.6rem;align-items:flex-start;border:1px solid var(--bs-border-color);border-radius:.7rem;padding:.55rem .7rem">'
                 + '<span class="ic" style="flex:0 0 2rem;width:2rem;height:2rem;border-radius:.5rem;display:grid;place-items:center;color:#fff;background:' + esc(plat(t.platform).color || '#777') + '"><i class="bx ' + esc(plat(t.platform).icon || 'bx-globe') + '"></i></span>'
                 + '<div class="flex-fill" style="min-width:0"><b class="text-dark">' + esc(plat(t.platform).label || t.platform) + '</b> <span class="text-secondary small">' + esc(t.account) + '</span>'
                 + '<div class="small"><span class="text-dark">' + esc(t.statusLabel) + '</span>' + (t.publishedAt ? ' · ' + esc(t.publishedAt) : t.when && ['scheduled', 'draft'].includes(t.status) ? ' · ' + esc(t.when) : '') + (t.externalUrl ? ' · <a href="' + esc(t.externalUrl) + '" target="_blank" rel="noopener">Open post <i class="bx bx-link-external"></i></a>' : '') + '</div>'
-                + (t.autoTime && t.timeReason && t.status === 'scheduled' ? '<div class="small text-secondary"><i class="bx bx-bot me-1"></i>' + esc(t.timeReason) + '</div>' : '')
+                + (t.autoTime && t.timeReason && t.status === 'scheduled' ? '<div class="small text-secondary"><i class="bx ' + (t.priority ? 'bx-flag' : 'bx-bot') + ' me-1"></i>' + esc(t.timeReason) + '</div>' : '')
                 + (t.files && t.files.length ? '<div class="d-flex gap-1 mt-1">' + t.files.slice(0, 6).map((m) => '<img src="' + esc(m.thumb || m.url) + '" alt="" style="height:2.6rem;border-radius:.3rem">').join('') + '<small class="text-secondary align-self-center">its own ' + (t.files.length === 1 ? 'file' : 'files') + '</small></div>' : '')
                 + (t.lastError ? '<div class="small text-danger mt-1" style="overflow-wrap:anywhere">' + esc(t.lastError) + '</div>' : '')
                 + shrinkBox(t)

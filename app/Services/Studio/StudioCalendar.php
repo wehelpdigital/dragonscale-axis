@@ -162,6 +162,7 @@ final class StudioCalendar
                 $out[] = self::item('p' . $p->id, $title, $at, $base + [
                     'kind' => 'post', 'place' => 'none', 'status' => (string) $p->status, 'state' => $state, 'posted' => $p->status === 'published',
                     'label' => StudioPost::STATUSES[$p->status][0] ?? self::WORDS[$state], 'account' => '', 'auto' => (bool) $p->autoTime,
+                    'priority' => (bool) $p->priority,
                 ]);
 
                 continue;
@@ -176,6 +177,7 @@ final class StudioCalendar
                     'kind' => 'target', 'place' => (string) $t->platform, 'status' => $status, 'state' => $state, 'label' => $label, 'posted' => $status === 'published',
                     'account' => $t->account ? $t->account->displayName() : '(account removed)',
                     'auto' => (bool) ($t->autoTime || $p->autoTime),
+                    'priority' => (bool) $t->priority,
                 ]);
             }
         }

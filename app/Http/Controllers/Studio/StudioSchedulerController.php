@@ -19,6 +19,7 @@ use App\Services\Studio\StudioErrors;
 use App\Services\Studio\StudioExtensionPosts;
 use App\Services\Studio\StudioGroupFinder;
 use App\Services\Studio\StudioGroupShares;
+use App\Services\Studio\StudioPriority;
 use App\Services\Studio\StudioPublisher;
 use App\Services\Studio\StudioStorage;
 use App\Services\Studio\StudioText;
@@ -43,6 +44,8 @@ use Illuminate\Support\Str;
  * the same groupKey; a post may be words only (no file), one video, or several
  * photos (mediaIds, mediaId = the first); each target may carry its own files
  * (mediaIds), its own time and the best-time engine's reason (autoTime).
+ * 2026-12-17: "Priority" (when=priority): each account's post takes its nearest AI
+ * time and the AI-picked posts after it move back (StudioPriority).
  */
 class StudioSchedulerController extends StudioBaseController
 {
@@ -368,6 +371,7 @@ class StudioSchedulerController extends StudioBaseController
             'editable' => in_array($post->status, ['draft', 'scheduled', 'failed', 'canceled'], true),
             'autoTime' => (bool) $post->autoTime,
             'autoDay' => (bool) $post->autoDay,
+            'priority' => (bool) $post->priority,
             'scheduledAt' => optional($post->scheduledAt)->format('Y-m-d\TH:i'),
             'targets' => $post->targets->map(fn (StudioPostTarget $t) => [
                 'id' => $t->id,
@@ -384,6 +388,7 @@ class StudioSchedulerController extends StudioBaseController
                 'scheduledAt' => optional($t->scheduledAt)->format('Y-m-d\TH:i'),
                 'when' => optional($t->scheduledAt)->format('D, M j, g:i A'),
                 'autoTime' => (bool) $t->autoTime,
+                'priority' => (bool) $t->priority,
                 'timeReason' => $t->timeReason,
                 'externalUrl' => $t->externalUrl,
                 'lastError' => $t->lastError,
@@ -480,10 +485,12 @@ class StudioSchedulerController extends StudioBaseController
     /**
      * Two shapes:
      *  - the composer's (2026-12-14, `group: true`): {groupKey?, brandId? (a draft with no account),
-     *    mediaIds: [] (none = words only), title?, caption, when: now|later|auto|autoday|draft, scheduledAt?,
+     *    mediaIds: [] (none = words only), title?, caption, when: now|later|auto|autoday|priority|draft, scheduledAt?,
      *    targets: [{accountId, caption?, options?, mediaIds?: [] (its own files), scheduledAt?, timeReason?}]}
      *    → one post per company of the accounts, sharing a groupKey (auto = the soonest best time,
-     *    autoday = the best day of the coming week and its best hour, 2026-12-16);
+     *    autoday = the best day of the coming week and its best hour, 2026-12-16; priority = each account's
+     *    nearest AI time, the AI-picked posts after it moved back, 2026-12-17: the times are always worked
+     *    out here, and a priority time an edited post already has is kept);
      *  - the older one-company one: {id?, brandId, mediaId, title?, caption, when, scheduledAt, targets}.
      */
     public function save(Request $request)
@@ -498,7 +505,7 @@ class StudioSchedulerController extends StudioBaseController
             'mediaIds.*' => 'integer',
             'title' => 'nullable|string|max:150',
             'caption' => 'nullable|string|max:65000',
-            'when' => 'required|in:now,later,draft,auto,autoday',
+            'when' => 'required|in:now,later,draft,auto,autoday,priority',
             'scheduledAt' => 'required_if:when,later|nullable|date',
             'targets' => 'required_unless:when,draft|array',
             'targets.*.accountId' => 'required|integer',
@@ -530,11 +537,14 @@ class StudioSchedulerController extends StudioBaseController
         $when = (string) $request->input('when');
         // "Best day & time" is a Best-time post whose day the AI picks too
         $autoDay = $when === 'autoday';
-        if ($autoDay) {
+        // "Priority" is a Best-time post that takes the nearest AI time and moves the AI-picked ones after it
+        $priority = $when === 'priority';
+        if ($autoDay || $priority) {
             $when = 'auto';
         }
         if ($when === 'auto' && ! $composer) {
             $autoDay = false;
+            $priority = false;
             $when = 'later';
         }
         $onlyBrand = ! $composer ? StudioBrand::active()->find((int) $request->input('brandId')) : null;
@@ -572,6 +582,22 @@ class StudioSchedulerController extends StudioBaseController
         $locked = $editing->filter(fn ($p) => in_array($p->status, ['publishing', 'published', 'partial'], true));
         if (! $composer && $locked->isNotEmpty()) {
             return $this->fail('This post has started going out; it cannot be changed any more.');
+        }
+
+        // Priority: the edited posts' old platforms are left out of the plans, and a priority
+        // time they already have is kept (saving again never pushes the others back twice)
+        $plans = [];
+        $planUsed = [];
+        [$prioIgnore, $prioKept] = $priority ? StudioPriority::editing($editing->reject(fn ($p) => $locked->contains('id', $p->id))) : [[], []];
+        $prioNeed = [];
+        if ($priority) {
+            foreach ((array) $request->input('targets', []) as $t) {
+                $id = (int) ($t['accountId'] ?? 0);
+                $prioNeed[$id] = ($prioNeed[$id] ?? 0) + 1;
+            }
+            foreach ($prioNeed as $id => $n) {
+                $prioNeed[$id] = max(0, $n - count($prioKept[$id] ?? []));
+            }
         }
 
         $at = null;
@@ -627,7 +653,23 @@ class StudioSchedulerController extends StudioBaseController
             // its time: the one picked, or (Best time) its own
             $time = $at;
             $reason = null;
-            if ($when === 'auto') {
+            if ($priority) {
+                if (! empty($prioKept[$account->id])) {
+                    [$time, $reason] = array_shift($prioKept[$account->id]);
+                } else {
+                    try {
+                        $plans[$account->id] ??= app(StudioPriority::class)->plan($account, max(1, $prioNeed[$account->id] ?? 1), $prioIgnore);
+                        $i = $planUsed[$account->id] = ($planUsed[$account->id] ?? -1) + 1;
+                        $ptimes = $plans[$account->id]['times'];
+                        $time = $ptimes[$i] ?? end($ptimes);
+                        $reason = $plans[$account->id]['reason'];
+                    } catch (\Throwable $e) {
+                        report($e);
+                        $errors[] = $label . ': the priority time could not be worked out. Pick a time yourself.';
+                        continue;
+                    }
+                }
+            } elseif ($when === 'auto') {
                 $asked = ! empty($t['scheduledAt']) ? $this->date($t['scheduledAt']) : null;
                 if ($asked && $asked->gte(now('Asia/Manila')->addMinutes(2))) {
                     $time = $asked;
@@ -686,7 +728,12 @@ class StudioSchedulerController extends StudioBaseController
         $groupKey = $composer ? ($editing->first()?->groupKey ?: (string) Str::uuid()) : $editing->first()?->groupKey;
         $saved = [];
         $failed = null;
-        DB::transaction(function () use ($byBrand, $editing, $locked, $files, $title, $caption, $when, $autoDay, $at, $groupKey, $composer, &$saved, &$failed) {
+        $moved = 0;
+        DB::transaction(function () use ($byBrand, $editing, $locked, $files, $title, $caption, $when, $autoDay, $priority, $plans, $at, $groupKey, $composer, &$saved, &$failed, &$moved) {
+            // Priority: the AI-picked posts after the new ones move back first
+            foreach ($plans as $plan) {
+                $moved += app(StudioPriority::class)->apply($plan);
+            }
             foreach ($byBrand as $brandId => $list) {
                 $times = array_values(array_filter(array_map(fn ($t) => $t['at'], $list)));
                 usort($times, fn ($a, $b) => $a <=> $b);
@@ -703,6 +750,7 @@ class StudioSchedulerController extends StudioBaseController
                     'scheduledAt' => $when === 'draft' ? null : ($times[0] ?? $at),
                     'autoTime' => $when === 'auto',
                     'autoDay' => $when === 'auto' && $autoDay,
+                    'priority' => $when === 'auto' && $priority,
                     'status' => $when === 'draft' ? 'draft' : 'scheduled',
                     'groupKey' => $groupKey,
                 ];
@@ -727,6 +775,7 @@ class StudioSchedulerController extends StudioBaseController
                         'mediaIds' => $t['mediaIds'],
                         'scheduledAt' => $when === 'draft' ? null : $t['at'],
                         'autoTime' => $when === 'auto',
+                        'priority' => $when === 'auto' && $priority,
                         'timeReason' => $when === 'auto' ? $t['reason'] : null,
                         'delete_status' => 'active',
                     ]);
@@ -757,7 +806,10 @@ class StudioSchedulerController extends StudioBaseController
         $message = match ($when) {
             'now' => 'Posting now' . $companies . '. Each platform\'s result shows here in a minute or two.',
             'draft' => 'Saved as a draft' . $companies . '.',
-            'auto' => 'Scheduled at the best ' . ($autoDay ? 'days and times' : 'times') . ' the AI picked' . $companies . ($first ? ': the first goes out ' . $first->format('D, M j, g:i A') . '.' : '.'),
+            'auto' => $priority
+                ? 'Scheduled as a priority post' . $companies . ($first ? ': it goes out ' . $first->format('D, M j, g:i A') : '') . '. '
+                    . ($moved ? $moved . ' waiting AI-picked ' . ($moved === 1 ? 'post' : 'posts') . ' moved back to make room.' : 'Nothing else had to move.')
+                : 'Scheduled at the best ' . ($autoDay ? 'days and times' : 'times') . ' the AI picked' . $companies . ($first ? ': the first goes out ' . $first->format('D, M j, g:i A') . '.' : '.'),
             default => 'Scheduled for ' . $at->format('D, M j, g:i A') . $companies . '.',
         };
         if ($failed) {
@@ -922,13 +974,20 @@ class StudioSchedulerController extends StudioBaseController
      * {accountIds: [...], mode?: time|day}: the best-time engine's pick for each account (2026-12-14,
      * "Best time (AI picks)"; mode day, 2026-12-16: "Best day & time", the best day of the coming
      * week too): {picks: {accountId: {at, text, reason, warn}}}.
+     * mode priority (2026-12-17, "Priority"): where each account's post would go and what moves
+     * back for it ({..., times: [{at, text}], moves: [{title, from, to}], kept}); an account listed
+     * twice is two posts on it (a picture and a reel), and groupKey / id name the post being edited.
      */
     public function bestTime(Request $request)
     {
-        $v = Validator::make($request->all(), ['accountIds' => 'required|array|min:1|max:60', 'accountIds.*' => 'integer', 'mode' => 'nullable|in:time,day'],
+        $v = Validator::make($request->all(), ['accountIds' => 'required|array|min:1|max:60', 'accountIds.*' => 'integer', 'mode' => 'nullable|in:time,day,priority',
+            'groupKey' => 'nullable|string|max:36', 'id' => 'nullable|integer'],
             ['accountIds.required' => 'Tick at least one account first.']);
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
+        }
+        if ($request->input('mode') === 'priority') {
+            return $this->priorityPreview($request);
         }
         $accounts = StudioAccount::active()->whereIn('id', array_map('intval', (array) $request->input('accountIds')))->get()
             ->filter(fn (StudioAccount $a) => ! StudioPlatforms::isOff((string) $a->platform))->values();
@@ -957,6 +1016,54 @@ class StudioSchedulerController extends StudioBaseController
                     ? 'Its sign-in runs out on ' . $ends->copy()->timezone('Asia/Manila')->format('M j, g:i A') . ', before this time. Reconnect it in Settings first.'
                     : null,
             ];
+        }
+
+        return $this->ok(['picks' => (object) $out]);
+    }
+
+    /** bestTime() for "Priority": each account's plan, worked out but not saved. */
+    private function priorityPreview(Request $request)
+    {
+        $counts = [];
+        foreach ((array) $request->input('accountIds') as $id) {
+            $counts[(int) $id] = ($counts[(int) $id] ?? 0) + 1;
+        }
+        $accounts = StudioAccount::active()->whereIn('id', array_keys($counts))->get()
+            ->filter(fn (StudioAccount $a) => ! StudioPlatforms::isOff((string) $a->platform))->values();
+        if ($accounts->isEmpty()) {
+            return $this->fail('None of those accounts is connected any more.');
+        }
+        $editing = collect();
+        if ($request->filled('groupKey')) {
+            $editing = StudioPost::active()->forUser($this->uid())->where('groupKey', (string) $request->input('groupKey'))->get();
+        } elseif ($request->filled('id')) {
+            $editing = StudioPost::active()->forUser($this->uid())->whereKey((int) $request->input('id'))->get();
+        }
+        [$ignore, $kept] = StudioPriority::editing($editing->reject(fn ($p) => in_array($p->status, ['publishing', 'published', 'partial'], true)));
+        $fmt = fn (Carbon $at) => ['at' => $at->format('Y-m-d\TH:i'), 'text' => $at->format('D, M j, g:i A')];
+
+        $out = [];
+        try {
+            $service = app(StudioPriority::class);
+            foreach ($accounts as $a) {
+                $keep = $kept[$a->id] ?? [];
+                $need = max(0, $counts[$a->id] - count($keep));
+                $plan = $need ? $service->plan($a, $need, $ignore) : ['times' => [], 'moves' => [], 'reason' => ''];
+                $times = array_merge(array_map(fn ($k) => $k[0], $keep), $plan['times']);
+                $first = $times[0];
+                $ends = $a->signInEndsAt();
+                $out[$a->id] = $fmt($first) + [
+                    'reason' => $keep ? ($keep[0][1] ?: 'It keeps its priority time.') : $plan['reason'],
+                    'kept' => (bool) $keep,
+                    'times' => array_map($fmt, $times),
+                    'moves' => array_map(fn ($m) => ['title' => $m['title'], 'from' => $m['from']->format('D, M j, g:i A'), 'to' => $m['to']->format('D, M j, g:i A')], $plan['moves']),
+                    'warn' => $ends && $ends->lte($first->copy()->addMinutes(10))
+                        ? 'Its sign-in runs out on ' . $ends->copy()->timezone('Asia/Manila')->format('M j, g:i A') . ', before this time. Reconnect it in Settings first.'
+                        : null,
+                ];
+            }
+        } catch (\Throwable $e) {
+            return $this->fail(StudioErrors::say($e, 'The priority time could not be worked out right now (the error is in the server log). Pick a time yourself.'), 502);
         }
 
         return $this->ok(['picks' => (object) $out]);
@@ -1031,6 +1138,7 @@ class StudioSchedulerController extends StudioBaseController
                 $copy->groupKey = null; // a copy stands on its own
                 $copy->autoTime = false;
                 $copy->autoDay = false;
+                $copy->priority = false;
                 $copy->save();
                 foreach ($post->targets as $t) {
                     $c = $t->replicate(['externalId', 'externalUrl', 'processing', 'lastError', 'publishedAt', 'nextCheckAt']);
@@ -1039,6 +1147,7 @@ class StudioSchedulerController extends StudioBaseController
                     $c->attempts = 0;
                     $c->scheduledAt = null;
                     $c->autoTime = false;
+                    $c->priority = false;
                     $c->timeReason = null;
                     $c->save();
                 }

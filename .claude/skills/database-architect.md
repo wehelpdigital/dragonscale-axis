@@ -795,6 +795,9 @@ studio_post_targets  ← postId + accountId + platform, status draft|scheduled|p
                        (what an unfinished publish waits on), attempts, lastError, nextCheckAt, publishedAt,
                        metrics JSON {views, reach, likes, comments, shares, saves} + metricsAt, metricsNextAt, metricsNote
                        (migration 2026_12_02_810000; read back by StudioInsights)
+                       Best time / Priority: studio_posts.autoTime, autoDay, priority and studio_post_targets.autoTime,
+                       priority, timeReason; `priority` (bool, default 0) = a "Priority (AI picks)" post (migration
+                       2026_12_17_500000_studio_posts_priority, hasColumn-guarded): its time stays (the daily re-pick skips it)
 studio_account_stats ← 2026-12-09 Page growth: one row per account per statDate (unique accountId+statDate); usersId, brandId,
                        platform, followers, pageLikes (FB Page likes / TikTok likes received), following, posts, totalViews
                        (YouTube), insightsDate + dayViews/dayReach/dayEngagements (the day before), note, attempts, readAt,

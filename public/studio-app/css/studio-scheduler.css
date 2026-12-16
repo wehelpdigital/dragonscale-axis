@@ -138,13 +138,18 @@
 .sc2 .sc2-pcap .opts { margin-top: .55rem; padding-top: .55rem; border-top: 1px dashed var(--bs-border-color); }
 
 /* ---------- step 6: when ---------- */
-.sc2 .sc-when { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.sc2 .sc-when { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .sc2 .sc2-picks { display: grid; gap: .45rem; margin-top: .8rem; }
 .sc2 .sc2-pick { display: grid; grid-template-columns: 2rem minmax(0, 1fr) auto; gap: .65rem; align-items: center; border: 1px solid var(--bs-border-color); border-radius: .75rem; padding: .5rem .7rem; background: var(--bs-body-bg); }
 .sc2 .sc2-pick .ic { width: 2rem; height: 2rem; border-radius: .55rem; display: grid; place-items: center; color: #fff; font-size: 1.05rem; }
 .sc2 .sc2-pick b { font-size: .84rem; color: var(--bs-emphasis-color); }
 .sc2 .sc2-pick small { display: block; font-size: .74rem; color: var(--bs-secondary-color); }
 .sc2 .sc2-pick .t { font-weight: 700; font-size: .84rem; color: var(--bs-emphasis-color); text-align: right; white-space: nowrap; }
+/* Priority (2026-12-17): the AI-picked posts that move back for it */
+.sc2 .sc2-pick .sc2-moves { list-style: none; margin: .3rem 0 0; padding: .35rem .5rem; border-radius: .5rem; background: var(--bs-tertiary-bg); }
+.sc2 .sc2-pick .sc2-moves li { font-size: .74rem; color: var(--bs-body-color); overflow-wrap: anywhere; }
+.sc2 .sc2-pick .sc2-moves li + li { margin-top: .15rem; }
+.sc2 .sc2-pick .sc2-moves .bx { color: var(--bs-secondary-color); }
 .sc2 .sc2-review { margin-top: 1rem; border-top: 1px solid var(--bs-border-color); padding-top: .8rem; }
 .sc2 .sc2-review li { font-size: .84rem; color: var(--bs-body-color); margin-bottom: .25rem; }
 

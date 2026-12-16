@@ -28,6 +28,7 @@ class StudioPostTarget extends BaseModel
         'publishedCaption', // the caption as sent: links shortened, UTM codes added (2026-12-04)
         'mediaIds', // 2026-12-14: this platform's own finished files, in order (null = the post's)
         'autoTime', 'timeReason', // 2026-12-14: the time came from the best-time engine, and why
+        'priority', // 2026-12-17: a priority time (StudioPriority): never moved by the re-pick or by a later priority post
     ];
 
     protected $casts = [
@@ -36,6 +37,7 @@ class StudioPostTarget extends BaseModel
         'options' => 'array',
         'mediaIds' => 'array',
         'autoTime' => 'boolean',
+        'priority' => 'boolean',
         'processing' => 'array',
         'attempts' => 'integer',
         'scheduledAt' => 'datetime',
