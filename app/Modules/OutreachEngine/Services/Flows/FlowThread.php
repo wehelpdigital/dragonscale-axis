@@ -16,16 +16,20 @@ use Carbon\Carbon;
 class FlowThread
 {
     /**
-     * Every message with this lead, oldest first.
+     * Every message with this lead, oldest first; with $mailbox, only that mailbox's (a
+     * company's flow reads its own conversation, not another company's).
      *
      * @return array<int, array{who: string, at: ?Carbon, subject: string, text: string, messageId: ?string, inboundId: ?int}>
      */
-    public static function messages(OutreachLead $lead, int $limit = 30): array
+    public static function messages(OutreachLead $lead, int $limit = 30, ?string $mailbox = null): array
     {
         $userId = (int) $lead->usersId;
         $items = [];
 
         $logs = OutreachEmailLog::query()->active()->forUser($userId)->where('leadId', $lead->id)
+            ->when($mailbox !== null, function ($q) use ($mailbox) {
+                $q->where('mailbox', $mailbox);
+            })
             ->whereIn('status', [OutreachEmailLog::STATUS_SENT, OutreachEmailLog::STATUS_BOUNCED])
             ->whereNotNull('sentAt')->orderByDesc('sentAt')->orderByDesc('id')->limit($limit)
             ->get(['id', 'subjectUsed', 'bodyUsed', 'messageId', 'sentAt']);
@@ -43,6 +47,9 @@ class FlowThread
         }
 
         $messages = OutreachInboundMessage::query()->active()->forUser($userId)->where('leadId', $lead->id)
+            ->when($mailbox !== null, function ($q) use ($mailbox) {
+                $q->where('mailbox', $mailbox);
+            })
             ->where('isBounce', false)->orderByDesc('id')->limit($limit)->get();
 
         foreach ($messages as $message) {
@@ -99,7 +106,7 @@ class FlowThread
      *
      * @return array{subject: string, inReplyTo: ?string, references: array<int, string>}
      */
-    public static function headers(OutreachFlowRun $run, OutreachLead $lead, OutreachFlowDraft $draft): array
+    public static function headers(OutreachFlowRun $run, OutreachLead $lead, OutreachFlowDraft $draft, ?string $mailbox = null): array
     {
         $own = trim((string) $draft->subject);
 
@@ -129,6 +136,9 @@ class FlowThread
 
         $since = $run->startedAt ?: $run->created_at;
         $inbound = OutreachInboundMessage::query()->active()->forUser((int) $run->usersId)->where('leadId', $lead->id)
+            ->when($mailbox !== null, function ($q) use ($mailbox) {
+                $q->where('mailbox', $mailbox);
+            })
             ->inbound()->where('isBounce', false)->whereNotNull('messageId')
             ->when($since, function ($q) use ($since) {
                 $q->where('created_at', '>=', Carbon::parse($since)->format('Y-m-d H:i:s'));

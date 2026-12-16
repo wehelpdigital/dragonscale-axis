@@ -468,6 +468,7 @@
         <p class="text-body-secondary small mb-0 mt-2">
             One switch for every flow. Each email still goes through your sending hours, daily limit, slow start, unsubscribe link and do-not-email list.
         </p>
+        <div class="small mt-2 d-none" id="mailboxLine"></div>
     </div>
 </div>
 
@@ -738,7 +739,7 @@
 
 <script>
 $(document).ready(function() {
-    toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 4000 };
+    toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 4000, escapeHtml: true };
     $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' } });
 
     var URLS = {
@@ -900,6 +901,8 @@ $(document).ready(function() {
             listWasOn[f.id] = !!f.on;
 
             var tags = '<span class="aifl-status ' + (f.on ? 'is-on' : 'is-off') + (flipped ? ' aifl-flip' : '') + '"><span class="aifl-dot" aria-hidden="true"></span>' + (f.on ? 'On' : 'Off') + '</span>' +
+                (f.company ? '<span class="badge text-white" style="background:' + esc(f.company.color) + ';" title="Sends from ' + esc(f.mailbox ? f.mailbox.label : '') + '">' + esc(f.company.name) + '</span>' : '') +
+                (f.mailbox && !f.mailbox.ready ? '<span class="badge bg-warning text-dark" title="' + esc(f.mailbox.label) + '">Mailbox not set up</span>' : '') +
                 (f.usesAi ? '<span class="badge bg-info text-white"><i class="bx bx-bot"></i> AI</span>' : '') +
                 (f.emailFlow ? '<span class="badge bg-light text-dark" title="Made from your old Email Flow when it moved into Flows">From Email Flow</span>' : '') +
                 (!f.newLeads ? '<span class="badge bg-warning text-dark" title="Its Start lets no new leads in: only the leads already in it carry on">No new leads</span>' : '') +
@@ -1190,7 +1193,17 @@ $(document).ready(function() {
 
         $('#sendingSwitch').prop('checked', s.enabled);
         $('#sendingLabel').text(s.enabled ? 'Automatic sending is on' : 'Automatic sending is off');
-        $('#todayText').text(fmt(s.sentToday) + ' of ' + fmt(s.cap) + (s.cap < s.fullCap ? ' (slow start)' : ''));
+        $('#todayText').text(fmt(s.sentToday) + ' of ' + fmt(s.cap) + (s.cap < s.fullCap ? ' (slow start)' : '') + ((state.mailboxes || []).length ? ' (main mailbox)' : ''));
+
+        // Each company with its own mailbox sends at its own pace.
+        var boxes = state.mailboxes || [];
+        $('#mailboxLine').toggleClass('d-none', !boxes.length).html(boxes.length ? '<span class="text-secondary">Each mailbox today:</span> ' + boxes.map(function (m) {
+            var pace = !m.smtp ? '<span class="badge bg-warning text-dark">not set up</span>'
+                : fmt(m.sentToday) + ' of ' + fmt(m.cap) + (m.slowStart && m.slowStartBegun && m.slowStartDay < m.slowStartFullDay ? ' (slow start day ' + m.slowStartDay + ' of ' + m.slowStartFullDay + ')'
+                    : (m.slowStart && !m.slowStartBegun ? ' (slow start begins with its first email)' : ''));
+            return '<span class="me-3 text-nowrap"><span class="badge text-white me-1" style="background:' + esc(m.color) + ';">' + esc(m.name) + '</span>' +
+                '<span class="text-dark">' + pace + '</span></span>';
+        }).join('') : '');
         $('#hoursText').text((s.hours || '—') + (s.days ? ', ' + s.days : ''));
 
         if (!s.slowStart) {

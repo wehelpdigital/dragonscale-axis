@@ -4,6 +4,7 @@ namespace App\Modules\OutreachEngine\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\OutreachEngine\Models\OutreachBatch;
+use App\Modules\OutreachEngine\Models\OutreachCompany;
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
 use App\Modules\OutreachEngine\Models\OutreachFlow;
@@ -21,6 +22,7 @@ use App\Modules\OutreachEngine\Services\Flows\FlowStarters;
 use App\Modules\OutreachEngine\Services\Flows\FlowStats;
 use App\Modules\OutreachEngine\Services\Flows\FlowText;
 use App\Modules\OutreachEngine\Services\Flows\FlowThread;
+use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\OutreachDecisionService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use App\Modules\OutreachEngine\Services\TemplateRenderService;
@@ -93,15 +95,23 @@ class AiFlowsController extends Controller
             $sent = OutreachEmailLog::query()->active()->forUser($userId)->whereNotNull('flowId')->sent()
                 ->groupBy('flowId')->selectRaw('flowId, COUNT(*) as n')->pluck('n', 'flowId');
 
-            $list = $flows->map(function (OutreachFlow $flow) use ($runs, $sent) {
+            $boxes = new Mailboxes($settings);
+
+            $list = $flows->map(function (OutreachFlow $flow) use ($runs, $sent, $boxes) {
                 $mine = $runs->where('flowId', $flow->id);
                 $graph = FlowGraph::from($flow->graph);
                 $start = $graph->start();
+                $company = $flow->companyId ? $boxes->company((int) $flow->companyId) : null;
+                $mailbox = $boxes->forFlow($flow);
 
                 return [
                     'id' => (int) $flow->id,
                     'name' => (string) $flow->name,
                     'on' => $flow->isOn(),
+                    'company' => $company && $company->delete_status === 'active'
+                        ? ['id' => (int) $company->id, 'name' => (string) $company->name, 'color' => $company->badgeColor()]
+                        : null,
+                    'mailbox' => ['key' => $mailbox->key, 'label' => $mailbox->label(), 'ready' => $mailbox->smtpReady()],
                     'newLeads' => $start ? !array_key_exists('newLeads', (array) $start['data']) || !empty($start['data']['newLeads']) : true,
                     'emailFlow' => $flow->source === EmailFlowConversion::SOURCE,
                     'steps' => count($graph->nodes()),
@@ -277,6 +287,7 @@ class AiFlowsController extends Controller
                 'aboutOffer' => 'nullable|string|max:6000',
                 'replyRule' => 'nullable|in:stop,goto',
                 'replyTarget' => 'nullable|string|max:40',
+                'companyId' => 'nullable|integer',
             ], [
                 'name.required' => 'Give the flow a name.',
                 'graph.required' => 'The flow is empty.',
@@ -296,6 +307,12 @@ class AiFlowsController extends Controller
             $userId = (int) Auth::id();
             $graph = FlowGraph::from((string) $request->input('graph'))->validate($this->validationContext($userId));
             $replyRule = (string) $request->input('replyRule', OutreachFlow::REPLY_STOP) ?: OutreachFlow::REPLY_STOP;
+
+            // The company it emails for decides the mailbox it sends from.
+            $companyId = $request->has('companyId') ? ((int) $request->input('companyId') ?: null) : $flow->companyId;
+            if ($companyId && !(OutreachCompany::tableExists() && OutreachCompany::query()->active()->forUser($userId)->where('id', $companyId)->exists())) {
+                return response()->json(['success' => false, 'message' => 'That company was not found. Pick another in "Company (sends from)".'], 422);
+            }
             $replyTarget = trim((string) $request->input('replyTarget', ''));
 
             if ($replyRule === OutreachFlow::REPLY_GOTO && (!$graph->has($replyTarget) || ($graph->node($replyTarget)['kind'] ?? '') === 'start')) {
@@ -324,11 +341,30 @@ class AiFlowsController extends Controller
                 ], 409);
             }
 
+            // Another company means another mailbox: the leads already emailed get the
+            // rest of the flow from a new address, and their replies to it come into the
+            // new mailbox. Said once, before it happens.
+            $boxes = new Mailboxes($this->resolver->forUser($userId));
+            $oldBox = $boxes->forCompanyId($flow->companyId ? (int) $flow->companyId : null);
+            $newBox = $boxes->forCompanyId($companyId);
+            if ($oldBox->key !== $newBox->key && !$request->boolean('confirm')) {
+                $emailed = OutreachFlowRun::query()->active()->forUser($userId)->where('flowId', $flow->id)->live()->where('sentCount', '>', 0)->count();
+                if ($emailed > 0) {
+                    return response()->json([
+                        'success' => false,
+                        'message' => $emailed . ' lead(s) in this flow were already emailed from ' . $oldBox->label() . '. If you save, their next emails come from '
+                            . $newBox->label() . ', in a new conversation.',
+                        'data' => ['needsConfirm' => true, 'count' => $emailed, 'title' => 'Send from another mailbox?', 'okText' => 'Save and switch'],
+                    ], 409);
+                }
+            }
+
             $flow->name = trim((string) $request->input('name'));
             $flow->graph = $graph->toJson();
             $flow->aboutOffer = trim((string) $request->input('aboutOffer', '')) ?: null;
             $flow->replyRule = $replyRule;
             $flow->replyTarget = $replyRule === OutreachFlow::REPLY_GOTO ? $replyTarget : null;
+            $flow->companyId = $companyId;
             $flow->save();
 
             if ($orphans->isNotEmpty()) {
@@ -343,9 +379,13 @@ class AiFlowsController extends Controller
                 }
             }
 
+            $start = $graph->start();
+            $companyOnly = $start && !empty($start['data']['companyBatches']);
+
             return response()->json([
                 'success' => true,
-                'message' => $graph->isValid() ? 'Flow saved.' : 'Saved. Some steps still need a fix before you can switch it on.',
+                'message' => ($graph->isValid() ? 'Flow saved.' : 'Saved. Some steps still need a fix before you can switch it on.')
+                    . ($companyOnly && !$companyId ? ' Its Start takes only its company\'s searches, but no company is picked: pick one, or no lead goes in.' : ''),
                 'data' => [
                     'graph' => $graph->toArray(),
                     'errors' => $graph->errors(),
@@ -380,15 +420,23 @@ class AiFlowsController extends Controller
             }
 
             $settings = $this->resolver->forUser($userId);
+            $mailbox = (new Mailboxes($settings))->forFlow($flow);
 
-            if (!$settings->exists || !$settings->smtpConfigured()) {
-                return response()->json(['success' => false, 'message' => 'Add your sending email (SMTP) in Lead Finder > Settings first.'], 422);
+            if (!$settings->exists || !$mailbox->smtpReady()) {
+                return response()->json(['success' => false, 'message' => $mailbox->isMain()
+                    ? 'Add your sending email (SMTP) in Lead Finder > Settings first.'
+                    : 'This flow sends from ' . $mailbox->label() . '. Add its sending details in Lead Finder > Settings > Companies first.'], 422);
             }
 
             $graph = FlowGraph::from($flow->graph)->validate($this->validationContext($userId));
 
             if (!$graph->isValid()) {
                 return response()->json(['success' => false, 'message' => 'Fix this first: ' . $graph->firstError(), 'data' => ['errors' => $graph->errors()]], 422);
+            }
+
+            $start = $graph->start();
+            if ($start && !empty($start['data']['companyBatches']) && !$flow->companyId) {
+                return response()->json(['success' => false, 'message' => 'Its Start takes only its company\'s searches, but the flow has no company. Pick one in the flow\'s settings.'], 422);
             }
 
             if ($graph->usesAi() && !$settings->hasLlm()) {
@@ -407,8 +455,14 @@ class AiFlowsController extends Controller
                 $notes[] = 'Automatic sending is off, so nothing goes out until you switch it on (top of the Flows page).';
             }
 
-            if (!$settings->imapConfigured()) {
-                $notes[] = 'Add your inbox (IMAP) in Settings, or replies will not reach the flow.';
+            if (!$mailbox->imapReady()) {
+                $notes[] = $mailbox->isMain()
+                    ? 'Add your inbox (IMAP) in Settings, or replies will not reach the flow.'
+                    : 'Add ' . $mailbox->label() . '\'s IMAP in Settings > Companies, or replies will not reach the flow.';
+            }
+
+            if (!$mailbox->isMain()) {
+                $notes[] = 'It sends from ' . $mailbox->address() . ', today up to ' . $mailbox->cap() . ' emails (its slow start).';
             }
 
             return response()->json(['success' => true, 'message' => implode(' ', $notes), 'data' => ['flow' => $this->presentFlow($flow)]]);
@@ -696,6 +750,7 @@ class AiFlowsController extends Controller
             return response()->json(['success' => true, 'message' => 'Loaded.', 'data' => [
                 'runs' => $runs->map(function (OutreachFlowRun $run) use ($leads, $graph, $labels) {
                     $lead = $leads[$run->leadId] ?? null;
+                    $handed = $run->status === OutreachFlowRun::STATUS_DONE && $run->currentKind === 'handoff';
 
                     return [
                         'id' => (int) $run->id,
@@ -704,7 +759,9 @@ class AiFlowsController extends Controller
                         'stage' => $lead ? (string) $lead->flowStage : '',
                         'step' => $run->isLive() ? $graph->label($run->currentNodeId) : '',
                         'status' => $run->status,
-                        'statusLabel' => $labels[$run->status] ?? $run->status,
+                        'statusLabel' => $handed ? 'Handed to you' : ($labels[$run->status] ?? $run->status),
+                        'handed' => $handed,
+                        'inboxUrl' => $handed || ($run->status === OutreachFlowRun::STATUS_STOPPED && $lead) ? route('outreach.inbox', ['lead' => $run->leadId]) : null,
                         'note' => (string) ($run->isLive() ? $run->note : $run->endReason),
                         'sent' => (int) $run->sentCount,
                         'when' => $run->updated_at ? $run->updated_at->diffForHumans() : '',
@@ -741,10 +798,12 @@ class AiFlowsController extends Controller
                     'flow' => $flow ? (string) $flow->name : 'Deleted flow',
                     'flowUrl' => $flow ? route('outreach.aiflows.edit', ['id' => $flow->id]) : null,
                     'status' => $run->status,
-                    'statusLabel' => $labels[$run->status] ?? $run->status,
+                    'statusLabel' => $run->status === OutreachFlowRun::STATUS_DONE && $run->currentKind === 'handoff' ? 'Handed to you' : ($labels[$run->status] ?? $run->status),
                     'step' => $run->isLive() ? $graph->label($run->currentNodeId) : '',
                     'note' => (string) ($run->isLive() ? $run->note : $run->endReason),
                     'live' => $run->isLive(),
+                    // Finished: the conversation carries on (or can) in the Inbox.
+                    'inboxUrl' => !$run->isLive() && $lead ? route('outreach.inbox', ['lead' => $run->leadId]) : null,
                     'atDecision' => $run->isLive() && ($graph->node($run->currentNodeId)['kind'] ?? '') === 'decision',
                     'branches' => $run->isLive() && $graph->has($run->currentNodeId) ? $graph->branchLabels($run->currentNodeId) : (object) [],
                 ],
@@ -996,6 +1055,7 @@ class AiFlowsController extends Controller
             'aboutOffer' => (string) $flow->aboutOffer,
             'replyRule' => (string) ($flow->replyRule ?: OutreachFlow::REPLY_STOP),
             'replyTarget' => (string) $flow->replyTarget,
+            'companyId' => $flow->companyId ? (int) $flow->companyId : null,
             'updated' => $flow->updated_at ? $flow->updated_at->diffForHumans() : '',
         ];
     }
@@ -1037,7 +1097,17 @@ class AiFlowsController extends Controller
                 return ['value' => (string) $b->batchId, 'label' => $label !== '' ? $label : (string) $b->batchId];
             })->values()->all();
 
-        return compact('templates', 'categories', 'batches');
+        $boxes = new Mailboxes($this->resolver->forUser($userId));
+        $main = $boxes->main();
+        $companies = $boxes->companies()->map(function (OutreachCompany $c) use ($boxes) {
+            $mailbox = $boxes->forCompanyId((int) $c->id);
+
+            return ['value' => (int) $c->id, 'label' => (string) $c->name, 'color' => $c->badgeColor(),
+                'mailbox' => $mailbox->label(), 'ready' => $mailbox->smtpReady(), 'capToday' => $mailbox->cap()];
+        })->values()->all();
+        $mainMailbox = ['mailbox' => $main->label(), 'ready' => $main->smtpReady(), 'capToday' => $main->cap()];
+
+        return compact('templates', 'categories', 'batches', 'companies', 'mainMailbox');
     }
 
     protected function reviewCounts(int $userId): array

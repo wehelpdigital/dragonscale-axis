@@ -4,13 +4,15 @@ namespace App\Modules\OutreachEngine\Console\Commands;
 
 use App\Modules\OutreachEngine\Services\ImapClientService;
 use App\Modules\OutreachEngine\Services\InboundProcessor;
+use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use App\Modules\OutreachEngine\Support\OutreachException;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Polls the mailbox for replies and bounces.
+ * Polls the mailboxes for replies and bounces: the main one (Settings > IMAP) and each
+ * company's own (Settings > Companies).
  *
  * This is also the campaign's brake: a matched reply flips the lead to 'replied' and a
  * bounce flips it to 'bounced', so anything still queued for that lead is cancelled.
@@ -81,7 +83,7 @@ class FetchRepliesCommand extends Command
     }
 
     /**
-     * Poll one account's mailbox.
+     * Poll one account's mailboxes.
      *
      * @return array{fetched:int,stored:int,matched:int,bounces:int}
      */
@@ -97,33 +99,49 @@ class FetchRepliesCommand extends Command
             return $tally;
         }
 
-        if (!$settings->imapConfigured()) {
-            $this->line('User #' . $userId . ': IMAP is not configured - skipping.');
+        $mailboxes = (new Mailboxes($settings))->all();
 
-            return $tally;
+        // The main mailbox and each company's own: each one's replies are stored under it.
+        foreach ($mailboxes as $mailbox) {
+            $label = 'User #' . $userId . ($mailbox->isMain() ? '' : ' (' . $mailbox->label() . ')');
+
+            if (!$mailbox->imapReady()) {
+                if ($mailbox->isMain() || $mailbox->smtpReady()) {
+                    $this->line($label . ': IMAP is not configured - skipping.');
+                }
+
+                continue;
+            }
+
+            $processor = new InboundProcessor($mailbox->settings, new ImapClientService($mailbox->settings), $mailbox);
+            $result = $processor->run($userId, $limit);
+
+            foreach ($tally as $key => $value) {
+                $tally[$key] = $value + (int) ($result[$key] ?? 0);
+            }
+
+            if ($mailbox->company) {
+                $mailbox->company->update([
+                    'lastFetchAt' => now('Asia/Manila'),
+                    'lastFetchError' => !empty($result['error']) ? mb_substr((string) $result['error'], 0, 255) : null,
+                ]);
+            }
+
+            if (!empty($result['error'])) {
+                // A refused login or a dropped connection is a soft failure: whatever was read
+                // before the error is already stored, and the next tick tries again. Logged and
+                // shown, but it does not fail the run - cron would otherwise alert every five
+                // minutes for the length of a mail-host outage.
+                Log::warning('[OutreachEngine] Reply fetch for ' . $label . ': ' . $result['error']);
+                $this->warn($label . ': ' . $result['error']);
+            }
+
+            $this->line(
+                $label . ': ' . (int) ($result['fetched'] ?? 0) . ' fetched, '
+                . (int) ($result['stored'] ?? 0) . ' stored, ' . (int) ($result['matched'] ?? 0) . ' matched, '
+                . (int) ($result['bounces'] ?? 0) . ' bounce(s).'
+            );
         }
-
-        $processor = new InboundProcessor($settings, new ImapClientService($settings));
-        $result = $processor->run($userId, $limit);
-
-        foreach ($tally as $key => $value) {
-            $tally[$key] = (int) ($result[$key] ?? 0);
-        }
-
-        if (!empty($result['error'])) {
-            // A refused login or a dropped connection is a soft failure: whatever was read
-            // before the error is already stored, and the next tick tries again. Logged and
-            // shown, but it does not fail the run - cron would otherwise alert every five
-            // minutes for the length of a mail-host outage.
-            Log::warning('[OutreachEngine] Reply fetch for user ' . $userId . ': ' . $result['error']);
-            $this->warn('User #' . $userId . ': ' . $result['error']);
-        }
-
-        $this->line(
-            'User #' . $userId . ': ' . $tally['fetched'] . ' fetched, '
-            . $tally['stored'] . ' stored, ' . $tally['matched'] . ' matched, '
-            . $tally['bounces'] . ' bounce(s).'
-        );
 
         return $tally;
     }

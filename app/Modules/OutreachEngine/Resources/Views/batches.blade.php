@@ -10,6 +10,9 @@
         .batch-name-cell:hover .rename-hint { visibility: visible; }
         .rename-hint { visibility: hidden; }
         .stat-mini { font-size: 12px; }
+        .co-badge { color: #fff; font-weight: 500; }
+        .co-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; }
+        .co-edit { padding: 0 6px; font-size: 11px; line-height: 18px; }
     </style>
 @endsection
 
@@ -70,12 +73,12 @@
     <div class="card">
         <div class="card-body">
             <div class="row mb-3">
-                <div class="col-md-5">
+                <div class="{{ count($companies) ? 'col-md-4' : 'col-md-5' }}">
                     <label for="filterSearch" class="form-label text-dark">Search</label>
                     <input type="text" class="form-control" id="filterSearch" autocomplete="off"
                            placeholder="Name, business type or region">
                 </div>
-                <div class="col-md-4">
+                <div class="{{ count($companies) ? 'col-md-3' : 'col-md-4' }}">
                     <label for="filterStatus" class="form-label text-dark">Stage</label>
                     <select class="form-select" id="filterStatus">
                         <option value="">All stages</option>
@@ -84,7 +87,19 @@
                         @endforeach
                     </select>
                 </div>
-                <div class="col-md-3 d-flex align-items-end">
+                @if(count($companies))
+                    <div class="col-md-3">
+                        <label for="filterCompany" class="form-label text-dark">Company</label>
+                        <select class="form-select" id="filterCompany">
+                            <option value="">All companies</option>
+                            @foreach($companies as $company)
+                                <option value="{{ $company['id'] }}">{{ $company['name'] }}</option>
+                            @endforeach
+                            <option value="none">No company yet</option>
+                        </select>
+                    </div>
+                @endif
+                <div class="{{ count($companies) ? 'col-md-2' : 'col-md-3' }} d-flex align-items-end">
                     <button type="button" class="btn btn-light w-100" id="resetFilters">
                         <i class="bx bx-reset me-1"></i>Reset
                     </button>
@@ -99,7 +114,8 @@
                 was last searched, and a search that stopped or stalled gets a <strong>Continue</strong> button. Once the
                 map is done it shows the email hunt: the free website check, then the AI research, which you can
                 <strong>Pause</strong> and <strong>Resume</strong> here (it is one switch for all searches). Click a name
-                to rename it.</span>
+                to rename it. The coloured tags say which companies a search is for (several are fine): new searches are
+                tagged by each company's rule in Settings &gt; Companies, and <i class="bx bx-purchase-tag-alt"></i> changes them.</span>
             </div>
 
             <div class="table-responsive">
@@ -146,6 +162,28 @@
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                     <button type="button" class="btn btn-primary" id="confirmRename">Save</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Companies -->
+    <div class="modal fade" id="companiesModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark"><i class="bx bx-purchase-tag-alt me-2"></i>Which companies is this search for?</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-dark mb-2" id="companiesFor"></p>
+                    <div id="companiesChecks"></div>
+                    <small class="text-secondary d-block mt-2">A flow set to take only its company's searches enrols
+                    the leads of the searches tagged with that company.</small>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" id="confirmCompanies"><i class="bx bx-save me-1"></i>Save</button>
                 </div>
             </div>
         </div>
@@ -199,6 +237,11 @@ $(function () {
     var DELETE_URL = '{{ route('outreach.batches.destroy') }}';
     var RESUME_URL = '{{ route('outreach.batches.resume') }}';
     var AI_SWITCH_URL = '{{ route('outreach.aiResearch.switch', [], false) }}';
+    var COMPANIES_URL = '{{ route('outreach.batches.companies') }}';
+    var COMPANIES = @json($companies);
+    var companyById = {};
+    COMPANIES.forEach(function (c) { companyById[c.id] = c; });
+    var companiesTarget = null;
 
     var page = 1, renameTarget = null, deleteTarget = null, pollTimer = null, searchTimer = null;
 
@@ -207,7 +250,7 @@ $(function () {
     }
 
     function filters() {
-        return { search: $('#filterSearch').val(), status: $('#filterStatus').val(), page: page };
+        return { search: $('#filterSearch').val(), status: $('#filterStatus').val(), company: $('#filterCompany').val() || '', page: page };
     }
 
     // Only poll while something is actually moving. A list of finished searches
@@ -259,6 +302,7 @@ $(function () {
                     '<i class="bx bx-edit-alt text-secondary rename-hint"></i>' +
                     '<br><small class="text-secondary">' + escapeHtml(r.businessType) + ' &middot; ' +
                     escapeHtml(r.regionLabel) + ' &middot; ' + escapeHtml(r.radiusKm) + ' km</small>' +
+                    companyTags(r) +
                   '</td>' +
                   '<td>' + stageCell(r) + '</td>' +
                   '<td>' +
@@ -292,6 +336,20 @@ $(function () {
         $('#totalValidEmails').text(totalValid);
         renderPager(paginator);
         schedulePoll(rows);
+    }
+
+    // The companies a search is for, and the button to change them.
+    function companyTags(r) {
+        if (!COMPANIES.length) return '';
+        var html = '<div class="co-tags">';
+        (r.companyIds || []).forEach(function (id) {
+            var c = companyById[id];
+            if (c) html += '<span class="badge co-badge" style="background:' + escapeHtml(c.color) + ';">' + escapeHtml(c.name) + '</span>';
+        });
+        html += '<button type="button" class="btn btn-light border co-edit companies-btn" data-ids="' + escapeHtml((r.companyIds || []).join(',')) +
+            '" data-label="' + escapeHtml(r.displayName) + '" title="Which companies is this search for?">' +
+            '<i class="bx bx-purchase-tag-alt"></i>' + ((r.companyIds || []).length ? '' : ' Tag') + '</button>';
+        return html + '</div>';
     }
 
     // The stage badge plus one live line read from the cells, so a sweep that is
@@ -393,17 +451,50 @@ $(function () {
         e.preventDefault(); page = parseInt($(this).data('page'), 10) || 1; load();
     });
 
-    $('#filterStatus').on('change', function () { page = 1; load(); });
+    $('#filterStatus, #filterCompany').on('change', function () { page = 1; load(); });
     $('#filterSearch').on('input', function () {
         clearTimeout(searchTimer);
         searchTimer = setTimeout(function () { page = 1; load(); }, 350);
     });
     $('#resetFilters').on('click', function () {
-        $('#filterSearch').val(''); $('#filterStatus').val(''); page = 1; load();
+        $('#filterSearch').val(''); $('#filterStatus').val(''); $('#filterCompany').val(''); page = 1; load();
+    });
+
+    // ---- companies ----
+    $('#batchRows').on('click', '.companies-btn', function (e) {
+        e.stopPropagation();
+        companiesTarget = $(this).closest('tr').data('id');
+        var ids = String($(this).data('ids') || '').split(',').filter(Boolean).map(Number);
+        $('#companiesFor').text($(this).data('label'));
+        $('#companiesChecks').html(COMPANIES.map(function (c) {
+            return '<div class="form-check mb-1"><input class="form-check-input" type="checkbox" value="' + c.id + '" id="coChk' + c.id + '"' +
+                (ids.indexOf(c.id) !== -1 ? ' checked' : '') + '><label class="form-check-label text-dark" for="coChk' + c.id + '">' +
+                '<span class="badge co-badge me-1" style="background:' + escapeHtml(c.color) + ';">&nbsp;</span>' + escapeHtml(c.name) + '</label></div>';
+        }).join(''));
+        $('#companiesModal').modal('show');
+    });
+
+    $('#confirmCompanies').on('click', function () {
+        if (!companiesTarget) return;
+        var ids = $('#companiesChecks input:checked').map(function () { return this.value; }).get();
+        var $btn = $(this).prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin"></i> Saving...');
+        $.ajax({
+            url: COMPANIES_URL, type: 'POST',
+            data: { _token: CSRF_TOKEN, id: companiesTarget, companyIds: ids },
+            success: function (res) {
+                if (!res || !res.success) { toastr.error((res && res.message) || 'Could not save.'); return; }
+                $('#companiesModal').modal('hide');
+                toastr.success(res.message);
+                load();
+            },
+            error: function (xhr) { toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not save.'); },
+            complete: function () { $btn.prop('disabled', false).html('<i class="bx bx-save me-1"></i>Save'); companiesTarget = null; }
+        });
     });
 
     // ---- rename ----
-    $('#batchRows').on('click', '.batch-name-cell', function () {
+    $('#batchRows').on('click', '.batch-name-cell', function (e) {
+        if ($(e.target).closest('.companies-btn').length) return;
         renameTarget = $(this).closest('tr').data('id');
         $('#renameInput').val($(this).data('name'));
         $('#renameModal').modal('show');

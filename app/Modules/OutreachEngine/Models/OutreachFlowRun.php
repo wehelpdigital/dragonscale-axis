@@ -20,6 +20,9 @@ class OutreachFlowRun extends BaseModel
     const STATUS_DONE = 'done';
     const STATUS_STOPPED = 'stopped';
 
+    const ENTRY_NEW = 'new';
+    const ENTRY_MOVED = 'moved';
+
     const LIVE_STATUSES = [self::STATUS_ACTIVE, self::STATUS_APPROVAL, self::STATUS_NEEDS_YOU];
 
     protected $fillable = [
@@ -43,6 +46,9 @@ class OutreachFlowRun extends BaseModel
         'endReason',
         'startedAt',
         'finishedAt',
+        // new | moved (moved here from the Inbox; it may have had emails from another flow)
+        'entry',
+        'movedFromRunId',
         'delete_status',
     ];
 
@@ -53,6 +59,7 @@ class OutreachFlowRun extends BaseModel
         'activeLeadId' => 'integer',
         'replyId' => 'integer',
         'lastReplyId' => 'integer',
+        'movedFromRunId' => 'integer',
         'sentCount' => 'integer',
         'steps' => 'integer',
         'attempts' => 'integer',

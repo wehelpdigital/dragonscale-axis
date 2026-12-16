@@ -80,6 +80,9 @@ class FlowStats
                 case 'end':
                     $parts[] = $p . ' ended here';
                     break;
+                case 'handoff':
+                    $parts[] = $p . ' handed to you';
+                    break;
                 default:
                     $parts[] = $p . ' passed';
                     if ($h > 0) {

@@ -2,6 +2,7 @@
 
 namespace App\Modules\OutreachEngine\Services\Flows;
 
+use App\Modules\OutreachEngine\Models\MailboxSettings;
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
 use App\Modules\OutreachEngine\Models\OutreachFlow;
@@ -11,6 +12,8 @@ use App\Modules\OutreachEngine\Models\OutreachFlowRun;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
+use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
+use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
 use App\Modules\OutreachEngine\Services\UnsubscribeService;
 use Carbon\Carbon;
@@ -25,6 +28,11 @@ use Illuminate\Support\Facades\Log;
  * On top of that, per lead: never two flow emails within MIN_GAP_MINUTES, at most
  * MAX_PER_LEAD_PER_DAY in 24 hours, and a first email only to a verified, never-emailed
  * address. Order: replies to people who answered, then follow-ups, then first emails.
+ *
+ * Each flow sends from its company's mailbox (Mailboxes): the email goes out through that
+ * mailbox's SMTP, with its From address, and is logged under its key, which is what that
+ * mailbox's daily limit, slow start and gap count. A lead moved here from the Inbox
+ * (run entry "moved") may already have had emails from another flow; that is allowed.
  */
 class FlowSender
 {
@@ -44,11 +52,14 @@ class FlowSender
 
     protected FlowEngine $engine;
 
+    protected Mailboxes $mailboxes;
+
     public function __construct(OutreachSetting $settings)
     {
-        $this->settings = $settings;
-        $this->userId = (int) $settings->usersId;
-        $this->engine = new FlowEngine($settings);
+        $this->settings = $settings instanceof MailboxSettings && $settings->base ? $settings->base : $settings;
+        $this->userId = (int) $this->settings->usersId;
+        $this->engine = new FlowEngine($this->settings);
+        $this->mailboxes = $this->engine->mailboxes();
     }
 
     public function accountUsesFlows(): bool
@@ -59,15 +70,19 @@ class FlowSender
     /**
      * Send the next flow email that is due.
      *
+     * @param  string|null  $mailbox  only emails of flows that send from this mailbox key
      * @return array{sent: bool, message: string}|null  null when no flow email is due
      */
-    public function sendNext(bool $dryRun = false): ?array
+    public function sendNext(bool $dryRun = false, ?string $mailbox = null): ?array
     {
         if ($this->userId <= 0 || !OutreachFlow::tablesExist()) {
             return null;
         }
 
-        $flowIds = OutreachFlow::query()->active()->forUser($this->userId)->on()->pluck('id')->all();
+        $flowIds = OutreachFlow::query()->active()->forUser($this->userId)->on()->get(['id', 'companyId'])
+            ->filter(function (OutreachFlow $flow) use ($mailbox) {
+                return $mailbox === null || $this->mailboxes->forFlow($flow)->key === $mailbox;
+            })->pluck('id')->all();
 
         if (empty($flowIds)) {
             return null;
@@ -141,7 +156,8 @@ class FlowSender
             return $skip;
         }
 
-        $headers = FlowThread::headers($run, $lead, $draft);
+        $mailbox = $this->mailboxes->forFlowId((int) $draft->flowId);
+        $headers = FlowThread::headers($run, $lead, $draft, $mailbox->key);
         $subject = mb_substr(trim((string) $headers['subject']), 0, self::SUBJECT_LIMIT);
 
         if ($subject === '') {
@@ -161,10 +177,12 @@ class FlowSender
             ];
         }
 
-        $mailer = app()->makeWith(SmtpMailerService::class, ['settings' => $this->settings]);
+        $mailer = app()->makeWith(SmtpMailerService::class, ['settings' => $mailbox->settings]);
 
-        if (!$mailer->isConfigured()) {
-            return ['sent' => false, 'final' => true, 'message' => 'SMTP is not configured. Open Lead Finder > Settings and save a host, username, password and From address.'];
+        if (!$mailbox->smtpReady() || !$mailer->isConfigured()) {
+            return ['sent' => false, 'final' => true, 'message' => $mailbox->isMain()
+                ? 'SMTP is not configured. Open Lead Finder > Settings and save a host, username, password and From address.'
+                : $mailbox->label() . ' is not set up to send. Add its SMTP details in Lead Finder > Settings > Companies.'];
         }
 
         // Claim it, so two overlapping send loops can never both send it.
@@ -177,7 +195,7 @@ class FlowSender
 
         $unsubscribe = new UnsubscribeService();
         $trackingId = UnsubscribeService::newTrackingId();
-        $url = $unsubscribe->url($this->settings, $trackingId);
+        $url = $unsubscribe->url($mailbox->settings, $trackingId);
         $body = $unsubscribe->apply((string) $draft->body, $url);
         $isFollowUp = $draft->purpose !== OutreachFlowDraft::PURPOSE_FIRST;
 
@@ -188,7 +206,7 @@ class FlowSender
             $body,
             $headers['inReplyTo'],
             $headers['references'],
-            $unsubscribe->headers($this->settings, $url)
+            $unsubscribe->headers($mailbox->settings, $url)
         );
 
         $success = !empty($result['success']);
@@ -212,6 +230,8 @@ class FlowSender
             'flowRunId' => $run->id,
             'flowNodeId' => $draft->nodeId,
             'flowDraftId' => $draft->id,
+            'mailbox' => $mailbox->key,
+            'companyId' => $this->mailboxes->companyIdOfFlow((int) $draft->flowId),
             'delete_status' => 'active',
         ]);
 
@@ -251,17 +271,14 @@ class FlowSender
             optional(OutreachEmailTemplate::query()->find($draft->templateId))->markUsed();
         }
 
-        // The slow start counts from the first email that really went out.
-        if ($this->settings->warmupEnabled && empty($this->settings->warmupStartedOn)) {
-            $this->settings->warmupStartedOn = $now->toDateString();
-            $this->settings->save();
-        }
+        // The slow start counts from the first email that really went out of this mailbox.
+        $mailbox->markFirstSend($now);
 
         $this->engine->afterSent($run, $draft->fresh(), $log);
 
         $what = $draft->purpose === OutreachFlowDraft::PURPOSE_REPLY ? 'an AI reply' : ($isFollowUp ? 'a flow follow-up' : 'a flow Email 1');
 
-        return ['sent' => true, 'final' => true, 'message' => 'sent ' . $what . ' to ' . $lead->email . ' (lead #' . $lead->id . '): "' . $subject . '".'];
+        return ['sent' => true, 'final' => true, 'message' => 'sent ' . $what . ' to ' . $lead->email . ' (lead #' . $lead->id . ') from ' . $mailbox->address() . ': "' . $subject . '".'];
     }
 
     /**
@@ -276,6 +293,10 @@ class FlowSender
     {
         $outside = OutreachEmailLog::query()->active()->forUser($this->userId)->where('leadId', $lead->id)
             ->whereNull('flowRunId')
+            ->when($run->entry === OutreachFlowRun::ENTRY_MOVED && $run->startedAt, function ($q) use ($run) {
+                // a moved lead's emails from before it came here belong to its earlier flow
+                $q->where('sentAt', '>=', Carbon::parse($run->startedAt)->format('Y-m-d H:i:s'));
+            })
             ->whereIn('status', [OutreachEmailLog::STATUS_SENT, OutreachEmailLog::STATUS_BOUNCED])->whereNotNull('sentAt')
             ->orderBy('sentAt')->orderBy('id')->get();
 
@@ -340,7 +361,10 @@ class FlowSender
         // Marked "replied" without the flow hearing a reply (set by hand or by another
         // screen): nothing more goes, as the old Email Flow stopped on any reply. A run that
         // heard the reply goes on (its "Replied" path may send on purpose).
-        if ($lead->outreachStatus === OutreachLead::OUTREACH_REPLIED && $draft->purpose !== OutreachFlowDraft::PURPOSE_REPLY
+        // A lead moved here from the Inbox replied to another flow before; that is why it is here.
+        $moved = $run->entry === OutreachFlowRun::ENTRY_MOVED;
+
+        if (!$moved && $lead->outreachStatus === OutreachLead::OUTREACH_REPLIED && $draft->purpose !== OutreachFlowDraft::PURPOSE_REPLY
             && !OutreachFlowEvent::query()->where('runId', $run->id)->where('type', OutreachFlowEvent::TYPE_REPLY)->exists()) {
             return $stop('The lead is marked as replied, so the flow sends nothing more. Answer them in the Inbox.');
         }
@@ -351,11 +375,15 @@ class FlowSender
         if ((int) $run->sentCount === 0 && $draft->purpose === OutreachFlowDraft::PURPOSE_FIRST) {
             $requireVerified = (bool) ($this->settings->verificationEnabled ?? true) && (bool) ($this->settings->requireVerifiedEmail ?? true);
 
-            if ($requireVerified && !$lead->isEmailValid) {
+            // A moved lead that wrote to us from this address: the address works.
+            $wroteToUs = $moved && OutreachInboundMessage::query()->active()->forUser($this->userId)->where('leadId', $lead->id)
+                ->inbound()->where('isBounce', false)->exists();
+
+            if ($requireVerified && !$lead->isEmailValid && !$wroteToUs) {
                 return $stop('The address has not passed the email check.');
             }
 
-            if ((clone $sent)->exists()) {
+            if (!$moved && (clone $sent)->exists()) {
                 return $stop('This lead already got an email outside this flow.');
             }
         }

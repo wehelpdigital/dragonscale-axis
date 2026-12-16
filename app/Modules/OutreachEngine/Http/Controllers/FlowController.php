@@ -15,6 +15,8 @@ use App\Modules\OutreachEngine\Models\OutreachSuppression;
 use App\Modules\OutreachEngine\Services\EmailVerifierService;
 use App\Modules\OutreachEngine\Services\Flows\FlowGraph;
 use App\Modules\OutreachEngine\Services\Flows\FlowText;
+use App\Modules\OutreachEngine\Services\Mailbox;
+use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\OutreachDecisionService;
 use App\Modules\OutreachEngine\Services\SeedCheckService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
@@ -58,8 +60,11 @@ class FlowController extends Controller
         try {
             $userId = (int) Auth::id();
             $settings = $this->resolver->forUser($userId);
-            $decision = new OutreachDecisionService($settings);
+            // The card's numbers are the main mailbox's; each company's own mailbox has its
+            // own daily limit and slow start, listed under 'mailboxes'.
+            $decision = new OutreachDecisionService($settings, 'main');
             $window = $decision->evaluateWindow();
+            $boxes = (new Mailboxes($settings))->all();
 
             $flows = OutreachFlow::tablesExist() ? OutreachFlow::query()->active()->forUser($userId)->orderBy('id')->get() : collect();
             $onFlows = $flows->filter(function (OutreachFlow $flow) {
@@ -74,6 +79,9 @@ class FlowController extends Controller
                 'message' => 'Loaded.',
                 'data' => [
                     'counts' => $this->counts($userId, $decision),
+                    'mailboxes' => count($boxes) > 1 ? array_values(array_map(function (Mailbox $m) {
+                        return $m->present() + ['sentToday' => $m->sentToday()];
+                    }, $boxes)) : [],
                     'status' => [
                         'enabled' => (bool) $settings->outreachEnabled,
                         'allowed' => (bool) $window['allowed'],

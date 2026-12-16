@@ -2,6 +2,7 @@
 
 use App\Modules\OutreachEngine\Http\Controllers\AiFlowsController;
 use App\Modules\OutreachEngine\Http\Controllers\BatchesController;
+use App\Modules\OutreachEngine\Http\Controllers\CompaniesController;
 use App\Modules\OutreachEngine\Http\Controllers\DashboardController;
 use App\Modules\OutreachEngine\Http\Controllers\FlowController;
 use App\Modules\OutreachEngine\Http\Controllers\InboxController;
@@ -105,6 +106,8 @@ Route::get('/outreach-batches-show', [BatchesController::class, 'show'])->name('
 Route::post('/outreach-batches-rename', [BatchesController::class, 'rename'])->name('outreach.batches.rename')->middleware('auth');
 Route::post('/outreach-batches-delete', [BatchesController::class, 'destroy'])->name('outreach.batches.destroy')->middleware('auth');
 Route::post('/outreach-batches-resume', [BatchesController::class, 'resume'])->name('outreach.batches.resume')->middleware('auth');
+// The companies a search is for (several allowed), set by hand.
+Route::post('/outreach-batches-companies', [BatchesController::class, 'companies'])->name('outreach.batches.companies')->middleware('auth');
 
 // Settings
 Route::get('/outreach-settings', [SettingsController::class, 'index'])->name('outreach.settings')->middleware('auth');
@@ -116,6 +119,15 @@ Route::post('/outreach-settings-test-places', [SettingsController::class, 'testP
 Route::post('/outreach-settings-test-llm', [SettingsController::class, 'testLlm'])->name('outreach.settings.testLlm')->middleware('auth');
 Route::post('/outreach-settings-test-verifier', [SettingsController::class, 'testVerifier'])->name('outreach.settings.testVerifier')->middleware('auth');
 
+// Settings > Companies: the businesses Lead Finder emails for, each with its own mailbox
+// (or the main one), its slow start and the rule that tags new searches with it.
+Route::get('/outreach-companies-data', [CompaniesController::class, 'data'])->name('outreach.companies.data')->middleware('auth');
+Route::post('/outreach-companies-save', [CompaniesController::class, 'save'])->name('outreach.companies.save')->middleware('auth');
+Route::post('/outreach-companies-delete', [CompaniesController::class, 'destroy'])->name('outreach.companies.destroy')->middleware('auth');
+Route::post('/outreach-companies-apply-tags', [CompaniesController::class, 'applyTags'])->name('outreach.companies.applyTags')->middleware('auth');
+Route::post('/outreach-companies-test-smtp', [CompaniesController::class, 'testSmtp'])->name('outreach.companies.testSmtp')->middleware(['auth', 'throttle:10,1']);
+Route::post('/outreach-companies-test-imap', [CompaniesController::class, 'testImap'])->name('outreach.companies.testImap')->middleware(['auth', 'throttle:10,1']);
+
 // Email templates
 Route::get('/outreach-templates', [TemplatesController::class, 'index'])->name('outreach.templates')->middleware('auth');
 Route::post('/outreach-templates-store', [TemplatesController::class, 'store'])->name('outreach.templates.store')->middleware('auth');
@@ -124,13 +136,21 @@ Route::post('/outreach-templates-delete', [TemplatesController::class, 'destroy'
 Route::post('/outreach-templates-toggle', [TemplatesController::class, 'toggle'])->name('outreach.templates.toggle')->middleware('auth');
 Route::post('/outreach-templates-preview', [TemplatesController::class, 'preview'])->name('outreach.templates.preview')->middleware('auth');
 
-// Unified inbox
+// Inbox: the conversations carried on by hand, per mailbox (a flow's "Hand over to me"
+// step, replies no flow takes), with moving a lead into another company's flow and the
+// spam scorer behind the reply box.
 Route::get('/outreach-inbox', [InboxController::class, 'index'])->name('outreach.inbox')->middleware('auth');
 Route::get('/outreach-inbox-threads', [InboxController::class, 'threads'])->name('outreach.inbox.threads')->middleware('auth');
 Route::get('/outreach-inbox-thread', [InboxController::class, 'thread'])->name('outreach.inbox.thread')->middleware('auth');
-Route::post('/outreach-inbox-reply', [InboxController::class, 'reply'])->name('outreach.inbox.reply')->middleware('auth');
-Route::post('/outreach-inbox-fetch', [InboxController::class, 'fetchNow'])->name('outreach.inbox.fetch')->middleware('auth');
+Route::post('/outreach-inbox-reply', [InboxController::class, 'reply'])->name('outreach.inbox.reply')->middleware(['auth', 'throttle:20,1']);
+Route::post('/outreach-inbox-fetch', [InboxController::class, 'fetchNow'])->name('outreach.inbox.fetch')->middleware(['auth', 'throttle:10,1']);
 Route::post('/outreach-inbox-read', [InboxController::class, 'markRead'])->name('outreach.inbox.read')->middleware('auth');
+Route::post('/outreach-inbox-status', [InboxController::class, 'status'])->name('outreach.inbox.status')->middleware('auth');
+Route::post('/outreach-inbox-open', [InboxController::class, 'open'])->name('outreach.inbox.open')->middleware('auth');
+Route::get('/outreach-inbox-move-options', [InboxController::class, 'moveOptions'])->name('outreach.inbox.moveOptions')->middleware('auth');
+Route::post('/outreach-inbox-move', [InboxController::class, 'move'])->name('outreach.inbox.move')->middleware('auth');
+// SpamAssassin (Postmark's free checker) + the sender's DNS, asked a moment after typing stops.
+Route::post('/outreach-inbox-spamcheck', [InboxController::class, 'spamCheck'])->name('outreach.inbox.spamcheck')->middleware(['auth', 'throttle:30,1']);
 
 // Inbound webhook for mail providers that push instead of waiting to be polled.
 // There is no admin session to authenticate against and no CSRF token to

@@ -47,6 +47,9 @@ class OutreachEmailLog extends BaseModel
         'flowRunId',
         'flowNodeId',
         'flowDraftId',
+        // The mailbox it went out of ('main' or 'c{companyId}') and the company it was for
+        'mailbox',
+        'companyId',
         'delete_status',
     ];
 
@@ -60,6 +63,7 @@ class OutreachEmailLog extends BaseModel
         'usersId' => 'integer',
         'leadId' => 'integer',
         'templateId' => 'integer',
+        'companyId' => 'integer',
         'aiRephrased' => 'boolean',
         'sentAt' => 'datetime:Y-m-d H:i:s',
         'created_at' => 'datetime:Y-m-d H:i:s',

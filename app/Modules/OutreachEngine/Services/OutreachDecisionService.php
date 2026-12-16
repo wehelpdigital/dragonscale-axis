@@ -32,9 +32,16 @@ class OutreachDecisionService
 
     protected OutreachSetting $settings;
 
-    public function __construct(OutreachSetting $settings)
+    /**
+     * Only this mailbox's emails count ('main' or 'c{companyId}'), for the per-mailbox daily
+     * limit, slow start and gap; null = every email of the account.
+     */
+    protected ?string $mailbox;
+
+    public function __construct(OutreachSetting $settings, ?string $mailbox = null)
     {
         $this->settings = $settings;
+        $this->mailbox = $mailbox;
     }
 
     /**
@@ -126,6 +133,9 @@ class OutreachDecisionService
             ->active()
             ->forUser($userId)
             ->sent()
+            ->when($this->mailbox !== null, function ($query) {
+                $query->where('mailbox', $this->mailbox);
+            })
             ->whereDate('sentAt', $now->toDateString())
             ->count();
     }
@@ -165,6 +175,9 @@ class OutreachDecisionService
             ->active()
             ->forUser($userId)
             ->sent()
+            ->when($this->mailbox !== null, function ($query) {
+                $query->where('mailbox', $this->mailbox);
+            })
             ->whereNotNull('sentAt')
             ->orderByDesc('sentAt')
             ->orderByDesc('id')

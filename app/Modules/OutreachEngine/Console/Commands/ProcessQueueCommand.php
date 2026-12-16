@@ -4,6 +4,7 @@ namespace App\Modules\OutreachEngine\Console\Commands;
 
 use App\Modules\OutreachEngine\Models\OutreachFlow;
 use App\Modules\OutreachEngine\Services\Flows\FlowSender;
+use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\OutreachDecisionService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use App\Modules\OutreachEngine\Support\OutreachException;
@@ -12,9 +13,11 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 
 /**
- * The send loop: at most ONE email per account, per invocation - the next email a flow
+ * The send loop: at most ONE email per mailbox, per invocation - the next email a flow
  * has ready (Lead Finder > Flows; FlowSender picks it: replies, then follow-ups, then
- * first emails). Flows are the only thing that sends.
+ * first emails). Flows are the only thing that sends. Each company's own mailbox is
+ * paced on its own (its daily limit, slow start and gap); sending days, hours and the
+ * on/off switch are the account's.
  *
  * Cron runs this every minute and the decision service decides whether this particular
  * minute may send at all - kill switch, sending day, business hours, daily cap, then a
@@ -82,7 +85,8 @@ class ProcessQueueCommand extends Command
     }
 
     /**
-     * Run the decision flow for one account and, if everything says yes, send one email.
+     * Run the decision flow for one account and, if everything says yes, send one email
+     * from each of its mailboxes (the main one, and each company's own).
      *
      * @return bool True when an email went out (or would have, on a dry run).
      */
@@ -96,56 +100,71 @@ class ProcessQueueCommand extends Command
             return false;
         }
 
-        $decision = new OutreachDecisionService($settings);
-
-        // 1. May this account send right now?
-        $window = $decision->evaluateWindow();
-
-        if (!$window['allowed']) {
-            $next = $window['nextEligibleAt'] instanceof Carbon
-                ? ' Next chance: ' . $window['nextEligibleAt']->format('Y-m-d H:i') . '.'
-                : '';
-
-            $this->line(
-                'User #' . $userId . ': ' . $window['reason']
-                . ' (' . $window['sentToday'] . '/' . $window['cap'] . ' sent today).' . $next
-            );
-
-            return false;
-        }
-
-        // 2. What is next: the flows' emails (Lead Finder > Flows), replies to people who
-        //    answered first, then follow-ups, then first emails. Flows are the only thing
-        //    that sends; the old Email Flow became the flow "Email Flow".
+        // Flows are the only thing that sends; the old Email Flow became the flow "Email Flow".
         if (!OutreachFlow::anyOn($userId)) {
-            // A configuration state, not a crash: say so plainly and let the run finish clean.
-            $this->warn('User #' . $userId . ': no flow is switched on. Open Lead Finder > Flows and switch one on.');
-
-            return false;
-        }
-
-        $result = (new FlowSender($settings))->sendNext($dryRun);
-
-        if ($result === null) {
-            $this->line('User #' . $userId . ': window is open but nobody is due an email right now.');
-
-            return false;
-        }
-
-        if ($result['sent']) {
-            $this->info('User #' . $userId . ': ' . $result['message']);
-
-            if (!$dryRun) {
-                $after = $decision->evaluateWindow();
-                if ($after['nextEligibleAt'] instanceof Carbon) {
-                    $this->line('  Next send no earlier than ' . $after['nextEligibleAt']->format('Y-m-d H:i') . '.');
-                }
+            if (!$settings->outreachEnabled) {
+                $this->line('User #' . $userId . ': ' . OutreachDecisionService::REASON_DISABLED . '.');
+            } else {
+                // A configuration state, not a crash: say so plainly and let the run finish clean.
+                $this->warn('User #' . $userId . ': no flow is switched on. Open Lead Finder > Flows and switch one on.');
             }
-        } else {
-            $this->warn('User #' . $userId . ': ' . $result['message']);
+
+            return false;
         }
 
-        return (bool) $result['sent'];
+        $mailboxes = new Mailboxes($settings);
+        $sender = new FlowSender($settings);
+        $sentAny = false;
+
+        // Each mailbox has its own daily limit, slow start and gap between emails: one
+        // email per mailbox per minute at most, never a burst.
+        foreach ($mailboxes->all() as $key => $mailbox) {
+            $label = 'User #' . $userId . ($mailbox->isMain() ? '' : ' (' . $mailbox->label() . ')');
+            $decision = new OutreachDecisionService($mailbox->settings, $key);
+
+            // 1. May this mailbox send right now?
+            $window = $decision->evaluateWindow();
+
+            if (!$window['allowed']) {
+                $next = $window['nextEligibleAt'] instanceof Carbon
+                    ? ' Next chance: ' . $window['nextEligibleAt']->format('Y-m-d H:i') . '.'
+                    : '';
+
+                $this->line($label . ': ' . $window['reason'] . ' (' . $window['sentToday'] . '/' . $window['cap'] . ' sent today).' . $next);
+
+                if (!$settings->outreachEnabled) {
+                    return false;   // the switch is for the whole account: no need to ask again
+                }
+
+                continue;
+            }
+
+            // 2. What is next from this mailbox: replies to people who answered first, then
+            //    follow-ups, then first emails.
+            $result = $sender->sendNext($dryRun, $key);
+
+            if ($result === null) {
+                $this->line($label . ': window is open but nobody is due an email right now.');
+
+                continue;
+            }
+
+            if ($result['sent']) {
+                $sentAny = true;
+                $this->info($label . ': ' . $result['message']);
+
+                if (!$dryRun) {
+                    $after = $decision->evaluateWindow();
+                    if ($after['nextEligibleAt'] instanceof Carbon) {
+                        $this->line('  Next send no earlier than ' . $after['nextEligibleAt']->format('Y-m-d H:i') . '.');
+                    }
+                }
+            } else {
+                $this->warn($label . ': ' . $result['message']);
+            }
+        }
+
+        return $sentAny;
     }
 
     /**

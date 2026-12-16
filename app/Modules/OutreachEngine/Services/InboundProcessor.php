@@ -2,6 +2,8 @@
 
 namespace App\Modules\OutreachEngine\Services;
 
+use App\Modules\OutreachEngine\Models\MailboxSettings;
+use App\Modules\OutreachEngine\Models\OutreachConversation;
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
@@ -24,6 +26,10 @@ use Illuminate\Support\Facades\Log;
  * SELECT: the poller reads with BODY.PEEK[] and therefore sees the same UIDs on
  * every run, and two overlapping cron ticks would both pass a "does it exist?"
  * check before either inserted. Catching the unique violation cannot race.
+ *
+ * One processor reads one mailbox (the main one, or a company's own): every message is
+ * stored under that mailbox's key, and a company mailbox's UIDs carry its key
+ * ("c12:345") so two mailboxes' UID 345 never collide in that unique index.
  */
 class InboundProcessor
 {
@@ -38,12 +44,19 @@ class InboundProcessor
 
     protected OutreachSetting $settings;
 
+    /** The account's own settings row (the flows and the do-not-email list run on it). */
+    protected OutreachSetting $base;
+
     protected ImapClientService $imap;
 
-    public function __construct(OutreachSetting $settings, ImapClientService $imap)
+    protected Mailbox $mailbox;
+
+    public function __construct(OutreachSetting $settings, ImapClientService $imap, ?Mailbox $mailbox = null)
     {
         $this->settings = $settings;
+        $this->base = $settings instanceof MailboxSettings && $settings->base ? $settings->base : $settings;
         $this->imap = $imap;
+        $this->mailbox = $mailbox ?? (new Mailboxes($this->base))->main();
     }
 
     /**
@@ -79,11 +92,16 @@ class InboundProcessor
         try {
             // The last few days, read or not, minus what is already stored: a reply the
             // owner opened on their phone first must still stop the follow-ups.
+            $prefix = $this->mailbox->uidPrefix();
             $known = OutreachInboundMessage::query()
                 ->forUser($userId)
+                ->where('mailbox', $this->mailbox->key)
                 ->whereNotNull('messageUid')
                 ->where('created_at', '>=', Carbon::now('Asia/Manila')->subDays(self::RECENT_DAYS + 2)->format('Y-m-d H:i:s'))
                 ->pluck('messageUid')
+                ->map(function ($uid) use ($prefix) {
+                    return $prefix !== '' && strpos((string) $uid, $prefix) === 0 ? substr((string) $uid, strlen($prefix)) : (string) $uid;
+                })
                 ->all();
 
             $messages = $this->imap->fetchUnseen($limit, self::RECENT_DAYS, $known);
@@ -156,7 +174,9 @@ class InboundProcessor
             'uidValidity' => $this->clip($message['uidValidity'] ?? null, 60),
             // A null UID keeps a row out of the unique index - the webhook has no UID
             // to offer and must never collide with a polled message.
-            'messageUid' => $uid !== '' ? $this->clip($uid, 120) : null,
+            'messageUid' => $uid !== '' ? $this->clip($this->mailbox->uidPrefix() . $uid, 120) : null,
+            'mailbox' => $this->mailbox->key,
+            'companyId' => $this->companyFor($lead),
             'messageId' => $this->clip($message['messageId'] ?? null, 255),
             'inReplyTo' => $this->clip($message['inReplyTo'] ?? null, 255),
             'senderEmail' => $this->clip($senderEmail, 255),
@@ -200,7 +220,7 @@ class InboundProcessor
             // Lead Finder > AI Flows: the lead's flow run hears about it (a reply moves it
             // on, a bounce or an unsubscribe stops it). Never fails the poll.
             try {
-                (new FlowEngine($this->settings))->onInbound(
+                (new FlowEngine($this->base))->onInbound(
                     $lead->fresh() ?? $lead,
                     $row,
                     $isBounce ? 'bounce' : ($unsubscribe ? 'unsubscribe' : 'reply')
@@ -214,6 +234,40 @@ class InboundProcessor
     }
 
     // ==================== MATCHING ====================
+
+    /**
+     * The company a message is for: the mailbox's own company, or (in the main mailbox,
+     * which companies may share) the company of the last email or conversation the lead
+     * had in it.
+     */
+    private function companyFor(?OutreachLead $lead): ?int
+    {
+        if ($this->mailbox->companyId()) {
+            return $this->mailbox->companyId();
+        }
+
+        if (!$lead) {
+            return null;
+        }
+
+        try {
+            $fromLog = OutreachEmailLog::query()->forUser((int) $lead->usersId)->where('leadId', $lead->id)
+                ->where('mailbox', 'main')->whereNotNull('companyId')->orderByDesc('id')->value('companyId');
+
+            if ($fromLog) {
+                return (int) $fromLog;
+            }
+
+            $fromConversation = OutreachConversation::tableExists()
+                ? OutreachConversation::query()->forUser((int) $lead->usersId)->where('leadId', $lead->id)
+                    ->where('mailbox', 'main')->whereNotNull('companyId')->orderByDesc('id')->value('companyId')
+                : null;
+
+            return $fromConversation ? (int) $fromConversation : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
 
     /**
      * Find the lead a message belongs to: sender address first, then the thread.

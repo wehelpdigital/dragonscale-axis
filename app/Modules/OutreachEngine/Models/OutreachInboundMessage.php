@@ -36,6 +36,9 @@ class OutreachInboundMessage extends BaseModel
         'readAt',
         'isReplied',
         'receivedAt',
+        // The mailbox it came into ('main' or 'c{companyId}') and the company it is for
+        'mailbox',
+        'companyId',
         'delete_status',
     ];
 
@@ -51,6 +54,7 @@ class OutreachInboundMessage extends BaseModel
     protected $casts = [
         'usersId' => 'integer',
         'leadId' => 'integer',
+        'companyId' => 'integer',
         'isBounce' => 'boolean',
         'isReplied' => 'boolean',
         'readAt' => 'datetime:Y-m-d H:i:s',

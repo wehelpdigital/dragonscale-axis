@@ -21,17 +21,19 @@ namespace App\Modules\OutreachEngine\Services\Flows;
  * A step with branches, and an End / Go to step, is always the last step of its lane.
  * A lane that runs out of steps ends the lead's run. "Go to" jumps to any other step.
  *
- * Lead Finder kinds: start, send, wait, wait_reply, decision, ai_reply, mark, end, goto.
+ * Lead Finder kinds: start, send, wait, wait_reply, decision, ai_reply, mark, handoff, end, goto.
+ * "Hand over to me" (handoff) ends the flow for the lead and puts the conversation in the
+ * owner's Inbox, to carry on by hand from the company's mailbox.
  */
 class FlowGraph
 {
     const VERSION = 1;
 
-    const KINDS = ['start', 'send', 'wait', 'wait_reply', 'decision', 'ai_reply', 'mark', 'end', 'goto'];
+    const KINDS = ['start', 'send', 'wait', 'wait_reply', 'decision', 'ai_reply', 'mark', 'handoff', 'end', 'goto'];
 
     const BRANCHING = ['wait_reply', 'decision'];
 
-    const TERMINAL = ['end', 'goto'];
+    const TERMINAL = ['handoff', 'end', 'goto'];
 
     /** Steps where a run sits and waits (a loop needs one of these). */
     const WAITING = ['wait', 'wait_reply', 'send', 'ai_reply'];
@@ -44,6 +46,7 @@ class FlowGraph
         'decision' => 'AI decision',
         'ai_reply' => 'AI reply',
         'mark' => 'Notify me / mark',
+        'handoff' => 'Hand over to me',
         'end' => 'End',
         'goto' => 'Go to step',
     ];
@@ -217,6 +220,8 @@ class FlowGraph
                 return mb_substr(trim((string) ($data['subject'] ?? '')), 0, 60);
             case 'end':
                 return mb_substr(trim((string) ($data['outcome'] ?? '')), 0, 60);
+            case 'handoff':
+                return mb_substr(trim((string) ($data['note'] ?? '')), 0, 60);
             case 'mark':
                 return mb_substr(trim((string) ($data['stage'] ?? '')), 0, 60);
             default:
@@ -712,6 +717,8 @@ class FlowGraph
                     'onlyVerified' => $bool('onlyVerified', true),
                     'categories' => $list('categories', 120),
                     'batchIds' => $list('batchIds', 36),
+                    // only leads from searches tagged with the flow's company
+                    'companyBatches' => $bool('companyBatches'),
                     'perDay' => $int('perDay', 0, 500, 0),
                 ];
 
@@ -798,6 +805,14 @@ class FlowGraph
 
             case 'end':
                 return ['outcome' => $str('outcome', 120)];
+
+            case 'handoff':
+                return [
+                    'note' => $str('note', 300),
+                    'notify' => $bool('notify', true),
+                    'emailMe' => $bool('emailMe'),
+                    'interest' => $pick('interest', ['', 'interested', 'not_interested', 'unknown'], ''),
+                ];
 
             case 'goto':
                 $target = (string) ($data['target'] ?? '');

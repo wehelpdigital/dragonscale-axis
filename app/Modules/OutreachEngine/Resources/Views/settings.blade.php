@@ -99,6 +99,14 @@
     .nav-tabs-custom .nav-link {
         font-weight: 500;
     }
+    .company-card { border: 1px solid #e9ecef; border-left: 4px solid var(--co, #556ee6); border-radius: 6px; }
+    .company-card .co-dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; background: var(--co, #556ee6); }
+    .company-card .co-line { font-size: 12.5px; }
+    .co-swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; display: inline-block; }
+    .co-swatch.is-on { border-color: #2a3042; box-shadow: 0 0 0 2px #fff inset; }
+    .mailbox-note { border-left: 3px solid #556ee6; background: #f5f7ff; padding: 8px 12px; border-radius: 4px; font-size: 12.5px; }
+    [data-bs-theme="dark"] .mailbox-note { background: rgba(85, 110, 230, .12); }
+    [data-bs-theme="dark"] .company-card { border-color: #32394e; }
     .save-bar {
         position: sticky;
         bottom: 0;
@@ -199,6 +207,12 @@
                         <button class="nav-link {{ $activeTab === 'imap' ? 'active' : '' }}" id="imap-tab" data-tab-key="imap"
                                 data-bs-toggle="tab" data-bs-target="#tab-imap" type="button" role="tab">
                             <i class="bx bx-envelope-open me-1"></i> IMAP
+                        </button>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <button class="nav-link {{ $activeTab === 'companies' ? 'active' : '' }}" id="companies-tab" data-tab-key="companies"
+                                data-bs-toggle="tab" data-bs-target="#tab-companies" type="button" role="tab">
+                            <i class="bx bx-buildings me-1"></i> Companies
                         </button>
                     </li>
                     <li class="nav-item" role="presentation">
@@ -352,6 +366,11 @@
                     <div class="tab-pane {{ $activeTab === 'smtp' ? 'active' : '' }}" id="tab-smtp" role="tabpanel">
                         <div class="row">
                             <div class="col-lg-7">
+                                <div class="mailbox-note text-dark mb-3">
+                                    <i class="bx bx-info-circle me-1"></i>This is the <strong>main mailbox</strong>. Flows with no
+                                    company, and companies set to use the main mailbox, send from it. A company with its own
+                                    address (johntugare.com, touristguide.ph, ...) is set up in the <strong>Companies</strong> tab.
+                                </div>
                                 <div class="form-section-title"><i class="bx bx-server"></i>Outgoing mail server</div>
 
                                 <div class="row">
@@ -466,6 +485,11 @@
                     <div class="tab-pane {{ $activeTab === 'imap' ? 'active' : '' }}" id="tab-imap" role="tabpanel">
                         <div class="row">
                             <div class="col-lg-7">
+                                <div class="mailbox-note text-dark mb-3">
+                                    <i class="bx bx-info-circle me-1"></i>The <strong>main mailbox</strong>'s replies. Each company with
+                                    its own mailbox reads its replies with the IMAP details in the <strong>Companies</strong> tab, and
+                                    the Inbox shows every mailbox.
+                                </div>
                                 <div class="form-section-title"><i class="bx bx-download"></i>Incoming mail (reply detection)</div>
 
                                 <div class="row">
@@ -553,6 +577,27 @@
                     </div>
 
                     <!-- ==================== LIMITS & SAFETY ==================== -->
+                    <!-- ==================== COMPANIES ==================== -->
+                    {{-- No named inputs here: the company form is its own modal, outside the settings form. --}}
+                    <div class="tab-pane {{ $activeTab === 'companies' ? 'active' : '' }}" id="tab-companies" role="tabpanel">
+                        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+                            <div style="max-width: 780px;">
+                                <div class="form-section-title"><i class="bx bx-buildings"></i>Companies you email for</div>
+                                <p class="text-secondary mb-0">
+                                    Each company sends from <strong class="text-dark">its own mailbox</strong> (its own address, daily
+                                    limit and slow start, so a new address starts low and climbs a little each day) or from the main
+                                    mailbox in the SMTP / IMAP tabs. A flow picks the company it emails for. New searches are tagged
+                                    with every company whose rule matches (a resort search can be for John Tugare and TouristGuide.ph).
+                                    Replies come into the Inbox under each mailbox.
+                                </p>
+                            </div>
+                            <button type="button" class="btn btn-primary" id="addCompanyBtn"><i class="bx bx-plus me-1"></i>Add company</button>
+                        </div>
+                        <div id="companyCards" class="row g-3">
+                            <div class="col-12 text-center py-4 text-secondary"><i class="bx bx-loader-alt bx-spin me-1"></i>Loading companies&hellip;</div>
+                        </div>
+                    </div>
+
                     <!-- ==================== EMAIL VERIFIER ==================== -->
                     <div class="tab-pane {{ $activeTab === 'verifier' ? 'active' : '' }}" id="tab-verifier" role="tabpanel">
                         <div class="alert alert-light border">
@@ -1020,6 +1065,250 @@
             </div>
         </div>
     </form>
+
+    <!-- ============ COMPANY (add / edit) ============ -->
+    <div class="modal fade" id="companyModal" tabindex="-1" data-bs-backdrop="static">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <form id="companyForm" autocomplete="off" novalidate>
+                    <div class="modal-header">
+                        <h5 class="modal-title text-dark"><i class="bx bx-buildings me-2"></i><span id="companyModalTitle">Add company</span></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="id" id="coId">
+                        <input type="hidden" name="color" id="coColor">
+
+                        <div class="form-section-title"><i class="bx bx-id-card"></i>Company</div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label for="coName" class="form-label text-dark">Name <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="coName" name="name" maxlength="120" placeholder="TouristGuide.ph">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label for="coWebsite" class="form-label text-dark">Website</label>
+                                <input type="text" class="form-control" id="coWebsite" name="website" maxlength="255" placeholder="https://touristguide.ph">
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label text-dark d-block">Colour</label>
+                            <div class="d-flex flex-wrap gap-2" id="coSwatches"></div>
+                        </div>
+
+                        <div class="form-section-title mt-2"><i class="bx bx-purchase-tag-alt"></i>Which searches are for it</div>
+                        <div class="mb-2">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="autoTag" id="coTagWords" value="words">
+                                <label class="form-check-label text-dark" for="coTagWords">Searches whose business type has one of these words</label>
+                            </div>
+                            <textarea class="form-control mt-2 mb-2" id="coTagText" name="autoTagWords" rows="2" maxlength="2000"
+                                      placeholder="resort, hotel, beach, inn, homestay"></textarea>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="autoTag" id="coTagAll" value="all">
+                                <label class="form-check-label text-dark" for="coTagAll">Every new search</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="autoTag" id="coTagOff" value="off">
+                                <label class="form-check-label text-dark" for="coTagOff">Only when I tag them (on the Batch Search page)</label>
+                            </div>
+                        </div>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" name="applyToPast" value="1" id="coApplyPast">
+                            <label class="form-check-label text-dark" for="coApplyPast">Also tag the past searches that match</label>
+                        </div>
+
+                        <div class="form-section-title mt-2"><i class="bx bx-envelope"></i>Mailbox it sends from</div>
+                        <div class="d-flex flex-wrap gap-3 mb-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="mailboxMode" id="coModeOwn" value="own">
+                                <label class="form-check-label text-dark" for="coModeOwn">Its own mailbox</label>
+                            </div>
+                            <div class="form-check">
+                                <input class="form-check-input" type="radio" name="mailboxMode" id="coModeMain" value="main">
+                                <label class="form-check-label text-dark" for="coModeMain">The main mailbox (SMTP / IMAP tabs)</label>
+                            </div>
+                        </div>
+
+                        <div id="coOwnFields">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label for="coFromName" class="form-label text-dark">From name</label>
+                                    <input type="text" class="form-control" id="coFromName" name="fromName" maxlength="255" placeholder="Rina from TouristGuide.ph">
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label for="coFromEmail" class="form-label text-dark">From address <span class="text-danger">*</span></label>
+                                    <input type="email" class="form-control" id="coFromEmail" name="fromEmail" maxlength="255" placeholder="hello@touristguide.ph">
+                                </div>
+                            </div>
+                            <div class="mb-3">
+                                <label for="coPreset" class="form-label text-dark">Mail provider</label>
+                                <select class="form-select" id="coPreset">
+                                    <option value="">Fill in the servers below by hand</option>
+                                    <option value="google">Google Workspace / Gmail</option>
+                                    <option value="microsoft">Microsoft 365 / Outlook</option>
+                                    <option value="zoho">Zoho Mail</option>
+                                    <option value="hostinger">Hostinger</option>
+                                    <option value="privateemail">Namecheap Private Email</option>
+                                </select>
+                                <small class="text-body-secondary" id="coPresetHint"></small>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-sm-6 mb-3">
+                                    <label for="coSmtpHost" class="form-label text-dark">SMTP host</label>
+                                    <input type="text" class="form-control" id="coSmtpHost" name="smtpHost" maxlength="255" placeholder="smtp.gmail.com">
+                                </div>
+                                <div class="col-sm-3 mb-3">
+                                    <label for="coSmtpPort" class="form-label text-dark">Port</label>
+                                    <input type="number" class="form-control" id="coSmtpPort" name="smtpPort" min="1" max="65535" placeholder="587">
+                                </div>
+                                <div class="col-sm-3 mb-3">
+                                    <label for="coSmtpEnc" class="form-label text-dark">Security</label>
+                                    <select class="form-select" id="coSmtpEnc" name="smtpEncryption">
+                                        <option value="tls">TLS</option>
+                                        <option value="ssl">SSL</option>
+                                        <option value="none">None</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-6 mb-3">
+                                    <label for="coSmtpUser" class="form-label text-dark">Username</label>
+                                    <input type="text" class="form-control" id="coSmtpUser" name="smtpUsername" maxlength="255" placeholder="hello@touristguide.ph">
+                                </div>
+                                <div class="col-sm-6 mb-3">
+                                    <label for="coSmtpPass" class="form-label text-dark">Password</label>
+                                    <input type="password" class="form-control secret-input" id="coSmtpPass" name="smtpPassword" maxlength="400" autocomplete="new-password">
+                                    <small class="text-body-secondary" id="coSmtpPassHint">For Google, an app password.</small>
+                                </div>
+                            </div>
+
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                                <span class="text-dark fw-semibold" style="font-size:13px;">Reading replies (IMAP)</span>
+                                <div class="form-check mb-0">
+                                    <input class="form-check-input" type="checkbox" name="imapSameLogin" value="1" id="coImapSame">
+                                    <label class="form-check-label text-dark" for="coImapSame">Same username and password as sending</label>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-sm-6 mb-3">
+                                    <label for="coImapHost" class="form-label text-dark">IMAP host</label>
+                                    <input type="text" class="form-control" id="coImapHost" name="imapHost" maxlength="255" placeholder="imap.gmail.com">
+                                </div>
+                                <div class="col-sm-3 mb-3">
+                                    <label for="coImapPort" class="form-label text-dark">Port</label>
+                                    <input type="number" class="form-control" id="coImapPort" name="imapPort" min="1" max="65535" placeholder="993">
+                                </div>
+                                <div class="col-sm-3 mb-3">
+                                    <label for="coImapEnc" class="form-label text-dark">Security</label>
+                                    <select class="form-select" id="coImapEnc" name="imapEncryption">
+                                        <option value="ssl">SSL</option>
+                                        <option value="tls">TLS</option>
+                                        <option value="none">None</option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-5 mb-3 co-imap-login">
+                                    <label for="coImapUser" class="form-label text-dark">Username</label>
+                                    <input type="text" class="form-control" id="coImapUser" name="imapUsername" maxlength="255">
+                                </div>
+                                <div class="col-sm-4 mb-3 co-imap-login">
+                                    <label for="coImapPass" class="form-label text-dark">Password</label>
+                                    <input type="password" class="form-control secret-input" id="coImapPass" name="imapPassword" maxlength="400" autocomplete="new-password">
+                                    <small class="text-body-secondary" id="coImapPassHint"></small>
+                                </div>
+                                <div class="col-sm-3 mb-3">
+                                    <label for="coImapFolder" class="form-label text-dark">Folder</label>
+                                    <input type="text" class="form-control" id="coImapFolder" name="imapFolder" maxlength="120" placeholder="INBOX">
+                                </div>
+                            </div>
+
+                            <div class="form-section-title mt-2"><i class="bx bx-trending-up"></i>Pace (low to high, never all at once)</div>
+                            <div class="row">
+                                <div class="col-sm-4 mb-3">
+                                    <label for="coCap" class="form-label text-dark">Daily limit</label>
+                                    <input type="number" class="form-control" id="coCap" name="dailySendCap" min="1" max="{{ \App\Modules\OutreachEngine\Models\OutreachSetting::MAX_DAILY_SEND_CAP }}">
+                                </div>
+                                <div class="col-sm-4 mb-3">
+                                    <label for="coWarmStart" class="form-label text-dark">Slow start: day 1</label>
+                                    <input type="number" class="form-control" id="coWarmStart" name="warmupStartCap" min="1" max="{{ \App\Modules\OutreachEngine\Models\OutreachSetting::MAX_DAILY_SEND_CAP }}">
+                                </div>
+                                <div class="col-sm-4 mb-3">
+                                    <label for="coWarmStep" class="form-label text-dark">Then more each day</label>
+                                    <input type="number" class="form-control" id="coWarmStep" name="warmupIncrementPerDay" min="0" max="50">
+                                </div>
+                            </div>
+                            <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+                                <div class="form-check form-switch mb-0">
+                                    <input class="form-check-input" type="checkbox" name="warmupEnabled" value="1" id="coWarm">
+                                    <label class="form-check-label text-dark" for="coWarm">Slow start on</label>
+                                </div>
+                                <div class="d-flex align-items-center gap-2">
+                                    <label for="coWarmOn" class="form-label text-dark mb-0" style="font-size:13px;">Started on</label>
+                                    <input type="date" class="form-control form-control-sm" id="coWarmOn" name="warmupStartedOn" style="width:160px;">
+                                </div>
+                            </div>
+                            <p class="text-secondary mb-3" id="coPaceText" style="font-size:12.5px;"></p>
+                        </div>
+
+                        <div id="coMainNote" class="mailbox-note text-dark mb-3 d-none">
+                            It sends from the main mailbox (SMTP tab), and shares its daily limit and slow start with every
+                            flow that sends from there. Its replies show in the Inbox under the main mailbox.
+                        </div>
+
+                        <div class="form-section-title mt-2"><i class="bx bx-pen"></i>Signature</div>
+                        <textarea class="form-control" id="coSignature" name="signature" rows="3" maxlength="2000"
+                                  placeholder="Rina&#10;TouristGuide.ph"></textarea>
+                        <small class="text-body-secondary">Put under your replies in the Inbox for this company.</small>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" id="companySaveBtn"><i class="bx bx-save me-1"></i>Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ COMPANY: test sending ============ -->
+    <div class="modal fade" id="companyTestModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark"><i class="bx bx-paper-plane me-2"></i>Test <span id="coTestName"></span>'s sending</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <label for="coTestEmail" class="form-label text-dark">Send a test email to (optional)</label>
+                    <input type="email" class="form-control" id="coTestEmail" maxlength="255" placeholder="you@yourdomain.com">
+                    <small class="text-secondary">Leave it blank to only sign in to the mail server.</small>
+                    <div id="coTestResult" class="mt-3"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                    <button type="button" class="btn btn-primary" id="coTestGo"><i class="bx bx-paper-plane me-1"></i>Test</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ COMPANY: delete ============ -->
+    <div class="modal fade" id="companyDeleteModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark"><i class="bx bx-trash text-danger me-2"></i>Delete company</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-dark mb-1">Delete <strong id="coDeleteName" class="text-dark"></strong>?</p>
+                    <small class="text-secondary">Its searches lose this tag. Its conversations stay in the Inbox (under All),
+                    and nothing already sent is touched. Flows that email for it must be given another company first.</small>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-danger" id="coDeleteGo">Delete</button>
+                </div>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @section('script')
@@ -1033,7 +1322,8 @@ $(document).ready(function () {
         closeButton: true,
         progressBar: true,
         positionClass: "toast-top-right",
-        timeOut: 3000
+        timeOut: 3000,
+        escapeHtml: true
     };
 
     var CSRF_TOKEN = '{{ csrf_token() }}';
@@ -1496,6 +1786,291 @@ $(document).ready(function () {
             }
         });
     });
+
+    // ==================== COMPANIES ====================
+
+    var CO_URLS = {
+        data: '{{ route('outreach.companies.data') }}',
+        save: '{{ route('outreach.companies.save') }}',
+        destroy: '{{ route('outreach.companies.destroy') }}',
+        applyTags: '{{ route('outreach.companies.applyTags') }}',
+        testSmtp: '{{ route('outreach.companies.testSmtp') }}',
+        testImap: '{{ route('outreach.companies.testImap') }}',
+        batches: '{{ route('outreach.batches') }}',
+        flows: '{{ route('outreach.aiflows') }}'
+    };
+    var CO_PRESETS = {
+        google: { smtpHost: 'smtp.gmail.com', smtpPort: 587, smtpEnc: 'tls', imapHost: 'imap.gmail.com', imapPort: 993, imapEnc: 'ssl',
+            hint: 'Google needs an app password (Google Account > Security > 2-Step Verification > App passwords), and IMAP on in Gmail settings.' },
+        microsoft: { smtpHost: 'smtp.office365.com', smtpPort: 587, smtpEnc: 'tls', imapHost: 'outlook.office365.com', imapPort: 993, imapEnc: 'ssl',
+            hint: 'Microsoft 365 needs "Authenticated SMTP" on for this mailbox (admin centre > Users > Mail).' },
+        zoho: { smtpHost: 'smtp.zoho.com', smtpPort: 587, smtpEnc: 'tls', imapHost: 'imap.zoho.com', imapPort: 993, imapEnc: 'ssl',
+            hint: 'Paid Zoho plans use smtppro.zoho.com and imappro.zoho.com. Turn IMAP on in Zoho Mail settings.' },
+        hostinger: { smtpHost: 'smtp.hostinger.com', smtpPort: 465, smtpEnc: 'ssl', imapHost: 'imap.hostinger.com', imapPort: 993, imapEnc: 'ssl',
+            hint: 'Use the full address as the username.' },
+        privateemail: { smtpHost: 'mail.privateemail.com', smtpPort: 465, smtpEnc: 'ssl', imapHost: 'mail.privateemail.com', imapPort: 993, imapEnc: 'ssl',
+            hint: 'Use the full address as the username.' }
+    };
+    var coList = [], coColors = [], coById = {}, coTestTarget = null, coDeleteTarget = null;
+
+    function coBadge(ok, tested, label) {
+        if (tested === 'success') return '<span class="badge bg-success">' + label + ' tested</span>';
+        if (tested === 'failed') return '<span class="badge bg-danger">' + label + ' failed</span>';
+        return ok ? '<span class="badge bg-info text-white">' + label + ' set, not tested</span>'
+            : '<span class="badge bg-warning text-dark">' + label + ' not set up</span>';
+    }
+
+    function coCard(c) {
+        var own = c.mailboxMode === 'own';
+        var mailbox = own
+            ? '<i class="bx bx-envelope me-1"></i>Its own mailbox: <strong class="text-dark">' + escapeHtml(c.fromEmail || 'no address yet') + '</strong>'
+            : '<i class="bx bx-envelope me-1"></i>Sends from the <strong class="text-dark">main mailbox</strong>';
+        var pace = own
+            ? 'Today up to <strong class="text-dark">' + c.capToday + '</strong> emails' +
+              (c.warmupEnabled ? ' (slow start day ' + c.slowStartDay + ' of ' + c.slowStartFullDay + ', then ' + c.dailySendCap + ' a day)' : ' (limit ' + c.dailySendCap + ' a day)')
+            : 'Shares the main mailbox\'s daily limit';
+        var flows = (c.flows || []).length
+            ? (c.flows || []).map(function (f) { return escapeHtml(f.name) + (f.on ? '' : ' (off)'); }).join(', ')
+            : 'none yet: pick it in a flow\'s settings';
+        var errors = '';
+        if (own && c.smtpTestStatus === 'failed' && c.smtpTestError) errors += '<div class="text-danger co-line mt-1">Sending: ' + escapeHtml(c.smtpTestError) + '</div>';
+        if (own && c.imapTestStatus === 'failed' && c.imapTestError) errors += '<div class="text-danger co-line mt-1">Reading: ' + escapeHtml(c.imapTestError) + '</div>';
+        if (own && c.lastFetchError) errors += '<div class="text-danger co-line mt-1">Last reply check: ' + escapeHtml(c.lastFetchError) + '</div>';
+
+        return '<div class="col-xl-6"><div class="company-card p-3 h-100" style="--co:' + escapeHtml(c.color) + ';">' +
+            '<div class="d-flex align-items-start justify-content-between gap-2">' +
+              '<div><h5 class="mb-0 text-dark"><span class="co-dot me-2"></span>' + escapeHtml(c.name) + '</h5>' +
+              (c.website ? '<small class="text-secondary">' + escapeHtml(c.website) + '</small>' : '') + '</div>' +
+              '<div class="d-flex flex-wrap gap-1 justify-content-end">' +
+                (own ? coBadge(c.smtpReady, c.smtpTestStatus, 'Sending') + coBadge(c.imapReady, c.imapTestStatus, 'Reading') : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="co-line text-secondary mt-2">' + mailbox + '</div>' +
+            '<div class="co-line text-secondary mt-1"><i class="bx bx-trending-up me-1"></i>' + pace + '</div>' +
+            '<div class="co-line text-secondary mt-1"><i class="bx bx-purchase-tag-alt me-1"></i>' + escapeHtml(c.tagRule) +
+              ' &middot; <a href="' + CO_URLS.batches + '" class="text-primary">' + c.searches + ' ' + (c.searches === 1 ? 'search' : 'searches') + ' tagged</a></div>' +
+            '<div class="co-line text-secondary mt-1"><i class="bx bx-git-branch me-1"></i>Flows: ' + flows + '</div>' +
+            errors +
+            '<div class="d-flex flex-wrap gap-1 mt-3">' +
+              '<button type="button" class="btn btn-sm btn-primary co-edit" data-id="' + c.id + '"><i class="bx bx-edit me-1"></i>Edit</button>' +
+              (own ? '<button type="button" class="btn btn-sm btn-outline-primary co-test-smtp" data-id="' + c.id + '"><i class="bx bx-paper-plane me-1"></i>Test sending</button>' +
+                     '<button type="button" class="btn btn-sm btn-outline-primary co-test-imap" data-id="' + c.id + '"><i class="bx bx-download me-1"></i>Test reading</button>' : '') +
+              (c.autoTag !== 'off' ? '<button type="button" class="btn btn-sm btn-outline-secondary co-apply" data-id="' + c.id + '"><i class="bx bx-purchase-tag-alt me-1"></i>Tag past searches</button>' : '') +
+              '<button type="button" class="btn btn-sm btn-outline-danger co-delete ms-auto" data-id="' + c.id + '"><i class="bx bx-trash"></i></button>' +
+            '</div>' +
+        '</div></div>';
+    }
+
+    function coRender() {
+        var $cards = $('#companyCards').empty();
+        coById = {};
+        coList.forEach(function (c) { coById[c.id] = c; });
+
+        if (!coList.length) {
+            $cards.html('<div class="col-12"><div class="text-center py-4 border rounded">' +
+                '<i class="bx bx-buildings text-secondary" style="font-size:2.5rem;"></i>' +
+                '<p class="text-dark mt-2 mb-1">No companies yet.</p>' +
+                '<small class="text-secondary">Add John Tugare, TouristGuide.ph and the others you email for. Until then every flow sends from the main mailbox.</small>' +
+                '</div></div>');
+            return;
+        }
+
+        $cards.html(coList.map(coCard).join(''));
+    }
+
+    function coLoad() {
+        $.get(CO_URLS.data).done(function (res) {
+            if (!res || !res.success) { toastr.error((res && res.message) || 'The companies could not be loaded.'); return; }
+            coList = res.data.companies || [];
+            coColors = res.data.colors || [];
+            coRender();
+        }).fail(function () {
+            $('#companyCards').html('<div class="col-12"><p class="text-danger">The companies could not be loaded.</p></div>');
+        });
+    }
+
+    function coPace() {
+        var cap = Math.max(1, Math.min(HARD_CAP, parseInt($('#coCap').val(), 10) || 1));
+        var start = Math.max(1, parseInt($('#coWarmStart').val(), 10) || 1);
+        var step = Math.max(0, parseInt($('#coWarmStep').val(), 10) || 0);
+
+        if (!$('#coWarm').is(':checked')) {
+            $('#coPaceText').html('Up to <strong class="text-dark">' + cap + '</strong> emails a day from the first day. A new address should start slow: turn the slow start on.');
+            return;
+        }
+
+        var days = start >= cap ? 1 : (step > 0 ? 1 + Math.ceil((cap - start) / step) : null);
+        $('#coPaceText').html('Day 1: <strong class="text-dark">' + Math.min(start, cap) + '</strong> emails, then ' +
+            (step > 0 ? '+' + step + ' a day' : 'no more each day') +
+            (days ? ', reaching <strong class="text-dark">' + cap + '</strong> a day on day ' + days : ', and it stays there') +
+            '. Day 1 is the day its first email goes out. Emails go one at a time, at least a few minutes apart, only in the sending hours.');
+    }
+
+    function coModeToggle() {
+        var own = $('input[name="mailboxMode"]:checked').val() !== 'main';
+        $('#coOwnFields').toggleClass('d-none', !own);
+        $('#coMainNote').toggleClass('d-none', own);
+    }
+
+    function coSameToggle() {
+        $('.co-imap-login').toggleClass('d-none', $('#coImapSame').is(':checked'));
+    }
+
+    function coSwatches(selected) {
+        $('#coColor').val(selected || '');
+        $('#coSwatches').html(coColors.map(function (color) {
+            return '<span class="co-swatch' + (color === selected ? ' is-on' : '') + '" data-color="' + color + '" style="background:' + color + ';" title="' + color + '"></span>';
+        }).join(''));
+    }
+
+    function coOpen(c) {
+        var f = $('#companyForm')[0];
+        f.reset();
+        $('#coId').val(c ? c.id : '');
+        $('#companyModalTitle').text(c ? 'Edit ' + c.name : 'Add company');
+        $('#coName').val(c ? c.name : '');
+        $('#coWebsite').val(c ? c.website : '');
+        coSwatches(c ? c.color : (coColors[coList.length % Math.max(1, coColors.length)] || ''));
+        $('input[name="autoTag"][value="' + (c ? c.autoTag : 'words') + '"]').prop('checked', true);
+        $('#coTagText').val(c ? c.autoTagWords : '');
+        $('#coApplyPast').prop('checked', !c);
+        $('input[name="mailboxMode"][value="' + (c ? c.mailboxMode : 'own') + '"]').prop('checked', true);
+        $('#coFromName').val(c ? c.fromName : '');
+        $('#coFromEmail').val(c ? c.fromEmail : '');
+        $('#coPreset').val('');
+        $('#coPresetHint').text('');
+        $('#coSmtpHost').val(c ? c.smtpHost : '');
+        $('#coSmtpPort').val(c && c.smtpPort ? c.smtpPort : '');
+        $('#coSmtpEnc').val(c ? c.smtpEncryption : 'tls');
+        $('#coSmtpUser').val(c ? c.smtpUsername : '');
+        $('#coSmtpPass').val('').attr('placeholder', c && c.smtpPasswordSet ? 'Saved: leave blank to keep' : '');
+        $('#coImapHost').val(c ? c.imapHost : '');
+        $('#coImapPort').val(c && c.imapPort ? c.imapPort : '');
+        $('#coImapEnc').val(c ? c.imapEncryption : 'ssl');
+        $('#coImapUser').val(c ? c.imapUsername : '');
+        $('#coImapPass').val('').attr('placeholder', c && c.imapPasswordSet ? 'Saved: leave blank to keep' : '');
+        $('#coImapFolder').val(c ? c.imapFolder : 'INBOX');
+        $('#coImapSame').prop('checked', !c || (c.imapUsername !== '' && c.imapUsername === c.smtpUsername));
+        $('#coCap').val(c ? c.dailySendCap : 20);
+        $('#coWarm').prop('checked', c ? c.warmupEnabled : true);
+        $('#coWarmStart').val(c ? c.warmupStartCap : 5);
+        $('#coWarmStep').val(c ? c.warmupIncrementPerDay : 1);
+        $('#coWarmOn').val(c && c.warmupStartedOn ? c.warmupStartedOn : '');
+        $('#coSignature').val(c ? c.signature : '');
+        coModeToggle();
+        coSameToggle();
+        coPace();
+        $('#companyModal').modal('show');
+    }
+
+    $('#addCompanyBtn').on('click', function () { coOpen(null); });
+    $('#companyCards').on('click', '.co-edit', function () { coOpen(coById[$(this).data('id')]); });
+    $('#coSwatches').on('click', '.co-swatch', function () { coSwatches($(this).data('color')); });
+    $('input[name="mailboxMode"]').on('change', coModeToggle);
+    $('#coImapSame').on('change', coSameToggle);
+    $('#coCap, #coWarmStart, #coWarmStep').on('input', coPace);
+    $('#coWarm').on('change', coPace);
+    $('#coTagText').on('focus', function () { $('#coTagWords').prop('checked', true); });
+
+    $('#coPreset').on('change', function () {
+        var p = CO_PRESETS[$(this).val()];
+        $('#coPresetHint').text(p ? p.hint : '');
+        if (!p) return;
+        $('#coSmtpHost').val(p.smtpHost); $('#coSmtpPort').val(p.smtpPort); $('#coSmtpEnc').val(p.smtpEnc);
+        $('#coImapHost').val(p.imapHost); $('#coImapPort').val(p.imapPort); $('#coImapEnc').val(p.imapEnc);
+        if (!$('#coSmtpUser').val() && $('#coFromEmail').val()) $('#coSmtpUser').val($('#coFromEmail').val());
+    });
+
+    $('#coFromEmail').on('change', function () {
+        if (!$('#coSmtpUser').val()) $('#coSmtpUser').val($(this).val());
+    });
+
+    $('#companyForm').on('submit', function (e) {
+        e.preventDefault();
+        var $btn = $('#companySaveBtn').prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i>Saving...');
+
+        $.ajax({
+            url: CO_URLS.save, type: 'POST',
+            data: $(this).serialize() + '&_token=' + encodeURIComponent(CSRF_TOKEN) +
+                  ($('#coWarm').is(':checked') ? '' : '&warmupEnabled=0'),
+            success: function (res) {
+                if (!res || !res.success) { toastr.error((res && res.message) || 'The company could not be saved.'); return; }
+                $('#companyModal').modal('hide');
+                toastr.success(res.message, 'Saved');
+                coLoad();
+            },
+            error: function (xhr) {
+                toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'The company could not be saved.', 'Check the form');
+            },
+            complete: function () { $btn.prop('disabled', false).html('<i class="bx bx-save me-1"></i>Save'); }
+        });
+    });
+
+    function coShowResult($el, res) {
+        $el.html('<div class="alert ' + (res && res.success ? 'alert-success' : 'alert-danger') + ' mb-0 text-dark">' +
+            '<i class="bx ' + (res && res.success ? 'bx-check-circle' : 'bx-error-circle') + ' me-1"></i>' +
+            escapeHtml((res && res.message) || 'The test could not run.') + '</div>');
+    }
+
+    $('#companyCards').on('click', '.co-test-smtp', function () {
+        coTestTarget = coById[$(this).data('id')];
+        $('#coTestName').text(coTestTarget ? coTestTarget.name : '');
+        $('#coTestEmail').val('');
+        $('#coTestResult').empty();
+        $('#companyTestModal').modal('show');
+    });
+
+    $('#coTestGo').on('click', function () {
+        if (!coTestTarget) return;
+        var $btn = $(this).prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i>Testing...');
+        $.post(CO_URLS.testSmtp, { _token: CSRF_TOKEN, id: coTestTarget.id, testEmail: $('#coTestEmail').val() })
+            .done(function (res) { coShowResult($('#coTestResult'), res); coLoad(); })
+            .fail(function (xhr) { coShowResult($('#coTestResult'), xhr.responseJSON); })
+            .always(function () { $btn.prop('disabled', false).html('<i class="bx bx-paper-plane me-1"></i>Test'); });
+    });
+
+    $('#companyCards').on('click', '.co-test-imap', function () {
+        var $btn = $(this).prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i>Signing in...');
+        $.post(CO_URLS.testImap, { _token: CSRF_TOKEN, id: $(this).data('id') })
+            .done(function (res) { toastr[res && res.success ? 'success' : 'error']((res && res.message) || 'The test could not run.'); coLoad(); })
+            .fail(function (xhr) { toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'The test could not run.'); })
+            .always(function () { $btn.prop('disabled', false).html('<i class="bx bx-download me-1"></i>Test reading'); });
+    });
+
+    $('#companyCards').on('click', '.co-apply', function () {
+        var $btn = $(this).prop('disabled', true);
+        $.post(CO_URLS.applyTags, { _token: CSRF_TOKEN, id: $(this).data('id') })
+            .done(function (res) { toastr[res && res.success ? 'success' : 'warning']((res && res.message) || 'Done.'); coLoad(); })
+            .fail(function (xhr) { toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'The searches could not be tagged.'); })
+            .always(function () { $btn.prop('disabled', false); });
+    });
+
+    $('#companyCards').on('click', '.co-delete', function () {
+        coDeleteTarget = coById[$(this).data('id')];
+        $('#coDeleteName').text(coDeleteTarget ? coDeleteTarget.name : '');
+        $('#companyDeleteModal').modal('show');
+    });
+
+    $('#coDeleteGo').on('click', function () {
+        if (!coDeleteTarget) return;
+        var $btn = $(this).prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin"></i> Deleting...');
+        $.post(CO_URLS.destroy, { _token: CSRF_TOKEN, id: coDeleteTarget.id })
+            .done(function (res) {
+                if (!res || !res.success) { toastr.error((res && res.message) || 'Could not delete.'); return; }
+                $('#companyDeleteModal').modal('hide');
+                toastr.success(res.message);
+                coLoad();
+            })
+            .fail(function (xhr) { toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not delete.'); })
+            .always(function () { $btn.prop('disabled', false).html('Delete'); coDeleteTarget = null; });
+    });
+
+    // The settings save bar is for the other tabs; companies save from their own form.
+    function saveBarForTab(key) { $('.save-bar').toggleClass('d-none', key === 'companies'); }
+    $('#settingsTabs button[data-tab-key]').on('shown.bs.tab', function () { saveBarForTab($(this).data('tab-key')); });
+    saveBarForTab($('#settingsTabs .nav-link.active').data('tab-key'));
+
+    coLoad();
 });
 </script>
 @endsection

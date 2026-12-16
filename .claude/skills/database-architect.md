@@ -889,6 +889,17 @@ Module migrations in `app/Modules/OutreachEngine/Database/Migrations` (hasTable/
 - every active lead with sent / bounced logs and no flow run gets one run in it: k emails sent → `sentCount = k`, at the step after its k-th Send (`FlowGraph::mainSends()`), `nodeEnteredAt` / `waitUntil` / `nextAt` from the last sentAt (an overdue follow-up goes at the next run), its logs get flowId / flowRunId / flowNodeId, and timeline events are written with the old dates. replied → `done` (+ a `reply` event); unsubscribed / bounced / failed / bad address / do-not-email list → `stopped`; k at the last email → waits "no reply after" days, then ends. A live lead still `uncontacted` / `queued` becomes `contacted`.
 - Production check after deploy: one log line "[OutreachEngine] Email Flow moved into Flows" per account (usersId, flowId, flow none|found|reused|made, on, waiting, finished).
 
+### 2.5h Lead Finder companies, mailboxes and the Inbox (2026-12-16)
+
+Migration `2026_12_16_100000_add_companies_mailboxes_and_inbox` (module folder; every step guarded with `hasTable` / `hasColumn`):
+- `outreach_companies` (usersId, name ≤120, website, color #rrggbb, autoTag words|all|off, autoTagWords text, mailboxMode own|main, fromName, fromEmail, smtpHost / smtpPort / smtpUsername / smtpPassword (text, `Crypt` encrypted) / smtpEncryption tls|ssl|none, imapHost / imapPort / imapUsername / imapPassword (encrypted) / imapEncryption / imapFolder, dailySendCap (≤50, default 20), warmupEnabled, warmupStartCap, warmupIncrementPerDay, warmupStartedOn (set at the mailbox's first email), signature, smtpTestStatus / smtpTestError / smtpTestedAt, imapTestStatus / imapTestError / imapTestedAt, lastFetchAt / lastFetchError, sortOrder, delete_status, timestamps). Model `OutreachCompany`.
+- `outreach_batch_companies` (usersId, batchId char 36 = `outreach_batches.batchId`, companyId, source auto|manual; unique (batchId, companyId)). Model `OutreachBatchCompany`; written only through `CompanyTagger`.
+- `outreach_conversations` (one per lead per mailbox: usersId, leadId, companyId, mailbox `main` | `c{companyId}`, status open|done|moved, source handoff|reply|skip|manual, flowId / runId (the run that handed over), note ≤300, handedAt, lastMessageAt, movedToFlowId / movedRunId / movedAt, doneAt, delete_status; indexes (usersId, status, mailbox), (usersId, leadId)). Model `OutreachConversation`; opened / re-opened through `Services/Inbox/Conversations::open`.
+- `outreach_flows.companyId` (nullable, indexed): the company the flow emails for (its mailbox). NULL = the main mailbox.
+- `outreach_flow_runs.entry` new|moved, `movedFromRunId` (the run a lead was moved out of from the Inbox).
+- `outreach_email_logs.mailbox` + `companyId`, `outreach_inbound_messages.mailbox` + `companyId` (mailbox default `main`, index (usersId, mailbox)): which mailbox sent / read it; the per-mailbox daily count reads the logs. IMAP UIDs of a company mailbox carry its prefix (`Mailbox::uidPrefix`), so two mailboxes' UID 5 never collide. Inbox replies I write are `outreach_inbound_messages` rows with direction outbound and no UID.
+- Data: leads that wrote back before and are not live in a flow each got one conversation in `main` (open if anything is unread or unanswered, else done); logged once as "[OutreachEngine] Inbox: N conversation(s) made from earlier replies."
+
 ---
 
 ## 3. Relationship Diagram

@@ -55,6 +55,17 @@ class OutreachBatch extends BaseModel
         'updated_at' => 'datetime:Y-m-d H:i:s',
     ];
 
+    /**
+     * A new search is tagged with the companies whose auto-tag rule it matches
+     * (Settings > Companies). Never stops the search from being made.
+     */
+    protected static function booted()
+    {
+        static::created(function (OutreachBatch $batch) {
+            \App\Modules\OutreachEngine\Services\CompanyTagger::autoTag($batch);
+        });
+    }
+
     // Pipeline stages, in the order a sweep passes through them.
     const STATUS_SCRAPING = 'scraping';
     const STATUS_ENRICHING = 'enriching';

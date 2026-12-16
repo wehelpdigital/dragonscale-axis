@@ -3,6 +3,8 @@
 namespace App\Modules\OutreachEngine\Services\Flows;
 
 use App\Models\User;
+use App\Modules\OutreachEngine\Models\MailboxSettings;
+use App\Modules\OutreachEngine\Models\OutreachConversation;
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachEmailTemplate;
 use App\Modules\OutreachEngine\Models\OutreachFlow;
@@ -13,6 +15,8 @@ use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
+use App\Modules\OutreachEngine\Services\Inbox\Conversations;
+use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
 use App\Modules\OutreachEngine\Services\TemplateRenderService;
 use Carbon\Carbon;
@@ -37,6 +41,12 @@ use Illuminate\Support\Facades\Log;
  *    flow's "when they reply" rule); an email waiting to go out is cancelled
  *  - AI replies wait for the owner's OK unless the step says "send on its own"
  *  - loops are capped (MAX_HOPS a tick, MAX_STEPS_PER_RUN in all)
+ *
+ * Companies (2026-12-16): a flow emails for its company, from that company's mailbox
+ * (Mailboxes). New leads come in at that mailbox's own pace (its daily limit and slow
+ * start). "Hand over to me" ends the run and opens the lead's conversation in the Inbox;
+ * so does a reply the flow does not handle, and a reply after the flow ended. From the
+ * Inbox a lead can be moved into another flow (moveLead), e.g. another company's.
  */
 class FlowEngine
 {
@@ -63,10 +73,39 @@ class FlowEngine
     /** @var array<string, FlowGraph> */
     protected array $graphs = [];
 
+    protected ?Mailboxes $mailboxes = null;
+
+    /** @var array<string, int[]>|null mailbox key => ids of the flows that send from it */
+    protected ?array $mailboxFlows = null;
+
     public function __construct(OutreachSetting $settings)
     {
-        $this->settings = $settings;
-        $this->userId = (int) $settings->usersId;
+        // A company mailbox's view of the settings: the engine runs on the account's own row.
+        $this->settings = $settings instanceof MailboxSettings && $settings->base ? $settings->base : $settings;
+        $this->userId = (int) $this->settings->usersId;
+    }
+
+    public function mailboxes(): Mailboxes
+    {
+        if ($this->mailboxes === null) {
+            $this->mailboxes = new Mailboxes($this->settings);
+        }
+
+        return $this->mailboxes;
+    }
+
+    /** Ids of every flow (on or off) that sends from this mailbox. */
+    protected function flowsOfMailbox(string $key): array
+    {
+        if ($this->mailboxFlows === null) {
+            $this->mailboxFlows = [];
+
+            foreach (OutreachFlow::query()->forUser($this->userId)->get(['id', 'companyId']) as $flow) {
+                $this->mailboxFlows[$this->mailboxes()->forFlow($flow)->key][] = (int) $flow->id;
+            }
+        }
+
+        return $this->mailboxFlows[$key] ?? [];
     }
 
     // ==================== THE MINUTE'S WORK ====================
@@ -158,12 +197,22 @@ class FlowEngine
 
         $today = $this->now()->copy()->startOfDay()->format('Y-m-d H:i:s');
 
-        $waitingFirst = OutreachFlowRun::query()->active()->forUser($this->userId)->live()
+        // Each mailbox lets leads in at its own pace: its slow start and daily limit.
+        $mailbox = $this->mailboxes()->forFlow($flow);
+
+        if (!$mailbox->isMain() && !$mailbox->smtpReady()) {
+            return 0;   // the company's mailbox is not set up: nobody could be emailed
+        }
+
+        $sameMailbox = $this->flowsOfMailbox($mailbox->key) ?: [(int) $flow->id];
+
+        $waitingFirst = OutreachFlowRun::query()->active()->forUser($this->userId)->live()->whereIn('flowId', $sameMailbox)
             ->where('sentCount', 0)->where('currentKind', 'send')->count();
         $room = self::PIPELINE - $waitingFirst;
 
-        $cap = $this->settings->effectiveDailyCap();
-        $enteredToday = OutreachFlowRun::query()->active()->forUser($this->userId)->where('startedAt', '>=', $today)->count();
+        $cap = $mailbox->cap();
+        $enteredToday = OutreachFlowRun::query()->active()->forUser($this->userId)->whereIn('flowId', $sameMailbox)
+            ->where('startedAt', '>=', $today)->count();
         $room = min($room, $cap - $enteredToday);
 
         if ((int) $data['perDay'] > 0) {
@@ -210,6 +259,19 @@ class FlowEngine
             $query->whereIn('batchId', $data['batchIds']);
         }
 
+        // Only leads from searches tagged with this flow's company (and none while it has no company).
+        if (!empty($data['companyBatches']) && (int) $flow->companyId <= 0) {
+            return 0;
+        }
+
+        if (!empty($data['companyBatches'])) {
+            $companyId = (int) $flow->companyId;
+            $query->whereIn('batchId', function ($q) use ($companyId) {
+                $q->select('batchId')->from('outreach_batch_companies')
+                    ->where('usersId', $this->userId)->where('companyId', $companyId);
+            });
+        }
+
         $entered = 0;
 
         // Leads already marked "queued" first (something decided they are next), then the oldest.
@@ -233,9 +295,11 @@ class FlowEngine
     }
 
     /**
-     * Put one lead into a flow. False when it is already in one (the unique index decides).
+     * Put one lead into a flow. Null when it is already in one (the unique index decides).
+     *
+     * @param  array{entry?: string, movedFromRunId?: ?int, note?: string}  $options
      */
-    public function startRun(OutreachFlow $flow, FlowGraph $graph, OutreachLead $lead): ?OutreachFlowRun
+    public function startRun(OutreachFlow $flow, FlowGraph $graph, OutreachLead $lead, array $options = []): ?OutreachFlowRun
     {
         $start = $graph->start();
 
@@ -260,6 +324,8 @@ class FlowEngine
                 'steps' => 0,
                 'attempts' => 0,
                 'startedAt' => $now,
+                'entry' => ($options['entry'] ?? '') === OutreachFlowRun::ENTRY_MOVED ? OutreachFlowRun::ENTRY_MOVED : OutreachFlowRun::ENTRY_NEW,
+                'movedFromRunId' => $options['movedFromRunId'] ?? null,
                 'delete_status' => 'active',
             ]);
         } catch (QueryException $e) {
@@ -270,7 +336,7 @@ class FlowEngine
             $lead->update(['outreachStatus' => OutreachLead::OUTREACH_QUEUED]);
         }
 
-        $this->event($run, OutreachFlowEvent::TYPE_ENTER, 'Entered the flow "' . $flow->name . '".', $start['id'], 'start');
+        $this->event($run, OutreachFlowEvent::TYPE_ENTER, trim((string) ($options['note'] ?? '')) !== '' ? (string) $options['note'] : 'Entered the flow "' . $flow->name . '".', $start['id'], 'start');
         $this->advance($run, $flow);
 
         return $run;
@@ -356,7 +422,7 @@ class FlowEngine
             $openDraft = in_array($kind, ['send', 'ai_reply'], true) ? $this->openDraft($run) : null;
 
             if ($run->replyId) {
-                $handles = in_array($kind, ['start', 'wait_reply', 'decision', 'mark', 'end', 'goto'], true)
+                $handles = in_array($kind, ['start', 'wait_reply', 'decision', 'mark', 'handoff', 'end', 'goto'], true)
                     || ($kind === 'ai_reply' && !$openDraft);
 
                 if (!$handles) {
@@ -482,6 +548,16 @@ class FlowEngine
                     $this->moveTo($run, $graph, $graph->next($node['id']));
                     break;
 
+                case 'handoff':
+                    if ($run->replyId) {
+                        $run->lastReplyId = $run->replyId;
+                        $run->replyId = null;
+                    }
+
+                    $this->handOver($run, $flow, $node, $lead);
+
+                    return;
+
                 case 'end':
                     $outcome = trim((string) ($data['outcome'] ?? ''));
                     $this->finish($run, OutreachFlowRun::STATUS_DONE, $outcome !== '' ? $outcome : 'Reached the end.', $node['id']);
@@ -542,7 +618,7 @@ class FlowEngine
             $body = (string) $rendered['body'];
             $templateId = (int) $template->id;
         } elseif ($data['mode'] === 'ai') {
-            $result = $this->ai()->writeEmail($data, $lead, FlowThread::messages($lead), (string) $flow->aboutOffer, $purpose !== OutreachFlowDraft::PURPOSE_FIRST);
+            $result = $this->ai()->writeEmail($data, $lead, $this->thread($flow, $lead), (string) $flow->aboutOffer, $purpose !== OutreachFlowDraft::PURPOSE_FIRST);
 
             if (!$result['ok']) {
                 $this->aiFailed($run, 'Writing the email', $result);
@@ -599,7 +675,7 @@ class FlowEngine
     {
         $data = (array) $node['data'];
         $reply = $this->replyFor($run, $lead);
-        $result = $this->ai()->writeReply($data, $lead, $reply, FlowThread::messages($lead), (string) $flow->aboutOffer, $note);
+        $result = $this->ai()->writeReply($data, $lead, $reply, $this->thread($flow, $lead), (string) $flow->aboutOffer, $note);
 
         if (!$result['ok']) {
             $this->aiFailed($run, 'Writing the reply', $result);
@@ -673,7 +749,7 @@ class FlowEngine
         }
         $branches[FlowGraph::OTHER_BRANCH] = FlowGraph::OTHER_LABEL . ' - none of the other choices fits.';
 
-        $result = $this->ai()->decide((string) $node['data']['instruction'], $branches, $lead, $reply, FlowThread::messages($lead), (string) $flow->aboutOffer);
+        $result = $this->ai()->decide((string) $node['data']['instruction'], $branches, $lead, $reply, $this->thread($flow, $lead), (string) $flow->aboutOffer);
 
         if (!$result['ok']) {
             $this->aiFailed($run, 'The AI decision', $result);
@@ -738,6 +814,138 @@ class FlowEngine
         $this->event($run, OutreachFlowEvent::TYPE_MARK, ucfirst($said ? implode(', ', $said) : 'nothing to mark') . '.', $node['id'], 'mark');
     }
 
+    /**
+     * "Hand over to me": the flow ends for this lead and the conversation goes to the
+     * owner's Inbox, to carry on by hand from the company's mailbox.
+     */
+    protected function handOver(OutreachFlowRun $run, OutreachFlow $flow, array $node, OutreachLead $lead): void
+    {
+        $data = (array) $node['data'];
+        $note = trim((string) ($data['note'] ?? ''));
+
+        if (($data['interest'] ?? '') !== '') {
+            $changes = ['interestStatus' => $data['interest']];
+            if ($data['interest'] === 'interested') {
+                $changes['interestedAt'] = $this->now();
+            }
+            $lead->update($changes);
+        }
+
+        $mailbox = $this->mailboxes()->forFlow($flow);
+        Conversations::open($this->userId, (int) $lead->id, $mailbox->key, $flow->companyId ? (int) $flow->companyId : null,
+            OutreachConversation::SOURCE_HANDOFF, ['flowId' => (int) $flow->id, 'runId' => (int) $run->id, 'note' => $note]);
+
+        $name = trim((string) $lead->businessName) ?: (string) $lead->email;
+
+        if (!array_key_exists('notify', $data) || !empty($data['notify'])) {
+            $this->event($run, OutreachFlowEvent::TYPE_NOTIFY,
+                $name . ' was handed over to you' . ($note !== '' ? ': ' . $note : '') . '. Carry on in the Inbox.', $node['id'], 'handoff');
+        }
+
+        if (!empty($data['emailMe'])) {
+            $this->emailOwner($flow, $lead, 'Handed over to you' . ($note !== '' ? ': ' . $note : '') . '. Carry on in the Lead Finder Inbox.');
+        }
+
+        $this->finish($run, OutreachFlowRun::STATUS_DONE, 'Handed over to you' . ($note !== '' ? ': ' . $note : '') . '. Carry on in the Inbox.', $node['id']);
+    }
+
+    // ==================== MOVING A LEAD TO ANOTHER FLOW ====================
+
+    /**
+     * From the Inbox: put a lead into another flow (often another company's, e.g. a resort
+     * that said no to John Tugare goes into TouristGuide.ph's flow). Its live run, if any,
+     * stops; the new run starts at the flow's Start and its emails go out from that flow's
+     * mailbox at that mailbox's own slow pace, like any new lead's.
+     *
+     * @return array{ok: bool, message: string, run?: OutreachFlowRun}
+     */
+    public function moveLead(OutreachLead $lead, OutreachFlow $target, ?OutreachConversation $from = null): array
+    {
+        if ($lead->delete_status !== 'active' || (int) $lead->usersId !== $this->userId) {
+            return ['ok' => false, 'message' => 'That lead was not found.'];
+        }
+
+        if ($target->delete_status !== 'active' || (int) $target->usersId !== $this->userId) {
+            return ['ok' => false, 'message' => 'That flow was not found.'];
+        }
+
+        if (!$lead->hasValidEmail()) {
+            return ['ok' => false, 'message' => 'This lead has no valid email address.'];
+        }
+
+        if (in_array($lead->outreachStatus, [OutreachLead::OUTREACH_UNSUBSCRIBED, OutreachLead::OUTREACH_BOUNCED], true)
+            || OutreachSuppression::blocks($this->userId, (string) $lead->email)) {
+            return ['ok' => false, 'message' => 'They are on the do-not-email list (they unsubscribed, asked to stop, or the address bounced), so no flow may email them, from any company.'];
+        }
+
+        $graph = $this->graphFor($target);
+
+        if (!$graph->start() || !$graph->isValid()) {
+            return ['ok' => false, 'message' => '"' . $target->name . '" has a problem to fix first: ' . ($graph->firstError() ?: 'it has no Start.')];
+        }
+
+        $mailbox = $this->mailboxes()->forFlow($target);
+
+        if (!$mailbox->smtpReady()) {
+            return ['ok' => false, 'message' => '"' . $target->name . '" sends from ' . $mailbox->label() . ', which is not set up yet. Add its sending details in Lead Finder > Settings > Companies.'];
+        }
+
+        if (OutreachFlowRun::query()->forUser($this->userId)->where('flowId', $target->id)->where('leadId', $lead->id)->exists()) {
+            return ['ok' => false, 'message' => 'This lead has already been through "' . $target->name . '". Pick another flow.'];
+        }
+
+        $live = OutreachFlowRun::query()->active()->forUser($this->userId)->where('activeLeadId', $lead->id)->first();
+        $movedFrom = $live ? (int) $live->id : ($from && $from->runId ? (int) $from->runId : null);
+
+        if ($live) {
+            $stopped = $this->withLock('outreach-flow-run:' . $live->id, function () use ($live, $target) {
+                $live = $live->fresh();
+                if ($live && $live->isLive()) {
+                    $this->finish($live, OutreachFlowRun::STATUS_STOPPED, 'Moved to the flow "' . $target->name . '" from the Inbox.');
+                }
+
+                return true;
+            }, 10);
+
+            if (!$stopped) {
+                return ['ok' => false, 'message' => 'This lead is busy in its flow right now. Try again in a moment.'];
+            }
+        }
+
+        $fromName = $from && $from->companyId ? (string) optional($this->mailboxes()->company((int) $from->companyId))->name : '';
+        $run = $this->startRun($target, $graph, $lead->fresh() ?? $lead, [
+            'entry' => OutreachFlowRun::ENTRY_MOVED,
+            'movedFromRunId' => $movedFrom,
+            'note' => 'Moved into the flow "' . $target->name . '" from the Inbox' . ($fromName !== '' ? ' (was with ' . $fromName . ')' : '') . '.',
+        ]);
+
+        if (!$run) {
+            return ['ok' => false, 'message' => 'This lead is in another flow right now. Try again in a minute.'];
+        }
+
+        if ($from) {
+            $from->update([
+                'status' => OutreachConversation::STATUS_MOVED,
+                'movedToFlowId' => (int) $target->id,
+                'movedRunId' => (int) $run->id,
+                'movedAt' => $this->now(),
+            ]);
+        }
+
+        $name = trim((string) $lead->businessName) ?: (string) $lead->email;
+        $notes = [$name . ' is in "' . $target->name . '" now. Its emails go from ' . $mailbox->label() . ', at that mailbox\'s slow pace (today up to ' . $mailbox->cap() . ').'];
+
+        if (!$target->isOn()) {
+            $notes[] = 'The flow is off, so the lead waits at its Start until you switch it on.';
+        }
+
+        if (!$this->settings->outreachEnabled) {
+            $notes[] = 'Automatic sending is off (top of the Flows page), so nothing goes out until you switch it on.';
+        }
+
+        return ['ok' => true, 'message' => implode(' ', $notes), 'run' => $run->fresh()];
+    }
+
     // ==================== REPLIES IN ====================
 
     /**
@@ -757,8 +965,35 @@ class FlowEngine
 
         try {
             $run = OutreachFlowRun::query()->active()->forUser($this->userId)->where('activeLeadId', $lead->id)->first();
+            $messageMailbox = (string) ($message->mailbox ?: 'main');
+            $asksToStop = $what === 'reply' && $this->asksToStop($message);
+
+            // A reply into another mailbox than the run's flow sends from (they answered
+            // an older email from another company): that is not a reply to this flow. A
+            // "please stop" is, though: it stops every company's emails.
+            if ($run && $what === 'reply' && $this->mailboxes()->forFlowId((int) $run->flowId)->key !== $messageMailbox) {
+                if ($asksToStop) {
+                    $this->withLock('outreach-flow-run:' . $run->id, function () use ($run, $lead, $message) {
+                        $run = $run->fresh();
+                        if ($run && $run->isLive()) {
+                            $this->optOut($run, $lead->fresh() ?? $lead, $message, 'They asked to stop getting emails (in a reply to another company\'s email).');
+                        }
+                    }, 10);
+                }
+                $run = null;
+            }
 
             if (!$run) {
+                // No flow is talking to them: the reply is the owner's, in the Inbox.
+                if ($what === 'reply') {
+                    if ($asksToStop) {
+                        // so no flow, and no move from the Inbox, emails them again
+                        $this->suppress($lead->fresh() ?? $lead, $message);
+                    }
+                    Conversations::open($this->userId, (int) $lead->id, $messageMailbox, $message->companyId ? (int) $message->companyId : null,
+                        OutreachConversation::SOURCE_REPLY, ['at' => $message->receivedAt ? Carbon::parse($message->receivedAt) : null]);
+                }
+
                 return;
             }
 
@@ -784,13 +1019,13 @@ class FlowEngine
                 return;
             }
 
-            $text = trim((string) $message->bodyText) !== '' ? (string) $message->bodyText : FlowText::toPlain((string) $message->bodyHtml);
+            $text = $this->plainText($message);
 
             $this->event($run, OutreachFlowEvent::TYPE_REPLY, 'They replied: "' . FlowText::clip(preg_replace('/\s+/', ' ', FlowText::newPart($text)), 160) . '"',
                 $run->currentNodeId, $run->currentKind, null, [], ['inboundId' => $message->id]);
 
             // "please stop emailing me" stops everything, whatever the flow says
-            if (FlowText::looksLikeOptOut($text) || FlowText::looksLikeOptOut((string) $message->subject)) {
+            if ($asksToStop) {
                 $this->withLock('outreach-flow-run:' . $run->id, function () use ($run, $lead, $message) {
                     $run = $run->fresh();
                     if ($run && $run->isLive()) {
@@ -837,9 +1072,35 @@ class FlowEngine
 
         $this->event($run, OutreachFlowEvent::TYPE_NOTIFY, $name . ' replied, so the flow stopped. Answer them in the Inbox.', $run->currentNodeId, $run->currentKind);
         $this->finish($run, OutreachFlowRun::STATUS_STOPPED, 'They replied at ' . $where . '. The flow stopped so you can answer in the Inbox.');
+
+        if ($lead) {
+            Conversations::open($this->userId, (int) $lead->id, $this->mailboxes()->forFlow($flow)->key, $flow->companyId ? (int) $flow->companyId : null,
+                OutreachConversation::SOURCE_REPLY, ['flowId' => (int) $flow->id, 'runId' => (int) $run->id, 'note' => 'Replied while the flow was at ' . $where . '.']);
+        }
+    }
+
+    protected function plainText(OutreachInboundMessage $message): string
+    {
+        return trim((string) $message->bodyText) !== '' ? (string) $message->bodyText : FlowText::toPlain((string) $message->bodyHtml);
+    }
+
+    /** Does this reply ask us to stop emailing them (checked before any AI)? */
+    protected function asksToStop(OutreachInboundMessage $message): bool
+    {
+        return FlowText::looksLikeOptOut($this->plainText($message)) || FlowText::looksLikeOptOut((string) $message->subject);
     }
 
     protected function optOut(OutreachFlowRun $run, OutreachLead $lead, ?OutreachInboundMessage $reply, string $why): void
+    {
+        $this->suppress($lead, $reply);
+
+        $this->event($run, OutreachFlowEvent::TYPE_BLOCKED, $why . ' Added to the do-not-email list.', $run->currentNodeId, $run->currentKind, null, [],
+            ['inboundId' => $reply ? $reply->id : null]);
+        $this->finish($run, OutreachFlowRun::STATUS_STOPPED, $why . ' Added to the do-not-email list.');
+    }
+
+    /** The address goes on the do-not-email list and the lead is marked unsubscribed. */
+    protected function suppress(OutreachLead $lead, ?OutreachInboundMessage $reply): void
     {
         if (!empty($lead->email)) {
             OutreachSuppression::record(
@@ -856,10 +1117,6 @@ class FlowEngine
         if ($lead->outreachStatus !== OutreachLead::OUTREACH_UNSUBSCRIBED) {
             $lead->update(['outreachStatus' => OutreachLead::OUTREACH_UNSUBSCRIBED]);
         }
-
-        $this->event($run, OutreachFlowEvent::TYPE_BLOCKED, $why . ' Added to the do-not-email list.', $run->currentNodeId, $run->currentKind, null, [],
-            ['inboundId' => $reply ? $reply->id : null]);
-        $this->finish($run, OutreachFlowRun::STATUS_STOPPED, $why . ' Added to the do-not-email list.');
     }
 
     // ==================== AFTER A SEND (called by FlowSender) ====================
@@ -952,6 +1209,10 @@ class FlowEngine
 
                 if ($run->isLive()) {
                     $this->finish($run, OutreachFlowRun::STATUS_STOPPED, 'You chose not to send the email. The lead is yours in the Inbox.');
+
+                    $flow = OutreachFlow::query()->find($run->flowId);
+                    Conversations::open($this->userId, (int) $run->leadId, $this->mailboxes()->forFlow($flow)->key, $flow && $flow->companyId ? (int) $flow->companyId : null,
+                        OutreachConversation::SOURCE_SKIP, ['flowId' => (int) $run->flowId, 'runId' => (int) $run->id, 'note' => 'You chose not to send the flow\'s email.']);
                 }
             }
 
@@ -985,9 +1246,9 @@ class FlowEngine
 
             if ($draft->kind === 'ai_reply') {
                 $reply = $draft->replyToId ? OutreachInboundMessage::query()->find($draft->replyToId) : null;
-                $result = $this->ai()->writeReply((array) $node['data'], $lead, $reply, FlowThread::messages($lead), (string) $flow->aboutOffer, $note);
+                $result = $this->ai()->writeReply((array) $node['data'], $lead, $reply, $this->thread($flow, $lead), (string) $flow->aboutOffer, $note);
             } else {
-                $result = $this->ai()->writeEmail((array) $node['data'], $lead, FlowThread::messages($lead), (string) $flow->aboutOffer, $draft->purpose !== OutreachFlowDraft::PURPOSE_FIRST, $note);
+                $result = $this->ai()->writeEmail((array) $node['data'], $lead, $this->thread($flow, $lead), (string) $flow->aboutOffer, $draft->purpose !== OutreachFlowDraft::PURPOSE_FIRST, $note);
                 if ($result['ok'] && $draft->threadMode === 'new' && $result['subject'] !== '') {
                     $draft->subject = $result['subject'];
                 }
@@ -1124,7 +1385,8 @@ class FlowEngine
         $run->note = null;
         $run->save();
 
-        $this->event($run, OutreachFlowEvent::TYPE_END, $reason, $nodeId ?? $run->currentNodeId, $nodeId ? 'end' : $run->currentKind, null, [], $ids);
+        $this->event($run, OutreachFlowEvent::TYPE_END, $reason, $nodeId ?? $run->currentNodeId,
+            $nodeId ? ($run->currentKind === 'handoff' ? 'handoff' : 'end') : $run->currentKind, null, [], $ids);
     }
 
     public function needsYou(OutreachFlowRun $run, string $note): void
@@ -1245,7 +1507,14 @@ class FlowEngine
         }
 
         return OutreachInboundMessage::query()->active()->forUser($this->userId)->where('leadId', $lead->id)
+            ->where('mailbox', $this->mailboxes()->forFlowId((int) $run->flowId)->key)
             ->inbound()->where('isBounce', false)->orderByDesc('id')->first();
+    }
+
+    /** The conversation with the lead in the mailbox this flow sends from, for the AI. */
+    protected function thread(OutreachFlow $flow, OutreachLead $lead): array
+    {
+        return FlowThread::messages($lead, 30, $this->mailboxes()->forFlow($flow)->key);
     }
 
     /** The AI decision that led here (for the review list). */

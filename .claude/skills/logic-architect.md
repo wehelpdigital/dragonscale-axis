@@ -809,6 +809,31 @@ IMAP reader → InboundProcessor::ingest → FlowEngine::onInbound(lead, row, re
 - **Email check** = leads checked in the range (`verifiedAt`), grouped safe (safe / valid), catch-all, role address, unknown, invalid (invalid / disabled), other risky (disposable / spamtrap / inbox full). **Spam checks** = finished seed tests (done / failed) sent in the range, the last 12, inbox / spam / not found / could not check (account-wide; none for one flow). **Replies by hour** = first replies with an inbox time (replies marked by hand have none).
 - **Range**: 7 / 30 / 90 days end today; All runs from the first lead or email (at most 730 days, at least 7). Past 90 days the buckets are weeks starting Monday.
 
+## 8f+. Lead Finder companies, mailboxes, hand-over and the Inbox (2026-12-16)
+
+Code: codebase-architect §10.11b; tables: database-architect §2.5h.
+
+```text
+a new search (OutreachBatch created) → CompanyTagger::autoTag: every company whose rule matches (words in the business type, or all)
+flow → companyId → Mailboxes::forFlow → Mailbox main | c{id}  (company in main mode / no company → main)
+outreach:flows enrol → per mailbox: its cap, slow start, PIPELINE; a Start with companyBatches lets in only leads whose search is tagged to the flow's company
+outreach:process-queue → FlowSender → the draft's flow mailbox: OutreachDecisionService(settings, mailboxKey) (cap, slow start, throttle per mailbox; days, hours, switch, delays account-wide)
+                         → SmtpMailerService over MailboxSettings (that mailbox's From / SMTP) → log.mailbox = key
+outreach:fetch-replies → every mailbox with IMAP set → InboundProcessor(mailbox) → row.mailbox = key → FlowEngine::onInbound
+   reply into another mailbox than the live run's flow → a conversation in the mailbox it came into (source reply); the run is not moved by it,
+                                                          except a "please stop" (FlowText::looksLikeOptOut): the live run of ANY company stops, address suppressed
+   reply and no live run takes it                       → a conversation (source reply); a "please stop" still suppresses the address
+Hand over to me step → Conversations::open(source handoff, flowId, runId, note) → run DONE, currentKind handoff (+ notify / email me / interest as set)
+Draft "Don't send" in Review → conversation (source skip)
+Inbox Move → FlowEngine::moveLead(lead, target, conversation)
+   refused: lead deleted / no valid email; do-not-email (unsubscribed, bounced, suppressed); target invalid; target mailbox SMTP not set; lead already ran the target flow
+   else: a live run is stopped ("Moved to ..."), a new run starts at the target's Start (entry moved, movedFromRunId), conversation → moved
+   the moved run's first email skips FlowSender's "they replied" / "already emailed" stops, and goes out at the target mailbox's slow pace
+Inbox reply → that conversation's mailbox, threaded (Re:, In-Reply-To / References), outside the automated cap; a new reply from them re-opens a done / moved conversation
+```
+
+**Why**: each company sends from its own address and warms it from low to high on its own; a lead one company loses can be offered to another company's flow without the first mailbox's history counting against it. Nothing is sent from the Inbox automatically.
+
 ## 8g. LinkedIn Flows + my follower count (2026-12-14; Campaigns and Engage moved into Flows 2026-12-15)
 
 Per-person if/else flows on LinkedIn, drawn with the same shared builder as 8f (codebase-architect §10.7 "Flows", tables database-architect §2.5d). Code: `app/Services/Linkedin/Flows/*`, `app/Services/Linkedin/LinkedinMyStats.php`.

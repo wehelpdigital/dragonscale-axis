@@ -33,11 +33,14 @@ class OutreachFlow extends BaseModel
         'replyTarget',
         'source',
         'switchedOnAt',
+        // The company it emails for (its sender); null = the main mailbox
+        'companyId',
         'delete_status',
     ];
 
     protected $casts = [
         'usersId' => 'integer',
+        'companyId' => 'integer',
         'switchedOnAt' => 'datetime:Y-m-d H:i:s',
         'created_at' => 'datetime:Y-m-d H:i:s',
         'updated_at' => 'datetime:Y-m-d H:i:s',

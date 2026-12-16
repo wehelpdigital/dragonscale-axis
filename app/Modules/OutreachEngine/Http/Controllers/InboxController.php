@@ -3,14 +3,26 @@
 namespace App\Modules\OutreachEngine\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\OutreachEngine\Models\OutreachCompany;
+use App\Modules\OutreachEngine\Models\OutreachConversation;
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
+use App\Modules\OutreachEngine\Models\OutreachFlow;
+use App\Modules\OutreachEngine\Models\OutreachFlowRun;
 use App\Modules\OutreachEngine\Models\OutreachInboundMessage;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
+use App\Modules\OutreachEngine\Models\OutreachSuppression;
+use App\Modules\OutreachEngine\Services\CompanyTagger;
+use App\Modules\OutreachEngine\Services\Flows\FlowEngine;
+use App\Modules\OutreachEngine\Services\Flows\FlowText;
 use App\Modules\OutreachEngine\Services\ImapClientService;
+use App\Modules\OutreachEngine\Services\Inbox\Conversations;
 use App\Modules\OutreachEngine\Services\InboundProcessor;
+use App\Modules\OutreachEngine\Services\Mailbox;
+use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
+use App\Modules\OutreachEngine\Services\SpamScore;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -18,14 +30,19 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * The reply inbox: one thread per lead, merged from what we sent
- * (outreach_email_logs) and everything that came back or went out afterwards
- * (outreach_inbound_messages, which stores both directions).
+ * The Inbox: the conversations the owner carries on by hand, per mailbox (the main one,
+ * or a company's own). A conversation is opened when a flow hands a lead over ("Hand over
+ * to me"), when a lead replies and no flow takes the reply, or by the owner. The flow's
+ * own emails (the first contact and follow-ups) show folded in each thread: the Inbox is
+ * for what comes after them.
  *
- * Inbound HTML is never handed to the browser as markup. A reply arrives from a
- * stranger, and rendering their HTML inside an authenticated admin page is a
- * stored-XSS invitation, so every inbound body is flattened to text on the way out and
- * the view prints it as text. Our own sent copy is ours, and stays HTML.
+ * From a conversation the lead can be moved into another flow, of another company and
+ * mailbox (FlowEngine::moveLead): a resort owner who said no to John Tugare can go into
+ * TouristGuide.ph's flow, which emails them from its own address at its own slow pace.
+ *
+ * Replies typed here go out of the conversation's mailbox and are stored as outbound
+ * outreach_inbound_messages rows, not email logs, so a human answering never uses up the
+ * automated daily limit. Every body is shown as plain text (a reply comes from a stranger).
  *
  * webhook() is the one unauthenticated action in the module. It carries no session and
  * no CSRF token, so it proves itself with a shared secret derived from the settings row
@@ -33,8 +50,8 @@ use Illuminate\Support\Facades\Validator;
  */
 class InboxController extends Controller
 {
-    /** Threads listed in one page of the sidebar. */
-    const MAX_THREADS = 200;
+    /** Conversations listed in one page of the sidebar. */
+    const MAX_THREADS = 300;
 
     /** Messages pulled per side when building one conversation. */
     const MAX_THREAD_ENTRIES = 200;
@@ -50,6 +67,8 @@ class InboxController extends Controller
 
     /** Subject lines that mean "this never reached a human". */
     const BOUNCE_SUBJECT_PATTERN = '/undeliverable|delivery status notification|returned mail|delivery has failed|mail delivery failed|failure notice/i';
+
+    const STATUSES = ['open', 'done', 'moved', 'all'];
 
     /** @var \App\Modules\OutreachEngine\Services\SettingsResolver */
     protected $resolver;
@@ -91,130 +110,149 @@ class InboxController extends Controller
         return route('outreach.inbox.webhook') . '?s=' . $settings->id . '&token=' . $token;
     }
 
-    /**
-     * Render the inbox screen. The thread list and conversations load over AJAX.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\View\View
-     */
+    /** The Inbox page. The conversations and threads load over AJAX. */
     public function index(Request $request)
     {
         $userId = (int) Auth::id();
-        $settings = $this->resolver->forUser($userId);
-
-        $unreadCount = OutreachInboundMessage::query()
-            ->active()
-            ->forUser($userId)
-            ->unread()
-            ->count();
+        $boxes = new Mailboxes($this->resolver->forUser($userId));
+        $all = $boxes->all();
 
         return view('outreach::inbox', [
-            'settings' => $settings,
-            'unreadCount' => $unreadCount,
-            'imapConfigured' => $settings->imapConfigured(),
-            'smtpConfigured' => $settings->smtpConfigured(),
+            'mailboxes' => array_values(array_map(function (Mailbox $m) {
+                return $m->present();
+            }, $all)),
+            'anyImap' => collect($all)->contains(function (Mailbox $m) {
+                return $m->imapReady();
+            }),
+            'anySmtp' => collect($all)->contains(function (Mailbox $m) {
+                return $m->smtpReady();
+            }),
+            'ready' => OutreachConversation::tableExists(),
+            'openConversationId' => $request->filled('c') ? (int) $request->query('c') : null,
             'openLeadId' => $request->filled('lead') ? (int) $request->query('lead') : null,
+            'startMailbox' => (string) $request->query('mailbox', 'all'),
         ]);
     }
 
     /**
-     * Thread list: every lead that has messages, newest conversation first.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\JsonResponse
+     * The conversations, newest first, for a mailbox ('all' or a key) and a status
+     * (open, done, moved, all), with the counts for the pills and tabs.
      */
     public function threads(Request $request)
     {
         try {
             $userId = (int) Auth::id();
+            $boxes = new Mailboxes($this->resolver->forUser($userId));
 
-            $aggregates = OutreachInboundMessage::query()
-                ->active()
-                ->forUser($userId)
-                ->whereNotNull('leadId')
-                ->selectRaw(
-                    'leadId,'
-                    . ' COUNT(*) as messageCount,'
-                    . ' SUM(CASE WHEN direction = ? AND readAt IS NULL THEN 1 ELSE 0 END) as unreadCount,'
-                    . ' MAX(CASE WHEN isBounce = 1 THEN 1 ELSE 0 END) as hasBounce,'
-                    . ' MAX(COALESCE(receivedAt, created_at)) as lastMessageAt',
-                    [OutreachInboundMessage::DIRECTION_INBOUND]
-                )
-                ->groupBy('leadId')
-                ->orderByDesc('lastMessageAt')
-                ->limit(self::MAX_THREADS)
-                ->get();
-
-            if ($aggregates->isEmpty()) {
-                return response()->json([
-                    'success' => true,
-                    'message' => 'No conversations yet.',
-                    'data' => [
-                        'threads' => [],
-                        'unreadTotal' => 0,
-                        'unmatchedCount' => $this->unmatchedCount($userId),
-                    ],
-                ]);
+            if (!OutreachConversation::tableExists()) {
+                return response()->json(['success' => true, 'message' => 'No conversations yet.', 'data' => [
+                    'threads' => [], 'counts' => ['statuses' => [], 'mailboxes' => []], 'unreadTotal' => 0, 'unmatchedCount' => 0]]);
             }
 
-            $leadIds = $aggregates->pluck('leadId')->map(function ($id) {
-                return (int) $id;
-            })->all();
-
-            $leads = OutreachLead::query()
-                ->active()
-                ->forUser($userId)
-                ->whereIn('id', $leadIds)
-                ->get()
-                ->keyBy('id');
-
-            $snippets = $this->latestSnippets($userId, $leadIds);
-
-            $onlyUnread = $request->boolean('unreadOnly');
+            $mailbox = (string) $request->query('mailbox', 'all');
+            $status = in_array($request->query('status'), self::STATUSES, true) ? (string) $request->query('status') : 'open';
             $search = trim((string) $request->query('search', ''));
 
-            $threads = [];
+            $base = OutreachConversation::query()->active()->forUser($userId);
+
+            // Unread replies per lead and mailbox. The unread set is small: it is read
+            // whole and matched to the conversations here.
+            $unread = [];
+            OutreachInboundMessage::query()->active()->forUser($userId)->unread()->where('isBounce', false)->whereNotNull('leadId')
+                ->selectRaw('leadId, mailbox, COUNT(*) as n')->groupBy('leadId', 'mailbox')->get()
+                ->each(function ($row) use (&$unread) {
+                    $unread[(int) $row->leadId . '|' . ($row->mailbox ?: 'main')] = (int) $row->n;
+                });
+
+            // The pills: open conversations and their unread replies per mailbox.
+            $perMailbox = [];
             $unreadTotal = 0;
+            (clone $base)->where('status', OutreachConversation::STATUS_OPEN)->get(['leadId', 'mailbox'])
+                ->each(function ($c) use (&$perMailbox, &$unreadTotal, $unread) {
+                    $key = $c->mailbox ?: 'main';
+                    $n = $unread[(int) $c->leadId . '|' . $key] ?? 0;
+                    $perMailbox[$key]['open'] = ($perMailbox[$key]['open'] ?? 0) + 1;
+                    $perMailbox[$key]['unread'] = ($perMailbox[$key]['unread'] ?? 0) + $n;
+                    $unreadTotal += $n;
+                });
 
-            foreach ($aggregates as $row) {
-                $leadId = (int) $row->leadId;
-                $lead = $leads->get($leadId);
+            $statusCounts = ['open' => 0, 'done' => 0, 'moved' => 0, 'all' => 0];
+            (clone $base)->when($mailbox !== 'all', function ($q) use ($mailbox) {
+                $q->where('mailbox', $mailbox);
+            })->selectRaw('status, COUNT(*) as n')->groupBy('status')->get()
+                ->each(function ($row) use (&$statusCounts) {
+                    $statusCounts[(string) $row->status] = (int) $row->n;
+                    $statusCounts['all'] += (int) $row->n;
+                });
 
-                // The lead was soft deleted after its messages arrived - the conversation has
-                // nothing left to attach to, so it drops out of the list.
+            $conversations = (clone $base)
+                ->when($mailbox !== 'all', function ($q) use ($mailbox) {
+                    $q->where('mailbox', $mailbox);
+                })
+                ->when($status !== 'all', function ($q) use ($status) {
+                    $q->where('status', $status);
+                })
+                ->when($search !== '', function ($q) use ($search, $userId) {
+                    $like = '%' . addcslashes($search, '%_\\') . '%';
+                    $q->whereIn('leadId', OutreachLead::query()->forUser($userId)->where(function ($w) use ($like) {
+                        $w->where('businessName', 'like', $like)->orWhere('email', 'like', $like)->orWhere('city', 'like', $like);
+                    })->select('id'));
+                })
+                ->orderByRaw('COALESCE(lastMessageAt, handedAt, created_at) DESC')->orderByDesc('id')
+                ->limit(self::MAX_THREADS)->get();
+
+            $leadIds = $conversations->pluck('leadId')->map(function ($id) {
+                return (int) $id;
+            })->unique()->values()->all();
+
+            $leads = empty($leadIds) ? collect() : OutreachLead::query()->active()->forUser($userId)->whereIn('id', $leadIds)->get()->keyBy('id');
+            $flowNames = $this->flowNames($userId, $conversations->pluck('flowId')->merge($conversations->pluck('movedToFlowId'))->filter()->all());
+            $latest = $this->latestPerConversation($userId, $leadIds);
+            $labels = OutreachConversation::sourceLabels();
+            $onlyUnread = $request->boolean('unreadOnly');
+
+            $threads = [];
+
+            foreach ($conversations as $c) {
+                $lead = $leads->get((int) $c->leadId);
+
                 if (!$lead) {
+                    continue;   // the lead was deleted
+                }
+
+                $key = $c->mailbox ?: 'main';
+                $n = $unread[(int) $c->leadId . '|' . $key] ?? 0;
+
+                if ($onlyUnread && $n === 0) {
                     continue;
                 }
 
-                $unread = (int) $row->unreadCount;
-                $unreadTotal += $unread;
-
-                if ($onlyUnread && $unread === 0) {
-                    continue;
-                }
-
-                if ($search !== '' && !$this->leadMatchesSearch($lead, $search)) {
-                    continue;
-                }
-
-                $lastMessageAt = $this->toCarbon($row->lastMessageAt);
-                $snippet = $snippets[$leadId] ?? null;
+                $company = $c->companyId ? $boxes->company((int) $c->companyId) : null;
+                $last = $latest[(int) $c->leadId . '|' . $key] ?? null;
+                $at = $c->lastMessageAt ?: ($c->handedAt ?: $c->created_at);
 
                 $threads[] = [
-                    'leadId' => $leadId,
-                    'businessName' => (string) $lead->businessName,
+                    'id' => (int) $c->id,
+                    'leadId' => (int) $lead->id,
+                    'businessName' => (string) ($lead->businessName ?: $lead->email),
                     'email' => (string) $lead->email,
                     'location' => $lead->display_location,
-                    'outreachStatus' => (string) $lead->outreachStatus,
-                    'statusBadge' => $lead->outreach_status_badge,
-                    'unreadCount' => $unread,
-                    'messageCount' => (int) $row->messageCount,
-                    'hasBounce' => (bool) $row->hasBounce,
-                    'lastMessageAt' => $lastMessageAt ? $lastMessageAt->format('Y-m-d H:i:s') : null,
-                    'lastMessageLabel' => $lastMessageAt ? $this->humanTime($lastMessageAt) : '',
-                    'lastDirection' => $snippet['direction'] ?? OutreachInboundMessage::DIRECTION_INBOUND,
-                    'subject' => $snippet['subject'] ?? '',
-                    'snippet' => $snippet['snippet'] ?? '',
+                    'mailbox' => $key,
+                    'mailboxName' => $this->mailboxName($boxes, $key),
+                    'companyName' => $company ? (string) $company->name : null,
+                    'color' => $company ? $company->badgeColor() : '#74788d',
+                    'status' => (string) $c->status,
+                    'source' => (string) $c->source,
+                    'sourceLabel' => $labels[$c->source] ?? 'Conversation',
+                    'note' => (string) $c->note,
+                    'flowName' => $c->flowId ? ($flowNames[(int) $c->flowId] ?? null) : null,
+                    'movedToFlowName' => $c->movedToFlowId ? ($flowNames[(int) $c->movedToFlowId] ?? null) : null,
+                    'unreadCount' => $n,
+                    'lastAt' => $at ? Carbon::parse($at)->format('Y-m-d H:i:s') : null,
+                    'lastAtLabel' => $at ? $this->shortTime(Carbon::parse($at)) : '',
+                    'lastDirection' => $last['direction'] ?? null,
+                    'subject' => $last['subject'] ?? '',
+                    'snippet' => $last['snippet'] ?? ((string) $c->note),
                 ];
             }
 
@@ -223,87 +261,65 @@ class InboxController extends Controller
                 'message' => count($threads) . ' ' . (count($threads) === 1 ? 'conversation' : 'conversations') . '.',
                 'data' => [
                     'threads' => $threads,
+                    'counts' => ['statuses' => $statusCounts, 'mailboxes' => $perMailbox],
                     'unreadTotal' => $unreadTotal,
                     'unmatchedCount' => $this->unmatchedCount($userId),
                 ],
             ]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] Loading inbox threads failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Loading inbox conversations failed: ' . $e->getMessage());
 
-            return response()->json([
-                'success' => false,
-                'message' => 'An error occurred while loading your conversations.',
-            ], 500);
+            return response()->json(['success' => false, 'message' => 'An error occurred while loading your conversations.'], 500);
         }
     }
 
     /**
-     * One conversation, oldest first: our sends interleaved with everything that came
-     * back and every quick reply we typed here.
-     *
-     * Read-only on purpose. Opening a thread does not mark it read - that is what the
-     * markRead endpoint is for, and a GET should not change state.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\JsonResponse
+     * One conversation, oldest first: the flow's emails (folded on the page), what came
+     * back, and what was typed here, all in this conversation's mailbox. Read-only: opening
+     * it does not mark it read (markRead does).
      */
     public function thread(Request $request)
     {
         try {
             $userId = (int) Auth::id();
-            $lead = $this->findOwnedLead((int) $request->input('leadId'), $userId);
+            $conversation = $this->findConversation((int) $request->input('conversationId'), $userId);
 
-            if (!$lead) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Lead not found.',
-                ], 404);
+            if (!$conversation) {
+                return response()->json(['success' => false, 'message' => 'That conversation was not found.'], 404);
             }
 
-            $logs = OutreachEmailLog::query()
-                ->active()
-                ->forUser($userId)
-                ->where('leadId', $lead->id)
-                ->orderByDesc('id')
-                ->limit(self::MAX_THREAD_ENTRIES)
-                ->get();
+            $lead = $this->findOwnedLead((int) $conversation->leadId, $userId);
 
-            $messages = OutreachInboundMessage::query()
-                ->active()
-                ->forUser($userId)
-                ->where('leadId', $lead->id)
-                ->orderByDesc('id')
-                ->limit(self::MAX_THREAD_ENTRIES)
-                ->get();
+            if (!$lead) {
+                return response()->json(['success' => false, 'message' => 'The lead of this conversation was deleted.'], 404);
+            }
 
-            // Resolved once: the From identity is the same for every entry, and this is a
-            // database read that has no business being inside the loop.
-            $settings = $this->resolver->forUser($userId);
-            $fromEmail = (string) $settings->smtpFromEmail;
-            $fromName = (string) $settings->smtpFromName;
+            $boxes = new Mailboxes($this->resolver->forUser($userId));
+            $key = $conversation->mailbox ?: 'main';
+            $mailbox = $boxes->byKey($key);
 
+            $logs = OutreachEmailLog::query()->active()->forUser($userId)->where('leadId', $lead->id)->where('mailbox', $key)
+                ->orderByDesc('id')->limit(self::MAX_THREAD_ENTRIES)->get();
+            $messages = OutreachInboundMessage::query()->active()->forUser($userId)->where('leadId', $lead->id)->where('mailbox', $key)
+                ->orderByDesc('id')->limit(self::MAX_THREAD_ENTRIES)->get();
+            $flowNames = $this->flowNames($userId, $logs->pluck('flowId')->merge([$conversation->flowId, $conversation->movedToFlowId])->filter()->all());
+
+            $fromEmail = $mailbox ? $mailbox->address() : '';
+            $fromName = $mailbox ? $mailbox->fromName() : '';
             $entries = [];
 
             foreach ($logs as $log) {
-                // A queued log has not left yet; sentAt is null, so created_at is the only
-                // honest position for it on the timeline.
                 $when = $log->sentAt ?: $log->created_at;
-
                 $entries[] = [
-                    'type' => 'sent',
-                    'direction' => OutreachInboundMessage::DIRECTION_OUTBOUND,
+                    'type' => 'flow',
                     'id' => 'log-' . $log->id,
-                    'logId' => (int) $log->id,
                     'subject' => (string) $log->subjectUsed,
-                    'isHtml' => true,
-                    'body' => $this->clip((string) $log->bodyUsed, self::MAX_BODY_CHARS),
-                    'bodyPlain' => $this->plainBody((string) $log->bodyUsed),
+                    'body' => $this->plainBody((string) $log->bodyUsed),
                     'from' => $fromEmail,
                     'fromName' => $fromName,
+                    'flowName' => $log->flowId ? ($flowNames[(int) $log->flowId] ?? 'A flow') : 'Email Flow',
                     'status' => (string) $log->status,
-                    'statusBadge' => $log->status_badge,
                     'isBounce' => false,
-                    'aiRephrased' => (bool) $log->aiRephrased,
                     'errorMessage' => $log->errorMessage ? mb_substr((string) $log->errorMessage, 0, 500) : null,
                     'at' => $when ? $when->format('Y-m-d H:i:s') : null,
                     'atLabel' => $when ? $this->humanTime($when) : '',
@@ -314,94 +330,113 @@ class InboxController extends Controller
             foreach ($messages as $message) {
                 $when = $message->receivedAt ?: $message->created_at;
                 $isOutbound = $message->direction === OutreachInboundMessage::DIRECTION_OUTBOUND;
-
-                // Plenty of senders ship HTML only, so the text part is preferred and the
-                // HTML one flattened when it is all there is.
-                $source = trim((string) $message->bodyText) !== ''
-                    ? (string) $message->bodyText
-                    : (string) $message->bodyHtml;
+                $source = trim((string) $message->bodyText) !== '' ? (string) $message->bodyText : (string) $message->bodyHtml;
                 $plain = $this->plainBody($source);
-
-                // Our own quick replies are HTML we wrote; anything inbound is flattened.
-                $body = $isOutbound
-                    ? $this->clip((string) $message->bodyHtml, self::MAX_BODY_CHARS)
-                    : $plain;
 
                 $entries[] = [
                     'type' => $isOutbound ? 'reply' : 'received',
-                    'direction' => $isOutbound
-                        ? OutreachInboundMessage::DIRECTION_OUTBOUND
-                        : OutreachInboundMessage::DIRECTION_INBOUND,
                     'id' => 'msg-' . $message->id,
-                    'messageRowId' => (int) $message->id,
                     'subject' => (string) $message->subject,
-                    'isHtml' => $isOutbound,
-                    'body' => $body,
-                    'bodyPlain' => $plain,
+                    'body' => $plain,
+                    'newPart' => $isOutbound ? $plain : FlowText::newPart($plain),
                     'from' => (string) $message->senderEmail,
                     'fromName' => (string) $message->senderName,
                     'status' => $isOutbound ? 'sent' : 'received',
-                    'statusBadge' => $message->direction_badge,
                     'isBounce' => (bool) $message->isBounce,
-                    'aiRephrased' => false,
-                    'errorMessage' => null,
+                    'unread' => $message->isUnread(),
                     'at' => $when ? $when->format('Y-m-d H:i:s') : null,
                     'atLabel' => $when ? $this->humanTime($when) : '',
                     'sortKey' => $when ? $when->getTimestamp() : 0,
                 ];
             }
 
-            // Chronological. Equal timestamps fall back to the entry id so a send and the
-            // reply it triggered in the same second keep a stable order.
+            // Markers: when the flow handed it over, and when it went into another flow.
+            if ($conversation->handedAt && $conversation->source !== OutreachConversation::SOURCE_REPLY) {
+                $entries[] = $this->marker('handed', $conversation->handedAt,
+                    (OutreachConversation::sourceLabels()[$conversation->source] ?? 'Opened')
+                    . ($conversation->flowId && isset($flowNames[(int) $conversation->flowId]) ? ' by "' . $flowNames[(int) $conversation->flowId] . '"' : '')
+                    . ($conversation->note ? ': ' . $conversation->note : '.'));
+            }
+
+            if ($conversation->movedAt) {
+                $entries[] = $this->marker('moved', $conversation->movedAt, 'Moved into the flow "'
+                    . ($flowNames[(int) $conversation->movedToFlowId] ?? 'another flow') . '".');
+            }
+
+            // Time order; in the same second an email goes before the marker it caused.
             usort($entries, function ($a, $b) {
-                if ($a['sortKey'] === $b['sortKey']) {
-                    return strcmp($a['id'], $b['id']);
+                if ($a['sortKey'] !== $b['sortKey']) {
+                    return $a['sortKey'] < $b['sortKey'] ? -1 : 1;
                 }
 
-                return $a['sortKey'] < $b['sortKey'] ? -1 : 1;
+                return [$a['type'] === 'marker' ? 1 : 0, $a['id']] <=> [$b['type'] === 'marker' ? 1 : 0, $b['id']];
             });
+
+            $company = $conversation->companyId ? $boxes->company((int) $conversation->companyId) : null;
+            [$canReply, $reason] = $this->replyCheck($lead, $mailbox, $userId);
+            $live = OutreachFlowRun::query()->active()->forUser($userId)->where('activeLeadId', $lead->id)->first();
+            $liveFlow = $live ? OutreachFlow::query()->where('id', $live->flowId)->first(['id', 'name', 'companyId']) : null;
 
             return response()->json([
                 'success' => true,
-                'message' => count($entries) . ' ' . (count($entries) === 1 ? 'message' : 'messages') . '.',
+                'message' => count($entries) . ' ' . (count($entries) === 1 ? 'entry' : 'entries') . '.',
                 'data' => [
+                    'conversation' => [
+                        'id' => (int) $conversation->id,
+                        'status' => (string) $conversation->status,
+                        'source' => (string) $conversation->source,
+                        'sourceLabel' => OutreachConversation::sourceLabels()[$conversation->source] ?? 'Conversation',
+                        'note' => (string) $conversation->note,
+                        'mailbox' => $key,
+                        'mailboxName' => $this->mailboxName($boxes, $key),
+                        'companyName' => $company ? (string) $company->name : null,
+                        'color' => $company ? $company->badgeColor() : '#74788d',
+                        'flowName' => $conversation->flowId ? ($flowNames[(int) $conversation->flowId] ?? null) : null,
+                        'movedToFlowName' => $conversation->movedToFlowId ? ($flowNames[(int) $conversation->movedToFlowId] ?? null) : null,
+                    ],
                     'lead' => [
                         'id' => (int) $lead->id,
-                        'businessName' => (string) $lead->businessName,
+                        'businessName' => (string) ($lead->businessName ?: $lead->email),
                         'email' => (string) $lead->email,
                         'phone' => (string) $lead->phone,
                         'website' => (string) $lead->website,
                         'location' => $lead->display_location,
                         'outreachStatus' => (string) $lead->outreachStatus,
                         'statusBadge' => $lead->outreach_status_badge,
+                        'companies' => CompanyTagger::forLead($userId, $lead->batchId)->map(function ($c) {
+                            return ['id' => (int) $c->id, 'name' => (string) $c->name, 'color' => $c->badgeColor()];
+                        })->values(),
                     ],
                     'entries' => $entries,
-                    'canReply' => $settings->smtpConfigured() && $lead->hasValidEmail(),
-                    'replySubject' => $this->suggestedReplySubject($messages, $logs),
-                    'unreadCount' => $messages->filter(function ($message) {
-                        return $message->isUnread();
+                    'compose' => [
+                        'canReply' => $canReply,
+                        'reason' => $reason,
+                        'fromLabel' => $mailbox ? $mailbox->label() : 'This mailbox is gone',
+                        'fromName' => $fromName,
+                        'fromEmail' => $fromEmail,
+                        'subject' => $this->suggestedReplySubject($messages, $logs),
+                        'signature' => $company ? (string) $company->signature : '',
+                        'liveFlow' => $liveFlow ? [
+                            'name' => (string) $liveFlow->name,
+                            'sameMailbox' => $boxes->forFlow($liveFlow)->key === $key,
+                        ] : null,
+                    ],
+                    'unreadCount' => $messages->filter(function ($m) {
+                        return $m->isUnread();
                     })->count(),
                 ],
             ]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] Loading thread ' . $leadId . ' failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Loading an inbox conversation failed: ' . $e->getMessage());
 
-            return response()->json([
-                'success' => false,
-                'message' => 'An error occurred while loading the conversation.',
-            ], 500);
+            return response()->json(['success' => false, 'message' => 'An error occurred while loading the conversation.'], 500);
         }
     }
 
     /**
-     * Send a quick reply into a thread.
-     *
-     * The reply is recorded as an OUTBOUND outreach_inbound_messages row, not as an
-     * email log: the daily cap counts sent logs, and a human answering a prospect must
-     * not eat into the campaign's automated quota.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\JsonResponse
+     * Send a reply from the conversation's mailbox. Typed as plain text (a blank line is a
+     * new paragraph), sent as simple HTML with a plain text part, threaded onto their
+     * newest email. Stored as an outbound message, outside the automated daily limit.
      */
     public function reply(Request $request)
     {
@@ -409,71 +444,50 @@ class InboxController extends Controller
             $userId = (int) Auth::id();
 
             $validator = Validator::make($request->all(), [
-                'leadId' => 'required|integer|min:1',
+                'conversationId' => 'required|integer|min:1',
                 'subject' => 'required|string|max:500',
-                'body' => 'required|string|max:200000',
+                'body' => 'required|string|max:50000',
             ], [
-                'leadId.required' => 'No conversation was selected.',
+                'conversationId.required' => 'No conversation was selected.',
                 'subject.required' => 'A subject line is required.',
                 'body.required' => 'The reply cannot be empty.',
             ]);
 
             if ($validator->fails()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => $validator->errors()->first(),
-                    'errors' => $validator->errors(),
-                ], 422);
+                return response()->json(['success' => false, 'message' => $validator->errors()->first(), 'errors' => $validator->errors()], 422);
             }
 
-            $lead = $this->findOwnedLead((int) $request->input('leadId'), $userId);
+            $conversation = $this->findConversation((int) $request->input('conversationId'), $userId);
+            $lead = $conversation ? $this->findOwnedLead((int) $conversation->leadId, $userId) : null;
 
-            if (!$lead) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Lead not found.',
-                ], 404);
+            if (!$conversation || !$lead) {
+                return response()->json(['success' => false, 'message' => 'That conversation was not found.'], 404);
             }
 
-            if (!$lead->hasValidEmail()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'This lead has no valid email address to reply to.',
-                ], 422);
-            }
+            $boxes = new Mailboxes($this->resolver->forUser($userId));
+            $key = $conversation->mailbox ?: 'main';
+            $mailbox = $boxes->byKey($key);
+            [$canReply, $reason] = $this->replyCheck($lead, $mailbox, $userId);
 
-            $settings = $this->resolver->forUser($userId);
-
-            if (!$settings->smtpConfigured()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'SMTP is not configured. Add the host, username, password and From address in Settings first.',
-                ], 422);
+            if (!$canReply) {
+                return response()->json(['success' => false, 'message' => $reason], 422);
             }
 
             $subject = trim((string) $request->input('subject'));
-            $bodyHtml = trim((string) $request->input('body'));
+            $text = trim(str_replace(["\r\n", "\r"], "\n", (string) $request->input('body')));
+            $html = SpamScore::toHtml($text);
+            [$inReplyTo, $references] = $this->threadReferences($userId, (int) $lead->id, $key);
 
-            // Threading: answer the newest thing they actually sent us, so the reply lands
-            // inside the existing conversation in their mail client.
-            $inReplyTo = $this->latestThreadReference($userId, (int) $lead->id);
-
-            $mailer = new SmtpMailerService($settings);
-            $sent = $mailer->send(
-                (string) $lead->email,
-                (string) $lead->businessName,
-                $subject,
-                $bodyHtml,
-                $inReplyTo
-            );
+            $mailer = app()->makeWith(SmtpMailerService::class, ['settings' => $mailbox->settings]);
+            $sent = $mailer->send((string) $lead->email, (string) $lead->businessName, $subject, $html, $inReplyTo, $references);
 
             if (empty($sent['success'])) {
-                Log::warning('[OutreachEngine] Reply to lead ' . $lead->id . ' failed: ' . (string) ($sent['error'] ?? ''));
+                Log::warning('[OutreachEngine] Inbox reply to lead ' . $lead->id . ' failed: ' . (string) ($sent['error'] ?? ''));
 
-                return response()->json([
-                    'success' => false,
-                    'message' => (string) ($sent['error'] ?: 'The reply could not be sent.'),
-                ], 422);
+                $why = trim((string) ($sent['error'] ?? ''));
+
+                return response()->json(['success' => false, 'message' => 'Not sent: ' . ($why !== '' ? mb_substr($why, 0, 250) : 'the mail server did not take it.')
+                    . ' Your words are kept here; check the sending details of ' . ($mailbox->isMain() ? 'the main mailbox (Settings > SMTP)' : ($mailbox->company ? $mailbox->company->name : 'this company') . ' (Settings > Companies)') . ', then send again.'], 422);
             }
 
             $now = Carbon::now('Asia/Manila');
@@ -483,162 +497,328 @@ class InboxController extends Controller
                 'leadId' => $lead->id,
                 'uidValidity' => null,
                 // No UID: a null keeps our own replies out of unique(usersId, messageUid),
-                // which belongs to the IMAP poller.
+                // which belongs to the IMAP reader.
                 'messageUid' => null,
                 'messageId' => $sent['messageId'] ?? null,
                 'inReplyTo' => $inReplyTo,
-                'senderEmail' => (string) $settings->smtpFromEmail,
-                'senderName' => (string) $settings->smtpFromName,
+                'senderEmail' => $mailbox->address(),
+                'senderName' => $mailbox->fromName(),
                 'subject' => $subject,
-                'bodyText' => $this->plainBody($bodyHtml),
-                'bodyHtml' => $bodyHtml,
+                'bodyText' => $text,
+                'bodyHtml' => $html,
                 'direction' => OutreachInboundMessage::DIRECTION_OUTBOUND,
                 'isBounce' => false,
-                // Our own message is read by definition; leaving readAt null would inflate
-                // the unread badge with our own words.
                 'readAt' => $now,
                 'isReplied' => false,
                 'receivedAt' => $now,
+                'mailbox' => $key,
+                'companyId' => $conversation->companyId ?: $mailbox->companyId(),
                 'delete_status' => 'active',
             ]);
 
-            // Everything they sent has now been answered, and seen.
-            OutreachInboundMessage::query()
-                ->active()
-                ->forUser($userId)
-                ->where('leadId', $lead->id)
-                ->inbound()
-                ->update(['isReplied' => true]);
+            // Everything they sent into this mailbox has now been answered, and seen.
+            OutreachInboundMessage::query()->active()->forUser($userId)->where('leadId', $lead->id)->where('mailbox', $key)
+                ->inbound()->update(['isReplied' => true]);
+            OutreachInboundMessage::query()->active()->forUser($userId)->where('leadId', $lead->id)->where('mailbox', $key)
+                ->unread()->update(['readAt' => $now]);
 
-            OutreachInboundMessage::query()
-                ->active()
-                ->forUser($userId)
-                ->where('leadId', $lead->id)
-                ->inbound()
-                ->whereNull('readAt')
-                ->update(['readAt' => $now]);
+            Conversations::touched($conversation, $now);
 
             return response()->json([
                 'success' => true,
-                'message' => 'Reply sent to ' . $lead->email . '.',
-                'data' => [
-                    'messageRowId' => (int) $row->id,
-                    'messageId' => $sent['messageId'] ?? null,
-                    'leadId' => (int) $lead->id,
-                    'at' => $now->format('Y-m-d H:i:s'),
-                    'atLabel' => $this->humanTime($now),
-                ],
+                'message' => 'Sent to ' . $lead->email . ' from ' . $mailbox->address() . '.',
+                'data' => ['messageRowId' => (int) $row->id, 'at' => $now->format('Y-m-d H:i:s'), 'atLabel' => $this->humanTime($now)],
             ]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] Sending a reply failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Sending an inbox reply failed: ' . $e->getMessage());
 
-            return response()->json([
-                'success' => false,
-                'message' => 'An error occurred while sending the reply.',
-            ], 500);
+            return response()->json(['success' => false, 'message' => 'An error occurred while sending the reply.'], 500);
         }
     }
 
-    /**
-     * Poll the mailbox now instead of waiting for the five-minute cron.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\JsonResponse
-     */
+    /** Read every mailbox (or one: ?mailbox=key) now instead of waiting for the 5-minute check. */
     public function fetchNow(Request $request)
     {
         try {
             $userId = (int) Auth::id();
-            $settings = $this->resolver->forUser($userId);
+            $boxes = new Mailboxes($this->resolver->forUser($userId));
+            $only = (string) $request->input('mailbox', 'all');
+            $limit = max(1, min((int) $request->input('limit', 50), 200));
 
-            if (!$settings->imapConfigured()) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'IMAP is not configured. Add the host, username and password in Settings first.',
-                ], 422);
+            $stored = 0;
+            $read = 0;
+            $errors = [];
+
+            foreach ($boxes->all() as $key => $mailbox) {
+                if (($only !== 'all' && $only !== $key) || !$mailbox->imapReady()) {
+                    continue;
+                }
+
+                $read++;
+                $imap = app()->makeWith(ImapClientService::class, ['settings' => $mailbox->settings]);
+                $result = (new InboundProcessor($mailbox->settings, $imap, $mailbox))->run($userId, $limit);
+                $stored += (int) ($result['stored'] ?? 0);
+
+                if ($mailbox->company) {
+                    try {
+                        $mailbox->company->forceFill([
+                            'lastFetchAt' => Carbon::now('Asia/Manila'),
+                            'lastFetchError' => !empty($result['error']) ? mb_substr((string) $result['error'], 0, 250) : null,
+                        ])->save();
+                    } catch (\Throwable $e) {
+                        // the check itself worked
+                    }
+                }
+
+                if (!empty($result['error'])) {
+                    $errors[] = $mailbox->label() . ': ' . $result['error'];
+                }
             }
 
-            $limit = (int) $request->input('limit', 50);
-            $limit = max(1, min($limit, 200));
-
-            $processor = new InboundProcessor($settings, new ImapClientService($settings));
-            $result = $processor->run($userId, $limit);
-
-            if (!empty($result['error'])) {
-                return response()->json([
-                    'success' => false,
-                    'message' => (string) $result['error'],
-                    'data' => $result,
-                ], 422);
+            if ($read === 0) {
+                return response()->json(['success' => false, 'message' => 'No mailbox can be read yet. Add the IMAP details in Lead Finder > Settings (IMAP, or Companies).'], 422);
             }
 
-            $stored = (int) ($result['stored'] ?? 0);
+            $message = $stored === 0 ? 'Checked ' . ($read === 1 ? 'the mailbox' : $read . ' mailboxes') . ': nothing new.'
+                : $stored . ' new ' . ($stored === 1 ? 'message' : 'messages') . '.';
 
             return response()->json([
-                'success' => true,
-                'message' => $stored === 0
-                    ? 'Mailbox checked - nothing new.'
-                    : $stored . ' new ' . ($stored === 1 ? 'message' : 'messages') . ' stored.',
-                'data' => $result,
-            ]);
+                'success' => empty($errors) || $stored > 0,
+                'message' => $message . (!empty($errors) ? ' ' . implode(' ', $errors) : ''),
+                'data' => ['stored' => $stored, 'mailboxes' => $read, 'errors' => $errors],
+            ], empty($errors) || $stored > 0 ? 200 : 422);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] Manual inbox fetch failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Manual inbox check failed: ' . $e->getMessage());
 
-            return response()->json([
-                'success' => false,
-                'message' => 'An error occurred while checking the mailbox.',
-            ], 500);
+            return response()->json(['success' => false, 'message' => 'An error occurred while checking the mailboxes.'], 500);
+        }
+    }
+
+    /** Mark a conversation's replies as read. */
+    public function markRead(Request $request)
+    {
+        try {
+            $userId = (int) Auth::id();
+            $conversation = $this->findConversation((int) $request->input('conversationId'), $userId);
+
+            if (!$conversation) {
+                return response()->json(['success' => false, 'message' => 'That conversation was not found.'], 404);
+            }
+
+            $marked = OutreachInboundMessage::query()->active()->forUser($userId)
+                ->where('leadId', $conversation->leadId)->where('mailbox', $conversation->mailbox ?: 'main')
+                ->unread()->update(['readAt' => Carbon::now('Asia/Manila')]);
+
+            return response()->json(['success' => true, 'message' => $marked === 0 ? 'Nothing left to mark.' : $marked . ' marked as read.',
+                'data' => ['conversationId' => (int) $conversation->id, 'marked' => $marked]]);
+        } catch (\Throwable $e) {
+            Log::error('[OutreachEngine] Marking a conversation read failed: ' . $e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'An error occurred while updating the conversation.'], 500);
+        }
+    }
+
+    /** Put a conversation away (done) or bring it back (open). A new reply opens it again by itself. */
+    public function status(Request $request)
+    {
+        try {
+            $userId = (int) Auth::id();
+            $conversation = $this->findConversation((int) $request->input('conversationId'), $userId);
+            $to = (string) $request->input('status');
+
+            if (!$conversation) {
+                return response()->json(['success' => false, 'message' => 'That conversation was not found.'], 404);
+            }
+
+            if (!in_array($to, [OutreachConversation::STATUS_OPEN, OutreachConversation::STATUS_DONE], true)) {
+                return response()->json(['success' => false, 'message' => 'Choose open or done.'], 422);
+            }
+
+            $conversation->update([
+                'status' => $to,
+                'doneAt' => $to === OutreachConversation::STATUS_DONE ? Carbon::now('Asia/Manila') : null,
+            ]);
+
+            return response()->json(['success' => true, 'message' => $to === OutreachConversation::STATUS_DONE
+                ? 'Marked done. If they write again it comes back to Open.' : 'Back in Open.']);
+        } catch (\Throwable $e) {
+            Log::error('[OutreachEngine] Changing a conversation status failed: ' . $e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'The conversation could not be updated.'], 500);
         }
     }
 
     /**
-     * Mark one lead's inbound messages as read.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\JsonResponse
+     * Open a lead's conversation from elsewhere (?lead= on the Inbox page): its newest
+     * conversation, or a new one in the mailbox that last wrote to them.
      */
-    public function markRead(Request $request)
+    public function open(Request $request)
     {
         try {
             $userId = (int) Auth::id();
             $lead = $this->findOwnedLead((int) $request->input('leadId'), $userId);
 
-            if (!$lead) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Lead not found.',
-                ], 404);
+            if (!$lead || !OutreachConversation::tableExists()) {
+                return response()->json(['success' => false, 'message' => 'That lead was not found.'], 404);
             }
 
-            $marked = OutreachInboundMessage::query()
-                ->active()
-                ->forUser($userId)
-                ->where('leadId', $lead->id)
-                ->unread()
-                ->update(['readAt' => Carbon::now('Asia/Manila')]);
+            $existing = OutreachConversation::query()->active()->forUser($userId)->where('leadId', $lead->id)
+                ->orderByRaw("CASE WHEN status = 'open' THEN 0 ELSE 1 END")
+                ->orderByRaw('COALESCE(lastMessageAt, handedAt, created_at) DESC')->first();
 
-            $unreadTotal = OutreachInboundMessage::query()
-                ->active()
-                ->forUser($userId)
-                ->unread()
-                ->count();
+            if ($existing) {
+                return response()->json(['success' => true, 'message' => 'Opened.', 'data' => ['conversationId' => (int) $existing->id, 'status' => $existing->status, 'mailbox' => $existing->mailbox]]);
+            }
 
-            return response()->json([
-                'success' => true,
-                'message' => $marked === 0 ? 'Nothing left to mark.' : $marked . ' marked as read.',
-                'data' => [
-                    'leadId' => (int) $lead->id,
-                    'marked' => $marked,
-                    'unreadTotal' => $unreadTotal,
-                ],
-            ]);
+            $log = OutreachEmailLog::query()->active()->forUser($userId)->where('leadId', $lead->id)->orderByDesc('id')->first(['mailbox', 'companyId']);
+            $message = OutreachInboundMessage::query()->active()->forUser($userId)->where('leadId', $lead->id)->orderByDesc('id')->first(['mailbox', 'companyId']);
+            $from = $message ?: $log;
+
+            $conversation = Conversations::open($userId, (int) $lead->id, $from ? ($from->mailbox ?: 'main') : 'main',
+                $from && $from->companyId ? (int) $from->companyId : null, OutreachConversation::SOURCE_MANUAL);
+
+            if (!$conversation) {
+                return response()->json(['success' => false, 'message' => 'The conversation could not be opened.'], 500);
+            }
+
+            return response()->json(['success' => true, 'message' => 'Opened.', 'data' => ['conversationId' => (int) $conversation->id, 'status' => $conversation->status, 'mailbox' => $conversation->mailbox]]);
         } catch (\Throwable $e) {
-            Log::error('[OutreachEngine] Marking thread ' . $leadId . ' read failed: ' . $e->getMessage());
+            Log::error('[OutreachEngine] Opening a conversation failed: ' . $e->getMessage());
 
-            return response()->json([
-                'success' => false,
-                'message' => 'An error occurred while updating the conversation.',
-            ], 500);
+            return response()->json(['success' => false, 'message' => 'The conversation could not be opened.'], 500);
+        }
+    }
+
+    /**
+     * The flows this conversation's lead can be moved into, per company: the companies its
+     * search is tagged with first, flows it has already been through greyed out.
+     */
+    public function moveOptions(Request $request)
+    {
+        try {
+            $userId = (int) Auth::id();
+            $conversation = $this->findConversation((int) $request->input('conversationId'), $userId);
+            $lead = $conversation ? $this->findOwnedLead((int) $conversation->leadId, $userId) : null;
+
+            if (!$conversation || !$lead) {
+                return response()->json(['success' => false, 'message' => 'That conversation was not found.'], 404);
+            }
+
+            $boxes = new Mailboxes($this->resolver->forUser($userId));
+            $tagged = CompanyTagger::forLead($userId, $lead->batchId)->pluck('id')->map(function ($id) {
+                return (int) $id;
+            })->all();
+            $ran = OutreachFlowRun::query()->forUser($userId)->where('leadId', $lead->id)->pluck('flowId')->map(function ($id) {
+                return (int) $id;
+            })->all();
+
+            $flows = [];
+            foreach (OutreachFlow::query()->active()->forUser($userId)->orderBy('name')->get(['id', 'name', 'status', 'companyId']) as $flow) {
+                $company = $flow->companyId ? $boxes->company((int) $flow->companyId) : null;
+                $mailbox = $boxes->forFlow($flow);
+                $companyId = $company && $company->delete_status === 'active' ? (int) $company->id : null;
+
+                $flows[] = [
+                    'id' => (int) $flow->id,
+                    'name' => (string) $flow->name,
+                    'on' => $flow->isOn(),
+                    'companyId' => $companyId,
+                    'companyName' => $companyId ? (string) $company->name : 'No company',
+                    'color' => $companyId ? $company->badgeColor() : '#74788d',
+                    'mailbox' => $mailbox->key,
+                    'mailboxLabel' => $mailbox->label(),
+                    'ready' => $mailbox->smtpReady(),
+                    'capToday' => $mailbox->cap(),
+                    'alreadyRan' => in_array((int) $flow->id, $ran, true),
+                    'suggested' => $companyId !== null && in_array($companyId, $tagged, true) && $companyId !== (int) $conversation->companyId,
+                    'sameCompany' => $companyId !== null && $companyId === (int) $conversation->companyId,
+                ];
+            }
+
+            usort($flows, function ($a, $b) {
+                return [$a['alreadyRan'] ? 1 : 0, $a['suggested'] ? 0 : 1, $a['sameCompany'] ? 1 : 0, $a['on'] ? 0 : 1, mb_strtolower($a['name'])]
+                    <=> [$b['alreadyRan'] ? 1 : 0, $b['suggested'] ? 0 : 1, $b['sameCompany'] ? 1 : 0, $b['on'] ? 0 : 1, mb_strtolower($b['name'])];
+            });
+
+            $blocked = in_array($lead->outreachStatus, [OutreachLead::OUTREACH_UNSUBSCRIBED, OutreachLead::OUTREACH_BOUNCED], true)
+                || OutreachSuppression::blocks($userId, (string) $lead->email);
+
+            return response()->json(['success' => true, 'data' => [
+                'lead' => ['id' => (int) $lead->id, 'businessName' => (string) ($lead->businessName ?: $lead->email), 'email' => (string) $lead->email],
+                'blocked' => $blocked ? 'They are on the do-not-email list (they unsubscribed, asked to stop, or the address bounced), so no flow may email them.' : null,
+                'flows' => $flows,
+            ]]);
+        } catch (\Throwable $e) {
+            Log::error('[OutreachEngine] Loading the move options failed: ' . $e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'The flows could not be loaded.'], 500);
+        }
+    }
+
+    /** Move the conversation's lead into another flow (usually another company's). */
+    public function move(Request $request)
+    {
+        try {
+            $userId = (int) Auth::id();
+            $conversation = $this->findConversation((int) $request->input('conversationId'), $userId);
+            $lead = $conversation ? $this->findOwnedLead((int) $conversation->leadId, $userId) : null;
+            $flow = OutreachFlow::query()->active()->forUser($userId)->where('id', (int) $request->input('flowId'))->first();
+
+            if (!$conversation || !$lead) {
+                return response()->json(['success' => false, 'message' => 'That conversation was not found.'], 404);
+            }
+
+            if (!$flow) {
+                return response()->json(['success' => false, 'message' => 'Pick a flow.'], 422);
+            }
+
+            $result = (new FlowEngine($this->resolver->forUser($userId)))->moveLead($lead, $flow, $conversation);
+
+            return response()->json(['success' => (bool) $result['ok'], 'message' => (string) $result['message'],
+                'data' => ['runId' => !empty($result['run']) ? (int) $result['run']->id : null]], $result['ok'] ? 200 : 422);
+        } catch (\Throwable $e) {
+            Log::error('[OutreachEngine] Moving a lead from the Inbox failed: ' . $e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'The lead could not be moved.'], 500);
+        }
+    }
+
+    /**
+     * The spam scorer's server half, asked a moment after typing stops: SpamAssassin's
+     * score for the reply as it would go out of this mailbox, and the sending domain's
+     * SPF / DMARC / MX. The page scores the words itself, instantly.
+     */
+    public function spamCheck(Request $request)
+    {
+        try {
+            $userId = (int) Auth::id();
+            $conversation = $this->findConversation((int) $request->input('conversationId'), $userId);
+
+            if (!$conversation) {
+                return response()->json(['success' => false, 'message' => 'That conversation was not found.'], 404);
+            }
+
+            $subject = mb_substr(trim((string) $request->input('subject', '')), 0, 500);
+            $text = mb_substr(trim(str_replace(["\r\n", "\r"], "\n", (string) $request->input('body', ''))), 0, 50000);
+
+            if ($text === '') {
+                return response()->json(['success' => true, 'data' => ['assassin' => null, 'sender' => []]]);
+            }
+
+            $boxes = new Mailboxes($this->resolver->forUser($userId));
+            $mailbox = $boxes->byKey($conversation->mailbox ?: 'main') ?? $boxes->main();
+            $fromEmail = $mailbox->address();
+
+            return response()->json(['success' => true, 'data' => [
+                'assassin' => $request->boolean('skipAssassin') ? null : SpamScore::assassin($mailbox->fromName(), $fromEmail, $subject, $text),
+                'sender' => $fromEmail !== '' ? SpamScore::sender($fromEmail) : [],
+                'spamAt' => SpamScore::SPAM_AT,
+                'checkAt' => SpamScore::CHECK_AT,
+            ]]);
+        } catch (\Throwable $e) {
+            Log::error('[OutreachEngine] Inbox spam check failed: ' . $e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'The spam check could not run.'], 500);
         }
     }
 
@@ -892,47 +1072,178 @@ class InboxController extends Controller
             ->first();
     }
 
+    /** The user's own active conversation, or null. */
+    protected function findConversation(int $id, int $userId): ?OutreachConversation
+    {
+        if ($id <= 0 || !OutreachConversation::tableExists()) {
+            return null;
+        }
+
+        return OutreachConversation::query()->active()->forUser($userId)->where('id', $id)->first();
+    }
+
     /**
-     * Newest message per lead, for the thread list preview.
+     * Can a reply go out to this lead from this mailbox?
      *
-     * One query for all the leads on the page, then grouped in PHP - a per-lead
-     * subquery would be N round trips to a remote database for what fits in one.
-     *
-     * @param  array<int,int>  $leadIds
-     * @return array<int,array<string,string>>
+     * @return array{0: bool, 1: ?string}
      */
-    protected function latestSnippets(int $userId, array $leadIds): array
+    protected function replyCheck(OutreachLead $lead, ?Mailbox $mailbox, int $userId): array
+    {
+        if (!$lead->hasValidEmail()) {
+            return [false, 'This lead has no valid email address.'];
+        }
+
+        if (!$mailbox) {
+            return [false, 'This conversation\'s mailbox is gone (its company was deleted or now uses the main mailbox).'];
+        }
+
+        if ($mailbox->company && $mailbox->company->delete_status !== 'active') {
+            return [false, $mailbox->company->name . ' was deleted, so its mailbox cannot send.'];
+        }
+
+        if (!$mailbox->smtpReady()) {
+            return [false, $mailbox->label() . ' cannot send yet. Add its SMTP details in Lead Finder > Settings.'];
+        }
+
+        if (in_array($lead->outreachStatus, [OutreachLead::OUTREACH_UNSUBSCRIBED, OutreachLead::OUTREACH_BOUNCED], true)
+            || OutreachSuppression::blocks($userId, (string) $lead->email)) {
+            return [false, 'They are on the do-not-email list (they unsubscribed, asked to stop, or the address bounced).'];
+        }
+
+        return [true, null];
+    }
+
+    /**
+     * In-Reply-To and References for a reply: their newest email into this mailbox (else
+     * our newest), after the conversation's earlier message ids.
+     *
+     * @return array{0: ?string, 1: string[]}
+     */
+    protected function threadReferences(int $userId, int $leadId, string $mailbox): array
+    {
+        $chain = [];
+
+        foreach (OutreachEmailLog::query()->active()->forUser($userId)->where('leadId', $leadId)->where('mailbox', $mailbox)
+            ->whereNotNull('messageId')->orderByDesc('id')->limit(10)->get(['id', 'messageId', 'sentAt', 'created_at']) as $log) {
+            $when = $log->sentAt ?: $log->created_at;
+            $chain[($when ? $when->getTimestamp() : 0) . '-l' . $log->id] = (string) $log->messageId;
+        }
+
+        $inReplyTo = null;
+        foreach (OutreachInboundMessage::query()->active()->forUser($userId)->where('leadId', $leadId)->where('mailbox', $mailbox)
+            ->where('isBounce', false)->whereNotNull('messageId')->orderByDesc('id')->limit(10)
+            ->get(['id', 'messageId', 'direction', 'receivedAt', 'created_at']) as $message) {
+            $when = $message->receivedAt ?: $message->created_at;
+            $chain[($when ? $when->getTimestamp() : 0) . '-m' . $message->id] = (string) $message->messageId;
+
+            if ($inReplyTo === null && $message->direction === OutreachInboundMessage::DIRECTION_INBOUND) {
+                $inReplyTo = (string) $message->messageId;
+            }
+        }
+
+        ksort($chain, SORT_NATURAL);
+        $chain = array_values(array_unique(array_filter($chain)));
+
+        if ($inReplyTo === null && !empty($chain)) {
+            $inReplyTo = end($chain);
+        }
+
+        return [$inReplyTo, array_slice($chain, -10)];
+    }
+
+    /** @return array<int, string> flow id => name */
+    protected function flowNames(int $userId, array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+        return empty($ids) ? [] : OutreachFlow::query()->forUser($userId)->whereIn('id', $ids)->pluck('name', 'id')
+            ->map(function ($name) {
+                return (string) $name;
+            })->all();
+    }
+
+    /**
+     * The newest message per lead and mailbox, for the list's preview line: what came
+     * back or was typed here, else the flow's newest email.
+     *
+     * @return array<string, array{subject: string, snippet: string, direction: string}>
+     */
+    protected function latestPerConversation(int $userId, array $leadIds): array
     {
         if (empty($leadIds)) {
             return [];
         }
 
-        $messages = OutreachInboundMessage::query()
-            ->active()
-            ->forUser($userId)
-            ->whereIn('leadId', $leadIds)
-            ->orderByDesc('id')
-            ->limit(self::MAX_THREADS * 5)
-            ->get(['id', 'leadId', 'subject', 'bodyText', 'bodyHtml', 'direction']);
+        $latest = [];
 
-        $snippets = [];
+        foreach (OutreachInboundMessage::query()->active()->forUser($userId)->whereIn('leadId', $leadIds)->orderByDesc('id')
+            ->limit(self::MAX_THREADS * 4)->get(['id', 'leadId', 'mailbox', 'subject', 'bodyText', 'bodyHtml', 'direction']) as $message) {
+            $key = (int) $message->leadId . '|' . ($message->mailbox ?: 'main');
 
-        foreach ($messages as $message) {
-            $leadId = (int) $message->leadId;
-
-            // Ordered by id descending, so the first one seen for a lead is its newest.
-            if (isset($snippets[$leadId])) {
-                continue;
+            if (!isset($latest[$key])) {
+                $latest[$key] = ['subject' => (string) $message->subject, 'snippet' => $message->snippet, 'direction' => (string) $message->direction];
             }
-
-            $snippets[$leadId] = [
-                'subject' => (string) $message->subject,
-                'snippet' => $message->snippet,
-                'direction' => (string) $message->direction,
-            ];
         }
 
-        return $snippets;
+        foreach (OutreachEmailLog::query()->active()->forUser($userId)->whereIn('leadId', $leadIds)->orderByDesc('id')
+            ->limit(self::MAX_THREADS * 4)->get(['id', 'leadId', 'mailbox', 'subjectUsed', 'bodyUsed']) as $log) {
+            $key = (int) $log->leadId . '|' . ($log->mailbox ?: 'main');
+
+            if (!isset($latest[$key])) {
+                $latest[$key] = ['subject' => (string) $log->subjectUsed,
+                    'snippet' => 'Flow email: ' . FlowText::clip(preg_replace('/\s+/', ' ', FlowText::toPlain((string) $log->bodyUsed)), 110),
+                    'direction' => 'flow'];
+            }
+        }
+
+        return $latest;
+    }
+
+    protected function mailboxName(Mailboxes $boxes, string $key): string
+    {
+        $mailbox = $boxes->byKey($key);
+
+        if ($mailbox) {
+            return $mailbox->label();
+        }
+
+        if (preg_match('/^c(\d+)$/', $key, $m) && ($company = $boxes->company((int) $m[1]))) {
+            return $company->name . ' (old mailbox)';
+        }
+
+        return 'Old mailbox';
+    }
+
+    protected function marker(string $kind, $at, string $text): array
+    {
+        $when = Carbon::parse($at);
+
+        return [
+            'type' => 'marker',
+            'kind' => $kind,
+            'id' => 'mk-' . $kind,
+            'text' => $text,
+            'at' => $when->format('Y-m-d H:i:s'),
+            'atLabel' => $this->humanTime($when),
+            'sortKey' => $when->getTimestamp(),
+        ];
+    }
+
+    /** "3:04 PM" today, "Mon" this week, "Aug 21" before. */
+    protected function shortTime(Carbon $when): string
+    {
+        $when = $when->copy()->timezone('Asia/Manila');
+        $now = Carbon::now('Asia/Manila');
+
+        if ($when->isSameDay($now)) {
+            return $when->format('g:i A');
+        }
+
+        if ($when->greaterThan($now->copy()->subDays(6)->startOfDay())) {
+            return $when->format('D');
+        }
+
+        return $when->format($when->year === $now->year ? 'M j' : 'M j, Y');
     }
 
     /**
@@ -946,36 +1257,6 @@ class InboxController extends Controller
             ->forUser($userId)
             ->whereNull('leadId')
             ->count();
-    }
-
-    /**
-     * The Message-ID a quick reply should thread onto: the newest inbound message we
-     * have, falling back to the last thing we sent.
-     */
-    protected function latestThreadReference(int $userId, int $leadId): ?string
-    {
-        $inbound = OutreachInboundMessage::query()
-            ->active()
-            ->forUser($userId)
-            ->where('leadId', $leadId)
-            ->inbound()
-            ->whereNotNull('messageId')
-            ->orderByDesc('id')
-            ->first();
-
-        if ($inbound && !empty($inbound->messageId)) {
-            return (string) $inbound->messageId;
-        }
-
-        $log = OutreachEmailLog::query()
-            ->active()
-            ->forUser($userId)
-            ->where('leadId', $leadId)
-            ->whereNotNull('messageId')
-            ->orderByDesc('id')
-            ->first();
-
-        return $log && !empty($log->messageId) ? (string) $log->messageId : null;
     }
 
     /**
@@ -1073,21 +1354,5 @@ class InboxController extends Controller
         } catch (\Throwable $e) {
             return null;
         }
-    }
-
-    /**
-     * Does this lead match the sidebar's search box?
-     */
-    protected function leadMatchesSearch(OutreachLead $lead, string $search): bool
-    {
-        $needle = mb_strtolower($search);
-
-        $haystack = mb_strtolower(
-            (string) $lead->businessName . ' '
-            . (string) $lead->email . ' '
-            . $lead->display_location
-        );
-
-        return mb_strpos($haystack, $needle) !== false;
     }
 }

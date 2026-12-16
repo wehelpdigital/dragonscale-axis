@@ -53,7 +53,8 @@ window.AiFlowTimeline = (function () {
         notify: ['bx bx-bell', '#f46a6a'],
         blocked: ['bx bx-block', '#f46a6a'],
         error: ['bx bx-error', '#f46a6a'],
-        end: ['bx bx-flag', '#343a40']
+        end: ['bx bx-flag', '#343a40'],
+        handoff: ['bx bx-user-check', '#0f9d8a']
     };
     var STATUS = {
         active: 'bg-primary', approval: 'bg-warning text-dark', needs_you: 'bg-danger', done: 'bg-success', stopped: 'bg-secondary'
@@ -105,13 +106,16 @@ window.AiFlowTimeline = (function () {
         if (run.note) {
             head += '<div class="small text-secondary">' + esc(run.note) + '</div>';
         }
+        if (run.inboxUrl) {
+            head += '<a href="' + esc(run.inboxUrl) + '" class="btn btn-sm btn-success mt-2"><i class="bx bx-envelope-open me-1"></i>Open in the Inbox</a>';
+        }
         $('#aifTimelineHead').html(head);
 
         if (!d.events.length) {
             $('#aifTimelineBody').html('<p class="text-secondary mb-0">Nothing has happened yet.</p>');
         } else {
             $('#aifTimelineBody').html('<ul class="aif-tl">' + d.events.map(function (e) {
-                var t = TYPES[e.type] || TYPES.step;
+                var t = (e.type === 'end' && e.kind === 'handoff' ? TYPES.handoff : TYPES[e.type]) || TYPES.step;
                 return '<li>' +
                     '<span class="aif-tl-dot" style="background:' + t[1] + '"><i class="' + t[0] + '"></i></span>' +
                     '<div class="text-dark">' + esc(e.summary) + (e.ai ? ' <span class="badge bg-info text-white">AI</span>' : '') + '</div>' +

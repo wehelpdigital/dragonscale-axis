@@ -59,24 +59,35 @@
 <div class="card">
     <div class="card-body">
         <div class="row g-3 align-items-end">
-            <div class="col-lg-5">
+            <div class="col-lg-4">
                 <label for="flowName" class="form-label text-dark fw-semibold">Flow name</label>
                 <input type="text" class="form-control aif-name" id="flowName" maxlength="190" value="{{ $flow->name }}">
             </div>
-            <div class="col-lg-4">
+            <div class="col-lg-3">
+                <label for="flowCompany" class="form-label text-dark fw-semibold">Company (sends from)</label>
+                <select class="form-select" id="flowCompany">
+                    <option value="">No company: the main mailbox</option>
+                    @foreach($options['companies'] as $company)
+                        <option value="{{ $company['value'] }}" @selected((int) $flow->companyId === (int) $company['value'])>{{ $company['label'] }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-lg-3">
                 <div class="form-check form-switch form-switch-lg mb-1">
                     <input class="form-check-input" type="checkbox" role="switch" id="flowSwitch" @checked($flow->isOn())>
                     <label class="form-check-label fw-semibold text-dark" for="flowSwitch" id="flowSwitchLabel">{{ $flow->isOn() ? 'On' : 'Off' }}</label>
                 </div>
                 <small class="text-body-secondary">Sending also needs the automatic sending switch at the top of <a href="{{ route('outreach.aiflows') }}">Flows</a>.</small>
             </div>
-            <div class="col-lg-3 text-lg-end">
+            <div class="col-lg-2 text-lg-end">
                 <a href="{{ route('outreach.aiflows.review') }}" class="btn btn-light mb-1">
                     <i class="bx bx-task me-1"></i>Review <span class="badge bg-danger ms-1 d-none" id="reviewBadge">0</span>
                 </a>
                 <a href="{{ route('outreach.aiflows') }}" class="btn btn-light mb-1"><i class="bx bx-list-ul me-1"></i>All flows</a>
             </div>
         </div>
+
+        <div class="small mt-2" id="flowMailboxHint"></div>
 
         <div class="mt-3">
             <a class="fw-semibold" data-bs-toggle="collapse" href="#flowSettings" role="button" aria-expanded="false" aria-controls="flowSettings">
@@ -225,7 +236,7 @@
 
 <script>
 $(document).ready(function() {
-    toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 4000 };
+    toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 4000, escapeHtml: true };
     $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' } });
 
     var FLOW_ID = {{ (int) $flow->id }};
@@ -244,6 +255,8 @@ $(document).ready(function() {
         categories: @json($options['categories']),
         batches: @json($options['batches'])
     };
+    var COMPANIES = @json($options['companies']);
+    var MAIN_MAILBOX = @json($options['mainMailbox']);
     var PLACEHOLDERS = @json($placeholders);
     var TOKENS = Object.keys(PLACEHOLDERS).map(function(token) {
         return { label: PLACEHOLDERS[token], value: token };
@@ -317,7 +330,7 @@ $(document).ready(function() {
             addable: false,
             fixed: true,
             single: true,
-            defaults: { newLeads: true, onlyVerified: true, categories: [], batchIds: [], perDay: 0 },
+            defaults: { newLeads: true, onlyVerified: true, categories: [], batchIds: [], companyBatches: false, perDay: 0 },
             title: function(d) { return d.newLeads === false ? 'No new leads go in' : 'Leads go in'; },
             summary: function(d) {
                 if (d.newLeads === false) {
@@ -326,6 +339,9 @@ $(document).ready(function() {
                 var parts = [d.onlyVerified ? 'Checked emails only' : 'Any email'];
                 if (d.categories && d.categories.length) {
                     parts.push(d.categories.length + ' kind(s) of business');
+                }
+                if (d.companyBatches) {
+                    parts.push('its company\'s searches');
                 }
                 if (d.batchIds && d.batchIds.length) {
                     parts.push(d.batchIds.length + ' search(es)');
@@ -340,6 +356,9 @@ $(document).ready(function() {
                 { key: 'onlyVerified', type: 'checkbox', label: 'Only leads whose email passed the check', help: 'If Settings say every email must be checked, that rule applies anyway.',
                   showIf: function(d) { return d.newLeads !== false; } },
                 { key: 'categories', type: 'multiselect', label: 'Only these kinds of business', help: 'Pick none for all.', emptyText: 'No categories yet.', options: function(d, ctx) { return ctx.categories; },
+                  showIf: function(d) { return d.newLeads !== false; } },
+                { key: 'companyBatches', type: 'checkbox', label: 'Only leads from its company\'s searches',
+                  help: 'The searches tagged with the company picked at the top ("Company (sends from)"). New searches are tagged by each company\'s rule; change tags on the Batch Search page.',
                   showIf: function(d) { return d.newLeads !== false; } },
                 { key: 'batchIds', type: 'multiselect', label: 'Only leads from these searches', help: 'Pick none for all.', emptyText: 'No searches yet.', options: function(d, ctx) { return ctx.batches; },
                   showIf: function(d) { return d.newLeads !== false; } },
@@ -563,6 +582,38 @@ $(document).ready(function() {
             ]
         },
 
+        handoff: {
+            label: 'Hand over to me',
+            icon: 'bx bx-user-check',
+            color: '#0f9d8a',
+            group: 'Other',
+            terminal: true,
+            hint: 'The flow stops and you carry on with them yourself, in the Inbox.',
+            defaults: { note: '', notify: true, emailMe: false, interest: '' },
+            title: function(d) { return d.note ? d.note : 'Hand over to me'; },
+            summary: function(d) {
+                return [
+                    'Opens in the Inbox',
+                    d.notify ? 'Shows in Review' : '',
+                    d.emailMe ? 'Emails you' : '',
+                    d.interest ? 'Marks: ' + (INTEREST[d.interest] || d.interest) : ''
+                ].filter(Boolean).join(' · ');
+            },
+            editorNote: 'Usually the last step: once the flow has made contact (they said yes, asked something only you can answer), it stops here and you take the conversation from there.',
+            fields: [
+                { key: 'note', type: 'text', label: 'Note for you (optional)', max: 300, placeholder: 'e.g. Wants a call - send them times' },
+                { key: 'notify', type: 'checkbox', label: 'Tell me on the Review page ("For you")' },
+                { key: 'emailMe', type: 'checkbox', label: 'Also email me' },
+                { key: 'interest', type: 'select', label: 'Mark the lead as', options: [
+                    { value: '', label: 'Leave it as it is' },
+                    { value: 'interested', label: 'Interested' },
+                    { value: 'not_interested', label: 'Not interested' },
+                    { value: 'unknown', label: 'Unknown' }
+                ] },
+                { type: 'note', text: 'Their conversation opens in the Lead Finder Inbox, in this flow\'s mailbox, and the flow sends them nothing more. From the Inbox you reply, or move them into another flow (for example another company\'s).' }
+            ]
+        },
+
         end: {
             label: 'End',
             icon: 'bx bx-stop-circle',
@@ -748,8 +799,25 @@ $(document).ready(function() {
             name: $('#flowName').val(),
             aboutOffer: $('#aboutOffer').val(),
             replyRule: $('input[name=replyRule]:checked').val() || 'stop',
-            replyTarget: $('#replyTarget').val() || ''
+            replyTarget: $('#replyTarget').val() || '',
+            companyId: $('#flowCompany').val() || ''
         };
+    }
+
+    // Which mailbox the flow sends from, and its pace today.
+    function mailboxHint() {
+        var id = $('#flowCompany').val();
+        var box = MAIN_MAILBOX;
+        for (var i = 0; i < COMPANIES.length; i++) {
+            if (String(COMPANIES[i].value) === String(id)) { box = COMPANIES[i]; }
+        }
+        var html = '<i class="bx bx-envelope me-1 text-primary"></i><span class="text-dark">Sends from ' + esc(box.mailbox) + '</span>' +
+            (box.ready ? '<span class="text-secondary"> &middot; today up to ' + esc(box.capToday) + ' emails from this mailbox, for all its flows</span>'
+                : ' <span class="badge bg-warning text-dark ms-1">Not set up</span> <a href="{{ route('outreach.settings') }}?tab=' + (id ? 'companies' : 'smtp') + '">Set it up</a>');
+        if (!COMPANIES.length) {
+            html += '<span class="text-secondary"> &middot; to send as John Tugare, TouristGuide.ph and others from their own addresses, add them in <a href="{{ route('outreach.settings') }}?tab=companies">Settings &gt; Companies</a></span>';
+        }
+        $('#flowMailboxHint').html(html);
     }
 
     function fillReplyTargets(selected) {
@@ -861,7 +929,7 @@ $(document).ready(function() {
             }).fail(function(xhr) {
                 var r = xhr.responseJSON || {};
                 if (xhr.status === 409 && r.data && r.data.needsConfirm) {
-                    builder.confirm({ title: 'Some leads are at steps you removed', text: r.message, okText: 'Save anyway', danger: true }).then(function(ok) {
+                    builder.confirm({ title: r.data.title || 'Some leads are at steps you removed', text: r.message, okText: r.data.okText || 'Save anyway', danger: true }).then(function(ok) {
                         if (ok) {
                             save(flow, true).then(resolve);
                         } else {
@@ -926,6 +994,14 @@ $(document).ready(function() {
             builder.setDirty(true);
         }
     });
+
+    $('#flowCompany').on('change', function() {
+        mailboxHint();
+        if (builder) {
+            builder.setDirty(true);
+        }
+    });
+    mailboxHint();
 
     $('input[name=replyRule], #replyTarget').on('change', function() {
         $('#replyTarget').prop('disabled', $('input[name=replyRule]:checked').val() !== 'goto');

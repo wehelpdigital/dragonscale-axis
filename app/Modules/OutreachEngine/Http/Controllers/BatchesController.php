@@ -4,9 +4,12 @@ namespace App\Modules\OutreachEngine\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\OutreachEngine\Models\OutreachBatch;
+use App\Modules\OutreachEngine\Models\OutreachBatchCompany;
+use App\Modules\OutreachEngine\Models\OutreachCompany;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Services\AiContactSearchService;
 use App\Modules\OutreachEngine\Services\BatchProgressService;
+use App\Modules\OutreachEngine\Services\CompanyTagger;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -55,6 +58,11 @@ class BatchesController extends Controller
 
         return view('outreach::batches', [
             'statuses' => OutreachBatch::getStatusLabels(),
+            'companies' => OutreachCompany::tableExists()
+                ? OutreachCompany::query()->active()->forUser($userId)->ordered()->get(['id', 'name', 'color'])->map(function ($c) {
+                    return ['id' => (int) $c->id, 'name' => (string) $c->name, 'color' => $c->badgeColor()];
+                })->values()->all()
+                : [],
             'totalBatches' => OutreachBatch::query()->active()->forUser($userId)->count(),
             'completeBatches' => OutreachBatch::query()->active()->forUser($userId)->complete()->count(),
         ]);
@@ -90,7 +98,19 @@ class BatchesController extends Controller
                 });
             }
 
+            // ?company=<id> for one company's searches, ?company=none for untagged ones.
+            if ($request->filled('company') && OutreachCompany::tableExists()) {
+                $tagged = OutreachBatchCompany::query()->forUser($userId)->select('batchId');
+
+                if ($request->input('company') === 'none') {
+                    $query->whereNotIn('batchId', $tagged);
+                } else {
+                    $query->whereIn('batchId', $tagged->where('companyId', (int) $request->input('company')));
+                }
+            }
+
             $batches = $query->orderByDesc('created_at')->paginate(self::PER_PAGE);
+            $companyIds = CompanyTagger::forBatches($userId, $batches->getCollection()->pluck('batchId')->all());
 
             // Read live from the cells: the cached counters and the weighted bar
             // cannot tell a sweep that is working from one that has stopped.
@@ -115,7 +135,7 @@ class BatchesController extends Controller
                 'reason' => $search->unavailableReason(),
             ];
 
-            $batches->through(function (OutreachBatch $batch) use ($activity, $emails, $aiResearch) {
+            $batches->through(function (OutreachBatch $batch) use ($activity, $emails, $aiResearch, $companyIds) {
                 $live = $activity[(string) $batch->batchId] ?? null;
                 $hunt = $emails[(string) $batch->batchId] ?? null;
 
@@ -147,6 +167,7 @@ class BatchesController extends Controller
                     'activity' => $live,
                     'emails' => $hunt,
                     'aiResearch' => $aiResearch,
+                    'companyIds' => $companyIds[(string) $batch->batchId] ?? [],
                 ];
             });
 
@@ -162,6 +183,40 @@ class BatchesController extends Controller
                 'success' => false,
                 'message' => 'Could not load the batch list.',
             ], 500);
+        }
+    }
+
+    /**
+     * Set which companies a search is for (none, one or several). A flow that takes
+     * only its company's searches enrols the leads of the searches tagged here.
+     */
+    public function companies(Request $request)
+    {
+        try {
+            $userId = (int) Auth::id();
+            $batch = $this->findOwned((int) $request->input('id'));
+
+            if (!$batch) {
+                return response()->json(['success' => false, 'message' => 'Batch not found.'], 404);
+            }
+
+            $wanted = array_values(array_unique(array_map('intval', (array) $request->input('companyIds', []))));
+            $valid = empty($wanted) ? [] : OutreachCompany::query()->active()->forUser($userId)->whereIn('id', $wanted)->pluck('id')
+                ->map(function ($id) {
+                    return (int) $id;
+                })->all();
+
+            CompanyTagger::set($userId, (string) $batch->batchId, $valid);
+
+            return response()->json([
+                'success' => true,
+                'message' => empty($valid) ? 'No company now.' : 'Saved.',
+                'data' => ['companyIds' => $valid],
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('[OutreachEngine] Tagging a batch with companies failed: ' . $e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'The companies could not be saved.'], 500);
         }
     }
 
