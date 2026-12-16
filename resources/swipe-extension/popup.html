@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DS AXIS Swipe File</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="icons/icon32.png" alt="" width="24" height="24">
+    <div>
+      <h1>DS AXIS Swipe File</h1>
+      <p id="version" class="sub"></p>
+    </div>
+  </header>
+
+  <section id="status" class="card">
+    <div class="row"><span class="dot" id="dot"></span><b id="statusText">Not connected</b></div>
+    <p class="sub" id="statusMore"></p>
+    <label class="switch"><input type="checkbox" id="buttonOn" checked> <span>Show the Save button on posts</span></label>
+    <div class="buttons">
+      <button id="savePage" type="button">Save this page</button>
+      <button id="openPage" type="button" class="ghost">Open my swipe file</button>
+    </div>
+    <p class="note" id="statusOut" hidden></p>
+  </section>
+
+  <section class="card" id="connectCard">
+    <h2>Connection</h2>
+    <label for="serverUrl">DS AXIS address</label>
+    <input id="serverUrl" type="url" placeholder="https://your-axis-address" autocomplete="off">
+    <label for="token">Extension key <span class="sub">(Studio &gt; Swipe file in DS AXIS)</span></label>
+    <input id="token" type="password" placeholder="sws_…" autocomplete="off">
+    <div class="buttons">
+      <button id="connect" type="button">Connect</button>
+    </div>
+    <p class="note" id="connectOut" hidden></p>
+  </section>
+
+  <section class="card">
+    <h2>Latest saves</h2>
+    <ol id="recent" class="log"></ol>
+  </section>
+
+  <p class="foot" id="foot">Point at a post on Facebook, Instagram, LinkedIn, X, TikTok, YouTube, Reddit, Pinterest or Threads and press its round Save button. On any site: right-click &gt; Save to swipe file.</p>
+  <script src="config.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

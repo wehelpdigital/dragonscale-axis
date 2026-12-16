@@ -1305,6 +1305,8 @@ require __DIR__ . '/studio-posts.php';
 require __DIR__ . '/studio-exports.php';
 // Studio, 2026-12-10: Media library (every file, where it is used, clear out what nothing needs).
 require __DIR__ . '/studio-media-library.php';
+// Studio, 2026-12-16: Swipe file (posts saved from social sites with the "DS AXIS Swipe File" extension).
+require __DIR__ . '/studio-swipes.php';
 
 // Meetly, 2026-12-07: the video-meeting SaaS's clients, plans, payments and support (routes/meetly.php).
 require __DIR__ . '/meetly.php';

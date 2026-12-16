@@ -224,3 +224,18 @@ Route::middleware([App\Http\Middleware\StudioShareAgentToken::class, 'throttle:3
         Route::post('/answers', [App\Http\Controllers\Api\StudioShareAgentController::class, 'answers'])->name('answers'); // the join questions (2026-12-08)
     });
 
+/*
+ * Studio — the "DS AXIS Swipe File" Chrome extension (2026-12-16) saves posts the
+ * admin sees on social sites (a Save button on each post) into Studio > Swipe file.
+ * Authorization: Bearer sws_... (Studio > Swipe file > Extension). Its own counter.
+ */
+Route::middleware([App\Http\Middleware\StudioSwipeAgentToken::class, 'throttle:90,1,studio-swipe'])
+    ->withoutMiddleware('throttle:api')
+    ->prefix('studio-swipe/v1')->name('studio-swipe-api.')->group(function () {
+        Route::get('/ping', [App\Http\Controllers\Api\StudioSwipeAgentController::class, 'ping'])->name('ping');
+        Route::get('/categories', [App\Http\Controllers\Api\StudioSwipeAgentController::class, 'categories'])->name('categories');
+        Route::post('/categories', [App\Http\Controllers\Api\StudioSwipeAgentController::class, 'addCategory'])->name('categories.add');
+        Route::post('/check', [App\Http\Controllers\Api\StudioSwipeAgentController::class, 'check'])->name('check');
+        Route::post('/save', [App\Http\Controllers\Api\StudioSwipeAgentController::class, 'save'])->name('save');
+    });
+

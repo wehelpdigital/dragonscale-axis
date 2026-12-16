@@ -701,6 +701,18 @@ while on: live() = regular false, enabled true, campaign dailyMax/gapDays
 pause / end / edit ─► its planned shares skipped (campaign_held); end ─► the regular sharing is back
 ```
 
+**Swipe file** (2026-12-16, `StudioSwipes`; details in codebase-architect §10.8): a Save button on posts on nine sites (the "DS AXIS Swipe File" Chrome extension) keeps the post with a picture of it in a category; Studio > Swipe file shows them and turns one into an AI-maker brief.
+```
+hover a post ─► content.js site adapter post(el) ─► round Save button ─► check {urls} (tick: saved · category)
+press ─► check now if no tick yet ─► panel: category chips / + New (POST categories) / note
+Save ─► read(post): url, author, words ("See more"), picture, date, counts
+      ─► scroll the post's top into view, hide the UI ─► worker captureVisibleTab ─► crop to the post (≤1080 wide JPEG)
+      ─► POST /api/studio-swipe/v1/save (Bearer sws_…, multipart)
+server save(): cleanUrl ─► keyOf ─► one row per post (update: new non-empty fields win, note only if sent, old shot deleted)
+right-click menu / Alt+Shift+S / popup ─► same panel (page, link, picture, picked words on any site)
+Studio > Swipe file ─► filter / move / note / remove ─► "Make a post like this" ─► /studio-make?swipe=id (brief(): "inspired by ... do not copy it")
+```
+
 **Reddit posts through the Sharer extension** (1.7.0, 2026-12-15; details in codebase-architect §10.8 "Reddit on www.reddit.com"). Reddit closed old.reddit.com, where 1.4–1.6 posted (sign-in only from about July 2026, then only for accounts that used it in the six months before; the user's account got "forbidden (reddit.com)" three times), so every Reddit post now goes on www.reddit.com and waits for extension `REDDIT_AGENT` 1.7.0.
 ```
 StudioExtensionPosts::dueTask ── agentVersion < 1.7.0 ──► held: "version 1.7.0 is needed to post to r/x (Reddit closed old.reddit.com ...)"

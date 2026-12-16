@@ -594,6 +594,15 @@
                                 <span key="t-studio-posts">Post library</span>
                             </a>
                         </li>
+                        @if (Route::has('studio-swipes.index'))
+                        {{-- 2026-12-16: posts saved from social sites with the Swipe File extension --}}
+                        <li class="{{ request()->is('studio-swipes*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-swipes.index') }}" class="waves-effect {{ request()->is('studio-swipes*') ? 'active' : '' }}">
+                                <i class="bx bx-bookmarks"></i>
+                                <span key="t-studio-swipes">Swipe file</span>
+                            </a>
+                        </li>
+                        @endif
                         @if (Route::has('studio-exports.index'))
                         <li class="{{ request()->is('studio-exports*') ? 'mm-active' : '' }}">
                             <a href="{{ route('studio-exports.index') }}" class="waves-effect {{ request()->is('studio-exports*') ? 'active' : '' }}">

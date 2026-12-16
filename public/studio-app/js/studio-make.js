@@ -96,9 +96,11 @@
 
     // a draft in progress survives a reload; a photo sent here, or another company's draft, starts afresh
     let st = load();
-    if (!st || st.saved || C.prePhoto || (C.preBrand && Number(C.preBrand) !== Number(st.brandId) && st.ideas.length)) st = fresh();
+    if (!st || st.saved || C.prePhoto || C.preBrief || (C.preBrand && Number(C.preBrand) !== Number(st.brandId) && st.ideas.length)) st = fresh();
     if (C.prePhoto) st.photo = photoOf(C.prePhoto);
     if (C.preBrand) st.brandId = C.preBrand;
+    // "Make a post like this" on a swipe file save (2026-12-16): its prompt is ready to change
+    if (C.preBrief) st.brief = String(C.preBrief);
     if (st.photo) D.addPhoto(st.photo);
     // what was being written when the page went is not coming back
     Object.keys(st.reelCaps || {}).forEach((k) => { if (k.indexOf('_busy_') === 0) delete st.reelCaps[k]; });

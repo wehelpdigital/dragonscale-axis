@@ -66,7 +66,13 @@ class StudioMakeController extends StudioPostsController
             'aiReady' => StudioPostMaker::available(),
             'preBrand' => $request->filled('brand') ? (int) $request->query('brand') : null,
             'prePhoto' => null,
+            'preBrief' => null,
         ];
+        // ?swipe=<id> (2026-12-16): "Make a post like this" on a swipe file save starts the prompt from it
+        if ($request->filled('swipe') && \App\Services\Studio\StudioSwipes::installed()
+            && ($swipe = \App\Models\StudioSwipe::active()->forUser($this->uid())->where('id', (int) $request->query('swipe'))->first())) {
+            $config['preBrief'] = \App\Services\Studio\StudioSwipes::brief($swipe);
+        }
         // ?photo=<id>: start from a photo of the library
         if ($request->filled('photo') && ($m = $this->ownMedia($request->query('photo'))) && $m->kind === 'image' && $m->status === 'ready') {
             $config['prePhoto'] = $m->toLibrary();

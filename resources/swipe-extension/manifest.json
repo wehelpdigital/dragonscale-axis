@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "DS AXIS Swipe File",
+  "version": "1.0.0",
+  "description": "A Save button on posts on Facebook, Instagram, LinkedIn, X, TikTok, YouTube, Reddit, Pinterest and Threads: keeps the post, with a picture of it, in your DS AXIS swipe file, in the category you pick.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "contextMenus", "scripting"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.facebook.com/*", "https://web.facebook.com/*",
+        "https://www.instagram.com/*",
+        "https://www.linkedin.com/*",
+        "https://x.com/*", "https://twitter.com/*",
+        "https://www.tiktok.com/*",
+        "https://www.youtube.com/*",
+        "https://www.reddit.com/*", "https://old.reddit.com/*",
+        "https://www.pinterest.com/*", "https://www.pinterest.ph/*", "https://ph.pinterest.com/*",
+        "https://www.threads.net/*", "https://www.threads.com/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "save-post": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "Save the post under the mouse to the swipe file"
+    }
+  },
+  "action": {
+    "default_title": "DS AXIS Swipe File",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+}
