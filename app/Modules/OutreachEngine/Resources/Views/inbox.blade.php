@@ -452,6 +452,7 @@
                             </div>
                         </div>
                     </div>
+                    <div class="small mb-2" id="cmpFromNote"></div>
                     <div class="small mb-2" id="cmpToNote"></div>
                     <div class="mb-2">
                         <label for="cmpCc" class="form-label text-dark mb-1 field-label">Cc <small class="text-body-secondary">(optional, up to 5, separated by commas)</small></label>
@@ -598,6 +599,7 @@ $(document).ready(function () {
         read: '{{ route('outreach.inbox.read') }}',
         reply: '{{ route('outreach.inbox.reply') }}',
         fetch: '{{ route('outreach.inbox.fetch') }}',
+        settings: '{{ route('outreach.settings') }}',
         status: '{{ route('outreach.inbox.status') }}',
         open: '{{ route('outreach.inbox.open') }}',
         moveOptions: '{{ route('outreach.inbox.moveOptions') }}',
@@ -668,6 +670,14 @@ $(document).ready(function () {
         return MAILBOXES.filter(function (m) { return m.key === key; })[0] || null;
     }
 
+    // Why replies to this mailbox may not come in: no IMAP, or its last check failed ('' when fine).
+    function readTrouble(m) {
+        if (!m || !m.smtp) return '';
+        if (!m.imap) return 'Replies to it are not read: it has no IMAP (reading) details yet';
+        if (m.checkError) return 'The last reply check failed: ' + m.checkError;
+        return '';
+    }
+
     function folderById(id) {
         return folders.filter(function (f) { return f.id === id; })[0] || null;
     }
@@ -697,12 +707,15 @@ $(document).ready(function () {
         var all = { open: 0, unread: 0 };
         $.each(counts.mailboxes || {}, function (k, c) { all.open += c.open || 0; all.unread += c.unread || 0; });
 
-        var pill = function (key, name, color, address, c) {
+        var pill = function (key, name, color, address, c, m) {
             c = c || { open: 0, unread: 0 };
+            var trouble = m ? readTrouble(m) : '';
+            var title = address + (m && m.imap && m.checkedAt ? ' · replies last checked ' + m.checkedAt : '') + (trouble ? ' · ' + trouble : '');
             return '<button type="button" class="ibx-box' + (view.mailbox === key ? ' is-on' : '') + '" data-mailbox="' + esc(key) + '"' +
-                (address ? ' title="' + esc(address) + '"' : '') + '>' +
+                (title ? ' title="' + esc(title) + '"' : '') + '>' +
                 (color ? '<span class="ibx-dot" style="background:' + esc(color) + ';"></span>' : '<i class="bx bx-layer"></i>') +
                 '<span>' + esc(name) + '</span>' +
+                (trouble ? '<i class="bx bx-error-circle text-danger" aria-label="' + esc(trouble) + '"></i>' : '') +
                 '<span class="text-secondary" style="font-size:11.5px;">' + (c.open || 0) + ' open</span>' +
                 (c.unread ? '<span class="badge bg-danger">' + c.unread + ' new</span>' : '') +
                 '</button>';
@@ -710,7 +723,7 @@ $(document).ready(function () {
 
         var html = pill('all', 'All mailboxes', null, '', all);
         MAILBOXES.forEach(function (m) {
-            html += pill(m.key, m.name, m.color, m.address || 'not set up', (counts.mailboxes || {})[m.key]);
+            html += pill(m.key, m.name, m.color, m.address || 'not set up', (counts.mailboxes || {})[m.key], m);
         });
         $('#mailboxPills').html(html);
     }
@@ -1563,6 +1576,7 @@ $(document).ready(function () {
             : (view.mailbox !== 'all' && mailbox(view.mailbox) && mailbox(view.mailbox).smtp ? view.mailbox : (boxes[0] ? boxes[0].key : '')));
         $('#cmpFrom').val(start);
         $('#cmpFrom').data('signature', composeSignature());
+        fromNote();
 
         picked = draft && draft.picked ? draft.picked : null;
         $('#cmpTo').val(draft ? draft.to || '' : '');
@@ -1607,9 +1621,25 @@ $(document).ready(function () {
             $('#cmpBody').val(body.replace(before, after));
         }
         $(this).data('signature', after);
+        fromNote();
         composeScore();
         saveComposeDraft();
     });
+
+    // Under "From": whether answers to this address will come into the Inbox.
+    function fromNote() {
+        var m = mailbox($('#cmpFrom').val());
+        var trouble = readTrouble(m);
+        if (!m) { $('#cmpFromNote').empty(); return; }
+        if (trouble) {
+            var where = m.key === 'main' ? '?tab=imap' : '?tab=companies';
+            $('#cmpFromNote').html('<div class="alert alert-warning text-dark py-1 px-2 mb-0"><i class="bx bx-error-circle me-1"></i>' + esc(trouble) +
+                '. Answers to ' + esc(m.address) + ' will not show here until it is fixed in <a class="alert-link" href="' + esc(URLS.settings + where) + '">Settings</a>.</div>');
+            return;
+        }
+        $('#cmpFromNote').html('<span class="text-body-secondary"><i class="bx bx-check-circle text-success me-1"></i>Answers to ' + esc(m.address) +
+            ' come into this Inbox (it is read every 5 minutes' + (m.checkedAt ? ', last at ' + esc(m.checkedAt) : '') + ').</span>');
+    }
 
     function toNote() {
         var to = $.trim($('#cmpTo').val());

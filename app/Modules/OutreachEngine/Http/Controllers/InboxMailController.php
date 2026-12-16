@@ -195,6 +195,8 @@ class InboxMailController extends Controller
                 'success' => true,
                 'message' => 'Sent to ' . $to . ' from ' . $mailbox->address() . '.'
                     . ($created ? ' They are now a contact in your leads.' : '')
+                    // 2026-12-17: answers to a mailbox nothing reads never come in; say so now
+                    . (!$mailbox->imapReady() ? ' Their answer will not show here: ' . $mailbox->address() . ' has no IMAP (reading) details yet (Lead Finder > Settings).' : '')
                     . ($liveFlow ? ' Note: they are in the flow "' . $liveFlow->name . '" too.' : ''),
                 'data' => ['conversationId' => $conversation ? (int) $conversation->id : null, 'leadId' => (int) $lead->id, 'newContact' => $created],
             ]);

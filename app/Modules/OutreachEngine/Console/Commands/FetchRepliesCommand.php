@@ -120,12 +120,7 @@ class FetchRepliesCommand extends Command
                 $tally[$key] = $value + (int) ($result[$key] ?? 0);
             }
 
-            if ($mailbox->company) {
-                $mailbox->company->update([
-                    'lastFetchAt' => now('Asia/Manila'),
-                    'lastFetchError' => !empty($result['error']) ? mb_substr((string) $result['error'], 0, 255) : null,
-                ]);
-            }
+            $mailbox->recordCheck(!empty($result['error']) ? (string) $result['error'] : null);
 
             if (!empty($result['error'])) {
                 // A refused login or a dropped connection is a soft failure: whatever was read

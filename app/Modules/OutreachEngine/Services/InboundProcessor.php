@@ -304,7 +304,24 @@ class InboundProcessor
             ->first();
 
         if (!$log) {
-            return null;
+            // An answer to an email written or replied in the Inbox, from another address than
+            // the one it went to (their other account, a colleague): it is that conversation's
+            // (2026-12-17). A forward is not: its answer is the colleague's, not the lead's.
+            $ours = OutreachInboundMessage::query()
+                ->active()
+                ->forUser($userId)
+                ->where('direction', OutreachInboundMessage::DIRECTION_OUTBOUND)
+                ->whereNotNull('leadId')
+                ->whereIn('messageId', $threadIds)
+                ->where(function ($q) {
+                    $q->whereNull('outKind')->orWhere('outKind', '!=', OutreachInboundMessage::OUT_FORWARD);
+                })
+                ->orderByDesc('id')
+                ->first();
+
+            return $ours
+                ? OutreachLead::query()->active()->forUser($userId)->where('id', $ours->leadId)->first()
+                : null;
         }
 
         $matchedLog = $log;

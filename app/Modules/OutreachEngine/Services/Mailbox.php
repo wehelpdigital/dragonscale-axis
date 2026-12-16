@@ -6,6 +6,7 @@ use App\Modules\OutreachEngine\Models\OutreachCompany;
 use App\Modules\OutreachEngine\Models\OutreachEmailLog;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * One sending mailbox: the main one (Settings > SMTP / IMAP) or a company's own.
@@ -109,10 +110,61 @@ class Mailbox
         }
     }
 
+    /**
+     * Note a reply check of this mailbox (the 5-minute job or "Check for replies"): a
+     * company's on its row, the main one's in the cache (2026-12-17: the Inbox shows when
+     * each mailbox was last read and why it could not be).
+     */
+    public function recordCheck(?string $error): void
+    {
+        $error = $error !== null && trim($error) !== '' ? mb_substr(trim($error), 0, 250) : null;
+        $now = Carbon::now('Asia/Manila');
+
+        try {
+            if ($this->company) {
+                $this->company->forceFill(['lastFetchAt' => $now, 'lastFetchError' => $error])->save();
+
+                return;
+            }
+
+            Cache::put($this->checkKey(), ['at' => $now->format('Y-m-d H:i:s'), 'error' => $error], 60 * 60 * 24 * 14);
+        } catch (\Throwable $e) {
+            // the check itself worked; only its note is lost
+        }
+    }
+
+    /** The last reply check: ['at' => ?Carbon, 'error' => ?string]. */
+    public function lastCheck(): array
+    {
+        if ($this->company) {
+            return [
+                'at' => $this->company->lastFetchAt ? Carbon::parse($this->company->lastFetchAt)->timezone('Asia/Manila') : null,
+                'error' => $this->company->lastFetchError ?: null,
+            ];
+        }
+
+        try {
+            $seen = Cache::get($this->checkKey());
+        } catch (\Throwable $e) {
+            $seen = null;
+        }
+
+        return [
+            'at' => is_array($seen) && !empty($seen['at']) ? Carbon::parse($seen['at'], 'Asia/Manila') : null,
+            'error' => is_array($seen) ? ($seen['error'] ?? null) : null,
+        ];
+    }
+
+    protected function checkKey(): string
+    {
+        return 'outreach-imap-check:' . (int) $this->base->usersId . ':' . $this->key;
+    }
+
     /** For the pages: no secrets. */
     public function present(): array
     {
         $settings = $this->settings;
+        $check = $this->lastCheck();
 
         return [
             'key' => $this->key,
@@ -123,6 +175,9 @@ class Mailbox
             'label' => $this->label(),
             'smtp' => $this->smtpReady(),
             'imap' => $this->imapReady(),
+            // its last reply check: when, and what went wrong (a refused sign-in, ...)
+            'checkedAt' => $check['at'] ? $check['at']->format('M j, g:i A') : null,
+            'checkError' => $check['error'],
             'cap' => $this->cap(),
             'fullCap' => min((int) $settings->dailySendCap, OutreachSetting::MAX_DAILY_SEND_CAP),
             'slowStart' => (bool) $settings->warmupEnabled,

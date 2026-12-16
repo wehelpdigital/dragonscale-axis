@@ -615,9 +615,17 @@ class InboxController extends Controller
             $stored = 0;
             $read = 0;
             $errors = [];
+            $unread = [];
 
             foreach ($boxes->all() as $key => $mailbox) {
-                if (($only !== 'all' && $only !== $key) || !$mailbox->imapReady()) {
+                if ($only !== 'all' && $only !== $key) {
+                    continue;
+                }
+                if (!$mailbox->imapReady()) {
+                    // it sends but nothing reads its replies: say so, or the owner waits for nothing
+                    if ($mailbox->smtpReady()) {
+                        $unread[] = $mailbox->company ? (string) $mailbox->company->name : 'the main mailbox';
+                    }
                     continue;
                 }
 
@@ -625,34 +633,29 @@ class InboxController extends Controller
                 $imap = app()->makeWith(ImapClientService::class, ['settings' => $mailbox->settings]);
                 $result = (new InboundProcessor($mailbox->settings, $imap, $mailbox))->run($userId, $limit);
                 $stored += (int) ($result['stored'] ?? 0);
-
-                if ($mailbox->company) {
-                    try {
-                        $mailbox->company->forceFill([
-                            'lastFetchAt' => Carbon::now('Asia/Manila'),
-                            'lastFetchError' => !empty($result['error']) ? mb_substr((string) $result['error'], 0, 250) : null,
-                        ])->save();
-                    } catch (\Throwable $e) {
-                        // the check itself worked
-                    }
-                }
+                $mailbox->recordCheck(!empty($result['error']) ? (string) $result['error'] : null);
 
                 if (!empty($result['error'])) {
                     $errors[] = $mailbox->label() . ': ' . $result['error'];
                 }
             }
 
+            $notRead = $unread ? ' Replies to ' . implode(', ', $unread) . ' are not read: '
+                . (count($unread) === 1 ? 'it has' : 'they have') . ' no IMAP (reading) details yet (Lead Finder > Settings > '
+                . (in_array('the main mailbox', $unread, true) ? 'IMAP' : 'Companies') . ').' : '';
+
             if ($read === 0) {
-                return response()->json(['success' => false, 'message' => 'No mailbox can be read yet. Add the IMAP details in Lead Finder > Settings (IMAP, or Companies).'], 422);
+                return response()->json(['success' => false, 'message' => ($unread ? ltrim($notRead) : 'No mailbox can be read yet. Add the IMAP details in Lead Finder > Settings (IMAP, or Companies).')], 422);
             }
 
-            $message = $stored === 0 ? 'Checked ' . ($read === 1 ? 'the mailbox' : $read . ' mailboxes') . ': nothing new.'
-                : $stored . ' new ' . ($stored === 1 ? 'message' : 'messages') . '.';
+            $readOk = $read - count($errors);
+            $message = $stored > 0 ? $stored . ' new ' . ($stored === 1 ? 'message' : 'messages') . '.'
+                : ($readOk > 0 ? 'Checked ' . ($readOk === 1 ? 'the mailbox' : $readOk . ' mailboxes') . ': nothing new.' : 'Could not check:');
 
             return response()->json([
                 'success' => empty($errors) || $stored > 0,
-                'message' => $message . (!empty($errors) ? ' ' . implode(' ', $errors) : ''),
-                'data' => ['stored' => $stored, 'mailboxes' => $read, 'errors' => $errors],
+                'message' => $message . (!empty($errors) ? ' ' . implode(' ', $errors) : '') . $notRead,
+                'data' => ['stored' => $stored, 'mailboxes' => $read, 'errors' => $errors, 'notRead' => $unread],
             ], empty($errors) || $stored > 0 ? 200 : 422);
         } catch (\Throwable $e) {
             Log::error('[OutreachEngine] Manual inbox check failed: ' . $e->getMessage());

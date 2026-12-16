@@ -16,6 +16,7 @@ use App\Modules\OutreachEngine\Services\Flows\FlowStarters;
 use App\Modules\OutreachEngine\Services\ImapClientService;
 use App\Modules\OutreachEngine\Services\Inbox\Conversations;
 use App\Modules\OutreachEngine\Services\InboundProcessor;
+use App\Modules\OutreachEngine\Services\Mailbox;
 use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
 use App\Modules\OutreachEngine\Support\Businesses;
@@ -244,6 +245,83 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $theirs = OutreachInboundMessage::query()->where('leadId', $other->leadId)->firstOrFail();
         $this->postJson(route('outreach.inbox.forward'), ['conversationId' => $conversation->id, 'entryId' => 'msg-' . $theirs->id, 'to' => 'colleague@ours.test'])
             ->assertStatus(404);
+    }
+
+    // ==================== answers ====================
+
+    public function test_an_answer_from_another_address_joins_the_conversation_of_the_email_it_answers(): void
+    {
+        $this->sendingSettings();
+
+        $res = $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => 'owner@newplace.test', 'subject' => 'Your listing', 'body' => 'Hello there.'])
+            ->assertOk();
+        $conversationId = (int) $res->json('data.conversationId');
+        $ours = FakeInboxMailer::$sent[0]['messageId'];
+        $contact = OutreachLead::query()->where('email', 'owner@newplace.test')->firstOrFail();
+
+        // from the address it went to
+        $this->assertSame((int) $contact->id, (int) $this->incoming('owner@newplace.test', 'Thanks!', ['subject' => 'Re: Your listing'])->leadId);
+
+        // from their other address, threaded on our email: the same conversation, not Other mail
+        $answer = $this->incoming('maria.owner@gmail.test', "Yes, send the details.\n\nOn Wed, John wrote:\n> Hello there.", [
+            'subject' => 'Re: Your listing', 'inReplyTo' => $ours, 'references' => '<' . $ours . '>',
+        ]);
+        $this->assertSame((int) $contact->id, (int) $answer->leadId);
+        $bodies = array_column(array_filter(
+            $this->getJson(route('outreach.inbox.thread', ['conversationId' => $conversationId]))->assertOk()->json('data.entries'),
+            function ($e) { return $e['type'] === 'received'; }
+        ), 'newPart');
+        $this->assertContains('Yes, send the details.', array_map('trim', $bodies));
+        $this->assertSame([], $this->getJson(route('outreach.inbox.other'))->assertOk()->json('data.senders'));
+
+        // an answer to a forward is the colleague's: Other mail, not the lead's conversation
+        $lead = $this->lead(1);
+        $conversation = $this->talking($lead, 'Do you list resorts?');
+        $message = OutreachInboundMessage::query()->inbound()->where('leadId', $lead->id)->firstOrFail();
+        $this->postJson(route('outreach.inbox.forward'), ['conversationId' => $conversation->id, 'entryId' => 'msg-' . $message->id, 'to' => 'colleague@ours.test'])
+            ->assertOk();
+        $forwardId = end(FakeInboxMailer::$sent)['messageId'];
+        $theirs = $this->incoming('colleague@ours.test', 'I will call them.', ['subject' => 'Re: Fwd: Re: Quick question', 'inReplyTo' => $forwardId]);
+        $this->assertNull($theirs->leadId);
+    }
+
+    public function test_the_inbox_says_when_a_mailbox_cannot_read_its_replies(): void
+    {
+        // the main mailbox sends but has no IMAP
+        $this->settings([
+            'smtpHost' => 'smtp.gmail.com', 'smtpPort' => 587, 'smtpUsername' => 'john@johntugare.test', 'smtpPassword' => 'app-password',
+            'smtpFromEmail' => 'john@johntugare.test', 'smtpFromName' => 'John',
+            'outreachEnabled' => true, 'sendDays' => '1,2,3,4,5,6,7', 'sendWindowStart' => '00:00:00', 'sendWindowEnd' => '23:59:59',
+            'minDelayMinutes' => 0, 'maxDelayMinutes' => 0, 'dailySendCap' => 20,
+            'verificationEnabled' => false, 'requireVerifiedEmail' => false, 'aiRephraseEnabled' => false,
+        ]);
+        $co = $this->company('TouristGuide');
+
+        $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => 'owner@newplace.test', 'subject' => 'Hi', 'body' => 'Hello there.'])
+            ->assertOk()->assertJsonPath('success', true)
+            ->assertJsonPath('message', fn ($m) => str_contains($m, 'john@johntugare.test has no IMAP (reading) details yet'));
+
+        // "Check now" names both, and reads nothing
+        $res = $this->postJson(route('outreach.inbox.fetch'))->assertStatus(422);
+        $this->assertStringContainsString('Replies to the main mailbox, TouristGuide are not read', $res->json('message'));
+
+        // the last check of each mailbox is kept: a company's on its row, the main one's in the cache
+        $boxes = new Mailboxes(OutreachSetting::query()->where('usersId', $this->admin()->id)->first());
+        $main = $boxes->main();
+        $this->assertNull($main->present()['checkedAt']);
+        $main->recordCheck('Authentication failed.');
+        $shown = (new Mailboxes(OutreachSetting::query()->where('usersId', $this->admin()->id)->first()))->main()->present();
+        $this->assertNotNull($shown['checkedAt']);
+        $this->assertSame('Authentication failed.', $shown['checkError']);
+
+        $own = $boxes->byKey('c' . $co->id);
+        $this->assertInstanceOf(Mailbox::class, $own);
+        $own->recordCheck(null);
+        $this->assertNotNull($co->fresh()->lastFetchAt);
+        $this->assertNull($co->fresh()->lastFetchError);
+
+        // the page carries the mailbox list with it
+        $this->get(route('outreach.inbox'))->assertOk()->assertSee('id="cmpFromNote"', false);
     }
 
     // ==================== organizing ====================
