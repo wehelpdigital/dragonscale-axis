@@ -160,9 +160,12 @@ Route::post('/outreach-inbox-open', [InboxController::class, 'open'])->name('out
 Route::get('/outreach-inbox-move-options', [InboxController::class, 'moveOptions'])->name('outreach.inbox.moveOptions')->middleware('auth');
 Route::post('/outreach-inbox-move', [InboxController::class, 'move'])->name('outreach.inbox.move')->middleware('auth');
 // SpamAssassin (Postmark's free checker) + the sender's DNS, asked a moment after typing stops.
-Route::post('/outreach-inbox-spamcheck', [InboxController::class, 'spamCheck'])->name('outreach.inbox.spamcheck')->middleware(['auth', 'throttle:30,1']);
+// A throttle without a name (the third value) shares one count per user with every other
+// unnamed throttle, so the ones asked while typing have their own: typing must never use up
+// the count that Send, Reply or "Missing an answer?" needs.
+Route::post('/outreach-inbox-spamcheck', [InboxController::class, 'spamCheck'])->name('outreach.inbox.spamcheck')->middleware(['auth', 'throttle:30,1,lf-spamcheck']);
 // The Inbox as a mailbox (2026-12-17): new emails, forwards, folders, bulk actions, Other mail.
-Route::get('/outreach-inbox-contacts', [InboxMailController::class, 'contacts'])->name('outreach.inbox.contacts')->middleware(['auth', 'throttle:120,1']);
+Route::get('/outreach-inbox-contacts', [InboxMailController::class, 'contacts'])->name('outreach.inbox.contacts')->middleware(['auth', 'throttle:120,1,lf-contacts']);
 Route::post('/outreach-inbox-compose', [InboxMailController::class, 'compose'])->name('outreach.inbox.compose')->middleware(['auth', 'throttle:20,1']);
 Route::post('/outreach-inbox-forward', [InboxMailController::class, 'forward'])->name('outreach.inbox.forward')->middleware(['auth', 'throttle:20,1']);
 Route::post('/outreach-inbox-folder-save', [InboxMailController::class, 'folderSave'])->name('outreach.inbox.folderSave')->middleware('auth');
@@ -172,6 +175,10 @@ Route::get('/outreach-inbox-other', [InboxMailController::class, 'other'])->name
 Route::get('/outreach-inbox-other-thread', [InboxMailController::class, 'otherThread'])->name('outreach.inbox.otherThread')->middleware('auth');
 Route::post('/outreach-inbox-other-claim', [InboxMailController::class, 'otherClaim'])->name('outreach.inbox.otherClaim')->middleware('auth');
 Route::post('/outreach-inbox-other-delete', [InboxMailController::class, 'otherDelete'])->name('outreach.inbox.otherDelete')->middleware('auth');
+// "Missing an answer?": every email from one address in each mailbox (read folder, Spam, All
+// Mail), read-only, and what became of it; "Bring it in" takes one in.
+Route::post('/outreach-inbox-look', [InboxMailController::class, 'lookFor'])->name('outreach.inbox.look')->middleware(['auth', 'throttle:6,1,lf-look']);
+Route::post('/outreach-inbox-bring', [InboxMailController::class, 'bringIn'])->name('outreach.inbox.bring')->middleware(['auth', 'throttle:10,1,lf-bring']);
 
 // Inbound webhook for mail providers that push instead of waiting to be polled.
 // There is no admin session to authenticate against and no CSRF token to

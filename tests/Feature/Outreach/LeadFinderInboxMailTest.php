@@ -285,6 +285,115 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertNull($theirs->leadId);
     }
 
+    public function test_an_answer_goes_to_the_lead_whose_email_it_answers_when_several_share_the_address(): void
+    {
+        $this->sendingSettings();
+        $first = $this->lead(1, ['email' => 'tester@gmail.test']);
+        $second = $this->lead(2, ['email' => 'tester@gmail.test']);
+
+        // written to the second one (picked in To)
+        $conversationId = (int) $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => 'tester@gmail.test', 'leadId' => $second->id,
+            'subject' => 'Test', 'body' => 'Hello there.'])->assertOk()->json('data.conversationId');
+        $ours = FakeInboxMailer::$sent[0]['messageId'];
+
+        $answer = $this->incoming('tester@gmail.test', 'Got it.', ['subject' => 'Re: Test', 'inReplyTo' => $ours]);
+        $this->assertSame((int) $second->id, (int) $answer->leadId);
+        $this->assertContains('received', array_column($this->getJson(route('outreach.inbox.thread', ['conversationId' => $conversationId]))->json('data.entries'), 'type'));
+
+        // with nothing to thread on: the one talked with in this mailbox
+        $this->assertSame((int) $second->id, (int) $this->incoming('tester@gmail.test', 'One more thing.')->leadId);
+        $this->assertNotSame((int) $first->id, (int) $second->id);
+    }
+
+    public function test_an_email_is_stored_once_and_a_number_another_email_holds_does_not_drop_it(): void
+    {
+        $this->sendingSettings();
+        $lead = $this->lead(1);
+
+        $first = $this->incoming($lead->email, 'First.', ['uid' => '7', 'uidValidity' => '100', 'messageId' => 'one@them.test']);
+        $this->assertSame('7', $first->messageUid);
+        // the same email under another number (moved out of Spam): once
+        $this->assertNull($this->incoming($lead->email, 'First.', ['uid' => '9', 'uidValidity' => '100', 'messageId' => 'one@them.test']));
+
+        // the mailbox switched to another account: its UID 7 is another email
+        $other = $this->incoming($lead->email, 'Second.', ['uid' => '7', 'uidValidity' => '555', 'messageId' => 'two@them.test']);
+        $this->assertNotNull($other);
+        $this->assertSame('7#555', $other->messageUid);
+        $this->assertNull($this->incoming($lead->email, 'Second.', ['uid' => '7', 'uidValidity' => '555', 'messageId' => 'two@them.test']));
+        $this->assertSame(2, OutreachInboundMessage::query()->inbound()->count());
+
+        // the next check skips a number only while the folder keeps its UIDVALIDITY
+        $settings = OutreachSetting::query()->where('usersId', $this->admin()->id)->first();
+        $box = (new Mailboxes($settings))->main();
+        $imap = new RecordingImap($box->settings);
+        (new InboundProcessor($box->settings, $imap, $box))->run($this->admin()->id);
+        // (9 was never stored: the same email as 7)
+        $this->assertEqualsCanonicalizing(['7@100', '7@555'], $imap->skipped);
+        $this->assertSame(['5', '7', '8'], ImapClientService::withoutKnown(['5', '7', '8'], ['7@100'], '555'));
+        $this->assertSame(['5', '8'], ImapClientService::withoutKnown(['5', '7', '8'], ['7@100'], '100'));
+        $this->assertSame(['5', '8'], ImapClientService::withoutKnown(['5', '7', '8'], ['7'], '555'));
+    }
+
+    public function test_missing_an_answer_finds_each_email_from_an_address_and_brings_one_in(): void
+    {
+        $this->sendingSettings();
+        $this->company('TouristGuide'); // sends, no IMAP
+        $this->app->bind(ImapClientService::class, function ($app, $params) {
+            return new FakeLookImap($params['settings']);
+        });
+
+        $conversationId = (int) $this->postJson(route('outreach.inbox.compose'), ['mailbox' => 'main', 'to' => 'wehelp@gmail.test', 'subject' => 'Test', 'body' => 'Hello there.'])
+            ->assertOk()->json('data.conversationId');
+        $ours = FakeInboxMailer::$sent[0]['messageId'];
+        $in = $this->incoming('wehelp@gmail.test', 'It came in.', ['uid' => '11', 'uidValidity' => '1', 'messageId' => 'came@gmail.test', 'inReplyTo' => $ours]);
+        $now = Carbon::now('Asia/Manila');
+        $mail = function ($uid, $id, $date, $subject) use ($ours) {
+            return ['uid' => $uid, 'uidValidity' => '1', 'messageId' => $id, 'inReplyTo' => $ours, 'references' => '<' . $ours . '>', 'from' => 'wehelp@gmail.test',
+                'fromName' => 'We Help', 'subject' => $subject, 'text' => 'Answer ' . $uid, 'html' => null, 'date' => $date->format('Y-m-d H:i:s'), 'isBounce' => false];
+        };
+        FakeLookImap::$folders = [
+            ['kind' => 'inbox', 'folder' => 'INBOX', 'uidValidity' => '1', 'messages' => [
+                $mail('11', 'came@gmail.test', $now->copy()->subHour(), 'Re: Test'),
+                $mail('12', 'waiting@gmail.test', $now->copy()->subMinutes(2), 'Re: Test again'),
+                $mail('3', 'old@gmail.test', $now->copy()->subDays(5), 'Re: Old'),
+            ]],
+            ['kind' => 'spam', 'folder' => '[Gmail]/Spam', 'uidValidity' => '9', 'messages' => [$mail('40', 'spam@gmail.test', $now->copy()->subMinutes(30), 'Re: In spam')]],
+            ['kind' => 'all', 'folder' => '[Gmail]/All Mail', 'uidValidity' => '2', 'messages' => [$mail('900', 'came@gmail.test', $now->copy()->subHour(), 'Re: Test')]],
+        ];
+
+        $this->postJson(route('outreach.inbox.look'), ['email' => 'nope'])->assertStatus(422);
+        $data = $this->postJson(route('outreach.inbox.look'), ['email' => 'WeHelp@gmail.test', 'days' => 7])->assertOk()->json('data');
+
+        $main = collect($data['mailboxes'])->firstWhere('key', 'main');
+        $states = collect($main['emails'])->pluck('state', 'subject')->all();
+        $this->assertSame(['Re: Test' => 'in', 'Re: Test again' => 'waiting', 'Re: Old' => 'old', 'Re: In spam' => 'spam'], $states);
+        $this->assertSame($conversationId, collect($main['emails'])->firstWhere('state', 'in')['conversationId']);
+        $this->assertFalse(collect($main['emails'])->firstWhere('state', 'in')['canBring']);
+        $this->assertTrue(collect($main['emails'])->firstWhere('state', 'spam')['canBring']);
+
+        $company = collect($data['mailboxes'])->first(function ($m) { return $m['key'] !== 'main'; });
+        $this->assertStringContainsString('no IMAP (reading) details', $company['note']);
+        $this->assertSame('wehelp@gmail.test', $data['leads'][0]['name']);
+        $this->assertSame('john@johntugare.test', $data['sent'][0]['from']);
+
+        // bring in the one from Spam: it joins the conversation
+        $res = $this->postJson(route('outreach.inbox.bring'), ['mailbox' => 'main', 'folder' => 'spam', 'uid' => '40'])->assertOk();
+        $this->assertSame('in', $res->json('data.state'));
+        $this->assertSame($conversationId, $res->json('data.conversationId'));
+        $this->assertStringStartsWith('Brought in.', $res->json('message'));
+        $this->assertSame('spam-40', OutreachInboundMessage::query()->where('messageId', 'spam@gmail.test')->value('messageUid'));
+        $this->assertStringStartsWith('It was already in.', $this->postJson(route('outreach.inbox.bring'), ['mailbox' => 'main', 'folder' => 'spam', 'uid' => '40'])->assertOk()->json('message'));
+        $this->postJson(route('outreach.inbox.bring'), ['mailbox' => 'main', 'folder' => 'spam', 'uid' => '41'])->assertStatus(404);
+        $this->postJson(route('outreach.inbox.bring'), ['mailbox' => 'main', 'folder' => 'drafts', 'uid' => '40'])->assertStatus(422);
+
+        // nothing from an address
+        FakeLookImap::$folders = [['kind' => 'inbox', 'folder' => 'INBOX', 'uidValidity' => '1', 'messages' => []]];
+        $main = collect($this->postJson(route('outreach.inbox.look'), ['email' => 'nobody@gmail.test'])->assertOk()->json('data.mailboxes'))->firstWhere('key', 'main');
+        $this->assertStringContainsString('No email from nobody@gmail.test reached this mailbox', $main['note']);
+
+        $this->get(route('outreach.inbox'))->assertOk()->assertSee('id="lookModal"', false)->assertSee('Missing an answer?');
+    }
+
     public function test_the_inbox_says_when_a_mailbox_cannot_read_its_replies(): void
     {
         // the main mailbox sends but has no IMAP
@@ -440,6 +549,48 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->get(route('outreach.inbox'))->assertOk()
             ->assertSee('New email')->assertSee('Starred')->assertSee('Trash')->assertSee('Other mail')
             ->assertSee('id="composeModal"', false)->assertSee('id="forwardModal"', false)->assertSee('id="folderModal"', false);
+    }
+}
+
+/** Notes the UIDs a check would skip; reads nothing. */
+class RecordingImap extends ImapClientService
+{
+    public array $skipped = [];
+
+    public function isConfigured(): bool
+    {
+        return true;
+    }
+
+    public function fetchUnseen(int $limit = 50, int $sinceDays = 0, array $skipUids = []): array
+    {
+        $this->skipped = $skipUids;
+
+        return [];
+    }
+}
+
+/** "Missing an answer?" without a mail server: the folders and emails set by the test. */
+class FakeLookImap extends ImapClientService
+{
+    public static array $folders = [];
+
+    public function findFrom(string $email, int $days = 7, int $max = 10): array
+    {
+        return ['folders' => self::$folders, 'error' => null];
+    }
+
+    public function fetchOne(string $kind, string $uid): ?array
+    {
+        foreach (self::$folders as $folder) {
+            foreach ($folder['messages'] as $message) {
+                if ($folder['kind'] === $kind && (string) $message['uid'] === $uid) {
+                    return $message;
+                }
+            }
+        }
+
+        return null;
     }
 }
 

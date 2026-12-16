@@ -155,14 +155,7 @@ class ImapClientService
                 ? 'SINCE ' . Carbon::now('Asia/Manila')->subDays($sinceDays)->locale('en')->format('d-M-Y')
                 : 'UNSEEN';
 
-            $uids = $this->searchUnseen($criteria);
-
-            if (!empty($skipUids)) {
-                $skip = array_flip(array_map('strval', $skipUids));
-                $uids = array_values(array_filter($uids, function ($uid) use ($skip) {
-                    return !isset($skip[(string) $uid]);
-                }));
-            }
+            $uids = self::withoutKnown($this->searchUnseen($criteria), $skipUids, $this->uidValidity);
 
             if (empty($uids)) {
                 return [];
@@ -192,6 +185,189 @@ class ImapClientService
         } finally {
             $this->close();
         }
+    }
+
+    /**
+     * The UIDs not stored yet. A known entry is "uid" (always skipped) or "uid@uidvalidity"
+     * (skipped only while the folder has that UIDVALIDITY: a mailbox switched to another
+     * account, or renumbered by its server, numbers its emails from the start again).
+     *
+     * @param  array<int,string>  $uids
+     * @param  array<int,string>  $known
+     * @return array<int,string>
+     */
+    public static function withoutKnown(array $uids, array $known, ?string $uidValidity): array
+    {
+        if (empty($known)) {
+            return array_values($uids);
+        }
+
+        $skip = [];
+        foreach ($known as $entry) {
+            [$uid, $validity] = array_pad(explode('@', (string) $entry, 2), 2, null);
+            if ($validity === null || $validity === '' || $uidValidity === null || $uidValidity === '' || $validity === (string) $uidValidity) {
+                $skip[$uid] = true;
+            }
+        }
+
+        return array_values(array_filter($uids, function ($uid) use ($skip) {
+            return !isset($skip[(string) $uid]);
+        }));
+    }
+
+    /**
+     * The emails from one address in the last $days days, read-only (EXAMINE, BODY.PEEK),
+     * in the folder Lead Finder reads, in Spam, and in Gmail's All Mail (where an email a
+     * filter archived is). For "Look for an answer" in the Inbox (2026-12-17).
+     *
+     * @return array{folders: array<int, array{kind:string, folder:string, uidValidity:?string, messages:array}>, error:?string}
+     */
+    public function findFrom(string $email, int $days = 7, int $max = 10): array
+    {
+        $this->lastError = null;
+        $email = strtolower(trim($email));
+
+        if (!$this->isConfigured()) {
+            return ['folders' => [], 'error' => 'IMAP is not configured.'];
+        }
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n"\\\\]/', $email)) {
+            return ['folders' => [], 'error' => 'Not a usable email address.'];
+        }
+
+        try {
+            $opened = $this->open();
+            if (!$opened['success']) {
+                return ['folders' => [], 'error' => $opened['error']];
+            }
+
+            $since = Carbon::now('Asia/Manila')->subDays(max(1, min($days, 30)))->locale('en')->format('d-M-Y');
+            $folders = [];
+
+            foreach ($this->lookFolders() as $kind => $folder) {
+                $examined = $this->command('EXAMINE ' . $this->quote($folder));
+                if (!$examined['ok']) {
+                    continue;
+                }
+
+                $this->uidValidity = null;
+                foreach ($examined['lines'] as $line) {
+                    if (preg_match('/UIDVALIDITY\s+(\d+)/i', $line, $m)) {
+                        $this->uidValidity = $m[1];
+                        break;
+                    }
+                }
+
+                $uids = $this->searchUnseen('SINCE ' . $since . ' FROM ' . $this->quote($email));
+                $uids = array_slice($uids, -max(1, $max));
+                $messages = [];
+                foreach ($uids as $uid) {
+                    $raw = $this->fetchRaw($uid);
+                    if ($raw !== null) {
+                        $messages[] = $this->parseRaw($raw, $uid);
+                    }
+                }
+
+                $folders[] = ['kind' => $kind, 'folder' => $folder, 'uidValidity' => $this->uidValidity, 'messages' => $messages];
+            }
+
+            return ['folders' => $folders, 'error' => $this->lastError];
+        } catch (\Throwable $e) {
+            Log::warning('[OutreachEngine] IMAP look-up crashed: ' . $e->getMessage());
+
+            return ['folders' => [], 'error' => 'IMAP look-up failed: ' . $e->getMessage()];
+        } finally {
+            $this->close();
+        }
+    }
+
+    /**
+     * One email by its UID in one of the folders findFrom() looks in ('inbox', 'spam',
+     * 'all'), read-only, parsed; null when it is not there.
+     */
+    public function fetchOne(string $kind, string $uid): ?array
+    {
+        $this->lastError = null;
+
+        if (!$this->isConfigured() || !ctype_digit($uid)) {
+            return null;
+        }
+
+        try {
+            $opened = $this->open();
+            if (!$opened['success']) {
+                $this->lastError = $opened['error'];
+
+                return null;
+            }
+
+            $folder = $this->lookFolders()[$kind] ?? null;
+            if ($folder === null) {
+                return null;
+            }
+
+            $examined = $this->command('EXAMINE ' . $this->quote($folder));
+            if (!$examined['ok']) {
+                return null;
+            }
+            foreach ($examined['lines'] as $line) {
+                if (preg_match('/UIDVALIDITY\s+(\d+)/i', $line, $m)) {
+                    $this->uidValidity = $m[1];
+                    break;
+                }
+            }
+
+            $raw = $this->fetchRaw($uid);
+
+            return $raw === null ? null : $this->parseRaw($raw, $uid);
+        } catch (\Throwable $e) {
+            Log::warning('[OutreachEngine] IMAP fetch of one email crashed: ' . $e->getMessage());
+
+            return null;
+        } finally {
+            $this->close();
+        }
+    }
+
+    /** The folders "Look for an answer" searches: kind => folder name (no folder twice). */
+    private function lookFolders(): array
+    {
+        $read = trim((string) $this->settings->imapFolder) ?: 'INBOX';
+        $list = $this->command('LIST "" "*"');
+        $junk = $this->specialFolder($list, '\\Junk') ?? '[Gmail]/Spam';
+        $all = $this->specialFolder($list, '\\All');
+
+        $folders = ['inbox' => $read];
+        if (strcasecmp($junk, $read) !== 0) {
+            $folders['spam'] = $junk;
+        }
+        if ($all !== null && strcasecmp($all, $read) !== 0) {
+            $folders['all'] = $all;
+        }
+
+        return $folders;
+    }
+
+    /** A folder's name from its special-use flag (RFC 6154) in a LIST answer. */
+    private function specialFolder(array $list, string $flag): ?string
+    {
+        if (empty($list['ok'])) {
+            return null;
+        }
+
+        foreach ($list['lines'] as $line) {
+            if (preg_match('/^\*\s+LIST\s+\(([^)]*)\)\s+(?:"(?:[^"\\\\]|\\\\.)*"|NIL)\s+(.+)$/i', trim($line), $matches)
+                && stripos($matches[1], $flag) !== false) {
+                $name = trim($matches[2]);
+                if (strlen($name) >= 2 && $name[0] === '"' && substr($name, -1) === '"') {
+                    $name = stripcslashes(substr($name, 1, -1));
+                }
+                if ($name !== '') {
+                    return $name;
+                }
+            }
+        }
+
+        return null;
     }
 
     /**

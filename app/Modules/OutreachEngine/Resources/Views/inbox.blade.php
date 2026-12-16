@@ -158,6 +158,10 @@
         .conversation { max-height: 440px; }
         .msg-bubble { max-width: 94%; }
     }
+    /* Missing an answer? */
+    .look-box { border: 1px solid #e9ecef; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
+    .look-mail { border-top: 1px dashed #e9ecef; padding-top: 8px; margin-top: 8px; font-size: 12.5px; overflow-wrap: anywhere; }
+    [data-bs-theme="dark"] .look-box, [data-bs-theme="dark"] .look-mail { border-color: #32394e; }
 </style>
 @endsection
 
@@ -189,6 +193,9 @@
                 <div class="ibx-boxes" id="mailboxPills"></div>
                 <div class="d-flex align-items-center gap-2">
                     <a href="{{ route('outreach.settings') }}?tab=companies" class="btn btn-sm btn-light" title="Mailboxes and companies"><i class="bx bx-cog"></i></a>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnLook" title="Look in the mailboxes for an answer that did not come in">
+                        <i class="bx bx-search-alt me-1"></i>Missing an answer?
+                    </button>
                     <button type="button" class="btn btn-sm btn-primary" id="btnFetchNow" {{ $anyImap ? '' : 'disabled' }}>
                         <i class="bx bx-refresh me-1"></i>Check for replies
                     </button>
@@ -481,6 +488,44 @@
         </div>
     </div>
 
+    <!-- ==================== MISSING AN ANSWER? ==================== -->
+    <div class="modal fade" id="lookModal" tabindex="-1" aria-labelledby="lookTitle">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark" id="lookTitle"><i class="bx bx-search-alt me-2"></i>Missing an answer?</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-secondary small mb-2">Type the address the answer came from. Each mailbox is searched (the folder Lead Finder reads,
+                    Spam, and All Mail) without changing anything, and you see what became of each email from them.</p>
+                    <div class="row g-2 align-items-end mb-3">
+                        <div class="col-md-7">
+                            <label for="lookEmail" class="form-label text-dark mb-1 field-label">From</label>
+                            <input type="email" class="form-control form-control-sm" id="lookEmail" maxlength="190" placeholder="them@example.com">
+                        </div>
+                        <div class="col-md-3">
+                            <label for="lookDays" class="form-label text-dark mb-1 field-label">In the last</label>
+                            <select class="form-select form-select-sm" id="lookDays">
+                                <option value="3">3 days</option>
+                                <option value="7" selected>7 days</option>
+                                <option value="14">14 days</option>
+                                <option value="30">30 days</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 d-grid">
+                            <button type="button" class="btn btn-sm btn-primary" id="lookGo"><i class="bx bx-search me-1"></i>Look</button>
+                        </div>
+                    </div>
+                    <div id="lookResult"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== FORWARD ==================== -->
     <div class="modal fade" id="forwardModal" tabindex="-1" aria-labelledby="forwardTitle">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -614,7 +659,9 @@ $(document).ready(function () {
         other: '{{ route('outreach.inbox.other') }}',
         otherThread: '{{ route('outreach.inbox.otherThread') }}',
         otherClaim: '{{ route('outreach.inbox.otherClaim') }}',
-        otherDelete: '{{ route('outreach.inbox.otherDelete') }}'
+        otherDelete: '{{ route('outreach.inbox.otherDelete') }}',
+        look: '{{ route('outreach.inbox.look') }}',
+        bring: '{{ route('outreach.inbox.bring') }}'
     };
     var MAILBOXES = @json($mailboxes);
     var POLL_MS = 60000;
@@ -1933,6 +1980,95 @@ $(document).ready(function () {
             loadList(true);
             if (currentId) openConversation(currentId, true);
         }).fail(function (xhr) { fail(xhr, 'Could not check the mailboxes.'); }).always(function () { restore($btn); });
+    });
+
+    // ==================== MISSING AN ANSWER? ====================
+
+    var LOOK_BADGE = {
+        'in': ['bg-success', 'In the Inbox'], other: ['bg-info text-white', 'In Other mail'], flow: ['bg-primary', 'Taken by a flow'],
+        lead: ['bg-warning text-dark', 'Not in a conversation'], spam: ['bg-danger', 'In Spam'], elsewhere: ['bg-warning text-dark', 'Not in the folder read'],
+        old: ['bg-warning text-dark', 'Too old for the check'], clash: ['bg-danger', 'Skipped'], waiting: ['bg-warning text-dark', 'Not read in yet']
+    };
+
+    function lookMail(e) {
+        var b = LOOK_BADGE[e.state] || ['bg-light text-dark', e.state];
+        var actions = '';
+        if (e.conversationId) actions += '<button type="button" class="btn btn-sm btn-link p-0 me-3 look-open" data-id="' + e.conversationId + '">Open the conversation</button>';
+        if (!e.conversationId && e.leadId) actions += '<button type="button" class="btn btn-sm btn-link p-0 me-3 look-lead" data-lead="' + e.leadId + '">Open it in the Inbox</button>';
+        if (e.canBring) actions += '<button type="button" class="btn btn-sm btn-outline-primary look-bring" data-mailbox="' + esc(e.mailbox) + '" data-folder="' + esc(e.folder) +
+            '" data-uid="' + esc(e.uid) + '"><i class="bx bx-download me-1"></i>Bring it in</button>';
+        return '<div class="look-mail"><div class="d-flex flex-wrap align-items-center gap-2"><span class="badge ' + b[0] + '">' + esc(b[1]) + '</span>' +
+            '<strong class="text-dark">' + esc(e.subject || '(no subject)') + '</strong><span class="text-secondary">' + esc(e.at) +
+            (e.folderName ? ' &middot; ' + esc(e.folderName) : '') + '</span></div>' +
+            '<div class="text-dark mt-1">' + esc(e.text) + '</div>' + (actions ? '<div class="mt-1">' + actions + '</div>' : '') + '</div>';
+    }
+
+    function lookRender(d) {
+        var html = '';
+        (d.mailboxes || []).forEach(function (m) {
+            html += '<div class="look-box"><div class="text-dark"><i class="bx bx-envelope me-1"></i><strong>' + esc(m.name) + '</strong>' +
+                (m.signedInAs ? ' <span class="text-secondary small">(signs in as ' + esc(m.signedInAs) + ')</span>' : '') + '</div>' +
+                (m.error ? '<div class="text-danger small mt-1"><i class="bx bx-error-circle me-1"></i>Could not look: ' + esc(m.error) + '</div>' : '') +
+                (m.note ? '<div class="text-dark small mt-1">' + esc(m.note) + '</div>' : '') +
+                (m.emails || []).map(lookMail).join('') + '</div>';
+        });
+        if (!(d.mailboxes || []).length) html += '<p class="text-dark">No mailbox is set up yet.</p>';
+        if ((d.leads || []).length) {
+            html += '<div class="small text-dark mt-2"><strong>Leads with this address:</strong> ' + d.leads.map(function (l) {
+                return esc(l.name) + ' <span class="text-secondary">(' + esc(STATUS_LABELS[l.status] || l.status) + (l.flow ? ', in the flow "' + esc(l.flow) + '"' : '') + ')</span>';
+            }).join('; ') + (d.leads.length > 1 ? '. <span class="text-secondary">An answer goes to the lead whose email it answers.</span>' : '') + '</div>';
+        }
+        if ((d.sent || []).length) {
+            html += '<div class="small text-dark mt-2"><strong>Last emails to them:</strong><ul class="mb-0 ps-3">' + d.sent.map(function (s) {
+                return '<li>' + esc(s.at) + ' &middot; from <strong>' + esc(s.from || s.mailbox) + '</strong> (' + esc(s.by) + ') &middot; ' + esc(s.subject) + '</li>';
+            }).join('') + '</ul><span class="text-secondary">Their answers go to the address an email came from, and are read in that mailbox.</span></div>';
+        }
+        $('#lookResult').html(html);
+    }
+
+    function lookRun() {
+        var email = $.trim($('#lookEmail').val());
+        if (!email) { toastr.warning('Type the address the answer came from.'); return; }
+        var $btn = $('#lookGo');
+        busy($btn, 'Looking...');
+        $('#lookResult').html('<div class="text-center py-3"><i class="bx bx-loader-alt bx-spin text-secondary" style="font-size:1.6rem;"></i>' +
+            '<p class="text-secondary small mb-0 mt-1">Signing in to each mailbox and searching. This can take a little while.</p></div>');
+        $.post(URLS.look, { email: email, days: $('#lookDays').val() })
+            .done(function (res) { if (res && res.success) lookRender(res.data); else $('#lookResult').html('<p class="text-danger">' + esc((res && res.message) || 'Could not look.') + '</p>'); })
+            .fail(function (xhr) { $('#lookResult').html('<p class="text-danger">' + esc((xhr.responseJSON && xhr.responseJSON.message) || 'Could not look.') + '</p>'); })
+            .always(function () { restore($btn); });
+    }
+
+    $('#btnLook').on('click', function () {
+        if (current && current.lead && current.lead.email && !$.trim($('#lookEmail').val())) $('#lookEmail').val(current.lead.email);
+        $('#lookModal').modal('show');
+    });
+    $('#lookGo').on('click', lookRun);
+    $('#lookEmail').on('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); lookRun(); } });
+
+    $('#lookResult').on('click', '.look-open', function () {
+        $('#lookModal').modal('hide');
+        openConversation(parseInt($(this).attr('data-id'), 10));
+    });
+    $('#lookResult').on('click', '.look-lead', function () {
+        $.post(URLS.open, { leadId: $(this).attr('data-lead') }).done(function (res) {
+            if (!res || !res.success) { toastr.error((res && res.message) || 'Could not open it.'); return; }
+            $('#lookModal').modal('hide');
+            loadList(true);
+            openConversation(res.data.conversationId);
+        }).fail(function (xhr) { fail(xhr, 'Could not open it.'); });
+    });
+    $('#lookResult').on('click', '.look-bring', function () {
+        var $btn = $(this);
+        busy($btn, 'Bringing in...');
+        $.post(URLS.bring, { mailbox: $btn.attr('data-mailbox'), folder: $btn.attr('data-folder'), uid: $btn.attr('data-uid') })
+            .done(function (res) {
+                if (!res || !res.success) { toastr.error((res && res.message) || 'Could not bring it in.'); restore($btn); return; }
+                toastr.success(res.message);
+                $btn.closest('.look-mail').replaceWith(lookMail(res.data));
+                loadList(true);
+            })
+            .fail(function (xhr) { fail(xhr, 'Could not bring it in.'); restore($btn); });
     });
 
     // ==================== SPAM SCORE ====================

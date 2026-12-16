@@ -92,17 +92,10 @@ class InboundProcessor
         try {
             // The last few days, read or not, minus what is already stored: a reply the
             // owner opened on their phone first must still stop the follow-ups.
-            $prefix = $this->mailbox->uidPrefix();
-            $known = OutreachInboundMessage::query()
-                ->forUser($userId)
-                ->where('mailbox', $this->mailbox->key)
-                ->whereNotNull('messageUid')
-                ->where('created_at', '>=', Carbon::now('Asia/Manila')->subDays(self::RECENT_DAYS + 2)->format('Y-m-d H:i:s'))
-                ->pluck('messageUid')
-                ->map(function ($uid) use ($prefix) {
-                    return $prefix !== '' && strpos((string) $uid, $prefix) === 0 ? substr((string) $uid, strlen($prefix)) : (string) $uid;
-                })
-                ->all();
+            // Each as "uid@uidvalidity" (skipped only while the folder still has that
+            // UIDVALIDITY: a mailbox switched to another account, or renumbered, starts
+            // its UIDs again), or a bare "uid" for rows stored without one.
+            $known = $this->knownUids($userId);
 
             $messages = $this->imap->fetchUnseen($limit, self::RECENT_DAYS, $known);
             $result['fetched'] = count($messages);
@@ -162,6 +155,12 @@ class InboundProcessor
             ? OutreachInboundMessage::DIRECTION_OUTBOUND
             : OutreachInboundMessage::DIRECTION_INBOUND;
 
+        // The same email read again under another number (moved out of Spam, a mailbox
+        // renumbered, or brought in by hand from "Look for an answer"): already stored.
+        if ($this->alreadyStored($userId, $message)) {
+            return null;
+        }
+
         $threadIds = $this->threadCandidates($message);
         $matchedLog = null;
         $lead = $this->matchLead($userId, $senderEmail, $threadIds, $matchedLog);
@@ -192,7 +191,20 @@ class InboundProcessor
         ];
 
         try {
-            $row = OutreachInboundMessage::create($payload);
+            try {
+                $row = OutreachInboundMessage::create($payload);
+            } catch (QueryException $e) {
+                // Another email holds that number (the mailbox was switched to another account
+                // or renumbered since): store this one under its number and UIDVALIDITY.
+                $other = $this->isDuplicate($e) && $payload['messageUid'] !== null ? $this->otherEmailAt($userId, $payload) : null;
+                if (!$other) {
+                    throw $e;
+                }
+
+                $payload['messageUid'] = $this->clip($payload['messageUid'] . '#' . ($payload['uidValidity'] ?: substr(sha1((string) $payload['messageId']), 0, 10)), 120);
+                Log::info('[OutreachEngine] Inbound: UID ' . $uid . ' of mailbox ' . $this->mailbox->key . ' already held another email (#' . $other->id . '); stored as ' . $payload['messageUid'] . '.');
+                $row = OutreachInboundMessage::create($payload);
+            }
         } catch (QueryException $e) {
             if ($this->isDuplicate($e)) {
                 // Already stored on an earlier poll. Expected, not an error.
@@ -279,34 +291,27 @@ class InboundProcessor
     {
         $matchedLog = null;
 
-        $lead = OutreachLead::query()
-            ->active()
-            ->forUser($userId)
-            ->where('email', $senderEmail)
-            ->orderBy('id')
-            ->first();
+        // The email it answers first (2026-12-17): it names the very lead, even when several
+        // leads share the address (a test address, a business listed twice) or the answer
+        // comes from another address. A bounce arrives from the mail server, not from the
+        // lead, so the Message-ID we set at send time is its only link back too.
+        if (!empty($threadIds)) {
+            $log = OutreachEmailLog::query()
+                ->active()
+                ->forUser($userId)
+                ->whereIn('messageId', $threadIds)
+                ->orderByDesc('id')
+                ->first();
 
-        if ($lead) {
-            return $lead;
-        }
+            $lead = $log ? OutreachLead::query()->active()->forUser($userId)->where('id', $log->leadId)->first() : null;
+            if ($lead) {
+                $matchedLog = $log;
 
-        if (empty($threadIds)) {
-            return null;
-        }
+                return $lead;
+            }
 
-        // A bounce arrives from the MTA, not from the lead, so the only link back is
-        // the Message-ID we set at send time, echoed in In-Reply-To or References.
-        $log = OutreachEmailLog::query()
-            ->active()
-            ->forUser($userId)
-            ->whereIn('messageId', $threadIds)
-            ->orderByDesc('id')
-            ->first();
-
-        if (!$log) {
-            // An answer to an email written or replied in the Inbox, from another address than
-            // the one it went to (their other account, a colleague): it is that conversation's
-            // (2026-12-17). A forward is not: its answer is the colleague's, not the lead's.
+            // An email written or replied in the Inbox. Not a forward: its answer is the
+            // colleague's, not the lead's.
             $ours = OutreachInboundMessage::query()
                 ->active()
                 ->forUser($userId)
@@ -319,18 +324,94 @@ class InboundProcessor
                 ->orderByDesc('id')
                 ->first();
 
-            return $ours
-                ? OutreachLead::query()->active()->forUser($userId)->where('id', $ours->leadId)->first()
-                : null;
+            $lead = $ours ? OutreachLead::query()->active()->forUser($userId)->where('id', $ours->leadId)->first() : null;
+            if ($lead) {
+                return $lead;
+            }
         }
 
-        $matchedLog = $log;
-
-        return OutreachLead::query()
+        // Then the sender. Several leads with the address: the one talked with in this
+        // mailbox last, else the one emailed last, else the first.
+        $leads = OutreachLead::query()
             ->active()
             ->forUser($userId)
-            ->where('id', $log->leadId)
-            ->first();
+            ->where('email', $senderEmail)
+            ->orderBy('id')
+            ->limit(50)
+            ->get();
+
+        if ($leads->count() <= 1) {
+            return $leads->first();
+        }
+
+        $ids = $leads->pluck('id')->all();
+        $talked = OutreachConversation::tableExists()
+            ? OutreachConversation::query()->forUser($userId)->whereIn('leadId', $ids)->where('mailbox', $this->mailbox->key)
+                ->orderByDesc('lastMessageAt')->orderByDesc('id')->value('leadId')
+            : null;
+        if ($talked) {
+            return $leads->firstWhere('id', $talked);
+        }
+
+        $emailed = $leads->filter(function ($l) { return $l->lastContactedAt !== null; })
+            ->sortByDesc(function ($l) { return (string) $l->lastContactedAt; })->first();
+
+        return $emailed ?: $leads->first();
+    }
+
+    /** The UIDs stored for this mailbox lately, as fetchUnseen() takes them. */
+    private function knownUids(int $userId): array
+    {
+        $prefix = $this->mailbox->uidPrefix();
+
+        return OutreachInboundMessage::query()
+            ->forUser($userId)
+            ->where('mailbox', $this->mailbox->key)
+            ->whereNotNull('messageUid')
+            ->where('created_at', '>=', Carbon::now('Asia/Manila')->subDays(self::RECENT_DAYS + 2)->format('Y-m-d H:i:s'))
+            ->get(['messageUid', 'uidValidity'])
+            ->map(function ($row) use ($prefix) {
+                $uid = (string) $row->messageUid;
+                $uid = $prefix !== '' && strpos($uid, $prefix) === 0 ? substr($uid, strlen($prefix)) : $uid;
+                $uid = explode('#', $uid, 2)[0];
+
+                return $row->uidValidity !== null && $row->uidValidity !== '' ? $uid . '@' . $row->uidValidity : $uid;
+            })
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /** This mailbox already has this email (by its Message-ID). */
+    private function alreadyStored(int $userId, array $message): bool
+    {
+        $messageId = trim((string) ($message['messageId'] ?? ''));
+        if ($messageId === '') {
+            return false;
+        }
+
+        return OutreachInboundMessage::query()
+            ->forUser($userId)
+            ->where('mailbox', $this->mailbox->key)
+            ->where('direction', OutreachInboundMessage::DIRECTION_INBOUND)
+            ->where('messageId', $this->clip($messageId, 255))
+            ->exists();
+    }
+
+    /** The row holding this number, when it is another email (another Message-ID or UIDVALIDITY). */
+    private function otherEmailAt(int $userId, array $payload): ?OutreachInboundMessage
+    {
+        $held = OutreachInboundMessage::query()->forUser($userId)->where('messageUid', $payload['messageUid'])->first();
+        if (!$held) {
+            return null;
+        }
+
+        $sameId = (string) $held->messageId !== '' && (string) $held->messageId === (string) $payload['messageId'];
+        $otherId = (string) $held->messageId !== '' && (string) $payload['messageId'] !== '' && !$sameId;
+        $otherValidity = (string) $held->uidValidity !== '' && (string) $payload['uidValidity'] !== ''
+            && (string) $held->uidValidity !== (string) $payload['uidValidity'];
+
+        return !$sameId && ($otherId || $otherValidity) ? $held : null;
     }
 
     /**

@@ -12,6 +12,8 @@ use App\Modules\OutreachEngine\Models\OutreachInboxFolder;
 use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSuppression;
 use App\Modules\OutreachEngine\Services\Flows\FlowText;
+use App\Modules\OutreachEngine\Services\ImapClientService;
+use App\Modules\OutreachEngine\Services\InboundProcessor;
 use App\Modules\OutreachEngine\Services\Inbox\Conversations;
 use App\Modules\OutreachEngine\Services\Mailbox;
 use App\Modules\OutreachEngine\Services\Mailboxes;
@@ -645,6 +647,310 @@ class InboxMailController extends Controller
         return $gone === 0
             ? response()->json(['success' => false, 'message' => 'Those emails were not found.'], 404)
             : response()->json(['success' => true, 'message' => $gone . ' ' . ($gone === 1 ? 'email' : 'emails') . ' deleted.']);
+    }
+
+    // ==================== LOOK FOR AN ANSWER ====================
+
+    /**
+     * "Missing an answer?" (2026-12-17, the user: "still not receiving replies from ... when i
+     * tested it"): every email from one address in each mailbox (the folder read, Spam, Gmail's
+     * All Mail), read-only, and what became of each: in a conversation, taken by a flow, in
+     * Other mail, or not in (in Spam, archived, older than the check reads, its number held
+     * by another email, or not read yet) with "Bring it in". A mailbox with none says so,
+     * with the account it signs in as. Plus the leads with that address and what was last
+     * sent to them, from which address.
+     */
+    public function lookFor(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'email' => 'required|email|max:190',
+            'days' => 'nullable|integer|min:1|max:30',
+            'mailbox' => 'nullable|string|max:20',
+        ], [
+            'email.required' => 'Type the address the answer came from.',
+            'email.email' => 'That is not an email address.',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
+        }
+
+        try {
+            $userId = (int) Auth::id();
+            $email = mb_strtolower(trim((string) $request->input('email')));
+            $days = (int) ($request->input('days') ?: 7);
+            $only = (string) ($request->input('mailbox') ?: 'all');
+            $boxes = new Mailboxes($this->resolver->forUser($userId));
+            $mailboxes = [];
+
+            foreach ($boxes->all() as $key => $box) {
+                if (($only !== 'all' && $only !== $key) || (!$box->smtpReady() && !$box->imapReady())) {
+                    continue;
+                }
+
+                $entry = ['key' => $key, 'name' => $box->label(), 'address' => $box->address(),
+                    'signedInAs' => $box->imapReady() ? (string) $box->settings->imapUsername : '', 'emails' => [], 'note' => null, 'error' => null];
+
+                if (!$box->imapReady()) {
+                    $entry['note'] = 'Not looked in: it has no IMAP (reading) details, so answers to ' . $box->address()
+                        . ' never come into the Inbox. Add them in Lead Finder > Settings.';
+                    $mailboxes[] = $entry;
+                    continue;
+                }
+
+                $found = app()->makeWith(ImapClientService::class, ['settings' => $box->settings])->findFrom($email, $days);
+                $entry['error'] = $found['error'] ?? null;
+                $seen = [];
+                foreach ($found['folders'] ?? [] as $folder) {
+                    foreach ($folder['messages'] ?? [] as $message) {
+                        // the same email in INBOX and All Mail: once, where it was found first
+                        $id = (string) ($message['messageId'] ?? '');
+                        if ($id !== '' && isset($seen[$id])) {
+                            continue;
+                        }
+                        $seen[$id ?: $folder['kind'] . $message['uid']] = true;
+                        $entry['emails'][] = $this->explainFound($userId, $box, $folder, $message);
+                    }
+                }
+
+                if (!$entry['emails'] && !$entry['error']) {
+                    $looked = implode(', ', array_map(function ($f) { return $f['folder']; }, $found['folders'] ?? []));
+                    $signedIn = mb_strtolower(trim($entry['signedInAs']));
+                    $entry['note'] = 'No email from ' . $email . ' reached this mailbox in the last ' . $days . ' days'
+                        . ($looked !== '' ? ' (looked in ' . $looked . ')' : '') . '.'
+                        . ($signedIn !== '' && strpos($signedIn, '@') !== false && $signedIn !== $box->address()
+                            ? ' It signs in as ' . $signedIn . ', but its emails go out from ' . $box->address() . ' and answers go there: they only come here if ' . $signedIn . ' gets ' . $box->address() . '\'s mail.'
+                            : ' Answers go to ' . $box->address() . ': check the answer was sent to that address.');
+                }
+
+                $mailboxes[] = $entry;
+            }
+
+            return response()->json(['success' => true, 'data' => [
+                'email' => $email,
+                'days' => $days,
+                'mailboxes' => $mailboxes,
+                'leads' => $this->leadsWith($userId, $email),
+                'sent' => $this->sentTo($userId, $email, $boxes),
+            ]]);
+        } catch (\Throwable $e) {
+            Log::error('[OutreachEngine] Look for an answer failed: ' . $e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'Could not look in the mailboxes. Try again in a moment.'], 500);
+        }
+    }
+
+    /** "Bring it in": one email found by lookFor(), read and taken in like the 5-minute check does. */
+    public function bringIn(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'mailbox' => 'required|string|max:20',
+            'folder' => 'required|in:inbox,spam,all',
+            'uid' => 'required|string|max:20|regex:/^\d+$/',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => 'That email could not be found.'], 422);
+        }
+
+        try {
+            $userId = (int) Auth::id();
+            $boxes = new Mailboxes($this->resolver->forUser($userId));
+            $box = $boxes->byKey((string) $request->input('mailbox'));
+
+            if (!$box || !$box->imapReady()) {
+                return response()->json(['success' => false, 'message' => 'That mailbox cannot be read.'], 422);
+            }
+
+            $kind = (string) $request->input('folder');
+            $uid = (string) $request->input('uid');
+            $imap = app()->makeWith(ImapClientService::class, ['settings' => $box->settings]);
+            $message = $imap->fetchOne($kind, $uid);
+
+            if (!$message) {
+                return response()->json(['success' => false, 'message' => 'That email is not there any more' . ($imap->lastError() ? ': ' . $imap->lastError() : '.')], 404);
+            }
+
+            // A number from Spam or All Mail is not an INBOX number: keep them apart.
+            if ($kind !== 'inbox') {
+                $message['uid'] = $kind . '-' . $uid;
+            }
+
+            $row = (new InboundProcessor($box->settings, $imap, $box))->ingest($userId, $message);
+            $explained = $this->explainFound($userId, $box, ['kind' => $kind, 'folder' => '', 'uidValidity' => $message['uidValidity'] ?? null], $message);
+
+            return response()->json([
+                'success' => true,
+                'message' => $row ? 'Brought in. ' . $explained['text'] : 'It was already in. ' . $explained['text'],
+                'data' => $explained,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('[OutreachEngine] Bring in failed: ' . $e->getMessage());
+
+            return response()->json(['success' => false, 'message' => 'Could not bring it in. Try again in a moment.'], 500);
+        }
+    }
+
+    /** What became of one email found in a mailbox. */
+    protected function explainFound(int $userId, Mailbox $box, array $folder, array $message): array
+    {
+        $kind = (string) ($folder['kind'] ?? 'inbox');
+        $uid = (string) ($message['uid'] ?? '');
+        $messageId = trim((string) ($message['messageId'] ?? ''));
+        $when = !empty($message['date']) ? Carbon::parse($message['date'], 'Asia/Manila') : null;
+
+        $stored = OutreachInboundMessage::query()->forUser($userId)->where('mailbox', $box->key)
+            ->where('direction', OutreachInboundMessage::DIRECTION_INBOUND)
+            ->where(function ($q) use ($messageId, $box, $uid, $kind) {
+                if ($messageId !== '') {
+                    $q->where('messageId', mb_substr($messageId, 0, 255));
+                } else {
+                    $q->where('messageUid', $box->uidPrefix() . ($kind === 'inbox' ? $uid : $kind . '-' . $uid));
+                }
+            })
+            ->orderBy('id')->first();
+
+        $out = [
+            'mailbox' => $box->key,
+            'folder' => $kind,
+            'folderName' => (string) ($folder['folder'] ?? ''),
+            'uid' => preg_replace('/\D/', '', $uid),
+            'subject' => (string) ($message['subject'] ?? ''),
+            'at' => $when ? $this->shortTime($when) : '',
+            'state' => '',
+            'text' => '',
+            'conversationId' => null,
+            'leadId' => null,
+            'canBring' => false,
+        ];
+
+        if ($stored) {
+            $in = $stored->created_at ? $this->shortTime(Carbon::parse($stored->created_at)) : '';
+            $lead = $stored->leadId ? OutreachLead::query()->forUser($userId)->where('id', $stored->leadId)->first() : null;
+
+            if (!$lead) {
+                $out['state'] = 'other';
+                $out['text'] = 'It came in ' . $in . ' under Other mail: it matched no lead.';
+
+                return $out;
+            }
+
+            $name = (string) ($lead->businessName ?: $lead->email);
+            $out['leadId'] = (int) $lead->id;
+            $conversation = OutreachConversation::query()->active()->forUser($userId)
+                ->where('leadId', $lead->id)->where('mailbox', $box->key)->orderByDesc('id')->first();
+
+            if ($conversation) {
+                $out['state'] = 'in';
+                $out['conversationId'] = (int) $conversation->id;
+                $out['text'] = 'It came in ' . $in . ' and is in the conversation with ' . $name
+                    . ($conversation->trashedAt ? ' (in the Trash)' : '') . '.';
+
+                return $out;
+            }
+
+            $run = OutreachFlowRun::query()->forUser($userId)->where('leadId', $lead->id)->orderByDesc('id')->first();
+            $flow = $run ? OutreachFlow::query()->forUser($userId)->where('id', $run->flowId)->value('name') : null;
+            $out['state'] = $flow ? 'flow' : 'lead';
+            $out['text'] = $flow
+                ? 'It came in ' . $in . ' for ' . $name . ', who is in the flow "' . $flow . '", so the flow took the answer (see Flows). Open it here to answer it yourself.'
+                : 'It came in ' . $in . ' for ' . $name . ', but no conversation was opened for it. Open it here.';
+
+            return $out;
+        }
+
+        $read = trim((string) $box->settings->imapFolder) ?: 'INBOX';
+        $out['canBring'] = true;
+
+        if ($kind === 'spam') {
+            $out['state'] = 'spam';
+            $out['text'] = 'It is in Spam, which Lead Finder does not read. Mark it "Not spam" in your mail (so the next ones land in ' . $read . '), or bring it in now.';
+        } elseif ($kind === 'all') {
+            $out['state'] = 'elsewhere';
+            $out['text'] = 'It is in the mailbox but not in ' . $read . ' (archived, or moved by a filter), so it was never read. Bring it in now.';
+        } elseif ($when && $when->lt(Carbon::now('Asia/Manila')->subDays(InboundProcessor::RECENT_DAYS))) {
+            $out['state'] = 'old';
+            $out['text'] = 'It arrived before the last ' . InboundProcessor::RECENT_DAYS . ' days the check reads, so it was passed by. Bring it in now.';
+        } elseif ($this->numberHeld($userId, $box, $uid, $messageId, $folder['uidValidity'] ?? ($message['uidValidity'] ?? null))) {
+            $out['state'] = 'clash';
+            $out['text'] = 'Another email is stored under its number (' . $uid . '): the mailbox was switched to another account or renumbered, so it was skipped. That is fixed: it comes in at the next check, or bring it in now.';
+        } else {
+            $check = $box->lastCheck();
+            $out['state'] = 'waiting';
+            $out['text'] = 'It is in ' . $read . ' but has not been read in yet'
+                . ($check['error'] ? ' (the last check failed: ' . $check['error'] . ')' : ($check['at'] ? ' (last check ' . $this->shortTime($check['at']) . ')' : ' (no check has run yet: is the scheduler running?)'))
+                . '. Bring it in now.';
+        }
+
+        return $out;
+    }
+
+    /** Another email is stored under this INBOX number. */
+    protected function numberHeld(int $userId, Mailbox $box, string $uid, string $messageId, ?string $uidValidity): bool
+    {
+        $held = OutreachInboundMessage::query()->forUser($userId)->where('messageUid', $box->uidPrefix() . $uid)->first();
+        if (!$held) {
+            return false;
+        }
+
+        return ($messageId !== '' && (string) $held->messageId !== '' && (string) $held->messageId !== $messageId)
+            || ((string) $uidValidity !== '' && (string) $held->uidValidity !== '' && (string) $held->uidValidity !== (string) $uidValidity);
+    }
+
+    /** The leads with this address, and the flow each is live in. */
+    protected function leadsWith(int $userId, string $email): array
+    {
+        return OutreachLead::query()->active()->forUser($userId)->whereRaw('LOWER(email) = ?', [$email])->orderBy('id')->limit(10)->get()
+            ->map(function (OutreachLead $lead) use ($userId) {
+                $run = OutreachFlowRun::query()->forUser($userId)->where('activeLeadId', $lead->id)->first();
+
+                return [
+                    'id' => (int) $lead->id,
+                    'name' => (string) ($lead->businessName ?: $lead->email),
+                    'status' => (string) $lead->outreachStatus,
+                    'flow' => $run ? (string) OutreachFlow::query()->forUser($userId)->where('id', $run->flowId)->value('name') : null,
+                ];
+            })->values()->all();
+    }
+
+    /** The last emails sent to this address (from the Inbox and by flows), newest first. */
+    protected function sentTo(int $userId, string $email, Mailboxes $boxes): array
+    {
+        $leadIds = OutreachLead::query()->forUser($userId)->whereRaw('LOWER(email) = ?', [$email])->pluck('id')->all();
+        $sent = [];
+
+        OutreachInboundMessage::query()->active()->forUser($userId)->outbound()
+            ->where(function ($q) use ($email, $leadIds) {
+                $q->whereRaw('LOWER(toEmail) = ?', [$email]);
+                if ($leadIds) {
+                    $q->orWhere(function ($w) use ($leadIds) {
+                        $w->whereIn('leadId', $leadIds)->where(function ($k) {
+                            $k->whereNull('outKind')->orWhere('outKind', '!=', OutreachInboundMessage::OUT_FORWARD);
+                        });
+                    });
+                }
+            })
+            ->orderByDesc('id')->limit(5)->get()
+            ->each(function ($m) use (&$sent, $boxes) {
+                $box = $boxes->byKey((string) ($m->mailbox ?: 'main'));
+                $at = $m->receivedAt ?: $m->created_at;
+                $sent[] = ['sortKey' => $at ? Carbon::parse($at)->getTimestamp() : 0, 'at' => $at ? $this->shortTime(Carbon::parse($at)) : '',
+                    'from' => $box ? $box->address() : '', 'mailbox' => $box ? $box->label() : 'Old mailbox', 'subject' => (string) $m->subject, 'by' => 'Inbox'];
+            });
+
+        if ($leadIds) {
+            OutreachEmailLog::query()->active()->forUser($userId)->whereIn('leadId', $leadIds)->whereNotNull('sentAt')
+                ->orderByDesc('id')->limit(5)->get()
+                ->each(function ($log) use (&$sent, $boxes) {
+                    $box = $boxes->byKey((string) ($log->mailbox ?: 'main'));
+                    $sent[] = ['sortKey' => Carbon::parse($log->sentAt)->getTimestamp(), 'at' => $this->shortTime(Carbon::parse($log->sentAt)),
+                        'from' => $box ? $box->address() : '', 'mailbox' => $box ? $box->label() : 'Old mailbox', 'subject' => (string) $log->subjectUsed, 'by' => 'Flow'];
+                });
+        }
+
+        usort($sent, function ($a, $b) { return $b['sortKey'] <=> $a['sortKey']; });
+
+        return array_map(function ($s) { unset($s['sortKey']); return $s; }, array_slice($sent, 0, 5));
     }
 
     // ==================== INTERNALS ====================
