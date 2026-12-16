@@ -437,7 +437,7 @@ $(function () {
         $('#schShowN').text(n + ' hidden').prop('hidden', !n);
         $('#schHiddenN').text(n ? plural(n, 'item') + ' hidden in this view.' : 'Nothing hidden in this view.');
     }
-    $('#schShow').on('change', 'input[data-show]', function () {
+    $('#schShowMenu').on('change', 'input[data-show]', function () {
         SHOW[this.dataset.show] = this.checked;
         showCount();
         cal.refetchEvents();
@@ -638,7 +638,7 @@ $(function () {
         $('#schModalTitle').text(o.edit ? (o.edit.posts.length > 1 ? 'Edit ' + o.edit.posts.length + ' posts made together' : 'Edit post') : o.lib ? 'Schedule a Post library post' : 'New post');
         $('#schModalSub').text(o.lib ? '"' + (o.lib.title || 'Post') + '": its pictures and captions are ready. Check where it goes and when.' : 'Where it goes, what it shows, what it says, and when.');
         $('#schCaption').val(st.caption);
-        $('#schTitle').val(st.title);
+        $('#schPostTitle').val(st.title);
         $('#schAt').val(st.at);
         $('input[name="schWhen"][value="' + st.when + '"]').prop('checked', true);
         $('#schAiOut').prop('hidden', true);
@@ -1953,7 +1953,7 @@ $(function () {
                 id: st.groupKey ? null : st.editId,
                 brandId: (st.lib && st.lib.brandId) || pickedBrands()[0] || st.preBrand || (C.brands[0] && C.brands[0].id),
                 mediaIds: st.files,
-                title: String($('#schTitle').val() || '').trim() || null,
+                title: String($('#schPostTitle').val() || '').trim() || null,
                 caption: $('#schCaption').val(),
                 when,
                 scheduledAt: when === 'later' ? String($('#schAt').val()).replace('T', ' ') : null,

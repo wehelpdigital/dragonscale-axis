@@ -408,7 +408,7 @@ class StudioSchedulerCalendarTest extends StudioTestCase
         $this->assertFalse($done->first(fn ($e) => $e['extendedProps']['status'] === 'canceled')['extendedProps']['posted']);
 
         $html = $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk()
-            ->assertSee('id="schShow"', false)->assertSee('Hiding done, greyed out and failed posts')->getContent();
+            ->assertSee('id="schShowMenu"', false)->assertSee('Hiding done, greyed out and failed posts')->getContent();
         foreach (['posted', 'stopped', 'failed'] as $k) {
             $this->assertMatchesRegularExpression('/<input class="form-check-input" type="checkbox" data-show="' . $k . '">/', $html, $k . ' starts off');
         }
