@@ -116,21 +116,10 @@
     .from-line { font-size: 12.5px; }
     .field-label { font-size: 12.5px; }
 
-    .spam-card { border: 1px solid var(--bs-border-color); border-radius: 8px; padding: 12px 14px; background: var(--bs-body-bg); }
-    .spam-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-    .spam-score { font-size: 26px; font-weight: 700; line-height: 1; color: var(--bs-emphasis-color); font-variant-numeric: tabular-nums; }
-    .spam-gauge { position: relative; height: 10px; border-radius: 5px; margin: 10px 0 4px; overflow: hidden; display: flex; gap: 2px; }
-    .spam-gauge span { display: block; height: 100%; }
-    .spam-gauge .g-good { background: #34c38f; flex: 0 0 25%; border-radius: 5px 0 0 5px; }
-    .spam-gauge .g-warn { background: #f1b44c; flex: 0 0 25%; }
-    .spam-gauge .g-bad { background: #f46a6a; flex: 1 1 auto; border-radius: 0 5px 5px 0; }
-    .spam-pin { position: absolute; top: -3px; width: 4px; height: 16px; background: var(--bs-emphasis-color); border-radius: 2px; box-shadow: 0 0 0 2px var(--bs-body-bg); transition: left .25s ease; }
-    .spam-scale { display: flex; justify-content: space-between; font-size: 10.5px; }
-    .spam-list { list-style: none; padding: 0; margin: 8px 0 0; font-size: 12.5px; }
+    .quick-spam .spam-list { list-style: none; padding: 0; margin: 6px 0 0; font-size: 12.5px; }
     .spam-list li { display: flex; gap: 8px; padding: 4px 0; border-top: 1px dashed var(--bs-border-color); }
     .spam-list li:first-child { border-top: 0; }
     .spam-list .pts { flex: 0 0 42px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-    .spam-sub { font-size: 11.5px; text-transform: uppercase; letter-spacing: .3px; margin-top: 10px; }
     .quick-spam { font-size: 12.5px; border: 1px solid var(--bs-border-color); border-radius: 8px; padding: 8px 12px; }
     .quick-spam ul { margin: 4px 0 0; padding-left: 18px; }
 
@@ -319,7 +308,7 @@
                 </div>
 
                 <div class="card-body pt-2">
-                    <small class="text-body-secondary d-block">The list refreshes on its own every minute. Replies are read every 5 minutes. Drag a conversation onto a folder, Starred, Done or the Trash.</small>
+                    <small class="text-body-secondary d-block">New email is read every minute and shows here by itself. Drag a conversation onto a folder, Starred, Done or the Trash.</small>
                 </div>
             </div>
         </div>
@@ -380,55 +369,40 @@
 
                     <!-- Reply -->
                     <div class="composer-wrap d-none" id="composer">
-                        <div class="row g-3">
-                            <div class="col-xl-7">
-                                <div class="from-line text-secondary mb-2 d-flex flex-wrap align-items-center gap-2">
-                                    <span id="fromLine"></span>
-                                    <a href="#" class="small ms-auto" id="replyCcToggle">Cc</a>
-                                </div>
-                                <div id="liveFlowNote"></div>
-                                <div class="mb-2 d-none" id="replyCcWrap">
-                                    <label for="replyCc" class="form-label text-dark mb-1 field-label">Cc <small class="text-body-secondary">(up to 5, separated by commas)</small></label>
-                                    <input type="text" class="form-control form-control-sm" id="replyCc" maxlength="1000" placeholder="colleague@example.com">
-                                </div>
-                                <div class="mb-2">
-                                    <label for="replySubject" class="form-label text-dark mb-1 field-label">Subject</label>
-                                    <input type="text" class="form-control form-control-sm" id="replySubject" maxlength="500">
-                                </div>
-                                <div class="mb-2">
-                                    <label for="replyBody" class="form-label text-dark mb-1 field-label">Message <small class="text-body-secondary">(plain text; a blank line starts a new paragraph)</small></label>
-                                    <textarea id="replyBody" class="form-control" maxlength="50000"></textarea>
-                                </div>
-                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                                    <small class="text-body-secondary">Ctrl+Enter sends. Your replies do not use up the flows' daily limit.</small>
-                                    <button type="button" class="btn btn-primary" id="btnSendReply"><i class="bx bx-send me-1"></i>Send</button>
-                                </div>
-                            </div>
-                            <div class="col-xl-5">
-                                <div class="spam-card" id="spamCard">
-                                    <div class="d-flex justify-content-between align-items-start gap-2">
-                                        <div class="text-dark fw-semibold" style="font-size: 13px;"><i class="bx bx-shield-quarter me-1 text-primary"></i>Spam score</div>
-                                        <span class="badge bg-light text-dark" id="spamSource">Quick check</span>
-                                    </div>
-                                    <div class="spam-head mt-2">
-                                        <span class="spam-score" id="spamScore">0.0</span>
-                                        <span id="spamVerdict"></span>
-                                    </div>
-                                    <div class="spam-gauge" aria-hidden="true"><span class="g-good"></span><span class="g-warn"></span><span class="g-bad"></span><i class="spam-pin" id="spamPin" style="left:0;"></i></div>
-                                    <div class="spam-scale text-secondary"><span>0</span><span>2.5</span><span>5 = spam</span><span>10</span></div>
-                                    <ul class="spam-list" id="spamList"></ul>
-                                    <div class="spam-sub text-secondary">Sending address</div>
-                                    <ul class="spam-list" id="senderList"><li class="text-secondary">Checked when you start typing.</li></ul>
-                                    <div class="form-check form-switch mt-2 mb-0">
-                                        <input class="form-check-input" type="checkbox" role="switch" id="spamAssassinOn">
-                                        <label class="form-check-label text-dark" for="spamAssassinOn" style="font-size: 12px;">Also ask SpamAssassin</label>
-                                    </div>
-                                    <small class="text-body-secondary d-block" style="font-size: 11px;">
-                                        The quick check reads your words as you type. SpamAssassin (the filter many mail servers use) scores the
-                                        email a moment after you stop: the subject and message are sent to Postmark's free checker, never the lead's address.
-                                    </small>
+                        <div class="from-line text-secondary mb-2 d-flex flex-wrap align-items-center gap-2">
+                            <span id="fromLine"></span>
+                            <a href="#" class="small ms-auto" id="replyCcToggle">Cc</a>
+                        </div>
+                        <div id="liveFlowNote"></div>
+                        <div class="mb-2 d-none" id="replyCcWrap">
+                            <label for="replyCc" class="form-label text-dark mb-1 field-label">Cc <small class="text-body-secondary">(up to 5, separated by commas)</small></label>
+                            <input type="text" class="form-control form-control-sm" id="replyCc" maxlength="1000" placeholder="colleague@example.com">
+                        </div>
+                        <div class="mb-2">
+                            <label for="replySubject" class="form-label text-dark mb-1 field-label">Subject</label>
+                            <input type="text" class="form-control form-control-sm" id="replySubject" maxlength="500">
+                        </div>
+                        <div class="mb-2">
+                            <label for="replyBody" class="form-label text-dark mb-1 field-label">Message <small class="text-body-secondary">(plain text; a blank line starts a new paragraph)</small></label>
+                            <textarea id="replyBody" class="form-control" maxlength="50000"></textarea>
+                        </div>
+                        <!-- Spam score: one line; what would trip a filter is listed under it only when there is something -->
+                        <div class="quick-spam mb-2" id="spamCard">
+                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                <i class="bx bx-shield-quarter text-primary"></i>
+                                <span class="text-dark fw-semibold">Spam score <span id="spamScore">0.0</span></span>
+                                <span id="spamVerdict"></span>
+                                <span class="text-secondary small" id="spamSource">quick check</span>
+                                <div class="form-check form-switch mb-0 ms-auto small" title="SpamAssassin (the filter many mail servers use) scores the email a moment after you stop typing. Only the subject and message go to Postmark's free checker, never the lead's address.">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="spamAssassinOn">
+                                    <label class="form-check-label text-dark" for="spamAssassinOn">Also ask SpamAssassin</label>
                                 </div>
                             </div>
+                            <ul class="spam-list d-none" id="spamList"></ul>
+                        </div>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <small class="text-body-secondary">Ctrl+Enter sends. Your replies do not use up the flows' daily limit.</small>
+                            <button type="button" class="btn btn-primary" id="btnSendReply"><i class="bx bx-send me-1"></i>Send</button>
                         </div>
                     </div>
                     <div class="alert alert-light border text-dark mt-3 mb-0 d-none" id="cannotReply"></div>
@@ -665,7 +639,9 @@ $(document).ready(function () {
         bring: '{{ route('outreach.inbox.bring') }}'
     };
     var MAILBOXES = @json($mailboxes);
-    var POLL_MS = 60000;
+    // the list looks for new email this often (the mailboxes are read every minute)
+    var POLL_MS = 20000;
+    var newestIn = null;   // the newest conversation whose last email came in, as last seen
     var SPAM_AT = 5, CHECK_AT = 2.5;
     var FORWARD_MARK = '---------- Forwarded message ----------';
 
@@ -684,7 +660,7 @@ $(document).ready(function () {
     var senders = [];
     var selected = {};           // ticked conversation ids
     var groupBy = 'none';
-    var searchTimer = null, spamTimer = null, spamXhr = null, lastSpamKey = '', assassin = null, sender = null;
+    var searchTimer = null, spamTimer = null, spamXhr = null, lastSpamKey = '', assassin = null;
     var listXhr = null;
 
     try { groupBy = localStorage.getItem('lf-inbox-group') || 'none'; } catch (e) { groupBy = 'none'; }
@@ -872,11 +848,29 @@ $(document).ready(function () {
             renderNav(res.data.unmatchedCount);
             threads = res.data.threads || [];
             renderThreads();
+            noticeNewEmail(threads);
         }).fail(function (xhr) {
             if (xhr.statusText !== 'abort' && !quiet) fail(xhr, 'Could not load the conversations.');
         }).always(function () { listXhr = null; });
 
         return listXhr;
+    }
+
+    // A conversation whose newest email came in after the last look: say who from, and show it in
+    // the open conversation (marking unread by hand changes no time, so it never says this).
+    function noticeNewEmail(list) {
+        var came = list.filter(function (t) { return t.lastDirection === 'inbound' && t.lastAt; })
+            .sort(function (a, b) { return String(b.lastAt).localeCompare(String(a.lastAt)); });
+        if (!came.length) return;
+        if (newestIn !== null) {
+            var fresh = came.filter(function (t) { return String(t.lastAt) > newestIn; });
+            if (fresh.length) {
+                toastr.info(fresh.length === 1 ? 'New email from ' + fresh[0].businessName + (fresh[0].subject ? ': ' + fresh[0].subject : '')
+                    : fresh.length + ' new emails, the newest from ' + fresh[0].businessName);
+                if (currentId && fresh.some(function (t) { return t.id === currentId; })) openConversation(currentId, true);
+            }
+        }
+        if (newestIn === null || String(came[0].lastAt) > newestIn) newestIn = String(came[0].lastAt);
     }
 
     function dateGroup(at) {
@@ -1359,10 +1353,8 @@ $(document).ready(function () {
                 $('#replyBody').val(draft && draft.body ? draft.body : initialBody(d));
                 $('#replyCc').val(draft && draft.cc ? draft.cc : '');
                 $('#replyCcWrap').toggleClass('d-none', !(draft && draft.cc));
-                sender = null;
                 assassin = null;
                 lastSpamKey = '';
-                $('#senderList').html('<li class="text-secondary">Checked when you start typing.</li>');
             }
             scoreNow();
             scheduleServerCheck();
@@ -1686,7 +1678,7 @@ $(document).ready(function () {
             return;
         }
         $('#cmpFromNote').html('<span class="text-body-secondary"><i class="bx bx-check-circle text-success me-1"></i>Answers to ' + esc(m.address) +
-            ' come into this Inbox (it is read every 5 minutes' + (m.checkedAt ? ', last at ' + esc(m.checkedAt) : '') + ').</span>');
+            ' come into this Inbox (it is read every minute' + (m.checkedAt ? ', last at ' + esc(m.checkedAt) : '') + ').</span>');
     }
 
     function toNote() {
@@ -2144,17 +2136,17 @@ $(document).ready(function () {
 
         $('#spamScore').text(score.toFixed(1));
         $('#spamVerdict').html(v[1]);
-        $('#spamSource').text(!useServer ? (spamXhr ? 'Quick check · asking SpamAssassin...' : 'Quick check')
-            : (localLeads ? 'Quick check · SpamAssassin says ' + assassin.score.toFixed(1) : 'SpamAssassin'))
+        $('#spamSource').text(!useServer ? (spamXhr ? 'quick check, asking SpamAssassin...' : 'quick check')
+            : (localLeads ? 'quick check (SpamAssassin says ' + assassin.score.toFixed(1) + ')' : 'SpamAssassin'))
             .attr('title', useServer ? 'The higher of the two scores is shown.' : '');
-        $('#spamPin').css('left', 'calc(' + Math.min(100, Math.max(0, score * 10)) + '% - 2px)');
 
+        // only what would trip a filter is listed; nothing listed = nothing to fix
         var items = [];
         if (useServer) {
             assassin.rules.forEach(function (r) {
-                items.push('<li><span class="pts ' + (r.points > 0 ? 'text-danger' : 'text-success') + '">' + (r.points > 0 ? '+' : '') + r.points.toFixed(1) + '</span>' +
-                    '<span class="text-dark">' + esc(r.plain || r.says) + (r.fix ? ' <span class="text-secondary">' + esc(r.fix) + '</span>' : '') +
-                    ' <span class="text-secondary" style="font-size:11px;">(' + esc(r.name) + ')</span></span></li>');
+                if (r.points <= 0) return;
+                items.push('<li title="' + esc(r.name) + '"><span class="pts text-danger">+' + r.points.toFixed(1) + '</span>' +
+                    '<span class="text-dark">' + esc(r.plain || r.says) + (r.fix ? ' <span class="text-secondary">' + esc(r.fix) + '</span>' : '') + '</span></li>');
             });
         }
         local.forEach(function (f) {
@@ -2164,18 +2156,7 @@ $(document).ready(function () {
         if (assassin && !assassin.available && assassin.error) {
             items.push('<li><span class="pts text-secondary"><i class="bx bx-info-circle"></i></span><span class="text-secondary">' + esc(assassin.error) + '</span></li>');
         }
-        if (!items.length) {
-            items.push('<li><span class="pts text-success"><i class="bx bx-check"></i></span><span class="text-dark">' +
-                (text.trim() ? 'Nothing a spam filter would mind.' : 'Start typing: it is scored as you write.') + '</span></li>');
-        }
-        $('#spamList').html(items.join(''));
-
-        if (sender) {
-            $('#senderList').html(sender.length ? sender.map(function (row) {
-                var icon = row.status === 'pass' ? 'bx-check-circle text-success' : (row.status === 'warn' ? 'bx-error text-warning' : 'bx-x-circle text-danger');
-                return '<li><span class="pts"><i class="bx ' + icon + '"></i></span><span class="text-dark"><strong>' + esc(row.label) + ':</strong> ' + esc(row.message) + '</span></li>';
-            }).join('') : '<li class="text-secondary">No sending address to check.</li>');
-        }
+        $('#spamList').html(items.join('')).toggleClass('d-none', !items.length);
     }
 
     function scheduleServerCheck() {
@@ -2190,14 +2171,14 @@ $(document).ready(function () {
         var askAssassin = $('#spamAssassinOn').is(':checked');
         var meaningful = text.replace(current.compose.signature || '', '').trim().length >= 15;
 
-        if ((!meaningful && sender) || key + askAssassin === lastSpamKey) return;
-        lastSpamKey = key + askAssassin;
+        // the page scores the words itself; the server is only asked for SpamAssassin
+        if (!askAssassin || !meaningful || key === lastSpamKey) return;
+        lastSpamKey = key;
         if (spamXhr) spamXhr.abort();
 
-        spamXhr = $.post(URLS.spam, { conversationId: currentId, subject: subject, body: meaningful ? text : '.', skipAssassin: askAssassin && meaningful ? 0 : 1 })
+        spamXhr = $.post(URLS.spam, { conversationId: currentId, subject: subject, body: text, skipAssassin: 0 })
             .done(function (res) {
                 if (!res || !res.success) return;
-                sender = res.data.sender || [];
                 if (res.data.assassin) assassin = $.extend({ key: key }, res.data.assassin);
             })
             .always(function () { spamXhr = null; scoreNow(); });
@@ -2207,7 +2188,7 @@ $(document).ready(function () {
     try { $('#spamAssassinOn').prop('checked', localStorage.getItem('lf-inbox-assassin') !== 'off'); } catch (e) { $('#spamAssassinOn').prop('checked', true); }
     $('#spamAssassinOn').on('change', function () {
         try { localStorage.setItem('lf-inbox-assassin', this.checked ? 'on' : 'off'); } catch (e) { /* ignore */ }
-        if (!this.checked) assassin = null;
+        if (!this.checked) { assassin = null; lastSpamKey = ''; }
         scoreNow();
         scheduleServerCheck();
     });
@@ -2248,6 +2229,11 @@ $(document).ready(function () {
         // a quiet refresh keeps the ticks; a sender's emails stay where they are
         loadList(true);
     }, POLL_MS);
+
+    // back on the tab: look at once
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) loadList(true);
+    });
 });
 </script>
 @endsection

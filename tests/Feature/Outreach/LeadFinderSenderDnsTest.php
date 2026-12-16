@@ -7,7 +7,6 @@ use App\Modules\OutreachEngine\Models\OutreachSenderDomain;
 use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Services\DnsAuthService;
 use App\Modules\OutreachEngine\Services\SenderDns;
-use App\Modules\OutreachEngine\Services\SpamScore;
 use App\Modules\OutreachEngine\Support\Businesses;
 
 /**
@@ -263,7 +262,6 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         $this->assertNotNull($data['checkedAt']);
         $this->assertSame('missing', $data['summary']['state']);
         $this->assertStringContainsString('No DMARC record found at _dmarc.johntugare.test', $data['check']['dmarc']['message']);
-        $this->assertSame('fail', collect(SpamScore::sender('john@johntugare.test'))->firstWhere('key', 'dmarc')['status']);
 
         // the owner adds it where the DNS is kept
         FakeDns::txt('_dmarc.johntugare.test', ['v=DMARC1; p=reject; rua=mailto:john@johntugare.test']);
@@ -292,9 +290,6 @@ class LeadFinderSenderDnsTest extends OutreachTestCase
         $this->assertSame('missing', $dns->summaryFor($this->admin()->id, 'john@johntugare.test')['state']);
         $this->travel(11)->minutes();
         $this->assertSame('enforcing', $dns->summaryFor($this->admin()->id, 'john@johntugare.test')['state']);
-
-        // the spam check keeps a missing record 5 minutes, not 6 hours
-        $this->assertSame('pass', collect(SpamScore::sender('john@johntugare.test'))->firstWhere('key', 'dmarc')['status']);
     }
 
     public function test_email_to_the_domain_that_goes_to_the_website_is_flagged_with_the_mx_to_fix(): void

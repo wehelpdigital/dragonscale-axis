@@ -748,7 +748,7 @@ class InboxMailController extends Controller
         }
     }
 
-    /** "Bring it in": one email found by lookFor(), read and taken in like the 5-minute check does. */
+    /** "Bring it in": one email found by lookFor(), read and taken in like the automatic check does. */
     public function bringIn(Request $request)
     {
         $validator = Validator::make($request->all(), [

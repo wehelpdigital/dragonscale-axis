@@ -9,17 +9,16 @@ use Illuminate\Support\Str;
 
 /**
  * The Inbox's spam scorer, the server half (the page scores the words itself as you type,
- * and asks this for the two checks only a server can do):
+ * and asks this for what only a server can do): Apache SpamAssassin's own score, rule by
+ * rule, through Postmark's free public checker (spamcheck.postmarkapp.com). The reply is
+ * built as an inbox receives it: From the company's mailbox, a placeholder To (never the
+ * lead's address), the subject, a plain text and an HTML part. 5 points or more is spam by
+ * SpamAssassin's default. Its network blocklist lookups do not run there, so those rules
+ * never count. Kept a week by the exact words, so typing the same thing twice never asks twice.
  *
- *  1. Apache SpamAssassin's own score, rule by rule, through Postmark's free public
- *     checker (spamcheck.postmarkapp.com). The reply is built as an inbox receives it:
- *     From the company's mailbox, a placeholder To (never the lead's address), the subject,
- *     a plain text and an HTML part. 5 points or more is spam by SpamAssassin's default.
- *     Its network blocklist lookups do not run there, so those rules never count.
- *  2. The sending domain's SPF, DMARC and MX records (Gmail and Yahoo's sender rules).
- *
- * Both are kept a while (SpamAssassin by the exact words for a week, DNS for six hours),
- * so typing the same thing twice never asks twice.
+ * The sending domain's SPF / DMARC / MX were shown beside the score until 2026-12-17 (the
+ * user: "make the spam score simpler no need to show the spf dmarc, etc."); they are in
+ * Settings, each mailbox's DNS & DMARC window (SenderDns).
  */
 class SpamScore
 {
@@ -105,49 +104,6 @@ class SpamScore
         Cache::put($key, $out, now()->addDays(7));
 
         return $out;
-    }
-
-    /**
-     * The sending domain's SPF, DMARC and MX, as Gmail and Yahoo look at them.
-     *
-     * @return array<int, array{key: string, label: string, status: string, message: string}>
-     */
-    public static function sender(string $fromEmail): array
-    {
-        $dns = app(DnsAuthService::class);
-        $domain = $dns->domainFromEmail($fromEmail);
-
-        if ($domain === '') {
-            return [['key' => 'from', 'label' => 'Sending address', 'status' => 'fail', 'message' => 'This mailbox has no From address yet.']];
-        }
-
-        // Kept 6 hours when all is well, 5 minutes when something is missing: the owner is
-        // likely adding it right now (2026-12-17: "No DMARC record found" stayed 6 hours after
-        // the record was added). v2: drops what the 6-hour keep still held.
-        $key = 'outreach:spam:dns:v2:' . $domain;
-        $kept = Cache::get($key);
-        if (is_array($kept)) {
-            return $kept;
-        }
-
-        try {
-            $check = $dns->check($domain, 'google');
-        } catch (\Throwable $e) {
-            return [['key' => 'dns', 'label' => 'Sender records', 'status' => 'warn', 'message' => 'Could not read ' . $domain . '\'s DNS just now.']];
-        }
-
-        $rows = [];
-        foreach (['spf' => 'SPF', 'dmarc' => 'DMARC', 'mx' => 'MX (can receive replies)'] as $part => $label) {
-            $row = $check[$part] ?? null;
-            if ($row) {
-                $rows[] = ['key' => $part, 'label' => $label, 'status' => (string) $row['status'], 'message' => (string) $row['message']];
-            }
-        }
-
-        $allWell = !empty($rows) && !in_array(false, array_map(function ($r) { return $r['status'] === DnsAuthService::STATUS_PASS; }, $rows), true);
-        Cache::put($key, $rows, $allWell ? now()->addHours(6) : now()->addMinutes(5));
-
-        return $rows;
     }
 
     /** The reply as an inbox receives it (a placeholder recipient, never the lead's address). */

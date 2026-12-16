@@ -423,10 +423,10 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertStringEndsWith(': in the conversation with stranger@else.test, in the Inbox.', $lines[1]);
         $this->assertStringStartsWith('· wehelp@gmail.test "A new email"', $lines[2]);
         $this->assertStringEndsWith(': in the conversation with wehelp@gmail.test, in the Inbox.', $lines[2]);
-        // the 5-minute check never read it
-        $this->assertStringContainsString('The 5-minute check had never read it', end($lines));
+        // the automatic check never read it
+        $this->assertStringContainsString('The automatic check (every minute) had never read it', end($lines));
 
-        // read again by the 5-minute check; the folder is empty now
+        // read again by the automatic check; the folder is empty now
         $settings = OutreachSetting::query()->where('usersId', $this->admin()->id)->first();
         (new Mailboxes($settings))->byKey('main')->recordCheck(null);
         FakeCheckImap::$found = 0;
@@ -435,7 +435,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertSame('Main mailbox <john@johntugare.test>: 0 emails in INBOX in the last 3 days, nothing new.', $lines[0]);
         $this->assertCount(4, $lines); // the two stored still listed
         $this->assertSame('Nothing at all came into INBOX in the last 3 days: mail sent to john@johntugare.test is not reaching it (another folder, or a forward?).', $lines[3]);
-        $this->assertStringNotContainsString('5-minute check', implode("\n", $lines));
+        $this->assertStringNotContainsString('automatic check', implode("\n", $lines));
 
         // it reads another account than the one it sends from
         $settings->update(['imapUsername' => 'me@gmail.test']);

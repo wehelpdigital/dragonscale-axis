@@ -84,6 +84,9 @@ class InboxController extends Controller
     /** Most addresses in Cc. */
     const MAX_CC = 5;
 
+    /** A mailbox the automatic check (every minute) has not read for this long: it is not running. */
+    const CHECK_LATE_MINUTES = 10;
+
     /** @var \App\Modules\OutreachEngine\Services\SettingsResolver */
     protected $resolver;
 
@@ -605,7 +608,7 @@ class InboxController extends Controller
         }
     }
 
-    /** Read every mailbox (or one: ?mailbox=key) now instead of waiting for the 5-minute check. */
+    /** Read every mailbox (or one: ?mailbox=key) now instead of waiting for the automatic check (every minute). */
     public function fetchNow(Request $request)
     {
         try {
@@ -673,8 +676,8 @@ class InboxController extends Controller
      * What "Check for replies" saw in one mailbox (2026-12-17, the user: "i sent an email to ...
      * and did not receive anything in the inbox module"): the account it signs in as, the
      * emails in the folder in the window and how many were new, where the newest ones are (an
-     * email that came in but went to Other mail or a flow is not in the list), and a 5-minute
-     * check that has not run lately.
+     * email that came in but went to Other mail or a flow is not in the list), and an automatic
+     * check (every minute) that has not run lately.
      *
      * @return string[]
      */
@@ -718,9 +721,9 @@ class InboxController extends Controller
                     : 'mail sent to ' . $mailbox->address() . ' is not reaching it (another folder, or a forward?).');
         }
 
-        // The 5-minute check reads every mailbox by itself; one not read for a while means it is not running.
-        if (!$lastBefore || $lastBefore->lt(Carbon::now('Asia/Manila')->subMinutes(20))) {
-            $lines[] = 'The 5-minute check had ' . ($lastBefore ? 'not read it since ' . $this->shortTime($lastBefore) : 'never read it')
+        // The automatic check reads every mailbox every minute; one not read for a while means it is not running.
+        if (!$lastBefore || $lastBefore->lt(Carbon::now('Asia/Manila')->subMinutes(self::CHECK_LATE_MINUTES))) {
+            $lines[] = 'The automatic check (every minute) had ' . ($lastBefore ? 'not read it since ' . $this->shortTime($lastBefore) : 'never read it')
                 . ': new mail only comes in when you press Check for replies until the scheduler runs again.';
         }
 
@@ -918,8 +921,10 @@ class InboxController extends Controller
 
     /**
      * The spam scorer's server half, asked a moment after typing stops: SpamAssassin's
-     * score for the reply as it would go out of this mailbox, and the sending domain's
-     * SPF / DMARC / MX. The page scores the words itself, instantly.
+     * score for the reply as it would go out of this mailbox. The page scores the words
+     * itself, instantly. (The sending domain's SPF / DMARC / MX are no longer shown here,
+     * 2026-12-17, the user: "make the spam score simpler ... it eats up a lot of space";
+     * they are in Settings, each mailbox's DNS & DMARC window.)
      */
     public function spamCheck(Request $request)
     {
@@ -935,7 +940,7 @@ class InboxController extends Controller
             $text = mb_substr(trim(str_replace(["\r\n", "\r"], "\n", (string) $request->input('body', ''))), 0, 50000);
 
             if ($text === '') {
-                return response()->json(['success' => true, 'data' => ['assassin' => null, 'sender' => []]]);
+                return response()->json(['success' => true, 'data' => ['assassin' => null]]);
             }
 
             $boxes = new Mailboxes($this->resolver->forUser($userId));
@@ -944,7 +949,6 @@ class InboxController extends Controller
 
             return response()->json(['success' => true, 'data' => [
                 'assassin' => $request->boolean('skipAssassin') ? null : SpamScore::assassin($mailbox->fromName(), $fromEmail, $subject, $text),
-                'sender' => $fromEmail !== '' ? SpamScore::sender($fromEmail) : [],
                 'spamAt' => SpamScore::SPAM_AT,
                 'checkAt' => SpamScore::CHECK_AT,
             ]]);

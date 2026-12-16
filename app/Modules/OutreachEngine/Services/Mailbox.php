@@ -111,7 +111,7 @@ class Mailbox
     }
 
     /**
-     * Note a reply check of this mailbox (the 5-minute job or "Check for replies"): a
+     * Note a reply check of this mailbox (the automatic check, every minute, or "Check for replies"): a
      * company's on its row, the main one's in the cache (2026-12-17: the Inbox shows when
      * each mailbox was last read and why it could not be).
      */

@@ -1044,7 +1044,7 @@
                                             </tr>
                                             <tr>
                                                 <td><code class="text-dark">outreach:fetch-replies</code></td>
-                                                <td><span class="badge bg-info text-white">Every 5 minutes</span></td>
+                                                <td><span class="badge bg-info text-white">Every minute</span></td>
                                                 <td class="text-secondary">Polls IMAP, files replies against leads, and stops any campaign the moment someone answers.</td>
                                             </tr>
                                             <tr>

@@ -22,7 +22,6 @@ use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
 use App\Modules\OutreachEngine\Support\Businesses;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
@@ -859,7 +858,7 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
 
     // ==================== the spam scorer ====================
 
-    public function test_the_inbox_spam_check_asks_spamassassin_and_reads_the_sender_records(): void
+    public function test_the_inbox_spam_check_asks_spamassassin_and_nothing_else(): void
     {
         $this->sendingSettings();
         $this->handOverFlow('Main flow');
@@ -869,11 +868,6 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->reply($lead, 'Tell me more');
         $this->tick();
         $conversation = $this->conversation($lead);
-
-        Cache::put('outreach:spam:dns:v2:johntugare.test', [
-            ['key' => 'spf', 'label' => 'SPF', 'status' => 'pass', 'message' => 'SPF is set up.'],
-            ['key' => 'dmarc', 'label' => 'DMARC', 'status' => 'warn', 'message' => 'DMARC is p=none.'],
-        ], now()->addHour());
 
         $down = false;
         Http::fake([
@@ -901,7 +895,8 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
         $this->assertSame(['LOTS_OF_MONEY', 'SUBJ_ALL_CAPS'], $rules->keys()->all());
         $this->assertSame('The subject is in capital letters.', $rules['SUBJ_ALL_CAPS']['plain']);
         $this->assertStringContainsString('and more words', $rules['LOTS_OF_MONEY']['says']);
-        $this->assertSame(['SPF', 'DMARC'], array_column($res->json('data.sender'), 'label'));
+        // the sending address's SPF / DMARC / MX are not read for it (2026-12-17: "make the spam score simpler")
+        $this->assertArrayNotHasKey('sender', $res->json('data'));
 
         // What goes to Postmark is the reply from the mailbox, never the lead's address.
         Http::assertSent(function ($request) use ($lead) {
