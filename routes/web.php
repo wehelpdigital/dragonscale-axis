@@ -955,6 +955,25 @@ Route::get('/resort-guru-inquiries-show', [App\Http\Controllers\resortGuruAdmin\
 Route::post('/resort-guru-inquiries-update', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'update'])->name('resort-guru-inquiries.update')->middleware('auth');
 Route::delete('/resort-guru-inquiries-delete', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'destroy'])->name('resort-guru-inquiries.destroy')->middleware('auth');
 
+// TouristGuidePh visitor behavior (read from the public site's /bh/api, App\Support\RgInsights)
+Route::middleware('auth')->prefix('resort-guru-behavior')->name('resort-guru-behavior.')->group(function () {
+    $c = App\Http\Controllers\resortGuruAdmin\RgBehaviorController::class;
+    Route::get('/', [$c, 'overview'])->name('index');
+    Route::get('/pages', [$c, 'pages'])->name('pages');
+    Route::get('/page', [$c, 'page'])->name('page');
+    Route::get('/heatmap', [$c, 'heatmap'])->name('heatmap');
+    Route::get('/heatmap-data', [$c, 'heatmapData'])->name('heatmap-data');
+    Route::get('/journeys', [$c, 'journeys'])->name('journeys');
+    Route::get('/visits', [$c, 'visits'])->name('visits');
+    Route::get('/visit', [$c, 'visit'])->name('visit');
+    Route::get('/actions', [$c, 'actions'])->name('actions');
+    Route::get('/live', [$c, 'live'])->name('live');
+    Route::get('/live-data', [$c, 'liveData'])->name('live-data');
+    Route::get('/search', [$c, 'search'])->name('search');
+    Route::get('/setup', [$c, 'setup'])->name('setup');
+    Route::post('/source', [$c, 'source'])->name('source');
+});
+
 // Blog
 Route::get('/resort-guru-blog', [App\Http\Controllers\resortGuruAdmin\RgBlogController::class, 'index'])->name('resort-guru-blog.index')->middleware('auth');
 Route::get('/resort-guru-blog-create', [App\Http\Controllers\resortGuruAdmin\RgBlogController::class, 'create'])->name('resort-guru-blog.create')->middleware('auth');

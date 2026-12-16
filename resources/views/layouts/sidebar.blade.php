@@ -199,6 +199,12 @@
                                 <span key="t-rg-dashboard">Dashboard</span>
                             </a>
                         </li>
+                        <li class="{{ request()->is('resort-guru-behavior*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('resort-guru-behavior.index') }}" class="waves-effect {{ request()->is('resort-guru-behavior*') ? 'active' : '' }}">
+                                <i class="bx bx-line-chart"></i>
+                                <span key="t-rg-behavior">Visitor Behavior</span>
+                            </a>
+                        </li>
                         <li class="{{ request()->is('resort-guru-keywords*') ? 'mm-active' : '' }}">
                             <a href="{{ route('resort-guru-keywords.index') }}" class="waves-effect {{ request()->is('resort-guru-keywords*') ? 'active' : '' }}">
                                 <i class="bx bx-key"></i>

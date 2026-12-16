@@ -35,6 +35,17 @@ return [
         // shared with the Tourist Guide PH frontend (its RG_MOTHER_INQUIRY_KEY): the key it sends with
         // each "List your business" inquiry. Empty keeps the intake endpoint closed.
         'inquiry_key' => env('RG_INQUIRY_KEY'),
+        // Visitor Behavior (App\Support\RgInsights): the public site whose /bh/api reports the admin
+        // reads (empty = the frontend URL; a .test or localhost URL in production falls back to
+        // insights_live_url), and the key it sends (the site's RG_INSIGHTS_KEY; empty = inquiry_key).
+        'insights_url' => env('RG_INSIGHTS_URL'),
+        'insights_live_url' => env('RG_INSIGHTS_LIVE_URL', 'https://touristguide.ph'),
+        'insights_key' => env('RG_INSIGHTS_KEY'),
+        // Google Search Console data (App\Support\GoogleSearchConsole): a service account's JSON key
+        // (the JSON itself, base64 of it, or a file path) and the property, e.g. sc-domain:touristguide.ph
+        // (empty = the property of the site's host the service account can read).
+        'gsc_credentials' => env('RG_GSC_CREDENTIALS'),
+        'gsc_property' => env('RG_GSC_PROPERTY'),
     ],
 
 

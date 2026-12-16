@@ -202,3 +202,15 @@
     </div>
 </form>
 @endsection
+
+@section('script')
+<script>
+// open the tab a link points at (e.g. #rg-settings-tab-analytics from Visitor Behavior > Tracking setup)
+(function () {
+    var h = location.hash;
+    if (!h || h.indexOf('#rg-settings-tab-') !== 0) return;
+    var a = document.querySelector('a[data-bs-toggle="tab"][href="' + h + '"]');
+    if (a && window.bootstrap && bootstrap.Tab) bootstrap.Tab.getOrCreateInstance(a).show();
+})();
+</script>
+@endsection
