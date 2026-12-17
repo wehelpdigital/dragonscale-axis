@@ -826,8 +826,8 @@ final class DashboardReports
     private function section(string $key): array
     {
         $img = ['anee' => 'anee.svg', 'tgph' => 'touristguideph.svg', 'games' => 'dragonscale-games.svg', 'streamr' => 'streamr.svg',
-            'meetly' => 'meetly.svg', 'linkedin' => 'linkedin.svg'][$key] ?? null;
-        $bx = ['studio' => 'bx-movie-play', 'leadfinder' => 'bx-target-lock', 'store' => 'bx-shopping-bag'][$key] ?? null;
+            'meetly' => 'meetly.svg', 'linkedin' => 'linkedin.svg', 'studio' => 'studio.svg'][$key] ?? null;
+        $bx = ['leadfinder' => 'bx-target-lock', 'store' => 'bx-shopping-bag'][$key] ?? null;
         $route = ['anee' => 'anisenso-orders.index', 'tgph' => 'resort-guru.dashboard', 'games' => 'games-salpakan-reports.index',
             'streamr' => 'streamr-sales.index', 'meetly' => 'meetly.dashboard', 'linkedin' => 'linkedin-flows.index',
             'studio' => 'studio-flows.index', 'leadfinder' => 'outreach.aiflows', 'store' => 'ecom-reports.sales'][$key];

@@ -184,7 +184,7 @@
                 </li>
 
                 <!-- Divider -->
-                <li class="menu-title">─</li>
+                <li class="sb-divider" aria-hidden="true"></li>
 
                 <!-- TouristGuidePh (Resort Guru) Navigation -->
                 <li class="{{ request()->is('resort-guru*') ? 'mm-active' : '' }}">
@@ -308,7 +308,7 @@
                 </li>
 
                 <!-- Divider -->
-                <li class="menu-title">─</li>
+                <li class="sb-divider" aria-hidden="true"></li>
 
                 <!-- Games Navigation: one sub-menu per game (Salpakan Tactics! first) -->
                 @php
@@ -395,7 +395,7 @@
                 </li>
 
                 <!-- Divider -->
-                <li class="menu-title">─</li>
+                <li class="sb-divider" aria-hidden="true"></li>
 
                 <!-- Streamr Navigation: the livestream-selling SaaS (sales, clients, payment reviews, support, link) -->
                 @php
@@ -444,7 +444,7 @@
                 </li>
 
                 <!-- Divider -->
-                <li class="menu-title">─</li>
+                <li class="sb-divider" aria-hidden="true"></li>
 
                 <!-- Meetly Navigation: the video-meeting SaaS (dashboard, clients, payments, support, settings). URLs start /saas-meetly (never /meetly: Meet's entry matches meet*) -->
                 @php
@@ -505,7 +505,7 @@
                 </li>
 
                 <!-- Divider -->
-                <li class="menu-title">─</li>
+                <li class="sb-divider" aria-hidden="true"></li>
 
                 <!-- LinkedIn Navigation: the admin's own LinkedIn marketing (outreach, posts, comment replies, reports) -->
                 @php
@@ -565,7 +565,7 @@
                 @endphp
                 <li class="{{ request()->is('studio*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('studio*') ? 'mm-active' : '' }}">
-                        <i class="bx bx-movie-play"></i>
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/studio.svg') }}" alt=""></i>
                         <span key="t-studio">Studio</span>
                         @if ($studioBadges['total'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto me-2">{{ $studioBadges['total'] }}</span>@endif
                     </a>
@@ -764,7 +764,7 @@
                 </li>
 
                 <!-- Divider -->
-                <li class="menu-title">─</li>
+                <li class="sb-divider" aria-hidden="true"></li>
 
                 <!-- E-commerce Navigation -->
                 <li class="{{ request()->is('ecom-*') ? 'mm-active' : '' }}">
@@ -855,7 +855,7 @@
                 </li>
 
                 <!-- Divider -->
-                <li class="menu-title">─</li>
+                <li class="sb-divider" aria-hidden="true"></li>
 
                 <!-- CRM Navigation -->
                 <li class="{{ request()->is('crm-*') ? 'mm-active' : '' }}">
@@ -886,7 +886,7 @@
                 </li>
 
                 <!-- Divider -->
-                <li class="menu-title">─</li>
+                <li class="sb-divider" aria-hidden="true"></li>
 
                 <!-- Reports Navigation -->
                 <li class="{{ request()->is('ecom-reports*') ? 'mm-active' : '' }}">
@@ -911,7 +911,7 @@
                 </li>
 
                 <!-- Divider -->
-                <li class="menu-title">─</li>
+                <li class="sb-divider" aria-hidden="true"></li>
 
                 <!-- RSS Feeds Navigation -->
                 @php
@@ -941,7 +941,7 @@
                 </li>
 
                 <!-- Divider -->
-                <li class="menu-title">─</li>
+                <li class="sb-divider" aria-hidden="true"></li>
 
                 <!-- APIs Navigation -->
                 <li class="{{ request()->is('api-docs*') ? 'mm-active' : '' }}">
@@ -960,7 +960,7 @@
                 </li>
 
                 <!-- Divider -->
-                <li class="menu-title">─</li>
+                <li class="sb-divider" aria-hidden="true"></li>
 
                 <!-- Admin Users Navigation -->
                 <li class="{{ request()->is('users*') ? 'mm-active' : '' }}">

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Studio">
+  <!-- Studio: a camera's viewfinder round a play button, with an AI sparkle in the fourth corner. -->
+  <defs>
+    <linearGradient id="sg" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3FE0C5"/>
+      <stop offset=".55" stop-color="#12A594"/>
+      <stop offset="1" stop-color="#0B6F73"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#sg)"/>
+  <path d="M12 22v-5a5 5 0 0 1 5-5h5M12 42v5a5 5 0 0 0 5 5h5M52 42v5a5 5 0 0 1-5 5h-5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M26 22.5v19L41.5 32z" fill="#fff" stroke="#fff" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M47 6.5c.9 5.6 3 7.7 8.5 8.5-5.5.8-7.6 2.9-8.5 8.5-.9-5.6-3-7.7-8.5-8.5 5.5-.8 7.6-2.9 8.5-8.5z" fill="#FFD166"/>
+</svg>

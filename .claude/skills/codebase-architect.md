@@ -414,6 +414,8 @@ return response()->json([
 </html>
 ```
 
+**Sidebar look** (`layouts/sidebar.blade.php`, styles in `layouts/head-css.blade.php`): a venture's group shows its own logo, not a font icon: `<i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/x.svg') }}" alt=""></i>` (anee.io, TouristGuidePh, Games, Streamr, Meetly, Studio, LinkedIn; Studio's `studio.svg` since 2026-12-17: a teal tile, a camera viewfinder round a play button, an amber AI sparkle in the fourth corner). The same files are the business icons on the Dashboard > Reports tab (`DashboardReports::section()`). Groups are separated by `<li class="sb-divider" aria-hidden="true"></li>` (2026-12-17, replaced the old `<li class="menu-title">─</li>`): a hairline that fades out at both ends with a small theme-blue diamond in the middle, a short plain line in the collapsed sidebar; never use a `menu-title` holding a dash as a divider.
+
 ### 5.2 Standard Page Template
 
 ```blade

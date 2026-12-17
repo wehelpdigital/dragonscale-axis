@@ -9,7 +9,7 @@
 
 <!-- Global Custom Styles -->
 <style>
-/* Sidebar: a venture's own icon (anee.io, TouristGuidePh, Games, Streamr, Meetly, LinkedIn)
+/* Sidebar: a venture's own icon (anee.io, TouristGuidePh, Games, Streamr, Meetly, Studio, LinkedIn)
    sits where a font icon would, at the same size, expanded or collapsed. */
 #sidebar-menu ul li a i.sb-brand-icon {
     display: inline-flex;
@@ -20,6 +20,58 @@
     height: 1.15em;
     display: block;
     border-radius: .22em;
+}
+
+/* Sidebar: the line between groups (was a "─" menu title). A hairline that fades out at both
+   ends, broken in the middle by a small diamond in the theme blue; collapsed, a short plain line. */
+#sidebar-menu .sb-divider {
+    --sb-line: rgba(166, 176, 207, .26);
+    position: relative;
+    width: auto;
+    height: 9px;
+    margin: 6px 24px;
+    pointer-events: none;
+}
+#sidebar-menu .sb-divider::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 4px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--sb-line) 28%, var(--sb-line) 43%, transparent 47%,
+        transparent 53%, var(--sb-line) 57%, var(--sb-line) 72%, transparent);
+}
+#sidebar-menu .sb-divider::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 2px;
+    width: 5px;
+    height: 5px;
+    margin-left: -2.5px;
+    border-radius: 1px;
+    background: #556ee6;
+    transform: rotate(45deg);
+}
+body:not([data-sidebar]) #sidebar-menu .sb-divider,
+body[data-sidebar=light] #sidebar-menu .sb-divider {
+    --sb-line: rgba(84, 90, 109, .22);
+}
+body[data-sidebar=colored] #sidebar-menu .sb-divider {
+    --sb-line: rgba(255, 255, 255, .35);
+}
+body[data-sidebar=colored] #sidebar-menu .sb-divider::after {
+    background: #fff;
+}
+.vertical-collpsed .vertical-menu #sidebar-menu .sb-divider {
+    margin: 6px 20px;
+}
+.vertical-collpsed .vertical-menu #sidebar-menu .sb-divider::before {
+    background: var(--sb-line);
+}
+.vertical-collpsed .vertical-menu #sidebar-menu .sb-divider::after {
+    display: none;
 }
 
 /* Fix unnecessary horizontal scrollbar in DataTables */
