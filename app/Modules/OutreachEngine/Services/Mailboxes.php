@@ -140,6 +140,61 @@ class Mailboxes
     }
 
     /**
+     * Can any mailbox send (the main one, or a company's own)? Automatic sending may come on
+     * then (2026-12-17: it asked for the main mailbox's SMTP while every flow sent from a
+     * company's own).
+     */
+    public function anyCanSend(): bool
+    {
+        foreach ($this->all() as $mailbox) {
+            if ($mailbox->smtpReady()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * What the switched-on flows need: the mailboxes they send from that cannot send (no
+     * SMTP) or cannot read replies (no IMAP), by label. With no flow on, every mailbox
+     * counts and one that can is enough.
+     *
+     * @param  iterable<\App\Modules\OutreachEngine\Models\OutreachFlow>  $onFlows
+     * @return array{smtp: bool, imap: bool, noSmtp: string[], noImap: string[]}
+     */
+    public function readiness(iterable $onFlows): array
+    {
+        $used = [];
+        foreach ($onFlows as $flow) {
+            $mailbox = $this->forFlow($flow);
+            $used[$mailbox->key] = $mailbox;
+        }
+
+        if (empty($used)) {
+            $all = $this->all();
+
+            return [
+                'smtp' => $this->anyCanSend(),
+                'imap' => (bool) array_filter($all, function (Mailbox $m) { return $m->imapReady(); }),
+                'noSmtp' => [], 'noImap' => [],
+            ];
+        }
+
+        $noSmtp = $noImap = [];
+        foreach ($used as $mailbox) {
+            if (!$mailbox->smtpReady()) {
+                $noSmtp[] = $mailbox->label();
+            }
+            if (!$mailbox->imapReady()) {
+                $noImap[] = $mailbox->label();
+            }
+        }
+
+        return ['smtp' => empty($noSmtp), 'imap' => empty($noImap), 'noSmtp' => $noSmtp, 'noImap' => $noImap];
+    }
+
+    /**
      * The main mailbox and every active company's own mailbox, keyed.
      *
      * @return array<string, Mailbox>

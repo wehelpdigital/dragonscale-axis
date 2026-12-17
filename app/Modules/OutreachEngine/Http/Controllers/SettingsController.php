@@ -7,6 +7,7 @@ use App\Modules\OutreachEngine\Models\OutreachSetting;
 use App\Modules\OutreachEngine\Services\DnsAuthService;
 use App\Modules\OutreachEngine\Services\EmailVerifierService;
 use App\Modules\OutreachEngine\Services\Flows\SendTime;
+use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\GooglePlacesService;
 use App\Modules\OutreachEngine\Services\ImapClientService;
 use App\Modules\OutreachEngine\Services\LlmService;
@@ -283,10 +284,11 @@ class SettingsController extends Controller
 
             // The master switch is the one place where a wrong setting costs real money and
             // reputation, so it refuses to come on over an unusable mail configuration.
-            if ($settings->outreachEnabled && !$settings->smtpConfigured()) {
+            // A company's own mailbox that can send is enough (2026-12-17): flows may send only from those.
+            if ($settings->outreachEnabled && !$settings->smtpConfigured() && !(new Mailboxes($settings))->anyCanSend()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Outreach cannot be switched on until SMTP is complete: host, username, password and From address are all required.',
+                    'message' => 'Outreach cannot be switched on until a mailbox can send: complete the SMTP here (host, username, password and From address), or a company\'s own in Companies.',
                 ], 422);
             }
 

@@ -1824,7 +1824,11 @@ class FlowEngine
             $owner = User::query()->find($this->userId);
             $to = $owner ? trim((string) $owner->email) : '';
 
-            if ($to === '' || !$this->settings->smtpConfigured()) {
+            // the main mailbox, else the one the flow sends from (2026-12-17: flows may send only from a company's own)
+            $mailbox = $this->mailboxes()->forFlow($flow);
+            $sendWith = $this->settings->smtpConfigured() ? $this->settings : ($mailbox->smtpReady() ? $mailbox->settings : null);
+
+            if ($to === '' || !$sendWith) {
                 return false;
             }
 
@@ -1833,7 +1837,7 @@ class FlowEngine
                 . '<p><strong>' . e($name) . '</strong> (' . e((string) $lead->email) . ')<br>Flow: ' . e($flow->name) . '</p>'
                 . '<p><a href="' . e(url('/outreach-ai-flow-review')) . '">Open Flows: Review</a></p>';
 
-            $mailer = app()->makeWith(SmtpMailerService::class, ['settings' => $this->settings]);
+            $mailer = app()->makeWith(SmtpMailerService::class, ['settings' => $sendWith]);
             $result = $mailer->send($to, (string) ($owner->name ?? ''), 'Lead Finder: ' . $name, $body);
 
             return !empty($result['success']);

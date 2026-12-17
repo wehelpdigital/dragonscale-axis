@@ -280,6 +280,45 @@ class LeadFinderCompaniesInboxTest extends OutreachTestCase
 
     // ==================== sending from a company's mailbox ====================
 
+    public function test_sending_comes_on_with_only_a_company_s_own_mailbox_set_up(): void
+    {
+        // (2026-12-17, the user: "it says - Add your sending email (SMTP) in Lead Finder > Settings first.
+        // but the one in the company for cold email + ai replies is already set")
+        $this->sendingSettings(['smtpHost' => null, 'smtpUsername' => null, 'smtpPassword' => null, 'smtpFromEmail' => null,
+            'imapHost' => null, 'imapUsername' => null, 'imapPassword' => null, 'outreachEnabled' => false]);
+        $tg = $this->company('TouristGuide');
+        $this->flow('Guide flow', [$this->start(), $this->email1('Your resort on TouristGuide'), FlowStarters::end('s3')], $tg);
+        $this->lead(1);
+        $this->actingAs($this->admin());
+
+        // the Flows page asks for nothing the flow does not use
+        $setup = $this->getJson(route('outreach.flow.data'))->assertOk()->json('data.setup');
+        $this->assertTrue($setup['smtp']);
+        $this->assertTrue($setup['imap']);
+
+        $message = $this->postJson(route('outreach.flow.sending'), ['enabled' => 1])->assertOk()->json('message');
+        $this->assertStringStartsWith('Automatic sending is on.', $message);
+        $this->assertStringNotContainsString('IMAP', $message);
+        $this->assertTrue((bool) OutreachSetting::query()->first()->outreachEnabled);
+
+        // and it sends, from the company's mailbox
+        $this->tick();
+        $this->sendAll(2);
+        $this->assertCount(1, $this->sentFrom('hello@touristguide.test'));
+
+        // a company mailbox with no reading details is named
+        $tg->update(['imapHost' => null, 'imapUsername' => null, 'imapPassword' => null]);
+        $setup = $this->getJson(route('outreach.flow.data'))->assertOk()->json('data.setup');
+        $this->assertFalse($setup['imap']);
+        $this->assertSame(['TouristGuide <hello@touristguide.test>'], $setup['noImap']);
+
+        // with no mailbox able to send, it stays off
+        $this->postJson(route('outreach.flow.sending'), ['enabled' => 0])->assertOk();
+        $tg->update(['smtpHost' => null, 'smtpUsername' => null, 'smtpPassword' => null]);
+        $this->postJson(route('outreach.flow.sending'), ['enabled' => 1])->assertStatus(422)
+            ->assertJsonPath('message', 'Add a sending email (SMTP) first: the main one in Lead Finder > Settings, or a company\'s own in Settings > Companies.');
+    }
+
     public function test_a_companys_flow_sends_from_its_own_mailbox_at_its_own_slow_pace(): void
     {
         $this->sendingSettings();

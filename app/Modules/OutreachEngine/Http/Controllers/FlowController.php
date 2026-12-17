@@ -64,12 +64,15 @@ class FlowController extends Controller
             // own daily limit and slow start, listed under 'mailboxes'.
             $decision = new OutreachDecisionService($settings, 'main');
             $window = $decision->evaluateWindow();
-            $boxes = (new Mailboxes($settings))->all();
+            $mailboxes = new Mailboxes($settings);
+            $boxes = $mailboxes->all();
 
             $flows = OutreachFlow::tablesExist() ? OutreachFlow::query()->active()->forUser($userId)->orderBy('id')->get() : collect();
             $onFlows = $flows->filter(function (OutreachFlow $flow) {
                 return $flow->isOn();
             });
+            // the mailboxes the switched-on flows send from, not only the main one (2026-12-17)
+            $ready = $mailboxes->readiness($onFlows);
             $spam = $this->spamCheckEmail($userId, $settings);
 
             $lastTest = OutreachSeedTest::query()->active()->forUser($userId)->orderByDesc('id')->first();
@@ -101,8 +104,10 @@ class FlowController extends Controller
                     ],
                     'setup' => [
                         'saved' => (bool) $settings->exists,
-                        'smtp' => $settings->smtpConfigured(),
-                        'imap' => $settings->imapConfigured(),
+                        'smtp' => $ready['smtp'],
+                        'imap' => $ready['imap'],
+                        'noSmtp' => $ready['noSmtp'],
+                        'noImap' => $ready['noImap'],
                         'ai' => $settings->hasLlm(),
                         'aiNeeded' => $onFlows->contains(function (OutreachFlow $flow) {
                             return FlowGraph::from($flow->graph)->usesAi();
@@ -137,10 +142,14 @@ class FlowController extends Controller
             $enable = $request->boolean('enabled');
             $settings = $this->resolver->requireForUser($userId);
 
-            if ($enable && !$settings->smtpConfigured()) {
+            // Any mailbox that can send will do: the main one or a company's own (2026-12-17,
+            // the user: "the one in the company for cold email + ai replies is already set").
+            $mailboxes = new Mailboxes($settings);
+
+            if ($enable && !$mailboxes->anyCanSend()) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Add your sending email (SMTP) in Lead Finder > Settings first.',
+                    'message' => 'Add a sending email (SMTP) first: the main one in Lead Finder > Settings, or a company\'s own in Settings > Companies.',
                 ], 422);
             }
 
@@ -153,8 +162,16 @@ class FlowController extends Controller
                 $notes[] = 'No flow is on yet, so nothing goes out until you switch one on.';
             }
 
-            if ($enable && !$settings->imapConfigured()) {
-                $notes[] = 'Add your inbox (IMAP) in Settings so replies stop the follow-ups.';
+            if ($enable) {
+                $ready = $mailboxes->readiness(OutreachFlow::query()->active()->forUser($userId)->on()->get());
+
+                if ($ready['noSmtp']) {
+                    $notes[] = 'Flows that send from ' . implode(', ', $ready['noSmtp']) . ' send nothing until its sending email (SMTP) is set.';
+                }
+
+                if ($ready['noImap']) {
+                    $notes[] = 'Add the inbox (IMAP) of ' . implode(', ', $ready['noImap']) . ' in Settings, so replies stop the follow-ups.';
+                }
             }
 
             return response()->json(['success' => true, 'message' => implode(' ', $notes)]);

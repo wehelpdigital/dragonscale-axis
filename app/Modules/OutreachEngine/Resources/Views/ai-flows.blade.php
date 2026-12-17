@@ -1243,11 +1243,16 @@ $(document).ready(function() {
         // What is still missing. The must-haves show even while sending is on.
         var musts = [];
         var nice = [];
+        // the mailboxes the switched-on flows send from: the main one or a company's own
         if (!setup.saved || !setup.smtp) {
-            musts.push('Add your sending email (SMTP) in <a href="' + URLS.settings + '">Settings</a>.');
+            musts.push(setup.noSmtp && setup.noSmtp.length
+                ? 'Add the sending email (SMTP) of ' + esc(setup.noSmtp.join(', ')) + ' in <a href="' + URLS.settings + '">Settings</a> (a company\'s own: Settings &gt; Companies). A flow that is on sends from it.'
+                : 'Add a sending email (SMTP) in <a href="' + URLS.settings + '">Settings</a>: the main one, or a company\'s own in Settings &gt; Companies.');
         }
         if (!setup.imap) {
-            musts.push('Add your inbox (IMAP) in <a href="' + URLS.settings + '">Settings</a>, so replies are seen and stop the emails.');
+            musts.push(setup.noImap && setup.noImap.length
+                ? 'Add the inbox (IMAP) of ' + esc(setup.noImap.join(', ')) + ' in <a href="' + URLS.settings + '">Settings</a>, so replies are seen and stop the emails.'
+                : 'Add your inbox (IMAP) in <a href="' + URLS.settings + '">Settings</a>, so replies are seen and stop the emails.');
         }
         if (setup.flows === 0) {
             musts.push('Make a flow: click <strong>New flow</strong>.');
