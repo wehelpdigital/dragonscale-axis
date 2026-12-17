@@ -58,6 +58,6 @@
 <script src="{{ URL::asset('build/libs/toastr/build/toastr.min.js') }}"></script>
 <script src="{{ asset('fbf-app/fbf-common.js') }}?v=1.0.0"></script>
 <script>window.FBF_PAGE = @json($pageData);</script>
-<script src="{{ asset('fbf-app/fbf-batches.js') }}?v=1.0.0"></script>
+<script src="{{ asset('fbf-app/fbf-batches.js') }}?v=1.0.1"></script>
 @endif
 @endsection

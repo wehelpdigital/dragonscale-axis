@@ -53,6 +53,16 @@
 .fbf-new { border: 2px dashed #cfd6e2; background: transparent; border-radius: 12px; min-height: 210px; width: 100%; height: 100%; display: grid; place-items: center; color: var(--fbf-ink2); transition: border-color .2s, color .2s, background .2s; }
 .fbf-new:hover, .fbf-new:focus-visible { border-color: var(--fbf-blue); color: var(--fbf-blue); background: var(--fbf-soft); }
 .fbf-new i { font-size: 30px; display: block; margin-bottom: 4px; }
+/* no batch yet: what a batch is, its three steps and the button to make one */
+.fbf-start { text-align: center; padding: 44px 16px 48px; }
+.fbf-start-icon { width: 64px; height: 64px; border-radius: 18px; display: inline-grid; place-items: center; background: var(--fbf-soft); color: var(--fbf-blue); font-size: 32px; margin-bottom: 14px; }
+.fbf-start h5 { font-weight: 600; font-size: 17px; margin-bottom: 4px; }
+.fbf-start p { max-width: 460px; margin: 0 auto 18px; font-size: 13px; }
+.fbf-start-steps { list-style: none; padding: 0; margin: 0 auto 24px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 10px; }
+.fbf-start-steps li { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--fbf-line); border-radius: 999px; padding: 5px 14px 5px 5px; font-size: 13px; color: var(--fbf-ink); background: #fff; }
+.fbf-start-steps li span { width: 22px; height: 22px; border-radius: 50%; background: var(--fbf-blue); color: #fff; font-size: 12px; font-weight: 700; display: inline-grid; place-items: center; }
+.fbf-start .btn { display: inline-flex; align-items: center; gap: 6px; padding: 9px 22px; font-weight: 600; }
+.fbf-start .btn i { font-size: 18px; line-height: 1; }
 
 /* ---------- the goal ring ---------- */
 .fbf-ring { display: block; transform: rotate(-90deg); }

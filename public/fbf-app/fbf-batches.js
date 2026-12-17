@@ -49,10 +49,12 @@
         const $box = $('#fbfBatches');
         const sig = JSON.stringify(list.map((b) => [b.id, b.status, b.name, b.groups, b.note, b.goal.target, b.goal.kind, b.companies.length]));
         if (!list.length) {
-            $box.html('<div class="col-12"><div class="card mb-0"><div class="card-body fbf-empty">'
-                + '<i class="bx bx-layer-plus" aria-hidden="true"></i><p class="text-dark mt-2 mb-1 fw-semibold">No batches yet</p>'
-                + '<small class="text-secondary d-block mb-3">Make one: give it a name and a goal, pick the groups to search (by company), and run it.</small>'
-                + '<button type="button" class="btn btn-primary" data-act="new"><i class="bx bx-plus me-1"></i>Make the first batch</button></div></div></div>');
+            $box.html('<div class="col-12"><div class="card mb-0"><div class="card-body fbf-start">'
+                + '<span class="fbf-start-icon" aria-hidden="true"><i class="bx bx-layer"></i></span>'
+                + '<h5 class="text-dark">No batches yet</h5>'
+                + '<p class="text-secondary">Nothing is searched or sent until you make a batch and run it.</p>'
+                + '<ol class="fbf-start-steps"><li><span>1</span>Name it and set a goal</li><li><span>2</span>Pick the groups, by company</li><li><span>3</span>Run it and follow its flow</li></ol>'
+                + '<button type="button" class="btn btn-primary" data-act="new"><i class="bx bx-plus" aria-hidden="true"></i>Make the first batch</button></div></div></div>');
             st.sig = sig;
             return;
         }
