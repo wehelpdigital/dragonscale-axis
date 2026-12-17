@@ -8,8 +8,13 @@
     'use strict';
 
     if (w.toastr) {
-        w.toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 4000 };
+        w.toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 4000, escapeHtml: true };
     }
+
+    // a failed request is already shown in a toast; callers that do not catch it leave no console error
+    w.addEventListener('unhandledrejection', function (e) {
+        if (e.reason && e.reason.success === false) { e.preventDefault(); }
+    });
 
     var esc = function (v) {
         return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) {
