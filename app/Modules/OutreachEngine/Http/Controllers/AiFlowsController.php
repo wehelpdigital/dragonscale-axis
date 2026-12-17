@@ -22,6 +22,7 @@ use App\Modules\OutreachEngine\Services\Flows\FlowStarters;
 use App\Modules\OutreachEngine\Services\Flows\FlowStats;
 use App\Modules\OutreachEngine\Services\Flows\FlowText;
 use App\Modules\OutreachEngine\Services\Flows\FlowThread;
+use App\Modules\OutreachEngine\Services\Flows\NextSend;
 use App\Modules\OutreachEngine\Services\Flows\SendTime;
 use App\Modules\OutreachEngine\Services\Mailboxes;
 use App\Modules\OutreachEngine\Services\OutreachDecisionService;
@@ -790,9 +791,17 @@ class AiFlowsController extends Controller
                 ->whereIn('flowRunId', $runs->pluck('id')->all())->whereNotNull('openedAt')
                 ->groupBy('flowRunId')->selectRaw('flowRunId, COUNT(*) as n, MAX(lastOpenedAt) as last')
                 ->get()->keyBy('flowRunId');
+            // When each lead's next email is expected to go out (2026-12-18): the sender's own
+            // rules played forward (NextSend). An estimate never stops the list from loading.
+            try {
+                $next = (new NextSend($this->resolver->forUser($userId)))->forRuns($flow, $runs, $leads);
+            } catch (\Throwable $e) {
+                Log::warning('[OutreachEngine] Next email times failed: ' . $e->getMessage());
+                $next = [];
+            }
 
             return response()->json(['success' => true, 'message' => 'Loaded.', 'data' => [
-                'runs' => $runs->map(function (OutreachFlowRun $run) use ($leads, $graph, $labels, $opens) {
+                'runs' => $runs->map(function (OutreachFlowRun $run) use ($leads, $graph, $labels, $opens, $next) {
                     $open = $opens[$run->id] ?? null;
                     $lead = $leads[$run->leadId] ?? null;
                     $handed = $run->status === OutreachFlowRun::STATUS_DONE && $run->currentKind === 'handoff';
@@ -812,6 +821,7 @@ class AiFlowsController extends Controller
                         'opened' => $open ? (int) $open->n : 0,
                         'openedWhen' => $open && $open->last ? Carbon::parse($open->last)->diffForHumans() : '',
                         'when' => $run->updated_at ? $run->updated_at->diffForHumans() : '',
+                        'next' => $next[$run->id] ?? null,
                     ];
                 })->values()->all(),
             ]]);

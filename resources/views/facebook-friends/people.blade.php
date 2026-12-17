@@ -20,11 +20,11 @@
                 <div class="card-body">
                     <div class="row g-2 align-items-end" id="fbfFilters">
                         <div class="col-6 col-md-3 col-xl-2">
-                            <label class="form-label small text-secondary mb-1" for="fIndustry">Industry</label>
-                            <select class="form-select form-select-sm" id="fIndustry" data-filter="industry">
-                                <option value="">All industries</option>
-                                @foreach ($pageData['industries'] as $i)
-                                    <option value="{{ $i['id'] }}">{{ $i['name'] }}</option>
+                            <label class="form-label small text-secondary mb-1" for="fBatch">Batch</label>
+                            <select class="form-select form-select-sm" id="fBatch" data-filter="batch">
+                                <option value="">All batches</option>
+                                @foreach ($pageData['batches'] as $b)
+                                    <option value="{{ $b['id'] }}" @selected($pageData['batch'] === $b['id'])>{{ $b['name'] }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -166,7 +166,7 @@
             + (sub ? '<small class="d-block text-secondary">' + sub + '</small>' : '')
             + (about ? '<small class="d-block text-secondary">' + about + '</small>' : '')
             + (p.bio ? '<small class="d-block text-dark mt-1">' + esc(p.bio) + '</small>' : '') + '</div></div></td>'
-            + '<td><span class="text-dark">' + esc(p.industry || '—') + '</span><small class="d-block text-secondary">' + esc(p.group || '') + '</small>' + seen + '</td>'
+            + '<td><span class="text-dark">' + esc(p.batch || '—') + '</span><small class="d-block text-secondary">' + esc(p.group || '') + '</small>' + seen + '</td>'
             + '<td class="text-end text-dark">' + big(p.followers) + (p.friends ? '<small class="d-block text-secondary">' + big(p.friends) + ' friends</small>' : '')
             + (p.engagement !== null ? '<small class="d-block text-secondary">~' + big(p.engagement) + ' reactions a post</small>' : '') + '</td>'
             + '<td>' + score + '</td>'

@@ -6,6 +6,7 @@ use App\Models\StudioAccount;
 use App\Models\StudioPostTarget;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -39,6 +40,30 @@ use Illuminate\Support\Facades\Schema;
  *       The soonest good time from $after (Best time's pick, never a try), leaving the post
  *       targets in $ignore out of the spacing check and keeping away from the $extra times
  *       (timestamps) as if they were posts. StudioPriority plans with it.
+ *
+ *   pickSet(array $slots, string $mode, array $see = []): array   (2026-12-18, the composer)
+ *       => [i => ['at' => Carbon, 'reason' => string, 'avoided' => ?string]], one for each slot
+ *       $slots are accounts in order (an account listed twice is two posts on it); mode 'time'
+ *       is pick(), 'day' is pickDay(). Each time is kept clear of the ones given before it on
+ *       the same place. $see: schedule (bool) the admin's whole schedule counts (below),
+ *       avoid ([accountId => timestamps]) the times offered before ("Pick again" never gives
+ *       them back while another is left), ignore (target ids) the posts being edited.
+ *
+ * pick() and pickDay() take the same $see as a 4th / 3rd argument (avoid: a list of timestamps,
+ * extra: timestamps of posts picked now on the same place), and say what they kept clear of
+ * in 'avoided' ("Not Thu, Dec 18, 12 PM: anee.io already has another post at 12 PM (Instagram).").
+ *
+ * What counts as taken (2026-12-18, the user: "it always goes to 12p of december 18 which has
+ * a conflict ... ai should see possible conflicts and schedules already in those days"):
+ *   - the same place: the account, and every account of the admin on the same platform and
+ *     profile (the LinkedIn profile is one account row per company), and on the Facebook
+ *     profile its Page-post shares: SPACING_HOURS apart (as before, now across companies);
+ *   - with schedule on: the company's other posts on any platform, COMPANY_GAP_MINUTES apart;
+ *   - with avoid: the times offered before, AVOID_MINUTES apart;
+ *   - with schedule on, among times that do as well: the day with fewer of the company's
+ *     posts (LOAD_COST a post) and the hour with fewer of the admin's posts (CROWD_COST).
+ * A time is taken from the first of these that has any: clear of all, clear of the place and
+ * not offered before, clear of the place, anything.
  *
  * How it learns:
  *   - Every published post of the last LOOKBACK_DAYS that is at least a day old
@@ -104,6 +129,24 @@ class StudioBestTime
     /** "Best day & time" looks this many days ahead. */
     public const WEEK_DAYS = 7;
 
+    /** A picked time is at least this far from now. */
+    public const LEAD_MINUTES = 20;
+
+    /** Two different posts of one company (any of its platforms) stay this far apart when a time is picked. */
+    public const COMPANY_GAP_MINUTES = 60;
+
+    /** "Pick again" keeps this far from the times offered before. */
+    public const AVOID_MINUTES = 30;
+
+    /** Another of the admin's posts this close lowers an hour by CROWD_COST. */
+    public const CROWD_MINUTES = 30;
+
+    /** How much (log2) each of the company's posts already on a day lowers that day's hours. */
+    protected const LOAD_COST = 0.04;
+
+    /** How much (log2) each of the admin's posts within CROWD_MINUTES lowers an hour. */
+    protected const CROWD_COST = 0.05;
+
     /** How many posts' worth the level below counts for. */
     protected const K = 5.0;
 
@@ -121,33 +164,37 @@ class StudioBestTime
     /** accountId => what learn() worked out */
     protected array $learned = [];
 
-    public function pick(StudioAccount $account, ?Carbon $after = null, ?Carbon $before = null): array
+    /** @param  array  $see  schedule (bool), avoid (timestamps offered before), extra (timestamps on this place), ignore (target ids) */
+    public function pick(StudioAccount $account, ?Carbon $after = null, ?Carbon $before = null, array $see = []): array
     {
-        $c = $this->choose($account, $after, $before);
+        $c = $this->choose($account, $after, $before, self::seeing($see));
 
-        return ['at' => $c['at'], 'reason' => $c['reason']];
+        return ['at' => $c['at'], 'reason' => $c['reason'], 'avoided' => $c['avoided'] ?? null];
     }
 
     public function pickMany(array $accounts, ?Carbon $after = null, ?Carbon $before = null): array
     {
         $out = [];
-        foreach ($accounts as $account) {
-            $out[$account->id] = $this->pick($account, $after, $before);
+        foreach ($this->pickSet($accounts, 'time', [], $after, $before) as $i => $p) {
+            $out[$accounts[$i]->id] ??= $p;
         }
 
         return $out;
     }
 
-    public function pickDay(StudioAccount $account, ?Carbon $after = null): array
+    /** @param  array  $see  as pick() */
+    public function pickDay(StudioAccount $account, ?Carbon $after = null, array $see = []): array
     {
-        $after = $after ? $after->copy()->timezone(self::TZ) : self::now()->addMinutes(20);
+        $after = $after ? $after->copy()->timezone(self::TZ) : self::now()->addMinutes(self::LEAD_MINUTES);
         $before = $after->copy()->addDays(self::WEEK_DAYS);
+        $o = self::seeing($see);
         // the best known, never an experiment: a "Trying a new time" pick could land
         // on today and contradict the "best day" the admin asked for
-        $c = $this->choose($account, $after, $before, false, [], 0.0);
+        $c = $this->choose($account, $after, $before, ['explore' => false, 'dayCost' => 0.0] + $o);
+        $avoided = $c['avoided'] ?? null;
 
         // what "Best time" would take: the soonest good time
-        $soon = $this->choose($account, $after, $before, false);
+        $soon = $this->choose($account, $after, $before, ['explore' => false] + $o);
         $learned = $this->learn($account);
         if (! empty($c['spaced'])) {
             // its best hour already has a post on this account: say so first
@@ -155,22 +202,23 @@ class StudioBestTime
                 ? $c['at']->format('l') . ' is one of its best days this week (another already has a post on this account). '
                 : 'Its best times this week already have a post on this account, so ' . $c['at']->format('l') . ' at the best hour left. ';
 
-            return ['at' => $c['at'], 'reason' => self::cut($lead . str_replace(self::spacedText(), '', $c['reason']))];
+            return ['at' => $c['at'], 'reason' => self::cut($lead . str_replace(self::spacedText(), '', $c['reason'])), 'avoided' => $avoided];
         }
         if ($c['at']->toDateString() !== $soon['at']->toDateString() && $c['score'] > $soon['score'] + 1e-6) {
             $lead = $c['at']->format('l') . ' is its best day this week. ';
         } elseif ($learned['ownCount'] >= self::MIN_RESULTS || $learned['poolCount'] >= self::MIN_RESULTS) {
             $lead = 'No later day this week does better, so the soonest best time. ';
         } else {
-            return ['at' => $c['at'], 'reason' => self::cut($c['reason'] . ' Until its posts have results no day stands out, so it is the soonest good time.')];
+            return ['at' => $c['at'], 'avoided' => $avoided, 'reason' => self::cut($c['reason'] . ' Until its posts have results no day stands out, so it is the soonest good time'
+                . ($avoided || ! empty($c['moved']) ? ' clear of your other posts.' : '.'))];
         }
 
-        return ['at' => $c['at'], 'reason' => self::cut($lead . $c['reason'])];
+        return ['at' => $c['at'], 'reason' => self::cut($lead . $c['reason']), 'avoided' => $avoided];
     }
 
     public function soonest(StudioAccount $account, Carbon $after, array $ignore = [], array $extra = []): array
     {
-        $c = $this->choose($account, $after, null, false, $ignore, self::DAY_COST, $extra);
+        $c = $this->choose($account, $after, null, ['explore' => false, 'ignore' => $ignore, 'extra' => $extra]);
 
         return ['at' => $c['at'], 'reason' => $c['reason']];
     }
@@ -178,11 +226,77 @@ class StudioBestTime
     public function pickManyDays(array $accounts, ?Carbon $after = null): array
     {
         $out = [];
-        foreach ($accounts as $account) {
-            $out[$account->id] = $this->pickDay($account, $after);
+        foreach ($this->pickSet($accounts, 'day', [], $after) as $i => $p) {
+            $out[$accounts[$i]->id] ??= $p;
         }
 
         return $out;
+    }
+
+    /**
+     * A time for each slot (an account; listed twice, two posts on it), each kept clear of the
+     * times given before it on the same place. $mode 'day' is pickDay(), else pick().
+     * $see: schedule (bool), avoid ([accountId => timestamps]), ignore (target ids).
+     *
+     * @param  StudioAccount[]  $slots
+     * @return array<int, array{at: Carbon, reason: string, avoided: ?string}>
+     */
+    public function pickSet(array $slots, string $mode = 'time', array $see = [], ?Carbon $after = null, ?Carbon $before = null): array
+    {
+        $taken = [];
+        $out = [];
+        foreach (array_values($slots) as $i => $account) {
+            $key = self::placeKey($account);
+            $one = [
+                'schedule' => ! empty($see['schedule']),
+                'ignore' => (array) ($see['ignore'] ?? []),
+                'avoid' => (array) (($see['avoid'] ?? [])[$account->id] ?? []),
+                'extra' => $taken[$key] ?? [],
+            ];
+            $p = $mode === 'day' ? $this->pickDay($account, $after, $one) : $this->pick($account, $after, $before, $one);
+            $taken[$key][] = $p['at']->getTimestamp();
+            $out[$i] = $p;
+        }
+
+        return $out;
+    }
+
+    /**
+     * What is in the way of a time already chosen (the composer's pick, checked again when it is
+     * saved), in words, or null: a post on the same place within SPACING_HOURS (or one of the
+     * $extra timestamps picked now on it), and with $schedule the company's other posts within
+     * COMPANY_GAP_MINUTES. The target ids in $ignore (the posts being edited) are left out.
+     */
+    public function conflict(StudioAccount $account, Carbon $at, array $ignore = [], array $extra = [], bool $schedule = true): ?string
+    {
+        $at = $at->copy()->timezone(self::TZ);
+        $plan = $this->schedule($account, $at, $at, array_map('intval', $ignore), $schedule);
+        $busy = $plan['place'];
+        foreach ($extra as $t) {
+            $busy[] = ['t' => (int) $t, 'post' => 0, 'what' => 'another post on it was given ' . self::timeText(Carbon::createFromTimestamp((int) $t, self::TZ)) . ' just now'];
+        }
+        $hit = self::clash($at, $busy, self::SPACING_HOURS * 3600) ?? ($schedule ? self::clash($at, $plan['company'], self::COMPANY_GAP_MINUTES * 60) : null);
+
+        return $hit ? $hit['what'] : null;
+    }
+
+    /** The place an account posts to: the same platform and profile is one place, whichever company it is under. */
+    public static function placeKey(StudioAccount $account): string
+    {
+        $ext = trim((string) $account->externalId);
+
+        return $ext !== '' ? $account->platform . ':' . $ext : 'account:' . $account->id;
+    }
+
+    /** pick()'s $see as choose()'s options. */
+    protected static function seeing(array $see): array
+    {
+        return [
+            'schedule' => ! empty($see['schedule']),
+            'avoid' => array_values(array_map('intval', (array) ($see['avoid'] ?? []))),
+            'extra' => array_values(array_map('intval', (array) ($see['extra'] ?? []))),
+            'ignore' => array_values(array_map('intval', (array) ($see['ignore'] ?? []))),
+        ];
     }
 
     /* ------------------------------------------------------------------ */
@@ -190,22 +304,31 @@ class StudioBestTime
     /* ------------------------------------------------------------------ */
 
     /**
-     * The best whole hour in [after, before]: ['at', 'reason', 'score', ...].
+     * The best whole hour in [after, before]: ['at', 'reason', 'score', 'avoided', ...].
      *
-     * @param  bool  $explore  may try a promising untested time
-     * @param  int[]  $ignore  post targets left out of the spacing check (the one being moved)
-     * @param  float  $dayCost  how much better a later day has to be (0: the best score wins anywhere in the window)
-     * @param  int[]  $extra  more times (timestamps) to keep away from, as if posts were there (a plan not saved yet)
+     * $o: explore (bool, default true) may try a promising untested time;
+     *     dayCost (float) how much better a later day has to be (0: the best score wins anywhere in the window);
+     *     ignore (int[]) post targets left out (the one being moved, the posts being edited);
+     *     extra (int[]) more times (timestamps) on this place, as if posts were there (a plan not saved yet);
+     *     avoid (int[]) times offered before: taken only when nothing else is left;
+     *     schedule (bool) the company's other posts, each day's load and the admin's other posts count too.
      */
-    protected function choose(StudioAccount $account, ?Carbon $after = null, ?Carbon $before = null,
-        bool $explore = true, array $ignore = [], float $dayCost = self::DAY_COST, array $extra = []): array
+    protected function choose(StudioAccount $account, ?Carbon $after = null, ?Carbon $before = null, array $o = []): array
     {
-        $after = $after ? $after->copy()->timezone(self::TZ) : self::now()->addMinutes(20);
+        $explore = (bool) ($o['explore'] ?? true);
+        $dayCost = (float) ($o['dayCost'] ?? self::DAY_COST);
+        $see = ! empty($o['schedule']);
+        $avoid = array_map('intval', (array) ($o['avoid'] ?? []));
+        $after = $after ? $after->copy()->timezone(self::TZ) : self::now()->addMinutes(self::LEAD_MINUTES);
         $before = $before ? $before->copy()->timezone(self::TZ) : $after->copy()->addDays(3);
         $learned = $this->learn($account);
         $label = $this->label((string) $account->platform);
 
-        $busy = array_merge($this->busy($account, $after, $before, $ignore), array_map('intval', $extra));
+        $plan = $this->schedule($account, $after, $before, array_map('intval', (array) ($o['ignore'] ?? [])), $see);
+        $busy = $plan['place'];
+        foreach ((array) ($o['extra'] ?? []) as $t) {
+            $busy[] = ['t' => (int) $t, 'post' => 0, 'what' => 'another post on it was given ' . self::timeText(Carbon::createFromTimestamp((int) $t, self::TZ)) . ' just now'];
+        }
         $cands = [];
         $at = $after->copy()->setTime($after->hour, 0);
         if ($at->lt($after)) {
@@ -215,21 +338,39 @@ class StudioBestTime
             $c = $this->score($learned, $at->dayOfWeekIso - 1, $at->hour);
             $c['at'] = $at;
             $c['adj'] = $c['score'] - $dayCost * (($at->getTimestamp() - $after->getTimestamp()) / 86400);
-            $c['free'] = ! $this->clashes($at, $busy);
+            $c['base'] = $c['adj'];
+            $c['clash'] = self::clash($at, $busy, self::SPACING_HOURS * 3600);
+            $c['free'] = $c['clash'] === null;
+            $c['fresh'] = self::clash($at, array_map(fn ($t) => ['t' => $t], $avoid), self::AVOID_MINUTES * 60) === null;
+            $c['crowd'] = $see ? self::clash($at, $plan['company'], self::COMPANY_GAP_MINUTES * 60) : null;
+            $c['calm'] = $c['crowd'] === null;
+            $c['load'] = $see ? count($plan['load'][$at->toDateString()] ?? []) : 0;
+            $c['others'] = $see ? count(array_unique(array_column(array_filter($plan['all'],
+                fn ($r) => abs($r['t'] - $at->getTimestamp()) < self::CROWD_MINUTES * 60), 'post'))) : 0;
+            $c['adj'] -= self::LOAD_COST * $c['load'] + self::CROWD_COST * $c['others'];
             $cands[] = $c;
         }
         if ($cands === []) {
-            return ['at' => $after, 'reason' => 'The soonest time allowed.', 'score' => 0.0];
+            return ['at' => $after, 'reason' => 'The soonest time allowed.', 'score' => 0.0, 'avoided' => null];
         }
 
+        // clear of everything, else clear of the place and new, else clear of the place, else anything
+        $pool = $cands;
+        foreach ([fn ($c) => $c['free'] && $c['fresh'] && $c['calm'], fn ($c) => $c['free'] && $c['fresh'], fn ($c) => $c['free']] as $ok) {
+            $some = array_values(array_filter($cands, $ok));
+            if ($some !== []) {
+                $pool = $some;
+                break;
+            }
+        }
         $free = array_values(array_filter($cands, fn ($c) => $c['free']));
-        $top = $this->best($cands);
-        $best = $this->best($free !== [] ? $free : $cands);
+        $top = $this->best($cands, 'base');
+        $best = $this->best($pool);
         $spaced = $free !== [] && ! $top['free'];
 
         // now and then, a promising time this account has never tried
         if ($explore && $learned['ownCount'] >= self::MIN_RESULTS && $this->roll()) {
-            $tryable = array_filter($free !== [] ? $free : $cands, fn ($c) => $c['ownWeight'] < 0.5
+            $tryable = array_filter($pool, fn ($c) => $c['ownWeight'] < 0.5
                 && $c['at']->hour >= 6 && $c['score'] >= $best['score'] - 0.3);
             if ($tryable) {
                 $try = null;
@@ -243,7 +384,7 @@ class StudioBestTime
                 return $try + ['reason' => self::cut(sprintf(
                     'Trying a new time: your %s posts have not gone out around %s on %s yet, and it looks promising. Each try teaches the scheduler your best times.',
                     $label, self::hourText($try['at']->hour), self::daysText($try['at'])
-                ))];
+                )), 'avoided' => $this->avoidedText($top, $try, $see)];
             }
         }
 
@@ -252,15 +393,51 @@ class StudioBestTime
             $reason .= self::spacedText();
         }
 
-        return $best + ['reason' => self::cut($reason), 'spaced' => $spaced, 'topScore' => $top['score']];
+        return $best + ['reason' => self::cut($reason), 'spaced' => $spaced, 'topScore' => $top['score'],
+            'moved' => $best['at']->getTimestamp() !== $top['at']->getTimestamp(), 'avoided' => $this->avoidedText($top, $best, $see)];
+    }
+
+    /**
+     * Why the time it would take with nothing else on the calendar ($top) was not the one
+     * given: "Not Thu, Dec 18, 12 PM: anee.io already has another post at 12 PM (Instagram)."; null when it was.
+     */
+    protected function avoidedText(array $top, array $given, bool $see): ?string
+    {
+        if ($top['at']->getTimestamp() === $given['at']->getTimestamp()) {
+            return null;
+        }
+        $why = [];
+        if ($top['clash']) {
+            $why[] = $top['clash']['what'];
+        }
+        if (! $top['fresh']) {
+            $why[] = 'it was offered before';
+        }
+        if ($top['crowd']) {
+            $why[] = $top['crowd']['what'];
+        }
+        if ($why === [] && $see) {
+            if ($top['load'] > $given['load']) {
+                $why[] = $top['load'] . ' of the company\'s posts already go out that day';
+            }
+            if ($top['others'] > $given['others']) {
+                $why[] = $top['others'] === 1 ? 'another of your posts goes out around then' : $top['others'] . ' of your posts go out around then';
+            }
+        }
+        if ($why === []) {
+            return null;
+        }
+        $text = 'Not ' . $top['at']->format('D, M j') . ', ' . self::timeText($top['at']) . ': ' . implode('; ', array_unique($why)) . '.';
+
+        return mb_strlen($text) > 220 ? rtrim(mb_substr($text, 0, 219)) . "\u{2026}" : $text;
     }
 
     /** The candidate with the highest adjusted score (the earliest on a tie). */
-    protected function best(array $cands): array
+    protected function best(array $cands, string $key = 'adj'): array
     {
         $best = null;
         foreach ($cands as $c) {
-            if (! $best || $c['adj'] > $best['adj'] + 1e-9) {
+            if (! $best || $c[$key] > $best[$key] + 1e-9) {
                 $best = $c;
             }
         }
@@ -519,39 +696,123 @@ class StudioBestTime
     /* Spacing                                                             */
     /* ------------------------------------------------------------------ */
 
-    /** The times of this account's other posts near the window (waiting, going out, or out lately). */
-    protected function busy(StudioAccount $account, Carbon $after, Carbon $before, array $ignore): array
+    /**
+     * What is already on the calendar near the window (waiting, going out, or out lately), each
+     * as ['t' => timestamp, 'post' => postId, 'what' => words]:
+     *   place    on this account, or on the same platform and profile under another company (and,
+     *            on the Facebook profile, the Page posts shared to it)
+     *   company  (schedule on) the company's other posts on its other places
+     *   all      (schedule on) every post of the admin
+     *   load     (schedule on) 'Y-m-d' => [postId => true]: the company's posts (and the place's) each day
+     */
+    protected function schedule(StudioAccount $account, Carbon $after, Carbon $before, array $ignore, bool $see): array
     {
-        $from = $after->copy()->subHours(self::SPACING_HOURS);
-        $to = $before->copy()->addHours(self::SPACING_HOURS);
-        $times = [];
-        $rows = StudioPostTarget::active()
-            ->where('accountId', $account->id)
-            ->when($ignore, fn ($q) => $q->whereNotIn('id', $ignore))
-            ->whereIn('status', ['scheduled', 'publishing', 'processing', 'published'])
-            ->whereHas('post', fn ($q) => $q->where('delete_status', 'active')->whereNotIn('status', ['draft', 'canceled']))
-            ->where(fn ($q) => $q->whereBetween('scheduledAt', [$from, $to])->orWhereBetween('publishedAt', [$from, $to]))
-            ->get(['id', 'status', 'scheduledAt', 'publishedAt']);
+        $out = ['place' => [], 'company' => [], 'all' => [], 'load' => []];
+        $places = $this->placeAccounts($account);
+        $from = $see ? $after->copy()->startOfDay() : $after->copy()->subHours(self::SPACING_HOURS);
+        $to = $see ? $before->copy()->endOfDay() : $before->copy()->addHours(self::SPACING_HOURS);
+        $from = $from->min($after->copy()->subHours(self::SPACING_HOURS))->format('Y-m-d H:i:s');
+        $to = $to->max($before->copy()->addHours(self::SPACING_HOURS))->format('Y-m-d H:i:s');
+
+        $rows = DB::table('studio_post_targets as t')
+            ->join('studio_posts as p', 'p.id', '=', 't.postId')
+            ->where('t.delete_status', 'active')
+            ->where('p.delete_status', 'active')
+            ->whereNotIn('p.status', ['draft', 'canceled'])
+            ->whereIn('t.status', ['scheduled', 'publishing', 'processing', 'published'])
+            ->when($ignore, fn ($q) => $q->whereNotIn('t.id', $ignore))
+            ->when($see, fn ($q) => $q->where(fn ($w) => $w->where('p.usersId', $account->usersId)->orWhereIn('t.accountId', array_keys($places))),
+                fn ($q) => $q->whereIn('t.accountId', array_keys($places)))
+            ->where(fn ($q) => $q->whereBetween('t.scheduledAt', [$from, $to])->orWhereBetween('t.publishedAt', [$from, $to]))
+            ->get(['t.id', 't.postId', 't.accountId', 't.platform', 't.status', 't.scheduledAt', 't.publishedAt', 'p.brandId']);
+
+        $company = (string) optional($account->brand)->name;
         foreach ($rows as $r) {
             $when = $r->status === 'published' ? ($r->publishedAt ?: $r->scheduledAt) : ($r->scheduledAt ?: $r->publishedAt);
-            if ($when) {
-                $times[] = Carbon::instance($when)->getTimestamp();
+            if (! $when) {
+                continue;
+            }
+            $at = Carbon::parse((string) $when, self::TZ);
+            $t = $at->getTimestamp();
+            $post = (int) $r->postId;
+            $mine = (int) $r->brandId === (int) $account->brandId;
+            if (array_key_exists((int) $r->accountId, $places)) {
+                $other = $places[(int) $r->accountId];
+                $out['place'][] = ['t' => $t, 'post' => $post, 'what' => (int) $r->accountId === (int) $account->id
+                    ? 'this account already has a post at ' . self::timeText($at)
+                    : 'the same ' . $this->label((string) $account->platform) . ' already has ' . ($other !== '' ? $other . '\'s' : 'a') . ' post at ' . self::timeText($at)];
+            } elseif ($see && $mine) {
+                $out['company'][] = ['t' => $t, 'post' => $post,
+                    'what' => ($company !== '' ? $company : 'The company') . ' already has another post at ' . self::timeText($at) . ' (' . $this->label((string) $r->platform) . ')'];
+            }
+            if ($see) {
+                $out['all'][] = ['t' => $t, 'post' => $post];
+                if ($mine || array_key_exists((int) $r->accountId, $places)) {
+                    $out['load'][$at->toDateString()][$post] = true;
+                }
             }
         }
 
-        return $times;
+        // the Facebook profile: the company Page posts the Sharer extension shares to it
+        if ($account->platform === 'fbprofile' && self::hasTable('studio_profile_shares')) {
+            $shares = DB::table('studio_profile_shares')
+                ->where('usersId', $account->usersId)->where('delete_status', 'active')
+                ->whereNotIn('status', ['skipped', 'failed'])
+                ->where(fn ($q) => $q->whereBetween('sharedAt', [$from, $to])->orWhere(fn ($w) => $w->whereNull('sharedAt')->whereBetween('dueAt', [$from, $to])))
+                ->get(['postId', 'dueAt', 'sharedAt']);
+            foreach ($shares as $s) {
+                $at = Carbon::parse((string) ($s->sharedAt ?: $s->dueAt), self::TZ);
+                $out['place'][] = ['t' => $at->getTimestamp(), 'post' => (int) $s->postId, 'what' => 'a Page post is shared to your profile at ' . self::timeText($at)];
+            }
+        }
+
+        return $out;
     }
 
-    protected function clashes(Carbon $at, array $busy): bool
+    /** [accountId => company name] of the admin's accounts on this account's platform and profile (itself first). */
+    protected function placeAccounts(StudioAccount $account): array
+    {
+        $out = [(int) $account->id => (string) optional($account->brand)->name];
+        if (trim((string) $account->externalId) === '') {
+            return $out;
+        }
+        $same = StudioAccount::with('brand')->where('usersId', $account->usersId)->where('platform', $account->platform)
+            ->where('externalId', $account->externalId)->where('id', '!=', $account->id)->where('delete_status', 'active')->get();
+        foreach ($same as $a) {
+            $out[(int) $a->id] = (string) optional($a->brand)->name;
+        }
+
+        return $out;
+    }
+
+    /** The first of $rows within $gap seconds of $at, or null. */
+    protected static function clash(Carbon $at, array $rows, int $gap): ?array
     {
         $t = $at->getTimestamp();
-        foreach ($busy as $b) {
-            if (abs($t - $b) < self::SPACING_HOURS * 3600) {
-                return true;
+        $near = null;
+        foreach ($rows as $r) {
+            $d = abs($t - (int) $r['t']);
+            if ($d < $gap && ($near === null || $d < $near[0])) {
+                $near = [$d, $r];
             }
         }
 
-        return false;
+        return $near ? $near[1] : null;
+    }
+
+    /** "12 PM", "12:30 PM" */
+    protected static function timeText(Carbon $at): string
+    {
+        return $at->copy()->timezone(self::TZ)->format($at->minute ? 'g:i A' : 'g A');
+    }
+
+    protected static function hasTable(string $table): bool
+    {
+        try {
+            return Schema::hasTable($table);
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     /* ------------------------------------------------------------------ */
@@ -606,7 +867,7 @@ class StudioBestTime
                 $after = $soonest->copy()->addMinute();
             }
             $current = $this->score($this->learn($account), $at->dayOfWeekIso - 1, $at->hour)['score'];
-            $pick = $this->choose($account, $after, $at->copy()->addDay(), false, [$t->id], 0.0);
+            $pick = $this->choose($account, $after, $at->copy()->addDay(), ['explore' => false, 'ignore' => [$t->id], 'dayCost' => 0.0]);
 
             if ($pick['at']->lte($soonest)
                 || abs($pick['at']->getTimestamp() - $at->getTimestamp()) < 3600

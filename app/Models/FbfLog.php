@@ -2,14 +2,14 @@
 
 namespace App\Models;
 
-/** Facebook > Friend finder: what happened that the admin should see (pauses, Facebook limits, industry changes). */
+/** Facebook > Friend finder: what happened that the admin should see (pauses, Facebook limits, a batch run, paused or finished). */
 class FbfLog extends BaseModel
 {
     protected $table = 'fbf_log';
 
-    protected $fillable = ['usersId', 'kind', 'message', 'personId', 'at'];
+    protected $fillable = ['usersId', 'batchId', 'kind', 'message', 'personId', 'at'];
 
-    protected $casts = ['personId' => 'integer', 'at' => 'datetime'];
+    protected $casts = ['batchId' => 'integer', 'personId' => 'integer', 'at' => 'datetime'];
 
     public function scopeForUser($query, $userId)
     {

@@ -27,7 +27,7 @@ class FbfPerson extends BaseModel
     ];
 
     protected $fillable = [
-        'usersId', 'industryId', 'groupId', 'fbKey', 'profileUrl', 'name', 'postsSeen', 'commentsSeen', 'seenText', 'seenAt',
+        'usersId', 'industryId', 'batchId', 'groupId', 'fbKey', 'profileUrl', 'name', 'postsSeen', 'commentsSeen', 'seenText', 'seenAt',
         'followers', 'friendsCount', 'creator', 'category', 'bio', 'work', 'location', 'recentPosts', 'avgEngagement', 'relation',
         'status', 'skipReason', 'score', 'scoreInfluence', 'scoreFit', 'scoreReason', 'scoredAt', 'lookedAt', 'stepAt',
         'requestedAt', 'nextCheckAt', 'checkedAt', 'checks', 'acceptedAt', 'cancelledAt', 'endedAt', 'attempts', 'lastError', 'delete_status',
@@ -35,6 +35,7 @@ class FbfPerson extends BaseModel
 
     protected $casts = [
         'industryId' => 'integer',
+        'batchId' => 'integer',
         'groupId' => 'integer',
         'postsSeen' => 'integer',
         'commentsSeen' => 'integer',
@@ -73,6 +74,11 @@ class FbfPerson extends BaseModel
     public function industry()
     {
         return $this->belongsTo(FbfIndustry::class, 'industryId');
+    }
+
+    public function batch()
+    {
+        return $this->belongsTo(FbfBatch::class, 'batchId');
     }
 
     public function group()

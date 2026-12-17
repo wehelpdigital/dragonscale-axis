@@ -9,9 +9,10 @@ use Illuminate\Console\Command;
 
 /**
  * Facebook > Friend finder (2026-12-17): the work done here rather than in the
- * extension. The people whose profile was read are scored by the AI (FbFriendScore:
- * a few AI calls a run), and steps handed to the extension that never reported are
- * given back. Every five minutes, from the scheduler (Kernel).
+ * extension. The people whose profile was read are scored by the AI against their
+ * batch's "who to look for" (FbFriendScore: a few AI calls a run), and steps handed
+ * to the extension that never reported are given back. Every five minutes, from the
+ * scheduler (Kernel).
  *
  *   php artisan studio:fb-friends
  */
@@ -29,7 +30,7 @@ class StudioFbFriendsCommand extends Command
             return self::SUCCESS;
         }
         $now = FbFriends::now();
-        foreach (FbfSetting::active()->where('enabled', true)->pluck('usersId') as $uid) {
+        foreach (FbfSetting::active()->pluck('usersId') as $uid) {
             FbFriends::expireStale((int) $uid, $now);
         }
         $scored = FbFriendScore::run($now);

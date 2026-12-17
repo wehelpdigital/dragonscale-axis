@@ -63,8 +63,20 @@ class OutreachDecisionService
     {
         $now = $now ? $now->copy()->timezone('Asia/Manila') : Carbon::now('Asia/Manila');
 
-        $cap = $this->settings->effectiveDailyCap();
-        $sentToday = $this->sentToday($now);
+        return $this->decide($now, $this->sentToday($now), $this->throttledUntil(), $this->settings->effectiveDailyCap());
+    }
+
+    /**
+     * The same checks for any moment, with that day's count, the end of the gap since the last
+     * email and the day's limit given instead of read: evaluateWindow() asks it for now, and
+     * the flows' "next email" times (NextSend, 2026-12-18) for the coming minutes and days, as
+     * they play the queue forward. One set of rules, so the two never tell different stories.
+     *
+     * @return array ['allowed'=>bool,'reason'=>string,'sentToday'=>int,'cap'=>int,'nextEligibleAt'=>?Carbon]
+     */
+    public function decide(Carbon $now, int $sentToday, ?Carbon $throttledUntil, int $cap): array
+    {
+        $now = $now->copy()->timezone('Asia/Manila');
 
         if (!$this->settings->outreachEnabled) {
             // No nextEligibleAt: only a human flipping the switch changes this.
@@ -85,7 +97,6 @@ class OutreachDecisionService
             return $this->windowResult(false, self::REASON_CAP_REACHED, $sentToday, $cap, $this->nextWindowOpening($now));
         }
 
-        $throttledUntil = $this->throttledUntil();
         if ($throttledUntil !== null && $now->lessThan($throttledUntil)) {
             return $this->windowResult(false, self::REASON_THROTTLED, $sentToday, $cap, $throttledUntil);
         }
@@ -214,7 +225,7 @@ class OutreachDecisionService
      * id always yields the same delay, so two cron ticks a second apart agree, yet
      * the interval still varies from send to send.
      */
-    private function throttledUntil(): ?Carbon
+    public function throttledUntil(): ?Carbon
     {
         $userId = (int) $this->settings->usersId;
 

@@ -23,10 +23,10 @@
                         <button type="button" data-days="{{ $d }}" class="{{ $d === 30 ? 'active' : '' }}" aria-pressed="{{ $d === 30 ? 'true' : 'false' }}">{{ $label }}</button>
                     @endforeach
                 </div>
-                <select class="form-select form-select-sm" id="repIndustry" aria-label="Industry">
-                    <option value="">All industries</option>
-                    @foreach ($pageData['industries'] as $i)
-                        <option value="{{ $i['id'] }}">{{ $i['name'] }}</option>
+                <select class="form-select form-select-sm" id="repBatch" aria-label="Batch">
+                    <option value="">All batches</option>
+                    @foreach ($pageData['batches'] as $b)
+                        <option value="{{ $b['id'] }}" @selected($pageData['batch'] === $b['id'])>{{ $b['name'] }}</option>
                     @endforeach
                 </select>
             </div>
@@ -36,7 +36,8 @@
                 <div class="row g-3 mb-3">
                     @foreach ([
                         ['requests', 'Friend requests', 'Sent, accepted and cancelled each day', 'col-12'],
-                        ['industry', 'Acceptance by industry', 'Of the requests sent in this time', 'col-xl-6'],
+                        ['goals', 'Goals', 'Each batch with a number to reach, by what it aims for (all its life)', 'col-12'],
+                        ['batch', 'Acceptance by batch', 'Of the requests sent in this time', 'col-xl-6'],
                         ['group', 'Acceptance by group', 'The groups the most requests came from', 'col-xl-6'],
                         ['scores', 'AI scores', 'How the people read in this time were scored', 'col-xl-6'],
                         ['self', 'My followers', 'Your Facebook profile, read once a day by the extension', 'col-xl-6'],
@@ -70,7 +71,7 @@
     const PAGE = @json($pageData);
     const U = PAGE.routes;
     const AX = window.AxisCharts;
-    const st = { days: 30, industry: '', req: null };
+    const st = { days: 30, batch: PAGE.batch ? String(PAGE.batch) : '', req: null };
     /* Fixed key order: each measure keeps its colour in every chart. */
     const KEYS = ['sent', 'accepted', 'cancelled', 'declined'];
     const NAMES = { sent: 'Requests sent', accepted: 'Accepted', cancelled: 'Cancelled (no answer)', declined: 'Declined or gone' };
@@ -148,6 +149,23 @@
         shown(id);
     }
 
+    /* The goals: a progress bar per batch, grouped by what they aim for (no colour but the one hue; words say reached). */
+    function goals(list) {
+        if (!list.length) { blank('goals', 'bx-target-lock', 'No batch with a goal number yet.', 'Give a batch a goal (new friends, friend requests or followers reached) and its progress shows here.'); return; }
+        AX.clear('#chart-goals');
+        fresh('goals');
+        const fig = (kind, v) => kind === 'reach' ? AX.fmt(v) : Number(v).toLocaleString();
+        $('#chart-goals').html('<div class="row g-4">' + list.map((g) => '<div class="col-lg-4"><div class="fbf-goalgroup">'
+            + '<h6><i class="bx ' + esc(g.icon) + '" aria-hidden="true"></i>' + esc(g.label) + '</h6>'
+            + '<p class="text-secondary small mb-2">' + fig(g.kind, g.value) + ' of ' + fig(g.kind, g.target) + ' ' + esc(g.unit) + ' · ' + g.reached + ' of ' + g.batches.length + ' reached</p>'
+            + '<div class="axc-meters">' + g.batches.map((b) => '<div class="axc-meter"><span class="axc-meter-name" title="' + esc(b.name) + '">' + esc(b.name) + '</span>'
+                + '<span class="axc-meter-track" role="img" aria-label="' + esc(b.name + ': ' + AX.pct(b.pct)) + '"><span class="axc-meter-fill" style="width:' + Math.max(0, Math.min(100, b.pct || 0)) + '%"></span></span>'
+                + '<span class="axc-meter-figure">' + (b.reached ? '<i class="bx bx-check-circle text-success" aria-hidden="true"></i> ' : '') + fig(g.kind, b.value) + ' <small class="text-secondary">of ' + fig(g.kind, b.target) + '</small></span></div>').join('')
+            + '</div></div></div>').join('') + '</div>');
+        table('goals', ['Batch', 'Aims for', 'Now', 'Goal', 'Reached'], list.flatMap((g) => g.batches.map((b) => [b.name, g.label, fig(g.kind, b.value), fig(g.kind, b.target), b.reached ? 'Yes' : AX.pct(b.pct)])));
+        shown('goals');
+    }
+
     function scores(s) {
         const total = s.counts.reduce((a, b) => a + b, 0);
         if (!total) { blank('scores', 'bx-brain', 'Nobody scored in this time yet.', 'Claude scores people after their profile is read.'); return; }
@@ -180,12 +198,13 @@
     function load() {
         if (st.req) { st.req.abort(); }
         $('#repBox').addClass('fbf-loading');
-        st.req = $.get(U.reportsData, { days: st.days, industry: st.industry }).done(function (res) {
+        st.req = $.get(U.reportsData, { days: st.days, batch: st.batch }).done(function (res) {
             if (!res.success) { toastr.error(res.message); return; }
             const d = res.data;
             kpis(d.kpis, d.self);
             requests(d);
-            meters('industry', d.byIndustry, 'bx-buildings', 'No requests sent in this time yet.');
+            goals(d.byGoal);
+            meters('batch', d.byBatch, 'bx-layer', 'No requests sent in this time yet.');
             meters('group', d.byGroup, 'bx-group', 'No requests sent in this time yet.');
             scores(d.scores);
             self(d);
@@ -200,7 +219,7 @@
         $(this).addClass('active').attr('aria-pressed', 'true');
         load();
     });
-    $('#repIndustry').on('change', function () { st.industry = $(this).val(); load(); });
+    $('#repBatch').on('change', function () { st.batch = $(this).val(); load(); });
     $(document).on('click', '.axc-table-toggle', function () {
         const id = $(this).data('card');
         const toTable = $('#table-' + id).hasClass('d-none');

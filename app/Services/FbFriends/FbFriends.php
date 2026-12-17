@@ -2,13 +2,12 @@
 
 namespace App\Services\FbFriends;
 
-use App\Models\FbfIndustry;
+use App\Models\FbfBatch;
 use App\Models\FbfLog;
 use App\Models\FbfPerson;
 use App\Models\FbfScan;
 use App\Models\FbfSelfStat;
 use App\Models\FbfSetting;
-use App\Models\StudioBrand;
 use App\Models\StudioFbGroup;
 use App\Models\StudioShareSetting;
 use App\Services\Studio\StudioGroupShares;
@@ -20,7 +19,9 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Facebook > Friend finder (2026-12-17): John Tugare's own Facebook profile befriends
  * active, well-followed people (mostly influencers) in the fields the companies are in,
- * found in the Facebook groups he joined for each company, one industry at a time.
+ * found in the Facebook groups he joined for each company. Since 2026-12-18 it works in
+ * batches: the admin names one, picks its groups (from any company), says who to look
+ * for and the goal, and runs it; one batch runs at a time (FbfBatch).
  * Everything on Facebook is done by the "DS AXIS Facebook Sharer" extension (1.8.0+)
  * in his own signed-in Chrome, one step at a time in a background tab, like a person;
  * StudioGroupShares::next asks here when it has nothing else to hand out.
@@ -28,7 +29,7 @@ use Illuminate\Support\Facades\Schema;
  *   friend_scan    fs-<scanId>    a group's recent posts and comments: who is active
  *   friend_look    fl-<personId>  a person's profile: followers, friends, creator, bio,
  *                                 work, recent posts and how they do, already friends?
- *   (the AI scores the people read: influence + fit with the industry, FbFriendScore)
+ *   (the AI scores the people read: influence + fit with the batch's "who to look for", FbFriendScore)
  *   friend_add     fa-<personId>  "Add friend" on the profile of a person scored high enough
  *   friend_check   fc-<personId>  a sent request: accepted, still waiting, or gone
  *   friend_cancel  fx-<personId>  "Cancel request" when no answer came in cancelAfterDays
@@ -51,7 +52,7 @@ class FbFriends
     /** A group is read again after this many days. */
     public const SCAN_AGAIN_DAYS = 5;
 
-    /** People still to read, score or ask in the industry below this: another group is read. */
+    /** People still to read, score or ask in the running batch below this: another group is read. */
     public const POOL_LOW = 20;
 
     /** New people kept from one group read at most. */
@@ -94,7 +95,7 @@ class FbFriends
             return true;
         }
         try {
-            return self::$installed = Schema::hasTable('fbf_people') && Schema::hasTable('fbf_settings') && Schema::hasTable('fbf_industries')
+            return self::$installed = Schema::hasTable('fbf_people') && Schema::hasTable('fbf_settings') && Schema::hasTable('fbf_batches')
                 && Schema::hasTable('fbf_scans') && Schema::hasTable('fbf_log') && Schema::hasTable('fbf_self_stats') && StudioGroupShares::installed();
         } catch (\Throwable $e) {
             return false;
@@ -122,10 +123,10 @@ class FbFriends
         return version_compare((string) ($s->agentVersion ?: '0'), self::MIN_AGENT, '>=');
     }
 
-    public static function log(int $uid, string $kind, string $message, ?int $personId = null): void
+    public static function log(int $uid, string $kind, string $message, ?int $personId = null, ?int $batchId = null): void
     {
         try {
-            FbfLog::create(['usersId' => $uid, 'kind' => $kind, 'message' => mb_substr($message, 0, 500), 'personId' => $personId, 'at' => self::now()]);
+            FbfLog::create(['usersId' => $uid, 'batchId' => $batchId, 'kind' => $kind, 'message' => mb_substr($message, 0, 500), 'personId' => $personId, 'at' => self::now()]);
         } catch (\Throwable $e) {
             report($e);
         }
@@ -178,85 +179,96 @@ class FbFriends
     }
 
     // ------------------------------------------------------------------
-    // Industries
+    // Batches (2026-12-18): one runs at a time
     // ------------------------------------------------------------------
 
-    /** The Facebook groups the admin joined for a company (the industry's pick of them, when it has one). */
-    public static function groupsQuery(FbfIndustry $industry)
+    /** The batch running now (one at a time), or null. */
+    public static function running(int $uid): ?FbfBatch
     {
-        $q = StudioFbGroup::active()->forUser($industry->usersId)->where('brandId', $industry->brandId)
-            ->where('membership', 'member')->where('status', '!=', 'removed');
-        if (is_array($industry->groupIds) && $industry->groupIds) {
-            $q->whereIn('id', array_map('intval', $industry->groupIds));
-        }
-
-        return $q;
+        return FbfBatch::active()->forUser($uid)->where('status', 'running')->orderByDesc('lastRunAt')->orderByDesc('id')->first();
     }
 
-    /**
-     * One industry per company that has joined groups (made the first time with
-     * words for the AI); a company with none left is kept but has nothing to read.
-     */
-    public static function syncIndustries(int $uid): void
+    /** Every Facebook group the admin has joined (any company): what a batch picks from. */
+    public static function joinedGroups(int $uid)
     {
-        $have = FbfIndustry::active()->forUser($uid)->pluck('brandId')->filter()->map(fn ($v) => (int) $v)->all();
-        $brands = StudioFbGroup::active()->forUser($uid)->where('membership', 'member')->where('status', '!=', 'removed')
-            ->whereNotNull('brandId')->distinct()->pluck('brandId')->map(fn ($v) => (int) $v)->all();
-        $order = (int) FbfIndustry::active()->forUser($uid)->max('sortOrder');
-        foreach (StudioBrand::active()->whereIn('id', array_diff($brands, $have))->get() as $brand) {
-            FbfIndustry::create([
-                'usersId' => $uid, 'brandId' => $brand->id, 'name' => (string) $brand->name,
-                'lookFor' => self::LOOK_FOR[$brand->brandKey] ?? trim('People with a following in the field of ' . $brand->name . '. ' . (string) $brand->description),
-                'status' => 'active', 'sortOrder' => ++$order, 'delete_status' => 'active',
-            ]);
-        }
+        return StudioFbGroup::active()->forUser($uid)->where('membership', 'member')->where('status', '!=', 'removed');
     }
 
-    public static function industries(int $uid)
+    /** The groups a batch reads: its pick, those still joined. */
+    public static function batchGroups(FbfBatch $b)
     {
-        return FbfIndustry::active()->forUser($uid)->with('brand')->orderBy('sortOrder')->orderBy('id')->get();
+        return self::joinedGroups((int) $b->usersId)->whereIn('id', $b->groupList() ?: [0]);
     }
 
-    /** The industry being worked on: the one picked, else the first that is on. */
-    public static function current(FbfSetting $s): ?FbfIndustry
+    /** Who to look for, from the companies of the groups picked, until the admin writes their own words. */
+    public static function lookForBrands(iterable $brands): string
     {
-        $uid = (int) $s->usersId;
-        $now = $s->currentIndustryId ? FbfIndustry::active()->forUser($uid)->where('status', 'active')->find($s->currentIndustryId) : null;
-        if ($now) {
-            return $now;
-        }
-        $first = FbfIndustry::active()->forUser($uid)->where('status', 'active')->orderBy('sortOrder')->orderBy('id')->first();
-        if ($first && (int) $s->currentIndustryId !== (int) $first->id) {
-            $s->forceFill(['currentIndustryId' => $first->id])->save();
+        $lines = [];
+        foreach ($brands as $brand) {
+            $lines[] = self::LOOK_FOR[$brand->brandKey] ?? trim('People with a following in the field of ' . $brand->name . '. ' . (string) $brand->description);
         }
 
-        return $first;
+        return implode("\n", array_values(array_unique(array_filter($lines))));
     }
 
-    /**
-     * The next industry that is on and was not used up in the last SCAN_AGAIN_DAYS
-     * (in the admin's order, after the current one). Null when none.
-     */
-    public static function rotate(FbfSetting $s, FbfIndustry $from, Carbon $now, string $why = ''): ?FbfIndustry
+    /** The AI score and the followers a person needs in a batch (its own numbers, else the Settings'). */
+    public static function needs(?FbfBatch $b, array $c): array
     {
-        $from->forceFill(['poolDoneAt' => $now])->save();
-        $list = FbfIndustry::active()->forUser($s->usersId)->where('status', 'active')->orderBy('sortOrder')->orderBy('id')->get();
-        $i = $list->search(fn ($x) => (int) $x->id === (int) $from->id);
-        $ordered = $i === false ? $list : $list->slice($i + 1)->concat($list->slice(0, $i + 1));
-        foreach ($ordered as $next) {
-            if ((int) $next->id === (int) $from->id) {
-                continue;
-            }
-            if (! $next->poolDoneAt || $next->poolDoneAt->lt($now->copy()->subDays(self::SCAN_AGAIN_DAYS))) {
-                $s->forceFill(['currentIndustryId' => $next->id])->save();
-                $next->forceFill(['lastUsedAt' => $now])->save();
-                self::log((int) $s->usersId, 'rotate', ($why !== '' ? $why : 'Everyone found for ' . $from->name . ' was read and scored') . '; on to ' . $next->name . '.');
+        return [
+            'scoreMin' => $b && $b->scoreMin !== null ? max(0, min(100, (int) $b->scoreMin)) : $c['scoreMin'],
+            'minFollowers' => $b && $b->minFollowers !== null ? max(0, min(10000000, (int) $b->minFollowers)) : $c['minFollowers'],
+        ];
+    }
 
-                return $next;
-            }
+    /** How far a batch is toward its goal: {kind, target, value, pct, reached} (with no number: the friends made). */
+    public static function goal(FbfBatch $b): array
+    {
+        $people = FbfPerson::active()->forUser($b->usersId)->where('batchId', $b->id);
+
+        return self::goalOf($b, [
+            'sent' => (clone $people)->whereNotNull('requestedAt')->count(),
+            'accepted' => (clone $people)->where('status', 'accepted')->count(),
+            'reach' => (int) (clone $people)->where('status', 'accepted')->sum('followers'),
+        ]);
+    }
+
+    /** The goal from the batch's numbers already counted: sent, accepted and reach (the new friends' followers). */
+    public static function goalOf(FbfBatch $b, array $n): array
+    {
+        $value = match ($b->goalKind) {
+            'requests' => (int) ($n['sent'] ?? 0),
+            'reach' => (int) ($n['reach'] ?? 0),
+            default => (int) ($n['accepted'] ?? 0),
+        };
+        $target = $b->hasGoal() ? (int) $b->goalTarget : null;
+
+        return [
+            'kind' => array_key_exists($b->goalKind, FbfBatch::GOALS) ? $b->goalKind : 'none', 'target' => $target, 'value' => (int) $value,
+            'pct' => $target ? (float) min(100, round(100 * $value / $target, 1)) : null,
+            'reached' => $target !== null && $value >= $target,
+        ];
+    }
+
+    /** A batch is finished: nothing new is read or sent for it (its requests still waiting keep being checked). */
+    public static function finish(FbfBatch $b, Carbon $now, string $why): void
+    {
+        $b->forceFill(['status' => 'done', 'finishedAt' => $now, 'finishReason' => mb_substr($why, 0, 300)])->save();
+        self::log((int) $b->usersId, 'done', $b->name . ': ' . $why, null, (int) $b->id);
+    }
+
+    /** The goal reached: the batch is finished. True when it was. */
+    public static function checkGoal(?FbfBatch $b, Carbon $now): bool
+    {
+        if (! $b || ! in_array($b->status, ['running', 'paused'], true) || ! $b->hasGoal()) {
+            return false;
         }
+        $g = self::goal($b);
+        if (! $g['reached']) {
+            return false;
+        }
+        self::finish($b, $now, 'Goal reached: ' . number_format($g['value']) . ' ' . FbfBatch::GOALS[$b->goalKind]['unit'] . '.');
 
-        return null;
+        return true;
     }
 
     // ------------------------------------------------------------------
@@ -278,14 +290,20 @@ class FbFriends
         return self::held((int) $now->diffInSeconds($at, false), $message);
     }
 
-    /** Switched on (and installed): the extension may be asked for friend steps. */
+    /**
+     * The extension may be asked for friend steps: a batch is running, or friend requests
+     * already sent wait for an answer (they are checked and cancelled whatever runs).
+     */
     public static function hasWork(StudioShareSetting $ss): bool
     {
         if (! self::installed()) {
             return false;
         }
         try {
-            return (bool) FbfSetting::forUser($ss->usersId)->where('enabled', true)->exists();
+            $uid = (int) $ss->usersId;
+
+            return FbfBatch::active()->forUser($uid)->where('status', 'running')->exists()
+                || FbfPerson::active()->forUser($uid)->whereIn('status', ['requesting', 'requested', 'unsure'])->exists();
         } catch (\Throwable $e) {
             return false;
         }
@@ -331,7 +349,7 @@ class FbFriends
         $uid = (int) $ss->usersId;
         $s = self::settings($uid);
         $c = FbFriendPace::cfg($s);
-        if (! $c['enabled']) {
+        if (! self::hasWork($ss)) {
             return self::none();
         }
         if (! self::agentCan($ss)) {
@@ -342,9 +360,6 @@ class FbFriends
                 . ($s->pauseReason ? ': ' . $s->pauseReason : '.'));
         }
         self::expireStale($uid, $now);
-        if (Cache::add('fbf:sync:' . $uid, 1, 600)) {
-            self::syncIndustries($uid); // groups joined since
-        }
         if (self::going($uid, $now)) {
             return ['task' => null, 'wait' => 120, 'message' => 'A friend finder step is still going.'];
         }
@@ -459,15 +474,18 @@ class FbFriends
         return ['task' => ['id' => 'fm-' . $s->usersId, 'type' => 'friend_self', 'url' => 'https://www.facebook.com/me'], 'wait' => 60, 'message' => 'Reading your own followers and friends'];
     }
 
-    /** friend_add: the highest scored person waiting in the current industry, within the day's number and the pace. */
+    /** friend_add: the highest scored person waiting in the running batch, within the day's number and the pace. */
     private static function requestTask(FbfSetting $s, array $c, Carbon $now): array
     {
         $uid = (int) $s->usersId;
-        $industry = self::current($s);
-        if (! $industry) {
+        $batch = self::running($uid);
+        if (! $batch) {
             return self::none();
         }
-        $p = FbfPerson::active()->forUser($uid)->where('industryId', $industry->id)->where('status', 'queued')
+        if (self::checkGoal($batch, $now)) {
+            return ['task' => null, 'wait' => 60, 'message' => $batch->name . ' reached its goal.'];
+        }
+        $p = FbfPerson::active()->forUser($uid)->where('batchId', $batch->id)->where('status', 'queued')
             ->orderByDesc('score')->orderBy('id')->first();
         if (! $p) {
             return self::none();
@@ -486,24 +504,23 @@ class FbFriends
         }
         $p->forceFill(['status' => 'requesting', 'stepAt' => $now, 'attempts' => (int) $p->attempts + 1, 'lastError' => null])->save();
         FbFriendPace::afterRequest($s, $c, $now);
-        $industry->forceFill(['lastUsedAt' => $now])->save();
 
-        return self::personTask($p, 'fa', 'friend_add', 'Sending a friend request to ' . ($p->name ?: 'someone') . ' (score ' . (int) $p->score . ')');
+        return self::personTask($p, 'fa', 'friend_add', 'Sending a friend request to ' . ($p->name ?: 'someone') . ' (score ' . (int) $p->score . ', ' . $batch->name . ')');
     }
 
-    /** People found but not read yet, enough of them to ask today and tomorrow. */
+    /** People of the running batch found but not read yet, enough of them to ask today and tomorrow. */
     private static function lookTask(FbfSetting $s, array $c, Carbon $now): array
     {
         $uid = (int) $s->usersId;
-        $industry = self::current($s);
-        if (! $industry) {
+        $batch = self::running($uid);
+        if (! $batch) {
             return self::none();
         }
-        $queued = FbfPerson::active()->forUser($uid)->where('industryId', $industry->id)->whereIn('status', ['queued', 'looked'])->count();
+        $queued = FbfPerson::active()->forUser($uid)->where('batchId', $batch->id)->whereIn('status', ['queued', 'looked'])->count();
         if ($queued >= max(10, FbFriendPace::todayCap($s, $c, $now) * 2)) {
             return self::none();
         }
-        $p = FbfPerson::active()->forUser($uid)->where('industryId', $industry->id)->where('status', 'found')
+        $p = FbfPerson::active()->forUser($uid)->where('batchId', $batch->id)->where('status', 'found')
             ->where('attempts', '<', self::MAX_ATTEMPTS)
             ->orderByRaw('(postsSeen * 2 + commentsSeen) desc')->orderByDesc('seenAt')->orderBy('id')->first();
         if (! $p) {
@@ -518,44 +535,64 @@ class FbFriends
         return self::personTask($p, 'fl', 'friend_look', 'Reading the profile of ' . ($p->name ?: 'someone'));
     }
 
-    /** friend_scan: the current industry's group read longest ago, when few people are left to read or ask. */
+    /**
+     * friend_scan: a group of the running batch, when few of its people are left to read
+     * or ask. Never read for the batch first, then the one read longest ago; a group is
+     * read again after SCAN_AGAIN_DAYS only while it still brings new people. When none
+     * can be read and nobody is left, the batch is finished (read through).
+     */
     private static function scanTask(FbfSetting $s, array $c, Carbon $now): array
     {
         $uid = (int) $s->usersId;
-        $industry = self::current($s);
-        if (! $industry) {
-            return ['task' => null, 'wait' => 900, 'message' => 'Join some Facebook groups for a company (Studio > FB Groups) and switch an industry on.'];
+        $batch = self::running($uid);
+        if (! $batch) {
+            return self::none();
         }
-        $pool = FbfPerson::active()->forUser($uid)->where('industryId', $industry->id)->whereIn('status', ['found', 'looked', 'queued'])->count();
+        $pool = FbfPerson::active()->forUser($uid)->where('batchId', $batch->id)->whereIn('status', ['found', 'looking', 'looked', 'queued', 'requesting'])->count();
         if ($pool >= self::POOL_LOW) {
             return self::none();
         }
-        $groups = self::groupsQuery($industry)->get(['id', 'name', 'url', 'fbGroupId']);
-        $recent = FbfScan::active()->forUser($uid)->whereIn('groupId', $groups->pluck('id'))
-            ->where('startedAt', '>=', $now->copy()->subDays(self::SCAN_AGAIN_DAYS))->pluck('groupId')->map(fn ($v) => (int) $v)->all();
-        $lastRead = FbfScan::active()->forUser($uid)->whereIn('groupId', $groups->pluck('id'))->selectRaw('groupId, max(startedAt) as lastAt')
-            ->groupBy('groupId')->pluck('lastAt', 'groupId')->all();
-        $group = $groups->reject(fn ($g) => in_array((int) $g->id, $recent, true))
-            ->sortBy(fn ($g) => (string) ($lastRead[$g->id] ?? '0000'))->first();
+        $groups = self::batchGroups($batch)->get(['id', 'name', 'url', 'fbGroupId']);
+        if ($groups->isEmpty()) {
+            if ($pool > 0) {
+                return self::none();
+            }
+            $why = 'None of its groups is joined any more. Pick groups again and run it.';
+            $batch->forceFill(['status' => 'paused', 'pausedAt' => $now, 'finishReason' => $why])->save();
+            self::log($uid, 'pause', $batch->name . ': ' . $why, null, (int) $batch->id);
+
+            return ['task' => null, 'wait' => 900, 'message' => $batch->name . ' is paused: none of its groups is joined any more.'];
+        }
+        $last = FbfScan::active()->forUser($uid)->where('batchId', $batch->id)->whereIn('groupId', $groups->pluck('id'))
+            ->orderBy('id')->get(['groupId', 'status', 'startedAt', 'peopleAdded'])->keyBy('groupId');
+        $since = $now->copy()->subDays(self::SCAN_AGAIN_DAYS);
+        $bringsNew = fn ($l) => $l->status === 'failed' || (int) $l->peopleAdded > 0;
+        $readable = $groups->filter(function ($g) use ($last, $since, $bringsNew) {
+            $l = $last[$g->id] ?? null;
+
+            return ! $l || ((! $l->startedAt || $l->startedAt->lte($since)) && $bringsNew($l));
+        });
+        $group = $readable->sortBy(fn ($g) => isset($last[$g->id]) && $last[$g->id]->startedAt ? $last[$g->id]->startedAt->format('Y-m-d H:i:s') : '0000')->first();
         if (! $group) {
             if ($pool > 0) {
                 return self::none();
             }
-            $next = self::rotate($s, $industry, $now, $groups->isEmpty()
-                ? 'No joined Facebook groups for ' . $industry->name . ' (Studio > FB Groups)'
-                : 'Everyone found in ' . $industry->name . '\'s groups was read and scored');
-            if ($next) {
-                return ['task' => null, 'wait' => 60, 'message' => 'On to the next industry: ' . $next->name . '.'];
-            }
+            $later = $groups->map(fn ($g) => $last[$g->id] ?? null)->filter(fn ($l) => $l && $bringsNew($l) && $l->startedAt && $l->startedAt->gt($since));
+            if ($later->isEmpty()) {
+                self::finish($batch, $now, $batch->hasGoal()
+                    ? 'Read through before the goal: every group was read and nobody new was found. Add groups and run it again.'
+                    : 'Read through: every group was read and nobody new was found.');
 
-            return $groups->isEmpty()
-                ? ['task' => null, 'wait' => 900, 'message' => 'No joined Facebook groups for ' . $industry->name . ' yet (Studio > FB Groups).']
-                : ['task' => null, 'wait' => 900, 'message' => 'Every group of every industry was read in the last ' . self::SCAN_AGAIN_DAYS . ' days; they are read again after that.'];
+                return ['task' => null, 'wait' => 60, 'message' => $batch->name . ' is finished: its groups were read through.'];
+            }
+            $at = $later->map(fn ($l) => $l->startedAt->copy()->addDays(self::SCAN_AGAIN_DAYS))->sort()->first()->timezone('Asia/Manila');
+
+            return ['task' => null, 'wait' => 900, 'message' => 'Every group of ' . $batch->name . ' was read in the last ' . self::SCAN_AGAIN_DAYS . ' days; the next is read again around ' . $at->format('M j, g:i A') . '.'];
         }
         if (FbFriendPace::scansToday($uid, $now) >= $c['scansPerDay']) {
             return self::held(900, 'Today\'s ' . $c['scansPerDay'] . ' group reads are done; more tomorrow.');
         }
-        $scan = FbfScan::create(['usersId' => $uid, 'industryId' => $industry->id, 'groupId' => $group->id, 'status' => 'scanning', 'startedAt' => $now, 'delete_status' => 'active']);
+        $scan = FbfScan::create(['usersId' => $uid, 'industryId' => null, 'batchId' => $batch->id, 'groupId' => $group->id, 'status' => 'scanning', 'startedAt' => $now, 'delete_status' => 'active']);
         FbFriendPace::afterRead($s, $now);
         $url = StudioGroupShares::groupUrl($group);
 
@@ -563,7 +600,7 @@ class FbFriends
             'task' => ['id' => 'fs-' . $scan->id, 'type' => 'friend_scan', 'url' => $url . (str_contains($url, '?') ? '&' : '?') . 'sorting_setting=CHRONOLOGICAL',
                 'groupName' => (string) ($group->name ?? ''), 'max' => 80, 'scrolls' => random_int(6, 12)],
             'wait' => 60,
-            'message' => 'Looking for active people in ' . ($group->name ?: 'a Facebook group'),
+            'message' => 'Looking for active people in ' . ($group->name ?: 'a Facebook group') . ' (' . $batch->name . ')',
         ];
     }
 
@@ -663,7 +700,7 @@ class FbFriends
                 continue;
             }
             FbfPerson::create([
-                'usersId' => $uid, 'industryId' => $scan->industryId, 'groupId' => $scan->groupId, 'fbKey' => $key,
+                'usersId' => $uid, 'industryId' => $scan->industryId, 'batchId' => $scan->batchId, 'groupId' => $scan->groupId, 'fbKey' => $key,
                 'profileUrl' => self::profileUrl($key), 'name' => mb_substr(trim((string) ($row['name'] ?? '')), 0, 190) ?: null,
                 'postsSeen' => $posts, 'commentsSeen' => $comments, 'seenText' => $text, 'seenAt' => $now, 'status' => 'found', 'delete_status' => 'active',
             ]);
@@ -737,7 +774,7 @@ class FbFriends
             'location' => mb_substr(trim((string) ($result['location'] ?? '')), 0, 190) ?: null,
             'recentPosts' => $posts ?: null, 'avgEngagement' => $eng, 'relation' => $relation, 'lookedAt' => $now, 'lastError' => null,
         ]);
-        $c = FbFriendPace::cfg($s);
+        $need = self::needs($p->batch, FbFriendPace::cfg($s));
         $skip = match ($relation) {
             'friends' => 'Already your friend.',
             'pending' => 'A friend request to them is already waiting.',
@@ -745,8 +782,8 @@ class FbFriends
             'follow_only' => 'Only "Follow" shows (friend requests are off, or it is a Page).',
             default => null,
         };
-        if (! $skip && $p->followers !== null && $p->followers < $c['minFollowers']) {
-            $skip = number_format($p->followers) . ' followers (fewer than ' . number_format($c['minFollowers']) . ').';
+        if (! $skip && $p->followers !== null && $p->followers < $need['minFollowers']) {
+            $skip = number_format($p->followers) . ' followers (fewer than ' . number_format($need['minFollowers']) . ').';
         }
         if ($skip) {
             $p->forceFill(['status' => 'skipped', 'skipReason' => $skip])->save();
@@ -789,6 +826,7 @@ class FbFriends
             if (! $s->startedAt) {
                 $s->forceFill(['startedAt' => $now])->save(); // the warm-up counts from the first request
             }
+            self::checkGoal($p->batch, $now);
 
             return 'Friend request sent to ' . ($p->name ?: 'them') . '.';
         }
@@ -822,6 +860,7 @@ class FbFriends
         }
         if ($relation === 'friends') {
             $p->forceFill(['status' => 'accepted', 'acceptedAt' => $now, 'relation' => 'friends', 'nextCheckAt' => null])->save();
+            self::checkGoal($p->batch, $now);
 
             return ($p->name ?: 'They') . ' accepted the friend request.';
         }
@@ -858,6 +897,7 @@ class FbFriends
         $state = (string) ($result['state'] ?? 'cancelled');
         if ($state === 'friends') {
             $p->forceFill(['status' => 'accepted', 'acceptedAt' => $now, 'relation' => 'friends', 'checkedAt' => $now, 'nextCheckAt' => null])->save();
+            self::checkGoal($p->batch, $now);
 
             return ($p->name ?: 'They') . ' had accepted the friend request.';
         }

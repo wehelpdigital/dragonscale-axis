@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Studio;
 
+use App\Models\FbfBatch;
 use App\Models\FbfIndustry;
 use App\Models\FbfLog;
 use App\Models\FbfPerson;
@@ -26,6 +27,9 @@ use Illuminate\Support\Facades\Http;
  * john tugare joined in (separated by company type) ... per target industry one by one."
  * The Sharer extension (1.8.0) reads groups and profiles and presses Add friend / Cancel
  * request; DS AXIS decides what, when and how often (FbFriends, FbFriendPace, FbFriendScore).
+ * 2026-12-18, in batches: "you create a batch name it select the group, and then run it.
+ * (only one runs at a time). then the batch will have its own animated reporting and flow
+ * so that it is presented well by batch and by goal of the user."
  */
 class FbFriendsTest extends StudioTestCase
 {
@@ -39,6 +43,7 @@ class FbFriendsTest extends StudioTestCase
     {
         parent::setUp();
         (require base_path('database/migrations/2026_12_17_970000_create_fb_friend_finder.php'))->up();
+        (require base_path('database/migrations/2026_12_18_200000_fb_friend_finder_batches.php'))->up();
         FbFriends::forget();
     }
 
@@ -87,14 +92,34 @@ class FbFriendsTest extends StudioTestCase
         return $this->api('POST', '/report', array_filter(['taskId' => $id, 'ok' => $ok, 'result' => $result, 'error' => $error], fn ($v) => $v !== []));
     }
 
-    /** The finder on, with no days off, no warm-up and its own profile read today (each test turns on what it checks). */
+    /** A batch running (with every group joined so far), no days off, no warm-up and its own profile read today (each test turns on what it checks). */
     private function on(array $over = []): FbfSetting
     {
         $s = FbfSetting::for($this->uid());
         $s->forceFill(array_merge(['enabled' => true, 'restDays' => 0, 'warmupDays' => 0, 'selfCheckedAt' => now('Asia/Manila'),
             'startedAt' => now('Asia/Manila')->subDays(30)], $over))->save();
+        $this->batch();
 
         return $s->fresh();
+    }
+
+    /** The batch running: made the first time with every group joined so far ($over changes it). */
+    private function batch(array $over = []): FbfBatch
+    {
+        $b = FbfBatch::where('usersId', $this->uid())->where('status', 'running')->first();
+        if ($b) {
+            if ($over) {
+                $b->forceFill($over)->save();
+            }
+
+            return $b->fresh();
+        }
+
+        return FbfBatch::create(array_merge([
+            'usersId' => $this->uid(), 'name' => 'Test batch', 'goalKind' => 'none', 'lookFor' => 'Farmers with a following',
+            'groupIds' => FbFriends::joinedGroups($this->uid())->pluck('id')->map(fn ($v) => (int) $v)->all(),
+            'status' => 'running', 'startedAt' => now('Asia/Manila'), 'lastRunAt' => now('Asia/Manila'), 'delete_status' => 'active',
+        ], $over));
     }
 
     private function group(string $brand = 'aneeio', array $over = []): StudioFbGroup
@@ -107,20 +132,13 @@ class FbFriendsTest extends StudioTestCase
         ], $over));
     }
 
-    private function industry(string $brand = 'aneeio'): FbfIndustry
-    {
-        FbFriends::syncIndustries($this->uid());
-
-        return FbfIndustry::where('brandId', $this->brand($brand)->id)->sole();
-    }
-
     private function person(array $over = []): FbfPerson
     {
         $n = $this->n++;
-        $industry = $over['industryId'] ?? $this->industry()->id;
+        $batch = $over['batchId'] ?? $this->batch()->id;
 
         return FbfPerson::create(array_merge([
-            'usersId' => $this->uid(), 'industryId' => $industry, 'fbKey' => 'person.' . $n, 'profileUrl' => 'https://www.facebook.com/person.' . $n,
+            'usersId' => $this->uid(), 'batchId' => $batch, 'fbKey' => 'person.' . $n, 'profileUrl' => 'https://www.facebook.com/person.' . $n,
             'name' => 'Person ' . $n, 'status' => 'found', 'delete_status' => 'active',
         ], $over));
     }
@@ -135,12 +153,17 @@ class FbFriendsTest extends StudioTestCase
         Http::fake(['api.anthropic.com/*' => $sequence]);
     }
 
-    /** The group was read a day ago: it is not read again for 5 days. */
-    private function readLately(StudioFbGroup $g): void
+    /** The group was read for the running batch a day ago, and brought new people: it is not read again for 5 days. */
+    private function readLately(StudioFbGroup $g, int $daysAgo = 1, int $added = 5, ?FbfBatch $b = null): FbfScan
     {
-        FbFriends::syncIndustries($this->uid());
-        FbfScan::create(['usersId' => $this->uid(), 'industryId' => FbfIndustry::where('brandId', $g->brandId)->value('id'), 'groupId' => $g->id, 'status' => 'done',
-            'startedAt' => now('Asia/Manila')->subDay(), 'finishedAt' => now('Asia/Manila')->subDay(), 'delete_status' => 'active']);
+        return FbfScan::create(['usersId' => $this->uid(), 'batchId' => ($b ?? $this->batch())->id, 'groupId' => $g->id, 'status' => 'done', 'peopleAdded' => $added,
+            'startedAt' => now('Asia/Manila')->subDays($daysAgo), 'finishedAt' => now('Asia/Manila')->subDays($daysAgo), 'delete_status' => 'active']);
+    }
+
+    /** As the admin: make (or change) a batch from the page. */
+    private function saveBatch(array $data)
+    {
+        return $this->actingAs($this->admin())->postJson(route('fb-friends.batch-save'), array_merge(['name' => 'A batch', 'goalKind' => 'friends', 'goalTarget' => 20], $data));
     }
 
     /** Past the few minutes the queue keeps between any two steps. */
@@ -151,11 +174,12 @@ class FbFriendsTest extends StudioTestCase
 
     // ------------------------------------------------------------------
 
-    public function test_a_group_of_the_current_industry_is_read_and_its_active_people_kept(): void
+    public function test_a_group_of_the_running_batch_is_read_and_its_active_people_kept(): void
     {
         $this->paired();
+        $this->group('johntugare'); // joined, but not in the batch: never read
         $g = $this->group('aneeio');
-        $this->group('johntugare');
+        $batch = $this->batch(['groupIds' => [$g->id]]);
         $this->on(['selfKey' => 'john.tugare']);
 
         $task = $this->next()['task'];
@@ -164,7 +188,7 @@ class FbFriendsTest extends StudioTestCase
         $this->assertStringContainsString('/groups/' . $g->fbGroupId, $task['url']);
         $this->assertStringContainsString('sorting_setting=CHRONOLOGICAL', $task['url']);
         $scan = FbfScan::sole();
-        $this->assertSame([$g->id, $this->industry('aneeio')->id, 'scanning'], [(int) $scan->groupId, (int) $scan->industryId, $scan->status]);
+        $this->assertSame([$g->id, $batch->id, 'scanning'], [(int) $scan->groupId, (int) $scan->batchId, $scan->status]);
 
         // a step that is going holds the next one
         $this->later();
@@ -185,6 +209,7 @@ class FbFriendsTest extends StudioTestCase
         $this->assertSame(['found', 'found'], $people->pluck('status')->all());
         $this->assertSame('https://www.facebook.com/profile.php?id=100001', $people[0]->profileUrl);
         $this->assertSame([$g->id, $g->id], $people->pluck('groupId')->map(fn ($v) => (int) $v)->all());
+        $this->assertSame([$batch->id, $batch->id], $people->pluck('batchId')->map(fn ($v) => (int) $v)->all());
         $this->assertSame(['done', 3, 2], [$scan->fresh()->status, $scan->fresh()->peopleSeen, $scan->fresh()->peopleAdded]);
 
         // the same group is not read again within 5 days; with people to read, their profiles come next
@@ -242,8 +267,7 @@ class FbFriendsTest extends StudioTestCase
     {
         $this->group();
         $this->on(['scoreMin' => 70]);
-        $industry = $this->industry();
-        $industry->forceFill(['lookFor' => 'Rice farmers with a following in Nueva Ecija'])->save();
+        $this->batch(['lookFor' => 'Rice farmers with a following in Nueva Ecija']);
         $high = $this->person(['status' => 'looked', 'followers' => 40000, 'lookedAt' => now('Asia/Manila')]);
         $edge = $this->person(['status' => 'looked', 'followers' => 9000, 'lookedAt' => now('Asia/Manila')]);
         $low = $this->person(['status' => 'looked', 'followers' => 1200, 'lookedAt' => now('Asia/Manila')]);
@@ -536,43 +560,210 @@ class FbFriendsTest extends StudioTestCase
 
         // once a day: next comes the group
         $this->later();
-        $this->assertSame('friend_scan', $this->next()['task']['type']);
+        $scan = $this->next()['task'];
+        $this->assertSame('friend_scan', $scan['type']);
+        $this->report($scan['id'], true, ['people' => []])->assertOk();
 
-        // a task id that is not ours is refused; off means no friend steps at all
+        // a task id that is not ours is refused; no batch running and no request waiting: no friend steps at all
         $this->report('fa-999999', true, ['state' => 'requested'])->assertStatus(404);
-        FbfSetting::for($this->uid())->forceFill(['enabled' => false])->save();
+        FbfBatch::query()->update(['status' => 'paused']);
         $this->api('GET', '/ping')->assertOk()->assertJsonPath('data.friendsEnabled', false);
+        // a request still waiting keeps the checks going, with no batch running
+        $this->person(['batchId' => FbfBatch::value('id'), 'status' => 'requested', 'requestedAt' => now('Asia/Manila')->subDays(3), 'nextCheckAt' => now('Asia/Manila')->subMinute()]);
+        $this->api('GET', '/ping')->assertOk()->assertJsonPath('data.friendsEnabled', true);
+        $this->later();
+        $this->assertSame('friend_check', $this->next()['task']['type']);
     }
 
-    public function test_one_industry_at_a_time_and_on_to_the_next_when_its_groups_are_read_through(): void
+    public function test_a_batch_is_made_by_picking_groups_and_one_runs_at_a_time(): void
     {
         $this->paired();
-        $this->group('aneeio');
-        $this->group('johntugare');
-        $this->on();
-        $this->assertStringContainsString('Agriculture', $this->industry('aneeio')->lookFor);
-        $first = FbFriends::current(FbfSetting::for($this->uid()));
-        $second = FbfIndustry::where('id', '!=', $first->id)->sole();
-        $other = StudioFbGroup::where('brandId', $second->brandId)->sole();
+        $farm = $this->group('aneeio');
+        $games = $this->group('dragonscalegames');
+        $notJoined = $this->group('aneeio', ['membership' => 'none']);
+        $other = $this->admin('other@example.test');
+        $theirs = StudioFbGroup::create(['usersId' => $other->id, 'brandId' => $this->brand('aneeio')->id, 'name' => 'Theirs', 'url' => 'https://www.facebook.com/groups/880001/',
+            'fbGroupId' => '880001', 'status' => 'active', 'membership' => 'member', 'delete_status' => 'active']);
+        FbfSetting::for($this->uid())->forceFill(['restDays' => 0, 'warmupDays' => 0, 'selfCheckedAt' => now('Asia/Manila')])->save();
 
-        // the first industry's one group was read in the last days and nobody is left: on to the next
-        $this->readLately(StudioFbGroup::where('brandId', $first->brandId)->sole());
-        $said = $this->next();
-        $this->assertNull($said['task']);
-        $this->assertSame((int) $second->id, (int) FbfSetting::for($this->uid())->currentIndustryId);
-        $this->assertNotNull($first->fresh()->poolDoneAt);
-        $this->assertSame('rotate', FbfLog::latest('id')->first()->kind);
+        // what is needed: a name, a number for the goal, a joined group of the admin's own
+        $this->saveBatch(['name' => ''])->assertStatus(422)->assertJsonPath('message', 'Give the batch a name.');
+        $this->saveBatch(['goalTarget' => null, 'groupIds' => [$farm->id]])->assertStatus(422)->assertJsonPath('message', 'Say how many: the goal needs a number.');
+        $this->saveBatch(['groupIds' => []])->assertStatus(422)->assertJsonPath('message', 'Tick at least one group to search.');
+        $this->saveBatch(['groupIds' => [$theirs->id, $notJoined->id]])->assertStatus(422)->assertJsonPath('message', 'Tick at least one group you have joined.');
 
-        $this->later();
+        // made: groups from any company (only the admin's joined ones kept), who to look for from the companies when left empty
+        $id = $this->saveBatch(['name' => 'Farmers', 'groupIds' => [$farm->id, $theirs->id, $notJoined->id]])->assertOk()->json('data.id');
+        $a = FbfBatch::find($id);
+        $this->assertSame(['draft', [$farm->id], 'friends', 20], [$a->status, $a->groupIds, $a->goalKind, $a->goalTarget]);
+        $this->assertStringContainsString('Agriculture', $a->lookFor);
+        $this->assertSame('batch', FbfLog::latest('id')->first()->kind);
+        // one name per batch (saving it again under its own name is fine)
+        $this->saveBatch(['name' => ' Farmers ', 'groupIds' => [$farm->id]])->assertStatus(422)->assertJsonPath('message', 'You have a batch called Farmers already. Give this one another name.');
+        $this->saveBatch(['id' => $id, 'name' => 'Farmers', 'groupIds' => [$farm->id]])->assertOk();
+        // nothing runs yet: no friend steps
+        $this->api('GET', '/ping')->assertOk()->assertJsonPath('data.friendsEnabled', false);
+
+        // run it
+        $this->actingAs($this->admin())->postJson(route('fb-friends.batch-action'), ['id' => $a->id, 'action' => 'run'])->assertOk();
+        $this->assertSame('running', $a->fresh()->status);
+        $this->assertNotNull($a->fresh()->startedAt);
+        $this->assertTrue(FbfSetting::for($this->uid())->enabled);
+
+        // a second batch, saved and run: the first one runs, so it asks first (409) and nothing changes
+        $res = $this->saveBatch(['name' => 'Gamers', 'goalKind' => 'none', 'goalTarget' => null, 'groupIds' => [$games->id], 'run' => 1, 'lookFor' => 'Game streamers'])
+            ->assertStatus(409)->assertJsonPath('data.running.name', 'Farmers');
+        $b = FbfBatch::find($res->json('data.id'));
+        $this->assertSame(['draft', null, 'Game streamers'], [$b->status, $b->goalTarget, $b->lookFor]);
+        $this->assertSame('running', $a->fresh()->status);
+        // said yes: the first is paused, the second runs; still one at a time
+        $this->actingAs($this->admin())->postJson(route('fb-friends.batch-action'), ['id' => $b->id, 'action' => 'run', 'replace' => 1])->assertOk();
+        $this->assertSame(['paused', 'running'], [$a->fresh()->status, $b->fresh()->status]);
+        $this->assertSame(1, FbfBatch::where('status', 'running')->count());
+        $this->assertSame($b->id, FbFriends::running($this->uid())->id);
+
+        // only the running batch is worked on: Farmers' person in line waits, the gamers' group is read
+        FbfSetting::for($this->uid())->forceFill(['nextRequestAt' => now('Asia/Manila')->subMinute()])->save();
+        $waiting = $this->person(['batchId' => $a->id, 'status' => 'queued', 'score' => 99]);
         $task = $this->next()['task'];
         $this->assertSame('friend_scan', $task['type']);
-        $this->assertStringContainsString('/groups/' . $other->fbGroupId, $task['url']);
+        $this->assertStringContainsString('/groups/' . $games->fbGroupId, $task['url']);
+        $this->assertSame($b->id, (int) FbfScan::latest('id')->first()->batchId);
+        $this->assertSame('queued', $waiting->fresh()->status);
 
-        // picked groups only
-        $extra = StudioFbGroup::create(array_merge($other->only(['usersId', 'brandId', 'status', 'membership', 'checkedAt', 'delete_status']),
-            ['name' => 'Picked', 'url' => 'https://www.facebook.com/groups/990001/', 'fbGroupId' => '990001']));
-        $second->forceFill(['groupIds' => [$extra->id]])->save();
-        $this->assertSame([$extra->id], FbFriends::groupsQuery($second->fresh())->pluck('id')->map(fn ($v) => (int) $v)->all());
+        // someone else cannot see, change or run it
+        $this->actingAs($other)->postJson(route('fb-friends.batch-action'), ['id' => $a->id, 'action' => 'run'])->assertStatus(404);
+        $this->actingAs($other)->getJson(route('fb-friends.batch-data', ['id' => $a->id]))->assertStatus(404);
+        $this->actingAs($other)->postJson(route('fb-friends.batch-save'), ['id' => $a->id, 'name' => 'X', 'goalKind' => 'none', 'groupIds' => [$theirs->id]])->assertStatus(404);
+
+        // a running batch is not deleted; a paused one is, and its people stay
+        $this->actingAs($this->admin())->postJson(route('fb-friends.batch-action'), ['id' => $b->id, 'action' => 'delete'])->assertStatus(422);
+        $this->actingAs($this->admin())->postJson(route('fb-friends.batch-action'), ['id' => $a->id, 'action' => 'delete'])->assertOk();
+        $this->assertSame('deleted', $a->fresh()->delete_status);
+        $this->assertSame('active', $waiting->fresh()->delete_status);
+        // pause, then end
+        $this->actingAs($this->admin())->postJson(route('fb-friends.batch-action'), ['id' => $b->id, 'action' => 'pause'])->assertOk();
+        $this->assertSame('paused', $b->fresh()->status);
+        $this->actingAs($this->admin())->postJson(route('fb-friends.batch-action'), ['id' => $b->id, 'action' => 'end'])->assertOk();
+        $this->assertSame(['done', 'Ended by you.'], [$b->fresh()->status, $b->fresh()->finishReason]);
+    }
+
+    public function test_a_batch_finishes_at_its_goal_or_when_its_groups_are_read_through(): void
+    {
+        $this->paired();
+        $g = $this->group();
+        $this->on(['nextRequestAt' => now('Asia/Manila')->subMinute(), 'gapMin' => 3, 'gapMax' => 3]);
+        $b = $this->batch(['goalKind' => 'requests', 'goalTarget' => 1]);
+        $first = $this->person(['status' => 'queued', 'score' => 90]);
+        $second = $this->person(['status' => 'queued', 'score' => 80]);
+
+        // a goal of one friend request: done once it is sent; the next in line is not asked
+        $task = $this->next()['task'];
+        $this->assertSame('fa-' . $first->id, $task['id']);
+        $this->report($task['id'], true, ['state' => 'requested'])->assertOk();
+        $b = $b->fresh();
+        $this->assertSame(['done', 'Goal reached: 1 friend requests sent.'], [$b->status, $b->finishReason]);
+        $this->assertSame('done', FbfLog::latest('id')->first()->kind);
+        $this->assertSame((int) $b->id, (int) FbfLog::latest('id')->first()->batchId);
+        $this->later(10);
+        $this->assertNotSame('fa-' . $second->id, $this->next()['task']['id'] ?? null);
+        $this->assertSame('queued', $second->fresh()->status);
+        // its request is still followed (checks need no batch running)
+        $this->assertTrue(FbFriends::hasWork(StudioShareSetting::for($this->uid())));
+        // and it does not run again until the goal is raised
+        $this->actingAs($this->admin())->postJson(route('fb-friends.batch-action'), ['id' => $b->id, 'action' => 'run'])
+            ->assertStatus(422)->assertJsonPath('message', 'Its goal is reached already: raise the goal to run it again.');
+        $b->forceFill(['goalTarget' => 5])->save();
+        $this->actingAs($this->admin())->postJson(route('fb-friends.batch-action'), ['id' => $b->id, 'action' => 'run'])->assertOk();
+        $this->assertSame('running', $b->fresh()->status);
+
+        // a goal of new friends: done when the last one needed accepts
+        $b->forceFill(['goalKind' => 'friends', 'goalTarget' => 1])->save();
+        FbfPerson::whereKey($first->id)->update(['nextCheckAt' => now('Asia/Manila')->subMinute()]);
+        $this->later(10);
+        $task = $this->next()['task'];
+        $this->assertSame('fc-' . $first->id, $task['id']);
+        $this->report($task['id'], true, ['relation' => 'friends', 'followers' => 12000])->assertOk();
+        $this->assertSame('done', $b->fresh()->status);
+        $this->assertSame(['friends', 1, 1, 100.0, true], array_values(array_intersect_key(FbFriends::goal($b->fresh()), array_flip(['kind', 'target', 'value', 'pct', 'reached']))));
+        $this->assertSame(12000, FbFriends::goal($b->fresh()->forceFill(['goalKind' => 'reach', 'goalTarget' => 50000]))['value']);
+
+        // read through: no group brings new people any more and nobody is left: finished
+        $c = $this->batch(['name' => 'Read through', 'goalKind' => 'none', 'goalTarget' => null, 'groupIds' => [$g->id]]);
+        $this->assertNotSame($b->id, $c->id);
+        $this->readLately($g, 6, 0, $c);
+        $this->later(10);
+        $said = $this->next();
+        $this->assertNull($said['task']);
+        $this->assertSame(['done', 'Read through: every group was read and nobody new was found.'], [$c->fresh()->status, $c->fresh()->finishReason]);
+
+        // a group that still brought new people is read again after 5 days; before that, it waits
+        $d = $this->batch(['name' => 'Again', 'goalKind' => 'none', 'goalTarget' => null, 'groupIds' => [$g->id]]);
+        $this->readLately($g, 2, 7, $d);
+        $this->later(10);
+        $said = FbFriends::nextTask(StudioShareSetting::for($this->uid())->forceFill(['agentVersion' => '1.8.0']), now('Asia/Manila'));
+        $this->assertNull($said['task']);
+        $this->assertStringContainsString('read again around', $said['message']);
+        $this->assertSame('running', $d->fresh()->status);
+        $this->travelTo(now('Asia/Manila')->addDays(4)->setTime(10, 0));
+        FbfSetting::for($this->uid())->forceFill(['selfCheckedAt' => now('Asia/Manila')])->save();
+        $this->assertSame('friend_scan', $this->next()['task']['type']);
+
+        // its groups all left: paused, with why
+        FbfBatch::whereKey($d->id)->update(['status' => 'paused']);
+        FbfScan::where('status', 'scanning')->update(['status' => 'done']);
+        $e = $this->batch(['name' => 'Gone', 'goalKind' => 'none', 'goalTarget' => null, 'groupIds' => [$this->group('aneeio', ['membership' => 'none'])->id]]);
+        $this->later(10);
+        $this->next();
+        $this->assertSame('paused', $e->fresh()->status);
+        $this->assertStringContainsString('None of its groups is joined', $e->fresh()->finishReason);
+    }
+
+    public function test_each_batch_has_its_own_words_score_and_followers_for_the_ai(): void
+    {
+        $this->paired();
+        $this->readLately($this->group());
+        $this->on(['scoreMin' => 70, 'minFollowers' => 1000]);
+        $this->batch(['lookFor' => 'Coffee farmers in Benguet', 'scoreMin' => 50, 'minFollowers' => 200]);
+
+        // the batch's fewest followers: 300 is enough here (Settings say 1,000)
+        $p = $this->person(['postsSeen' => 3]);
+        $task = $this->next()['task'];
+        $this->report($task['id'], true, ['relation' => 'none', 'followers' => 300])->assertOk();
+        $this->assertSame('looked', $p->fresh()->status);
+
+        // the batch's score needed: 60 is enough here (Settings say 70), and the AI reads the batch's words
+        $this->claude(json_encode([['id' => $p->id, 'influence' => 60, 'fit' => 60, 'reason' => 'Coffee grower with a small following.']]));
+        $this->assertSame(1, FbFriendScore::run());
+        $this->assertSame(['queued', 60], [$p->fresh()->status, $p->fresh()->score]);
+        Http::assertSent(fn (Request $r) => str_contains(json_encode($r->data()), 'Coffee farmers in Benguet'));
+        $this->assertSame(['scoreMin' => 50, 'minFollowers' => 200], FbFriends::needs($this->batch(), FbFriendPace::cfg(FbfSetting::for($this->uid()))));
+        $this->assertSame(['scoreMin' => 70, 'minFollowers' => 1000], FbFriends::needs(null, FbFriendPace::cfg(FbfSetting::for($this->uid()))));
+    }
+
+    public function test_the_industries_worked_on_before_become_paused_batches_that_keep_their_people(): void
+    {
+        $migration = require base_path('database/migrations/2026_12_18_200000_fb_friend_finder_batches.php');
+        $migration->down();
+        $uid = $this->uid();
+        $g = $this->group();
+        $this->group(); // another joined group of the company
+        $unused = FbfIndustry::create(['usersId' => $uid, 'brandId' => $this->brand('johntugare')->id, 'name' => 'Business', 'status' => 'active', 'sortOrder' => 2, 'delete_status' => 'active']);
+        $i = FbfIndustry::create(['usersId' => $uid, 'brandId' => $g->brandId, 'name' => 'anee.io', 'lookFor' => 'Farmers', 'status' => 'active', 'sortOrder' => 1, 'delete_status' => 'active']);
+        \Illuminate\Support\Facades\DB::table('fbf_people')->insert(['usersId' => $uid, 'industryId' => $i->id, 'groupId' => $g->id, 'fbKey' => 'old.one', 'profileUrl' => 'https://www.facebook.com/old.one',
+            'status' => 'requested', 'requestedAt' => now(), 'delete_status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+        \Illuminate\Support\Facades\DB::table('fbf_scans')->insert(['usersId' => $uid, 'industryId' => $i->id, 'groupId' => $g->id, 'status' => 'done', 'startedAt' => now()->subDays(2),
+            'delete_status' => 'active', 'created_at' => now(), 'updated_at' => now()]);
+
+        $migration->up();
+        $migration->up(); // twice is safe
+
+        $b = FbfBatch::sole();
+        $this->assertSame(['anee.io', 'paused', 'none', 'Farmers'], [$b->name, $b->status, $b->goalKind, $b->lookFor]);
+        $this->assertCount(2, $b->groupIds);
+        $this->assertSame([$b->id], FbfPerson::pluck('batchId')->map(fn ($v) => (int) $v)->all());
+        $this->assertSame([$b->id], FbfScan::pluck('batchId')->map(fn ($v) => (int) $v)->all());
+        $this->assertNotNull($unused->fresh());
     }
 
     public function test_the_pages_the_numbers_and_the_reports(): void
@@ -580,7 +771,7 @@ class FbFriendsTest extends StudioTestCase
         $admin = $this->admin();
         $g = $this->group();
         $this->on();
-        $industry = $this->industry();
+        $batch = $this->batch(['name' => 'Farm vloggers', 'goalKind' => 'friends', 'goalTarget' => 4, 'startedAt' => now('Asia/Manila')->subDays(20)]);
         $now = now('Asia/Manila');
         $this->person(['status' => 'found', 'groupId' => $g->id]);
         $this->person(['status' => 'queued', 'score' => 85, 'scoredAt' => $now, 'lookedAt' => $now, 'groupId' => $g->id, 'followers' => 20000]);
@@ -591,16 +782,38 @@ class FbFriendsTest extends StudioTestCase
         FbfSelfStat::create(['usersId' => $admin->id, 'day' => $now->copy()->subDays(1)->format('Y-m-d'), 'followers' => 5000, 'friendsCount' => 1700]);
         FbfSelfStat::create(['usersId' => $admin->id, 'day' => $now->format('Y-m-d'), 'followers' => 5100, 'friendsCount' => 1702]);
 
-        foreach (['fb-friends.index' => 'Friend finder', 'fb-friends.people' => 'Send a request anyway', 'fb-friends.reports' => 'Acceptance by industry', 'fb-friends.settings' => 'Facebook can still restrict the account'] as $route => $text) {
+        foreach (['fb-friends.index' => 'Groups to search', 'fb-friends.people' => 'Send a request anyway', 'fb-friends.reports' => 'Acceptance by batch', 'fb-friends.settings' => 'Facebook can still restrict the account'] as $route => $text) {
             $this->actingAs($admin)->get(route($route))->assertOk()->assertSee($text);
         }
+        $this->actingAs($admin)->get(route('fb-friends.batch', ['id' => $batch->id]))->assertOk()->assertSee('From found to friends')->assertSee('Groups to search');
+        $this->actingAs($admin)->get(route('fb-friends.batch', ['id' => 999999]))->assertRedirect(route('fb-friends.index'));
 
+        // the batches, with their goal, numbers and companies
         $data = $this->actingAs($admin)->getJson(route('fb-friends.data'))->assertOk()->json('data');
-        $this->assertSame([6, 1, 1, 1, 1, 1, 1], [$data['flow']['found'], $data['flow']['toRead'], $data['flow']['queued'], $data['flow']['waiting'], $data['flow']['accepted'], $data['flow']['cancelled'], $data['flow']['aiLow']]);
-        $this->assertSame(3, $data['flow']['sent']);
-        $this->assertTrue($data['status']['enabled']);
+        $this->assertTrue($data['status']['running']);
+        $this->assertSame(['id' => $batch->id, 'name' => 'Farm vloggers'], $data['status']['batch']);
         $this->assertSame('1.8.0', $data['status']['extension']['min']);
-        $this->assertSame($industry->id, $data['industries'][0]['id']);
+        $card = $data['batches'][0];
+        $this->assertSame([$batch->id, 'running', 'Running'], [$card['id'], $card['status'], $card['statusLabel']]);
+        $this->assertSame(['friends', 4, 1, 25, false], [$card['goal']['kind'], $card['goal']['target'], $card['goal']['value'], $card['goal']['pct'], $card['goal']['reached']]);
+        $this->assertSame([6, 3, 1, 1, 30000], [$card['numbers']['found'], $card['numbers']['sent'], $card['numbers']['waiting'], $card['numbers']['accepted'], $card['numbers']['reach']]);
+        $this->assertSame('anee.io', $card['companies'][0]['name']);
+
+        // one batch's own picture: its flow, days, groups and log
+        $one = $this->actingAs($admin)->getJson(route('fb-friends.batch-data', ['id' => $batch->id]))->assertOk()->json('data');
+        $this->assertSame([6, 1, 1, 1, 1, 1, 1], [$one['flow']['found'], $one['flow']['toRead'], $one['flow']['queued'], $one['flow']['waiting'], $one['flow']['accepted'], $one['flow']['cancelled'], $one['flow']['aiLow']]);
+        $this->assertSame(3, $one['flow']['sent']);
+        $this->assertSame($g->id, $one['groups'][0]['id']);
+        $this->assertSame([6, 3, 1], [$one['groups'][0]['found'], $one['groups'][0]['sent'], $one['groups'][0]['accepted']]);
+        $this->assertSame(3, array_sum($one['series']['sent']));
+        $this->assertCount(21, $one['dates']); // from its first run to today
+        $this->assertSame('Person', substr($one['top'][0]['name'], 0, 6));
+        $this->assertSame([0, 0, 0, 0, 1, 0, 0, 2, 1, 1], $one['scores']['counts']);
+        // the groups to pick from, by company, for the form
+        $form = $this->actingAs($admin)->get(route('fb-friends.index'))->viewData('pageData')['form'];
+        $this->assertSame('anee.io', $form['companies'][0]['name']);
+        $this->assertSame([$g->id, 6, 1], [$form['companies'][0]['groups'][0]['id'], $form['companies'][0]['groups'][0]['found'], $form['companies'][0]['groups'][0]['friends']]);
+        $this->assertStringContainsString('Agriculture', $form['lookFor'][$g->brandId]);
 
         $r = $this->actingAs($admin)->getJson(route('fb-friends.reports-data', ['days' => 30]))->assertOk()->json('data');
         $this->assertSame(30, count($r['dates']));
@@ -608,7 +821,13 @@ class FbFriendsTest extends StudioTestCase
         $this->assertEquals(33.3, $r['kpis']['rate']);
         $this->assertSame(30000, $r['kpis']['followersReached']);
         $this->assertSame([0, 0, 0, 0, 1, 0, 0, 2, 1, 1], $r['scores']['counts']);
-        $this->assertSame([['name' => $industry->name, 'sent' => 3, 'accepted' => 1, 'rate' => 33.3]], $r['byIndustry']);
+        $this->assertSame([['name' => 'Farm vloggers', 'sent' => 3, 'accepted' => 1, 'rate' => 33.3]], $r['byBatch']);
+        $this->assertSame('friends', $r['byGoal'][0]['kind']);
+        $this->assertSame([1, 4, 0], [$r['byGoal'][0]['value'], $r['byGoal'][0]['target'], $r['byGoal'][0]['reached']]);
+        // one batch only
+        $empty = FbfBatch::create(['usersId' => $admin->id, 'name' => 'Empty', 'goalKind' => 'none', 'groupIds' => [$g->id], 'status' => 'draft', 'delete_status' => 'active']);
+        $this->assertSame(3, $this->actingAs($admin)->getJson(route('fb-friends.reports-data', ['days' => 30, 'batch' => $batch->id]))->json('data.kpis.sent'));
+        $this->assertSame(0, $this->actingAs($admin)->getJson(route('fb-friends.reports-data', ['days' => 30, 'batch' => $empty->id]))->json('data.kpis.sent'));
         $this->assertSame($g->name, $r['byGroup'][0]['name']);
         $this->assertSame([5000, 5100], array_slice($r['self']['followers'], -2));
         $this->assertSame(1, $r['series']['accepted'][28]);
@@ -645,20 +864,16 @@ class FbFriendsTest extends StudioTestCase
         $save([])->assertOk();
         $this->assertSame([6, 12, 10, 75, '09:00'], [FbfSetting::for($admin->id)->dailyMin, FbfSetting::for($admin->id)->dailyMax, FbfSetting::for($admin->id)->cancelAfterDays, FbfSetting::for($admin->id)->scoreMin, FbfSetting::for($admin->id)->dayStart]);
 
-        // an industry's groups: only the company's own
+        // a batch's groups changed: from any company now, its words kept
         $theirs = $this->group('johntugare');
-        $this->actingAs($admin)->postJson(route('fb-friends.industry-save'), ['id' => $industry->id, 'name' => 'Farming', 'lookFor' => 'Farmers', 'status' => 'active', 'allGroups' => 0, 'groupIds' => [$theirs->id]])
-            ->assertStatus(422);
-        $this->actingAs($admin)->postJson(route('fb-friends.industry-save'), ['id' => $industry->id, 'name' => 'Farming', 'lookFor' => 'Farmers', 'status' => 'active', 'allGroups' => 0, 'groupIds' => [$g->id, $theirs->id]])
-            ->assertOk();
-        $this->assertSame([$g->id], $industry->fresh()->groupIds);
-        $this->assertSame('Farming', $industry->fresh()->name);
+        $this->actingAs($admin)->postJson(route('fb-friends.batch-save'), ['id' => $batch->id, 'name' => 'Farmers and founders', 'goalKind' => 'reach', 'goalTarget' => 500000,
+            'lookFor' => 'Farmers and founders', 'groupIds' => [$g->id, $theirs->id], 'scoreMin' => 65])->assertOk();
+        $batch = $batch->fresh();
+        $this->assertSame(['Farmers and founders', 'reach', 500000, [$g->id, $theirs->id], 65, 'running'], [$batch->name, $batch->goalKind, $batch->goalTarget, $batch->groupIds, $batch->scoreMin, $batch->status]);
+        $this->assertCount(2, $this->actingAs($admin)->getJson(route('fb-friends.data'))->json('data.batches.0.companies'));
 
-        // switch off and on
-        $this->actingAs($admin)->postJson(route('fb-friends.switch'), ['action' => 'off'])->assertOk();
-        $this->assertFalse(FbfSetting::for($admin->id)->enabled);
-        $this->actingAs($admin)->postJson(route('fb-friends.switch'), ['action' => 'on'])->assertOk();
-        $this->assertTrue(FbfSetting::for($admin->id)->enabled);
+        // pause everything for days (the old on / off is gone)
+        $this->actingAs($admin)->postJson(route('fb-friends.switch'), ['action' => 'off'])->assertStatus(422);
         $this->actingAs($admin)->postJson(route('fb-friends.switch'), ['action' => 'pause', 'days' => 3])->assertOk();
         $this->assertTrue(FbfSetting::for($admin->id)->pausedUntil->gt(now()->addDays(2)));
     }

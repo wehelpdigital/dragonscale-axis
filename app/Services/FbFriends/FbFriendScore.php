@@ -2,7 +2,7 @@
 
 namespace App\Services\FbFriends;
 
-use App\Models\FbfIndustry;
+use App\Models\FbfBatch;
 use App\Models\FbfPerson;
 use App\Models\FbfSetting;
 use App\Services\Studio\StudioText;
@@ -11,14 +11,15 @@ use Carbon\Carbon;
 /**
  * The friend finder's AI (2026-12-17): the people whose profile was read are scored
  * by the Studio's AI (Studio > Settings: Claude first when it has a key), a few at a
- * time, by the industry they were found for:
+ * time, by the batch they were found for (2026-12-18; its name and "who to look for"):
  *
  *   influence 0-100  how many people they reach (followers, how their posts do, how
  *                    active they are; a creator or public figure counts)
- *   fit 0-100        how closely their work and posts match the industry's "who we look for"
+ *   fit 0-100        how closely their work and posts match the batch's "who we look for"
  *   score            round(influence × 0.55 + fit × 0.45), with a one-line reason
  *
- * A score of at least scoreMin queues them for a friend request; lower ones are not asked.
+ * A score of at least the batch's scoreMin (else the Settings') queues them for a friend
+ * request; lower ones are not asked.
  * Run by `php artisan studio:fb-friends` (every five minutes).
  */
 class FbFriendScore
@@ -39,7 +40,7 @@ class FbFriendScore
         return (int) round(max(0, min(100, $influence)) * self::WEIGHT_INFLUENCE + max(0, min(100, $fit)) * (1 - self::WEIGHT_INFLUENCE));
     }
 
-    /** Scores waiting people (every admin with the finder on). Returns how many were scored. */
+    /** Scores waiting people (every admin, the people of their batches). Returns how many were scored. */
     public static function run(?Carbon $now = null): int
     {
         if (! FbFriends::installed() || ! StudioText::available()) {
@@ -48,20 +49,21 @@ class FbFriendScore
         $now = $now ?: FbFriends::now();
         $done = 0;
         $calls = 0;
-        foreach (FbfSetting::active()->where('enabled', true)->get() as $s) {
-            $c = FbFriendPace::cfg($s);
+        $users = FbfPerson::active()->where('status', 'looked')->whereNotNull('batchId')->distinct()->pluck('usersId');
+        foreach ($users as $uid) {
+            $c = FbFriendPace::cfg(FbfSetting::for((int) $uid));
             // (people the AI could not score are tried again after RETRY_MINUTES, so a failing AI is not called every 5 minutes)
-            $groups = FbfPerson::active()->forUser($s->usersId)->where('status', 'looked')->whereNotNull('industryId')
+            $byBatch = FbfPerson::active()->forUser($uid)->where('status', 'looked')->whereNotNull('batchId')
                 ->where(fn ($q) => $q->whereNull('lastError')->orWhere('updated_at', '<=', $now->copy()->subMinutes(self::RETRY_MINUTES)))
-                ->orderBy('lookedAt')->limit(self::BATCH * self::CALLS)->get()->groupBy('industryId');
-            foreach ($groups as $industryId => $people) {
-                $industry = FbfIndustry::active()->forUser($s->usersId)->find((int) $industryId);
-                foreach ($people->chunk(self::BATCH) as $batch) {
+                ->orderBy('lookedAt')->limit(self::BATCH * self::CALLS)->get()->groupBy('batchId');
+            foreach ($byBatch as $batchId => $people) {
+                $batch = FbfBatch::forUser($uid)->find((int) $batchId);
+                foreach ($people->chunk(self::BATCH) as $few) {
                     if ($calls >= self::CALLS) {
                         return $done;
                     }
                     $calls++;
-                    $done += self::scoreBatch($batch->values()->all(), $industry, $c, $now);
+                    $done += self::scoreBatch($few->values()->all(), $batch, $c, $now);
                 }
             }
         }
@@ -69,9 +71,10 @@ class FbFriendScore
         return $done;
     }
 
-    /** One AI call for a few people of one industry; their status follows the score. */
-    public static function scoreBatch(array $people, ?FbfIndustry $industry, array $c, Carbon $now): int
+    /** One AI call for a few people of one batch; their status follows the score. */
+    public static function scoreBatch(array $people, ?FbfBatch $batch, array $c, Carbon $now): int
     {
+        $need = FbFriends::needs($batch, $c);
         $rows = [];
         foreach ($people as $p) {
             $rows[] = array_filter([
@@ -89,8 +92,8 @@ class FbFriendScore
             . 'work, bio and posts match the target industry described; people outside it get under 40. Be strict and honest: '
             . 'most people are not influencers. Answer with JSON only: an array of {"id": number, "influence": number, "fit": number, '
             . '"reason": "one short plain line, at most 18 words"}, one item for every person given.';
-        $user = 'Target industry: ' . ($industry->name ?? 'not set') . "\n"
-            . 'Who we look for: ' . trim((string) ($industry->lookFor ?? '')) . "\n\n"
+        $user = 'Batch: ' . ($batch->name ?? 'not set') . "\n"
+            . 'Who we look for: ' . trim((string) ($batch->lookFor ?? '')) . "\n\n"
             . 'People (JSON):' . "\n" . json_encode($rows, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         try {
             $answer = StudioText::json(StudioText::complete($system, $user, 1200, 0.2));
@@ -118,10 +121,10 @@ class FbFriendScore
             $fit = max(0, min(100, (int) round($item['fit'])));
             $score = self::combine($influence, $fit);
             $reason = mb_substr(trim(preg_replace('/\s+/', ' ', (string) ($item['reason'] ?? ''))), 0, 300) ?: null;
-            $pass = $score >= $c['scoreMin'];
+            $pass = $score >= $need['scoreMin'];
             $p->forceFill([
                 'score' => $score, 'scoreInfluence' => $influence, 'scoreFit' => $fit, 'scoreReason' => $reason, 'scoredAt' => $now,
-                'status' => $pass ? 'queued' : 'skipped', 'skipReason' => $pass ? null : 'AI score ' . $score . ' (needs ' . $c['scoreMin'] . ').', 'lastError' => null,
+                'status' => $pass ? 'queued' : 'skipped', 'skipReason' => $pass ? null : 'AI score ' . $score . ' (needs ' . $need['scoreMin'] . ').', 'lastError' => null,
             ])->save();
             $done++;
         }

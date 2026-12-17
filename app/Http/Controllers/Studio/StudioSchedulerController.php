@@ -91,6 +91,9 @@ class StudioSchedulerController extends StudioBaseController
     /** The most files one post may have (the most any platform takes in one post). */
     public const MAX_FILES = 20;
 
+    /** A Best-time pick the composer showed is picked again when it is saved less than this far ahead (2026-12-18). */
+    public const AUTO_LEAD_MINUTES = 10;
+
     /** The longest a free-text option may be (others: 150). */
     private const OPTION_MAX = ['title' => 300, 'link' => 500, 'alt' => 500];
 
@@ -643,6 +646,12 @@ class StudioSchedulerController extends StudioBaseController
         $targets = [];
         $errors = [];
         $engine = null;
+        // Best time / Best day: the edited posts' waiting platforms are left out of the checks, and
+        // the times given here are kept apart on one place (an account ticked twice, the LinkedIn profile of two companies)
+        $editTargets = $when === 'auto' && ! $priority
+            ? StudioPostTarget::whereIn('postId', $editing->reject(fn ($p) => $locked->contains('id', $p->id))->pluck('id'))->where('status', '!=', 'published')->pluck('id')->map(fn ($v) => (int) $v)->all()
+            : [];
+        $reserved = [];
         foreach ((array) $request->input('targets', []) as $t) {
             $account = StudioAccount::active()->with('brand')->where('id', (int) ($t['accountId'] ?? 0))
                 ->when($onlyBrand, fn ($q) => $q->where('brandId', $onlyBrand->id))->first();
@@ -698,22 +707,39 @@ class StudioSchedulerController extends StudioBaseController
                     }
                 }
             } elseif ($when === 'auto') {
+                // 2026-12-18: the time the composer showed is checked again (it may have gone stale, or
+                // another post may have taken it since); in the way, the nearest clear time is picked here
+                $place = StudioBestTime::placeKey($account);
+                $engine ??= app(StudioBestTime::class);
                 $asked = ! empty($t['scheduledAt']) ? $this->date($t['scheduledAt']) : null;
-                if ($asked && $asked->gte(now('Asia/Manila')->addMinutes(2))) {
+                $why = null;
+                if ($asked && $asked->lt(now('Asia/Manila')->addMinutes(self::AUTO_LEAD_MINUTES))) {
+                    $why = 'too soon to go out';
+                } elseif ($asked) {
+                    try {
+                        $why = $engine->conflict($account, $asked, $editTargets, $reserved[$place] ?? []);
+                    } catch (\Throwable $e) {
+                        report($e);
+                    }
+                }
+                if ($asked && ! $why) {
                     $time = $asked;
                     $reason = mb_substr(trim((string) ($t['timeReason'] ?? '')), 0, 255) ?: null;
                 } else {
                     try {
-                        $engine ??= app(StudioBestTime::class);
-                        $pick = $autoDay ? $engine->pickDay($account) : $engine->pick($account);
+                        $see = ['schedule' => true, 'ignore' => $editTargets, 'extra' => $reserved[$place] ?? [],
+                            'avoid' => $asked ? [$asked->getTimestamp()] : []];
+                        $pick = $autoDay ? $engine->pickDay($account, null, $see) : $engine->pick($account, null, null, $see);
                         $time = Carbon::instance($pick['at'])->timezone('Asia/Manila');
-                        $reason = mb_substr((string) ($pick['reason'] ?? ''), 0, 255) ?: null;
+                        $movedFrom = $asked ? 'Moved from ' . $asked->format('D, M j, g:i A') . ' (' . $why . '). ' : '';
+                        $reason = mb_substr($movedFrom . (string) ($pick['reason'] ?? ''), 0, 255) ?: null;
                     } catch (\Throwable $e) {
                         report($e);
                         $errors[] = $label . ': the best time could not be worked out. Pick a time yourself.';
                         continue;
                     }
                 }
+                $reserved[$place][] = $time->getTimestamp();
             }
 
             $ownCaption = trim((string) ($t['caption'] ?? ''));
@@ -1033,11 +1059,17 @@ class StudioSchedulerController extends StudioBaseController
      * mode priority (2026-12-17, "Priority"): where each account's post would go and what moves
      * back for it ({..., times: [{at, text}], moves: [{title, from, to}], kept}); an account listed
      * twice is two posts on it (a picture and a reel), and groupKey / id name the post being edited.
+     * 2026-12-18 (the user: "it always goes to 12p of december 18 which has a conflict. i tried to
+     * repick but still doing that ... ai should see possible conflicts and schedules already in those
+     * days"): time and day see the whole schedule (StudioBestTime::pickSet: the same place, the
+     * company's other posts, each day's load), an account listed twice gets two times
+     * ({..., times: [{at, text}]}), avoid: {accountId: ['Y-m-d\TH:i', ...]} are the times offered
+     * before ("Pick again"), and each pick says what it kept clear of (avoided).
      */
     public function bestTime(Request $request)
     {
         $v = Validator::make($request->all(), ['accountIds' => 'required|array|min:1|max:60', 'accountIds.*' => 'integer', 'mode' => 'nullable|in:time,day,priority',
-            'groupKey' => 'nullable|string|max:36', 'id' => 'nullable|integer'],
+            'groupKey' => 'nullable|string|max:36', 'id' => 'nullable|integer', 'avoid' => 'nullable|array|max:60', 'avoid.*' => 'nullable|array|max:40', 'avoid.*.*' => 'nullable|string|max:25'],
             ['accountIds.required' => 'Tick at least one account first.']);
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
@@ -1045,29 +1077,50 @@ class StudioSchedulerController extends StudioBaseController
         if ($request->input('mode') === 'priority') {
             return $this->priorityPreview($request);
         }
-        $accounts = StudioAccount::active()->whereIn('id', array_map('intval', (array) $request->input('accountIds')))->get()
-            ->filter(fn (StudioAccount $a) => ! StudioPlatforms::isOff((string) $a->platform))->values();
+        $ids = array_map('intval', (array) $request->input('accountIds'));
+        $accounts = StudioAccount::active()->with('brand')->whereIn('id', array_unique($ids))->get()
+            ->filter(fn (StudioAccount $a) => ! StudioPlatforms::isOff((string) $a->platform))->keyBy('id');
         if ($accounts->isEmpty()) {
             return $this->fail('None of those accounts is connected any more.');
         }
+        // one slot for each time the account is listed (a picture and a reel on it are two posts)
+        $slots = [];
+        foreach ($ids as $id) {
+            if ($accounts->has($id)) {
+                $slots[] = $accounts->get($id);
+            }
+        }
+        $avoid = [];
+        foreach ((array) $request->input('avoid', []) as $id => $list) {
+            foreach ((array) $list as $when) {
+                if (is_string($when) && ($at = $this->date($when))) {
+                    $avoid[(int) $id][] = $at->getTimestamp();
+                }
+            }
+        }
         try {
-            $engine = app(StudioBestTime::class);
-            $picks = $request->input('mode') === 'day' ? $engine->pickManyDays($accounts->all()) : $engine->pickMany($accounts->all());
+            $picks = app(StudioBestTime::class)->pickSet($slots, $request->input('mode') === 'day' ? 'day' : 'time',
+                ['schedule' => true, 'avoid' => $avoid, 'ignore' => $this->editedTargets($request)]);
         } catch (\Throwable $e) {
             return $this->fail(StudioErrors::say($e, 'The best time could not be worked out right now (the error is in the server log). Pick a time yourself.'), 502);
         }
+        $fmt = fn (Carbon $at) => ['at' => $at->format('Y-m-d\TH:i'), 'text' => $at->format('D, M j, g:i A')];
         $out = [];
-        foreach ($accounts as $a) {
-            $p = $picks[$a->id] ?? null;
+        foreach ($slots as $i => $a) {
+            $p = $picks[$i] ?? null;
             if (! $p || empty($p['at'])) {
                 continue;
             }
             $at = Carbon::instance($p['at'])->timezone('Asia/Manila');
+            if (isset($out[$a->id])) {
+                $out[$a->id]['times'][] = $fmt($at);
+                continue;
+            }
             $ends = $a->signInEndsAt();
-            $out[$a->id] = [
-                'at' => $at->format('Y-m-d\TH:i'),
-                'text' => $at->format('D, M j, g:i A'),
+            $out[$a->id] = $fmt($at) + [
                 'reason' => (string) ($p['reason'] ?? ''),
+                'avoided' => $p['avoided'] ?? null,
+                'times' => [$fmt($at)],
                 'warn' => $ends && $ends->lte($at->copy()->addMinutes(10))
                     ? 'Its sign-in runs out on ' . $ends->copy()->timezone('Asia/Manila')->format('M j, g:i A') . ', before this time. Reconnect it in Settings first.'
                     : null,
@@ -1075,6 +1128,20 @@ class StudioSchedulerController extends StudioBaseController
         }
 
         return $this->ok(['picks' => (object) $out]);
+    }
+
+    /** The waiting platforms of the post(s) being edited (groupKey, else id): left out when times are picked for them again. */
+    private function editedTargets(Request $request): array
+    {
+        $posts = collect();
+        if ($request->filled('groupKey')) {
+            $posts = StudioPost::active()->forUser($this->uid())->where('groupKey', (string) $request->input('groupKey'))->get(['id', 'status']);
+        } elseif ($request->filled('id')) {
+            $posts = StudioPost::active()->forUser($this->uid())->whereKey((int) $request->input('id'))->get(['id', 'status']);
+        }
+        $ids = $posts->reject(fn ($p) => in_array($p->status, ['publishing', 'published', 'partial'], true))->pluck('id');
+
+        return $ids->isEmpty() ? [] : StudioPostTarget::whereIn('postId', $ids)->where('status', '!=', 'published')->pluck('id')->map(fn ($v) => (int) $v)->all();
     }
 
     /** bestTime() for "Priority": each account's plan, worked out but not saved. */

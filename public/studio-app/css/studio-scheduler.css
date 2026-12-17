@@ -181,6 +181,9 @@
 .sc2 .sc2-pick .sc2-moves li { font-size: .74rem; color: var(--bs-body-color); overflow-wrap: anywhere; }
 .sc2 .sc2-pick .sc2-moves li + li { margin-top: .15rem; }
 .sc2 .sc2-pick .sc2-moves .bx { color: var(--bs-secondary-color); }
+/* Best time / Best day (2026-12-18): what the pick kept clear of */
+.sc2 .sc2-pick .sc2-avoided { margin-top: .25rem; padding: .25rem .5rem; border-radius: .5rem; background: var(--bs-tertiary-bg); color: var(--bs-body-color); overflow-wrap: anywhere; }
+.sc2 .sc2-pick .sc2-avoided .bx { color: #b7791f; }
 .sc2 .sc2-review { margin-top: 1rem; border-top: 1px solid var(--bs-border-color); padding-top: .8rem; }
 .sc2 .sc2-review li { font-size: .84rem; color: var(--bs-body-color); margin-bottom: .25rem; }
 

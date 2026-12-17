@@ -111,7 +111,7 @@
                                 </div>
                             </div>
 
-                            <h6>Who gets a request</h6>
+                            <h6>Who gets a request <small class="text-secondary fw-normal">(a new batch starts with these; each batch can have its own)</small></h6>
                             <div class="row g-3 mb-3">
                                 <div class="col-sm-4">
                                     <label class="form-label text-dark" for="scoreMin">AI score needed</label>
@@ -151,10 +151,11 @@
                 <div class="col-xl-5">
                     <div class="card">
                         <div class="card-body">
-                            <h5 class="card-title text-dark mb-1">Industries</h5>
-                            <p class="text-secondary small mb-3">Worked on one at a time, top to bottom. Each is a company with the Facebook groups it has joined in
-                                <a href="{{ route('studio-groups.index') }}">Studio &gt; Groups</a>. Pick which of its groups to read and tell the AI who to look for.</p>
-                            <div id="fbfIndList"></div>
+                            <h5 class="card-title text-dark mb-1">Batches</h5>
+                            <p class="text-secondary small mb-3">Which groups to search, who to look for and the goal are set on each batch, not here.
+                                The groups come from the ones each company joined in <a href="{{ route('studio-groups.index') }}">Studio &gt; Groups</a>.
+                                The pace on this page is shared by every batch: Facebook watches the account, not the batch.</p>
+                            <a href="{{ route('fb-friends.index') }}" class="btn btn-sm btn-outline-primary"><i class="bx bx-layer me-1"></i>Go to the batches</a>
                         </div>
                     </div>
                     <div class="card">
@@ -185,7 +186,6 @@
 @include('facebook-friends._script-helpers')
     const PAGE = @json($pageData);
     const U = PAGE.routes;
-    let list = PAGE.list || [];
 
     $('#fbfSettings').on('submit', function (e) {
         e.preventDefault();
@@ -200,77 +200,6 @@
             .always(function () { busy($b, false); });
     });
 
-    function card(i, n) {
-        const all = !i.groupIds;
-        const groups = i.groups.length ? i.groups.map((g) => '<div class="form-check"><input class="form-check-input" type="checkbox" value="' + g.id + '" id="g' + i.id + '-' + g.id + '"'
-            + (all || (i.groupIds || []).includes(g.id) ? ' checked' : '') + (all ? ' disabled' : '') + '><label class="form-check-label text-dark" for="g' + i.id + '-' + g.id + '">' + esc(g.name)
-            + (g.members ? ' <small class="text-secondary">' + big(g.members) + ' members</small>' : '') + '</label></div>').join('')
-            : '<small class="text-secondary">No joined groups for this company. Find and join some in Studio &gt; Groups.</small>';
-        return '<div class="fbf-ind mb-3' + (i.current ? ' is-current' : '') + '" data-id="' + i.id + '">'
-            + '<div class="d-flex gap-2 align-items-center mb-2">'
-            + '<input type="text" class="form-control form-control-sm fw-semibold" data-f="name" maxlength="120" value="' + esc(i.name) + '" aria-label="Industry name">'
-            + '<div class="form-check form-switch m-0 text-nowrap"><input class="form-check-input" type="checkbox" role="switch" data-f="status" id="st' + i.id + '"' + (i.status === 'active' ? ' checked' : '') + '>'
-            + '<label class="form-check-label small text-dark" for="st' + i.id + '">On</label></div>'
-            + '<div class="btn-group btn-group-sm"><button type="button" class="btn btn-light" data-move="-1" aria-label="Move up"' + (n === 0 ? ' disabled' : '') + '><i class="bx bx-chevron-up"></i></button>'
-            + '<button type="button" class="btn btn-light" data-move="1" aria-label="Move down"' + (n === list.length - 1 ? ' disabled' : '') + '><i class="bx bx-chevron-down"></i></button></div></div>'
-            + '<label class="form-label small text-secondary mb-1" for="lf' + i.id + '">Who to look for (the AI reads this)</label>'
-            + '<textarea class="form-control form-control-sm mb-2" rows="3" maxlength="1500" data-f="lookFor" id="lf' + i.id + '">' + esc(i.lookFor) + '</textarea>'
-            + '<div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" data-f="allGroups" id="ag' + i.id + '"' + (all ? ' checked' : '') + '>'
-            + '<label class="form-check-label small text-dark" for="ag' + i.id + '">All of the company\'s joined groups</label></div>'
-            + '<div class="fbf-groups mb-2">' + groups + '</div>'
-            + '<div class="d-flex justify-content-between align-items-center"><small class="text-secondary">' + num(i.found) + ' found · ' + num(i.accepted) + ' friends' + (i.current ? ' · <strong class="text-primary">working on it now</strong>' : '') + '</small>'
-            + '<button type="button" class="btn btn-sm btn-primary" data-save><i class="bx bx-save me-1"></i>Save</button></div>'
-            + '</div>';
-    }
-
-    function render() {
-        $('#fbfIndList').html(list.length ? list.map(card).join('')
-            : '<div class="fbf-empty"><i class="bx bx-group"></i><p class="text-dark mt-2 mb-1">No industries yet.</p><small class="text-secondary">Join Facebook groups for a company in Studio &gt; Groups; each company with joined groups shows here.</small></div>');
-    }
-
-    $('#fbfIndList').on('change', '[data-f="allGroups"]', function () {
-        const $box = $(this).closest('.fbf-ind').find('.fbf-groups input');
-        $box.prop('disabled', this.checked);
-        if (this.checked) { $box.prop('checked', true); }
-    });
-    $('#fbfIndList').on('click', '[data-save]', function () {
-        const $c = $(this).closest('.fbf-ind');
-        const $b = $(this);
-        const all = $c.find('[data-f="allGroups"]').is(':checked');
-        const data = {
-            id: $c.data('id'),
-            name: $c.find('[data-f="name"]').val(),
-            lookFor: $c.find('[data-f="lookFor"]').val(),
-            status: $c.find('[data-f="status"]').is(':checked') ? 'active' : 'paused',
-            allGroups: all ? 1 : 0,
-            groupIds: all ? [] : $c.find('.fbf-groups input:checked').map(function () { return this.value; }).get()
-        };
-        busy($b, true, 'Saving');
-        post(U.industrySave, data).done(function (res) {
-            if (res.success) { toastr.success(res.message); } else { toastr.error(res.message); }
-        }).fail(function (xhr) { fail(xhr, 'Could not save the industry.'); })
-            .always(function () { busy($b, false); });
-    });
-    $('#fbfIndList').on('click', '[data-move]', function () {
-        const id = $(this).closest('.fbf-ind').data('id');
-        const from = list.findIndex((i) => i.id === id);
-        const to = from + parseInt($(this).data('move'), 10);
-        if (from < 0 || to < 0 || to >= list.length) { return; }
-        const moved = list.splice(from, 1)[0];
-        list.splice(to, 0, moved);
-        // move the card itself, so what is typed in the others stays
-        const $c = $(this).closest('.fbf-ind');
-        if (to > from) { $c.insertAfter($c.next('.fbf-ind')); } else { $c.insertBefore($c.prev('.fbf-ind')); }
-        $('#fbfIndList .fbf-ind').each(function (n, el) {
-            $(el).find('[data-move="-1"]').prop('disabled', n === 0);
-            $(el).find('[data-move="1"]').prop('disabled', n === list.length - 1);
-        });
-        post(U.industrySave, { order: list.map((i) => i.id) }).done(function (res) {
-            if (!res.success) { toastr.error(res.message); }
-        }).fail(function (xhr) { fail(xhr, 'Could not save the order.'); });
-    });
-
-    render();
 })();
 </script>
 @endif

@@ -623,8 +623,9 @@ $(function () {
             title: '',
             when: 'later',
             at: o.at || C.now,
-            picks: {}, // "Best time (AI picks)": accountId -> {at, text, reason, warn}
+            picks: {}, // "Best time (AI picks)": accountId -> {at, text, reason, avoided, times[], warn}
             dayPicks: {}, // "Best day & time (AI picks)" (2026-12-16): the same, the best day of the coming week too
+            offered: { time: {}, day: {} }, // 2026-12-18: accountId -> the times "Pick again" already showed (never offered again while another is left)
             prioPicks: {}, // "Priority (AI picks)" (2026-12-17): accountId -> {at, text, reason, kept, times[], moves[], warn}
             prioSig: null, // the accounts (one per ticked place) the priority picks were worked out for
             preBrand: Number(o.brand || C.preBrand || 0) || null,
@@ -716,7 +717,10 @@ $(function () {
                 }
                 if (t.autoTime && t.scheduledAt && !first.priority) { // a priority post's times come from the server (it keeps them)
                     const acc = slotAcc(key);
-                    (first.autoDay ? st.dayPicks : st.picks)[acc.id] = { at: t.scheduledAt, text: t.when, reason: t.timeReason || '', warn: null };
+                    const bag = first.autoDay ? st.dayPicks : st.picks;
+                    const one = { at: t.scheduledAt, text: t.when };
+                    if (bag[acc.id]) bag[acc.id].times.push(one); // the same account twice (a picture and a reel): its second time
+                    else bag[acc.id] = Object.assign({ reason: t.timeReason || '', avoided: null, warn: null, times: [one] }, one);
                 }
             });
         });
@@ -1993,10 +1997,29 @@ $(function () {
         const i = Math.max(0, picked().filter((j) => slotAcc(j).id === acc.id).indexOf(k));
         return (x.times || [])[i] || { at: x.at, text: x.text };
     }
+    /** How many ticked places go to this account (a picture and a reel on one account are two posts, so two times). */
+    function slotsOn(accId) {
+        return picked().filter((j) => slotAcc(j).id === accId).length;
+    }
+    /**
+     * Best time / Best day (2026-12-18): the time of this ticked place ({at, text}), or null before the AI picked it.
+     * An account ticked twice has a time for each (the server keeps them apart).
+     */
+    function slotTime(k, mode) {
+        if (mode === 'priority') return prioAt(k);
+        const acc = slotAcc(k);
+        const x = picksOf(mode)[acc.id];
+        if (!x) return null;
+        const i = Math.max(0, picked().filter((j) => slotAcc(j).id === acc.id).indexOf(k));
+        return (x.times || [])[i] || { at: x.at, text: x.text };
+    }
     /** Every ticked place has its AI time. */
     function picksReady(mode) {
         if (mode === 'priority') return st.prioSig === prioSig() && picked().every((k) => st.prioPicks[slotAcc(k).id]);
-        return picked().every((k) => picksOf(mode)[slotAcc(k).id]);
+        return picked().every((k) => {
+            const x = picksOf(mode)[slotAcc(k).id];
+            return x && (x.times || [x]).length >= slotsOn(slotAcc(k).id);
+        });
     }
 
     function renderWhen() {
@@ -2004,11 +2027,12 @@ $(function () {
         $('#schAtRow').prop('hidden', $('input[name="schWhen"]:checked').val() !== 'later');
         $('#schAutoRow').prop('hidden', !mode);
         if (mode) {
+            const clear = ' It keeps clear of what is already on the calendar (posts on the same account or profile, the company\'s other posts, busy days), and Pick again gives a different time.';
             $('#schAutoHow').text(mode === 'day'
-                ? 'The AI looks at when each account\'s past posts did best and picks the best day of the coming week for each, at its best hour, even when that day is a few days away.'
+                ? 'The AI looks at when each account\'s past posts did best and picks the best day of the coming week for each, at its best hour, even when that day is a few days away.' + clear
                 : mode === 'priority'
                     ? 'Priority: on each account this post takes the nearest time the AI picks (not right away), and the AI-picked posts waiting after it each move back one time to make room. Posts at a time you set never move.'
-                    : 'The AI looks at when each account\'s past posts did best and picks the soonest good time for each.');
+                    : 'The AI looks at when each account\'s past posts did best and picks the soonest good time for each.' + clear);
             $('#schAutoAfter').text(mode === 'priority'
                 ? 'A priority post keeps its time; the posts it moved back can still move to better times later (never within two hours of going out).'
                 : 'After posts go out, the times of posts still waiting can move to better ones (never into the past, never within two hours of going out).');
@@ -2051,7 +2075,12 @@ $(function () {
                     st.prioSig = sig;
                 }
             } else {
-                const res = await Studio.api('POST', C.routes.bestTime, { accountIds: ids, mode });
+                // one id per ticked place (an account ticked twice gets two times), the post being edited
+                // left out of what is in the way, and the times "Pick again" already showed not given again
+                const avoid = {};
+                const offered = st.offered[mode] || {};
+                ids.forEach((id) => { if ((offered[id] || []).length) avoid[id] = offered[id].slice(-40); });
+                const res = await Studio.api('POST', C.routes.bestTime, { accountIds: prioIds(), mode, avoid, groupKey: st.groupKey, id: st.groupKey ? null : st.editId });
                 if (!st) return;
                 Object.assign(picksOf(mode), res.data.picks || {}); // kept even when the other choice was clicked meanwhile
             }
@@ -2068,7 +2097,16 @@ $(function () {
     $('#schPickAgain').on('click', () => {
         const mode = aiMode() || 'time';
         if (mode === 'priority') st.prioSig = null;
-        else picked().forEach((k) => delete picksOf(mode)[slotAcc(k).id]);
+        else {
+            // 2026-12-18 (the user: "i tried to repick but still doing that"): what was shown is not offered again
+            const offered = st.offered[mode] = st.offered[mode] || {};
+            picked().forEach((k) => {
+                const id = slotAcc(k).id;
+                const x = picksOf(mode)[id];
+                if (x) (x.times || [x]).forEach((t) => { if (t && t.at && !(offered[id] = offered[id] || []).includes(t.at)) offered[id].push(t.at); });
+                delete picksOf(mode)[id];
+            });
+        }
         fetchPicks(mode);
     });
     function renderPicks() {
@@ -2079,8 +2117,13 @@ $(function () {
             const acc = slotAcc(k);
             const p = plat(acc.platform);
             const x = mode === 'priority' && st.prioSig !== prioSig() ? null : bag[acc.id];
-            const at = mode === 'priority' ? prioAt(k) : x;
+            const at = slotTime(k, mode);
             let more = '';
+            // 2026-12-18: what the pick kept clear of (a post already there, a time offered before), once for each account
+            if (mode !== 'priority' && x && x.avoided && !shown[acc.id]) {
+                shown[acc.id] = true;
+                more += '<small class="sc2-avoided"><i class="bx bx-calendar-x me-1" aria-hidden="true"></i>' + esc(x.avoided) + '</small>';
+            }
             if (mode === 'priority' && x && !shown[acc.id]) {
                 shown[acc.id] = true; // what moves is shown once for each account
                 if (x.kept) more += '<small class="text-dark"><i class="bx bx-flag me-1"></i>It keeps its priority time; nothing moves again.</small>';
@@ -2105,7 +2148,7 @@ $(function () {
             return x ? (x.text || niceTime(x.at)) + ' (priority)' : 'at the nearest AI time (priority)';
         }
         if (aiMode(when)) {
-            const x = picksOf(aiMode(when))[slotAcc(k).id];
+            const x = slotTime(k, aiMode(when));
             return x ? (x.text || niceTime(x.at)) + ' (AI)' : aiMode(when) === 'day' ? 'on the AI\'s best day and time' : 'at the AI\'s best time';
         }
         return niceTime($('#schAt').val()) || 'pick a time';
@@ -2199,12 +2242,13 @@ $(function () {
                 }
                 const own = s.fixed ? s.fixed : st.view !== 'files' ? null : s.out ? s.out : s.mode === 'saved' && s.files ? s.files : null;
                 const pick = mode && mode !== 'priority' ? picksOf(mode)[acc.id] : null; // a priority time is worked out again when it is saved
+                const time = pick ? slotTime(k, mode) : null; // this place's own (an account ticked twice has two)
                 return {
                     accountId: acc.id,
                     caption: s.own ? s.caption : null,
                     options,
                     mediaIds: own && own.length ? own : null,
-                    scheduledAt: pick ? pick.at : null,
+                    scheduledAt: time ? time.at : null,
                     timeReason: pick ? (pick.reason || '').slice(0, 255) : null,
                 };
             });

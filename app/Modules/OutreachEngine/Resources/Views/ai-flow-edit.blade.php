@@ -42,6 +42,8 @@
 }
 .aif-builder-card .card-body { padding: 12px; }
 .aif-runs-table td { vertical-align: middle; }
+.aif-next { min-width: 170px; max-width: 260px; line-height: 1.3; }
+.aif-next-time { font-variant-numeric: tabular-nums; }
 /* The template editor opens over the step editor (z-index 1056). */
 #templateModal { z-index: 1065; }
 .modal-backdrop.aif-over-drawer { z-index: 1060; }
@@ -204,13 +206,14 @@
                         <th class="text-dark">Lead</th>
                         <th class="text-dark">Where</th>
                         <th class="text-dark">Status</th>
+                        <th class="text-dark">Next email</th>
                         <th class="text-dark text-center">Emails</th>
                         <th class="text-dark">Changed</th>
                         <th class="text-dark text-end"></th>
                     </tr>
                 </thead>
                 <tbody id="runRows">
-                    <tr><td colspan="6" class="text-center text-secondary py-4">Loading&hellip;</td></tr>
+                    <tr><td colspan="7" class="text-center text-secondary py-4">Loading&hellip;</td></tr>
                 </tbody>
             </table>
         </div>
@@ -1122,6 +1125,28 @@ $(document).ready(function() {
         active: 'bg-primary', approval: 'bg-warning text-dark', needs_you: 'bg-danger', done: 'bg-success', stopped: 'bg-secondary'
     };
 
+    /* When the lead's next email is expected to go out (the server plays the sender's own rules forward). */
+    function nextCell(n) {
+        if (!n) {
+            return '<span class="text-secondary">&ndash;</span>';
+        }
+        var html = '<small class="text-secondary">' + esc(n.what) + '</small><br>';
+        if (n.text) {
+            html += '<span class="text-dark fw-semibold aif-next-time"' + (n.at ? ' title="' + esc(n.at + (n.until ? ' to ' + n.until : '') + ' (Manila)') + '"' : '') + '>'
+                + (n.about && !n.until ? 'about ' : '') + esc(n.text) + '</span>'
+                + (n.in ? ' <small class="text-secondary text-nowrap">' + esc(n.in) + '</small>' : '');
+        } else if (n.held) {
+            html += '<span class="badge bg-warning text-dark">On hold</span>';
+        }
+        if (n.if) {
+            html += '<br><small class="text-dark">' + esc(n.if) + '</small>';
+        }
+        if (n.why) {
+            html += '<br><small class="' + (n.held ? 'text-danger' : 'text-secondary') + '">' + esc(n.why) + '</small>';
+        }
+        return html;
+    }
+
     function loadRuns() {
         $.get(URLS.runs, { id: FLOW_ID, show: showRuns }).done(function(res) {
             if (!res.success) {
@@ -1130,7 +1155,7 @@ $(document).ready(function() {
             }
             var runs = res.data.runs;
             if (!runs.length) {
-                $('#runRows').html('<tr><td colspan="6" class="text-center py-4"><p class="text-dark mb-1">No leads here.</p><small class="text-secondary">Leads go in when the flow is on and automatic sending is on.</small></td></tr>');
+                $('#runRows').html('<tr><td colspan="7" class="text-center py-4"><p class="text-dark mb-1">No leads here.</p><small class="text-secondary">Leads go in when the flow is on and automatic sending is on.</small></td></tr>');
                 return;
             }
             $('#runRows').html(runs.map(function(r) {
@@ -1139,6 +1164,7 @@ $(document).ready(function() {
                         (r.stage ? ' <span class="badge bg-light text-dark">' + esc(r.stage) + '</span>' : '') + '</td>' +
                     '<td><span class="text-dark small">' + esc(r.step || '-') + '</span>' + (r.note ? '<br><small class="text-secondary">' + esc(r.note) + '</small>' : '') + '</td>' +
                     '<td><span class="badge ' + (STATUS_BADGE[r.status] || 'bg-light text-dark') + '">' + esc(r.statusLabel) + '</span></td>' +
+                    '<td class="aif-next">' + nextCell(r.next) + '</td>' +
                     '<td class="text-center text-dark">' + r.sent +
                         (r.opened ? '<br><small class="text-success text-nowrap" title="' + esc('Last opened ' + r.openedWhen) + '"><i class="bx bx-envelope-open"></i> ' + r.opened + ' opened</small>' : '') + '</td>' +
                     '<td class="text-secondary small">' + esc(r.when) + '</td>' +

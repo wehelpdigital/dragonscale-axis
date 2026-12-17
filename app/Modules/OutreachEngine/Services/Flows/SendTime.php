@@ -246,6 +246,32 @@ class SendTime
      */
     public function slot(OutreachFlow $flow, ?OutreachLead $lead, Carbon $from, bool $random = true): ?Carbon
     {
+        $span = $this->span($flow, $lead, $from, $random);
+
+        if (!$span) {
+            return null;
+        }
+
+        [$earliest, $latest] = $span;
+
+        if (!$random) {
+            return $earliest;
+        }
+
+        $minutes = (int) floor(($latest->getTimestamp() - $earliest->getTimestamp()) / 60);
+
+        return $earliest->copy()->addMinutes($this->randomMinute($minutes));
+    }
+
+    /**
+     * The minutes slot() picks from: [earliest, latest] in the lead's next reading time on a
+     * sending day the flow does not hold emails, or null when none in DAYS_AHEAD days. The
+     * flow's "next email" column shows it as a range for an email not written yet (NextSend).
+     *
+     * @return array{0: Carbon, 1: Carbon}|null
+     */
+    public function span(OutreachFlow $flow, ?OutreachLead $lead, Carbon $from, bool $random = true): ?array
+    {
         $from = $from->copy()->timezone('Asia/Manila');
         $w = $this->windowFor($lead);
         $days = $this->settings->sendDaysArray();
@@ -270,13 +296,7 @@ class SendTime
                 continue;
             }
 
-            if (!$random) {
-                return $earliest;
-            }
-
-            $span = (int) floor(($latest->getTimestamp() - $earliest->getTimestamp()) / 60);
-
-            return $earliest->copy()->addMinutes($this->randomMinute($span));
+            return [$earliest, $latest];
         }
 
         return null;

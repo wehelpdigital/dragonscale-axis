@@ -292,7 +292,8 @@ class StudioBestTimeTest extends StudioTestCase
         $this->assertSame([$fb->id, $li->id], array_keys($picks));
         $this->assertSame(21, $picks[$fb->id]['at']->hour);
         $this->assertSame(12, $picks[$li->id]['at']->hour);
-        $this->assertSame(['at', 'reason'], array_keys($picks[$li->id]));
+        $this->assertSame(['at', 'reason', 'avoided'], array_keys($picks[$li->id]));
+        $this->assertNull($picks[$li->id]['avoided'], 'nothing in its way');
     }
 
     /*

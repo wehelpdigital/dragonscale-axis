@@ -494,13 +494,16 @@ class OutreachSetting extends BaseModel
      * Before the first email ever goes out (no warmupStartedOn yet) the ceiling is
      * warmupStartCap: the ramp starts on the first real send, which stamps the date.
      * Never returns 0 - a zero would silently freeze the cron with no explanation.
+     *
+     * $on: the limit of another day (today when null): the flows' "next email" times
+     * play the queue forward through the coming days (NextSend, 2026-12-18).
      */
-    public function effectiveDailyCap(): int
+    public function effectiveDailyCap(?Carbon $on = null): int
     {
         $cap = (int) $this->dailySendCap;
 
         if ($this->warmupEnabled) {
-            $daysSinceStart = $this->slowStartDay() - 1;
+            $daysSinceStart = $this->slowStartDay($on) - 1;
 
             $warmupCap = (int) $this->warmupStartCap
                 + ((int) $this->warmupIncrementPerDay * $daysSinceStart);
@@ -513,16 +516,16 @@ class OutreachSetting extends BaseModel
 
     /**
      * Which day of the slow start today is: 1 on the day of the first send (and
-     * before any send), 2 the day after, and so on.
+     * before any send), 2 the day after, and so on. $on: that day instead of today.
      */
-    public function slowStartDay(): int
+    public function slowStartDay(?Carbon $on = null): int
     {
         if (empty($this->warmupStartedOn)) {
             return 1;
         }
 
         $startedOn = Carbon::parse($this->warmupStartedOn)->startOfDay();
-        $today = Carbon::now('Asia/Manila')->startOfDay();
+        $today = ($on ? $on->copy()->timezone('Asia/Manila') : Carbon::now('Asia/Manila'))->startOfDay();
 
         // Signed diff: a future warmupStartedOn must not produce a negative ramp.
         return 1 + max(0, (int) $startedOn->diffInDays($today, false));
