@@ -21,8 +21,10 @@
                     <img src="{{ asset('images/ventures/seo-manager.svg') }}" alt="" width="56" height="56">
                     <p class="mt-3 mb-1">No websites yet.</p>
                     <small class="text-secondary d-block mb-3">Add a website of one of our businesses (anee.io, TouristGuide.ph…). A business can have several.</small>
-                    <a href="{{ route('seo.sites') }}?add=1" class="btn btn-primary"><i class="bx bx-plus me-1"></i>Add a website</a>
-                    <a href="{{ route('seo.settings') }}" class="btn btn-light ms-1"><i class="bx bx-cog me-1"></i>Settings</a>
+                    <div class="seo-empty-acts">
+                        <a href="{{ route('seo.sites') }}?add=1" class="btn btn-primary"><i class="bx bx-plus"></i>Add a website</a>
+                        <a href="{{ route('seo.settings') }}" class="btn btn-light"><i class="bx bx-cog"></i>Settings</a>
+                    </div>
                 </div>
             </div></div>
         @else
