@@ -62,6 +62,14 @@ class StudioRunCommand extends Command
                     report($e);
                 }
             }
+            // 2026-12-18: what the AI learned from the admin's own posts (Custom), written again after new ones
+            try {
+                if (\App\Services\Studio\StudioVoice::learnIfDue()) {
+                    $this->info('My writing: the AI learned the writing style again.');
+                }
+            } catch (\Throwable $e) {
+                report($e);
+            }
 
             return self::SUCCESS;
         }

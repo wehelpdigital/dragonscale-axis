@@ -5,6 +5,7 @@ namespace App\Services\Studio\Platforms;
 use App\Models\StudioAccount;
 use App\Models\StudioMedia;
 use App\Models\StudioPostTarget;
+use App\Services\Studio\StudioLinks;
 use Illuminate\Http\Client\Response;
 use RuntimeException;
 
@@ -245,11 +246,30 @@ class XPlatform extends StudioPlatform
         return (string) $res->json('data.id');
     }
 
+    /** Whether the words carry one of these addresses already. */
+    private static function hasAddress(string $text, array $links): bool
+    {
+        foreach (StudioLinks::findUrls($text) as [$url]) {
+            foreach (array_filter($links) as $link) {
+                if (StudioLinks::sameAddress($url, $link)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /** The post itself, with the words and these media ids (none = words only). */
     private function tweet(StudioPostTarget $t, string $token, array $mediaIds): PublishResult
     {
         $body = $mediaIds ? ['media' => ['media_ids' => array_values($mediaIds)]] : [];
         $text = $t->captionText();
+        // a link post (2026-12-18): X draws the card from the address in the words
+        $link = $mediaIds ? null : StudioLinks::linkFor($t);
+        if ($link !== null && ! self::hasAddress($text, [$link, (string) ($t->linkData()['url'] ?? '')])) {
+            $text = trim($text . "\n\n" . $link);
+        }
         if ($text !== '') {
             $body = ['text' => $text] + $body;
         }

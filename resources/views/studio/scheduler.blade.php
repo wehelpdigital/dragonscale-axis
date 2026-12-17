@@ -112,7 +112,7 @@
                                     $with = $p->groupKey && isset($groupNames[$p->groupKey]) ? collect($groupNames[$p->groupKey])->except($p->id)->values() : collect();
                                 @endphp
                                 <button type="button" class="sch-need-row" data-post="{{ $p->id }}" data-brand="{{ $p->brandId }}" style="{{ $companyVars($p->brandId) }}">
-                                    <span class="pic" aria-hidden="true">@if ($th['thumb'])<img src="{{ $th['thumb'] }}" alt="">@else<i class="bx {{ $th['kind'] === 'video' ? 'bx-video' : ($th['kind'] === 'text' ? 'bx-text' : 'bx-image') }}"></i>@endif</span>
+                                    <span class="pic" aria-hidden="true">@if ($th['thumb'])<img src="{{ $th['thumb'] }}" alt="">@else<i class="bx {{ $th['kind'] === 'video' ? 'bx-video' : ($th['kind'] === 'text' ? 'bx-text' : ($th['kind'] === 'link' ? 'bx-link' : 'bx-image')) }}"></i>@endif</span>
                                     <span class="txt">
                                         <b>{{ $p->excerpt(60) }}</b>
                                         <small><span class="sch-co-dot" aria-hidden="true"></span>{{ optional($p->brand)->name }} · {{ $p->scheduledAt ? $p->scheduledAt->format('M j, g:i A') : 'No time yet' }}@if ($with->isNotEmpty()) · with {{ $with->implode(', ') }}@endif</small>
@@ -220,12 +220,26 @@
                         <div id="schShares"></div>
                     </section>
                     <section class="sc2-sec" data-sec="3" aria-label="Files" hidden>
-                        <h6 class="sc2-h">Photos or video</h6>
-                        <p class="sc2-lead">None (words only), one video, or several photos. Drag the photos into the order they show.</p>
+                        <h6 class="sc2-h">Photos, video or a link</h6>
+                        <p class="sc2-lead">One video, several photos (drag them into the order they show), a link with its preview, or text only.</p>
                         <div id="schLibNote"></div>
+                        {{-- 2026-12-18 (the user: "share a link or a youtube video ... it does not auto create the preview"): what the post shows --}}
+                        <div class="sc-seg sc2-mode" id="schMode" role="group" aria-label="What the post shows">
+                            <button type="button" class="is-on" data-mode="files" aria-pressed="true"><i class="bx bx-image"></i> Photos &amp; video</button>
+                            <button type="button" data-mode="link" aria-pressed="false"><i class="bx bx-link"></i> Link or YouTube</button>
+                            <button type="button" data-mode="text" aria-pressed="false"><i class="bx bx-text"></i> Text only</button>
+                        </div>
+                        <div class="sc2-linkpane" id="schLinkPane" hidden>
+                            <div class="sc2-link-in">
+                                <div class="sc-field flex-fill"><i class="bx bx-link"></i><input type="url" class="form-control" id="schLinkUrl" maxlength="2000" placeholder="Paste a YouTube video or a web page address" aria-label="Link address" autocomplete="off"></div>
+                                <button type="button" class="btn btn-primary" id="schLinkGo"><i class="bx bx-search-alt me-1"></i>Get preview</button>
+                            </div>
+                            <small class="text-secondary d-block mt-1">The post carries the link and each platform shows its preview card (picture, title, site). You do not need the link in the caption.</small>
+                            <div id="schLinkCard" class="mt-2" aria-live="polite"></div>
+                        </div>
                         <div class="sc2-tray" id="schTray"></div>
                         <div class="sc2-fits" id="schFits"></div>
-                        <div class="sc2-libbar">
+                        <div class="sc2-libbar" data-files-only>
                             <div class="sc-seg" id="schKind" role="group" aria-label="Show">
                                 <button type="button" class="is-on" data-kind="">All</button>
                                 <button type="button" data-kind="video"><i class="bx bx-video"></i> Videos</button>
@@ -236,7 +250,7 @@
                             <input type="file" id="schUpload" accept="image/*,video/*" multiple hidden>
                             <span class="sc2-prog" id="schUpProg"></span>
                         </div>
-                        <div class="sc-grid" id="schPick"></div>
+                        <div class="sc-grid" id="schPick" data-files-only></div>
                     </section>
                     <section class="sc2-sec" data-sec="4" aria-label="Finish for each platform" hidden>
                         <h6 class="sc2-h">Finish for each platform</h6>
@@ -251,12 +265,16 @@
                                 <p class="sc2-lead">Goes to every account, unless one has its own below.</p>
                                 <div class="sc-cap">
                                     <label for="schCaption" class="visually-hidden">Caption</label>
-                                    <textarea class="form-control" id="schCaption" rows="7" placeholder="What do you want to say?"></textarea>
+                                    <textarea class="form-control" id="schCaption" rows="7" placeholder="What do you want to say?" data-textstyle></textarea>
                                     <div class="sc-cap-bar">
                                         <button type="button" class="btn btn-sm btn-light" id="schTags" title="Add the company's usual hashtags"><i class="bx bx-hash"></i> Hashtags</button>
                                         <button type="button" class="btn btn-sm btn-light" id="schCredits" hidden title="Music credits this video's tracks ask for"><i class="bx bx-music"></i> Music credit</button>
+                                        {{-- 2026-12-18 (the user: "a button to tag it as custom ... so that it slowly learns ... how i personally create my posts") --}}
+                                        <button type="button" class="btn btn-sm btn-light sc2-custom" id="schCustom" aria-pressed="false" title="You wrote it: its words go to My writing, and the AI writer learns your way of writing from them"><i class="bx bx-pen"></i> Custom</button>
                                         <span class="st-count ms-auto" id="schCount"></span>
                                     </div>
+                                    <div class="sc2-custom-note" id="schCustomNote" hidden><i class="bx bx-pen"></i><span>Custom: when you save, its words are kept in <a href="{{ route('studio-writing.index') }}" target="_blank" rel="noopener">My writing</a> and the AI writes more like you.</span></div>
+                                    <div class="sc2-banner mt-2" id="schLinkTip" hidden><i class="bx bx-link"></i><div>Your caption has a link. Post it as a link post so the platforms show its preview card. <button type="button" class="btn btn-sm btn-primary ms-1" id="schLinkTipGo">Use it as a link post</button></div></div>
                                 </div>
                                 <div class="sc-field mt-2"><i class="bx bx-purchase-tag-alt"></i><input type="text" class="form-control form-control-sm" id="schPostTitle" maxlength="150" placeholder="Internal name (only you see it, optional)" aria-label="Internal name"></div>
                                 <div class="sc2-sub">Each account</div>
@@ -268,10 +286,10 @@
                                         <h6><i class="bx bx-bot text-primary"></i>Write with AI</h6>
                                         <label for="schAiPrompt">What is the post about?</label>
                                         <textarea class="form-control" id="schAiPrompt" rows="4" maxlength="1500" placeholder="e.g. Our free webinar on Saturday about saving money with AI tools. Friendly, short."></textarea>
-                                        <div class="acts"><select class="form-select form-select-sm w-auto" id="schAiBrand" aria-label="In the voice of" hidden></select><button type="button" class="btn btn-sm btn-primary" id="schAiGo"><i class="bx bx-bot me-1"></i>Write it</button><small class="text-secondary">Your words stay here, so you can change them and write again.</small></div>
+                                        <div class="acts"><select class="form-select form-select-sm w-auto" id="schAiBrand" aria-label="In the voice of" hidden></select><select class="form-select form-select-sm w-auto" id="schAiEmoji" aria-label="Emojis"><option value="some">A few emojis</option><option value="many">Lots of emojis</option><option value="none">No emojis (text only)</option></select><button type="button" class="btn btn-sm btn-primary" id="schAiGo"><i class="bx bx-bot me-1"></i>Write it</button><small class="text-secondary">Your words stay here, so you can change them and write again.</small></div>
                                         <div id="schAiOut" hidden>
                                             <label for="schAiResult" class="mt-3">What the AI wrote (you can change it)</label>
-                                            <textarea class="form-control" id="schAiResult" rows="8"></textarea>
+                                            <textarea class="form-control" id="schAiResult" rows="8" data-textstyle></textarea>
                                             <div class="acts">
                                                 <select class="form-select form-select-sm w-auto" id="schAiFor" aria-label="Put it in"></select>
                                                 <button type="button" class="btn btn-sm btn-success" id="schAiUse"><i class="bx bx-check me-1"></i>Use this</button>

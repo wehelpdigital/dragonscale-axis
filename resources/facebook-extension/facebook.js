@@ -42,6 +42,10 @@
  *                video as a still picture with "Edit video" / "Remove video" (no <video>, no
  *                blob: preview), so 1.7.0 waited 2 minutes and gave up: those buttons now say
  *                the video (or photo) is in.
+ *                (1.9.0, 2026-12-18) A link post (task.link, no file): the words, then the address
+ *                pasted at the bottom after a blank line (unless the words have it), and a wait
+ *                for Facebook's link card; it posts with the address in the words even when the
+ *                card did not show, and says so (result.linkCard).
  *
  * It acts like a person: looks around (scrolls down with pauses, sometimes back up),
  * waits a little before every press, types the words a few letters at a time
@@ -2216,7 +2220,8 @@
     const wordsOnly = !!task.textOnly || mediaCount(task) === 0;
     const many = !wordsOnly && !video && mediaCount(task) > 1;
     const what = video ? 'video' : many ? mediaCount(task) + ' photos' : 'photo';
-    if (wordsOnly && !caption) throw new FbError('bad_task', 'The post has no words and no photo.');
+    // 1.9.0: a link post may have no words (the link's card is the post)
+    if (wordsOnly && !caption && !String(task.link || '').trim()) throw new FbError('bad_task', 'The post has no words and no photo.');
     gate();
     step('Signed in to Facebook');
     await pageReady();
@@ -2357,16 +2362,56 @@
     return { ok: true, result: { posted: true, permalink: permalink || null, steps } };
   }
 
-  /** 1.6.0: a post with words only: the caption in the box, then Post (some boxes ask Next first). */
+  /**
+   * 1.9.0: a link post's words and its card. The words first; the address after them, at the
+   * bottom after a blank line, pasted (a paste is what makes Facebook look the link up), unless
+   * the words have it already. Then Facebook's card (its picture, title, "Remove link preview").
+   * True when the card showed; the post goes either way (the address is in the words).
+   */
+  async function linkWords(c, caption, link, step) {
+    const base = previewState(c);
+    const inWords = !!caption && letters(caption).includes(letters(link).slice(0, 30));
+    if (caption) {
+      if (!await putWords(c.box, caption, inWords ? caption : caption + '\n\n')) {
+        throw new FbError('needs_you', 'The words could not be typed into Facebook’s post box. It is left open in Chrome: type or paste them with the link and press Post.');
+      }
+      step('Typed the words');
+    }
+    let shown = inWords && await waitFor(() => previewShown(c, base), 12000, 500);
+    if (!shown) {
+      if (inWords) {
+        // the address in the words drew no card: once more, pasted at the bottom
+        caretAtEnd(c.box);
+        lineBreak(c.box);
+        lineBreak(c.box);
+      }
+      await putLink(c.box, link);
+      if (!letters(c.box.innerText).includes(letters(link).slice(0, 30))) {
+        throw new FbError('needs_you', 'The link could not be put into Facebook’s post box. It is left open in Chrome: paste the link at the bottom and press Post.');
+      }
+      step(caption ? 'Put the link at the bottom, after a blank line' : 'Put the link in the post box');
+      shown = await waitFor(() => previewShown(c, base), 12000, 500);
+    }
+    step(shown ? 'Facebook drew the link’s preview' : 'Facebook did not draw the link’s preview (it goes with the address in the words)');
+    return !!shown;
+  }
+
+  /** 1.6.0: a post with words only: the caption in the box, then Post (some boxes ask Next first). 1.9.0: a link post too. */
   async function wordsOnlyPost(task, c, caption, want, step, steps) {
     const dialog = c.dialog;
     c = composerIn(dialog) || c;
     if (norm(c.box.innerText)) clearBox(c.box);
     caretAtEnd(c.box);
-    if (!await putWords(c.box, caption, caption)) {
-      throw new FbError('needs_you', 'The words could not be typed into Facebook’s post box. It is left open in Chrome: type or paste them and press Post.');
+    const link = String(task.link || '').trim();
+    let card = null;
+    if (link) {
+      card = await linkWords(c, caption, link, step);
+    } else {
+      if (!await putWords(c.box, caption, caption)) {
+        throw new FbError('needs_you', 'The words could not be typed into Facebook’s post box. It is left open in Chrome: type or paste them and press Post.');
+      }
+      step('Typed the words');
     }
-    step('Typed the words');
     await pause(800, 1600);
     let box = dialog;
     let post = await waitFor(() => buttonIn(box, POST_WORD) || buttonIn(box, NEXT_WORD), 30000, 1000);
@@ -2382,15 +2427,15 @@
     step('Found the "' + said(post).slice(0, 30) + '" button');
     if (task.dryRun) {
       step('Test run: stopped before pressing it (nothing was posted)');
-      return { ok: true, result: { posted: false, dryRun: true, permalink: null, steps } };
+      return { ok: true, result: Object.assign({ posted: false, dryRun: true, permalink: null, steps }, link ? { linkCard: card } : {}) };
     }
-    const outcome = await postAndWatch(task, c, box, post, caption, step, 'your profile');
+    const outcome = await postAndWatch(task, c, box, post, caption || link, step, 'your profile');
     step(outcome.took ? 'Facebook took the post: ' + outcome.took : 'Facebook closed the post box');
     const mine = want.length >= 8 ? await waitFor(() => findPost(want, []), 10000, 700) : null;
     let permalink = mine ? await ownPostLinkIn(mine) : null;
     if (!permalink) permalink = await waitFor(() => toastLink(), 3000, 500);
     step(permalink ? 'Saw the new post’s link' : 'The new post’s link did not show yet');
-    return { ok: true, result: { posted: true, permalink: permalink || null, steps } };
+    return { ok: true, result: Object.assign({ posted: true, permalink: permalink || null, steps }, link ? { linkCard: card } : {}) };
   }
 
   // ---- the step ----

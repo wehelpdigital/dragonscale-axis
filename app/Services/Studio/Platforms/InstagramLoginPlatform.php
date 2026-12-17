@@ -277,6 +277,9 @@ class InstagramLoginPlatform extends StudioPlatform implements ReadsAccountStats
         $igId = (string) $a->externalId;
         $caption = $t->captionText();
         $files = self::files($t, $m);
+        if ($files === [] && $t->linkData()) {
+            throw self::noLinkPosts();
+        }
         if ($files === []) {
             throw self::noWordsOnly();
         }

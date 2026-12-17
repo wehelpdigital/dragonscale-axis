@@ -6,6 +6,7 @@ use App\Models\StudioAccount;
 use App\Models\StudioMedia;
 use App\Models\StudioPostTarget;
 use App\Models\StudioSetting;
+use App\Services\Studio\StudioLinks;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use RuntimeException;
@@ -228,6 +229,9 @@ class MetaPlatform extends StudioPlatform
     {
         $files = self::files($t, $m);
         if ($t->platform === 'instagram') {
+            if ($files === [] && $t->linkData()) {
+                throw self::noLinkPosts();
+            }
             if ($files === []) {
                 throw self::noWordsOnly();
             }
@@ -273,16 +277,25 @@ class MetaPlatform extends StudioPlatform
      * A Page post with words only (2026-12-14): POST /{page-id}/feed with the
      * message; Facebook answers its id, PAGEID_POSTID
      * (https://developers.facebook.com/docs/pages-api/posts).
+     * A link post (2026-12-18): the same call with `link` (the real address,
+     * StudioLinks::linkFor), from which Facebook draws the link's preview card
+     * (a YouTube address plays in the feed); the message may be left out.
      */
     private function publishFacebookWords(StudioPostTarget $t): PublishResult
     {
-        $res = $this->http()->asForm()->post($this->graph() . '/' . $this->pageOf($t) . '/feed', [
-            'message' => $t->captionText(),
-            'access_token' => $this->token($t->account),
-        ]);
+        $link = StudioLinks::linkFor($t);
+        $message = $t->captionText();
+        $form = ['access_token' => $this->token($t->account)];
+        if ($message !== '' || ! $link) {
+            $form = ['message' => $message] + $form;
+        }
+        if ($link) {
+            $form = ['link' => $link] + $form;
+        }
+        $res = $this->http()->asForm()->post($this->graph() . '/' . $this->pageOf($t) . '/feed', $form);
         $id = (string) $res->json('id');
         if (! $res->successful() || $id === '') {
-            throw $this->graphError($res, 'Facebook would not post the words');
+            throw $this->graphError($res, $link ? 'Facebook would not post the link' : 'Facebook would not post the words');
         }
 
         return PublishResult::done($id, 'https://www.facebook.com/' . $id);

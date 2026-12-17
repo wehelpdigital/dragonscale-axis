@@ -6,8 +6,12 @@ use App\Models\StudioAccount;
 use App\Models\StudioMedia;
 use App\Models\StudioPostTarget;
 use App\Models\StudioSetting;
+use App\Services\Studio\StudioLinks;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
 /**
  * A LinkedIn member's own profile, through a self-serve developer app
@@ -27,6 +31,13 @@ use RuntimeException;
  * https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/multiimage-post-api;
  * text-only: https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api).
  *
+ * A link post (2026-12-18) is an article post: content.article {source, title,
+ * description, thumbnail}. The Posts API does not read the page itself ("Article"
+ * posts, https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api),
+ * so the title, words and picture come from the link's preview (StudioLinkPreview),
+ * the picture uploaded through the Images API; a picture that cannot be fetched
+ * leaves the card without one, never the post undone.
+ *
  * LinkedinPagesPlatform (2026-12-09) posts the same way for company Pages:
  * it overrides owner(), place(), scopes(), connect() and refreshIfNeeded().
  */
@@ -45,6 +56,14 @@ class LinkedinPlatform extends StudioPlatform
 
     /** LinkedIn takes JPG, PNG and GIF photos of up to this many pixels. */
     public const MAX_PIXELS = 36152320;
+
+    /** A link post's preview picture: the most fetched, and how long it may take (2026-12-18). */
+    public const THUMB_MAX_BYTES = 8 * 1024 * 1024;
+
+    public const THUMB_TIMEOUT = 15;
+
+    /** How a link's picture host is looked up (tests set it; the real lookup otherwise). */
+    public static $resolveHost = null;
 
     /** Checks of a video LinkedIn will not describe (a share-only token may not read it back) before giving up. */
     public const BLIND_TRIES = 30;
@@ -157,6 +176,12 @@ class LinkedinPlatform extends StudioPlatform
         $owner = $this->owner($t->account);
         $files = self::files($t, $m);
 
+        if ($files === [] && ($link = $t->linkData()) && ($source = StudioLinks::linkFor($t))) {
+            // a link post (2026-12-18): an article with the link's title, words and picture
+            $urn = $this->send($t, $token, $owner, ['article' => $this->article($t, $token, $owner, $link, $source)]);
+
+            return PublishResult::done($urn, self::postUrl($urn));
+        }
         if ($files === []) {
             // words only (2026-12-14): a post with no content
             $urn = $this->send($t, $token, $owner, null);
@@ -292,9 +317,14 @@ class LinkedinPlatform extends StudioPlatform
      */
     protected function photo(StudioMedia $m): array
     {
-        $bytes = $this->bytes($m, 0, $this->fileSize($m));
+        return $this->asImage($this->bytes($m, 0, $this->fileSize($m)), (string) $m->mime);
+    }
+
+    /** Picture bytes as LinkedIn takes them (JPG, PNG or GIF; others turned into a PNG): [bytes, type]. */
+    protected function asImage(string $bytes, string $mime): array
+    {
         $info = @getimagesizefromstring($bytes);
-        $mime = strtolower((string) (($info['mime'] ?? null) ?: strtok((string) $m->mime, ';')));
+        $mime = strtolower((string) (($info['mime'] ?? null) ?: strtok($mime, ';')));
         if ($info && $info[0] * $info[1] > self::MAX_PIXELS) {
             throw new RuntimeException('LinkedIn takes photos of up to 36 million pixels; this one is ' . $info[0] . ' x ' . $info[1] . '. Make it smaller and retry.');
         }
@@ -317,19 +347,104 @@ class LinkedinPlatform extends StudioPlatform
     /** A photo through the Images API; returns its urn (urn:li:image:...). */
     protected function uploadPhoto(string $token, string $owner, StudioMedia $m, string $which = ''): string
     {
+        return $this->uploadImage($token, $owner, fn () => $this->photo($m), $which);
+    }
+
+    /** Picture bytes ($picture() → [bytes, type]) through the Images API; returns its urn. */
+    protected function uploadImage(string $token, string $owner, callable $picture, string $which = ''): string
+    {
         $init = $this->rest($token)->post(self::API . '/rest/images?action=initializeUpload', ['initializeUploadRequest' => ['owner' => $owner]]);
         $upload = (string) $init->json('value.uploadUrl');
         $image = (string) $init->json('value.image');
         if (! $init->successful() || $upload === '' || $image === '') {
             throw $this->linkedinError($init, 'LinkedIn would not take the photo' . $which);
         }
-        [$bytes, $mime] = $this->photo($m);
+        [$bytes, $mime] = $picture();
         $put = $this->http(self::UPLOAD_TIMEOUT)->withToken($token)->withBody($bytes, $mime)->put($upload);
         if (! $put->successful()) {
             throw $this->linkedinError($put, 'The photo failed to upload to LinkedIn' . $which);
         }
 
         return $image;
+    }
+
+    /**
+     * A link post's article (2026-12-18): source = the link as it goes out, title (LinkedIn
+     * needs one: the preview's, else the site's name, else the host), description when the
+     * preview has words, thumbnail = the preview picture uploaded (left out when it cannot be).
+     */
+    protected function article(StudioPostTarget $t, string $token, string $owner, array $link, string $source): array
+    {
+        $title = trim((string) preg_replace('/\s+/u', ' ', (string) ($link['title'] ?? '')));
+        if ($title === '') {
+            $title = trim((string) ($link['site'] ?? '')) ?: (string) preg_replace('/^www\./i', '', (string) parse_url($source, PHP_URL_HOST));
+        }
+        $article = ['source' => $source, 'title' => mb_substr($title, 0, 200)];
+        $about = trim((string) preg_replace('/\s+/u', ' ', (string) ($link['description'] ?? '')));
+        if ($about !== '') {
+            $article['description'] = mb_strlen($about) > 250 ? rtrim(mb_substr($about, 0, 249)) . '…' : $about;
+        }
+        $picture = trim((string) ($link['image'] ?? ''));
+        if ($picture !== '') {
+            try {
+                // fetched first: LinkedIn is asked for an upload only once there is a picture to send
+                $image = $this->asImage(...$this->fetchPicture($picture));
+                $article['thumbnail'] = $this->uploadImage($token, $owner, fn () => $image, ' (the link\'s picture)');
+            } catch (Throwable $e) {
+                Log::warning('Studio LinkedIn: the link post went out without its picture', ['targetId' => $t->id, 'image' => mb_substr($picture, 0, 300), 'error' => $e->getMessage()]);
+            }
+        }
+
+        return $article;
+    }
+
+    /**
+     * A link's preview picture from its own site: [bytes, type]. Only a public http(s)
+     * address (never this server's own network: the address comes from someone else's
+     * page), at most THUMB_MAX_BYTES, a few redirects that stay public.
+     */
+    protected function fetchPicture(string $url): array
+    {
+        self::publicAddress($url);
+        $res = Http::timeout(self::THUMB_TIMEOUT)->withOptions([
+            'allow_redirects' => ['max' => 3, 'protocols' => ['http', 'https'], 'on_redirect' => function ($request, $response, $uri) {
+                self::publicAddress((string) $uri);
+            }],
+        ])->withHeaders(['Accept' => 'image/*'])->get($url);
+        if (! $res->successful()) {
+            throw new RuntimeException('The link\'s picture answered ' . $res->status() . '.');
+        }
+        $bytes = (string) $res->body();
+        if ($bytes === '' || strlen($bytes) > self::THUMB_MAX_BYTES) {
+            throw new RuntimeException('The link\'s picture is empty or too big.');
+        }
+        if (! @getimagesizefromstring($bytes)) {
+            throw new RuntimeException('The link\'s picture is not a picture.');
+        }
+
+        return [$bytes, (string) $res->header('Content-Type')];
+    }
+
+    /** Throws unless the address is http(s) on a host that is not a private, local or reserved one. */
+    public static function publicAddress(string $url): void
+    {
+        $p = parse_url($url);
+        $host = strtolower(trim((string) ($p['host'] ?? ''), '[]'));
+        if (! $p || ! in_array(strtolower((string) ($p['scheme'] ?? '')), ['http', 'https'], true) || $host === '') {
+            throw new RuntimeException('The link\'s picture has no web address.');
+        }
+        if ($host === 'localhost' || preg_match('/\.(localhost|local|internal|lan|home)$/', $host)) {
+            throw new RuntimeException('The link\'s picture is on a private address.');
+        }
+        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (array) ((self::$resolveHost ?? 'gethostbynamel')($host) ?: []);
+        if ($ips === []) {
+            throw new RuntimeException('The link\'s picture host was not found.');
+        }
+        foreach ($ips as $ip) {
+            if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                throw new RuntimeException('The link\'s picture is on a private address.');
+            }
+        }
     }
 
     /** Makes the post with one photo or video; returns its urn (urn:li:share:... or urn:li:ugcPost:...). */
@@ -344,7 +459,7 @@ class LinkedinPlatform extends StudioPlatform
         return $this->send($t, $token, $author, ['media' => $media]);
     }
 
-    /** Makes the post: $content null = words only, ['media' => ...] or ['multiImage' => ...]; returns its urn. */
+    /** Makes the post: $content null = words only, ['media' => ...], ['multiImage' => ...] or ['article' => ...]; returns its urn. */
     protected function send(StudioPostTarget $t, string $token, string $author, ?array $content): string
     {
         $body = [

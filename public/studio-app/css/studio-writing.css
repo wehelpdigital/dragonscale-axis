@@ -1,0 +1,23 @@
+/* Studio > My writing (2026-12-18): the AI writer's library of the admin's own posts (studio-writing.js) */
+#studio.wr-page .wr-brand { display: inline-flex; align-items: center; gap: .4rem; }
+#studio.wr-page .wr-brand .st-brand .st-logo { width: 1.35rem; height: 1.35rem; border-radius: .4rem; font-size: .62rem; }
+#studio.wr-page .wr-brand .st-brand .st-logo.has-img { padding: .1rem; }
+#studio.wr-page .wr-n:not(:empty) { display: inline-block; min-width: 1.3rem; padding: 0 .35rem; margin-left: .2rem; border-radius: 999px; background: rgba(var(--bs-primary-rgb), .12); color: var(--bs-primary); font-size: .72rem; font-weight: 600; text-align: center; }
+#studio.wr-page .st-chip.is-on .wr-n:not(:empty) { background: rgba(255, 255, 255, .25); color: #fff; }
+#studio.wr-page .wr-notes { margin: 0 0 .6rem; padding-left: 1.1rem; }
+#studio.wr-page .wr-notes li { font-size: .88rem; line-height: 1.45; margin-bottom: .3rem; }
+#studio.wr-page .wr-how { border-top: 1px dashed var(--bs-border-color); padding-top: .8rem; font-size: .84rem; }
+#studio.wr-page .wr-how li { margin-bottom: .2rem; }
+#studio.wr-page .wr-tag { display: inline-flex; align-items: center; gap: .15rem; padding: 0 .4rem; border-radius: 999px; background: rgba(var(--bs-success-rgb), .14); color: var(--bs-success-text-emphasis); font-weight: 600; font-size: .74rem; }
+#studio.wr-page .wr-empty { text-align: center; padding: 1rem .5rem; }
+#studio.wr-page .wr-empty > i { font-size: 2.2rem; }
+#studio.wr-page .wr-search { position: relative; flex: 0 1 14rem; }
+#studio.wr-page .wr-search i { position: absolute; left: .55rem; top: 50%; transform: translateY(-50%); color: var(--bs-secondary-color); pointer-events: none; }
+#studio.wr-page .wr-search input { padding-left: 1.8rem; border-radius: .6rem; }
+#studio.wr-page .wr-row { border: 1px solid var(--bs-border-color); border-radius: .8rem; padding: .7rem .85rem; margin-bottom: .6rem; background: var(--bs-body-bg); }
+#studio.wr-page .wr-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-bottom: .45rem; }
+#studio.wr-page .wr-chip { display: inline-flex; align-items: center; gap: .25rem; font-size: .74rem; padding: .08rem .5rem; border-radius: 999px; border: 1px solid var(--bs-border-color); background: var(--bs-tertiary-bg); }
+#studio.wr-page .wr-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; line-height: 1.5; }
+#studio.wr-page .wr-text.is-cut { max-height: 9.5rem; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+#studio.wr-page .wr-foot { display: flex; align-items: center; gap: .5rem; margin-top: .35rem; }
+#studio.wr-page .wr-foot:empty { display: none; }

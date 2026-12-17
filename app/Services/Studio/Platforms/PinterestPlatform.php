@@ -6,6 +6,7 @@ use App\Models\StudioAccount;
 use App\Models\StudioMedia;
 use App\Models\StudioPostTarget;
 use App\Models\StudioSetting;
+use App\Services\Studio\StudioLinks;
 use Carbon\Carbon;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -220,6 +221,17 @@ class PinterestPlatform extends StudioPlatform implements ReadsAccountStats, Rea
         $sandbox = self::inSandbox($a);
         $api = self::host($sandbox);
         $files = self::files($t, $m);
+        if ($files === [] && ($link = $t->linkData())) {
+            // a link post (2026-12-18): a pin of the link's preview picture that opens the link
+            $picture = trim((string) ($link['image'] ?? ''));
+            if ($picture === '' || ! self::isWebLink($picture)) {
+                throw new RuntimeException('This link has no preview picture, and a Pinterest pin needs one. Take Pinterest off this post, or post a photo (the pin can link to the address).');
+            }
+            $pin = $this->pinFields($t);
+            $pin['media_source'] = ['source_type' => 'image_url', 'url' => $picture];
+
+            return $this->createPin($pin, $token, $api, $sandbox, 'Pinterest would not make the link\'s pin', false);
+        }
         if ($files === []) {
             throw new RuntimeException('A Pinterest pin needs a photo or a video: it does not take a post with words only. Add a photo, or take Pinterest off this post.');
         }
@@ -626,10 +638,16 @@ class PinterestPlatform extends StudioPlatform implements ReadsAccountStats, Rea
         ], fn ($v) => $v !== null && $v !== '');
     }
 
-    /** The option title, else the post's title, else the caption's first line (without links): 100 characters at most. */
+    /**
+     * The option title, else (a link post, 2026-12-18) the link's title, else the post's title,
+     * else the caption's first line (without links): 100 characters at most.
+     */
     private function title(StudioPostTarget $t, string $caption): ?string
     {
         $title = trim((string) $this->option($t, 'title', ''));
+        if ($title === '') {
+            $title = trim((string) ($t->linkData()['title'] ?? ''));
+        }
         if ($title === '') {
             $title = trim((string) optional($t->post)->title);
         }
@@ -647,7 +665,10 @@ class PinterestPlatform extends StudioPlatform implements ReadsAccountStats, Rea
         return $title !== '' ? self::cutAtWord($title, self::TITLE_MAX, false) : null;
     }
 
-    /** Where the pin leads: the option link, else the caption's first link, else the company website. */
+    /**
+     * Where the pin leads: the option link, else (a link post, 2026-12-18) the link as it goes
+     * out, else the caption's first link, else the company website.
+     */
     private function link(StudioPostTarget $t, string $caption): ?string
     {
         $own = trim((string) $this->option($t, 'link', ''));
@@ -658,6 +679,10 @@ class PinterestPlatform extends StudioPlatform implements ReadsAccountStats, Rea
             }
 
             return $own;
+        }
+        $link = StudioLinks::linkFor($t);
+        if ($link !== null && self::isWebLink($link)) {
+            return $link;
         }
         if (preg_match('~https?://[^\s<>"\']+~iu', $caption, $m)) {
             $url = rtrim($m[0], '.,;:!?)]}');

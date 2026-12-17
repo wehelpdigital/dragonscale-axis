@@ -342,7 +342,21 @@ class StudioPublisher
         }
 
         $caption = $t->captionText();
-        if ($files === []) {
+        $link = $files === [] ? $t->linkData() : null;
+        if ($link) {
+            // a link post (2026-12-18): no file, the link's preview card (its words may be empty)
+            $takes = $info['link'] ?? false;
+            if (! $takes) {
+                if (empty($info['image'])) {
+                    throw new RuntimeException($label . ' needs a video: it does not take a link post. Add a video, or take ' . $label . ' off this post.');
+                }
+
+                throw new RuntimeException($label . ' does not show link previews: links in its captions do not open. Take ' . $label . ' off this post, or post a photo.');
+            }
+            if ($takes === 'image' && empty($link['image'])) {
+                throw new RuntimeException('This link has no preview picture, and a ' . $label . ' pin needs one. Take ' . $label . ' off this post, or post a photo (the pin can link to the address).');
+            }
+        } elseif ($files === []) {
             // a words-only post (2026-12-14)
             if (empty($info['text'])) {
                 $needs = empty($info['image']) ? ['a video', 'a video'] : ['a photo or a video', 'a photo'];

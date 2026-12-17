@@ -117,7 +117,10 @@ class StudioAiController extends StudioBaseController
             }
             $platforms = array_values(array_intersect((array) $request->input('platforms', []), array_keys(\App\Services\Studio\Platforms\StudioPlatforms::offered())));
 
-            return $this->ok(['caption' => StudioText::caption($about, $brand, $platforms ?: ['instagram'])]);
+            // 2026-12-18: emoji as asked (none = a text-only post)
+            $emoji = in_array($request->input('emoji'), StudioText::EMOJI, true) ? (string) $request->input('emoji') : 'some';
+
+            return $this->ok(['caption' => StudioText::caption($about, $brand, $platforms ?: ['instagram'], $emoji)]);
         } catch (\Throwable $e) {
             return $this->fail(StudioErrors::say($e, 'The AI could not be reached (the error is in the server log). Try again.'), 502);
         }

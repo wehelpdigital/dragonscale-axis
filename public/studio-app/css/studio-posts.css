@@ -53,6 +53,7 @@
 /* ---------------- a post's page ---------------- */
 #studio.pi-page .pi-top { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: 1rem; }
 #studio.pi-page .pi-top .pi-title { flex: 1 1 18rem; font-weight: 600; }
+#studio.pi-page .pi-custom.is-on { background: rgba(var(--bs-success-rgb), .14); color: var(--bs-success-text-emphasis); border-color: rgba(var(--bs-success-rgb), .45); } /* 2026-12-18: Custom */
 #studio.pi-page .pi-occasion { display: inline-flex; align-items: center; gap: .3rem; font-size: .85rem; font-weight: 600; padding: .3rem .7rem; border-radius: 999px; background: rgb(253 126 20 / .12); color: var(--bs-emphasis-color); }
 #studio.pi-page .pi-occasion i { color: #fd7e14; }
 #studio .pi-file { display: grid; grid-template-columns: minmax(10rem, 15rem) 1fr; gap: 1rem; padding: 1rem 0; border-top: 1px solid var(--bs-border-color); }

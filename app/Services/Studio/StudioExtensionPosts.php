@@ -63,6 +63,11 @@ use RuntimeException;
  * task's fallbackUrl, used by the extension only when the new page could not be used
  * and old.reddit still lets the account in.
  *
+ * Since 2026-12-18 a post may be a link post (StudioPost::linkData(), no file): the task
+ * carries `link` (the real address, StudioLinks::linkFor) — on the profile with textOnly,
+ * the extension pasting the address at the bottom so Facebook draws its card; on Reddit kind
+ * "link" on the submit page's "Link" tab. Those wait for LINK_AGENT (1.9.0).
+ *
  * State lives in studio_post_targets.processing (json), studio_accounts.meta and
  * the cache (the last step's time): no tables of its own.
  */
@@ -98,6 +103,13 @@ class StudioExtensionPosts
      * waited 2 minutes and gave up). A video on the profile waits for it; the rest do not.
      */
     public const PROFILE_VIDEO_AGENT = '1.7.1';
+
+    /**
+     * 2026-12-18: the version that posts a link post (the link's preview card, no file): on the
+     * profile it puts the address at the bottom and waits for Facebook to draw the card; on
+     * Reddit it is a link post (the "Link" tab). Only link posts wait for it.
+     */
+    public const LINK_AGENT = '1.9.0';
 
     /** Most pictures the extension posts in one post (Facebook's post box, a Reddit gallery). */
     public const MAX_PHOTOS = ['fbprofile' => 10, 'reddit' => 20];
@@ -240,7 +252,7 @@ class StudioExtensionPosts
             }
         }
         if ($t->platform === 'fbprofile') {
-            if ($files === [] && trim($t->captionText()) === '') {
+            if ($files === [] && trim($t->captionText()) === '' && ! $t->linkData()) {
                 throw new RuntimeException('This post has no photo, no video and no words. Write the words (or add a photo) and press Retry.');
             }
             foreach ($files as $f) {
@@ -274,11 +286,15 @@ class StudioExtensionPosts
 
     /**
      * How the extension posts this target (2026-12-14): fbprofile words|one|photos;
-     * reddit text|image|gallery (a gallery that already failed goes as one image).
+     * reddit text|image|gallery (a gallery that already failed goes as one image);
+     * link (2026-12-18) on either: a link post, no file.
      */
     public static function shape(StudioPostTarget $t): string
     {
         $n = count($t->mediaIdList());
+        if ($n === 0 && $t->linkData()) {
+            return 'link';
+        }
         if ($t->platform === 'fbprofile') {
             return $n === 0 ? 'words' : ($n === 1 ? 'one' : 'photos');
         }
@@ -291,12 +307,17 @@ class StudioExtensionPosts
     }
 
     /**
-     * The extension version this target needs: REDDIT_AGENT for any Reddit post (2026-12-15),
+     * The extension version this target needs: LINK_AGENT for a link post (2026-12-18),
+     * REDDIT_AGENT for any other Reddit post (2026-12-15),
      * PROFILE_VIDEO_AGENT for a video on the profile (2026-12-17), NEW_KINDS_AGENT for words
      * only / several photos on the profile, else MIN_AGENT.
      */
     public static function agentFor(StudioPostTarget $t): string
     {
+        // 2026-12-18: a link post, on the profile or on Reddit
+        if (self::shape($t) === 'link') {
+            return self::LINK_AGENT;
+        }
         if ($t->platform === 'reddit') {
             return self::REDDIT_AGENT;
         }
@@ -320,7 +341,7 @@ class StudioExtensionPosts
     /** Why a target waits for a newer extension, for a message ("to post ... "). */
     private static function needWords(StudioPostTarget $t): string
     {
-        if ($t->platform === 'reddit') {
+        if ($t->platform === 'reddit' && self::shape($t) !== 'link') {
             return 'to post ' . self::onWhere($t) . ' (Reddit closed old.reddit.com, where older versions posted)';
         }
 
@@ -658,6 +679,7 @@ class StudioExtensionPosts
     private static function shapeWords(StudioPostTarget $t): string
     {
         return match (self::shape($t)) {
+            'link' => 'a link post',
             'words' => 'a post with words only',
             'photos' => 'several photos in one post',
             'gallery' => 'a gallery of photos',
@@ -681,32 +703,38 @@ class StudioExtensionPosts
             throw new RuntimeException('A photo or video of this post is no longer in the library. Pick it again (or another one) and press Retry.');
         }
         $media = array_map(fn (StudioMedia $m) => self::fileOf($m), $files);
+        // a link post (2026-12-18): the real address, which Facebook / Reddit draw the card from
+        $link = $files === [] ? StudioLinks::linkFor($t) : null;
         if ($t->platform === 'fbprofile') {
             $task = ['id' => 'pp-' . $t->id, 'type' => 'profile_post', 'url' => 'https://www.facebook.com/me', 'caption' => $t->captionText(), 'again' => false, 'media' => $media];
             if ($files === []) {
-                return $task + ['textOnly' => true];
+                return $task + ['textOnly' => true] + ($link ? ['link' => $link] : []);
             }
 
             return $task + ['maxBytes' => $files[0]->kind === 'video' ? self::$maxVideoBytes : self::MAX_IMAGE_BYTES] + $media[0];
         }
         $sub = (string) $a->externalId;
         $shape = self::shape($t);
-        $kind = $shape === 'text' ? 'text' : ($shape === 'gallery' ? 'gallery' : 'image');
+        $kind = $shape === 'link' && $link ? 'link' : ($shape === 'text' || $shape === 'link' ? 'text' : ($shape === 'gallery' ? 'gallery' : 'image'));
         $body = self::redditBody($t);
         // 2026-12-15: www.reddit.com's submit page, on its "Text" or "Images & Video" tab (Reddit closed
         // old.reddit.com, where 1.4–1.6 posted); the account's own profile (u_<name>) has its own submit page there
         $base = stripos($sub, 'u_') === 0
             ? 'https://www.reddit.com/user/' . rawurlencode(substr($sub, 2))
             : 'https://www.reddit.com/r/' . rawurlencode($sub);
-        $url = $base . '/submit/?type=' . ($kind === 'text' ? 'TEXT' : 'IMAGE');
+        $url = $base . '/submit/?type=' . (['text' => 'TEXT', 'link' => 'LINK'][$kind] ?? 'IMAGE');
         $task = ['id' => 'rp-' . $t->id, 'type' => 'reddit_post', 'url' => $url,
-            // old.reddit's form: only when the new page cannot be used and old.reddit still lets the account in (no galleries there)
+            // old.reddit's form: only when the new page cannot be used and old.reddit still lets the account in (no galleries there;
+            // its plain /submit is the link form)
             'fallbackUrl' => $kind === 'gallery' ? null : 'https://old.reddit.com/r/' . rawurlencode($sub) . '/submit' . ($kind === 'text' ? '?selftext=true' : ''),
             'subreddit' => $sub, 'username' => self::username($a), 'title' => self::redditTitle($t), 'body' => $body, 'kind' => $kind,
             'flair' => self::flair($a),
-            // picture posts: the words in the post's own text box when the page shows one, else its first comment
+            // picture and link posts: the words in the post's own text box when the page shows one, else its first comment
             'bodyAsComment' => $kind !== 'text' && $body !== '',
             'again' => false];
+        if ($kind === 'link') {
+            return $task + ['media' => [], 'link' => $link];
+        }
         if ($kind === 'text') {
             return $task + ['media' => []];
         }
@@ -1077,8 +1105,13 @@ class StudioExtensionPosts
         if ($own !== '') {
             return self::cutTitle($own)[0];
         }
+        $first = self::splitCaption($t->writtenCaption())[0];
+        if ($first === '' && $t->mediaIdList() === [] && ($link = $t->linkData())) {
+            // a link post with no words (2026-12-18): the link's own title
+            return self::cutTitle(self::noTags((string) ($link['title'] ?? '')))[0];
+        }
 
-        return self::splitCaption($t->writtenCaption())[0];
+        return $first;
     }
 
     /**

@@ -45,6 +45,9 @@
  *     friend_self    your own profile's followers and friends (once a day)
  *     DS AXIS keeps the pace low (a few requests a day, hours apart, days off) and
  *     stops it all for days at any limit message; the tab never stays open for these.
+ *   (1.9.0, 2026-12-18) link posts (task.link, no file): profile_post pastes the address at
+ *                 the bottom and waits for Facebook's link card; reddit_post kind "link" on the
+ *                 submit page's "Link" tab (old.reddit's link form as the fallback).
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -357,14 +360,17 @@ function badTask(task) {
   const linksOk = () => mediaList(task).length > 0 && mediaList(task).length <= MAX_FILES && mediaList(task).every((m) => /^https?:\/\//i.test(String(m.mediaUrl || '')));
   if (type === 'profile_post') {
     if (!FACEBOOK_URL.test(url)) return { code: 'bad_task', message: 'The profile address is not a Facebook one.' };
-    // 1.6.0: words only
-    if (task.textOnly) return String(task.caption || '').trim() ? null : { code: 'bad_task', message: 'The post has no words and no photo.' };
+    // 1.6.0: words only (1.9.0: a link post, whose link alone may be the post)
+    if (task.link && !/^https?:\/\//i.test(String(task.link))) return { code: 'bad_task', message: 'The post’s link is not a web address.' };
+    if (task.textOnly) return String(task.caption || '').trim() || task.link ? null : { code: 'bad_task', message: 'The post has no words and no photo.' };
     return linksOk() ? null : { code: 'bad_task', message: 'The post has no photo or video to download.' };
   }
   if (type === 'reddit_post') {
     if (!REDDIT.test(url)) return { code: 'bad_task', message: 'The submit address is not a Reddit one.' };
     if (!String(task.title || '').trim() || !String(task.username || '').trim()) return { code: 'bad_task', message: 'The Reddit post needs a title and the Reddit account to post as.' };
     if ((task.kind === 'image' || task.kind === 'gallery') && !linksOk()) return { code: 'bad_task', message: 'The Reddit picture post has no picture to download.' };
+    // 1.9.0: a link post
+    if (task.kind === 'link' && !/^https?:\/\//i.test(String(task.link || ''))) return { code: 'bad_task', message: 'The Reddit link post has no web address.' };
     if (task.fallbackUrl && !OLD_REDDIT.test(String(task.fallbackUrl))) return { code: 'bad_task', message: 'The old.reddit address is not an old.reddit.com one.' };
     return null;
   }
@@ -763,7 +769,7 @@ async function runTask(task) {
       if (bad) return { ok: false, error: bad };
       if (POSTS.includes(type)) {
         await chrome.storage.local.set({ postTask: { taskId: id, type, pressed: false, at: Date.now() } });
-        if (type === 'profile_post' ? !task.textOnly : task.kind !== 'text') await download(task);
+        if (type === 'profile_post' ? !task.textOnly : !['text', 'link'].includes(task.kind)) await download(task);
       }
       // a group share from the Page post itself (Share > Group) starts on the post
       const first = type === 'group_share' && task.mode === 'share' ? task.postUrl : task.url;

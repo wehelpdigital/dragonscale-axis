@@ -19,10 +19,12 @@ use App\Services\Studio\StudioErrors;
 use App\Services\Studio\StudioExtensionPosts;
 use App\Services\Studio\StudioGroupFinder;
 use App\Services\Studio\StudioGroupShares;
+use App\Services\Studio\StudioLinkPreview;
 use App\Services\Studio\StudioPriority;
 use App\Services\Studio\StudioPublisher;
 use App\Services\Studio\StudioStorage;
 use App\Services\Studio\StudioText;
+use App\Services\Studio\StudioVoice;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -46,6 +48,9 @@ use Illuminate\Support\Str;
  * (mediaIds), its own time and the best-time engine's reason (autoTime).
  * 2026-12-17: "Priority" (when=priority): each account's post takes its nearest AI
  * time and the AI-picked posts after it move back (StudioPriority).
+ * 2026-12-18: a link post (`link`: its address; the preview is read here, StudioLinkPreview)
+ * has no files and shows the link's card on each platform; `custom` (the admin wrote it)
+ * keeps its captions for the AI writer to learn from (StudioVoice).
  */
 class StudioSchedulerController extends StudioBaseController
 {
@@ -158,6 +163,8 @@ class StudioSchedulerController extends StudioBaseController
                 'action' => route('studio-scheduler.action'),
                 'tiktok' => route('studio-scheduler.tiktok'),
                 'bestTime' => route('studio-scheduler.best-time'),
+                'linkPreview' => route('studio-scheduler.link'),
+                'writing' => route('studio-writing.index'),
                 'analytics' => route('studio-analytics.index'),
                 'design' => route('studio-design.index'),
                 'groups' => route('studio-groups.index'),
@@ -268,9 +275,10 @@ class StudioSchedulerController extends StudioBaseController
         foreach ($posts as $p) {
             $m = $ids[$p->id] ? $media->get($ids[$p->id]) : null;
             $files = count($p->mediaIdList());
+            $link = $m ? null : $p->linkData();
             $out[$p->id] = [
-                'thumb' => $m ? $m->thumbUrl() : null,
-                'kind' => $m ? $m->kind : 'text',
+                'thumb' => $m ? $m->thumbUrl() : ($link['image'] ?? null),
+                'kind' => $m ? $m->kind : ($link ? 'link' : 'text'),
                 'more' => max(0, $files - 1),
             ];
         }
@@ -367,6 +375,8 @@ class StudioSchedulerController extends StudioBaseController
             'media' => $postFiles[0] ?? ($post->media ? $post->media->toLibrary() : null),
             'title' => $post->title,
             'caption' => $post->caption,
+            'link' => $post->linkData(), // 2026-12-18: a link post's link and preview
+            'custom' => (bool) $post->custom, // 2026-12-18: the admin wrote it (the AI writer learns from it)
             'status' => $post->status,
             'editable' => in_array($post->status, ['draft', 'scheduled', 'failed', 'canceled'], true),
             'autoTime' => (bool) $post->autoTime,
@@ -492,6 +502,7 @@ class StudioSchedulerController extends StudioBaseController
      *    nearest AI time, the AI-picked posts after it moved back, 2026-12-17: the times are always worked
      *    out here, and a priority time an edited post already has is kept);
      *  - the older one-company one: {id?, brandId, mediaId, title?, caption, when, scheduledAt, targets}.
+     * 2026-12-18: link?: {url} (a link post: no files; the preview is read again here) and custom?: bool.
      */
     public function save(Request $request)
     {
@@ -515,6 +526,9 @@ class StudioSchedulerController extends StudioBaseController
             'targets.*.mediaIds.*' => 'integer',
             'targets.*.scheduledAt' => 'nullable|date',
             'targets.*.timeReason' => 'nullable|string|max:255',
+            'link' => 'nullable|array',
+            'link.url' => 'nullable|string|max:2000',
+            'custom' => 'nullable|boolean',
         ], [
             'scheduledAt.required_if' => 'Pick the date and time to post.',
             'targets.required_unless' => 'Tick at least one account to post to.',
@@ -557,6 +571,20 @@ class StudioSchedulerController extends StudioBaseController
         [$files, $why] = $this->files($ids);
         if ($why) {
             return $this->fail($why);
+        }
+
+        // 2026-12-18: a link post: no files; each platform shows the link's preview card
+        $link = null;
+        if ($composer && trim((string) $request->input('link.url')) !== '') {
+            $ownFiles = collect((array) $request->input('targets', []))->contains(fn ($t) => is_array($t) && ! empty($t['mediaIds']));
+            if ($files->isNotEmpty() || $ownFiles) {
+                return $this->fail('A link post has no photos or video: the link\'s preview is its picture. Take the files off, or take the link off.');
+            }
+            try {
+                $link = StudioLinkPreview::forSave((array) $request->input('link'));
+            } catch (\RuntimeException $e) {
+                return $this->fail($e->getMessage());
+            }
         }
 
         // the posts being edited: one (older shape) or every post of the group
@@ -699,7 +727,7 @@ class StudioSchedulerController extends StudioBaseController
                     $errors[] = $label . ': pick at least one Facebook group to share it in, or let the system pick, or choose no groups.';
                 }
             }
-            $errors = array_merge($errors, $this->check($account, $label, $list, $text, $options, $when, $time, $title, $mine?->id));
+            $errors = array_merge($errors, $this->check($account, $label, $list, $text, $options, $when, $time, $title, $mine?->id, $link));
             $targets[] = ['account' => $account, 'brand' => $brand, 'caption' => $ownCaption !== '' ? $ownCaption : null, 'options' => $options,
                 'mediaIds' => $own ? $own->pluck('id')->all() : null, 'at' => $time, 'reason' => $reason];
         }
@@ -729,7 +757,8 @@ class StudioSchedulerController extends StudioBaseController
         $saved = [];
         $failed = null;
         $moved = 0;
-        DB::transaction(function () use ($byBrand, $editing, $locked, $files, $title, $caption, $when, $autoDay, $priority, $plans, $at, $groupKey, $composer, &$saved, &$failed, &$moved) {
+        $custom = $request->boolean('custom');
+        DB::transaction(function () use ($byBrand, $editing, $locked, $files, $title, $caption, $link, $custom, $when, $autoDay, $priority, $plans, $at, $groupKey, $composer, &$saved, &$failed, &$moved) {
             // Priority: the AI-picked posts after the new ones move back first
             foreach ($plans as $plan) {
                 $moved += app(StudioPriority::class)->apply($plan);
@@ -747,6 +776,8 @@ class StudioSchedulerController extends StudioBaseController
                     'mediaIds' => $files->count() ? $files->pluck('id')->values()->all() : null,
                     'title' => $title !== '' ? $title : null,
                     'caption' => $caption,
+                    'link' => $link,
+                    'custom' => $custom,
                     'scheduledAt' => $when === 'draft' ? null : ($times[0] ?? $at),
                     'autoTime' => $when === 'auto',
                     'autoDay' => $when === 'auto' && $autoDay,
@@ -800,6 +831,15 @@ class StudioSchedulerController extends StudioBaseController
         if ($when === 'now') {
             $this->publishSoon();
         }
+        // 2026-12-18: a post tagged Custom keeps its captions for the AI writer (untagged: they go)
+        $learned = 0;
+        foreach ($saved as $p) {
+            try {
+                $learned += StudioVoice::syncPost($p->fresh());
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
         $n = count($saved);
         $companies = $n > 1 ? ' (' . $n . ' companies)' : '';
         $first = collect($targets)->pluck('at')->filter()->sort()->first();
@@ -814,6 +854,11 @@ class StudioSchedulerController extends StudioBaseController
         };
         if ($failed) {
             $message .= ' ' . $failed;
+        }
+        if ($custom && $learned) {
+            $message .= ' Kept in My writing: the AI writer learns from it.';
+        } elseif ($custom && StudioVoice::installed()) {
+            $message .= ' Tagged Custom, but its words are too short to learn from (' . StudioVoice::MIN_WORDS . ' words at least).';
         }
 
         return $this->ok([
@@ -852,15 +897,26 @@ class StudioSchedulerController extends StudioBaseController
     }
 
     /** What stops this account from taking these files and words at that time: a list of plain sentences. */
-    private function check(StudioAccount $account, string $label, Collection $files, string $text, array &$options, string $when, ?Carbon $at, string $title, ?int $postId): array
+    private function check(StudioAccount $account, string $label, Collection $files, string $text, array &$options, string $when, ?Carbon $at, string $title, ?int $postId, ?array $link = null): array
     {
         $errors = [];
         $info = $account->platformInfo();
         $video = $files->firstWhere('kind', 'video');
         $photos = $files->where('kind', 'image')->values();
-        $firstLine = mb_substr(trim((string) strtok($text !== '' ? $text : $title, "\n")), 0, 300);
+        // a link post with no words takes its title from the link's page
+        $firstLine = mb_substr(trim((string) strtok($text !== '' ? $text : ($title !== '' ? $title : (string) ($link['title'] ?? '')), "\n")), 0, 300);
 
-        if ($files->isEmpty()) {
+        if ($files->isEmpty() && $link) {
+            // 2026-12-18: a link post: the platform shows the link's preview card
+            $takes = config('studio.platforms.' . $account->platform . '.link', false);
+            if (! $takes) {
+                $errors[] = in_array($account->platform, ['youtube', 'tiktok'], true)
+                    ? $label . ' takes videos only, not a link. Untick it for this post.'
+                    : $label . ' does not show link previews (links in its captions do not open). Untick it for this post, or post a photo.';
+            } elseif ($takes === 'image' && empty($link['image'])) {
+                $errors[] = $label . ' pins a picture, and this link\'s page has no preview picture. Untick it for this post, or post a photo.';
+            }
+        } elseif ($files->isEmpty()) {
             if (! ($info['text'] ?? false)) {
                 $errors[] = $label . ' needs a photo or video: it does not take a post with words only.';
             } elseif ($text === '') {
@@ -1199,6 +1255,27 @@ class StudioSchedulerController extends StudioBaseController
     {
         $post->targets()->where('status', 'processing')->whereIn('platform', StudioExtensionPosts::PLATFORMS)->get()
             ->each(fn ($t) => StudioExtensionPosts::cancel($t));
+    }
+
+    /**
+     * {url} → the link's preview for the composer's card (2026-12-18, link posts): {link: {url, title,
+     * description, image, site, kind, videoId, found, note}}. Read again (from the cache) when the post is saved.
+     */
+    public function linkPreview(Request $request)
+    {
+        $url = trim((string) $request->input('url'));
+        if ($url === '') {
+            return $this->fail('Paste the link first.');
+        }
+        try {
+            return $this->ok(['link' => StudioLinkPreview::get(mb_substr($url, 0, 2000))]);
+        } catch (\RuntimeException $e) {
+            return $this->fail($e->getMessage());
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $this->fail('The link could not be read just now. Try again.', 500);
+        }
     }
 
     /** ?account= — TikTok's own word on what this account may post (nickname, privacy choices). */

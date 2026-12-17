@@ -114,6 +114,33 @@ class StudioText
         'x' => [15, 40],
     ];
 
+    /**
+     * How many emoji a caption carries (2026-12-18, the user: "the ability to do a post that is
+     * 'text only' as well as a post with emojis"): none = text only, some = as the platform's
+     * rule says, many = one on most lines.
+     */
+    public const EMOJI = ['some', 'many', 'none'];
+
+    /** The emoji rule for a caption, to put after the platform's own (empty for "some"). */
+    public static function emojiRule(string $emoji): string
+    {
+        return match ($emoji) {
+            'none' => "\nEMOJI: NONE AT ALL. This is a text-only post: no emoji and no emoji markers anywhere. Mark points with a dash (-) or numbers. This overrides every emoji rule above.",
+            'many' => "\nEMOJI: generous. Start the hook and most lines and points with an emoji that fits (10 to 18 in all for a long post, fewer for a short one), never several in a row and never a wall of them. This overrides the emoji counts above.",
+            default => '',
+        };
+    }
+
+    /** The words with every emoji taken out (a text-only post), the spacing kept tidy. */
+    public static function noEmoji(string $text): string
+    {
+        $text = (string) preg_replace('/[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B00}-\x{2BFF}\x{2300}-\x{23FF}\x{FE0F}\x{200D}\x{20E3}\x{E0020}-\x{E007F}]/u', '', $text);
+        $text = (string) preg_replace('/^[ \t]+/mu', '', $text);
+        $text = (string) preg_replace('/[ \t]{2,}/u', ' ', $text);
+
+        return trim((string) preg_replace("/[ \t]+\n/u", "\n", $text));
+    }
+
     /** Platforms whose captions are mostly English; the others take easy Taglish. */
     private const ENGLISH_FIRST = ['linkedin', 'linkedin_page', 'pinterest', 'reddit', 'youtube', 'x'];
 
@@ -124,8 +151,9 @@ class StudioText
      * character limit (so a post that also goes to Pinterest stays within 500
      * characters; ask for Pinterest on its own for full-length Facebook words).
      */
-    public static function caption(string $about, ?StudioBrand $brand, array $platforms): string
+    public static function caption(string $about, ?StudioBrand $brand, array $platforms, string $emoji = 'some'): string
     {
+        $emoji = in_array($emoji, self::EMOJI, true) ? $emoji : 'some';
         $platforms = array_values(array_unique(array_filter(array_map('strval', $platforms)))) ?: ['instagram'];
         $limit = min(array_map(fn ($p) => (int) config('studio.platforms.' . $p . '.captionMax', 2200), $platforms));
         [$low, $high] = self::wordRange($platforms, $limit);
@@ -173,7 +201,9 @@ class StudioText
                 . ($brand->defaultHashtags && ! $onlyReddit ? "\nIts usual hashtags: " . $brand->defaultHashtags : '')
                 . "\nAbout the brand itself say only what this description says: never invent features, results, prices, dates or customers." : '')
             . "\n\n" . StudioPostMaker::VOICE
-            . "\n" . $style . $language . $notes
+            . "\n" . $style . $language . $notes . ($onlyReddit ? '' : self::emojiRule($emoji))
+            // 2026-12-18: the admin's own posts tagged Custom, and what the AI learned from them
+            . StudioVoice::block($brand, $platforms)
             . "\nNever invent facts the brief does not give. Plain text, no markdown, no **bold**. Answer with the caption only.";
         $text = trim(self::complete($system, 'What the post is about: ' . trim($about) . "\nPlatforms: " . implode(', ', $platforms), 3000, 0.8, [], 90, 'medium'));
         $text = trim((string) preg_replace('/^"(.*)"$/su', '$1', $text));
@@ -182,6 +212,9 @@ class StudioText
         $text = str_replace(['**', '__'], '', $text);
         if ($onlyReddit) {
             $text = trim((string) preg_replace('/(^|\s)#[\p{L}\p{N}_]+/u', '$1', $text));
+        }
+        if ($emoji === 'none') {
+            $text = self::noEmoji($text);
         }
 
         return StudioPostMaker::fit($text, $limit);

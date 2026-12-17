@@ -26,3 +26,13 @@ Route::get('/studio-make', [StudioMakeController::class, 'index'])->name('studio
 Route::post('/studio-make-ideas', [StudioMakeController::class, 'ideas'])->name('studio-make.ideas')->middleware(['auth', 'throttle:20,1']);
 Route::post('/studio-make-captions', [StudioMakeController::class, 'captions'])->name('studio-make.captions')->middleware(['auth', 'throttle:60,1']);
 Route::post('/studio-make-save', [StudioMakeController::class, 'save'])->name('studio-make.save')->middleware('auth');
+
+/*
+ * 2026-12-18: link posts (the Scheduler composer reads a link's preview card) and Studio > My writing: the AI
+ * writer's library of the admin's own posts (tagged Custom in the Scheduler or the Post library, or pasted here).
+ */
+Route::post('/studio-scheduler-link', [App\Http\Controllers\Studio\StudioSchedulerController::class, 'linkPreview'])->name('studio-scheduler.link')->middleware(['auth', 'throttle:60,1']);
+Route::get('/studio-writing', [App\Http\Controllers\Studio\StudioWritingController::class, 'index'])->name('studio-writing.index')->middleware('auth');
+Route::get('/studio-writing-data', [App\Http\Controllers\Studio\StudioWritingController::class, 'data'])->name('studio-writing.data')->middleware('auth');
+Route::post('/studio-writing-save', [App\Http\Controllers\Studio\StudioWritingController::class, 'save'])->name('studio-writing.save')->middleware('auth');
+Route::post('/studio-writing-action', [App\Http\Controllers\Studio\StudioWritingController::class, 'action'])->name('studio-writing.action')->middleware(['auth', 'throttle:30,1']);

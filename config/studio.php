@@ -53,17 +53,19 @@ return [
     // Page): that account's meta.app is "instagram" (StudioPlatforms::forAccount).
     // 2026-12-14: 'text' = takes a words-only post; 'images' = most photos in one post (0 = no photos;
     // more than 1 = a carousel / album / gallery). Video posts stay one video.
+    // 'link' (2026-12-18): takes a link post (the link's preview card, no file): true, 'image' (Pinterest: a pin of
+    // the link's preview picture, so the link needs one) or false (Instagram: links in captions do not open).
     'platforms' => [
-        'facebook' => ['label' => 'Facebook Page', 'icon' => 'bxl-facebook-circle', 'color' => '#1877f2', 'app' => 'meta', 'video' => true, 'image' => true, 'captionMax' => 5000, 'maxSeconds' => 900, 'text' => true, 'images' => 10],
-        'fbprofile' => ['label' => 'Facebook profile', 'icon' => 'bxl-facebook-square', 'color' => '#1659c7', 'app' => 'extension', 'video' => true, 'image' => true, 'captionMax' => 5000, 'maxSeconds' => 900, 'text' => true, 'images' => 10],
-        'instagram' => ['label' => 'Instagram', 'icon' => 'bxl-instagram', 'color' => '#e1306c', 'app' => 'meta', 'video' => true, 'image' => true, 'captionMax' => 2200, 'maxSeconds' => 900, 'text' => false, 'images' => 20], // carousels take up to 20 (developers.facebook.com/docs/instagram-platform/content-publishing)
-        'youtube' => ['label' => 'YouTube', 'icon' => 'bxl-youtube', 'color' => '#ff0000', 'app' => 'google', 'video' => true, 'image' => false, 'captionMax' => 5000, 'titleMax' => 100, 'maxSeconds' => 43200, 'text' => false, 'images' => 0],
-        'tiktok' => ['label' => 'TikTok', 'icon' => 'bxl-tiktok', 'color' => '#111111', 'app' => 'tiktok', 'video' => true, 'image' => false, 'captionMax' => 2200, 'maxSeconds' => 600, 'text' => false, 'images' => 0],
-        'linkedin' => ['label' => 'LinkedIn profile', 'icon' => 'bxl-linkedin-square', 'color' => '#0a66c2', 'app' => 'linkedin', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800, 'oneForAll' => true, 'text' => true, 'images' => 20],
-        'linkedin_page' => ['label' => 'LinkedIn Page', 'icon' => 'bxl-linkedin', 'color' => '#004182', 'app' => 'linkedin_pages', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800, 'off' => true, 'text' => true, 'images' => 20], // off 2026-12-09: LinkedIn posts go on the admin's own profile
-        'pinterest' => ['label' => 'Pinterest', 'icon' => 'bxl-pinterest', 'color' => '#e60023', 'app' => 'pinterest', 'video' => true, 'image' => true, 'captionMax' => 500, 'titleMax' => 100, 'maxSeconds' => 900, 'text' => false, 'images' => 5],
-        'reddit' => ['label' => 'Reddit', 'icon' => 'bxl-reddit', 'color' => '#ff4500', 'app' => 'extension', 'video' => false, 'image' => true, 'captionMax' => 10000, 'titleMax' => 300, 'maxSeconds' => 0, 'text' => true, 'images' => 20],
-        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-x-logo', 'color' => '#000000', 'app' => 'x', 'video' => true, 'image' => true, 'captionMax' => 280, 'maxSeconds' => 140, 'off' => true, 'text' => true, 'images' => 4],
+        'facebook' => ['label' => 'Facebook Page', 'icon' => 'bxl-facebook-circle', 'color' => '#1877f2', 'app' => 'meta', 'video' => true, 'image' => true, 'captionMax' => 5000, 'maxSeconds' => 900, 'text' => true, 'link' => true, 'images' => 10],
+        'fbprofile' => ['label' => 'Facebook profile', 'icon' => 'bxl-facebook-square', 'color' => '#1659c7', 'app' => 'extension', 'video' => true, 'image' => true, 'captionMax' => 5000, 'maxSeconds' => 900, 'text' => true, 'link' => true, 'images' => 10],
+        'instagram' => ['label' => 'Instagram', 'icon' => 'bxl-instagram', 'color' => '#e1306c', 'app' => 'meta', 'video' => true, 'image' => true, 'captionMax' => 2200, 'maxSeconds' => 900, 'text' => false, 'link' => false, 'images' => 20], // carousels take up to 20 (developers.facebook.com/docs/instagram-platform/content-publishing)
+        'youtube' => ['label' => 'YouTube', 'icon' => 'bxl-youtube', 'color' => '#ff0000', 'app' => 'google', 'video' => true, 'image' => false, 'captionMax' => 5000, 'titleMax' => 100, 'maxSeconds' => 43200, 'text' => false, 'link' => false, 'images' => 0],
+        'tiktok' => ['label' => 'TikTok', 'icon' => 'bxl-tiktok', 'color' => '#111111', 'app' => 'tiktok', 'video' => true, 'image' => false, 'captionMax' => 2200, 'maxSeconds' => 600, 'text' => false, 'link' => false, 'images' => 0],
+        'linkedin' => ['label' => 'LinkedIn profile', 'icon' => 'bxl-linkedin-square', 'color' => '#0a66c2', 'app' => 'linkedin', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800, 'oneForAll' => true, 'text' => true, 'link' => true, 'images' => 20],
+        'linkedin_page' => ['label' => 'LinkedIn Page', 'icon' => 'bxl-linkedin', 'color' => '#004182', 'app' => 'linkedin_pages', 'video' => true, 'image' => true, 'captionMax' => 3000, 'maxSeconds' => 1800, 'off' => true, 'text' => true, 'link' => true, 'images' => 20], // off 2026-12-09: LinkedIn posts go on the admin's own profile
+        'pinterest' => ['label' => 'Pinterest', 'icon' => 'bxl-pinterest', 'color' => '#e60023', 'app' => 'pinterest', 'video' => true, 'image' => true, 'captionMax' => 500, 'titleMax' => 100, 'maxSeconds' => 900, 'text' => false, 'link' => 'image', 'images' => 5],
+        'reddit' => ['label' => 'Reddit', 'icon' => 'bxl-reddit', 'color' => '#ff4500', 'app' => 'extension', 'video' => false, 'image' => true, 'captionMax' => 10000, 'titleMax' => 300, 'maxSeconds' => 0, 'text' => true, 'link' => true, 'images' => 20],
+        'x' => ['label' => 'X (Twitter)', 'icon' => 'bx-x-logo', 'color' => '#000000', 'app' => 'x', 'video' => true, 'image' => true, 'captionMax' => 280, 'maxSeconds' => 140, 'off' => true, 'text' => true, 'link' => true, 'images' => 4],
     ],
 
     // 2026-12-09: which platforms a company posts to (studio_brands.platforms;

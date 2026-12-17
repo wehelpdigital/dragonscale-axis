@@ -19,6 +19,14 @@
  *   6 When: a time, "Best time (AI picks)" (a time per account, may move
  *     later), now, or a draft.
  * Saving makes one post per company, all with one groupKey.
+ *
+ * 2026-12-18 (the user: "share a link or a youtube video ... it does not auto create the
+ * preview ... the ability to do a post that is text only as well as a post with emojis ...
+ * a button to tag it as custom"): step 3 shows Photos & video, a Link (its preview read by
+ * the server, st.link; each platform shows the link's card) or Text only (st.view); step 5
+ * has Custom (st.custom: its words go to Studio > My writing for the AI writer to learn
+ * from) and an emoji choice for Write with AI. Captions get the styled-letters / emoji bar
+ * (studio-textstyle.js, textarea[data-textstyle]).
  */
 $(function () {
     'use strict';
@@ -38,7 +46,7 @@ $(function () {
     const STEPS = [
         [1, 'Where to post'],
         [2, 'Where it gets shared'],
-        [3, 'Photos or video'],
+        [3, 'Photos, video, link'],
         [4, 'Finish for each'],
         [5, 'Words'],
         [6, 'When'],
@@ -533,6 +541,7 @@ $(function () {
     function filesOf(key) {
         const s = slot(key);
         if (s.fixed) return s.fixed;
+        if (st.view !== 'files') return []; // a link post or text only carries no files
         if (s.mode === 'saved' && s.files) return s.files;
         return st.files;
     }
@@ -545,8 +554,16 @@ $(function () {
         const p = plat(acc.platform);
         const s = slot(key);
         const list = mediaOf(filesOf(key));
+        if (!list.length && st.view === 'link' && !s.fixed) {
+            // a link post: the platform shows the link's preview card (config studio.platforms.*.link)
+            if (!p.link) {
+                return { ok: false, text: ['youtube', 'tiktok'].includes(acc.platform) ? 'takes videos only, not a link' : 'does not show link previews' };
+            }
+            if (p.link === 'image' && st.link && !st.link.image) return { ok: false, text: 'pins a picture, and this link has no preview picture' };
+            return { ok: true, text: st.link ? 'the link\'s preview' : 'a link' };
+        }
         if (!list.length) {
-            return p.text ? { ok: true, text: 'words only' } : { ok: false, text: 'needs a photo or video', soft: !s.fixed };
+            return p.text ? { ok: true, text: 'text only' } : { ok: false, text: 'needs a photo or video', soft: !s.fixed && st.view === 'files' };
         }
         const video = list.find((m) => m.kind === 'video');
         if (video) {
@@ -613,6 +630,9 @@ $(function () {
             preBrand: Number(o.brand || C.preBrand || 0) || null,
             designWait: null,
             seen: {},
+            view: 'files', // 2026-12-18: what the post shows: files | link | text
+            link: null, // a link post's preview {url, title, description, image, site, kind, videoId, note}
+            custom: false, // the admin wrote it: its words go to My writing
         };
         const rows = liRows();
         st.liBrand = (st.preBrand && rows.some((a) => a.brandId === st.preBrand) ? st.preBrand : (rows[0] || {}).brandId) || null;
@@ -649,6 +669,8 @@ $(function () {
         $('#schAiResult').val('');
         $('#schErr').text('');
         if (!o.edit) $('#schAiPrompt').val('');
+        $('#schLinkUrl').val(st.link ? st.link.url : '');
+        renderCustom();
         go(1);
         bootstrap.Modal.getOrCreateInstance(document.getElementById('schModal')).show();
     }
@@ -661,6 +683,9 @@ $(function () {
         const first = open[0] || edit.posts[0];
         st.files = (first.postMediaIds || []).map(Number);
         (first.postFiles || []).forEach((m) => media.set(m.id, m));
+        st.link = first.link && first.link.url ? first.link : null;
+        st.view = st.link ? 'link' : 'files';
+        st.custom = !!first.custom;
         st.caption = first.caption || '';
         st.title = first.title || '';
         st.when = first.status === 'draft' ? 'draft' : first.priority ? 'priority' : first.autoTime ? (first.autoDay ? 'autoday' : 'auto') : 'later';
@@ -716,6 +741,7 @@ $(function () {
         if (n === 2) renderShares();
         if (n === 3) {
             renderLibNote();
+            renderMode();
             renderTray();
             renderPick();
             renderFits();
@@ -742,8 +768,9 @@ $(function () {
         if (n === 3) {
             const bad = keys.some((k) => !fitOf(k).ok && !fitOf(k).fix);
             const list = mediaOf(st.files);
-            const note = !list.length ? 'Words only' : list[0].kind === 'video' ? '1 video' : plural(list.length, 'photo');
-            return { note, ok: !bad, warn: bad };
+            const note = st.view === 'link' ? (st.link ? 'Link: ' + (st.link.site || hostOf(st.link.url)) : 'Link (paste it)') : !list.length ? 'Text only' : list[0].kind === 'video' ? '1 video' : plural(list.length, 'photo');
+            const noLink = st.view === 'link' && !st.link;
+            return { note, ok: !bad && !noLink, warn: bad || noLink };
         }
         if (n === 4) {
             const withPhotos = keys.filter((k) => mediaOf(filesOf(k)).some((m) => m.kind === 'image') && !slot(k).fixed);
@@ -995,6 +1022,132 @@ $(function () {
             + esc(st.lib.brandName || 'Its company') + '\'s accounts take the post\'s own pictures, reel and captions. Files picked here go to any other account you ticked.</div></div>');
     }
 
+    // ------------------------------------------------------------------
+    // 2026-12-18: what the post shows. Photos & video (the library below),
+    // a link (the server reads its preview; no files), or text only.
+    // A Post library post keeps its own files: no link there.
+    // ------------------------------------------------------------------
+
+    const hostOf = (url) => {
+        try {
+            return new URL(url).hostname.replace(/^www\./, '');
+        } catch (e) {
+            return '';
+        }
+    };
+
+    function renderMode() {
+        $('#schMode').prop('hidden', !!st.lib);
+        $('#schMode [data-mode]').each(function () {
+            const on = this.dataset.mode === st.view;
+            $(this).toggleClass('is-on', on).attr('aria-pressed', on ? 'true' : 'false');
+        });
+        $('#schLinkPane').prop('hidden', st.view !== 'link');
+        $('#schModal [data-files-only]').prop('hidden', st.view !== 'files');
+        renderLinkCard();
+    }
+
+    /** The link's card as the platforms show it (picture, site, title, words). */
+    function linkCardHtml(l, removable, stacked) {
+        const yt = l.kind === 'youtube';
+        return '<div class="sc2-linkcard' + (yt ? ' is-yt' : '') + (stacked ? ' is-stacked' : '') + '">'
+            + (l.image ? '<div class="pic"><img src="' + esc(l.image) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' + (yt ? '<span class="play" aria-hidden="true"><i class="bx bx-play"></i></span>' : '') + '</div>'
+                : '<div class="pic none" aria-hidden="true"><i class="bx bx-link"></i></div>')
+            + '<div class="txt"><small class="site">' + (yt ? '<i class="bx bxl-youtube"></i> ' : '') + esc(l.site || hostOf(l.url)) + '</small>'
+            + '<b class="text-dark">' + esc(l.title || l.url) + '</b>'
+            + (l.description ? '<span class="d text-secondary">' + esc(l.description) + '</span>' : '')
+            + '<a href="' + esc(l.url) + '" target="_blank" rel="noopener noreferrer" class="u">' + esc(l.url) + ' <i class="bx bx-link-external"></i></a></div>'
+            + (removable ? '<button type="button" class="btn btn-sm btn-light x" data-link-rm aria-label="Take the link off"><i class="bx bx-x"></i></button>' : '')
+            + '</div>';
+    }
+
+    function renderLinkCard() {
+        if (st.view !== 'link') return;
+        if (!st.link) {
+            $('#schLinkCard').html('<div class="text-secondary small">Paste the address and press <b>Get preview</b> to see the card each platform shows.</div>');
+            return;
+        }
+        $('#schLinkCard').html(linkCardHtml(st.link, true)
+            + (st.link.note ? '<div class="sc2-banner warn mt-2 mb-0"><i class="bx bx-info-circle"></i><div>' + esc(st.link.note) + '</div></div>' : ''));
+    }
+
+    async function setView(view) {
+        if (view === st.view) return;
+        if (view !== 'files' && st.files.length) {
+            const what = hasVideo(st.files) ? 'the video' : plural(st.files.length, 'photo');
+            if (!(await Studio.confirm(view === 'link' ? 'A link post shows the link\'s own picture.' : 'A text-only post has no photo or video.', { title: 'Take off ' + what + '?', ok: 'Take ' + (st.files.length > 1 ? 'them' : 'it') + ' off' }))) return;
+            st.files = [];
+        }
+        st.view = view;
+        if (view !== 'link') st.link = null;
+        renderMode();
+        filesChanged();
+        if (view === 'link') setTimeout(() => $('#schLinkUrl').trigger('focus'), 50);
+    }
+    $('#schMode').on('click', '[data-mode]', function () { setView(this.dataset.mode); });
+
+    async function getLink(url) {
+        url = String(url || '').trim();
+        if (!url) {
+            $('#schLinkUrl').trigger('focus');
+            return Studio.toast('warning', 'Paste the link first.');
+        }
+        const btn = $('#schLinkGo').prop('disabled', true);
+        const html = btn.html();
+        btn.html('<i class="bx bx-loader-alt bx-spin me-1"></i>Reading…');
+        try {
+            const res = await Studio.api('POST', C.routes.linkPreview, { url: url.slice(0, 2000) });
+            st.link = res.data.link;
+            st.view = 'link';
+            $('#schLinkUrl').val(st.link.url);
+            renderMode();
+            filesChanged();
+            return st.link;
+        } catch (e) {
+            Studio.toast('error', e.message, 'Link');
+            return null;
+        } finally {
+            btn.prop('disabled', false).html(html);
+        }
+    }
+    $('#schLinkGo').on('click', () => getLink($('#schLinkUrl').val()));
+    $('#schLinkUrl').on('keydown', (e) => {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            getLink($('#schLinkUrl').val());
+        }
+    }).on('paste', () => setTimeout(() => {
+        const v = String($('#schLinkUrl').val() || '').trim();
+        if (/^https?:\/\/\S+$/i.test(v) && (!st.link || st.link.url !== v)) getLink(v);
+    }, 0));
+    $('#schLinkCard').on('click', '[data-link-rm]', () => {
+        st.link = null;
+        $('#schLinkUrl').val('').trigger('focus');
+        renderLinkCard();
+        filesChanged();
+    });
+
+    /** Untick the accounts that cannot take what the post shows (a link, text only). */
+    $('#schFits').on('click', '[data-untick]', () => {
+        const out = picked().filter((k) => { const f = fitOf(k); return !f.ok && !f.soft && !f.fix; });
+        st.pick = st.pick.filter((k) => !out.includes(k));
+        Studio.toast('info', 'Unticked ' + out.map(accTitle).join(', ') + '.');
+        filesChanged();
+    });
+
+    // Custom (step 5): the admin wrote it; its words go to My writing for the AI writer
+    function renderCustom() {
+        const on = !!(st && st.custom);
+        $('#schCustom').toggleClass('is-on', on).attr('aria-pressed', on ? 'true' : 'false')
+            .html('<i class="bx ' + (on ? 'bx-check' : 'bx-pen') + '"></i> Custom');
+        $('#schCustomNote').prop('hidden', !on);
+    }
+    $('#schCustom').on('click', () => {
+        st.custom = !st.custom;
+        renderCustom();
+        renderSummary();
+    });
+
     /** A tile: the picture whole on a blurred copy of itself, so every size fits the grid. */
     function frame(thumb, kind, inner) {
         return '<div class="fr' + (thumb ? '' : ' none ' + (kind === 'video' ? 'is-video' : 'is-image')) + '">'
@@ -1005,9 +1158,11 @@ $(function () {
 
     function renderTray() {
         const list = mediaOf(st.files);
-        const tray = $('#schTray').toggleClass('has-files', list.length > 0);
+        const tray = $('#schTray').toggleClass('has-files', list.length > 0).prop('hidden', st.view === 'link');
         if (!list.length) {
-            tray.html('<div class="sc2-none"><i class="bx bx-text"></i><div><b class="text-dark d-block">Words only</b><small class="text-secondary">No photo or video. Facebook, LinkedIn and Reddit take a post with words only; pick photos or a video below for the rest.</small></div></div>');
+            tray.html(st.view === 'text'
+                ? '<div class="sc2-none"><i class="bx bx-text"></i><div><b class="text-dark d-block">Text only</b><small class="text-secondary">Words only: no photo, video or link. Facebook, LinkedIn and Reddit take it. Write it with emojis, or with none, in step 5; the bar above the caption also makes <b>bold</b>, <i>italic</i> and other styled letters.</small></div></div>'
+                : '<div class="sc2-none"><i class="bx bx-text"></i><div><b class="text-dark d-block">Text only, for now</b><small class="text-secondary">No photo or video yet. Facebook, LinkedIn and Reddit take a post with words only; pick photos or a video below for the rest.</small></div></div>');
             return;
         }
         tray.html(list.map((m, i) => '<div class="sc2-tf" draggable="' + (list.length > 1 ? 'true' : 'false') + '" data-i="' + i + '" title="' + esc(m.name) + '">'
@@ -1056,7 +1211,9 @@ $(function () {
             return '<span class="sc2-fit ' + cls + '" title="' + esc(accTitle(k)) + '"><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i>'
                 + esc((pickedBrands().length > 1 && k !== 'li' ? acc.brandName + ' ' : '') + accLabel(k)) + ': ' + esc(slot(k).fixed ? 'its own ' + (hasVideo(slot(k).fixed) ? 'reel' : slot(k).fixed.length ? 'picture' : 'words') : slot(k).mode === 'saved' && slot(k).files ? 'its own ' + plural(slot(k).files.length, 'file') + ' (finished earlier)' : f.text)
                 + (f.ok ? ' <i class="bx bx-check"></i>' : f.fix ? ' <i class="bx bx-crop"></i>' : ' <i class="bx bx-error-circle"></i>') + '</span>';
-        }).join(''));
+        }).join('')
+            // 2026-12-18: a link or text only can leave some ticked accounts out
+            + (st.view !== 'files' && keys.some((k) => { const f = fitOf(k); return !f.ok && !f.soft && !f.fix; }) ? '<button type="button" class="btn btn-sm btn-light" data-untick><i class="bx bx-x-circle me-1"></i>Untick the ones that cannot take it</button>' : ''));
     }
 
     function filesChanged() {
@@ -1078,6 +1235,11 @@ $(function () {
     async function addFile(id, ask) {
         const m = media.get(id);
         if (!m) return;
+        if (st.view !== 'files') { // a file picked (e.g. back from the designer): a files post again
+            st.view = 'files';
+            st.link = null;
+            renderMode();
+        }
         const i = st.files.indexOf(id);
         if (i !== -1) {
             st.files.splice(i, 1);
@@ -1581,7 +1743,7 @@ $(function () {
             return '<div class="sc2-pcap" data-key="' + esc(key) + '"><div class="sc2-pcap-h"><span class="ic" style="background:' + esc(p.color) + '"><i class="bx ' + esc(p.icon) + '"></i></span>'
                 + '<span class="who"><b>' + esc(accTitle(key)) + '</b><small>' + esc(acc.name) + (s.fixed ? ' · from the Post library' : '') + '</small></span>'
                 + '<span class="form-check form-switch m-0"><input class="form-check-input" type="checkbox" data-own id="' + id + 'own"' + (s.own ? ' checked' : '') + '><label class="form-check-label small text-dark" for="' + id + 'own">Its own caption</label></span></div>'
-                + '<div' + (s.own ? '' : ' hidden') + ' data-capbox><textarea class="form-control form-control-sm mt-2" data-cap rows="4" placeholder="Caption for ' + esc(accLabel(key)) + ' only" aria-label="Caption for ' + esc(accTitle(key)) + '">' + esc(s.caption || '') + '</textarea>'
+                + '<div' + (s.own ? '' : ' hidden') + ' data-capbox><textarea class="form-control form-control-sm mt-2" data-cap data-textstyle rows="4" placeholder="Caption for ' + esc(accLabel(key)) + ' only" aria-label="Caption for ' + esc(accTitle(key)) + '">' + esc(s.caption || '') + '</textarea>'
                 + '<small class="st-count" data-n></small></div>'
                 + (opts ? '<div class="opts">' + opts + '</div>' : '') + '</div>';
         }).join(''));
@@ -1647,9 +1809,26 @@ $(function () {
         const limits = picked().filter((k) => !slot(k).own).map((k) => ({ name: accLabel(k), max: plat(slotAcc(k).platform).captionMax || 2200 }));
         const tight = limits.sort((x, y) => x.max - y.max)[0];
         $('#schCount').text(n + ' characters' + (tight ? ' · ' + tight.name + ' takes up to ' + tight.max : '')).toggleClass('over', !!tight && n > tight.max);
+        // 2026-12-18: a link in the words of a post with nothing else shows no card: offer a link post
+        $('#schLinkTip').prop('hidden', !(st && !st.lib && st.view !== 'link' && !st.files.length && captionUrl()));
         renderSteps();
         renderSummary();
     }
+    /** The first web address in the main caption. */
+    function captionUrl() {
+        const m = String($('#schCaption').val() || '').match(/https?:\/\/[^\s<>"']+/i);
+        return m ? m[0].replace(/[).,!?;:]+$/, '') : '';
+    }
+    $('#schLinkTipGo').on('click', async () => {
+        const url = captionUrl();
+        if (!url) return;
+        $('#schLinkUrl').val(url);
+        const got = await getLink(url);
+        if (got) {
+            renderCount();
+            Studio.toast('success', 'A link post now: each platform shows its card (step 3).');
+        }
+    });
     $('#schCaption').on('input', renderCount);
 
     function creditsOf() {
@@ -1682,9 +1861,26 @@ $(function () {
         $('#schAiBrand').html(brands.map((id) => '<option value="' + id + '">In ' + esc((brandOf(id) || {}).name || '') + '\'s voice</option>').join('')).prop('hidden', brands.length < 2);
         if (keepB && brands.includes(keepB)) $('#schAiBrand').val(keepB);
     }
+    // the emoji choice stays from one post to the next
+    try {
+        const e = localStorage.getItem('studio.ai.emoji');
+        if (['some', 'many', 'none'].includes(e)) $('#schAiEmoji').val(e);
+    } catch (e) { /* private mode */ }
+    $('#schAiEmoji').on('change', function () {
+        try {
+            localStorage.setItem('studio.ai.emoji', this.value);
+        } catch (e) { /* private mode */ }
+    });
+
     async function writeAi() {
-        const about = String($('#schAiPrompt').val() || '').trim();
+        let about = String($('#schAiPrompt').val() || '').trim();
         const first = mediaOf(st.files)[0];
+        // a link post: the AI is told what the link is (and writes about it when nothing else is said)
+        if (st.view === 'link' && st.link) {
+            const l = st.link;
+            const what = 'Shared link: ' + String(l.title || l.url).slice(0, 200) + (l.description ? ' (' + String(l.description).slice(0, 300) + ')' : '') + (l.kind === 'youtube' ? ' [a YouTube video]' : '') + '. The link is attached to the post and shows its own preview card, so do not write the address.';
+            about = about ? what + '\n\n' + about : 'Write a post that shares this link and makes people want to open it. ' + what;
+        }
         if (!about && !first) {
             Studio.toast('warning', 'Say in a few words what the post is about.');
             $('#schAiPrompt').trigger('focus');
@@ -1698,12 +1894,12 @@ $(function () {
         // Those get their own shorter caption when the long one is used (shortCaptions below).
         const roomy = all.filter((p) => (plat(p).captionMax || 2200) >= 1000);
         const platforms = forKey ? [slotAcc(forKey).platform] : (roomy.length ? roomy : all);
-        lastAi = { about: about.slice(0, 1500), mediaId: first ? first.id : null, brandId };
+        lastAi = { about: about.slice(0, 1500), mediaId: first ? first.id : null, brandId, emoji: $('#schAiEmoji').val() || 'some' };
         const btns = $('#schAiGo, #schAiAgain').prop('disabled', true);
         const goHtml = $('#schAiGo').html();
         $('#schAiGo').html('<i class="bx bx-loader-alt bx-spin me-1"></i>Writing…');
         try {
-            const res = await Studio.api('POST', C.routes.aiText, { kind: 'caption', about: about.slice(0, 1500), mediaId: first ? first.id : null, brandId, platforms });
+            const res = await Studio.api('POST', C.routes.aiText, Object.assign({ kind: 'caption', platforms }, lastAi));
             $('#schAiResult').val(res.data.caption || '');
             $('#schAiOut').prop('hidden', false);
             renderAiFor();
@@ -1925,7 +2121,7 @@ $(function () {
         $('#schReview').html('<div class="sc2-sub mt-0">What happens</div><ul class="mb-0 ps-3">' + Object.keys(byBrand).map((b) => '<li><b class="text-dark">' + esc((brandOf(b) || {}).name || '') + ':</b> '
             + byBrand[b].map((k) => {
                 const list = mediaOf(filesOf(k));
-                const what = !list.length ? 'words only' : list[0].kind === 'video' ? 'video' : plural(list.length, 'photo');
+                const what = !list.length ? (st.view === 'link' && !slot(k).fixed ? 'the link\'s card' : 'text only') : list[0].kind === 'video' ? 'video' : plural(list.length, 'photo');
                 return esc(accLabel(k)) + ' (' + esc(what) + ', ' + esc(whenText(k)) + ')';
             }).join('; ') + '</li>').join('') + '</ul>');
     }
@@ -1940,7 +2136,9 @@ $(function () {
         const when = $('input[name="schWhen"]:checked').val();
         const list = mediaOf(st.files);
         const parts = [];
-        parts.push(list.length ? '<i class="bx ' + (list[0].kind === 'video' ? 'bx-video' : 'bx-image') + '"></i> ' + (list[0].kind === 'video' ? 'Video' : plural(list.length, 'photo')) : st.lib ? '<i class="bx bx-library"></i> Post library files' : '<i class="bx bx-text"></i> Words only');
+        parts.push(list.length ? '<i class="bx ' + (list[0].kind === 'video' ? 'bx-video' : 'bx-image') + '"></i> ' + (list[0].kind === 'video' ? 'Video' : plural(list.length, 'photo')) : st.lib ? '<i class="bx bx-library"></i> Post library files'
+            : st.view === 'link' ? '<i class="bx bx-link"></i> ' + (st.link ? 'Link: ' + esc(st.link.site || hostOf(st.link.url)) : 'Link (not added yet)') : '<i class="bx bx-text"></i> Text only');
+        if (st.custom) parts.push('<i class="bx bx-pen"></i> Custom');
         const nb = pickedBrands().length;
         parts.push(keys.length ? '<i class="bx bx-share-alt"></i> ' + plural(keys.length, 'account') + (nb > 1 ? ' in ' + nb + ' companies' : '') : '<span class="text-secondary">No account ticked</span>');
         if (when === 'later') parts.push('<i class="bx bx-time-five"></i> ' + esc(niceTime($('#schAt').val()) || 'pick a time'));
@@ -1971,6 +2169,12 @@ $(function () {
             $('#schErr').text('Pick the date and time.');
             return;
         }
+        // 2026-12-18: a link post needs its link (typed and not previewed yet: the server reads it)
+        const linkUrl = st.view === 'link' ? (st.link ? st.link.url : String($('#schLinkUrl').val() || '').trim()) : '';
+        if (st.view === 'link' && !linkUrl) {
+            $('#schErr').text('Paste the link (step 3), or pick Photos & video or Text only there.');
+            return;
+        }
         const $btn = $(this).prop('disabled', true);
         const say = (t) => $btn.html('<i class="bx bx-loader-alt bx-spin me-1"></i>' + esc(t));
         try {
@@ -1993,7 +2197,7 @@ $(function () {
                 if (acc.platform === 'tiktok') {
                     ['disableComment', 'disableDuet', 'disableStitch'].forEach((x) => { if (options[x] === undefined) options[x] = true; });
                 }
-                const own = s.fixed ? s.fixed : s.out ? s.out : s.mode === 'saved' && s.files ? s.files : null;
+                const own = s.fixed ? s.fixed : st.view !== 'files' ? null : s.out ? s.out : s.mode === 'saved' && s.files ? s.files : null;
                 const pick = mode && mode !== 'priority' ? picksOf(mode)[acc.id] : null; // a priority time is worked out again when it is saved
                 return {
                     accountId: acc.id,
@@ -2009,7 +2213,9 @@ $(function () {
                 groupKey: st.groupKey,
                 id: st.groupKey ? null : st.editId,
                 brandId: (st.lib && st.lib.brandId) || pickedBrands()[0] || st.preBrand || (C.brands[0] && C.brands[0].id),
-                mediaIds: st.files,
+                mediaIds: st.view === 'files' ? st.files : [],
+                link: linkUrl ? { url: linkUrl } : null,
+                custom: !!st.custom,
                 title: String($('#schPostTitle').val() || '').trim() || null,
                 caption: $('#schCaption').val(),
                 when,
@@ -2071,11 +2277,12 @@ $(function () {
             }
             let html = '<div class="row g-3"><div class="col-md-5">'
                 + (files.length === 1 ? '<div class="st-prev">' + (files[0].kind === 'video' ? '<video src="' + esc(files[0].url) + '" controls playsinline preload="metadata"></video>' : '<img src="' + esc(files[0].url) + '" alt="">') + '</div>'
-                    : files.length ? strip(files) : '<div class="sc2-words-only"><i class="bx bx-text fs-3 text-primary"></i><span>Words only: no photo or video.</span></div>')
+                    : files.length ? strip(files) : p.link ? linkCardHtml(p.link, false, true) : '<div class="sc2-words-only"><i class="bx bx-text fs-3 text-primary"></i><span>Text only: no photo, video or link.</span></div>')
                 + '</div><div class="col-md-7"><div class="mb-2"><span class="badge ' + esc((statusMap[p.status] || [])[1] || 'bg-secondary') + '">' + esc((statusMap[p.status] || [p.status])[0]) + '</span> '
                 + '<span class="text-secondary small">' + esc(p.brand || '') + (p.scheduledAt ? ' · ' + esc(niceTime(p.scheduledAt)) : '') + '</span>'
                 + (p.priority && ['scheduled', 'draft'].includes(p.status) ? ' <span class="sc2-ai-badge" title="It took the nearest AI-picked time and stays there"><i class="bx bx-flag"></i>Priority</span>'
-                    : p.autoTime && ['scheduled', 'draft'].includes(p.status) ? ' <span class="sc2-ai-badge" title="It may move to a better time before it goes out"><i class="bx ' + (p.autoDay ? 'bx-calendar-star' : 'bx-bot') + '"></i>' + (p.autoDay ? 'AI-picked day and time' : 'AI-picked time') + '</span>' : '') + '</div>'
+                    : p.autoTime && ['scheduled', 'draft'].includes(p.status) ? ' <span class="sc2-ai-badge" title="It may move to a better time before it goes out"><i class="bx ' + (p.autoDay ? 'bx-calendar-star' : 'bx-bot') + '"></i>' + (p.autoDay ? 'AI-picked day and time' : 'AI-picked time') + '</span>' : '')
+                + (p.custom ? ' <a class="sc2-ai-badge" href="' + esc(C.routes.writing || '#') + '" title="You wrote it: its words are in My writing, for the AI writer to learn from"><i class="bx bx-pen"></i>Custom</a>' : '') + '</div>'
                 + (p.priority && p.status === 'scheduled' ? '<div class="small text-dark mb-2">A priority post: on each account it took the nearest time the AI picked, and the AI-picked posts after it moved back to make room. It stays at this time.</div>'
                     : p.autoTime && p.status === 'scheduled' ? '<div class="small text-dark mb-2">The AI picked each time from how past posts did; times still waiting may move to better ones (never within two hours of going out).</div>' : '')
                 + (many ? '<div class="small text-dark mb-2"><i class="bx bx-link-alt me-1"></i>Made together with ' + p.group.map((g) => '<a href="#" data-open="' + g.id + '">' + esc(g.brand) + '</a> (' + esc((statusMap[g.status] || [g.status])[0]) + ')').join(', ') + '.</div>' : '')

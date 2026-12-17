@@ -305,6 +305,14 @@ class StudioPostsController extends StudioBaseController
                 StudioLibraryFile::active()->forUser($this->uid())->where('postId', $post->id)->where('id', (int) $f['id'])->update($fields);
             }
         });
+        // 2026-12-18: a post tagged Custom keeps its captions as they are now, for the AI writer
+        if ($post->custom ?? false) {
+            try {
+                \App\Services\Studio\StudioVoice::syncLibrary($post->fresh());
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
 
         return $this->ok($this->full($post->fresh(['files.project', 'photoMedia', 'pillar'])), 'Saved');
     }
@@ -368,6 +376,19 @@ class StudioPostsController extends StudioBaseController
         }
         $action = (string) $request->input('action');
         switch ($action) {
+            case 'custom':
+                // 2026-12-18: "Custom": the admin wrote this post; its captions go into the AI writer's library
+                if (! \App\Services\Studio\StudioVoice::installed() || ! \Illuminate\Support\Facades\Schema::hasColumn('studio_library_posts', 'custom')) {
+                    return $this->fail('Run the database update first (php artisan migrate).');
+                }
+                $on = $request->boolean('on');
+                $post->update(['custom' => $on]);
+                $kept = \App\Services\Studio\StudioVoice::syncLibrary($post->fresh());
+
+                return $this->ok(['custom' => $on, 'kept' => $kept], $on
+                    ? ($kept ? 'Tagged Custom: its ' . ($kept === 1 ? 'caption is' : $kept . ' captions are') . ' in My writing, for the AI writer to learn from.' : 'Tagged Custom. Its captions are too short to learn from yet: write them, then save.')
+                    : 'No longer Custom: its captions left My writing.');
+
             case 'delete':
                 $post->update(['delete_status' => 'deleted']);
 
@@ -769,6 +790,7 @@ class StudioPostsController extends StudioBaseController
             'occasion' => StudioPostLibrary::occasion($p->occasion),
             'photo' => $this->photo($p, false),
             'format' => $p->format ?: 'picture',
+            'custom' => (bool) ($p->custom ?? false), // 2026-12-18: the admin wrote it (the AI writer learns from it)
             'timesScheduled' => (int) $p->timesScheduled,
             'lastScheduledAt' => optional($p->lastScheduledAt)->format('M j, Y g:i A'),
             'files' => $p->files->filter(fn (StudioLibraryFile $f) => in_array($f->platform, $p->brand ? StudioPostLibrary::filePlatforms($p->brand) : array_keys(StudioPostLibrary::platforms()), true))->map(function (StudioLibraryFile $f) use ($statuses, $extras) {

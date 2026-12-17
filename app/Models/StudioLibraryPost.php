@@ -21,6 +21,7 @@ class StudioLibraryPost extends BaseModel
         'usersId', 'brandId', 'pillarId', 'title', 'template', 'words', 'thinking', 'sources', 'alt', 'photoMediaId',
         'photo', 'source', 'seedKey', 'occasion', 'timesScheduled', 'lastScheduledAt', 'delete_status',
         'format', // 2026-12-14: "picture" (a drawn picture per platform) or "words" (words only)
+        'custom', // 2026-12-18: the admin wrote it ("Custom"): its captions are in the AI writer's library (StudioVoice)
     ];
 
     protected $casts = [
@@ -30,6 +31,7 @@ class StudioLibraryPost extends BaseModel
         'photoMediaId' => 'integer',
         'timesScheduled' => 'integer',
         'words' => 'array',
+        'custom' => 'boolean',
         'sources' => 'array',
         'photo' => 'array',
         'lastScheduledAt' => 'datetime',

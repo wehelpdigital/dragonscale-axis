@@ -74,7 +74,7 @@
     function fresh() {
         return {
             v: 1, step: 'brief', brandId: C.preBrand || ((C.companies || [])[0] || {}).id || null, photo: null,
-            brief: '', language: 'taglish', title: '', alt: '', ideas: [], designs: [], chosen: 0, caps: {}, edit: null, reel: null, reelCaps: {}, reelHow: {}, reelResult: {}, saved: null,
+            brief: '', language: 'taglish', emoji: 'some', title: '', alt: '', ideas: [], designs: [], chosen: 0, caps: {}, edit: null, reel: null, reelCaps: {}, reelHow: {}, reelResult: {}, saved: null,
         };
     }
     function load() {
@@ -291,9 +291,13 @@
             + '<div class="mb-3"><div class="d-flex"><label class="form-label me-auto" for="mkBrief">Your prompt</label><span class="pi-count" id="mkBriefN"></span></div>'
             + '<textarea class="form-control" id="mkBrief" rows="6" maxlength="2000" placeholder="e.g. Tell farmers why soil testing before planting saves money. Or: Our webinar on Dec 20, 7 PM, free, link in the comments.">' + esc(st.brief) + '</textarea>'
             + '<small class="text-body-secondary">Say what it is about, who it is for, and anything it must say (a date, a price, where to sign up). The AI only uses what you give it and what the photo shows.</small></div>'
-            + '<div class="mb-4"><label class="form-label d-block">Language</label><div class="btn-group" role="group" aria-label="Language">'
+            + '<div class="mb-3"><label class="form-label d-block">Language</label><div class="btn-group" role="group" aria-label="Language">'
             + '<input type="radio" class="btn-check" name="mkLang" id="mkLangT" value="taglish"' + (st.language !== 'english' ? ' checked' : '') + '><label class="btn btn-outline-primary btn-sm" for="mkLangT">Easy Taglish</label>'
             + '<input type="radio" class="btn-check" name="mkLang" id="mkLangE" value="english"' + (st.language === 'english' ? ' checked' : '') + '><label class="btn btn-outline-primary btn-sm" for="mkLangE">English</label></div></div>'
+            // 2026-12-18 (the user: "a post that is text only as well as a post with emojis"): how many emojis the captions get
+            + '<div class="mb-4"><label class="form-label d-block">Emojis in the captions</label><div class="btn-group" role="group" aria-label="Emojis in the captions">'
+            + [['some', 'A few'], ['many', 'Lots'], ['none', 'None (text only)']].map(([v, l]) => '<input type="radio" class="btn-check" name="mkEmo" id="mkEmo_' + v + '" value="' + v + '"' + ((st.emoji || 'some') === v ? ' checked' : '') + '><label class="btn btn-outline-primary btn-sm" for="mkEmo_' + v + '">' + l + '</label>').join('')
+            + '</div></div>'
             + '<button type="button" class="btn btn-primary btn-lg" id="mkGo"' + (C.aiReady ? '' : ' disabled') + '><i class="bx bxs-magic-wand me-1"></i>Design my post</button>'
             + '<div id="mkGoNote" class="mt-3"></div>'
             + '</div></div></div>'
@@ -564,7 +568,7 @@
     function askCaptions(ideaIdx, platform, rewrite, words) {
         const idea = st.ideas[ideaIdx] || {};
         return Studio.api('POST', R.makeCaptions, {
-            brandId: st.brandId, platform, brief: st.brief, mediaId: photoId(), language: st.language,
+            brandId: st.brandId, platform, brief: st.brief, mediaId: photoId(), language: st.language, emoji: st.emoji || 'some',
             words: words || idea.words || {}, rewrite: rewrite || null,
         }).then((res) => res.data.options || []);
     }
@@ -894,7 +898,7 @@
             const P = plat(p);
             return '<div class="mk-ecap" data-ecap="' + p + '"><div class="mk-cap-head"><i class="bx ' + esc(P.icon) + '" style="color:' + esc(P.color) + '"></i><b class="text-dark">' + esc(P.label) + '</b><span class="pi-count ms-auto" id="mkCN_' + p + '"></span></div>'
                 + '<label class="visually-hidden" for="mkC_' + p + '">' + esc(P.label) + ' caption</label>'
-                + '<textarea class="form-control" rows="7" id="mkC_' + p + '" data-c="' + p + '">' + esc(e.captions[p] || '') + '</textarea>'
+                + '<textarea class="form-control" rows="7" id="mkC_' + p + '" data-c="' + p + '" data-textstyle>' + esc(e.captions[p] || '') + '</textarea>'
                 + aiBox({
                     id: 'mkEHow_' + p, how: (e.how || {})[p], result: (e.result || {})[p], busy: ebusy.has(p), max: P.captionMax || 2200,
                     label: 'Rewrite it with AI', place: 'How? e.g. add a question at the end',
@@ -1074,7 +1078,7 @@
                 return '<div class="mk-ecap"><div class="mk-cap-head"><i class="bx ' + esc(P.icon) + '" style="color:' + esc(P.color) + '"></i><b class="text-dark">' + esc(REEL_LABELS[p] || P.label) + '</b><span class="pi-count ms-auto" id="mkRN_' + p + '"></span></div>'
                     + (p === 'youtube' ? '<small class="text-secondary d-block mb-1">The first line is the Short\'s title.</small>' : '')
                     + (busy && !has ? '<div class="text-dark small py-2"><i class="bx bx-loader-alt bx-spin text-primary me-1"></i>Writing it…</div>'
-                        : '<label class="visually-hidden" for="mkR_' + p + '">' + esc(P.label) + ' caption</label><textarea class="form-control" rows="5" id="mkR_' + p + '" data-rc="' + p + '">' + esc(st.reelCaps[p] || '') + '</textarea>'
+                        : '<label class="visually-hidden" for="mkR_' + p + '">' + esc(P.label) + ' caption</label><textarea class="form-control" rows="5" id="mkR_' + p + '" data-rc="' + p + '" data-textstyle>' + esc(st.reelCaps[p] || '') + '</textarea>'
                         + (has ? aiBox({
                             id: 'mkRHow_' + p, how: (st.reelHow || {})[p], result: (st.reelResult || {})[p], busy, max: P.captionMax || 2200,
                             label: 'Rewrite it with AI', place: 'How? e.g. punchier',
@@ -1369,6 +1373,10 @@
         }
         if (t.name === 'mkLang') {
             st.language = t.value;
+            return persist();
+        }
+        if (t.name === 'mkEmo') {
+            st.emoji = t.value;
             return persist();
         }
         if (t.dataset.opt) {

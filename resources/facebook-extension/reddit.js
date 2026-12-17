@@ -37,11 +37,18 @@
  *    anything was pressed: first it checks old.reddit lets this account in ("forbidden", or its
  *    sign-in page: old_closed, never tried again for a while); then the 1.4.0 steps.
  *
+ * 1.9.0 (2026-12-18): link posts (task.kind "link", opened on ?type=LINK): the "Link" tab (a community
+ * with it off: links_off, not retried), the title, the address in the link box (named link / url,
+ * inside its shadow root, else a field whose words say URL or link), the words in the post's own
+ * text box when the page shows one, else the first comment; Reddit draws the link's preview
+ * itself. old.reddit's fallback uses its link form (input[name="url"], no text). Checked on
+ * stand-in pages only.
+ *
  * It acts like a person: small pauses, the mouse over a button before pressing it, typing a few
  * letters at a time. Only "unsure" means Post may have gone through.
  */
 (() => {
-  const V = 3;
+  const V = 4;
   if (globalThis.__axisReddit && globalThis.__axisReddit.v >= V) return;
 
   // ---- time (as in facebook.js: a background tab's own timers are slowed, the worker's are not) ----
@@ -290,6 +297,9 @@
     if (/flair/i.test(t)) {
       return new RdError('flair_required', where + ' needs a post flair: set one for it in Studio > Settings (its name as the subreddit shows it), then press Retry.' + said);
     }
+    if (task && task.kind === 'link' && /(doesn.t|does not|don.t) allow links?|links? (are|is)n?.?t? ?(not )?allowed|only allows? (text|self|images?|media)|no link posts/i.test(t)) {
+      return new RdError('links_off', where + ' does not take link posts: take it off this post in Studio (or post a photo there instead), then press Retry.' + said);
+    }
     if (/(doesn.t|does not|don.t) allow (text|self)|text posts? (are|is)n?.?t? ?(not )?allowed|only allows? (links?|images?|media)|no (text|self) posts/i.test(t)) {
       return new RdError('text_off', where + ' does not take text posts: set it to picture posts in Studio > Settings (or give the post a picture), then press Retry.' + said);
     }
@@ -485,11 +495,25 @@
     return {
       text: find(/^text$/i),
       images: find(/^images?(\s*(&|and)\s*videos?)?$/i),
+      link: find(/^link$/i),
     };
   }
   const tabSelected = (el) => !!el && (el.getAttribute('aria-selected') === 'true' || el.hasAttribute('selected') || el.getAttribute('aria-current') === 'page'
     || !!(around(el, '[role="tab"]') && around(el, '[role="tab"]').getAttribute('aria-selected') === 'true'));
   const tabOff = (el) => !!el && (!isOn(el) || !!(around(el, '[aria-disabled="true"], [disabled]')));
+
+  /** A link post's address box: named link / url (inside its shadow root too), else a field whose words say URL or link. */
+  function findUrlField() {
+    const not = (el) => !around(el, 'comment-composer-host, reddit-search-large, faceplate-search-input');
+    const named = deepAll('textarea[name="link"], input[name="link"], textarea[name="url"], input[name="url"], input[type="url"]').filter((el) => visible(el) && not(el));
+    if (named.length) return named[0];
+    for (const host of deepAll('faceplate-textarea-input[name="link"], faceplate-text-input[name="link"], faceplate-textarea-input[name="url"], faceplate-text-input[name="url"], [data-testid="post-link-input"], [data-testid="link-input"]')) {
+      const inner = host.shadowRoot && host.shadowRoot.querySelector('textarea, input');
+      if (inner && visible(inner) && not(host)) return inner;
+    }
+    return deepAll('textarea, input[type="text"], input:not([type])').filter(visible)
+      .find((el) => /\b(url|link)\b/i.test(fieldWords(el)) && !/^\W*title\b/i.test(fieldWords(el)) && not(el)) || null;
+  }
 
   /** Reddit's text box on the submit page or in a comment: its markdown textarea, else its rich text box. */
   function composerBox(scope) {
@@ -604,10 +628,11 @@
 
   async function newPost(task, steps) {
     const step = (t) => steps.push(t);
-    const kind = task.kind === 'gallery' ? 'gallery' : task.kind === 'image' ? 'image' : 'text';
+    const kind = task.kind === 'gallery' ? 'gallery' : task.kind === 'image' ? 'image' : task.kind === 'link' ? 'link' : 'text';
     const n = kind === 'gallery' ? (Array.isArray(task.media) ? task.media.length : 0) : kind === 'image' ? 1 : 0;
     await waitFor(() => document.readyState !== 'loading' && document.body, 10000, 300);
     if (kind === 'gallery' && n < 2) throw new RdError('bad_task', 'A gallery needs at least two pictures.');
+    if (kind === 'link' && !/^https?:\/\//i.test(String(task.link || ''))) throw new RdError('bad_task', 'The link post has no web address.');
     await checkAccount(task, step);
 
     if (task.again) {
@@ -627,9 +652,16 @@
     const errorsAtStart = new Set(pageErrors());
     await pause(1200, 2600);
 
-    // the tab: "Text" for words, "Images & Video" for pictures (?type= usually opens on it)
+    // the tab: "Text" for words, "Images & Video" for pictures, "Link" for a link (?type= usually opens on it)
     const tabs = postTabs();
-    if (kind === 'text') {
+    if (kind === 'link') {
+      if (tabs.link && tabOff(tabs.link)) throw refusal('This community doesn\'t allow links', task);
+      if (tabs.link && !tabSelected(tabs.link)) {
+        await humanPress(tabs.link);
+        await pause(500, 1000);
+        step('Picked the "' + label(tabs.link) + '" tab');
+      }
+    } else if (kind === 'text') {
       if (tabs.text && tabOff(tabs.text)) throw refusal('This community doesn\'t allow text posts', task);
       if (tabs.text && !tabSelected(tabs.text)) {
         await humanPress(tabs.text);
@@ -661,6 +693,24 @@
         }
         if (!typed.ok) throw new RdError('no_form', 'The text could not be typed into Reddit\'s submit page (' + typed.how + ').');
         step('Typed the text');
+      }
+    } else if (kind === 'link') {
+      const field = await waitFor(() => findUrlField(), 10000, 500);
+      if (!field) {
+        // no "Link" tab next to the others, and nowhere to put an address: the subreddit takes none
+        if (!tabs.link && (tabs.text || tabs.images)) throw refusal('This community doesn\'t allow links', task);
+        throw new RdError('no_form', 'Reddit\'s submit page showed no box for the link (' + diag() + ').' + lookYourself(task));
+      }
+      await pause(400, 900);
+      const errorsBefore = new Set(pageErrors());
+      if (!await typeInto(field, String(task.link))) throw new RdError('no_form', 'The link could not be typed into Reddit\'s submit page.');
+      step('Typed the link');
+      // Reddit reads the address (its preview, "already posted" or "links not allowed")
+      await pause(2500, 4000);
+      const said = pageErrors().filter((t) => !errorsBefore.has(t) && WRONG.test(t));
+      if (said.length) {
+        const r = refusal(said.join(' '), task);
+        if (r.code !== 'reddit_refused') throw r;
       }
     } else {
       const multi = kind === 'gallery';
@@ -701,20 +751,20 @@
         throw new RdError('upload_not_shown', 'Reddit did not show the ' + (n > 1 ? n + ' pictures' : 'picture') + (shown && shown.err ? ': ' + shown.err.slice(0, 160) : ' within a minute and a half') + '. Nothing was posted.');
       }
       step('Reddit shows the ' + (n > 1 ? n + ' pictures' : 'picture'));
-      // the words in the post's own "Body text" box when this tab shows one; else the first comment
-      if (body.trim() && task.bodyAsComment) {
-        const box = composerBox();
-        if (box) {
-          const typed = await typeWords(body, step);
-          if (typed.ok) {
-            bodyInPost = true;
-            step('Typed the words in the post\'s text');
-          } else {
-            step('The words go in the first comment (the post\'s text box did not take them)');
-            const left = composerBox();
-            if (left && left.kind === 'markdown') setValue(left.el, '', null);
-            else if (left) clearRich(left.el);
-          }
+    }
+    // a picture or link post's words in its own "Body text" box when this tab shows one; else the first comment
+    if (kind !== 'text' && body.trim() && task.bodyAsComment) {
+      const box = composerBox();
+      if (box) {
+        const typed = await typeWords(body, step);
+        if (typed.ok) {
+          bodyInPost = true;
+          step('Typed the words in the post\'s text');
+        } else {
+          step('The words go in the first comment (the post\'s text box did not take them)');
+          const left = composerBox();
+          if (left && left.kind === 'markdown') setValue(left.el, '', null);
+          else if (left) clearRich(left.el);
         }
       }
     }
@@ -731,7 +781,7 @@
       const errs = pageErrors().filter((t) => !errorsAtStart.has(t) && WRONG.test(t));
       if (errs.length && (!b || !b.on)) return { err: errs.join(' ') };
       return null;
-    }, kind === 'text' ? 30000 : 120000, 800);
+    }, kind === 'text' || kind === 'link' ? 30000 : 120000, 800);
     if (ready && ready.err) {
       const r = refusal(ready.err, task);
       if (r.code !== 'reddit_refused') throw r;
@@ -924,7 +974,7 @@
 
   async function oldPost(task, steps) {
     const step = (t) => steps.push(t);
-    const kind = task.kind === 'image' ? 'image' : 'text';
+    const kind = task.kind === 'image' ? 'image' : task.kind === 'link' ? 'link' : 'text';
     if (task.kind === 'gallery') throw new RdError('bad_task', 'old.reddit.com has no galleries.');
     await waitFor(() => document.readyState !== 'loading' && document.body, 10000, 300);
     await checkAccount(task, step);
@@ -946,13 +996,16 @@
     step('The submit form is open');
     await pause(1200, 2600);
 
-    // the tab: text, or link (with its picture upload)
-    const want = tab(kind);
+    // the tab: text, or link (with its picture upload; a link post fills its address)
+    const want = tab(kind === 'link' ? 'image' : kind);
     if (!want && kind === 'text' && !shownIn(form, 'textarea[name="text"]') && tab('image')) {
       throw new RdError('text_off', whereOf(task) + ' takes no text posts (old.reddit offers only links and pictures there): set it to picture posts in Studio > Settings, then press Retry.');
     }
     if (!want && kind === 'image' && tab('text') && !form.querySelector('input[type="file"]')) {
       throw new RdError('images_off', whereOf(task) + ' takes no pictures (old.reddit offers only text posts there): set it to text posts in Studio > Settings, then press Retry.');
+    }
+    if (!want && kind === 'link' && tab('text') && !shownIn(form, 'input[name="url"]')) {
+      throw refusal('This community doesn\'t allow links', task);
     }
     if (want && !tabOn(want)) {
       await humanPress(want);
@@ -974,6 +1027,12 @@
         if (!await typeInto(text, body)) throw new RdError('no_form', 'The text could not be typed into Reddit\'s submit form.');
         step('Typed the text');
       }
+    } else if (kind === 'link') {
+      const url = await waitFor(() => shownIn(form, 'input[name="url"]'), 6000, 400);
+      if (!url) throw new RdError('no_form', 'The link box was not found on Reddit\'s submit form (' + diag() + ').');
+      await pause(400, 900);
+      if (!await typeInto(url, String(task.link))) throw new RdError('no_form', 'The link could not be typed into Reddit\'s submit form.');
+      step('Typed the link');
     } else {
       const input = form.querySelector('#image-field input[type="file"], .link-fields input[type="file"], input[type="file"]');
       if (!input) throw new RdError('images_off', whereOf(task) + ' shows no picture upload on old.reddit (it may take text posts only): set it to text posts in Studio > Settings, then press Retry.');

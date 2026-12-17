@@ -149,7 +149,8 @@ class StudioMakeController extends StudioPostsController
         try {
             @set_time_limit(150);
             $options = StudioPostMaker::captions($brand, (string) $request->input('platform'), (string) $request->input('brief'), $this->photo($request->input('mediaId')),
-                (string) $request->input('language', 'taglish'), $rewrite, StudioPostLibrary::cleanWords($request->input('words')));
+                (string) $request->input('language', 'taglish'), $rewrite, StudioPostLibrary::cleanWords($request->input('words')),
+                (string) $request->input('emoji', 'some')); // 2026-12-18: emoji as asked (none = text only)
         } catch (\Throwable $e) {
             return $this->fail(StudioErrors::say($e, 'The AI could not write the caption just now (the error is in the server log). Try again.'));
         }

@@ -12,6 +12,9 @@
  * after a file's picture (f.mediaIds), and Schedule hands everything to the
  * Scheduler's composer (sessionStorage 'studio.sched.library', then
  * /studio-scheduler?library=<id>): one way to schedule.
+ * 2026-12-18: "Custom" (the admin wrote it; its captions go to Studio > My
+ * writing for the AI writer to learn from), "Text only" for words only, and the
+ * styled-letters / emoji bar on the captions (studio-textstyle.js).
  */
 (function () {
     'use strict';
@@ -193,12 +196,12 @@
         const size = SIZES[f.sizeKey] || { width: 1080, height: 1350, label: f.sizeKey };
         if (words()) {
             return '<div class="pi-file is-words" id="file-' + f.id + '" data-file="' + f.id + '">'
-                + '<div><div class="pi-words-only"><i class="bx bx-text"></i><span>Words only: no picture</span></div>'
+                + '<div><div class="pi-words-only"><i class="bx bx-text"></i><span>Text only: no picture</span></div>'
                 + '<div class="pi-actions"><button type="button" class="btn btn-sm btn-light text-danger" data-act="remove" title="Remove this file"><i class="bx bx-trash"></i></button></div></div>'
                 + '<div><div class="pi-file-head"><h6><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i> ' + esc(p.label) + '</h6>'
                 + (p.text === false ? '<span class="badge bg-warning text-dark">Takes no post with words only</span>' : '') + '</div>'
                 + '<label class="visually-hidden" for="piCap_' + f.id + '">' + esc(p.label) + ' caption</label>'
-                + '<textarea class="form-control" id="piCap_' + f.id + '" data-cap="' + f.id + '" rows="8">' + esc(f.caption) + '</textarea>'
+                + '<textarea class="form-control" id="piCap_' + f.id + '" data-cap="' + f.id + '" data-textstyle rows="8">' + esc(f.caption) + '</textarea>'
                 + '<div class="d-flex align-items-center gap-2 mt-1"><span class="pi-count" id="piCapN_' + f.id + '"></span>'
                 + '<button type="button" class="btn btn-link btn-sm p-0 ms-auto" data-act="copy"><i class="bx bx-copy me-1"></i>Copy caption</button></div></div></div>';
         }
@@ -216,7 +219,7 @@
             + '<small class="text-secondary">' + size.width + '×' + size.height + '</small>'
             + (f.projectId ? '<span class="badge bg-warning text-dark">Edited design</span>' : '<span class="badge bg-light text-dark">From the words</span>') + '</div>'
             + '<label class="visually-hidden" for="piCap_' + f.id + '">' + esc(p.label) + ' caption</label>'
-            + '<textarea class="form-control" id="piCap_' + f.id + '" data-cap="' + f.id + '" rows="8">' + esc(f.caption) + '</textarea>'
+            + '<textarea class="form-control" id="piCap_' + f.id + '" data-cap="' + f.id + '" data-textstyle rows="8">' + esc(f.caption) + '</textarea>'
             + '<div class="d-flex align-items-center gap-2 mt-1"><span class="pi-count" id="piCapN_' + f.id + '"></span>'
             + '<button type="button" class="btn btn-link btn-sm p-0 ms-auto" data-act="copy"><i class="bx bx-copy me-1"></i>Copy caption</button></div>'
             + last + '</div></div>';
@@ -327,7 +330,18 @@
         box.title = o.tone === 'quiet' ? 'A quiet day: keep it calm and respectful, no selling.' : 'Schedule it a little before the day.';
     }
 
+    /** Custom (2026-12-18): the admin wrote it; its captions are kept in My writing. */
+    function renderCustom() {
+        const b = $id('piCustom');
+        if (!b) return;
+        const on = !!post.custom;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.innerHTML = '<i class="bx ' + (on ? 'bx-check' : 'bx-pen') + ' me-1"></i>Custom';
+    }
+
     function fillForm() {
+        renderCustom();
         $id('piTitle').value = post.title;
         $id(post.format === 'words' ? 'piFormatWords' : 'piFormatPicture').checked = true;
         renderOccasion();
@@ -392,7 +406,7 @@
             : f.platform === 'tiktok' ? '<small class="text-secondary d-block mb-1">Short: TikTok shows about the first 150 characters.</small>' : '';
         return '<div class="pi-reel-cap"><div class="pi-file-head"><h6><i class="bx ' + esc(p.icon) + '" style="color:' + esc(p.color) + '"></i> ' + esc(p.label) + '</h6></div>' + hint
             + '<label class="visually-hidden" for="piRCap_' + f.id + '">' + esc(p.label) + ' caption</label>'
-            + '<textarea class="form-control" id="piRCap_' + f.id + '" data-rcap="' + f.id + '" rows="5">' + esc(f.caption) + '</textarea>'
+            + '<textarea class="form-control" id="piRCap_' + f.id + '" data-rcap="' + f.id + '" data-textstyle rows="5">' + esc(f.caption) + '</textarea>'
             + '<div class="d-flex align-items-center gap-2 mt-1"><span class="pi-count" id="piRCapN_' + f.id + '"></span>'
             + '<button type="button" class="btn btn-link btn-sm p-0 ms-auto" data-ract="copy" data-f="' + f.id + '"><i class="bx bx-copy me-1"></i>Copy caption</button></div>'
             + last + '</div>';
@@ -600,7 +614,7 @@
         const has = post.files.length || post.reel;
         $id('piSchedule').innerHTML = (has ? '' : '<p class="text-dark small">This post has no files. Add one with "+ File".</p>')
             + '<button type="button" class="btn btn-success" id="piToScheduler"' + (has ? '' : ' disabled') + '><i class="bx bx-calendar-plus me-1"></i>Schedule in the Scheduler</button>'
-            + (words() ? '<small class="text-dark d-block mt-2">Words only: the captions go out with no picture (Facebook, LinkedIn and Reddit take that).</small>' : '')
+            + (words() ? '<small class="text-dark d-block mt-2">Text only: the captions go out with no picture (Facebook, LinkedIn and Reddit take that).</small>' : '')
             + '<div class="pi-progress mt-2" id="piProgress"></div>';
     }
 
@@ -945,6 +959,21 @@
             } catch (err) {
                 Studio.toast('error', err.message);
             }
+        }
+    });
+    $id('piCustom').addEventListener('click', async (e) => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        try {
+            if (dirty && !post.custom && !(await save(true))) return; // what is typed is kept first, so it is what gets learned
+            const res = await act('custom', { on: post.custom ? 0 : 1 });
+            post.custom = !!res.data.custom;
+            renderCustom();
+            Studio.toast('success', res.message);
+        } catch (err) {
+            Studio.toast('error', err.message);
+        } finally {
+            b.disabled = false;
         }
     });
     $id('piDuplicate').addEventListener('click', async () => {

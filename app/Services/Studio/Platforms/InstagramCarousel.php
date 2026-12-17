@@ -93,6 +93,12 @@ trait InstagramCarousel
         return PublishResult::processing(['step' => 'ig_container', 'containerId' => $container, 'igUserId' => $igUser, 'carousel' => count($children)], 10);
     }
 
+    /** Instagram shows no link previews (2026-12-18): links in its captions do not open. */
+    protected static function noLinkPosts(): RuntimeException
+    {
+        return new RuntimeException('Instagram does not show link previews: links in its captions do not open. Take Instagram off this post, or post a photo.');
+    }
+
     /** Instagram takes no post with words only. */
     protected static function noWordsOnly(): RuntimeException
     {

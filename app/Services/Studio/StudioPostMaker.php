@@ -155,8 +155,10 @@ TXT;
      *
      * @return list<string>
      */
-    public static function captions(StudioBrand $brand, string $platform, string $brief, ?StudioMedia $photo = null, string $language = 'taglish', ?array $rewrite = null, array $words = []): array
+    public static function captions(StudioBrand $brand, string $platform, string $brief, ?StudioMedia $photo = null, string $language = 'taglish', ?array $rewrite = null, array $words = [], string $emoji = 'some'): array
     {
+        // 2026-12-18: emoji as asked ("text only" = none), the admin's own writing (StudioVoice)
+        $emoji = in_array($emoji, StudioText::EMOJI, true) ? $emoji : 'some';
         if (! in_array($platform, self::PLATFORMS, true)) {
             throw new RuntimeException('Captions are written for Facebook, Instagram, LinkedIn, Pinterest, Reddit, YouTube and TikTok.');
         }
@@ -170,6 +172,8 @@ TXT;
             . "\n" . $who
             . "\n\n" . self::VOICE
             . "\n\nTHIS CAPTION: " . self::RULES[$platform]
+            . ($platform === 'reddit' ? '' : StudioText::emojiRule($emoji))
+            . StudioVoice::block($brand, [$platform])
             . ($language === 'english' ? "\nWrite it in English only (the brief asked for English)." : '')
             . ($site !== '' && in_array($platform, ['facebook', 'linkedin', 'pinterest'], true) ? "\nThe brand's website is " . $site . ': you may mention it once at the end as a soft call to action when it fits, never as the hook.' : "\nNo web addresses.")
             . "\nOnly say what the brief, the photo and the words on the picture give, plus well-known general knowledge stated carefully. No photo credits (they are added later). Plain text, no markdown, no **bold**."
@@ -201,6 +205,9 @@ TXT;
         $out = [];
         foreach ($list as $c) {
             $c = self::caption((string) $c, $platform);
+            if ($emoji === 'none') {
+                $c = StudioText::noEmoji($c);
+            }
             if ($c !== '') {
                 $out[] = self::fit($c, $max);
             }

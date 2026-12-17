@@ -79,6 +79,14 @@ class StudioPostTarget extends BaseModel
         return $post ? $post->mediaIdList() : [];
     }
 
+    /** The post's link when it is a link post (2026-12-18, StudioPost::linkData()), else null. */
+    public function linkData(): ?array
+    {
+        $post = $this->relationLoaded('post') ? $this->post : $this->post()->first();
+
+        return $post ? $post->linkData() : null;
+    }
+
     public function account()
     {
         return $this->belongsTo(StudioAccount::class, 'accountId');

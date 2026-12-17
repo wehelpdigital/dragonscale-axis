@@ -538,6 +538,14 @@
                                 <span key="t-studio-posts">Post library</span>
                             </a>
                         </li>
+                        @if (Route::has('studio-writing.index'))
+                        <li class="{{ request()->is('studio-writing*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-writing.index') }}" class="waves-effect {{ request()->is('studio-writing*') ? 'active' : '' }}">
+                                <i class="bx bx-pen"></i>
+                                <span key="t-studio-writing">My writing</span>
+                            </a>
+                        </li>
+                        @endif
                         @if (Route::has('studio-exports.index'))
                         <li class="{{ request()->is('studio-exports*') ? 'mm-active' : '' }}">
                             <a href="{{ route('studio-exports.index') }}" class="waves-effect {{ request()->is('studio-exports*') ? 'active' : '' }}">

@@ -20,6 +20,8 @@
             <input type="text" class="form-control pi-title" id="piTitle" maxlength="150" aria-label="Post title (only you see it)">
             <select class="form-select w-auto" id="piPillar" aria-label="Pillar"></select>
             <span class="pi-occasion" id="piOccasion" hidden></span>
+            {{-- 2026-12-18: "Custom" (the admin wrote it): its captions go to Studio > My writing, for the AI writer to learn from --}}
+            <button type="button" class="btn btn-light pi-custom" id="piCustom" aria-pressed="false" title="You wrote it: its captions go to My writing, and the AI writer learns your way of writing from them"><i class="bx bx-pen me-1"></i>Custom</button>
             <button type="button" class="btn btn-primary" id="piSave"><i class="bx bx-save me-1"></i>Save</button>
             <div class="dropdown">
                 <button type="button" class="btn btn-light" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More"><i class="bx bx-dots-horizontal-rounded"></i></button>
@@ -39,7 +41,7 @@
                             {{-- 2026-12-14: a picture post, or words only (the captions go out with no picture) --}}
                             <div class="btn-group btn-group-sm" role="radiogroup" aria-label="What the post shows" id="piFormat">
                                 <input type="radio" class="btn-check" name="piFormat" id="piFormatPicture" value="picture"><label class="btn btn-outline-primary" for="piFormatPicture"><i class="bx bx-image me-1"></i>Picture</label>
-                                <input type="radio" class="btn-check" name="piFormat" id="piFormatWords" value="words"><label class="btn btn-outline-primary" for="piFormatWords"><i class="bx bx-text me-1"></i>Words only</label>
+                                <input type="radio" class="btn-check" name="piFormat" id="piFormatWords" value="words"><label class="btn btn-outline-primary" for="piFormatWords"><i class="bx bx-text me-1"></i>Text only</label>
                             </div>
                             <label class="text-secondary small" for="piTemplate">Layout</label>
                             <select class="form-select form-select-sm w-auto" id="piTemplate"></select>

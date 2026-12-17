@@ -160,6 +160,10 @@ class StudioLinks
             'channel' => $channel,
         ];
 
+        // a link post's own address stays the real one (2026-12-18): the platform's preview card reads it
+        $linkUrl = $t->linkData()['url'] ?? null;
+        $kept = null;
+
         $out = '';
         $pos = 0;
         $made = [];
@@ -168,6 +172,10 @@ class StudioLinks
             $pos = $offset + strlen($url);
             if (self::isShort($url, $own)) {
                 $out .= $url;
+                continue;
+            }
+            if ($linkUrl !== null && self::sameAddress($url, $linkUrl)) {
+                $out .= $kept ??= (self::linkFor($t) ?? $url);
                 continue;
             }
             if (! isset($made[$url])) {
@@ -184,6 +192,43 @@ class StudioLinks
         }
 
         return $out . substr($caption, $pos);
+    }
+
+    /**
+     * A link post's link as it goes out (2026-12-18): the real address, never a /go short
+     * link, so the platform's preview card (Facebook's link card, LinkedIn's article, the pin,
+     * Reddit's link post) reads the real page; a company-website address gets the UTM codes
+     * (utm_medium=social) when they are on. Null when the target's post is not a link post.
+     */
+    public static function linkFor(StudioPostTarget $t): ?string
+    {
+        $url = trim((string) ($t->linkData()['url'] ?? ''));
+        if ($url === '' || ! preg_match('~^https?://~i', $url) || self::host($url) === null) {
+            return null;
+        }
+        try {
+            $post = $t->post;
+            $utm = self::utmFor($url, self::companyHosts(), (string) $t->platform, 'social', $t->postId, self::brandTag($post ? $post->brand : null));
+
+            return $utm ? self::withUtm($url, $utm) : $url;
+        } catch (Throwable $e) {
+            return $url;
+        }
+    }
+
+    /** The same web address, give or take "www.", the scheme, a trailing slash and the host's case. */
+    public static function sameAddress(string $a, string $b): bool
+    {
+        $norm = function (string $u): string {
+            $u = trim($u);
+            $host = self::host($u) ?? '';
+            $rest = (string) preg_replace('~^[a-z][a-z0-9+.-]*://[^/?#]*~i', '', $u);
+            $rest = (string) preg_replace('~/+(?=$|[?#])~', '', $rest);
+
+            return $host . $rest;
+        };
+
+        return $norm($a) === $norm($b);
     }
 
     /**

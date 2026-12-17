@@ -864,3 +864,33 @@ body.studio-record .page-content { padding-bottom: 16px; }
 .sm-dark .sm-lic { color: #8fe3b4; }
 .sm-empty { color: var(--sm-text); font-size: .8rem; margin: 8px 0; }
 .sm-bar { display: flex; gap: 6px; align-items: center; }
+/* ---------------------------------------------------------------- styled letters and emoji (2026-12-18, studio-textstyle.js) */
+.ts-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px; margin-bottom: 4px; border: 1px solid #e3e6ef; border-radius: 8px; background: #f8f9fc; }
+.ts-bar .ts-b { border: 0; background: transparent; color: #343a40; min-width: 30px; height: 28px; padding: 0 7px; border-radius: 6px; font-size: .9rem; line-height: 1; display: inline-flex; align-items: center; justify-content: center; gap: 2px; }
+.ts-bar .ts-b:hover, .ts-bar .ts-b[aria-expanded="true"] { background: #e7eaf5; color: #1d2433; }
+.ts-bar .ts-b:focus-visible { outline: 2px solid #556ee6; outline-offset: 1px; }
+.ts-bar .ts-more { font-size: .8rem; font-weight: 600; }
+.ts-bar .ts-more .bx { font-size: .95rem; }
+.ts-sep { width: 1px; height: 18px; background: #d9dde8; margin: 0 4px; }
+.ts-wrap { position: relative; display: inline-flex; }
+.ts-pop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 1080; background: #fff; border: 1px solid #dfe3ee; border-radius: 10px; box-shadow: 0 10px 28px rgba(20, 28, 54, .16); padding: 6px; }
+.ts-styles { width: 19rem; max-height: 22rem; overflow: auto; }
+.ts-opt { display: flex; width: 100%; align-items: baseline; gap: 10px; border: 0; background: transparent; text-align: left; padding: 6px 8px; border-radius: 6px; color: #1d2433; }
+.ts-opt:hover, .ts-opt:focus-visible { background: #eef1fb; outline: none; }
+.ts-name { flex: 0 0 6.6rem; font-size: .72rem; color: #5b6478; }
+.ts-show { flex: 1 1 auto; font-size: .95rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-note { font-size: .7rem; color: #5b6478; padding: 6px 8px 2px; border-top: 1px solid #edf0f6; margin-top: 4px; line-height: 1.35; }
+.ts-emoji { width: 18.5rem; max-height: 19rem; overflow: auto; }
+.ts-eh { font-size: .68rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #5b6478; padding: 4px 4px 2px; }
+.ts-el { display: flex; flex-wrap: wrap; }
+.ts-e { border: 0; background: transparent; width: 32px; height: 32px; border-radius: 6px; font-size: 1.15rem; line-height: 1; font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif; }
+.ts-e:hover, .ts-e:focus-visible { background: #eef1fb; outline: none; }
+.ts-bar.is-dark, [data-bs-theme="dark"] .ts-bar { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); }
+.ts-bar.is-dark .ts-b, [data-bs-theme="dark"] .ts-bar .ts-b { color: #e4e8f3; }
+.ts-bar.is-dark .ts-b:hover, [data-bs-theme="dark"] .ts-bar .ts-b:hover { background: rgba(255, 255, 255, .1); }
+/* in the composer's caption box the bar is its top edge (the box no longer clips, so the pickers can open over it) */
+.sc-modal .sc-cap { overflow: visible; }
+.sc-modal .sc-cap > .ts-bar { margin: 0; border: 0; border-bottom: 1px solid var(--bs-border-color); border-radius: .8rem .8rem 0 0; background: var(--bs-tertiary-bg); }
+.sc-modal .sc-cap > .sc-cap-bar { border-radius: 0 0 .8rem .8rem; }
+.sc-modal .sc-cap textarea { border-radius: 0; }
+.sc-modal .sc-cap > textarea:first-child, .sc-modal .sc-cap > label + textarea { border-radius: .8rem .8rem 0 0; }

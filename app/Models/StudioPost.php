@@ -23,7 +23,10 @@ class StudioPost extends BaseModel
         'canceled' => ['Canceled', 'bg-light text-dark'],
     ];
 
-    protected $fillable = ['usersId', 'brandId', 'mediaId', 'mediaIds', 'groupKey', 'title', 'caption', 'scheduledAt', 'autoTime', 'autoDay', 'priority', 'status', 'publishedAt', 'delete_status'];
+    protected $fillable = ['usersId', 'brandId', 'mediaId', 'mediaIds', 'groupKey', 'title', 'caption', 'scheduledAt', 'autoTime', 'autoDay', 'priority', 'status', 'publishedAt', 'delete_status',
+        'link', // 2026-12-18: a link post's address and preview (StudioLinkPreview); a link post has no files
+        'custom', // 2026-12-18: the admin wrote it ("Custom"): the AI writer learns from its captions (StudioVoice)
+    ];
 
     protected $casts = [
         'brandId' => 'integer',
@@ -34,6 +37,8 @@ class StudioPost extends BaseModel
         'priority' => 'boolean', // 2026-12-17: "Priority": the account's nearest AI time, the AI-picked posts after it moved back; autoTime is true too
         'scheduledAt' => 'datetime',
         'publishedAt' => 'datetime',
+        'link' => 'array',
+        'custom' => 'boolean',
     ];
 
     public function scopeActive($query)
@@ -61,6 +66,29 @@ class StudioPost extends BaseModel
         return $this->hasMany(StudioPostTarget::class, 'postId')->where('delete_status', 'active');
     }
 
+    /**
+     * A link post's link (2026-12-18): {url, title, description, image, site, kind: page|youtube,
+     * videoId}, or null. The post has no files; each platform shows the link's preview card.
+     */
+    public function linkData(): ?array
+    {
+        $l = is_array($this->link) ? $this->link : null;
+        $url = trim((string) ($l['url'] ?? ''));
+        if ($url === '') {
+            return null;
+        }
+
+        return [
+            'url' => $url,
+            'title' => ($t = trim((string) ($l['title'] ?? ''))) !== '' ? $t : null,
+            'description' => ($t = trim((string) ($l['description'] ?? ''))) !== '' ? $t : null,
+            'image' => ($t = trim((string) ($l['image'] ?? ''))) !== '' ? $t : null,
+            'site' => ($t = trim((string) ($l['site'] ?? ''))) !== '' ? $t : null,
+            'kind' => ($l['kind'] ?? '') === 'youtube' ? 'youtube' : 'page',
+            'videoId' => ($t = trim((string) ($l['videoId'] ?? ''))) !== '' ? $t : null,
+        ];
+    }
+
     /** The post's files in order: mediaIds, else mediaId, else none (a words-only post). */
     public function mediaIdList(): array
     {
@@ -74,7 +102,9 @@ class StudioPost extends BaseModel
 
     public function excerpt(int $length = 80): string
     {
-        $text = trim((string) ($this->title ?: $this->caption));
+        // 2026-12-18: a link post with no words is named by its link
+        $link = $this->title || trim((string) $this->caption) !== '' ? null : $this->linkData();
+        $text = trim((string) ($this->title ?: $this->caption ?: ($link ? ($link['title'] ?: $link['url']) : '')));
 
         return $text === '' ? '(no caption)' : Str::limit(preg_replace('/\s+/u', ' ', $text), $length);
     }
