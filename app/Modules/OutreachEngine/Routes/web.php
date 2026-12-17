@@ -27,7 +27,7 @@ use Illuminate\Support\Facades\Route;
 | which no admin session can reach and which guards itself with a shared secret.
 |
 | Every URI here is ONE segment, hyphen-separated, matching the rest of this
-| app (/ecom-orders, /crm-leads, /resort-guru-reviews-edit).
+| app (/ecom-orders, /resort-guru-reviews-edit).
 | There is not a nested path anywhere else in this codebase and there is not
 | one here either: record ids travel as a query string on GET and in the body
 | on POST, the way resortGuruAdmin does it.

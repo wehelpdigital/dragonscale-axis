@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Swipe file">
+  <!-- Swipe file: a bookmark with a star, saved posts to learn from. -->
+  <defs>
+    <linearGradient id="sw" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FF8FB1"/>
+      <stop offset=".55" stop-color="#E8457A"/>
+      <stop offset="1" stop-color="#A31D55"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#sw)"/>
+  <path d="M25 9.5h21a4 4 0 0 1 4 4V43" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M18.5 15h20a4 4 0 0 1 4 4v33.2a1.5 1.5 0 0 1-2.4 1.2L28.5 45l-11.6 8.4a1.5 1.5 0 0 1-2.4-1.2V19a4 4 0 0 1 4-4z" fill="#fff"/>
+  <path d="M28.5 22.5l2.3 4.9 5.3.6-3.9 3.6 1.1 5.3-4.8-2.7-4.8 2.7 1.1-5.3-3.9-3.6 5.3-.6z" fill="#E8457A"/>
+</svg>

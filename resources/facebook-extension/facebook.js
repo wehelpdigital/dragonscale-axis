@@ -58,7 +58,7 @@
  * to the page's own timer when the worker cannot answer.
  */
 (() => {
-  const V = 11;
+  const V = 12;
   if (globalThis.__axisFacebook && globalThis.__axisFacebook.v >= V) return;
 
   // ---- time ----
@@ -2410,5 +2410,12 @@
     }
   }
 
-  globalThis.__axisFacebook = { v: V, run, parseCount, postKeys, matchKeyOf, postsWeekOf, groupKeyOf, ownPostLink };
+  // (1.8.0) the helpers friends.js (the friend finder's steps) reads and presses with
+  const kit = {
+    FbError, sleep, pause, rand, randInt, waitFor, norm, key, visible, shown, ariaOf, textOf, said, says, disabled, clickables,
+    outsideChrome, mainEl, dialogs, deepest, press, hover, humanPress, glide, lookAround, backToTop, gate, pageReady, postMissing,
+    parseCount, readCounts, isCommentArticle, notices, NUM, safeDecode,
+  };
+
+  globalThis.__axisFacebook = { v: V, run, parseCount, postKeys, matchKeyOf, postsWeekOf, groupKeyOf, ownPostLink, kit };
 })();

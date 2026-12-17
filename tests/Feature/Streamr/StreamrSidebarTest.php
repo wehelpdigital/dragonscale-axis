@@ -52,7 +52,8 @@ class StreamrSidebarTest extends StreamrTestCase
         $this->assertSame(['reviews' => 0, 'support' => 0, 'total' => 0], StreamrBadges::counts());
         $html = $this->actingAs($this->admin())->get(route('ecom-orders'))->assertOk()->getContent();
         $this->assertStringContainsString('<span key="t-streamr">Streamr</span>', $html);
-        $this->assertStringNotContainsString('badge rounded-pill bg-danger float-end', $html);
+        // no badge shown (Lead Finder's waiting-for-an-answer badge is always there, hidden with d-none, for the top bar to fill)
+        $this->assertDoesNotMatchRegularExpression('/class="badge rounded-pill bg-danger float-end(?![^"]*d-none)[^"]*"/', $html);
     }
 
     public function test_the_badges_are_cached_for_a_minute_and_refreshed_by_streamrs_writes(): void

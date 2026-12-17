@@ -14,7 +14,8 @@ DS AXIS serves as the **centralized admin backend** for Dragon Scale Web Company
 - ~~Crypto Investment~~ (Dragon Scale Crypto: the Crypto Checker, removed 2026-12-15; its tables kept with their data, nothing reads them)
 - **E-commerce** (Dragon Scale Store(s))
 - **Courses & Memberships** (Ani-Senso Academy)
-- **CRM & Client Management** (Cross-Venture)
+- ~~CRM~~ (leads, business contacts, forms: removed 2026-12-17; the crm_ tables kept, nothing reads them; Joy, George and Herbert moved to anee.io's old-list onboarding, not started)
+- **Client Management** (Cross-Venture: clients, access tags)
 - **Access Control & Triggers** (Cross-Venture)
 - **Affiliates** (Cross-Venture, expanding)
 - **Games** (Salpakan Tactics!: players, play, sales and analytics codes synced from the game server; Section 8b)
@@ -948,6 +949,74 @@ tables  → one table list per connection (main + RgDb); a business whose table 
 
 Queries: about 29 for 7 / 30 / 90 days and 31 for All (aggregate GROUP BY per business, no per-row queries), whatever the data size. Tests: `tests/Feature/Dashboard` (`phpunit.dashboard.xml`).
 
+## 8i. Facebook > Friend finder (2026-12-17)
+
+John Tugare's own Facebook profile befriends active, high-follower people in the companies' fields, read from the Facebook groups he joined, one industry (company) at a time, through the Sharer extension (1.8.0+). Pages and files: codebase-architect §10.13; tables: database-architect §2.5i.
+
+```
+every extension check (POST /api/studio-share/v1/next → StudioGroupShares::pick, friend steps LAST)
+  FbFriends::nextTask: off → nothing | extension < 1.8.0 → "download again" | paused → wait
+    → stale steps given back (15 min) → industries synced from joined groups (10-min throttle)
+    → a step going → wait | outside dayStart–dayEnd → wait | a random day off → wait
+    → < 5 min after any extension step, < 10 min after a share → wait
+    → cancel (no answer in cancelAfterDays; or open ≥ pendingMax: oldest ≥ 5 days) [checksPerDay]
+    → check (nextCheckAt due) [checksPerDay] → own profile (once a day)
+    → request (current industry, highest score; ≤ today's number = range draw × warm-up ≤ 25;
+               open < pendingMax; nextRequestAt; then gapMin–gapMax minutes)   (only these ignore nextReadAt)
+    → read a profile (while < max(10, 2 × today's number) wait to be asked) [looksPerDay]
+    → read a group (when < 20 people wait; each group every 5 days; oldest first) [scansPerDay]
+      no group left and nobody waiting → next industry (rotate)
+POST /report  → FbFriends::report: fb_limit or challenge → pause 72–120 h, warm-up again
+  friend_scan → new people (found; max 40 a read; own profile left out)
+  friend_look → skipped (friends / open / incoming / follow-only / < minFollowers / self) or looked
+  friend_add  → requested (check in 2–4 days) | unsure (pressed, not seen: check in 1–3 h) | queued again (limit, safe failure)
+  friend_check → accepted | requested (check in 3–5 days) | declined | (unsure, no request) queued again
+  friend_cancel → cancelled | accepted | declined (gone) | (failed) tried again after 20 h
+studio:fb-friends (every 5 min) → stale steps; FbFriendScore::run: looked → Claude (8 a call, 3 calls)
+  score = round(influence × 0.55 + fit × 0.45) ≥ scoreMin → queued, else skipped; AI trouble → retried after 30 min
+```
+
+Rules: never more than 25 friend requests a day; no request outside the hours, on a day off, during a pause, or while the extension is older than 1.8.0; a press that may have happened is never pressed again before a check (unsure); every limit or checkpoint stops everything for days and restarts the warm-up; Facebook can still restrict the account, and the pages say so. Tests: `tests/Feature/Studio/FbFriendsTest.php` (`phpunit.studio.xml`).
+
+## 8j. SEO Manager (2026-12-18)
+
+Module `app/Modules/SeoManager` (codebase-architect §10.14, tables in database-architect §2.5j). One admin's sites, per business, checked against Google, Ubersuggest and their own pages; Claude explains and proposes; Approve changes a page only where DS AXIS keeps it.
+
+```
+Check now (seo.sites.analyze) / seo:daily 05:30 → Analyzer::queue (one open run per site)
+  → right after the response (config seo.run_after_response) or seo:work (every minute, 2 runs, stale > 25 min = failed)
+  → claim: UPDATE seo_runs SET running WHERE id AND status = queued
+  crawl     Search Console's top pages + sitemap (≤ crawlLimit) → status, title, description, H1, canonical, noindex,
+            words, images without alt, internal links (HEAD ≤ 60), load time → seo_pages
+  gsc       service account JWT (webmasters.readonly) → searchAnalytics 28 d / the 28 before / 90 d daily → seo_daily
+  ga        JWT (analytics.readonly) → runReport date / landingPage / channel (keyEvents dropped if refused) → seo_daily
+  keywords  tracked keywords ← GSC queries (position, previous, clicks, ranking page) → seo_keyword_positions (1 a day)
+  ubersuggest  items captured by the extension for the site
+  issues    rules → fingerprint sha1(code|url|subject) → new = open; not found again = gone only if its step ran
+            (and its page was read); applied/done/gone found again = open "(It came back ...)"; dismissed stays
+            fixType = auto when Fixer::for(site)->locate(url, field) finds the row (TouristGuide.ph rg_*, anee.io as_site_pages)
+  ai        SeoAi (own key → Studio's → Lead Finder's): summary, 3-8 actions, keyword ↔ behaviour notes,
+            proposedValue / instructions per issue (never over a value the admin typed); no key → rules' summary, step skipped
+  finish    score = 100 − Σ open (critical 15, high 6, medium 2, low 0.5) → seo_sites.score, SeoBadge::forget
+
+Approve (seo.issues.approve, in a DB transaction)
+  fixType auto AND the fixer still finds the row → length check → read before → write → READ BACK
+      equal → seo_fix_log (before/after/target), every open issue on that url + field = applied, seo_pages follows
+      not equal → write before back, 422 "did not stick", nothing logged
+  otherwise → status manual ("To do": the exact change to copy; an auto issue whose row is gone becomes manual) — never "fixed"
+Undo (seo.fixes.undo) → refused if already undone or the page changed since; before written back; applied issues reopen
+
+Extension "DS AXIS SEO Helper" (Bearer seo_..., SeoExtensionToken, 120/min)
+  app.neilpatel.com page loads JSON → inject.js (skips auth/account/billing/... paths) → POST /api/seo-ext/v1/capture
+      → Ubersuggest::capture: kind + query from the job or the URLs, raw JSON kept, rows of the biggest SEO-looking list;
+        lists of one page within 15 min add up, an older capture of the same look-up is replaced
+  queued look-ups (seo.research.queue) → GET /next (one at a time, 75 s apart, jobsOn) → background tab
+      → captures with jobId → POST /done (done only if something was captured, else failed);
+        sent and never answered for 10 min → failed (Ubersuggest::expire, also from seo:work)
+```
+
+Rules: keys (Google JSON, Claude) are encrypted and never sent to the page or to Claude; the extension key is shown once and stored as sha256; no page is changed without Approve, and a change counts only when the database reads back the new value; problems from a source that did not answer this time are kept open. Tests: `tests/Feature/SeoManager` (`phpunit.seo.xml`).
+
 ## 9. Data Flow Diagrams
 
 ### 9.1 Crypto Module Data Flow (removed)
@@ -1168,12 +1237,16 @@ Log::info(DB::getQueryLog());
 | `/api/check-process` | GET | Removed 2026-12-15 with the Crypto Checker (404 now) |
 | `/api/user` | GET | Get authenticated user (Sanctum) |
 | `/api/streamr/v1/*` | GET/POST/PUT | Streamr only (StreamrApiToken: bearer + timestamp + HMAC; 120/min) — see Section 8c |
+| `/api/seo-ext/v1/{ping,capture,next,done}` | GET/POST | The "DS AXIS SEO Helper" extension only (SeoExtensionToken: `Bearer seo_...`; 120/min) — see Section 8j |
 
 ### Cron Jobs (Expected)
 
 | Schedule | Endpoint | Purpose |
 |----------|----------|---------|
 | ~~Every 5 min~~ | ~~`/api/check-process?token=xxx`~~ | Removed 2026-12-15 with the Crypto Checker: switch off the outside cron that called it |
+| Every 5 min | `studio:fb-friends` (App\Console\Kernel, withoutOverlapping(10)) | Facebook > Friend finder: steps the extension never reported are given back; Claude scores the profiles read (Section 8i) |
+| Every minute | `seo:work` (App\Console\Kernel, withoutOverlapping(30), background) | SEO Manager: queued site checks (2 a minute), stuck checks failed, Ubersuggest look-ups never answered failed (Section 8j) |
+| Daily 05:30 | `seo:daily` (App\Console\Kernel, withoutOverlapping(120), background) | SEO Manager: a check of every site whose admin has "Check every day" on |
 | Every 15 min | `games:sync salpakan --seconds=720 --by=scheduler` (App\Console\Kernel) | Salpakan Tactics! players, activity, orders → AXIS; sales → /ecom-orders; players → Acumbamail; analytics codes read back |
 
 ---

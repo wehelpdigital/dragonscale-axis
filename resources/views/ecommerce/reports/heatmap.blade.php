@@ -226,7 +226,7 @@
 @section('content')
 
 @component('components.breadcrumb')
-    @slot('li_1') Reports @endslot
+    @slot('li_1') E-commerce @endslot
     @slot('title') Location Heatmap @endslot
 @endcomponent
 
@@ -242,13 +242,6 @@
                             <i class="bx bx-shopping-bag"></i>
                             <div class="title">Orders</div>
                             <small class="text-secondary">Completed orders</small>
-                        </div>
-                    </div>
-                    <div class="col-6 col-md">
-                        <div class="data-source-btn" data-source="leads">
-                            <i class="bx bx-user-plus"></i>
-                            <div class="title">Leads</div>
-                            <small class="text-secondary">With location data</small>
                         </div>
                     </div>
                     <div class="col-6 col-md">

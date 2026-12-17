@@ -184,6 +184,8 @@ return [
          * this line down makes every /outreach URL 404 into the catch-all.
          */
         App\Modules\OutreachEngine\OutreachEngineServiceProvider::class,
+        // SEO Manager (/seo-*), also above RouteServiceProvider for the same reason.
+        App\Modules\SeoManager\SeoManagerServiceProvider::class,
 
         App\Providers\RouteServiceProvider::class,
 

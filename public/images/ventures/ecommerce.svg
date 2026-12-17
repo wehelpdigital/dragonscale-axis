@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="E-commerce">
+  <!-- E-commerce: a shopping bag with a price tag dot. -->
+  <defs>
+    <linearGradient id="ec" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4ADE9B"/>
+      <stop offset=".55" stop-color="#10A56F"/>
+      <stop offset="1" stop-color="#05704F"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#ec)"/>
+  <path d="M23.5 25v-3.5a8.5 8.5 0 0 1 17 0V25" fill="none" stroke="#fff" stroke-width="4.6" stroke-linecap="round"/>
+  <path d="M16.6 24.5h30.8a2.5 2.5 0 0 1 2.5 2.3l1.6 21.4a4.5 4.5 0 0 1-4.5 4.8H17a4.5 4.5 0 0 1-4.5-4.8l1.6-21.4a2.5 2.5 0 0 1 2.5-2.3z" fill="#fff"/>
+  <circle cx="23.5" cy="33" r="2.8" fill="#10A56F"/>
+  <circle cx="40.5" cy="33" r="2.8" fill="#10A56F"/>
+</svg>

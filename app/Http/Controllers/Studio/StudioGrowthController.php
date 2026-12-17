@@ -17,10 +17,38 @@ use Illuminate\Http\Request;
  * followers, likes and daily views / reach / engagements over time, a row a
  * day read by studio:run (StudioAccountStats), next to how many Studio posts
  * went out on it each day.
+ *
+ * Filters (2026-12-17: "an option to specify the date filter, and to multi level filter like what company
+ * and what social media, or social media type only"): a period (7 / 30 / 90 / 365 days, or any from–to
+ * up to two years), companies, networks (Facebook = Page + profile, LinkedIn = profile + Page, ...),
+ * the kind of account (company pages and channels / personal profiles) and single pages; each narrows
+ * the next. GET ?days= | ?from=&to=, brands[]= (or the old brand=), networks[]=, kinds[]=, accounts[]=.
  */
 class StudioGrowthController extends StudioBaseController
 {
-    public const RANGES = [30, 90, 365];
+    public const RANGES = [7, 30, 90, 365];
+
+    /** The longest from–to period. */
+    public const MAX_DAYS = 730;
+
+    /** platform => network ("social media type"). */
+    public const NETWORKS = [
+        'facebook' => 'facebook', 'fbprofile' => 'facebook', 'instagram' => 'instagram', 'youtube' => 'youtube',
+        'tiktok' => 'tiktok', 'linkedin' => 'linkedin', 'linkedin_page' => 'linkedin', 'pinterest' => 'pinterest', 'reddit' => 'reddit',
+    ];
+
+    public const NETWORK_INFO = [
+        'facebook' => ['label' => 'Facebook', 'icon' => 'bxl-facebook-circle', 'color' => '#1877f2'],
+        'instagram' => ['label' => 'Instagram', 'icon' => 'bxl-instagram', 'color' => '#e1306c'],
+        'youtube' => ['label' => 'YouTube', 'icon' => 'bxl-youtube', 'color' => '#ff0000'],
+        'tiktok' => ['label' => 'TikTok', 'icon' => 'bxl-tiktok', 'color' => '#111111'],
+        'linkedin' => ['label' => 'LinkedIn', 'icon' => 'bxl-linkedin-square', 'color' => '#0a66c2'],
+        'pinterest' => ['label' => 'Pinterest', 'icon' => 'bxl-pinterest', 'color' => '#e60023'],
+        'reddit' => ['label' => 'Reddit', 'icon' => 'bxl-reddit', 'color' => '#ff4500'],
+    ];
+
+    /** Platforms that are always a person's own profile. */
+    private const PROFILE_PLATFORMS = ['fbprofile', 'linkedin'];
 
     public function index()
     {
@@ -31,6 +59,10 @@ class StudioGrowthController extends StudioBaseController
         return view('studio.growth', [
             'brands' => StudioBrand::active()->ordered()->get(),
             'platforms' => \App\Services\Studio\Platforms\StudioPlatforms::offered(),
+            'networks' => self::NETWORK_INFO,
+            'ranges' => self::RANGES,
+            'maxDays' => self::MAX_DAYS,
+            'today' => StudioAccountStats::now()->toDateString(),
             'installed' => StudioAccountStats::installed(),
             'metaInsights' => StudioInsights::metaInsightsOn(),
             'readAfter' => StudioAccountStats::READ_AFTER,
@@ -41,7 +73,7 @@ class StudioGrowthController extends StudioBaseController
         ]);
     }
 
-    /** ?days=30|90|365&brand= */
+    /** ?days= | ?from=&to=, brands[], networks[], kinds[], accounts[] (see the class comment) */
     public function data(Request $request)
     {
         return $this->ok($this->build($request));
@@ -54,8 +86,11 @@ class StudioGrowthController extends StudioBaseController
             return $this->fail('Page growth is not installed on this server yet (php artisan migrate).');
         }
         @set_time_limit(300);
-        $brand = (int) $request->input('brand') ?: null;
-        $n = StudioAccountStats::readNow($brand);
+        $brands = $this->ints($request->input('brands', $request->input('brand')));
+        $n = 0;
+        foreach ($brands ?: [null] as $brand) {
+            $n += StudioAccountStats::readNow($brand);
+        }
 
         return $this->ok(['read' => $n], $n > 0
             ? 'Read the numbers of ' . $n . ' account' . ($n === 1 ? '' : 's') . ' again.'
@@ -64,19 +99,26 @@ class StudioGrowthController extends StudioBaseController
 
     private function build(Request $request): array
     {
-        $days = in_array((int) $request->input('days'), self::RANGES, true) ? (int) $request->input('days') : 30;
-        $brandId = (int) $request->input('brand') ?: null;
-        $today = StudioAccountStats::now()->startOfDay();
-        $from = $today->copy()->subDays($days - 1);
+        [$from, $today, $days] = $this->period($request);
         $dates = [];
         for ($d = $from->copy(); $d->lte($today); $d->addDay()) {
             $dates[] = $d->toDateString();
         }
 
-        $accounts = StudioAccountStats::installed() ? StudioAccountStats::accounts($brandId)->load('brand') : collect();
+        $brandIds = $this->ints($request->input('brands', $request->input('brand')));
+        $networks = array_values(array_intersect($this->strings($request->input('networks')), array_keys(self::NETWORK_INFO)));
+        $kinds = array_values(array_intersect($this->strings($request->input('kinds')), ['page', 'profile']));
+        $accountIds = $this->ints($request->input('accounts'));
+
+        $all = StudioAccountStats::installed() ? StudioAccountStats::accounts()->load('brand') : collect();
+        // each level narrows the next: the pages to pick from are the ones the company / network / kind leave
+        $choices = $all->filter(fn (StudioAccount $a) => (! $brandIds || in_array((int) $a->brandId, $brandIds, true))
+            && (! $networks || in_array($this->network($a), $networks, true))
+            && (! $kinds || in_array($this->kind($a), $kinds, true)))->values();
+        $accounts = $accountIds ? $choices->filter(fn (StudioAccount $a) => in_array((int) $a->id, $accountIds, true))->values() : $choices;
         $ids = $accounts->pluck('id')->all();
         $rows = $ids ? StudioAccountStat::active()->whereIn('accountId', $ids)->where('statDate', '>=', $from->toDateString())
-            ->orderBy('statDate')->get()->groupBy('accountId') : collect();
+            ->where('statDate', '<', $today->copy()->addDay()->toDateString())->orderBy('statDate')->get()->groupBy('accountId') : collect();
         // the last day read before the period: where its change is counted from
         $before = [];
         foreach ($ids as $id) {
@@ -84,7 +126,7 @@ class StudioGrowthController extends StudioBaseController
                 ->whereNotNull('followers')->orderByDesc('statDate')->first();
         }
         $posts = $ids ? StudioPostTarget::active()->whereIn('accountId', $ids)->where('status', 'published')
-            ->where('publishedAt', '>=', $from)->get(['accountId', 'publishedAt'])->groupBy('accountId') : collect();
+            ->where('publishedAt', '>=', $from)->where('publishedAt', '<', $today->copy()->addDay())->get(['accountId', 'publishedAt'])->groupBy('accountId') : collect();
 
         $out = [];
         $totals = ['accounts' => 0, 'withNumbers' => 0, 'followers' => 0, 'gained' => 0, 'views' => null, 'engagements' => null, 'studioPosts' => 0, 'readAt' => null];
@@ -110,7 +152,76 @@ class StudioGrowthController extends StudioBaseController
         }
         $totals['readAt'] = $totals['readAt'] ? $totals['readAt']->format('M j, g:i A') : null;
 
-        return ['days' => $days, 'dates' => $dates, 'accounts' => $out, 'totals' => $totals];
+        return [
+            'days' => $days, 'from' => $from->toDateString(), 'to' => $today->toDateString(), 'dates' => $dates,
+            'accounts' => $out, 'totals' => $totals,
+            'filters' => ['brands' => $brandIds, 'networks' => $networks, 'kinds' => $kinds, 'accounts' => $accounts->pluck('id')->all()],
+            // what each filter can be set to, from every page connected (the page list as the levels above leave it)
+            'options' => [
+                'brands' => $all->filter(fn ($a) => $a->brand)->map(fn ($a) => ['id' => (int) $a->brandId, 'name' => $a->brand->name])->unique('id')->values(),
+                'networks' => $all->map(fn ($a) => $this->network($a))->unique()->values(),
+                'kinds' => $all->map(fn ($a) => $this->kind($a))->unique()->values(),
+                'accounts' => $choices->map(fn (StudioAccount $a) => ['id' => (int) $a->id, 'name' => $a->name ?: ($a->username ?: $a->platform),
+                    'brand' => $a->brand?->name, 'network' => $this->network($a), 'platformLabel' => $a->platformInfo()['label'] ?? $a->platform])->values(),
+            ],
+        ];
+    }
+
+    /** [from, to, days]: ?from=&to= (at most MAX_DAYS, never after today), else ?days= (RANGES), else 30. */
+    private function period(Request $request): array
+    {
+        $today = StudioAccountStats::now()->startOfDay();
+        $parse = function ($v) {
+            if (! is_string($v) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) {
+                return null;
+            }
+            try {
+                return Carbon::createFromFormat('Y-m-d', $v, 'Asia/Manila')->startOfDay();
+            } catch (\Throwable $e) {
+                return null;
+            }
+        };
+        $from = $parse($request->input('from'));
+        $to = $parse($request->input('to'));
+        if ($from || $to) {
+            $to = $to && $to->lte($today) ? $to : $today->copy();
+            $from = $from && $from->lte($to) ? $from : $to->copy()->subDays(29);
+            if ($from->diffInDays($to) >= self::MAX_DAYS) {
+                $from = $to->copy()->subDays(self::MAX_DAYS - 1);
+            }
+
+            return [$from, $to, (int) $from->diffInDays($to) + 1];
+        }
+        $days = in_array((int) $request->input('days'), self::RANGES, true) ? (int) $request->input('days') : 30;
+
+        return [$today->copy()->subDays($days - 1), $today, $days];
+    }
+
+    private function network(StudioAccount $a): string
+    {
+        return self::NETWORKS[(string) $a->platform] ?? (string) $a->platform;
+    }
+
+    /** "profile" for a person's own account (the Facebook / LinkedIn profile, a personal brand's accounts), else "page". */
+    private function kind(StudioAccount $a): string
+    {
+        return in_array((string) $a->platform, self::PROFILE_PLATFORMS, true) || ($a->brand && $a->brand->isPersonal()) ? 'profile' : 'page';
+    }
+
+    /** @return list<int> */
+    private function ints($v): array
+    {
+        $v = is_array($v) ? $v : (($v === null || $v === '') ? [] : explode(',', (string) $v));
+
+        return array_values(array_unique(array_filter(array_map('intval', $v), fn ($n) => $n > 0)));
+    }
+
+    /** @return list<string> */
+    private function strings($v): array
+    {
+        $v = is_array($v) ? $v : (($v === null || $v === '') ? [] : explode(',', (string) $v));
+
+        return array_values(array_unique(array_filter(array_map(fn ($x) => strtolower(trim((string) $x)), $v))));
     }
 
     /** One account: its days in the period, where it is now, and how much it moved. */
@@ -161,6 +272,9 @@ class StudioGrowthController extends StudioBaseController
             'username' => $a->username,
             'platform' => $a->platform,
             'platformLabel' => $info['label'] ?? $a->platform,
+            'network' => $this->network($a),
+            'kind' => $this->kind($a),
+            'brandId' => (int) $a->brandId,
             'color' => $info['color'] ?? '#74788d',
             'icon' => $info['icon'] ?? 'bx-globe',
             'brand' => $a->brand?->name,

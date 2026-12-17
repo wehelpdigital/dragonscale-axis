@@ -20,7 +20,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') <a href="{{ route('studio.index') }}">Studio</a> @endslot
+        @slot('li_1') <a href="{{ route('studio-groups.index') }}">Facebook</a> @endslot
         @slot('title') Group campaign @endslot
     @endcomponent
 

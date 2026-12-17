@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Admin Users">
+  <!-- Admin Users: a person with a shield. -->
+  <defs>
+    <linearGradient id="au" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#A3B1C6"/>
+      <stop offset=".55" stop-color="#64748B"/>
+      <stop offset="1" stop-color="#3B4657"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#au)"/>
+  <circle cx="27" cy="22" r="9" fill="#fff"/>
+  <path d="M10.5 51c0-10 7.4-16.5 16.5-16.5 4.4 0 8.4 1.5 11.3 4.1" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  <path d="M44.5 33.5l9 3.4v6.4c0 5.6-3.8 9.6-9 11.2-5.2-1.6-9-5.6-9-11.2v-6.4z" fill="#fff"/>
+  <path d="M40.6 44.2l2.8 2.8 5.2-5.4" fill="none" stroke="#64748B" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

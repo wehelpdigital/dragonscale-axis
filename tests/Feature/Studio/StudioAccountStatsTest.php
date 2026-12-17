@@ -197,6 +197,66 @@ class StudioAccountStatsTest extends StudioTestCase
         $this->assertNotContains('youtube', collect($d['accounts'])->pluck('platform')->all());
     }
 
+    /**
+     * 2026-12-17: "an option to specify the date filter, and to multi level filter like what company and what
+     * social media, or social media type only": a from-to period and filters that narrow one another.
+     */
+    public function test_the_filters_narrow_the_period_the_companies_the_social_media_and_the_pages(): void
+    {
+        $this->travelTo(Carbon::parse('2026-11-25 10:00:00', 'Asia/Manila'));
+        $jt = $this->brand('johntugare');
+        $fb = $this->account('facebook', ['externalId' => 'fb-page', 'name' => 'anee.io']);
+        $yt = $this->account('youtube', ['externalId' => 'yt-chan', 'name' => 'anee.io YT']);
+        $li = $this->account('linkedin', ['externalId' => 'li-member', 'name' => 'John on LinkedIn']);
+        $ig = $this->account('instagram', ['externalId' => 'ig-jt', 'name' => 'John on IG', 'brandId' => $jt->id]);
+        $row = fn ($acc, string $date, int $followers) => StudioAccountStat::create(['usersId' => $this->admin()->id, 'accountId' => $acc->id,
+            'brandId' => $acc->brandId, 'platform' => $acc->platform, 'statDate' => $date, 'followers' => $followers,
+            'readAt' => Carbon::parse($date . ' 06:10:00', 'Asia/Manila'), 'delete_status' => 'active']);
+        $row($fb, '2026-11-10', 1000);
+        $row($fb, '2026-11-20', 1400);
+        $row($fb, '2026-11-25', 1520);
+        $row($ig, '2026-11-20', 800);
+        $row($ig, '2026-11-25', 830);
+        $row($yt, '2026-11-25', 2100);
+        $get = fn (array $q) => $this->actingAs($this->admin())->getJson(route('studio-growth.data', $q))->assertOk()->json('data');
+        $platforms = fn (array $d) => collect($d['accounts'])->pluck('platform')->sort()->values()->all();
+
+        // a from-to period: nothing after its last day counts
+        $d = $get(['from' => '2026-11-01', 'to' => '2026-11-20']);
+        $this->assertSame([20, '2026-11-01', '2026-11-20'], [$d['days'], $d['from'], $d['to']]);
+        $this->assertCount(20, $d['dates']);
+        $this->assertSame(1400, collect($d['accounts'])->firstWhere('platform', 'facebook')['latest']['followers']);
+        $this->assertSame(7, $get(['days' => 7])['days']);
+        // a "to" after today stops at today; a period over two years is cut; a "from" after the "to" falls back to 30 days
+        $this->assertSame('2026-11-25', $get(['from' => '2026-11-01', 'to' => '2027-01-01'])['to']);
+        $this->assertSame(730, $get(['from' => '2023-01-01', 'to' => '2026-11-25'])['days']);
+        $this->assertSame(30, $get(['from' => '2026-11-24', 'to' => '2026-11-02'])['days']);
+
+        // social media only (Facebook), and two of them
+        $this->assertSame(['facebook'], $platforms($get(['networks' => 'facebook'])));
+        $this->assertSame(['facebook', 'youtube'], $platforms($get(['networks' => 'facebook,youtube'])));
+        // a company: its pages only, and only its pages to pick from
+        $d = $get(['brands' => (string) $jt->id]);
+        $this->assertSame(['instagram'], $platforms($d));
+        $this->assertSame([$ig->id], collect($d['options']['accounts'])->pluck('id')->all());
+        $this->assertEqualsCanonicalizing([$this->brand()->id, $jt->id], collect($d['options']['brands'])->pluck('id')->all());
+        // the kind of account: personal profiles are John's own and the LinkedIn profile
+        $this->assertSame(['instagram', 'linkedin'], $platforms($get(['kinds' => 'profile'])));
+        $this->assertSame(['facebook', 'youtube'], $platforms($get(['kinds' => 'page', 'networks' => 'facebook,youtube,linkedin'])));
+        // single pages; a page outside the chosen company drops out
+        $d = $get(['accounts' => $fb->id . ',' . $yt->id]);
+        $this->assertSame(['facebook', 'youtube'], $platforms($d));
+        $this->assertCount(4, $d['options']['accounts'], 'every page stays there to pick');
+        $d = $get(['brands' => (string) $jt->id, 'accounts' => (string) $fb->id]);
+        $this->assertSame([], $d['accounts']);
+        $this->assertSame([], $d['filters']['accounts']);
+        // the totals follow the filters
+        $this->assertSame(1520 + 2100, $get(['networks' => 'facebook,youtube'])['totals']['followers']);
+        // the page has the controls
+        $this->actingAs($this->admin())->get(route('studio-growth.index'))->assertOk()
+            ->assertSee('pgDates', false)->assertSee('pgNetworks', false)->assertSee('Per company')->assertSee('Per social media')->assertSee('Personal profiles');
+    }
+
     /** 2026-12-09: "we can remove X or twitter on all": an X account left connected is never read. */
     public function test_x_is_turned_off_so_it_is_never_read(): void
     {

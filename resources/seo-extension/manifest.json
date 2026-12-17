@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "DS AXIS SEO Helper",
+  "version": "1.0.0",
+  "description": "Sends what Ubersuggest shows you (keyword ideas, competitors, backlinks, link-building opportunities, top pages) to DS AXIS > SEO Manager, and opens the look-ups you queue there.",
+  "minimum_chrome_version": "116",
+  "permissions": ["storage", "alarms", "tabs"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://app.neilpatel.com/*"],
+      "js": ["inject.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://app.neilpatel.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_title": "DS AXIS SEO Helper",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" }
+}

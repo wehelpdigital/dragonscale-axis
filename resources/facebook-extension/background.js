@@ -36,6 +36,15 @@
  *                 pressed, and not for 30 days once it answered "closed" (oldRedditClosed).
  *   (1.7.1, 2026-12-17) profile_post: a video in Facebook's newer post box (/post/create),
  *                 shown as a still with "Edit video" / "Remove video", counts as added.
+ *   (1.8.0, 2026-12-17) the friend finder (friends.js, on top of facebook.js's helpers):
+ *     friend_scan    a group's newest posts and comments: who is active there
+ *     friend_look    a person's profile: followers, friends, creator, Intro, latest posts
+ *     friend_add     the profile's own "Add friend" (Facebook's limit message: fb_limit)
+ *     friend_check   a sent request: friends now, still waiting, or neither
+ *     friend_cancel  "Cancel request" on a request with no answer in time
+ *     friend_self    your own profile's followers and friends (once a day)
+ *     DS AXIS keeps the pace low (a few requests a day, hours apart, days off) and
+ *     stops it all for days at any limit message; the tab never stays open for these.
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -67,10 +76,19 @@ const TIMEOUTS = {
   profile_post: 12 * MINUTE,
   // a gallery uploads several pictures first (1.6.0)
   reddit_post: 8 * MINUTE,
+  // the friend finder (1.8.0): reading a group scrolls a while; the others open one profile
+  friend_scan: 4 * MINUTE,
+  friend_look: 3 * MINUTE,
+  friend_add: 3 * MINUTE,
+  friend_check: 2 * MINUTE,
+  friend_cancel: 3 * MINUTE,
+  friend_self: 2 * MINUTE,
 };
+/** The friend finder's steps (1.8.0): friends.js, and never a tab left open for the admin. */
+const FRIEND_STEPS = ['friend_scan', 'friend_look', 'friend_add', 'friend_check', 'friend_cancel', 'friend_self'];
 /** Steps that press something that cannot be taken back (Post, Join): a time-out before it is safe to retry, after it is "unsure". */
-const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post'];
-const PRESS_WORD = { group_join: 'Join' };
+const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post', 'friend_add', 'friend_cancel'];
+const PRESS_WORD = { group_join: 'Join', friend_add: 'Add friend', friend_cancel: 'Cancel request' };
 const LOG_SIZE = 40;
 const FACEBOOK = /^https:\/\/(www|web|m)\.facebook\.com\//;
 const FACEBOOK_URL = /^https:\/\/(www\.|web\.|m\.)?facebook\.com\//;
@@ -102,6 +120,12 @@ const WHAT = {
   group_join: 'Joining a group',
   profile_post: 'Posting on your Facebook profile',
   reddit_post: 'Posting to Reddit',
+  friend_scan: 'Looking for active people in a group',
+  friend_look: 'Reading a profile',
+  friend_add: 'Sending a friend request',
+  friend_check: 'Checking a friend request',
+  friend_cancel: 'Cancelling a friend request',
+  friend_self: 'Reading your own profile',
 };
 
 // ---------------------------------------------------------------------------
@@ -250,13 +274,15 @@ async function runInTab(tabId, task) {
   try {
     await chrome.scripting.executeScript({ target: { tabId }, world: 'MAIN', func: frameShim });
   } catch (e) { /* the step still runs */ }
-  // Reddit's steps live in reddit.js (1.7.0: www.reddit.com), Facebook's in facebook.js
+  // Reddit's steps live in reddit.js (1.7.0: www.reddit.com), Facebook's in facebook.js,
+  // the friend finder's in friends.js on top of facebook.js's helpers (1.8.0)
   const reddit = task.type === 'reddit_post';
-  await chrome.scripting.executeScript({ target: { tabId }, files: [reddit ? 'reddit.js' : 'facebook.js'] });
+  const friends = FRIEND_STEPS.includes(String(task.type));
+  await chrome.scripting.executeScript({ target: { tabId }, files: reddit ? ['reddit.js'] : friends ? ['facebook.js', 'friends.js'] : ['facebook.js'] });
   const [injection] = await chrome.scripting.executeScript({
     target: { tabId },
-    func: (t, r) => (r ? globalThis.__axisReddit : globalThis.__axisFacebook).run(t),
-    args: [task, reddit],
+    func: (t, r, f) => (r ? globalThis.__axisReddit : f ? globalThis.__axisFriends : globalThis.__axisFacebook).run(t),
+    args: [task, reddit, friends],
   });
   return injection ? injection.result : null;
 }
@@ -318,6 +344,12 @@ function badTask(task) {
   }
   if (type === 'share' || type === 'post_metrics') {
     return FACEBOOK_URL.test(url) ? null : { code: 'post_missing', message: 'The post address is not a Facebook one.' };
+  }
+  if (type === 'friend_scan') {
+    return GROUP_URL.test(url) ? null : { code: 'bad_task', message: 'The group address is not a Facebook group one.' };
+  }
+  if (FRIEND_STEPS.includes(type)) {
+    return FACEBOOK_URL.test(url) ? null : { code: 'bad_task', message: 'The profile address is not a Facebook one.' };
   }
   if (type === 'group_search') {
     return FACEBOOK_URL.test(url) && String(task.term || '').trim() ? null : { code: 'bad_task', message: 'The search address is not a Facebook one.' };
@@ -755,10 +787,10 @@ async function runTask(task) {
   const timedOut = !outcome;
   if (!outcome) {
     if (pressed[id]) {
-      const lookAt = { share: 'your Facebook profile.', profile_post: 'your Facebook profile.', reddit_post: 'the subreddit on Reddit.' }[type] || 'the Facebook group.';
+      const lookAt = { share: 'your Facebook profile.', profile_post: 'your Facebook profile.', reddit_post: 'the subreddit on Reddit.', friend_add: 'their Facebook profile.', friend_cancel: 'their Facebook profile.' }[type] || 'the Facebook group.';
       outcome = { ok: false, error: { code: 'unsure', message: (PRESS_WORD[type] || 'Post') + ' was pressed, then the step ran out of time. Look at ' + lookAt } };
     } else if (SHARES.includes(type)) {
-      outcome = { ok: false, error: { code: 'timeout_before_post', message: type === 'group_join' ? 'The step took too long (Join was not pressed).' : 'The step took too long (nothing was posted).' } };
+      outcome = { ok: false, error: { code: 'timeout_before_post', message: PRESS_WORD[type] ? 'The step took too long (' + PRESS_WORD[type] + ' was not pressed).' : 'The step took too long (nothing was posted).' } };
     } else {
       outcome = { ok: false, error: { code: 'timeout', message: 'The step took too long.' } };
     }
@@ -767,6 +799,8 @@ async function runTask(task) {
   // the admin finishes (or checks) it in the tab: the box is left open there
   // (a join only when its questions are filled in and wait for Submit; the membership check follows the rest)
   if (type === 'group_join' ? code === 'needs_you' : ['needs_you', 'unsure', 'fb_refused'].includes(code)) keepOpen = true;
+  // the friend finder's tabs always close: DS AXIS looks at the profile again later itself (1.8.0)
+  if (FRIEND_STEPS.includes(type)) keepOpen = false;
   const where = type === 'group_share' ? 'group' : 'profile';
   if (keepOpen && tabId) {
     if (task.dryRun) {
@@ -818,6 +852,18 @@ function doneText(task, outcome, label) {
       return label + ' — ' + (r.already ? 'it was already there from an earlier try' : 'posted') + (r.commentError ? ' (its words could not be added as a comment)' : '');
     case 'group_join':
       return label + ' — ' + (r.joined ? 'joined' : r.requested ? 'asked to join; it waits for the group’s admins' : 'Join pressed') + (r.answered ? ' (' + r.answered + ' question(s) answered)' : '');
+    case 'friend_scan':
+      return label + ' — ' + ((r.people || []).length) + ' active people read';
+    case 'friend_look':
+      return label + ' — ' + (typeof r.followers === 'number' ? r.followers + ' followers' : 'followers not shown');
+    case 'friend_add':
+      return label + ' — ' + ({ requested: 'request sent', already_friends: 'already friends', already_pending: 'a request already waits', incoming: 'they sent you one', follow_only: 'only Follow shows' }[r.state] || 'done');
+    case 'friend_check':
+      return label + ' — ' + ({ friends: 'accepted', pending: 'still waiting', none: 'no request any more' }[r.relation] || String(r.relation || 'read'));
+    case 'friend_cancel':
+      return label + ' — ' + ({ cancelled: 'cancelled', friends: 'they had accepted', not_pending: 'nothing to cancel' }[r.state] || 'done');
+    case 'friend_self':
+      return label + ' — ' + (typeof r.followers === 'number' ? r.followers + ' followers' : 'read');
     case 'post_metrics': {
       const parts = [['reactions', 'reactions'], ['comments', 'comments'], ['shares', 'shares'], ['views', 'views']]
         .filter(([k]) => typeof r[k] === 'number').map(([k, w]) => r[k] + ' ' + w);

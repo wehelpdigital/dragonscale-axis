@@ -1,0 +1,76 @@
+<?php
+
+use App\Modules\SeoManager\Http\Controllers\DashboardController;
+use App\Modules\SeoManager\Http\Controllers\IssuesController;
+use App\Modules\SeoManager\Http\Controllers\KeywordsController;
+use App\Modules\SeoManager\Http\Controllers\ReportsController;
+use App\Modules\SeoManager\Http\Controllers\ResearchController;
+use App\Modules\SeoManager\Http\Controllers\SettingsController;
+use App\Modules\SeoManager\Http\Controllers\SitesController;
+use Illuminate\Support\Facades\Route;
+
+/*
+| SEO Manager. Loaded by SeoManagerServiceProvider inside the 'web' group (do not add it
+| again). One-segment URLs starting /seo-, ids in the query string on GET and in the body on
+| POST, like the rest of the app. Every route needs a signed-in admin.
+*/
+
+Route::middleware('auth')->group(function () {
+    // dashboard
+    Route::get('/seo-manager', [DashboardController::class, 'index'])->name('seo.dashboard');
+    Route::get('/seo-pipeline-data', [DashboardController::class, 'pipeline'])->name('seo.pipeline');
+
+    // sites
+    Route::get('/seo-sites', [SitesController::class, 'index'])->name('seo.sites');
+    Route::get('/seo-sites-data', [SitesController::class, 'data'])->name('seo.sites.data');
+    Route::post('/seo-sites-save', [SitesController::class, 'save'])->name('seo.sites.save');
+    Route::post('/seo-sites-delete', [SitesController::class, 'destroy'])->name('seo.sites.delete');
+    Route::post('/seo-sites-test', [SitesController::class, 'test'])->name('seo.sites.test');
+    Route::post('/seo-sites-analyze', [SitesController::class, 'analyze'])->name('seo.sites.analyze');
+    Route::get('/seo-site', [SitesController::class, 'show'])->name('seo.site');
+    Route::get('/seo-site-data', [SitesController::class, 'siteData'])->name('seo.site.data');
+    Route::get('/seo-run-status', [SitesController::class, 'runStatus'])->name('seo.run.status');
+
+    // problems and the changes made
+    Route::get('/seo-issues', [IssuesController::class, 'index'])->name('seo.issues');
+    Route::get('/seo-issues-data', [IssuesController::class, 'data'])->name('seo.issues.data');
+    Route::post('/seo-issues-approve', [IssuesController::class, 'approve'])->name('seo.issues.approve');
+    Route::post('/seo-issues-done', [IssuesController::class, 'done'])->name('seo.issues.done');
+    Route::post('/seo-issues-dismiss', [IssuesController::class, 'dismiss'])->name('seo.issues.dismiss');
+    Route::post('/seo-issues-reopen', [IssuesController::class, 'reopen'])->name('seo.issues.reopen');
+    Route::post('/seo-issues-suggest', [IssuesController::class, 'suggest'])->name('seo.issues.suggest');
+    Route::get('/seo-fixes-data', [IssuesController::class, 'fixes'])->name('seo.fixes.data');
+    Route::post('/seo-fixes-undo', [IssuesController::class, 'undo'])->name('seo.fixes.undo');
+
+    // tracked keywords
+    Route::get('/seo-keywords', [KeywordsController::class, 'index'])->name('seo.keywords');
+    Route::get('/seo-keywords-data', [KeywordsController::class, 'data'])->name('seo.keywords.data');
+    Route::post('/seo-keywords-import', [KeywordsController::class, 'import'])->name('seo.keywords.import');
+    Route::post('/seo-keywords-import-source', [KeywordsController::class, 'importSource'])->name('seo.keywords.import-source');
+    Route::post('/seo-keywords-save', [KeywordsController::class, 'save'])->name('seo.keywords.save');
+    Route::post('/seo-keywords-delete', [KeywordsController::class, 'destroy'])->name('seo.keywords.delete');
+    Route::get('/seo-keywords-history', [KeywordsController::class, 'history'])->name('seo.keywords.history');
+
+    // Ubersuggest research (through the SEO Helper extension)
+    Route::get('/seo-research', [ResearchController::class, 'index'])->name('seo.research');
+    Route::get('/seo-research-data', [ResearchController::class, 'data'])->name('seo.research.data');
+    Route::post('/seo-research-queue', [ResearchController::class, 'queue'])->name('seo.research.queue');
+    Route::post('/seo-research-cancel', [ResearchController::class, 'cancel'])->name('seo.research.cancel');
+    Route::post('/seo-research-track', [ResearchController::class, 'track'])->name('seo.research.track');
+
+    // reports
+    Route::get('/seo-reports', [ReportsController::class, 'index'])->name('seo.reports');
+    Route::get('/seo-reports-data', [ReportsController::class, 'data'])->name('seo.reports.data');
+
+    // settings
+    Route::get('/seo-settings', [SettingsController::class, 'index'])->name('seo.settings');
+    Route::post('/seo-settings-google', [SettingsController::class, 'saveGoogle'])->name('seo.settings.google');
+    Route::post('/seo-settings-google-remove', [SettingsController::class, 'removeGoogle'])->name('seo.settings.google-remove');
+    Route::post('/seo-settings-google-test', [SettingsController::class, 'testGoogle'])->name('seo.settings.google-test');
+    Route::post('/seo-settings-ai', [SettingsController::class, 'saveAi'])->name('seo.settings.ai');
+    Route::post('/seo-settings-ai-test', [SettingsController::class, 'testAi'])->name('seo.settings.ai-test');
+    Route::post('/seo-settings-options', [SettingsController::class, 'saveOptions'])->name('seo.settings.options');
+    Route::post('/seo-settings-ext-key', [SettingsController::class, 'extKey'])->name('seo.settings.ext-key');
+    Route::get('/seo-settings-ext-status', [SettingsController::class, 'extStatus'])->name('seo.settings.ext-status');
+    Route::get('/seo-settings-ext-download', [SettingsController::class, 'extDownload'])->name('seo.settings.ext-download');
+});

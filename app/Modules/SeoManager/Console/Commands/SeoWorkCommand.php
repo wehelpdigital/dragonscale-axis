@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Modules\SeoManager\Console\Commands;
+
+use App\Modules\SeoManager\Services\Analyzer;
+use App\Modules\SeoManager\Services\Ubersuggest;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Schema;
+
+/** Every minute: run the queued site checks (two at most, about four minutes), fail stuck ones and stuck Ubersuggest look-ups. */
+class SeoWorkCommand extends Command
+{
+    protected $signature = 'seo:work {--max=2 : Checks to run at most} {--seconds=240 : Stop starting new checks after this long}';
+
+    protected $description = 'SEO Manager: run the queued site checks';
+
+    public function handle(): int
+    {
+        if (!Schema::hasTable('seo_runs')) {
+            return self::SUCCESS;
+        }
+        @set_time_limit(0);
+        if (Schema::hasTable('seo_ext_jobs')) {
+            Ubersuggest::expire();
+        }
+        $n = Analyzer::work(max(1, (int) $this->option('max')), max(30, (int) $this->option('seconds')));
+        if ($n) {
+            $this->info($n . ' check(s) run.');
+        }
+
+        return self::SUCCESS;
+    }
+}

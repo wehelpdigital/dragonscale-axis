@@ -1,0 +1,188 @@
+<?php
+
+namespace App\Modules\SeoManager\Http\Controllers;
+
+use App\Modules\SeoManager\Models\SeoSetting;
+use App\Modules\SeoManager\Services\Google;
+use App\Modules\SeoManager\Services\SeoAi;
+use App\Modules\SeoManager\Support\GoogleAuth;
+use App\Modules\SeoManager\Support\SeoExtension;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\Validator;
+
+/**
+ * SEO Manager > Settings: the Google service account (one key for every site's Search
+ * Console and GA4), the Claude key and model, the checks' options and the SEO Helper
+ * extension. Keys are kept encrypted and never sent back to the page.
+ */
+class SettingsController extends SeoController
+{
+    public function index()
+    {
+        if (!$this->installed()) {
+            return $this->notInstalled();
+        }
+        $s = SeoSetting::for($this->uid());
+
+        return view('seo::settings', ['state' => $this->state($s)]);
+    }
+
+    private function state(SeoSetting $s): array
+    {
+        [$creds, $source] = GoogleAuth::credentials($s);
+        $ai = new SeoAi($s);
+
+        return [
+            'google' => [
+                'own' => (bool) $s->google(),
+                'email' => $creds['client_email'] ?? null,
+                'source' => $source,   // seo | touristguideph | null
+            ],
+            'ai' => [
+                'own' => (bool) $s->aiKey(),
+                'ready' => $ai->ready(),
+                'source' => $ai->source(),
+                'model' => $s->model(),
+                'effort' => $s->effort(),
+                'models' => SeoSetting::MODELS,
+                'efforts' => SeoSetting::EFFORTS,
+            ],
+            'options' => [
+                'dailyAnalyze' => (bool) $s->dailyAnalyze,
+                'crawlLimit' => (int) ($s->crawlLimit ?: 30),
+                'extJobsOn' => (bool) $s->extJobsOn,
+            ],
+            'ext' => $s->extStatus() + ['latest' => SeoExtension::version(), 'serverUrl' => url('/')],
+        ];
+    }
+
+    public function saveGoogle(Request $request)
+    {
+        $raw = $request->hasFile('file') ? (string) file_get_contents($request->file('file')->getRealPath()) : (string) $request->input('json');
+        if (strlen($raw) > 20000) {
+            return $this->fail('That is too big for a service account key.');
+        }
+        $json = GoogleAuth::parse($raw);
+        if (!$json) {
+            return $this->fail('That is not a Google service account key. In Google Cloud > IAM > Service accounts > your account > Keys > Add key > JSON, download it and paste the whole file here.');
+        }
+        $s = SeoSetting::for($this->uid());
+        $s->setGoogle($json);
+        $s->save();
+
+        return $this->ok('Saved. Now add ' . $json['client_email'] . ' to each site\'s Search Console and GA4.', $this->state($s));
+    }
+
+    public function removeGoogle()
+    {
+        $s = SeoSetting::for($this->uid());
+        $s->setGoogle(null);
+        $s->save();
+
+        return $this->ok('Removed.', $this->state($s));
+    }
+
+    /** Can the key sign in, and which Search Console properties can it read? */
+    public function testGoogle()
+    {
+        $google = Google::for(SeoSetting::for($this->uid()));
+        if (!$google) {
+            return $this->fail('Save a service account key first.');
+        }
+        try {
+            $sites = $google->gscSites();
+        } catch (\Throwable $e) {
+            return $this->fail($e->getMessage());
+        }
+
+        return $this->ok($sites
+            ? 'The key works. Search Console properties it can read: ' . implode(', ', array_keys($sites)) . '.'
+            : 'The key works, but no Search Console property has added ' . $google->email() . ' yet.', ['properties' => array_keys($sites), 'email' => $google->email()]);
+    }
+
+    public function saveAi(Request $request)
+    {
+        $v = Validator::make($request->all(), [
+            'key' => 'nullable|string|max:300',
+            'model' => ['required', Rule::in(SeoSetting::MODELS)],
+            'effort' => ['required', Rule::in(SeoSetting::EFFORTS)],
+        ], ['model.in' => 'Pick one of the models listed.']);
+        if ($v->fails()) {
+            return $this->fail($v->errors()->first());
+        }
+        $s = SeoSetting::for($this->uid());
+        $key = trim((string) $request->key);
+        if ($request->boolean('clear')) {
+            $s->setAiKey(null);
+        } elseif ($key !== '') {
+            if (!preg_match('/^sk-ant-[A-Za-z0-9_\-]{20,}$/', $key)) {
+                return $this->fail('That does not look like a Claude API key (it starts with sk-ant-).');
+            }
+            $s->setAiKey($key);
+        }
+        $s->aiModel = $request->model;
+        $s->aiEffort = $request->effort;
+        $s->save();
+
+        return $this->ok('Saved.', $this->state($s));
+    }
+
+    public function testAi()
+    {
+        $ai = new SeoAi(SeoSetting::for($this->uid()));
+        if (!$ai->ready()) {
+            return $this->fail('No Claude key: add one above.');
+        }
+        try {
+            $ai->test();
+        } catch (\Throwable $e) {
+            return $this->fail($e->getMessage());
+        }
+
+        return $this->ok('Claude answered (' . $ai->model() . ', key from ' . $ai->source() . ').');
+    }
+
+    public function saveOptions(Request $request)
+    {
+        $v = Validator::make($request->all(), ['crawlLimit' => 'required|integer|min:5|max:200'], [
+            'crawlLimit.*' => 'Pages to read: a number from 5 to 200.',
+        ]);
+        if ($v->fails()) {
+            return $this->fail($v->errors()->first());
+        }
+        $s = SeoSetting::for($this->uid());
+        $s->update([
+            'dailyAnalyze' => $request->boolean('dailyAnalyze'),
+            'extJobsOn' => $request->boolean('extJobsOn'),
+            'crawlLimit' => (int) $request->crawlLimit,
+        ]);
+
+        return $this->ok('Saved.', $this->state($s));
+    }
+
+    /** A new extension key (the old one stops working). Shown once. */
+    public function extKey()
+    {
+        $s = SeoSetting::for($this->uid());
+        $token = $s->issueExtToken();
+
+        return $this->ok('New key made. Paste it in the SEO Helper\'s window; the old key no longer works.', ['token' => $token, 'state' => $this->state($s->refresh())]);
+    }
+
+    public function extStatus()
+    {
+        return $this->ok('OK', SeoSetting::for($this->uid())->extStatus() + ['latest' => SeoExtension::version()]);
+    }
+
+    public function extDownload()
+    {
+        try {
+            $path = SeoExtension::zip(url('/'));
+        } catch (\RuntimeException $e) {
+            return redirect()->route('seo.settings')->with('error', $e->getMessage());
+        }
+
+        return response()->download($path, SeoExtension::FOLDER_IN_ZIP . '-' . SeoExtension::version() . '.zip')->deleteFileAfterSend(true);
+    }
+}

@@ -11,6 +11,7 @@ use App\Models\StudioPostTarget;
 use App\Models\StudioProfileShare;
 use App\Models\StudioShareSetting;
 use App\Models\StudioShortLink;
+use App\Services\FbFriends\FbFriends;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
@@ -940,6 +941,17 @@ class StudioGroupShares
                 }
             }
         }
+        // 2026-12-17: Facebook > Friend finder (extension 1.8.0+), last of all: it only reads and
+        // asks for friends when nothing else is due (FbFriends keeps its own, slower pace)
+        if (FbFriends::hasWork($s)) {
+            $r = FbFriends::nextTask($s, $now);
+            if ($r['task']) {
+                return self::handed($s, $r, $now);
+            }
+            if ($r['message'] !== null) {
+                $waits[] = $r;
+            }
+        }
         // why nothing goes now: work that is due but held back (hours, limits, gaps) first, then what comes next
         $said = array_filter($waits, fn ($w) => $w['message'] !== null);
         $held = array_filter($said, fn ($w) => ! empty($w['held']));
@@ -1320,7 +1332,8 @@ class StudioGroupShares
         }
         $id = (string) $taskId;
 
-        return $id === 'test' || ctype_digit($id) || (bool) preg_match('/^(gv|gs|gc|gf|gj|pp|rp)-\d{1,18}$/', $id) || (bool) preg_match('/^pm-[gp]\d{1,18}$/', $id);
+        return $id === 'test' || ctype_digit($id) || (bool) preg_match('/^(gv|gs|gc|gf|gj|pp|rp)-\d{1,18}$/', $id) || (bool) preg_match('/^pm-[gp]\d{1,18}$/', $id)
+            || FbFriends::ownsTaskId($id); // fs-/fl-/fa-/fc-/fx-/fm-N: the friend finder (2026-12-17)
     }
 
     /**
@@ -1372,6 +1385,9 @@ class StudioGroupShares
         }
         if (preg_match('/^(gf|gj)-\d+$/', $id)) {
             return StudioGroupFinder::report($s, $id, $ok, $code, $said, $result);
+        }
+        if (FbFriends::ownsTaskId($id)) {
+            return FbFriends::report($s, $id, $ok, $code, $said, $result);
         }
         if (preg_match('/^pm-([gp])(\d+)$/', $id, $m)) {
             $row = $m[1] === 'g' ? StudioGroupShare::active()->forUser($uid)->find((int) $m[2]) : StudioProfileShare::active()->forUser($uid)->find((int) $m[2]);

@@ -56,12 +56,4 @@ class ClientAccessLogin extends BaseModel
     {
         return $this->belongsTo(EcomProductStore::class, 'productStore');
     }
-
-    /**
-     * Get linked leads
-     */
-    public function linkedLeads()
-    {
-        return $this->hasMany(CrmLead::class, 'linkedStoreLoginId');
-    }
 }

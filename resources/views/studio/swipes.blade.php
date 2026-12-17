@@ -22,7 +22,7 @@
 
 @section('content')
     @component('components.breadcrumb')
-        @slot('li_1') <a href="{{ route('studio.index') }}">Studio</a> @endslot
+        @slot('li_1') Marketing @endslot
         @slot('title') Swipe file @endslot
     @endcomponent
 

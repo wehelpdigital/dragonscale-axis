@@ -748,79 +748,8 @@ Route::delete('/ecom-refunds/{id}', [App\Http\Controllers\Ecommerce\RefundsContr
 Route::get('/ecom-refunds/{id}/audit-trail', [App\Http\Controllers\Ecommerce\RefundsController::class, 'getAuditTrail'])->name('ecom-refunds.audit-trail')->middleware('auth');
 Route::get('/ecom-refunds-audit-logs', [App\Http\Controllers\Ecommerce\RefundsController::class, 'getAllAuditLogs'])->name('ecom-refunds.all-audit-logs')->middleware('auth');
 
-// CRM Leads routes
-Route::get('/crm-leads', [App\Http\Controllers\CRM\LeadsController::class, 'index'])->name('crm-leads')->middleware('auth');
-Route::get('/crm-leads/data', [App\Http\Controllers\CRM\LeadsController::class, 'getData'])->name('crm-leads.data')->middleware('auth');
-Route::get('/crm-leads-add', [App\Http\Controllers\CRM\LeadsController::class, 'create'])->name('crm-leads.create')->middleware('auth');
-Route::post('/crm-leads-add', [App\Http\Controllers\CRM\LeadsController::class, 'store'])->name('crm-leads.store')->middleware('auth');
-Route::get('/crm-leads-view', [App\Http\Controllers\CRM\LeadsController::class, 'show'])->name('crm-leads.show')->middleware('auth');
-Route::get('/crm-leads-edit', [App\Http\Controllers\CRM\LeadsController::class, 'edit'])->name('crm-leads.edit')->middleware('auth');
-Route::put('/crm-leads', [App\Http\Controllers\CRM\LeadsController::class, 'update'])->name('crm-leads.update')->middleware('auth');
-Route::delete('/crm-leads', [App\Http\Controllers\CRM\LeadsController::class, 'destroy'])->name('crm-leads.destroy')->middleware('auth');
-Route::post('/crm-leads/bulk-delete', [App\Http\Controllers\CRM\LeadsController::class, 'bulkDestroy'])->name('crm-leads.bulk-destroy')->middleware('auth');
-Route::post('/crm-leads/update-status', [App\Http\Controllers\CRM\LeadsController::class, 'updateStatus'])->name('crm-leads.update-status')->middleware('auth');
-Route::post('/crm-leads/add-activity', [App\Http\Controllers\CRM\LeadsController::class, 'addActivity'])->name('crm-leads.add-activity')->middleware('auth');
-Route::get('/crm-leads/{id}/activities', [App\Http\Controllers\CRM\LeadsController::class, 'getActivities'])->name('crm-leads.activities')->middleware('auth');
-Route::get('/crm-leads/sources', [App\Http\Controllers\CRM\LeadsController::class, 'getSources'])->name('crm-leads.sources')->middleware('auth');
-Route::get('/crm-leads/potential-logins', [App\Http\Controllers\CRM\LeadsController::class, 'findPotentialLogins'])->name('crm-leads.potential-logins')->middleware('auth');
-Route::get('/crm-leads/potential-clients', [App\Http\Controllers\CRM\LeadsController::class, 'findPotentialClients'])->name('crm-leads.potential-clients')->middleware('auth');
-Route::post('/crm-leads/parse-import', [App\Http\Controllers\CRM\LeadsController::class, 'parseImportFile'])->name('crm-leads.parse-import')->middleware('auth');
-Route::post('/crm-leads/process-import', [App\Http\Controllers\CRM\LeadsController::class, 'processImport'])->name('crm-leads.process-import')->middleware('auth');
-Route::post('/crm-leads/custom-data', [App\Http\Controllers\CRM\LeadsController::class, 'addCustomData'])->name('crm-leads.add-custom-data')->middleware('auth');
-Route::put('/crm-leads/custom-data', [App\Http\Controllers\CRM\LeadsController::class, 'updateCustomData'])->name('crm-leads.update-custom-data')->middleware('auth');
-Route::delete('/crm-leads/custom-data', [App\Http\Controllers\CRM\LeadsController::class, 'deleteCustomData'])->name('crm-leads.delete-custom-data')->middleware('auth');
-Route::post('/crm-leads/link-store-login', [App\Http\Controllers\CRM\LeadsController::class, 'linkStoreLogin'])->name('crm-leads.link-store-login')->middleware('auth');
-Route::post('/crm-leads/unlink-store-login', [App\Http\Controllers\CRM\LeadsController::class, 'unlinkStoreLogin'])->name('crm-leads.unlink-store-login')->middleware('auth');
-Route::post('/crm-leads/link-client', [App\Http\Controllers\CRM\LeadsController::class, 'linkClient'])->name('crm-leads.link-client')->middleware('auth');
-Route::post('/crm-leads/unlink-client', [App\Http\Controllers\CRM\LeadsController::class, 'unlinkClient'])->name('crm-leads.unlink-client')->middleware('auth');
-Route::get('/crm-leads/linked-connections', [App\Http\Controllers\CRM\LeadsController::class, 'getLinkedConnections'])->name('crm-leads.linked-connections')->middleware('auth');
-
-// CRM Business Contacts routes
-Route::get('/crm-business-contacts', [App\Http\Controllers\CRM\BusinessContactsController::class, 'index'])->name('crm-business-contacts')->middleware('auth');
-Route::get('/crm-business-contacts-add', [App\Http\Controllers\CRM\BusinessContactsController::class, 'create'])->name('crm-business-contacts.create')->middleware('auth');
-Route::post('/crm-business-contacts-add', [App\Http\Controllers\CRM\BusinessContactsController::class, 'store'])->name('crm-business-contacts.store')->middleware('auth');
-Route::get('/crm-business-contacts-view', [App\Http\Controllers\CRM\BusinessContactsController::class, 'show'])->name('crm-business-contacts.show')->middleware('auth');
-Route::get('/crm-business-contacts-edit', [App\Http\Controllers\CRM\BusinessContactsController::class, 'edit'])->name('crm-business-contacts.edit')->middleware('auth');
-Route::put('/crm-business-contacts', [App\Http\Controllers\CRM\BusinessContactsController::class, 'update'])->name('crm-business-contacts.update')->middleware('auth');
-Route::delete('/crm-business-contacts/{id}', [App\Http\Controllers\CRM\BusinessContactsController::class, 'destroy'])->name('crm-business-contacts.destroy')->middleware('auth');
-Route::post('/crm-business-contacts/update-status', [App\Http\Controllers\CRM\BusinessContactsController::class, 'updateStatus'])->name('crm-business-contacts.update-status')->middleware('auth');
-Route::post('/crm-business-contacts/update-last-contact', [App\Http\Controllers\CRM\BusinessContactsController::class, 'updateLastContact'])->name('crm-business-contacts.update-last-contact')->middleware('auth');
-
-// CRM Forms routes
-Route::get('/crm-forms', [App\Http\Controllers\CRM\CrmFormsController::class, 'index'])->name('crm-forms')->middleware('auth');
-Route::get('/crm-forms-create', [App\Http\Controllers\CRM\CrmFormsController::class, 'create'])->name('crm-forms.create')->middleware('auth');
-Route::post('/crm-forms-store', [App\Http\Controllers\CRM\CrmFormsController::class, 'store'])->name('crm-forms.store')->middleware('auth');
-Route::get('/crm-forms-edit', [App\Http\Controllers\CRM\CrmFormsController::class, 'edit'])->name('crm-forms.edit')->middleware('auth');
-Route::put('/crm-forms-update', [App\Http\Controllers\CRM\CrmFormsController::class, 'update'])->name('crm-forms.update')->middleware('auth');
-Route::delete('/crm-forms-delete', [App\Http\Controllers\CRM\CrmFormsController::class, 'destroy'])->name('crm-forms.destroy')->middleware('auth');
-Route::post('/crm-forms-duplicate', [App\Http\Controllers\CRM\CrmFormsController::class, 'duplicate'])->name('crm-forms.duplicate')->middleware('auth');
-Route::post('/crm-forms-toggle-status', [App\Http\Controllers\CRM\CrmFormsController::class, 'toggleStatus'])->name('crm-forms.toggle-status')->middleware('auth');
-Route::get('/crm-forms-preview', [App\Http\Controllers\CRM\CrmFormsController::class, 'preview'])->name('crm-forms.preview')->middleware('auth');
-Route::get('/crm-forms-submissions', [App\Http\Controllers\CRM\CrmFormsController::class, 'submissions'])->name('crm-forms.submissions')->middleware('auth');
-Route::get('/crm-forms-submission', [App\Http\Controllers\CRM\CrmFormsController::class, 'getSubmission'])->name('crm-forms.submission')->middleware('auth');
-Route::delete('/crm-forms-submission-delete', [App\Http\Controllers\CRM\CrmFormsController::class, 'deleteSubmission'])->name('crm-forms.submission.delete')->middleware('auth');
-Route::get('/crm-forms-export', [App\Http\Controllers\CRM\CrmFormsController::class, 'exportSubmissions'])->name('crm-forms.export')->middleware('auth');
-Route::post('/crm-forms-upload-image', [App\Http\Controllers\CRM\CrmFormsController::class, 'uploadImage'])->name('crm-forms.upload-image')->middleware('auth');
-Route::post('/crm-forms-generate-api-key', [App\Http\Controllers\CRM\CrmFormsController::class, 'generateApiKey'])->name('crm-forms.generate-api-key')->middleware('auth');
-Route::post('/crm-forms-toggle-api', [App\Http\Controllers\CRM\CrmFormsController::class, 'toggleApi'])->name('crm-forms.toggle-api')->middleware('auth');
-Route::get('/crm-forms-lead-fields', [App\Http\Controllers\CRM\CrmFormsController::class, 'getLeadFields'])->name('crm-forms.lead-fields')->middleware('auth');
-
-// CRM Form Triggers routes
-Route::get('/crm-forms-triggers', [App\Http\Controllers\CRM\CrmFormTriggersController::class, 'index'])->name('crm-forms-triggers')->middleware('auth');
-Route::get('/crm-forms-triggers-builder', [App\Http\Controllers\CRM\CrmFormTriggersController::class, 'builder'])->name('crm-forms-triggers.builder')->middleware('auth');
-Route::post('/crm-forms-triggers-store', [App\Http\Controllers\CRM\CrmFormTriggersController::class, 'store'])->name('crm-forms-triggers.store')->middleware('auth');
-Route::put('/crm-forms-triggers-update', [App\Http\Controllers\CRM\CrmFormTriggersController::class, 'update'])->name('crm-forms-triggers.update')->middleware('auth');
-Route::delete('/crm-forms-triggers-delete', [App\Http\Controllers\CRM\CrmFormTriggersController::class, 'destroy'])->name('crm-forms-triggers.destroy')->middleware('auth');
-Route::post('/crm-forms-triggers-toggle', [App\Http\Controllers\CRM\CrmFormTriggersController::class, 'toggleStatus'])->name('crm-forms-triggers.toggle')->middleware('auth');
-Route::get('/crm-forms-triggers-logs', [App\Http\Controllers\CRM\CrmFormTriggersController::class, 'logs'])->name('crm-forms-triggers.logs')->middleware('auth');
-
-// Public Form routes (no auth required)
-Route::get('/f/{slug}', [App\Http\Controllers\CRM\PublicFormController::class, 'show'])->name('public-form.show');
-Route::post('/f/{slug}/submit', [App\Http\Controllers\CRM\PublicFormController::class, 'submit'])->name('public-form.submit');
-
-// API Documentation routes
-Route::get('/api-docs-leads', [App\Http\Controllers\Api\ApiDocumentationController::class, 'leads'])->name('api-docs.leads')->middleware('auth');
-Route::post('/api-docs/regenerate-key', [App\Http\Controllers\Api\ApiDocumentationController::class, 'regenerateApiKey'])->name('api-docs.regenerate-key')->middleware('auth');
+// The CRM (leads, business contacts, forms, form triggers, public forms /f/, the Leads API docs) was removed on
+// 2026-12-17; its crm_ tables are kept with their data and nothing reads them.
 
 // AI Technician KB Docs Settings routes (legacy - kept for backwards compatibility)
 
@@ -1326,6 +1255,7 @@ require __DIR__ . '/studio-exports.php';
 require __DIR__ . '/studio-media-library.php';
 // Studio, 2026-12-16: Swipe file (posts saved from social sites with the "DS AXIS Swipe File" extension).
 require __DIR__ . '/studio-swipes.php';
+require __DIR__ . '/facebook-friends.php';
 
 // Meetly, 2026-12-07: the video-meeting SaaS's clients, plans, payments and support (routes/meetly.php).
 require __DIR__ . '/meetly.php';

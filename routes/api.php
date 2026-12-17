@@ -79,17 +79,7 @@ Route::middleware('web')->prefix('anisenso')->group(function () {
     Route::get('/gifs/trending', [AniSensoApiController::class, 'getTrendingGifs']);
 });
 
-// Leads API (Public - authenticated via API key in query parameter)
-Route::prefix('leads')->group(function () {
-    Route::get('/add', [App\Http\Controllers\Api\LeadsApiController::class, 'addLead']);
-    Route::get('/stores', [App\Http\Controllers\Api\LeadsApiController::class, 'getStores']);
-});
-
-// Forms API (Public - authenticated via form-specific API key)
-Route::prefix('forms')->group(function () {
-    Route::get('/{slug}/submit', [App\Http\Controllers\Api\FormApiController::class, 'submit']);
-    Route::get('/{slug}/docs', [App\Http\Controllers\Api\FormApiController::class, 'documentation']);
-});
+// The CRM's Leads API (/api/leads/*) and Forms API (/api/forms/*) were removed with the CRM on 2026-12-17.
 
 // Trigger Flow Cron API (Public - authenticated via secret key)
 Route::get('/trigger-cron', [App\Http\Controllers\Ecommerce\TriggerTasksController::class, 'cronEndpoint']);

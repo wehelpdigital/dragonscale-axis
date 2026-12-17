@@ -91,9 +91,18 @@ class Kernel extends ConsoleKernel
         $schedule->command('studio:run --ai')->everyMinute()->withoutOverlapping(30)->runInBackground();
         // Studio files deleted 30 days ago lose their bytes in storage (Media library > Recently deleted).
         $schedule->command('studio:media-purge')->dailyAt('03:40')->withoutOverlapping(60)->runInBackground();
+        // Facebook > Friend finder: the people the extension read are scored by the AI, and
+        // steps it never reported on are given back (the Facebook steps themselves go through
+        // the Sharer extension's own queue, StudioGroupShares::next).
+        $schedule->command('studio:fb-friends')->everyFiveMinutes()->withoutOverlapping(10)->runInBackground();
         // Meetly: unpaid checkouts expire after 72 h, PayPal orders are followed up,
         // and events Meetly did not take are sent again (1 min, 5 min, 30 min, 2 h, 12 h).
         $schedule->command('meetly:run')->everyMinute()->withoutOverlapping(10);
+        // SEO Manager: queued checks (Check now, daily) run here, two at most a minute, and
+        // Ubersuggest jobs the helper extension never finished are closed. seo:daily queues
+        // the morning check of every site whose owner has "Check every day" on.
+        $schedule->command('seo:work')->everyMinute()->withoutOverlapping(30)->runInBackground();
+        $schedule->command('seo:daily')->dailyAt('05:30')->withoutOverlapping(120)->runInBackground();
     }
 
     /**

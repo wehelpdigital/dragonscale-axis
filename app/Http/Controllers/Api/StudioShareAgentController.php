@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\StudioShareSetting;
 use App\Models\User;
+use App\Services\FbFriends\FbFriends;
 use App\Services\Studio\StudioErrors;
 use App\Services\Studio\StudioGroupFinder;
 use App\Services\Studio\StudioGroupShares;
@@ -23,6 +24,8 @@ use Illuminate\Http\Request;
  *   {id: 'pp-<targetId>', type: 'profile_post', url, caption, mediaUrl, ...}   a scheduled Studio post on the admin's profile (1.4.0)
  *   {id: 'rp-<targetId>', type: 'reddit_post', url, subreddit, username, title, body, kind, flair, ...}   one to Reddit (1.4.0)
  *   (both: StudioExtensionPosts::dueTask / report)
+ *   {id: 'fs-|fl-|fa-|fc-|fx-|fm-<n>', type: 'friend_scan' | 'friend_look' | 'friend_add' | 'friend_check' | 'friend_cancel' | 'friend_self', url, ...}
+ *   the friend finder (FbFriends, extension 1.8.0, 2026-12-17)
  * While a group_join runs, the tab asks for the answers to the group's questions (POST /answers).
  * Every answer: {success, data} or {success: false, error: {code, message}}.
  */
@@ -51,6 +54,8 @@ class StudioShareAgentController extends Controller
             'groupsDailyMax' => $groups ? $groups['dailyMax'] : 0,
             // 2026-12-08 (optional): finding and joining groups
             'joinEnabled' => StudioGroupFinder::installed() ? StudioGroupFinder::cfg($s)['enabled'] : false,
+            // 2026-12-17 (optional): Facebook > Friend finder (extension 1.8.0)
+            'friendsEnabled' => FbFriends::hasWork($s),
         ]]);
     }
 

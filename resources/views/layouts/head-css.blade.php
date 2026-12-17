@@ -9,8 +9,8 @@
 
 <!-- Global Custom Styles -->
 <style>
-/* Sidebar: a venture's own icon (anee.io, TouristGuidePh, Games, Streamr, Meetly, Studio, LinkedIn)
-   sits where a font icon would, at the same size, expanded or collapsed. */
+/* Sidebar: every module shows its own logo (public/images/ventures/*.svg) where a font icon would,
+   at the same size, expanded or collapsed. */
 #sidebar-menu ul li a i.sb-brand-icon {
     display: inline-flex;
     align-items: center;
@@ -22,56 +22,42 @@
     border-radius: .22em;
 }
 
-/* Sidebar: the line between groups (was a "─" menu title). A hairline that fades out at both
-   ends, broken in the middle by a small diamond in the theme blue; collapsed, a short plain line. */
-#sidebar-menu .sb-divider {
-    --sb-line: rgba(166, 176, 207, .26);
-    position: relative;
-    width: auto;
-    height: 9px;
-    margin: 6px 24px;
-    pointer-events: none;
+/* Sidebar sections (2026-12-17): the modules are grouped under small names (Businesses, Marketing,
+   Sales, Tools), each section after the first with one plain hairline above it. Collapsed, the names
+   hide and only the hairline stays between the sections. */
+#sidebar-menu .menu-title.sb-section {
+    margin-top: 10px;
+    padding: 16px 24px 6px !important;
+    border-top: 1px solid rgba(166, 176, 207, .14);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: .1em;
+    color: #8790aa !important;
 }
-#sidebar-menu .sb-divider::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 4px;
-    height: 1px;
-    background: linear-gradient(90deg, transparent, var(--sb-line) 28%, var(--sb-line) 43%, transparent 47%,
-        transparent 53%, var(--sb-line) 57%, var(--sb-line) 72%, transparent);
+#sidebar-menu .menu-title.sb-section:first-child {
+    margin-top: 0;
+    padding-top: 10px !important;
+    border-top: 0;
 }
-#sidebar-menu .sb-divider::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: 2px;
-    width: 5px;
-    height: 5px;
-    margin-left: -2.5px;
-    border-radius: 1px;
-    background: #556ee6;
-    transform: rotate(45deg);
+body:not([data-sidebar]) #sidebar-menu .menu-title.sb-section,
+body[data-sidebar=light] #sidebar-menu .menu-title.sb-section {
+    border-top-color: rgba(84, 90, 109, .14);
+    color: #7f8387 !important;
 }
-body:not([data-sidebar]) #sidebar-menu .sb-divider,
-body[data-sidebar=light] #sidebar-menu .sb-divider {
-    --sb-line: rgba(84, 90, 109, .22);
+body[data-sidebar=colored] #sidebar-menu .menu-title.sb-section {
+    border-top-color: rgba(255, 255, 255, .22);
+    color: rgba(255, 255, 255, .7) !important;
 }
-body[data-sidebar=colored] #sidebar-menu .sb-divider {
-    --sb-line: rgba(255, 255, 255, .35);
+.vertical-collpsed .vertical-menu #sidebar-menu li.menu-title.sb-section {
+    display: block !important;
+    height: 0;
+    margin: 8px 18px;
+    padding: 0 !important;
+    overflow: hidden;
+    font-size: 0;
 }
-body[data-sidebar=colored] #sidebar-menu .sb-divider::after {
-    background: #fff;
-}
-.vertical-collpsed .vertical-menu #sidebar-menu .sb-divider {
-    margin: 6px 20px;
-}
-.vertical-collpsed .vertical-menu #sidebar-menu .sb-divider::before {
-    background: var(--sb-line);
-}
-.vertical-collpsed .vertical-menu #sidebar-menu .sb-divider::after {
-    display: none;
+.vertical-collpsed .vertical-menu #sidebar-menu li.menu-title.sb-section:first-child {
+    display: none !important;
 }
 
 /* Fix unnecessary horizontal scrollbar in DataTables */

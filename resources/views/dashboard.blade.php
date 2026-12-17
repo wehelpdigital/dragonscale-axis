@@ -298,34 +298,10 @@
     </div>
 </div>
 
-<!-- Leads and Top Provinces Row -->
+<!-- Top Provinces and Top Products Row (the CRM card went with the CRM, 2026-12-17) -->
 <div class="row">
-    <!-- Leads Summary -->
-    <div class="col-xl-4">
-        <div class="card">
-            <div class="card-body">
-                <h4 class="card-title mb-4 text-dark">Leads Overview</h4>
-                <div class="row text-center mb-4">
-                    <div class="col-4">
-                        <h5 class="mb-1 text-dark" id="leadsTotal">--</h5>
-                        <p class="text-muted mb-0 small">Total</p>
-                    </div>
-                    <div class="col-4">
-                        <h5 class="mb-1 text-success" id="leadsWon">--</h5>
-                        <p class="text-muted mb-0 small">Won</p>
-                    </div>
-                    <div class="col-4">
-                        <h5 class="mb-1 text-primary" id="leadsConversion">--%</h5>
-                        <p class="text-muted mb-0 small">Conversion</p>
-                    </div>
-                </div>
-                <div id="leadsStatusChart" style="min-height: 200px;"></div>
-            </div>
-        </div>
-    </div>
-
     <!-- Top Provinces -->
-    <div class="col-xl-4">
+    <div class="col-xl-6">
         <div class="card">
             <div class="card-body">
                 <h4 class="card-title mb-4 text-dark">Top Provinces</h4>
@@ -341,7 +317,7 @@
     </div>
 
     <!-- Top Products -->
-    <div class="col-xl-4">
+    <div class="col-xl-6">
         <div class="card">
             <div class="card-body">
                 <h4 class="card-title mb-4 text-dark">Top Products</h4>
@@ -485,7 +461,6 @@ $(document).ready(function() {
     // Chart instances
     let salesTrendChart = null;
     let salesByStoreChart = null;
-    let leadsStatusChart = null;
 
     // Load dashboard data: now when Overview is the open tab, else the first time it is opened
     // (charts drawn in a hidden tab have no width).
@@ -564,7 +539,6 @@ $(document).ready(function() {
                     updateKPIs(response.data.salesKPIs);
                     updateSalesTrendChart(response.data.salesTrend);
                     updateSalesByStoreChart(response.data.salesByStore);
-                    updateLeadsData(response.data.leads);
                     updateTopProvinces(response.data.topProvinces);
                     updateTopProducts(response.data.topProducts);
                     updateRecentOrders(response.data.recentOrders);
@@ -739,46 +713,6 @@ $(document).ready(function() {
         }
         salesByStoreChart = new ApexCharts(document.querySelector("#salesByStoreChart"), options);
         salesByStoreChart.render();
-    }
-
-    function updateLeadsData(data) {
-        $('#leadsTotal').text(formatNumber(data.total));
-        $('#leadsWon').text(formatNumber(data.won));
-        $('#leadsConversion').text(data.conversionRate + '%');
-
-        const chartData = data.byStatus.filter(s => s.count > 0);
-
-        if (chartData.length === 0) {
-            $('#leadsStatusChart').html('<div class="text-center py-5 text-muted">No leads data</div>');
-            return;
-        }
-
-        const options = {
-            series: chartData.map(d => d.count),
-            chart: {
-                type: 'donut',
-                height: 200
-            },
-            labels: chartData.map(d => d.status),
-            colors: chartData.map(d => d.color),
-            legend: {
-                position: 'bottom',
-                labels: { colors: '#74788d' }
-            },
-            plotOptions: {
-                pie: {
-                    donut: {
-                        size: '65%'
-                    }
-                }
-            }
-        };
-
-        if (leadsStatusChart) {
-            leadsStatusChart.destroy();
-        }
-        leadsStatusChart = new ApexCharts(document.querySelector("#leadsStatusChart"), options);
-        leadsStatusChart.render();
     }
 
     function updateTopProvinces(data) {

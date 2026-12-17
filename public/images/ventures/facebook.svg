@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Facebook friend finder">
+  <!-- Facebook friend finder: two people, the new one with a plus. Facebook's blue, not its "f". -->
+  <defs>
+    <linearGradient id="fbf" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#5AA6FF"/>
+      <stop offset=".55" stop-color="#1877F2"/>
+      <stop offset="1" stop-color="#0B4FB3"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#fbf)"/>
+  <circle cx="40" cy="20.5" r="6.8" fill="#fff" fill-opacity=".6"/>
+  <path d="M28.6 41.5c1-6.9 5.4-10.8 11.4-10.8s10.4 3.9 11.4 10.8z" fill="#fff" fill-opacity=".6"/>
+  <circle cx="24.5" cy="24" r="8.6" fill="#fff"/>
+  <path d="M10.2 50.3c1.2-9.2 6.9-14.3 14.3-14.3s13.1 5.1 14.3 14.3a2.2 2.2 0 0 1-2.2 2.5H12.4a2.2 2.2 0 0 1-2.2-2.5z" fill="#fff"/>
+  <circle cx="47.5" cy="45.5" r="10" fill="#FFD166" stroke="#1268DC" stroke-width="2.2"/>
+  <path d="M47.5 40.2v10.6M42.2 45.5h10.6" stroke="#0B4FB3" stroke-width="3.8" stroke-linecap="round"/>
+</svg>

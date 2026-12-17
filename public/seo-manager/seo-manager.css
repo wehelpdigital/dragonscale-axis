@@ -1,0 +1,90 @@
+/* SEO Manager (DS AXIS): the pages' own bits. Charts use public/axis-charts. */
+
+.seo-page .bg-success-subtle { background-color: #d9f6e3 !important; }
+.seo-page .bg-danger-subtle { background-color: #fde2e1 !important; }
+.seo-page .bg-warning-subtle { background-color: #fff2cf !important; }
+.seo-page .text-success { color: #06752e !important; }
+.seo-page .text-danger { color: #b42318 !important; }
+.seo-page .min-w-0 { min-width: 0; }
+
+/* the score ring: a conic fill with the number inside (and a title in words) */
+.seo-ring { --p: 0; --c: #0aac23; width: 46px; height: 46px; border-radius: 50%; display: inline-grid; place-items: center; flex: none;
+    background: conic-gradient(var(--c) calc(var(--p) * 1%), #e9ecef 0); }
+.seo-ring span { width: 36px; height: 36px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: #191919; }
+.seo-ring-warn { --c: #f2a600; }
+.seo-ring-bad { --c: #dc3c3d; }
+.seo-ring-none { background: #eef0f4; color: #666; font-weight: 600; }
+.seo-ring-lg { width: 72px; height: 72px; }
+.seo-ring-lg span { width: 58px; height: 58px; font-size: 22px; }
+
+/* site cards */
+.seo-sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; }
+.seo-site-card { border: 1px solid rgba(11, 11, 11, .08); border-radius: 10px; background: #fff; padding: 16px; display: flex; flex-direction: column; gap: 10px;
+    border-top: 4px solid var(--biz, #556ee6); }
+.seo-site-card h5 { font-size: 16px; margin: 0; }
+.seo-site-card .seo-site-host { color: #666; font-size: 13px; word-break: break-all; }
+.seo-site-card .seo-site-foot { margin-top: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.seo-biz-head { display: flex; align-items: center; gap: 10px; margin: 8px 0 10px; }
+.seo-biz-head img { width: 22px; height: 22px; border-radius: 6px; }
+.seo-biz-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--biz, #556ee6); display: inline-block; }
+
+/* problems */
+.seo-issue { border-left: 4px solid #ced4da; }
+.seo-issue[data-sev="critical"] { border-left-color: #dc3c3d; }
+.seo-issue[data-sev="high"] { border-left-color: #f18a59; }
+.seo-issue[data-sev="medium"] { border-left-color: #257de0; }
+.seo-issue .seo-now { background: #f8f9fa; border-radius: 6px; padding: 6px 8px; }
+.seo-issue .seo-how { background: #f4f6fb; border-radius: 6px; padding: 8px 10px; }
+.seo-issue .seo-how-text { white-space: pre-line; }
+.seo-tabs .nav-link { color: #495057; }
+.seo-tabs .nav-link.active { color: #2a3042; font-weight: 600; }
+.seo-tabs .badge { font-weight: 600; }
+
+/* the run's steps */
+.seo-steps { display: flex; flex-wrap: wrap; gap: 8px; }
+.seo-step { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 20px; background: #f4f6fb; font-size: 13px; color: #191919; }
+.seo-step i { font-size: 16px; }
+.seo-step.is-done i { color: #06752e; }
+.seo-step.is-failed i { color: #b42318; }
+.seo-step.is-skipped { color: #666; }
+.seo-step.is-running { background: #eef2ff; }
+.seo-step-note { color: #666; font-size: 12px; }
+
+/* AI findings */
+.seo-summary { font-size: 15px; line-height: 1.6; color: #191919; }
+.seo-actions-list { counter-reset: act; list-style: none; padding: 0; margin: 0; }
+.seo-actions-list li { counter-increment: act; position: relative; padding: 10px 0 10px 40px; border-bottom: 1px solid #eef0f4; }
+.seo-actions-list li:last-child { border-bottom: 0; }
+.seo-actions-list li::before { content: counter(act); position: absolute; left: 0; top: 10px; width: 28px; height: 28px; border-radius: 50%;
+    background: #fff4d6; color: #8a5300; font-weight: 700; display: grid; place-items: center; font-size: 13px; }
+
+/* verdict chips (always words + icon, never colour alone) */
+.seo-verdict { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: 600; }
+.seo-verdict-stay { background: #d9f6e3; color: #06752e; }
+.seo-verdict-leave { background: #fde2e1; color: #b42318; }
+.seo-verdict-mixed { background: #fff2cf; color: #7a4f00; }
+.seo-verdict-few { background: #eef0f4; color: #555; }
+
+/* the pipeline */
+.seo-flow-card .aifb { border-radius: 8px; }
+.seo-flow-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: #666; }
+
+/* tables */
+.seo-table td, .seo-table th { vertical-align: middle; }
+.seo-table .seo-url { max-width: 380px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom; }
+.seo-up { color: #06752e; font-weight: 600; }
+.seo-down { color: #b42318; font-weight: 600; }
+.seo-sort { cursor: pointer; user-select: none; white-space: nowrap; }
+.seo-sort.is-on { color: #2a3042; }
+
+.seo-empty { text-align: center; padding: 32px 12px; }
+.seo-empty i { font-size: 2.4rem; color: #74788d; }
+.seo-empty p { color: #191919; margin: 8px 0 2px; }
+
+.seo-keybox { font-family: SFMono-Regular, Consolas, monospace; background: #f8f9fa; border: 1px dashed #ced4da; border-radius: 6px; padding: 10px; word-break: break-all; }
+.seo-steps-list { padding-left: 18px; }
+.seo-steps-list li { margin-bottom: 6px; color: #191919; }
+
+@media (prefers-reduced-motion: reduce) {
+    .seo-page .bx-spin { animation: none; }
+}

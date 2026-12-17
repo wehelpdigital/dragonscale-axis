@@ -9,7 +9,6 @@ use App\Models\EcomProduct;
 use App\Models\EcomAffiliate;
 use App\Models\EcomClientShippingAddress;
 use App\Models\EcomRefundRequest;
-use App\Models\CrmLead;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -51,9 +50,6 @@ class HeatmapController extends Controller
         switch ($dataSource) {
             case 'orders':
                 $data = $this->getOrdersData($startDate, $endDate, $storeId, $productId, $province);
-                break;
-            case 'leads':
-                $data = $this->getLeadsData($startDate, $endDate, $storeId, $province);
                 break;
             case 'affiliates':
                 $data = $this->getAffiliatesData($startDate, $endDate, $storeId, $province);
@@ -117,47 +113,6 @@ class HeatmapController extends Controller
                 'barangay' => $order->shippingZone ?? '', // Zone is used as barangay
                 'date' => $order->created_at->format('Y-m-d'),
                 'value' => $order->grandTotal ?? 0,
-            ];
-        }
-
-        return $data;
-    }
-
-    /**
-     * Get leads data (with location info).
-     */
-    private function getLeadsData($startDate, $endDate, $storeId, $province)
-    {
-        $query = CrmLead::active()
-            ->whereNotNull('province')
-            ->where('province', '!=', '');
-
-        if ($startDate) {
-            $query->whereDate('created_at', '>=', $startDate);
-        }
-        if ($endDate) {
-            $query->whereDate('created_at', '<=', $endDate);
-        }
-        if ($storeId) {
-            $query->whereHas('targetStores', function ($q) use ($storeId) {
-                $q->where('ecom_product_stores.id', $storeId);
-            });
-        }
-        if ($province) {
-            $query->where('province', 'like', '%' . $province . '%');
-        }
-
-        $leads = $query->get();
-
-        $data = [];
-        foreach ($leads as $lead) {
-            $data[] = [
-                'id' => $lead->id,
-                'province' => $lead->province,
-                'municipality' => $lead->municipality ?? '',
-                'barangay' => $lead->barangay ?? '',
-                'date' => $lead->created_at->format('Y-m-d'),
-                'value' => 1,
             ];
         }
 
@@ -357,15 +312,6 @@ class HeatmapController extends Controller
             ->pluck('shippingProvince');
         $provinces = $provinces->merge($orderProvinces);
 
-        // From leads
-        $leadProvinces = DB::table('crm_leads')
-            ->where('delete_status', 'active')
-            ->whereNotNull('province')
-            ->where('province', '!=', '')
-            ->distinct()
-            ->pluck('province');
-        $provinces = $provinces->merge($leadProvinces);
-
         // From affiliates
         $affiliateProvinces = DB::table('ecom_affiliates')
             ->where('deleteStatus', 1)
@@ -407,9 +353,6 @@ class HeatmapController extends Controller
         switch ($dataSource) {
             case 'orders':
                 $data = $this->getOrdersData($startDate, $endDate, $storeId, $productId, $province);
-                break;
-            case 'leads':
-                $data = $this->getLeadsData($startDate, $endDate, $storeId, $province);
                 break;
             case 'affiliates':
                 $data = $this->getAffiliatesData($startDate, $endDate, $storeId, $province);

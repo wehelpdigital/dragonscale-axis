@@ -7,7 +7,6 @@ use App\Models\EcomOrderItem;
 use App\Models\EcomProductStore;
 use App\Models\EcomRefundRequest;
 use App\Models\EcomAffiliate;
-use App\Models\CrmLead;
 use App\Models\AsCourseEnrollment;
 use App\Services\Dashboard\DashboardReports;
 use Illuminate\Http\Request;
@@ -68,7 +67,6 @@ class DashboardController extends Controller
             $salesKPIs = $this->getSalesKPIs($dateFrom, $dateTo, $storeId);
             $salesTrend = $this->getSalesTrend($dateFrom, $dateTo, $storeId);
             $salesByStore = $this->getSalesByStore($dateFrom, $dateTo);
-            $leadsData = $this->getLeadsData($dateFrom, $dateTo);
             $topProvinces = $this->getTopProvinces($dateFrom, $dateTo, $storeId);
             $topProducts = $this->getTopProducts($dateFrom, $dateTo, $storeId, 5);
             $recentOrders = $this->getRecentOrders(5);
@@ -80,7 +78,6 @@ class DashboardController extends Controller
                     'salesKPIs' => $salesKPIs,
                     'salesTrend' => $salesTrend,
                     'salesByStore' => $salesByStore,
-                    'leads' => $leadsData,
                     'topProvinces' => $topProvinces,
                     'topProducts' => $topProducts,
                     'recentOrders' => $recentOrders,
@@ -282,48 +279,6 @@ class DashboardController extends Controller
                 'percentage' => $total > 0 ? round(($store->totalSales / $total) * 100, 1) : 0
             ];
         });
-    }
-
-    /**
-     * Get leads summary data.
-     */
-    private function getLeadsData($dateFrom, $dateTo)
-    {
-        // Total stats
-        $total = CrmLead::active()->count();
-        $newLeads = CrmLead::active()->byStatus('new')->count();
-        $qualified = CrmLead::active()->byStatus('qualified')->count();
-        $won = CrmLead::active()->byStatus('won')->count();
-        $lost = CrmLead::active()->byStatus('lost')->count();
-
-        // Leads in period
-        $periodLeads = CrmLead::active()
-            ->whereDate('created_at', '>=', $dateFrom)
-            ->whereDate('created_at', '<=', $dateTo)
-            ->count();
-
-        // Conversion rate (won vs total completed: won + lost)
-        $completed = $won + $lost;
-        $conversionRate = $completed > 0 ? round(($won / $completed) * 100, 1) : 0;
-
-        // By status for chart
-        $byStatus = [
-            ['status' => 'New', 'count' => $newLeads, 'color' => '#50a5f1'],
-            ['status' => 'Qualified', 'count' => $qualified, 'color' => '#34c38f'],
-            ['status' => 'Won', 'count' => $won, 'color' => '#556ee6'],
-            ['status' => 'Lost', 'count' => $lost, 'color' => '#f46a6a'],
-        ];
-
-        return [
-            'total' => $total,
-            'new' => $newLeads,
-            'qualified' => $qualified,
-            'won' => $won,
-            'lost' => $lost,
-            'periodLeads' => $periodLeads,
-            'conversionRate' => $conversionRate,
-            'byStatus' => $byStatus,
-        ];
     }
 
     /**

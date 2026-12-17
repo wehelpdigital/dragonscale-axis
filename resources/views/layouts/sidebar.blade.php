@@ -7,7 +7,8 @@
         <div id="sidebar-menu">
             <!-- Left Menu Start -->
             <ul class="metismenu list-unstyled" id="side-menu">
-                <li class="menu-title" key="t-menu">@lang('translation.Menu')</li>
+                {{-- Sections (2026-12-17): Businesses, Marketing, Sales, Tools. Each module shows its own logo (public/images/ventures). --}}
+                <li class="menu-title sb-section">Businesses</li>
 
                 {{-- Crypto Checker removed 2026-12-15: its tables are kept, nothing reads them. --}}
 
@@ -183,9 +184,6 @@
                     </ul>
                 </li>
 
-                <!-- Divider -->
-                <li class="sb-divider" aria-hidden="true"></li>
-
                 <!-- TouristGuidePh (Resort Guru) Navigation -->
                 <li class="{{ request()->is('resort-guru*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('resort-guru*') ? 'mm-active' : '' }}">
@@ -307,9 +305,6 @@
                     </ul>
                 </li>
 
-                <!-- Divider -->
-                <li class="sb-divider" aria-hidden="true"></li>
-
                 <!-- Games Navigation: one sub-menu per game (Salpakan Tactics! first) -->
                 @php
                     // A player's own page belongs under Players.
@@ -394,9 +389,6 @@
                     </ul>
                 </li>
 
-                <!-- Divider -->
-                <li class="sb-divider" aria-hidden="true"></li>
-
                 <!-- Streamr Navigation: the livestream-selling SaaS (sales, clients, payment reviews, support, link) -->
                 @php
                     $streamrBadges = \App\Services\Streamr\StreamrBadges::counts();
@@ -442,9 +434,6 @@
                         </li>
                     </ul>
                 </li>
-
-                <!-- Divider -->
-                <li class="sb-divider" aria-hidden="true"></li>
 
                 <!-- Meetly Navigation: the video-meeting SaaS (dashboard, clients, payments, support, settings). URLs start /saas-meetly (never /meetly: Meet's entry matches meet*) -->
                 @php
@@ -504,8 +493,192 @@
                     </ul>
                 </li>
 
-                <!-- Divider -->
-                <li class="sb-divider" aria-hidden="true"></li>
+                <li class="menu-title sb-section">Marketing</li>
+
+                <!-- Studio Navigation: record / upload / AI, the video editor, and the multi-platform scheduler for every company -->
+                @php
+                    $studioBadges = \App\Services\Studio\StudioBadges::counts();
+                    // Facebook (groups, group campaign) and the Swipe file have their own groups since 2026-12-17.
+                    $studioOpen = request()->is('studio*') && ! request()->is('studio-group*', 'studio-swipes*');
+                @endphp
+                <li class="{{ $studioOpen ? 'mm-active' : '' }}">
+                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ $studioOpen ? 'mm-active' : '' }}">
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/studio.svg') }}" alt=""></i>
+                        <span key="t-studio">Studio</span>
+                        @if ($studioBadges['total'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto me-2">{{ $studioBadges['total'] }}</span>@endif
+                    </a>
+                    <ul class="sub-menu {{ $studioOpen ? 'mm-show' : '' }}" aria-expanded="{{ $studioOpen ? 'true' : 'false' }}">
+                        <li class="{{ request()->is('studio', 'studio-create', 'studio-editor*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio.index') }}" class="waves-effect {{ request()->is('studio', 'studio-create', 'studio-editor*') ? 'active' : '' }}">
+                                <i class="bx bx-film"></i>
+                                <span key="t-studio-create">Create & edit</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('studio-record*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-record.index') }}" class="waves-effect {{ request()->is('studio-record*') ? 'active' : '' }}">
+                                <i class="bx bx-video-recording"></i>
+                                <span key="t-studio-record">Record</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('studio-design*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-design.index') }}" class="waves-effect {{ request()->is('studio-design*') ? 'active' : '' }}">
+                                <i class="bx bx-palette"></i>
+                                <span key="t-studio-design">Design a post</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('studio-make*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-make.index') }}" class="waves-effect {{ request()->is('studio-make*') ? 'active' : '' }}">
+                                <i class="bx bxs-magic-wand"></i>
+                                <span key="t-studio-make">AI post maker</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('studio-posts*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-posts.index') }}" class="waves-effect {{ request()->is('studio-posts*') ? 'active' : '' }}">
+                                <i class="bx bx-collection"></i>
+                                <span key="t-studio-posts">Post library</span>
+                            </a>
+                        </li>
+                        @if (Route::has('studio-exports.index'))
+                        <li class="{{ request()->is('studio-exports*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-exports.index') }}" class="waves-effect {{ request()->is('studio-exports*') ? 'active' : '' }}">
+                                <i class="bx bx-export"></i>
+                                <span key="t-studio-exports">Exports</span>
+                            </a>
+                        </li>
+                        @endif
+                        @if (Route::has('studio-media-library.index'))
+                        <li class="{{ request()->is('studio-media-library*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-media-library.index') }}" class="waves-effect {{ request()->is('studio-media-library*') ? 'active' : '' }}">
+                                <i class="bx bx-images"></i>
+                                <span key="t-studio-media-library">Media library</span>
+                            </a>
+                        </li>
+                        @endif
+                        <li class="{{ request()->is('studio-scheduler*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-scheduler.index') }}" class="waves-effect {{ request()->is('studio-scheduler*') ? 'active' : '' }}">
+                                <i class="bx bx-calendar-event"></i>
+                                <span key="t-studio-scheduler">Scheduler</span>
+                                @if ($studioBadges['failed'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $studioBadges['failed'] }}</span>@endif
+                            </a>
+                        </li>
+                        @if (Route::has('studio-logs.index'))
+                        <li class="{{ request()->is('studio-logs*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-logs.index') }}" class="waves-effect {{ request()->is('studio-logs*') ? 'active' : '' }}">
+                                <i class="bx bx-history"></i>
+                                <span key="t-studio-logs">Logs</span>
+                            </a>
+                        </li>
+                        @endif
+                        @if (Route::has('studio-flows.index'))
+                        <li class="{{ request()->is('studio-flows*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-flows.index') }}" class="waves-effect {{ request()->is('studio-flows*') ? 'active' : '' }}">
+                                <i class="bx bx-git-branch"></i>
+                                <span key="t-studio-flows">Flows</span>
+                                @php
+                                    // shares to the profile and into groups waiting for the admin: approved in Flows
+                                    try {
+                                        $shareReview = ($studioBadges['review'] ?? 0) + \App\Services\Studio\StudioGroupShares::reviewCount((int) auth()->id());
+                                    } catch (\Throwable $e) {
+                                        $shareReview = (int) ($studioBadges['review'] ?? 0);
+                                    }
+                                @endphp
+                                @if ($shareReview > 0)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto" title="Shares to your profile or groups waiting for your OK">{{ $shareReview }}</span>@endif
+                            </a>
+                        </li>
+                        @endif
+                        <li class="{{ request()->is('studio-analytics*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-analytics.index') }}" class="waves-effect {{ request()->is('studio-analytics*') ? 'active' : '' }}">
+                                <i class="bx bx-bar-chart-alt-2"></i>
+                                <span key="t-studio-analytics">Results</span>
+                            </a>
+                        </li>
+                        @if (Route::has('studio-growth.index'))
+                        <li class="{{ request()->is('studio-growth*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-growth.index') }}" class="waves-effect {{ request()->is('studio-growth*') ? 'active' : '' }}">
+                                <i class="bx bx-line-chart"></i>
+                                <span key="t-studio-growth">Page growth</span>
+                            </a>
+                        </li>
+                        @endif
+                        <li class="{{ request()->is('studio-settings*', 'studio-oauth*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-settings.index') }}" class="waves-effect {{ request()->is('studio-settings*', 'studio-oauth*') ? 'active' : '' }}">
+                                <i class="bx bx-cog"></i>
+                                <span key="t-studio-settings">Settings</span>
+                                @if ($studioBadges['reconnect'] > 0)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto">{{ $studioBadges['reconnect'] }}</span>@endif
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+
+                <!-- Swipe file (its own module since 2026-12-17): posts saved from social sites with the "DS AXIS Swipe File" extension -->
+                @if (Route::has('studio-swipes.index'))
+                <li class="{{ request()->is('studio-swipes*') ? 'mm-active' : '' }}">
+                    <a href="{{ route('studio-swipes.index') }}" class="waves-effect {{ request()->is('studio-swipes*') ? 'active' : '' }}">
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/swipe-file.svg') }}" alt=""></i>
+                        <span key="t-swipe-file">Swipe file</span>
+                    </a>
+                </li>
+                @endif
+
+                <!-- Facebook (2026-12-17): John Tugare's Facebook growth, apart from Studio but run through it (the Sharer extension,
+                     the Studio's companies and groups): the friend finder, the groups he is in, the group campaign -->
+                @php
+                    $fbOpen = request()->is('fb-friends*', 'studio-group*');
+                @endphp
+                <li class="{{ $fbOpen ? 'mm-active' : '' }}">
+                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ $fbOpen ? 'mm-active' : '' }}">
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/facebook.svg') }}" alt=""></i>
+                        <span key="t-facebook">Facebook</span>
+                    </a>
+                    <ul class="sub-menu {{ $fbOpen ? 'mm-show' : '' }}" aria-expanded="{{ $fbOpen ? 'true' : 'false' }}">
+                        @if (Route::has('fb-friends.index'))
+                        {{-- 2026-12-17: the friend finder (John Tugare's profile befriends active, high-follower people in his groups, per industry) --}}
+                        <li class="{{ request()->is('fb-friends') ? 'mm-active' : '' }}">
+                            <a href="{{ route('fb-friends.index') }}" class="waves-effect {{ request()->is('fb-friends') ? 'active' : '' }}">
+                                <i class="bx bx-user-plus"></i>
+                                <span key="t-fb-friends">Friend finder</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('fb-friends-people*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('fb-friends.people') }}" class="waves-effect {{ request()->is('fb-friends-people*') ? 'active' : '' }}">
+                                <i class="bx bx-group"></i>
+                                <span key="t-fb-friends-people">People</span>
+                            </a>
+                        </li>
+                        @endif
+                        @if (Route::has('studio-groups.index'))
+                        <li class="{{ request()->is('studio-groups*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-groups.index') }}" class="waves-effect {{ request()->is('studio-groups*') ? 'active' : '' }}">
+                                <i class="bx bx-group"></i>
+                                <span key="t-studio-groups">Groups</span>
+                            </a>
+                        </li>
+                        @endif
+                        @if (Route::has('studio-group-campaign.index'))
+                        {{-- 2026-12-16: one company's Page posts shared more often into a few groups (the regular group sharing is off meanwhile) --}}
+                        <li class="{{ request()->is('studio-group-campaign*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-group-campaign.index') }}" class="waves-effect {{ request()->is('studio-group-campaign*') ? 'active' : '' }}">
+                                <i class="bx bx-target-lock"></i>
+                                <span key="t-studio-group-campaign">Group campaign</span>
+                            </a>
+                        </li>
+                        @endif
+                        @if (Route::has('fb-friends.index'))
+                        <li class="{{ request()->is('fb-friends-reports*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('fb-friends.reports') }}" class="waves-effect {{ request()->is('fb-friends-reports*') ? 'active' : '' }}">
+                                <i class="bx bx-bar-chart-alt-2"></i>
+                                <span key="t-fb-friends-reports">Reports</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('fb-friends-settings*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('fb-friends.settings') }}" class="waves-effect {{ request()->is('fb-friends-settings*') ? 'active' : '' }}">
+                                <i class="bx bx-cog"></i>
+                                <span key="t-fb-friends-settings">Settings</span>
+                            </a>
+                        </li>
+                        @endif
+                    </ul>
+                </li>
 
                 <!-- LinkedIn Navigation: the admin's own LinkedIn marketing (outreach, posts, comment replies, reports) -->
                 @php
@@ -559,145 +732,6 @@
                     </ul>
                 </li>
 
-                <!-- Studio Navigation: record / upload / AI, the video editor, and the multi-platform scheduler for every company -->
-                @php
-                    $studioBadges = \App\Services\Studio\StudioBadges::counts();
-                @endphp
-                <li class="{{ request()->is('studio*') ? 'mm-active' : '' }}">
-                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('studio*') ? 'mm-active' : '' }}">
-                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/studio.svg') }}" alt=""></i>
-                        <span key="t-studio">Studio</span>
-                        @if ($studioBadges['total'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto me-2">{{ $studioBadges['total'] }}</span>@endif
-                    </a>
-                    <ul class="sub-menu {{ request()->is('studio*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('studio*') ? 'true' : 'false' }}">
-                        <li class="{{ request()->is('studio', 'studio-create', 'studio-editor*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio.index') }}" class="waves-effect {{ request()->is('studio', 'studio-create', 'studio-editor*') ? 'active' : '' }}">
-                                <i class="bx bx-film"></i>
-                                <span key="t-studio-create">Create & edit</span>
-                            </a>
-                        </li>
-                        <li class="{{ request()->is('studio-record*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-record.index') }}" class="waves-effect {{ request()->is('studio-record*') ? 'active' : '' }}">
-                                <i class="bx bx-video-recording"></i>
-                                <span key="t-studio-record">Record</span>
-                            </a>
-                        </li>
-                        <li class="{{ request()->is('studio-design*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-design.index') }}" class="waves-effect {{ request()->is('studio-design*') ? 'active' : '' }}">
-                                <i class="bx bx-palette"></i>
-                                <span key="t-studio-design">Design a post</span>
-                            </a>
-                        </li>
-                        <li class="{{ request()->is('studio-make*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-make.index') }}" class="waves-effect {{ request()->is('studio-make*') ? 'active' : '' }}">
-                                <i class="bx bxs-magic-wand"></i>
-                                <span key="t-studio-make">AI post maker</span>
-                            </a>
-                        </li>
-                        <li class="{{ request()->is('studio-posts*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-posts.index') }}" class="waves-effect {{ request()->is('studio-posts*') ? 'active' : '' }}">
-                                <i class="bx bx-collection"></i>
-                                <span key="t-studio-posts">Post library</span>
-                            </a>
-                        </li>
-                        @if (Route::has('studio-swipes.index'))
-                        {{-- 2026-12-16: posts saved from social sites with the Swipe File extension --}}
-                        <li class="{{ request()->is('studio-swipes*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-swipes.index') }}" class="waves-effect {{ request()->is('studio-swipes*') ? 'active' : '' }}">
-                                <i class="bx bx-bookmarks"></i>
-                                <span key="t-studio-swipes">Swipe file</span>
-                            </a>
-                        </li>
-                        @endif
-                        @if (Route::has('studio-exports.index'))
-                        <li class="{{ request()->is('studio-exports*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-exports.index') }}" class="waves-effect {{ request()->is('studio-exports*') ? 'active' : '' }}">
-                                <i class="bx bx-export"></i>
-                                <span key="t-studio-exports">Exports</span>
-                            </a>
-                        </li>
-                        @endif
-                        @if (Route::has('studio-media-library.index'))
-                        <li class="{{ request()->is('studio-media-library*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-media-library.index') }}" class="waves-effect {{ request()->is('studio-media-library*') ? 'active' : '' }}">
-                                <i class="bx bx-images"></i>
-                                <span key="t-studio-media-library">Media library</span>
-                            </a>
-                        </li>
-                        @endif
-                        <li class="{{ request()->is('studio-scheduler*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-scheduler.index') }}" class="waves-effect {{ request()->is('studio-scheduler*') ? 'active' : '' }}">
-                                <i class="bx bx-calendar-event"></i>
-                                <span key="t-studio-scheduler">Scheduler</span>
-                                @if ($studioBadges['failed'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $studioBadges['failed'] }}</span>@endif
-                            </a>
-                        </li>
-                        @if (Route::has('studio-logs.index'))
-                        <li class="{{ request()->is('studio-logs*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-logs.index') }}" class="waves-effect {{ request()->is('studio-logs*') ? 'active' : '' }}">
-                                <i class="bx bx-history"></i>
-                                <span key="t-studio-logs">Logs</span>
-                            </a>
-                        </li>
-                        @endif
-                        @if (Route::has('studio-groups.index'))
-                        <li class="{{ request()->is('studio-groups*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-groups.index') }}" class="waves-effect {{ request()->is('studio-groups*') ? 'active' : '' }}">
-                                <i class="bx bx-group"></i>
-                                <span key="t-studio-groups">FB Groups</span>
-                            </a>
-                        </li>
-                        @endif
-                        @if (Route::has('studio-group-campaign.index'))
-                        {{-- 2026-12-16: one company's Page posts shared more often into a few groups (the regular group sharing is off meanwhile) --}}
-                        <li class="{{ request()->is('studio-group-campaign*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-group-campaign.index') }}" class="waves-effect {{ request()->is('studio-group-campaign*') ? 'active' : '' }}">
-                                <i class="bx bx-target-lock"></i>
-                                <span key="t-studio-group-campaign">Group campaign</span>
-                            </a>
-                        </li>
-                        @endif
-                        @if (Route::has('studio-flows.index'))
-                        <li class="{{ request()->is('studio-flows*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-flows.index') }}" class="waves-effect {{ request()->is('studio-flows*') ? 'active' : '' }}">
-                                <i class="bx bx-git-branch"></i>
-                                <span key="t-studio-flows">Flows</span>
-                                @php
-                                    // shares to the profile and into groups waiting for the admin: approved in Flows
-                                    try {
-                                        $shareReview = ($studioBadges['review'] ?? 0) + \App\Services\Studio\StudioGroupShares::reviewCount((int) auth()->id());
-                                    } catch (\Throwable $e) {
-                                        $shareReview = (int) ($studioBadges['review'] ?? 0);
-                                    }
-                                @endphp
-                                @if ($shareReview > 0)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto" title="Shares to your profile or groups waiting for your OK">{{ $shareReview }}</span>@endif
-                            </a>
-                        </li>
-                        @endif
-                        <li class="{{ request()->is('studio-analytics*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-analytics.index') }}" class="waves-effect {{ request()->is('studio-analytics*') ? 'active' : '' }}">
-                                <i class="bx bx-bar-chart-alt-2"></i>
-                                <span key="t-studio-analytics">Results</span>
-                            </a>
-                        </li>
-                        @if (Route::has('studio-growth.index'))
-                        <li class="{{ request()->is('studio-growth*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-growth.index') }}" class="waves-effect {{ request()->is('studio-growth*') ? 'active' : '' }}">
-                                <i class="bx bx-line-chart"></i>
-                                <span key="t-studio-growth">Page growth</span>
-                            </a>
-                        </li>
-                        @endif
-                        <li class="{{ request()->is('studio-settings*', 'studio-oauth*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('studio-settings.index') }}" class="waves-effect {{ request()->is('studio-settings*', 'studio-oauth*') ? 'active' : '' }}">
-                                <i class="bx bx-cog"></i>
-                                <span key="t-studio-settings">Settings</span>
-                                @if ($studioBadges['reconnect'] > 0)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto">{{ $studioBadges['reconnect'] }}</span>@endif
-                            </a>
-                        </li>
-                    </ul>
-                </li>
-
                 <!-- Lead Finder Navigation -->
                 @php
                     // emails waiting for an answer (the top bar's envelope keeps these up to date)
@@ -706,7 +740,7 @@
                 @endphp
                 <li class="{{ request()->is('outreach*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('outreach*') ? 'mm-active' : '' }}">
-                        <i class="bx bx-target-lock"></i>
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/lead-finder.svg') }}" alt=""></i>
                         <span key="t-lead-finder">Lead Finder</span>
                         <span class="badge rounded-pill bg-danger float-end ms-auto me-2{{ $lfWaitingCount ? '' : ' d-none' }}" data-lf-waiting-count title="Emails waiting for your answer">{{ $lfWaitingCount > 99 ? '99+' : $lfWaitingCount }}</span>
                     </a>
@@ -763,13 +797,73 @@
                     </ul>
                 </li>
 
-                <!-- Divider -->
-                <li class="sb-divider" aria-hidden="true"></li>
+                <!-- SEO Manager (2026-12-17): each company's websites with Search Console, GA4, tracked keywords and Ubersuggest
+                     (the "DS AXIS SEO Helper" extension), AI analysis, problems with Approve to fix -->
+                @if (Route::has('seo.dashboard'))
+                @php
+                    $seoOpen = request()->is('seo-*');
+                    $seoProblems = \App\Modules\SeoManager\Support\SeoBadge::count((int) Auth::id());
+                @endphp
+                <li class="{{ $seoOpen ? 'mm-active' : '' }}">
+                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ $seoOpen ? 'mm-active' : '' }}">
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/seo-manager.svg') }}" alt=""></i>
+                        <span key="t-seo-manager">SEO Manager</span>
+                        @if ($seoProblems > 0)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto me-2" title="Open SEO problems">{{ $seoProblems > 99 ? '99+' : $seoProblems }}</span>@endif
+                    </a>
+                    <ul class="sub-menu {{ $seoOpen ? 'mm-show' : '' }}" aria-expanded="{{ $seoOpen ? 'true' : 'false' }}">
+                        <li class="{{ request()->is('seo-manager') ? 'mm-active' : '' }}">
+                            <a href="{{ route('seo.dashboard') }}" class="waves-effect {{ request()->is('seo-manager') ? 'active' : '' }}">
+                                <i class="bx bx-tachometer"></i>
+                                <span key="t-seo-dashboard">Dashboard</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('seo-sites*', 'seo-site') ? 'mm-active' : '' }}">
+                            <a href="{{ route('seo.sites') }}" class="waves-effect {{ request()->is('seo-sites*', 'seo-site') ? 'active' : '' }}">
+                                <i class="bx bx-globe"></i>
+                                <span key="t-seo-sites">Sites</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('seo-issues*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('seo.issues') }}" class="waves-effect {{ request()->is('seo-issues*') ? 'active' : '' }}">
+                                <i class="bx bx-error-circle"></i>
+                                <span key="t-seo-issues">Problems</span>
+                                @if ($seoProblems > 0)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto">{{ $seoProblems > 99 ? '99+' : $seoProblems }}</span>@endif
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('seo-keywords*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('seo.keywords') }}" class="waves-effect {{ request()->is('seo-keywords*') ? 'active' : '' }}">
+                                <i class="bx bx-key"></i>
+                                <span key="t-seo-keywords">Keywords</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('seo-research*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('seo.research') }}" class="waves-effect {{ request()->is('seo-research*') ? 'active' : '' }}">
+                                <i class="bx bx-bulb"></i>
+                                <span key="t-seo-research">Ubersuggest</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('seo-reports*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('seo.reports') }}" class="waves-effect {{ request()->is('seo-reports*') ? 'active' : '' }}">
+                                <i class="bx bx-bar-chart-alt-2"></i>
+                                <span key="t-seo-reports">Reports</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('seo-settings*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('seo.settings') }}" class="waves-effect {{ request()->is('seo-settings*') ? 'active' : '' }}">
+                                <i class="bx bx-cog"></i>
+                                <span key="t-seo-settings">Settings</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                @endif
+
+                <li class="menu-title sb-section">Sales</li>
 
                 <!-- E-commerce Navigation -->
                 <li class="{{ request()->is('ecom-*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('ecom-*') ? 'mm-active' : '' }}">
-                        <i class="bx bx-shopping-bag"></i>
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/ecommerce.svg') }}" alt=""></i>
                         <span key="t-ecommerce">E-commerce</span>
                     </a>
                     <ul class="sub-menu {{ request()->is('ecom-*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('ecom-*') ? 'true' : 'false' }}">
@@ -851,54 +945,11 @@
                                 <span key="t-trigger-tasks">Trigger Tasks</span>
                             </a>
                         </li>
-                    </ul>
-                </li>
-
-                <!-- Divider -->
-                <li class="sb-divider" aria-hidden="true"></li>
-
-                <!-- CRM Navigation -->
-                <li class="{{ request()->is('crm-*') ? 'mm-active' : '' }}">
-                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('crm-*') ? 'mm-active' : '' }}">
-                        <i class="bx bx-briefcase"></i>
-                        <span key="t-crm">CRM</span>
-                    </a>
-                    <ul class="sub-menu {{ request()->is('crm-*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('crm-*') ? 'true' : 'false' }}">
-                        <li class="{{ request()->is('crm-leads*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('crm-leads') }}" class="waves-effect {{ request()->is('crm-leads*') ? 'active' : '' }}">
-                                <i class="bx bx-user-plus"></i>
-                                <span key="t-crm-leads">Leads</span>
-                            </a>
-                        </li>
-                        <li class="{{ request()->is('crm-business-contacts*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('crm-business-contacts') }}" class="waves-effect {{ request()->is('crm-business-contacts*') ? 'active' : '' }}">
-                                <i class="bx bx-id-card"></i>
-                                <span key="t-crm-business-contacts">Business Contacts</span>
-                            </a>
-                        </li>
-                        <li class="{{ request()->is('crm-forms*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('crm-forms') }}" class="waves-effect {{ request()->is('crm-forms*') ? 'active' : '' }}">
-                                <i class="bx bx-list-ul"></i>
-                                <span key="t-crm-forms">Forms</span>
-                            </a>
-                        </li>
-                    </ul>
-                </li>
-
-                <!-- Divider -->
-                <li class="sb-divider" aria-hidden="true"></li>
-
-                <!-- Reports Navigation -->
-                <li class="{{ request()->is('ecom-reports*') ? 'mm-active' : '' }}">
-                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('ecom-reports*') ? 'mm-active' : '' }}">
-                        <i class="bx bx-line-chart"></i>
-                        <span key="t-reports">Reports</span>
-                    </a>
-                    <ul class="sub-menu {{ request()->is('ecom-reports*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('ecom-reports*') ? 'true' : 'false' }}">
+                        {{-- Sales report and Heatmap: under E-commerce since 2026-12-17 (they had their own Reports group) --}}
                         <li class="{{ request()->is('ecom-reports-sales*') ? 'mm-active' : '' }}">
                             <a href="{{ route('ecom-reports.sales') }}" class="waves-effect {{ request()->is('ecom-reports-sales*') ? 'active' : '' }}">
                                 <i class="bx bx-receipt"></i>
-                                <span key="t-sales-report">Sales Report</span>
+                                <span key="t-sales-report">Sales report</span>
                             </a>
                         </li>
                         <li class="{{ request()->is('ecom-reports-heatmap*') ? 'mm-active' : '' }}">
@@ -910,8 +961,7 @@
                     </ul>
                 </li>
 
-                <!-- Divider -->
-                <li class="sb-divider" aria-hidden="true"></li>
+                <li class="menu-title sb-section">Tools</li>
 
                 <!-- RSS Feeds Navigation -->
                 @php
@@ -921,7 +971,7 @@
                 @endphp
                 <li class="{{ request()->is('rss-feeds*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('rss-feeds*') ? 'mm-active' : '' }}">
-                        <i class="bx bx-rss"></i>
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/rss-feeds.svg') }}" alt=""></i>
                         <span key="t-rss-feeds">RSS Feeds</span>
                     </a>
                     <ul class="sub-menu {{ request()->is('rss-feeds*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('rss-feeds*') ? 'true' : 'false' }}">
@@ -940,32 +990,10 @@
                     </ul>
                 </li>
 
-                <!-- Divider -->
-                <li class="sb-divider" aria-hidden="true"></li>
-
-                <!-- APIs Navigation -->
-                <li class="{{ request()->is('api-docs*') ? 'mm-active' : '' }}">
-                    <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('api-docs*') ? 'mm-active' : '' }}">
-                        <i class="bx bx-code-alt"></i>
-                        <span key="t-apis">APIs</span>
-                    </a>
-                    <ul class="sub-menu {{ request()->is('api-docs*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('api-docs*') ? 'true' : 'false' }}">
-                        <li class="{{ request()->is('api-docs-leads*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('api-docs.leads') }}" class="waves-effect {{ request()->is('api-docs-leads*') ? 'active' : '' }}">
-                                <i class="bx bx-user-plus"></i>
-                                <span key="t-api-leads">Leads</span>
-                            </a>
-                        </li>
-                    </ul>
-                </li>
-
-                <!-- Divider -->
-                <li class="sb-divider" aria-hidden="true"></li>
-
                 <!-- Admin Users Navigation -->
                 <li class="{{ request()->is('users*') ? 'mm-active' : '' }}">
                     <a href="{{ route('users.index') }}" class="waves-effect {{ request()->is('users*') ? 'active' : '' }}">
-                        <i class="bx bx-user"></i>
+                        <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/admin-users.svg') }}" alt=""></i>
                         <span key="t-users">Admin Users</span>
                     </a>
                 </li>

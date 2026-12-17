@@ -37,7 +37,8 @@
     33 => 'App\\Providers\\AuthServiceProvider',
     34 => 'App\\Providers\\EventServiceProvider',
     35 => 'App\\Modules\\OutreachEngine\\OutreachEngineServiceProvider',
-    36 => 'App\\Providers\\RouteServiceProvider',
+    36 => 'App\\Modules\\SeoManager\\SeoManagerServiceProvider',
+    37 => 'App\\Providers\\RouteServiceProvider',
   ),
   'eager' => 
   array (
@@ -63,7 +64,8 @@
     19 => 'App\\Providers\\AuthServiceProvider',
     20 => 'App\\Providers\\EventServiceProvider',
     21 => 'App\\Modules\\OutreachEngine\\OutreachEngineServiceProvider',
-    22 => 'App\\Providers\\RouteServiceProvider',
+    22 => 'App\\Modules\\SeoManager\\SeoManagerServiceProvider',
+    23 => 'App\\Providers\\RouteServiceProvider',
   ),
   'deferred' => 
   array (
