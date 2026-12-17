@@ -49,9 +49,29 @@ class PagesTest extends SeoTestCase
         $this->actingAs($admin)->getJson('/seo-reports-data?range=custom&from=2026-12-01&to=2026-12-10')->assertOk();
     }
 
+    /**
+     * A folder in public/ with a page's name is served by the web server before Laravel:
+     * /seo-manager became /seo-manager/ and was refused while the module's own files sat in
+     * public/seo-manager. Checks every page address of the app, not only this module's.
+     */
+    public function test_no_public_folder_has_the_name_of_a_page(): void
+    {
+        $clashes = [];
+        foreach (app('router')->getRoutes() as $route) {
+            $uri = trim($route->uri(), '/');
+            if ($uri === '' || str_contains($uri, '{') || !in_array('GET', $route->methods(), true)) {
+                continue;
+            }
+            if (is_dir(public_path($uri))) {
+                $clashes[] = '/' . $uri;
+            }
+        }
+        $this->assertSame([], $clashes, 'these pages share their address with a folder in public/');
+    }
+
     public function test_the_shared_script_and_the_extension_use_no_browser_dialogs(): void
     {
-        $files = array_merge([public_path('seo-manager/seo-manager.js')], glob(resource_path('seo-extension/*.js')));
+        $files = array_merge([public_path('seo-app/seo-manager.js')], glob(resource_path('seo-extension/*.js')));
         foreach ($files as $f) {
             $js = self::withoutComments((string) file_get_contents($f));
             $this->assertDoesNotMatchRegularExpression('/(?<![\w.])(alert|confirm|prompt)\s*\(/', $js, basename($f));
@@ -87,7 +107,7 @@ class PagesTest extends SeoTestCase
         preg_match_all('#<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>#s', $html, $m);
         $inline = self::withoutComments(implode("\n", $m[1]));
         $this->assertDoesNotMatchRegularExpression('/(?<![\w.])(alert|confirm|prompt)\s*\(/', $inline, $page . ' uses a browser dialog');
-        $this->assertStringContainsString('seo-manager/seo-manager.js', $html, $page);
+        $this->assertStringContainsString('seo-app/seo-manager.js', $html, $page);
         $part = $this->seoPart($html);
         $this->assertNotSame('', $part, $page . ' has no SEO Manager page links');
         $this->assertStringNotContainsString('text-muted', $part, $page . ' uses text-muted');

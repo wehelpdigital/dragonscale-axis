@@ -6,4 +6,4 @@
 @if (!empty($flow))
 <script src="{{ $seoV('ai-flow/ai-flow-builder.js') }}"></script>
 @endif
-<script src="{{ $seoV('seo-manager/seo-manager.js') }}"></script>
+<script src="{{ $seoV('seo-app/seo-manager.js') }}"></script>
