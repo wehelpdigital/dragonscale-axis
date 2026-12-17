@@ -1,0 +1,63 @@
+/* Studio > Drafts (2026-12-18): the posts kept with "Save to drafts" (studio-drafts.js) */
+#studio.dr-page .dr-brand { display: inline-flex; align-items: center; gap: .4rem; }
+#studio.dr-page .dr-brand .st-brand .st-logo { width: 1.35rem; height: 1.35rem; border-radius: .4rem; font-size: .62rem; }
+#studio.dr-page .dr-brand .st-brand .st-logo.has-img { padding: .1rem; }
+#studio.dr-page .dr-n:not(:empty) { display: inline-block; min-width: 1.3rem; padding: 0 .35rem; margin-left: .2rem; border-radius: 999px; background: rgba(var(--bs-primary-rgb), .12); color: var(--bs-primary); font-size: .72rem; font-weight: 600; text-align: center; }
+#studio.dr-page .st-chip.is-on .dr-n:not(:empty) { background: rgba(255, 255, 255, .25); color: #fff; }
+#studio.dr-page .dr-search { position: relative; flex: 0 1 15rem; }
+#studio.dr-page .dr-search i { position: absolute; left: .55rem; top: 50%; transform: translateY(-50%); color: var(--bs-secondary-color); pointer-events: none; }
+#studio.dr-page .dr-search input { padding-left: 1.8rem; border-radius: .6rem; }
+#studio.dr-page .dr-sort { width: auto; min-width: 10.5rem; border-radius: .6rem; }
+@media (max-width: 575.98px) {
+    /* phone: the search on its own row, the order box wide enough for "Last saved first" */
+    #studio.dr-page .dr-search { flex: 1 1 100%; }
+    #studio.dr-page .dr-sort { flex: 1 1 auto; }
+}
+
+/* a draft */
+#studio.dr-page .dr-card { height: 100%; display: flex; flex-direction: column; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .9rem; overflow: hidden;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .04); transition: box-shadow .2s, transform .2s, border-color .2s; animation: dr-in .35s ease both; animation-delay: calc(var(--i, 0) * 35ms); }
+#studio.dr-page .dr-card:hover { box-shadow: 0 8px 22px rgba(15, 23, 42, .08); transform: translateY(-2px); border-color: rgba(var(--bs-primary-rgb), .35); }
+@keyframes dr-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+#studio.dr-page .dr-pic { position: relative; display: block; aspect-ratio: 16 / 9; background: var(--bs-tertiary-bg); overflow: hidden; text-decoration: none; }
+#studio.dr-page .dr-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#studio.dr-page .dr-pic.is-text { background: linear-gradient(135deg, rgba(var(--bs-primary-rgb), .08), rgba(var(--bs-primary-rgb), .02)); }
+#studio.dr-page .dr-words { position: absolute; inset: 0; padding: 1rem 1.1rem 2.2rem; font-size: .95rem; line-height: 1.45; font-weight: 500; white-space: pre-line; overflow: hidden;
+    -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+#studio.dr-page .dr-none { position: absolute; inset: 0; display: grid; place-items: center; font-size: 2.4rem; color: var(--bs-secondary-color); }
+#studio.dr-page .dr-play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 2.6rem; height: 2.6rem; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, .55); color: #fff; font-size: 1.5rem; }
+#studio.dr-page .dr-kind, #studio.dr-page .dr-custom { position: absolute; bottom: .5rem; display: inline-flex; align-items: center; gap: .25rem; padding: .12rem .5rem; border-radius: 999px; font-size: .72rem; font-weight: 600; }
+#studio.dr-page .dr-kind { left: .5rem; background: rgba(15, 23, 42, .72); color: #fff; max-width: 70%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#studio.dr-page .dr-custom { right: .5rem; background: #e3f7ef; color: #0f6b47; }
+
+#studio.dr-page .dr-body { padding: .8rem .9rem .3rem; flex: 1 1 auto; display: flex; flex-direction: column; gap: .4rem; min-width: 0; }
+#studio.dr-page .dr-cos { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .7rem; font-size: .78rem; }
+#studio.dr-page .dr-co { display: inline-flex; align-items: center; gap: .3rem; }
+#studio.dr-page .dr-co .st-brand .st-logo { width: 1.2rem; height: 1.2rem; border-radius: .35rem; font-size: .55rem; }
+#studio.dr-page .dr-co .st-brand .st-logo.has-img { padding: .08rem; }
+#studio.dr-page .dr-title { font-size: .98rem; font-weight: 600; line-height: 1.35; margin: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#studio.dr-page .dr-text { font-size: .84rem; line-height: 1.45; margin: 0; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#studio.dr-page .dr-places { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-top: auto; padding-top: .2rem; }
+#studio.dr-page .dr-place { width: 1.6rem; height: 1.6rem; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--pc) 14%, transparent); color: var(--pc); font-size: .95rem; }
+#studio.dr-page .dr-places.is-none { color: #8a5a00; font-size: .8rem; gap: .3rem; }
+#studio.dr-page .dr-state { display: flex; align-items: flex-start; gap: .35rem; font-size: .8rem; line-height: 1.35; border-radius: .55rem; padding: .4rem .55rem; }
+#studio.dr-page .dr-state i { font-size: 1rem; margin-top: .05rem; flex: none; }
+#studio.dr-page .dr-state.is-ready { background: #e3f7ef; color: #0f6b47; }
+#studio.dr-page .dr-state.is-todo { background: #fff4e0; color: #6b4700; }
+#studio.dr-page .dr-state.is-todo span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+#studio.dr-page .dr-foot { display: flex; align-items: center; gap: .4rem; padding: .6rem .9rem .8rem; border-top: 1px solid var(--bs-border-color-translucent); }
+
+/* none yet */
+#studio.dr-page .dr-empty { text-align: center; padding: 2.6rem 1rem 2.8rem; }
+#studio.dr-page .dr-empty > i { font-size: 2.2rem; color: var(--bs-secondary-color); }
+#studio.dr-page .dr-empty-ic { width: 4rem; height: 4rem; border-radius: 1.1rem; display: inline-grid; place-items: center; background: rgba(var(--bs-primary-rgb), .1); color: var(--bs-primary); font-size: 2rem; margin-bottom: .9rem; }
+#studio.dr-page .dr-empty h5 { font-weight: 600; margin-bottom: .3rem; }
+#studio.dr-page .dr-empty p { max-width: 28rem; margin: 0 auto 1.2rem; font-size: .88rem; }
+#studio.dr-page .dr-empty .btn { display: inline-flex; align-items: center; gap: .35rem; padding: .5rem 1.2rem; font-weight: 600; }
+#studio.dr-page .dr-empty .btn i { font-size: 1.1rem; line-height: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+    #studio.dr-page .dr-card { animation: none; transition: none; }
+    #studio.dr-page .dr-card:hover { transform: none; }
+}

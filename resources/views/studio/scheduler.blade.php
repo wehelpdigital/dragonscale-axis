@@ -38,6 +38,8 @@
         'preMediaIds' => $preMediaIds ?? [],
         'preBrand' => $preBrand,
         'prePost' => $prePost ?? null,
+        'preDraft' => $preDraft ?? null,
+        'preNew' => $preNew ?? false,
         'preLibrary' => $preLibrary ?? null,
         'shares' => $shares,
         'shapes' => $shapes,
@@ -99,13 +101,17 @@
                     <h2 class="sch-title" id="schTitle" aria-live="polite"></h2>
                 </div>
                 <div class="sch-tb-r">
-                    {{-- what waits for you: failed, partly published, drafts (the rest is on the calendar) --}}
+                    {{-- 2026-12-18: the drafts have their own page (Studio > Drafts) --}}
+                    <a href="{{ route('studio-drafts.index') }}" class="btn btn-sm btn-light sch-drafts-btn" id="schDraftsBtn" title="Posts kept with Save to drafts, to finish later">
+                        <i class="bx bx-save" aria-hidden="true"></i><span class="ms-1">Drafts</span>@if (($draftsCount ?? 0) > 0)<span class="sch-drafts-n">{{ $draftsCount }}</span>@endif
+                    </a>
+                    {{-- what waits for you: failed, partly published (the rest is on the calendar) --}}
                     <div class="dropdown" id="schNeedWrap" @if (! $needN) hidden @endif>
                         <button type="button" class="btn btn-sm sch-need-btn dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" id="schNeedBtn">
                             <i class="bx bx-error-circle" aria-hidden="true"></i><span id="schNeedLabel">{{ $needN }} {{ $needN === 1 ? 'needs' : 'need' }} you</span>
                         </button>
                         <div class="dropdown-menu dropdown-menu-end sch-need-menu" id="schList">
-                            <div class="sch-menu-h">Failed, or not scheduled yet</div>
+                            <div class="sch-menu-h">Failed, or partly posted</div>
                             @foreach ($posts as $p)
                                 @php
                                     $th = $thumbs[$p->id] ?? ['thumb' => null, 'kind' => 'text', 'more' => 0];
@@ -317,8 +323,6 @@
                             <label for="schWhenPrio"><i class="bx bx-flag"></i><b>Priority (AI picks)</b><small>The nearest AI time; AI-picked posts after it move back</small></label>
                             <input type="radio" class="btn-check" name="schWhen" id="schWhenNow" value="now">
                             <label for="schWhenNow"><i class="bx bx-send"></i><b>Post now</b><small>Goes out in a minute</small></label>
-                            <input type="radio" class="btn-check" name="schWhen" id="schWhenDraft" value="draft">
-                            <label for="schWhenDraft"><i class="bx bx-save"></i><b>Draft</b><small>Keep it for later</small></label>
                         </div>
                         <div class="mt-3" id="schAtRow">
                             <div class="sc-field" style="max-width:20rem"><i class="bx bx-calendar"></i><input type="datetime-local" class="form-control" id="schAt" aria-label="Date and time"></div>
@@ -336,6 +340,8 @@
                         <div id="schSum" class="text-dark"></div>
                         <div class="text-danger small" id="schErr" role="alert"></div>
                     </div>
+                    {{-- 2026-12-18: keeps the post as it is, at any step, in Studio > Drafts --}}
+                    <button type="button" class="btn btn-outline-secondary" id="schDraft" title="Keep it as it is in Studio > Drafts, and finish it later"><i class="bx bx-save me-1"></i><span>Save to drafts</span></button>
                     <button type="button" class="btn btn-light" id="schBack"><i class="bx bx-chevron-left me-1"></i>Back</button>
                     <button type="button" class="btn btn-outline-primary" id="schNext">Next<i class="bx bx-chevron-right ms-1"></i></button>
                     <button type="button" class="btn btn-primary" id="schSave"><i class="bx bx-check me-1"></i>Save</button>

@@ -298,19 +298,22 @@ class StudioSchedulerCalendarTest extends StudioTestCase
     /**
      * 2026-12-16 (the user: "the scheduler module looks too cluttered please fix and make it look better"):
      * one toolbar over the calendar; the page lists only the posts that wait for the admin (failed, partly
-     * published, drafts: failed ones first, newest first), in the toolbar's "need you" menu.
+     * published, newest first), in the toolbar's "need you" menu. 2026-12-18: drafts have their own page
+     * (Studio > Drafts): the toolbar links it with their number, they are not in "need you" any more.
      */
     public function test_the_toolbar_lists_only_what_waits_for_the_admin(): void
     {
         $s = $this->seedWeeks();
         $res = $this->actingAs($this->admin())->get(route('studio-scheduler.index'))->assertOk();
         $posts = $res->viewData('posts');
-        // Nov 23 John Tugare failed, Nov 20 partly published, Nov 10 failed, then the Nov 27 draft;
+        // Nov 23 John Tugare failed, Nov 20 partly published, Nov 10 failed; not the Nov 27 draft (Drafts),
         // not the published / scheduled ones, not another admin's, not deleted ones
-        $this->assertSame(['failed', 'partial', 'failed', 'draft'], $posts->pluck('status')->all());
-        $this->assertSame([$s['p20']->id, $s['p27']->id], [$posts[1]->id, $posts[3]->id]);
+        $this->assertSame(['failed', 'partial', 'failed'], $posts->pluck('status')->all());
+        $this->assertSame($s['p20']->id, $posts[1]->id);
         $this->assertNotContains($s['otherPost']->id, $posts->pluck('id')->all());
-        $res->assertSee('4 need you')->assertSee('Failed, or not scheduled yet')->assertSee('Nov 27, 10:00 AM')
+        $this->assertNotContains($s['p27']->id, $posts->pluck('id')->all());
+        $this->assertSame(1, $res->viewData('draftsCount'));
+        $res->assertSee('3 need you')->assertSee('Failed, or partly posted')->assertSee('id="schDraftsBtn"', false)
             ->assertSee('id="schPrev"', false)->assertSee('id="schToday"', false)->assertSee('data-view="dayGridWeek"', false)
             ->assertSee('data-view="listWeek"', false)->assertSee('id="schBrands"', false)->assertSee('All companies');
 

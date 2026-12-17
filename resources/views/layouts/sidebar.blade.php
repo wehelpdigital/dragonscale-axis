@@ -569,6 +569,22 @@
                                 @if ($studioBadges['failed'] > 0)<span class="badge rounded-pill bg-danger float-end ms-auto">{{ $studioBadges['failed'] }}</span>@endif
                             </a>
                         </li>
+                        @if (Route::has('studio-drafts.index'))
+                        <li class="{{ request()->is('studio-drafts*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('studio-drafts.index') }}" class="waves-effect {{ request()->is('studio-drafts*') ? 'active' : '' }}">
+                                <i class="bx bx-save"></i>
+                                <span key="t-studio-drafts">Drafts</span>
+                                @php
+                                    try {
+                                        $studioDrafts = \App\Http\Controllers\Studio\StudioDraftsController::count((int) auth()->id());
+                                    } catch (\Throwable $e) {
+                                        $studioDrafts = 0;
+                                    }
+                                @endphp
+                                @if ($studioDrafts > 0)<span class="badge rounded-pill bg-light text-dark float-end ms-auto" title="Drafts to finish">{{ $studioDrafts }}</span>@endif
+                            </a>
+                        </li>
+                        @endif
                         @if (Route::has('studio-logs.index'))
                         <li class="{{ request()->is('studio-logs*') ? 'mm-active' : '' }}">
                             <a href="{{ route('studio-logs.index') }}" class="waves-effect {{ request()->is('studio-logs*') ? 'active' : '' }}">

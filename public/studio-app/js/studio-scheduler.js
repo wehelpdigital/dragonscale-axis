@@ -634,6 +634,9 @@ $(function () {
             view: 'files', // 2026-12-18: what the post shows: files | link | text
             link: null, // a link post's preview {url, title, description, image, site, kind, videoId, note}
             custom: false, // the admin wrote it: its words go to My writing
+            wasDraft: false, // 2026-12-18: the post opened is a draft (Save to drafts keeps it one)
+            fromDrafts: !!o.fromDrafts, // opened from Studio > Drafts: closing it goes back there
+            leaving: false, // saved: the page is about to change
         };
         const rows = liRows();
         st.liBrand = (st.preBrand && rows.some((a) => a.brandId === st.preBrand) ? st.preBrand : (rows[0] || {}).brandId) || null;
@@ -689,7 +692,9 @@ $(function () {
         st.custom = !!first.custom;
         st.caption = first.caption || '';
         st.title = first.title || '';
-        st.when = first.status === 'draft' ? 'draft' : first.priority ? 'priority' : first.autoTime ? (first.autoDay ? 'autoday' : 'auto') : 'later';
+        // 2026-12-18: a draft opens on Schedule; "Save draft" in the footer keeps it a draft
+        st.wasDraft = edit.posts.every((p) => p.status === 'draft' || !p.editable);
+        st.when = st.wasDraft ? 'later' : first.priority ? 'priority' : first.autoTime ? (first.autoDay ? 'autoday' : 'auto') : 'later';
         if (first.scheduledAt) st.at = first.scheduledAt;
         st.preBrand = first.brandId;
         edit.posts.forEach((p) => {
@@ -2192,33 +2197,59 @@ $(function () {
         else parts.push('<i class="bx bx-save"></i> kept as a draft');
         $('#schSum').html(parts.join('<span class="dot">·</span>'));
         if (!$('#schSave').prop('disabled')) $('#schSave').html(saveLabel());
+        renderDraftBtn();
+    }
+    /** "Save to drafts" (2026-12-18): a new post, a draft again, or a scheduled post taken off the calendar. Not when a company's post already went out. */
+    function renderDraftBtn() {
+        const $b = $('#schDraft');
+        $b.prop('hidden', !!(st && st.locked.length));
+        if ($b.prop('disabled')) return;
+        $b.find('span').text(!st || !(st.groupKey || st.editId) ? 'Save to drafts' : st.wasDraft ? 'Save draft' : 'Move to drafts');
     }
     function saveLabel() {
         const when = $('input[name="schWhen"]:checked').val();
         if (when === 'now') return '<i class="bx bx-send me-1"></i>Post now';
         if (when === 'draft') return '<i class="bx bx-save me-1"></i>Save draft';
-        return '<i class="bx bx-calendar-check me-1"></i>' + (st && (st.groupKey || st.editId) ? 'Save changes' : 'Schedule');
+        // a draft opened again is still to be scheduled: "Schedule", not "Save changes"
+        return '<i class="bx bx-calendar-check me-1"></i>' + (st && (st.groupKey || st.editId) && !st.wasDraft ? 'Save changes' : 'Schedule');
     }
 
-    $('#schSave').on('click', async function () {
-        const when = $('input[name="schWhen"]:checked').val();
+    $('#schSave').on('click', function () { save(false, $(this)); });
+    // 2026-12-18 (the user: "add a feature to save a post to drafts in the new post and have a module to go
+    // back to those"): kept as it is, at any step, finished or not; Studio > Drafts lists it
+    $('#schDraft').on('click', async function () {
+        if (st && (st.groupKey || st.editId) && !st.wasDraft && !(await Studio.confirm('It comes off the calendar and nothing of it goes out until you schedule it again from Studio > Drafts.', { title: 'Move it to drafts?', ok: 'Move to drafts', icon: 'bx-save' }))) return;
+        save(true, $(this));
+    });
+
+    async function save(asDraft, $btn) {
+        const when = asDraft ? 'draft' : $('input[name="schWhen"]:checked').val();
         const keys = picked();
         $('#schErr').text('');
-        if (!keys.length && when !== 'draft') {
-            $('#schErr').text('Tick at least one account to post to (step 1).');
-            return;
-        }
-        if (when === 'later' && !$('#schAt').val()) {
-            $('#schErr').text('Pick the date and time.');
-            return;
-        }
-        // 2026-12-18: a link post needs its link (typed and not previewed yet: the server reads it)
+        // 2026-12-18: a link post needs its link (typed and not previewed yet: the server reads it); a draft keeps what there is
         const linkUrl = st.view === 'link' ? (st.link ? st.link.url : String($('#schLinkUrl').val() || '').trim()) : '';
-        if (st.view === 'link' && !linkUrl) {
-            $('#schErr').text('Paste the link (step 3), or pick Photos & video or Text only there.');
-            return;
+        if (asDraft) {
+            const words = String($('#schCaption').val() || '').trim() || String($('#schPostTitle').val() || '').trim() || keys.some((k) => String(slot(k).caption || '').trim());
+            if (!keys.length && !(st.view === 'files' && st.files.length) && !linkUrl && !words) {
+                $('#schErr').text('Nothing to keep yet: tick where it goes, add a photo, video or link, or write something first.');
+                return;
+            }
+        } else {
+            if (!keys.length) {
+                $('#schErr').text('Tick at least one account to post to (step 1).');
+                return;
+            }
+            if (when === 'later' && !$('#schAt').val()) {
+                $('#schErr').text('Pick the date and time.');
+                return;
+            }
+            if (st.view === 'link' && !linkUrl) {
+                $('#schErr').text('Paste the link (step 3), or pick Photos & video or Text only there.');
+                return;
+            }
         }
-        const $btn = $(this).prop('disabled', true);
+        const label = $btn.html();
+        $('#schSave, #schDraft').prop('disabled', true);
         const say = (t) => $btn.html('<i class="bx bx-loader-alt bx-spin me-1"></i>' + esc(t));
         try {
             const mode = aiMode(when);
@@ -2266,15 +2297,24 @@ $(function () {
                 scheduledAt: when === 'later' ? String($('#schAt').val()).replace('T', ' ') : null,
                 targets,
             });
-            if (st.lib) await noteLibrary(res.data, keys);
+            if (st.lib && !asDraft) await noteLibrary(res.data, keys); // a draft is not scheduled yet
             Studio.toast('success', res.message, 'Saved');
+            st.leaving = true;
             bootstrap.Modal.getInstance(document.getElementById('schModal')).hide();
-            setTimeout(() => location.assign(C.routes.scheduler), 700);
+            // a draft saved from Studio > Drafts goes back there; anything else shows the calendar
+            setTimeout(() => location.assign(asDraft && st.fromDrafts ? C.routes.drafts : C.routes.scheduler), 700);
         } catch (e) {
             $('#schErr').text(e.message);
         } finally {
-            $btn.prop('disabled', false).html(saveLabel());
+            $('#schSave, #schDraft').prop('disabled', false);
+            if (asDraft) $btn.html(label);
+            $('#schSave').html(saveLabel());
+            renderDraftBtn();
         }
+    }
+    // opened from Studio > Drafts and closed without saving: back to the drafts
+    $('#schModal').on('hidden.bs.modal', () => {
+        if (st && st.fromDrafts && !st.leaving) location.assign(C.routes.drafts);
     });
 
     /** The Post library notes which post each of its files went into (and counts the scheduling). */
@@ -2399,10 +2439,10 @@ $(function () {
         }
     }
 
-    async function editPost(id) {
+    async function editPost(id, fromDrafts) {
         try {
             const res = await Studio.get(C.routes.show, { id, group: 1 });
-            openComposer({ edit: res.data });
+            openComposer({ edit: res.data, fromDrafts: !!fromDrafts });
         } catch (e) {
             Studio.toast('error', e.message, 'Error!');
         }
@@ -2501,7 +2541,7 @@ $(function () {
     }
 
     // ==================================================================
-    // Opened with ?media= / ?brand= / ?post= / ?library=
+    // Opened with ?media= / ?brand= / ?post= / ?library= / ?draft= / ?new=1
     // ==================================================================
 
     // After this whole script has run (2026-12-10: called earlier, the composer threw on
@@ -2518,8 +2558,12 @@ $(function () {
             openComposer({ files: C.preMediaIds, brand: C.preBrand });
         } else if (C.preMedia) {
             openComposer({ files: [C.preMedia], brand: C.preBrand });
+        } else if (C.preDraft) {
+            editPost(C.preDraft, true);
         } else if (C.prePost) {
             showPost(C.prePost);
+        } else if (C.preNew) {
+            openComposer({});
         }
     }, 0);
 });

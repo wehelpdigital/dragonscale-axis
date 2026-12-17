@@ -133,12 +133,13 @@ class StudioSchedulerController extends StudioBaseController
                 'url' => $p->openUrl() . '&export=' . ($p->isDesign() ? 'jpg' : 'video') . '&schedule=1',
             ])->values();
         // 2026-12-16 (the user: "the scheduler module looks too cluttered"): the calendar shows every
-        // post; the page lists only the posts that wait for the admin (failed, partly published, drafts),
-        // in the toolbar's "need you" menu: failed ones first, then drafts, newest first
+        // post; the page lists only the posts that wait for the admin (failed, partly published), in the
+        // toolbar's "need you" menu, newest first. Drafts have their own page since 2026-12-18 (Studio > Drafts).
         $list = StudioPost::active()->forUser($uid)->with(['brand', 'media', 'targets.account'])
-            ->whereIn('status', ['failed', 'partial', 'draft'])
-            ->orderByRaw("case when status = 'draft' then 1 else 0 end")
+            ->whereIn('status', ['failed', 'partial'])
             ->orderByRaw('case when scheduledAt is null then 1 else 0 end')->orderByDesc('scheduledAt')->orderByDesc('id')->limit(60)->get();
+        // ?draft= opens a draft in the composer (Studio > Drafts' Continue); closing it goes back there
+        $preDraft = $request->filled('draft') ? StudioPost::active()->forUser($uid)->where('id', (int) $request->query('draft'))->value('id') : null;
         $thumbs = $this->listThumbs($list);
         $groupNames = $this->groupNames($list);
 
@@ -154,6 +155,10 @@ class StudioSchedulerController extends StudioBaseController
             'preBrand' => $request->filled('brand') ? (int) $request->query('brand') : null,
             // ?post= opens that post (the Exports page links each post it lists)
             'prePost' => $request->filled('post') ? StudioPost::active()->forUser($uid)->where('id', (int) $request->query('post'))->value('id') : null,
+            'preDraft' => $preDraft,
+            // ?new=1 opens an empty composer (Studio > Drafts' New post)
+            'preNew' => $request->boolean('new'),
+            'draftsCount' => StudioDraftsController::count($uid),
             // ?library= opens the composer with a Post library post's files and captions (handed over by its page)
             'preLibrary' => $request->filled('library') ? (int) $request->query('library') : null,
             'platforms' => StudioPlatforms::offered() + ['x' => config('studio.platforms.x')], // X only to draw old posts
@@ -167,6 +172,7 @@ class StudioSchedulerController extends StudioBaseController
                 'tiktok' => route('studio-scheduler.tiktok'),
                 'bestTime' => route('studio-scheduler.best-time'),
                 'linkPreview' => route('studio-scheduler.link'),
+                'drafts' => route('studio-drafts.index'),
                 'writing' => route('studio-writing.index'),
                 'analytics' => route('studio-analytics.index'),
                 'design' => route('studio-design.index'),
@@ -257,7 +263,7 @@ class StudioSchedulerController extends StudioBaseController
     }
 
     /** Each listed post's first file (its own, else the first platform's): the list's thumbnail. */
-    private function listThumbs(Collection $posts): array
+    protected function listThumbs(Collection $posts): array
     {
         $ids = [];
         foreach ($posts as $p) {
@@ -749,11 +755,15 @@ class StudioSchedulerController extends StudioBaseController
                 // only the company's own groups the admin's profile has joined
                 $options['shareGroups'] = StudioFbGroup::active()->forUser($this->uid())->where('brandId', $brand->id)
                     ->whereIn('id', $options['shareGroups'])->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
-                if (! $options['shareGroups']) {
+                if (! $options['shareGroups'] && $when !== 'draft') {
                     $errors[] = $label . ': pick at least one Facebook group to share it in, or let the system pick, or choose no groups.';
                 }
             }
-            $errors = array_merge($errors, $this->check($account, $label, $list, $text, $options, $when, $time, $title, $mine?->id, $link));
+            // 2026-12-18: a draft keeps what is there, finished or not; the checks come when it is scheduled
+            $problems = $this->check($account, $label, $list, $text, $options, $when, $time, $title, $mine?->id, $link);
+            if ($when !== 'draft') {
+                $errors = array_merge($errors, $problems);
+            }
             $targets[] = ['account' => $account, 'brand' => $brand, 'caption' => $ownCaption !== '' ? $ownCaption : null, 'options' => $options,
                 'mediaIds' => $own ? $own->pluck('id')->all() : null, 'at' => $time, 'reason' => $reason];
         }
@@ -762,6 +772,9 @@ class StudioSchedulerController extends StudioBaseController
         }
         if (! $targets && $when !== 'draft') {
             return $this->fail('Tick at least one account to post to.');
+        }
+        if (! $targets && $files->isEmpty() && ! $link && $caption === '' && $title === '') {
+            return $this->fail('Nothing to keep yet: tick where it goes, add a photo, video or link, or write something first.');
         }
         $draftBrand = null;
         if (! $targets) {
@@ -871,7 +884,7 @@ class StudioSchedulerController extends StudioBaseController
         $first = collect($targets)->pluck('at')->filter()->sort()->first();
         $message = match ($when) {
             'now' => 'Posting now' . $companies . '. Each platform\'s result shows here in a minute or two.',
-            'draft' => 'Saved as a draft' . $companies . '.',
+            'draft' => 'Saved to Drafts' . $companies . '. Finish it any time in Studio > Drafts.',
             'auto' => $priority
                 ? 'Scheduled as a priority post' . $companies . ($first ? ': it goes out ' . $first->format('D, M j, g:i A') : '') . '. '
                     . ($moved ? $moved . ' waiting AI-picked ' . ($moved === 1 ? 'post' : 'posts') . ' moved back to make room.' : 'Nothing else had to move.')
@@ -900,7 +913,7 @@ class StudioSchedulerController extends StudioBaseController
      * The files of a post (or of one platform), in order: [Collection of StudioMedia, error or null].
      * A video goes alone; photos may be several (each platform says how many it takes).
      */
-    private function files(array $ids): array
+    protected function files(array $ids): array
     {
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn ($id) => $id > 0)));
         if (count($ids) > self::MAX_FILES) {
@@ -922,8 +935,56 @@ class StudioSchedulerController extends StudioBaseController
         return [$out, null];
     }
 
+    /**
+     * What still stops a saved post (a draft kept unfinished, 2026-12-18) from going out: the same
+     * plain sentences as saving it gives, for each of its accounts. [] = it can be scheduled as it is.
+     * $when 'draft' leaves out what only matters at posting time (a sign-in to renew, TikTok's questions).
+     */
+    protected function draftProblems(StudioPost $post, string $when = 'draft'): array
+    {
+        $targets = $post->targets()->with('account.brand')->get();
+        if ($targets->isEmpty()) {
+            return ['Pick where it goes: no account is ticked.'];
+        }
+        [$files, $why] = $this->files($post->mediaIdList());
+        if ($why) {
+            return [$why];
+        }
+        $link = $post->linkData();
+        $errors = [];
+        foreach ($targets as $t) {
+            $account = $t->account;
+            if (! $account || $account->delete_status !== 'active' || ! $account->brand || $account->brand->delete_status !== 'active') {
+                $errors[] = 'An account picked is not connected to its company any more. Untick it.';
+                continue;
+            }
+            $info = $account->platformInfo();
+            $label = $info['label'] . ' (' . $account->brand->name . ': ' . $account->displayName() . ')';
+            if (StudioPlatforms::isOff($account->platform)) {
+                $errors[] = $info['label'] . ' is turned off in Studio.';
+                continue;
+            }
+            $list = $files;
+            if (is_array($t->mediaIds) && $t->mediaIds) {
+                [$list, $why] = $this->files($t->mediaIds);
+                if ($why) {
+                    $errors[] = $label . ': ' . $why;
+                    continue;
+                }
+            }
+            $options = (array) ($t->options ?? []);
+            if (array_key_exists('shareGroups', $options) && $options['shareGroups'] === []) {
+                $errors[] = $label . ': pick at least one Facebook group to share it in, or let the system pick, or choose no groups.';
+            }
+            $text = trim((string) ($t->caption ?: $post->caption));
+            $errors = array_merge($errors, $this->check($account, $label, $list, $text, $options, $when, $when === 'now' ? now('Asia/Manila') : null, (string) $post->title, $post->id, $link));
+        }
+
+        return array_values(array_unique($errors));
+    }
+
     /** What stops this account from taking these files and words at that time: a list of plain sentences. */
-    private function check(StudioAccount $account, string $label, Collection $files, string $text, array &$options, string $when, ?Carbon $at, string $title, ?int $postId, ?array $link = null): array
+    protected function check(StudioAccount $account, string $label, Collection $files, string $text, array &$options, string $when, ?Carbon $at, string $title, ?int $postId, ?array $link = null): array
     {
         $errors = [];
         $info = $account->platformInfo();
@@ -1245,6 +1306,13 @@ class StudioSchedulerController extends StudioBaseController
                 }
                 if ($ready->every(fn ($p) => ! $p->targets()->exists())) {
                     return $this->fail('Open the post and tick the accounts to post to first.');
+                }
+                // 2026-12-18: a draft may have been kept unfinished (Save to drafts): it goes out only when it would be accepted
+                foreach ($ready->where('status', 'draft') as $p) {
+                    if ($problems = $this->draftProblems($p, 'now')) {
+                        return $this->fail(($ready->count() > 1 ? ($p->brand?->name ?: 'One') . '\'s draft' : 'This draft') . ' is not finished: '
+                            . implode(' ', array_slice($problems, 0, 3)) . ' Open it with Edit to finish it.');
+                    }
                 }
                 $now = now('Asia/Manila');
                 foreach ($ready as $p) {

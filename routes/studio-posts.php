@@ -36,3 +36,10 @@ Route::get('/studio-writing', [App\Http\Controllers\Studio\StudioWritingControll
 Route::get('/studio-writing-data', [App\Http\Controllers\Studio\StudioWritingController::class, 'data'])->name('studio-writing.data')->middleware('auth');
 Route::post('/studio-writing-save', [App\Http\Controllers\Studio\StudioWritingController::class, 'save'])->name('studio-writing.save')->middleware('auth');
 Route::post('/studio-writing-action', [App\Http\Controllers\Studio\StudioWritingController::class, 'action'])->name('studio-writing.action')->middleware(['auth', 'throttle:30,1']);
+/*
+ * 2026-12-18: Studio > Drafts: the posts kept with the composer's "Save to drafts", finished or not,
+ * to open again in the Scheduler (/studio-scheduler?draft=) or delete.
+ */
+Route::get('/studio-drafts', [App\Http\Controllers\Studio\StudioDraftsController::class, 'page'])->name('studio-drafts.index')->middleware('auth');
+Route::get('/studio-drafts-data', [App\Http\Controllers\Studio\StudioDraftsController::class, 'list'])->name('studio-drafts.data')->middleware('auth');
+Route::post('/studio-drafts-action', [App\Http\Controllers\Studio\StudioDraftsController::class, 'remove'])->name('studio-drafts.action')->middleware('auth');
