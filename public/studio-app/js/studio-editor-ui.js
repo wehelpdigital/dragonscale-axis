@@ -245,7 +245,7 @@
             + '<div id="seUploads"></div>'
             + '<div class="se-drop" id="seDrop"><i class="bx bx-cloud-upload"></i> Drop files here</div>'
             + '<div class="se-grid" id="seMediaGrid"></div>'
-            + '<p class="se-hint mt-2"><i class="bx bx-info-circle"></i> Drag a file onto a track, or press <b>+</b> to add it at the end of the video. <i class="bx bx-layer"></i> puts it on top as an overlay.</p>'
+            + '<p class="se-hint mt-2"><i class="bx bx-info-circle"></i> <b>Add</b> puts it at the end of the video. <b>On top</b> puts it over the video as a layer, at the playhead, to move and resize on the picture. You can also drag a file onto the picture or onto a track.</p>'
             + '<a class="se-link" href="' + esc(C.routes.record) + '?project=' + C.project.id + '"><i class="bx bx-video-recording"></i> Record a new clip</a>';
         panel.querySelectorAll('[data-mf]').forEach((b) => (b.onclick = () => {
             mediaFilter = b.getAttribute('data-mf');
@@ -284,11 +284,12 @@
         const pic = m.thumb ? '<img src="' + esc(m.thumb) + '" alt="" loading="lazy">' : '<i class="bx ' + (m.kind === 'audio' ? 'bx-music' : m.kind === 'video' ? 'bx-video' : 'bx-image') + '"></i>';
         const dur = m.duration ? '<span class="dur">' + Studio.time(m.duration) + '</span>' : '';
         const canOverlay = m.kind !== 'audio';
+        // 2026-12-18: both ways in are always shown, in words (the hover-only icons were missed)
         return '<div class="se-card" draggable="true" data-media="' + m.id + '" title="' + esc(m.name) + (m.attribution ? '\n' + esc(m.attribution) : '') + '">'
             + '<div class="pic">' + pic + dur + '<span class="src">' + esc(m.sourceLabel || '') + '</span></div>'
             + '<div class="nm">' + esc(m.name) + '</div>'
-            + '<div class="acts"><button type="button" data-add="' + m.id + '" title="Add to the video"><i class="bx bx-plus"></i></button>'
-            + (canOverlay ? '<button type="button" data-ov="' + m.id + '" title="Add on top (overlay) at the playhead"><i class="bx bx-layer"></i></button>' : '')
+            + '<div class="acts"><button type="button" class="is-add" data-add="' + m.id + '" title="' + (m.kind === 'audio' ? 'Add it under the video' : 'Add it at the end of the video: it plays after the last clip and fills the frame') + '"><i class="bx bx-plus"></i>Add</button>'
+            + (canOverlay ? '<button type="button" class="is-ov" data-ov="' + m.id + '" title="Put it on top of the video as a layer, at the playhead: move and resize it on the picture"><i class="bx bx-layer"></i>On top</button>' : '')
             + '</div></div>';
     }
 
@@ -1720,7 +1721,7 @@
             box.innerHTML = '<div class="se-ins-head"><i class="bx bx-slider"></i><b>Properties</b></div>'
                 + '<div class="se-empty small"><i class="bx bx-pointer"></i>Select a clip, a text or a sound to change it.</div>'
                 + '<div class="se-facts"><div><span>Size</span><b>' + st.p.width + '×' + st.p.height + '</b></div><div><span>Length</span><b>' + Studio.time(d, true) + '</b></div><div><span>Frame rate</span><b>' + st.p.fps + ' fps</b></div></div>'
-                + '<div class="se-tips"><b>Tips</b><ul><li>Cut a clip with <kbd>S</kbd> at the playhead, then delete the part you do not want.</li><li>Drag clips on the main track to put them in another order.</li><li>Filters, effects, animations and transitions are in the <i>Effects</i> tab on the left.</li><li>Drag on the picture to move a text; drag a corner to resize it.</li><li>Turn anything with the round handle above it (<kbd>Shift</kbd>: 15° steps), or with <i>Turn</i> on the right.</li><li><i class="bx bx-ruler"></i> and <i class="bx bx-grid-alt"></i> under the picture show rulers, a grid and guides. Hold <kbd>Alt</kbd> while dragging to place freely.</li></ul></div>';
+                + '<div class="se-tips"><b>Tips</b><ul><li>Cut a clip with <kbd>S</kbd> at the playhead, then delete the part you do not want.</li><li>Drag clips on the main track to put them in another order.</li><li>To show a photo or video <b>on top of the video</b>, press <i class="bx bx-layer"></i> <b>On top</b> in Media, drop it on the picture, or drag its clip up onto a layer track. Select it for <i>Layer</i> on the right: up, down, or back into the main video.</li><li>Filters, effects, animations and transitions are in the <i>Effects</i> tab on the left.</li><li>Drag on the picture to move a text; drag a corner to resize it.</li><li>Turn anything with the round handle above it (<kbd>Shift</kbd>: 15° steps), or with <i>Turn</i> on the right.</li><li><i class="bx bx-ruler"></i> and <i class="bx bx-grid-alt"></i> under the picture show rulers, a grid and guides. Hold <kbd>Alt</kbd> while dragging to place freely.</li></ul></div>';
             syncEffects();
             return;
         }
@@ -1736,6 +1737,23 @@
         let html = '<div class="se-ins-head"><i class="bx ' + icon + '"></i><b title="' + esc(title) + '">' + esc(title) + '</b>'
             + '<button type="button" class="se-icon" data-act="dup" title="Duplicate"><i class="bx bx-duplicate"></i></button>'
             + '<button type="button" class="se-icon danger" data-act="del" title="Delete"><i class="bx bx-trash"></i></button></div>';
+
+        // Layer (2026-12-18): a photo / video between the main video and a layer on top of it; any layer up or down
+        const isPicture = item.type === 'video' || item.type === 'image';
+        let layer = '';
+        if (isMain && isPicture) {
+            layer = section('Layer', '<button type="button" class="btn btn-sm btn-primary w-100" data-act="to-layer"><i class="bx bx-layer-plus me-1"></i>Put it on top of the video</button>'
+                + '<p class="se-hint">It becomes a layer over the video, at the playhead, that you move, resize and turn on the picture. The clips after it close the gap.</p>');
+        } else if (track.type === 'overlay') {
+            const can = E.layerMoves(item.id);
+            layer = section('Layer', '<div class="se-seg se-layer">'
+                + '<button type="button" data-act="layer-up"' + (can.up ? '' : ' disabled') + ' title="' + (can.up ? 'Over the next layer it overlaps' : 'Nothing over it') + '"><i class="bx bx-up-arrow-alt"></i>Bring forward</button>'
+                + '<button type="button" data-act="layer-down"' + (can.down ? '' : ' disabled') + ' title="' + (can.down ? 'Under the next layer it overlaps' : 'Right over the video') + '"><i class="bx bx-down-arrow-alt"></i>Send back</button></div>'
+                + '<p class="se-hint">On <b>' + esc(track.name) + '</b>. ' + (can.up ? '' : 'Nothing is over it. ') + (can.down ? '' : 'It sits right over the video. ') + 'Higher tracks show over lower ones.</p>'
+                + (isPicture ? '<button type="button" class="btn btn-sm btn-outline-light w-100" data-act="to-main"><i class="bx bx-layer-minus me-1"></i>Make it part of the main video</button>'
+                    + '<p class="se-hint">It goes between the main clips where it starts, and fills the frame.</p>' : ''), isPicture);
+        }
+        if (isPicture) html += layer;
 
         if (item.type === 'text') {
             const themes = {};
@@ -1795,6 +1813,8 @@
             + '<div class="se-field se-num"><label>Length (s)</label><input type="number" class="form-control form-control-sm" data-len="1" min="0.2" max="43200" step="0.05"></div>'
             + (isMedia ? number('From (s, in the file)', 'in', 0, 43200, 0.05) + number('To (s, in the file)', 'out', 0, 43200, 0.05) : '')
             + (isMedia ? select('Speed', 'speed', SPEEDS.reduce((o, s) => ((o[s] = s + '×'), o), {}), 1) : ''));
+
+        if (!isPicture) html += layer;
 
         if (visual && item.type !== 'text' && isMain) {
             html += section('Frame', '<div class="se-field"><label>Fit</label><div class="se-seg" data-seg="fit"><button type="button" data-v="cover">Fill</button><button type="button" data-v="contain">Whole</button><button type="button" data-v="blur">Blur bg</button></div></div>'
@@ -2007,6 +2027,10 @@
             const act = b.getAttribute('data-act');
             if (act === 'del') E.remove(item.id);
             if (act === 'dup') E.duplicate();
+            if (act === 'to-layer' && E.toLayer(item.id)) Studio.toast('success', 'On top of the video now, from ' + Studio.time(item.start) + '. Move and resize it on the picture.');
+            if (act === 'to-main' && E.toMain(item.id)) Studio.toast('success', 'Part of the main video now, at ' + Studio.time(item.start) + ': it fills the frame.');
+            if (act === 'layer-up') E.layerStep(-1, item.id);
+            if (act === 'layer-down') E.layerStep(1, item.id);
             if (act === 'preview') previewEffect(item, 'enter.type');
             if (act === 'ta-preview') playFor(item.start, Math.min(R.len(item), Math.max(3, ((item.tanim || {}).inDur || 1) + 1.5)));
             if (act === 'trans-preview' && item.trans) playFor(item.start - 0.6, (Number(item.trans.dur) || 0.6) + 1.3);

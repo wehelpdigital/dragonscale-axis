@@ -1014,6 +1014,29 @@
             pointer = null;
             drawRulers();
         });
+        // a photo or video from the Media panel dropped on the picture: a layer on top of the
+        // video, where it was dropped, at the playhead (2026-12-18); a sound goes under the video
+        stageBox.addEventListener('dragover', (e) => {
+            if (!e.dataTransfer.types.includes('text/studio-media')) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+            stageBox.classList.add('is-drop');
+        });
+        stageBox.addEventListener('dragleave', (e) => {
+            if (!stageBox.contains(e.relatedTarget)) stageBox.classList.remove('is-drop');
+        });
+        stageBox.addEventListener('drop', (e) => {
+            const id = Number(e.dataTransfer.getData('text/studio-media'));
+            stageBox.classList.remove('is-drop');
+            if (!id) return;
+            e.preventDefault();
+            const m = E.media.get(id);
+            if (!m) return;
+            if (m.kind === 'audio') return E.addMedia(id);
+            const pt = stagePoint(e);
+            const added = E.addMedia(id, { overlay: true, at: { x: pt.x / st.p.width, y: pt.y / st.p.height } });
+            if (added) Studio.toast('success', 'On top of the video, from ' + Studio.time(added.start) + '. Drag a corner to resize it.');
+        });
         stageBox.addEventListener('pointerdown', (e) => {
             if (e.button !== 0) return;
             const pt = stagePoint(e);
@@ -1179,15 +1202,11 @@
             const at = opts.time !== undefined ? indexAt(track, opts.time) : track.items.length;
             E.change(() => track.items.splice(at, 0, item));
         } else {
-            if (!track || track.type === 'overlay') {
-                item.box = { x: 0.5, y: 0.45, w: kind === 'video' ? 0.55 : 0.5, rot: 0 };
-                item.enter = { type: 'pop', dur: 0.45 };
-                item.exit = { type: 'fade', dur: 0.3 };
-                item.radius = 0.06;
-                item.shadow = true;
-            }
+            if (!track || track.type === 'overlay') asLayer(item, opts.at); // opts.at: where it was dropped on the picture
             item.start = Math.max(0, opts.time !== undefined ? opts.time : st.time);
+            if (!track || track.type === 'overlay') fitPhotoIn(item);
             E.change(() => (track || freeOverlayTrack(item.start, R.len(item), false)).items.push(item));
+            if (opts.time === undefined && (!track || track.type === 'overlay')) showLayer(item);
         }
         E.ensurePlayers();
         E.select(item.id);
@@ -1197,17 +1216,26 @@
 
     /**
      * An overlay track with nothing in [start, start+len): a "Text…" track for
-     * texts, any other overlay track for pictures and videos. When all are
-     * busy a new one is put on top (call inside a change, so undo covers it).
+     * texts, a picture track (not Stickers / Effects / Frames) for pictures and
+     * videos. When all are busy a new one is made (call inside a change, so
+     * undo covers it): a text track on top; a picture track above the other
+     * pictures but under the texts, stickers, effects and frames (2026-12-18;
+     * it used to go on top of everything).
      */
     function freeOverlayTrack(start, len, forText) {
         const end = start + len;
         const isText = (t) => t.name.indexOf('Text') === 0;
-        const pool = st.p.tracks.filter((t) => t.type === 'overlay' && !t.locked && isText(t) === forText);
+        const pool = st.p.tracks.filter((t) => t.type === 'overlay' && !t.locked && (forText ? isText(t) : rankOf(t) === 8));
         const free = pool.find((t) => !t.items.some((i) => i.start < end - 0.01 && R.end(i) > start + 0.01));
         if (free) return free;
         const track = { id: Studio.uid('t'), type: 'overlay', name: (forText ? 'Text ' : 'Overlay ') + (pool.length + 1), items: [] };
-        st.p.tracks.unshift(track);
+        if (forText) {
+            st.p.tracks.unshift(track);
+        } else {
+            let at = st.p.tracks.findIndex((t) => rankOf(t) >= 8);
+            if (at < 0) at = st.p.tracks.length;
+            st.p.tracks.splice(at, 0, track);
+        }
         return track;
     }
 
@@ -1550,6 +1578,183 @@
         E.ensurePlayers();
     };
 
+    // ------------------------------------------------------------------
+    // Layers (2026-12-18): a photo or video moves between the main video and
+    // a layer on top of it, and a layer goes up or down past the ones it covers.
+    // ------------------------------------------------------------------
+
+    const isPicture = (item) => item.type === 'video' || item.type === 'image';
+    const overlaps = (a, b) => a.start < R.end(b) - 0.01 && R.end(a) > b.start + 0.01;
+    const mainEnd = () => {
+        const main = E.mainTrack();
+        return main && main.items.length ? R.end(main.items[main.items.length - 1]) : 0;
+    };
+
+    /** A clip from the main video made a layer (call inside a change): a box in the frame, it pops in. */
+    function asLayer(item, at) {
+        const clamp = (v, d) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : d);
+        item.box = { x: clamp(at && at.x, 0.5), y: clamp(at && at.y, 0.45), w: item.type === 'video' ? 0.55 : 0.5, rot: Number(item.rot) || 0 };
+        ['rot', 'fit', 'zoom', 'panX', 'panY', 'trans'].forEach((k) => delete item[k]);
+        if (!item.enter || !item.enter.type || item.enter.type === 'none') item.enter = { type: 'pop', dur: 0.45 };
+        if (!item.exit || !item.exit.type || item.exit.type === 'none') item.exit = { type: 'fade', dur: 0.3 };
+        if (item.radius === undefined) item.radius = 0.06;
+        if (item.shadow === undefined) item.shadow = true;
+    }
+
+    /** A layer made a clip of the main video (call inside a change): it fills the frame again. */
+    function asMain(item) {
+        const rot = item.box ? E.normDeg(item.box.rot) : 0;
+        ['box', 'radius', 'shadow', 'border', 'opacity', 'outline', 'sound', 'soundOut', 'soundVolume'].forEach((k) => delete item[k]);
+        Object.assign(item, { fit: 'cover', zoom: 1, panX: 0.5, panY: 0.5, enter: { type: 'none', dur: 0 }, exit: { type: 'none', dur: 0 } });
+        if (rot) item.rot = rot;
+    }
+
+    /**
+     * Moves a main clip onto a layer over the video (call inside a change).
+     * opts: { time, track, at: {x, y} }. Without a time it goes in at the
+     * playhead, kept over the video when the playhead is past its end.
+     */
+    function mainToLayer(item, opts) {
+        opts = opts || {};
+        const main = E.mainTrack();
+        main.items.splice(main.items.indexOf(item), 1);
+        if (main.items[0]) delete main.items[0].trans;
+        packMain();
+        const len = R.len(item);
+        let start = opts.time !== undefined ? opts.time : st.time;
+        const end = mainEnd();
+        if (opts.time === undefined && end > 0 && start > end - 0.05) start = Math.max(0, end - len);
+        item.start = Math.max(0, start);
+        if (opts.time === undefined) fitPhotoIn(item);
+        asLayer(item, opts.at);
+        (opts.track || freeOverlayTrack(item.start, R.len(item), false)).items.push(item);
+        st.sel = item.id;
+    }
+
+    /**
+     * The playhead just past a new layer's entrance when it stands in it: a
+     * layer pops in from nothing at its start, so there it would not show yet.
+     */
+    function showLayer(item) {
+        const inEnd = item.start + (item.enter && item.enter.type && item.enter.type !== 'none' ? Number(item.enter.dur) || 0 : 0);
+        if (st.time >= item.start - 0.01 && st.time < inEnd + 0.05) E.setTime(Math.min(R.end(item) - 0.05, inEnd + 0.05));
+    }
+
+    /** A photo layer that would run past the end of the video ends with it (at least 1 s), so the video does not get longer. */
+    function fitPhotoIn(item) {
+        const end = mainEnd();
+        if (item.type !== 'image' || end <= 0) return;
+        const left = end - item.start;
+        if (left >= 1 && R.len(item) > left) item.out = item.in + left;
+    }
+
+    /** Moves a layer into the main video, between the clips at `time` (default: where it starts). */
+    function layerToMain(item, track, time) {
+        track.items.splice(track.items.indexOf(item), 1);
+        const main = E.mainTrack();
+        const at = indexAt(main, time !== undefined ? time : item.start);
+        asMain(item);
+        main.items.splice(at, 0, item);
+        packMain();
+        st.sel = item.id;
+    }
+    E.mainToLayer = mainToLayer;
+    E.layerToMain = layerToMain;
+
+    /** "Put it on top of the video": the selected main photo or video becomes a layer. */
+    E.toLayer = function (id) {
+        const found = E.find(id || st.sel);
+        if (!found || found.track.type !== 'main' || !isPicture(found.item)) return null;
+        if (found.track.locked) {
+            Studio.toast('info', 'The main video track is locked. Unlock it first.');
+            return null;
+        }
+        E.change(() => mainToLayer(found.item));
+        E.ensurePlayers();
+        showLayer(found.item);
+        return found.item;
+    };
+
+    /** "Make it a main clip": a photo or video layer goes back into the main video. */
+    E.toMain = function (id) {
+        const found = E.find(id || st.sel);
+        const main = E.mainTrack();
+        if (!found || found.track.type !== 'overlay' || !isPicture(found.item) || !main) return null;
+        if (found.track.locked || main.locked) {
+            Studio.toast('info', 'Unlock the track first.');
+            return null;
+        }
+        E.change(() => layerToMain(found.item, found.track));
+        E.ensurePlayers();
+        return found.item;
+    };
+
+    /** The kind of track a layer belongs on: texts, stickers, effects and frames keep their own. */
+    function layerKind(item) {
+        return { text: 'Text', sticker: 'Stickers', fx: 'Effects', frame: 'Frames' }[item.type] || 'Overlay';
+    }
+    const ofKind = (t, kind) => (kind === 'Overlay' ? rankOf(t) === 8 : t.name.indexOf(kind) === 0);
+
+    /**
+     * The nearest track above (dir -1) or below (dir 1) with a layer showing at
+     * the same time as this one, or -1 when there is none: it is already on
+     * top, or right over the video.
+     */
+    function coveringTrack(item, track, dir) {
+        const tracks = st.p.tracks;
+        for (let i = tracks.indexOf(track) + dir; i >= 0 && i < tracks.length; i += dir) {
+            const t = tracks[i];
+            if (t.type === 'main') return -1;
+            if (t.type !== 'overlay') continue;
+            if (t.items.some((o) => o !== item && overlaps(o, item))) return i;
+        }
+        return -1;
+    }
+
+    /** Whether the layer can go up / down (for the buttons). */
+    E.layerMoves = function (id) {
+        const found = E.find(id || st.sel);
+        if (!found || found.track.type !== 'overlay') return { up: false, down: false };
+        return { up: coveringTrack(found.item, found.track, -1) >= 0, down: coveringTrack(found.item, found.track, 1) >= 0 };
+    };
+
+    /**
+     * Brings a layer forward (dir -1) or sends it back (dir 1), past the next
+     * layer it overlaps: onto the free track of its kind just past that one,
+     * else onto a new track made there. A track it leaves empty goes, unless
+     * it is one of the starting ones.
+     */
+    E.layerStep = function (dir, id) {
+        const found = E.find(id || st.sel);
+        if (!found || found.track.type !== 'overlay') return false;
+        if (found.track.locked) {
+            Studio.toast('info', 'This track is locked. Unlock it first.');
+            return false;
+        }
+        const { item, track } = found;
+        const k = coveringTrack(item, track, dir);
+        if (k < 0) {
+            Studio.toast('info', dir < 0 ? 'It is already on top of everything it overlaps.' : 'It is already right over the video.');
+            return false;
+        }
+        const kind = layerKind(item);
+        E.change(() => {
+            const tracks = st.p.tracks;
+            track.items.splice(track.items.indexOf(item), 1);
+            const next = tracks[k + dir];
+            let dest = next && next !== track && next.type === 'overlay' && !next.locked && ofKind(next, kind) && !next.items.some((o) => overlaps(o, item)) ? next : null;
+            if (!dest) {
+                const n = tracks.filter((t) => t.name.indexOf(kind) === 0).length;
+                dest = { id: Studio.uid('t'), type: 'overlay', name: kind + (n ? ' ' + (n + 1) : ''), items: [] };
+                tracks.splice(dir < 0 ? k : k + 1, 0, dest);
+            }
+            dest.items.push(item);
+            if (!track.items.length && track.id !== 't_text' && track.id !== 't_over') tracks.splice(tracks.indexOf(track), 1);
+            st.sel = item.id;
+        });
+        return true;
+    };
+
     E.addTrack = function (type) {
         const n = st.p.tracks.filter((t) => t.type === type).length + 1;
         const track = { id: Studio.uid('t'), type, name: (type === 'audio' ? 'Audio ' : 'Overlay ') + n, items: [] };
@@ -1621,7 +1826,7 @@
                 + '</div><div class="se-tl-lane' + (track.hidden ? ' is-hidden' : '') + '" style="width:' + width + 'px">';
             for (const item of track.items) html += clipHtml(item, track, h);
             if (!track.items.length) {
-                html += '<div class="se-tl-empty">' + (track.type === 'main' ? 'Drop videos and photos here — they play one after another' : track.type === 'audio' ? 'Drop music, a voiceover or a sound here' : 'Overlays and texts go here, on top of the video') + '</div>';
+                html += '<div class="se-tl-empty">' + (track.type === 'main' ? 'Drop videos and photos here — they play one after another' : track.type === 'audio' ? 'Drop music, a voiceover or a sound here' : track.name.indexOf('Text') === 0 ? 'Texts go here, on top of the video' : 'Layers on top of the video: drop a photo or video here, or drag a clip up from the main video') + '</div>';
             }
             html += '</div></div>';
         }
@@ -1903,6 +2108,8 @@
         const found = E.find(id);
         if (!found) return;
         E.select(id);
+        // selecting draws the timeline again: move the clip that is on screen now
+        clipEl = tl.querySelector('.se-clip[data-item="' + id + '"]') || clipEl;
         if (found.track.locked) return;
         e.preventDefault();
         const { item } = found;
@@ -1913,22 +2120,40 @@
         const orig = { start: item.start, in: item.in, out: item.out };
         const srcLen = mediaLen(item);
         let moved = false;
+        // 2026-12-18: a main photo / video dragged up onto a layer track goes on top of the
+        // video there; a photo / video layer dragged down onto the main track joins the video
+        let swapTo = null;
+        const rowOf = (t) => tl.querySelector('.se-tl-row[data-track="' + t.id + '"]');
+        const rowTop = (t) => (rowOf(t) ? rowOf(t).offsetTop : 0);
+        const markSwap = (to) => {
+            if (swapTo === to) return;
+            swapTo = to;
+            tl.querySelectorAll('.se-tl-row.is-drop').forEach((r) => r.classList.remove('is-drop'));
+            if (to && rowOf(to)) rowOf(to).classList.add('is-drop');
+            // the timeline is drawn again while a layer moves: find its clip each time
+            const el = tl.querySelector('.se-clip[data-item="' + item.id + '"]');
+            if (el) el.classList.toggle('is-swap', !!to);
+        };
         tl.setPointerCapture(e.pointerId);
         E.begin();
 
         const move = (ev) => {
             const dt = timeAt(ev) - t0;
-            if (!moved && Math.abs(dt * st.zoom) < 3) return;
+            if (!moved && Math.abs(dt * st.zoom) < 3 && !(mode === 'move' && isPicture(item) && trackAtPoint(ev) !== track)) return;
             moved = true;
             const speed = item.speed || 1;
             const isMedia = item.type === 'video' || item.type === 'audio';
             if (mode === 'move') {
+                const over = trackAtPoint(ev);
                 if (track.type === 'main') {
-                    clipEl.style.transform = 'translateX(' + (dt * st.zoom) + 'px)';
+                    markSwap(isPicture(item) && over && over.type === 'overlay' && !over.locked ? over : null);
+                    clipEl.style.transform = 'translate(' + (dt * st.zoom) + 'px, ' + (swapTo ? (rowTop(swapTo) - rowTop(track)) : 0) + 'px)';
                     clipEl.classList.add('is-drag');
                     return;
                 }
-                const over = trackAtPoint(ev);
+                const main = E.mainTrack();
+                markSwap(isPicture(item) && over === main && !main.locked ? main : null);
+                if (swapTo) return;
                 if (over && over !== track && over.type !== 'main' && E.accepts(over, item) && !over.locked) {
                     track.items.splice(track.items.indexOf(item), 1);
                     over.items.push(item);
@@ -1977,6 +2202,21 @@
             tl.removeEventListener('pointerup', up);
             tl.removeEventListener('pointercancel', up);
             showSnap(null);
+            const to = swapTo;
+            markSwap(null);
+            if (to && ev.type === 'pointerup') {
+                if (to.type === 'overlay') {
+                    const s = snapTime(Math.max(0, orig.start + (timeAt(ev) - t0)), item.id, ev);
+                    mainToLayer(item, { track: to, time: Math.max(0, s.t) });
+                    Studio.toast('success', 'On top of the video now, from ' + Studio.time(item.start) + '. Move and resize it on the picture.');
+                } else {
+                    layerToMain(item, track, timeAt(ev));
+                    Studio.toast('success', 'Part of the main video now: it fills the frame.');
+                }
+                E.commit();
+                E.ensurePlayers();
+                return;
+            }
             if (mode === 'move' && track.type === 'main' && moved) {
                 const main = track;
                 const dropT = timeAt(ev);
