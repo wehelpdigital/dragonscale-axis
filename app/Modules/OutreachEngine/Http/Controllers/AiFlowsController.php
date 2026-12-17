@@ -105,8 +105,9 @@ class AiFlowsController extends Controller
                 ->groupBy('flowId')->selectRaw('flowId, COUNT(*) as n')->pluck('n', 'flowId');
 
             $boxes = new Mailboxes($settings);
+            $engine = new FlowEngine($settings);
 
-            $list = $flows->map(function (OutreachFlow $flow) use ($runs, $sent, $opened, $boxes) {
+            $list = $flows->map(function (OutreachFlow $flow) use ($runs, $sent, $opened, $boxes, $engine) {
                 $mine = $runs->where('flowId', $flow->id);
                 $graph = FlowGraph::from($flow->graph);
                 $start = $graph->start();
@@ -122,6 +123,8 @@ class AiFlowsController extends Controller
                         : null,
                     'mailbox' => ['key' => $mailbox->key, 'label' => $mailbox->label(), 'ready' => $mailbox->smtpReady()],
                     'newLeads' => $start ? !array_key_exists('newLeads', (array) $start['data']) || !empty($start['data']['newLeads']) : true,
+                    // how many leads its Start would let in now, and why none can (2026-12-17)
+                    'canEnter' => $engine->canEnter($flow),
                     'emailFlow' => $flow->source === EmailFlowConversion::SOURCE,
                     'weekends' => $flow->weekendRule(),
                     'weekendsLabel' => $flow->weekendsLabel(),
@@ -474,6 +477,13 @@ class AiFlowsController extends Controller
             $start = $graph->start();
             $newLeads = !$start || !array_key_exists('newLeads', (array) $start['data']) || !empty($start['data']['newLeads']);
             $notes = [$newLeads ? 'The flow is on. New leads go into it.' : 'The flow is on. Only the leads already in it carry on (its Start lets no new leads in).'];
+
+            if ($newLeads) {
+                $enter = (new FlowEngine($settings))->canEnter($flow);
+                if ($enter['count'] === 0 && $enter['why']) {
+                    $notes = ['The flow is on, but no lead can go in yet. ' . $enter['why']];
+                }
+            }
 
             if (!$settings->outreachEnabled) {
                 $notes[] = 'Automatic sending is off, so nothing goes out until you switch it on (top of the Flows page).';

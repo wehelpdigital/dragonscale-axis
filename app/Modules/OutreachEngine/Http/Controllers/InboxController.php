@@ -18,6 +18,7 @@ use App\Modules\OutreachEngine\Services\Flows\FlowEngine;
 use App\Modules\OutreachEngine\Services\Flows\FlowText;
 use App\Modules\OutreachEngine\Services\ImapClientService;
 use App\Modules\OutreachEngine\Services\Inbox\Conversations;
+use App\Modules\OutreachEngine\Services\Inbox\Waiting;
 use App\Modules\OutreachEngine\Services\Inbox\WhereItIs;
 use App\Modules\OutreachEngine\Services\InboundProcessor;
 use App\Modules\OutreachEngine\Services\Mailbox;
@@ -324,6 +325,15 @@ class InboxController extends Controller
 
             return response()->json(['success' => false, 'message' => 'An error occurred while loading your conversations.'], 500);
         }
+    }
+
+    /**
+     * What waits for an answer (Services/Inbox/Waiting), read fresh: the top bar's envelope asks
+     * every minute on every page, the Inbox page each time its list loads.
+     */
+    public function waiting()
+    {
+        return response()->json(['success' => true, 'data' => Waiting::summary((int) Auth::id(), true)]);
     }
 
     /**

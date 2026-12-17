@@ -64,6 +64,9 @@ class FlowEngine
     /** While a draft waits to be sent, look at the run again this often (a safety net). */
     const DRAFT_HEARTBEAT_HOURS = 6;
 
+    /** A flow email still "sending" this long after it was claimed was cut off mid-way. */
+    const CUT_OFF_MINUTES = 15;
+
     protected OutreachSetting $settings;
 
     protected int $userId;
@@ -132,6 +135,7 @@ class FlowEngine
         }
 
         $deadline = microtime(true) + max(5, $seconds);
+        $this->recoverCutOffSends();
         $at = $this->now();
         // a flow set to pause on weekends rests then: no step runs, nobody goes in (2026-12-17)
         $flows = OutreachFlow::query()->active()->forUser($this->userId)->on()->orderBy('id')->get()
@@ -238,22 +242,111 @@ class FlowEngine
             return 0;
         }
 
+        $query = $this->candidates($flow);
+
+        if (!$query) {
+            return 0;
+        }
+
+        $entered = 0;
+        $addresses = [];   // one lead per address in this round too
+
+        foreach ($query->limit(50)->get() as $lead) {
+            if ($entered >= $room || ($deadline && microtime(true) > $deadline)) {
+                break;
+            }
+
+            $address = strtolower(trim((string) $lead->email));
+
+            if (!$lead->hasValidEmail() || isset($addresses[$address]) || OutreachSuppression::blocks($this->userId, (string) $lead->email)) {
+                continue;
+            }
+
+            if ($this->startRun($flow, $graph, $lead)) {
+                $entered++;
+                $addresses[$address] = true;
+            }
+        }
+
+        return $entered;
+    }
+
+    /**
+     * The leads a flow's Start would let in next ("queued" ones first, then the oldest), or
+     * null when it lets nobody in. One email per address (2026-12-17): a lead whose address
+     * another lead already has in a flow, or got an email at, never goes in (listings of one
+     * business often share an address, and their owner would get the same email twice); nor
+     * one on the do-not-email list or with an address that cannot be one. Both are left out
+     * here, not skipped one by one, so they can never fill the front of the line.
+     *
+     * @param  bool  $checkedOnly  false: as if no email check were needed (to say why none can go in)
+     */
+    public function candidates(OutreachFlow $flow, bool $checkedOnly = true)
+    {
+        $graph = $this->graphFor($flow);
+        $start = $graph->start();
+
+        if (!$start || !$graph->isValid()) {
+            return null;
+        }
+
+        $data = (array) $start['data'];
+
+        if (array_key_exists('newLeads', $data) && !$data['newLeads']) {
+            return null;
+        }
+
+        // Only leads from searches tagged with this flow's company (and none while it has no company).
+        if (!empty($data['companyBatches']) && (int) $flow->companyId <= 0) {
+            return null;
+        }
+
         $requireVerified = !empty($data['onlyVerified'])
             || ((bool) ($this->settings->verificationEnabled ?? true) && (bool) ($this->settings->requireVerifiedEmail ?? true));
 
+        $emailed = function ($q, string $lead) {
+            $q->selectRaw('1')->from('outreach_email_logs')
+                ->whereColumn('outreach_email_logs.leadId', $lead)
+                ->whereIn('outreach_email_logs.status', [OutreachEmailLog::STATUS_SENT, OutreachEmailLog::STATUS_BOUNCED])
+                ->where('outreach_email_logs.delete_status', 'active');
+        };
+
         $query = OutreachLead::query()->active()->forUser($this->userId)->hasEmail()
+            ->where('email', 'like', '%_@_%.%')
             ->whereIn('outreachStatus', [OutreachLead::OUTREACH_UNCONTACTED, OutreachLead::OUTREACH_QUEUED])
             ->whereNotExists(function ($q) {
                 $q->selectRaw('1')->from('outreach_flow_runs')->whereColumn('outreach_flow_runs.leadId', 'outreach_leads.id');
             })
+            ->whereNotExists(function ($q) use ($emailed) {
+                $emailed($q, 'outreach_leads.id');
+            })
+            // another lead with the same address is in a flow, or was emailed
+            ->whereNotExists(function ($q) use ($emailed) {
+                $q->selectRaw('1')->from('outreach_leads as same')
+                    ->whereColumn('same.usersId', 'outreach_leads.usersId')
+                    ->whereColumn('same.email', 'outreach_leads.email')
+                    ->whereColumn('same.id', '<>', 'outreach_leads.id')
+                    ->where(function ($w) use ($emailed) {
+                        $w->whereExists(function ($r) {
+                            $r->selectRaw('1')->from('outreach_flow_runs')->whereColumn('outreach_flow_runs.leadId', 'same.id');
+                        })->orWhereExists(function ($l) use ($emailed) {
+                            $emailed($l, 'same.id');
+                        });
+                    });
+            })
+            // the do-not-email list (stored in small letters; MySQL compares without case)
             ->whereNotExists(function ($q) {
-                $q->selectRaw('1')->from('outreach_email_logs')
-                    ->whereColumn('outreach_email_logs.leadId', 'outreach_leads.id')
-                    ->whereIn('outreach_email_logs.status', [OutreachEmailLog::STATUS_SENT, OutreachEmailLog::STATUS_BOUNCED])
-                    ->where('outreach_email_logs.delete_status', 'active');
+                $q->selectRaw('1')->from('outreach_suppressions')
+                    ->whereColumn('outreach_suppressions.usersId', 'outreach_leads.usersId')
+                    ->whereColumn('outreach_suppressions.email', 'outreach_leads.email')
+                    ->where('outreach_suppressions.delete_status', 'active')
+                    ->where(function ($b) {
+                        $b->where('outreach_suppressions.reason', '!=', OutreachSuppression::REASON_BOUNCED)
+                            ->orWhere('outreach_suppressions.bounceType', '!=', OutreachSuppression::BOUNCE_SOFT);
+                    });
             });
 
-        if ($requireVerified) {
+        if ($checkedOnly && $requireVerified) {
             $query->where('isEmailValid', true);
         }
 
@@ -272,11 +365,6 @@ class FlowEngine
             $query->whereIn('batchId', $data['batchIds']);
         }
 
-        // Only leads from searches tagged with this flow's company (and none while it has no company).
-        if (!empty($data['companyBatches']) && (int) $flow->companyId <= 0) {
-            return 0;
-        }
-
         if (!empty($data['companyBatches'])) {
             $companyId = (int) $flow->companyId;
             $query->whereIn('batchId', function ($q) use ($companyId) {
@@ -285,26 +373,41 @@ class FlowEngine
             });
         }
 
-        $entered = 0;
-
         // Leads already marked "queued" first (something decided they are next), then the oldest.
-        $query->orderByRaw('CASE WHEN outreachStatus = ? THEN 0 ELSE 1 END', [OutreachLead::OUTREACH_QUEUED])->orderBy('id');
+        return $query->orderByRaw('CASE WHEN outreachStatus = ? THEN 0 ELSE 1 END', [OutreachLead::OUTREACH_QUEUED])->orderBy('id');
+    }
 
-        foreach ($query->limit(50)->get() as $lead) {
-            if ($entered >= $room || ($deadline && microtime(true) > $deadline)) {
-                break;
-            }
+    /**
+     * How many leads a flow's Start would let in now, and why none can (the Flows page;
+     * 2026-12-17, the user: "make sure that the flows will work when i turn it on"). count
+     * null = its Start lets nobody new in on purpose.
+     *
+     * @return array{count: ?int, why: ?string}
+     */
+    public function canEnter(OutreachFlow $flow): array
+    {
+        $query = $this->candidates($flow);
 
-            if (!$lead->hasValidEmail() || OutreachSuppression::blocks($this->userId, (string) $lead->email)) {
-                continue;
-            }
-
-            if ($this->startRun($flow, $graph, $lead)) {
-                $entered++;
-            }
+        if (!$query) {
+            return ['count' => null, 'why' => null];
         }
 
-        return $entered;
+        // addresses, not leads: one email per address
+        $count = (clone $query)->reorder()->distinct()->count('email');
+
+        if ($count > 0) {
+            return ['count' => $count, 'why' => null];
+        }
+
+        $unchecked = (int) optional($this->candidates($flow, false), function ($q) {
+            return $q->reorder()->distinct()->count('email');
+        });
+
+        return ['count' => 0, 'why' => $unchecked > 0
+            ? $unchecked . ' ' . ($unchecked === 1 ? 'lead fits' : 'leads fit') . ' its Start, but none has passed the email check yet. The check needs a Reoon key '
+                . '(Lead Finder > Settings > Email verifier) and runs by itself; or untick "Only leads whose email passed the check" in its Start.'
+            : 'No new lead fits its Start: every lead with an email that fits it is already in a flow or was emailed (or shares an address with one). '
+                . 'Find more leads, or let more in at its Start (kinds of business, searches).'];
     }
 
     /**
@@ -1143,6 +1246,61 @@ class FlowEngine
     }
 
     // ==================== AFTER A SEND (called by FlowSender) ====================
+
+    /**
+     * A flow email whose sending was cut off (the server restarted while it was sending, as a
+     * deploy does) stays "sending" and would hold its lead, and a place in the line for first
+     * emails, for good (2026-12-17). After CUT_OFF_MINUTES: noted as sent when its log says it
+     * went; tried again later when the log says it failed; else it is unknown whether it went,
+     * so it is never sent again by itself: the lead waits for the owner (Try again or Stop).
+     */
+    protected function recoverCutOffSends(): void
+    {
+        $before = $this->now()->subMinutes(self::CUT_OFF_MINUTES)->format('Y-m-d H:i:s');
+        $stuck = OutreachFlowDraft::query()->active()->forUser($this->userId)->where('status', OutreachFlowDraft::STATUS_SENDING)
+            ->where('updated_at', '<', $before)->orderBy('id')->limit(20)->get();
+
+        foreach ($stuck as $draft) {
+            $this->withLock('outreach-flow-run:' . $draft->runId, function () use ($draft) {
+                $draft = $draft->fresh();
+
+                if (!$draft || $draft->status !== OutreachFlowDraft::STATUS_SENDING) {
+                    return;
+                }
+
+                $run = OutreachFlowRun::query()->find($draft->runId);
+                $log = OutreachEmailLog::query()->where('flowDraftId', $draft->id)->orderByDesc('id')->first();
+
+                if ($log && $log->status === OutreachEmailLog::STATUS_SENT) {
+                    $draft->update(['status' => OutreachFlowDraft::STATUS_SENT, 'sentAt' => $log->sentAt ?: $this->now(), 'emailLogId' => $log->id, 'error' => null]);
+                    $lead = OutreachLead::query()->find($draft->leadId);
+                    if ($lead && in_array($lead->outreachStatus, [OutreachLead::OUTREACH_UNCONTACTED, OutreachLead::OUTREACH_QUEUED, OutreachLead::OUTREACH_FAILED], true)) {
+                        $lead->update(['outreachStatus' => OutreachLead::OUTREACH_CONTACTED, 'lastContactedAt' => $log->sentAt ?: $this->now()]);
+                    }
+                    if ($run && $run->isLive()) {
+                        $this->afterSent($run, $draft->fresh(), $log);
+                    }
+
+                    return;
+                }
+
+                if ($log) {
+                    // it failed and said so: tried again like any failed send
+                    $draft->update(['status' => OutreachFlowDraft::STATUS_READY, 'attempts' => (int) $draft->attempts + 1,
+                        'error' => mb_substr((string) ($log->errorMessage ?: 'Sending failed.'), 0, 500), 'sendAfter' => $this->now()->addMinutes(10)]);
+
+                    return;
+                }
+
+                $draft->update(['status' => OutreachFlowDraft::STATUS_FAILED, 'error' => 'Sending was cut off: it may or may not have gone out.']);
+
+                if ($run && $run->isLive()) {
+                    $this->needsYou($run, 'Sending this email was cut off (the server restarted while it was sending), so it may have gone out. '
+                        . 'Look in the Sent folder of the mailbox it sends from: press Try again to send it, or Stop if it went.');
+                }
+            }, 10);
+        }
+    }
 
     public function afterSent(OutreachFlowRun $run, OutreachFlowDraft $draft, OutreachEmailLog $log): void
     {

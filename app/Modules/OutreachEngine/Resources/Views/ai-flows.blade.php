@@ -907,6 +907,12 @@ $(document).ready(function() {
                 (f.usesAi ? '<span class="badge bg-info text-white"><i class="bx bx-bot"></i> AI</span>' : '') +
                 (f.emailFlow ? '<span class="badge bg-light text-dark" title="Made from your old Email Flow when it moved into Flows">From Email Flow</span>' : '') +
                 (!f.newLeads ? '<span class="badge bg-warning text-dark" title="Its Start lets no new leads in: only the leads already in it carry on">No new leads</span>' : '') +
+                // who its Start would let in now; none: why (2026-12-17)
+                (f.newLeads && f.canEnter && f.canEnter.count === 0
+                    ? '<span class="badge bg-warning text-dark" title="' + esc(f.canEnter.why || '') + '"><i class="bx bx-error me-1"></i>No lead can go in</span>'
+                    : (f.newLeads && f.canEnter && f.canEnter.count > 0
+                        ? '<span class="badge bg-light text-dark" title="Leads its Start would let in now, a few at a time within your limits"><i class="bx bx-log-in me-1"></i>' + fmt(f.canEnter.count) + ' can go in</span>'
+                        : '')) +
                 '<span class="aifl-changed">Changed ' + esc(f.updated) + '</span>';
 
             var stats = listTile(k('in'), f.inFlow, 'in the flow') +
@@ -936,6 +942,9 @@ $(document).ready(function() {
                         '<button type="button" class="btn btn-sm btn-outline-danger delete-btn" data-id="' + f.id + '" data-name="' + esc(f.name) + '" aria-label="Delete ' + esc(f.name) + '"><i class="bx bx-trash"></i></button>' +
                     '</div>' +
                 '</div>' +
+                // on, but nobody can go in: say why, where it shows on a phone too
+                (f.on && f.newLeads && f.canEnter && f.canEnter.count === 0 && f.canEnter.why
+                    ? '<div class="alert alert-warning text-dark py-2 px-3 mt-2 mb-0 small"><i class="bx bx-error me-1"></i><strong>No lead can go in.</strong> ' + esc(f.canEnter.why) + '</div>' : '') +
                 '<div class="aifl-stats">' + stats + '</div>' +
                 '<div class="aifl-foot">' + foot + '</div>' +
             '</div>';

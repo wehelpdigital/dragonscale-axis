@@ -699,10 +699,16 @@
                 </li>
 
                 <!-- Lead Finder Navigation -->
+                @php
+                    // emails waiting for an answer (the top bar's envelope keeps these up to date)
+                    $lfWaitingCount = \Illuminate\Support\Facades\Route::has('outreach.inbox.waiting')
+                        ? \App\Modules\OutreachEngine\Services\Inbox\Waiting::summary((int) Auth::id())['count'] : 0;
+                @endphp
                 <li class="{{ request()->is('outreach*') ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ request()->is('outreach*') ? 'mm-active' : '' }}">
                         <i class="bx bx-target-lock"></i>
                         <span key="t-lead-finder">Lead Finder</span>
+                        <span class="badge rounded-pill bg-danger float-end ms-auto me-2{{ $lfWaitingCount ? '' : ' d-none' }}" data-lf-waiting-count title="Emails waiting for your answer">{{ $lfWaitingCount > 99 ? '99+' : $lfWaitingCount }}</span>
                     </a>
                     <ul class="sub-menu {{ request()->is('outreach*') ? 'mm-show' : '' }}" aria-expanded="{{ request()->is('outreach*') ? 'true' : 'false' }}">
                         <li class="{{ request()->routeIs('outreach.dashboard') ? 'mm-active' : '' }}">
@@ -745,6 +751,7 @@
                             <a href="{{ route('outreach.inbox') }}" class="waves-effect {{ request()->routeIs('outreach.inbox') ? 'active' : '' }}">
                                 <i class="bx bx-envelope-open"></i>
                                 <span key="t-outreach-inbox">Inbox</span>
+                                <span class="badge rounded-pill bg-danger float-end ms-auto{{ $lfWaitingCount ? '' : ' d-none' }}" data-lf-waiting-count title="Emails waiting for your answer">{{ $lfWaitingCount > 99 ? '99+' : $lfWaitingCount }}</span>
                             </a>
                         </li>
                         <li class="{{ request()->routeIs('outreach.settings') ? 'mm-active' : '' }}">

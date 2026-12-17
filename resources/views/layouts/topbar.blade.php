@@ -60,6 +60,91 @@
 
 
 
+        <!-- Lead Finder: the emails waiting for an answer (Services/Inbox/Waiting), on every page -->
+        @if (\Illuminate\Support\Facades\Route::has('outreach.inbox.waiting'))
+            @php $lfWaiting = \App\Modules\OutreachEngine\Services\Inbox\Waiting::summary((int) Auth::id()); @endphp
+            <div class="dropdown d-inline-block" id="lfWaiting">
+                <button type="button" class="btn header-item noti-icon waves-effect" id="lfWaitingBtn"
+                    data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Emails waiting for your answer">
+                    <i class="bx bx-envelope"></i>
+                    <span class="badge bg-danger rounded-pill{{ $lfWaiting['count'] ? '' : ' d-none' }}" data-lf-waiting-count>{{ $lfWaiting['count'] > 99 ? '99+' : $lfWaiting['count'] }}</span>
+                </button>
+                <div class="dropdown-menu dropdown-menu-lg dropdown-menu-end p-0" aria-labelledby="lfWaitingBtn">
+                    <div class="p-3 border-bottom">
+                        <h6 class="m-0 text-dark">Waiting for your answer</h6>
+                        <small class="text-secondary" id="lfWaitingSub"></small>
+                    </div>
+                    <div id="lfWaitingList" style="max-height: 340px; overflow-y: auto;"></div>
+                    <div class="p-2 border-top d-grid">
+                        <a class="btn btn-sm btn-link font-size-14 text-center" href="{{ route('outreach.inbox') }}"><i class="mdi mdi-arrow-right-circle me-1"></i>Open the Inbox</a>
+                    </div>
+                </div>
+            </div>
+            <script>
+            (function () {
+                var URL = @json(route('outreach.inbox.waiting'));
+                var data = @json($lfWaiting);
+                var busy = false;
+
+                function esc(s) {
+                    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+                        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+                    });
+                }
+
+                function item(it) {
+                    return '<a href="' + esc(it.url) + '" class="text-reset notification-item d-block">' +
+                        '<div class="d-flex">' +
+                            '<div class="avatar-xs me-3 flex-shrink-0"><span class="avatar-title rounded-circle font-size-14 text-white ' + (it.unread ? 'bg-primary' : 'bg-secondary') + '">' +
+                                esc((it.name || '?').charAt(0).toUpperCase()) + '</span></div>' +
+                            '<div class="flex-grow-1 overflow-hidden">' +
+                                '<h6 class="mb-1 text-dark text-truncate">' + esc(it.name) + (it.unread ? ' <span class="badge bg-danger ms-1">new</span>' : '') + '</h6>' +
+                                '<div class="font-size-12 text-secondary">' +
+                                    '<p class="mb-1 text-truncate">' + esc(it.subject || it.snippet) + '</p>' +
+                                    '<p class="mb-0"><i class="mdi mdi-clock-outline"></i> ' + esc(it.at) + '</p>' +
+                                '</div>' +
+                            '</div>' +
+                        '</div></a>';
+                }
+
+                function render(d) {
+                    data = d || { count: 0, unread: 0, items: [] };
+                    var n = data.count || 0, items = data.items || [];
+                    document.querySelectorAll('[data-lf-waiting-count]').forEach(function (el) {
+                        el.textContent = n > 99 ? '99+' : String(n);
+                        el.classList.toggle('d-none', !n);
+                    });
+                    var sub = document.getElementById('lfWaitingSub');
+                    if (sub) sub.textContent = n ? n + (n === 1 ? ' conversation' : ' conversations') + (data.unread ? ', ' + data.unread + ' not read yet' : '') : '';
+                    var list = document.getElementById('lfWaitingList');
+                    if (list) {
+                        list.innerHTML = items.length
+                            ? items.map(item).join('') + (n > items.length ? '<div class="px-3 py-2 small text-secondary">and ' + (n - items.length) + ' more in the Inbox</div>' : '')
+                            : '<div class="text-center py-4 px-3"><i class="bx bx-check-circle text-success" style="font-size: 2rem;"></i>' +
+                              '<p class="text-dark mt-1 mb-1">Nothing is waiting for an answer.</p><small class="text-secondary">New emails show here within a minute.</small></div>';
+                    }
+                    // the Inbox page also puts the number in its tab's title
+                    if (window.LF_WAITING_TITLE) document.title = (n ? '(' + n + ') ' : '') + document.title.replace(/^\(\d+\+?\)\s*/, '');
+                }
+
+                function refresh() {
+                    if (busy) return;
+                    busy = true;
+                    fetch(URL, { headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+                        .then(function (r) { return r.ok ? r.json() : null; })
+                        .then(function (res) { if (res && res.success) render(res.data); })
+                        .catch(function () { /* signed out or offline: keep what shows */ })
+                        .then(function () { busy = false; });
+                }
+
+                window.LfWaiting = { refresh: refresh };
+                document.addEventListener('DOMContentLoaded', function () { render(data); });
+                setInterval(function () { if (!document.hidden) refresh(); }, 60000);
+                document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
+            })();
+            </script>
+        @endif
+
         <div class="dropdown d-inline-block">
             <button type="button" class="btn header-item waves-effect" id="page-header-user-dropdown"
                 data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">

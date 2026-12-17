@@ -376,6 +376,14 @@ class FlowSender
             return $stop('The lead was deleted.');
         }
 
+        // A reply came in and the flow has not acted on it yet (it does within a minute):
+        // nothing it was about to send goes before then (2026-12-17; this command runs first
+        // in the minute, so a follow-up due then went out after the reply had come in).
+        if ($run->replyId) {
+            return ['final' => false, 'reason' => 'They replied.', 'until' => $this->now()->addMinutes(2),
+                'note' => 'They replied: the flow acts on it within a minute.'];
+        }
+
         if (empty($lead->email) || !$lead->hasValidEmail()) {
             return $stop('The lead has no valid email address.');
         }
@@ -412,6 +420,14 @@ class FlowSender
 
             if (!$moved && (clone $sent)->exists()) {
                 return $stop('This lead already got an email outside this flow.');
+            }
+
+            // one email per address: listings of one business often share it (2026-12-17)
+            if (!$moved && OutreachEmailLog::query()->active()->forUser($this->userId)
+                ->whereIn('status', [OutreachEmailLog::STATUS_SENT, OutreachEmailLog::STATUS_BOUNCED])->whereNotNull('sentAt')
+                ->whereIn('leadId', OutreachLead::query()->forUser($this->userId)->where('email', $lead->email)->where('id', '<>', $lead->id)->select('id'))
+                ->exists()) {
+                return $stop('Another lead with the same address (' . $lead->email . ') already got an email.');
             }
         }
 

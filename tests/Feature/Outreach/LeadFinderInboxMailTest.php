@@ -685,6 +685,56 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->postJson(route('outreach.inbox.otherDelete'), ['email' => 'promo@spammy.test', 'mailbox' => 'main'])->assertStatus(404);
     }
 
+    public function test_the_envelope_counts_what_waits_for_an_answer_until_it_is_answered(): void
+    {
+        // (the user: "if there's a pending message or new message ... have a notification number icon")
+        $this->sendingSettings();
+        $waiting = function () {
+            return $this->getJson(route('outreach.inbox.waiting'))->assertOk()->json('data');
+        };
+        $this->assertSame(0, $waiting()['count']);
+
+        $one = $this->lead(1);
+        $first = $this->talking($one, 'How much is a listing?');
+        $second = $this->talking($this->lead(2), 'Do you have a brochure?');
+        // mail no one can answer is in the Inbox, but never waits for an answer
+        $this->incoming('noreply-dmarc-support@google.com', 'The report is attached.', ['fromName' => 'Google DMARC', 'subject' => 'Report domain: johntugare.test Submitter: google.com']);
+        $this->incoming('mailer-daemon@mx.them.test', 'Your email could not be delivered.', ['fromName' => 'Mail Delivery System', 'subject' => 'Undelivered Mail']);
+
+        $data = $waiting();
+        $this->assertSame(2, $data['count']);
+        $this->assertSame(2, $data['unread']);
+        $this->assertSame([$second->id, $first->id], array_column($data['items'], 'conversationId'));
+        $this->assertSame('Sunset Resort 2', $data['items'][0]['name']);
+        $this->assertTrue($data['items'][0]['unread']);
+        $this->assertStringContainsString('c=' . $second->id, $data['items'][0]['url']);
+
+        // read, it still waits for an answer; answered, it does not
+        $this->postJson(route('outreach.inbox.read'), ['conversationId' => $first->id])->assertOk();
+        $data = $waiting();
+        $this->assertSame(2, $data['count']);
+        $this->assertSame(1, $data['unread']);
+        $this->postJson(route('outreach.inbox.reply'), ['conversationId' => $first->id, 'subject' => 'Re: Quick question', 'body' => 'It is 1,500 a month.'])->assertOk();
+        $this->assertSame([$second->id], array_column($waiting()['items'], 'conversationId'));
+
+        // they write again: it waits again
+        $this->incoming($one->email, 'Can I pay monthly?', ['subject' => 'Re: Quick question']);
+        $this->assertSame(2, $waiting()['count']);
+
+        // Done and the Trash take one off too
+        $this->postJson(route('outreach.inbox.status'), ['conversationId' => $second->id, 'status' => 'done'])->assertOk();
+        $this->assertSame([$first->id], array_column($waiting()['items'], 'conversationId'));
+        $this->organize([$first->id], 'trash')->assertOk();
+        $this->assertSame(0, $waiting()['count']);
+
+        // every page shows the number: the top bar's envelope and the sidebar
+        $this->incoming($this->lead(3)->email, 'Is there a free trial?');
+        $this->assertSame(1, $waiting()['count']);
+        $this->get(route('outreach.inbox'))->assertOk()
+            ->assertSee('id="lfWaitingBtn"', false)->assertSee('Waiting for your answer')
+            ->assertSee('data-lf-waiting-count title="Emails waiting for your answer">1</span>', false);
+    }
+
     public function test_the_inbox_page_has_the_mailbox_tools(): void
     {
         $this->sendingSettings();

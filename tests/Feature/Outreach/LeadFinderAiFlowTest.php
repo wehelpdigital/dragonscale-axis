@@ -1359,6 +1359,188 @@ class LeadFinderAiFlowTest extends OutreachTestCase
         $this->postJson(route('outreach.settings.save'), $form)->assertOk();
         $this->assertFalse((bool) $settings->fresh()->trackOpens);
     }
+
+    // ==================== a flow works once it is on (2026-12-17) ====================
+    // (the user: "now that the emails are working, make sure that the flows will work when i turn it on")
+
+    public function test_one_email_per_address_and_the_do_not_email_list_never_holds_up_the_line(): void
+    {
+        $this->sendingSettings();
+        $flow = $this->flow([$this->start(), $this->email1(), FlowStarters::end('s3')]);
+
+        // fifty leads on the do-not-email list at the front of the line used to fill every look
+        for ($n = 1; $n <= 50; $n++) {
+            $blocked = $this->lead($n);
+            OutreachSuppression::record($this->admin()->id, (string) $blocked->email, OutreachSuppression::REASON_UNSUBSCRIBED);
+        }
+        // two listings of one business with one address, and another business
+        $branch = $this->lead(51, ['email' => 'info@group.test', 'businessName' => 'Group Resort Bauang']);
+        $other = $this->lead(52, ['email' => 'info@group.test', 'businessName' => 'Group Resort San Juan']);
+        $third = $this->lead(53);
+
+        $engine = new FlowEngine(OutreachSetting::query()->first());
+        $this->assertSame(['count' => 2, 'why' => null], $engine->canEnter($flow));
+
+        $this->tick();
+        $this->assertSame([(int) $branch->id, (int) $third->id], OutreachFlowRun::query()->orderBy('leadId')->pluck('leadId')->map(function ($id) {
+            return (int) $id;
+        })->all());
+
+        $this->sendOne();
+        $this->at('2026-12-01 10:05:00');
+        $this->sendOne();
+        $this->assertSame(['info@group.test', $third->email], array_column(FakeAiFlowMailer::$sent, 'to'));
+
+        // the other listing never goes in, and the page says why nobody can
+        $this->at('2026-12-02 10:00:00');
+        $this->tick();
+        $this->assertFalse(OutreachFlowRun::query()->where('leadId', $other->id)->exists());
+        $enter = $engine->canEnter($flow);
+        $this->assertSame(0, $enter['count']);
+        $this->assertStringContainsString('shares an address', $enter['why']);
+        $this->actingAs($this->admin());
+        $this->assertSame(0, $this->getJson(route('outreach.aiflows.data'))->assertOk()->json('data.flows.0.canEnter.count'));
+    }
+
+    public function test_a_lead_sharing_an_address_that_already_got_an_email_gets_no_first_email(): void
+    {
+        $this->sendingSettings();
+        $this->flow([$this->start(), $this->email1(), FlowStarters::end('s3')]);
+        $first = $this->lead(1, ['email' => 'info@group.test']);
+        $this->tick();
+
+        // a second listing of the address came in after: its run was started by hand
+        $second = $this->lead(2, ['email' => 'info@group.test']);
+        $this->sendOne();
+        $flow = OutreachFlow::query()->first();
+        $engine = new FlowEngine(OutreachSetting::query()->first());
+        $this->assertNotNull($engine->startRun($flow, FlowGraph::from($flow->graph), $second));
+        $this->tick();
+        $this->at('2026-12-01 11:00:00');
+        $this->sendOne();
+
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+        $run = OutreachFlowRun::query()->where('leadId', $second->id)->first();
+        $this->assertSame(OutreachFlowRun::STATUS_STOPPED, $run->status);
+        $this->assertStringContainsString('same address', $run->endReason);
+    }
+
+    public function test_the_flows_page_says_when_no_lead_has_passed_the_email_check(): void
+    {
+        $this->sendingSettings();
+        // its Start takes only checked addresses (the default)
+        $flow = $this->flow([['id' => 's1', 'kind' => 'start', 'data' => []], $this->email1(), FlowStarters::end('s3')]);
+        $this->lead(1);
+        $this->lead(2);
+
+        $enter = (new FlowEngine(OutreachSetting::query()->first()))->canEnter($flow);
+        $this->assertSame(0, $enter['count']);
+        $this->assertStringContainsString('2 leads fit its Start, but none has passed the email check', $enter['why']);
+
+        // switching it on says so too
+        $flow->update(['status' => OutreachFlow::STATUS_OFF]);
+        $this->actingAs($this->admin());
+        $message = $this->postJson(route('outreach.aiflows.switch'), ['id' => $flow->id, 'on' => 1])->assertOk()->json('message');
+        $this->assertStringContainsString('no lead can go in yet', $message);
+
+        OutreachLead::query()->where('placeId', 'ChIJaiflow1')->update(['isEmailValid' => true]);
+        $this->assertSame(['count' => 1, 'why' => null], (new FlowEngine(OutreachSetting::query()->first()))->canEnter($flow->fresh()));
+    }
+
+    public function test_an_email_whose_sending_was_cut_off_is_never_sent_again_by_itself(): void
+    {
+        $settings = $this->sendingSettings();
+        $this->flow([$this->start(), $this->email1(), FlowStarters::end('s3')]);
+        $lead = $this->lead(1);
+        $this->tick();
+
+        // the server restarted while it was sending: it stays "sending"
+        $draft = OutreachFlowDraft::query()->firstOrFail();
+        $draft->update(['status' => OutreachFlowDraft::STATUS_SENDING]);
+        $this->at('2026-12-01 10:10:00');
+        $this->tick();
+        $this->assertSame(OutreachFlowDraft::STATUS_SENDING, $draft->fresh()->status);   // not yet: it may still be going
+
+        $this->at('2026-12-01 10:20:00');
+        $this->tick();
+        $run = OutreachFlowRun::query()->firstOrFail();
+        $this->assertSame(OutreachFlowRun::STATUS_NEEDS_YOU, $run->status);
+        $this->assertStringContainsString('cut off', $run->note);
+        $this->assertSame(OutreachFlowDraft::STATUS_FAILED, $draft->fresh()->status);
+        $this->sendOne();
+        $this->assertCount(0, FakeAiFlowMailer::$sent);
+
+        // Try again sends it
+        $this->assertTrue((new FlowEngine($settings))->retry($run)['ok']);
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+
+        // cut off after it went: its log says so, and the flow carries on
+        $two = $this->lead(2);
+        $this->at('2026-12-02 10:00:00');
+        $this->tick();
+        $second = OutreachFlowDraft::query()->where('leadId', $two->id)->firstOrFail();
+        $second->update(['status' => OutreachFlowDraft::STATUS_SENDING]);
+        OutreachEmailLog::create([
+            'usersId' => $this->admin()->id, 'leadId' => $two->id, 'subjectUsed' => 'Quick question about Sunset Resort 2', 'bodyUsed' => 'Hi',
+            'status' => OutreachEmailLog::STATUS_SENT, 'sentAt' => Carbon::now('Asia/Manila'), 'flowId' => $second->flowId,
+            'flowRunId' => $second->runId, 'flowNodeId' => $second->nodeId, 'flowDraftId' => $second->id, 'mailbox' => 'main', 'delete_status' => 'active',
+        ]);
+        $this->at('2026-12-02 10:20:00');
+        $this->tick();
+        $this->assertSame(OutreachFlowDraft::STATUS_SENT, $second->fresh()->status);
+        $run = OutreachFlowRun::query()->where('leadId', $two->id)->firstOrFail();
+        $this->assertSame(1, (int) $run->sentCount);
+        $this->assertSame(OutreachLead::OUTREACH_CONTACTED, $two->fresh()->outreachStatus);
+    }
+
+    public function test_a_follow_up_due_when_a_reply_comes_in_waits_for_the_flow_to_act_on_it(): void
+    {
+        $this->sendingSettings();
+        $this->flow([
+            $this->start(),
+            $this->email1(),
+            FlowStarters::wait('s3', 2, 'days'),
+            FlowStarters::send('s4', ['body' => 'Following up.']),
+            FlowStarters::end('s5'),
+        ]);
+        $lead = $this->lead(1);
+        $this->tick();
+        $this->sendOne();
+        $this->tick();
+
+        // the follow-up is due
+        $this->at('2026-12-03 11:00:00');
+        $this->tick();
+        $this->assertSame(OutreachFlowDraft::STATUS_READY, OutreachFlowDraft::query()->where('nodeId', 's4')->firstOrFail()->status);
+
+        // a reply comes in, and the sending job runs before the flows job in that minute
+        $this->reply($lead, 'Thanks, I will look at it.');
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+
+        $this->tick();
+        $this->sendOne();
+        $this->assertCount(1, FakeAiFlowMailer::$sent);
+        $this->assertSame(OutreachFlowDraft::STATUS_CANCELLED, OutreachFlowDraft::query()->where('nodeId', 's4')->firstOrFail()->status);
+        $this->assertSame(OutreachFlowRun::STATUS_STOPPED, OutreachFlowRun::query()->firstOrFail()->status);
+    }
+
+    public function test_the_sending_job_s_lock_lasts_minutes_not_a_day(): void
+    {
+        $this->app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $events = collect($this->app->make(\Illuminate\Console\Scheduling\Schedule::class)->events());
+
+        foreach (['outreach:process-queue' => 'outreach-process-queue-15m', 'outreach:fetch-replies' => 'outreach-fetch-replies-15m'] as $command => $mutex) {
+            $event = $events->first(function ($e) use ($command) {
+                return str_contains((string) $e->command, $command);
+            });
+            $this->assertNotNull($event, $command);
+            $this->assertTrue($event->withoutOverlapping, $command);
+            $this->assertSame(15, $event->expiresAt, $command);
+            $this->assertSame($mutex, $event->mutexName(), $command);
+        }
+    }
 }
 
 class FakeAiFlowMailer extends SmtpMailerService

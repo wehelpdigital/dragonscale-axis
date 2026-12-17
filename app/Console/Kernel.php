@@ -48,7 +48,11 @@ class Kernel extends ConsoleKernel
         $schedule->command('games:sync salpakan --seconds=720 --by=scheduler')->everyFifteenMinutes()->withoutOverlapping(30);
         // Games > Website: the web checkout's receipts, approvals and expired links.
         $schedule->command('games:payments')->everyMinute()->withoutOverlapping(10);
-        $schedule->command('outreach:process-queue')->everyMinute()->withoutOverlapping();
+        // Sends the flows' emails. Its lock lasts 15 minutes, not the default day (2026-12-17): a
+        // run cut off by a deploy must not stop the sending until tomorrow. Its own lock name,
+        // so a day-long lock left from before does not hold it either.
+        $schedule->command('outreach:process-queue')->everyMinute()
+            ->createMutexNameUsing('outreach-process-queue-15m')->withoutOverlapping(15);
         // Lead Finder > AI Flows: moves each lead through its flow (waits, replies, AI
         // decisions, AI replies) and readies emails; process-queue above sends them.
         $schedule->command('outreach:flows --seconds=50')->everyMinute()->withoutOverlapping(10)->runInBackground();

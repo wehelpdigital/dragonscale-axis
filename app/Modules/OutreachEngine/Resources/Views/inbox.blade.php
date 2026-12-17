@@ -613,6 +613,8 @@ $(document).ready(function () {
     toastr.options = { closeButton: true, progressBar: true, positionClass: 'toast-top-right', timeOut: 4000, escapeHtml: true };
     $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': '{{ csrf_token() }}' } });
 
+    window.LF_WAITING_TITLE = true;   // "(3) Inbox": how many wait for an answer, in this tab's title
+
     var URLS = {
         threads: '{{ route('outreach.inbox.threads') }}',
         thread: '{{ route('outreach.inbox.thread') }}',
@@ -849,6 +851,8 @@ $(document).ready(function () {
             threads = res.data.threads || [];
             renderThreads();
             noticeNewEmail(threads);
+            // the top bar's envelope and the sidebar's numbers follow what was just done here
+            if (window.LfWaiting) window.LfWaiting.refresh();
         }).fail(function (xhr) {
             if (xhr.statusText !== 'abort' && !quiet) fail(xhr, 'Could not load the conversations.');
         }).always(function () { listXhr = null; });
