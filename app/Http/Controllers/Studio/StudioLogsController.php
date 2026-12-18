@@ -45,7 +45,9 @@ class StudioLogsController extends StudioBaseController
             'days' => in_array((int) $request->query('days'), [7, 30, 90, 365], true) ? (int) $request->query('days') : 30,
             'q' => trim(mb_substr((string) $request->query('q'), 0, 100)),
             'parts' => ['profile' => StudioProfileShares::installed(), 'groups' => StudioGroupShares::installed()],
-            'routes' => ['data' => route('studio-logs.data'), 'flows' => route('studio-flows.index'), 'scheduler' => route('studio-scheduler.index')],
+            'routes' => ['data' => route('studio-logs.data'), 'flows' => route('studio-flows.index'), 'scheduler' => route('studio-scheduler.index'),
+                // 2026-12-18: a failed post's Retry / "It went out"
+                'postAction' => route('studio-scheduler.action')],
         ]);
     }
 
@@ -152,6 +154,7 @@ class StudioLogsController extends StudioBaseController
                 'links' => [],
                 'text' => (string) ($t->caption ?: $p->caption),
                 'error' => $t->status === 'failed' ? $t->lastError : null,
+                'failed' => $t->failedActs(),
                 'times' => array_values(array_filter([
                     ['Scheduled for', optional($t->scheduledAt ?: $p->scheduledAt)->format('M j, Y g:i A')],
                     ['Posted', optional($t->publishedAt)->format('M j, Y g:i A')],

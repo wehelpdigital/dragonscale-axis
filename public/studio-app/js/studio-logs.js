@@ -67,6 +67,9 @@ $(function () {
         if (r.error) {
             html += '<div class="alert alert-warning text-dark py-2 mb-2"><i class="bx bx-error-circle me-1"></i>' + esc(r.error) + '</div>';
         }
+        if (r.failed) {
+            html += '<div class="lg-where">' + Studio.failedActs(r.failed, C.routes.scheduler) + '</div>';
+        }
         html += '<div class="lg-grid">';
         html += '<div><h6>Words</h6>' + (r.text ? '<div class="lg-words">' + esc(r.text) + '</div>' : '<small class="text-secondary">No words yet.</small>') + '</div>';
         html += '<div>';
@@ -189,6 +192,8 @@ $(function () {
             load(false);
         }, 350);
     });
+    // a failed post's Retry / "It went out" (2026-12-18)
+    Studio.onFailedActs(list, C.routes.postAction, () => load(false));
     $more.on('click', function () {
         S.page += 1;
         load(true);

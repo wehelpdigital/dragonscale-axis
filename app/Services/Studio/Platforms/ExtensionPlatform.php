@@ -72,7 +72,8 @@ class ExtensionPlatform extends StudioPlatform
             }
         }
 
-        return PublishResult::processing(StudioExtensionPosts::queuedState(), StudioExtensionPosts::CHECK_SECONDS);
+        // 2026-12-18: a Retry of a post an earlier try may have posted (StudioPublisher::retry): looked for first
+        return PublishResult::processing(StudioExtensionPosts::queuedState(! empty(((array) $t->processing)['lookFirst'])), StudioExtensionPosts::CHECK_SECONDS);
     }
 
     /**

@@ -159,7 +159,11 @@ class StudioFlowsTest extends StudioTestCase
         $row = collect($pg['items'])->firstWhere('postId', $s['p3']->id);
         $this->assertSame(['shared', 3, 1, 1, 8], [$row['profile']['status'], $row['groups']['total'], $row['groups']['published'], $row['groups']['pending'], $row['clicks']]);
         $this->assertSame('https://www.facebook.com/111_' . $s['p3']->id, $row['url']);
-        $this->assertSame('The Page token expired.', collect($pg['items'])->firstWhere('status', 'failed')['error']);
+        $bad = collect($pg['items'])->firstWhere('status', 'failed');
+        $this->assertSame('The Page token expired.', $bad['error']);
+        // 2026-12-18: its Retry is beside the error (no "It went out" on the Page); the others have none
+        $this->assertSame(['postId' => $bad['postId'], 'targetId' => $bad['id'], 'ext' => false], $bad['failed']);
+        $this->assertSame([null], collect($pg['items'])->where('status', '!=', 'failed')->pluck('failed')->unique()->values()->all());
 
         // My profile
         $this->assertSame([1, 1, 2], [$d['profile']['shared'], $d['profile']['review'], $d['profile']['total']]);
@@ -346,6 +350,32 @@ class StudioFlowsTest extends StudioTestCase
     }
 
     /** 2026-12-08: Flows is the one place to see and OK the shares (the Scheduler's own flow was removed). */
+    public function test_a_post_that_failed_on_my_own_profile_is_retried_from_flows(): void
+    {
+        $u = $this->admin();
+        $jt = $this->brand('johntugare');
+        $acc = \App\Services\Studio\StudioExtensionPosts::addAccount($jt, 'fbprofile', [], $u->id);
+        $p = $this->makePost($u, $jt, ['caption' => 'Freelancers! I built a flow that comments on LinkedIn for me.', 'status' => 'failed', 'scheduledAt' => $this->at('-1 hour'), 'publishedAt' => null]);
+        $t = $this->fbTarget($p, $acc, ['platform' => 'fbprofile', 'status' => 'failed', 'externalId' => null, 'externalUrl' => null, 'publishedAt' => null,
+            'processing' => ['via' => 'extension', 'step' => 'failed', 'lastCode' => 'unsure'], 'lastError' => 'Post was pressed and Facebook was still posting after 40 seconds (its box did not close).']);
+        $row = fn () => collect(collect($this->flow(['brand' => $jt->id])['platforms'])->firstWhere('key', 'fbprofile')['items'])->firstWhere('id', $t->id);
+
+        $this->assertSame(['postId' => $p->id, 'targetId' => $t->id, 'ext' => true], $row()['failed']);
+        $this->actingAs($u)->get(route('studio-flows.index', ['brand' => $jt->id]))->assertOk()
+            ->assertViewHas('routes', fn ($r) => $r['postAction'] === route('studio-scheduler.action'));
+        $this->actingAs($u)->postJson(route('studio-scheduler.action'), ['id' => $p->id, 'action' => 'retry', 'targetId' => $t->id])->assertOk();
+        \App\Services\Studio\StudioPublisher::publishDue();
+        $this->assertSame(['processing', null, null, null], [$row()['status'], $row()['error'], $row()['failed'], $row()['note']]);
+
+        // what it waits for is said here too
+        $t->refresh()->update(['processing' => array_merge($t->processing, ['note' => 'Waiting: the extension in your Chrome is version 1.9.0.'])]);
+        $this->assertSame('Waiting: the extension in your Chrome is version 1.9.0.', $row()['note']);
+
+        // and the Scheduler opens on the failed ones when asked
+        $this->actingAs($u)->get(route('studio-scheduler.index', ['show' => 'failed']))->assertOk()->assertViewHas('preFailed', true);
+        $this->actingAs($u)->get(route('studio-scheduler.index'))->assertOk()->assertViewHas('preFailed', false);
+    }
+
     public function test_shares_waiting_for_the_ok_are_approved_in_flows_and_the_page_opens_on_their_company(): void
     {
         $u = $this->admin();

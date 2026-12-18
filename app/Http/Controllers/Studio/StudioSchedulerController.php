@@ -158,6 +158,8 @@ class StudioSchedulerController extends StudioBaseController
             'preDraft' => $preDraft,
             // ?new=1 opens an empty composer (Studio > Drafts' New post)
             'preNew' => $request->boolean('new'),
+            // ?show=failed (2026-12-18, from Flows): the failed posts shown, and their list open
+            'preFailed' => $request->query('show') === 'failed',
             'draftsCount' => StudioDraftsController::count($uid),
             // ?library= opens the composer with a Post library post's files and captions (handed over by its page)
             'preLibrary' => $request->filled('library') ? (int) $request->query('library') : null,
@@ -1287,11 +1289,15 @@ class StudioSchedulerController extends StudioBaseController
                 if (! $target || $target->status !== 'failed') {
                     return $this->fail('Only a failed platform can be tried again.');
                 }
+                $look = StudioExtensionPosts::lookFirst($target);
                 StudioPublisher::retry($target);
                 $post->forceFill(['status' => 'publishing'])->save();
                 $this->publishSoon();
 
-                return $this->ok(null, 'Trying ' . $target->account?->platformInfo()['label'] . ' again.');
+                // 2026-12-18: the Sharer extension posts it: say that it looks first, and what stops it from starting (an old version, Chrome closed)
+                return $this->ok(null, trim('Trying ' . ($target->account?->platformInfo()['label'] ?? $target->platform) . ' again.'
+                    . ($look ? ' It first looks whether the post is already there, so it does not go out twice.' : '')
+                    . ' ' . StudioExtensionPosts::extensionNote($this->uid(), (string) $target->platform, $target)));
             case 'useSmaller':
                 $target = $post->targets()->where('id', (int) $request->input('targetId'))->first();
                 if (! $target) {

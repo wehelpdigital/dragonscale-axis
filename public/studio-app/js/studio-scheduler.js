@@ -152,7 +152,9 @@ $(function () {
     // toolbar's "Show" menu; done items (posted / shared), greyed-out ones (canceled, skipped,
     // declined) and failed ones are hidden until it is ticked there. Each visit starts hidden;
     // the "need you" menu still lists the failed posts.
-    const SHOW = { posted: false, stopped: false, failed: false };
+    // (2026-12-18) ?show=failed, from Flows: the failed ones shown, and their list open.
+    const SHOW = { posted: false, stopped: false, failed: !!C.preFailed };
+    if (C.preFailed) $('#schShowMenu [data-show="failed"]').prop('checked', true);
     let lastEvents = [];    // every item of the last load, hidden ones too (to count what the menu hides)
     /** Whether an item (one place of a post) is shown under the "Show" menu. */
     function shown(e) {
@@ -2564,6 +2566,8 @@ $(function () {
             showPost(C.prePost);
         } else if (C.preNew) {
             openComposer({});
+        } else if (C.preFailed && !$('#schNeedWrap').prop('hidden')) {
+            bootstrap.Dropdown.getOrCreateInstance(document.getElementById('schNeedBtn')).show();
         }
     }, 0);
 });

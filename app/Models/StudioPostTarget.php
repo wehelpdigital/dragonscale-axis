@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\Studio\StudioExtensionPosts;
+
 /**
  * One account a Studio post goes to. `processing` holds what an unfinished
  * publish waits on (an Instagram container, a TikTok publish id, a YouTube
@@ -51,6 +53,14 @@ class StudioPostTarget extends BaseModel
     public function scopeActive($query)
     {
         return $query->where('delete_status', 'active');
+    }
+
+    /** A failed one, for its Retry / "It went out" buttons (Studio.failedActs in studio-core.js); null when it did not fail. */
+    public function failedActs(): ?array
+    {
+        return $this->status === 'failed'
+            ? ['postId' => $this->postId, 'targetId' => $this->id, 'ext' => in_array($this->platform, StudioExtensionPosts::PLATFORMS, true)]
+            : null;
     }
 
     /** Targets belong to the post's admin; scope through the post. */

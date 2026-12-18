@@ -186,7 +186,7 @@ class StudioExtensionPostsTest extends StudioTestCase
         $this->api('POST', '/report', ['taskId' => 'pp-' . $t->id, 'ok' => false, 'error' => ['code' => 'unsure', 'message' => 'Post was pressed, then the step ran out of time.']])->assertOk();
         $t->refresh();
         $this->assertSame('failed', $t->status);
-        $this->assertStringContainsString('Look at your Facebook profile before pressing Retry, so it does not go out twice', $t->lastError);
+        $this->assertStringContainsString('If you see it on your Facebook profile, press "It went out". If not, press Retry: it looks there first, so it does not go out twice', $t->lastError);
         $this->travel(2)->hours();
         $this->api('POST', '/next')->assertOk()->assertJsonPath('data.task', null);
 
@@ -215,7 +215,123 @@ class StudioExtensionPostsTest extends StudioTestCase
         $t->refresh();
         $this->assertSame('failed', $t->status);
         $this->assertStringContainsString('never said how it went', $t->lastError);
+        $this->assertStringContainsString('press Retry: it looks there first', $t->lastError);
+    }
+
+    /** One post handed out and answered with $code / $message. */
+    private function answered(StudioPostTarget $t, string $code, string $message): StudioPostTarget
+    {
+        StudioPublisher::publishDue();
+        $this->assertSame('pp-' . $t->id, $this->api('POST', '/next')->assertOk()->json('data.task.id'));
+        $this->api('POST', '/report', ['taskId' => 'pp-' . $t->id, 'ok' => false, 'error' => ['code' => $code, 'message' => $message]])->assertOk();
+
+        return $t->fresh();
+    }
+
+    private const STILL = 'Post was pressed and Facebook was still posting after 40 seconds (its box did not close). Look at your profile; the box is left open in Chrome.';
+
+    public function test_retry_of_a_post_that_may_have_gone_out_looks_for_it_first(): void
+    {
+        $this->paired('1.9.1');
+        $t = $this->answered($this->schedule($this->profile(), $this->media('video', 4000), 'Freelancers! I built a flow that comments on LinkedIn for me.'), 'unsure', self::STILL);
+        $this->assertSame('failed', $t->status);
+
+        // The admin's Retry (the Scheduler, Flows, Logs): the extension is told to look for it before posting.
+        $this->travel(10)->minutes();
+        $this->actingAs($this->admin())->postJson(route('studio-scheduler.action'), ['id' => $t->postId, 'action' => 'retry', 'targetId' => $t->id])
+            ->assertOk()->assertJsonPath('message', 'Trying Facebook profile again. It first looks whether the post is already there, so it does not go out twice.');
+        app()->terminate();
+        StudioPublisher::publishDue();
+        $this->assertSame(['waiting', true], [$this->step($t), $t->fresh()->processing['again']]);
+        $task = $this->api('POST', '/next')->assertOk()->json('data.task');
+        $this->assertSame(['pp-' . $t->id, true], [$task['id'], $task['again']]);
+
+        // it was there: marked as posted, not posted again
+        $this->api('POST', '/report', ['taskId' => 'pp-' . $t->id, 'ok' => true, 'result' => ['already' => true, 'permalink' => 'https://www.facebook.com/reel/1234567890123/']])
+            ->assertOk()->assertJsonPath('data.message', fn ($m) => str_contains($m, 'already there from an earlier try'));
+        $this->assertSame('published', $t->fresh()->status);
+    }
+
+    public function test_a_retry_keeps_looking_first_until_it_is_settled(): void
+    {
+        $this->paired('1.9.1');
+        $t = $this->answered($this->schedule($this->profile()), 'unsure', self::STILL);
+        $this->assertTrue(StudioExtensionPosts::lookFirst($t));
+        StudioPublisher::retry($t);
+
+        // a try that broke before anything was pressed is handed out again: still looked for first
+        $this->travel(10)->minutes();
+        $t = $this->answered($t, 'no_composer', 'The box was not found.');
+        $this->assertSame(['processing', true], [$t->status, $t->processing['again']]);
+        $this->travel(25)->minutes();
+        $this->assertTrue($this->api('POST', '/next')->json('data.task.again'));
+
+        // the account was away when it was due: failed on the server, and the next Retry still looks first
+        $this->api('POST', '/report', ['taskId' => 'pp-' . $t->id, 'ok' => false, 'error' => ['code' => 'unsure', 'message' => self::STILL]])->assertOk();
+        StudioPublisher::retry($t->fresh());
+        $t->account->update(['delete_status' => 'deleted']);
+        StudioPublisher::publishDue();
+        $this->assertSame(['failed', ['lookFirst' => true]], [$t->fresh()->status, $t->fresh()->processing]);
+        $this->assertTrue(StudioExtensionPosts::lookFirst($t->fresh()));
+    }
+
+    public function test_a_retry_does_not_look_first_when_nothing_was_posted_or_it_cannot_look(): void
+    {
+        $this->paired('1.9.1');
+        // Facebook refused it: nothing went out
+        $t = $this->answered($this->schedule($this->profile()), 'fb_refused', 'Facebook did not post it: something went wrong.');
+        $this->assertFalse(StudioExtensionPosts::lookFirst($t));
+        StudioPublisher::retry($t);
+        $this->assertNull($t->fresh()->processing);
+
+        // too few words to look for: the admin looks, then Retry posts it
+        $this->travel(10)->minutes();
+        $short = $this->schedule($this->profile(), null, '🌾 Oo! https://anee.io/a-long-address');
+        $t->fresh()->update(['status' => 'canceled']);
+        $short = $this->answered($short, 'unsure', self::STILL);
+        $this->assertStringContainsString('Look at your Facebook profile before pressing Retry, so it does not go out twice', $short->lastError);
+        $this->assertFalse(StudioExtensionPosts::lookFirst($short));
+
+        // the extension tried to look and could not: the admin was asked to, so their Retry posts it (never stuck)
+        $this->travel(10)->minutes();
+        $t = $this->answered($this->schedule($this->profile()), 'unsure', 'An earlier try may have posted this and the list could not be read. Look at your profile; press Retry only if it is not there.');
         $this->assertStringContainsString('before pressing Retry', $t->lastError);
+        $this->assertFalse(StudioExtensionPosts::lookFirst($t));
+    }
+
+    public function test_retry_says_when_the_extension_in_chrome_is_too_old(): void
+    {
+        $this->paired('1.9.1');
+        $t = $this->answered($this->schedule($this->profile(), $this->media('video', 4000)), 'unsure', self::STILL);
+        StudioShareSetting::for($this->admin()->id)->update(['agentVersion' => '1.9.0']);
+        $this->actingAs($this->admin())->postJson(route('studio-scheduler.action'), ['id' => $t->postId, 'action' => 'retry', 'targetId' => $t->id])
+            ->assertOk()->assertJsonPath('message', fn ($m) => str_contains($m, 'version 1.9.1 is needed to post a video') && str_contains($m, '(yours is 1.9.0)'));
+    }
+
+    public function test_the_freelancers_post_is_put_back_in_the_queue_once_and_nothing_else_is(): void
+    {
+        $this->paired('1.9.1');
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-18 19:20:00', 'Asia/Manila'));
+        $words = "Freelancers! \n\nI built a flow that comments on LinkedIn for me. 🤖💬\n\nEvery day, it:\n\n✅ Finds fresh posts";
+        $mine = $this->answered($this->schedule($this->profile(), $this->media('video', 4000), $words), 'unsure', self::STILL);
+        $this->travel(10)->minutes();
+        $other = $this->answered($this->schedule($this->profile(), null, 'Another post that failed the same way'), 'unsure', self::STILL);
+        $this->travel(10)->minutes();
+        $run = fn () => (require database_path('migrations/2026_12_18_300000_retry_the_freelancers_profile_post.php'))->up();
+
+        $run();
+        $this->assertSame(['scheduled', 'failed'], [$mine->fresh()->status, $other->fresh()->status]);
+        $this->assertSame('scheduled', $mine->post->fresh()->status);
+        StudioPublisher::publishDue();
+        $task = $this->api('POST', '/next')->assertOk()->json('data.task');
+        $this->assertSame(['pp-' . $mine->id, true, $words], [$task['id'], $task['again'], $task['caption']]);
+
+        // run again (or once it was settled by hand): nothing
+        $run();
+        $this->assertSame('processing', $mine->fresh()->status);
+        $this->api('POST', '/report', ['taskId' => 'pp-' . $mine->id, 'ok' => true, 'result' => ['permalink' => null]])->assertOk();
+        $run();
+        $this->assertSame(['published', 'failed'], [$mine->fresh()->status, $other->fresh()->status]);
     }
 
     public function test_a_post_the_extension_never_takes_fails_after_twelve_hours_saying_what_to_check(): void

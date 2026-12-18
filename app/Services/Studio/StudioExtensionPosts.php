@@ -35,7 +35,8 @@ use RuntimeException;
  *                  published at once; failures before anything was pressed →
  *                  waiting again (at most MAX_TRIES hand-outs); "unsure" (Post was
  *                  pressed, no clear answer) and refusals → failed, never posted
- *                  again on its own (the admin presses Retry)
+ *                  again on its own (the admin presses Retry, and the extension then
+ *                  looks whether the post is already there before posting: lookFirst())
  *   expireStale()  a hand-out with no report after LEASE_MINUTES: waiting once more
  *                  (the extension first looks whether the post is already there),
  *                  then failed "unsure"
@@ -156,6 +157,12 @@ class StudioExtensionPosts
     public const SAFE_RETRY = ['logged_out', 'challenge', 'no_tab', 'page_not_loaded', 'no_composer', 'no_file_input', 'upload_not_shown',
         'timeout_before_post', 'extension_error', 'no_media', 'rate_limited', 'no_form'];
 
+    /** The end of every "it may have gone out" message. */
+    private const TWICE = 'so it does not go out twice.';
+
+    /** How the extension says it could not look for an earlier try's post (facebook.js, reddit.js). */
+    private const COULD_NOT_LOOK = 'An earlier try may have posted this';
+
     public static function now(): Carbon
     {
         return Carbon::now('Asia/Manila');
@@ -171,10 +178,50 @@ class StudioExtensionPosts
         return in_array((string) $t->platform, self::PLATFORMS, true) && (((array) $t->processing)['via'] ?? null) === 'extension';
     }
 
-    /** What ExtensionPlatform::publish() leaves on a new target (the publisher adds "since"). */
-    public static function queuedState(): array
+    /**
+     * What ExtensionPlatform::publish() leaves on a new target (the publisher adds "since").
+     * $look (2026-12-18): a Retry of a post an earlier try may have posted: looked for first (task.again).
+     */
+    public static function queuedState(bool $look = false): array
     {
-        return ['via' => 'extension', 'step' => 'waiting', 'queuedAt' => self::now()->format('Y-m-d H:i:s'), 'tries' => 0, 'lost' => 0];
+        return ['via' => 'extension', 'step' => 'waiting', 'queuedAt' => self::now()->format('Y-m-d H:i:s'), 'tries' => 0, 'lost' => 0]
+            + ($look ? ['again' => true] : []);
+    }
+
+    /**
+     * Whether a Retry of this failed target must first look if the post is already there (2026-12-18):
+     * Post was pressed with no clear answer ("unsure"), or a hand-out never reported. Not when it has too
+     * few words to look for, nor when the last try stopped because the extension could not look: the admin
+     * was asked to look then, so their Retry posts it.
+     */
+    public static function lookFirst(StudioPostTarget $t): bool
+    {
+        if (! in_array((string) $t->platform, self::PLATFORMS, true) || ! self::canLook($t)) {
+            return false;
+        }
+        $p = (array) $t->processing;
+        $said = (string) $t->lastError . ' ' . (string) ($p['reason'] ?? '');
+        if (str_contains($said, self::COULD_NOT_LOOK)) {
+            return false;
+        }
+
+        return ($p['lastCode'] ?? '') === 'unsure' || (int) ($p['lost'] ?? 0) > 0 || ! empty($p['again']) || ! empty($p['lookFirst'])
+            || ($p['step'] ?? '') === 'leased' || str_contains($said, self::TWICE);
+    }
+
+    /** Enough words for the extension to find the post by (facebook.js matchKeyOf: 8 letters in a row of words, links aside). */
+    private static function canLook(StudioPostTarget $t): bool
+    {
+        if ($t->platform !== 'fbprofile') {
+            return true; // Reddit: looked for by its title in the account's own list
+        }
+        foreach (preg_split('#https?://\S+|www\.\S+#iu', $t->captionText()) ?: [] as $part) {
+            if (mb_strlen(trim((string) preg_replace('/[^\p{L}\p{N}]+/u', ' ', $part))) >= 8) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** What the last try said (shown on the post while it waits), or null. */
@@ -899,7 +946,11 @@ class StudioExtensionPosts
         $a = $t->account;
         $where = $t->platform === 'fbprofile' ? 'your Facebook profile' : ($a ? self::where($a) : 'Reddit');
 
-        return rtrim($why, '. ') . '. Look at ' . $where . ' before pressing Retry, so it does not go out twice.';
+        $why = rtrim($why, '. ') . '. ';
+
+        return self::canLook($t) && ! str_contains($why, self::COULD_NOT_LOOK)
+            ? $why . 'If you see it on ' . $where . ', press "It went out". If not, press Retry: it looks there first, ' . self::TWICE
+            : $why . 'Look at ' . $where . ' before pressing Retry, ' . self::TWICE;
     }
 
     /** A Reddit post address the extension found (www.reddit.com/r/<sub>/comments/<id>/...), or null. */

@@ -12,6 +12,7 @@ use App\Models\StudioPostTarget;
 use App\Models\StudioProfileShare;
 use App\Models\StudioShareSetting;
 use App\Models\StudioShortLink;
+use App\Services\Studio\StudioExtensionPosts;
 use App\Services\Studio\StudioGroupCampaigns;
 use App\Services\Studio\StudioGroupShares;
 use Carbon\Carbon;
@@ -91,6 +92,8 @@ class StudioFlowsController extends StudioBaseController
                 // the share buttons: profile shares (approve | now | rewrite | skip | done) and group shares (+ save)
                 'shareAction' => route('studio-share.action'),
                 'groupShare' => Route::has('studio-groups.share') ? route('studio-groups.share') : null,
+                // 2026-12-18: a failed post's Retry / "It went out"
+                'postAction' => route('studio-scheduler.action'),
             ],
         ]);
     }
@@ -319,6 +322,7 @@ class StudioFlowsController extends StudioBaseController
                     'at' => optional($t->publishedAt ?: $t->scheduledAt ?: $p->scheduledAt)->format('M j, g:i A'),
                     'url' => $t->externalUrl,
                     'error' => $t->status === 'failed' ? $t->lastError : null,
+                    'failed' => $t->failedActs(),
                     'metrics' => $t->status === 'published' ? $this->targetNumbers($t) : null,
                     'profile' => $ps ? ['status' => $ps->status, 'label' => $ps->statusLabel(), 'class' => $ps->statusClass()] : null,
                     'groups' => ['total' => $gs->whereNotIn('status', ['skipped'])->count(), 'published' => $gs->where('status', 'published')->count(), 'pending' => $gs->where('status', 'pending')->count()],
@@ -390,6 +394,9 @@ class StudioFlowsController extends StudioBaseController
                     'at' => optional($t->publishedAt ?: $t->scheduledAt ?: $t->post->scheduledAt)->format('M j, g:i A'),
                     'url' => $t->externalUrl,
                     'error' => $t->status === 'failed' ? $t->lastError : null,
+                    'failed' => $t->failedActs(),
+                    // what a post waiting for the Sharer extension waits for (an old version, the next try)
+                    'note' => $t->status === 'processing' && StudioExtensionPosts::isTarget($t) ? StudioExtensionPosts::note($t) : null,
                     'metrics' => $t->status === 'published' ? $this->targetNumbers($t) : null,
                     'metricsNote' => $t->status === 'published' ? $t->metricsNote : null,
                     'clicks' => (int) ($targetClicks[$t->id] ?? 0),

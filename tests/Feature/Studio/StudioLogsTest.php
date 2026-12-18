@@ -134,6 +134,7 @@ class StudioLogsTest extends StudioTestCase
         $this->assertStringContainsString('anee.io Page', $p['title']);
         $this->assertStringContainsString('#page', $p['flows']);
         $this->assertSame('The Page token expired.', $this->item($d, 'post:' . $s['t5']->id)['error']);
+        $this->assertSame(['postId' => $s['t5']->postId, 'targetId' => $s['t5']->id, 'ext' => false], $this->item($d, 'post:' . $s['t5']->id)['failed']);
 
         // a group share in the group: the post in the group, then the group and the Page post
         $g = $this->item($d, 'group:' . $s['gs1']->id);

@@ -691,6 +691,8 @@ $(function () {
     const row = (pic, title, meta, rest) => '<div class="sf-row"><div class="pic">' + pic + '</div><div class="txt"><b>' + title + '</b>' + (meta ? '<small>' + meta + '</small>' : '') + (rest || '') + '</div></div>';
     const acts = (html) => (html ? '<div class="acts">' + html + '</div>' : '');
     const err = (e) => (e ? '<div class="err">' + esc(e) + '</div>' : '');
+    /** What a post that waits for the extension waits for (2026-12-18). */
+    const waits = (t) => (t.note ? '<div class="fl-line small text-dark"><i class="bx bx-time-five me-1 text-warning"></i>' + esc(t.note) + '</div>' : '');
     const words = (t) => (t ? '<div class="mt text-dark">“' + esc(t) + '”</div>' : '');
     // a share still waiting can be changed here: its words in a box, and the buttons
     const editWords = (s, placeholder) => '<textarea class="form-control mt-1" rows="3" maxlength="2000" data-text placeholder="' + esc(placeholder) + '">' + esc(s.full || s.text || '') + '</textarea>';
@@ -715,7 +717,7 @@ $(function () {
             esc(p.at || 'no time yet') + ' · ' + badge(p.statusClass, p.statusLabel),
             '<div class="fl-pls">' + p.platforms.map((k) => '<i class="bx ' + esc((P[k] || {}).icon || 'bx-globe') + '" title="' + esc((P[k] || {}).label || k) + '" style="' + esc(placeVars(k)) + '"></i>').join('') + '</div>'));
         let body = list.length ? rows(list) : empty('bx-calendar', 'Nothing is scheduled for ' + d.brand.name + '.', 'Make a post in the Scheduler; once it is on the Facebook Page it flows on to your profile and the groups.', inApp(L.scheduler, 'Open the Scheduler', 'bx-calendar-plus', 'btn-primary'));
-        if (s.failed) body = '<div class="alert alert-danger text-dark py-2 mb-2"><i class="bx bx-error-circle me-1"></i>' + esc(plural(s.failed, 'post') + ' failed in this period.') + ' <a href="' + esc(L.scheduler) + '">See why and retry in the Scheduler</a>.</div>' + body;
+        if (s.failed) body = '<div class="alert alert-danger text-dark py-2 mb-2"><i class="bx bx-error-circle me-1"></i>' + esc(plural(s.failed, 'post') + ' failed in this period.') + ' <a href="' + esc(L.scheduler) + '?show=failed">See why and retry in the Scheduler</a>.</div>' + body;
         return { icon: 'bx-calendar', title: 'Scheduled', count: list.length ? plural(list.length, 'post') : '', links: inApp(L.scheduler, 'Scheduler', 'bx-calendar'), body };
     }
 
@@ -748,7 +750,7 @@ $(function () {
             return { icon: 'bxl-facebook-circle', title: 'Facebook Page', links: '', body: empty('bxl-facebook-circle', d.brand.name + '’s Facebook Page is not connected yet.', 'Connect it in Studio > Settings, then schedule posts to it. Everything after the Page (your profile, the groups, the clicks) starts from its posts.', inApp(L.settings, 'Connect it in Settings', 'bx-link', 'btn-primary')) };
         }
         const list = pg.items.map((t) => row(thumb(t), esc(t.excerpt), esc(t.at || '') + ' · ' + badge(t.statusClass, t.statusLabel),
-            nums(t.metrics, t.clicks) + journey(t) + err(t.error) + acts(ext(t.url, 'Open on Facebook', 'bxl-facebook-circle'))));
+            nums(t.metrics, t.clicks) + journey(t) + err(t.error) + acts(Studio.failedActs(t.failed, L.scheduler) + ext(t.url, 'Open on Facebook', 'bxl-facebook-circle'))));
         const sums = pg.live ? '<div class="fl-kpis mb-3">' + kpi(short(pg.reactions), 'reactions') + kpi(short(pg.comments), 'comments') + kpi(short(pg.shares), 'shares') + kpi(pg.views ? short(pg.views) : '–', 'views', pg.views ? '' : 'needs “Read views and reach” in Settings > Meta') + '</div>' : '';
         return {
             icon: 'bxl-facebook-circle', title: 'Facebook Page' + (pg.account ? ' · ' + pg.account : ''), count: list.length ? plural(list.length, 'post') : '',
@@ -764,8 +766,8 @@ $(function () {
         const L = d.links;
         if (!x) return vScheduled(d);
         const list = x.items.map((t) => row(thumb(t), esc(t.excerpt), esc(t.at || '') + ' · ' + badge(t.statusClass, t.statusLabel) + (t.account && x.accounts.length > 1 ? ' · ' + esc(t.account) : ''),
-            nums(t.metrics, t.clicks) + (t.metricsNote ? '<div class="fl-line small text-secondary">' + esc(t.metricsNote) + '</div>' : '') + err(t.error)
-            + acts(ext(t.url, 'Open on ' + x.label, x.icon))));
+            nums(t.metrics, t.clicks) + (t.metricsNote ? '<div class="fl-line small text-secondary">' + esc(t.metricsNote) + '</div>' : '') + waits(t) + err(t.error)
+            + acts(Studio.failedActs(t.failed, L.scheduler) + ext(t.url, 'Open on ' + x.label, x.icon))));
         const sums = x.live && (x.reactions || x.comments || x.shares || x.views)
             ? '<div class="fl-kpis mb-3">' + kpi(x.views ? short(x.views) : '–', 'views') + kpi(short(x.reactions), 'likes') + kpi(short(x.comments), 'comments') + kpi(short(x.shares), 'shares') + (x.clicks ? kpi(short(x.clicks), 'clicks') : '') + '</div>' : '';
         let note = '';
@@ -1112,6 +1114,11 @@ $(function () {
             $b.prop('disabled', false);
             $(this).html(html);
         }
+    });
+    // a failed post's Retry / "It went out" (2026-12-18)
+    Studio.onFailedActs(document.getElementById('flDetail'), C.routes.postAction, async () => {
+        S.sig = '';
+        await load(true);
     });
     $('#flDetail').on('click', '[data-gtab]', function () {
         S.gtab = String($(this).data('gtab'));

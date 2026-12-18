@@ -216,6 +216,47 @@
     };
 
     // ------------------------------------------------------------------
+    // A post that failed on one platform (2026-12-18, the user: "i can't do it anymore"): its
+    // Retry beside the error wherever that is shown (Flows, Logs), not only in the Scheduler.
+    // ------------------------------------------------------------------
+
+    /**
+     * Its buttons: Retry; "It went out" (ext: the Sharer extension posts it, so it may be there
+     * already); the post in the Scheduler, to change it. f = { postId, targetId, ext }.
+     */
+    Studio.failedActs = (f, scheduler) => {
+        if (!f) return '';
+        const b = (act, label, cls, icon, title) => '<button type="button" class="btn btn-sm ' + cls + '" data-failed="' + act + '" data-post="' + Number(f.postId) + '" data-target="' + Number(f.targetId) + '" title="' + title + '"><i class="bx ' + icon + ' me-1"></i>' + label + '</button>';
+        return b('retry', 'Retry', 'btn-warning', 'bx-revision', f.ext ? 'Posts it again. If the last try may have posted it, the extension looks for it first.' : 'Posts it again now')
+            + (f.ext ? b('markPosted', 'It went out', 'btn-light', 'bx-check', 'It is there already: mark it as posted') : '')
+            + (scheduler ? '<a class="btn btn-sm btn-light" href="' + Studio.esc(scheduler) + '?post=' + Number(f.postId) + '"><i class="bx bx-edit me-1"></i>Open in the Scheduler</a>' : '');
+    };
+
+    /** Their clicks inside root: url = the Scheduler's action, done() once it went through. */
+    Studio.onFailedActs = (root, url, done) => {
+        root.addEventListener('click', async (e) => {
+            const btn = e.target.closest('[data-failed]');
+            if (!btn || !root.contains(btn)) return;
+            const body = { id: Number(btn.dataset.post), targetId: Number(btn.dataset.target), action: btn.dataset.failed };
+            if (body.action === 'markPosted') {
+                const at = await Studio.ask('The address of the post, to link it (optional).', { title: 'Mark it as posted', placeholder: 'https://', ok: 'Mark as posted', icon: 'bx-check-circle text-success' });
+                if (at === null) return;
+                body.url = at.trim();
+            }
+            const mine = Array.from(root.querySelectorAll('[data-failed][data-target="' + body.targetId + '"]'));
+            mine.forEach((b) => { b.disabled = true; });
+            try {
+                const res = await Studio.api('POST', url, body);
+                Studio.toast('success', res.message);
+                await done();
+            } catch (err) {
+                Studio.toast('error', err.message, 'Error!');
+                mine.forEach((b) => { b.disabled = false; });
+            }
+        });
+    };
+
+    // ------------------------------------------------------------------
     // Media: probing, thumbnails, downloads
     // ------------------------------------------------------------------
 

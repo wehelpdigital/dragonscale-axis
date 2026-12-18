@@ -40,6 +40,7 @@
         'prePost' => $prePost ?? null,
         'preDraft' => $preDraft ?? null,
         'preNew' => $preNew ?? false,
+        'preFailed' => $preFailed ?? false,
         'preLibrary' => $preLibrary ?? null,
         'shares' => $shares,
         'shapes' => $shapes,

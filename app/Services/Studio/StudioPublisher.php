@@ -218,16 +218,20 @@ class StudioPublisher
         }
     }
 
-    /** Puts a failed target back in the queue, due now. */
+    /**
+     * Puts a failed target back in the queue, due now. 2026-12-18: a Facebook profile / Reddit post
+     * an earlier try may have posted is marked lookFirst, so the extension looks for it before posting.
+     */
     public static function retry(StudioPostTarget $t): bool
     {
         $now = self::now();
+        $look = StudioExtensionPosts::lookFirst($t);
         $n = StudioPostTarget::whereKey($t->id)->where('status', 'failed')->update([
             'status' => 'scheduled',
             'scheduledAt' => $now,
             'attempts' => 0,
             'lastError' => null,
-            'processing' => null,
+            'processing' => $look ? json_encode(['lookFirst' => true]) : null,
             'nextCheckAt' => null,
             'externalId' => null,
             'externalUrl' => null,
@@ -435,6 +439,8 @@ class StudioPublisher
         $attempts = (int) $t->attempts + 1;
         $label = self::label($t->platform);
         $message = self::message($e, $label);
+        // a retry that must look first (retry()) still must after a try that never reached the extension
+        $keep = empty(((array) $t->processing)['lookFirst']) ? null : ['lookFirst' => true];
 
         if (self::transient($e) && $attempts < self::MAX_ATTEMPTS) {
             $at = $now->copy()->addMinutes(5 * $attempts);
@@ -442,7 +448,7 @@ class StudioPublisher
                 'status' => 'scheduled',
                 'scheduledAt' => $at,
                 'attempts' => $attempts,
-                'processing' => null,
+                'processing' => $keep,
                 'nextCheckAt' => null,
                 'lastError' => self::cut($message . ' Trying again at ' . $at->format('g:i A') . '.'),
             ])->save();
@@ -453,7 +459,7 @@ class StudioPublisher
         $t->forceFill([
             'status' => 'failed',
             'attempts' => $attempts,
-            'processing' => null,
+            'processing' => $keep,
             'nextCheckAt' => null,
             'lastError' => self::cut($message),
         ])->save();
