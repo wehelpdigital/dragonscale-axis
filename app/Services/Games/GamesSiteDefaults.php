@@ -29,7 +29,7 @@ class GamesSiteDefaults
                 . "Salpak Generals! keeps the game you grew up with and adds a little mischief: optional powerups (fog, decoys, intel, traps), ranked seasons, guilds, a world of hometown leaderboards, and a shop of boards, arenas and pieces from cultures all over the world. Every match is free to play.",
             'platforms' => [
                 ['key' => 'web', 'status' => 'live', 'url' => ''],
-                ['key' => 'android', 'status' => 'soon', 'url' => ''],
+                ['key' => 'android', 'status' => 'live', 'url' => 'https://play.google.com/store/apps/details?id=com.dragonscalegames.salpakan'],
                 ['key' => 'steam', 'status' => 'soon', 'url' => ''],
             ],
             'features' => [

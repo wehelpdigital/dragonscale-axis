@@ -307,6 +307,32 @@ class GamesWebsiteTest extends GamesTestCase
         $this->assertSame('My own name', $game->fresh()->name);
     }
 
+    public function test_the_android_app_turns_live_on_the_website(): void
+    {
+        $game = GameSiteGame::first();
+        $migration = database_path('migrations/2026_12_19_100000_salpak_generals_android_is_live.php');
+        $play = 'https://play.google.com/store/apps/details?id=com.dragonscalegames.salpakan';
+        $seeded = [['key' => 'web', 'status' => 'live', 'url' => ''], ['key' => 'android', 'status' => 'soon', 'url' => ''], ['key' => 'steam', 'status' => 'soon', 'url' => '']];
+
+        DB::table('games_site_games')->where('id', $game->id)->update(['platforms' => json_encode($seeded)]);
+        (require $migration)->up();
+        $this->assertSame(['key' => 'android', 'status' => 'live', 'url' => $play], $game->fresh()->platforms[1]);
+        $this->assertSame('soon', $game->fresh()->platforms[2]['status']);
+        $this->site('GET', '/site')->assertOk()->assertJsonPath('data.games.0.platforms.1.url', $play);
+
+        // An Android entry someone already edited is kept.
+        $edited = $seeded;
+        $edited[1] = ['key' => 'android', 'status' => 'soon', 'url' => 'https://example.com/beta'];
+        DB::table('games_site_games')->where('id', $game->id)->update(['platforms' => json_encode($edited)]);
+        (require $migration)->up();
+        $this->assertSame('https://example.com/beta', $game->fresh()->platforms[1]['url']);
+
+        // No Android entry at all: one is added after the web.
+        DB::table('games_site_games')->where('id', $game->id)->update(['platforms' => json_encode([$seeded[0], $seeded[2]])]);
+        (require $migration)->up();
+        $this->assertSame(['web', 'android', 'steam'], array_column($game->fresh()->platforms, 'key'));
+    }
+
     // ---- The GCash fee: what the AI's reading costs ----
 
     public function test_the_gcash_fee_is_what_the_ai_check_costs_in_tokens(): void
