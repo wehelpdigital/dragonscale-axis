@@ -82,6 +82,82 @@
     </div>
 </div>
 
+{{-- Trip planner on the public site --}}
+<div class="d-flex align-items-center justify-content-between mb-2">
+    <h5 class="mb-0">Trip planner</h5>
+    <a href="{{ route('resort-guru-trips.index') }}" class="btn btn-sm btn-outline-primary">Trips &amp; travelers</a>
+</div>
+<div class="row">
+    <div class="col-md-6 col-xl-3">
+        <div class="card mini-stats-wid">
+            <div class="card-body">
+                <div class="d-flex">
+                    <div class="flex-grow-1">
+                        <p class="text-muted fw-medium">Travelers</p>
+                        <h4 class="mb-0">{{ number_format($planner['travelers'] ?? 0) }}</h4>
+                    </div>
+                    <div class="avatar-sm rounded-circle bg-primary align-self-center mini-stat-icon">
+                        <span class="avatar-title rounded-circle bg-primary">
+                            <i class="bx bx-walk font-size-24"></i>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card mini-stats-wid">
+            <div class="card-body">
+                <div class="d-flex">
+                    <div class="flex-grow-1">
+                        <p class="text-muted fw-medium">Trips</p>
+                        <h4 class="mb-0">{{ number_format($planner['trips'] ?? 0) }}</h4>
+                    </div>
+                    <div class="avatar-sm rounded-circle bg-success align-self-center mini-stat-icon">
+                        <span class="avatar-title rounded-circle bg-success">
+                            <i class="bx bx-map-alt font-size-24"></i>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card mini-stats-wid">
+            <div class="card-body">
+                <div class="d-flex">
+                    <div class="flex-grow-1">
+                        <p class="text-muted fw-medium">Places saved</p>
+                        <h4 class="mb-0">{{ number_format($planner['saved'] ?? 0) }}</h4>
+                    </div>
+                    <div class="avatar-sm rounded-circle bg-info align-self-center mini-stat-icon">
+                        <span class="avatar-title rounded-circle bg-info">
+                            <i class="bx bx-map-pin font-size-24"></i>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card mini-stats-wid">
+            <div class="card-body">
+                <div class="d-flex">
+                    <div class="flex-grow-1">
+                        <p class="text-muted fw-medium">AI plans, 30 days</p>
+                        <h4 class="mb-0">{{ number_format($planner['ai30'] ?? 0) }}</h4>
+                    </div>
+                    <div class="avatar-sm rounded-circle bg-warning align-self-center mini-stat-icon">
+                        <span class="avatar-title rounded-circle bg-warning">
+                            <i class="bx bx-bulb font-size-24"></i>
+                        </span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
 <div class="row">
     <div class="col-md-6">
         <div class="card">

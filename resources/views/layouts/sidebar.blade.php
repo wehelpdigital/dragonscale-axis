@@ -209,6 +209,12 @@
                                 <span key="t-rg-keywords">Keywords</span>
                             </a>
                         </li>
+                        <li class="{{ request()->is('resort-guru-trips*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('resort-guru-trips.index') }}" class="waves-effect {{ request()->is('resort-guru-trips*') ? 'active' : '' }}">
+                                <i class="bx bx-map-alt"></i>
+                                <span key="t-rg-trips">Trips &amp; Travelers</span>
+                            </a>
+                        </li>
                         @php
                             $rgNewInquiries = 0;
                             try {

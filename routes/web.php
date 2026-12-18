@@ -822,6 +822,7 @@ Route::delete('/anisenso-media-rooms-recording-delete', [App\Http\Controllers\an
 
 // Dashboard
 Route::get('/resort-guru', [App\Http\Controllers\resortGuruAdmin\ResortGuruDashboardController::class, 'index'])->name('resort-guru.dashboard')->middleware('auth');
+Route::get('/resort-guru-trips', [App\Http\Controllers\resortGuruAdmin\RgTripsController::class, 'index'])->name('resort-guru-trips.index')->middleware('auth');
 
 // Keywords
 Route::get('/resort-guru-keywords', [App\Http\Controllers\resortGuruAdmin\RgKeywordsController::class, 'index'])->name('resort-guru-keywords.index')->middleware('auth');
