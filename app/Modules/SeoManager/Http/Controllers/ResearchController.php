@@ -3,14 +3,25 @@
 namespace App\Modules\SeoManager\Http\Controllers;
 
 use App\Modules\SeoManager\Models\SeoExtJob;
+use App\Modules\SeoManager\Models\SeoIssue;
+use App\Modules\SeoManager\Models\SeoKeyword;
+use App\Modules\SeoManager\Models\SeoResearch;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoUbCapture;
 use App\Modules\SeoManager\Models\SeoUbItem;
 use App\Modules\SeoManager\Services\KeywordImport;
+use App\Modules\SeoManager\Services\SeoAi;
+use App\Modules\SeoManager\Services\UbResearch;
 use App\Modules\SeoManager\Services\Ubersuggest;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
 
-/** Ubersuggest research: what the SEO Helper extension brought in, and look-ups to queue for it. */
+/**
+ * Ubersuggest research: the automatic research of every site (UbResearch: the look-ups, then the
+ * AI's analysis of all of it together), what the SEO Helper extension brought in, and look-ups
+ * to queue by hand.
+ */
 class ResearchController extends SeoController
 {
     const TABS = ['keyword' => 'Keyword ideas', 'competitor' => 'Competitors', 'opportunity' => 'Link-building opportunities', 'backlink' => 'Backlinks', 'top_page' => 'Top pages'];
@@ -24,6 +35,7 @@ class ResearchController extends SeoController
         return view('seo::research', [
             'sites' => $this->sites()->map->toBrief()->values()->all(),
             'siteId' => (int) $request->siteId ?: null,
+            'reportId' => (int) $request->report ?: null,
             'tabs' => self::TABS,
             'kinds' => array_intersect_key(Ubersuggest::KINDS, array_flip(Ubersuggest::QUEUEABLE)),
             'ext' => SeoSetting::for($this->uid())->extStatus(),
@@ -123,7 +135,7 @@ class ResearchController extends SeoController
         return $this->ok('Cancelled.');
     }
 
-    /** Ticked keyword ideas -> the site's tracked keywords. */
+    /** Ticked keyword ideas (ids) or a report's keywords (keywords) -> the site's tracked keywords. */
     public function track(Request $request)
     {
         $site = $this->site($request->siteId);
@@ -131,13 +143,141 @@ class ResearchController extends SeoController
             return $this->fail('Pick the site to track them for.', 404);
         }
         $ids = array_slice(array_filter(array_map('intval', (array) $request->input('ids', []))), 0, 2000);
-        if (!$ids) {
+        $words = array_slice(array_values(array_filter(array_map(fn ($k) => mb_strtolower(trim(mb_substr((string) $k, 0, 190))), (array) $request->input('keywords', [])))), 0, 200);
+        if (!$ids && !$words) {
             return $this->fail('Tick the keywords to track.');
         }
-        $items = SeoUbItem::forUser($this->uid())->whereIn('id', $ids)->whereNotNull('keyword')->get();
-        $rows = $items->map(fn ($i) => ['keyword' => $i->keyword, 'volume' => $i->volume, 'difficulty' => $i->difficulty, 'cpc' => $i->cpc])->all();
+        if ($words) {
+            // with Ubersuggest's numbers when it has them
+            $known = SeoUbItem::forUser($this->uid())->where('kind', 'keyword')->whereIn('keyword', $words)->orderByDesc('id')->get()->keyBy(fn ($i) => mb_strtolower($i->keyword));
+            $rows = array_map(fn ($k) => ['keyword' => $k, 'volume' => $known[$k]->volume ?? null, 'difficulty' => $known[$k]->difficulty ?? null, 'cpc' => $known[$k]->cpc ?? null], $words);
+        } else {
+            $items = SeoUbItem::forUser($this->uid())->whereIn('id', $ids)->whereNotNull('keyword')->get();
+            $rows = $items->map(fn ($i) => ['keyword' => $i->keyword, 'volume' => $i->volume, 'difficulty' => $i->difficulty, 'cpc' => $i->cpc])->all();
+        }
         $r = KeywordImport::save($site, $rows, 'ubersuggest');
 
         return $this->ok($r['added'] . ' added to ' . $site->name . '\'s tracked keywords, ' . $r['updated'] . ' already there.', $r);
+    }
+
+    // ------------------------------------------------------------------ automatic research
+
+    /** Every site with its latest research (moved on first), the settings, and whether the helper is on. */
+    public function auto(Request $request)
+    {
+        if (!Schema::hasTable('seo_research')) {
+            return $this->fail('Run the database update first (php artisan migrate).', 503);
+        }
+        $uid = $this->uid();
+        foreach (SeoResearch::active()->forUser($uid)->where('status', SeoResearch::COLLECTING)->get() as $r) {
+            $this->analyzeSoon(UbResearch::tick($r));
+        }
+        $s = SeoSetting::for($uid);
+        $every = $s->researchEvery();
+        $rows = $this->sites()->map(function ($site) use ($s, $every) {
+            $last = SeoResearch::active()->where('siteId', $site->id)->orderByDesc('id')->first();
+            $lastDone = $last && $last->status === SeoResearch::DONE ? $last : SeoResearch::active()->where('siteId', $site->id)->where('status', SeoResearch::DONE)->orderByDesc('id')->first();
+            $next = null;
+            if ($s->autoResearch && (!$last || !in_array($last->status, [SeoResearch::COLLECTING, SeoResearch::ANALYZING], true))) {
+                $at = $last ? $last->created_at->copy()->addDays($last->status === SeoResearch::FAILED ? 1 : $every) : Carbon::now();
+                $next = $at->lte(Carbon::now()) ? 'due now' : $at->timezone('Asia/Manila')->format('Y-m-d');
+            }
+
+            return [
+                'site' => $site->toBrief(),
+                'research' => $last ? $last->toBrief(false) : null,
+                'lastDone' => $lastDone && $lastDone->id !== optional($last)->id ? ['id' => $lastDone->id, 'analyzedAt' => optional($lastDone->analyzedAt)->timezone('Asia/Manila')?->format('Y-m-d H:i')] : null,
+                'next' => $next,
+            ];
+        })->values()->all();
+
+        return $this->ok('OK', [
+            'sites' => $rows,
+            'auto' => (bool) $s->autoResearch,
+            'every' => $every,
+            'ext' => $s->extStatus(),
+            'jobsOn' => (bool) $s->extJobsOn,
+            'ai' => (new SeoAi($s))->ready(),
+        ]);
+    }
+
+    /** One research with its report, and which of its keywords are tracked now. */
+    public function report(Request $request)
+    {
+        $r = SeoResearch::active()->forUser($this->uid())->find((int) $request->id);
+        $site = $r ? $this->site($r->siteId) : null;
+        if (!$r || !$site) {
+            return $this->fail('That research is not there any more.', 404);
+        }
+        $brief = $r->toBrief();
+        $tracked = SeoKeyword::active()->where('siteId', $site->id)->pluck('keyword')->map(fn ($k) => mb_strtolower($k))->flip();
+        if (!empty($brief['report']['keywordGaps'])) {
+            foreach ($brief['report']['keywordGaps'] as &$g) {
+                $g['tracked'] = isset($tracked[mb_strtolower($g['keyword'])]);
+            }
+            unset($g);
+        }
+        $brief['openTodos'] = SeoIssue::active()->where('siteId', $site->id)->whereIn('code', UbResearch::CODES)
+            ->whereIn('status', [SeoIssue::OPEN, SeoIssue::MANUAL])->count();
+
+        return $this->ok('OK', ['site' => $site->toBrief(), 'research' => $brief]);
+    }
+
+    /** Research one site now, or every site (all=1). */
+    public function start(Request $request)
+    {
+        if (!Schema::hasTable('seo_research')) {
+            return $this->fail('Run the database update first (php artisan migrate).', 503);
+        }
+        $sites = $request->boolean('all') ? $this->sites() : collect([$this->site($request->siteId)])->filter();
+        if ($sites->isEmpty()) {
+            return $this->fail($request->boolean('all') ? 'Add a website first.' : 'Site not found.', 404);
+        }
+        $new = 0;
+        $last = null;
+        foreach ($sites as $site) {
+            $r = UbResearch::start($site, 'manual');
+            $new += $r->wasRecentlyCreated ? 1 : 0;
+            $this->analyzeSoon($r);
+            $last = $r;
+        }
+        $s = SeoSetting::for($this->uid());
+        $ext = $s->extStatus();
+        $how = !$s->extJobsOn ? ' Queued look-ups are paused in Settings: turn them on to run it.'
+            : ($ext['online'] ? ' The SEO Helper runs the look-ups one by one (about a minute each); the AI reads them all when they are in.' : ' It runs when Chrome is open with the SEO Helper on and signed in to Ubersuggest.');
+        $msg = $new ? ($request->boolean('all') ? 'Research started for ' . $new . ' site(s).' : 'Research started.') . $how
+            : 'A research of ' . ($sites->count() > 1 ? 'every site' : 'this site') . ' is already on its way.';
+
+        return $this->ok($msg, ['id' => optional($last)->id, 'research' => $last ? $last->toBrief(false) : null]);
+    }
+
+    /** Stop waiting for the look-ups still out, and analyze what came in. */
+    public function finish(Request $request)
+    {
+        $r = SeoResearch::active()->forUser($this->uid())->find((int) $request->id);
+        if (!$r || $r->status !== SeoResearch::COLLECTING) {
+            return $this->fail('That research is not waiting for look-ups any more.', 404);
+        }
+        $r = UbResearch::finishNow($r);
+        $this->analyzeSoon($r);
+
+        return $this->ok($r->status === SeoResearch::FAILED ? 'Nothing had come in yet, so there is nothing to analyze.' : 'Analyzing what came in. The report is ready in a minute or two.', $r->toBrief(false));
+    }
+
+    /** A research whose look-ups are in is analyzed after this answer is sent (seo:work does it too). */
+    private function analyzeSoon(SeoResearch $r): void
+    {
+        if ($r->status !== SeoResearch::ANALYZING || !config('seo.run_after_response', true)) {
+            return;
+        }
+        $id = $r->id;
+        dispatch(function () use ($id) {
+            @set_time_limit(0);
+            @ignore_user_abort(true);
+            $x = SeoResearch::find($id);
+            if ($x) {
+                UbResearch::analyze($x);
+            }
+        })->afterResponse();
     }
 }

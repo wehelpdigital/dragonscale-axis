@@ -3,11 +3,16 @@
 namespace App\Modules\SeoManager\Console\Commands;
 
 use App\Modules\SeoManager\Services\Analyzer;
+use App\Modules\SeoManager\Services\UbResearch;
 use App\Modules\SeoManager\Services\Ubersuggest;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
 
-/** Every minute: run the queued site checks (two at most, about four minutes), fail stuck ones and stuck Ubersuggest look-ups. */
+/**
+ * Every minute: run the queued site checks (two at most, about four minutes), fail stuck ones and
+ * stuck Ubersuggest look-ups, move the automatic Ubersuggest researches on (analyze the finished
+ * ones, start the next one that is due).
+ */
 class SeoWorkCommand extends Command
 {
     protected $signature = 'seo:work {--max=2 : Checks to run at most} {--seconds=240 : Stop starting new checks after this long}';
@@ -26,6 +31,12 @@ class SeoWorkCommand extends Command
         $n = Analyzer::work(max(1, (int) $this->option('max')), max(30, (int) $this->option('seconds')));
         if ($n) {
             $this->info($n . ' check(s) run.');
+        }
+        if (Schema::hasTable('seo_ext_jobs')) {
+            $a = UbResearch::work();
+            if ($a) {
+                $this->info($a . ' research(es) analyzed.');
+            }
         }
 
         return self::SUCCESS;

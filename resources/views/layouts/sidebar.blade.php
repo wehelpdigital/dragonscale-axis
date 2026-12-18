@@ -872,6 +872,12 @@
                                 <span key="t-seo-reports">Reports</span>
                             </a>
                         </li>
+                        <li class="{{ request()->is('seo-goals*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('seo.goals') }}" class="waves-effect {{ request()->is('seo-goals*') ? 'active' : '' }}">
+                                <i class="bx bx-target-lock"></i>
+                                <span key="t-seo-goals">Goals</span>
+                            </a>
+                        </li>
                         <li class="{{ request()->is('seo-settings*') ? 'mm-active' : '' }}">
                             <a href="{{ route('seo.settings') }}" class="waves-effect {{ request()->is('seo-settings*') ? 'active' : '' }}">
                                 <i class="bx bx-cog"></i>

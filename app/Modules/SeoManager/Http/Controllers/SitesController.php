@@ -6,6 +6,7 @@ use App\Modules\OutreachEngine\Support\Businesses;
 use App\Modules\SeoManager\Models\SeoIssue;
 use App\Modules\SeoManager\Models\SeoKeyword;
 use App\Modules\SeoManager\Models\SeoPage;
+use App\Modules\SeoManager\Models\SeoResearch;
 use App\Modules\SeoManager\Models\SeoRun;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
@@ -269,17 +270,25 @@ class SitesController extends SeoController
                 'url' => $p->url, 'status' => $p->httpStatus, 'title' => $p->title, 'description' => $p->metaDescription, 'h1' => $p->h1,
                 'words' => $p->words, 'loadMs' => $p->loadMs, 'noindex' => $p->noindex, 'imagesNoAlt' => $p->imagesNoAlt,
                 'broken' => count($p->brokenLinks ?: []), 'codes' => $p->codes ?: [],
+                'schema' => $p->facts['schema']['types'] ?? [], 'schemaErrors' => count($p->facts['schema']['errors'] ?? []) + count($p->facts['schema']['invalid'] ?? []),
+                'speed' => $p->facts['speed']['score'] ?? null, 'speedVerdict' => $p->facts['speed']['verdict'] ?? null,
                 'checkedAt' => $p->checkedAt ? $p->checkedAt->timezone('Asia/Manila')->format('Y-m-d H:i') : null,
             ])->all(),
             'behaviour' => Reports::behaviour([$site->id]),
             'keywords' => SeoKeyword::active()->where('siteId', $site->id)->count(),
             'ubersuggest' => [
-                'keywords' => $ub->get('keyword', collect())->sortByDesc('volume')->take(100)->values()->map(fn ($i) => $i->only(['keyword', 'volume', 'difficulty', 'cpc', 'query']))->all(),
+                'keywords' => $ub->get('keyword', collect())->sortByDesc('volume')->unique(fn ($i) => mb_strtolower((string) $i->keyword))->take(100)->values()->map(fn ($i) => $i->only(['keyword', 'volume', 'difficulty', 'cpc', 'query']))->all(),
                 'competitors' => $ub->get('competitor', collect())->sortByDesc('traffic')->take(50)->values()->map(fn ($i) => $i->only(['domain', 'traffic', 'authority', 'extra']))->all(),
                 'opportunities' => $ub->get('opportunity', collect())->sortByDesc('authority')->take(100)->values()->map(fn ($i) => $i->only(['domain', 'url', 'authority', 'traffic', 'extra']))->all(),
                 'backlinks' => $ub->get('backlink', collect())->sortByDesc('authority')->take(100)->values()->map(fn ($i) => $i->only(['domain', 'url', 'authority', 'extra']))->all(),
-                'topPages' => $ub->get('top_page', collect())->sortByDesc('traffic')->take(50)->values()->map(fn ($i) => $i->only(['url', 'traffic', 'extra']))->all(),
+                // the site's own best pages; the competitors' ones (looked up by the research) apart
+                'topPages' => $ub->get('top_page', collect())->filter(fn ($i) => SeoSite::hostOf((string) ($i->query ?: $i->url)) === $site->host)
+                    ->sortByDesc('traffic')->take(50)->values()->map(fn ($i) => $i->only(['url', 'traffic', 'extra']))->all(),
+                'competitorPages' => $ub->get('top_page', collect())->reject(fn ($i) => SeoSite::hostOf((string) ($i->query ?: $i->url)) === $site->host)
+                    ->sortByDesc('traffic')->take(50)->values()->map(fn ($i) => $i->only(['url', 'traffic', 'query']))->all(),
             ],
+            'research' => \Illuminate\Support\Facades\Schema::hasTable('seo_research')
+                ? optional(SeoResearch::active()->where('siteId', $site->id)->orderByDesc('id')->first())->toBrief(false) : null,
         ]);
     }
 }

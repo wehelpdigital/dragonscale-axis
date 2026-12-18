@@ -52,7 +52,10 @@ class SettingsController extends SeoController
                 'dailyAnalyze' => (bool) $s->dailyAnalyze,
                 'crawlLimit' => (int) ($s->crawlLimit ?: 30),
                 'extJobsOn' => (bool) $s->extJobsOn,
+                'autoResearch' => (bool) $s->autoResearch,
+                'researchDays' => $s->researchEvery(),
             ],
+            'speed' => ['own' => (bool) $s->psiKey()],
             'ext' => $s->extStatus() + ['latest' => SeoExtension::version(), 'serverUrl' => url('/')],
         ];
     }
@@ -145,8 +148,9 @@ class SettingsController extends SeoController
 
     public function saveOptions(Request $request)
     {
-        $v = Validator::make($request->all(), ['crawlLimit' => 'required|integer|min:5|max:200'], [
+        $v = Validator::make($request->all(), ['crawlLimit' => 'required|integer|min:5|max:200', 'researchDays' => 'nullable|integer|min:3|max:60'], [
             'crawlLimit.*' => 'Pages to read: a number from 5 to 200.',
+            'researchDays.*' => 'Research every: a number of days from 3 to 60.',
         ]);
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
@@ -156,9 +160,31 @@ class SettingsController extends SeoController
             'dailyAnalyze' => $request->boolean('dailyAnalyze'),
             'extJobsOn' => $request->boolean('extJobsOn'),
             'crawlLimit' => (int) $request->crawlLimit,
+            'autoResearch' => $request->boolean('autoResearch'),
+            'researchDays' => $request->filled('researchDays') ? (int) $request->researchDays : $s->researchEvery(),
         ]);
 
         return $this->ok('Saved.', $this->state($s));
+    }
+
+    /** The PageSpeed Insights key (speed on phones, Core Web Vitals), or clear=1 to remove it. */
+    public function savePsi(Request $request)
+    {
+        $s = SeoSetting::for($this->uid());
+        if ($request->boolean('clear')) {
+            $s->setPsiKey(null);
+            $s->save();
+
+            return $this->ok('Removed. Checks no longer test speed on phones.', $this->state($s));
+        }
+        $key = trim((string) $request->input('key'));
+        if (!preg_match('/^AIza[0-9A-Za-z_\-]{30,60}$/', $key)) {
+            return $this->fail('That does not look like a Google API key (it starts with AIza). Make one in Google Cloud > APIs & Services > Credentials, with the PageSpeed Insights API turned on.');
+        }
+        $s->setPsiKey($key);
+        $s->save();
+
+        return $this->ok('Saved. The next check tests the home page and the busiest pages on a phone.', $this->state($s));
     }
 
     /** A new extension key (the old one stops working). Shown once. */

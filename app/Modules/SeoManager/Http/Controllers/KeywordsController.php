@@ -4,7 +4,10 @@ namespace App\Modules\SeoManager\Http\Controllers;
 
 use App\Modules\SeoManager\Models\SeoKeyword;
 use App\Modules\SeoManager\Models\SeoKeywordPosition;
+use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\KeywordImport;
+use App\Modules\SeoManager\Support\SeoExport;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -34,27 +37,10 @@ class KeywordsController extends SeoController
         if (!$site) {
             return $this->fail('Pick a site.', 404);
         }
-        $q = SeoKeyword::active()->where('siteId', $site->id);
-        if ($request->filled('q')) {
-            $q->where('keyword', 'like', '%' . str_replace(['%', '_'], ['\%', '\_'], mb_substr((string) $request->q, 0, 100)) . '%');
-        }
-        $show = (string) $request->show;
-        if ($show === 'ranked') {
-            $q->whereNotNull('position');
-        } elseif ($show === 'top10') {
-            $q->where('position', '<=', 10);
-        } elseif ($show === 'striking') {
-            $q->whereBetween('position', [4, 20]);
-        } elseif ($show === 'missing') {
-            $q->whereNull('position');
-        }
-        $sorts = ['keyword' => 'keyword', 'volume' => 'volume', 'difficulty' => 'difficulty', 'position' => 'position', 'clicks' => 'clicks', 'impressions' => 'impressions'];
-        $sort = $sorts[(string) $request->sort] ?? 'volume';
-        $dir = $request->dir === 'asc' ? 'asc' : 'desc';
+        $q = $this->listQuery($request, $site);
         $total = (clone $q)->count();
         $page = max(1, (int) $request->page);
-        // empty positions last whichever way
-        $rows = $q->orderByRaw($sort . ' IS NULL')->orderBy($sort, $dir)->orderBy('keyword')->skip(($page - 1) * 100)->take(100)->get();
+        $rows = self::sorted($q, $request)->skip(($page - 1) * 100)->take(100)->get();
         $all = SeoKeyword::active()->where('siteId', $site->id);
 
         return $this->ok('OK', [
@@ -76,6 +62,54 @@ class KeywordsController extends SeoController
             ],
             'sources' => KeywordImport::sources($site),
         ]);
+    }
+
+    /**
+     * The list as a CSV file (every page of it): position, clicks, searches, the pages, where
+     * it stands, what to do, the open problems about it, 30 days of positions and a brief for
+     * an AI. Same site, "which keywords" button, search and sort as the page.
+     */
+    public function export(Request $request)
+    {
+        $site = $this->site($request->siteId);
+        if (!$site) {
+            return $this->fail('Pick a site.', 404);
+        }
+        $names = ['ranked' => 'on-google', 'top10' => 'top-10', 'striking' => 'close-to-the-top', 'missing' => 'not-on-google'];
+        $file = 'seo-keywords-' . $site->host . '-' . ($names[(string) $request->show] ?? 'all') . '-' . Carbon::now('Asia/Manila')->format('Y-m-d') . '.csv';
+
+        return SeoExport::keywords(self::sorted($this->listQuery($request, $site), $request), $site, $file);
+    }
+
+    /** The site's keywords narrowed by the page's search box and "which keywords" buttons. */
+    private function listQuery(Request $request, SeoSite $site)
+    {
+        $q = SeoKeyword::active()->where('siteId', $site->id);
+        if ($request->filled('q')) {
+            $q->where('keyword', 'like', '%' . str_replace(['%', '_'], ['\\%', '\\_'], mb_substr((string) $request->q, 0, 100)) . '%');
+        }
+        $show = (string) $request->show;
+        if ($show === 'ranked') {
+            $q->whereNotNull('position');
+        } elseif ($show === 'top10') {
+            $q->where('position', '<=', 10);
+        } elseif ($show === 'striking') {
+            $q->whereBetween('position', [4, 20]);
+        } elseif ($show === 'missing') {
+            $q->whereNull('position');
+        }
+
+        return $q;
+    }
+
+    /** The column picked on the page (searches a month by default); empty values last whichever way. */
+    private static function sorted($q, Request $request)
+    {
+        $sorts = ['keyword' => 'keyword', 'volume' => 'volume', 'difficulty' => 'difficulty', 'position' => 'position', 'clicks' => 'clicks', 'impressions' => 'impressions'];
+        $sort = $sorts[(string) $request->sort] ?? 'volume';
+        $dir = $request->dir === 'asc' ? 'asc' : 'desc';
+
+        return $q->orderByRaw($sort . ' IS NULL')->orderBy($sort, $dir)->orderBy('keyword')->orderBy('id');
     }
 
     public function import(Request $request)

@@ -7,6 +7,7 @@
         'seo.keywords' => ['Keywords', 'bx-key'],
         'seo.research' => ['Ubersuggest', 'bx-bulb'],
         'seo.reports' => ['Reports', 'bx-line-chart'],
+        'seo.goals' => ['Goals', 'bx-target-lock'],
         'seo.settings' => ['Settings', 'bx-cog'],
     ];
 @endphp

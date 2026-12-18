@@ -34,6 +34,7 @@ Route::middleware('auth')->group(function () {
     // problems and the changes made
     Route::get('/seo-issues', [IssuesController::class, 'index'])->name('seo.issues');
     Route::get('/seo-issues-data', [IssuesController::class, 'data'])->name('seo.issues.data');
+    Route::get('/seo-issues-export', [IssuesController::class, 'export'])->name('seo.issues.export');
     Route::post('/seo-issues-approve', [IssuesController::class, 'approve'])->name('seo.issues.approve');
     Route::post('/seo-issues-done', [IssuesController::class, 'done'])->name('seo.issues.done');
     Route::post('/seo-issues-dismiss', [IssuesController::class, 'dismiss'])->name('seo.issues.dismiss');
@@ -45,6 +46,7 @@ Route::middleware('auth')->group(function () {
     // tracked keywords
     Route::get('/seo-keywords', [KeywordsController::class, 'index'])->name('seo.keywords');
     Route::get('/seo-keywords-data', [KeywordsController::class, 'data'])->name('seo.keywords.data');
+    Route::get('/seo-keywords-export', [KeywordsController::class, 'export'])->name('seo.keywords.export');
     Route::post('/seo-keywords-import', [KeywordsController::class, 'import'])->name('seo.keywords.import');
     Route::post('/seo-keywords-import-source', [KeywordsController::class, 'importSource'])->name('seo.keywords.import-source');
     Route::post('/seo-keywords-save', [KeywordsController::class, 'save'])->name('seo.keywords.save');
@@ -57,10 +59,21 @@ Route::middleware('auth')->group(function () {
     Route::post('/seo-research-queue', [ResearchController::class, 'queue'])->name('seo.research.queue');
     Route::post('/seo-research-cancel', [ResearchController::class, 'cancel'])->name('seo.research.cancel');
     Route::post('/seo-research-track', [ResearchController::class, 'track'])->name('seo.research.track');
+    Route::get('/seo-research-auto', [ResearchController::class, 'auto'])->name('seo.research.auto');
+    Route::get('/seo-research-report', [ResearchController::class, 'report'])->name('seo.research.report');
+    Route::post('/seo-research-start', [ResearchController::class, 'start'])->name('seo.research.start');
+    Route::post('/seo-research-finish', [ResearchController::class, 'finish'])->name('seo.research.finish');
+
+    // goals: how visitors reach sign-ups, leads, sales, and what to change to get more
+    Route::get('/seo-goals', [\App\Modules\SeoManager\Http\Controllers\GoalsController::class, 'index'])->name('seo.goals');
+    Route::get('/seo-goals-data', [\App\Modules\SeoManager\Http\Controllers\GoalsController::class, 'data'])->name('seo.goals.data');
+    Route::post('/seo-goals-ai', [\App\Modules\SeoManager\Http\Controllers\GoalsController::class, 'ai'])->name('seo.goals.ai');
+    Route::post('/seo-goals-add', [\App\Modules\SeoManager\Http\Controllers\GoalsController::class, 'add'])->name('seo.goals.add');
 
     // reports
     Route::get('/seo-reports', [ReportsController::class, 'index'])->name('seo.reports');
     Route::get('/seo-reports-data', [ReportsController::class, 'data'])->name('seo.reports.data');
+    Route::get('/seo-reports-impact', [ReportsController::class, 'impact'])->name('seo.reports.impact');
 
     // settings
     Route::get('/seo-settings', [SettingsController::class, 'index'])->name('seo.settings');
@@ -70,6 +83,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/seo-settings-ai', [SettingsController::class, 'saveAi'])->name('seo.settings.ai');
     Route::post('/seo-settings-ai-test', [SettingsController::class, 'testAi'])->name('seo.settings.ai-test');
     Route::post('/seo-settings-options', [SettingsController::class, 'saveOptions'])->name('seo.settings.options');
+    Route::post('/seo-settings-psi', [SettingsController::class, 'savePsi'])->name('seo.settings.psi');
     Route::post('/seo-settings-ext-key', [SettingsController::class, 'extKey'])->name('seo.settings.ext-key');
     Route::get('/seo-settings-ext-status', [SettingsController::class, 'extStatus'])->name('seo.settings.ext-status');
     Route::get('/seo-settings-ext-download', [SettingsController::class, 'extDownload'])->name('seo.settings.ext-download');

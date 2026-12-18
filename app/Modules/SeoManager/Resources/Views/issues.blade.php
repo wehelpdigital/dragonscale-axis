@@ -54,8 +54,10 @@
                     <label class="visually-hidden" for="isCat">Kind</label>
                     <select class="form-select form-select-sm w-auto seo-filter" id="isCat" data-key="category">
                         <option value="">Every kind</option>
-                        <option value="technical">Technical</option><option value="content">Content</option><option value="search">Google search</option>
+                        <option value="technical">Technical</option><option value="content">Content</option><option value="schema">Structured data</option>
+                        <option value="social">Social sharing</option><option value="search">Google search</option>
                         <option value="visitors">Visitors</option><option value="keywords">Keywords</option><option value="links">Links</option>
+                        <option value="growth">Growth ideas</option>
                     </select>
                     <label class="visually-hidden" for="isFix">Who fixes it</label>
                     <select class="form-select form-select-sm w-auto seo-filter" id="isFix" data-key="fixType">
@@ -65,6 +67,19 @@
                     </select>
                     <label class="visually-hidden" for="isQ">Search</label>
                     <input type="search" class="form-control form-control-sm w-auto" id="isQ" placeholder="Search problems or pages">
+                    <div class="dropdown ms-auto" id="isExportBox">
+                        <button type="button" class="btn btn-sm btn-light dropdown-toggle" id="isExport" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="bx bx-download me-1"></i>Export CSV
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end seo-export-menu" aria-labelledby="isExport">
+                            <li><span class="dropdown-item-text small text-secondary">Each row has the problem, its evidence, the change to make, how to fix it, the page as last read and a brief to give an AI.</span></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><button type="button" class="dropdown-item" data-export="list"><span class="text-dark">This list</span> <span class="badge bg-light text-dark" id="isExportCount"></span>
+                                <small class="d-block text-secondary">The tab and the filters you see, every page of it</small></button></li>
+                            <li><button type="button" class="dropdown-item" data-export="tofix"><span class="text-dark">Everything still to fix</span>
+                                <small class="d-block text-secondary">Open and To do by hand together, with your filters</small></button></li>
+                        </ul>
+                    </div>
                 </div>
 
                 <div id="isList" aria-live="polite"></div>
@@ -81,7 +96,7 @@
     'use strict';
     const R = {
         data: @json(route('seo.issues.data')), fixes: @json(route('seo.fixes.data')),
-        approve: @json(route('seo.issues.approve')), done: @json(route('seo.issues.done')), dismiss: @json(route('seo.issues.dismiss')),
+        export: @json(route('seo.issues.export')), approve: @json(route('seo.issues.approve')), done: @json(route('seo.issues.done')), dismiss: @json(route('seo.issues.dismiss')),
         reopen: @json(route('seo.issues.reopen')), suggest: @json(route('seo.issues.suggest')), undo: @json(route('seo.fixes.undo')),
     };
     const { esc, path } = Seo;
@@ -91,10 +106,13 @@
         return Object.assign({ view: st.view, siteId: st.siteId, page: st.page, q: st.q }, st.filters);
     }
     function load() {
+        $('#isExportBox').toggleClass('d-none', st.view === 'changes');
         if (st.view === 'changes') { return loadChanges(); }
         $('#isFilters .seo-filter, #isQ').prop('disabled', false);
         return Seo.get(R.data, params()).then((res) => {
             const d = res.data;
+            $('#isExportCount').text(d.total ? d.total + (d.total === 1 ? ' problem' : ' problems') : 'empty');
+            $('[data-export="list"]').prop('disabled', !d.total);
             Object.keys(d.counts).forEach((k) => $('[data-count="' + k + '"]').text(d.counts[k] || ''));
             $('#isList').html(d.rows.length ? d.rows.map((i) => Seo.issueCard(i, { site: !st.siteId })).join('')
                 : '<div class="seo-empty"><i class="bx bx-check-circle"></i><p>Nothing here.</p><small class="text-secondary">' + (st.view === 'open' ? 'Run a check on a site to find problems.' : '') + '</small></div>');
@@ -140,7 +158,16 @@
     let t = null;
     $('#isQ').on('input', function () { clearTimeout(t); t = setTimeout(() => { st.q = this.value.trim(); st.page = 1; load(); }, 300); });
 
+    $('#isExportBox').on('click', '[data-export]', function () {
+        const p = Object.assign({ siteId: st.siteId, q: st.q }, st.filters);
+        p.view = $(this).data('export') === 'tofix' ? 'tofix' : st.view;
+        Seo.download(R.export, p);
+    });
+
     Seo.bindIssues($('#isList'), R, () => load());
+    // ?category=growth (the research report's "To-dos in Problems")
+    const qCat = new URLSearchParams(location.search).get('category');
+    if (qCat && Array.from(document.querySelectorAll('#isCat option')).some((o) => o.value === qCat)) { $('#isCat').val(qCat); st.filters.category = qCat; }
     load();
 })();
 </script>

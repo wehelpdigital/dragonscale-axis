@@ -33,6 +33,7 @@
                                 <option value="{{ $s['id'] }}" @selected($siteId === $s['id'])>{{ $s['name'] }}</option>
                             @endforeach
                         </select>
+                        <button type="button" class="btn btn-light" id="kwExport" title="Download the keywords you see (every page of them) as a CSV file: positions, clicks, searches, the pages, what to do, open problems, 30 days of positions and a brief to give an AI"><i class="bx bx-download me-1"></i>Export CSV</button>
                         <button type="button" class="btn btn-primary" id="kwImport"><i class="bx bx-import me-1"></i>Import</button>
                     </div>
                 </div>
@@ -140,7 +141,7 @@
     'use strict';
     const R = {
         data: @json(route('seo.keywords.data')), import: @json(route('seo.keywords.import')), source: @json(route('seo.keywords.import-source')),
-        save: @json(route('seo.keywords.save')), del: @json(route('seo.keywords.delete')), history: @json(route('seo.keywords.history')),
+        export: @json(route('seo.keywords.export')), save: @json(route('seo.keywords.save')), del: @json(route('seo.keywords.delete')), history: @json(route('seo.keywords.history')),
     };
     const SOURCES = @json($sources);
     const { esc, num, path } = Seo;
@@ -154,6 +155,7 @@
         return Seo.get(R.data, st).then((res) => {
             const d = res.data;
             rows = d.rows;
+            $('#kwExport').prop('disabled', !d.total);
             Object.keys(d.summary).forEach((k) => $('[data-sum="' + k + '"]').text(d.summary[k]));
             $('#kwTable tbody').html(rows.length ? rows.map((k) => {
                 let ch = '';
@@ -204,6 +206,11 @@
         Seo.confirm({ title: 'Remove ' + ids.length + ' keyword(s)?', text: 'They stop being tracked. Their history is kept.', okText: 'Remove', danger: true }).then((yes) => {
             if (yes) { Seo.post(R.del, { ids }).then((res) => { toastr.success(res.message); load(); }); }
         });
+    });
+
+    // export: the site, the "which keywords" button, the search and the sort you see
+    $('#kwExport').on('click', function () {
+        Seo.download(R.export, { siteId: st.siteId, show: st.show, q: st.q, sort: st.sort, dir: st.dir });
     });
 
     // import

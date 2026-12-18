@@ -84,7 +84,7 @@ final class Reports
     }
 
     /** Day by day, every day of the range (empty days as nulls, so lines show the gap). */
-    private static function daily(array $ids, Carbon $from, Carbon $to): array
+    public static function daily(array $ids, Carbon $from, Carbon $to): array
     {
         $out = [];
         for ($d = $from->copy(); $d->lte($to); $d->addDay()) {

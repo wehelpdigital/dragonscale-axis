@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Modules\SeoManager\Support\SeoBadge;
+use App\Modules\SeoManager\Support\SeoExport;
 
 class IssuesController extends SeoController
 {
@@ -39,30 +40,16 @@ class IssuesController extends SeoController
             return $this->fail('SEO Manager is not installed yet.', 503);
         }
         $sites = $this->sites()->keyBy('id');
-        $q = SeoIssue::active()->forUser($this->uid())->whereIn('siteId', $sites->keys());
-        if ($request->filled('siteId')) {
-            $q->where('siteId', (int) $request->siteId);
-        }
+        $q = $this->listQuery($request, $sites);
         $view = array_key_exists((string) $request->view, self::VIEWS) ? $request->view : 'open';
         $counts = [];
         foreach (self::VIEWS as $k => $statuses) {
             $counts[$k] = (clone $q)->whereIn('status', $statuses)->count();
         }
-        $q->whereIn('status', self::VIEWS[$view]);
-        foreach (['severity', 'category', 'fixType'] as $f) {
-            if ($request->filled($f)) {
-                $q->where($f, (string) $request->input($f));
-            }
-        }
-        if ($request->filled('q')) {
-            $term = '%' . str_replace(['%', '_'], ['\%', '\_'], mb_substr((string) $request->q, 0, 100)) . '%';
-            $q->where(fn ($w) => $w->where('title', 'like', $term)->orWhere('url', 'like', $term)->orWhere('subject', 'like', $term));
-        }
+        $q = $this->narrow($q->whereIn('status', self::VIEWS[$view]), $request);
         $total = (clone $q)->count();
         $page = max(1, (int) $request->page);
-        $rows = $q->orderByRaw("CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END")
-            ->orderByRaw("CASE fixType WHEN 'auto' THEN 0 ELSE 1 END")->orderByDesc('id')
-            ->skip(($page - 1) * 50)->take(50)->get();
+        $rows = self::ordered($q)->skip(($page - 1) * 50)->take(50)->get();
 
         $logs = SeoFixLog::whereIn('issueId', $rows->pluck('id'))->whereNull('undoneAt')->orderByDesc('id')->get()->groupBy('issueId');
 
@@ -73,6 +60,61 @@ class IssuesController extends SeoController
             'pages' => (int) ceil($total / 50),
             'counts' => $counts,
         ]);
+    }
+
+    /**
+     * The list as a CSV file (every page of it): the problem, its evidence, the change to make,
+     * how to fix it, the page as last read and a brief for an AI. Same site, tab and filters as
+     * the page; view "tofix" is every problem still to fix (Open and To do by hand together).
+     */
+    public function export(Request $request)
+    {
+        if (!$this->installed()) {
+            return $this->fail('SEO Manager is not installed yet.', 503);
+        }
+        $sites = $this->sites()->keyBy('id');
+        $views = self::VIEWS + ['tofix' => [SeoIssue::OPEN, SeoIssue::MANUAL]];
+        $view = array_key_exists((string) $request->view, $views) ? (string) $request->view : 'open';
+        $q = $this->narrow($this->listQuery($request, $sites)->whereIn('status', $views[$view]), $request);
+        $site = $request->filled('siteId') ? ($sites[(int) $request->siteId] ?? null) : null;
+        $names = ['open' => 'open', 'todo' => 'to-do-by-hand', 'fixed' => 'fixed', 'dismissed' => 'dismissed', 'tofix' => 'still-to-fix'];
+        $file = 'seo-problems-' . ($site ? $site->host : 'all-sites') . '-' . $names[$view] . '-' . Carbon::now('Asia/Manila')->format('Y-m-d') . '.csv';
+
+        return SeoExport::issues(self::ordered($q), $sites, $file);
+    }
+
+    /** The admin's problems on their sites, or on the one site picked. */
+    private function listQuery(Request $request, $sites)
+    {
+        $q = SeoIssue::active()->forUser($this->uid())->whereIn('siteId', $sites->keys());
+        if ($request->filled('siteId')) {
+            $q->where('siteId', (int) $request->siteId);
+        }
+
+        return $q;
+    }
+
+    /** The page's filters: how serious, kind, who fixes it, and the search box. */
+    private function narrow($q, Request $request)
+    {
+        foreach (['severity', 'category', 'fixType'] as $f) {
+            if ($request->filled($f)) {
+                $q->where($f, (string) $request->input($f));
+            }
+        }
+        if ($request->filled('q')) {
+            $term = '%' . str_replace(['%', '_'], ['\%', '\_'], mb_substr((string) $request->q, 0, 100)) . '%';
+            $q->where(fn ($w) => $w->where('title', 'like', $term)->orWhere('url', 'like', $term)->orWhere('subject', 'like', $term));
+        }
+
+        return $q;
+    }
+
+    /** Most serious first, then the ones DS AXIS can change, then the newest. */
+    private static function ordered($q)
+    {
+        return $q->orderByRaw("CASE severity WHEN 'critical' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 ELSE 3 END")
+            ->orderByRaw("CASE fixType WHEN 'auto' THEN 0 ELSE 1 END")->orderByDesc('id');
     }
 
     private function issue($id): ?SeoIssue

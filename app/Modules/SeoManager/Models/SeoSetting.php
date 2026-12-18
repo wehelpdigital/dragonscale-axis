@@ -22,16 +22,18 @@ class SeoSetting extends BaseModel
 
     protected $fillable = [
         'usersId', 'googleEmail', 'aiModel', 'aiEffort', 'extTokenHint', 'extSeenAt', 'extVersion',
-        'extJobsOn', 'dailyAnalyze', 'crawlLimit', 'delete_status',
+        'extJobsOn', 'dailyAnalyze', 'crawlLimit', 'autoResearch', 'researchDays', 'delete_status',
     ];
 
-    protected $hidden = ['googleCredentials', 'aiKey', 'extTokenHash'];
+    protected $hidden = ['googleCredentials', 'aiKey', 'extTokenHash', 'psiKey'];
 
     protected $casts = [
         'extSeenAt' => 'datetime',
         'extJobsOn' => 'boolean',
         'dailyAnalyze' => 'boolean',
         'crawlLimit' => 'integer',
+        'autoResearch' => 'boolean',
+        'researchDays' => 'integer',
         'created_at' => 'datetime:Y-m-d H:i:s',
         'updated_at' => 'datetime:Y-m-d H:i:s',
     ];
@@ -49,7 +51,7 @@ class SeoSetting extends BaseModel
     public static function for(int $userId): self
     {
         return static::active()->forUser($userId)->first()
-            ?? static::create(['usersId' => $userId, 'aiEffort' => 'medium', 'extJobsOn' => true, 'dailyAnalyze' => true, 'crawlLimit' => 30, 'delete_status' => 'active']);
+            ?? static::create(['usersId' => $userId, 'aiEffort' => 'medium', 'extJobsOn' => true, 'dailyAnalyze' => true, 'crawlLimit' => 30, 'autoResearch' => true, 'researchDays' => 7, 'delete_status' => 'active']);
     }
 
     // ---- Google service account ----
@@ -90,6 +92,27 @@ class SeoSetting extends BaseModel
     public function effort(): string
     {
         return in_array($this->aiEffort, self::EFFORTS, true) ? $this->aiEffort : 'medium';
+    }
+
+    // ---- PageSpeed Insights ----
+
+    public function psiKey(): ?string
+    {
+        return self::open($this->attributes['psiKey'] ?? null);
+    }
+
+    public function setPsiKey(?string $key): void
+    {
+        $key = trim((string) $key);
+        $this->attributes['psiKey'] = $key !== '' ? Crypt::encryptString($key) : null;
+    }
+
+    /** Days between automatic Ubersuggest research of a site (3-60, 7 when unset). */
+    public function researchEvery(): int
+    {
+        $d = (int) ($this->researchDays ?: 7);
+
+        return max(3, min(60, $d));
     }
 
     // ---- the extension key ----

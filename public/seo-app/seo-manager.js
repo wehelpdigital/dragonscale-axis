@@ -103,7 +103,7 @@
         medium: ['bg-info text-white', 'Medium', 'bx-info-circle'],
         low: ['bg-light text-dark', 'Low', 'bx-minus-circle']
     };
-    var CAT = { technical: 'Technical', content: 'Content', links: 'Links', search: 'Google search', visitors: 'Visitors', keywords: 'Keywords' };
+    var CAT = { technical: 'Technical', content: 'Content', links: 'Links', schema: 'Structured data', social: 'Social sharing', search: 'Google search', visitors: 'Visitors', keywords: 'Keywords', growth: 'Growth ideas' };
     var STATUS = {
         open: ['bg-light text-dark', 'Open'], manual: ['bg-primary', 'To do by hand'], applied: ['bg-success', 'Changed on the page'],
         done: ['bg-success', 'Done by hand'], gone: ['bg-success', 'Gone'], dismissed: ['bg-secondary', 'Dismissed']
@@ -132,6 +132,24 @@
         if (ev.domains && ev.domains.length) {
             parts.push('<div class="small text-secondary mt-1">' + ev.domains.slice(0, 12).map(function (d) { return '<span class="badge bg-light text-dark me-1">' + esc(d) + '</span>'; }).join('') + '</div>');
         }
+        // one problem for many pages: the pages, each with what is wrong there
+        if (ev.affected && ev.affected.length) {
+            var more = (ev.total || ev.affected.length) - Math.min(8, ev.affected.length);
+            parts.push('<ul class="small text-secondary mt-1 mb-0 ps-3 seo-affected">' + ev.affected.slice(0, 8).map(function (a) {
+                return '<li><a class="text-primary" href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(path(a.url)) + '</a>' + (a.note ? ' — ' + esc(a.note) : '') + '</li>';
+            }).join('') + (more > 0 ? '<li>and ' + more + ' more (in the CSV export)</li>' : '') + '</ul>');
+        }
+        if (ev.schema && ev.schema.length) {
+            parts.push('<ul class="small text-secondary mt-1 mb-0 ps-3">' + ev.schema.slice(0, 6).map(function (e) {
+                return '<li><strong class="text-dark">' + esc(e.type) + '</strong> is missing ' + esc((e.missing || []).join(', ')) + '</li>';
+            }).join('') + '</ul>');
+        }
+        if (ev.problems && ev.problems.length) {
+            parts.push('<div class="small text-secondary mt-1">' + ev.problems.slice(0, 3).map(esc).join('<br>') + '</div>');
+        }
+        if (ev.fixes && ev.fixes.length) {
+            parts.push('<div class="small text-secondary mt-1">Biggest savings: ' + ev.fixes.slice(0, 4).map(esc).join('; ') + '</div>');
+        }
         return parts.join('');
     }
 
@@ -154,7 +172,7 @@
             '</div>' +
             '<h6 class="mb-1 text-dark seo-issue-title">' + esc(i.title) + '</h6>' +
             (i.url ? '<a class="small text-primary text-break" href="' + esc(i.url) + '" target="_blank" rel="noopener">' + esc(path(i.url)) + ' <i class="bx bx-link-external"></i></a>' : '') +
-            '<p class="text-dark small mb-0 mt-1">' + esc(i.detail || '') + '</p>' + evidence(i.evidence) +
+            '<p class="text-dark small mb-0 mt-1 seo-issue-detail">' + esc(i.detail || '') + '</p>' + evidence(i.evidence) +
             '</div>' +
             '<div class="text-end small text-secondary">Found ' + esc(i.foundAt || '') + (i.appliedAt ? '<br>Changed ' + esc(i.appliedAt) : '') + (i.doneAt && i.status !== 'applied' ? '<br>Closed ' + esc(i.doneAt) : '') + '</div>' +
             '</div>';
@@ -287,8 +305,19 @@
         return '<span class="badge bg-light text-dark"><i class="bx bx-minus me-1"></i>' + label + '</span>';
     }
 
+    /* A file download (a CSV export): the address with the non-empty params; the page stays. */
+    function download(url, data) {
+        var p = {};
+        Object.keys(data || {}).forEach(function (k) {
+            if (data[k] !== '' && data[k] !== null && data[k] !== undefined) { p[k] = data[k]; }
+        });
+        var qs = $.param(p);
+        w.location.href = url + (qs ? (url.indexOf('?') < 0 ? '?' : '&') + qs : '');
+        w.toastr.info('Making the CSV file: it downloads in a moment.');
+    }
+
     w.Seo = {
-        esc: esc, num: num, pct: pct, path: path,
+        esc: esc, num: num, pct: pct, path: path, download: download,
         get: function (url, data, opts) { return ajax('GET', url, data, opts); },
         post: function (url, data, opts) { return ajax('POST', url, data, opts); },
         confirm: confirmBox, copy: copy,

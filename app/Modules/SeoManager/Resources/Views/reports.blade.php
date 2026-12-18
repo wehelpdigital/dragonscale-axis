@@ -4,6 +4,33 @@
 
 @section('css')
 @include('seo::_css', ['charts' => true])
+<style>
+    /* Reports > Fix impact */
+    .fi-verdict { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 112px; padding: 12px 10px; border-radius: 10px; text-align: center; font-weight: 600; font-size: 13px; }
+    .fi-verdict i { font-size: 30px; line-height: 1; }
+    .fi-verdict-better { background: #d9f6e3; color: #06752e; }
+    .fi-verdict-worse { background: #fde2e1; color: #b42318; }
+    .fi-verdict-same, .fi-verdict-little, .fi-verdict-nodata, .fi-verdict-none { background: #eef0f4; color: #3d4250; }
+    .fi-verdict-early { background: #fff2cf; color: #7a4f00; }
+    .fi-summary { font-size: 15px; line-height: 1.5; }
+    .fi-head-text { flex: 1 1 280px; min-width: 0; }
+    #fiKpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @media (min-width: 1200px) { #fiKpis { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+    @media (max-width: 575.98px) { #fiKpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    #fiMetric, #fiPageMetric { flex-wrap: wrap; }
+    .fi-strip-title { color: #666; font-size: 12px; margin: 6px 0 -4px; }
+    .fi-move { display: block; font-size: 12px; }
+    .fi-move.up { color: #006c10; }
+    .fi-move.down { color: #b42318; }
+    .fi-move.flat { color: #666; }
+    .fi-pages td { vertical-align: top; }
+    .fi-arrow { color: #666; padding: 0 2px; }
+    @media (max-width: 575.98px) {
+        .fi-verdict { flex-direction: row; min-width: 0; width: 100%; gap: 8px; padding: 8px 12px; }
+        .fi-verdict i { font-size: 22px; }
+        #fiMetric button, #fiPageMetric button { flex: 1 1 33%; }
+    }
+</style>
 @endsection
 
 @section('content')
@@ -31,7 +58,7 @@
                             <option value="{{ $s['id'] }}" @selected($siteId === $s['id'])>{{ $s['name'] }}</option>
                         @endforeach
                     </select>
-                    <div class="axc-range" role="group" aria-label="Range">
+                    <div class="axc-range" id="rpRange" role="group" aria-label="Range">
                         @foreach ([7 => '7 days', 28 => '28 days', 90 => '90 days', 180 => '6 months', 365 => '1 year', 'custom' => 'Custom'] as $r => $label)
                             <button type="button" data-range="{{ $r }}" class="{{ $r === 28 ? 'active' : '' }}" aria-pressed="{{ $r === 28 ? 'true' : 'false' }}">{{ $label }}</button>
                         @endforeach
@@ -44,9 +71,20 @@
                     </span>
                     <span class="small text-secondary" id="rpLabel"></span>
                 </div>
-                <div class="axc-kpis mb-0" id="rpKpis"></div>
+                <ul class="nav nav-tabs seo-tabs" id="rpTabs" role="tablist">
+                    @foreach (['overview' => ['Overview', 'bx-line-chart'], 'impact' => ['Fix impact', 'bx-trending-up']] as $k => [$label, $icon])
+                        <li class="nav-item" role="presentation">
+                            <button type="button" class="nav-link{{ $tab === $k ? ' active' : '' }}" data-tab="{{ $k }}" role="tab" aria-selected="{{ $tab === $k ? 'true' : 'false' }}" aria-controls="rp-{{ $k }}">
+                                <i class="bx {{ $icon }} me-1" aria-hidden="true"></i>{{ $label }}
+                            </button>
+                        </li>
+                    @endforeach
+                </ul>
+                <div class="axc-kpis mb-0 mt-3" id="rpKpis" @if ($tab !== 'overview') hidden @endif></div>
             </div>
         </div>
+
+        <div id="rp-overview" role="tabpanel" @if ($tab !== 'overview') hidden @endif>
 
         @php
             $cards = [
@@ -93,6 +131,68 @@
                 <div class="table-responsive"><table class="table table-sm seo-table axc-table mb-0" id="rpLanding"></table></div>
             </div></div></div>
         </div>
+        </div>
+
+        {{-- Fix impact: Google and visitors before and after the fixes (Services\FixImpact) --}}
+        <div id="rp-impact" role="tabpanel" @if ($tab !== 'impact') hidden @endif>
+            <div class="card"><div class="card-body">
+                <div class="d-flex flex-wrap align-items-start gap-3">
+                    <div class="fi-verdict fi-verdict-none" id="fiVerdict"><i class="bx bx-loader-alt bx-spin" aria-hidden="true"></i><span>Reading…</span></div>
+                    <div class="fi-head-text">
+                        <h5 class="axc-card-title mb-1">Did the fixes help?</h5>
+                        <p class="text-dark fi-summary mb-1" id="fiSummary"></p>
+                        <p class="small text-secondary mb-0" id="fiWindows"></p>
+                    </div>
+                </div>
+                <div class="axc-kpis mt-3 mb-0" id="fiKpis"></div>
+                <p class="small text-secondary mt-2 mb-0" id="fiCaveat" hidden><i class="bx bx-info-circle me-1" aria-hidden="true"></i>Other things move clicks too: the season, the news, Google's own updates. Read this as a strong sign, not proof; the longer after the fix, the surer it is.</p>
+            </div></div>
+
+            <div class="card" id="fiChartCard"><div class="card-body">
+                <div class="axc-card-head">
+                    <div><h5 class="axc-card-title">Day by day, with the fixes</h5><span class="axc-card-sub" id="fiChartSub">grey band: the days before the first fix · blue band: the days after it · ○ a day problems were fixed</span></div>
+                    <button type="button" class="axc-table-toggle" data-chart="fi">Show as table</button>
+                </div>
+                <div class="axc-range mb-2" id="fiMetric" role="group" aria-label="What the chart shows">
+                    @foreach (['clicks' => 'Clicks', 'impressions' => 'Times seen', 'ctr' => 'Click rate', 'position' => 'Position', 'sessions' => 'Visits'] as $m => $label)
+                        <button type="button" data-metric="{{ $m }}" class="{{ $m === 'clicks' ? 'active' : '' }}" aria-pressed="{{ $m === 'clicks' ? 'true' : 'false' }}">{{ $label }}</button>
+                    @endforeach
+                </div>
+                <div id="xc-fi"></div>
+                <div id="fiStrip"><div class="fi-strip-title">Problems fixed each day</div><div id="xc-fifix"></div></div>
+                <div id="xt-fi" hidden></div>
+            </div></div>
+
+            <div class="card" id="fiPagesCard"><div class="card-body">
+                <div class="axc-card-head">
+                    <div><h5 class="axc-card-title">Each fixed page on Google</h5><span class="axc-card-sub">Search Console: the 28 days before the page's first fix against the days after it (up to 28), per day</span></div>
+                </div>
+                <div id="fiPagesNote"></div>
+                <div class="table-responsive"><table class="table table-sm seo-table axc-table fi-pages mb-0" id="fiPages"></table></div>
+            </div></div>
+        </div>
+    </div>
+
+    {{-- one fixed page, day by day --}}
+    <div class="modal fade" id="fiPageModal" tabindex="-1" aria-labelledby="fiPageTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content axc">
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark text-break" id="fiPageTitle">A fixed page on Google</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="small text-dark mb-2" id="fiPageFixes"></div>
+                    <div class="axc-range mb-2" id="fiPageMetric" role="group" aria-label="What the chart shows">
+                        @foreach (['clicks' => 'Clicks', 'impressions' => 'Times seen', 'position' => 'Position'] as $m => $label)
+                            <button type="button" data-metric="{{ $m }}" class="{{ $m === 'clicks' ? 'active' : '' }}" aria-pressed="{{ $m === 'clicks' ? 'true' : 'false' }}">{{ $label }}</button>
+                        @endforeach
+                    </div>
+                    <div id="xc-fipage"></div>
+                    <div class="small text-secondary">Search Console, day by day. A day with no row is a day nobody saw the page on Google (0). Grey band: the 28 days before the fix; blue band: the days after.</div>
+                </div>
+            </div>
+        </div>
     </div>
 @endsection
 
@@ -101,12 +201,14 @@
 <script>
 (function () {
     'use strict';
-    const R = { data: @json(route('seo.reports.data')) };
+    const R = { data: @json(route('seo.reports.data')), impact: @json(route('seo.reports.impact')), settings: @json(route('seo.settings')) };
     const SITES = @json(collect($sites)->pluck('name', 'id'));
     const { esc, num, pct, path } = Seo;
-    const st = { siteId: $('#rpSite').val(), range: '28', from: '', to: '' };
+    const st = { siteId: $('#rpSite').val(), range: '28', from: '', to: '', tab: @json($tab) };
     const tables = {};
     let D = null;
+    let I = null;
+    const stale = { overview: true, impact: true };
     const ts = (d) => new Date(d + 'T00:00:00').getTime();
     const dateFmt = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -236,33 +338,262 @@
             : '<tbody><tr><td class="text-secondary">No GA4 data yet.</td></tr></tbody>');
     }
 
-    function load() {
+    const params = () => ({ siteId: st.siteId, range: st.range, from: st.from, to: st.to });
+    function loadOverview() {
+        stale.overview = false;
         $('#seoReports').css('opacity', D ? .6 : 1);
-        return Seo.get(R.data, st).then((res) => { D = res.data; kpis(); charts(); tablesBelow(); }).finally(() => $('#seoReports').css('opacity', 1));
+        return Seo.get(R.data, params()).then((res) => { D = res.data; kpis(); charts(); tablesBelow(); }).finally(() => $('#seoReports').css('opacity', 1));
     }
-    $('.axc-range').on('click', 'button', function () {
-        $('.axc-range button').removeClass('active').attr('aria-pressed', 'false');
+    /* The filters changed: the tab on screen loads now, the other one when it is opened. */
+    function refresh() {
+        stale.overview = stale.impact = true;
+        return st.tab === 'impact' ? loadImpact() : loadOverview();
+    }
+
+    // ------------------------------------------------------------------ Fix impact
+    const VERDICT = {
+        better: ['bx-trending-up', 'Better'], worse: ['bx-trending-down', 'Worse'], same: ['bx-minus', 'About the same'],
+        early: ['bx-time-five', 'Too early'], little: ['bx-bar-chart', 'Too little data'], nodata: ['bx-unlink', 'No numbers yet'], none: ['bx-wrench', 'No fixes'],
+    };
+    const span = (a, b) => a && b ? (a === b ? dateFmt(a) : dateFmt(a).replace(/, \d{4}$/, '') + ' – ' + dateFmt(b)) : '';
+    /* A change in words, arrow first (never colour alone). kind: pct | pts | places (+ = higher on Google). */
+    function move(v, kind) {
+        if (v === null || v === undefined) { return '<span class="fi-move flat">nothing to compare yet</span>'; }
+        if (kind === 'pct' ? Math.abs(v) < 0.5 : Math.abs(v) < 0.05) { return '<span class="fi-move flat">= about the same</span>'; }
+        const a = Math.abs(v);
+        const n = kind === 'pct' ? num(a, a >= 10 ? 0 : 1) + '%' : (kind === 'pts' ? num(a, a >= 1 ? 1 : 2) + ' pts' : num(a, 1) + (a === 1 ? ' place' : ' places'));
+        const words = kind === 'places' ? n + (v > 0 ? ' higher' : ' lower') : (v > 0 ? 'up ' : 'down ') + n;
+        return '<span class="fi-move ' + (v > 0 ? 'up' : 'down') + '">' + (v > 0 ? '▲ ' : '▼ ') + words + '</span>';
+    }
+    function verdictBadge(v, wait) {
+        const m = {
+            better: ['bg-success', 'bx-trending-up', 'Better'], worse: ['bg-danger', 'bx-trending-down', 'Worse'], same: ['bg-light text-dark', 'bx-minus', 'About the same'],
+            early: ['bg-warning text-dark', 'bx-time-five', 'Too early: ' + wait + ' more day' + (wait === 1 ? '' : 's')],
+            little: ['bg-light text-dark', 'bx-bar-chart', 'Too little data'], nodata: ['bg-light text-dark', 'bx-unlink', 'No numbers'],
+        };
+        const x = m[v] || m.nodata;
+        return '<span class="badge ' + x[0] + '"><i class="bx ' + x[1] + ' me-1" aria-hidden="true"></i>' + esc(x[2]) + '</span>';
+    }
+    const howBadge = (how) => how === 'applied' ? '<span class="badge bg-success-subtle text-success">Changed by DS AXIS</span>' : '<span class="badge bg-light text-dark">Done by hand</span>';
+
+    function loadImpact() {
+        stale.impact = false;
+        $('#rp-impact').css('opacity', I ? .6 : 1);
+        return Seo.get(R.impact, params()).then((res) => { I = res.data; drawImpact(); }).finally(() => $('#rp-impact').css('opacity', 1));
+    }
+    function drawImpact() {
+        $('#rpLabel').text(dateFmt(I.range.from) + ' – ' + dateFmt(I.range.to));
+        const v = I.fixes.total ? (I.site ? I.site.verdict : 'nodata') : 'none';
+        const x = VERDICT[v] || VERDICT.nodata;
+        $('#fiVerdict').attr('class', 'fi-verdict fi-verdict-' + v).html('<i class="bx ' + x[0] + '" aria-hidden="true"></i><span>' + esc(x[1]) + '</span>');
+        let more = '';
+        const yearAgo = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+        if (!I.fixes.total && I.lastFixEver && I.lastFixEver >= yearAgo && st.range !== '365') {
+            more = ' <button type="button" class="btn btn-sm btn-outline-primary ms-1" id="fiLonger"><i class="bx bx-calendar me-1" aria-hidden="true"></i>Show 1 year</button>';
+        }
+        $('#fiSummary').html(esc(I.summary) + more);
+        const s = I.site;
+        $('#fiWindows').text(s && s.after.days ? 'Compared: the ' + s.before.days + ' days before the first fix (' + span(s.before.from, s.before.to) + ') and the ' + s.after.days + ' days after it (' + span(s.after.from, s.after.to) + '), each as a daily average.' : '');
+        $('#fiCaveat').prop('hidden', !['better', 'worse', 'same'].includes(v));
+        $('#fiChartCard, #fiPagesCard').prop('hidden', !I.fixes.total);
+        impactKpis();
+        if (!I.fixes.total) { AxisCharts.clear('#xc-fi'); AxisCharts.clear('#xc-fifix'); return; }
+        impactChart();
+        impactPages();
+    }
+    function impactKpis() {
+        const s = I.site;
+        if (!s) { $('#fiKpis').html(''); return; }
+        const b = s.before, a = s.after, c = s.changes;
+        const tile = (label, after, before, mv) => '<div class="axc-tile"><div class="axc-tile-label">' + label + '</div><div class="axc-tile-value">' + after + '</div>' +
+            '<div class="axc-tile-note">' + mv + 'before: ' + before + '</div></div>';
+        $('#fiKpis').html([
+            tile('Clicks from Google a day', num(a.clicks, 1), num(b.clicks, 1), move(c.clicks, 'pct')),
+            tile('Times seen on Google a day', num(a.impressions, 0), num(b.impressions, 0), move(c.impressions, 'pct')),
+            tile('Click rate', pct(a.ctr), pct(b.ctr), move(c.ctr, 'pts')),
+            tile('Average position', num(a.position, 1), num(b.position, 1), move(c.position, 'places')),
+            tile('Visits a day', num(a.sessions, 1), num(b.sessions, 1), move(c.sessions, 'pct')),
+            tile('Visits where people stayed', pct(a.engagementRate, 0), pct(b.engagementRate, 0), move(c.engagementRate, 'pts')),
+        ].join(''));
+    }
+
+    const METRIC = {
+        clicks: { label: 'Clicks', key: 'clicks', fmt: (v) => num(v, 1) },
+        impressions: { label: 'Times seen', key: 'impressions', fmt: (v) => num(v) },
+        ctr: { label: 'Click rate', key: 'ctr', map: (v) => Math.round(v * 1000) / 10, fmt: (v) => AxisCharts.pct(v), tick: (v) => AxisCharts.pct(v) },
+        position: { label: 'Average position', key: 'position', reversed: true, fmt: (v) => num(v, 1), tick: (v) => num(v, 0) },
+        sessions: { label: 'Visits', key: 'sessions', fmt: (v) => num(v), why: 'Add the GA4 property id on Sites and run a check.' },
+    };
+    let fiMetric = 'clicks';
+    let fiPageMetric = 'clicks';
+    let fiPage = null;
+    const yLabels = (m) => ({ minWidth: 44, maxWidth: 44, formatter: m.tick || ((v) => AxisCharts.fmt(v)) });
+    /* The grey "before" band, the blue "after" band and the dashed line on the day of the (first) fix. */
+    function bands(before, after, fixDay) {
+        const P = AxisCharts.palette;
+        const label = (text) => ({ text, borderWidth: 0, orientation: 'horizontal', position: 'top', textAnchor: 'start', offsetX: 4, offsetY: 2,
+            style: { color: P.ink2 || '#666', background: 'transparent', fontSize: '11px', fontWeight: 600 } });
+        const out = [];
+        if (before && before.from && before.to) { out.push({ x: ts(before.from), x2: ts(before.to), fillColor: P.other, opacity: 0.16, borderColor: 'transparent', label: label('Before') }); }
+        if (after && after.from && after.to) { out.push({ x: ts(after.from), x2: ts(after.to), fillColor: P.series[0], opacity: 0.09, borderColor: 'transparent', label: label('After') }); }
+        out.push({ x: ts(fixDay), borderColor: P.ink, strokeDashArray: 4, opacity: 0.7, label: { text: '' } });
+        return out;
+    }
+    function impactChart() {
+        const m = METRIC[fiMetric];
+        const days = I.daily.map((d) => d.day);
+        const vals = I.daily.map((d) => d[m.key] === null ? null : (m.map ? m.map(d[m.key]) : d[m.key]));
+        const x0 = ts(I.range.chartFrom), x1 = ts(I.range.to);
+        const fmtX = days.length > 120 ? 'MMM yyyy' : 'MMM d';
+        const s = I.site;
+        const fx = {};
+        I.fixes.days.forEach((d) => { fx[d.day] = d; });
+        // a hollow dot on the line on each day problems were fixed (the strip below gives how many)
+        const dots = I.fixes.days.length > 40 ? [] : days.map((d, i) => fx[d] && vals[i] !== null ? {
+            x: ts(d), y: vals[i], marker: { size: 5, fillColor: '#ffffff', strokeColor: AxisCharts.palette.ink, strokeWidth: 2, shape: 'circle' },
+            label: { text: '' },
+        } : null).filter(Boolean);
+        if (!vals.some((v) => v !== null)) {
+            AxisCharts.clear('#xc-fi');
+            $('#xc-fi').html('<div class="axc-empty"><i class="bx bx-line-chart"></i><p>No numbers yet</p><small>' + esc(m.why || 'Connect Search Console on Sites and run a check.') + '</small></div>');
+        } else {
+            AxisCharts.clear('#xc-fi');
+            $('#xc-fi').empty();
+            AxisCharts.render('#xc-fi', AxisCharts.base(m.reversed ? 'line' : 'area', {
+                chart: { height: 300 },
+                series: [{ name: m.label, data: days.map((d, i) => [ts(d), vals[i]]) }],
+                colors: [AxisCharts.palette.series[0]],
+                xaxis: { type: 'datetime', min: x0, max: x1, labels: { datetimeUTC: false, format: fmtX } },
+                yaxis: m.reversed ? { reversed: true, min: 1, labels: yLabels(m) } : { labels: yLabels(m) },
+                annotations: { xaxis: bands(s.before, s.after, s.pivot), points: dots },
+                tooltip: { x: { format: 'ddd, MMM d, yyyy' }, y: { formatter: m.fmt } },
+                legend: { show: false },
+            }));
+        }
+        // the fixes, day by day, on the same days below: stacked one-day blocks (a stepped area, so each
+        // day sits exactly under the same day of the chart above; bar charts pad their ends)
+        const names = ['Changed by DS AXIS', 'Done by hand'];
+        const next = new Date(x1 + 864e5);
+        const tail = next.getFullYear() + '-' + String(next.getMonth() + 1).padStart(2, '0') + '-' + String(next.getDate()).padStart(2, '0');
+        const stripDays = days.concat([tail]);
+        const most = Math.max(1, ...I.fixes.days.map((d) => d.applied + d.done));
+        AxisCharts.render('#xc-fifix', AxisCharts.base('area', {
+            chart: { height: 150, stacked: true },
+            series: [
+                { name: names[0], data: stripDays.map((d) => [ts(d), fx[d] ? fx[d].applied : 0]) },
+                { name: names[1], data: stripDays.map((d) => [ts(d), fx[d] ? fx[d].done : 0]) },
+            ],
+            colors: AxisCharts.colorsFor(['line', ...names], names),
+            stroke: { curve: 'stepline', width: 0 },
+            fill: { type: 'solid', opacity: 1 },
+            xaxis: { type: 'datetime', min: x0, max: x1, labels: { datetimeUTC: false, format: fmtX } },
+            yaxis: { min: 0, max: most <= 4 ? most : undefined, tickAmount: most <= 4 ? most : 2, forceNiceScale: most > 4, labels: { minWidth: 44, maxWidth: 44, formatter: (v) => Math.round(v) } },
+            tooltip: { x: { format: 'ddd, MMM d, yyyy' }, y: { formatter: (v) => v + (v === 1 ? ' problem' : ' problems') } },
+        }));
+        tables.fi = '<table class="table table-sm axc-table"><thead><tr><th>Day</th><th class="text-end">' + esc(m.label) + '</th><th class="text-end">' + names[0] + '</th><th class="text-end">' + names[1] + '</th></tr></thead><tbody>' +
+            days.map((d, i) => '<tr><td>' + d + '</td><td class="text-end">' + (vals[i] === null ? '—' : m.fmt(vals[i])) + '</td><td class="text-end">' + (fx[d] ? fx[d].applied : 0) + '</td><td class="text-end">' + (fx[d] ? fx[d].done : 0) + '</td></tr>').join('') + '</tbody></table>';
+        if (!$('#xt-fi').prop('hidden')) { $('#xt-fi').html(tables.fi); }
+    }
+    function impactPages() {
+        const P = I.pages;
+        $('#fiPagesNote').html(P.note ? '<div class="alert alert-light border text-dark small d-flex gap-2 align-items-start mb-2"><i class="bx bx-info-circle fs-5" aria-hidden="true"></i><div>' + esc(P.note) +
+            (P.status === 'no-google' ? ' <a href="' + esc(R.settings) + '">Open Settings</a>' : '') + '</div></div>' : '');
+        if (!P.rows.length) { $('#fiPages').html(P.status === 'ok' ? '<tbody><tr><td class="text-secondary">No fixed page in these dates.</td></tr></tbody>' : ''); return; }
+        const arrow = (b, a, d) => '<span class="text-nowrap">' + num(b, d) + '<span class="fi-arrow" aria-label="to">→</span>' + (a === null ? '—' : num(a, d)) + '</span>';
+        /* the change in words; a page fixed only days ago shows how many days its "after" has, not a change yet */
+        const mv = (r, key, kind) => r.verdict === 'early'
+            ? (key === 'clicks' ? '<span class="fi-move flat">' + (r.after.days ? r.after.days + ' day' + (r.after.days === 1 ? '' : 's') + ' so far' : 'no days yet') + '</span>' : '')
+            : move(r.after.days ? r.changes[key] : null, kind);
+        $('#fiPages').html('<thead><tr><th>Page</th><th>Fixed</th><th class="text-end">Clicks a day</th><th class="text-end">Times seen a day</th><th class="text-end">Position</th><th>Verdict</th><th><span class="visually-hidden">Chart</span></th></tr></thead><tbody>' +
+            P.rows.map((r, i) => '<tr data-i="' + i + '">' +
+                '<td class="text-dark"><a class="seo-url" style="max-width:240px" href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.url) + '">' + esc(r.path) + '</a>' + (st.siteId ? '' : '<span class="small text-secondary d-block">' + esc(r.site) + '</span>') + '</td>' +
+                '<td><div class="text-dark small">' + esc(r.fixes[0].title) + '</div>' + howBadge(r.fixes[0].how) + ' <span class="small text-secondary text-nowrap">' + esc(dateFmt(r.day)) + '</span>' +
+                    (r.fixes.length > 1 ? '<span class="small text-secondary d-block">+ ' + (r.fixes.length - 1) + ' more fix' + (r.fixes.length > 2 ? 'es' : '') + ' on this page</span>' : '') + '</td>' +
+                '<td class="text-end">' + arrow(r.before.clicks, r.after.days ? r.after.clicks : null, 1) + mv(r, 'clicks', 'pct') + '</td>' +
+                '<td class="text-end">' + arrow(r.before.impressions, r.after.days ? r.after.impressions : null, 1) + mv(r, 'impressions', 'pct') + '</td>' +
+                '<td class="text-end">' + arrow(r.before.position, r.after.days ? r.after.position : null, 1) + mv(r, 'position', 'places') + '</td>' +
+                '<td>' + verdictBadge(r.verdict, r.waitDays) + '</td>' +
+                '<td class="text-end"><button type="button" class="btn btn-sm btn-light fi-chart" title="Day by day on Google"><i class="bx bx-line-chart" aria-hidden="true"></i><span class="visually-hidden">Day by day on Google</span></button></td></tr>').join('') + '</tbody>');
+    }
+    function pageChart() {
+        if (!fiPage) { return; }
+        const m = METRIC[fiPageMetric];
+        const r = fiPage;
+        AxisCharts.render('#xc-fipage', AxisCharts.base(m.reversed ? 'line' : 'area', {
+            chart: { height: 300 },
+            series: [{ name: m.label, data: r.series.map((d) => [ts(d.day), d[m.key]]) }],
+            colors: [AxisCharts.palette.series[0]],
+            xaxis: { type: 'datetime', labels: { datetimeUTC: false, format: 'MMM d' } },
+            yaxis: m.reversed ? { reversed: true, min: 1, labels: yLabels(m) } : { labels: yLabels(m) },
+            annotations: { xaxis: bands(r.before, r.after.days ? r.after : null, r.day) },
+            markers: { size: r.series.length < 40 ? 3 : 0 },
+            tooltip: { x: { format: 'ddd, MMM d, yyyy' }, y: { formatter: (v) => v === null ? 'not seen' : m.fmt(v) } },
+            legend: { show: false },
+        }));
+    }
+    $('#rp-impact').on('click', '#fiLonger', function () { $('#rpRange [data-range="365"]').trigger('click'); });
+    $('#fiMetric').on('click', 'button', function () {
+        $('#fiMetric button').removeClass('active').attr('aria-pressed', 'false');
+        $(this).addClass('active').attr('aria-pressed', 'true');
+        fiMetric = String($(this).data('metric'));
+        if (I && I.fixes.total) { impactChart(); }
+    });
+    $('#fiPageMetric').on('click', 'button', function () {
+        $('#fiPageMetric button').removeClass('active').attr('aria-pressed', 'false');
+        $(this).addClass('active').attr('aria-pressed', 'true');
+        fiPageMetric = String($(this).data('metric'));
+        pageChart();
+    });
+    const pageModal = new bootstrap.Modal(document.getElementById('fiPageModal'));
+    $('#fiPages').on('click', '.fi-chart', function () {
+        fiPage = I.pages.rows[Number($(this).closest('tr').data('i'))];
+        $('#fiPageTitle').text(fiPage.path + ' on Google');
+        $('#fiPageFixes').html(fiPage.fixes.map((f) => howBadge(f.how) + ' <span class="text-secondary">' + esc(dateFmt(f.day)) + '</span> ' + esc(f.title)).join('<br>'));
+        AxisCharts.clear('#xc-fipage');
+        pageModal.show();
+    });
+    document.getElementById('fiPageModal').addEventListener('shown.bs.modal', pageChart);
+
+    // ------------------------------------------------------------------ tabs and filters
+    $('#rpTabs').on('click', '[data-tab]', function () {
+        const t = String($(this).data('tab'));
+        if (t === st.tab) { return; }
+        st.tab = t;
+        $('#rpTabs .nav-link').removeClass('active').attr('aria-selected', 'false');
+        $(this).addClass('active').attr('aria-selected', 'true');
+        $('#rp-overview, #rpKpis').prop('hidden', t !== 'overview');
+        $('#rp-impact').prop('hidden', t !== 'impact');
+        const u = new URL(window.location.href);
+        if (t === 'impact') { u.searchParams.set('tab', 'impact'); } else { u.searchParams.delete('tab'); }
+        window.history.replaceState(null, '', u.toString());
+        if (stale[t]) { t === 'impact' ? loadImpact() : loadOverview(); }
+        else { $('#rpLabel').text(t === 'impact' && I ? dateFmt(I.range.from) + ' – ' + dateFmt(I.range.to) : (D ? dateFmt(D.range.from) + ' – ' + dateFmt(D.range.to) : '')); }
+    });
+    $('#rpRange').on('click', 'button', function () {
+        $('#rpRange button').removeClass('active').attr('aria-pressed', 'false');
         $(this).addClass('active').attr('aria-pressed', 'true');
         const r = String($(this).data('range'));
         $('#rpCustom').toggleClass('d-none', r !== 'custom').toggleClass('d-inline-flex', r === 'custom');
         if (r === 'custom') {
-            if (D) { $('#rpFrom').val(D.range.from); $('#rpTo').val(D.range.to); }
+            const cur = D || I;
+            if (cur) { $('#rpFrom').val(cur.range.from); $('#rpTo').val(cur.range.to); }
             return;
         }
-        st.range = r; st.from = ''; st.to = ''; load();
+        st.range = r; st.from = ''; st.to = ''; refresh();
     });
     $('#rpApply').on('click', function () {
         if (!$('#rpFrom').val() || !$('#rpTo').val()) { toastr.warning('Pick both dates.'); return; }
-        st.range = 'custom'; st.from = $('#rpFrom').val(); st.to = $('#rpTo').val(); load();
+        st.range = 'custom'; st.from = $('#rpFrom').val(); st.to = $('#rpTo').val(); refresh();
     });
-    $('#rpSite').on('change', function () { st.siteId = this.value; load(); });
+    $('#rpSite').on('change', function () { st.siteId = this.value; refresh(); });
     $(document).on('click', '.axc-table-toggle', function () {
         const k = $(this).data('chart'), $t = $('#xt-' + k), show = $t.prop('hidden');
         $t.prop('hidden', !show).html(show ? (tables[k] || '<p class="small text-secondary">No numbers yet.</p>') : '');
         $('#xc-' + k).prop('hidden', show);
+        if (k === 'fi') { $('#fiStrip').prop('hidden', show); }
         $(this).text(show ? 'Show as chart' : 'Show as table');
     });
-    load();
+    refresh();
 })();
 </script>
 @endsection

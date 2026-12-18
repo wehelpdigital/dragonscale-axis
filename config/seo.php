@@ -43,7 +43,16 @@ return [
         'max_links_checked' => 60,
         'slow_ms' => 3000,
         'thin_words' => 300,
+        // HTML bigger than this (bytes) is "very heavy".
+        'heavy_bytes' => 1000000,
         'user_agent' => 'Mozilla/5.0 (compatible; DSAxisSEO/1.0)',
+    ],
+
+    // PageSpeed Insights (with the key in Settings): pages tested on a phone per check (the
+    // home page and the busiest ones), seconds to wait for each.
+    'speed' => [
+        'pages' => (int) env('SEO_SPEED_PAGES', 3),
+        'timeout' => 90,
     ],
 
     // "Analyze" starts the check right after the page gets its answer (the every-minute

@@ -32,7 +32,10 @@ final class Ubersuggest
     ];
 
     /** Look-ups a site's page can queue (the keyword ones take a phrase, the others the site's domain). */
-    const QUEUEABLE = ['keyword_ideas', 'competitors', 'top_pages', 'backlinks', 'backlink_opportunities'];
+    const QUEUEABLE = ['keyword_ideas', 'domain_overview', 'competitors', 'top_pages', 'backlinks', 'backlink_opportunities'];
+
+    /** Look-ups whose answer can be a page of numbers rather than a list (kept when it has SEO numbers). */
+    const OVERVIEWS = ['domain_overview', 'keyword_overview', 'site_audit'];
 
     // ------------------------------------------------------------------ queued look-ups
 
@@ -50,18 +53,30 @@ final class Ubersuggest
         ]);
     }
 
-    /** Queue a look-up; the same one still waiting is not queued twice. */
-    public static function queue(int $userId, ?SeoSite $site, string $kind, string $query): SeoExtJob
+    /**
+     * Queue a look-up; the same one still waiting is not queued twice. For an automatic research
+     * ($researchId), the same look-up answered in the last $reuseHours is used again instead of
+     * spending another Ubersuggest search on it.
+     */
+    public static function queue(int $userId, ?SeoSite $site, string $kind, string $query, ?int $researchId = null, int $reuseHours = 0): SeoExtJob
     {
         $query = mb_substr(trim($query), 0, 190);
         $existing = SeoExtJob::forUser($userId)->where('kind', $kind)->where('query', $query)
             ->whereIn('status', [SeoExtJob::QUEUED, SeoExtJob::SENT])->first();
+        if (!$existing && $researchId && $reuseHours > 0) {
+            $existing = SeoExtJob::forUser($userId)->where('kind', $kind)->where('query', $query)->where('status', SeoExtJob::DONE)
+                ->where('doneAt', '>=', Carbon::now()->subHours($reuseHours))->orderByDesc('id')->first();
+        }
         if ($existing) {
+            if ($researchId && (int) $existing->researchId !== $researchId) {
+                $existing->update(['researchId' => $researchId] + ($site && !$existing->siteId ? ['siteId' => $site->id] : []));
+            }
+
             return $existing;
         }
 
         return SeoExtJob::create([
-            'usersId' => $userId, 'siteId' => $site?->id, 'kind' => $kind, 'query' => $query,
+            'usersId' => $userId, 'siteId' => $site?->id, 'researchId' => $researchId, 'kind' => $kind, 'query' => $query,
             'url' => (string) self::pageUrl($kind, $query), 'status' => SeoExtJob::QUEUED,
         ]);
     }
@@ -108,13 +123,29 @@ final class Ubersuggest
 
     // ------------------------------------------------------------------ captures
 
-    /** What an Ubersuggest address is about: [kind, query]. */
+    /**
+     * What an answer is about: [kind, query]. The answer's own address comes first: one page (and
+     * one queued look-up's tab) loads several lists (the competitors page also loads the site's
+     * keywords and its overview), and each must be kept as what it is. Only when the address says
+     * nothing is the page (or the look-up) used; capture() then keeps only the rows that fit.
+     */
     public static function classify(string $pageUrl, string $apiUrl, ?SeoExtJob $job = null): array
     {
-        if ($job) {
-            return [$job->kind, $job->query];
+        $kind = self::kindOf($apiUrl);
+        if ($kind === 'unknown') {
+            $kind = $job ? $job->kind : self::kindOf($pageUrl);
         }
-        $hay = strtolower($apiUrl . ' ' . $pageUrl);
+        $query = self::queryOf($apiUrl) ?? ($job ? $job->query : self::queryOf($pageUrl));
+        if ($query !== null && !in_array($kind, ['keyword_ideas', 'keyword_overview', 'unknown'], true) && str_contains($query, '.')) {
+            $query = SeoSite::hostOf($query) ?: $query;   // a domain look-up: the host, however Ubersuggest wrote it
+        }
+
+        return [$kind, $query];
+    }
+
+    private static function kindOf(string $url): string
+    {
+        $hay = strtolower($url);
         $kind = 'unknown';
         foreach ([
             'backlink_opportunities' => '/backlink[_-]?opportunit|link[_-]?opportunit|backlink[_-]?gap/',
@@ -131,18 +162,20 @@ final class Ubersuggest
                 break;
             }
         }
-        $query = null;
-        foreach ([$apiUrl, $pageUrl] as $u) {
-            parse_str((string) parse_url($u, PHP_URL_QUERY), $q);
-            foreach (['keyword', 'kw', 'query', 'q', 'domain', 'url', 'target', 'site'] as $p) {
-                if (!empty($q[$p]) && is_string($q[$p])) {
-                    $query = mb_substr(trim($q[$p]), 0, 190);
-                    break 2;
-                }
+
+        return $kind;
+    }
+
+    private static function queryOf(string $url): ?string
+    {
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+        foreach (['keyword', 'kw', 'query', 'q', 'domain', 'url', 'target', 'site'] as $p) {
+            if (!empty($q[$p]) && is_string($q[$p])) {
+                return mb_substr(trim($q[$p]), 0, 190);
             }
         }
 
-        return [$kind, $query];
+        return null;
     }
 
     /**
@@ -162,7 +195,7 @@ final class Ubersuggest
         $site = $job && $job->siteId ? SeoSite::find($job->siteId) : self::siteFor($userId, $query);
 
         $rows = self::rows($data);
-        if (!$rows && !in_array($kind, ['domain_overview', 'keyword_overview', 'site_audit'], true)) {
+        if (!$rows && (!in_array($kind, self::OVERVIEWS, true) || !self::numbers($data))) {
             return null;   // a settings, account or translation call: nothing to keep
         }
 
@@ -190,7 +223,11 @@ final class Ubersuggest
             $now = now();
             $insert = [];
             foreach (array_slice($rows, 0, 1000) as $r) {
-                $k = $itemKind ?? ($r['keyword'] !== null ? 'keyword' : ($r['url'] !== null ? 'top_page' : 'competitor'));
+                // a row that does not fit what the answer is said to be is kept as what it looks like, or left out
+                $k = $itemKind !== null && self::fits($itemKind, $r) ? $itemKind : self::shapeKind($r);
+                if ($k === null) {
+                    continue;
+                }
                 $key = $k . '|' . $r['keyword'] . '|' . $r['domain'] . '|' . $r['url'];
                 if (isset($recent[$key])) {
                     continue;
@@ -217,6 +254,66 @@ final class Ubersuggest
         $path = (string) parse_url($apiUrl, PHP_URL_PATH);
 
         return (bool) preg_match('#/(auth|login|logout|signin|signup|register|account|accounts|user|users|me|profile|billing|subscriptions?|payments?|checkout|invoices?|notifications?|translations?|i18n|locales?|settings|tokens?|sessions?|intercom)(/|$)#i', $path);
+    }
+
+    /** Does a row read from an answer have what an item of $kind needs? */
+    public static function fits(string $kind, array $r): bool
+    {
+        return match ($kind) {
+            'keyword' => $r['keyword'] !== null,
+            'competitor' => $r['domain'] !== null && $r['keyword'] === null,
+            'top_page' => $r['url'] !== null,
+            'backlink', 'opportunity' => ($r['url'] !== null || $r['domain'] !== null) && $r['keyword'] === null,
+            default => false,
+        };
+    }
+
+    /** What a row is by its fields alone, when the answer's kind says nothing (or not this): null = not kept. */
+    private static function shapeKind(array $r): ?string
+    {
+        if ($r['keyword'] !== null) {
+            return 'keyword';
+        }
+        if ($r['url'] !== null && $r['traffic'] !== null) {
+            return 'top_page';
+        }
+        if ($r['domain'] !== null && $r['url'] === null && ($r['traffic'] !== null || $r['authority'] !== null)) {
+            return 'competitor';
+        }
+
+        return null;
+    }
+
+    /**
+     * The SEO numbers in an overview answer (organic traffic, keywords, backlinks, authority...),
+     * as "path.to.value" => number, for the research's analysis. Lists are left out.
+     */
+    public static function numbers(array $data, int $max = 60): array
+    {
+        $out = [];
+        $walk = function ($node, string $path, int $depth) use (&$walk, &$out, $max) {
+            if (!is_array($node) || $depth > 5 || count($out) >= $max || (array_is_list($node) && count($node) > 3)) {
+                return;
+            }
+            foreach ($node as $k => $v) {
+                if (count($out) >= $max) {
+                    return;
+                }
+                $p = $path === '' ? (string) $k : $path . '.' . $k;
+                if (is_array($v)) {
+                    $walk($v, $p, $depth + 1);
+                    continue;
+                }
+                $name = strtolower(preg_replace('/[^a-z0-9]/i', '', (string) $k));
+                if ((is_int($v) || is_float($v) || (is_string($v) && is_numeric($v)))
+                    && preg_match('/traffic|organic|keyword|backlink|refdomain|referring|domainauthority|^da$|^ds$|domainscore|authority|volume|cpc|difficulty|^sd$|rank|pages|visits|clicks|paid|score|position/', $name)) {
+                    $out[$p] = $v + 0;
+                }
+            }
+        };
+        $walk($data, '', 0);
+
+        return $out;
     }
 
     private static function itemKind(string $kind): ?string

@@ -14,12 +14,13 @@ class SeoExtJob extends BaseModel
     const DONE = 'done';
     const FAILED = 'failed';
 
-    protected $fillable = ['usersId', 'siteId', 'kind', 'query', 'url', 'status', 'sentAt', 'doneAt', 'captured', 'error'];
+    protected $fillable = ['usersId', 'siteId', 'researchId', 'kind', 'query', 'url', 'status', 'sentAt', 'doneAt', 'captured', 'error'];
 
     protected $casts = [
         'sentAt' => 'datetime',
         'doneAt' => 'datetime',
         'captured' => 'integer',
+        'researchId' => 'integer',
     ];
 
     public function scopeForUser($query, $userId)

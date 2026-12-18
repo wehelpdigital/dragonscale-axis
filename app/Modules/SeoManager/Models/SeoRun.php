@@ -17,6 +17,8 @@ class SeoRun extends BaseModel
     /** The steps, in order, as the page shows them. */
     const STEPS = [
         'crawl' => 'Read the pages',
+        'site' => 'Site-wide checks',
+        'speed' => 'Speed on phones',
         'gsc' => 'Search Console',
         'ga' => 'Google Analytics',
         'keywords' => 'Tracked keywords',

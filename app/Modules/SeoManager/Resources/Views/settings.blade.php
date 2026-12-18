@@ -51,7 +51,7 @@
                 </div>
 
                 {{-- checks --}}
-                <div class="card">
+                <div class="card" id="rsOptions">
                     <div class="card-body">
                         <h4 class="card-title text-dark mb-3"><i class="bx bx-slider-alt me-1"></i>Checks</h4>
                         <form id="oForm" novalidate>
@@ -59,9 +59,18 @@
                                 <input class="form-check-input" type="checkbox" role="switch" id="oDaily" name="dailyAnalyze" value="1">
                                 <label class="form-check-label text-dark" for="oDaily">Check every site once a day (early morning), and keep the day's numbers</label>
                             </div>
-                            <div class="form-check form-switch mb-3">
+                            <div class="form-check form-switch mb-2">
                                 <input class="form-check-input" type="checkbox" role="switch" id="oJobs" name="extJobsOn" value="1">
                                 <label class="form-check-label text-dark" for="oJobs">Let the SEO Helper run the queued Ubersuggest look-ups</label>
+                            </div>
+                            <div class="form-check form-switch mb-1">
+                                <input class="form-check-input" type="checkbox" role="switch" id="oResearch" name="autoResearch" value="1">
+                                <label class="form-check-label text-dark" for="oResearch">Research every site on Ubersuggest by itself, then let the AI study it all</label>
+                            </div>
+                            <div class="d-flex align-items-center gap-2 mb-3 ms-4 ps-1">
+                                <label for="oResearchDays" class="small text-secondary mb-0">every</label>
+                                <input type="number" class="form-control form-control-sm w-auto" id="oResearchDays" name="researchDays" min="3" max="60" step="1">
+                                <span class="small text-secondary">days (each research uses about 9 Ubersuggest searches)</span>
                             </div>
                             <label for="oCrawl" class="form-label">Pages to read in each check</label>
                             <div class="d-flex gap-2 align-items-center">
@@ -69,6 +78,18 @@
                                 <button type="submit" class="btn btn-primary btn-sm"><i class="bx bx-save me-1"></i>Save</button>
                             </div>
                             <div class="form-text text-body-secondary">The pages Google shows most come first, then the sitemap. More pages = a longer check.</div>
+                        </form>
+                        <hr>
+                        <form id="pForm" novalidate>
+                            <h6 class="text-dark mb-1"><i class="bx bx-mobile-alt me-1"></i>Speed on phones (Core Web Vitals)</h6>
+                            <p class="small text-secondary mb-2">With a free Google API key, each check tests the home page and the busiest pages in PageSpeed Insights on a phone: real visitors' loading, tapping and layout-shift numbers, and what to fix first. Make it in Google Cloud &gt; APIs &amp; Services &gt; Credentials &gt; Create credentials &gt; API key, with the PageSpeed Insights API turned on.</p>
+                            <div id="pState" class="mb-2"></div>
+                            <label for="pKey" class="visually-hidden">PageSpeed Insights API key</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                <input type="password" class="form-control w-auto flex-grow-1" id="pKey" autocomplete="off" placeholder="AIza…">
+                                <button type="submit" class="btn btn-primary btn-sm"><i class="bx bx-save me-1"></i>Save</button>
+                                <button type="button" class="btn btn-light btn-sm" id="pClear"><i class="bx bx-trash text-danger me-1"></i>Remove</button>
+                            </div>
                         </form>
                     </div>
                 </div>
@@ -145,7 +166,7 @@
     'use strict';
     const R = {
         google: @json(route('seo.settings.google')), gRemove: @json(route('seo.settings.google-remove')), gTest: @json(route('seo.settings.google-test')),
-        ai: @json(route('seo.settings.ai')), aTest: @json(route('seo.settings.ai-test')), options: @json(route('seo.settings.options')),
+        ai: @json(route('seo.settings.ai')), aTest: @json(route('seo.settings.ai-test')), options: @json(route('seo.settings.options')), psi: @json(route('seo.settings.psi')),
         key: @json(route('seo.settings.ext-key')), status: @json(route('seo.settings.ext-status')),
     };
     const { esc } = Seo;
@@ -170,6 +191,11 @@
 
         const o = S.options;
         $('#oDaily').prop('checked', o.dailyAnalyze); $('#oJobs').prop('checked', o.extJobsOn); $('#oCrawl').val(o.crawlLimit);
+        $('#oResearch').prop('checked', o.autoResearch); $('#oResearchDays').val(o.researchDays);
+        $('#pState').html(S.speed.own
+            ? '<span class="badge bg-success"><i class="bx bx-check me-1"></i>Key saved</span> <span class="small text-secondary">each check tests speed on phones</span>'
+            : '<span class="badge bg-light text-dark"><i class="bx bx-minus me-1"></i>No key</span> <span class="small text-secondary">speed on phones is not tested</span>');
+        $('#pClear').toggle(!!S.speed.own);
 
         ext(S.ext);
     }
@@ -219,8 +245,20 @@
 
     $('#oForm').on('submit', function (e) {
         e.preventDefault();
-        Seo.post(R.options, { dailyAnalyze: $('#oDaily').is(':checked') ? 1 : 0, extJobsOn: $('#oJobs').is(':checked') ? 1 : 0, crawlLimit: $('#oCrawl').val() })
+        Seo.post(R.options, { dailyAnalyze: $('#oDaily').is(':checked') ? 1 : 0, extJobsOn: $('#oJobs').is(':checked') ? 1 : 0, crawlLimit: $('#oCrawl').val(),
+            autoResearch: $('#oResearch').is(':checked') ? 1 : 0, researchDays: $('#oResearchDays').val() })
             .then((res) => { toastr.success(res.message); S = res.data; render(); });
+    });
+    $('#pForm').on('submit', function (e) {
+        e.preventDefault();
+        const key = $('#pKey').val().trim();
+        if (!key) { toastr.warning('Paste the API key first.'); return; }
+        Seo.post(R.psi, { key }).then((res) => { toastr.success(res.message); $('#pKey').val(''); S = res.data; render(); });
+    });
+    $('#pClear').on('click', function () {
+        Seo.confirm({ title: 'Remove the PageSpeed key?', text: 'Checks stop testing speed on phones.', okText: 'Remove', danger: true }).then((yes) => {
+            if (yes) { Seo.post(R.psi, { clear: 1 }).then((res) => { toastr.success(res.message); S = res.data; render(); }); }
+        });
     });
 
     $('#eKey').on('click', function () {

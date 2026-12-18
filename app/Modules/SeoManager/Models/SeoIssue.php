@@ -20,6 +20,9 @@ class SeoIssue extends BaseModel
     const DISMISSED = 'dismissed';
     const GONE = 'gone';           // not found by the next check
 
+    /** The category of ideas to grow (Ubersuggest research, goals): listed with the problems, never counted against the score. */
+    const GROWTH = 'growth';
+
     const SEVERITY_WEIGHT = ['critical' => 15, 'high' => 6, 'medium' => 2, 'low' => 0.5];
     const SEVERITY_ORDER = ['critical' => 0, 'high' => 1, 'medium' => 2, 'low' => 3];
 

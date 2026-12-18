@@ -68,6 +68,10 @@
                         </div></div>
                     </div>
                 </div>
+                <div class="card" id="ssHealthCard" hidden><div class="card-body">
+                    <div class="axc-card-head"><h5 class="axc-card-title"><i class="bx bx-shield-quarter text-primary me-1"></i>Technical health</h5><span class="axc-card-sub" id="ssHealthSum"></span></div>
+                    <div class="seo-health" id="ssHealth"></div>
+                </div></div>
             </div>
 
             {{-- Problems --}}
@@ -144,14 +148,7 @@
             {{-- Ubersuggest --}}
             <div class="tab-pane fade" id="ss-ubersuggest" role="tabpanel">
                 <div class="card"><div class="card-body">
-                    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-                        <span class="small text-secondary me-2">Look up in Ubersuggest (through the SEO Helper extension):</span>
-                        <button type="button" class="btn btn-sm btn-light seo-ub-queue" data-kind="competitors"><i class="bx bx-group me-1"></i>Competitors</button>
-                        <button type="button" class="btn btn-sm btn-light seo-ub-queue" data-kind="backlink_opportunities"><i class="bx bx-link me-1"></i>Link-building opportunities</button>
-                        <button type="button" class="btn btn-sm btn-light seo-ub-queue" data-kind="backlinks"><i class="bx bx-link-alt me-1"></i>Backlinks</button>
-                        <button type="button" class="btn btn-sm btn-light seo-ub-queue" data-kind="top_pages"><i class="bx bx-trending-up me-1"></i>Top pages</button>
-                        <a class="small ms-auto" href="{{ route('seo.research') }}?siteId={{ $site['id'] }}">Keyword ideas and more on the Ubersuggest page →</a>
-                    </div>
+                    <div class="seo-research-strip mb-3" id="ssResearch"></div>
                     <div id="ssUb"></div>
                 </div></div>
             </div>
@@ -178,6 +175,7 @@
         reports: @json(route('seo.reports.data')), issues: @json(route('seo.issues.data')), queue: @json(route('seo.research.queue')),
         approve: @json(route('seo.issues.approve')), done: @json(route('seo.issues.done')), dismiss: @json(route('seo.issues.dismiss')),
         reopen: @json(route('seo.issues.reopen')), suggest: @json(route('seo.issues.suggest')), undo: @json(route('seo.fixes.undo')),
+        start: @json(route('seo.research.start')), researchPage: @json(route('seo.research')),
     };
     const { esc, num, pct, path } = Seo;
     let D = null, REP = null, issueView = 'open', poll = null;
@@ -253,7 +251,32 @@
             ['Pages read', num(st.pages), D.keywords + ' tracked keywords'],
         ];
         $('#ssKpis').html(t.map((x) => '<div class="axc-tile"><div class="axc-tile-label">' + x[0] + '</div><div class="axc-tile-value">' + x[1] + '</div><div class="axc-tile-note">' + x[2] + '</div></div>').join(''));
+        health(st.health, last);
         searchTables(g); visitorTables(a); behaviour(); pages(); ub();
+    }
+
+    // the deeper checks, each pass / to look at / failing / not known: an icon and a word, never colour alone
+    function health(h, last) {
+        const rows = h ? Object.values(h) : [];
+        if (!rows.length) { $('#ssHealthCard').prop('hidden', true); return; }
+        const speedStep = ((last && last.steps) || []).find((s) => s.key === 'speed');
+        if (!h.speed) {
+            rows.push({ key: 'speed', label: 'Speed on phones (Core Web Vitals)', state: 'unknown',
+                note: speedStep && speedStep.state === 'failed' ? (speedStep.note || 'PageSpeed Insights did not answer') : 'Not tested: add a free PageSpeed Insights key in Settings', link: speedStep && speedStep.state === 'failed' ? null : @json(route('seo.settings')) });
+        }
+        const S = { fail: ['bx-x-circle', 'Failing'], warn: ['bx-error', 'To look at'], pass: ['bx-check-circle', 'Fine'], unknown: ['bx-help-circle', 'Not known'] };
+        const order = { fail: 0, warn: 1, unknown: 2, pass: 3 };
+        rows.sort((x, y) => (order[x.state] ?? 4) - (order[y.state] ?? 4));
+        const c = { fail: 0, warn: 0, pass: 0, unknown: 0 };
+        rows.forEach((r) => { c[r.state] = (c[r.state] || 0) + 1; });
+        $('#ssHealthSum').text([c.fail ? c.fail + ' failing' : '', c.warn ? c.warn + ' to look at' : '', c.pass + ' fine'].filter(Boolean).join(' · '));
+        $('#ssHealth').html(rows.map((r) => {
+            const s = S[r.state] || S.unknown;
+            return '<div class="seo-health-item is-' + esc(r.state) + '"><i class="bx ' + s[0] + '" aria-hidden="true"></i><div><div class="seo-health-label">' + esc(r.label) +
+                ' <span class="seo-health-state">' + s[1] + '</span></div><div class="seo-health-note">' + esc(r.note || '') +
+                (r.link ? ' <a href="' + esc(r.link) + '">Settings →</a>' : '') + '</div></div></div>';
+        }).join(''));
+        $('#ssHealthCard').prop('hidden', false);
     }
     $('#ssActions').on('click', '.seo-to-issues', function (e) { e.preventDefault(); bootstrap.Tab.getOrCreateInstance(document.querySelector('[data-tab="issues"]')).show(); });
 
@@ -296,11 +319,16 @@
         const rows = D.pages || [];
         $('[data-count="pages"]').text(rows.length || '');
         if (!rows.length) { $('#ssPages').html('<tbody><tr><td class="text-secondary">No pages read yet.</td></tr></tbody>'); return; }
-        $('#ssPages').html('<thead><tr><th>Page</th><th>Status</th><th>Title</th><th class="text-end">Words</th><th class="text-end">Load</th><th>Problems</th></tr></thead><tbody>' +
+        const anySpeed = rows.some((p) => p.speed !== null && p.speed !== undefined);
+        const sv = { good: 'bg-success', needs_work: 'bg-warning text-dark', poor: 'bg-danger' };
+        $('#ssPages').html('<thead><tr><th>Page</th><th>Status</th><th>Title</th><th class="text-end">Words</th><th class="text-end">Load</th>' + (anySpeed ? '<th class="text-end">Phone speed</th>' : '') + '<th>Structured data</th><th>Problems</th></tr></thead><tbody>' +
             rows.map((p) => '<tr><td><a class="seo-url" style="max-width:240px" href="' + esc(p.url) + '" target="_blank" rel="noopener" title="' + esc(p.url) + '">' + esc(path(p.url)) + '</a></td>' +
                 '<td>' + (p.status && p.status < 400 ? '<span class="badge bg-light text-dark">' + p.status + '</span>' : '<span class="badge bg-danger">' + (p.status || 'no answer') + '</span>') + (p.noindex ? ' <span class="badge bg-warning text-dark">noindex</span>' : '') + '</td>' +
                 '<td class="small text-dark"><span class="seo-url" style="max-width:280px" title="' + esc(p.title || '') + '">' + esc(p.title || '—') + '</span></td>' +
                 '<td class="text-end">' + num(p.words) + '</td><td class="text-end">' + (p.loadMs ? (p.loadMs / 1000).toFixed(1) + ' s' : '—') + '</td>' +
+                (anySpeed ? '<td class="text-end">' + (p.speed !== null && p.speed !== undefined ? '<span class="badge ' + (sv[p.speedVerdict] || 'bg-light text-dark') + '" title="PageSpeed score on a phone">' + num(p.speed) + '</span>' : '<span class="text-secondary">—</span>') + '</td>' : '') +
+                '<td class="small">' + ((p.schema || []).length ? (p.schema || []).slice(0, 4).map((t) => '<span class="badge bg-light text-dark me-1">' + esc(t) + '</span>').join('') + (p.schema.length > 4 ? '<span class="text-secondary">+' + (p.schema.length - 4) + '</span>' : '') : '<span class="text-secondary">none</span>') +
+                    (p.schemaErrors ? ' <span class="badge bg-danger" title="Structured data with errors">' + p.schemaErrors + ' error(s)</span>' : '') + '</td>' +
                 '<td class="small">' + (p.codes && p.codes.length ? p.codes.map((c) => '<span class="badge bg-light text-dark me-1">' + esc(c.replace(/_/g, ' ')) + '</span>').join('') : '<span class="text-success"><i class="bx bx-check"></i> none</span>') + '</td></tr>').join('') + '</tbody>');
     }
     function ub() {
@@ -317,12 +345,45 @@
             section('Link-building opportunities', u.opportunities || [], [['Site', (r) => esc(r.domain)], ['Page', link], ['Authority', (r) => num(r.authority), 1]]) +
             section('Keyword ideas', u.keywords || [], [['Keyword', (r) => esc(r.keyword)], ['Searches / month', (r) => num(r.volume), 1], ['Difficulty', (r) => num(r.difficulty), 1], ['CPC', (r) => r.cpc !== null ? '$' + num(r.cpc, 2) : '—', 1]]) +
             section('Backlinks', u.backlinks || [], [['From', (r) => esc(r.domain)], ['Page', link], ['Authority', (r) => num(r.authority), 1]]) +
-            section('Top pages', u.topPages || [], [['Page', link], ['Traffic', (r) => num(r.traffic), 1]])
+            section('Your top pages', u.topPages || [], [['Page', link], ['Traffic', (r) => num(r.traffic), 1]]) +
+            section('Competitors\' top pages', u.competitorPages || [], [['Page', link], ['Site', (r) => esc(r.query || '')], ['Traffic', (r) => num(r.traffic), 1]])
         );
+        research();
     }
-    $('.seo-ub-queue').on('click', function () {
+
+    // the automatic research: one button, the AI reads everything together
+    function research() {
+        const r = D.research;
+        const report = r ? R.researchPage + '?siteId=' + SITE.id + '&report=' + r.id : R.researchPage + '?siteId=' + SITE.id;
+        const busy = r && (r.status === 'collecting' || r.status === 'analyzing');
+        let msg;
+        if (!r) {
+            msg = '<strong class="text-dark">No Ubersuggest research yet.</strong> <span class="text-secondary">One button: the SEO Helper looks up the site, its competitors and their best pages, backlinks, link-building chances and keyword ideas, then the AI reads it all together and writes a plan (to-dos in Problems, keywords tracked).</span>';
+        } else if (r.status === 'collecting') {
+            const p = r.progress;
+            msg = '<strong class="text-dark"><i class="bx bx-loader-alt bx-spin me-1"></i>Researching on Ubersuggest:</strong> <span class="text-dark">' + (p.done + p.failed) + ' of ' + p.total + ' look-ups in</span> <span class="text-secondary">(started ' + esc(r.startedAt) + ')</span>';
+        } else if (r.status === 'analyzing') {
+            msg = '<strong class="text-dark"><i class="bx bx-bot me-1"></i>The AI is reading the research…</strong>';
+        } else if (r.status === 'done') {
+            msg = '<strong class="text-dark">Research of ' + esc(r.analyzedAt || r.startedAt) + ':</strong> <span class="text-dark">' + esc((r.summary || '').length > 260 ? r.summary.slice(0, 260) + '…' : (r.summary || '')) + '</span>';
+        } else {
+            msg = '<strong class="text-danger"><i class="bx bx-error me-1"></i>The last research failed:</strong> <span class="text-dark">' + esc(r.error || '') + '</span>';
+        }
+        $('#ssResearch').html('<div class="flex-grow-1 small">' + msg + '</div><div class="d-flex gap-2 flex-wrap">' +
+            '<button type="button" class="btn btn-sm btn-primary" id="ssResearchNow"' + (busy ? ' disabled' : '') + '><i class="bx bx-search-alt me-1"></i>Research now</button>' +
+            '<a class="btn btn-sm btn-light" href="' + esc(report) + '">' + (r && r.status === 'done' ? 'Read the report' : 'Ubersuggest page') + ' →</a></div>');
+        researchPoll();
+    }
+    let rsTimer = null;
+    function researchPoll() {
+        const r = D && D.research;
+        if (r && (r.status === 'collecting' || r.status === 'analyzing') && !rsTimer) {
+            rsTimer = setTimeout(() => { rsTimer = null; if (!document.hidden) { Seo.get(R.data, { id: SITE.id }, { quiet: true }).then((res) => { D.research = res.data.research; research(); researchPoll(); }, () => {}); } else { researchPoll(); } }, 30000);
+        }
+    }
+    $('#ssResearch').on('click', '#ssResearchNow', function () {
         const $b = $(this).prop('disabled', true);
-        Seo.post(R.queue, { kind: $b.data('kind'), siteId: SITE.id, query: SITE.host }).then((res) => toastr.success(res.message), () => {}).finally(() => $b.prop('disabled', false));
+        Seo.post(R.start, { siteId: SITE.id }).then((res) => { toastr.success(res.message); load(); }, () => $b.prop('disabled', false));
     });
 
     // ---------- charts (90 days) ----------
