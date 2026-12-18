@@ -101,8 +101,10 @@ class StudioExtensionPosts
      * 2026-12-17: the version that sees a video in Facebook's newer post box (/post/create
      * shows it as a still with "Edit video" / "Remove video"; 1.7.0 looked for a <video>,
      * waited 2 minutes and gave up). A video on the profile waits for it; the rest do not.
+     * 2026-12-18: 1.9.1, which keeps its tab awake: Chrome loads no video in a tab that was never
+     * on screen, so Facebook's video box never finished opening and each try failed.
      */
-    public const PROFILE_VIDEO_AGENT = '1.7.1';
+    public const PROFILE_VIDEO_AGENT = '1.9.1';
 
     /**
      * 2026-12-18: the version that posts a link post (the link's preview card, no file): on the

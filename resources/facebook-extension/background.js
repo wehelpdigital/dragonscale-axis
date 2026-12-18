@@ -48,6 +48,9 @@
  *   (1.9.0, 2026-12-18) link posts (task.link, no file): profile_post pastes the address at
  *                 the bottom and waits for Facebook's link card; reddit_post kind "link" on the
  *                 submit page's "Link" tab (old.reddit's link form as the fallback).
+ *   (1.9.1, 2026-12-18) every step's tab is kept awake (keepAwake): Chrome does not draw a tab
+ *                 that was never on screen and loads no video in it, so Facebook's video and
+ *                 share boxes never finished opening there.
  *
  * facebook.js does the reading and pressing inside the tab, like a person: it
  * looks around first, waits a little before each press and types a few letters
@@ -76,7 +79,8 @@ const TIMEOUTS = {
   // the group's questions: DS AXIS's AI writes the answers, then they are typed
   group_join: 5 * MINUTE,
   // the file is downloaded first, and Facebook may take a while with a video (its reel editor: 1.5.0)
-  profile_post: 12 * MINUTE,
+  // (1.9.1: and it goes on uploading after Post; DS AXIS waits 20 minutes for the report)
+  profile_post: 18 * MINUTE,
   // a gallery uploads several pictures first (1.6.0)
   reddit_post: 8 * MINUTE,
   // the friend finder (1.8.0): reading a group scrolls a while; the others open one profile
@@ -227,10 +231,56 @@ async function waitLoaded(tabId, opts = {}) {
   throw fail('page_not_loaded', 'The ' + name + ' page did not finish loading.', { tabId });
 }
 
-/** The address opened in a new background tab, once Facebook (or Reddit: `site`) has drawn it. */
+/**
+ * (1.9.1, 2026-12-18) The step's tab, kept awake. Chrome does not draw a tab that was never on
+ * screen: videos do not load in it at all, boxes that fade in stay at opacity 0, and "is this on
+ * screen" checks never answer (measured in Chrome 159). Facebook's post box waits for the video,
+ * and its share box for the rest, so posts failed there again and again. Focus emulation makes
+ * Chrome treat the tab as one being looked at, while it stays in the background (Chrome minimized
+ * or covered too). It needs the "debugger" permission, used only here: on the tab this extension
+ * opened itself, for this one command, until the step ends. Chrome shows its "started debugging
+ * this browser" bar meanwhile; when it is refused or cancelled, the tab gets a window of its own.
+ */
+let awakeTab = null;
+
+async function keepAwake(tabId) {
+  try {
+    await chrome.debugger.attach({ tabId }, '1.3');
+    awakeTab = tabId;
+    await chrome.debugger.sendCommand({ tabId }, 'Emulation.setFocusEmulationEnabled', { enabled: true });
+  } catch (e) {
+    await letSleep(tabId);
+    await ownWindow(tabId);
+  }
+}
+
+/** The tab is an ordinary one again (left open for the admin, or about to close). */
+async function letSleep(tabId) {
+  if (awakeTab !== tabId) return;
+  awakeTab = null;
+  try { await chrome.debugger.detach({ tabId }); } catch (e) { /* closed, or let go already */ }
+}
+
+/** The second way: a window of its own is drawn as long as it is not minimized or fully covered. Never takes the focus. */
+async function ownWindow(tabId) {
+  try { await chrome.windows.create({ tabId, focused: false, width: 1200, height: 900 }); } catch (e) { /* the step still runs where it is */ }
+}
+
+if (chrome.debugger) {
+  chrome.debugger.onDetach.addListener((source, reason) => {
+    if (!source || source.tabId !== awakeTab) return;
+    awakeTab = null;
+    // "Cancel" pressed on Chrome's bar in the middle of a step
+    if (reason !== 'target_closed') ownWindow(source.tabId);
+  });
+}
+
+/** The address opened in a new background tab (awake before it loads), once Facebook (or Reddit: `site`) has drawn it. */
 async function openTab(url, onTab, site) {
-  const tab = await chrome.tabs.create({ url, active: false });
+  const tab = await chrome.tabs.create({ url: 'about:blank', active: false });
   onTab(tab.id);
+  await keepAwake(tab.id);
+  await chrome.tabs.update(tab.id, { url });
   return waitLoaded(tab.id, { site });
 }
 
@@ -645,6 +695,7 @@ async function closeTab(tabId, now) {
   if (!tabId) return;
   // a few seconds first, like a person, and so Facebook's page finishes what it was sending
   if (!now) await sleep(rand(4000, 10000));
+  await letSleep(tabId);
   try { await chrome.tabs.remove(tabId); } catch (e) { /* already closed */ }
 }
 
@@ -809,6 +860,7 @@ async function runTask(task) {
   if (FRIEND_STEPS.includes(type)) keepOpen = false;
   const where = type === 'group_share' ? 'group' : 'profile';
   if (keepOpen && tabId) {
+    await letSleep(tabId);
     if (task.dryRun) {
       await notify(tabId, outcome.ok ? 'Test done: nothing was posted' : 'Test stopped', outcome.ok
         ? 'The ' + (where === 'group' ? 'group’s post' : 'share') + ' box is filled in, in the Facebook tab. Close it, or press Post yourself if you want it posted.'

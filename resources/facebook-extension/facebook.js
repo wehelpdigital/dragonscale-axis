@@ -6,6 +6,11 @@
  *                Facebook's buttons say whose post they share, the one naming the Page: task.owner),
  *                "Share to Feed" / "Write post" when Facebook shows a menu (never the
  *                instant "Share now" that adds no words), the words, Post / Share now.
+ *                (1.9.1, 2026-12-18) The box is found when Facebook fades it in (a background tab
+ *                keeps it at opacity 0), draws it without role="dialog" (a reel's share sheet) or
+ *                shows only "Say something about this..." until pressed; menu items of any role;
+ *                Share pressed once more when nothing opened; Messenger's "Send" is never taken
+ *                for Share. When no box opens, the error says what was pressed and what opened.
  *  group_verify  a group's page: its name, whether you joined (or asked to), public or
  *                private, members, "admins review posts", whether you can post.
  *  group_share   (mode "share", 1.3.0) Facebook's own Share on the Page post > "Group" > the
@@ -46,6 +51,8 @@
  *                pasted at the bottom after a blank line (unless the words have it), and a wait
  *                for Facebook's link card; it posts with the address in the words even when the
  *                card did not show, and says so (result.linkCard).
+ *                (1.9.1, 2026-12-18) A video: after Post, waits up to 5 minutes while Facebook
+ *                says it is posting (before: 40 seconds), and keeps the tab while it uploads.
  *
  * It acts like a person: looks around (scrolls down with pauses, sometimes back up),
  * waits a little before every press, types the words a few letters at a time
@@ -62,7 +69,7 @@
  * to the page's own timer when the worker cannot answer.
  */
 (() => {
-  const V = 12;
+  const V = 13;
   if (globalThis.__axisFacebook && globalThis.__axisFacebook.v >= V) return;
 
   // ---- time ----
@@ -488,6 +495,9 @@
     return names.map((n) => letters(n)).filter((k) => k.length >= 3);
   }
 
+  /** A "Send this to friends" button that does not also say Share (the old layout's Share says both). */
+  const sendOnly = (el) => /^(send this to friends|ipadala ito sa mga kaibigan)/i.test(ariaOf(el)) && !SHARE_TEXT.test(textOf(el));
+
   /** The owner a Share button names ("Share X's post", "Ibahagi ang post ni X"), as letters; '' when it names no one. */
   const namedOwner = (el) => {
     const a = norm(ariaOf(el));
@@ -509,9 +519,13 @@
     if (all.some((el) => namedOwner(el))) {
       const owners = ownerKeys(task);
       const mine = all.filter((el) => { const n = namedOwner(el); return n && owners.some((o) => n.includes(o) || o.includes(n)); });
-      const plain = all.filter((el) => !namedOwner(el));
+      // (1.9.1) where Share buttons name the post's owner, "Send this to friends" is Messenger's Send: never the share
+      const plain = all.filter((el) => !namedOwner(el) && !sendOnly(el));
       // with no owner to go by, a lone named button is the post's own
       pool = mine.length ? mine : plain.length ? plain : (!owners.length && all.length === 1 ? all : []);
+    } else if (all.some((el) => !sendOnly(el))) {
+      // (1.9.1) a plain "Share" before a "Send this to friends" (the old layout's Share says both and stays)
+      pool = all.filter((el) => !sendOnly(el));
     }
     // several on a reel's page: the reel asked for, never the next one below it
     const pick = (list) => (list.length > 1 && viewingReel() ? reelShareButton(deepest(list), task) : list[0] || null);
@@ -535,34 +549,122 @@
 
   const COMMENT_BOX = /comment|reply|magkomento|komento|tumugon/i;
 
-  /** Places to type already on the page before the box was opened (comment boxes): never the box. */
+  /**
+   * What the Share button was pressed into. (1.9.1, 2026-12-18: a Page post's share kept failing
+   * with "the share box did not open". The box and its menu are now looked for with opacity left
+   * out (`shown`: a box Facebook fades in can stay at opacity 0 in a background tab), also where
+   * Facebook draws them without role="dialog" (a reel's share sheet), among menu items of any role,
+   * behind a "Say something about this..." line that opens the place to type, and with Share
+   * pressed once more when nothing at all opened. The error says what did open.)
+   */
+  // places to type already on the page before Share was pressed (comment boxes): never the box
   let before = new Set();
-  const editors = () => Array.from(document.querySelectorAll('[contenteditable="true"]'));
+  // dialogs and menus already open then, and the Share button pressed
+  let beforeScopes = new Set();
+  let pressedShare = null;
+  const editors = () => Array.from(document.querySelectorAll('[contenteditable="true"], [contenteditable="plaintext-only"]'));
+  const SCOPES = '[role="dialog"], [role="menu"], [role="listbox"]';
+  const CHOICES = SHARE_CANDIDATES + ', [role="menuitem"], [role="option"], [role="listitem"], [role="radio"]';
 
-  /** The topmost visible dialog with a NEW place to type (not a comment box): Facebook's share / post box. */
-  function composer() {
-    const list = dialogs();
+  /** Dialogs, menus and lists Facebook opened since Share was pressed (opacity left out). */
+  const openedScopes = () => Array.from(document.querySelectorAll(SCOPES)).filter(shown).filter((d) => !beforeScopes.has(d));
+
+  /** A new place to type in scope, not a comment box. */
+  const newBox = (scope) => Array.from(scope.querySelectorAll('[contenteditable="true"], [contenteditable="plaintext-only"]')).filter(shown)
+    .find((el) => !before.has(el) && !COMMENT_BOX.test(ariaOf(el) + ' ' + norm(el.getAttribute('aria-placeholder'))));
+
+  /** The block a share box drawn without role="dialog" lives in: up to the one holding its button, never the post's own Share. */
+  function holderOf(box) {
+    let best = box.parentElement || box;
+    for (let p = box.parentElement; p && p !== document.body; p = p.parentElement) {
+      if (pressedShare && p.contains(pressedShare)) break;
+      best = p;
+      if (postButton(p)) return p;
+    }
+    return best;
+  }
+
+  /**
+   * The topmost dialog with a NEW place to type (not a comment box): Facebook's share / post box.
+   * `anywhere` (the profile share): else a new place to type anywhere on the page, in its block.
+   */
+  function composer(anywhere) {
+    const list = Array.from(document.querySelectorAll('[role="dialog"]')).filter(shown);
     for (let i = list.length - 1; i >= 0; i--) {
-      const d = list[i];
-      const box = Array.from(d.querySelectorAll('[contenteditable="true"]')).filter(visible)
-        .find((el) => !before.has(el) && !COMMENT_BOX.test(ariaOf(el) + ' ' + norm(el.getAttribute('aria-placeholder'))));
-      if (box) return { dialog: d, box };
+      const box = newBox(list[i]);
+      if (box) return { dialog: list[i], box };
+    }
+    const box = anywhere ? newBox(document) : null;
+    return box ? { dialog: holderOf(box), box } : null;
+  }
+
+  const SHARED_NOTE = /(shared to (your )?(profile|feed|timeline)|shared on your (profile|timeline)|naibahagi( na)? sa|ibinahagi sa iyong)/i;
+  const FEED_ITEM = /^(share to feed|share to your feed|share to news feed|share to (your )?profile|share on (your )?(profile|feed|timeline)|post to (your )?(profile|feed)|write post|share with a post|ibahagi sa feed|ibahagi sa iyong (feed|profile)|ibahagi sa profile|sumulat ng post)\b/i;
+  const INSTANT = /^(share now|ibahagi ngayon)/i;
+  // (1.9.1) a share box may show only this line until it is pressed, then the place to type
+  const SAY = /^(say something about this|say something|write something|sabihin ang tungkol dito|magsabi ng (kahit )?ano|sumulat ng kahit ano)/i;
+
+  /** An item's first line ("Share to Feed" above its small print), or its first piece of text when the lines run together. */
+  function firstLine(el) {
+    const line = norm(String(el.innerText || '').split('\n').find((l) => l.trim()) || '');
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (norm(n.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP) });
+    const first = walk.nextNode();
+    return first && line.startsWith(norm(first.nodeValue)) ? norm(first.nodeValue) : line;
+  }
+
+  /** An item that says `re`: in what opened since Share was pressed (topmost first, items of any role), else a button anywhere outside the top bar. */
+  function choiceSaying(re) {
+    const hit = (scope, sel) => deepest(Array.from(scope.querySelectorAll(sel)).filter(shown).filter(outsideChrome)
+      .filter((el) => el !== pressedShare && (re.test(ariaOf(el)) || re.test(textOf(el)) || re.test(firstLine(el)))))[0] || null;
+    for (const sc of openedScopes().reverse()) {
+      const found = hit(sc, CHOICES);
+      if (found) return found;
+    }
+    return hit(document, SHARE_CANDIDATES + ', [role="menuitem"]');
+  }
+
+  /** In Facebook's share menu: the choice that opens a box with room for words. */
+  const feedChoice = () => choiceSaying(FEED_ITEM);
+
+  /** Facebook's instant "Share now" (adds no words). */
+  const instantChoice = () => choiceSaying(INSTANT);
+
+  /** A "Say something about this..." line in what opened, that is not yet a place to type. */
+  function sayPrompt() {
+    for (const sc of openedScopes().reverse()) {
+      const hit = deepest(Array.from(sc.querySelectorAll('[role="button"], [role="textbox"], [aria-placeholder], div, span')).filter(shown)
+        .filter((el) => !el.isContentEditable && (SAY.test(ariaOf(el)) || SAY.test(norm(el.getAttribute('aria-placeholder'))) || SAY.test(textOf(el)))))[0];
+      if (hit) return hit;
     }
     return null;
   }
 
-  const SHARED_NOTE = /(shared to (your )?(profile|feed|timeline)|shared on your (profile|timeline)|naibahagi( na)? sa|ibinahagi sa iyong)/i;
-  const FEED_ITEM = /^(share to feed|share to your feed|share to news feed|write post|share with a post|ibahagi sa feed|ibahagi sa iyong feed|sumulat ng post)\b/i;
-  const INSTANT = /^(share now|ibahagi ngayon)/i;
-
-  /** In Facebook's share menu: the choice that opens a box with room for words. */
-  function feedChoice() {
-    return clickables(document).filter(outsideChrome).find((el) => FEED_ITEM.test(ariaOf(el)) || FEED_ITEM.test(textOf(el))) || null;
+  /** What pressing Share opened, for the error: the button, then each new box or menu with what it offers. */
+  function openedDiag(button) {
+    const parts = ['pressed "' + said(button).slice(0, 40) + '"'];
+    const scopes = openedScopes();
+    if (!scopes.length) parts.push('no box or menu opened');
+    for (const sc of scopes.slice(-2)) {
+      const head = sc.querySelector('h1, h2, h3, [role="heading"]');
+      const name = ariaOf(sc) || (head ? textOf(head) : '');
+      const items = [];
+      for (const el of sc.querySelectorAll(CHOICES + ', [contenteditable="true"], [contenteditable="plaintext-only"], input, textarea')) {
+        if (!shown(el)) continue;
+        const typing = el.matches('[contenteditable="true"], [contenteditable="plaintext-only"], input, textarea');
+        const label = (ariaOf(el) || norm(el.getAttribute('placeholder')) || norm(el.getAttribute('aria-placeholder')) || (typing ? '' : textOf(el))).slice(0, 25);
+        const t = typing ? 'a place to type' + (label ? ' "' + label + '"' : '') : label ? '"' + label + '"' : '';
+        if (t && !items.includes(t)) items.push(t);
+        if (items.length >= 8) break;
+      }
+      parts.push('a ' + (sc.getAttribute('role') === 'dialog' ? 'box' : 'menu') + (name ? ' "' + name.slice(0, 30) + '"' : '') + ' with ' + (items.length ? items.join(', ') : 'nothing to press'));
+    }
+    parts.push('page ' + location.pathname.slice(0, 40) + ', tab ' + document.visibilityState);
+    return parts.join('; ').slice(0, 330);
   }
 
   /** The share box's own Post / Share now button, once Facebook turns it on. */
   function postButton(dialog) {
-    const all = clickables(dialog).filter((el) => !disabled(el));
+    const all = Array.from(dialog.querySelectorAll(CHOICES)).filter(shown).filter((el) => el !== pressedShare && !disabled(el));
     return all.find((el) => /^(share now|ibahagi ngayon)$/i.test(said(el)))
       || all.find((el) => /^(post|i-post|mag-post)$/i.test(said(el)))
       || all.find((el) => /^(share|ibahagi)$/i.test(said(el)))
@@ -570,7 +672,7 @@
   }
 
   function errorIn(dialog) {
-    const alert = dialog && Array.from(dialog.querySelectorAll('[role="alert"]')).filter(visible).map(textOf).find(Boolean);
+    const alert = dialog && Array.from(dialog.querySelectorAll('[role="alert"]')).filter(shown).map(textOf).find(Boolean);
     return alert || '';
   }
 
@@ -632,22 +734,47 @@
     step('Found the Share button');
     await pause(900, 2200);
     before = new Set(editors());
+    beforeScopes = new Set(document.querySelectorAll(SCOPES));
+    pressedShare = button;
+    hover(button);
+    await pause(150, 450);
     press(button);
 
-    // Facebook's share box (with room for words) or its share menu.
-    let box = await waitFor(() => composer() || (feedChoice() ? 'menu' : null), 10000);
-    if (box === 'menu') {
-      const choice = feedChoice();
-      step('Facebook showed its share menu: picking "' + said(choice).slice(0, 40) + '"');
-      await pause(700, 1600);
-      press(choice);
-      box = await waitFor(() => composer(), 10000);
+    // Facebook's share box (with room for words), its share menu, or a box showing only "Say something about this..."
+    const opened = () => composer(true) || (feedChoice() ? 'menu' : null) || (sayPrompt() ? 'prompt' : null);
+    let box = await waitFor(opened, 12000);
+    if (!box && !openedScopes().length) {
+      // nothing at all: Facebook may still have been loading its share box's code; Share once more
+      const again = shareButton(task) || (button.isConnected ? button : null);
+      if (again) {
+        step('Nothing opened yet: pressed Share again');
+        pressedShare = again;
+        hover(again);
+        await pause(300, 700);
+        press(again);
+        box = await waitFor(opened, 15000);
+      }
     }
-    if (!box || box === 'menu') {
-      const instant = clickables(document).some((el) => INSTANT.test(ariaOf(el)) || INSTANT.test(textOf(el)));
-      throw new FbError('no_composer', instant
-        ? 'Facebook only offered "Share now" (it adds no words), so nothing was shared.'
-        : 'Facebook’s share box did not open after pressing Share.');
+    for (let hop = 0; hop < 3 && (box === 'menu' || box === 'prompt'); hop++) {
+      if (box === 'menu') {
+        const choice = feedChoice();
+        step('Facebook showed its share menu: picking "' + said(choice).slice(0, 40) + '"');
+        await pause(700, 1600);
+        press(choice);
+        box = await waitFor(() => composer(true) || (sayPrompt() ? 'prompt' : null), 10000);
+      } else {
+        const line = sayPrompt();
+        step('Pressed "' + said(line).slice(0, 40) + '" to open the place to type');
+        await pause(400, 900);
+        press(line);
+        box = await waitFor(() => composer(true), 8000);
+      }
+    }
+    if (!box || typeof box === 'string') {
+      const diag = openedDiag(pressedShare || button);
+      throw new FbError('no_composer', instantChoice()
+        ? 'Facebook only offered "Share now" (it adds no words), so nothing was shared (' + diag + ').'
+        : 'Facebook’s share box did not open after pressing Share (' + diag + ').');
     }
     step('The share box opened');
 
@@ -667,6 +794,8 @@
     }
 
     const hadWords = letters(box.box.innerText).length > 0;
+    // (1.9.1) a box that was never drawn at full opacity (background tab) does not count as gone for being faint
+    const wasDrawn = visible(box.dialog);
     await pause(1200, 2600);
     try { await chrome.runtime.sendMessage({ cmd: 'pressed', taskId: task.id }); } catch (e) { /* the step still reports */ }
     press(post);
@@ -675,7 +804,7 @@
     // Done when the box goes away (or, in a background tab where Facebook's box may never
     // finish closing, when the words left it or Facebook's note says it was shared); its own error stays in it.
     const sharedNote = () => Array.from(document.querySelectorAll('[role="alert"], [role="status"], [aria-live]')).filter(shown).some((el) => SHARED_NOTE.test(textOf(el)));
-    const gone = await waitFor(() => !box.dialog.isConnected || !visible(box.dialog) || !box.box.isConnected
+    const gone = await waitFor(() => !box.dialog.isConnected || !shown(box.dialog) || (wasDrawn && !visible(box.dialog)) || !box.box.isConnected
       || (hadWords && !letters(box.box.innerText)) || sharedNote(), 30000, 500);
     if (!gone) {
       const err = errorIn(box.dialog);
@@ -1062,7 +1191,7 @@
    * waiting for the admins, or taken (the box closed, the words left it, or the post shows).
    * Throws "unsure" when it cannot tell. `where` is for the message ("the group").
    */
-  async function postAndWatch(task, c, dialog, post, words, step, where) {
+  async function postAndWatch(task, c, dialog, post, words, step, where, patience = 0) {
     // What Facebook already said before Post (a note in the box about admins reviewing
     // posts) is not its answer: only new words count.
     // (notices with no opacity check: in a background tab Facebook's notes may never finish fading in)
@@ -1115,13 +1244,20 @@
       post.dispatchEvent(new KeyboardEvent('keyup', enter));
     }
     if (!outcome) outcome = await waitFor(settled, 30000, 500);
+    if (!outcome && patience && posting()) {
+      // (1.9.1) a video: Facebook keeps its box open with "Posting" until the upload is done
+      step('Facebook is still uploading the video: waiting for it');
+      const until = Date.now() + patience * Math.max(scale(), 0.5);
+      while (!outcome && Date.now() < until && posting()) outcome = await waitFor(settled, 5000, 500);
+      if (!outcome) outcome = await waitFor(settled, 10000, 500);
+    }
     if (outcome && (outcome.closed || outcome.took)) outcome = (await waitFor(seen, 6000, 500)) || outcome;
 
     if (!outcome) {
       const err = errorIn(dialog);
       if (err) throw new FbError('fb_refused', 'Facebook did not post it: ' + err.slice(0, 200));
       throw new FbError('unsure', posting()
-        ? 'Post was pressed and Facebook was still posting after 40 seconds (its box did not close). Look at ' + where + '; the box is left open in Chrome.'
+        ? 'Post was pressed and Facebook was still posting after ' + (patience ? Math.round(patience / 60000) + ' minutes' : '40 seconds') + ' (its box did not close). Look at ' + where + '; the box is left open in Chrome.'
         : 'Post was pressed but Facebook did not react (the Post button stayed on and the words stayed in the box). Look at ' + where + '; the box is left open in Chrome.');
     }
     if (outcome.refused) {
@@ -2211,6 +2347,19 @@
     throw stuck('Facebook kept asking for more steps');
   }
 
+  // (1.9.1) Facebook may close its box and go on uploading, with a note saying so
+  const UPLOADING = /\b(uploading|posting|publishing)\b(?!.{0,20}\b(failed|error)\b)|ina-?upload|nag-?a-?upload|ipino-?post/i;
+
+  /** The tab stays until Facebook's "Uploading…" note is gone (5 minutes at most): closing it sooner would stop the video. */
+  async function uploadDone(step) {
+    const going = () => Array.from(document.querySelectorAll('[role="alert"], [role="status"], [aria-live], [role="progressbar"]')).filter(shown)
+      .some((el) => UPLOADING.test(ariaOf(el) + ' ' + textOf(el).slice(0, 200)));
+    await pause(8000, 12000);
+    if (!going()) return;
+    step('Facebook goes on uploading the video: the tab stays open for it');
+    await waitFor(() => !going(), 300000, 1000);
+  }
+
   async function profilePost(task, steps) {
     const step = (t) => steps.push(t);
     const caption = String(task.caption || '').trim();
@@ -2303,8 +2452,9 @@
         step('Test run: stopped before pressing it (nothing was posted)');
         return { ok: true, result: { posted: false, dryRun: true, reel: shownIn.reel || r.box !== shownIn.box, permalink: null, steps } };
       }
-      const outcome = await postAndWatch(task, r.c, r.box, r.post, caption, step, 'your profile');
+      const outcome = await postAndWatch(task, r.c, r.box, r.post, caption, step, 'your profile', 300000);
       step(outcome.took ? 'Facebook took the video: ' + outcome.took : 'Facebook closed its box');
+      await uploadDone(step);
       const mine = want.length >= 8 ? await waitFor(() => findPost(want, []), 10000, 700) : null;
       let permalink = mine ? await ownPostLinkIn(mine) : null;
       if (!permalink) permalink = await waitFor(() => toastLink(), 3000, 500);

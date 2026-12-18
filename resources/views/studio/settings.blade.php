@@ -371,11 +371,15 @@
                     <div class="row g-4">
                         <div class="col-lg-5">
                             <div class="st-sub mb-2">1. Install the extension</div>
+                            @if ($share->agentVersion && version_compare((string) $share->agentVersion, (string) $shareVersion, '<'))
+                                <div class="alert alert-warning py-2 mb-2 text-dark small"><i class="bx bx-error me-1"></i>Your Chrome has version {{ $share->agentVersion }}; the newest is {{ $shareVersion }}. Download it, unzip it over the old folder, then press the reload arrow on it in <code>chrome://extensions</code>. Your key stays.</div>
+                            @endif
                             <ol class="st-steps small mb-2">
                                 <li><a href="{{ route('studio-share.download') }}">Download the extension</a> (version {{ $shareVersion }}) and unzip it.</li>
                                 <li>In Chrome, open <code>chrome://extensions</code>, switch on <b>Developer mode</b>, press <b>Load unpacked</b> and pick the unzipped folder.</li>
                                 <li>Press <b>{{ $share->paired() ? 'Make a new key' : 'Make extension key' }}</b> below. Open the extension (the puzzle icon, then DS AXIS Facebook Sharer), paste the key and press <b>Connect</b>.</li>
                                 <li>Keep Chrome signed in to Facebook. Facebook in English works best (Facebook &gt; Settings &gt; Language).</li>
+                                <li>While it posts, Chrome shows a bar saying the extension "started debugging this browser". That is how its tab stays awake in the background, so videos and boxes load. Leave the bar; it goes away by itself.</li>
                             </ol>
                             <div class="d-flex flex-wrap gap-2">
                                 <a class="btn btn-sm btn-primary" href="{{ route('studio-share.download') }}"><i class="bx bx-download me-1"></i>Download extension</a>

@@ -295,7 +295,7 @@ class StudioExtensionPostsTest extends StudioTestCase
     public function test_a_video_on_the_profile_waits_for_the_extension_that_sees_it_in_facebooks_newer_post_box(): void
     {
         // 2026-12-17: Facebook's /post/create box shows a video as a still with "Edit video" / "Remove video";
-        // 1.7.0 looked for a <video>, gave up after 2 minutes ("did not show the video"): videos wait for 1.7.1
+        // 1.7.0 looked for a <video>, gave up after 2 minutes ("did not show the video"): videos wait for 1.7.1 (2026-12-18: for 1.9.1, which keeps its tab awake so the video loads)
         $this->paired(StudioExtensionPosts::REDDIT_AGENT);
         $video = $this->schedule($this->profile(), $this->media('video', 4000), 'A video for the profile.');
         $photo = $this->schedule($this->profile(), null, 'A photo for the profile.');
@@ -306,10 +306,10 @@ class StudioExtensionPostsTest extends StudioTestCase
         $this->api('POST', '/report', ['taskId' => 'pp-' . $photo->id, 'ok' => true])->assertOk();
         $this->travel(StudioExtensionPosts::GAP_MINUTES + 1)->minutes();
         $this->api('POST', '/next')->assertOk()->assertJsonPath('data.task', null)
-            ->assertJsonPath('data.message', 'Download the extension again (Studio > Settings) and reload it: version 1.7.1 is needed to post a video (Facebook\'s newer post box) on your Facebook profile.');
+            ->assertJsonPath('data.message', 'Download the extension again (Studio > Settings) and reload it: version 1.9.1 is needed to post a video (Facebook\'s newer post box) on your Facebook profile.');
         $this->assertSame('waiting', $this->step($video));
         $this->assertStringContainsString('the extension in your Chrome is version 1.7.0', (string) StudioExtensionPosts::note($video->fresh()));
-        $this->assertStringContainsString('version 1.7.1 is needed to post a video', (string) StudioExtensionPosts::extensionNote($this->admin()->id, 'fbprofile', $video->fresh()));
+        $this->assertStringContainsString('version 1.9.1 is needed to post a video', (string) StudioExtensionPosts::extensionNote($this->admin()->id, 'fbprofile', $video->fresh()));
         $this->assertNull(StudioExtensionPosts::extensionNote($this->admin()->id, 'fbprofile'));
 
         $this->version = StudioExtensionPosts::PROFILE_VIDEO_AGENT;
