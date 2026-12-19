@@ -22,6 +22,13 @@
             </div>
         @endif
 
+        @if (session('success'))
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                <i class="bx bx-check-circle me-2"></i>{{ session('success') }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        @endif
+
         <div class="row">
             {{-- Google --}}
             <div class="col-xl-6">
@@ -59,10 +66,6 @@
                                 <input class="form-check-input" type="checkbox" role="switch" id="oDaily" name="dailyAnalyze" value="1">
                                 <label class="form-check-label text-dark" for="oDaily">Check every site once a day (early morning), and keep the day's numbers</label>
                             </div>
-                            <div class="form-check form-switch mb-2">
-                                <input class="form-check-input" type="checkbox" role="switch" id="oJobs" name="extJobsOn" value="1">
-                                <label class="form-check-label text-dark" for="oJobs">Let the SEO Helper run the queued Ubersuggest look-ups</label>
-                            </div>
                             <div class="form-check form-switch mb-1">
                                 <input class="form-check-input" type="checkbox" role="switch" id="oResearch" name="autoResearch" value="1">
                                 <label class="form-check-label text-dark" for="oResearch">Research every site on Ubersuggest by itself, then let the AI study it all</label>
@@ -70,7 +73,7 @@
                             <div class="d-flex align-items-center gap-2 mb-3 ms-4 ps-1">
                                 <label for="oResearchDays" class="small text-secondary mb-0">every</label>
                                 <input type="number" class="form-control form-control-sm w-auto" id="oResearchDays" name="researchDays" min="3" max="60" step="1">
-                                <span class="small text-secondary">days (each research uses about 9 Ubersuggest searches)</span>
+                                <span class="small text-secondary">days (each research uses about 10 of the day's Ubersuggest searches)</span>
                             </div>
                             <label for="oCrawl" class="form-label">Pages to read in each check</label>
                             <div class="d-flex gap-2 align-items-center">
@@ -96,6 +99,23 @@
             </div>
 
             <div class="col-xl-6">
+                {{-- Ubersuggest --}}
+                <div class="card" id="ub">
+                    <div class="card-body">
+                        <h4 class="card-title text-dark mb-1"><i class="bx bx-bulb me-1"></i>Ubersuggest</h4>
+                        <p class="small text-secondary">The automatic research asks Ubersuggest for each website's keywords, competitors, backlinks and link-building chances. Connect your account once: you sign in
+                            on Ubersuggest's own page, and DS AXIS never sees your password. A free account is enough. After that it runs on the server by itself, with Chrome closed too.</p>
+                        <div id="uState"></div>
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                            <a href="{{ route('seo.ubersuggest.connect') }}" class="btn btn-primary btn-sm" id="uConnect"><i class="bx bx-plug me-1"></i><span>Connect Ubersuggest</span></a>
+                            <button type="button" class="btn btn-light btn-sm" id="uTest"><i class="bx bx-check-shield me-1"></i>Test</button>
+                            <a href="{{ route('seo.research') }}" class="btn btn-light btn-sm" id="uOpen"><i class="bx bx-search-alt me-1"></i>Ubersuggest research</a>
+                            <button type="button" class="btn btn-light btn-sm text-danger" id="uOff"><i class="bx bx-unlink me-1"></i>Disconnect</button>
+                        </div>
+                        <div class="form-text text-body-secondary mt-2">It uses the same daily searches as Ubersuggest's site (asking again about the same website or keyword that day is free).</div>
+                    </div>
+                </div>
+
                 {{-- Claude --}}
                 <div class="card">
                     <div class="card-body">
@@ -133,9 +153,9 @@
                 {{-- the extension --}}
                 <div class="card" id="ext">
                     <div class="card-body">
-                        <h4 class="card-title text-dark mb-1"><i class="bx bx-extension me-1"></i>SEO Helper (Chrome extension) for Ubersuggest</h4>
-                        <p class="small text-secondary">Ubersuggest has no API we can use, so this extension reads what the Ubersuggest web app shows you (keyword ideas, competitors,
-                            backlinks, link-building opportunities, top pages) and sends it here. It also opens the look-ups you queue, in a background tab, one at a time.</p>
+                        <h4 class="card-title text-dark mb-1"><i class="bx bx-extension me-1"></i>SEO Helper (Chrome extension) <span class="badge bg-light text-dark align-middle">Optional</span></h4>
+                        <p class="small text-secondary">The research does not need it. It is for when you look around on Ubersuggest yourself: the keyword ideas, backlinks and
+                            top pages you open there are kept here too.</p>
                         <div id="eState"></div>
                         <ol class="seo-steps-list small mt-3">
                             <li><a href="{{ route('seo.settings.ext-download') }}" class="fw-semibold"><i class="bx bx-download"></i> Download the extension</a> and unzip it.</li>
@@ -167,6 +187,7 @@
     const R = {
         google: @json(route('seo.settings.google')), gRemove: @json(route('seo.settings.google-remove')), gTest: @json(route('seo.settings.google-test')),
         ai: @json(route('seo.settings.ai')), aTest: @json(route('seo.settings.ai-test')), options: @json(route('seo.settings.options')), psi: @json(route('seo.settings.psi')),
+        ubTest: @json(route('seo.ubersuggest.test')), ubOff: @json(route('seo.ubersuggest.disconnect')),
         key: @json(route('seo.settings.ext-key')), status: @json(route('seo.settings.ext-status')),
     };
     const { esc } = Seo;
@@ -190,20 +211,26 @@
         $('#aClear').toggle(!!a.own);
 
         const o = S.options;
-        $('#oDaily').prop('checked', o.dailyAnalyze); $('#oJobs').prop('checked', o.extJobsOn); $('#oCrawl').val(o.crawlLimit);
+        $('#oDaily').prop('checked', o.dailyAnalyze); $('#oCrawl').val(o.crawlLimit);
         $('#oResearch').prop('checked', o.autoResearch); $('#oResearchDays').val(o.researchDays);
         $('#pState').html(S.speed.own
             ? '<span class="badge bg-success"><i class="bx bx-check me-1"></i>Key saved</span> <span class="small text-secondary">each check tests speed on phones</span>'
             : '<span class="badge bg-light text-dark"><i class="bx bx-minus me-1"></i>No key</span> <span class="small text-secondary">speed on phones is not tested</span>');
         $('#pClear').toggle(!!S.speed.own);
 
+        const u = S.ub;
+        $('#uState').html(u.connected
+            ? '<div class="alert alert-light text-dark mb-0"><i class="bx bx-check-circle text-success me-1"></i><strong>Connected</strong>' + (u.email ? ' as ' + esc(u.email) : '') + (u.since ? ' <span class="text-secondary">since ' + esc(u.since) + '</span>' : '') + '</div>'
+            : '<div class="alert alert-warning text-dark mb-0"><i class="bx bx-info-circle me-1"></i>' + esc(u.problem || 'Not connected yet: websites are not researched.') + '</div>');
+        $('#uConnect').toggleClass('btn-primary', !u.connected).toggleClass('btn-light', u.connected).find('span').text(u.connected ? 'Connect another account' : 'Connect Ubersuggest');
+        $('#uTest, #uOpen, #uOff').toggleClass('d-none', !u.connected);
+
         ext(S.ext);
     }
     function ext(e) {
         let h;
         if (!e.paired) { h = '<span class="badge bg-light text-dark"><i class="bx bx-minus me-1"></i>No key made yet</span>'; }
-        else if (e.online) { h = '<span class="badge bg-success"><i class="bx bx-check me-1"></i>On</span> <span class="small text-secondary">seen ' + esc(e.seenAt) + (e.version ? ', version ' + esc(e.version) : '') + '</span>'; }
-        else { h = '<span class="badge bg-warning text-dark"><i class="bx bx-time me-1"></i>Off</span> <span class="small text-secondary">' + (e.seenAt ? 'last seen ' + esc(e.seenAt) : 'never seen yet') + ' · key ' + esc(e.hint || '') + '</span>'; }
+        else { h = '<span class="badge bg-light text-dark"><i class="bx bx-key me-1"></i>Key ' + esc(e.hint || 'made') + '</span> <span class="small text-secondary">' + (e.seenAt ? 'last used ' + esc(e.seenAt) + (e.version ? ', version ' + esc(e.version) : '') : 'not used yet') + '</span>'; }
         if (e.version && e.latest && e.version !== e.latest) { h += ' <span class="badge bg-info text-white">Version ' + esc(e.latest) + ' is out: download it again</span>'; }
         $('#eState').html(h);
     }
@@ -243,9 +270,19 @@
         });
     });
 
+    $('#uTest').on('click', function () {
+        const $b = $(this).prop('disabled', true);
+        Seo.post(R.ubTest).then((res) => { toastr.success(res.message, '', { timeOut: 8000 }); S = res.data; render(); }, (e) => { if (e && e.data) { S = e.data; render(); } }).finally(() => $b.prop('disabled', false));
+    });
+    $('#uOff').on('click', function () {
+        Seo.confirm({ title: 'Disconnect Ubersuggest?', text: 'The automatic research stops until you connect it again. What came in stays.', okText: 'Disconnect', danger: true }).then((yes) => {
+            if (yes) { Seo.post(R.ubOff).then((res) => { toastr.success(res.message); S = res.data; render(); }); }
+        });
+    });
+
     $('#oForm').on('submit', function (e) {
         e.preventDefault();
-        Seo.post(R.options, { dailyAnalyze: $('#oDaily').is(':checked') ? 1 : 0, extJobsOn: $('#oJobs').is(':checked') ? 1 : 0, crawlLimit: $('#oCrawl').val(),
+        Seo.post(R.options, { dailyAnalyze: $('#oDaily').is(':checked') ? 1 : 0, crawlLimit: $('#oCrawl').val(),
             autoResearch: $('#oResearch').is(':checked') ? 1 : 0, researchDays: $('#oResearchDays').val() })
             .then((res) => { toastr.success(res.message); S = res.data; render(); });
     });

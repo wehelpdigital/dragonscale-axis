@@ -5,16 +5,19 @@ namespace App\Modules\SeoManager\Http\Controllers;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Services\Google;
 use App\Modules\SeoManager\Services\SeoAi;
+use App\Modules\SeoManager\Services\UbConnect;
+use App\Modules\SeoManager\Services\UbResearch;
 use App\Modules\SeoManager\Support\GoogleAuth;
 use App\Modules\SeoManager\Support\SeoExtension;
+use App\Modules\SeoManager\Support\UbError;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Validator;
 
 /**
  * SEO Manager > Settings: the Google service account (one key for every site's Search
- * Console and GA4), the Claude key and model, the checks' options and the SEO Helper
- * extension. Keys are kept encrypted and never sent back to the page.
+ * Console and GA4), the Ubersuggest connection, the Claude key and model, the checks' options
+ * and the SEO Helper extension. Keys are kept encrypted and never sent back to the page.
  */
 class SettingsController extends SeoController
 {
@@ -51,10 +54,10 @@ class SettingsController extends SeoController
             'options' => [
                 'dailyAnalyze' => (bool) $s->dailyAnalyze,
                 'crawlLimit' => (int) ($s->crawlLimit ?: 30),
-                'extJobsOn' => (bool) $s->extJobsOn,
                 'autoResearch' => (bool) $s->autoResearch,
                 'researchDays' => $s->researchEvery(),
             ],
+            'ub' => $s->ubStatus(),
             'speed' => ['own' => (bool) $s->psiKey()],
             'ext' => $s->extStatus() + ['latest' => SeoExtension::version(), 'serverUrl' => url('/')],
         ];
@@ -158,7 +161,6 @@ class SettingsController extends SeoController
         $s = SeoSetting::for($this->uid());
         $s->update([
             'dailyAnalyze' => $request->boolean('dailyAnalyze'),
-            'extJobsOn' => $request->boolean('extJobsOn'),
             'crawlLimit' => (int) $request->crawlLimit,
             'autoResearch' => $request->boolean('autoResearch'),
             'researchDays' => $request->filled('researchDays') ? (int) $request->researchDays : $s->researchEvery(),
@@ -185,6 +187,85 @@ class SettingsController extends SeoController
         $s->save();
 
         return $this->ok('Saved. The next check tests the home page and the busiest pages on a phone.', $this->state($s));
+    }
+
+    // ------------------------------------------------------------------ the Ubersuggest connection
+
+    /** Off to Ubersuggest's own sign-in page; it comes back to ubCallback(). */
+    public function ubConnect(Request $request)
+    {
+        try {
+            $begun = UbConnect::begin(route('seo.ubersuggest.callback'));
+        } catch (UbError $e) {
+            return $this->ubBack('error', $e->getMessage());
+        }
+        $request->session()->put('seo_ub_connect', ['uid' => $this->uid(), 'at' => time()] + $begun);
+
+        return redirect()->away($begun['url']);
+    }
+
+    /** Ubersuggest sends the admin back here with a code (or with why not). */
+    public function ubCallback(Request $request)
+    {
+        $begun = $request->session()->pull('seo_ub_connect');
+        if (!is_array($begun) || $begun['uid'] !== $this->uid() || $begun['at'] < time() - 3600
+            || !is_string($request->query('state')) || !hash_equals($begun['state'], $request->query('state'))) {
+            return $this->ubBack('error', 'That sign-in is too old or was started somewhere else. Press Connect Ubersuggest again.');
+        }
+        $code = $request->query('code');
+        if (!is_string($code) || $code === '') {
+            return $this->ubBack('error', $request->query('error') === 'access_denied'
+                ? 'You did not allow it on Ubersuggest, so nothing was connected.'
+                : 'Ubersuggest did not finish the sign-in. Press Connect Ubersuggest to try again.');
+        }
+        $s = SeoSetting::for($this->uid());
+        try {
+            (new UbConnect($s))->finish($code, $begun);
+        } catch (UbError $e) {
+            return $this->ubBack('error', $e->getMessage());
+        }
+        if (config('seo.run_after_response', true)) {
+            $uid = $this->uid();
+            dispatch(function () use ($uid) {
+                @set_time_limit(0);
+                @ignore_user_abort(true);
+                UbResearch::runFor($uid, true);
+            })->afterResponse();
+        }
+
+        return $this->ubBack('success', 'Ubersuggest is connected' . ($s->ubEmail ? ' (' . $s->ubEmail . ')' : '') . '. '
+            . ($s->autoResearch ? 'The research of your websites starts by itself now: see Ubersuggest research.' : 'Automatic research is off: turn it on below, or press Research now on the Ubersuggest research page.'));
+    }
+
+    private function ubBack(string $kind, string $message)
+    {
+        return redirect()->to(route('seo.settings') . '#ub')->with($kind, $message);
+    }
+
+    public function ubDisconnect()
+    {
+        $s = SeoSetting::for($this->uid());
+        (new UbConnect($s))->disconnect();
+
+        return $this->ok('Disconnected. Ubersuggest is no longer asked; what came in stays.', $this->state($s));
+    }
+
+    /** Does the connection answer, and how many of today's searches are left? */
+    public function ubTest()
+    {
+        $s = SeoSetting::for($this->uid());
+        $ub = new UbConnect($s);
+        if (!$ub->connected()) {
+            return $this->fail($s->ubError ?: 'Connect Ubersuggest first.', 422, $this->state($s));
+        }
+        try {
+            $r = (array) data_get($ub->call('user_limits'), 'usage.account.reports', []);
+        } catch (UbError $e) {
+            return $this->fail($e->getMessage(), 422, $this->state($s->refresh()));
+        }
+
+        return $this->ok('The connection works.' . (is_numeric($r['used'] ?? null) && is_numeric($r['limit'] ?? null)
+            ? ' Searches used today: ' . (int) $r['used'] . ' of ' . (int) $r['limit'] . '.' : ''), $this->state($s));
     }
 
     /** A new extension key (the old one stops working). Shown once. */

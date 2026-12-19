@@ -3,23 +3,23 @@
 namespace App\Modules\SeoManager\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Modules\SeoManager\Models\SeoExtJob;
 use App\Modules\SeoManager\Models\SeoSetting;
-use App\Modules\SeoManager\Models\SeoUbCapture;
 use App\Modules\SeoManager\Services\Ubersuggest;
 use App\Modules\SeoManager\Support\SeoExtension;
-use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
  * /api/seo-ext/v1/* for the "DS AXIS SEO Helper" extension (SeoExtensionToken has already
- * checked the key; the admin's settings row is the 'seoSetting' attribute).
+ * checked the key; the admin's settings row is the 'seoSetting' attribute). It keeps what the
+ * admin looks at on Ubersuggest; the look-ups DS AXIS needs itself go through the official
+ * connection (UbLookups).
  *
- *   GET  ping     -> {success, data: {latest, jobsOn, ubBase}}
- *   POST capture  {pageUrl, apiUrl, body, jobId?} -> {success, data: {id, kind, query, rows, site}}
- *   GET  next     -> {success, data: {job: {id, kind, query, url} | null}}
- *   POST done     {jobId, ok, error?} -> {success}
+ *   GET  ping     -> {success, data: {latest, ubBase}}
+ *   POST capture  {pageUrl, apiUrl, body, request?} -> {success, data: {id, kind, query, rows, site}}
+ *
+ * next and done are for the extension's first version (1.0.0), which also opened queued
+ * look-ups: there is never one for it any more.
  */
 class ExtensionController extends Controller
 {
@@ -39,16 +39,14 @@ class ExtensionController extends Controller
         $host = strtolower((string) parse_url($url, PHP_URL_HOST));
         $base = strtolower((string) parse_url((string) config('seo.ubersuggest.base'), PHP_URL_HOST));
 
-        return $host !== '' && ($host === $base || str_ends_with($host, '.neilpatel.com') || $host === 'neilpatel.com' || str_ends_with($host, '.ubersuggest.com'));
+        return $host !== '' && ($host === $base || Ubersuggest::among($host, ['ubersuggest.com', 'neilpatel.com']));
     }
 
     public function ping(Request $request)
     {
-        $s = $this->setting($request);
-
         return response()->json(['success' => true, 'data' => [
             'latest' => SeoExtension::version(),
-            'jobsOn' => (bool) $s->extJobsOn,
+            'jobsOn' => true,   // read by 1.0.0
             'ubBase' => rtrim((string) config('seo.ubersuggest.base'), '/'),
         ]]);
     }
@@ -65,13 +63,9 @@ class ExtensionController extends Controller
         if ($body === '' || strlen($body) > 8 * 1024 * 1024) {
             return self::error('bad_body', 'Nothing to read, or too big.');
         }
-        $job = $request->filled('jobId') ? SeoExtJob::forUser($s->usersId)->find((int) $request->jobId) : null;
-        $cap = Ubersuggest::capture((int) $s->usersId, $pageUrl, $apiUrl, $body, $job);
+        $cap = Ubersuggest::capture((int) $s->usersId, $pageUrl, $apiUrl, $body, mb_substr((string) $request->input('request'), 0, 20000));
         if (!$cap) {
             return response()->json(['success' => true, 'data' => null]);   // not SEO data: ignored
-        }
-        if ($job) {
-            $job->update(['captured' => (int) SeoUbCapture::where('jobId', $job->id)->sum('rows')]);
         }
 
         return response()->json(['success' => true, 'data' => [
@@ -80,38 +74,13 @@ class ExtensionController extends Controller
         ]]);
     }
 
-    public function next(Request $request)
+    public function next()
     {
-        $s = $this->setting($request);
-        if (!$s->extJobsOn) {
-            return response()->json(['success' => true, 'data' => ['job' => null]]);
-        }
-        $job = Ubersuggest::next((int) $s->usersId);
-
-        return response()->json(['success' => true, 'data' => ['job' => $job ? [
-            'id' => $job->id, 'kind' => $job->kind, 'query' => $job->query, 'url' => $job->url ?: Ubersuggest::pageUrl($job->kind, (string) $job->query),
-        ] : null]]);
+        return response()->json(['success' => true, 'data' => ['job' => null]]);
     }
 
-    public function done(Request $request)
+    public function done()
     {
-        $s = $this->setting($request);
-        $job = SeoExtJob::forUser($s->usersId)->find((int) $request->input('jobId'));
-        if (!$job) {
-            return self::error('not_found', 'No such look-up.', 404);
-        }
-        if ($job->status !== SeoExtJob::SENT && $job->status !== SeoExtJob::QUEUED) {
-            return response()->json(['success' => true]);
-        }
-        $captured = (int) SeoUbCapture::where('jobId', $job->id)->sum('rows');
-        $ok = $request->boolean('ok') && SeoUbCapture::where('jobId', $job->id)->exists();
-        $job->update([
-            'status' => $ok ? SeoExtJob::DONE : SeoExtJob::FAILED,
-            'doneAt' => Carbon::now(),
-            'captured' => $captured,
-            'error' => $ok ? null : mb_substr((string) ($request->input('error') ?: 'Ubersuggest showed nothing DS AXIS could read (signed out, or out of daily look-ups?).'), 0, 300),
-        ]);
-
         return response()->json(['success' => true]);
     }
 }

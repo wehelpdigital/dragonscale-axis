@@ -332,7 +332,7 @@ final class Reports
             'keywordsRanked' => $ids ? SeoKeyword::active()->whereIn('siteId', $ids)->whereNotNull('position')->count() : 0,
             'ubersuggest' => $ids ? SeoUbItem::whereIn('siteId', $ids)->count() : 0,
             'ubJobsWaiting' => SeoExtJob::forUser($userId)->whereIn('status', [SeoExtJob::QUEUED, SeoExtJob::SENT])->count(),
-            'extension' => $settings->extStatus(),
+            'ubConnected' => $settings->ub() !== null,
             'pages' => $ids ? SeoPage::whereIn('siteId', $ids)->count() : 0,
             'runs' => $ids ? SeoRun::whereIn('siteId', $ids)->where('status', SeoRun::DONE)->where('finishedAt', '>=', $since)->count() : 0,
             'running' => $ids ? SeoRun::whereIn('siteId', $ids)->whereIn('status', [SeoRun::QUEUED, SeoRun::RUNNING])->count() : 0,

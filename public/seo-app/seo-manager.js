@@ -83,6 +83,22 @@
         });
     }
 
+    /* POST something that asks Ubersuggest. Not connected yet: a window offers to connect it now. */
+    function askUb(url, data) {
+        return ajax('POST', url, data, { quiet: true }).catch(function (e) {
+            var to = e && e.data && e.data.connect;
+            if (to) {
+                confirmBox({
+                    title: 'Connect Ubersuggest first', okText: 'Connect Ubersuggest',
+                    html: esc(e.message) + '<br><br>You sign in once, on Ubersuggest\'s own page. After that the research runs by itself.'
+                }).then(function (yes) { if (yes) { w.location.href = to; } });
+            } else {
+                w.toastr && w.toastr.error((e && e.message) || 'Something went wrong.');
+            }
+            throw e;
+        });
+    }
+
     function copy(text) {
         var done = function () { w.toastr && w.toastr.success('Copied.'); };
         if (navigator.clipboard && w.isSecureContext) {
@@ -320,7 +336,7 @@
         esc: esc, num: num, pct: pct, path: path, download: download,
         get: function (url, data, opts) { return ajax('GET', url, data, opts); },
         post: function (url, data, opts) { return ajax('POST', url, data, opts); },
-        confirm: confirmBox, copy: copy,
+        askUb: askUb, confirm: confirmBox, copy: copy,
         sevBadge: sevBadge, statusBadge: statusBadge, issueCard: issueCard, bindIssues: bindIssues,
         scoreRing: scoreRing, connBadge: connBadge, CAT: CAT
     };

@@ -19,12 +19,12 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Ubersuggest research: the automatic research of every site (UbResearch: the look-ups, then the
- * AI's analysis of all of it together), what the SEO Helper extension brought in, and look-ups
- * to queue by hand.
+ * AI's analysis of all of it together), everything Ubersuggest answered, and look-ups by hand.
+ * Asking Ubersuggest needs its connection (Settings > Ubersuggest).
  */
 class ResearchController extends SeoController
 {
-    const TABS = ['keyword' => 'Keyword ideas', 'competitor' => 'Competitors', 'opportunity' => 'Link-building opportunities', 'backlink' => 'Backlinks', 'top_page' => 'Top pages'];
+    const TABS = ['keyword' => 'Keywords', 'competitor' => 'Competitors', 'opportunity' => 'Link-building opportunities', 'backlink' => 'Backlinks', 'top_page' => 'Top pages'];
 
     public function index(Request $request)
     {
@@ -38,7 +38,7 @@ class ResearchController extends SeoController
             'reportId' => (int) $request->report ?: null,
             'tabs' => self::TABS,
             'kinds' => array_intersect_key(Ubersuggest::KINDS, array_flip(Ubersuggest::QUEUEABLE)),
-            'ext' => SeoSetting::for($this->uid())->extStatus(),
+            'ub' => SeoSetting::for($this->uid())->ubStatus(),
             'ubBase' => rtrim((string) config('seo.ubersuggest.base'), '/'),
         ]);
     }
@@ -93,7 +93,7 @@ class ResearchController extends SeoController
             ])->all(),
             'captures' => SeoUbCapture::forUser($uid)->count(),
             'lastCapture' => optional(SeoUbCapture::forUser($uid)->orderByDesc('id')->first(['created_at']))->created_at?->format('Y-m-d H:i'),
-            'ext' => SeoSetting::for($uid)->extStatus(),
+            'ub' => SeoSetting::for($uid)->ubStatus(),
         ]);
     }
 
@@ -116,12 +116,21 @@ class ResearchController extends SeoController
         } elseif ($query === '' || mb_strlen($query) > 120) {
             return $this->fail('Type a keyword (up to 120 characters).');
         }
+        if ($no = $this->notConnected()) {
+            return $no;
+        }
         $job = Ubersuggest::queue($this->uid(), $site, $kind, $query);
-        $ext = SeoSetting::for($this->uid())->extStatus();
+        $this->runSoon();
 
-        return $this->ok($job->wasRecentlyCreated
-            ? ($ext['online'] ? 'Queued. The SEO Helper opens it in a background tab in a minute or two.' : 'Queued. It runs when the SEO Helper extension is on (Chrome open, signed in to Ubersuggest).')
-            : 'That look-up is already waiting.', ['id' => $job->id]);
+        return $this->ok($job->wasRecentlyCreated ? 'Asking Ubersuggest. The answer is here in a moment.' : 'That look-up is already on its way.', ['id' => $job->id]);
+    }
+
+    /** The answer when Ubersuggest has to be connected first; null when it is. */
+    private function notConnected()
+    {
+        $ub = SeoSetting::for($this->uid())->ubStatus();
+
+        return $ub['connected'] ? null : $this->fail($ub['problem'] ?: 'Connect Ubersuggest first: SEO Manager > Settings > Ubersuggest.', 422, ['connect' => route('seo.ubersuggest.connect')]);
     }
 
     public function cancel(Request $request)
@@ -162,7 +171,7 @@ class ResearchController extends SeoController
 
     // ------------------------------------------------------------------ automatic research
 
-    /** Every site with its latest research (moved on first), the settings, and whether the helper is on. */
+    /** Every site with its latest research (moved on first), the settings, and whether Ubersuggest is connected. */
     public function auto(Request $request)
     {
         if (!Schema::hasTable('seo_research')) {
@@ -179,8 +188,9 @@ class ResearchController extends SeoController
             $lastDone = $last && $last->status === SeoResearch::DONE ? $last : SeoResearch::active()->where('siteId', $site->id)->where('status', SeoResearch::DONE)->orderByDesc('id')->first();
             $next = null;
             if ($s->autoResearch && (!$last || !in_array($last->status, [SeoResearch::COLLECTING, SeoResearch::ANALYZING], true))) {
-                $at = $last ? $last->created_at->copy()->addDays($last->status === SeoResearch::FAILED ? 1 : $every) : Carbon::now();
-                $next = $at->lte(Carbon::now()) ? 'due now' : $at->timezone('Asia/Manila')->format('Y-m-d');
+                $at = !$last || ($last->status === SeoResearch::FAILED && $s->ubConnectedAt && $last->created_at->lte($s->ubConnectedAt)) ? Carbon::now()
+                    : $last->created_at->copy()->addDays($last->status === SeoResearch::FAILED ? 1 : $every);
+                $next = !$s->ub() ? 'once connected' : ($at->lte(Carbon::now()) ? 'due now' : $at->timezone('Asia/Manila')->format('Y-m-d'));
             }
 
             return [
@@ -195,8 +205,7 @@ class ResearchController extends SeoController
             'sites' => $rows,
             'auto' => (bool) $s->autoResearch,
             'every' => $every,
-            'ext' => $s->extStatus(),
-            'jobsOn' => (bool) $s->extJobsOn,
+            'ub' => $s->ubStatus(),
             'ai' => (new SeoAi($s))->ready(),
         ]);
     }
@@ -233,19 +242,18 @@ class ResearchController extends SeoController
         if ($sites->isEmpty()) {
             return $this->fail($request->boolean('all') ? 'Add a website first.' : 'Site not found.', 404);
         }
+        if ($no = $this->notConnected()) {
+            return $no;
+        }
         $new = 0;
         $last = null;
         foreach ($sites as $site) {
             $r = UbResearch::start($site, 'manual');
             $new += $r->wasRecentlyCreated ? 1 : 0;
-            $this->analyzeSoon($r);
             $last = $r;
         }
-        $s = SeoSetting::for($this->uid());
-        $ext = $s->extStatus();
-        $how = !$s->extJobsOn ? ' Queued look-ups are paused in Settings: turn them on to run it.'
-            : ($ext['online'] ? ' The SEO Helper runs the look-ups one by one (about a minute each); the AI reads them all when they are in.' : ' It runs when Chrome is open with the SEO Helper on and signed in to Ubersuggest.');
-        $msg = $new ? ($request->boolean('all') ? 'Research started for ' . $new . ' site(s).' : 'Research started.') . $how
+        $this->runSoon();
+        $msg = $new ? ($request->boolean('all') ? 'Research started for ' . $new . ' site(s).' : 'Research started.') . ' Ubersuggest is being asked now (a few minutes a site); then the AI reads it all and writes the plan.'
             : 'A research of ' . ($sites->count() > 1 ? 'every site' : 'this site') . ' is already on its way.';
 
         return $this->ok($msg, ['id' => optional($last)->id, 'research' => $last ? $last->toBrief(false) : null]);
@@ -262,6 +270,20 @@ class ResearchController extends SeoController
         $this->analyzeSoon($r);
 
         return $this->ok($r->status === SeoResearch::FAILED ? 'Nothing had come in yet, so there is nothing to analyze.' : 'Analyzing what came in. The report is ready in a minute or two.', $r->toBrief(false));
+    }
+
+    /** The waiting look-ups are asked after this answer is sent, and what is ready is analyzed (seo:work goes on with the rest). */
+    private function runSoon(): void
+    {
+        if (!config('seo.run_after_response', true)) {
+            return;
+        }
+        $uid = $this->uid();
+        dispatch(function () use ($uid) {
+            @set_time_limit(0);
+            @ignore_user_abort(true);
+            UbResearch::runFor($uid);
+        })->afterResponse();
     }
 
     /** A research whose look-ups are in is analyzed after this answer is sent (seo:work does it too). */

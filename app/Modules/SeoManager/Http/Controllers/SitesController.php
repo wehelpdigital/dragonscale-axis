@@ -16,6 +16,7 @@ use App\Modules\SeoManager\Services\Fixers\Fixer;
 use App\Modules\SeoManager\Services\Google;
 use App\Modules\SeoManager\Services\KeywordImport;
 use App\Modules\SeoManager\Services\Reports;
+use App\Modules\SeoManager\Services\Ubersuggest;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -277,7 +278,12 @@ class SitesController extends SeoController
             'behaviour' => Reports::behaviour([$site->id]),
             'keywords' => SeoKeyword::active()->where('siteId', $site->id)->count(),
             'ubersuggest' => [
-                'keywords' => $ub->get('keyword', collect())->sortByDesc('volume')->unique(fn ($i) => mb_strtolower((string) $i->keyword))->take(100)->values()->map(fn ($i) => $i->only(['keyword', 'volume', 'difficulty', 'cpc', 'query']))->all(),
+                // the keywords it ranks for and the competitors' ones apart from the ideas
+                'ranking' => $ub->get('keyword', collect())->filter(fn ($i) => $i->query === $site->host)->sortByDesc('volume')->unique(fn ($i) => mb_strtolower((string) $i->keyword))
+                    ->take(50)->values()->map(fn ($i) => $i->only(['keyword', 'volume', 'difficulty', 'url', 'extra']))->all(),
+                'competitorKeywords' => $ub->get('keyword', collect())->filter(fn ($i) => $i->query !== $site->host && Ubersuggest::isDomain($i->query))->sortByDesc('volume')
+                    ->unique(fn ($i) => mb_strtolower((string) $i->keyword))->take(50)->values()->map(fn ($i) => $i->only(['keyword', 'volume', 'difficulty', 'query']))->all(),
+                'keywords' => $ub->get('keyword', collect())->reject(fn ($i) => Ubersuggest::isDomain($i->query))->sortByDesc('volume')->unique(fn ($i) => mb_strtolower((string) $i->keyword))->take(100)->values()->map(fn ($i) => $i->only(['keyword', 'volume', 'difficulty', 'cpc', 'query']))->all(),
                 'competitors' => $ub->get('competitor', collect())->sortByDesc('traffic')->take(50)->values()->map(fn ($i) => $i->only(['domain', 'traffic', 'authority', 'extra']))->all(),
                 'opportunities' => $ub->get('opportunity', collect())->sortByDesc('authority')->take(100)->values()->map(fn ($i) => $i->only(['domain', 'url', 'authority', 'traffic', 'extra']))->all(),
                 'backlinks' => $ub->get('backlink', collect())->sortByDesc('authority')->take(100)->values()->map(fn ($i) => $i->only(['domain', 'url', 'authority', 'extra']))->all(),

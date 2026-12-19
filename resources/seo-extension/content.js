@@ -29,7 +29,7 @@
     if (e.source !== window || !e.data || e.data.source !== 'axis-seo-helper' || e.data.type !== 'capture') return;
     const d = e.data;
     try {
-      chrome.runtime.sendMessage({ cmd: 'capture', apiUrl: String(d.apiUrl || ''), pageUrl: String(d.pageUrl || location.href), body: String(d.body || '') }, (answer) => {
+      chrome.runtime.sendMessage({ cmd: 'capture', apiUrl: String(d.apiUrl || ''), pageUrl: String(d.pageUrl || location.href), body: String(d.body || ''), request: d.request ? String(d.request) : null }, (answer) => {
         if (chrome.runtime.lastError || !answer) return;
         if (answer.ok && answer.kept) note('DS AXIS kept: ' + answer.kept);
         else if (!answer.ok && answer.error && answer.loud) note('DS AXIS SEO Helper: ' + answer.error, true);

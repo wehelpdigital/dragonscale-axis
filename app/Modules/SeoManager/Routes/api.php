@@ -6,7 +6,8 @@ use Illuminate\Support\Facades\Route;
 
 /*
 | The "DS AXIS SEO Helper" Chrome extension (2026-12-18): it sends what the Ubersuggest web
-| app loads (keyword ideas, competitors, backlinks...) and runs the research DS AXIS queues.
+| app loads (keyword ideas, competitors, backlinks...) while the admin looks around there.
+| /next and /done are only for its first version.
 | Loaded by SeoManagerServiceProvider under /api with the 'api' group.
 | Authorization: Bearer seo_... (SEO Manager > Settings). Its own counter.
 */

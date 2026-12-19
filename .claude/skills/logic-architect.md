@@ -991,7 +991,7 @@ Check now (seo.sites.analyze) / seo:daily 05:30 → Analyzer::queue (one open ru
   gsc       service account JWT (webmasters.readonly) → searchAnalytics 28 d / the 28 before / 90 d daily → seo_daily
   ga        JWT (analytics.readonly) → runReport date / landingPage / channel (keyEvents dropped if refused) → seo_daily
   keywords  tracked keywords ← GSC queries (position, previous, clicks, ranking page) → seo_keyword_positions (1 a day)
-  ubersuggest  items captured by the extension for the site
+  ubersuggest  what the look-ups (and the optional extension) brought in for the site
   issues    rules → fingerprint sha1(code|url|subject) → new = open; not found again = gone only if its step ran
             (and its page was read); applied/done/gone found again = open "(It came back ...)"; dismissed stays
             fixType = auto when Fixer::for(site)->locate(url, field) finds the row (TouristGuide.ph rg_*, anee.io as_site_pages)
@@ -1007,12 +1007,18 @@ Approve (seo.issues.approve, in a DB transaction)
 Undo (seo.fixes.undo) → refused if already undone or the page changed since; before written back; applied issues reopen
 
 Extension "DS AXIS SEO Helper" (Bearer seo_..., SeoExtensionToken, 120/min)
-  app.neilpatel.com page loads JSON → inject.js (skips auth/account/billing/... paths) → POST /api/seo-ext/v1/capture
-      → Ubersuggest::capture: kind + query from the job or the URLs, raw JSON kept, rows of the biggest SEO-looking list;
+  optional since 1.1.0: only keeps what the admin looks at, opens nothing
+  ubersuggest.com page loads JSON → inject.js (skips auth/account/billing/... paths) → POST /api/seo-ext/v1/capture
+      → Ubersuggest::capture: kind + query from the URLs or the posted request, raw JSON kept, rows of the biggest SEO-looking list;
         lists of one page within 15 min add up, an older capture of the same look-up is replaced
-  queued look-ups (seo.research.queue) → GET /next (one at a time, 75 s apart, jobsOn) → background tab
-      → captures with jobId → POST /done (done only if something was captured, else failed);
-        sent and never answered for 10 min → failed (Ubersuggest::expire, also from seo:work)
+
+Ubersuggest look-ups (2026-12-20; its MCP server, no Chrome)
+  Connect (Settings) → UbConnect::begin → Ubersuggest's sign-in (OAuth, PKCE) → callback → finish → ubAuth encrypted
+  UbResearch::start / look-up by hand → seo_ext_jobs queued → UbLookups::run (lock per admin; after the response, else seo:work)
+      → UbConnect::call(tool) (token renewed when it ends) → Ubersuggest::keep → done
+      signed out → stays queued, the pages say Connect | preparing → again in 6 s × tries (≤ 12) | offline → 15·2^tries s (≤ 8)
+      limit / refused → failed with the reason | left by a dead worker 10 min → asked again
+  UbResearch::tick: competitors in → 3 closest: top_pages + domain_keywords, then backlink_opportunities → all in → analyze
 ```
 
 Rules: keys (Google JSON, Claude) are encrypted and never sent to the page or to Claude; the extension key is shown once and stored as sha256; no page is changed without Approve, and a change counts only when the database reads back the new value; problems from a source that did not answer this time are kept open. Tests: `tests/Feature/SeoManager` (`phpunit.seo.xml`).
@@ -1237,7 +1243,7 @@ Log::info(DB::getQueryLog());
 | `/api/check-process` | GET | Removed 2026-12-15 with the Crypto Checker (404 now) |
 | `/api/user` | GET | Get authenticated user (Sanctum) |
 | `/api/streamr/v1/*` | GET/POST/PUT | Streamr only (StreamrApiToken: bearer + timestamp + HMAC; 120/min) — see Section 8c |
-| `/api/seo-ext/v1/{ping,capture,next,done}` | GET/POST | The "DS AXIS SEO Helper" extension only (SeoExtensionToken: `Bearer seo_...`; 120/min) — see Section 8j |
+| `/api/seo-ext/v1/{ping,capture,next,done}` | GET/POST | The optional "DS AXIS SEO Helper" extension only (next: never a job, done: nothing, kept for 1.0.0) (SeoExtensionToken: `Bearer seo_...`; 120/min) — see Section 8j |
 
 ### Cron Jobs (Expected)
 
@@ -1245,7 +1251,7 @@ Log::info(DB::getQueryLog());
 |----------|----------|---------|
 | ~~Every 5 min~~ | ~~`/api/check-process?token=xxx`~~ | Removed 2026-12-15 with the Crypto Checker: switch off the outside cron that called it |
 | Every 5 min | `studio:fb-friends` (App\Console\Kernel, withoutOverlapping(10)) | Facebook > Friend finder: steps the extension never reported are given back; Claude scores the profiles read (Section 8i) |
-| Every minute | `seo:work` (App\Console\Kernel, withoutOverlapping(30), background) | SEO Manager: queued site checks (2 a minute), stuck checks failed, Ubersuggest look-ups never answered failed (Section 8j) |
+| Every minute | `seo:work` (App\Console\Kernel, withoutOverlapping(30), background) | SEO Manager: queued site checks (2 a minute), stuck checks failed, the automatic Ubersuggest research started when due, its look-ups asked, the reports written (Section 8j) |
 | Daily 05:30 | `seo:daily` (App\Console\Kernel, withoutOverlapping(120), background) | SEO Manager: a check of every site whose admin has "Check every day" on |
 | Every 15 min | `games:sync salpakan --seconds=720 --by=scheduler` (App\Console\Kernel) | Salpakan Tactics! players, activity, orders → AXIS; sales → /ecom-orders; players → Acumbamail; analytics codes read back |
 

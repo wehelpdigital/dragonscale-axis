@@ -119,7 +119,7 @@
         ga: { label: 'Google Analytics 4', icon: 'bx bx-line-chart', color: COL.src, title: () => 'Google Analytics 4', summary: say },
         gsc: { label: 'Search Console', icon: 'bx bxl-google', color: COL.src, title: () => 'Google Search Console', summary: say },
         keywords: { label: 'Tracked keywords', icon: 'bx bx-key', color: COL.src, title: () => 'Tracked keywords', summary: say },
-        ubersuggest: { label: 'Ubersuggest', icon: 'bx bx-bulb', color: COL.src, title: () => 'Ubersuggest (SEO Helper)', summary: say },
+        ubersuggest: { label: 'Ubersuggest', icon: 'bx bx-bulb', color: COL.src, title: () => 'Ubersuggest', summary: say },
         crawl: { label: 'Read the pages', icon: 'bx bx-spreadsheet', color: COL.src, title: () => 'Read the pages', summary: say },
         ai: { label: 'AI analysis', icon: 'bx bx-bot', color: COL.ai, title: () => 'AI analysis (Claude)', summary: say },
         issues: { label: 'Problems found', icon: 'bx bx-error-circle', color: COL.iss, title: () => 'Problems found', summary: say,
@@ -147,12 +147,11 @@
     let builder = null;
     function stats() {
         const p = state.pipeline;
-        const ext = p.extension || {};
         return { nodes: {
             ga: { text: p.ga.connected + ' of ' + p.sites + ' connected' },
             gsc: { text: p.gsc.connected + ' of ' + p.sites + ' connected' },
             kw: { text: num(p.keywords) + ' tracked · ' + num(p.keywordsRanked) + ' on Google' },
-            ub: { text: num(p.ubersuggest) + ' rows' + (p.ubJobsWaiting ? ' · ' + p.ubJobsWaiting + ' waiting' : '') + (ext.paired ? (ext.online ? ' · helper on' : ' · helper off') : ' · helper not set up') },
+            ub: { text: num(p.ubersuggest) + ' rows' + (p.ubJobsWaiting ? ' · ' + p.ubJobsWaiting + ' waiting' : '') + (p.ubConnected ? ' · connected' : ' · not connected') },
             crawl: { text: num(p.pages) + ' pages read' },
             ai: { text: num(p.runs) + ' checks in 30 days' + (p.running ? ' · ' + p.running + ' running' : '') + (p.ai.ready ? '' : ' · no AI key') },
             issues: { text: num(p.open) + ' open', branches: { auto: p.openAuto, manual: p.openManual } },

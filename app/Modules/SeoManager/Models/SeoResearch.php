@@ -5,15 +5,15 @@ namespace App\Modules\SeoManager\Models;
 use App\Models\BaseModel;
 
 /**
- * One automatic Ubersuggest research of a site (Services\UbResearch): the look-ups it queued for
- * the SEO Helper extension (seo_ext_jobs.researchId), then the AI's analysis of all of it
+ * One automatic Ubersuggest research of a site (Services\UbResearch): the look-ups it asked
+ * Ubersuggest for (seo_ext_jobs.researchId), then the AI's analysis of all of it
  * together (report), the to-dos it added (growth ideas) and the keywords it started tracking.
  */
 class SeoResearch extends BaseModel
 {
     protected $table = 'seo_research';
 
-    const COLLECTING = 'collecting';   // the look-ups are running in the extension
+    const COLLECTING = 'collecting';   // the look-ups are being asked
     const ANALYZING = 'analyzing';     // all in: waiting for / in the analysis
     const DONE = 'done';
     const FAILED = 'failed';

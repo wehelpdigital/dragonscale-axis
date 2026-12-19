@@ -828,7 +828,7 @@
                 </li>
 
                 <!-- SEO Manager (2026-12-17): each company's websites with Search Console, GA4, tracked keywords and Ubersuggest
-                     (the "DS AXIS SEO Helper" extension), AI analysis, problems with Approve to fix -->
+                     (its official connection), AI analysis, problems with Approve to fix -->
                 @if (Route::has('seo.dashboard'))
                 @php
                     $seoOpen = request()->is('seo-*');

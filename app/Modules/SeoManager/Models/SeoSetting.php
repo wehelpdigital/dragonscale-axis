@@ -9,8 +9,8 @@ use Illuminate\Support\Str;
 
 /**
  * SEO Manager > Settings, one row per admin: the Google service account (encrypted), the
- * Claude key (encrypted) and model, the extension key (only its sha256 is kept) and the
- * checks' settings. Secrets are in $hidden and never sent to the browser.
+ * Claude key (encrypted) and model, the Ubersuggest connection (encrypted), the extension key
+ * (only its sha256 is kept) and the checks' settings. Secrets are in $hidden and never sent to the browser.
  */
 class SeoSetting extends BaseModel
 {
@@ -25,10 +25,11 @@ class SeoSetting extends BaseModel
         'extJobsOn', 'dailyAnalyze', 'crawlLimit', 'autoResearch', 'researchDays', 'delete_status',
     ];
 
-    protected $hidden = ['googleCredentials', 'aiKey', 'extTokenHash', 'psiKey'];
+    protected $hidden = ['googleCredentials', 'aiKey', 'extTokenHash', 'psiKey', 'ubAuth'];
 
     protected $casts = [
         'extSeenAt' => 'datetime',
+        'ubConnectedAt' => 'datetime',
         'extJobsOn' => 'boolean',
         'dailyAnalyze' => 'boolean',
         'crawlLimit' => 'integer',
@@ -105,6 +106,32 @@ class SeoSetting extends BaseModel
     {
         $key = trim((string) $key);
         $this->attributes['psiKey'] = $key !== '' ? Crypt::encryptString($key) : null;
+    }
+
+    // ---- Ubersuggest (Services\UbConnect) ----
+
+    /** The connection: clientId, accessToken, refreshToken, expiresAt; null when there is none. */
+    public function ub(): ?array
+    {
+        $a = json_decode((string) self::open($this->attributes['ubAuth'] ?? null), true);
+
+        return is_array($a) && !empty($a['accessToken']) && !empty($a['clientId']) ? $a : null;
+    }
+
+    public function setUb(?array $auth): void
+    {
+        $this->attributes['ubAuth'] = $auth ? Crypt::encryptString(json_encode($auth)) : null;
+    }
+
+    /** What the pages show about it (never the tokens). */
+    public function ubStatus(): array
+    {
+        return [
+            'connected' => $this->ub() !== null,
+            'email' => $this->ubEmail,
+            'since' => $this->ubConnectedAt ? $this->ubConnectedAt->timezone('Asia/Manila')->format('Y-m-d H:i') : null,
+            'problem' => $this->ub() ? null : $this->ubError,
+        ];
     }
 
     /** Days between automatic Ubersuggest research of a site (3-60, 7 when unset). */

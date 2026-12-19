@@ -9,10 +9,12 @@ use App\Modules\SeoManager\Models\SeoUbCapture;
 use App\Modules\SeoManager\Models\SeoUbItem;
 use App\Modules\SeoManager\Support\SeoExtension;
 
-/** The "DS AXIS SEO Helper" extension's API (/api/seo-ext/v1/*) and the look-ups queued for it. */
+/** The "DS AXIS SEO Helper" extension's API (/api/seo-ext/v1/*): it keeps what the admin looks at on Ubersuggest. */
 class ExtensionTest extends SeoTestCase
 {
-    private const PAGE = 'https://app.neilpatel.com/en/ubersuggest/keyword_ideas?keyword=resort%20in%20batangas&lang=en&locId=2608';
+    use FakesUbersuggest;
+
+    private const PAGE = 'https://ubersuggest.com/en/research-topics/keyword-ideas?keyword=resort%20in%20batangas&lang=en&locId=2608';
 
     private function token(): string
     {
@@ -21,7 +23,7 @@ class ExtensionTest extends SeoTestCase
 
     private function ext(string $token): self
     {
-        return $this->withHeaders(['Authorization' => 'Bearer ' . $token, 'X-Agent-Version' => '1.0.0', 'Accept' => 'application/json']);
+        return $this->withHeaders(['Authorization' => 'Bearer ' . $token, 'X-Agent-Version' => '1.1.0', 'Accept' => 'application/json']);
     }
 
     private static function ideas(int $n, int $from = 1): string
@@ -47,9 +49,9 @@ class ExtensionTest extends SeoTestCase
 
         $this->ext($token)->getJson('/api/seo-ext/v1/ping')->assertOk()
             ->assertJsonPath('data.latest', SeoExtension::version())
-            ->assertJsonPath('data.jobsOn', true);
+            ->assertJsonPath('data.ubBase', 'https://ubersuggest.com');
         $s->refresh();
-        $this->assertSame('1.0.0', $s->extVersion);
+        $this->assertSame('1.1.0', $s->extVersion);
         $this->assertTrue($s->extStatus()['online']);
 
         // a new key replaces the old one
@@ -64,7 +66,7 @@ class ExtensionTest extends SeoTestCase
 
         $this->ext($token)->postJson('/api/seo-ext/v1/capture', [
             'pageUrl' => self::PAGE,
-            'apiUrl' => 'https://app.neilpatel.com/api/keyword_suggestions?keyword=resort%20in%20batangas&locId=2608',
+            'apiUrl' => 'https://ubersuggest.com/api/keyword_suggestions?keyword=resort%20in%20batangas&locId=2608',
             'body' => self::ideas(3),
         ])->assertOk()->assertJsonPath('data.kind', 'keyword_ideas')->assertJsonPath('data.rows', 3)
             ->assertJsonPath('data.query', 'resort in batangas');
@@ -80,7 +82,7 @@ class ExtensionTest extends SeoTestCase
         // the questions list of the same page a moment later adds its new rows only
         $this->ext($token)->postJson('/api/seo-ext/v1/capture', [
             'pageUrl' => self::PAGE,
-            'apiUrl' => 'https://app.neilpatel.com/api/keyword_questions?keyword=resort%20in%20batangas',
+            'apiUrl' => 'https://ubersuggest.com/api/keyword_questions?keyword=resort%20in%20batangas',
             'body' => self::ideas(3, 3),
         ])->assertOk();
         $this->assertSame(5, SeoUbItem::count());
@@ -89,7 +91,7 @@ class ExtensionTest extends SeoTestCase
         $this->travel(1)->days();
         $this->ext($token)->postJson('/api/seo-ext/v1/capture', [
             'pageUrl' => self::PAGE,
-            'apiUrl' => 'https://app.neilpatel.com/api/keyword_suggestions?keyword=resort%20in%20batangas',
+            'apiUrl' => 'https://ubersuggest.com/api/keyword_suggestions?keyword=resort%20in%20batangas',
             'body' => self::ideas(2, 10),
         ])->assertOk();
         $this->assertSame(['resort in batangas 10', 'resort in batangas 11'], SeoUbItem::orderBy('id')->pluck('keyword')->all());
@@ -105,82 +107,80 @@ class ExtensionTest extends SeoTestCase
         $token = $this->token();
 
         $this->ext($token)->postJson('/api/seo-ext/v1/capture', [
-            'pageUrl' => self::PAGE, 'apiUrl' => 'https://app.neilpatel.com/api/users/me',
+            'pageUrl' => self::PAGE, 'apiUrl' => 'https://ubersuggest.com/api/users/me',
             'body' => json_encode(['email' => 'someone@example.test', 'list' => [['keyword' => 'x', 'volume' => 1]]]),
         ])->assertOk()->assertJsonPath('data', null);
         $this->ext($token)->postJson('/api/seo-ext/v1/capture', [
             'pageUrl' => 'https://www.google.com/search?q=x', 'apiUrl' => 'https://www.google.com/x', 'body' => self::ideas(2),
         ])->assertStatus(422);
         $this->ext($token)->postJson('/api/seo-ext/v1/capture', [
-            'pageUrl' => self::PAGE, 'apiUrl' => 'https://app.neilpatel.com/api/flags', 'body' => json_encode(['darkMode' => true]),
+            'pageUrl' => self::PAGE, 'apiUrl' => 'https://ubersuggest.com/api/flags', 'body' => json_encode(['darkMode' => true]),
         ])->assertOk()->assertJsonPath('data', null);
         $this->ext($token)->postJson('/api/seo-ext/v1/capture', [
-            'pageUrl' => self::PAGE, 'apiUrl' => 'https://app.neilpatel.com/api/x', 'body' => 'not json',
+            'pageUrl' => self::PAGE, 'apiUrl' => 'https://ubersuggest.com/api/x', 'body' => 'not json',
         ])->assertOk()->assertJsonPath('data', null);
 
         $this->assertSame(0, SeoUbCapture::count());
         $this->assertSame(0, SeoUbItem::count());
     }
 
-    public function test_queued_look_ups_go_out_one_at_a_time_with_a_calm_gap_and_end_done_or_failed(): void
+    public function test_the_new_sites_answers_are_kept_as_what_they_are(): void
     {
         $token = $this->token();
-        $admin = $this->admin();
         $site = $this->site('touristguideph', 'https://touristguide.ph');
+        $send = fn (string $page, string $api, array $body, ?array $asked = null) => $this->ext($token)->postJson('/api/seo-ext/v1/capture', [
+            'pageUrl' => 'https://ubersuggest.com/en/' . $page, 'apiUrl' => 'https://ubersuggest.com/api/' . $api, 'body' => json_encode($body), 'request' => $asked ? json_encode($asked) : null,
+        ])->assertOk();
 
-        $this->actingAs($admin)->postJson('/seo-research-queue', ['kind' => 'keyword_ideas', 'query' => 'resort in batangas', 'siteId' => $site->id])->assertOk();
-        $this->actingAs($admin)->postJson('/seo-research-queue', ['kind' => 'keyword_ideas', 'query' => 'resort in batangas', 'siteId' => $site->id])
-            ->assertOk()->assertJsonPath('message', 'That look-up is already waiting.');
-        $this->actingAs($admin)->postJson('/seo-research-queue', ['kind' => 'competitors', 'siteId' => $site->id])->assertOk();
-        $this->actingAs($admin)->postJson('/seo-research-queue', ['kind' => 'competitors', 'query' => 'nope'])->assertStatus(422);
-        $this->assertSame(2, SeoExtJob::count());
+        // a keyword search is posted: what it asked for is in the request, not in the address
+        $send('research-topics/keyword-ideas', 'match_keywords', self::ubReal('match_keywords', ['keywords' => ['Beach Resort']]), ['keywords' => ['Beach Resort'], 'locId' => 2608, 'language' => 'en'])
+            ->assertJsonPath('data.kind', 'keyword_ideas')->assertJsonPath('data.query', 'Beach Resort')->assertJsonPath('data.rows', 6);
+        // the domain pages ask with the address
+        $send('competitive-research/traffic-overview?domain=touristguide.ph', 'domain_overview?domain=www.touristguide.ph&locId=2608', self::ubReal('domain_overview', ['domain' => 'touristguide.ph']))
+            ->assertJsonPath('data.kind', 'domain_overview')->assertJsonPath('data.query', 'touristguide.ph')->assertJsonPath('data.site', $site->name);
+        $send('competitive-research/traffic-overview?domain=touristguide.ph', 'domain_keywords?domain=touristguide.ph', self::ubReal('domain_keywords', ['domain' => 'touristguide.ph']))
+            ->assertJsonPath('data.kind', 'domain_keywords')->assertJsonPath('data.rows', 2);
+        $send('competitive-research/top-pages?domain=touristguide.ph', 'domain_top_pages?domain=touristguide.ph', self::ubReal('domain_top_pages', ['domain' => 'touristguide.ph']))
+            ->assertJsonPath('data.kind', 'top_pages')->assertJsonPath('data.rows', 2);
+        $send('backlinks/overview?domain=touristguide.ph', 'backlinks?domain=touristguide.ph', self::ubReal('backlinks', ['domain' => 'touristguide.ph']))
+            ->assertJsonPath('data.kind', 'backlinks')->assertJsonPath('data.rows', 2);
+        $send('backlinks/opportunity?domain=touristguide.ph', 'backlink_opportunity', self::ubReal('backlink_opportunity', []),
+            ['positive_targets' => [['target' => 'travelph.com']], 'negative_targets' => [['target' => 'touristguide.ph', 'scope' => 'domain']]])
+            ->assertJsonPath('data.kind', 'backlink_opportunities')->assertJsonPath('data.query', 'touristguide.ph');
+        $this->assertSame(['backlink' => 2, 'keyword' => 9, 'opportunity' => 2, 'top_page' => 2], SeoUbItem::selectRaw('kind, count(*) n')->groupBy('kind')->orderBy('kind')->pluck('n', 'kind')->all());
+        $news = SeoUbItem::where('domain', 'news.ph')->first();
+        $this->assertSame(['https://news.ph/top-beaches', 55], [$news->url, $news->authority]);
 
-        $job = $this->ext($token)->getJson('/api/seo-ext/v1/next')->assertOk()->json('data.job');
-        $this->assertSame('keyword_ideas', $job['kind']);
-        $this->assertStringStartsWith('https://app.neilpatel.com/en/ubersuggest/keyword_ideas?keyword=resort%20in%20batangas', $job['url']);
-
-        // one at a time
-        $this->ext($token)->getJson('/api/seo-ext/v1/next')->assertJsonPath('data.job', null);
-
-        // the job's tab sends its data, then says it is done
-        $this->ext($token)->postJson('/api/seo-ext/v1/capture', [
-            'pageUrl' => $job['url'], 'apiUrl' => 'https://app.neilpatel.com/api/anything', 'body' => self::ideas(4), 'jobId' => $job['id'],
-        ])->assertOk()->assertJsonPath('data.rows', 4);
-        $this->ext($token)->postJson('/api/seo-ext/v1/done', ['jobId' => $job['id'], 'ok' => true])->assertOk();
-        $j = SeoExtJob::find($job['id']);
-        $this->assertSame(SeoExtJob::DONE, $j->status);
-        $this->assertSame(4, (int) $j->captured);
-        $this->assertSame($site->id, (int) SeoUbItem::value('siteId'));
-
-        // a calm gap before the next one
-        $this->ext($token)->getJson('/api/seo-ext/v1/next')->assertJsonPath('data.job', null);
-        $this->travel(80)->seconds();
-        $next = $this->ext($token)->getJson('/api/seo-ext/v1/next')->json('data.job');
-        $this->assertSame('competitors', $next['kind']);
-        $this->assertSame('touristguide.ph', $next['query']);
-
-        // "done" with nothing read is a failure, never a success
-        $this->ext($token)->postJson('/api/seo-ext/v1/done', ['jobId' => $next['id'], 'ok' => true])->assertOk();
-        $this->assertSame(SeoExtJob::FAILED, SeoExtJob::find($next['id'])->status);
+        // the account's own calls are never kept, whatever they hold
+        $n = SeoUbCapture::count();
+        foreach (['get_token', 'user', 'user/tiers', 'user_action', 'search_history', 'geolocation', 'projects', 'projects/77/keywords'] as $api) {
+            $send('research-topics/keyword-ideas', $api, ['list' => [['keyword' => 'x', 'volume' => 10], ['keyword' => 'y', 'volume' => 20]]])->assertJsonPath('data', null);
+        }
+        $this->assertSame($n, SeoUbCapture::count());
     }
 
-    public function test_a_look_up_never_answered_is_given_up_by_the_worker_and_jobs_can_be_paused(): void
+    public function test_the_first_version_still_installed_gets_no_look_ups_and_does_no_harm(): void
     {
         $token = $this->token();
-        $this->actingAs($this->admin())->postJson('/seo-research-queue', ['kind' => 'keyword_ideas', 'query' => 'hotels in baguio'])->assertOk();
-        $job = $this->ext($token)->getJson('/api/seo-ext/v1/next')->json('data.job');
+        $this->connectUbersuggest();
+        $site = $this->site('touristguideph', 'https://touristguide.ph');
+        $this->actingAs($this->admin())->postJson('/seo-research-queue', ['kind' => 'keyword_ideas', 'query' => 'hotels in baguio', 'siteId' => $site->id])->assertOk();
+        $job = SeoExtJob::firstOrFail();
+        $this->ext($token)->getJson('/api/seo-ext/v1/ping')->assertOk()->assertJsonPath('data.jobsOn', true);
+        $this->ext($token)->getJson('/api/seo-ext/v1/next')->assertOk()->assertJsonPath('data.job', null);
+        $this->ext($token)->postJson('/api/seo-ext/v1/done', ['jobId' => $job->id, 'ok' => false, 'error' => 'Ubersuggest showed nothing'])->assertOk();
+        $this->assertSame(SeoExtJob::QUEUED, $job->refresh()->status);
+    }
 
-        $this->travel(11)->minutes();
-        $this->artisan('seo:work')->assertExitCode(0);
-        $j = SeoExtJob::find($job['id']);
-        $this->assertSame(SeoExtJob::FAILED, $j->status);
-        $this->assertSame('The extension did not send anything back.', $j->error);
-
-        // look-ups paused in Settings: the extension gets none
-        $this->actingAs($this->admin())->postJson('/seo-research-queue', ['kind' => 'keyword_ideas', 'query' => 'beach in zambales'])->assertOk();
-        $s = SeoSetting::for($this->admin()->id);
-        $s->update(['extJobsOn' => false]);
-        $this->ext($token)->getJson('/api/seo-ext/v1/next')->assertJsonPath('data.job', null);
-        $this->ext($token)->getJson('/api/seo-ext/v1/ping')->assertJsonPath('data.jobsOn', false);
+    public function test_the_extension_handed_out_is_for_the_new_site_and_asks_chrome_for_little(): void
+    {
+        $m = json_decode(file_get_contents(SeoExtension::folder() . '/manifest.json'), true);
+        $this->assertSame('1.1.0', SeoExtension::version());
+        $this->assertSame(['storage'], $m['permissions']);
+        foreach ($m['content_scripts'] as $c) {
+            $this->assertContains('https://ubersuggest.com/*', $c['matches']);
+        }
+        $this->actingAs($this->admin())->get('/seo-settings-ext-download')->assertOk()->assertDownload('ds-axis-seo-helper-1.1.0.zip');
+        $this->get('/seo-settings')->assertOk()->assertSee('Optional')->assertSee('Connect Ubersuggest')->assertDontSee('extJobsOn');
     }
 }

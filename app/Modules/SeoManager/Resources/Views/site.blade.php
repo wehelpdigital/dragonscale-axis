@@ -336,14 +336,16 @@
         const section = (title, rows, cols) => '<h6 class="text-dark mt-3">' + title + ' <span class="badge bg-light text-dark">' + rows.length + '</span></h6>' + (rows.length
             ? '<div class="table-responsive"><table class="table table-sm seo-table axc-table"><thead><tr>' + cols.map((c) => '<th' + (c[2] ? ' class="text-end"' : '') + '>' + c[0] + '</th>').join('') + '</tr></thead><tbody>' +
               rows.slice(0, 30).map((r) => '<tr>' + cols.map((c) => '<td' + (c[2] ? ' class="text-end"' : ' class="text-dark"') + '>' + c[1](r) + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>'
-            : '<p class="small text-secondary">Nothing yet: press the button above, or open it in Ubersuggest with the SEO Helper on.</p>');
+            : '<p class="small text-secondary">Nothing yet: press the button above.</p>');
         const link = (r) => r.url ? '<a class="seo-url" href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.url) + '">' + esc(r.url) + '</a>' : '';
         const total = (u.keywords || []).length + (u.competitors || []).length + (u.opportunities || []).length + (u.backlinks || []).length + (u.topPages || []).length;
         $('[data-count="ubersuggest"]').text(total || '');
         $('#ssUb').html(
             section('Competitors', u.competitors || [], [['Domain', (r) => esc(r.domain)], ['Traffic', (r) => num(r.traffic), 1], ['Authority', (r) => num(r.authority), 1]]) +
             section('Link-building opportunities', u.opportunities || [], [['Site', (r) => esc(r.domain)], ['Page', link], ['Authority', (r) => num(r.authority), 1]]) +
+            section('Keywords it ranks for', u.ranking || [], [['Keyword', (r) => esc(r.keyword)], ['Position', (r) => num((r.extra || {}).position), 1], ['Searches / month', (r) => num(r.volume), 1], ['Page', link]]) +
             section('Keyword ideas', u.keywords || [], [['Keyword', (r) => esc(r.keyword)], ['Searches / month', (r) => num(r.volume), 1], ['Difficulty', (r) => num(r.difficulty), 1], ['CPC', (r) => r.cpc !== null ? '$' + num(r.cpc, 2) : '—', 1]]) +
+            section('Keywords competitors rank for', u.competitorKeywords || [], [['Keyword', (r) => esc(r.keyword)], ['Competitor', (r) => esc(r.query || '')], ['Searches / month', (r) => num(r.volume), 1], ['Difficulty', (r) => num(r.difficulty), 1]]) +
             section('Backlinks', u.backlinks || [], [['From', (r) => esc(r.domain)], ['Page', link], ['Authority', (r) => num(r.authority), 1]]) +
             section('Your top pages', u.topPages || [], [['Page', link], ['Traffic', (r) => num(r.traffic), 1]]) +
             section('Competitors\' top pages', u.competitorPages || [], [['Page', link], ['Site', (r) => esc(r.query || '')], ['Traffic', (r) => num(r.traffic), 1]])
@@ -358,7 +360,7 @@
         const busy = r && (r.status === 'collecting' || r.status === 'analyzing');
         let msg;
         if (!r) {
-            msg = '<strong class="text-dark">No Ubersuggest research yet.</strong> <span class="text-secondary">One button: the SEO Helper looks up the site, its competitors and their best pages, backlinks, link-building chances and keyword ideas, then the AI reads it all together and writes a plan (to-dos in Problems, keywords tracked).</span>';
+            msg = '<strong class="text-dark">No Ubersuggest research yet.</strong> <span class="text-secondary">One button: DS AXIS asks Ubersuggest about the site, its competitors with their best pages and keywords, backlinks, link-building chances and keyword ideas, then the AI reads it all together and writes a plan (to-dos in Problems, keywords tracked).</span>';
         } else if (r.status === 'collecting') {
             const p = r.progress;
             msg = '<strong class="text-dark"><i class="bx bx-loader-alt bx-spin me-1"></i>Researching on Ubersuggest:</strong> <span class="text-dark">' + (p.done + p.failed) + ' of ' + p.total + ' look-ups in</span> <span class="text-secondary">(started ' + esc(r.startedAt) + ')</span>';
@@ -378,12 +380,12 @@
     function researchPoll() {
         const r = D && D.research;
         if (r && (r.status === 'collecting' || r.status === 'analyzing') && !rsTimer) {
-            rsTimer = setTimeout(() => { rsTimer = null; if (!document.hidden) { Seo.get(R.data, { id: SITE.id }, { quiet: true }).then((res) => { D.research = res.data.research; research(); researchPoll(); }, () => {}); } else { researchPoll(); } }, 30000);
+            rsTimer = setTimeout(() => { rsTimer = null; if (!document.hidden) { Seo.get(R.data, { id: SITE.id }, { quiet: true }).then((res) => { D.research = res.data.research; research(); researchPoll(); if (D.research && D.research.status === 'done') { load(); } }, () => {}); } else { researchPoll(); } }, 8000);
         }
     }
     $('#ssResearch').on('click', '#ssResearchNow', function () {
         const $b = $(this).prop('disabled', true);
-        Seo.post(R.start, { siteId: SITE.id }).then((res) => { toastr.success(res.message); load(); }, () => $b.prop('disabled', false));
+        Seo.askUb(R.start, { siteId: SITE.id }).then((res) => { toastr.success(res.message); load(); }, () => $b.prop('disabled', false));
     });
 
     // ---------- charts (90 days) ----------

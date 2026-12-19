@@ -517,7 +517,7 @@ final class Analyzer
     {
         $n = SeoUbItem::where('siteId', $this->site->id)->count();
         if (!$n) {
-            $this->run->step('ubersuggest', 'skipped', 'No Ubersuggest data for this site yet (the SEO Helper extension).');
+            $this->run->step('ubersuggest', 'skipped', 'No Ubersuggest data for this site yet (press Research this site on the Ubersuggest research page).');
 
             return;
         }
@@ -943,7 +943,8 @@ final class Analyzer
             'searchToBehaviour' => array_slice(array_map(fn ($r) => [$r['query'], $r['page'], $r['clicks'], $r['engagementRate'] !== null ? round($r['engagementRate'] * 100) . '%' : 'n/a', $r['verdict']], $this->relations), 0, 30),
             'trackedKeywords' => SeoKeyword::active()->where('siteId', $this->site->id)->orderByDesc('volume')->limit(30)->get()
                 ->map(fn ($k) => [$k->keyword, $k->volume, $k->position])->all(),
-            'ubersuggestKeywordIdeas' => SeoUbItem::where('siteId', $this->site->id)->where('kind', 'keyword')->orderByDesc('volume')->limit(20)->get()
+            'ubersuggestKeywordIdeas' => SeoUbItem::where('siteId', $this->site->id)->where('kind', 'keyword')->where(fn ($q) => $q->whereNull('query')->orWhere('query', '!=', $this->site->host))
+                ->orderByDesc('volume')->limit(20)->get()
                 ->map(fn ($k) => [$k->keyword, $k->volume, $k->difficulty])->all(),
             // the last automatic Ubersuggest research's findings (competitors, keyword gaps), in its own words
             'ubersuggestResearch' => \Illuminate\Support\Facades\Schema::hasTable('seo_research')

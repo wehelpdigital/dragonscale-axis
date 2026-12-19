@@ -1,4 +1,4 @@
-/* The popup: connect to DS AXIS, pause the queued look-ups, see what was sent lately. */
+/* The popup: connect to DS AXIS, see what was sent lately. */
 const $ = (id) => document.getElementById(id);
 const send = (msg) => new Promise((resolve) => chrome.runtime.sendMessage(msg, (answer) => resolve(answer || { ok: false, error: 'No answer from the extension.' })));
 const ago = (ms) => {
@@ -16,18 +16,14 @@ function note(el, text, kind) {
 }
 
 async function render() {
-  const s = await chrome.storage.local.get(['serverUrl', 'token', 'recent', 'sent', 'jobsPaused', 'lastError', 'job', 'latest', 'jobsOnServer']);
+  const s = await chrome.storage.local.get(['serverUrl', 'token', 'recent', 'sent', 'lastError', 'latest']);
   const version = chrome.runtime.getManifest().version;
   $('version').textContent = 'Version ' + version + (s.latest && s.latest !== version ? ' · ' + s.latest + ' is out (download it again in SEO Manager > Settings)' : '');
   if (!$('serverUrl').value) $('serverUrl').value = s.serverUrl || (self.AXIS_DEFAULTS && self.AXIS_DEFAULTS.serverUrl) || '';
   const connected = !!s.token;
   $('dot').className = 'dot' + (connected ? (s.lastError ? ' bad' : ' on') : '');
   $('statusText').textContent = connected ? (s.lastError ? 'Connected, with a problem' : 'Connected') : 'Not connected';
-  let more = connected ? (s.lastError ? s.lastError : (typeof s.sent === 'number' ? s.sent + ' answer(s) sent from this Chrome' : 'Ready')) : 'Paste your key below and press Connect.';
-  if (s.job) more += ' · Looking up "' + (s.job.query || '') + '" now';
-  if (connected && s.jobsOnServer === false) more += ' · Queued look-ups are turned off in SEO Manager > Settings';
-  $('statusMore').textContent = more;
-  $('jobsOn').checked = !s.jobsPaused;
+  $('statusMore').textContent = connected ? (s.lastError ? s.lastError : (typeof s.sent === 'number' ? s.sent + ' answer(s) sent from this Chrome' : 'Ready')) : 'Paste your key below and press Connect.';
   $('openAxis').disabled = !s.serverUrl;
   $('token').placeholder = connected ? 'Connected — paste a new key to replace it' : 'seo_…';
 
@@ -85,14 +81,9 @@ $('connect').addEventListener('click', async () => {
   }
 });
 
-$('jobsOn').addEventListener('change', async (e) => {
-  await chrome.storage.local.set({ jobsPaused: !e.target.checked });
-  if (e.target.checked) send({ cmd: 'pollNow' });
-});
-
 $('openUb').addEventListener('click', async () => {
   const s = await chrome.storage.local.get(['ubBase']);
-  chrome.tabs.create({ url: s.ubBase || 'https://app.neilpatel.com/en/ubersuggest' });
+  chrome.tabs.create({ url: s.ubBase || 'https://ubersuggest.com/en' });
   window.close();
 });
 

@@ -53,7 +53,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/seo-keywords-delete', [KeywordsController::class, 'destroy'])->name('seo.keywords.delete');
     Route::get('/seo-keywords-history', [KeywordsController::class, 'history'])->name('seo.keywords.history');
 
-    // Ubersuggest research (through the SEO Helper extension)
+    // Ubersuggest research (through Ubersuggest's official connection: Settings > Ubersuggest)
     Route::get('/seo-research', [ResearchController::class, 'index'])->name('seo.research');
     Route::get('/seo-research-data', [ResearchController::class, 'data'])->name('seo.research.data');
     Route::post('/seo-research-queue', [ResearchController::class, 'queue'])->name('seo.research.queue');
@@ -84,6 +84,10 @@ Route::middleware('auth')->group(function () {
     Route::post('/seo-settings-ai-test', [SettingsController::class, 'testAi'])->name('seo.settings.ai-test');
     Route::post('/seo-settings-options', [SettingsController::class, 'saveOptions'])->name('seo.settings.options');
     Route::post('/seo-settings-psi', [SettingsController::class, 'savePsi'])->name('seo.settings.psi');
+    Route::get('/seo-ubersuggest-connect', [SettingsController::class, 'ubConnect'])->name('seo.ubersuggest.connect');
+    Route::get('/seo-ubersuggest-callback', [SettingsController::class, 'ubCallback'])->name('seo.ubersuggest.callback');
+    Route::post('/seo-ubersuggest-disconnect', [SettingsController::class, 'ubDisconnect'])->name('seo.ubersuggest.disconnect');
+    Route::post('/seo-ubersuggest-test', [SettingsController::class, 'ubTest'])->name('seo.ubersuggest.test');
     Route::post('/seo-settings-ext-key', [SettingsController::class, 'extKey'])->name('seo.settings.ext-key');
     Route::get('/seo-settings-ext-status', [SettingsController::class, 'extStatus'])->name('seo.settings.ext-status');
     Route::get('/seo-settings-ext-download', [SettingsController::class, 'extDownload'])->name('seo.settings.ext-download');

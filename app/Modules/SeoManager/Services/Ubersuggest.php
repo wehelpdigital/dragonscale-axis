@@ -10,11 +10,16 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Ubersuggest through the "DS AXIS SEO Helper" extension. Ubersuggest has no public API: the
- * extension catches the JSON its web app loads while the admin uses it (and while it opens
- * the look-ups queued here), and sends it to capture(). The shapes are not documented, so
- * they are read defensively: the biggest list of objects with keyword / volume / domain /
- * url-like fields is taken, every row is kept as an item, and the raw JSON is kept too.
+ * What comes from Ubersuggest, and how it is kept. Two ways in:
+ *
+ *  - the look-ups queued here (queue()), by the automatic research or by hand, which
+ *    Services\UbLookups asks Ubersuggest for over its official connection (Services\UbConnect);
+ *  - the "DS AXIS SEO Helper" extension, which copies the JSON Ubersuggest's web app loads while
+ *    the admin looks around there (capture()).
+ *
+ * Either way the answer goes through keep(). The shapes are read defensively: the biggest list
+ * of objects with keyword / volume / domain / url-like fields is taken, every row is kept as an
+ * item, and the raw JSON is kept too.
  */
 final class Ubersuggest
 {
@@ -23,6 +28,7 @@ final class Ubersuggest
         'keyword_ideas' => 'Keyword ideas',
         'keyword_overview' => 'Keyword overview',
         'domain_overview' => 'Site overview',
+        'domain_keywords' => 'Keywords it ranks for',
         'competitors' => 'Competitors',
         'top_pages' => 'Top pages',
         'backlinks' => 'Backlinks',
@@ -32,13 +38,22 @@ final class Ubersuggest
     ];
 
     /** Look-ups a site's page can queue (the keyword ones take a phrase, the others the site's domain). */
-    const QUEUEABLE = ['keyword_ideas', 'domain_overview', 'competitors', 'top_pages', 'backlinks', 'backlink_opportunities'];
+    const QUEUEABLE = ['keyword_ideas', 'domain_overview', 'domain_keywords', 'competitors', 'top_pages', 'backlinks', 'backlink_opportunities'];
+
+    /** Sites nobody can ask for a link (link shorteners, giants, free hosting): never kept as a link opportunity. */
+    const NOT_LINK_SITES = [
+        'facebook.com', 'youtube.com', 'youtu.be', 'instagram.com', 'twitter.com', 'x.com', 't.co', 'tiktok.com', 'pinterest.com', 'reddit.com', 'linkedin.com',
+        'wikipedia.org', 'wikimedia.org', 'wikidata.org', 'google.com', 'goo.gl', 'bing.com', 'yahoo.com', 'duckduckgo.com', 'baidu.com', 'amazon.com', 'apple.com',
+        'microsoft.com', 'whatsapp.com', 'telegram.org', 't.me', 'archive.org', 'cloudflare.com', 'bit.ly', 'tinyurl.com', 'ow.ly', 'is.gd', 'cutt.ly', 'rebrand.ly',
+        'linktr.ee', 'lnkd.in', 'pages.dev', 'workers.dev', 'vercel.app', 'netlify.app', 'web.app', 'github.io', 'herokuapp.com', 'amazonaws.com',
+    ];
 
     /** Look-ups whose answer can be a page of numbers rather than a list (kept when it has SEO numbers). */
     const OVERVIEWS = ['domain_overview', 'keyword_overview', 'site_audit'];
 
     // ------------------------------------------------------------------ queued look-ups
 
+    /** The same report on Ubersuggest's own site, to look at there. */
     public static function pageUrl(string $kind, string $query): ?string
     {
         $tpl = config('seo.ubersuggest.pages.' . $kind);
@@ -82,60 +97,35 @@ final class Ubersuggest
     }
 
     /**
-     * The next look-up for the extension, or null. One at a time, with a calm gap after the
-     * last one; one that was sent and never answered is given up after a while.
-     */
-    public static function next(int $userId): ?SeoExtJob
-    {
-        $now = Carbon::now();
-        self::expire($userId);
-
-        if (SeoExtJob::forUser($userId)->where('status', SeoExtJob::SENT)->exists()) {
-            return null;
-        }
-        $last = SeoExtJob::forUser($userId)->whereNotNull('sentAt')->max('sentAt');
-        if ($last && Carbon::parse($last)->gt($now->copy()->subSeconds((int) config('seo.ubersuggest.job_gap_seconds', 75)))) {
-            return null;
-        }
-        $job = SeoExtJob::forUser($userId)->where('status', SeoExtJob::QUEUED)->orderBy('id')->first();
-        if ($job) {
-            $job->update(['status' => SeoExtJob::SENT, 'sentAt' => $now]);
-        }
-
-        return $job;
-    }
-
-    /**
-     * Look-ups sent to the extension and never answered (the browser was closed, the tab was shut)
-     * are given up after job_timeout_minutes. For one admin, or for everyone (seo:work).
+     * Look-ups that were being asked when the worker died (a restart, a deploy) wait their turn
+     * again, three times at most. For one admin, or for everyone (seo:work).
      */
     public static function expire(?int $userId = null): int
     {
         $now = Carbon::now();
-        $q = SeoExtJob::where('status', SeoExtJob::SENT)
-            ->where('sentAt', '<', $now->copy()->subMinutes((int) config('seo.ubersuggest.job_timeout_minutes', 10)));
-        if ($userId !== null) {
-            $q->where('usersId', $userId);
-        }
+        $stuck = fn () => SeoExtJob::where('status', SeoExtJob::SENT)
+            ->where('sentAt', '<', $now->copy()->subMinutes((int) config('seo.ubersuggest.job_timeout_minutes', 10)))
+            ->when($userId !== null, fn ($q) => $q->where('usersId', $userId));
+        $n = $stuck()->where('tries', '>=', 3)->update(['status' => SeoExtJob::FAILED, 'error' => 'Ubersuggest did not answer.', 'updated_at' => $now]);
 
-        return $q->update(['status' => SeoExtJob::FAILED, 'error' => 'The extension did not send anything back.', 'updated_at' => $now]);
+        return $n + $stuck()->update(['status' => SeoExtJob::QUEUED, 'nextAt' => null, 'updated_at' => $now]);
     }
 
     // ------------------------------------------------------------------ captures
 
     /**
-     * What an answer is about: [kind, query]. The answer's own address comes first: one page (and
-     * one queued look-up's tab) loads several lists (the competitors page also loads the site's
-     * keywords and its overview), and each must be kept as what it is. Only when the address says
-     * nothing is the page (or the look-up) used; capture() then keeps only the rows that fit.
+     * What an answer the extension copied is about: [kind, query]. The answer's own address comes
+     * first, then what the page asked with ($request: the JSON it posted, when it posted), then
+     * the page: one page loads several lists (the overview also loads the site's top pages and
+     * keywords), and each must be kept as what it is. keep() then takes only the rows that fit.
      */
-    public static function classify(string $pageUrl, string $apiUrl, ?SeoExtJob $job = null): array
+    public static function classify(string $pageUrl, string $apiUrl, ?string $request = null): array
     {
         $kind = self::kindOf($apiUrl);
         if ($kind === 'unknown') {
-            $kind = $job ? $job->kind : self::kindOf($pageUrl);
+            $kind = self::kindOf($pageUrl);
         }
-        $query = self::queryOf($apiUrl) ?? ($job ? $job->query : self::queryOf($pageUrl));
+        $query = self::queryOf($apiUrl) ?? self::queryIn((string) $request) ?? self::queryOf($pageUrl);
         if ($query !== null && !in_array($kind, ['keyword_ideas', 'keyword_overview', 'unknown'], true) && str_contains($query, '.')) {
             $query = SeoSite::hostOf($query) ?: $query;   // a domain look-up: the host, however Ubersuggest wrote it
         }
@@ -148,14 +138,15 @@ final class Ubersuggest
         $hay = strtolower($url);
         $kind = 'unknown';
         foreach ([
-            'backlink_opportunities' => '/backlink[_-]?opportunit|link[_-]?opportunit|backlink[_-]?gap/',
+            'backlink_opportunities' => '/backlinks?[_\/-]?opportunit|link[_-]?opportunit|backlink[_-]?gap/',
+            'domain_overview' => '/traffic[_-]?analyzer\/overview|domain[_-]?overview|traffic[_-]?overview|\/backlinks_overview/',
+            'domain_keywords' => '/domain[_-]?keywords|keyword[_-]?coverage/',
             'backlinks' => '/backlink/',
             'competitors' => '/competitor|similar[_-]?(sites|websites|domains)/',
             'top_pages' => '/top[_-]?pages|toppages/',
             'site_audit' => '/site[_-]?audit|seo[_-]?analyzer/',
-            'keyword_ideas' => '/keyword[_-]?ideas|keyword[_-]?suggest|related[_-]?keywords|suggestions|questions|prepositions|comparisons/',
-            'keyword_overview' => '/ubersuggest\/overview|keyword[_-]?overview|keyword[_-]?data/',
-            'domain_overview' => '/traffic[_-]?analyzer\/overview|domain[_-]?overview|traffic[_-]?overview/',
+            'keyword_ideas' => '/keyword[_-]?ideas|keyword[_-]?suggest|match[_-]?keywords|related[_-]?keywords|suggestions|questions|prepositions|comparisons/',
+            'keyword_overview' => '/ubersuggest\/overview|keyword[_-]?overview|keyword[_-]?data|keyword[_-]?info/',
         ] as $k => $re) {
             if (preg_match($re, $hay)) {
                 $kind = $k;
@@ -178,11 +169,27 @@ final class Ubersuggest
         return null;
     }
 
+    /** The keyword or domain in what the page posted ({"keywords": ["rice"], "locId": ...}). */
+    private static function queryIn(string $request): ?string
+    {
+        $q = json_decode($request, true);
+        if (!is_array($q)) {
+            return null;
+        }
+        foreach ([$q['keyword'] ?? null, data_get($q, 'keywords.0'), $q['domain'] ?? null, data_get($q, 'negative_targets.0.target'), $q['url'] ?? null] as $v) {
+            if (is_string($v) && trim($v) !== '') {
+                return mb_substr(trim($v), 0, 190);
+            }
+        }
+
+        return null;
+    }
+
     /**
-     * Keep a capture and read its rows. $body is the JSON text the page loaded. Returns the
-     * capture (rows = items read).
+     * Keep an answer the extension copied. $body is the JSON text the page loaded, $request what
+     * the page posted for it. Null when it is not SEO data.
      */
-    public static function capture(int $userId, string $pageUrl, string $apiUrl, string $body, ?SeoExtJob $job = null): ?SeoUbCapture
+    public static function capture(int $userId, string $pageUrl, string $apiUrl, string $body, ?string $request = null): ?SeoUbCapture
     {
         if (self::isPrivate($apiUrl)) {
             return null;   // sign-in, account, billing...: never kept
@@ -191,20 +198,28 @@ final class Ubersuggest
         if (!is_array($data)) {
             return null;
         }
-        [$kind, $query] = self::classify($pageUrl, $apiUrl, $job);
-        $site = $job && $job->siteId ? SeoSite::find($job->siteId) : self::siteFor($userId, $query);
-
-        $rows = self::rows($data);
-        if (!$rows && (!in_array($kind, self::OVERVIEWS, true) || !self::numbers($data))) {
+        [$kind, $query] = self::classify($pageUrl, $apiUrl, $request);
+        if (!self::rows($data) && (!in_array($kind, self::OVERVIEWS, true) || !self::numbers($data))) {
             return null;   // a settings, account or translation call: nothing to keep
         }
 
+        return self::keep($userId, self::siteFor($userId, $query), $kind, $query, $pageUrl, $apiUrl, $data, $body);
+    }
+
+    /**
+     * Keep an answer and read its rows. $from is where it came from (the address the page loaded,
+     * or the official connection's tool). Returns the capture (rows = items read).
+     */
+    public static function keep(int $userId, ?SeoSite $site, string $kind, ?string $query, string $pageUrl, string $from, array $data, ?string $body = null, ?SeoExtJob $job = null): SeoUbCapture
+    {
+        $body ??= (string) json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $rows = self::rows($data);
         $max = (int) config('seo.ubersuggest.max_payload', 2 * 1024 * 1024);
 
-        return DB::transaction(function () use ($userId, $site, $job, $kind, $query, $pageUrl, $apiUrl, $body, $rows, $max) {
+        return DB::transaction(function () use ($userId, $site, $job, $kind, $query, $pageUrl, $from, $body, $rows, $max) {
             $cap = SeoUbCapture::create([
                 'usersId' => $userId, 'siteId' => $site?->id, 'jobId' => $job?->id, 'kind' => $kind, 'query' => $query,
-                'pageUrl' => mb_substr($pageUrl, 0, 1000), 'apiUrl' => mb_substr($apiUrl, 0, 1000),
+                'pageUrl' => mb_substr($pageUrl, 0, 1000), 'apiUrl' => mb_substr($from, 0, 1000),
                 'payload' => strlen($body) > $max ? substr($body, 0, $max) : $body, 'rows' => count($rows),
             ]);
             // a new look-up of the same thing replaces the rows of the one before; the several
@@ -228,6 +243,9 @@ final class Ubersuggest
                 if ($k === null) {
                     continue;
                 }
+                if ($k === 'opportunity' && self::among((string) ($r['domain'] ?: SeoSite::hostOf((string) $r['url'])), self::NOT_LINK_SITES)) {
+                    continue;
+                }
                 $key = $k . '|' . $r['keyword'] . '|' . $r['domain'] . '|' . $r['url'];
                 if (isset($recent[$key])) {
                     continue;
@@ -248,12 +266,30 @@ final class Ubersuggest
         });
     }
 
+    /** Is $host one of $sites, or a part of one ("m.facebook.com")? */
+    public static function among(string $host, array $sites): bool
+    {
+        foreach ($sites as $s) {
+            if ($host === $s || str_ends_with($host, '.' . $s)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Was this looked up as a domain ("the keywords anee.io ranks for"), not a phrase? */
+    public static function isDomain(?string $query): bool
+    {
+        return (bool) preg_match('/^[a-z0-9-]+(\.[a-z0-9-]+)+$/i', (string) $query);
+    }
+
     /** An address about the Ubersuggest account itself, not SEO data (the extension skips these too). */
     public static function isPrivate(string $apiUrl): bool
     {
         $path = (string) parse_url($apiUrl, PHP_URL_PATH);
 
-        return (bool) preg_match('#/(auth|login|logout|signin|signup|register|account|accounts|user|users|me|profile|billing|subscriptions?|payments?|checkout|invoices?|notifications?|translations?|i18n|locales?|settings|tokens?|sessions?|intercom)(/|$)#i', $path);
+        return (bool) preg_match('#/(auth|login|logout|signin|signup|register|account|accounts|user|users|me|profile|billing|subscriptions?|payments?|checkout|invoices?|notifications?|translations?|i18n|locales?|settings|tokens?|get_token|user_action|search_history|geolocation|projects?|sessions?|intercom)(/|$)#i', $path);
     }
 
     /** Does a row read from an answer have what an item of $kind needs? */
@@ -319,7 +355,7 @@ final class Ubersuggest
     private static function itemKind(string $kind): ?string
     {
         return match ($kind) {
-            'keyword_ideas', 'keyword_overview' => 'keyword',
+            'keyword_ideas', 'keyword_overview', 'domain_keywords' => 'keyword',
             'competitors' => 'competitor',
             'backlinks' => 'backlink',
             'backlink_opportunities' => 'opportunity',
@@ -401,12 +437,15 @@ final class Ubersuggest
 
         $keyword = $pick(['keyword', 'kw', 'term', 'phrase', 'query', 'searchterm']);
         $domain = $pick(['domain', 'competitor', 'website', 'sourcedomain', 'targetdomain', 'host', 'site', 'refdomain', 'referringdomain']);
-        $url = $pick(['url', 'page', 'pageurl', 'sourceurl', 'source', 'targeturl', 'link', 'urlfrom', 'fromurl']);
+        $url = $pick(['url', 'page', 'pageurl', 'sourceurl', 'source', 'targeturl', 'link', 'urlfrom', 'fromurl', 'backlink']);
         $volume = $num($pick(['volume', 'searchvolume', 'vol', 'sv', 'monthlysearches', 'avgmonthlysearches']));
         $difficulty = $num($pick(['seodifficulty', 'sd', 'difficulty', 'keyworddifficulty', 'kd']));
-        $cpc = $num($pick(['cpc', 'costperclick']));
+        $cpc = $num($pick(['cpcdollars', 'cpc', 'costperclick']));   // Ubersuggest's "cpc" can be in pesos
         $traffic = $num($pick(['traffic', 'estimatedvisits', 'visits', 'organictraffic', 'monthlyvisits']));
-        $authority = $num($pick(['domainauthority', 'da', 'domainscore', 'authority', 'ds', 'pageauthority', 'pa']));
+        $authority = $num($pick(['domainauthority', 'da', 'domainscore', 'authority', 'ds', 'domaininlinkrank', 'pageauthority', 'pa', 'inlinkrank']));
+        if (is_string($domain)) {
+            $domain = preg_replace('/:(organic|paid):.*$/', '', $domain);   // "anee.io:organic:en:2608"
+        }
 
         if (!is_string($keyword) && !is_string($domain) && !is_string($url)) {
             return null;
@@ -416,6 +455,8 @@ final class Ubersuggest
         }
         if (is_string($url) && !preg_match('#^https?://#i', $url) && !str_contains($url, '.')) {
             $url = null;
+        } elseif (is_string($url) && preg_match('#^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(:\d+)?([/?\#]|$)#i', trim($url))) {
+            $url = 'https://' . trim($url);   // "example.com/page"
         }
         if ($domain === null && is_string($url)) {
             $domain = SeoSite::hostOf($url) ?: null;
@@ -423,7 +464,7 @@ final class Ubersuggest
 
         $extra = [];
         foreach ($o as $k => $v) {
-            if (!is_array($v) && count($extra) < 15) {
+            if (!is_array($v) && count($extra) < 20) {
                 $extra[(string) $k] = is_string($v) ? mb_substr($v, 0, 200) : $v;
             }
         }

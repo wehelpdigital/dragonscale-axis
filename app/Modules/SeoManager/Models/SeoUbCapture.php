@@ -4,7 +4,7 @@ namespace App\Modules\SeoManager\Models;
 
 use App\Models\BaseModel;
 
-/** What the "DS AXIS SEO Helper" extension caught on an Ubersuggest page (the raw JSON is kept). */
+/** An answer from Ubersuggest: a look-up's (apiUrl "ubersuggest:tool"), or one the SEO Helper extension copied (the raw JSON is kept). */
 class SeoUbCapture extends BaseModel
 {
     protected $table = 'seo_ub_captures';

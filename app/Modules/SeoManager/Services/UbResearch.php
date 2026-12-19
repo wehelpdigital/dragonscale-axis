@@ -20,23 +20,28 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * Automatic Ubersuggest research of a site, nothing to pick: start() queues every look-up the
- * site needs for the SEO Helper extension (its overview, competitors, top pages, backlinks,
- * link-building opportunities, keyword ideas for its main searches), tick() adds the top
- * competitors' top pages once the competitors are in, and when every look-up has answered,
- * analyze() gives all of it at once (with Search Console's numbers and the tracked keywords)
+ * site needs (its overview, the keywords it ranks for, competitors, top pages, backlinks,
+ * keyword ideas for its main searches), which UbLookups asks Ubersuggest for over the admin's
+ * connection; once the competitors are in, tick() adds the closest ones' top pages and keywords
+ * and who links to them but not to the site (link-building opportunities); and when every
+ * look-up has answered, analyze() gives all of it at once (with Search Console's numbers and the tracked keywords)
  * to Claude, which writes one report: where the site stands, the keywords it is missing, what
  * to write, who to ask for links, quick wins. The report's items become to-dos in Problems
  * (growth ideas: they never lower the score) and the keywords it recommends are tracked.
  * Without a Claude key the rules write a shorter report from the same data.
  *
- * seo:work runs work() every minute: it moves the researches on, analyzes the finished ones,
- * and starts the next automatic one (Settings > Automatic research, every N days, one site
- * at a time, only while the extension is on).
+ * seo:work runs work() every minute: it asks the waiting look-ups, moves the researches on,
+ * analyzes the finished ones, and starts the next automatic one (Settings > Automatic research,
+ * every N days, one site at a time, for admins who connected Ubersuggest). One started by hand
+ * runs right away (runFor).
  */
 final class UbResearch
 {
     /** The look-ups of the site's own domain. */
-    const DOMAIN_LOOKUPS = ['domain_overview', 'competitors', 'top_pages', 'backlinks', 'backlink_opportunities'];
+    const DOMAIN_LOOKUPS = ['domain_overview', 'domain_keywords', 'competitors', 'top_pages', 'backlinks'];
+
+    /** The look-ups of each close competitor. */
+    const COMPETITOR_LOOKUPS = ['top_pages', 'domain_keywords'];
 
     /** Big sites that show up as "competitors" of everyone: never looked up as one. */
     const NOT_COMPETITORS = [
@@ -47,8 +52,8 @@ final class UbResearch
     /** The to-dos a research adds to Problems (category growth). */
     const CODES = ['ub_keyword_gap', 'ub_content_idea', 'ub_link_target', 'ub_quick_win'];
 
-    const SEEDS = 2;              // keyword ideas looked up for this many of the site's main searches
-    const CHAINED = 2;            // top pages looked up for this many competitors
+    const SEEDS = 3;              // keyword ideas looked up for this many of the site's main searches
+    const CHAINED = 3;            // this many competitors looked at closer
     const REUSE_HOURS = 20;       // a look-up answered this recently is used again, not spent again
     const MAX_HOURS = 6;          // a research still waiting after this long is analyzed with what came in
     const TRACK = 15;             // at most this many keywords tracked per research
@@ -108,7 +113,7 @@ final class UbResearch
         return $out;
     }
 
-    /** Move a research on: chain the competitors' top pages, then hand it to the analysis when all is in. */
+    /** Move a research on: chain the competitors' look-ups, then hand it to the analysis when all is in. */
     public static function tick(SeoResearch $r): SeoResearch
     {
         if ($r->status !== SeoResearch::COLLECTING) {
@@ -120,10 +125,16 @@ final class UbResearch
         if (empty($plan['chained']) && $comp && in_array($comp->status, [SeoExtJob::DONE, SeoExtJob::FAILED], true)) {
             $site = SeoSite::find($r->siteId);
             $doms = $comp->status === SeoExtJob::DONE && $site ? self::topCompetitors($site, $comp) : [];
-            foreach ($doms as $d) {
-                Ubersuggest::queue((int) $r->usersId, $site, 'top_pages', $d, $r->id, self::REUSE_HOURS);
-            }
             $plan['competitors'] = $doms;
+            $r->update(['plan' => $plan]);   // UbLookups compares the site's links with theirs
+            foreach ($doms as $d) {
+                foreach (self::COMPETITOR_LOOKUPS as $kind) {
+                    Ubersuggest::queue((int) $r->usersId, $site, $kind, $d, $r->id, self::REUSE_HOURS);
+                }
+            }
+            if ($doms) {
+                Ubersuggest::queue((int) $r->usersId, $site, 'backlink_opportunities', $site->host, $r->id, self::REUSE_HOURS);
+            }
             $plan['chained'] = true;
             $r->update(['plan' => $plan]);
             $jobs = SeoExtJob::where('researchId', $r->id)->get();
@@ -135,17 +146,26 @@ final class UbResearch
             return $r;
         }
         foreach ($waiting as $j) {
-            $j->update(['status' => SeoExtJob::FAILED, 'error' => 'The research ran out of time (is the SEO Helper extension on?).']);
+            $j->update(['status' => SeoExtJob::FAILED, 'error' => $j->error ?: (UbConnect::for((int) $r->usersId)->connected()
+                ? 'Ubersuggest did not answer in time.' : 'Ubersuggest is not connected (SEO Manager > Settings).')]);
         }
         if ($jobs->where('status', SeoExtJob::DONE)->isEmpty()) {
             $r->update(['status' => SeoResearch::FAILED, 'collectedAt' => Carbon::now(),
-                'error' => 'Ubersuggest answered none of the look-ups: is Chrome open with the SEO Helper on and signed in to Ubersuggest, with searches left today?']);
+                'error' => mb_substr(self::why($jobs), 0, 500)]);
 
             return $r;
         }
         $r->update(['status' => SeoResearch::ANALYZING, 'collectedAt' => Carbon::now()]);
 
         return $r;
+    }
+
+    /** Why none of the look-ups answered: the reason most of them failed with. */
+    private static function why(Collection $jobs): string
+    {
+        $reason = $jobs->pluck('error')->filter()->countBy()->sortDesc()->keys()->first();
+
+        return 'Ubersuggest answered none of the look-ups. ' . ($reason ?: 'Try again later.');
     }
 
     /** Stop waiting for the look-ups still out and analyze what came in. */
@@ -163,25 +183,29 @@ final class UbResearch
         return self::tick($r);
     }
 
-    /** The competitors to look at closer: the biggest real ones, not the site itself or the giants. */
+    /** The competitors to look at closer. */
     private static function topCompetitors(SeoSite $site, SeoExtJob $comp): array
     {
-        $items = SeoUbItem::whereIn('captureId', SeoUbCapture::where('jobId', $comp->id)->pluck('id'))->where('kind', 'competitor')
-            ->orderByRaw('traffic IS NULL')->orderByDesc('traffic')->get(['domain']);
-        $own = $site->host;
+        $items = SeoUbItem::whereIn('captureId', SeoUbCapture::where('jobId', $comp->id)->pluck('id'))->where('kind', 'competitor')->get();
+
+        return self::closest($items, $site->host, self::CHAINED);
+    }
+
+    /**
+     * The closest real competitors in $items, not the site itself or the giants: the ones the
+     * admin picked on Ubersuggest, then the ones sharing the most keywords, then the busiest.
+     */
+    public static function closest(Collection $items, string $own, int $max): array
+    {
         $out = [];
-        foreach ($items as $i) {
+        foreach (self::ranked($items) as $i) {
             $d = SeoSite::hostOf((string) $i->domain);
-            if ($d === '' || !str_contains($d, '.') || $d === $own || str_ends_with($d, '.' . $own) || str_ends_with($own, '.' . $d) || in_array($d, $out, true)) {
+            if ($d === '' || !str_contains($d, '.') || $d === $own || str_ends_with($d, '.' . $own) || str_ends_with($own, '.' . $d) || in_array($d, $out, true)
+                || Ubersuggest::among($d, self::NOT_COMPETITORS)) {
                 continue;
             }
-            foreach (self::NOT_COMPETITORS as $big) {
-                if ($d === $big || str_ends_with($d, '.' . $big)) {
-                    continue 2;
-                }
-            }
             $out[] = $d;
-            if (count($out) >= self::CHAINED) {
+            if (count($out) >= $max) {
                 break;
             }
         }
@@ -189,34 +213,59 @@ final class UbResearch
         return $out;
     }
 
+    private static function ranked(Collection $items): Collection
+    {
+        return $items->sort(fn ($a, $b) => [!empty($b->extra['picked']), (int) ($b->extra['commonKeywordCount'] ?? 0), (int) $b->traffic]
+            <=> [!empty($a->extra['picked']), (int) ($a->extra['commonKeywordCount'] ?? 0), (int) $a->traffic])->values();
+    }
+
     // ------------------------------------------------------------------ the worker
 
-    /** seo:work: move every research on, analyze the finished ones, start the next automatic one. */
+    /** seo:work: ask the waiting look-ups, move every research on, analyze the finished ones, start the next automatic one. */
     public static function work(int $maxAnalyses = 2): int
     {
         if (!Schema::hasTable('seo_research')) {
             return 0;
         }
-        foreach (SeoResearch::active()->where('status', SeoResearch::COLLECTING)->orderBy('id')->get() as $r) {
+        self::autoStart();
+        UbLookups::work();
+
+        return self::finishReady(null, $maxAnalyses);
+    }
+
+    /** One admin's look-ups and researches, right now (after the page got its answer); seo:work goes on with what is left. */
+    public static function runFor(int $userId, bool $startDue = false): void
+    {
+        if ($startDue) {
+            self::autoStart($userId);
+        }
+        UbLookups::run($userId);
+        self::finishReady($userId, 2);
+    }
+
+    /** Move the researches on and analyze the ones whose look-ups are all in. */
+    private static function finishReady(?int $userId, int $max): int
+    {
+        $of = fn (string $status) => SeoResearch::active()->where('status', $status)->when($userId !== null, fn ($q) => $q->where('usersId', $userId))->orderBy('id');
+        foreach ($of(SeoResearch::COLLECTING)->get() as $r) {
             self::tick($r);
         }
         $n = 0;
-        foreach (SeoResearch::active()->where('status', SeoResearch::ANALYZING)->orderBy('id')->limit($maxAnalyses)->get() as $r) {
+        foreach ($of(SeoResearch::ANALYZING)->limit($max)->get() as $r) {
             if (self::analyze($r)) {
                 $n++;
             }
         }
-        self::autoStart();
 
         return $n;
     }
 
-    /** For each admin with automatic research on and the extension on: the site whose research is oldest, when it is due. */
-    public static function autoStart(): ?SeoResearch
+    /** For each admin with automatic research on and Ubersuggest connected: the site whose research is oldest, when it is due. */
+    public static function autoStart(?int $userId = null): ?SeoResearch
     {
         $started = null;
-        foreach (SeoSetting::where('autoResearch', true)->get() as $s) {
-            if (!$s->extJobsOn || !$s->extStatus()['online']) {
+        foreach (SeoSetting::active()->where('autoResearch', true)->when($userId !== null, fn ($q) => $q->where('usersId', $userId))->get() as $s) {
+            if (!$s->ub()) {
                 continue;
             }
             if (SeoResearch::active()->forUser($s->usersId)->whereIn('status', [SeoResearch::COLLECTING, SeoResearch::ANALYZING])->exists()) {
@@ -226,8 +275,9 @@ final class UbResearch
             $dueAt = null;
             foreach (SeoSite::active()->forUser($s->usersId)->orderBy('id')->get() as $site) {
                 $last = SeoResearch::active()->where('siteId', $site->id)->orderByDesc('id')->first();
-                if ($last && $last->status === SeoResearch::FAILED && $last->created_at->gt(Carbon::now()->subDay())) {
-                    continue;   // it failed today: not again every minute
+                if ($last && $last->status === SeoResearch::FAILED && $last->created_at->gt(Carbon::now()->subDay())
+                    && (!$s->ubConnectedAt || $last->created_at->gt($s->ubConnectedAt))) {
+                    continue;   // it failed today: not again every minute (one that failed before Ubersuggest was connected is tried now)
                 }
                 if ($last && $last->status !== SeoResearch::FAILED && $last->created_at->gt(Carbon::now()->subDays($s->researchEvery()))) {
                     continue;
@@ -308,18 +358,31 @@ final class UbResearch
     public static function collect(SeoResearch $r, SeoSite $site): array
     {
         $jobs = SeoExtJob::where('researchId', $r->id)->get();
-        $caps = SeoUbCapture::whereIn('jobId', $jobs->pluck('id'))->get(['id', 'jobId', 'kind', 'query', 'payload']);
+        $caps = SeoUbCapture::whereIn('jobId', $jobs->pluck('id'))->get(['id', 'jobId', 'kind', 'query', 'apiUrl', 'payload']);
         $items = SeoUbItem::whereIn('captureId', $caps->pluck('id'))->get();
         $host = $site->host;
         $isOwn = fn ($q) => $q !== null && (SeoSite::hostOf((string) $q) === $host);
 
         $overview = [];
-        foreach ($caps->whereIn('kind', ['domain_overview']) as $c) {
-            $json = json_decode((string) $c->payload, true);
-            if (is_array($json)) {
-                $overview += Ubersuggest::numbers($json, 40);
+        $months = [];
+        $world = [];   // what Ubersuggest only had for the whole world
+        foreach ($caps as $c) {
+            if (str_contains((string) $c->apiUrl, '(world)')) {
+                $world[] = (Ubersuggest::KINDS[$c->kind] ?? $c->kind) . ' of ' . $c->query;
             }
+            $json = $c->kind === 'domain_overview' ? json_decode((string) $c->payload, true) : null;
+            if (!is_array($json)) {
+                continue;
+            }
+            foreach ((array) ($json['domainTraffic'] ?? []) as $m => $v) {
+                if (is_array($v) && preg_match('/^(\d{4})(\d{2})$/', (string) $m, $x)) {
+                    $months[$x[1] . '-' . $x[2]] = ['visits' => (int) ($v['searchTraffic'] ?? 0), 'keywords' => (int) ($v['searchKw'] ?? 0)];
+                }
+            }
+            unset($json['domainTraffic'], $json['organicKeywords']);
+            $overview += Ubersuggest::numbers($json, 40);
         }
+        ksort($months);
 
         $tracked = SeoKeyword::active()->where('siteId', $site->id)->orderByRaw('position IS NULL')->orderBy('position')->limit(60)
             ->get(['keyword', 'position', 'volume', 'clicks', 'impressions', 'targetUrl']);
@@ -340,9 +403,13 @@ final class UbResearch
             ->map(fn (Collection $g) => $g->sortByDesc('traffic')->take(15)->values());
 
         $competitors = $items->where('kind', 'competitor')->filter(fn ($i) => SeoSite::hostOf((string) $i->domain) !== $host)
-            ->unique('domain')->sortByDesc('traffic')->take(15)->values();
+            ->unique('domain');
+        $competitors = self::ranked($competitors)->take(15);
         $backlinks = $items->where('kind', 'backlink');
-        $opps = $items->where('kind', 'opportunity')->unique(fn ($i) => $i->domain ?: $i->url)->sortByDesc('authority')->take(40)->values();
+        // the sites linking to the most competitors first, then the strongest
+        $linksTo = fn ($i) => count(array_filter(array_map('trim', explode(',', (string) ($i->extra['competitors_to'] ?? '')))));
+        $opps = $items->where('kind', 'opportunity')->reject(fn ($i) => Ubersuggest::among((string) $i->domain, Ubersuggest::NOT_LINK_SITES))
+            ->sort(fn ($a, $b) => [$linksTo($b), (int) $b->authority] <=> [$linksTo($a), (int) $a->authority])->unique(fn ($i) => $i->domain ?: $i->url)->take(40)->values();
 
         $run = SeoRun::where('siteId', $site->id)->where('status', SeoRun::DONE)->orderByDesc('id')->first();
         $gsc = data_get($run?->stats, 'gsc');
@@ -350,9 +417,21 @@ final class UbResearch
             ->where('category', '!=', SeoIssue::GROWTH)->get(['title', 'category', 'severity']);
 
         $pick = fn ($i, array $keys) => array_filter($i->only($keys), fn ($v) => $v !== null && $v !== '');
+        $extra = function ($i, array $names) {
+            $out = [];
+            foreach ($names as $from => $to) {
+                if (isset($i->extra[$from]) && $i->extra[$from] !== '' && $i->extra[$from] !== false) {
+                    $out[$to] = $i->extra[$from];
+                }
+            }
+
+            return $out;
+        };
 
         return [
             'overview' => $overview,
+            'searchVisitsByMonth' => array_slice($months, -12, null, true),
+            'numbersForTheWholeWorld' => array_values(array_unique($world)),
             'gsc' => $gsc ? [
                 'clicks28d' => $gsc['clicks'] ?? null, 'impressions28d' => $gsc['impressions'] ?? null,
                 'topSearches' => array_map(fn ($q) => array_intersect_key($q, array_flip(['query', 'clicks', 'impressions', 'position'])), array_slice((array) ($gsc['topQueries'] ?? []), 0, 20)),
@@ -360,17 +439,18 @@ final class UbResearch
             'tracked' => $tracked->map(fn ($k) => array_filter($k->only(['keyword', 'position', 'volume', 'clicks', 'targetUrl']), fn ($v) => $v !== null))->all(),
             'trackedSet' => $allTracked,
             'ideas' => $ideas->map(fn ($i) => $pick($i, ['id', 'keyword', 'volume', 'difficulty', 'cpc', 'query']))->all(),
-            'ranking' => $ranking->map(fn ($i) => $pick($i, ['keyword', 'volume', 'difficulty', 'url']))->all(),
-            'competitorKeywords' => $compKw->map(fn ($i) => $pick($i, ['keyword', 'volume', 'difficulty', 'query']))->all(),
+            'ranking' => $ranking->map(fn ($i) => $pick($i, ['keyword', 'volume', 'difficulty', 'url']) + $extra($i, ['position' => 'position']))->all(),
+            'competitorKeywords' => $compKw->map(fn ($i) => $pick($i, ['keyword', 'volume', 'difficulty', 'query']) + $extra($i, ['position' => 'position']))->all(),
             'ownPages' => $ownPages->map(fn ($i) => $pick($i, ['url', 'traffic']))->all(),
             'competitorPages' => $compPages->map(fn ($g) => $g->map(fn ($i) => $pick($i, ['url', 'traffic']))->all())->all(),
-            'competitors' => $competitors->map(fn ($i) => $pick($i, ['domain', 'traffic', 'authority']))->all(),
+            'competitors' => $competitors->map(fn ($i) => $pick($i, ['domain', 'traffic', 'authority'])
+                + $extra($i, ['commonKeywordCount' => 'sharedKeywords', 'gapKeywordCount' => 'keywordsYouMiss', 'picked' => 'pickedByTheOwner']))->values()->all(),
             'backlinks' => [
                 'rows' => $backlinks->count(),
                 'domains' => $backlinks->pluck('domain')->filter()->unique()->count(),
                 'top' => $backlinks->unique('domain')->sortByDesc('authority')->take(15)->map(fn ($i) => $pick($i, ['domain', 'authority']))->values()->all(),
             ],
-            'opportunities' => $opps->map(fn ($i) => $pick($i, ['domain', 'url', 'authority', 'traffic']))->all(),
+            'opportunities' => $opps->map(fn ($i) => $pick($i, ['domain', 'url', 'authority', 'traffic']) + $extra($i, ['competitors_to' => 'linksTo']))->all(),
             'openProblems' => ['count' => $open->count(), 'byCategory' => $open->countBy('category')->all(), 'top' => $open->sortBy(fn ($i) => SeoIssue::SEVERITY_ORDER[$i->severity] ?? 9)->take(12)->pluck('title')->values()->all()],
             'counts' => [
                 'lookups' => $jobs->count(), 'answered' => $jobs->where('status', SeoExtJob::DONE)->count(), 'rows' => $items->count(),
@@ -382,14 +462,15 @@ final class UbResearch
     }
 
     const SYSTEM = <<<'TXT'
-You are a senior SEO consultant working for a small Philippine business. You are given everything an Ubersuggest research of one of its websites found (the site's overview numbers, its competitors and their best pages, keyword ideas, the keywords it already ranks for, its backlinks and link-building opportunities), with Google Search Console's numbers and the keywords it already tracks. Analyze all of it together, as a whole, and write one practical plan.
+You are a senior SEO consultant working for a small Philippine business. You are given everything an Ubersuggest research of one of its websites found (the site's overview numbers, its competitors with their best pages and keywords, keyword ideas, the keywords it already ranks for, its backlinks and link-building opportunities: pages that link to competitors but not to it), with Google Search Console's numbers and the keywords it already tracks. Analyze all of it together, as a whole, and write one practical plan.
 
 Rules:
 - Write in plain, easy English for a business owner. No jargon; when an SEO word is needed, say what it means in a few words.
 - Be specific: name the keywords, pages, competitors and sites. Every item must come from the data given; never invent numbers, pages or sites.
 - Prefer keywords the site can win: real searches, difficulty under about 45, close to what the site is about, not already tracked.
 - Content ideas say what to write and for which keyword, as a short outline. Say "update" with the page's address when an existing page should be improved instead.
-- Link-building items name the site (and page when given) and say in one or two sentences what to ask for and why they would say yes.
+- Link-building items name the site (and page when given) and say in one or two sentences what to ask for and why they would say yes. Leave out sites that look like spam or have nothing to do with the topic.
+- What numbersForTheWholeWorld lists was measured worldwide, not only in the Philippines: say so when you use those numbers.
 - Quick wins are changes that take under an hour or two and help soon.
 - Keep it short: at most 12 keyword gaps, 8 content ideas, 10 link targets, 6 quick wins, 15 keywords to track.
 TXT;

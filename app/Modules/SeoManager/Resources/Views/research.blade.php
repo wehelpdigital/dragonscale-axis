@@ -15,18 +15,22 @@
     <div class="seo-page" id="seoResearch">
         @include('seo::_nav', ['active' => 'seo.research'])
 
-        <div class="alert {{ $ext['paired'] ? ($ext['online'] ? 'alert-success' : 'alert-warning') : 'alert-info' }} text-dark d-flex flex-wrap align-items-center gap-2" id="rsExt">
-            <i class="bx bx-extension fs-4"></i>
+        <div class="alert {{ $ub['connected'] ? 'alert-success' : 'alert-warning' }} text-dark d-flex flex-wrap align-items-center gap-2" id="rsUb">
+            <i class="bx {{ $ub['connected'] ? 'bx-check-circle' : 'bx-plug' }} fs-4"></i>
             <div class="flex-grow-1">
-                @if (!$ext['paired'])
-                    <strong>Set up the SEO Helper extension.</strong> Ubersuggest has no API for us: the helper reads what Ubersuggest shows you in Chrome and runs the look-ups queued here.
-                @elseif ($ext['online'])
-                    <strong>The SEO Helper is on</strong> (seen {{ $ext['seenAt'] }}). Queued look-ups open in a background tab, one every minute or so.
+                @if ($ub['connected'])
+                    <strong>Ubersuggest is connected</strong>{{ $ub['email'] ? ' (' . $ub['email'] . ')' : '' }}. The research runs by itself; Chrome does not have to be open.
+                @elseif ($ub['problem'])
+                    <strong>Ubersuggest is not connected.</strong> {{ $ub['problem'] }}
                 @else
-                    <strong>The SEO Helper is off</strong>{{ $ext['seenAt'] ? ' (last seen ' . $ext['seenAt'] . ')' : '' }}. Open Chrome, sign in to Ubersuggest, and the queued look-ups run.
+                    <strong>Connect Ubersuggest to start.</strong> You sign in once, on Ubersuggest's own page (a free account is enough). After that the research runs by itself.
                 @endif
             </div>
-            <a href="{{ route('seo.settings') }}#ext" class="btn btn-sm btn-light"><i class="bx bx-cog me-1"></i>Extension settings</a>
+            @if ($ub['connected'])
+                <a href="{{ route('seo.settings') }}#ub" class="btn btn-sm btn-light"><i class="bx bx-cog me-1"></i>Settings</a>
+            @else
+                <a href="{{ route('seo.ubersuggest.connect') }}" class="btn btn-sm btn-primary"><i class="bx bx-plug me-1"></i>Connect Ubersuggest</a>
+            @endif
             <a href="{{ $ubBase }}" target="_blank" rel="noopener" class="btn btn-sm btn-light"><i class="bx bx-link-external me-1"></i>Open Ubersuggest</a>
         </div>
 
@@ -36,7 +40,7 @@
                 <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
                     <div class="flex-grow-1">
                         <h4 class="card-title text-dark mb-1"><i class="bx bx-search-alt text-primary me-1"></i>Automatic research</h4>
-                        <p class="small text-secondary mb-0" id="rsAutoNote">For each site the SEO Helper looks up, on Ubersuggest: the site's overview, its competitors and their best pages, its top pages, backlinks, link-building opportunities and keyword ideas for its main searches. When all of it is in, the AI reads it together and writes one plan: to-dos go to Problems (growth ideas) and the keywords worth it are tracked.</p>
+                        <p class="small text-secondary mb-0" id="rsAutoNote">For each site DS AXIS asks Ubersuggest for the site's overview, the keywords it ranks for, its competitors with their best pages and keywords, its top pages, backlinks, link-building opportunities and keyword ideas for its main searches. When all of it is in, the AI reads it together and writes one plan: to-dos go to Problems (growth ideas) and the keywords worth it are tracked.</p>
                     </div>
                     <button type="button" class="btn btn-primary" id="rsAll"><i class="bx bx-search-alt me-1"></i>Research every site now</button>
                 </div>
@@ -68,7 +72,7 @@
                             <i class="bx bx-chevron-right" id="rsManualIcon"></i><span class="card-title mb-0 h5">Look up something else by hand</span>
                         </button>
                         <div class="collapse" id="rsManual">
-                        <p class="small text-secondary mt-2">Not needed for the research above. The helper opens it in Ubersuggest and brings the results here. Each uses one of your Ubersuggest searches.</p>
+                        <p class="small text-secondary mt-2">Not needed for the research above. The answer comes here in a moment. Each new domain or keyword uses one of today's Ubersuggest searches.</p>
                         <form id="rsForm" novalidate>
                             <div class="mb-2">
                                 <label for="rsKind" class="form-label">What</label>
@@ -91,7 +95,7 @@
                                 <label for="rsQuery" class="form-label" id="rsQueryLabel">Keyword</label>
                                 <input type="text" class="form-control" id="rsQuery" name="query" maxlength="120" placeholder="beach resort batangas">
                             </div>
-                            <button type="submit" class="btn btn-light w-100"><i class="bx bx-search me-1"></i>Queue the look-up</button>
+                            <button type="submit" class="btn btn-light w-100"><i class="bx bx-search me-1"></i>Look it up</button>
                         </form>
                         </div>
                         <h6 class="text-dark mt-4 mb-2">Recent look-ups</h6>
@@ -147,36 +151,40 @@
         settings: @json(route('seo.settings')), issues: @json(route('seo.issues')), site: @json(route('seo.site')),
     };
     let openReport = @json($reportId);
+    let researching = false, waiting = false;   // something is on its way: look again sooner
     const { esc, num } = Seo;
     const st = { tab: 'keyword', siteId: $('#rsSite').val(), query: '', q: '', page: 1 };
     const COLS = {
-        keyword: [['Keyword', (r) => '<span class="text-dark">' + esc(r.keyword) + '</span>'], ['Searches / month', (r) => num(r.volume), 1], ['Difficulty', (r) => num(r.difficulty), 1], ['CPC', (r) => r.cpc !== null ? '$' + num(r.cpc, 2) : '—', 1], ['From', (r) => '<span class="small text-secondary">' + esc(r.query || '') + '</span>']],
-        competitor: [['Domain', (r) => '<span class="text-dark">' + esc(r.domain) + '</span>'], ['Traffic', (r) => num(r.traffic), 1], ['Authority', (r) => num(r.authority), 1], ['Compared with', (r) => '<span class="small text-secondary">' + esc(r.query || '') + '</span>']],
-        opportunity: [['Site', (r) => '<span class="text-dark">' + esc(r.domain || '') + '</span>'], ['Page', (r) => link(r.url)], ['Authority', (r) => num(r.authority), 1], ['For', (r) => '<span class="small text-secondary">' + esc(r.query || '') + '</span>']],
+        keyword: [['Keyword', (r) => '<span class="text-dark">' + esc(r.keyword) + '</span>'], ['Searches / month', (r) => num(r.volume), 1], ['Difficulty', (r) => num(r.difficulty), 1], ['CPC', (r) => r.cpc !== null ? '$' + num(r.cpc, 2) : '—', 1], ['From', (r) => '<span class="small text-secondary">' + (isDomain(r.query) ? 'ranked by ' + esc(r.query) + (r.extra.position ? ', position ' + num(r.extra.position) : '') : esc(r.query || '')) + '</span>']],
+        competitor: [['Domain', (r) => '<span class="text-dark">' + esc(r.domain) + '</span>'], ['Traffic', (r) => num(r.traffic), 1], ['Authority', (r) => num(r.authority), 1], ['Shared keywords', (r) => num(r.extra.commonKeywordCount), 1], ['Compared with', (r) => '<span class="small text-secondary">' + esc(r.query || '') + '</span>']],
+        opportunity: [['Site', (r) => '<span class="text-dark">' + esc(r.domain || '') + '</span>'], ['Page', (r) => link(r.url)], ['Authority', (r) => num(r.authority), 1], ['Links to', (r) => '<span class="small text-secondary">' + esc(String(r.extra.competitors_to || '').replace(/,\s*/g, ', ')) + '</span>'], ['For', (r) => '<span class="small text-secondary">' + esc(r.query || '') + '</span>']],
         backlink: [['From', (r) => '<span class="text-dark">' + esc(r.domain || '') + '</span>'], ['Page', (r) => link(r.url)], ['Authority', (r) => num(r.authority), 1], ['To', (r) => '<span class="small text-secondary">' + esc(r.query || '') + '</span>']],
         top_page: [['Page', (r) => link(r.url)], ['Traffic', (r) => num(r.traffic), 1], ['Site', (r) => '<span class="small text-secondary">' + esc(r.query || '') + '</span>']],
     };
     const link = (u) => u ? '<a class="seo-url" href="' + esc(u) + '" target="_blank" rel="noopener" title="' + esc(u) + '">' + esc(u) + '</a>' : '—';
-    const JOB = { queued: ['bg-light text-dark', 'waiting'], sent: ['bg-info text-white', 'opening'], done: ['bg-success', 'done'], failed: ['bg-danger', 'failed'] };
+    const isDomain = (q) => /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(q || '');
+    const JOB = { queued: ['bg-light text-dark', 'waiting'], sent: ['bg-info text-white', 'asking'], done: ['bg-success', 'done'], failed: ['bg-danger', 'failed'] };
 
     function load() {
         return Seo.get(R.data, st).then((res) => {
             const d = res.data;
             Object.keys(COLS).forEach((k) => $('[data-count="' + k + '"]').text(d.counts[k] || ''));
             const cols = COLS[st.tab];
+            const ticked = new Set($('.rs-tick:checked').map(function () { return String($(this).closest('tr').data('id')); }).get());
             const tick = st.tab === 'keyword';
             $('#rsTrackBar').toggleClass('d-none', !tick);
-            $('#rsTable').html(d.rows.length ? '<thead><tr>' + (tick ? '<th style="width:28px"><input type="checkbox" class="form-check-input" id="rsAll" aria-label="Tick all"></th>' : '') +
+            $('#rsTable').html(d.rows.length ? '<thead><tr>' + (tick ? '<th style="width:28px"><input type="checkbox" class="form-check-input" id="rsTickAll" aria-label="Tick all"></th>' : '') +
                 cols.map((c) => '<th' + (c[2] ? ' class="text-end"' : '') + '>' + c[0] + '</th>').join('') + '</tr></thead><tbody>' +
-                d.rows.map((r) => '<tr data-id="' + r.id + '">' + (tick ? '<td><input type="checkbox" class="form-check-input rs-tick" aria-label="Tick"></td>' : '') + cols.map((c) => '<td' + (c[2] ? ' class="text-end"' : '') + '>' + c[1](r) + '</td>').join('') + '</tr>').join('') + '</tbody>'
-                : '<tbody><tr><td><div class="seo-empty"><i class="bx bx-bulb"></i><p>Nothing yet.</p><small class="text-secondary">Queue a look-up, or open Ubersuggest with the SEO Helper on: what you look at comes here.</small></div></td></tr></tbody>');
+                d.rows.map((r) => '<tr data-id="' + r.id + '">' + (tick ? '<td><input type="checkbox" class="form-check-input rs-tick" aria-label="Tick ' + esc(r.keyword) + '"' + (ticked.has(String(r.id)) ? ' checked' : '') + '></td>' : '') + cols.map((c) => '<td' + (c[2] ? ' class="text-end"' : '') + '>' + c[1](r) + '</td>').join('') + '</tr>').join('') + '</tbody>'
+                : '<tbody><tr><td><div class="seo-empty"><i class="bx bx-bulb"></i><p>Nothing yet.</p><small class="text-secondary">Research a site above: what Ubersuggest answers comes here.</small></div></td></tr></tbody>');
             const cur = $('#rsFrom').val();
             $('#rsFrom').html('<option value="">Every look-up</option>' + Object.keys(d.queries || {}).map((q) => '<option value="' + esc(q) + '"' + (q === cur ? ' selected' : '') + '>' + esc(q) + ' (' + d.queries[q] + ')</option>').join(''));
-            $('#rsCaps').text(d.captures ? num(d.captures) + ' captures' + (d.lastCapture ? ', last ' + d.lastCapture : '') : '');
+            $('#rsCaps').text(d.captures ? num(d.captures) + ' answers' + (d.lastCapture ? ', last ' + d.lastCapture : '') : '');
+            waiting = d.jobs.some((j) => j.status === 'queued' || j.status === 'sent');
             $('#rsJobs').html(d.jobs.length ? d.jobs.map((j) => '<div class="d-flex align-items-center gap-2 py-1 border-bottom">' +
                 '<span class="badge ' + (JOB[j.status] || JOB.queued)[0] + '">' + (JOB[j.status] || JOB.queued)[1] + '</span>' +
                 '<div class="flex-grow-1 min-w-0"><div class="text-dark text-truncate">' + esc(j.kindLabel) + ': ' + esc(j.query) + '</div>' +
-                '<div class="text-secondary">' + esc(j.at) + (j.site ? ' · ' + esc(j.site) : '') + (j.status === 'done' ? ' · ' + num(j.captured) + ' rows' : '') + (j.error ? ' · <span class="text-danger">' + esc(j.error) + '</span>' : '') + '</div></div>' +
+                '<div class="text-secondary">' + esc(j.at) + (j.site ? ' · ' + esc(j.site) : '') + (j.status === 'done' && !(j.error && !j.captured) ? ' · ' + (j.captured || !/overview/.test(j.kind) ? num(j.captured) + ' rows' : 'its numbers') : '') + (j.error ? ' · <span class="' + (j.status === 'failed' ? 'text-danger' : 'text-secondary') + '">' + esc(j.error) + '</span>' : '') + '</div></div>' +
                 (j.status === 'queued' || j.status === 'sent' ? '<button type="button" class="btn btn-sm btn-link text-danger p-0 rs-cancel" data-id="' + j.id + '">Cancel</button>' : '') + '</div>').join('')
                 : '<p class="text-secondary mb-0">None yet.</p>');
             pager(d.page, d.pages);
@@ -190,7 +198,7 @@
         $('#rsPager').html(h + '</ul>');
     }
     const ticks = () => $('#rsTrack').prop('disabled', !$('.rs-tick:checked').length || !$('#rsSiteSel').val());
-    $('#rsTable').on('change', '.rs-tick', ticks).on('change', '#rsAll', function () { $('.rs-tick').prop('checked', this.checked); ticks(); });
+    $('#rsTable').on('change', '.rs-tick', ticks).on('change', '#rsTickAll', function () { $('.rs-tick').prop('checked', this.checked); ticks(); });
     $('#rsSiteSel').on('change', ticks);
     $('#rsPager').on('click', '[data-page]', function () { st.page = Number($(this).data('page')); load(); });
     $('#rsTabs').on('click', '[data-tab]', function () {
@@ -211,12 +219,12 @@
     $('#rsKind').on('change', kindChanged);
     $('#rsForm').on('submit', function (e) {
         e.preventDefault();
-        Seo.post(R.queue, $(this).serialize()).then((res) => { toastr.success(res.message); load(); });
+        Seo.askUb(R.queue, $(this).serialize()).then((res) => { toastr.success(res.message); refresh(); }, () => {});
     });
     $('#rsJobs').on('click', '.rs-cancel', function () { Seo.post(R.cancel, { id: $(this).data('id') }).then((res) => { toastr.success(res.message); load(); }); });
     $('#rsTrack').on('click', function () {
         const ids = $('.rs-tick:checked').map(function () { return $(this).closest('tr').data('id'); }).get();
-        Seo.post(R.track, { siteId: $('#rsSiteSel').val(), ids }).then((res) => { toastr.success(res.message); $('.rs-tick, #rsAll').prop('checked', false); ticks(); });
+        Seo.post(R.track, { siteId: $('#rsSiteSel').val(), ids }).then((res) => { toastr.success(res.message); $('.rs-tick, #rsTickAll').prop('checked', false); ticks(); });
     });
 
     // ---------- automatic research ----------
@@ -224,14 +232,15 @@
         collecting: ['bg-info text-white', 'bx-loader-alt bx-spin', 'Looking up'], analyzing: ['bg-primary', 'bx-bot', 'AI reading'],
         done: ['bg-success', 'bx-check', 'Done'], failed: ['bg-danger', 'bx-error', 'Failed'],
     };
-    const JOBST = { queued: 'waiting', sent: 'opening now', done: 'in', failed: 'failed' };
+    const JOBST = { queued: 'waiting', sent: 'asking now', done: 'in', failed: 'failed' };
     function auto() {
         return Seo.get(R.auto, {}, { quiet: true }).then((res) => {
             const d = res.data;
-            const ext = d.ext || {};
+            const ub = d.ub || {};
+            researching = (d.sites || []).some((x) => x.research && (x.research.status === 'collecting' || x.research.status === 'analyzing'));
             $('#rsAutoState').html(
                 (d.auto ? '<span class="badge bg-success me-1"><i class="bx bx-time-five me-1"></i>Automatic: every ' + d.every + ' days</span>' : '<span class="badge bg-light text-dark me-1">Automatic research is off</span>') +
-                (!d.jobsOn ? ' <span class="text-danger">Queued look-ups are paused in Settings.</span>' : (!ext.online ? ' <span class="text-dark">It runs while Chrome is open with the SEO Helper on' + (ext.paired ? '' : ' (not set up yet)') + '.</span>' : '')) +
+                (!ub.connected ? ' <span class="text-danger">Waiting for Ubersuggest to be connected.</span>' : '') +
                 (!d.ai ? ' <span class="text-dark">No Claude key: the report is written by the rules (shorter).</span>' : '') +
                 ' <a href="' + esc(R.settings) + '#rsOptions">Change in Settings</a>');
             const rows = d.sites || [];
@@ -271,14 +280,14 @@
     }
     $('#rsAll').on('click', function () {
         const $b = $(this).prop('disabled', true);
-        Seo.post(R.start, { all: 1 }).then((res) => { toastr.success(res.message); auto(); load(); }, () => {}).finally(() => $b.prop('disabled', false));
+        Seo.askUb(R.start, { all: 1 }).then((res) => { toastr.success(res.message); refresh(); }, () => {}).finally(() => $b.prop('disabled', false));
     });
     $('#rsAutoTable').on('click', '.rs-start', function () {
         const $b = $(this).prop('disabled', true);
-        Seo.post(R.start, { siteId: $b.data('site') }).then((res) => { toastr.success(res.message); auto(); load(); }, () => $b.prop('disabled', false));
+        Seo.askUb(R.start, { siteId: $b.data('site') }).then((res) => { toastr.success(res.message); refresh(); }, () => $b.prop('disabled', false));
     }).on('click', '.rs-finish', function () {
         const $b = $(this).prop('disabled', true);
-        Seo.post(R.finish, { id: $b.data('id') }).then((res) => { toastr.success(res.message); auto(); }, () => $b.prop('disabled', false));
+        Seo.post(R.finish, { id: $b.data('id') }).then((res) => { toastr.success(res.message); refresh(); }, () => $b.prop('disabled', false));
     });
     $(document).on('click', '.rs-open', function (e) { e.preventDefault(); showReport($(this).data('id')); });
     $('#rsReportClose').on('click', () => $('#rsReportCard').prop('hidden', true));
@@ -352,10 +361,18 @@
     });
     $('#rsManual').on('show.bs.collapse hide.bs.collapse', (e) => $('#rsManualIcon').toggleClass('bx-chevron-right', e.type === 'hide').toggleClass('bx-chevron-down', e.type === 'show'));
 
+    // Read it all again, then plan the next look from what came back: sooner while something is on its way.
+    let timer = null;
+    function refresh() {
+        clearTimeout(timer);
+        return Promise.allSettled([load(), auto()]).then(soon);
+    }
+    function soon() {
+        clearTimeout(timer);
+        timer = setTimeout(() => { if (document.hidden) { soon(); } else { refresh(); } }, researching || waiting ? 6000 : 30000);
+    }
     kindChanged();
-    load();
-    auto();
-    setInterval(() => { if (!document.hidden) { load(); auto(); } }, 30000);
+    refresh();
 })();
 </script>
 @endsection

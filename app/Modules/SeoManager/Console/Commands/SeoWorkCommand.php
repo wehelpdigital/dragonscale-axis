@@ -9,15 +9,15 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Every minute: run the queued site checks (two at most, about four minutes), fail stuck ones and
- * stuck Ubersuggest look-ups, move the automatic Ubersuggest researches on (analyze the finished
- * ones, start the next one that is due).
+ * Every minute: run the queued site checks (two at most, about four minutes) and fail stuck ones,
+ * ask Ubersuggest for the waiting look-ups, move the automatic Ubersuggest researches on (analyze
+ * the finished ones, start the next one that is due).
  */
 class SeoWorkCommand extends Command
 {
     protected $signature = 'seo:work {--max=2 : Checks to run at most} {--seconds=240 : Stop starting new checks after this long}';
 
-    protected $description = 'SEO Manager: run the queued site checks';
+    protected $description = 'SEO Manager: run the queued site checks and Ubersuggest look-ups';
 
     public function handle(): int
     {
