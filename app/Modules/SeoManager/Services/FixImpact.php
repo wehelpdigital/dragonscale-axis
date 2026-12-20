@@ -406,7 +406,7 @@ final class FixImpact
         $fmt = fn (?string $day) => $day ? Carbon::parse($day, 'Asia/Manila')->format('j M') : '';
         if (!$f['total']) {
             return 'No problems were fixed between ' . $fmt($d['range']['from']) . ' and ' . $fmt($d['range']['to']) . '.'
-                . ($d['lastFixEver'] ? ' The last fix was on ' . Carbon::parse($d['lastFixEver'], 'Asia/Manila')->format('j M Y') . ': pick a longer range to see what it did.' : ' Fix problems on the Problems page; this tab then shows whether Google and visitors noticed.');
+                . ($d['lastFixEver'] ? ' The last fix was on ' . Carbon::parse($d['lastFixEver'], 'Asia/Manila')->format('j M Y') . ': pick a longer range to see what it did.' : ' Do the things in the Action plan; this tab then shows whether Google and visitors noticed.');
         }
         $what = $f['total'] . ' problem' . ($f['total'] === 1 ? '' : 's')
             . ' (' . implode(', ', array_filter([$f['applied'] ? $f['applied'] . ' changed by DS AXIS' : null, $f['done'] ? $f['done'] . ' by hand' : null])) . ')';

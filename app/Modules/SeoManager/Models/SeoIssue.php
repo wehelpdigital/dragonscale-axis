@@ -5,9 +5,9 @@ namespace App\Modules\SeoManager\Models;
 use App\Models\BaseModel;
 
 /**
- * A problem a check found. fixType auto: DS AXIS can make the change itself (fixer names
- * where), so Approve applies proposedValue; manual: Approve makes it a "do it by hand"
- * task with the change to copy (instructions / proposedValue), and Mark done closes it.
+ * A problem a check found: what the things to do in the action plan are about. fixType auto:
+ * DS AXIS can make the change itself (fixer names where), so Approve applies proposedValue;
+ * manual: done by hand with the change to copy (instructions / proposedValue), then Mark done.
  */
 class SeoIssue extends BaseModel
 {
@@ -15,7 +15,7 @@ class SeoIssue extends BaseModel
 
     const OPEN = 'open';
     const APPLIED = 'applied';     // DS AXIS changed it (seo_fix_log has before / after)
-    const MANUAL = 'manual';       // approved, to do by hand
+    const MANUAL = 'manual';       // open, and certainly to do by hand
     const DONE = 'done';           // done by hand
     const DISMISSED = 'dismissed';
     const GONE = 'gone';           // not found by the next check
@@ -29,13 +29,14 @@ class SeoIssue extends BaseModel
     protected $fillable = [
         'usersId', 'siteId', 'runId', 'lastSeenRunId', 'fingerprint', 'code', 'category', 'severity', 'title', 'detail',
         'url', 'subject', 'evidence', 'fixType', 'fixer', 'fixField', 'currentValue', 'proposedValue', 'proposedBy',
-        'instructions', 'status', 'appliedAt', 'doneAt', 'delete_status',
+        'instructions', 'status', 'appliedAt', 'doneAt', 'plannedAt', 'delete_status',
     ];
 
     protected $casts = [
         'evidence' => 'array',
         'appliedAt' => 'datetime',
         'doneAt' => 'datetime',
+        'plannedAt' => 'datetime',   // the action plan knows it (Services\Plans\PlanIntake)
         'created_at' => 'datetime:Y-m-d H:i:s',
         'updated_at' => 'datetime:Y-m-d H:i:s',
     ];

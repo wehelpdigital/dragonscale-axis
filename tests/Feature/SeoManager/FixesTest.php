@@ -131,8 +131,8 @@ class FixesTest extends SeoTestCase
         $this->assertSame('About John Tugare: web developer in the Philippines', $issue->proposedValue);
         $this->assertSame(0, SeoFixLog::count());
 
-        // the to-do list has it; Mark done closes it
-        $this->actingAs($admin)->getJson('/seo-issues-data?view=todo')->assertOk()->assertJsonPath('data.rows.0.id', $issue->id)->assertJsonPath('data.counts.todo', 1);
+        // it is still open, with the change to make; Mark done closes it
+        $this->actingAs($admin)->getJson('/seo-issues-data')->assertOk()->assertJsonPath('data.rows.0.id', $issue->id)->assertJsonPath('data.counts.open', 1);
         $this->actingAs($admin)->postJson('/seo-issues-done', ['id' => $issue->id])->assertOk();
         $this->assertSame(SeoIssue::DONE, $issue->fresh()->status);
         $this->actingAs($admin)->postJson('/seo-issues-approve', ['id' => $issue->id])->assertStatus(422);
@@ -197,14 +197,15 @@ class FixesTest extends SeoTestCase
         $this->assertSame('Old title', DB::table('as_site_pages')->where('id', $rowId)->value('metaTitle'));
     }
 
-    public function test_the_sidebar_number_counts_open_problems_and_follows_changes(): void
+    public function test_the_sidebar_number_counts_things_to_do_and_follows_changes(): void
     {
         $admin = $this->admin();
         $site = $this->site('johntugare', 'https://johntugare.com');
         $a = $this->issue($site);
-        $this->issue($site, ['status' => SeoIssue::MANUAL]);
         $other = $this->site('anee', 'https://anee.io', ['usersId' => $this->admin('other@example.test')->id]);
         $this->issue($other);
+        $this->assertSame(0, \App\Modules\SeoManager\Support\SeoBadge::count($admin->id), 'not in the plan yet');
+        $this->artisan('seo:work');
 
         $this->assertSame(1, \App\Modules\SeoManager\Support\SeoBadge::count($admin->id));
         $this->actingAs($admin)->postJson('/seo-issues-dismiss', ['id' => $a->id])->assertOk();

@@ -1,7 +1,8 @@
 /*
  * SEO Manager (DS AXIS) - what its pages share: formats, AJAX with the CSRF token, a
- * Bootstrap modal instead of the browser's confirm/prompt, and the problem cards with their
- * Approve / Write with AI / Mark done / Dismiss buttons (Problems page and a site's page).
+ * Bootstrap modal instead of the browser's confirm/prompt, and the problem cards: with their
+ * Approve / Write with AI / Mark done / Dismiss buttons in the action plan, only listed on a
+ * site's page.
  * Needs jQuery, Bootstrap 5 and toastr (all on layouts.master).
  */
 (function (w, $) {
@@ -169,11 +170,14 @@
         return parts.join('');
     }
 
-    /* One problem as a card. o.site: show the site's name. */
+    /*
+     * One problem as a card. o.only: the thing to do is about this one problem, so "Mark done" and
+     * "Skip" are the thing's own buttons. o.place(i): a site's page, which lists them without the
+     * buttons that fix them: html saying where the problem is in the action plan.
+     */
     function issueCard(i, o) {
         o = o || {};
-        var open = i.status === 'open';
-        var todo = i.status === 'manual';
+        var open = i.status === 'open' || i.status === 'manual';
         var field = i.fixField === 'title' ? 'page title' : (i.fixField === 'description' ? 'meta description' : null);
         var max = i.fixField === 'title' ? 60 : 155;
         var h = '<div class="seo-issue card mb-2" data-id="' + i.id + '" data-sev="' + esc(i.severity) + '">' +
@@ -182,9 +186,8 @@
             '<div class="flex-grow-1 min-w-0">' +
             '<div class="d-flex flex-wrap align-items-center gap-2 mb-1">' + sevBadge(i.severity) +
             '<span class="badge bg-light text-dark">' + esc(CAT[i.category] || i.category) + '</span>' +
-            (i.fixType === 'auto' && (open || todo) ? '<span class="badge bg-success-subtle text-success seo-can-fix"><i class="bx bx-check-shield me-1"></i>DS AXIS can change it</span>' : '') +
+            (i.fixType === 'auto' && open ? '<span class="badge bg-success-subtle text-success seo-can-fix"><i class="bx bx-check-shield me-1"></i>DS AXIS can change it</span>' : '') +
             (!open ? statusBadge(i.status) : '') +
-            (o.site && i.site ? '<span class="small text-secondary">' + esc(i.site) + '</span>' : '') +
             '</div>' +
             '<h6 class="mb-1 text-dark seo-issue-title">' + esc(i.title) + '</h6>' +
             (i.url ? '<a class="small text-primary text-break" href="' + esc(i.url) + '" target="_blank" rel="noopener">' + esc(path(i.url)) + ' <i class="bx bx-link-external"></i></a>' : '') +
@@ -193,56 +196,47 @@
             '<div class="text-end small text-secondary">Found ' + esc(i.foundAt || '') + (i.appliedAt ? '<br>Changed ' + esc(i.appliedAt) : '') + (i.doneAt && i.status !== 'applied' ? '<br>Closed ' + esc(i.doneAt) : '') + '</div>' +
             '</div>';
 
-        if (field && (open || todo || i.status === 'applied')) {
+        if (field && (open || i.status === 'applied')) {
             h += '<div class="seo-fix mt-2">' +
                 '<div class="small text-secondary mb-1">Now (' + field + '):</div>' +
                 '<div class="seo-now text-dark small">' + (i.currentValue ? esc(i.currentValue) : '<em class="text-secondary">empty</em>') + '</div>';
-            if (open || todo) {
+            if (open && !o.place) {
                 h += '<label class="small text-secondary mt-2 mb-1" for="seoVal' + i.id + '">New ' + field +
-                    (i.proposedBy ? ' <span class="badge bg-light text-dark">' + (i.proposedBy === 'ai' ? 'written by AI' : (i.proposedBy === 'you' ? 'yours' : 'cut to length')) + '</span>' : '') + '</label>' +
+                    (i.proposedBy && i.proposedValue ? ' <span class="badge bg-light text-dark">' + (i.proposedBy === 'ai' ? 'written by AI' : (i.proposedBy === 'you' ? 'yours' : 'cut to length')) + '</span>' : '') + '</label>' +
                     '<textarea class="form-control form-control-sm seo-val" id="seoVal' + i.id + '" rows="2" maxlength="' + (i.fixField === 'title' ? 120 : 320) + '" placeholder="Write it, or press Write with AI">' + esc(i.proposedValue || '') + '</textarea>' +
                     '<div class="small text-secondary mt-1"><span class="seo-count">' + (i.proposedValue || '').length + '</span> characters (aim for ' + (i.fixField === 'title' ? '50-60' : '140-155') + ', at most about ' + max + ')</div>';
             } else if (i.proposedValue) {
-                h += '<div class="small text-secondary mt-2 mb-1">Changed to:</div><div class="text-dark small">' + esc(i.proposedValue) + '</div>';
+                h += '<div class="small text-secondary mt-2 mb-1">' + (open ? 'New ' + field + ', not on the page yet:' : 'Changed to:') + '</div><div class="text-dark small">' + esc(i.proposedValue) + '</div>';
             }
             h += '</div>';
         }
-        if (i.instructions && (open || todo)) {
-            h += '<div class="seo-how mt-2"><div class="d-flex align-items-center justify-content-between"><span class="small text-secondary">' + (todo ? 'To do by hand:' : 'How to fix it:') + '</span>' +
+        if (i.instructions && open) {
+            h += '<div class="seo-how mt-2"><div class="d-flex align-items-center justify-content-between"><span class="small text-secondary">How to fix it:</span>' +
                 '<button type="button" class="btn btn-link btn-sm p-0 seo-copy" data-copy="how"><i class="bx bx-copy me-1"></i>Copy</button></div>' +
                 '<div class="text-dark small seo-how-text">' + esc(i.instructions) + '</div></div>';
         }
 
-        h += '<div class="d-flex flex-wrap gap-2 mt-3 seo-actions">';
-        if (open) {
-            if (i.fixType === 'auto') {
-                h += '<button type="button" class="btn btn-success btn-sm seo-approve"><i class="bx bx-check me-1"></i>Approve &amp; change the page</button>';
-            } else {
-                h += '<button type="button" class="btn btn-primary btn-sm seo-approve"><i class="bx bx-list-check me-1"></i>Approve (to do by hand)</button>';
-            }
-            h += '<button type="button" class="btn btn-light btn-sm seo-suggest"><i class="bx bx-bot me-1"></i>Write with AI</button>' +
-                '<button type="button" class="btn btn-light btn-sm seo-dismiss"><i class="bx bx-hide me-1"></i>Dismiss</button>';
-        } else if (todo) {
-            if (i.fixType === 'auto') {
-                h += '<button type="button" class="btn btn-success btn-sm seo-approve"><i class="bx bx-check me-1"></i>Change the page now</button>';
-            }
-            if (field && i.proposedValue) {
-                h += '<button type="button" class="btn btn-light btn-sm seo-copy" data-copy="val"><i class="bx bx-copy me-1"></i>Copy the new ' + field + '</button>';
-            }
-            h += '<button type="button" class="btn btn-success btn-sm seo-done"><i class="bx bx-check-double me-1"></i>Mark done</button>' +
+        var auto = i.fixType === 'auto';
+        var acts = o.place ? o.place(i) : '';
+        if (open && !o.place) {
+            acts = (auto ? '<button type="button" class="btn btn-success btn-sm seo-approve"><i class="bx bx-check me-1"></i>Approve &amp; change the page</button>' : '') +
+                (field && !auto ? '<button type="button" class="btn btn-light btn-sm seo-copy" data-copy="val"><i class="bx bx-copy me-1"></i>Copy the new ' + field + '</button>' : '') +
+                (o.only ? '' : '<button type="button" class="btn btn-sm seo-done ' + (auto ? 'btn-light' : 'btn-success') + '"><i class="bx bx-check-double me-1"></i>Mark done</button>') +
                 '<button type="button" class="btn btn-light btn-sm seo-suggest"><i class="bx bx-bot me-1"></i>Write with AI</button>' +
-                '<button type="button" class="btn btn-light btn-sm seo-dismiss"><i class="bx bx-hide me-1"></i>Dismiss</button>';
+                (o.only ? '' : '<button type="button" class="btn btn-light btn-sm seo-dismiss"><i class="bx bx-hide me-1"></i>Dismiss</button>');
         } else if (i.status === 'applied') {
-            if (i.logId) { h += '<button type="button" class="btn btn-light btn-sm seo-undo" data-log="' + i.logId + '"><i class="bx bx-undo me-1"></i>Undo</button>'; }
-        } else {
-            h += '<button type="button" class="btn btn-light btn-sm seo-reopen"><i class="bx bx-revision me-1"></i>Open again</button>';
+            if (i.logId) { acts += '<button type="button" class="btn btn-light btn-sm seo-undo" data-log="' + i.logId + '"><i class="bx bx-undo me-1"></i>Undo</button>'; }
+        } else if (!open && !o.only) {
+            acts += '<button type="button" class="btn btn-light btn-sm seo-reopen"><i class="bx bx-revision me-1"></i>Open again</button>';
         }
-        h += '</div></div></div>';
-        return h;
+        return h + (acts ? '<div class="d-flex flex-wrap align-items-center gap-2 mt-3 seo-actions">' + acts + '</div>' : '') + '</div></div>';
     }
 
-    /* Wire the buttons of the cards inside $box. routes: {approve, done, dismiss, reopen, suggest, undo}. after(issue|null) runs after each change. */
-    function bindIssues($box, routes, after) {
+    /*
+     * Wire the buttons of the cards inside $box. routes: {approve, done, dismiss, reopen, suggest, undo}. after(issue|null) runs after
+     * each change; card(issue) draws a card again when the AI wrote something for it.
+     */
+    function bindIssues($box, routes, after, card) {
         var find = function (btn) { var $c = $(btn).closest('.seo-issue'); return { $c: $c, id: $c.data('id') }; };
         var busy = function ($b, on, html) {
             if (on) { $b.data('html', $b.html()).prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1"></i>' + (html || 'Working…')); }
@@ -251,17 +245,15 @@
         $box.on('input', '.seo-val', function () { $(this).closest('.seo-fix').find('.seo-count').text(this.value.length); });
         $box.on('click', '.seo-approve', function () {
             var t = find(this), $b = $(this);
-            var auto = t.$c.find('.seo-can-fix').length > 0 || /Change the page/.test($b.text());
             var $val = t.$c.find('.seo-val');
             var value = $val.length ? $val.val().trim() : null;
             var go = function () {
-                busy($b, true, auto ? 'Changing…' : 'Saving…');
+                busy($b, true, 'Changing…');
                 ajax('POST', routes.approve, value !== null ? { id: t.id, value: value } : { id: t.id }).then(function (res) {
                     w.toastr.success(res.message);
                     after && after(res.data && res.data.issue);
                 }, function () { busy($b, false); });
             };
-            if (!auto) { go(); return; }
             if ($val.length && !value) { w.toastr.warning('Write the new text first, or press Write with AI.'); $val.trigger('focus'); return; }
             confirmBox({
                 title: 'Change the page?',
@@ -274,8 +266,7 @@
             busy($b, true, 'Writing…');
             ajax('POST', routes.suggest, { id: t.id }).then(function (res) {
                 w.toastr.success(res.message);
-                var $new = $(issueCard(res.data, {}));
-                t.$c.replaceWith($new);
+                t.$c.replaceWith((card || issueCard)(res.data));
             }, function () { busy($b, false); });
         });
         $box.on('click', '.seo-done', function () {
@@ -285,7 +276,7 @@
         });
         $box.on('click', '.seo-dismiss', function () {
             var t = find(this);
-            confirmBox({ title: 'Dismiss this problem?', text: 'Checks will not show it again. You can open it again from the Dismissed list.', okText: 'Dismiss' }).then(function (yes) {
+            confirmBox({ title: 'Dismiss this problem?', text: 'Checks will not bring it back. You can open it again here, or under Dismissed on the page of its website.', okText: 'Dismiss' }).then(function (yes) {
                 if (!yes) { return; }
                 ajax('POST', routes.dismiss, { id: t.id }).then(function (res) { w.toastr.success(res.message); after && after(res.data); });
             });
@@ -302,8 +293,10 @@
             });
         });
         $box.on('click', '.seo-copy', function () {
-            var $c = $(this).closest('.seo-issue');
-            copy($(this).data('copy') === 'val' ? ($c.find('.seo-val').val() || '') : $c.find('.seo-how-text').text());
+            var $c = $(this).closest('.seo-issue'), $val = $c.find('.seo-val');
+            if ($(this).data('copy') !== 'val') { copy($c.find('.seo-how-text').text()); return; }
+            if (!$val.val().trim()) { w.toastr.warning('Write the new text first, or press Write with AI.'); $val.trigger('focus'); return; }
+            copy($val.val().trim());
         });
     }
 

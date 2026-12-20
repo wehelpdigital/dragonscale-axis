@@ -2,14 +2,15 @@
 
 namespace App\Modules\SeoManager\Support;
 
-use App\Modules\SeoManager\Models\SeoIssue;
+use App\Modules\SeoManager\Models\SeoPlanBatch;
+use App\Modules\SeoManager\Models\SeoPlanItem;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * The number beside "SEO Manager" in the sidebar: the admin's open problems (not the by-hand
- * to-do list, not fixed or dismissed ones) on sites still in SEO Manager. Read at most once a
- * minute per admin; 0 when the module's tables are not on this server yet.
+ * The number beside "SEO Manager" and "Action plan" in the sidebar: the things still to do in the
+ * admin's open batches. Read at most once a minute per admin; 0 when the module's tables are not on
+ * this server yet. (Marked done but not on the website is its own number: Plans::attention.)
  *
  *     {{ \App\Modules\SeoManager\Support\SeoBadge::count(Auth::id()) }}
  */
@@ -22,20 +23,19 @@ final class SeoBadge
         }
         try {
             return (int) Cache::remember('seo_badge:' . $userId, 60, function () use ($userId) {
-                if (!Schema::hasTable('seo_issues') || !Schema::hasTable('seo_sites')) {
+                if (!Schema::hasTable('seo_plan_items') || !Schema::hasTable('seo_plan_batches')) {
                     return 0;
                 }
 
-                return SeoIssue::active()->forUser($userId)->where('status', SeoIssue::OPEN)
-                    ->whereIn('siteId', fn ($q) => $q->select('id')->from('seo_sites')->where('usersId', $userId)->where('delete_status', 'active'))
-                    ->count();
+                return SeoPlanItem::active()->forUser($userId)->where('status', SeoPlanItem::TODO)
+                    ->whereIn('batchId', SeoPlanBatch::active()->forUser($userId)->where('status', SeoPlanBatch::OPEN)->select('id'))->count();
             });
         } catch (\Throwable $e) {
             return 0;   // the sidebar must never break a page
         }
     }
 
-    /** After a change the admin should see at once (Approve, Dismiss, a check finishing). */
+    /** After a change the admin should see at once (a thing done or skipped, a new batch). */
     public static function forget(?int $userId): void
     {
         if ($userId) {

@@ -4,6 +4,7 @@ namespace Tests\Feature\SeoManager;
 
 use App\Modules\SeoManager\Models\SeoDaily;
 use App\Modules\SeoManager\Models\SeoIssue;
+use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\GoalAdvisor;
 use Carbon\Carbon;
@@ -13,7 +14,7 @@ use Illuminate\Support\Facades\Http;
 
 /**
  * SEO Manager > Goals: GA4 key events by page, channel and device, TouristGuide.ph's own behaviour
- * reports, the rule list, Claude's list only on the button, and "Add to Problems".
+ * reports, the rule list, Claude's list only on the button, and "Add to the action plan".
  * The window: 2026-11-20 .. 2026-12-17 (28 days ending yesterday) against 2026-10-23 .. 2026-11-19.
  */
 class GoalsTest extends SeoTestCase
@@ -314,7 +315,7 @@ class GoalsTest extends SeoTestCase
         $this->assertNull(GoalAdvisor::cachedAi($site->id));
     }
 
-    public function test_add_to_problems_makes_one_growth_problem(): void
+    public function test_add_to_the_action_plan_makes_one_thing_to_do(): void
     {
         $admin = $this->admin();
         $site = $this->site('anee', 'https://shop.example');
@@ -322,7 +323,7 @@ class GoalsTest extends SeoTestCase
 
         $idea = ['siteId' => $site->id, 'title' => 'Put the sign-up button on /pricing', 'goal' => 'Sign-ups', 'page' => '/pricing',
             'change' => 'Add a "Start free" button under the price table.', 'why' => '600 visits, 2 sign-ups.', 'impact' => 'high'];
-        $res = $this->actingAs($admin)->postJson('/seo-goals-add', $idea)->assertOk()->assertJson(['success' => true, 'message' => 'Added to Problems.']);
+        $res = $this->actingAs($admin)->postJson('/seo-goals-add', $idea)->assertOk()->assertJson(['success' => true, 'message' => 'Added to Batch 1 of the action plan.']);
         $fp = sha1('goal_idea|https://shop.example/pricing|put the sign-up button on /pricing');
         $this->assertSame($fp, $res->json('data.fp'));
 
@@ -334,17 +335,20 @@ class GoalsTest extends SeoTestCase
         $this->assertSame('Add a "Start free" button under the price table.', $issue->instructions);
         $this->assertSame('Sign-ups', $issue->evidence['goal']);
         $this->assertNull(Cache::get('seo_badge:' . $admin->id), 'the sidebar count is worked out again');
+        $thing = SeoPlanItem::sole();
+        $this->assertSame([[$issue->id], 'Put the sign-up button on /pricing', SeoPlanItem::TODO, 'high'], [$thing->issueIds, $thing->title, $thing->status, $thing->impact]);
 
         // twice: still one
-        $this->actingAs($admin)->postJson('/seo-goals-add', $idea)->assertOk()->assertJson(['message' => 'It is already in Problems.', 'data' => ['already' => true]]);
-        $this->assertSame(1, SeoIssue::count());
+        $this->actingAs($admin)->postJson('/seo-goals-add', $idea)->assertOk()->assertJson(['message' => 'It is already in the action plan.', 'data' => ['already' => true]]);
+        $this->assertSame([1, 1], [SeoIssue::count(), SeoPlanItem::count()]);
 
-        // dismissed, then added again: it comes back
-        $issue->update(['status' => SeoIssue::DISMISSED]);
-        $this->actingAs($admin)->postJson('/seo-goals-add', $idea)->assertOk()->assertJson(['message' => 'Added to Problems.']);
-        $this->assertSame([1, 'open'], [SeoIssue::count(), $issue->fresh()->status]);
+        // dismissed, then added again: it is to do again, not a second time
+        $this->actingAs($admin)->postJson('/seo-issues-dismiss', ['id' => $issue->id])->assertOk();
+        $this->assertSame(SeoPlanItem::SKIPPED, $thing->refresh()->status);
+        $this->actingAs($admin)->postJson('/seo-goals-add', $idea)->assertOk()->assertJson(['message' => 'Added to Batch 1 of the action plan.']);
+        $this->assertSame([1, 'open', 1, SeoPlanItem::TODO], [SeoIssue::count(), $issue->fresh()->status, SeoPlanItem::count(), $thing->refresh()->status]);
 
-        // the Goals data does not mark an idea that is not in Problems
+        // the Goals data does not mark an idea that is not in the plan
         $d = $this->actingAs($admin)->getJson('/seo-goals-data?siteId=' . $site->id)->assertOk()->json('data');
         $this->assertSame('Connect Google Analytics to count your goals', $d['rules'][0]['title']);
         $this->assertFalse($d['rules'][0]['added']);

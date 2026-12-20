@@ -31,7 +31,8 @@ use Illuminate\Support\Facades\Schema;
  * keywords, Ubersuggest, speed) and merges, rewords, orders and adds to it. Anything Claude does
  * not mention stays in as the rules wrote it, and serious problems cannot be dropped. finalize()
  * makes the batch of it: group after group, the best first in each. A batch the admin has started
- * stays, and the new one holds only what is not in it; one nobody started is replaced.
+ * stays, and the new one holds only what is not in it; one nobody started is replaced. What is
+ * found between two analyses goes into the newest open batch by itself (PlanIntake).
  */
 final class PlanMaker
 {
@@ -210,6 +211,7 @@ final class PlanMaker
             'ai' => $out ? 'Claude (' . $ai->model() . ')' : null,
             'aiError' => $error,
             'problems' => $data['issues']->count(),
+            'seen' => $data['issues']->pluck('id')->all(),
         ];
     }
 
@@ -536,7 +538,8 @@ TXT;
         return $url ? ['type' => 'page_changed', 'value' => null] : ['type' => 'none', 'value' => null];
     }
 
-    private static function asItem(array $x): array
+    /** A draft as a thing to put in a batch. */
+    public static function asItem(array $x): array
     {
         return array_intersect_key($x, array_flip(['title', 'area', 'what', 'why', 'url', 'keyword', 'impact', 'effort', 'issueIds', 'sources', 'taskGroup']))
             + ['check' => $x['check'] + ['keys' => array_values(array_filter([$x['key']]))], 'writtenBy' => 'rule'];
@@ -570,14 +573,10 @@ TXT;
                 $all[] = $x + ['siteId' => (int) $sid, 'order' => $n];
             }
         }
-        $group = fn (array $x) => TaskGroups::valid($x['taskGroup'] ?? null) ? $x['taskGroup'] : TaskGroups::of([], $x['area'], $x['check']['type'] ?? null);
-        $place = TaskGroups::order();
-        // inside a group and an impact: the order each site's list has, the sites taking turns
-        $rank = fn (array $x) => [$place[$group($x)], SeoPlanItem::IMPACT[$x['impact']], $x['order'], $x['siteId']];
-        usort($all, fn ($a, $b) => $rank($a) <=> $rank($b));
+        $all = self::inOrder($all);
         $before = self::before($byId, $all);
 
-        DB::transaction(function () use ($plan, $group, $before, $work, $all, $byId) {
+        DB::transaction(function () use ($plan, $before, $work, $all, $byId) {
             $old = SeoPlanBatch::active()->forUser($plan->usersId)->where('businessKey', $plan->businessKey)->where('status', SeoPlanBatch::OPEN)->whereNull('startedAt')->lockForUpdate()->get();
             SeoPlanItem::whereIn('batchId', $old->pluck('id')->all() ?: [0])->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
             SeoPlanBatch::whereIn('id', $old->pluck('id')->all() ?: [0])->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
@@ -586,19 +585,14 @@ TXT;
             $all = array_values(array_filter($all, fn ($x) => !self::isHeld($held, $x['siteId'], $x['title'], $x['issueIds'], $x['check']['keys'] ?? [])));
             $number = null;
             if ($all) {
-                $number = 1 + (int) SeoPlanBatch::active()->forUser($plan->usersId)->where('businessKey', $plan->businessKey)->max('number');
-                $batch = SeoPlanBatch::create(['usersId' => $plan->usersId, 'businessKey' => $plan->businessKey, 'planId' => $plan->id, 'number' => $number, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']);
-                foreach ($all as $n => $x) {
-                    SeoPlanItem::create([
-                        'taskGroup' => $group($x),
-                        'usersId' => $plan->usersId, 'planId' => $plan->id, 'batchId' => $batch->id, 'siteId' => $x['siteId'], 'itemOrder' => $n + 1,
-                        'title' => mb_substr($x['title'], 0, 255), 'area' => $x['area'], 'what' => $x['what'], 'why' => $x['why'], 'url' => $x['url'], 'keyword' => $x['keyword'],
-                        'impact' => $x['impact'], 'effort' => $x['effort'], 'issueIds' => $x['issueIds'], 'sources' => $x['sources'], 'writtenBy' => $x['writtenBy'],
-                        'checkRule' => $x['check'], 'before' => $before[$x['siteId'] . '|' . $x['order']] ?? null, 'status' => SeoPlanItem::TODO, 'delete_status' => 'active',
-                    ]);
-                }
+                $batch = self::newBatch((int) $plan->usersId, $plan->businessKey, (int) $plan->id);
+                $number = $batch->number;
+                self::write($batch, $all, $before, (int) $plan->id);
             }
-            $stats = ['items' => count($all), 'groups' => count(array_unique(array_map($group, $all))), 'batch' => $number, 'sites' => []];
+            foreach ($work as $w) {
+                PlanIntake::known($w['seen'] ?? []);
+            }
+            $stats = ['items' => count($all), 'groups' => count(array_unique(array_map([self::class, 'group'], $all))), 'batch' => $number, 'sites' => []];
             foreach ($work as $sid => $w) {
                 if (isset($byId[$sid])) {
                     $stats['sites'][] = ['siteId' => (int) $sid, 'name' => $byId[$sid]->name, 'summary' => $w['summary'], 'findings' => $w['findings'], 'sources' => $w['sources'], 'left' => $w['left'],
@@ -613,11 +607,48 @@ TXT;
         });
     }
 
-    /** The pages and keywords as they are now. Pages no check has read yet are read once, a few at most. */
-    private static function before(Collection $sites, array $all): array
+    private static function group(array $x): string
+    {
+        return TaskGroups::valid($x['taskGroup'] ?? null) ? $x['taskGroup'] : TaskGroups::of([], $x['area'], $x['check']['type'] ?? null);
+    }
+
+    /** Group after group, in each the biggest impact first; inside that the order each site's list has, the sites taking turns. */
+    public static function inOrder(array $all): array
+    {
+        $place = TaskGroups::order();
+        $rank = fn (array $x) => [$place[self::group($x)], SeoPlanItem::IMPACT[$x['impact']], $x['order'], $x['siteId']];
+        usort($all, fn ($a, $b) => $rank($a) <=> $rank($b));
+
+        return $all;
+    }
+
+    /** The company's next batch, empty. $planId 0 = made by PlanIntake, not by an analysis. */
+    public static function newBatch(int $userId, string $businessKey, int $planId): SeoPlanBatch
+    {
+        $number = 1 + (int) SeoPlanBatch::active()->forUser($userId)->where('businessKey', $businessKey)->max('number');
+
+        return SeoPlanBatch::create(['usersId' => $userId, 'businessKey' => $businessKey, 'planId' => $planId, 'number' => $number, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']);
+    }
+
+    /** Things at the end of a batch: what is in it keeps its number. */
+    public static function write(SeoPlanBatch $batch, array $all, array $before, int $planId): void
+    {
+        $last = (int) SeoPlanItem::where('batchId', $batch->id)->max('itemOrder');
+        foreach ($all as $n => $x) {
+            SeoPlanItem::create([
+                'taskGroup' => self::group($x),
+                'usersId' => $batch->usersId, 'planId' => $planId, 'batchId' => $batch->id, 'siteId' => $x['siteId'], 'itemOrder' => $last + $n + 1,
+                'title' => mb_substr($x['title'], 0, 255), 'area' => $x['area'], 'what' => $x['what'], 'why' => $x['why'], 'url' => $x['url'], 'keyword' => $x['keyword'],
+                'impact' => $x['impact'], 'effort' => $x['effort'], 'issueIds' => $x['issueIds'], 'sources' => $x['sources'], 'writtenBy' => $x['writtenBy'],
+                'checkRule' => $x['check'], 'before' => $before[$x['siteId'] . '|' . $x['order']] ?? null, 'status' => SeoPlanItem::TODO, 'delete_status' => 'active',
+            ]);
+        }
+    }
+
+    /** The pages and keywords as they are now. Pages no check has read yet are read once, $live of them at most. */
+    public static function before(Collection $sites, array $all, int $live = 8): array
     {
         $out = [];
-        $live = 8;
         $looks = new PlanChecks();
         foreach ($all as $x) {
             $site = $sites[$x['siteId']];

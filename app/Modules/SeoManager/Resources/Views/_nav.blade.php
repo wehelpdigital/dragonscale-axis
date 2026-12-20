@@ -4,7 +4,6 @@
         'seo.dashboard' => ['Dashboard', 'bx-home-circle'],
         'seo.sites' => ['Sites', 'bx-globe'],
         'seo.plans' => ['Action plan', 'bx-task'],
-        'seo.issues' => ['Problems', 'bx-error-circle'],
         'seo.keywords' => ['Keywords', 'bx-key'],
         'seo.research' => ['Ubersuggest', 'bx-bulb'],
         'seo.reports' => ['Reports', 'bx-line-chart'],

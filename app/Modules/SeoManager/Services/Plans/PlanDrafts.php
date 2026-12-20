@@ -138,10 +138,40 @@ final class PlanDrafts
         $skipIds = array_flip($skip['issues'] ?? []);
         $skipKeys = array_flip($skip['keys'] ?? []);
         $issues = $d['issues']->reject(fn (SeoIssue $i) => isset($skipIds[$i->id]) || ($i->code === 'goal_idea' && isset($skipKeys['g:' . $i->fingerprint])));
-        $out = [];
+        $out = self::jobs($issues, self::seenOnGoogle($d));
+        foreach (array_merge(self::goalIdeas($site, $d), self::setup($site, $d, $accountJobs)) as $g) {
+            if (!isset($skipKeys[$g['key']])) {
+                $out[] = $g;
+            }
+        }
 
-        // the same problem on many pages: one job, ten pages at a time, the pages people see most first
-        $seen = self::seenOnGoogle($d);
+        return self::ranked($out);
+    }
+
+    /** The things to do for these problems of one site, best first (problems found between two analyses: PlanIntake). */
+    public static function fromIssues(Collection $issues): array
+    {
+        return self::ranked(self::jobs($issues, []));
+    }
+
+    /** Best first, each with the name Claude calls it by. */
+    private static function ranked(array $out): array
+    {
+        usort($out, fn ($a, $b) => $b['weight'] <=> $a['weight']);
+        foreach ($out as $n => &$o) {
+            $o['ref'] = 'D' . ($n + 1);
+        }
+
+        return $out;
+    }
+
+    /**
+     * The same problem on many pages: one job, ten pages at a time, the pages people see most
+     * first ($seen: path => times seen on Google). Every other problem is a job of its own.
+     */
+    private static function jobs(Collection $issues, array $seen): array
+    {
+        $out = [];
         foreach ($issues->filter(fn ($i) => isset(self::GROUPS[$i->code]))->groupBy('code') as $code => $rows) {
             $rows = $rows->sortByDesc(fn ($i) => $seen[Analyzer::pathOf((string) $i->url)] ?? (int) ($i->evidence['volume'] ?? 0))->values();
             foreach ($rows->chunk(self::PAGES_PER_JOB) as $chunk) {
@@ -150,15 +180,6 @@ final class PlanDrafts
         }
         foreach ($issues->reject(fn ($i) => isset(self::GROUPS[$i->code])) as $i) {
             $out[] = self::fromIssue($i);
-        }
-        foreach (array_merge(self::goalIdeas($site, $d), self::setup($site, $d, $accountJobs)) as $g) {
-            if (!isset($skipKeys[$g['key']])) {
-                $out[] = $g;
-            }
-        }
-        usort($out, fn ($a, $b) => $b['weight'] <=> $a['weight']);
-        foreach ($out as $n => &$o) {
-            $o['ref'] = 'D' . ($n + 1);
         }
 
         return $out;
@@ -227,7 +248,7 @@ final class PlanDrafts
         ], $growth ? 4 : (SeoIssue::SEVERITY_WEIGHT[$i->severity] ?? 1), max(1, count($pages)));
     }
 
-    /** What the Goals page recommends and is not in Problems yet: Claude's list when there is one, else the rules'. */
+    /** What the Goals page recommends and was not added from there: Claude's list when there is one, else the rules'. */
     private static function goalIdeas(SeoSite $site, array $d): array
     {
         $items = (array) ($d['goalAi']['items'] ?? []) ?: (array) ($d['goals']['rules'] ?? []);

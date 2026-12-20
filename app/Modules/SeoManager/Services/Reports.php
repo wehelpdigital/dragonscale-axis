@@ -9,10 +9,13 @@ use App\Modules\SeoManager\Models\SeoIssue;
 use App\Modules\SeoManager\Models\SeoKeyword;
 use App\Modules\SeoManager\Models\SeoKeywordPosition;
 use App\Modules\SeoManager\Models\SeoPage;
+use App\Modules\SeoManager\Models\SeoPlanBatch;
+use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoRun;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Models\SeoUbItem;
+use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Support\GoogleAuth;
 use Carbon\Carbon;
 
@@ -319,8 +322,9 @@ final class Reports
 
         $issues = $ids ? SeoIssue::active()->whereIn('siteId', $ids) : null;
         $count = fn ($status) => $issues ? (clone $issues)->whereIn('status', (array) $status)->count() : 0;
-        $openAuto = $issues ? (clone $issues)->where('status', SeoIssue::OPEN)->where('fixType', 'auto')->count() : 0;
-        $openManual = $issues ? (clone $issues)->where('status', SeoIssue::OPEN)->where('fixType', 'manual')->count() : 0;
+        $openish = $issues ? (clone $issues)->whereIn('status', [SeoIssue::OPEN, SeoIssue::MANUAL]) : null;
+        $openAuto = $openish ? (clone $openish)->where('fixType', 'auto')->count() : 0;
+        $plan = $ids && Plans::installed() ? SeoPlanItem::active()->whereIn('siteId', $ids) : null;
         $ai = new SeoAi($settings);
 
         return [
@@ -337,10 +341,11 @@ final class Reports
             'runs' => $ids ? SeoRun::whereIn('siteId', $ids)->where('status', SeoRun::DONE)->where('finishedAt', '>=', $since)->count() : 0,
             'running' => $ids ? SeoRun::whereIn('siteId', $ids)->whereIn('status', [SeoRun::QUEUED, SeoRun::RUNNING])->count() : 0,
             'ai' => ['ready' => $ai->ready(), 'source' => $ai->source(), 'model' => $ai->model()],
-            'open' => $count([SeoIssue::OPEN]),
+            'open' => $openish ? (clone $openish)->count() : 0,
             'openAuto' => $openAuto,
-            'openManual' => $openManual,
-            'todo' => $count([SeoIssue::MANUAL]),
+            'openManual' => $openish ? (clone $openish)->count() - $openAuto : 0,
+            'planTodo' => $plan ? (clone $plan)->where('status', SeoPlanItem::TODO)->whereIn('batchId', SeoPlanBatch::active()->where('status', SeoPlanBatch::OPEN)->select('id'))->count() : 0,
+            'planNotSeen' => $plan ? (clone $plan)->where('status', SeoPlanItem::DONE)->whereIn('checkState', [SeoPlanItem::MISSING, SeoPlanItem::BACK])->whereIn('batchId', SeoPlanBatch::active()->select('id'))->count() : 0,
             'applied' => $ids ? SeoFixLog::whereIn('siteId', $ids)->whereNull('undoneAt')->count() : 0,
             'done' => $count([SeoIssue::DONE]),
             'gone' => $count([SeoIssue::GONE]),

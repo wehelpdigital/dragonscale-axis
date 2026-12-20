@@ -74,7 +74,6 @@ class SeoRun extends BaseModel
             'queuedAt' => $this->created_at ? $this->created_at->format('Y-m-d H:i') : null,
             'steps' => $steps,
             'summary' => $this->summary,
-            'actions' => $this->actions ?: [],
             'stats' => $this->stats ?: [],
             'score' => $this->score,
             'aiSource' => $this->aiSource,

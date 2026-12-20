@@ -94,6 +94,7 @@ class SeoPlanItem extends BaseModel
             'issueIds' => array_map('intval', $this->issueIds ?: []),
             'sources' => $this->sources ?: [],
             'writtenBy' => $this->writtenBy,
+            'addedAt' => $this->planId ? null : $fmt($this->created_at),   // found after the analysis (PlanIntake)
             'asks' => $this->asks(),
             'status' => $this->status,
             'doneAt' => $fmt($this->doneAt),

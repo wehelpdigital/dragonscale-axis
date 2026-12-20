@@ -37,7 +37,7 @@
                     <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
                         <div>
                             <h4 class="card-title mb-1 text-dark">How SEO Manager works for you</h4>
-                            <p class="text-secondary small mb-0">The data comes in on the left of each check, the AI reads it, the problems it finds wait for your Approve.
+                            <p class="text-secondary small mb-0">The data comes in on the left of each check, the AI reads it, and what it finds goes into the action plan by itself.
                                 The numbers are live.</p>
                         </div>
                         <div class="d-flex align-items-center gap-2">
@@ -59,9 +59,12 @@
                 <div class="col-xl-5">
                     <div class="card">
                         <div class="card-body">
-                            <h4 class="card-title text-dark mb-1"><i class="bx bx-bot me-1 text-warning"></i>What to do first</h4>
-                            <p class="text-secondary small">From the AI's last check of each site, best first.</p>
-                            <ol class="seo-actions-list" id="seoActions"></ol>
+                            <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+                                <h4 class="card-title text-dark mb-0"><i class="bx bx-task me-1 text-primary" aria-hidden="true"></i>What to do first</h4>
+                                <a href="{{ route('seo.plans') }}" class="btn btn-sm btn-light"><i class="bx bx-task me-1" aria-hidden="true"></i>Action plan</a>
+                            </div>
+                            <p class="text-secondary small">From the action plan: the biggest impact first, then the least work.</p>
+                            <div id="seoActions"></div>
                         </div>
                     </div>
                 </div>
@@ -91,7 +94,7 @@
         pipeline: @json(route('seo.pipeline')),
         analyze: @json(route('seo.sites.analyze')),
         site: @json(route('seo.site')),
-        issues: @json(route('seo.issues')),
+        plans: @json(route('seo.plans')),
         settings: @json(route('seo.settings')),
         research: @json(route('seo.research')),
         keywords: @json(route('seo.keywords')),
@@ -104,8 +107,8 @@
         const p = state.pipeline;
         const t = [
             ['Websites', num(p.sites), (p.gsc.connected) + ' on Search Console · ' + p.ga.connected + ' on GA4'],
-            ['Open problems', num(p.open), num(p.openAuto) + ' DS AXIS can change itself'],
-            ['To do by hand', num(p.todo), 'approved, waiting for you'],
+            ['Things to do', num(p.planTodo), num(p.open) + ' open problems, ' + num(p.openAuto) + ' DS AXIS can change'],
+            ['Not on the website', num(p.planNotSeen), 'marked done, but not seen there'],
             ['Changed on the pages', num(p.applied), num(p.done) + ' done by hand · ' + num(p.gone) + ' gone'],
             ['Checks (30 days)', num(p.runs), p.running ? p.running + ' running now' : (p.ai.ready ? 'AI: ' + esc(p.ai.model) : 'AI not set up')],
         ];
@@ -122,11 +125,11 @@
         ubersuggest: { label: 'Ubersuggest', icon: 'bx bx-bulb', color: COL.src, title: () => 'Ubersuggest', summary: say },
         crawl: { label: 'Read the pages', icon: 'bx bx-spreadsheet', color: COL.src, title: () => 'Read the pages', summary: say },
         ai: { label: 'AI analysis', icon: 'bx bx-bot', color: COL.ai, title: () => 'AI analysis (Claude)', summary: say },
-        issues: { label: 'Problems found', icon: 'bx bx-error-circle', color: COL.iss, title: () => 'Problems found', summary: say,
+        issues: { label: 'Action plan', icon: 'bx bx-task', color: COL.iss, title: () => 'Into the action plan', summary: say,
             branches: [{ key: 'auto', label: 'DS AXIS can change it' }, { key: 'manual', label: 'Done by hand' }] },
         applied: { label: 'Approved & changed', icon: 'bx bx-check-shield', color: COL.fix, title: () => 'You approve → the page changes', summary: say },
-        todo: { label: 'To do by hand', icon: 'bx bx-list-check', color: COL.hand, title: () => 'You approve → a to-do with the exact change', summary: say },
-        done: { label: 'Done', icon: 'bx bx-check-double', color: COL.fix, title: () => 'Marked done, checked again', summary: say },
+        todo: { label: 'To do by hand', icon: 'bx bx-list-check', color: COL.hand, title: () => 'You do it on the website', summary: say },
+        done: { label: 'Done', icon: 'bx bx-check-double', color: COL.fix, title: () => 'Marked done, looked at again', summary: say },
     };
     const flow = { version: 1, steps: [
         { id: 'ga', kind: 'ga', data: { text: 'Visits, how long people stay, which pages they land on.' } },
@@ -134,12 +137,12 @@
         { id: 'kw', kind: 'keywords', data: { text: 'The keywords you track, with their position each day.' } },
         { id: 'ub', kind: 'ubersuggest', data: { text: 'Keyword ideas, competitors, link-building chances.' } },
         { id: 'crawl', kind: 'crawl', data: { text: 'Titles, descriptions, headings, broken links, speed.' } },
-        { id: 'ai', kind: 'ai', data: { text: 'Finds the problems, links searches to what visitors do, ranks what to do.' } },
-        { id: 'issues', kind: 'issues', data: { text: 'Each with the evidence and a fix written for you.' }, branches: [
+        { id: 'ai', kind: 'ai', data: { text: 'Finds the problems, links searches to what visitors do, writes the fixes.' } },
+        { id: 'issues', kind: 'issues', data: { text: 'One list per company, the biggest impact first, each with why and how.' }, branches: [
             { key: 'auto', label: 'DS AXIS can change it', steps: [{ id: 'applied', kind: 'applied', data: { text: 'anee.io and TouristGuide.ph titles and descriptions. Every change can be undone.' } }] },
             { key: 'manual', label: 'Done by hand', steps: [
-                { id: 'todo', kind: 'todo', data: { text: 'Copy the change, do it on the site.' } },
-                { id: 'done', kind: 'done', data: { text: 'The next check makes sure.' } },
+                { id: 'todo', kind: 'todo', data: { text: 'Each has the exact change to copy.' } },
+                { id: 'done', kind: 'done', data: { text: 'DS AXIS looks at the website again and again.' } },
             ] },
         ] },
     ] };
@@ -154,10 +157,10 @@
             ub: { text: num(p.ubersuggest) + ' rows' + (p.ubJobsWaiting ? ' · ' + p.ubJobsWaiting + ' waiting' : '') + (p.ubConnected ? ' · connected' : ' · not connected') },
             crawl: { text: num(p.pages) + ' pages read' },
             ai: { text: num(p.runs) + ' checks in 30 days' + (p.running ? ' · ' + p.running + ' running' : '') + (p.ai.ready ? '' : ' · no AI key') },
-            issues: { text: num(p.open) + ' open', branches: { auto: p.openAuto, manual: p.openManual } },
+            issues: { text: num(p.planTodo) + ' to do · ' + num(p.open) + ' open problems', branches: { auto: p.openAuto, manual: p.openManual } },
             applied: { text: num(p.applied) + ' changed' },
-            todo: { text: num(p.todo) + ' to do' },
-            done: { text: num(p.done) + ' done · ' + num(p.gone) + ' gone' },
+            todo: { text: num(p.openManual) + ' open problems' },
+            done: { text: num(p.done) + ' done · ' + num(p.gone) + ' gone' + (p.planNotSeen ? ' · ' + num(p.planNotSeen) + ' not seen' : '') },
         } };
     }
     function drawFlow() {
@@ -179,20 +182,20 @@
     function actions() {
         const list = state.actions || [];
         if (!list.length) {
-            $('#seoActions').replaceWith('<div class="seo-empty" id="seoActions"><i class="bx bx-bot"></i><p>No findings yet.</p><small class="text-secondary">Press Analyze on a website. ' +
-                (state.pipeline.ai.ready ? '' : 'Add a Claude key in <a href="' + R.settings + '">Settings</a> for the AI\'s list.') + '</small></div>');
+            $('#seoActions').html('<div class="seo-empty"><i class="bx bx-check-circle"></i><p>Nothing to do right now.</p><small class="text-secondary">Press Analyze on a website, or Analyze everything in the action plan. ' +
+                (state.pipeline.ai.ready ? '' : 'Add a Claude key in <a href="' + R.settings + '">Settings</a> for the AI to read it all.') + '</small></div>');
             return;
         }
-        const imp = { high: 'bg-danger', medium: 'bg-warning text-dark', low: 'bg-light text-dark' };
-        $('#seoActions').html(list.map((a) => '<li><div class="d-flex flex-wrap gap-2 align-items-center mb-1">' +
+        const imp = { high: 'bg-primary', medium: 'bg-info text-white', low: 'bg-light text-dark' };
+        $('#seoActions').html('<ol class="seo-actions-list">' + list.map((a) => '<li><div class="d-flex flex-wrap gap-2 align-items-center mb-1">' +
             '<strong class="text-dark">' + esc(a.title) + '</strong></div>' +
             '<div class="small text-dark">' + esc(a.why) + '</div>' +
             '<div class="d-flex flex-wrap gap-2 mt-1 align-items-center">' +
             '<span class="badge ' + (imp[a.impact] || 'bg-light text-dark') + '">' + esc(a.impact) + ' impact</span>' +
             '<span class="badge bg-light text-dark">' + esc(a.effort) + ' effort</span>' +
             '<a class="small" href="' + R.site + '?id=' + a.siteId + '">' + esc(a.site) + '</a>' +
-            (a.openIssueIds && a.openIssueIds.length ? '<a class="small" href="' + R.issues + '?siteId=' + a.siteId + '">' + a.openIssueIds.length + ' problem(s) to approve →</a>' : '') +
-            '</div></li>').join(''));
+            '<a class="small" href="' + esc(R.plans + '?business=' + encodeURIComponent(a.business) + '&batch=' + a.batchId + '&item=' + a.itemId) + '">Do it<span class="visually-hidden">: ' + esc(a.title) + '</span> →</a>' +
+            '</div></li>').join('') + '</ol>');
     }
 
     // ---------- site cards ----------
@@ -223,7 +226,10 @@
             state.pipeline = res.data.pipeline;
             state.sites = res.data.sites;
             state.runs = res.data.runs;
+            const was = JSON.stringify(state.actions);
+            state.actions = res.data.actions;
             tiles(); drawFlow(); cards();
+            if (JSON.stringify(state.actions) !== was) { actions(); }
         }, () => {});
     }
     $('#seoFlowSite').on('change', function () { state.siteId = this.value; refresh(); });

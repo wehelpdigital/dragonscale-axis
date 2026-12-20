@@ -647,16 +647,16 @@ class GoalAdvisor
         return array_slice(array_values($items), 0, self::MAX_ITEMS);
     }
 
-    /** The Problems fingerprint of an idea: the same page and title is one problem. */
+    /** The fingerprint of an idea: the same page and title is one thing to do. */
     public static function fingerprint(?string $url, string $title): string
     {
         return sha1('goal_idea|' . ($url ?? '') . '|' . mb_strtolower(trim($title)));
     }
 
-    /** Each idea with its full URL (null = site-wide), its fingerprint and whether it is in Problems already. */
-    public function annotate(array $items, array $inProblems): array
+    /** Each idea with its full URL (null = site-wide), its fingerprint and whether the action plan has it already. */
+    public function annotate(array $items, array $inPlan): array
     {
-        $in = array_flip($inProblems);
+        $in = array_flip($inPlan);
 
         return array_map(function ($i) use ($in) {
             $i['url'] = $this->absolute($i['page'] ?? null);

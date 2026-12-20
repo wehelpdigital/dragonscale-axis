@@ -41,7 +41,7 @@
         </div>
 
         <ul class="nav nav-tabs seo-tabs mb-3" role="tablist" id="ssTabs">
-            @foreach (['overview' => ['Overview', 'bx-bot'], 'issues' => ['Problems', 'bx-error-circle'], 'search' => ['Google search', 'bxl-google'], 'visitors' => ['Visitors', 'bx-user'], 'behaviour' => ['Searches → behaviour', 'bx-transfer'], 'ubersuggest' => ['Ubersuggest', 'bx-bulb'], 'pages' => ['Pages', 'bx-spreadsheet']] as $k => [$label, $icon])
+            @foreach (['overview' => ['Overview', 'bx-bot'], 'issues' => ['Found by the checks', 'bx-error-circle'], 'search' => ['Google search', 'bxl-google'], 'visitors' => ['Visitors', 'bx-user'], 'behaviour' => ['Searches → behaviour', 'bx-transfer'], 'ubersuggest' => ['Ubersuggest', 'bx-bulb'], 'pages' => ['Pages', 'bx-spreadsheet']] as $k => [$label, $icon])
                 <li class="nav-item" role="presentation">
                     <button type="button" class="nav-link{{ $k === 'overview' ? ' active' : '' }}" data-bs-toggle="tab" data-bs-target="#ss-{{ $k }}" role="tab" aria-controls="ss-{{ $k }}" aria-selected="{{ $k === 'overview' ? 'true' : 'false' }}" data-tab="{{ $k }}">
                         <i class="bx {{ $icon }} me-1" aria-hidden="true"></i>{{ $label }} <span class="badge bg-light text-dark ms-1" data-count="{{ $k }}"></span>
@@ -63,7 +63,7 @@
                     </div>
                     <div class="col-xl-5">
                         <div class="card"><div class="card-body">
-                            <div class="axc-card-head"><h5 class="axc-card-title">What to do, best first</h5></div>
+                            <div class="axc-card-head"><h5 class="axc-card-title">What to do, best first</h5><a class="small" href="{{ route('seo.plans') }}?siteId={{ $site['id'] }}">Action plan →</a></div>
                             <ol class="seo-actions-list" id="ssActions"></ol>
                         </div></div>
                     </div>
@@ -74,17 +74,19 @@
                 </div></div>
             </div>
 
-            {{-- Problems --}}
+            {{-- what the checks found; the action plan is where it is worked on --}}
             <div class="tab-pane fade" id="ss-issues" role="tabpanel">
                 <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                     <div class="btn-group btn-group-sm" role="group" aria-label="Which problems">
-                        <button type="button" class="btn btn-light active" data-view="open">Open</button>
-                        <button type="button" class="btn btn-light" data-view="todo">To do by hand</button>
-                        <button type="button" class="btn btn-light" data-view="fixed">Fixed</button>
+                        @foreach (['open' => 'Open', 'fixed' => 'Fixed', 'dismissed' => 'Dismissed'] as $k => $label)
+                            <button type="button" class="btn btn-light{{ $k === 'open' ? ' active' : '' }}" data-view="{{ $k }}" aria-pressed="{{ $k === 'open' ? 'true' : 'false' }}">{{ $label }} <span data-views="{{ $k }}"></span></button>
+                        @endforeach
                     </div>
-                    <a class="small ms-auto" href="{{ route('seo.issues') }}?siteId={{ $site['id'] }}">All filters on the Problems page →</a>
+                    <span class="small text-secondary">All of it goes into the action plan by itself. Work through it there.</span>
+                    <a class="btn btn-sm btn-primary ms-auto" href="{{ route('seo.plans') }}?siteId={{ $site['id'] }}"><i class="bx bx-task me-1" aria-hidden="true"></i>Open the action plan</a>
                 </div>
                 <div id="ssIssues"></div>
+                <div class="text-center"><button type="button" class="btn btn-sm btn-light" id="ssIssuesMore" hidden></button></div>
             </div>
 
             {{-- Google search --}}
@@ -175,11 +177,12 @@
         reports: @json(route('seo.reports.data')), issues: @json(route('seo.issues.data')), queue: @json(route('seo.research.queue')),
         approve: @json(route('seo.issues.approve')), done: @json(route('seo.issues.done')), dismiss: @json(route('seo.issues.dismiss')),
         reopen: @json(route('seo.issues.reopen')), suggest: @json(route('seo.issues.suggest')), undo: @json(route('seo.fixes.undo')),
-        start: @json(route('seo.research.start')), researchPage: @json(route('seo.research')),
+        start: @json(route('seo.research.start')), researchPage: @json(route('seo.research')), plans: @json(route('seo.plans')),
     };
     const { esc, num, pct, path } = Seo;
     let D = null, REP = null, issueView = 'open', poll = null;
     const tables = {};
+    const inPlan = (x) => R.plans + '?business=' + encodeURIComponent(SITE.businessKey) + '&batch=' + x.batchId + '&item=' + x.itemId;
 
     const verdict = (v) => {
         const m = { stay: ['bx-like', 'Stay'], leave: ['bx-exit', 'Leave'], mixed: ['bx-transfer-alt', 'Mixed'], few: ['bx-question-mark', 'Too few visits'] };
@@ -230,17 +233,15 @@
         $('[data-count="issues"]').text(D.issues.open || '');
         if (!last) {
             $('#ssSummary').html('<div class="seo-empty"><i class="bx bx-search-alt"></i><p>No check yet.</p><small class="text-secondary">Press Analyze now. It reads the pages, Search Console, GA4 and your keywords, then the AI writes what to do.</small></div>');
-            $('#ssActions').html('');
         } else {
             $('#ssSummary').html(esc(last.summary || '').replace(/\n/g, '<br>'));
             $('#ssAiSource').text(last.aiSource ? 'AI: ' + last.aiSource : 'From the rules (no AI key)');
-            const acts = last.actions || [];
-            const imp = { high: 'bg-danger', medium: 'bg-warning text-dark', low: 'bg-light text-dark' };
-            $('#ssActions').html(acts.length ? acts.map((a) => '<li><strong class="text-dark">' + esc(a.title) + '</strong><div class="small text-dark">' + esc(a.why) + '</div>' +
-                '<div class="mt-1"><span class="badge ' + (imp[a.impact] || 'bg-light text-dark') + '">' + esc(a.impact) + ' impact</span> <span class="badge bg-light text-dark">' + esc(a.effort) + ' effort</span>' +
-                (a.issueIds && a.issueIds.length ? ' <a href="#" class="small seo-to-issues">' + a.issueIds.length + ' problem(s) →</a>' : '') + '</div></li>').join('')
-                : '<li class="text-secondary">Nothing to do right now.</li>');
         }
+        const imp = { high: 'bg-primary', medium: 'bg-info text-white', low: 'bg-light text-dark' };
+        $('#ssActions').html(D.todo.length ? D.todo.map((a) => '<li><strong class="text-dark">' + esc(a.title) + '</strong><div class="small text-dark">' + esc(a.why) + '</div>' +
+            '<div class="d-flex flex-wrap gap-1 align-items-center mt-1"><span class="badge ' + (imp[a.impact] || 'bg-light text-dark') + '">' + esc(a.impact) + ' impact</span><span class="badge bg-light text-dark">' + esc(a.effort) + ' effort</span>' +
+            ' <a class="small ms-1" href="' + esc(inPlan(a)) + '">Do it<span class="visually-hidden">: ' + esc(a.title) + '</span> →</a></div></li>').join('')
+            : '<li class="text-secondary">Nothing to do right now.' + (last ? '' : ' What a check finds comes here.') + '</li>');
         const st = (last && last.stats) || {};
         const g = st.gsc, a = st.ga;
         const t = [
@@ -278,7 +279,6 @@
         }).join(''));
         $('#ssHealthCard').prop('hidden', false);
     }
-    $('#ssActions').on('click', '.seo-to-issues', function (e) { e.preventDefault(); bootstrap.Tab.getOrCreateInstance(document.querySelector('[data-tab="issues"]')).show(); });
 
     function searchTables(g) {
         if (!g) {
@@ -360,7 +360,7 @@
         const busy = r && (r.status === 'collecting' || r.status === 'analyzing');
         let msg;
         if (!r) {
-            msg = '<strong class="text-dark">No Ubersuggest research yet.</strong> <span class="text-secondary">One button: DS AXIS asks Ubersuggest about the site, its competitors with their best pages and keywords, backlinks, link-building chances and keyword ideas, then the AI reads it all together and writes a plan (to-dos in Problems, keywords tracked).</span>';
+            msg = '<strong class="text-dark">No Ubersuggest research yet.</strong> <span class="text-secondary">One button: DS AXIS asks Ubersuggest about the site, its competitors with their best pages and keywords, backlinks, link-building chances and keyword ideas, then the AI reads it all together and writes a report (things to do in the action plan, keywords tracked).</span>';
         } else if (r.status === 'collecting') {
             const p = r.progress;
             msg = '<strong class="text-dark"><i class="bx bx-loader-alt bx-spin me-1"></i>Researching on Ubersuggest:</strong> <span class="text-dark">' + (p.done + p.failed) + ' of ' + p.total + ' look-ups in</span> <span class="text-secondary">(started ' + esc(r.startedAt) + ')</span>';
@@ -427,15 +427,38 @@
     }
     document.querySelectorAll('#ssTabs [data-bs-toggle="tab"]').forEach((b) => b.addEventListener('shown.bs.tab', () => { if (['search', 'visitors'].includes(b.dataset.tab)) { charts(); } }));
 
-    // ---------- problems ----------
-    function loadIssues() {
-        return Seo.get(R.issues, { siteId: SITE.id, view: issueView }, { quiet: true }).then((res) => {
-            const rows = res.data.rows;
-            $('#ssIssues').html(rows.length ? rows.map((i) => Seo.issueCard(i)).join('') + (res.data.total > rows.length ? '<p class="small text-secondary">' + (res.data.total - rows.length) + ' more on the Problems page.</p>' : '')
-                : '<div class="seo-empty"><i class="bx bx-check-circle"></i><p>Nothing here.</p></div>');
-        }, () => {});
+    // ---------- found by the checks: listed here, worked on in the action plan ----------
+    let issuePage = 1, issueReq = 0;
+    function loadIssues(more) {
+        const mine = ++issueReq;
+        issuePage = more ? issuePage + 1 : 1;
+        return Seo.get(R.issues, { siteId: SITE.id, view: issueView, page: issuePage }, { quiet: true }).then((res) => {
+            if (mine !== issueReq) { return; }
+            const d = res.data, html = d.rows.map((i) => Seo.issueCard(i, { place: place })).join('');
+            Object.keys(d.counts).forEach((k) => $('[data-views="' + k + '"]').text(d.counts[k] || ''));
+            if (more) { $('#ssIssues').append(html); } else { $('#ssIssues').html(html || '<div class="seo-empty"><i class="bx bx-check-circle"></i><p>Nothing here.</p></div>'); }
+            const left = d.page < d.pages ? d.total - d.page * 50 : 0;
+            $('#ssIssuesMore').prop('hidden', !left).prop('disabled', false).text('Show more (' + num(left) + ' left)');
+        }, () => { $('#ssIssuesMore').prop('disabled', false); });
     }
-    $('#ss-issues [data-view]').on('click', function () { $('#ss-issues [data-view]').removeClass('active'); $(this).addClass('active'); issueView = $(this).data('view'); loadIssues(); });
+    /* Where a problem is in the action plan, or the button that puts it there. */
+    function place(i) {
+        const p = i.plan, open = i.status === 'open' || i.status === 'manual';
+        const link = (t) => '<a class="btn btn-sm btn-light" href="' + esc(inPlan(p)) + '"><i class="bx bx-task me-1" aria-hidden="true"></i>' + esc(t) + '</a>';
+        if (!open) { return p && p.status !== 'todo' ? link((p.status === 'skipped' ? 'Skipped in ' : 'Done in ') + p.batch) : ''; }
+        if (i.soon) { return '<span class="small text-secondary">New: it goes into the action plan by itself in a minute.</span>'; }
+        if (p && p.open && p.status === 'todo') { return link('To do in ' + p.batch); }
+        if (p && p.status === 'done') { return link('Marked done in ' + p.batch + ', but it is still there'); }
+        return (p ? link((p.status === 'skipped' ? 'Skipped in ' : 'Not done in ') + p.batch) : '<span class="small text-secondary">Left out of the plan.</span>') +
+            '<button type="button" class="btn btn-sm btn-light seo-reopen"><i class="bx bx-list-plus me-1" aria-hidden="true"></i>Add to the action plan</button>';
+    }
+    $('#ss-issues [data-view]').on('click', function () {
+        $('#ss-issues [data-view]').removeClass('active').attr('aria-pressed', 'false');
+        $(this).addClass('active').attr('aria-pressed', 'true');
+        issueView = $(this).data('view');
+        loadIssues();
+    });
+    $('#ssIssuesMore').on('click', function () { $(this).prop('disabled', true); loadIssues(true); });
     Seo.bindIssues($('#ssIssues'), R, () => { loadIssues(); load(); });
 
     function load() {

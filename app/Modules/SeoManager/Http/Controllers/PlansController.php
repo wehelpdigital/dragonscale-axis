@@ -22,8 +22,9 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 /**
- * SEO Manager > Action plan: per company, everything there is to do (found in all the data
- * together): one batch per analysis, its things in task groups. A thing marked done is looked at
+ * SEO Manager > Action plan: per company, the one list of what there is to do (found in all the
+ * data together): one batch per analysis, its things in task groups; what a check finds later goes
+ * into the newest open batch by itself (PlanIntake). A thing marked done is looked at
  * on the website again and again (PlanChecks); a batch marked done goes to Reports > Batches with what changed after it.
  */
 class PlansController extends SeoController
@@ -41,12 +42,15 @@ class PlansController extends SeoController
             return $this->notInstalled();
         }
         $companies = $this->companies();
-        $key = (string) $request->business;
+        $site = $request->filled('siteId') ? $this->site($request->siteId) : null;
+        $key = $site ? $site->businessKey : (string) $request->business;
 
         return view('seo::plans', [
             'companies' => $companies,
             'business' => isset($companies[$key]) ? $key : $this->first($companies),
             'batchId' => (int) $request->batch ?: null,
+            'itemId' => (int) $request->item ?: null,
+            'siteId' => $site && count($companies[$key]['sites'] ?? []) > 1 ? $site->id : null,   // shows that website's things only
             'page' => max(1, (int) $request->page),
             'groups' => TaskGroups::brief(),
             'aiReady' => (new SeoAi(SeoSetting::for($this->uid())))->ready(),
@@ -106,7 +110,7 @@ class PlansController extends SeoController
             return $this->fail('SEO Manager is not installed yet.', 503);
         }
         if (!$request->boolean('poll')) {
-            Plans::sync($this->uid());   // what was done on the Problems page since
+            Plans::sync($this->uid());   // what an Approve button or a check changed since
         }
         $companies = $this->companies();
         $key = (string) $request->business;
@@ -135,6 +139,7 @@ class PlansController extends SeoController
             'pager' => ['page' => $page, 'pages' => $pages, 'total' => $all->count(), 'perPage' => self::BATCHES_A_PAGE],
             'openBatches' => $all->where('status', SeoPlanBatch::OPEN)->map(fn (SeoPlanBatch $b) => ['id' => $b->id, 'name' => $b->name(), 'started' => (bool) $b->startedAt])->values()->all(),
             'batchId' => $batch ? $batch->id : null,
+            'changes' => SeoFixLog::forUser($this->uid())->whereIn('siteId', array_column($companies[$key]['sites'], 'id'))->count(),
         ] + ($batch ? $this->batchItems($batch) : ['items' => [], 'issues' => new \stdClass()]));
     }
 
@@ -327,7 +332,7 @@ class PlansController extends SeoController
                 $b->update(['delete_status' => 'deleted']);
                 Plans::forget($this->uid());
 
-                return $this->ok($b->name() . ' is deleted. The problems it was about stay in Problems.');
+                return $this->ok($b->name() . ' is deleted. The next analysis brings back what still has to be done.');
         }
 
         return $this->fail('Nothing to do.');

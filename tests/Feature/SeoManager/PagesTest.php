@@ -10,13 +10,14 @@ use ZipArchive;
 /** Every SEO Manager page opens, signed in only, and none uses a browser dialog. */
 class PagesTest extends SeoTestCase
 {
-    private const PAGES = ['/seo-manager', '/seo-sites', '/seo-plans', '/seo-issues', '/seo-keywords', '/seo-research', '/seo-reports', '/seo-reports?tab=impact', '/seo-reports?tab=batches', '/seo-goals', '/seo-settings'];
+    private const PAGES = ['/seo-manager', '/seo-sites', '/seo-plans', '/seo-keywords', '/seo-research', '/seo-reports', '/seo-reports?tab=impact', '/seo-reports?tab=batches', '/seo-goals', '/seo-settings'];
 
     public function test_guests_are_sent_to_sign_in(): void
     {
         foreach (self::PAGES as $p) {
             $this->get($p)->assertRedirect();
         }
+        $this->get('/seo-issues')->assertRedirect(route('login'));
         $this->getJson('/seo-sites-data')->assertStatus(401);
     }
 
@@ -32,10 +33,10 @@ class PagesTest extends SeoTestCase
         SeoIssue::create(['usersId' => $admin->id, 'siteId' => $site->id, 'fingerprint' => 'f', 'code' => 'title_short', 'category' => 'content',
             'severity' => 'low', 'title' => 'Title too short', 'status' => SeoIssue::OPEN, 'fixType' => 'manual', 'fixField' => 'title', 'delete_status' => 'active']);
         SeoRun::create(['usersId' => $admin->id, 'siteId' => $site->id, 'trigger' => 'manual', 'status' => SeoRun::DONE, 'score' => 88,
-            'summary' => 'Fine.', 'actions' => [], 'stats' => ['ran' => []], 'steps' => []]);
+            'summary' => 'Fine.', 'stats' => ['ran' => []], 'steps' => []]);
         $pages[] = '/seo-site?id=' . $site->id;
         $pages[] = '/seo-keywords?siteId=' . $site->id;
-        $pages[] = '/seo-issues?siteId=' . $site->id;
+        $pages[] = '/seo-plans?siteId=' . $site->id;
         foreach ($pages as $p) {
             $html = $this->actingAs($admin)->get($p)->assertOk()->getContent();
             $this->assertPageIsClean($html, $p);
@@ -47,6 +48,22 @@ class PagesTest extends SeoTestCase
             $this->actingAs($admin)->getJson($u)->assertOk()->assertJsonPath('success', true);
         }
         $this->actingAs($admin)->getJson('/seo-reports-data?range=custom&from=2026-12-01&to=2026-12-10')->assertOk();
+    }
+
+    /** The Problems page became part of the action plan on 2026-12-21: no menu has it, old links still arrive. */
+    public function test_the_problems_page_is_the_action_plan_now(): void
+    {
+        $admin = $this->admin();
+        $site = $this->site('meetly', 'https://meetly.example');
+        $this->site('anee', 'https://anee.io');
+        $this->actingAs($admin)->get('/seo-issues')->assertRedirect(route('seo.plans'));
+        $this->actingAs($admin)->get('/seo-issues?siteId=' . $site->id . '&category=growth')->assertRedirect(route('seo.plans', ['siteId' => $site->id]));
+        $html = $this->actingAs($admin)->get('/seo-plans?siteId=' . $site->id)->assertOk()->getContent();
+        $this->assertStringContainsString('business: "meetly"', $html, 'the company of that website');
+        foreach (['/seo-manager', '/seo-plans', '/seo-site?id=' . $site->id, '/seo-goals', '/seo-research'] as $p) {
+            $html = $this->actingAs($admin)->get($p)->assertOk()->getContent();
+            $this->assertStringNotContainsString(route('seo.issues') . '"', str_replace('\/', '/', $html), $p . ' still links to the Problems page');
+        }
     }
 
     /**

@@ -828,19 +828,19 @@
                 </li>
 
                 <!-- SEO Manager (2026-12-17): each company's websites with Search Console, GA4, tracked keywords and Ubersuggest
-                     (its official connection), AI analysis, problems with Approve to fix, and an action plan per company:
-                     everything to do in batches, each thing marked done looked at again on the website -->
+                     (its official connection), AI analysis, and an action plan per company: everything to do in batches (what
+                     the checks find goes in by itself), with Approve to fix, each thing marked done looked at again on the website -->
                 @if (Route::has('seo.dashboard'))
                 @php
                     $seoOpen = request()->is('seo-*');
-                    $seoProblems = \App\Modules\SeoManager\Support\SeoBadge::count((int) Auth::id());
+                    $seoTodo = \App\Modules\SeoManager\Support\SeoBadge::count((int) Auth::id());
                     $seoNotSeen = \App\Modules\SeoManager\Services\Plans\Plans::attention((int) Auth::id());
                 @endphp
                 <li class="{{ $seoOpen ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ $seoOpen ? 'mm-active' : '' }}">
                         <i class="sb-brand-icon"><img src="{{ URL::asset('images/ventures/seo-manager.svg') }}" alt=""></i>
                         <span key="t-seo-manager">SEO Manager</span>
-                        @if ($seoProblems > 0)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto me-2" title="Open SEO problems">{{ $seoProblems > 99 ? '99+' : $seoProblems }}</span>@endif
+                        @if ($seoTodo > 0)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto me-2" title="To do in the action plan">{{ $seoTodo > 99 ? '99+' : $seoTodo }}</span>@endif
                     </a>
                     <ul class="sub-menu {{ $seoOpen ? 'mm-show' : '' }}" aria-expanded="{{ $seoOpen ? 'true' : 'false' }}">
                         <li class="{{ request()->is('seo-manager') ? 'mm-active' : '' }}">
@@ -859,14 +859,10 @@
                             <a href="{{ route('seo.plans') }}" class="waves-effect {{ request()->is('seo-plans*') ? 'active' : '' }}">
                                 <i class="bx bx-task"></i>
                                 <span key="t-seo-plans">Action plan</span>
-                                @if ($seoNotSeen > 0)<span class="badge rounded-pill bg-danger float-end ms-auto" title="Marked done, but not seen on the website">{{ $seoNotSeen > 99 ? '99+' : $seoNotSeen }}</span>@endif
-                            </a>
-                        </li>
-                        <li class="{{ request()->is('seo-issues*') ? 'mm-active' : '' }}">
-                            <a href="{{ route('seo.issues') }}" class="waves-effect {{ request()->is('seo-issues*') ? 'active' : '' }}">
-                                <i class="bx bx-error-circle"></i>
-                                <span key="t-seo-issues">Problems</span>
-                                @if ($seoProblems > 0)<span class="badge rounded-pill bg-warning text-dark float-end ms-auto">{{ $seoProblems > 99 ? '99+' : $seoProblems }}</span>@endif
+                                <span class="float-end ms-auto">
+                                    @if ($seoNotSeen > 0)<span class="badge rounded-pill bg-danger" title="Marked done, but not seen on the website">{{ $seoNotSeen > 99 ? '99+' : $seoNotSeen }}</span>@endif
+                                    @if ($seoTodo > 0)<span class="badge rounded-pill bg-warning text-dark" title="To do">{{ $seoTodo > 99 ? '99+' : $seoTodo }}</span>@endif
+                                </span>
                             </a>
                         </li>
                         <li class="{{ request()->is('seo-keywords*') ? 'mm-active' : '' }}">

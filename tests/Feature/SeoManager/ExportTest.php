@@ -51,7 +51,7 @@ class ExportTest extends SeoTestCase
         $res = $this->actingAs($admin)->get('/seo-issues-export?view=open');
         $res->assertOk();
         $this->assertStringContainsString('text/csv', $res->headers->get('Content-Type'));
-        $this->assertStringContainsString('attachment; filename=seo-problems-all-sites-open-2026-12-18.csv', $res->headers->get('Content-Disposition'));
+        $this->assertStringContainsString('attachment; filename=seo-problems-all-sites-still-to-fix-2026-12-18.csv', $res->headers->get('Content-Disposition'));
         $csv = $res->streamedContent();
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csv, 'a BOM so Excel reads UTF-8');
         $rows = self::parse($csv);
@@ -97,7 +97,7 @@ class ExportTest extends SeoTestCase
         $this->assertStringNotContainsString('Their problem', $csv);
     }
 
-    public function test_problems_export_follows_the_tab_and_the_filters(): void
+    public function test_problems_export_follows_the_company_the_site_and_the_filters(): void
     {
         $admin = $this->admin();
         $a = $this->site('touristguideph', 'https://touristguide.ph');
@@ -111,18 +111,21 @@ class ExportTest extends SeoTestCase
 
         $ids = fn (string $q) => array_map(fn ($r) => (int) $r['Problem ID'], self::parse($this->actingAs($admin)->get('/seo-issues-export?' . $q)->assertOk()->streamedContent()));
 
-        $this->assertSame([$onB->id, $open->id], $ids('view=open'));
-        $this->assertSame([$open->id], $ids('view=open&siteId=' . $a->id));
-        $this->assertSame([$todo->id], $ids('view=todo'));
+        $this->assertSame([$onB->id, $open->id, $todo->id], $ids('view=open'), 'everything still to fix');
+        $this->assertSame([$onB->id, $open->id, $todo->id], $ids(''), 'also when no view is asked for');
+        $this->assertSame([$open->id, $todo->id], $ids('view=open&siteId=' . $a->id));
+        $this->assertSame([$onB->id], $ids('business=anee'), 'one company, as the action plan downloads it');
+        $this->assertSame([], $ids('business=meetly'));
         $this->assertEqualsCanonicalizing([$applied->id, $gone->id], $ids('view=fixed'));
-        $this->assertSame([$onB->id, $open->id, $todo->id], $ids('view=tofix'), 'everything still to fix: open and to do by hand');
-        $this->assertSame([$open->id], $ids('view=tofix&siteId=' . $a->id . '&severity=high'));
-        $this->assertSame([$open->id], $ids('view=tofix&q=slow&siteId=' . $a->id));
-        $this->assertSame([$onB->id, $open->id], $ids('view=tofix&category=technical'));
+        $this->assertSame([$open->id], $ids('siteId=' . $a->id . '&severity=high'));
+        $this->assertSame([$open->id], $ids('q=slow&siteId=' . $a->id));
+        $this->assertSame([$onB->id, $open->id], $ids('category=technical'));
         $this->assertSame([], $ids('view=open&siteId=999'), 'a site that is not yours: the header only');
 
-        $res = $this->actingAs($admin)->get('/seo-issues-export?view=tofix&siteId=' . $a->id);
+        $res = $this->actingAs($admin)->get('/seo-issues-export?view=open&siteId=' . $a->id);
         $this->assertStringContainsString('filename=seo-problems-touristguide.ph-still-to-fix-2026-12-18.csv', $res->headers->get('Content-Disposition'));
+        $res = $this->actingAs($admin)->get('/seo-issues-export?business=anee');
+        $this->assertStringContainsString('filename=seo-problems-anee-still-to-fix-2026-12-18.csv', $res->headers->get('Content-Disposition'));
         $fixed = collect(self::parse($this->actingAs($admin)->get('/seo-issues-export?view=fixed')->streamedContent()))->keyBy('Problem ID');
         $this->assertSame('Changed on the page by DS AXIS', $fixed[$applied->id]['Status']);
         $this->assertSame('2026-12-18 10:00', $fixed[$applied->id]['Changed on the page on']);
@@ -202,13 +205,12 @@ class ExportTest extends SeoTestCase
         $this->actingAs($admin)->get('/seo-keywords-export?siteId=' . $theirs->id)->assertNotFound();
     }
 
-    public function test_both_pages_offer_the_export(): void
+    public function test_the_pages_offer_the_export(): void
     {
         $admin = $this->admin();
         $site = $this->site('touristguideph', 'https://touristguide.ph');
-        $html = $this->actingAs($admin)->get('/seo-issues')->assertOk()->getContent();
-        $this->assertStringContainsString('id="isExport"', $html);
-        $this->assertStringContainsString('data-export="tofix"', $html);
+        $html = $this->actingAs($admin)->get('/seo-plans')->assertOk()->getContent();
+        $this->assertStringContainsString('id="apCsvProblems"', $html);
         $this->assertStringContainsString(route('seo.issues.export'), str_replace('\/', '/', $html));
         $html = $this->actingAs($admin)->get('/seo-keywords?siteId=' . $site->id)->assertOk()->getContent();
         $this->assertStringContainsString('id="kwExport"', $html);

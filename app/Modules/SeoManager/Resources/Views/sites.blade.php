@@ -191,7 +191,7 @@
     $('#seoList').on('click', '.seo-edit', function () { open(byId($(this).closest('tr').data('id'))); });
     $('#seoList').on('click', '.seo-del', function () {
         const s = byId($(this).closest('tr').data('id'));
-        Seo.confirm({ title: 'Remove ' + s.name + '?', text: 'Its problems and tracked keywords are hidden with it. The website itself is not touched.', okText: 'Remove', danger: true }).then((yes) => {
+        Seo.confirm({ title: 'Remove ' + s.name + '?', text: 'Its problems, its things to do and its tracked keywords are hidden with it. The website itself is not touched.', okText: 'Remove', danger: true }).then((yes) => {
             if (yes) { Seo.post(R.del, { id: s.id }).then((res) => { toastr.success(res.message); reload(); }); }
         });
     });

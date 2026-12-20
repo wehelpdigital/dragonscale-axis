@@ -32,8 +32,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/seo-site-data', [SitesController::class, 'siteData'])->name('seo.site.data');
     Route::get('/seo-run-status', [SitesController::class, 'runStatus'])->name('seo.run.status');
 
-    // problems and the changes made
-    Route::get('/seo-issues', [IssuesController::class, 'index'])->name('seo.issues');
+    // the problems behind the action plan's things to do, and the changes made (the Problems page itself sends to the plan)
+    Route::get('/seo-issues', [IssuesController::class, 'index'])->name('seo.issues');   // old links
     Route::get('/seo-issues-data', [IssuesController::class, 'data'])->name('seo.issues.data');
     Route::get('/seo-issues-export', [IssuesController::class, 'export'])->name('seo.issues.export');
     Route::post('/seo-issues-approve', [IssuesController::class, 'approve'])->name('seo.issues.approve');

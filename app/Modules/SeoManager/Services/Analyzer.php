@@ -17,6 +17,7 @@ use App\Modules\SeoManager\Services\Checks\SiteProbe;
 use App\Modules\SeoManager\Services\Fixers\Fixer;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
+use App\Modules\SeoManager\Services\Plans\PlanIntake;
 use App\Modules\SeoManager\Support\SeoBadge;
 
 /**
@@ -860,6 +861,9 @@ final class Analyzer
                 $fields['detail'] = $f['detail'] . ' (It came back after it was marked fixed.)';
                 $fields['proposedValue'] = null;
                 $fields['proposedBy'] = null;
+                if (PlanIntake::ready()) {
+                    $fields['plannedAt'] = null;   // new to the action plan, unless one of its batches still has it
+                }
             }
             if ($issue->delete_status !== 'active') {
                 $fields['delete_status'] = 'active';
@@ -907,8 +911,8 @@ final class Analyzer
     {
         $ai = new SeoAi($this->settings);
         if (!$ai->ready()) {
-            $this->run->update(['summary' => $this->plainSummary(), 'actions' => $this->plainActions()]);
-            $this->run->step('ai', 'skipped', 'No Claude key yet (SEO Manager > Settings): the list below is from the rules only.');
+            $this->run->update(['summary' => $this->plainSummary()]);
+            $this->run->step('ai', 'skipped', 'No Claude key yet (SEO Manager > Settings): the problems are from the rules only.');
 
             return;
         }
@@ -961,7 +965,6 @@ final class Analyzer
         $system = 'You are the SEO analyst for ' . ($b['name'] ?? $this->site->name) . ', a business in the Philippines. You read the data of one website check and write for the owner: '
             . 'plain, simple English, short sentences, no jargon (say "click rate", not "CTR"; "page title", not "title tag"). Never invent numbers or facts: use only what the data shows. '
             . 'summary: 3-6 sentences on how the site is doing on Google and with visitors, the biggest problem and the biggest chance. '
-            . 'actions: the 3-8 most valuable things to do, best first, each with why (with the numbers), impact, effort and the ids of the issues it covers. '
             . 'keywords: for the searches in searchToBehaviour, say whether the people they bring stay, leave or it is mixed, with a short note on why and what to change. '
             . 'issues: for every issue with canChangeItself, write proposedValue - the new page title (50-60 characters, main search phrase first, the brand at the end only if it fits) or meta description (140-155 characters, answers the search, invites the click) - in the language of the page. '
             . 'For other issues worth it, write instructions: the exact change to make by hand (which heading or section to add, with suggested words). Leave a field empty when you have nothing better than the rule.';
@@ -970,16 +973,6 @@ final class Analyzer
             'type' => 'object',
             'properties' => [
                 'summary' => ['type' => 'string'],
-                'actions' => ['type' => 'array', 'items' => [
-                    'type' => 'object',
-                    'properties' => [
-                        'title' => ['type' => 'string'], 'why' => ['type' => 'string'],
-                        'impact' => ['type' => 'string', 'enum' => ['high', 'medium', 'low']],
-                        'effort' => ['type' => 'string', 'enum' => ['small', 'medium', 'large']],
-                        'issueIds' => ['type' => 'array', 'items' => ['type' => 'integer']],
-                    ],
-                    'required' => ['title', 'why', 'impact', 'effort', 'issueIds'], 'additionalProperties' => false,
-                ]],
                 'keywords' => ['type' => 'array', 'items' => [
                     'type' => 'object',
                     'properties' => ['keyword' => ['type' => 'string'], 'verdict' => ['type' => 'string', 'enum' => ['stay', 'leave', 'mixed']], 'note' => ['type' => 'string']],
@@ -991,14 +984,14 @@ final class Analyzer
                     'required' => ['id', 'proposedValue', 'instructions'], 'additionalProperties' => false,
                 ]],
             ],
-            'required' => ['summary', 'actions', 'keywords', 'issues'],
+            'required' => ['summary', 'keywords', 'issues'],
             'additionalProperties' => false,
         ];
 
         try {
             $out = $ai->json($system, json_encode($input, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $schema, 24000);
         } catch (\Throwable $e) {
-            $this->run->update(['summary' => $this->plainSummary(), 'actions' => $this->plainActions()]);
+            $this->run->update(['summary' => $this->plainSummary()]);
             $this->run->step('ai', 'failed', $e->getMessage());
 
             return;
@@ -1045,15 +1038,8 @@ final class Analyzer
         }
         unset($r);
 
-        $actions = array_map(fn ($a) => [
-            'title' => mb_substr((string) ($a['title'] ?? ''), 0, 200), 'why' => mb_substr((string) ($a['why'] ?? ''), 0, 800),
-            'impact' => in_array($a['impact'] ?? '', ['high', 'medium', 'low'], true) ? $a['impact'] : 'medium',
-            'effort' => in_array($a['effort'] ?? '', ['small', 'medium', 'large'], true) ? $a['effort'] : 'medium',
-            'issueIds' => array_values(array_filter(array_map('intval', (array) ($a['issueIds'] ?? [])), fn ($id) => isset($byId[$id]))),
-        ], array_slice((array) ($out['actions'] ?? []), 0, 10));
-
-        $this->run->update(['summary' => mb_substr(trim((string) ($out['summary'] ?? '')), 0, 4000) ?: $this->plainSummary(), 'actions' => $actions ?: $this->plainActions(), 'aiSource' => $ai->source() . ' · ' . $ai->model()]);
-        $this->run->step('ai', 'done', count($actions) . ' things to do, ' . $proposed . ' new titles / descriptions written');
+        $this->run->update(['summary' => mb_substr(trim((string) ($out['summary'] ?? '')), 0, 4000) ?: $this->plainSummary(), 'aiSource' => $ai->source() . ' · ' . $ai->model()]);
+        $this->run->step('ai', 'done', $proposed . ' new titles / descriptions written');
     }
 
     private function plainSummary(): string
@@ -1072,17 +1058,6 @@ final class Analyzer
         }
 
         return $txt;
-    }
-
-    private function plainActions(): array
-    {
-        return SeoIssue::active()->where('siteId', $this->site->id)->whereIn('status', [SeoIssue::OPEN, SeoIssue::MANUAL])->get()
-            ->sortBy(fn ($i) => SeoIssue::SEVERITY_ORDER[$i->severity] ?? 9)->take(6)
-            ->map(fn (SeoIssue $i) => [
-                'title' => $i->title . ($i->url ? ' — ' . self::pathOf($i->url) : ''), 'why' => (string) ($i->instructions ?: $i->detail),
-                'impact' => in_array($i->severity, ['critical', 'high'], true) ? 'high' : ($i->severity === 'medium' ? 'medium' : 'low'),
-                'effort' => $i->fixType === 'auto' ? 'small' : 'medium', 'issueIds' => [$i->id],
-            ])->values()->all();
     }
 
     // ------------------------------------------------------------------ done

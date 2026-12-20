@@ -70,6 +70,7 @@ class SeoPlanBatch extends BaseModel
             'businessKey' => $this->businessKey,
             'status' => $this->status,
             'madeAt' => $fmt($this->created_at),
+            'analysis' => (bool) $this->planId,   // false: what checks found with no batch open (PlanIntake)
             'startedAt' => $fmt($this->startedAt),
             'doneAt' => $fmt($this->doneAt),
             'doneBy' => $this->doneBy,

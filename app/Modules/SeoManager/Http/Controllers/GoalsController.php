@@ -3,10 +3,11 @@
 namespace App\Modules\SeoManager\Http\Controllers;
 
 use App\Modules\SeoManager\Models\SeoIssue;
+use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Services\GoalAdvisor;
+use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Services\SeoAi;
-use App\Modules\SeoManager\Support\SeoBadge;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -14,7 +15,8 @@ use Illuminate\Support\Facades\Validator;
  * SEO Manager > Goals: per site, how visitors reach its goals (GA4 key events, TouristGuide.ph's
  * own behaviour reports) and what to change to get more of them (Services\GoalAdvisor). Claude
  * writes the list only when the admin presses the button; until then the page shows the
- * rule-based list. "Add to Problems" turns an item into a manual problem (category growth).
+ * rule-based list. "Add to the action plan" turns an item into a problem (category growth) and
+ * puts it in the newest open batch.
  */
 class GoalsController extends SeoController
 {
@@ -79,7 +81,7 @@ class GoalsController extends SeoController
         return $this->ok('Claude wrote the list.', $out);
     }
 
-    /** One recommendation -> a manual problem in Problems (growth ideas). */
+    /** One recommendation -> a growth problem, in the newest open batch of the action plan. */
     public function add(Request $request)
     {
         if (!$this->installed()) {
@@ -111,8 +113,8 @@ class GoalsController extends SeoController
         $goal = trim((string) $request->goal);
 
         $issue = SeoIssue::where('siteId', $site->id)->where('fingerprint', $fingerprint)->first();
-        if ($issue && $issue->delete_status === 'active' && in_array($issue->status, [SeoIssue::OPEN, SeoIssue::MANUAL], true)) {
-            return $this->ok('It is already in Problems.', ['id' => $issue->id, 'already' => true, 'fp' => $fingerprint]);
+        if (in_array($fingerprint, $this->added($site->id), true)) {
+            return $this->ok('It is already in the action plan.', ['id' => optional($issue)->id, 'already' => true, 'fp' => $fingerprint]);
         }
         $fields = [
             'usersId' => $this->uid(),
@@ -134,16 +136,25 @@ class GoalsController extends SeoController
         } else {
             $issue = SeoIssue::create($fields + ['siteId' => $site->id, 'fingerprint' => $fingerprint]);
         }
-        SeoBadge::forget($this->uid());
+        $batch = Plans::bringBack(collect([$issue]));
+        Plans::forget($this->uid());
 
-        return $this->ok('Added to Problems.', ['id' => $issue->id, 'already' => false, 'fp' => $fingerprint]);
+        return $this->ok($batch ? 'Added to ' . $batch->name() . ' of the action plan.' : 'Added. It goes into the action plan when the analysis that is running is finished.',
+            ['id' => $issue->id, 'already' => false, 'fp' => $fingerprint]);
     }
 
-    /** Fingerprints of the ideas already in Problems (open or to do), so their buttons say so. */
+    /** Fingerprints of the ideas that are to do in the action plan (added here, or taken in by an analysis), so their buttons say so. */
     private function added(int $siteId): array
     {
-        return SeoIssue::where('siteId', $siteId)->where('code', 'goal_idea')->where('delete_status', 'active')
-            ->whereIn('status', [SeoIssue::OPEN, SeoIssue::MANUAL])
-            ->pluck('fingerprint')->all();
+        $open = SeoIssue::where('siteId', $siteId)->where('code', 'goal_idea')->where('delete_status', 'active')
+            ->whereIn('status', [SeoIssue::OPEN, SeoIssue::MANUAL])->pluck('fingerprint')->all();
+        foreach (Plans::places([$siteId])['keys'] as $key => $p) {
+            $key = explode('|', $key, 2)[1];
+            if ($p['open'] && $p['status'] === SeoPlanItem::TODO && str_starts_with($key, 'g:')) {
+                $open[] = substr($key, 2);
+            }
+        }
+
+        return $open;
     }
 }

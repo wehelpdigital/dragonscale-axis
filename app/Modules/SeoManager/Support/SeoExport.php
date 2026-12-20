@@ -21,7 +21,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use ZipArchive;
 
 /**
- * The Problems list, the Tracked keywords list and the action plan as CSV files, with everything needed to fix
+ * The problems, the Tracked keywords list and the action plan as CSV files, with everything needed to fix
  * each row by hand or to hand the file to an AI: the problem and its evidence, the change to
  * make and how, the page as the last check read it, and a "Brief for an AI" cell that says it
  * all in a few lines. Every page of the list, not only the one on screen.
@@ -85,7 +85,7 @@ final class SeoExport
         $how = trim((string) $i->instructions) !== '' ? trim((string) $i->instructions) : $rule;
         $field = self::FIELD[$i->fixField] ?? '';
         $who = $i->fixType === 'auto'
-            ? 'DS AXIS can change it (Approve in SEO Manager > Problems)'
+            ? 'DS AXIS can change it (Approve in SEO Manager > Action plan)'
             : 'By hand, in the site\'s own editor or code';
         $sev = self::SEVERITY[$i->severity] ?? (string) $i->severity;
         $kind = self::CATEGORY[$i->category] ?? (string) $i->category;

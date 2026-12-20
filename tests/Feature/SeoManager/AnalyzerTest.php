@@ -93,7 +93,6 @@ class AnalyzerTest extends SeoTestCase
 
                 return Http::response(self::claudeAnswer([
                     'summary' => 'Batangas resorts brings most visits but people leave quickly.',
-                    'actions' => [['title' => 'Rewrite the Batangas page title', 'why' => '3,000 people saw it, 40 clicked.', 'impact' => 'high', 'effort' => 'small', 'issueIds' => array_column($issues, 'id')]],
                     'keywords' => [['keyword' => 'resorts in batangas', 'verdict' => 'leave', 'note' => 'The page lists no prices.']],
                     'issues' => $issues,
                 ]));
@@ -139,7 +138,7 @@ class AnalyzerTest extends SeoTestCase
         }
         $this->assertSame('skipped', $run->steps['ubersuggest']['state']);
         $this->assertSame('Batangas resorts brings most visits but people leave quickly.', $run->summary);
-        $this->assertSame('Rewrite the Batangas page title', $run->actions[0]['title']);
+        $this->assertNull($run->actions, 'what there is to do is in the action plan, a check writes no second list');
 
         $codes = SeoIssue::where('siteId', $site->id)->pluck('code')->all();
         foreach (['title_short', 'desc_missing', 'http_error', 'thin_content', 'broken_links', 'low_ctr', 'losing_clicks', 'striking_distance', 'high_leave', 'keyword_leave', 'keyword_not_ranking'] as $code) {

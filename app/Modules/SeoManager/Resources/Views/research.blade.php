@@ -40,7 +40,7 @@
                 <div class="d-flex flex-wrap align-items-start gap-2 mb-2">
                     <div class="flex-grow-1">
                         <h4 class="card-title text-dark mb-1"><i class="bx bx-search-alt text-primary me-1"></i>Automatic research</h4>
-                        <p class="small text-secondary mb-0" id="rsAutoNote">For each site DS AXIS asks Ubersuggest for the site's overview, the keywords it ranks for, its competitors with their best pages and keywords, its top pages, backlinks, link-building opportunities and keyword ideas for its main searches. When all of it is in, the AI reads it together and writes one plan: to-dos go to Problems (growth ideas) and the keywords worth it are tracked.</p>
+                        <p class="small text-secondary mb-0" id="rsAutoNote">For each site DS AXIS asks Ubersuggest for the site's overview, the keywords it ranks for, its competitors with their best pages and keywords, its top pages, backlinks, link-building opportunities and keyword ideas for its main searches. When all of it is in, the AI reads it together and writes one report: what there is to do goes into the action plan (growth ideas) and the keywords worth it are tracked.</p>
                     </div>
                     <button type="button" class="btn btn-primary" id="rsAll"><i class="bx bx-search-alt me-1"></i>Research every site now</button>
                 </div>
@@ -57,7 +57,7 @@
                         <h4 class="card-title text-dark mb-1" id="rsReportTitle"></h4>
                         <div class="small text-secondary" id="rsReportMeta"></div>
                     </div>
-                    <a class="btn btn-sm btn-light" id="rsReportTodos" href="#"><i class="bx bx-list-check me-1"></i>To-dos in Problems</a>
+                    <a class="btn btn-sm btn-light" id="rsReportTodos" href="#"><i class="bx bx-list-check me-1"></i>Action plan</a>
                     <button type="button" class="btn btn-sm btn-light" id="rsReportClose"><i class="bx bx-x me-1"></i>Close</button>
                 </div>
                 <div id="rsReport"></div>
@@ -148,7 +148,7 @@
     const R = {
         data: @json(route('seo.research.data')), queue: @json(route('seo.research.queue')), cancel: @json(route('seo.research.cancel')), track: @json(route('seo.research.track')),
         auto: @json(route('seo.research.auto')), report: @json(route('seo.research.report')), start: @json(route('seo.research.start')), finish: @json(route('seo.research.finish')),
-        settings: @json(route('seo.settings')), issues: @json(route('seo.issues')), site: @json(route('seo.site')),
+        settings: @json(route('seo.settings')), plans: @json(route('seo.plans')), site: @json(route('seo.site')),
     };
     let openReport = @json($reportId);
     let researching = false, waiting = false;   // something is on its way: look again sooner
@@ -309,7 +309,7 @@
         $('#rsReportMeta').html(esc(r.analyzedAt || r.startedAt || '') + ' · ' + (r.aiSource ? 'AI: ' + esc(r.aiSource) : 'Written by the rules (no Claude key' + (s.aiError ? '; Claude failed: ' + esc(s.aiError) : '') + ')') +
             ' · Ubersuggest answered ' + num(s.answered || 0) + ' of ' + num(s.lookups || 0) + ' look-ups (' + num(s.rows || 0) + ' rows)' +
             ' · ' + num(s.todos || 0) + ' new to-do(s), ' + num(r.openTodos || 0) + ' open · ' + num(s.tracked || 0) + ' keyword(s) tracked');
-        $('#rsReportTodos').attr('href', R.issues + '?siteId=' + site.id + '&category=growth');
+        $('#rsReportTodos').attr('href', R.plans + '?siteId=' + site.id);
         const list = (items) => items && items.length ? '<ul class="seo-rs-list">' + items.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '<p class="small text-secondary mb-0">—</p>';
         let h = '<p class="seo-rs-summary mt-3">' + esc(rep.summary || r.summary || '').replace(/\n/g, '<br>') + '</p>';
         if ((rep.strengths || []).length || (rep.weaknesses || []).length) {

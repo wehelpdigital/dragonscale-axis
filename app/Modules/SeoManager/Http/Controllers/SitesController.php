@@ -6,6 +6,7 @@ use App\Modules\OutreachEngine\Support\Businesses;
 use App\Modules\SeoManager\Models\SeoIssue;
 use App\Modules\SeoManager\Models\SeoKeyword;
 use App\Modules\SeoManager\Models\SeoPage;
+use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoResearch;
 use App\Modules\SeoManager\Models\SeoRun;
 use App\Modules\SeoManager\Models\SeoSetting;
@@ -15,13 +16,13 @@ use App\Modules\SeoManager\Services\Analyzer;
 use App\Modules\SeoManager\Services\Fixers\Fixer;
 use App\Modules\SeoManager\Services\Google;
 use App\Modules\SeoManager\Services\KeywordImport;
+use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Services\Reports;
 use App\Modules\SeoManager\Services\Ubersuggest;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use App\Modules\SeoManager\Support\SeoBadge;
 
 class SitesController extends SeoController
 {
@@ -134,7 +135,10 @@ class SitesController extends SeoController
         $site->update(['delete_status' => 'deleted']);
         SeoKeyword::where('siteId', $site->id)->update(['delete_status' => 'deleted']);
         SeoIssue::where('siteId', $site->id)->update(['delete_status' => 'deleted']);
-        SeoBadge::forget($this->uid());
+        if (Plans::installed()) {   // what was done stays in its batch, for the reports
+            SeoPlanItem::where('siteId', $site->id)->where('status', SeoPlanItem::TODO)->update(['delete_status' => 'deleted']);
+        }
+        Plans::forget($this->uid());
 
         return $this->ok('"' . $site->name . '" removed.');
     }
@@ -263,10 +267,11 @@ class SitesController extends SeoController
             'current' => $current && $current->id !== optional($last)->id ? $current->toBrief() : null,
             'issues' => [
                 'open' => $issues->count(),
-                'auto' => $issues->where('status', SeoIssue::OPEN)->where('fixType', 'auto')->count(),
+                'auto' => $issues->where('fixType', 'auto')->count(),
                 'bySeverity' => $issues->countBy('severity')->all(),
                 'byCategory' => $issues->countBy('category')->all(),
             ],
+            'todo' => Plans::first([$site->id]),
             'pages' => $pages->map(fn (SeoPage $p) => [
                 'url' => $p->url, 'status' => $p->httpStatus, 'title' => $p->title, 'description' => $p->metaDescription, 'h1' => $p->h1,
                 'words' => $p->words, 'loadMs' => $p->loadMs, 'noindex' => $p->noindex, 'imagesNoAlt' => $p->imagesNoAlt,

@@ -11,6 +11,7 @@ use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Models\SeoUbCapture;
 use App\Modules\SeoManager\Models\SeoUbItem;
+use App\Modules\SeoManager\Services\Plans\PlanIntake;
 use App\Modules\SeoManager\Support\SeoBadge;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -26,8 +27,8 @@ use Illuminate\Support\Facades\Schema;
  * and who links to them but not to the site (link-building opportunities); and when every
  * look-up has answered, analyze() gives all of it at once (with Search Console's numbers and the tracked keywords)
  * to Claude, which writes one report: where the site stands, the keywords it is missing, what
- * to write, who to ask for links, quick wins. The report's items become to-dos in Problems
- * (growth ideas: they never lower the score) and the keywords it recommends are tracked.
+ * to write, who to ask for links, quick wins. The report's items become things to do in
+ * the action plan (growth ideas: they never lower the score) and the keywords it recommends are tracked.
  * Without a Claude key the rules write a shorter report from the same data.
  *
  * seo:work runs work() every minute: it asks the waiting look-ups, moves the researches on,
@@ -49,7 +50,7 @@ final class UbResearch
         'linkedin.com', 'wikipedia.org', 'google.com', 'quora.com', 'amazon.com', 'medium.com', 'blogspot.com', 'wordpress.com',
     ];
 
-    /** The to-dos a research adds to Problems (category growth). */
+    /** The to-dos a research adds to the action plan (problems of the category growth). */
     const CODES = ['ub_keyword_gap', 'ub_content_idea', 'ub_link_target', 'ub_quick_win'];
 
     const SEEDS = 3;              // keyword ideas looked up for this many of the site's main searches
@@ -596,7 +597,7 @@ TXT;
         return $report;
     }
 
-    /** The report's items as to-dos in Problems (growth ideas); the last research's ones not in this one are closed. */
+    /** The report's items as growth problems, which the action plan takes in; the last research's ones not in this one are closed. */
     private static function todos(SeoResearch $r, SeoSite $site, array $rep): int
     {
         $sev = fn ($p) => ['high' => 'high', 'medium' => 'medium', 'low' => 'low'][$p] ?? 'medium';
@@ -645,6 +646,9 @@ TXT;
             if ($issue->status === SeoIssue::GONE) {
                 $fields['status'] = SeoIssue::OPEN;   // recommended again
                 $fields['doneAt'] = null;
+                if (PlanIntake::ready()) {
+                    $fields['plannedAt'] = null;
+                }
             }
             $issue->update($fields);   // done or dismissed ones stay as the admin left them
         }

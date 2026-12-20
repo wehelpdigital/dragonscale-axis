@@ -74,7 +74,7 @@ class PlansTest extends SeoTestCase
     private function checked(SeoSite $site, array $over = []): SeoRun
     {
         $run = SeoRun::create(array_merge(['usersId' => $site->usersId, 'siteId' => $site->id, 'trigger' => 'manual', 'status' => SeoRun::DONE, 'score' => 70, 'summary' => 'Fine.',
-            'actions' => [], 'steps' => [], 'stats' => ['ran' => ['crawl', 'site'], 'pages' => 12], 'startedAt' => Carbon::now()->subHours(2), 'finishedAt' => Carbon::now()->subHours(2)], $over));
+            'steps' => [], 'stats' => ['ran' => ['crawl', 'site'], 'pages' => 12], 'startedAt' => Carbon::now()->subHours(2), 'finishedAt' => Carbon::now()->subHours(2)], $over));
         $site->update(['score' => $run->score, 'lastRunId' => $run->id, 'lastAnalyzedAt' => $run->finishedAt]);
 
         return $run;
@@ -135,10 +135,11 @@ class PlansTest extends SeoTestCase
 
         $plan = SeoPlan::first();
         $this->assertSame(SeoPlan::DONE, $plan->status, (string) $plan->error);
-        $items = SeoPlanItem::orderBy('batchId')->orderBy('itemOrder')->get();
+        $items = SeoPlanItem::where('planId', $plan->id)->orderBy('batchId')->orderBy('itemOrder')->get();
         $this->assertEqualsCanonicalizing($ids, $items->pluck('issueIds')->flatten()->all(), 'every open problem is in exactly one thing to do');
         $this->assertNotContains($foreign->id, $items->pluck('issueIds')->flatten()->all(), 'another company has its own plan');
-        $this->assertSame([1], SeoPlanBatch::pluck('number')->all(), 'one analysis is one batch');
+        $this->assertSame([$foreign->id], SeoPlanItem::whereIn('batchId', SeoPlanBatch::where('businessKey', 'meetly')->select('id'))->sole()->issueIds);
+        $this->assertSame([1], SeoPlanBatch::where('businessKey', 'anee')->pluck('number')->all(), 'one analysis is one batch');
         $this->assertSame(range(1, $items->count()), $items->pluck('itemOrder')->all());
 
         // the kinds of work one after the other, the biggest impact first in each
@@ -354,7 +355,7 @@ class PlansTest extends SeoTestCase
         $this->assertNull($has($a, $two));
         $this->assertSame($left, SeoPlanItem::active()->where('batchId', $two->id)->count());
 
-        // done on the Problems page: the new batch knows, the old one stays as it was
+        // its problem marked done: the new batch knows, the old one stays as it was
         $this->actingAs($admin)->postJson('/seo-issues-done', ['id' => $b->id])->assertOk();
         $this->artisan('seo:work');
         $this->assertSame([SeoPlanItem::DONE, SeoPlanItem::TODO], [$again->refresh()->status, $not->refresh()->status]);
@@ -419,7 +420,7 @@ class PlansTest extends SeoTestCase
         $i = $this->thing($site, ['type' => 'problem'], ['issueIds' => [$issue->id], 'url' => self::BASE . '/rice']);
         $this->page('/rice', 'Rice');
         $this->markDone($i);
-        $this->assertSame(SeoIssue::DONE, $issue->refresh()->status, 'the problem is done on the Problems page too');
+        $this->assertSame(SeoIssue::DONE, $issue->refresh()->status, 'its problem is done too');
         $this->assertNotNull(SeoPlanBatch::first()->startedAt);
 
         $this->artisan('seo:work');
@@ -718,9 +719,9 @@ class PlansTest extends SeoTestCase
         $this->assertStringContainsString('did not find it any more', $b->checkNote);
     }
 
-    // ------------------------------------------------------------------ with Problems
+    // ------------------------------------------------------------------ problem by problem
 
-    public function test_what_is_done_on_the_problems_page_is_done_here_too(): void
+    public function test_a_thing_follows_what_is_done_to_its_problems(): void
     {
         $site = $this->site('anee', self::BASE);
         $a = $this->issue($site, 'title_short', ['url' => self::BASE . '/a']);
@@ -733,7 +734,7 @@ class PlansTest extends SeoTestCase
         $this->actingAs($admin)->postJson('/seo-issues-done', ['id' => $a->id])->assertOk();
         $this->actingAs($admin)->postJson('/seo-issues-dismiss', ['id' => $b->id])->assertOk();
         $this->actingAs($admin)->getJson('/seo-plans-data?business=anee')->assertOk()->assertJsonPath('data.batches.0.done', 1)->assertJsonPath('data.batches.0.skipped', 1);
-        $this->assertSame([SeoPlanItem::DONE, 'the Problems page'], [$one->refresh()->status, $one->doneBy]);
+        $this->assertSame([SeoPlanItem::DONE, 'you, problem by problem'], [$one->refresh()->status, $one->doneBy]);
         $this->assertSame(SeoPlanItem::SKIPPED, $two->refresh()->status);
         $this->assertSame(SeoPlanItem::TODO, $idea->refresh()->status, 'an idea a newer research does not list was not done');
 

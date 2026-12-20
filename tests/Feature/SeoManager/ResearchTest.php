@@ -117,7 +117,7 @@ class ResearchTest extends SeoTestCase
         $this->assertSame(31, $gap['difficulty']);
         $this->assertSame(47, $r->report['linkBuilding'][0]['authority']);
 
-        // to-dos in Problems, as growth ideas
+        // things to do, as growth ideas (seo:work puts them in the action plan)
         $todos = SeoIssue::where('siteId', $site->id)->whereIn('code', UbResearch::CODES)->get();
         $this->assertEqualsCanonicalizing(['ub_keyword_gap', 'ub_keyword_gap', 'ub_content_idea', 'ub_link_target', 'ub_quick_win'], $todos->pluck('code')->all());
         $this->assertSame([SeoIssue::GROWTH], $todos->pluck('category')->unique()->values()->all());

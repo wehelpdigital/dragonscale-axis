@@ -1009,9 +1009,12 @@ Check now (seo.sites.analyze) / seo:daily 05:30 → Analyzer::queue (one open ru
   issues    rules → fingerprint sha1(code|url|subject) → new = open; not found again = gone only if its step ran
             (and its page was read); applied/done/gone found again = open "(It came back ...)"; dismissed stays
             fixType = auto when Fixer::for(site)->locate(url, field) finds the row (TouristGuide.ph rg_*, anee.io as_site_pages)
-  ai        SeoAi (own key → Studio's → Lead Finder's): summary, 3-8 actions, keyword ↔ behaviour notes,
+  ai        SeoAi (own key → Studio's → Lead Finder's): summary, keyword ↔ behaviour notes,
             proposedValue / instructions per issue (never over a value the admin typed); no key → rules' summary, step skipped
   finish    score = 100 − Σ open (critical 15, high 6, medium 2, low 0.5) → seo_sites.score, SeoBadge::forget
+  then      seo:work → Plans::sync (problems closed → their things done) → PlanIntake::work: every open problem with
+            plannedAt null → the company's newest open batch (none open → a new batch), plannedAt = now; waits while a
+            check of that site or an analysis of that company runs. Found again after a fix → plannedAt null → in again
 
 Approve (seo.issues.approve, in a DB transaction)
   fixType auto AND the fixer still finds the row → length check → read before → write → READ BACK
@@ -1020,7 +1023,10 @@ Approve (seo.issues.approve, in a DB transaction)
   otherwise → status manual ("To do": the exact change to copy; an auto issue whose row is gone becomes manual) — never "fixed"
 Undo (seo.fixes.undo) → refused if already undone or the page changed since; before written back; applied issues reopen
 
-Action plan (seo.plans.start, per company; worked by seo:work → Plans::work)
+Action plan = the one to-do list (the Problems page is gone since 2026-12-21; /seo-issues redirects to it)
+  Approve / Mark done / Dismiss on a problem → Plans::sync; Undo / Open again / Goals "Add" → Plans::bringBack (the thing
+  in an open batch is to do again, else PlanIntake::add(asked) puts it in the newest open batch)
+Analyze (seo.plans.start, per company; worked by seo:work → Plans::work)
   collecting  sites not checked for 24 h → a check; research due → started; waits ≤ 90 min
   analyzing   per site: PlanDrafts (rules: the complete list) → Claude merges / rewords / orders / adds (nothing serious dropped)
   done        one batch: task group after task group, the best first in each (nothing new → no batch)
@@ -1275,7 +1281,7 @@ Log::info(DB::getQueryLog());
 |----------|----------|---------|
 | ~~Every 5 min~~ | ~~`/api/check-process?token=xxx`~~ | Removed 2026-12-15 with the Crypto Checker: switch off the outside cron that called it |
 | Every 5 min | `studio:fb-friends` (App\Console\Kernel, withoutOverlapping(10)) | Facebook > Friend finder: steps the extension never reported are given back; Claude scores the profiles read (Section 8i) |
-| Every minute | `seo:work` (App\Console\Kernel, withoutOverlapping(30), background) | SEO Manager: queued site checks (2 a minute), stuck checks failed, the automatic Ubersuggest research started when due, its look-ups asked, the reports written; the action plans written, the things marked done looked at, the done batches' results recorded (Section 8j) |
+| Every minute | `seo:work` (App\Console\Kernel, withoutOverlapping(30), background) | SEO Manager: queued site checks (2 a minute), stuck checks failed, the automatic Ubersuggest research started when due, its look-ups asked, the reports written; the action plans written, new problems put in them, the things marked done looked at, the done batches' results recorded (Section 8j) |
 | Daily 05:30 | `seo:daily` (App\Console\Kernel, withoutOverlapping(120), background) | SEO Manager: a check of every site whose admin has "Check every day" on |
 | Every 15 min | `games:sync salpakan --seconds=720 --by=scheduler` (App\Console\Kernel) | Salpakan Tactics! players, activity, orders → AXIS; sales → /ecom-orders; players → Acumbamail; analytics codes read back |
 

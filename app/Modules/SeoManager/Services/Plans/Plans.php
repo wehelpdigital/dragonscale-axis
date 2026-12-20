@@ -7,18 +7,20 @@ use App\Modules\SeoManager\Models\SeoPlan;
 use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoRun;
+use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Analyzer;
 use App\Modules\SeoManager\Support\SeoBadge;
 use Carbon\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
  * The action plan's everyday work: work() is what seo:work runs every minute (write the plans whose
- * data is in, look at the things marked done that are due, record the done batches' results), done()
- * / reopen() / skip() what the page's buttons do to one thing, and sync() keeps the plan and
- * Problems telling the same story.
+ * data is in, put new problems in the plan, look at the things marked done that are due, record the
+ * done batches' results), done() / reopen() / skip() what the page's buttons do to one thing, and
+ * sync() keeps the things to do and the problems they are about telling the same story.
  */
 final class Plans
 {
@@ -27,17 +29,17 @@ final class Plans
         return Schema::hasTable('seo_plans') && Schema::hasTable('seo_plan_batches') && Schema::hasTable('seo_plan_items');
     }
 
-    /** seo:work. Returns what it did: [plans, looked, recorded]. */
+    /** seo:work. Returns what it did: [plans, added, looked, recorded]. */
     public static function work(): array
     {
-        $out = ['plans' => 0, 'looked' => 0, 'recorded' => 0];
+        $out = ['plans' => 0, 'added' => 0, 'looked' => 0, 'recorded' => 0];
         if (!self::installed()) {
             return $out;
         }
         foreach (SeoPlan::active()->where('status', SeoPlan::COLLECTING)->orderBy('id')->get() as $p) {
             PlanMaker::tick($p);
         }
-        foreach (['plans' => fn () => self::write(), 'synced' => fn () => self::sync(), 'looked' => fn () => PlanChecks::work(), 'recorded' => fn () => PlanResults::work()] as $k => $do) {
+        foreach (['plans' => fn () => self::write(), 'synced' => fn () => self::sync(), 'added' => fn () => PlanIntake::work(), 'looked' => fn () => PlanChecks::work(), 'recorded' => fn () => PlanResults::work()] as $k => $do) {
             try {
                 $out[$k] = $do();
             } catch (\Throwable $e) {
@@ -90,33 +92,112 @@ final class Plans
         self::forget((int) $i->usersId);
     }
 
-    /** To do again. The problems it had marked done are open again too. */
-    public static function reopen(SeoPlanItem $i): void
+    /**
+     * To do again. The problems it had marked done are open again too, and so are the dismissed ones
+     * when dismissing them is what skipped it. $problems false = only this thing (one of its problems
+     * was opened again by itself).
+     */
+    public static function reopen(SeoPlanItem $i, bool $problems = true): void
     {
         $was = $i->status;
         $i->update(['status' => SeoPlanItem::TODO, 'doneAt' => null, 'doneBy' => null, 'checkState' => null, 'checkNote' => null, 'checkDetails' => null, 'checks' => 0,
             'checkedAt' => null, 'confirmedAt' => null, 'nextCheckAt' => null, 'history' => []]);
-        if ($was === SeoPlanItem::DONE && $i->issueIds) {
-            SeoIssue::whereIn('id', $i->issueIds)->where('status', SeoIssue::DONE)->update(['status' => SeoIssue::OPEN, 'doneAt' => null, 'updated_at' => Carbon::now()]);
+        if ($problems && $i->issueIds) {
+            $mine = SeoIssue::whereIn('id', $i->issueIds)->get(['id', 'status']);
+            $closed = $was === SeoPlanItem::DONE ? SeoIssue::DONE : ($mine->contains(fn ($x) => $x->isOpenish()) ? null : SeoIssue::DISMISSED);
+            SeoIssue::whereIn('id', $mine->where('status', $closed)->pluck('id'))->update(['status' => SeoIssue::OPEN, 'doneAt' => null, 'updated_at' => Carbon::now()]);
         }
         $first = SeoPlanItem::active()->where('batchId', $i->batchId)->where('status', SeoPlanItem::DONE)->min('doneAt');
         SeoPlanBatch::where('id', $i->batchId)->where('status', SeoPlanBatch::OPEN)->update(['startedAt' => $first, 'updated_at' => Carbon::now()]);
         self::forget((int) $i->usersId);
     }
 
-    /** Not doing it: later plans leave it out. Its problem stays in Problems. */
+    /** Not doing it: later plans leave it out. Its problem stays on the site's page, and in its score. */
     public static function skip(SeoPlanItem $i, ?string $note = null): void
     {
         $i->update(['status' => SeoPlanItem::SKIPPED, 'note' => $note ?: $i->note, 'nextCheckAt' => null]);
         self::forget((int) $i->usersId);
     }
 
-    // ------------------------------------------------------------------ the plan and Problems
+    // ------------------------------------------------------------------ the plan and the problems
 
     /**
-     * What was done or dismissed on the Problems page (or fixed by an Approve button) counts here
-     * too, and a problem a full check opened again is looked at here right away. Returns how many
-     * things changed.
+     * Problems the admin opened again (a dismissed one, a change undone) or wants in the plan: what
+     * an open batch has of them is to do again, the rest goes into the plan. Returns the batch they
+     * are in, or null when an analysis is being written (they come after that).
+     */
+    public static function bringBack(Collection $issues): ?SeoPlanBatch
+    {
+        $site = $issues->isNotEmpty() ? SeoSite::find($issues->first()->siteId) : null;
+        if (!$site || !self::installed()) {
+            return null;
+        }
+        $open = SeoPlanBatch::active()->where('usersId', $site->usersId)->where('status', SeoPlanBatch::OPEN)->get()->keyBy('id');
+        $items = SeoPlanItem::active()->whereIn('batchId', $open->keys())->where('siteId', $site->id)->orderByDesc('batchId')->get();
+        $new = collect();
+        $batch = null;
+        foreach ($issues as $x) {
+            $i = $items->first(fn ($i) => in_array((int) $x->id, array_map('intval', $i->issueIds ?: []), true));
+            if (!$i) {
+                $new->push($x);
+                continue;
+            }
+            if ($i->status !== SeoPlanItem::TODO) {
+                self::reopen($i, false);
+            }
+            $batch = $open[$i->batchId];
+        }
+
+        return $new->isEmpty() ? $batch : PlanIntake::add((int) $site->usersId, (string) $site->businessKey, $new, true)['batch'];
+    }
+
+    /**
+     * Where things are in the plan: [issues => [issueId => place], keys => ["siteId|key" => place]],
+     * place = {batchId, itemId, batch, status, open}. An open batch wins over a done one, then the newest.
+     */
+    public static function places(array $siteIds): array
+    {
+        $out = ['issues' => [], 'keys' => []];
+        if (!self::installed() || !$siteIds) {
+            return $out;
+        }
+        $items = SeoPlanItem::active()->whereIn('siteId', $siteIds)->get(['id', 'batchId', 'siteId', 'issueIds', 'checkRule', 'status']);
+        $batches = SeoPlanBatch::active()->whereIn('id', $items->pluck('batchId')->unique())->get(['id', 'number', 'status'])->keyBy('id');
+        $items = $items->filter(fn ($i) => isset($batches[$i->batchId]))->sortBy(fn ($i) => [$batches[$i->batchId]->status === SeoPlanBatch::OPEN ? 1 : 0, $i->batchId]);
+        foreach ($items as $i) {
+            $b = $batches[$i->batchId];
+            $place = ['batchId' => $b->id, 'itemId' => $i->id, 'batch' => $b->name(), 'status' => $i->status, 'open' => $b->status === SeoPlanBatch::OPEN];
+            foreach ($i->issueIds ?: [] as $id) {
+                $out['issues'][(int) $id] = $place;
+            }
+            foreach ((array) ($i->checkRule['keys'] ?? []) as $k) {
+                $out['keys'][$i->siteId . '|' . $k] = $place;
+            }
+        }
+
+        return $out;
+    }
+
+    /** The first things to do of these sites, the biggest impact first, then the least work: for the dashboard and a site's page. */
+    public static function first(array $siteIds, int $n = 8): array
+    {
+        if (!self::installed() || !$siteIds) {
+            return [];
+        }
+        $sites = SeoSite::whereIn('id', $siteIds)->get()->keyBy('id');
+
+        return SeoPlanItem::active()->whereIn('siteId', $siteIds)->where('status', SeoPlanItem::TODO)
+            ->whereIn('batchId', SeoPlanBatch::active()->where('status', SeoPlanBatch::OPEN)->select('id'))
+            ->get(['id', 'batchId', 'siteId', 'itemOrder', 'title', 'why', 'impact', 'effort'])
+            ->sortBy(fn ($i) => [SeoPlanItem::IMPACT[$i->impact] ?? 1, SeoPlanItem::EFFORT[$i->effort] ?? 1, $i->itemOrder, $i->id])->take($n)
+            ->map(fn ($i) => ['itemId' => $i->id, 'batchId' => (int) $i->batchId, 'siteId' => (int) $i->siteId, 'site' => $sites[$i->siteId]->name, 'business' => $sites[$i->siteId]->businessKey,
+                'title' => $i->title, 'why' => $i->why, 'impact' => $i->impact, 'effort' => $i->effort])->values()->all();
+    }
+
+    /**
+     * What was done or dismissed on one of its problems (or fixed by an Approve button) counts for
+     * the thing to do too, and a problem a full check opened again is looked at right away. Returns
+     * how many things changed.
      */
     public static function sync(?int $userId = null): int
     {
@@ -157,10 +238,12 @@ final class Plans
             }
             $done = $mine->filter(fn ($x) => in_array($x->status, [SeoIssue::APPLIED, SeoIssue::DONE, SeoIssue::GONE], true));
             if ($done->isEmpty()) {
-                self::skip($i, 'Dismissed on the Problems page.');
+                self::skip($i, 'Its problem was dismissed.');
             } else {
                 $at = $done->map(fn ($x) => $x->appliedAt ?: $x->doneAt)->filter()->max();
-                self::done($i, $done->every(fn ($x) => $x->status === SeoIssue::GONE) ? 'a check that did not find it any more' : 'the Problems page', null, null, $at ? Carbon::parse($at) : null);
+                $who = $done->contains(fn ($x) => $x->status === SeoIssue::APPLIED) ? 'DS AXIS, as you approved'
+                    : ($done->contains(fn ($x) => $x->status === SeoIssue::DONE) ? 'you, problem by problem' : 'a check that did not find it any more');
+                self::done($i, $who, null, null, $at ? Carbon::parse($at) : null);
             }
             $n++;
         }

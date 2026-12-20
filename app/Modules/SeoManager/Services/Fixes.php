@@ -102,7 +102,7 @@ final class Fixes
                 ->update([$issue->fixField === 'title' ? 'title' : 'metaDescription' => $after]);
         }
 
-        return ['applied' => true, 'message' => 'Changed on the page: ' . ($target['label'] ?? $target['table']) . '. You can undo it from the Changes list.', 'logId' => $log->id];
+        return ['applied' => true, 'message' => 'Changed on the page: ' . ($target['label'] ?? $target['table']) . '. You can undo it.', 'logId' => $log->id];
     }
 
     /** Put the old value back. Refuses when the page was changed again since (that change would be lost). */
@@ -132,7 +132,8 @@ final class Fixes
                 $w->orWhere(fn ($x) => $x->where('url', $target['url'])->where('fixField', $field));
             }
         });
-        foreach ($q->get() as $i) {
+        $again = $q->get();
+        foreach ($again as $i) {
             $i->update(['status' => SeoIssue::OPEN, 'appliedAt' => null, 'currentValue' => $log->before]);
         }
         if ($field && !empty($target['url'])) {
@@ -140,7 +141,7 @@ final class Fixes
                 ->update([$field === 'title' ? 'title' : 'metaDescription' => $log->before]);
         }
 
-        return ['message' => 'Put back: "' . mb_substr((string) $log->before, 0, 80) . '"'];
+        return ['message' => 'Put back: "' . mb_substr((string) $log->before, 0, 80) . '"', 'issues' => $again];
     }
 
     /** "Write it with AI": a new title / description and how-to for one issue. */

@@ -170,7 +170,7 @@
     'use strict';
     const R = {
         data: @json(route('seo.goals.data')), ai: @json(route('seo.goals.ai')), add: @json(route('seo.goals.add')),
-        issues: @json(route('seo.issues')), settings: @json(route('seo.settings')), sites: @json(route('seo.sites')),
+        plans: @json(route('seo.plans')), settings: @json(route('seo.settings')), sites: @json(route('seo.sites')),
     };
     const AI_READY = @json($aiReady);
     const { esc, num } = Seo;
@@ -281,8 +281,8 @@
         const page = i.url ? '<a class="gl-idea-page text-primary" href="' + esc(i.url) + '" target="_blank" rel="noopener">' + esc(Seo.path(i.url) || i.url) + ' <i class="bx bx-link-external" aria-hidden="true"></i></a>'
             : '<span class="gl-idea-page">Whole site</span>';
         const btn = i.added
-            ? '<button type="button" class="btn btn-sm btn-light" disabled><i class="bx bx-check me-1" aria-hidden="true"></i>In Problems</button> <a class="btn btn-sm btn-link text-primary" href="' + esc(R.issues + '?siteId=' + st.siteId) + '">Open Problems</a>'
-            : '<button type="button" class="btn btn-sm btn-outline-primary gl-add" data-i="' + idx + '"><i class="bx bx-list-plus me-1" aria-hidden="true"></i>Add to Problems</button>';
+            ? '<button type="button" class="btn btn-sm btn-light" disabled><i class="bx bx-check me-1" aria-hidden="true"></i>In the action plan</button> <a class="btn btn-sm btn-link text-primary" href="' + esc(R.plans + '?siteId=' + st.siteId) + '">Open it</a>'
+            : '<button type="button" class="btn btn-sm btn-outline-primary gl-add" data-i="' + idx + '"><i class="bx bx-list-plus me-1" aria-hidden="true"></i>Add to the action plan</button>';
         return '<article class="gl-idea" data-impact="' + esc(i.impact) + '">' +
             '<h6 class="gl-idea-title">' + (idx + 1) + '. ' + esc(i.title) + '</h6>' +
             '<div class="gl-idea-meta"><span class="badge ' + impBadge + '">' + esc(impact) + '</span><span class="badge bg-light text-dark">' + esc(effort) + '</span>' +
@@ -350,7 +350,7 @@
             i.added = true;
             toastr.success(res.message);
             renderIdeas();
-        }).catch(() => $b.prop('disabled', false).html('<i class="bx bx-list-plus me-1"></i>Add to Problems'));
+        }).catch(() => $b.prop('disabled', false).html('<i class="bx bx-list-plus me-1"></i>Add to the action plan'));
     });
 
     $('#glIdeas').on('click', '.gl-copy', function () {

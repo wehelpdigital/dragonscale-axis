@@ -2,8 +2,8 @@
 
 namespace App\Modules\SeoManager\Http\Controllers;
 
-use App\Modules\SeoManager\Models\SeoIssue;
 use App\Modules\SeoManager\Models\SeoRun;
+use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Services\Reports;
 use Illuminate\Http\Request;
 
@@ -20,7 +20,7 @@ class DashboardController extends SeoController
             'sites' => $sites->map->toBrief()->values()->all(),
             'businesses' => $this->businesses(),
             'pipeline' => Reports::pipeline($this->uid()),
-            'actions' => $this->topActions($sites->pluck('id')->all()),
+            'actions' => Plans::first($sites->pluck('id')->all()),
         ]);
     }
 
@@ -38,29 +38,8 @@ class DashboardController extends SeoController
         return $this->ok('OK', [
             'pipeline' => Reports::pipeline($this->uid(), $siteId),
             'sites' => $sites->map->toBrief()->values()->all(),
+            'actions' => Plans::first($sites->pluck('id')->all()),
             'runs' => SeoRun::whereIn('siteId', $sites->pluck('id'))->whereIn('status', [SeoRun::QUEUED, SeoRun::RUNNING])->get()->map->toBrief()->values()->all(),
         ]);
-    }
-
-    /** The AI's "what to do" lists of each site's newest check, best first. */
-    private function topActions(array $siteIds): array
-    {
-        if (!$siteIds) {
-            return [];
-        }
-        $out = [];
-        $names = $this->sites()->pluck('name', 'id');
-        $lastIds = SeoRun::whereIn('siteId', $siteIds)->where('status', SeoRun::DONE)->selectRaw('MAX(id) as id')->groupBy('siteId')->pluck('id');
-        $open = SeoIssue::active()->whereIn('siteId', $siteIds)->whereIn('status', [SeoIssue::OPEN, SeoIssue::MANUAL])->pluck('id')->flip();
-        foreach (SeoRun::whereIn('id', $lastIds)->get() as $run) {
-            foreach ((array) $run->actions as $i => $a) {
-                $ids = array_values(array_filter((array) ($a['issueIds'] ?? []), fn ($id) => isset($open[$id])));
-                $out[] = $a + ['siteId' => $run->siteId, 'site' => $names[$run->siteId] ?? '', 'rank' => $i, 'openIssueIds' => $ids];
-            }
-        }
-        $impact = ['high' => 0, 'medium' => 1, 'low' => 2];
-        usort($out, fn ($a, $b) => [$a['rank'], $impact[$a['impact'] ?? 'medium'] ?? 1] <=> [$b['rank'], $impact[$b['impact'] ?? 'medium'] ?? 1]);
-
-        return array_slice($out, 0, 8);
     }
 }

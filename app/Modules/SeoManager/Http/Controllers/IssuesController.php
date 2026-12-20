@@ -6,32 +6,30 @@ use App\Modules\SeoManager\Models\SeoFixLog;
 use App\Modules\SeoManager\Models\SeoIssue;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Services\Fixes;
+use App\Modules\SeoManager\Services\Plans\PlanIntake;
+use App\Modules\SeoManager\Services\Plans\Plans;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Modules\SeoManager\Support\SeoBadge;
 use App\Modules\SeoManager\Support\SeoExport;
 
+/**
+ * The problems the checks found: what the things to do in the action plan are about. A site's page
+ * lists them, the action plan has their buttons (Approve, Write with AI, Mark done, Dismiss) and the
+ * changes DS AXIS made, with Undo.
+ */
 class IssuesController extends SeoController
 {
     const VIEWS = [
-        'open' => [SeoIssue::OPEN],
-        'todo' => [SeoIssue::MANUAL],
+        'open' => [SeoIssue::OPEN, SeoIssue::MANUAL],
         'fixed' => [SeoIssue::APPLIED, SeoIssue::DONE, SeoIssue::GONE],
         'dismissed' => [SeoIssue::DISMISSED],
     ];
 
+    /** The Problems page is the action plan now (2026-12-21): old links go there. */
     public function index(Request $request)
     {
-        if (!$this->installed()) {
-            return $this->notInstalled();
-        }
-
-        return view('seo::issues', [
-            'sites' => $this->sites()->map->toBrief()->values()->all(),
-            'siteId' => (int) $request->siteId ?: null,
-            'view' => array_key_exists((string) $request->view, self::VIEWS) ? $request->view : 'open',
-        ]);
+        return redirect()->route('seo.plans', array_filter(['siteId' => (int) $request->siteId]));
     }
 
     public function data(Request $request)
@@ -52,9 +50,13 @@ class IssuesController extends SeoController
         $rows = self::ordered($q)->skip(($page - 1) * 50)->take(50)->get();
 
         $logs = SeoFixLog::whereIn('issueId', $rows->pluck('id'))->whereNull('undoneAt')->orderByDesc('id')->get()->groupBy('issueId');
+        $places = Plans::places($rows->pluck('siteId')->unique()->all())['issues'];
 
         return $this->ok('OK', [
-            'rows' => $rows->map(fn (SeoIssue $i) => $i->toBrief($sites[$i->siteId] ?? null) + ['logId' => optional(optional($logs[$i->id] ?? null)->first())->id])->all(),
+            'rows' => $rows->map(fn (SeoIssue $i) => $i->toBrief($sites[$i->siteId] ?? null) + [
+                'logId' => optional(optional($logs[$i->id] ?? null)->first())->id, 'plan' => $places[$i->id] ?? null,
+                'soon' => $i->isOpenish() && !isset($places[$i->id]) && PlanIntake::ready() && !$i->plannedAt,   // seo:work puts it in the plan
+            ])->all(),
             'total' => $total,
             'page' => $page,
             'pages' => (int) ceil($total / 50),
@@ -63,9 +65,8 @@ class IssuesController extends SeoController
     }
 
     /**
-     * The list as a CSV file (every page of it): the problem, its evidence, the change to make,
-     * how to fix it, the page as last read and a brief for an AI. Same site, tab and filters as
-     * the page; view "tofix" is every problem still to fix (Open and To do by hand together).
+     * Problems as a CSV file, each on its own row: its evidence, the change to make, how to fix it,
+     * the page as last read and a brief for an AI. Of one company (business) or one site, or all.
      */
     public function export(Request $request)
     {
@@ -73,20 +74,19 @@ class IssuesController extends SeoController
             return $this->fail('SEO Manager is not installed yet.', 503);
         }
         $sites = $this->sites()->keyBy('id');
-        $views = self::VIEWS + ['tofix' => [SeoIssue::OPEN, SeoIssue::MANUAL]];
-        $view = array_key_exists((string) $request->view, $views) ? (string) $request->view : 'open';
-        $q = $this->narrow($this->listQuery($request, $sites)->whereIn('status', $views[$view]), $request);
+        $view = array_key_exists((string) $request->view, self::VIEWS) ? (string) $request->view : 'open';
+        $q = $this->narrow($this->listQuery($request, $sites)->whereIn('status', self::VIEWS[$view]), $request);
         $site = $request->filled('siteId') ? ($sites[(int) $request->siteId] ?? null) : null;
-        $names = ['open' => 'open', 'todo' => 'to-do-by-hand', 'fixed' => 'fixed', 'dismissed' => 'dismissed', 'tofix' => 'still-to-fix'];
-        $file = 'seo-problems-' . ($site ? $site->host : 'all-sites') . '-' . $names[$view] . '-' . Carbon::now('Asia/Manila')->format('Y-m-d') . '.csv';
+        $of = $site ? $site->host : (in_array($request->business, $sites->pluck('businessKey')->all(), true) ? $request->business : 'all-sites');
+        $file = 'seo-problems-' . $of . '-' . ['open' => 'still-to-fix', 'fixed' => 'fixed', 'dismissed' => 'dismissed'][$view] . '-' . Carbon::now('Asia/Manila')->format('Y-m-d') . '.csv';
 
         return SeoExport::issues(self::ordered($q), $sites, $file);
     }
 
-    /** The admin's problems on their sites, or on the one site picked. */
+    /** The admin's problems on their sites, on one company's, or on the one site picked. */
     private function listQuery(Request $request, $sites)
     {
-        $q = SeoIssue::active()->forUser($this->uid())->whereIn('siteId', $sites->keys());
+        $q = SeoIssue::active()->forUser($this->uid())->whereIn('siteId', $this->siteIds($request, $sites));
         if ($request->filled('siteId')) {
             $q->where('siteId', (int) $request->siteId);
         }
@@ -94,7 +94,12 @@ class IssuesController extends SeoController
         return $q;
     }
 
-    /** The page's filters: how serious, kind, who fixes it, and the search box. */
+    private function siteIds(Request $request, $sites): array
+    {
+        return $sites->when($request->filled('business'), fn ($s) => $s->where('businessKey', (string) $request->business))->pluck('id')->all();
+    }
+
+    /** Filters: how serious, kind, who fixes it, and words to search. */
     private function narrow($q, Request $request)
     {
         foreach (['severity', 'category', 'fixType'] as $f) {
@@ -136,8 +141,7 @@ class IssuesController extends SeoController
         } catch (\RuntimeException $e) {
             return $this->fail($e->getMessage());
         }
-
-        SeoBadge::forget($this->uid());
+        Plans::sync($this->uid());
 
         return $this->ok($r['message'], ['applied' => $r['applied'], 'issue' => $issue->refresh()->toBrief(), 'logId' => $r['logId'] ?? null]);
     }
@@ -152,7 +156,7 @@ class IssuesController extends SeoController
             return $this->fail('This problem is not open any more.');
         }
         $issue->update(['status' => SeoIssue::DONE, 'doneAt' => Carbon::now()]);
-        SeoBadge::forget($this->uid());
+        Plans::sync($this->uid());
 
         return $this->ok('Marked done. The next check makes sure.', $issue->toBrief());
     }
@@ -164,11 +168,12 @@ class IssuesController extends SeoController
             return $this->fail('Problem not found.', 404);
         }
         $issue->update(['status' => SeoIssue::DISMISSED]);
-        SeoBadge::forget($this->uid());
+        Plans::sync($this->uid());
 
         return $this->ok('Dismissed. Checks will not bring it back.', $issue->toBrief());
     }
 
+    /** Open again, and to do again in the action plan. An open one that is in no batch goes into the plan. */
     public function reopen(Request $request)
     {
         $issue = $this->issue($request->id);
@@ -176,12 +181,16 @@ class IssuesController extends SeoController
             return $this->fail('Problem not found.', 404);
         }
         if ($issue->status === SeoIssue::APPLIED) {
-            return $this->fail('This one was changed on the page: use Undo in the Changes list to put it back.');
+            return $this->fail('This one was changed on the page: use Undo to put the old text back.');
         }
-        $issue->update(['status' => SeoIssue::OPEN, 'doneAt' => null]);
-        SeoBadge::forget($this->uid());
+        $was = $issue->isOpenish();
+        if (!$was) {
+            $issue->update(['status' => SeoIssue::OPEN, 'doneAt' => null]);
+        }
+        $batch = Plans::bringBack(collect([$issue]));
+        Plans::forget($this->uid());
 
-        return $this->ok('Open again.', $issue->toBrief());
+        return $this->ok(($was ? '' : 'Open again. ') . ($batch ? 'It is in ' . $batch->name() . ' of the action plan.' : 'It goes into the action plan when the analysis that is running is finished.'), $issue->toBrief());
     }
 
     public function suggest(Request $request)
@@ -203,7 +212,7 @@ class IssuesController extends SeoController
     public function fixes(Request $request)
     {
         $sites = $this->sites()->keyBy('id');
-        $q = SeoFixLog::forUser($this->uid())->whereIn('siteId', $sites->keys());
+        $q = SeoFixLog::forUser($this->uid())->whereIn('siteId', $this->siteIds($request, $sites));
         if ($request->filled('siteId')) {
             $q->where('siteId', (int) $request->siteId);
         }
@@ -231,8 +240,8 @@ class IssuesController extends SeoController
         } catch (\RuntimeException $e) {
             return $this->fail($e->getMessage());
         }
-
-        SeoBadge::forget($this->uid());
+        Plans::bringBack($r['issues']);
+        Plans::forget($this->uid());
 
         return $this->ok($r['message']);
     }
