@@ -976,6 +976,20 @@ studio:fb-friends (every 5 min) → stale steps; FbFriendScore::run: looked → 
   score = round(influence × 0.55 + fit × 0.45) ≥ scoreMin → queued, else skipped; AI trouble → retried after 30 min
 ```
 
+Since 2026-12-20 there are two divisions (codebase-architect §10.13 "Two divisions"); the steps above hold for both, with these changes:
+
+```
+running: one batch per division (groups | friends), taking turns; today's number, gaps, open requests, reads, checks,
+         cancelling after 15 days and every pause are counted for the ACCOUNT, so two batches never send more than one would
+extension < 1.10.0 → only check and cancel (reading and asking need 1.10.0)
+division friends: friend_mine (own list, every 14 days) → fbf_friends → friend_list (≤ listsPerDay) → 40 people closest to the topics
+friend_look → FbFriendRules::judge: groups  = professional AND ≥ 15,000 followers AND ≥ 1 post a week over 8 weeks
+                                    friends = ≥ 5,000 followers OR ≥ 3,000 friends (professional / posts only when asked)
+              not shown by Facebook → skipped "unread" (never guessed) | passes → looked → Claude (+ which topics they match)
+numbers changed (Settings or a batch) → rejudge: everyone already read, by what was read (older than 45 days: read again)
+left out by one division but fits the other's running batch → moves there once (adoptedFrom)
+```
+
 Rules: never more than 25 friend requests a day; no request outside the hours, on a day off, during a pause, or while the extension is older than 1.8.0; a press that may have happened is never pressed again before a check (unsure); every limit or checkpoint stops everything for days and restarts the warm-up; Facebook can still restrict the account, and the pages say so. Tests: `tests/Feature/Studio/FbFriendsTest.php` (`phpunit.studio.xml`).
 
 ## 8j. SEO Manager (2026-12-18)
@@ -1005,6 +1019,15 @@ Approve (seo.issues.approve, in a DB transaction)
       not equal → write before back, 422 "did not stick", nothing logged
   otherwise → status manual ("To do": the exact change to copy; an auto issue whose row is gone becomes manual) — never "fixed"
 Undo (seo.fixes.undo) → refused if already undone or the page changed since; before written back; applied issues reopen
+
+Action plan (seo.plans.start, per company; worked by seo:work → Plans::work)
+  collecting  sites not checked for 24 h → a check; research due → started; waits ≤ 90 min
+  analyzing   per site: PlanDrafts (rules: the complete list) → Claude merges / rewords / orders / adds (nothing serious dropped)
+  done        items in batches of batchSize, best first; untouched batches of the older plan replaced
+  item done   → checked on the live site now, +1 day, a few days later, weekly (daily while missing), ≤ 180 days
+              ok | changed | missing | back | waiting | unseen; its problems follow (and the other way round)
+  batch done  → baseline = the 28 days before its first thing was done → records after 7, 14, 28, 56, 84 days (3 days late: Search Console)
+              → Reports > Batches
 
 Extension "DS AXIS SEO Helper" (Bearer seo_..., SeoExtensionToken, 120/min)
   optional since 1.1.0: only keeps what the admin looks at, opens nothing
@@ -1251,7 +1274,7 @@ Log::info(DB::getQueryLog());
 |----------|----------|---------|
 | ~~Every 5 min~~ | ~~`/api/check-process?token=xxx`~~ | Removed 2026-12-15 with the Crypto Checker: switch off the outside cron that called it |
 | Every 5 min | `studio:fb-friends` (App\Console\Kernel, withoutOverlapping(10)) | Facebook > Friend finder: steps the extension never reported are given back; Claude scores the profiles read (Section 8i) |
-| Every minute | `seo:work` (App\Console\Kernel, withoutOverlapping(30), background) | SEO Manager: queued site checks (2 a minute), stuck checks failed, the automatic Ubersuggest research started when due, its look-ups asked, the reports written (Section 8j) |
+| Every minute | `seo:work` (App\Console\Kernel, withoutOverlapping(30), background) | SEO Manager: queued site checks (2 a minute), stuck checks failed, the automatic Ubersuggest research started when due, its look-ups asked, the reports written; the action plans written, the things marked done looked at, the done batches' results recorded (Section 8j) |
 | Daily 05:30 | `seo:daily` (App\Console\Kernel, withoutOverlapping(120), background) | SEO Manager: a check of every site whose admin has "Check every day" on |
 | Every 15 min | `games:sync salpakan --seconds=720 --by=scheduler` (App\Console\Kernel) | Salpakan Tactics! players, activity, orders → AXIS; sales → /ecom-orders; players → Acumbamail; analytics codes read back |
 
