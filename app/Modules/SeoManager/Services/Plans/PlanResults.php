@@ -368,7 +368,7 @@ final class PlanResults
                 $ids && $from->lte($to) ? array_values(Reports::daily($ids, $from->copy(), $to->copy())) : []),
             'others' => $others->map(fn ($o) => ['id' => $o->id, 'name' => $o->name(), 'day' => $o->doneAt->timezone('Asia/Manila')->toDateString()])->all(),
             'items' => $items->map(fn (SeoPlanItem $i) => [
-                'id' => $i->id, 'title' => $i->title, 'area' => $i->area, 'group' => TaskGroups::name($i->taskGroup), 'site' => optional($sites[$i->siteId] ?? null)->name, 'url' => $i->url, 'resultUrl' => $i->resultUrl, 'status' => $i->status,
+                'id' => $i->id, 'title' => $i->title, 'area' => $i->area, 'group' => TaskGroups::name($i->group()), 'site' => optional($sites[$i->siteId] ?? null)->name, 'url' => $i->url, 'resultUrl' => $i->resultUrl, 'status' => $i->status,
                 'doneAt' => $i->doneAt ? $i->doneAt->timezone('Asia/Manila')->format('Y-m-d') : null, 'state' => $i->checkState, 'note' => $i->checkNote,
             ])->all(),
             'keywords' => self::keywords($b, $items, $sites),

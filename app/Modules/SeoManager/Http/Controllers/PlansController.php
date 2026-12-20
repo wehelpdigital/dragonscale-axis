@@ -23,11 +23,13 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * SEO Manager > Action plan: per company, everything there is to do (found in all the data
- * together): one batch per analysis, its things in task groups. A thing marked done is looked at on the website again and again
- * (PlanChecks); a batch marked done goes to Reports > Batches with what changed after it.
+ * together): one batch per analysis, its things in task groups. A thing marked done is looked at
+ * on the website again and again (PlanChecks); a batch marked done goes to Reports > Batches with what changed after it.
  */
 class PlansController extends SeoController
 {
+    const BATCHES_A_PAGE = 10;
+
     protected function installed(): bool
     {
         return parent::installed() && Plans::installed();
@@ -45,6 +47,7 @@ class PlansController extends SeoController
             'companies' => $companies,
             'business' => isset($companies[$key]) ? $key : $this->first($companies),
             'batchId' => (int) $request->batch ?: null,
+            'page' => max(1, (int) $request->page),
             'groups' => TaskGroups::brief(),
             'aiReady' => (new SeoAi(SeoSetting::for($this->uid())))->ready(),
         ]);
@@ -92,7 +95,11 @@ class PlansController extends SeoController
         return $out;
     }
 
-    /** One company: its analysis, its batches and the things of one batch. */
+    /**
+     * One company: its analysis, a page of its batches (the newest first) and the things of the one
+     * that is open. batchId: the open one (its page is shown), 0 = none (then page counts), left
+     * out = the newest with work in it.
+     */
     public function data(Request $request)
     {
         if (!$this->installed()) {
@@ -109,18 +116,24 @@ class PlansController extends SeoController
         $plan = SeoPlan::active()->forUser($this->uid())->where('businessKey', $key)->orderByDesc('id')->first();
         $last = $plan && $plan->status === SeoPlan::DONE ? $plan
             : SeoPlan::active()->forUser($this->uid())->where('businessKey', $key)->where('status', SeoPlan::DONE)->orderByDesc('id')->first();
-        $batches = SeoPlanBatch::active()->forUser($this->uid())->where('businessKey', $key)->orderBy('number')->get();
+        $all = SeoPlanBatch::active()->forUser($this->uid())->where('businessKey', $key)->orderByDesc('number')->orderByDesc('id')->get(['id', 'planId', 'number', 'status', 'startedAt']);
+        $batch = (string) $request->batchId === '0' ? null
+            : ($all->firstWhere('id', (int) $request->batchId) ?: $all->first(fn ($b) => $b->status === SeoPlanBatch::OPEN) ?: $all->first());
+        $pages = max(1, (int) ceil($all->count() / self::BATCHES_A_PAGE));
+        $page = $batch ? intdiv((int) $all->search(fn ($b) => $b->id === $batch->id), self::BATCHES_A_PAGE) + 1 : min($pages, max(1, (int) $request->page));
+        $batches = SeoPlanBatch::whereIn('id', $all->forPage($page, self::BATCHES_A_PAGE)->pluck('id'))->orderByDesc('number')->orderByDesc('id')->get();
         $items = SeoPlanItem::active()->whereIn('batchId', $batches->pluck('id'))->get(['id', 'batchId', 'status', 'checkState', 'siteId'])->groupBy('batchId');
-        $batch = $batches->firstWhere('id', (int) $request->batchId)
-            ?: $batches->last(fn ($b) => $b->status === SeoPlanBatch::OPEN) ?: $batches->last();
 
         return $this->ok('OK', [
             'companies' => array_values($companies),
             'business' => $key,
             'plan' => $plan ? $this->planBrief($plan) : null,
             'last' => $last ? ['id' => $last->id, 'at' => optional($last->finishedAt)->timezone('Asia/Manila')?->format('Y-m-d H:i'), 'ai' => $last->aiSource,
-                'sites' => $last->stats['sites'] ?? [], 'items' => $last->stats['items'] ?? 0, 'groups' => $last->stats['groups'] ?? 0, 'batch' => $last->stats['batch'] ?? null] : null,
+                'sites' => $last->stats['sites'] ?? [], 'items' => $last->stats['items'] ?? 0, 'groups' => $last->stats['groups'] ?? 0, 'batch' => $last->stats['batch'] ?? null,
+                'batchId' => optional($all->firstWhere('planId', $last->id))->id] : null,
             'batches' => $batches->map(fn (SeoPlanBatch $b) => $b->toBrief($items[$b->id] ?? []))->values()->all(),
+            'pager' => ['page' => $page, 'pages' => $pages, 'total' => $all->count(), 'perPage' => self::BATCHES_A_PAGE],
+            'openBatches' => $all->where('status', SeoPlanBatch::OPEN)->map(fn (SeoPlanBatch $b) => ['id' => $b->id, 'name' => $b->name(), 'started' => (bool) $b->startedAt])->values()->all(),
             'batchId' => $batch ? $batch->id : null,
         ] + ($batch ? $this->batchItems($batch) : ['items' => [], 'issues' => new \stdClass()]));
     }
@@ -344,6 +357,22 @@ class PlansController extends SeoController
         }
 
         return SeoExport::plan($items, $batches->keyBy('id'), $this->sites()->keyBy('id'), $file);
+    }
+
+    /** A batch as a .zip: one CSV file per task group. */
+    public function zip(Request $request)
+    {
+        $b = $this->installed() ? SeoPlanBatch::active()->forUser($this->uid())->find((int) $request->batchId) : null;
+        if (!$b) {
+            return $this->fail('There is no batch to export.', 404);
+        }
+        try {
+            $path = SeoExport::planZip($b, $this->sites()->keyBy('id'));
+        } catch (\RuntimeException $e) {
+            return $this->fail($e->getMessage());
+        }
+
+        return response()->download($path, 'seo-plan-' . $b->businessKey . '-batch-' . $b->number . '-' . Carbon::now('Asia/Manila')->format('Y-m-d') . '.zip', ['Content-Type' => 'application/zip', 'Cache-Control' => 'no-store, private'])->deleteFileAfterSend(true);
     }
 
     // ------------------------------------------------------------------

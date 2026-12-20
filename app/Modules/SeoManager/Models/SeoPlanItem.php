@@ -67,6 +67,12 @@ class SeoPlanItem extends BaseModel
         return ['new_page' => 'page', 'link_from' => 'link'][$this->checkRule['type'] ?? ''] ?? null;
     }
 
+    /** Its task group, also when none was saved. */
+    public function group(): string
+    {
+        return TaskGroups::valid($this->taskGroup) ? $this->taskGroup : TaskGroups::of([], $this->area, $this->checkRule['type'] ?? null);
+    }
+
     public function toBrief(?SeoSite $site = null): array
     {
         $fmt = fn ($d) => $d ? $d->timezone('Asia/Manila')->format('Y-m-d H:i') : null;
@@ -77,7 +83,7 @@ class SeoPlanItem extends BaseModel
             'siteId' => (int) $this->siteId,
             'site' => $site ? $site->name : null,
             'title' => $this->title,
-            'group' => TaskGroups::valid($this->taskGroup) ? $this->taskGroup : TaskGroups::of([], $this->area, $this->checkRule['type'] ?? null),
+            'group' => $this->group(),
             'area' => $this->area,
             'what' => $this->what,
             'why' => $this->why,

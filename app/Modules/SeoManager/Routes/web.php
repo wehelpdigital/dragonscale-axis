@@ -53,6 +53,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/seo-plans-check', [PlansController::class, 'check'])->name('seo.plans.check');
     Route::post('/seo-plans-batch', [PlansController::class, 'batch'])->name('seo.plans.batch');
     Route::get('/seo-plans-export', [PlansController::class, 'export'])->name('seo.plans.export');
+    Route::get('/seo-plans-zip', [PlansController::class, 'zip'])->name('seo.plans.zip');
 
     // tracked keywords
     Route::get('/seo-keywords', [KeywordsController::class, 'index'])->name('seo.keywords');

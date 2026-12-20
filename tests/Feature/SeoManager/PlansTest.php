@@ -878,6 +878,82 @@ class PlansTest extends SeoTestCase
         $this->actingAs($this->admin())->get('/seo-plans-export?business=anee')->assertOk();
     }
 
+    public function test_a_batch_as_a_zip_with_one_csv_per_task_group(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $title = $this->thing($site, ['type' => 'problem'], ['title' => 'Shorten the title', 'taskGroup' => 'titles', 'why' => '=1+1']);
+        $this->thing($site, ['type' => 'problem'], ['title' => 'Write a description', 'taskGroup' => 'titles', 'status' => SeoPlanItem::DONE, 'doneAt' => Carbon::now()]);
+        $this->thing($site, ['type' => 'psi_key'], ['title' => 'Turn on the speed check', 'taskGroup' => null]);
+        $this->thing($site, ['type' => 'new_page', 'value' => 'ñ corn'], ['title' => 'Write about "corn", for farmers', 'taskGroup' => 'new']);
+        $gone = $this->thing($site, ['type' => 'none'], ['title' => 'Deleted', 'taskGroup' => 'links', 'delete_status' => 'deleted']);
+
+        $res = $this->actingAs($this->admin())->get('/seo-plans-zip?batchId=' . $title->batchId)->assertOk();
+        $this->assertStringContainsString('seo-plan-anee-batch-1-2026-12-18.zip', $res->headers->get('Content-Disposition'));
+        $zip = new \ZipArchive();
+        $path = $res->baseResponse->getFile()->getPathname();
+        $this->assertTrue($zip->open($path));
+        $files = [];
+        for ($n = 0; $n < $zip->numFiles; $n++) {
+            $f = fopen('php://temp', 'r+');
+            $csv = $zip->getFromIndex($n);
+            $this->assertSame("\xEF\xBB\xBF", substr($csv, 0, 3), 'Excel reads it as UTF-8');
+            fwrite($f, substr($csv, 3));
+            rewind($f);
+            $head = fgetcsv($f, null, ',', '"', '');
+            while ($row = fgetcsv($f, null, ',', '"', '')) {
+                $files[$zip->getNameIndex($n)][] = array_combine($head, $row);
+            }
+        }
+        $zip->close();
+        @unlink($path);
+        $this->assertSame(['1-connect-your-data.csv', '2-titles-descriptions-and-headings.csv', '3-new-pages-to-write.csv'], array_keys($files), 'in the order they are worked through; nothing for a group without things');
+        $this->assertSame(['Turn on the speed check', 'Connect your data'], [$files['1-connect-your-data.csv'][0]['What to do'], $files['1-connect-your-data.csv'][0]['Task group']]);
+        $titles = $files['2-titles-descriptions-and-headings.csv'];
+        $this->assertSame([['Shorten the title', 'To do', "'=1+1"], ['Write a description', 'Done', '']], array_map(fn ($r) => [$r['What to do'], $r['Status'], $r['Why']], $titles));
+        $this->assertStringContainsString('Do this SEO job', $titles[0]['Brief for an AI']);
+        $this->assertSame('Write about "corn", for farmers', $files['3-new-pages-to-write.csv'][0]['What to do']);
+
+        // an empty batch has no file, and nobody gets another admin's
+        $empty = SeoPlanBatch::create(['usersId' => $site->usersId, 'businessKey' => 'anee', 'planId' => 1, 'number' => 2, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']);
+        $this->actingAs($this->admin())->get('/seo-plans-zip?batchId=' . $empty->id)->assertStatus(422);
+        $this->actingAs($this->admin('someone@example.test'))->get('/seo-plans-zip?batchId=' . $title->batchId)->assertStatus(404);
+        $this->assertSame([], glob(storage_path('app/tmp/seo-plan-*.zip')) ?: [], 'no file is left on the server');
+    }
+
+    public function test_lots_of_batches_come_a_page_at_a_time_the_newest_first(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $ids = [];
+        foreach (range(1, 23) as $n) {
+            $b = SeoPlanBatch::create(['usersId' => $site->usersId, 'businessKey' => 'anee', 'planId' => $n, 'number' => $n, 'status' => in_array($n, [12, 20], true) ? SeoPlanBatch::OPEN : SeoPlanBatch::DONE,
+                'startedAt' => $n === 20 ? null : Carbon::now(), 'doneAt' => Carbon::now(), 'delete_status' => 'active']);
+            $this->thing($site, ['type' => 'none'], ['title' => 'Thing of ' . $n], $b);
+            $ids[$n] = $b->id;
+        }
+        $get = fn (string $more = '') => $this->actingAs($this->admin())->getJson('/seo-plans-data?business=anee' . $more)->assertOk()->json('data');
+        $no = fn (array $d) => array_column($d['batches'], 'number');
+
+        // left out: the newest with work in it is open
+        $d = $get();
+        $this->assertSame([range(23, 14), $ids[20], ['Thing of 20']], [$no($d), $d['batchId'], array_column($d['items'], 'title')]);
+        $this->assertSame(['page' => 1, 'pages' => 3, 'total' => 23, 'perPage' => 10], $d['pager']);
+        $this->assertSame([['Batch 20', false], ['Batch 12', true]], array_map(fn ($b) => [$b['name'], $b['started']], $d['openBatches']), 'also the one on another page');
+
+        // all closed: the page counts, and nothing of a batch is read
+        $d = $get('&batchId=0&page=2');
+        $this->assertSame([range(13, 4), null, []], [$no($d), $d['batchId'], $d['items']]);
+        $this->assertSame([3, [3, 2, 1]], [($d = $get('&batchId=0&page=99'))['pager']['page'], $no($d)]);
+        $this->assertSame(1, $get('&batchId=0&page=-4')['pager']['page']);
+
+        // a batch from a link: its own page, opened
+        $d = $get('&batchId=' . $ids[2] . '&page=1');
+        $this->assertSame([3, $ids[2], ['Thing of 2'], 1], [$d['pager']['page'], $d['batchId'], array_column($d['items'], 'title'), $d['batches'][1]['total']]);
+        $this->assertSame($ids[20], $get('&batchId=999999')['batchId'], 'a batch that is gone: the usual one');
+
+        $html = $this->actingAs($this->admin())->get('/seo-plans?business=anee&page=3')->assertOk()->getContent();
+        $this->assertStringContainsString('batchId: 0, page: 3,', $html);
+    }
+
     public function test_the_page_and_the_menu(): void
     {
         $site = $this->site('anee', self::BASE);

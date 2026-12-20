@@ -322,14 +322,14 @@
     }
 
     /* A file download (a CSV export): the address with the non-empty params; the page stays. */
-    function download(url, data) {
+    function download(url, data, what) {
         var p = {};
         Object.keys(data || {}).forEach(function (k) {
             if (data[k] !== '' && data[k] !== null && data[k] !== undefined) { p[k] = data[k]; }
         });
         var qs = $.param(p);
         w.location.href = url + (qs ? (url.indexOf('?') < 0 ? '?' : '&') + qs : '');
-        w.toastr.info('Making the CSV file: it downloads in a moment.');
+        w.toastr.info('Making the ' + (what || 'CSV file') + ': it downloads in a moment.');
     }
 
     w.Seo = {

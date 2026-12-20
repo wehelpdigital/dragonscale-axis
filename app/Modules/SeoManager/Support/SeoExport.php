@@ -6,6 +6,7 @@ use App\Modules\SeoManager\Models\SeoIssue;
 use App\Modules\SeoManager\Models\SeoKeyword;
 use App\Modules\SeoManager\Models\SeoKeywordPosition;
 use App\Modules\SeoManager\Models\SeoPage;
+use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Analyzer;
@@ -14,7 +15,10 @@ use App\Modules\SeoManager\Services\Plans\TaskGroups;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use ZipArchive;
 
 /**
  * The Problems list, the Tracked keywords list and the action plan as CSV files, with everything needed to fix
@@ -365,17 +369,61 @@ final class SeoExport
         SeoPlanItem::MISSING => 'No, not on the website', SeoPlanItem::BACK => 'It was, then the problem came back', SeoPlanItem::UNSEEN => 'Cannot be seen on the website',
     ];
 
+    const PLAN_HEADER = [
+        'Item ID', 'Company', 'Batch', 'Task group', 'No.', 'Site', 'Site address', 'What to do', 'How', 'Why', 'Page', 'Search phrase', 'Kind', 'Impact', 'Work',
+        'Data it comes from', 'Problems it covers', 'Status', 'Done on', 'Done by', 'Address of the new page or link', 'Note', 'Really done?', 'What was seen',
+        'Looked at on', 'Page title (last check)', 'Meta description (last check)', 'H1 (last check)', 'Words on the page', 'Brief for an AI',
+    ];
+
     /** The things of a batch (or all that is still to do for a company), each with a brief for an AI. */
     public static function plan(Builder $q, Collection $batches, Collection $sites, string $filename): StreamedResponse
     {
-        $header = [
-            'Item ID', 'Company', 'Batch', 'Task group', 'No.', 'Site', 'Site address', 'What to do', 'How', 'Why', 'Page', 'Search phrase', 'Kind', 'Impact', 'Work',
-            'Data it comes from', 'Problems it covers', 'Status', 'Done on', 'Done by', 'Address of the new page or link', 'Note', 'Really done?', 'What was seen',
-            'Looked at on', 'Page title (last check)', 'Meta description (last check)', 'H1 (last check)', 'Words on the page', 'Brief for an AI',
-        ];
         $items = $q->get()->sortBy(fn (SeoPlanItem $i) => [$batches[$i->batchId]->number, $i->itemOrder, $i->id])->values()->take(self::MAX_ROWS);
 
-        return self::stream($filename, $header, function (callable $put) use ($items, $batches, $sites) {
+        return self::stream($filename, self::PLAN_HEADER, self::planRows($items, $batches, $sites));
+    }
+
+    /**
+     * A batch as a .zip with one CSV file per task group, in the order they are worked through
+     * ("1-connect-your-data.csv", ...). Returns the path of the file, in storage/app/tmp.
+     */
+    public static function planZip(SeoPlanBatch $batch, Collection $sites): string
+    {
+        if (!class_exists(ZipArchive::class)) {
+            throw new RuntimeException('This server cannot make .zip files (PHP zip extension missing).');
+        }
+        $dir = storage_path('app/tmp');
+        if (!is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+            throw new RuntimeException('Could not prepare a folder for the download.');
+        }
+        $path = $dir . '/seo-plan-' . bin2hex(random_bytes(6)) . '.zip';
+        $zip = new ZipArchive();
+        if ($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+            throw new RuntimeException('Could not make the .zip file.');
+        }
+        $groups = $batch->items()->get()->groupBy(fn (SeoPlanItem $i) => $i->group());
+        $n = 0;
+        foreach (TaskGroups::ALL as $key => [$name]) {
+            if (isset($groups[$key])) {
+                $out = fopen('php://temp', 'w+');
+                self::write($out, self::PLAN_HEADER, self::planRows($groups[$key], collect([$batch->id => $batch]), $sites));
+                rewind($out);
+                $zip->addFromString(++$n . '-' . Str::slug($name) . '.csv', (string) stream_get_contents($out));
+                fclose($out);
+            }
+        }
+        if (!$zip->close() || !$n) {
+            @unlink($path);
+            throw new RuntimeException($n ? 'Could not make the .zip file.' : 'There is nothing in this batch.');
+        }
+
+        return $path;
+    }
+
+    /** Writes the rows of these things: for stream() and write(). */
+    private static function planRows(Collection $items, Collection $batches, Collection $sites): callable
+    {
+        return function (callable $put) use ($items, $batches, $sites) {
             $day = fn ($d) => $d ? $d->copy()->timezone('Asia/Manila')->format('Y-m-d H:i') : '';
             foreach ($items->chunk(200) as $rows) {
                 $pages = self::planPages($rows);
@@ -385,7 +433,7 @@ final class SeoExport
                     $mine = $issues->only($i->issueIds ?: []);
                     $page = $i->url ? ($pages[$i->siteId . '|' . sha1($i->url)] ?? null) : null;
                     $put([
-                        $i->id, $batches[$i->batchId]->business(), $batches[$i->batchId]->name(), TaskGroups::name($i->taskGroup), $i->itemOrder, $site->name ?? '', $site->url ?? '',
+                        $i->id, $batches[$i->batchId]->business(), $batches[$i->batchId]->name(), TaskGroups::name($i->group()), $i->itemOrder, $site->name ?? '', $site->url ?? '',
                         $i->title, $i->what, $i->why, $i->url, $i->keyword, self::PLAN_AREA[$i->area] ?? $i->area, ucfirst((string) $i->impact), ucfirst((string) $i->effort),
                         implode(', ', array_filter(array_map(fn ($s) => PlanDrafts::SOURCE_LABEL[$s] ?? null, $i->sources ?: []))),
                         $mine->map(fn (SeoIssue $x) => '#' . $x->id . ' ' . rtrim((string) $x->title, '. ') . ($x->url ? ' (' . $x->url . ')' : ''))->implode("\n"),
@@ -396,7 +444,7 @@ final class SeoExport
                     ]);
                 }
             }
-        });
+        };
     }
 
     /** One thing to do, said to an AI (or to a person who has never seen this app). */
@@ -481,11 +529,17 @@ final class SeoExport
     {
         return response()->streamDownload(function () use ($header, $fill) {
             $out = fopen('php://output', 'w');
-            fwrite($out, "\xEF\xBB\xBF");
-            self::put($out, $header);
-            $fill(fn (array $row) => self::put($out, $row));
+            self::write($out, $header, $fill);
             fclose($out);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'no-store, private']);
+    }
+
+    /** A whole CSV file into $out: the mark that tells Excel it is UTF-8, the header, the rows. */
+    private static function write($out, array $header, callable $fill): void
+    {
+        fwrite($out, "\xEF\xBB\xBF");
+        self::put($out, $header);
+        $fill(fn (array $row) => self::put($out, $row));
     }
 
     private static function put($out, array $row): void

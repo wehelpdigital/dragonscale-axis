@@ -11,17 +11,26 @@
     .ap-company:hover { background: #f6f8fb; }
     .ap-company.is-on { border-color: #556ee6; background: #eef2ff; font-weight: 600; }
     .ap-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--biz, #556ee6); flex: none; }
-    .ap-batches { display: flex; gap: 10px; overflow-x: auto; padding: 2px 2px 8px; scrollbar-width: thin; }
-    .ap-batch { flex: 0 0 190px; display: flex; flex-direction: column; text-align: left; border: 1px solid rgba(11, 11, 11, .1); border-radius: 10px; background: #fff; padding: 10px 12px; color: #191919; }
-    .ap-batch:hover { border-color: #a6b0e8; }
-    .ap-batch.is-on { border-color: #556ee6; box-shadow: 0 0 0 1px #556ee6; }
-    .ap-batch-name { font-weight: 600; font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .ap-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; scroll-margin-top: 90px; }
+    .ap-list-head:focus { outline: none; }
+    .ap-list-head h5 { color: #191919; font-size: 16px; margin: 0; }
+    .ap-panel { border: 1px solid #d9deea; border-radius: 12px; background: #fff; margin-bottom: 12px; }
+    .ap-panel.is-on { border-color: #556ee6; box-shadow: 0 0 0 1px #556ee6; }
+    .ap-panel-head { display: flex; align-items: center; gap: 8px; padding-right: 12px; border-radius: 11px; scroll-margin-top: 90px; }
+    .ap-panel-title { flex: 1 1 auto; min-width: 0; margin: 0; }
+    .ap-panel-toggle { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; border-radius: 11px; background: none; padding: 14px; text-align: left; color: #191919; }
+    .ap-panel-toggle:hover { background: #f7f9fc; }
+    .ap-panel-toggle[aria-expanded="true"] .ap-group-arrow { transform: rotate(180deg); }
+    .ap-panel-text { flex: 1 1 auto; min-width: 0; }
+    .ap-panel-name { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15.5px; font-weight: 600; }
+    .ap-panel-name .badge { font-weight: 500; font-size: 11.5px; }
+    .ap-panel-acts { flex: none; display: flex; gap: 6px; }
+    .ap-panel-body { border-top: 1px solid #e3e7f0; padding: 14px 14px 2px; }
+    .ap-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+    .ap-pager small { color: #555b6d; }
+    .ap-pager .pagination { flex-wrap: wrap; }
     .ap-bar { height: 6px; border-radius: 3px; background: #e6e9f2; overflow: hidden; margin: 8px 0 6px; }
     .ap-bar > span { display: block; height: 100%; background: #0a8a3a; border-radius: 3px; }
-    .ap-batch small { display: block; color: #555b6d; font-size: 12px; }
-    .ap-batch small.is-bad { color: #b42318; font-weight: 600; }
-    .ap-progress { max-width: 420px; margin: 6px 0 12px; }
-    .ap-progress small { color: #555b6d; font-size: 12.5px; }
     .ap-group { border: 1px solid #e3e7f0; border-radius: 10px; margin-bottom: 12px; background: #fff; }
     .ap-group-head { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; border-radius: 10px; background: #f7f9fc; padding: 12px 14px; text-align: left; color: #191919; }
     .ap-group-head:hover { background: #eef2fa; }
@@ -80,7 +89,13 @@
     @media (max-width: 575.98px) {
         .ap-item { padding: 12px; }
         .ap-acts .btn { flex: 1 1 auto; }
-        .ap-batch { flex-basis: 165px; }
+        .ap-panel-head { flex-wrap: wrap; padding: 0 10px 10px; gap: 0; }
+        .ap-panel-title { flex: 1 1 100%; }
+        .ap-panel-toggle { flex-wrap: wrap; gap: 8px 10px; padding: 12px 0; }
+        .ap-panel-text { flex: 1 1 calc(100% - 40px); max-width: calc(100% - 40px); }
+        .ap-panel-acts { flex: 1 1 100%; }
+        .ap-panel-acts > .btn { flex: 1 1 auto; }
+        .ap-panel-body { padding: 10px 8px 0; }
         .ap-head-acts { width: 100%; }
         .ap-group-head { flex-wrap: wrap; gap: 8px 10px; padding: 12px; }
         .ap-group-text { flex: 1 1 calc(100% - 80px); max-width: calc(100% - 80px); order: 1; }
@@ -132,8 +147,6 @@
         <div class="card">
             <div class="card-body">
                 <div id="apBatches"><div class="ap-loading"><i class="bx bx-loader-alt bx-spin me-1"></i>Reading the plan…</div></div>
-                <div id="apHead"></div>
-                <div id="apItems"></div>
             </div>
         </div>
         @endif
@@ -172,7 +185,7 @@
     'use strict';
     const R = {
         data: @json(route('seo.plans.data')), start: @json(route('seo.plans.start')), finish: @json(route('seo.plans.finish')), item: @json(route('seo.plans.item')),
-        check: @json(route('seo.plans.check')), batch: @json(route('seo.plans.batch')), csv: @json(route('seo.plans.export')), reports: @json(route('seo.reports')),
+        check: @json(route('seo.plans.check')), batch: @json(route('seo.plans.batch')), csv: @json(route('seo.plans.export')), zip: @json(route('seo.plans.zip')), reports: @json(route('seo.reports')),
     };
     const ISSUE = {
         approve: @json(route('seo.issues.approve')), done: @json(route('seo.issues.done')), dismiss: @json(route('seo.issues.dismiss')),
@@ -187,7 +200,8 @@
         missing: ['is-bad', 'bx-x-circle', 'Not on the website'], back: ['is-bad', 'bx-revision', 'It was fixed, then it came back'], unseen: ['', 'bx-hide', 'Counts as you say'],
     };
     const GROUPS = @json($groups);
-    const st = { business: @json($business), batchId: @json($batchId), filter: 'all', open: {}, more: {}, groups: {}, shut: {}, groupsFor: null, D: null, seen: '', timer: null, polls: 0, req: 0 };
+    // batchId: the open batch; null = the newest with work in it, 0 = all closed (then page counts)
+    const st = { business: @json($business), batchId: @json($batchId ?? ($page > 1 ? 0 : null)), page: @json($page), filter: 'all', open: {}, more: {}, groups: {}, shut: {}, groupsFor: null, D: null, seen: '', timer: null, polls: 0, req: 0 };
     let companies = @json(array_values($companies));
     const day = (d) => d ? new Date(d.replace(' ', 'T') + (d.length > 10 ? '' : 'T00:00:00')).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
     const s = (n, one, many) => num(n) + ' ' + (n === 1 ? one : (many || one + 's'));
@@ -221,7 +235,7 @@
     /* What a new analysis does with the batches there are. */
     function whatHappens() {
         const names = (L) => L.map((b) => b.name).join(' and ');
-        const open = st.D.batches.filter((b) => b.status === 'open'), fresh = open.filter((b) => !b.startedAt), begun = open.filter((b) => b.startedAt);
+        const open = st.D.openBatches, fresh = open.filter((b) => !b.started), begun = open.filter((b) => b.started);
         return [fresh.length ? 'The new batch takes the place of ' + names(fresh) + ', which you have not started.' : '',
             begun.length ? names(begun) + (begun.length === 1 ? ' stays as it is' : ' stay as they are') + ', and the new batch has only what is not in ' + (begun.length === 1 ? 'it' : 'them') + '.' : ''].filter(Boolean).join(' ');
     }
@@ -252,45 +266,63 @@
             const busy = st.D.plan && st.D.plan.busy;
             $('#apBatches').html('<div class="seo-empty"><i class="bx bx-task"></i><p>' + (busy ? 'The things to do come here when the analysis is finished.' : (st.D.last ? 'Nothing to do: the analysis found nothing new.' : 'No plan for ' + esc(company().name) + ' yet.')) + '</p>' +
                 (busy || st.D.last ? '' : '<small class="text-secondary">Press Analyze everything. DS AXIS reads all the data of its ' + s(company().sites.length, 'website') + ' and writes what there is to do, sorted into task groups.</small>') + '</div>');
-            $('#apHead, #apItems').html('');
             return;
         }
-        // one batch needs no list to pick from; of several the newest comes first
-        if (B.length === 1) { $('#apBatches').html(''); drawHead(); return; }
-        $('#apBatches').html('<div class="ap-batches" role="tablist" aria-label="Batch">' + B.slice().reverse().map((b) => {
-            const all = b.total || 1, handled = b.done + b.skipped;
-            return '<button type="button" class="ap-batch' + (b.id === st.batchId ? ' is-on' : '') + '" data-id="' + b.id + '" role="tab" aria-selected="' + (b.id === st.batchId) + '">' +
-                '<span class="ap-batch-name">' + esc(b.name) + (b.status === 'done' ? '<span class="badge bg-success"><i class="bx bx-check" aria-hidden="true"></i> Done</span>' : (b.startedAt ? '<span class="badge bg-info text-white">Started</span>' : '')) + '</span>' +
-                '<span class="ap-bar d-block"><span style="width:' + Math.round(handled / all * 100) + '%"></span></span>' +
-                '<small>' + b.done + ' of ' + b.total + ' done' + (b.skipped ? ', ' + b.skipped + ' skipped' : '') + '</small>' +
-                '<small>' + (b.status === 'done' ? 'marked done ' + esc(day(b.doneAt)) : 'analyzed ' + esc(day(b.madeAt))) + '</small>' +
-                (b.notSeen ? '<small class="is-bad"><i class="bx bx-x-circle" aria-hidden="true"></i> ' + b.notSeen + ' not on the website</small>' : (b.done ? '<small>' + b.confirmed + ' seen on the website</small>' : '')) + '</button>';
-        }).join('') + '</div>');
+        const p = st.D.pager;
+        $('#apBatches').html('<div class="ap-list-head" tabindex="-1"><h5>' + s(p.total, 'batch', 'batches') + '</h5>' +
+            (st.D.openBatches.length ? '<button type="button" class="btn btn-sm btn-light" id="apCsvAll"><i class="bx bx-download me-1" aria-hidden="true"></i>Everything still to do, as one CSV</button>' : '') + '</div>' +
+            B.map(panel).join('') + pager(p));
         drawHead();
     }
     const batch = () => st.D.batches.find((b) => b.id === st.batchId) || null;
 
+    /* One batch: its line to open and close it, its downloads, and (when open) its things. */
+    function panel(b) {
+        const on = b.id === st.batchId, done = b.status === 'done';
+        return '<section class="ap-panel' + (on ? ' is-on' : '') + '" data-id="' + b.id + '"><div class="ap-panel-head"><h5 class="ap-panel-title"><button type="button" class="ap-panel-toggle" aria-expanded="' + on + '" aria-controls="apb-' + b.id + '">' +
+            '<i class="bx bx-chevron-down ap-group-arrow" aria-hidden="true"></i><span class="ap-panel-text"><span class="ap-panel-name">' + esc(b.name) +
+            (done ? '<span class="badge bg-success"><i class="bx bx-check" aria-hidden="true"></i> Done</span>' : (b.startedAt ? '<span class="badge bg-info text-white">Started</span>' : '<span class="badge bg-light text-dark">Not started</span>')) +
+            (b.notSeen ? '<span class="badge bg-danger">' + b.notSeen + ' not on the website</span>' : '') + '</span>' +
+            '<span class="ap-group-hint">analyzed ' + esc(day(b.madeAt)) + (done ? ', marked done ' + esc(day(b.doneAt)) : '') + (b.done ? ' · ' + b.confirmed + ' seen on the website' : '') + '</span></span>' +
+            '<span class="ap-group-side"><span class="ap-group-count">' + b.done + ' of ' + b.total + ' done' + (b.skipped ? ', ' + b.skipped + ' skipped' : '') + '</span>' +
+            '<span class="ap-bar d-block"><span style="width:' + Math.round((b.done + b.skipped) / (b.total || 1) * 100) + '%"></span></span></span></button></h5>' +
+            '<div class="ap-panel-acts">' + (b.total ? '<button type="button" class="btn btn-sm btn-light" data-zip title="A .zip file with one CSV per task group"><i class="bx bx-download me-1" aria-hidden="true"></i>Download ZIP<span class="visually-hidden"> of ' + esc(b.name) + ', one CSV per task group</span></button>' : '') +
+            '<div class="dropdown"><button type="button" class="btn btn-sm btn-light" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More for ' + esc(b.name) + '"><i class="bx bx-dots-horizontal-rounded" aria-hidden="true"></i></button><div class="dropdown-menu dropdown-menu-end">' +
+            (b.total ? '<button type="button" class="dropdown-item" data-csv><i class="bx bx-file me-2" aria-hidden="true"></i>One CSV with everything</button>' : '') +
+            (done ? '<a class="dropdown-item" href="' + esc(R.reports) + '?tab=batches&batch=' + b.id + '"><i class="bx bx-line-chart me-2" aria-hidden="true"></i>What changed after it</a>' +
+                '<button type="button" class="dropdown-item" data-batch="reopen"><i class="bx bx-revision me-2" aria-hidden="true"></i>Open the batch again</button>' : '') +
+            '<div class="dropdown-divider"></div><button type="button" class="dropdown-item text-danger" data-batch="delete"><i class="bx bx-trash me-2" aria-hidden="true"></i>Delete the batch</button></div></div></div></div>' +
+            (on ? '<div class="ap-panel-body" id="apb-' + b.id + '"><div id="apHead"></div><div id="apItems"></div></div>' : '') + '</section>';
+    }
+
+    /* 1 … 4 5 6 … 30 */
+    function pager(p) {
+        if (p.pages < 2) { return ''; }
+        const nums = [];
+        for (let n = 1; n <= p.pages; n++) {
+            if (n === 1 || n === p.pages || Math.abs(n - p.page) <= 1 || p.pages <= 7) { nums.push(n); } else if (nums[nums.length - 1] !== 0) { nums.push(0); }
+        }
+        const to = (n, label, name, off) => '<li class="page-item' + (off ? ' disabled' : '') + (n === p.page && !off ? ' active' : '') + '"><button type="button" class="page-link" data-page="' + n + '" aria-label="' + name + '"' + (off ? ' disabled' : '') + (n === p.page && !off ? ' aria-current="page"' : '') + '>' + label + '</button></li>';
+        const first = (p.page - 1) * p.perPage + 1;
+        return '<nav class="ap-pager" aria-label="Pages of batches"><small>Batches ' + first + ' to ' + Math.min(p.total, first + p.perPage - 1) + ' of ' + p.total + ', the newest first</small><ul class="pagination pagination-sm mb-0">' +
+            to(p.page - 1, '<i class="bx bx-chevron-left" aria-hidden="true"></i>', 'The page before', p.page === 1) +
+            nums.map((n) => n ? to(n, n, 'Page ' + n) : '<li class="page-item disabled" aria-hidden="true"><span class="page-link">…</span></li>').join('') +
+            to(p.page + 1, '<i class="bx bx-chevron-right" aria-hidden="true"></i>', 'The next page', p.page === p.pages) + '</ul></nav>';
+    }
+
+    /* Inside the open batch: what to show, and what can be done with it. */
     function drawHead() {
         const b = batch();
-        if (!b) { $('#apHead').html(''); return; }
+        if (!b) { return; }
         const done = b.status === 'done';
         const high = st.D.items.filter((i) => i.status === 'todo' && i.impact === 'high').length;
         const F = [['all', 'All', b.total], ['todo', done ? 'Not done' : 'To do', b.todo], ['high', 'High impact' + (done ? ', not done' : ' to do'), b.todo > high ? high : 0], ['done', 'Done', b.done], ['bad', 'Not on the website', b.notSeen], ['skipped', 'Skipped', b.skipped]].filter((f) => f[0] === 'all' || f[2] || st.filter === f[0]);
-        const one = st.D.batches.length === 1;
-        $('#apHead').html('<div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3' + (one ? '' : ' border-top pt-3') + '"><div style="flex: 1 1 320px"><h5 class="text-dark mb-0" style="font-size:16px">' + esc(b.name) +
-            ' <span class="small text-secondary fw-normal">analyzed ' + esc(day(b.madeAt)) + (done ? ', marked done ' + esc(day(b.doneAt)) : '') + '</span></h5>' +
-            '<div class="ap-progress"><span class="ap-bar d-block"><span style="width:' + Math.round((b.done + b.skipped) / (b.total || 1) * 100) + '%"></span></span><small>' + b.done + ' of ' + b.total + ' done' + (b.skipped ? ', ' + b.skipped + ' skipped' : '') +
-            (b.done ? ' · ' + b.confirmed + ' seen on the website' : '') + '</small></div><div class="ap-filters" role="group" aria-label="Show">' +
-            F.map((f) => '<button type="button" class="btn btn-sm ' + (st.filter === f[0] ? 'btn-primary' : 'btn-light') + '" data-filter="' + f[0] + '" aria-pressed="' + (st.filter === f[0]) + '">' + f[1] + ' (' + f[2] + ')</button>').join('') + '</div></div>' +
+        $('#apHead').html('<div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3"><div class="ap-filters" role="group" aria-label="Show">' +
+            F.map((f) => '<button type="button" class="btn btn-sm ' + (st.filter === f[0] ? 'btn-primary' : 'btn-light') + '" data-filter="' + f[0] + '" aria-pressed="' + (st.filter === f[0]) + '">' + f[1] + ' (' + f[2] + ')</button>').join('') + '</div>' +
             '<div class="d-flex flex-wrap gap-2 ap-head-acts">' +
             (b.done ? '<button type="button" class="btn btn-sm btn-light" id="apCheckAll"><i class="bx bx-search me-1" aria-hidden="true"></i>Check the website now</button>' : '') +
             (done ? '<a class="btn btn-sm btn-primary" href="' + esc(R.reports) + '?tab=batches&batch=' + b.id + '"><i class="bx bx-line-chart me-1" aria-hidden="true"></i>What changed after it</a>'
-                : '<button type="button" class="btn btn-sm btn-success" id="apBatchDone"' + (b.done ? '' : ' disabled title="Mark at least one thing done first"') + '><i class="bx bx-check-double me-1" aria-hidden="true"></i>Mark the batch done</button>') +
-            '<div class="dropdown"><button type="button" class="btn btn-sm btn-light" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More"><i class="bx bx-dots-horizontal-rounded" aria-hidden="true"></i></button><div class="dropdown-menu dropdown-menu-end">' +
-            '<button type="button" class="dropdown-item" data-csv="batch"><i class="bx bx-download me-2" aria-hidden="true"></i>This batch as CSV, for an AI</button>' +
-            '<button type="button" class="dropdown-item" data-csv="all"><i class="bx bx-download me-2" aria-hidden="true"></i>Everything still to do as CSV</button>' +
-            (done ? '<button type="button" class="dropdown-item" id="apBatchReopen"><i class="bx bx-revision me-2" aria-hidden="true"></i>Open the batch again</button>' : '') +
-            '<div class="dropdown-divider"></div><button type="button" class="dropdown-item text-danger" id="apBatchDelete"><i class="bx bx-trash me-2" aria-hidden="true"></i>Delete the batch</button></div></div></div></div>');
+                : '<button type="button" class="btn btn-sm btn-success" id="apBatchDone"' + (b.done ? '' : ' disabled title="Mark at least one thing done first"') + '><i class="bx bx-check-double me-1" aria-hidden="true"></i>Mark the batch done</button>') + '</div></div>');
     }
 
     // ------------------------------------------------------------------ the things to do
@@ -379,32 +411,38 @@
     function load(poll) {
         const mine = ++st.req;
         if (!poll) { st.polls = 0; }
-        return Seo.get(R.data, { business: st.business, batchId: st.batchId || '', poll: poll ? 1 : '' }, { quiet: !!poll }).then((res) => {
+        return Seo.get(R.data, { business: st.business, batchId: st.batchId === null ? '' : st.batchId, page: st.page, poll: poll ? 1 : '' }, { quiet: !!poll }).then((res) => {
             if (mine !== st.req) { return; }
             const was = st.D;
             st.D = res.data;
             companies = st.D.companies;
-            st.batchId = st.D.batchId;
+            st.batchId = st.D.batchId || 0;
+            st.page = st.D.pager.page;
             // a finished analysis: its batch, not the one on screen before
             if (poll && was && was.plan && was.plan.busy && st.D.plan && !st.D.plan.busy && st.D.plan.status === 'done') {
-                const L = st.D.last, made = L && L.batch ? st.D.batches.find((b) => b.number === L.batch) : null;
+                const L = st.D.last, made = L && L.batch ? L.batchId : null;
                 toastr.success(L && L.items ? 'The plan of ' + company().name + ' is ready.' : 'The analysis of ' + company().name + ' is finished: nothing new to do.');
                 st.more.found = true;
-                if (made && made.id !== st.batchId) { Object.assign(st, { batchId: made.id, filter: 'all', open: {} }); return load(); }
+                if (made && made !== st.batchId) { other(made); return load(); }
             }
-            const now = JSON.stringify([st.D.items, st.D.batches, st.D.issues, st.D.last, st.filter]);
+            const now = JSON.stringify([st.D.items, st.D.batches, st.D.issues, st.D.last, st.D.pager, st.filter]);
             drawCompanies(); drawProgress();
-            // a poll that brought nothing new, or somebody writing in a card: leave the list alone
-            const writing = document.activeElement && $(document.activeElement).closest('#apItems').length && /TEXTAREA|INPUT/.test(document.activeElement.tagName);
+            // a poll that brought nothing new, or somebody writing in a card or in a menu: leave the list alone
+            const writing = $('#apBatches .dropdown-menu.show').length || document.activeElement && $(document.activeElement).closest('#apItems').length && /TEXTAREA|INPUT/.test(document.activeElement.tagName);
             if (!poll || (now !== st.seen && !writing)) {
                 st.seen = now;
                 drawFound(); drawBatches(); drawItems();
             }
-            const u = new URL(window.location.href);
-            u.searchParams.set('business', st.business);
-            if (st.batchId) { u.searchParams.set('batch', st.batchId); } else { u.searchParams.delete('batch'); }
-            window.history.replaceState(null, '', u.toString());
+            address();
         }).finally(() => { if (mine === st.req) { again(); } });
+    }
+    /* ?batch= the open one, else ?page= */
+    function address() {
+        const u = new URL(window.location.href);
+        u.searchParams.set('business', st.business);
+        if (st.batchId) { u.searchParams.set('batch', st.batchId); } else { u.searchParams.delete('batch'); }
+        if (!st.batchId && st.page > 1) { u.searchParams.set('page', st.page); } else { u.searchParams.delete('page'); }
+        window.history.replaceState(null, '', u.toString());
     }
     /* While something is being analyzed or looked at, the page follows it. */
     function again() {
@@ -422,9 +460,9 @@
     $('#apCompanies').on('click', '.ap-company', function () {
         const k = String($(this).data('key'));
         if (k === st.business) { return; }
-        Object.assign(st, { business: k, batchId: null, filter: 'all', open: {}, more: {}, shut: {}, groupsFor: null });
+        Object.assign(st, { business: k, batchId: null, page: 1, filter: 'all', open: {}, more: {}, shut: {}, groupsFor: null });
         drawCompanies();
-        $('#apFound, #apHead, #apItems, #apProgress').html('');
+        $('#apFound, #apProgress').html('');
         $('#apBatches').html('<div class="ap-loading"><i class="bx bx-loader-alt bx-spin me-1"></i>Reading the plan…</div>');
         load();
     });
@@ -437,16 +475,46 @@
     });
     $('#apProgress').on('click', '#apFinish', function () { act(R.finish, { id: st.D.plan.id }, $(this)); });
     $('#apFound').on('click', '#apFoundToggle', function () { st.more.found = $(this).attr('aria-expanded') !== 'true'; drawFound(); });
-    $('#apBatches').on('click', '.ap-batch', function () {
-        st.batchId = Number($(this).data('id')); st.filter = 'all'; st.open = {}; st.shut = {};
-        $('.ap-batch').removeClass('is-on'); $(this).addClass('is-on');
-        $('#apItems').css('opacity', .5);
-        const left = $('.ap-batches').scrollLeft();
-        load().finally(() => { $('#apItems').css('opacity', 1); $('.ap-batches').scrollLeft(left); });
-    });
-    $('#apHead').on('click', '[data-filter]', function () { st.filter = String($(this).data('filter')); st.shut = {}; drawHead(); drawItems(); })
+    const panelOf = (el) => { const id = Number($(el).closest('.ap-panel').data('id')); return st.D.batches.find((b) => b.id === id); };
+    const other = (id) => Object.assign(st, { batchId: id, filter: 'all', open: {}, shut: {} });
+    $('#apBatches').on('click', '.ap-panel-toggle', function () {
+        const id = panelOf(this).id, opening = id !== st.batchId;
+        other(opening ? id : 0);
+        st.page = st.D.pager.page;
+        st.D.items = []; st.D.issues = {};
+        st.req++;   // an answer on its way is about the batch that was open before
+        const show = () => {
+            const head = document.querySelector('.ap-panel[data-id="' + id + '"] .ap-panel-head');
+            if (!head) { return; }
+            head.querySelector('.ap-panel-toggle').focus({ preventScroll: true });
+            head.scrollIntoView({ block: 'nearest' });
+        };
+        drawBatches();
+        if (!opening) { address(); again(); show(); return; }
+        $('#apItems').html('<div class="ap-loading"><i class="bx bx-loader-alt bx-spin me-1"></i>Reading the batch…</div>');
+        show();
+        load().then(show, () => $('#apItems').html('<div class="seo-empty"><i class="bx bx-error-circle"></i><p>The batch could not be read. Close it and open it again.</p></div>'));
+    })
+        .on('click', '[data-page]', function () {
+            other(0);
+            st.page = Number($(this).data('page'));
+            load().then(() => { const h = document.querySelector('.ap-list-head'); if (h) { h.focus({ preventScroll: true }); h.scrollIntoView({ block: 'nearest' }); } }, () => {});
+        })
+        .on('click', '[data-zip]', function () { Seo.download(R.zip, { batchId: panelOf(this).id }, 'ZIP file'); })
+        .on('click', '[data-csv]', function () { Seo.download(R.csv, { batchId: panelOf(this).id }); })
+        .on('click', '#apCsvAll', function () { Seo.download(R.csv, { business: st.business }); })
+        .on('click', '[data-batch="reopen"]', function () {
+            const b = panelOf(this);
+            Seo.confirm({ title: 'Open ' + b.name + ' again?', text: 'What was recorded after it is removed, and starts over when you mark it done again.', okText: 'Open again' })
+                .then((y) => { if (y) { if (b.id !== st.batchId) { other(b.id); } act(R.batch, { id: b.id, act: 'reopen' }); } });
+        })
+        .on('click', '[data-batch="delete"]', function () {
+            const b = panelOf(this);
+            Seo.confirm({ title: 'Delete ' + b.name + '?', okText: 'Delete', danger: true, text: 'Its ' + s(b.total, 'thing') + (b.status === 'done' ? ' and its results in Reports' : '') + ' go away. The problems behind them stay in Problems, and a later analysis can bring them again.' })
+                .then((y) => { if (y) { if (b.id === st.batchId) { other(0); } act(R.batch, { id: b.id, act: 'delete' }); } });
+        })
+        .on('click', '[data-filter]', function () { st.filter = String($(this).data('filter')); st.shut = {}; drawHead(); drawItems(); })
         .on('click', '#apCheckAll', function () { act(R.check, { batchId: st.batchId }, $(this)); })
-        .on('click', '[data-csv]', function () { Seo.download(R.csv, $(this).data('csv') === 'batch' ? { batchId: st.batchId } : { business: st.business }); })
         .on('click', '#apBatchDone', function () {
             const b = batch(), $b = $(this);
             const bad = b.notSeen + b.waiting;
@@ -455,18 +523,10 @@
                     (bad ? '<span class="d-block mt-2">' + s(bad, 'done thing') + ' ' + (bad === 1 ? 'is' : 'are') + ' not seen on the website yet. DS AXIS keeps looking.</span>' : '') +
                     '<span class="d-block mt-2">From now on Reports &gt; Batches records how clicks, visits, positions and goals changed after it: after 1, 2, 4, 8 and 12 weeks.</span>' })
                 .then((y) => { if (y) { act(R.batch, { id: b.id, act: 'done' }, $b); } });
-        })
-        .on('click', '#apBatchReopen', function () {
-            const b = batch();
-            Seo.confirm({ title: 'Open ' + b.name + ' again?', text: 'What was recorded after it is removed, and starts over when you mark it done again.', okText: 'Open again' }).then((y) => { if (y) { act(R.batch, { id: b.id, act: 'reopen' }); } });
-        })
-        .on('click', '#apBatchDelete', function () {
-            const b = batch();
-            Seo.confirm({ title: 'Delete ' + b.name + '?', okText: 'Delete', danger: true, text: 'Its ' + s(b.total, 'thing') + (b.status === 'done' ? ' and its results in Reports' : '') + ' go away. The problems behind them stay in Problems, and a later analysis can bring them again.' })
-                .then((y) => { if (y) { st.batchId = null; act(R.batch, { id: b.id, act: 'delete' }); } });
         });
 
-    $('#apItems').on('click', '.ap-group-head', function () {
+    // #apHead and #apItems are in the open batch and drawn again with it, so #apBatches listens
+    $('#apBatches').on('click', '.ap-group-head', function () {
         const k = String($(this).closest('.ap-group').data('group')), open = $(this).attr('aria-expanded') === 'true';
         if (st.filter === 'all') { st.groups[k] = !open; } else { st.shut[k] = open; }
         drawItems();
@@ -475,7 +535,7 @@
 
     const doneModal = new bootstrap.Modal(document.getElementById('apDoneModal'));
     let doing = null;
-    $('#apItems').on('click', '[data-act]', function () {
+    $('#apBatches').on('click', '#apItems [data-act]', function () {
         const i = find(this), a = String($(this).data('act')), $b = $(this);
         if (!i) { return; }
         if (a === 'brief') { Seo.copy(i.brief); return; }
@@ -502,14 +562,14 @@
         const $b = $('#apDoneOk').prop('disabled', true);
         act(R.item, { id: doing.id, act: 'done', url: url, note: $('#apDoneNote').val() }).then(() => doneModal.hide(), () => {}).finally(() => $b.prop('disabled', false));
     });
-    $('#apItems').on('click', '[data-more]', function () {
+    $('#apBatches').on('click', '#apItems [data-more]', function () {
         const i = find(this), k = String($(this).data('more'));
         if (!i) { return; }
         if (k === 'issues') { st.open[i.id] = !st.open[i.id]; } else { const key = (k === 'check' ? 'c' : 'w') + i.id; st.more[key] = !st.more[key]; }
         $('.ap-item[data-id="' + i.id + '"]').replaceWith(itemCard(i, st.D.items.indexOf(i) + 1));
     });
     // the problems' own buttons (Approve, Write with AI, Mark done...): the plan follows them
-    Seo.bindIssues($('#apItems'), ISSUE, () => load());
+    Seo.bindIssues($('#apBatches'), ISSUE, () => load());
 
     drawCompanies();
     load();
