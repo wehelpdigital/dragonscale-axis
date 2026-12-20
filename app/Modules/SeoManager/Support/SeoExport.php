@@ -11,6 +11,7 @@ use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Analyzer;
 use App\Modules\SeoManager\Services\Plans\PlanDrafts;
+use App\Modules\SeoManager\Services\Plans\PlanNotes;
 use App\Modules\SeoManager\Services\Plans\TaskGroups;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -44,6 +45,7 @@ final class SeoExport
     ];
     const FIELD = ['title' => 'Page title', 'description' => 'Meta description'];
     const AIM = ['title' => '50-60 characters, at most 60, the main search phrase first', 'description' => '140-155 characters, at most 155, answers the search and invites the click'];
+    const OWNER = 'Special note from the owner (follow it, also where it differs from the above): ';
     const BY = ['rule' => 'Cut to length by a rule', 'ai' => 'Written by the AI', 'you' => 'Written by you'];
 
     /** The issue codes whose subject is a search phrase (the rest have none, or an internal one). */
@@ -58,24 +60,26 @@ final class SeoExport
             'Problem ID', 'Site', 'Site address', 'Business', 'Page', 'Search phrase', 'How serious', 'Kind', 'Problem code', 'Problem',
             'Details', 'Evidence', 'Status', 'Who fixes it', 'What to change', 'Now', 'Suggested new value', 'Suggested by', 'Length to aim for',
             'How to fix', 'Rule of thumb', 'Page title (last check)', 'Meta description (last check)', 'H1 (last check)', 'Words on the page',
-            'Load time (s)', 'HTTP status', 'Page read on', 'Found on', 'Changed on the page on', 'Closed on', 'Brief for an AI',
+            'Load time (s)', 'HTTP status', 'Page read on', 'Found on', 'Changed on the page on', 'Closed on', 'Your note for the AI', 'Brief for an AI',
         ];
 
         return self::stream($filename, $header, function (callable $put) use ($q, $sites) {
             $n = 0;
             $q->chunk(500, function (Collection $rows) use ($put, $sites, &$n) {
                 $pages = self::pagesFor($rows->map(fn (SeoIssue $i) => [$i->siteId, $i->url]));
+                $notes = PlanNotes::forIssues($rows);
                 foreach ($rows as $i) {
                     if ($n++ >= self::MAX_ROWS) {
                         return false;
                     }
-                    $put(self::issueRow($i, $sites[$i->siteId] ?? null, $i->url ? ($pages[$i->siteId . '|' . sha1($i->url)] ?? null) : null));
+                    $put(self::issueRow($i, $sites[$i->siteId] ?? null, $i->url ? ($pages[$i->siteId . '|' . sha1($i->url)] ?? null) : null, $notes[$i->id] ?? null));
                 }
             });
         });
     }
 
-    public static function issueRow(SeoIssue $i, ?SeoSite $site, ?SeoPage $page): array
+    /** @param string|null $note the admin's note for the AI on the thing to do it is in (PlanNotes) */
+    public static function issueRow(SeoIssue $i, ?SeoSite $site, ?SeoPage $page, ?string $note = null): array
     {
         $b = $site ? $site->business() : null;
         $business = $b['name'] ?? ($site->businessKey ?? '');
@@ -119,6 +123,9 @@ final class SeoExport
         if (!in_array($i->status, [SeoIssue::OPEN, SeoIssue::MANUAL], true)) {
             $brief[] = 'Status: ' . $status . '.';
         }
+        if ($note !== null) {
+            $brief[] = self::OWNER . $note;
+        }
 
         return [
             $i->id,
@@ -152,6 +159,7 @@ final class SeoExport
             $i->created_at ? $i->created_at->format('Y-m-d') : '',
             $i->appliedAt ? $i->appliedAt->timezone('Asia/Manila')->format('Y-m-d H:i') : '',
             $i->doneAt && $i->status !== SeoIssue::APPLIED ? $i->doneAt->timezone('Asia/Manila')->format('Y-m-d H:i') : '',
+            $note,
             implode("\n", $brief),
         ];
     }
@@ -372,7 +380,7 @@ final class SeoExport
     const PLAN_HEADER = [
         'Item ID', 'Company', 'Batch', 'Task group', 'No.', 'Site', 'Site address', 'What to do', 'How', 'Why', 'Page', 'Search phrase', 'Kind', 'Impact', 'Work',
         'Data it comes from', 'Problems it covers', 'Status', 'Done on', 'Done by', 'Address of the new page or link', 'Note', 'Really done?', 'What was seen',
-        'Looked at on', 'Page title (last check)', 'Meta description (last check)', 'H1 (last check)', 'Words on the page', 'Brief for an AI',
+        'Looked at on', 'Page title (last check)', 'Meta description (last check)', 'H1 (last check)', 'Words on the page', 'Your note for the AI', 'Brief for an AI',
     ];
 
     /** The things of a batch (or all that is still to do for a company), each with a brief for an AI. */
@@ -439,7 +447,7 @@ final class SeoExport
                         $mine->map(fn (SeoIssue $x) => '#' . $x->id . ' ' . rtrim((string) $x->title, '. ') . ($x->url ? ' (' . $x->url . ')' : ''))->implode("\n"),
                         self::PLAN_STATUS[$i->status] ?? $i->status, $day($i->doneAt), $i->doneBy, $i->resultUrl, $i->note,
                         self::PLAN_CHECK[$i->checkState] ?? '', $i->checkNote, $day($i->checkedAt),
-                        $page->title ?? '', $page->metaDescription ?? '', $page->h1 ?? '', $page->words ?? '',
+                        $page->title ?? '', $page->metaDescription ?? '', $page->h1 ?? '', $page->words ?? '', $i->aiNote,
                         self::planBrief($i, $site, $mine, $page),
                     ]);
                 }
@@ -477,6 +485,9 @@ final class SeoExport
         }
         if ($i->status === SeoPlanItem::DONE && in_array($i->checkState, [SeoPlanItem::MISSING, SeoPlanItem::BACK], true)) {
             $out[] = 'It was marked done, but the website does not show it: ' . $i->checkNote;
+        }
+        if (trim((string) $i->aiNote) !== '') {
+            $out[] = self::OWNER . $i->aiNote;
         }
 
         return implode("\n", $out);

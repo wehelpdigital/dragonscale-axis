@@ -18,6 +18,7 @@ use App\Modules\SeoManager\Services\Fixers\Fixer;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use App\Modules\SeoManager\Services\Plans\PlanIntake;
+use App\Modules\SeoManager\Services\Plans\PlanNotes;
 use App\Modules\SeoManager\Support\SeoBadge;
 
 /**
@@ -924,7 +925,8 @@ final class Analyzer
         foreach ($this->gsc['queryPages'] ?? [] as $r) {
             $topQueriesByPage[$r['page']][] = $r['query'] . ' (' . $r['impressions'] . ' seen, pos ' . $r['position'] . ')';
         }
-        $issueRows = $issues->map(function (SeoIssue $i) use ($topQueriesByPage) {
+        $ownerNotes = PlanNotes::forIssues($issues);
+        $issueRows = $issues->map(function (SeoIssue $i) use ($topQueriesByPage, $ownerNotes) {
             $p = $i->url ? ($this->pages[$i->url] ?? null) : null;
 
             return array_filter([
@@ -933,6 +935,7 @@ final class Analyzer
                 'currentValue' => $i->fixField ? $i->currentValue : null,
                 'pageTitle' => $p['title'] ?? null, 'pageH1' => $p['h1'] ?? null, 'pageDescription' => $p['metaDescription'] ?? null,
                 'pageSearches' => $i->url ? array_slice($topQueriesByPage[$i->url] ?? [], 0, 5) : null,
+                'ownerNote' => $ownerNotes[$i->id] ?? null,
             ], fn ($v) => $v !== null && $v !== []);
         })->all();
 
@@ -967,7 +970,8 @@ final class Analyzer
             . 'summary: 3-6 sentences on how the site is doing on Google and with visitors, the biggest problem and the biggest chance. '
             . 'keywords: for the searches in searchToBehaviour, say whether the people they bring stay, leave or it is mixed, with a short note on why and what to change. '
             . 'issues: for every issue with canChangeItself, write proposedValue - the new page title (50-60 characters, main search phrase first, the brand at the end only if it fits) or meta description (140-155 characters, answers the search, invites the click) - in the language of the page. '
-            . 'For other issues worth it, write instructions: the exact change to make by hand (which heading or section to add, with suggested words). Leave a field empty when you have nothing better than the rule.';
+            . 'For other issues worth it, write instructions: the exact change to make by hand (which heading or section to add, with suggested words). Leave a field empty when you have nothing better than the rule.'
+            . ($ownerNotes ? ' ' . PlanNotes::RULE : '');
 
         $schema = [
             'type' => 'object',

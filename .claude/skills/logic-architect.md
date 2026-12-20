@@ -1010,7 +1010,8 @@ Check now (seo.sites.analyze) / seo:daily 05:30 → Analyzer::queue (one open ru
             (and its page was read); applied/done/gone found again = open "(It came back ...)"; dismissed stays
             fixType = auto when Fixer::for(site)->locate(url, field) finds the row (TouristGuide.ph rg_*, anee.io as_site_pages)
   ai        SeoAi (own key → Studio's → Lead Finder's): summary, keyword ↔ behaviour notes,
-            proposedValue / instructions per issue (never over a value the admin typed); no key → rules' summary, step skipped
+            proposedValue / instructions per issue (never over a value the admin typed), following the admin's note for the AI
+            on the thing the issue is in (ownerNote); no key → rules' summary, step skipped
   finish    score = 100 − Σ open (critical 15, high 6, medium 2, low 0.5) → seo_sites.score, SeoBadge::forget
   then      seo:work → Plans::sync (problems closed → their things done) → PlanIntake::work: every open problem with
             plannedAt null → the company's newest open batch (none open → a new batch), plannedAt = now; waits while a
@@ -1026,6 +1027,8 @@ Undo (seo.fixes.undo) → refused if already undone or the page changed since; b
 Action plan = the one to-do list (the Problems page is gone since 2026-12-21; /seo-issues redirects to it)
   Approve / Mark done / Dismiss on a problem → Plans::sync; Undo / Open again / Goals "Add" → Plans::bringBack (the thing
   in an open batch is to do again, else PlanIntake::add(asked) puts it in the newest open batch)
+  Note for the AI (seo.plans.item act=note → aiNote) → ownerNote in Write with AI, the check's AI and the next analysis,
+  the end of every brief (Copy for an AI, CSV, ZIP); the next analysis copies it to the new thing (PlanNotes::carried)
 Analyze (seo.plans.start, per company; worked by seo:work → Plans::work)
   collecting  sites not checked for 24 h → a check; research due → started; waits ≤ 90 min
   analyzing   per site: PlanDrafts (rules: the complete list) → Claude merges / rewords / orders / adds (nothing serious dropped)

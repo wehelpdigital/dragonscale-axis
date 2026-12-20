@@ -11,6 +11,7 @@ use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Services\Plans\PlanChecks;
 use App\Modules\SeoManager\Services\Plans\PlanDrafts;
 use App\Modules\SeoManager\Services\Plans\PlanMaker;
+use App\Modules\SeoManager\Services\Plans\PlanNotes;
 use App\Modules\SeoManager\Services\Plans\PlanResults;
 use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Services\Plans\TaskGroups;
@@ -225,6 +226,9 @@ class PlansController extends SeoController
         if (!$i || !$batch) {
             return $this->fail('Not found. Reload the page.', 404);
         }
+        if ($request->act === 'note') {   // for the AI, in any batch: the next analysis takes it over
+            return $this->note($i, (string) $request->aiNote);
+        }
         $note = trim(mb_substr((string) $request->note, 0, 1000)) ?: null;
         if ($batch->status === SeoPlanBatch::DONE && $i->status !== SeoPlanItem::DONE) {
             return $this->fail('Its batch is marked done. Open the batch again first.');
@@ -264,6 +268,21 @@ class PlansController extends SeoController
         }
 
         return $this->fail('Nothing to do.');
+    }
+
+    /** The admin's own instruction for the AI on this one thing. Empty takes it away. */
+    private function note(SeoPlanItem $i, string $text)
+    {
+        if (!PlanNotes::ready()) {
+            return $this->fail('This needs the newest update of the database. Try again in a minute.', 503);
+        }
+        if (mb_strlen(trim($text)) > PlanNotes::MAX) {
+            return $this->fail('The note is too long: ' . number_format(PlanNotes::MAX) . ' characters at most.');
+        }
+        $had = $i->aiNote !== null;
+        PlanNotes::save($i, $text);
+
+        return $this->ok($i->aiNote !== null ? 'Note saved. The AI follows it from now on.' : ($had ? 'Note removed.' : 'There is no note on it.'), ['aiNote' => $i->aiNote]);
     }
 
     /** "/rooms", "site.com/rooms" or a full address -> a full address, or null. Of the own site for a new page. */

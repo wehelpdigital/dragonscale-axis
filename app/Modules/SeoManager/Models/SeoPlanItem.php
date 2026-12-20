@@ -10,6 +10,7 @@ use Carbon\Carbon;
  * One thing to do in a batch of the action plan. status is what the admin says (todo, done,
  * skipped); checkState is what DS AXIS saw when it looked (Services\Plans\PlanChecks), first
  * right after "Mark done" and then again and again. taskGroup: the kind of work (TaskGroups).
+ * aiNote: the admin's own instruction for the AI on this one (PlanNotes); note: what they said when they marked it done or skipped it.
  */
 class SeoPlanItem extends BaseModel
 {
@@ -32,7 +33,7 @@ class SeoPlanItem extends BaseModel
 
     protected $fillable = [
         'usersId', 'planId', 'batchId', 'siteId', 'itemOrder', 'taskGroup', 'title', 'area', 'what', 'why', 'url', 'keyword', 'impact', 'effort',
-        'issueIds', 'sources', 'writtenBy', 'checkRule', 'before', 'status', 'doneAt', 'doneBy', 'resultUrl', 'note',
+        'issueIds', 'sources', 'writtenBy', 'checkRule', 'before', 'status', 'doneAt', 'doneBy', 'resultUrl', 'note', 'aiNote',
         'checkState', 'checkNote', 'checkDetails', 'checks', 'checkedAt', 'confirmedAt', 'nextCheckAt', 'history', 'delete_status',
     ];
 
@@ -101,6 +102,7 @@ class SeoPlanItem extends BaseModel
             'doneBy' => $this->doneBy,
             'resultUrl' => $this->resultUrl,
             'note' => $this->note,
+            'aiNote' => $this->aiNote,
             'check' => [
                 'state' => $this->checkState,
                 'note' => $this->checkNote,

@@ -75,6 +75,14 @@
     .ap-check small { color: #555b6d; display: block; margin-top: 4px; }
     .ap-check ul { margin: 6px 0 0; padding-left: 0; list-style: none; font-size: 12.5px; color: #191919; }
     .ap-check li { padding: 3px 0; overflow-wrap: anywhere; }
+    .ap-note { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; border-radius: 8px; padding: 10px 12px; margin-top: 10px; background: #fff8e6; border: 1px solid #f3dfa8; }
+    #apNoteModal { --bs-modal-width: 600px; }
+    #apNoteModal .modal-footer .btn { white-space: nowrap; }
+    .ap-note > i { font-size: 20px; line-height: 1.2; flex: none; color: #8a5a00; }
+    .ap-note-text { flex: 1 1 200px; min-width: 0; }
+    .ap-note strong { color: #191919; font-size: 13.5px; }
+    .ap-note p { color: #191919; font-size: 13px; margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+    .ap-note small { color: #555b6d; display: block; margin-top: 4px; }
     .ap-more { background: none; border: 0; padding: 0; color: #4458b8; font-size: 12.5px; }
     .ap-more:hover { text-decoration: underline; }
     .ap-sub { border-top: 1px solid #eef0f4; margin-top: 12px; padding-top: 12px; }
@@ -197,6 +205,30 @@
             </form>
         </div>
     </div>
+
+    {{-- The admin's own instruction for the AI on one thing (PlanNotes) --}}
+    <div class="modal fade" id="apNoteModal" tabindex="-1" aria-labelledby="apNoteTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" id="apNoteForm" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark" id="apNoteTitle">Your note for the AI</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-dark mb-2" id="apNoteWhat"></p>
+                    <label class="form-label text-dark" for="apNote">What should the AI do or keep in mind for this one?</label>
+                    <textarea class="form-control" id="apNote" rows="5" maxlength="{{ \App\Modules\SeoManager\Services\Plans\PlanNotes::MAX }}" aria-describedby="apNoteHelp" placeholder="For example: write it in Taglish, start with the brand name, do not mention prices."></textarea>
+                    <div class="form-text text-secondary" id="apNoteHelp">The AI follows it each time it works on this: Write with AI, Copy for an AI, the CSV and ZIP files, the daily check and the next analysis.</div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light text-danger me-auto" id="apNoteRemove"><i class="bx bx-trash me-1" aria-hidden="true"></i>Remove note</button>
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="apNoteSave"><i class="bx bx-save me-1" aria-hidden="true"></i>Save</button>
+                    <button type="button" class="btn btn-success" id="apNoteWrite"><i class="bx bx-bot me-1" aria-hidden="true"></i><span></span></button>
+                </div>
+            </form>
+        </div>
+    </div>
 @endsection
 
 @section('script')
@@ -223,10 +255,12 @@
         missing: ['is-bad', 'bx-x-circle', 'Not on the website'], back: ['is-bad', 'bx-revision', 'It was fixed, then it came back'], unseen: ['', 'bx-hide', 'Counts as you say'],
     };
     const GROUPS = @json($groups);
+    const AI_READY = @json($aiReady);
     // batchId: the open batch; null = the newest with work in it, 0 = all closed (then page counts)
     // q and siteId narrow the open batch; itemId: the thing a link points at; stale: an answer that came while somebody was writing
+    // ai: the things whose texts the AI is writing again now, itemId => 'Writing 2 of 5…'
     const st = { business: @json($business), batchId: @json($batchId ?? ($page > 1 ? 0 : null)), page: @json($page), filter: 'all', q: '', siteId: @json($siteId), itemId: @json($itemId),
-        open: {}, more: {}, groups: {}, shut: {}, groupsFor: null, D: null, seen: '', stale: false, changes: false, timer: null, polls: 0, req: 0 };
+        open: {}, more: {}, groups: {}, shut: {}, groupsFor: null, D: null, seen: '', stale: false, changes: false, ai: {}, timer: null, polls: 0, req: 0 };
     let companies = @json(array_values($companies));
     const day = (d) => d ? new Date(d.replace(' ', 'T') + (d.length > 10 ? '' : 'T00:00:00')).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
     const s = (n, one, many) => num(n) + ' ' + (n === 1 ? one : (many || one + 's'));
@@ -381,6 +415,14 @@
                 (hist.length ? '<ul class="border-top mt-2 pt-1">' + hist.map((h) => '<li><span class="text-secondary">' + esc(h.at) + '</span> ' + esc((CHECK[h.state] || CHECK.waiting)[2]) + '. <span class="text-secondary">' + esc(h.note) + '</span></li>').join('') + '</ul>' : '') : '') +
             '</div></div>';
     }
+    /* The admin's own instruction for the AI, on this one thing. */
+    function noteBox(i) {
+        if (!i.aiNote) { return ''; }
+        return '<div class="ap-note"><i class="bx bx-bot" aria-hidden="true"></i><div class="ap-note-text"><strong>Your note for the AI</strong><p>' + esc(i.aiNote) + '</p>' +
+            '<small role="status" class="ap-writing">' + writingNow(i.id) + '</small></div>' +
+            '<button type="button" class="btn btn-sm btn-light" data-act="note"><i class="bx bx-pencil me-1" aria-hidden="true"></i>Edit<span class="visually-hidden"> your note for the AI</span></button></div>';
+    }
+    const writingNow = (id) => st.ai[id] ? '<i class="bx bx-loader-alt bx-spin me-1" aria-hidden="true"></i>' + esc(st.ai[id]) : '';
     function itemCard(i, n) {
         const imp = IMPACT[i.impact] || IMPACT.medium;
         const b = batch();
@@ -402,7 +444,7 @@
             (i.keyword ? '<span class="small text-secondary' + (i.url ? ' ms-2' : '') + '">for the search "' + esc(i.keyword) + '"</span>' : '') +
             (i.status === 'done' && !st.more['w' + i.id] ? '' : '<p class="ap-what">' + esc(i.what) + '</p>' + (i.why ? '<p class="ap-why"><strong>Why:</strong> ' + esc(i.why) + '</p>' : '') +
                 (i.sourceNames.length ? '<div class="ap-from">From: ' + esc(i.sourceNames.join(', ')) + '</div>' : '')) +
-            (i.status === 'skipped' && i.note ? '<div class="ap-from">' + esc(i.note) + '</div>' : '') + checkBox(i) +
+            (i.status === 'skipped' && i.note ? '<div class="ap-from">' + esc(i.note) + '</div>' : '') + checkBox(i) + noteBox(i) +
             '<div class="ap-acts">' +
             (auto ? '<button type="button" class="btn btn-sm btn-success" data-more="issues" aria-expanded="' + !!st.open[i.id] + '"><i class="bx bx-check-shield me-1" aria-hidden="true"></i>' + (st.open[i.id] ? 'Hide ' : 'See ') + (auto === 1 ? 'the change' : 'the ' + auto + ' changes') + (st.open[i.id] ? '' : ' and approve') + '</button>' : '') +
             (todo ? '<button type="button" class="btn btn-sm ' + (auto ? 'btn-light' : 'btn-success') + '" data-act="done"><i class="bx bx-check me-1" aria-hidden="true"></i>Mark done</button>' : '') +
@@ -410,6 +452,7 @@
                 (i.asks === 'link' && !i.resultUrl ? '<button type="button" class="btn btn-sm btn-light" data-act="done"><i class="bx bx-link me-1" aria-hidden="true"></i>Give the address of the link</button>' : '') +
                 '<button type="button" class="btn btn-sm btn-light" data-more="what" aria-expanded="' + !!st.more['w' + i.id] + '"><i class="bx bx-detail me-1" aria-hidden="true"></i>' + (st.more['w' + i.id] ? 'Hide what to do' : 'What to do') + '</button>' : '') +
             (issues.length && others ? '<button type="button" class="btn btn-sm btn-light" data-more="issues" aria-expanded="' + !!st.open[i.id] + '"><i class="bx bx-error-circle me-1" aria-hidden="true"></i>' + (st.open[i.id] ? 'Hide the ' : '') + s(issues.length, 'problem') + (st.open[i.id] ? '' : ' it covers') + '</button>' : '') +
+            (i.aiNote || i.status === 'skipped' ? '' : '<button type="button" class="btn btn-sm btn-light" data-act="note"><i class="bx bx-message-square-edit me-1" aria-hidden="true"></i>Add a note for the AI</button>') +
             '<button type="button" class="btn btn-sm btn-light" data-act="brief"><i class="bx bx-copy me-1" aria-hidden="true"></i>Copy for an AI</button>' +
             (todo ? '<button type="button" class="btn btn-sm btn-light" data-act="skip"><i class="bx bx-hide me-1" aria-hidden="true"></i>Skip</button>' : '') +
             (!todo && !left && b && b.status === 'open' ? '<button type="button" class="btn btn-sm btn-light" data-act="reopen"><i class="bx bx-revision me-1" aria-hidden="true"></i>To do again</button>' : '') +
@@ -418,7 +461,7 @@
     const notSeen = (i) => i.status === 'done' && ['missing', 'back'].includes(i.check.state);
     const FILTER = { all: () => true, bad: notSeen, auto: canChange, high: (i) => i.status === 'todo' && i.impact === 'high' };
     const narrowed = () => st.filter !== 'all' || !!st.q.trim() || !!st.siteId;
-    const words = (i) => [i.title, i.what, i.why, i.url, i.keyword, i.site].concat(i.issueIds.map((id) => st.D.issues[id]).filter(Boolean).flatMap((x) => [x.title, x.url])).filter(Boolean).join(' ').toLowerCase();
+    const words = (i) => [i.title, i.what, i.why, i.url, i.keyword, i.site, i.aiNote].concat(i.issueIds.map((id) => st.D.issues[id]).filter(Boolean).flatMap((x) => [x.title, x.url])).filter(Boolean).join(' ').toLowerCase();
     const matches = (i) => (!st.siteId || i.siteId === st.siteId) && st.q.trim().toLowerCase().split(/\s+/).every((w) => !w || words(i).includes(w));
     /* With a filter or a search on, every group that has something is open; else the first with work left, and what was clicked. */
     const isOpen = (key) => narrowed() ? !st.shut[key] : !!st.groups[key];
@@ -608,6 +651,7 @@
         const i = find(this), a = String($(this).data('act')), $b = $(this);
         if (!i) { return; }
         if (a === 'brief') { Seo.copy(i.brief); return; }
+        if (a === 'note') { askNote(i); return; }
         if (a === 'check') { act(R.check, { id: i.id }, $b); return; }
         if (a === 'reopen') { act(R.item, { id: i.id, act: 'reopen' }, $b); return; }
         if (a === 'skip') {
@@ -631,6 +675,65 @@
         const $b = $('#apDoneOk').prop('disabled', true);
         act(R.item, { id: doing.id, act: 'done', url: url, note: $('#apDoneNote').val() }).then(() => doneModal.hide(), () => {}).finally(() => $b.prop('disabled', false));
     });
+    // ------------------------------------------------------------------ a note for the AI
+    const noteModal = new bootstrap.Modal(document.getElementById('apNoteModal'));
+    let noting = null;
+    /* The problems of a thing the AI can write something for: a new title or description, or else how to fix it. */
+    const writable = (i) => {
+        const open = i.status === 'todo' ? i.issueIds.map((id) => st.D.issues[id]).filter((x) => x && ['open', 'manual'].includes(x.status)) : [];
+        const texts = open.filter((x) => x.fixField);
+        return texts.length ? texts : open;
+    };
+    function askNote(i) {
+        const n = AI_READY && !st.ai[i.id] ? writable(i).length : 0;
+        noting = i;
+        $('#apNoteWhat').text(i.title);
+        $('#apNote').val(i.aiNote || '');
+        $('#apNoteRemove').prop('hidden', !i.aiNote);
+        $('#apNoteWrite').prop('hidden', !n).find('span').text('Save and write with AI' + (n > 1 ? ' (' + n + ')' : ''));
+        noteModal.show();
+    }
+    document.getElementById('apNoteModal').addEventListener('shown.bs.modal', () => { const t = document.getElementById('apNote'); t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
+    function saveNote(text, then) {
+        const i = noting, $b = $('#apNoteForm .modal-footer button').prop('disabled', true);
+        act(R.item, { id: i.id, act: 'note', aiNote: text }).then(() => { noteModal.hide(); if (then) { then(i); } }, () => {}).finally(() => $b.prop('disabled', false));
+    }
+    const noteText = () => {
+        const v = $('#apNote').val().trim();
+        if (!v) { toastr.warning('Write the note first.'); $('#apNote').trigger('focus'); }
+        return v;
+    };
+    $('#apNoteForm').on('submit', (e) => { e.preventDefault(); const v = noteText(); if (v) { saveNote(v); } });
+    $('#apNoteWrite').on('click', () => { const v = noteText(); if (v) { saveNote(v, writeAgain); } });
+    $('#apNoteRemove').on('click', () => saveNote(''));
+    /* The AI writes the texts of a thing again, one after the other, with the note. Nothing goes on the page until Approve. */
+    async function writeAgain(i) {
+        const ids = writable(i).map((x) => x.id), card = () => $('.ap-item[data-id="' + i.id + '"]');
+        const now = st.D.items.find((x) => x.id === i.id);
+        if (!ids.length || st.ai[i.id]) { return; }
+        st.open[i.id] = true;
+        let done = 0, row = 0, error = '';   // row: failures one after the other
+        for (const [n, id] of ids.entries()) {
+            st.ai[i.id] = 'Writing ' + (ids.length > 1 ? (n + 1) + ' of ' + ids.length : 'it') + ' with your note…';
+            if (!n && now) { card().replaceWith(itemCard(now, st.D.items.indexOf(now) + 1)); } else { card().find('.ap-writing').html(writingNow(i.id)); }
+            try {
+                const x = (await Seo.post(ISSUE.suggest, { id: id }, { quiet: true })).data;
+                done++; row = 0;
+                if (st.D.issues[id]) {   // still the batch on screen
+                    st.D.issues[id] = Object.assign({}, st.D.issues[id], x);
+                    card().find('.seo-issue[data-id="' + id + '"]').replaceWith(issueOf(st.D.issues[id]));
+                }
+            } catch (e) {
+                error = e.message || 'The AI did not answer.';
+                if (++row > 1) { break; }   // no key, no credit or no answer: the rest would say the same
+            }
+        }
+        delete st.ai[i.id];
+        card().find('.ap-writing').html('');
+        if (error) { toastr.error((done ? done + ' of ' + ids.length + ' written. The rest: ' : '') + error); return; }
+        toastr.success('Written with your note. Look at ' + (ids.length > 1 ? 'them' : 'it') + ' before you use ' + (ids.length > 1 ? 'them.' : 'it.'));
+    }
+
     $('#apBatches').on('click', '#apItems [data-more]', function () {
         const i = find(this), k = String($(this).data('more'));
         if (!i) { return; }
@@ -639,9 +742,10 @@
         if (k === 'issues') { $('.ap-item[data-id="' + i.id + '"] [data-more="issues"]').first().trigger('focus'); }
     });
     // the problems' own buttons (Approve, Write with AI, Mark done...): the plan follows them
+    const issueOf = (x) => Seo.issueCard(x, { only: st.D.items.some((i) => i.issueIds.length === 1 && i.issueIds[0] === x.id) });
     Seo.bindIssues($('#apBatches'), ISSUE, () => load(), (x) => {
         st.D.issues[x.id] = Object.assign({}, st.D.issues[x.id], x);
-        return Seo.issueCard(st.D.issues[x.id], { only: st.D.items.some((i) => i.issueIds.length === 1 && i.issueIds[0] === x.id) });
+        return issueOf(st.D.issues[x.id]);
     });
 
     // ------------------------------------------------------------------ what DS AXIS changed on the pages

@@ -194,6 +194,8 @@ final class PlanMaker
         $data = PlanDrafts::data($site, $settings);
         $known = self::known($plan, $site);
         $drafts = PlanDrafts::drafts($site, $data, $known['skip'], $first);
+        $note = PlanNotes::carried([(int) $site->id]);
+        $drafts = array_map(fn ($x) => $x + ['ownerNote' => $note((int) $site->id, $x['title'], $x['issueIds'], array_filter([$x['key']]))], $drafts);
         $ai = new SeoAi($settings);
         $out = null;
         $error = null;
@@ -226,7 +228,7 @@ final class PlanMaker
         $items = SeoPlanItem::where('siteId', $site->id)->where('usersId', $plan->usersId)->orderByDesc('id')->limit(600)->get();
         $batches = SeoPlanBatch::whereIn('id', $items->pluck('batchId')->unique())->get()->keyBy('id');
         $skip = ['issues' => [], 'keys' => []];
-        $planned = [];
+        $planned = PlanNotes::ideas((int) $plan->usersId, [(int) $site->id])->pluck('title')->all();   // finalize() keeps these as they are
         $done = [];
         $left = [];
         $keep = function (SeoPlanItem $i) use (&$skip) {
@@ -307,7 +309,7 @@ final class PlanMaker
     }
 
     /** An open batch nobody began is replaced by the new plan's. */
-    private static function replaceable(SeoPlanBatch $b): bool
+    public static function replaceable(SeoPlanBatch $b): bool
     {
         return $b->status === SeoPlanBatch::OPEN && !$b->startedAt;
     }
@@ -326,6 +328,7 @@ How to write the list:
 - You may add items no draft has (refs empty) when the data clearly shows them. Never repeat what is in "alreadyPlanned" or "alreadyDone". "notDoneYet" are ideas of an earlier plan the owner did not get to: write them again when they still make sense.
 - Order by what brings the most visitors and goals for the least work. Things that stop the site from being found or used come first.
 - A draft you do not mention stays in the plan as it is written, after yours. Drop one (in "drop", with why) only when it would not help this site or another item covers it fully.
+- ownerNote on a draft is the owner's own instruction for it: follow it in what you write for it, also where it goes against this guidance, and never drop that draft. Do not repeat the note, the owner sees it beside the item.
 - title: what to do, starting with a verb, under 90 characters. what: the exact change, step by step, short. why: one or two sentences with the numbers it is based on.
 - page: the page's full address, or a path like /about, when the item is about one page; else empty. keyword: the one search it aims at; else empty.
 - check says how a program can see on the website that it was done; only for items without refs, or when it is clearer than the drafts' own check:
@@ -427,7 +430,7 @@ TXT;
 
                 return $clean(['ref' => $x['ref'], 'title' => $x['title'], 'area' => $x['area'], 'group' => $x['taskGroup'], 'page' => $x['url'], 'keyword' => $x['keyword'], 'impact' => $x['impact'], 'effort' => $x['effort'],
                     'what' => $cut($x['what'], 700), 'why' => $cut($x['why'], 400), 'facts' => $facts, 'now' => $one ? $cut($one->currentValue, 200) : null, 'suggested' => $one ? $cut($one->proposedValue, 200) : null,
-                    'check' => $x['check']['type']]);
+                    'check' => $x['check']['type'], 'ownerNote' => $x['ownerNote'] ?? null]);
             }, array_slice($drafts, 0, self::MAX_DRAFTS)),
         ];
         if (count($drafts) > self::MAX_DRAFTS) {
@@ -491,8 +494,8 @@ TXT;
         $left = [];
         foreach ((array) ($a['drop'] ?? []) as $x) {
             $r = (string) ($x['ref'] ?? '');
-            if (!isset($byRef[$r]) || isset($used[$r]) || $byRef[$r]['impact'] === 'high') {
-                continue;   // what is serious stays in
+            if (!isset($byRef[$r]) || isset($used[$r]) || $byRef[$r]['impact'] === 'high' || !empty($byRef[$r]['ownerNote'])) {
+                continue;   // what is serious stays in, and what the admin wrote a note for
             }
             $used[$r] = true;
             $left[] = ['title' => $byRef[$r]['title'], 'why' => mb_substr(trim((string) ($x['why'] ?? '')), 0, 300)];
@@ -578,11 +581,22 @@ TXT;
 
         DB::transaction(function () use ($plan, $before, $work, $all, $byId) {
             $old = SeoPlanBatch::active()->forUser($plan->usersId)->where('businessKey', $plan->businessKey)->where('status', SeoPlanBatch::OPEN)->whereNull('startedAt')->lockForUpdate()->get();
+            $ideas = PlanNotes::ideas((int) $plan->usersId, $byId->keys()->all());   // read before they are replaced
             SeoPlanItem::whereIn('batchId', $old->pluck('id')->all() ?: [0])->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
             SeoPlanBatch::whereIn('id', $old->pluck('id')->all() ?: [0])->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
             // a batch started while this one was being written keeps its things
             $held = self::held((int) $plan->usersId, $plan->businessKey);
             $all = array_values(array_filter($all, fn ($x) => !self::isHeld($held, $x['siteId'], $x['title'], $x['issueIds'], $x['check']['keys'] ?? [])));
+            foreach ($ideas as $n => $i) {
+                $same = fn ($x) => $x['siteId'] === (int) $i->siteId && mb_strtolower($x['title']) === mb_strtolower((string) $i->title);
+                if (!self::isHeld($held, (int) $i->siteId, (string) $i->title, [], []) && !array_filter($all, $same)) {
+                    $x = ['siteId' => (int) $i->siteId, 'order' => 1000 + $n, 'issueIds' => [], 'check' => $i->checkRule ?: ['type' => 'none', 'value' => null]]
+                        + $i->only(['title', 'area', 'what', 'why', 'url', 'keyword', 'impact', 'effort', 'sources', 'taskGroup', 'writtenBy']);
+                    $all[] = $x;
+                    $before[$x['siteId'] . '|' . $x['order']] = $i->before;
+                }
+            }
+            $all = self::inOrder($all);
             $number = null;
             if ($all) {
                 $batch = self::newBatch((int) $plan->usersId, $plan->businessKey, (int) $plan->id);
@@ -630,18 +644,20 @@ TXT;
         return SeoPlanBatch::create(['usersId' => $userId, 'businessKey' => $businessKey, 'planId' => $planId, 'number' => $number, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']);
     }
 
-    /** Things at the end of a batch: what is in it keeps its number. */
+    /** Things at the end of a batch: what is in it keeps its number. Each takes over the admin's note for the AI from the one before it. */
     public static function write(SeoPlanBatch $batch, array $all, array $before, int $planId): void
     {
         $last = (int) SeoPlanItem::where('batchId', $batch->id)->max('itemOrder');
+        $note = PlanNotes::carried(array_values(array_unique(array_column($all, 'siteId'))));
         foreach ($all as $n => $x) {
+            $own = $note((int) $x['siteId'], $x['title'], $x['issueIds'], $x['check']['keys'] ?? []);
             SeoPlanItem::create([
                 'taskGroup' => self::group($x),
                 'usersId' => $batch->usersId, 'planId' => $planId, 'batchId' => $batch->id, 'siteId' => $x['siteId'], 'itemOrder' => $last + $n + 1,
                 'title' => mb_substr($x['title'], 0, 255), 'area' => $x['area'], 'what' => $x['what'], 'why' => $x['why'], 'url' => $x['url'], 'keyword' => $x['keyword'],
                 'impact' => $x['impact'], 'effort' => $x['effort'], 'issueIds' => $x['issueIds'], 'sources' => $x['sources'], 'writtenBy' => $x['writtenBy'],
                 'checkRule' => $x['check'], 'before' => $before[$x['siteId'] . '|' . $x['order']] ?? null, 'status' => SeoPlanItem::TODO, 'delete_status' => 'active',
-            ]);
+            ] + ($own === null ? [] : ['aiNote' => $own]));
         }
     }
 

@@ -8,6 +8,7 @@ use App\Modules\SeoManager\Models\SeoPage;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Fixers\Fixer;
+use App\Modules\SeoManager\Services\Plans\PlanNotes;
 use Carbon\Carbon;
 use RuntimeException;
 
@@ -170,6 +171,7 @@ final class Fixes
             'pageDescription' => $page->metaDescription ?? null,
             'pageWords' => $page->words ?? null,
             'ruleOfThumb' => Analyzer::HOW[$issue->code] ?? null,
+            'ownerNote' => $note = PlanNotes::forIssues(collect([$issue]))[$issue->id] ?? null,
         ], fn ($v) => $v !== null && $v !== '');
 
         $max = $issue->fixField ? ($issue->fixField === 'title' ? 60 : 155) : null;
@@ -178,7 +180,8 @@ final class Fixes
                 ? 'Write proposedValue: the new page ' . ($issue->fixField === 'title' ? 'title (50-60 characters, the main search phrase first)' : 'meta description (140-155 characters, answers the search and invites the click)')
                     . ' in the language of the page, at most ' . $max . ' characters. '
                 : 'proposedValue stays empty. ')
-            . 'Write instructions: the exact change to make by hand, short, with the words to use.';
+            . 'Write instructions: the exact change to make by hand, short, with the words to use.'
+            . ($note !== null ? ' ' . PlanNotes::RULE : '');
         $schema = [
             'type' => 'object',
             'properties' => ['proposedValue' => ['type' => 'string'], 'instructions' => ['type' => 'string']],
