@@ -5,7 +5,7 @@ namespace App\Modules\OutreachEngine\Models;
 use App\Models\BaseModel;
 
 /**
- * One user's calls to one paid API (and, for the AI, one model) on one Manila day.
+ * One user's calls to one paid API (and, for the AI, one model and one purpose) on one Manila day.
  *
  * Written only by ApiUsageService::record() (an atomic upsert that adds to the
  * day's row) and by the backfill migration (isEstimate rows). Read by the
@@ -20,6 +20,7 @@ class OutreachApiUsage extends BaseModel
         'usageDate',
         'api',
         'model',
+        'purpose',
         'isEstimate',
         'calls',
         'inputTokens',
@@ -43,6 +44,9 @@ class OutreachApiUsage extends BaseModel
     const API_LLM = 'llm';
     const API_EMAIL_VERIFY = 'email_verify';
     const API_AI_WEB_SEARCH = 'ai_web_search';
+
+    /** What an AI call was for: the research of leads online has a budget of its own, '' is all other work. */
+    const PURPOSE_RESEARCH = 'research';
 
     /** Which spending limit each API counts against. */
     const GOOGLE_APIS = [self::API_PLACES, self::API_CUSTOM_SEARCH];

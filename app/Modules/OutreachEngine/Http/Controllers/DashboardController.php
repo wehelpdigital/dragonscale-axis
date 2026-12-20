@@ -82,7 +82,7 @@ class DashboardController extends Controller
                 ->active()
                 ->forUser($userId)
                 ->inbound()
-                ->where('isBounce', false)
+                ->fromPeople($userId)
                 ->whereNotNull('leadId')
                 ->distinct()
                 ->count('leadId');
@@ -223,7 +223,7 @@ class DashboardController extends Controller
                 ->active()
                 ->forUser($userId)
                 ->inbound()
-                ->where('isBounce', false)
+                ->fromPeople($userId)
                 ->whereRaw('COALESCE(receivedAt, created_at) BETWEEN ? AND ?', [$rangeStart, $rangeEnd])
                 ->selectRaw('DATE(COALESCE(receivedAt, created_at)) as bucketDate, COUNT(*) as total')
                 ->groupBy('bucketDate')

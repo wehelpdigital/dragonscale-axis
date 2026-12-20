@@ -630,6 +630,10 @@ $(document).ready(function() {
     var aiPollTimer = null;
     var aiTableTick = 0;
 
+    function usd(value) {
+        return '$' + Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
     function peso(value) {
         return '\u20B1' + Number(value || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     }
@@ -760,13 +764,22 @@ $(document).ready(function() {
                 html += '<p class="text-secondary">There is no price on file for this model, so no estimate.</p>';
             }
 
-            html += '<p class="text-dark mb-1">AI spent this month: <strong>' + peso(data.aiSpentPhp) + '</strong>' +
-                (data.aiLimitPhp ? ' of your ' + peso(data.aiLimitPhp) + ' limit. The search pauses by itself at the limit.'
-                    : '. <span class="text-danger">No AI limit is set</span> - you can set one under Settings &gt; Spending.') + '</p>';
+            if (data.research) {
+                html += '<p class="text-dark mb-1">AI research budget, ' + escapeHtml(data.research.cycle) + ': <strong>' +
+                    usd(data.research.usd) + '</strong> used of ' + usd(data.research.budgetUsd) + '. ' +
+                    (data.research.leadsLeft !== null && !data.aiBlocked
+                        ? 'The rest pays for about ' + Number(data.research.leadsLeft).toLocaleString('en-PH') + ' leads. ' : '') +
+                    'The search pauses by itself when it is used up.</p>';
+            } else {
+                html += '<p class="text-dark mb-1">AI spent this month: <strong>' + peso(data.aiSpentPhp) + '</strong>' +
+                    (data.aiLimitPhp ? ' of your ' + peso(data.aiLimitPhp) + ' limit. The search pauses by itself at the limit.'
+                        : '. <span class="text-danger">No AI limit is set</span> - you can set one under Settings &gt; Spending.') + '</p>';
+            }
 
             if (data.aiBlocked) {
-                html += '<div class="alert alert-warning py-2 mb-0"><span class="text-dark">The AI limit is already reached, ' +
-                    'so the leads will wait in the queue until you raise it.</span></div>';
+                html += '<div class="alert alert-warning py-2 mb-0"><span class="text-dark">' + (data.research
+                    ? 'The budget is already used up, so the leads wait in the queue until ' + escapeHtml(data.research.resetsOn) + ' or until you raise it.'
+                    : 'The AI limit is already reached, so the leads will wait in the queue until you raise it.') + '</span></div>';
             }
 
             $('#aiSearchConfirmBtn').removeClass('d-none');

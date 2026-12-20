@@ -115,7 +115,7 @@ class OutreachStatusCommand extends Command
 
         $unread = OutreachInboundMessage::query()->active()->forUser($userId)->unread()->count();
         $lastReply = OutreachInboundMessage::query()->active()->forUser($userId)
-            ->inbound()
+            ->inbound()->fromPeople($userId)
             ->orderByDesc('receivedAt')
             ->orderByDesc('id')
             ->first();

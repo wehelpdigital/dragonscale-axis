@@ -30,9 +30,9 @@ class ApiUsageService
     ];
 
     /**
-     * Add calls (and tokens) to today's row for this user, API and model.
+     * Add calls (and tokens) to today's row for this user, API, model and purpose.
      */
-    public static function record(?int $userId, string $api, string $model = '', int $calls = 1, int $inputTokens = 0, int $outputTokens = 0): void
+    public static function record(?int $userId, string $api, string $model = '', int $calls = 1, int $inputTokens = 0, int $outputTokens = 0, string $purpose = ''): void
     {
         if (!$userId || $userId <= 0) {
             return;
@@ -52,6 +52,7 @@ class ApiUsageService
                     'usageDate' => $now->toDateString(),
                     'api' => $api,
                     'model' => $model,
+                    'purpose' => $purpose,
                     'isEstimate' => false,
                     'calls' => $calls,
                     'inputTokens' => $inputTokens,
@@ -60,7 +61,7 @@ class ApiUsageService
                     'created_at' => $now->toDateTimeString(),
                     'updated_at' => $now->toDateTimeString(),
                 ]],
-                ['usersId', 'usageDate', 'api', 'model', 'isEstimate'],
+                ['usersId', 'usageDate', 'api', 'model', 'purpose', 'isEstimate'],
                 [
                     // Integers only, already cast: safe to put in the statement.
                     'calls' => DB::raw('calls + ' . $calls),
@@ -84,8 +85,11 @@ class ApiUsageService
      * at list prices, free allowances applied. One small query, so it is cheap
      * enough to ask before every billable call.
      *
-     * @return array{googleUsd: float, aiUsd: float, placesCalls: int, customSearchCalls: int,
-     *               aiCalls: int, aiInputTokens: int, aiOutputTokens: int, aiWebSearches: int}
+     * aiUsd is all the AI; researchUsd is the part of it the research of leads used.
+     *
+     * @return array{googleUsd: float, aiUsd: float, researchUsd: float, placesCalls: int, customSearchCalls: int,
+     *               aiCalls: int, aiInputTokens: int, aiOutputTokens: int, aiWebSearches: int,
+     *               researchCalls: int, researchWebSearches: int}
      */
     public static function monthSpend(int $userId, ?Carbon $now = null): array
     {
@@ -95,22 +99,26 @@ class ApiUsageService
             ->where('usersId', $userId)
             ->where('delete_status', 'active')
             ->whereBetween('usageDate', [$now->copy()->startOfMonth()->toDateString(), $now->copy()->endOfMonth()->toDateString()])
-            ->get(['usageDate', 'api', 'model', 'calls', 'inputTokens', 'outputTokens']);
+            ->get(['usageDate', 'api', 'model', 'purpose', 'calls', 'inputTokens', 'outputTokens']);
 
         $spend = [
             'googleUsd' => 0.0,
             'aiUsd' => 0.0,
+            'researchUsd' => 0.0,
             'placesCalls' => 0,
             'customSearchCalls' => 0,
             'aiCalls' => 0,
             'aiInputTokens' => 0,
             'aiOutputTokens' => 0,
             'aiWebSearches' => 0,
+            'researchCalls' => 0,
+            'researchWebSearches' => 0,
         ];
         $searchByDay = [];
 
         foreach ($rows as $row) {
             $calls = (int) $row->calls;
+            $research = (string) $row->purpose === OutreachApiUsage::PURPOSE_RESEARCH;
 
             switch ($row->api) {
                 case OutreachApiUsage::API_PLACES:
@@ -127,12 +135,18 @@ class ApiUsageService
                     $spend['aiCalls'] += $calls;
                     $spend['aiInputTokens'] += (int) $row->inputTokens;
                     $spend['aiOutputTokens'] += (int) $row->outputTokens;
-                    $spend['aiUsd'] += (float) ApiPricing::llmCost((string) $row->model, (int) $row->inputTokens, (int) $row->outputTokens);
+                    $usd = self::aiRowUsd($row);
+                    $spend['aiUsd'] += $usd;
+                    $spend['researchUsd'] += $research ? $usd : 0.0;
+                    $spend['researchCalls'] += $research ? $calls : 0;
                     break;
 
                 case OutreachApiUsage::API_AI_WEB_SEARCH:
                     $spend['aiWebSearches'] += $calls;
-                    $spend['aiUsd'] += $calls * ApiPricing::AI_WEB_SEARCH_PER_1000 / 1000;
+                    $usd = self::aiRowUsd($row);
+                    $spend['aiUsd'] += $usd;
+                    $spend['researchUsd'] += $research ? $usd : 0.0;
+                    $spend['researchWebSearches'] += $research ? $calls : 0;
                     break;
             }
         }
@@ -142,8 +156,45 @@ class ApiUsageService
 
         $spend['googleUsd'] = round($spend['googleUsd'], 6);
         $spend['aiUsd'] = round($spend['aiUsd'], 6);
+        $spend['researchUsd'] = round($spend['researchUsd'], 6);
 
         return $spend;
+    }
+
+    /**
+     * What the AI research of leads used from one day up to (not including) another,
+     * in US dollars at list prices. The research budget runs on its own cycle, from the
+     * day the Claude credits renew, so a calendar month cannot answer it.
+     *
+     * @return array{usd: float, calls: int, webSearches: int}
+     */
+    public static function researchSpend(int $userId, Carbon $from, Carbon $until): array
+    {
+        $rows = DB::table('outreach_api_usage')
+            ->where('usersId', $userId)
+            ->where('delete_status', 'active')
+            ->where('purpose', OutreachApiUsage::PURPOSE_RESEARCH)
+            ->whereBetween('usageDate', [$from->toDateString(), $until->copy()->subDay()->toDateString()])
+            ->get(['api', 'model', 'calls', 'inputTokens', 'outputTokens']);
+
+        $spend = ['usd' => 0.0, 'calls' => 0, 'webSearches' => 0];
+
+        foreach ($rows as $row) {
+            $spend['usd'] += self::aiRowUsd($row);
+            $spend[$row->api === OutreachApiUsage::API_AI_WEB_SEARCH ? 'webSearches' : 'calls'] += (int) $row->calls;
+        }
+
+        $spend['usd'] = round($spend['usd'], 6);
+
+        return $spend;
+    }
+
+    /** One AI row in US dollars: its tokens, or its web searches. */
+    private static function aiRowUsd(object $row): float
+    {
+        return $row->api === OutreachApiUsage::API_AI_WEB_SEARCH
+            ? (int) $row->calls * ApiPricing::AI_WEB_SEARCH_PER_1000 / 1000
+            : (float) ApiPricing::llmCost((string) $row->model, (int) $row->inputTokens, (int) $row->outputTokens);
     }
 
     /**

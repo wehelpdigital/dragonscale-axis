@@ -186,6 +186,8 @@ class OutreachLead extends BaseModel
     const SOURCE_LLM = 'llm';
     const SOURCE_MANUAL = 'manual';
     const SOURCE_AI_SEARCH = 'ai_search';
+    const SOURCE_INBOX = 'inbox';   // someone the Inbox talks with (Services/Inbox/Contacts)
+    const SOURCE_DMARC = 'dmarc';   // sends DMARC reports: hidden, known to the Inbox's Trash only (Services/Inbox/DmarcReports)
 
     // AI research of a lead's contact details. Null = never asked: with AI research on,
     // a lead whose free pass found no email is queued for it automatically.
@@ -248,6 +250,17 @@ class OutreachLead extends BaseModel
     public function scopeActive($query)
     {
         return $query->where('delete_status', 'active');
+    }
+
+    /**
+     * Scope: What an Inbox conversation may belong to: the leads, and the hidden senders of
+     * DMARC reports (only the Trash shows those).
+     */
+    public function scopeInInbox($query)
+    {
+        return $query->where(function ($q) {
+            $q->where('delete_status', 'active')->orWhere('emailSource', self::SOURCE_DMARC);
+        });
     }
 
     /**

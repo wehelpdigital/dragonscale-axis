@@ -1,7 +1,8 @@
 {{--
     Live spend meter: this month's Google and AI spend in pesos (and dollars)
-    against the two monthly limits from Settings > Spending. Polls
-    outreach.spend every 10 seconds while the tab is visible.
+    against the two monthly limits from Settings > Spending, and the AI research
+    of leads against its budget in dollars (its own cycle, from the day the Claude
+    credits renew). Polls outreach.spend every 10 seconds while the tab is visible.
 
     Plain JavaScript on purpose: it sits in the page content, which renders
     before the layout loads jQuery.
@@ -30,7 +31,7 @@
             </small>
         </div>
         <div class="row g-3">
-            <div class="col-md-6">
+            <div class="col-lg-4 col-md-6">
                 <div class="spend-side" data-sm-side="google">
                     <div class="d-flex justify-content-between align-items-start gap-2">
                         <div>
@@ -45,11 +46,11 @@
                     <small class="text-secondary d-block" data-sm="google-detail"></small>
                 </div>
             </div>
-            <div class="col-md-6">
+            <div class="col-lg-4 col-md-6">
                 <div class="spend-side" data-sm-side="ai">
                     <div class="d-flex justify-content-between align-items-start gap-2">
                         <div>
-                            <div class="text-secondary small">AI (Claude tokens and web searches)</div>
+                            <div class="text-secondary small" data-sm="ai-label">AI (Claude tokens and web searches)</div>
                             <div class="spend-amount text-dark"><span data-sm="ai-php">&#8369;0.00</span>
                                 <small class="text-secondary fw-normal" data-sm="ai-usd"></small></div>
                         </div>
@@ -58,6 +59,22 @@
                     <div class="spend-bar my-2"><div class="spend-fill" data-sm="ai-bar"></div></div>
                     <small class="text-secondary d-block" data-sm="ai-limit">No limit set</small>
                     <small class="text-secondary d-block" data-sm="ai-detail"></small>
+                </div>
+            </div>
+            <div class="col-lg-4 col-md-12">
+                <div class="spend-side" data-sm-side="research">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div>
+                            <div class="text-secondary small">AI research of leads <span data-sm="research-cycle"></span></div>
+                            <div class="spend-amount text-dark"><span data-sm="research-usd">$0.00</span>
+                                <small class="text-secondary fw-normal" data-sm="research-php"></small></div>
+                        </div>
+                        <span class="badge bg-danger d-none" data-sm="research-paused">Paused</span>
+                    </div>
+                    <div class="spend-bar my-2"><div class="spend-fill" data-sm="research-bar"></div></div>
+                    <small class="text-secondary d-block" data-sm="research-limit">No budget set</small>
+                    <small class="text-secondary d-block" data-sm="research-detail"></small>
+                    <small class="text-dark d-none mt-1" data-sm="research-hint"></small>
                 </div>
             </div>
         </div>
@@ -116,6 +133,49 @@
             : 'No monthly limit set';
     }
 
+    function whole(value) {
+        return Number(value || 0).toLocaleString('en-PH');
+    }
+
+    /** The research budget: dollars, its own cycle, and whether it will be used before the credits renew. */
+    function research(data) {
+        var budget = data.budgetUsd;
+        var percent = budget ? Number(data.percent || 0) : 0;
+        var bar = el('research-bar');
+
+        el('research-cycle').textContent = '(' + data.cycle + ')';
+        el('research-usd').textContent = dollars(data.usd);
+        el('research-php').textContent = '(' + peso(data.php) + ')';
+        bar.style.width = percent + '%';
+        bar.style.background = data.blocked ? '#f46a6a' : '#34c38f';
+        root.querySelector('[data-sm-side="research"]').classList.toggle('is-blocked', !!data.blocked);
+        el('research-paused').classList.toggle('d-none', !data.blocked);
+
+        el('research-limit').textContent = !budget
+            ? 'No budget of its own: it counts in the AI limit'
+            : (data.blocked
+                ? 'Budget of ' + dollars(budget) + ' used - it carries on by itself on ' + data.resetsOn
+                : percent + '% of the ' + dollars(budget) + ' budget, ' + dollars(data.leftUsd) + ' left until ' + data.resetsOn
+                    + ' (' + data.daysLeft + (data.daysLeft === 1 ? ' day)' : ' days)'));
+        el('research-detail').textContent = whole(data.calls) + ' AI calls · ' + whole(data.webSearches) + ' web searches · '
+            + whole(data.waiting) + (data.waiting === 1 ? ' lead' : ' leads') + ' waiting';
+
+        // Credits nobody uses are gone when they renew, so say so while there is time.
+        var hint = '';
+        if (budget && data.unpriced) {
+            hint = 'The research model has no price on file, so its spend cannot be counted against this budget. Pick another model in Settings > Spending.';
+        } else if (budget && !data.on) {
+            hint = data.offReason;
+        } else if (budget && !data.blocked && data.leadsLeft !== null && data.waiting < data.leadsLeft) {
+            hint = 'The rest pays for about ' + whole(data.leadsLeft) + ' more leads'
+                + (data.waiting ? ' and only ' + whole(data.waiting) + ' wait' : ' and none are waiting')
+                + '. Sweep another place to use it before ' + data.resetsOn + '.';
+        }
+        el('research-hint').textContent = hint;
+        el('research-hint').classList.toggle('d-none', !hint);
+        el('research-hint').classList.toggle('d-block', !!hint);
+    }
+
     function render(data) {
         el('month').textContent = '(' + data.monthLabel + ')';
         el('at').textContent = data.checkedAt;
@@ -126,9 +186,15 @@
             + (data.google.customSearchCalls ? ', ' + data.google.customSearchCalls + ' Custom Search' : '')
             + ' (first 1,000 Places searches a month are free)');
 
-        side('ai', data.ai, 'Tokens: ' + compact(data.tokens.input) + ' in, ' + compact(data.tokens.output) + ' out'
-            + ' · ' + Number(data.ai.calls || 0).toLocaleString('en-PH') + ' AI calls'
+        // The token count is all the AI's, so it only goes with a figure that is all the AI's.
+        side('ai', data.ai, (data.ai.withoutResearch ? '' : 'Tokens: ' + compact(data.tokens.input) + ' in, ' + compact(data.tokens.output) + ' out'
+            + ' · ') + Number(data.ai.calls || 0).toLocaleString('en-PH') + ' AI calls'
             + ' · ' + Number(data.ai.webSearches || 0).toLocaleString('en-PH') + ' web searches');
+        el('ai-label').textContent = data.ai.withoutResearch
+            ? 'Other AI work (writing, sorting, reading)'
+            : 'AI (Claude tokens and web searches)';
+
+        research(data.research);
     }
 
     function poll() {

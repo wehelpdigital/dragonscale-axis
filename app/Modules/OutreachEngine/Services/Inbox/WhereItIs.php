@@ -32,7 +32,7 @@ class WhereItIs
 
         $name = (string) ($lead->businessName ?: $lead->email);
 
-        if ($lead->delete_status !== 'active') {
+        if ($lead->delete_status !== 'active' && $lead->emailSource !== OutreachLead::SOURCE_DMARC) {
             return ['state' => 'lead', 'text' => $came . ' for ' . $name . ', a lead deleted since, so it shows nowhere.',
                 'short' => 'for ' . $name . ', a deleted lead, so it shows nowhere', 'conversationId' => null, 'leadId' => null];
         }

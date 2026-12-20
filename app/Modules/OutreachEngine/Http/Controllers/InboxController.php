@@ -249,7 +249,7 @@ class InboxController extends Controller
                 return (int) $id;
             })->unique()->values()->all();
 
-            $leads = empty($leadIds) ? collect() : OutreachLead::query()->active()->forUser($userId)->whereIn('id', $leadIds)->get()->keyBy('id');
+            $leads = empty($leadIds) ? collect() : OutreachLead::query()->inInbox()->forUser($userId)->whereIn('id', $leadIds)->get()->keyBy('id');
             $flowNames = $this->flowNames($userId, $conversations->pluck('flowId')->merge($conversations->pluck('movedToFlowId'))->filter()->all());
             $latest = $this->latestPerConversation($userId, $leadIds);
             $labels = OutreachConversation::sourceLabels();
@@ -351,7 +351,7 @@ class InboxController extends Controller
                 return response()->json(['success' => false, 'message' => 'That conversation was not found.'], 404);
             }
 
-            $lead = $this->findOwnedLead((int) $conversation->leadId, $userId);
+            $lead = OutreachLead::query()->inInbox()->forUser($userId)->where('id', (int) $conversation->leadId)->first();
 
             if (!$lead) {
                 return response()->json(['success' => false, 'message' => 'The lead of this conversation was deleted.'], 404);
@@ -628,6 +628,7 @@ class InboxController extends Controller
             $limit = max(1, min((int) $request->input('limit', 50), 200));
 
             $stored = 0;
+            $reports = 0;
             $read = 0;
             $errors = [];
             $unread = [];
@@ -650,6 +651,7 @@ class InboxController extends Controller
                 $imap = app()->makeWith(ImapClientService::class, ['settings' => $mailbox->settings]);
                 $result = (new InboundProcessor($mailbox->settings, $imap, $mailbox))->run($userId, $limit);
                 $stored += (int) ($result['stored'] ?? 0);
+                $reports += (int) ($result['reports'] ?? 0);
                 $mailbox->recordCheck(!empty($result['error']) ? (string) $result['error'] : null);
                 $lines = array_merge($lines, $this->checkLines($userId, $mailbox, $imap, $result, $before['at']));
 
@@ -669,6 +671,7 @@ class InboxController extends Controller
             $readOk = $read - count($errors);
             $message = $stored > 0 ? $stored . ' new ' . ($stored === 1 ? 'message' : 'messages') . '.'
                 : ($readOk > 0 ? 'Checked ' . ($readOk === 1 ? 'the mailbox' : $readOk . ' mailboxes') . ': nothing new.' : 'Could not check:');
+            $message .= $reports > 0 ? ' ' . $reports . ' DMARC ' . ($reports === 1 ? 'report' : 'reports') . ' went to the Trash.' : '';
 
             return response()->json([
                 'success' => empty($errors) || $stored > 0,

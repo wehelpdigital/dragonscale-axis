@@ -10,7 +10,6 @@ use App\Modules\OutreachEngine\Models\OutreachLead;
 use App\Modules\OutreachEngine\Models\OutreachSearchGrid;
 use App\Modules\OutreachEngine\Services\AiContactSearchService;
 use App\Modules\OutreachEngine\Services\Flows\FlowEngine;
-use App\Modules\OutreachEngine\Services\ApiPricing;
 use App\Modules\OutreachEngine\Services\LeadEnrichmentService;
 use App\Modules\OutreachEngine\Services\SpendGuard;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
@@ -768,8 +767,8 @@ class LeadsController extends Controller
             $waiting = null;
 
             if ($tally[OutreachLead::AI_SEARCH_QUEUED] > 0) {
-                if ($guard->aiBlocked()) {
-                    $waiting = $guard->reason(SpendGuard::AI);
+                if ($guard->researchBlocked()) {
+                    $waiting = $guard->reason(SpendGuard::RESEARCH);
                 } else {
                     // A lead put back by a busy Claude carries the reason in its note.
                     $waiting = OutreachLead::query()
@@ -937,14 +936,6 @@ class LeadsController extends Controller
     // ==================== INTERNALS ====================
 
     /**
-     * Rough size of one lead's AI search, for the estimate shown before queueing.
-     * Measured on real leads: 30-60K input tokens (search results and pages) and
-     * 1-2K output; the searches themselves are added on top.
-     */
-    const AI_SEARCH_EST_INPUT_TOKENS = 45000;
-    const AI_SEARCH_EST_OUTPUT_TOKENS = 1800;
-
-    /**
      * "Enrich pending" with the AI search on: count (preview) or queue (confirm=1)
      * the leads that still have no email and were not already searched.
      *
@@ -978,6 +969,7 @@ class LeadsController extends Controller
         $count = (clone $query)->count();
         $perLeadPhp = $this->aiPerLeadPhp($settings, $search);
         $spend = (new SpendGuard($settings))->status();
+        $research = $spend['research'];
 
         $estimate = [
             'count' => $count,
@@ -987,7 +979,15 @@ class LeadsController extends Controller
             'totalPhp' => $perLeadPhp === null ? null : round($perLeadPhp * $count, 2),
             'aiSpentPhp' => round((float) $spend['ai']['php'], 2),
             'aiLimitPhp' => $spend['ai']['limitPhp'],
-            'aiBlocked' => (bool) $spend['ai']['blocked'],
+            // With a budget of its own, that is what the research answers to.
+            'aiBlocked' => (bool) ($research['budgetUsd'] !== null ? $research['blocked'] : $spend['ai']['blocked']),
+            'research' => $research['budgetUsd'] === null ? null : [
+                'usd' => round($research['usd'], 2),
+                'budgetUsd' => $research['budgetUsd'],
+                'cycle' => $research['cycle'],
+                'resetsOn' => $research['resetsOn'],
+                'leadsLeft' => $research['leadsLeft'],
+            ],
             'alreadyQueued' => OutreachLead::query()->active()->forUser($userId)
                 ->whereIn('aiSearchStatus', [OutreachLead::AI_SEARCH_QUEUED, OutreachLead::AI_SEARCH_PROCESSING])->count(),
         ];
@@ -1029,14 +1029,9 @@ class LeadsController extends Controller
      */
     private function aiPerLeadPhp($settings, AiContactSearchService $search): ?float
     {
-        $searches = max(1, min(5, (int) ($settings->aiSearchesPerLead ?: 3)));
-        $tokensUsd = ApiPricing::llmCost($search->model(), self::AI_SEARCH_EST_INPUT_TOKENS, self::AI_SEARCH_EST_OUTPUT_TOKENS);
+        $usd = $search->perLeadUsd();
 
-        if ($tokensUsd === null) {
-            return null;
-        }
-
-        return round(($tokensUsd + $searches * ApiPricing::AI_WEB_SEARCH_PER_1000 / 1000) * SpendGuard::usdToPhp(), 2);
+        return $usd === null ? null : round($usd * SpendGuard::usdToPhp(), 2);
     }
 
     /**

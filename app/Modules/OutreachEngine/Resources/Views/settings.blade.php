@@ -955,7 +955,37 @@
                                         <input type="number" class="form-control" id="aiMonthlyLimitPhp" name="aiMonthlyLimitPhp"
                                                min="0" step="1" placeholder="No limit"
                                                value="{{ $settings->aiMonthlyLimitPhp !== null ? (float) $settings->aiMonthlyLimitPhp : '' }}">
-                                        <small class="text-body-secondary d-block mt-1">Every Claude call: categorising, email reading, the AI web search, template wording.</small>
+                                        <small class="text-body-secondary d-block mt-1">Every Claude call: categorising, email reading, template wording, and the AI research while it has no budget of its own below.</small>
+                                    </div>
+                                </div>
+
+                                <div class="form-section-title mt-3"><i class="bx bx-calendar-check"></i>AI research budget</div>
+                                <p class="text-secondary" style="font-size: 12.5px;">
+                                    For Claude API credits that renew every month. The research of leads runs until this much is used,
+                                    then waits for the day below, when the count starts again from zero. While a budget is set here, the
+                                    research answers only to it, and the AI limit above is for the other AI work. You can change both any time.
+                                </p>
+                                <div class="row">
+                                    <div class="col-sm-6 mb-3">
+                                        <label for="aiResearchBudgetUsd" class="form-label text-dark">Budget (US$ each cycle)</label>
+                                        <input type="number" class="form-control" id="aiResearchBudgetUsd" name="aiResearchBudgetUsd"
+                                               min="0" step="0.01" placeholder="No budget of its own"
+                                               value="{{ $settings->aiResearchBudgetUsd !== null ? (float) $settings->aiResearchBudgetUsd : '' }}">
+                                        <small class="text-body-secondary d-block mt-1">
+                                            US$10 pays for about 280 leads on the default model. Keep it under your credits if the same key
+                                            also writes for other parts of DS AXIS: only the Lead Finder's research is counted here.
+                                        </small>
+                                    </div>
+                                    <div class="col-sm-6 mb-3">
+                                        <label for="aiResearchResetDay" class="form-label text-dark">Starts again on day</label>
+                                        <select class="form-select" id="aiResearchResetDay" name="aiResearchResetDay">
+                                            @foreach(range(1, 28) as $n)
+                                                <option value="{{ $n }}" {{ (int) ($settings->aiResearchResetDay ?: 15) === $n ? 'selected' : '' }}>{{ $n }}</option>
+                                            @endforeach
+                                        </select>
+                                        <small class="text-body-secondary d-block mt-1">
+                                            The day of the month your credits renew. Counted from midnight in Manila that day to the day before it a month later.
+                                        </small>
                                     </div>
                                 </div>
 
@@ -974,7 +1004,7 @@
                                     phone, Facebook page, website and contact person it finds, with a short note on the business.
                                     This runs by itself in the background, a few leads a minute. Needs Claude as the AI provider.
                                     Each lead costs its tokens plus $10 per 1,000 web searches (about &#8369;2 a lead on the default model),
-                                    so set an AI limit above. Switching this off takes waiting leads off the queue.
+                                    so set a budget above. Switching this off takes waiting leads off the queue.
                                 </small>
 
                                 <div class="mb-3" style="max-width: 420px;">

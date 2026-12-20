@@ -12,6 +12,7 @@ use App\Modules\OutreachEngine\Services\GooglePlacesService;
 use App\Modules\OutreachEngine\Services\ImapClientService;
 use App\Modules\OutreachEngine\Services\LlmService;
 use App\Modules\OutreachEngine\Services\SettingsResolver;
+use App\Modules\OutreachEngine\Services\SpendGuard;
 use App\Modules\OutreachEngine\Services\SmtpMailerService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -159,6 +160,8 @@ class SettingsController extends Controller
 
                 'googleMonthlyLimitPhp' => 'nullable|numeric|min:0|max:10000000',
                 'aiMonthlyLimitPhp' => 'nullable|numeric|min:0|max:10000000',
+                'aiResearchBudgetUsd' => 'nullable|numeric|min:0|max:100000',
+                'aiResearchResetDay' => 'nullable|integer|min:1|max:28',
                 'aiWebSearchEnabled' => 'nullable|boolean',
                 'aiSearchesPerLead' => 'nullable|integer|min:1|max:5',
                 'aiSearchModel' => ['nullable', 'string', 'max:120', 'regex:/^claude-[a-z0-9.\-]+$/'],
@@ -168,6 +171,9 @@ class SettingsController extends Controller
                 'googleMonthlyLimitPhp.min' => 'The Google API limit cannot be negative.',
                 'aiMonthlyLimitPhp.numeric' => 'The AI limit must be an amount in pesos, or blank for no limit.',
                 'aiMonthlyLimitPhp.min' => 'The AI limit cannot be negative.',
+                'aiResearchBudgetUsd.numeric' => 'The AI research budget must be an amount in US dollars, or blank for none.',
+                'aiResearchBudgetUsd.min' => 'The AI research budget cannot be negative.',
+                'aiResearchResetDay.*' => 'The day the research budget starts again must be from 1 to 28.',
                 'aiSearchesPerLead.between' => 'Allow 1 to 5 web searches per lead.',
                 'llmProvider.required' => 'Choose an AI provider.',
                 'llmProvider.in' => 'Choose Claude, OpenAI or Gemini.',
@@ -259,6 +265,12 @@ class SettingsController extends Controller
             $settings->aiMonthlyLimitPhp = (float) $request->input('aiMonthlyLimitPhp') > 0
                 ? round((float) $request->input('aiMonthlyLimitPhp'), 2)
                 : null;
+            $settings->aiResearchBudgetUsd = (float) $request->input('aiResearchBudgetUsd') > 0
+                ? round((float) $request->input('aiResearchBudgetUsd'), 2)
+                : null;
+            $settings->aiResearchResetDay = $request->filled('aiResearchResetDay')
+                ? (int) $request->input('aiResearchResetDay')
+                : ($settings->aiResearchResetDay ?: SpendGuard::DEFAULT_RESET_DAY);
             $settings->aiWebSearchEnabled = $request->boolean('aiWebSearchEnabled');
             $settings->aiSearchModel = $this->nullableString($request->input('aiSearchModel'));
             $settings->aiSearchesPerLead = $request->filled('aiSearchesPerLead')

@@ -30,7 +30,7 @@ class Contacts
             'placeId' => $placeId,
             'businessName' => mb_substr(trim($name) !== '' ? trim($name) : $email, 0, 255),
             'email' => $email,
-            'emailSource' => 'inbox',
+            'emailSource' => OutreachLead::SOURCE_INBOX,
             'enrichmentStatus' => OutreachLead::ENRICHMENT_SKIPPED,
             'outreachStatus' => $status,
             'lastContactedAt' => $status === OutreachLead::OUTREACH_CONTACTED ? $now : null,

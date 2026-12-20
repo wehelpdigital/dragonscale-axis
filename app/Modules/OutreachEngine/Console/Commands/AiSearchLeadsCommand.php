@@ -23,9 +23,10 @@ use Illuminate\Support\Facades\Log;
  * for about 50 seconds; a lead is claimed with an atomic update, so two workers
  * never take the same one.
  *
- * A worker stops for an account the moment the month's AI spending limit is
- * reached or Claude says it is busy. The leads stay queued and the next minute
- * tries again; the page shows why it is waiting.
+ * A worker stops for an account the moment the research budget is used up (or, when
+ * it has none of its own, the month's AI limit), Claude says it is busy or the Claude
+ * account has no credits left. The leads stay queued and the next minute tries again;
+ * the page shows why it is waiting.
  */
 class AiSearchLeadsCommand extends Command
 {
@@ -102,8 +103,8 @@ class AiSearchLeadsCommand extends Command
         $done = 0;
 
         while ($done < $limit && microtime(true) < $deadline) {
-            if ($guard->aiBlocked()) {
-                $this->warn('User #' . $userId . ': ' . $guard->reason(SpendGuard::AI));
+            if ($guard->researchBlocked()) {
+                $this->warn('User #' . $userId . ': ' . $guard->reason(SpendGuard::RESEARCH));
 
                 return;
             }

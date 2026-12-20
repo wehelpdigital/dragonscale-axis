@@ -12,6 +12,7 @@ use App\Modules\OutreachEngine\Models\OutreachSuppression;
 use App\Modules\OutreachEngine\Services\Flows\FlowEngine;
 use App\Modules\OutreachEngine\Services\Inbox\Contacts;
 use App\Modules\OutreachEngine\Services\Inbox\Conversations;
+use App\Modules\OutreachEngine\Services\Inbox\DmarcReports;
 use Carbon\Carbon;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
@@ -53,6 +54,9 @@ class InboundProcessor
 
     protected Mailbox $mailbox;
 
+    /** The last email ingest() stored was a DMARC report (in the Trash, not counted). */
+    protected bool $wasReport = false;
+
     public function __construct(OutreachSetting $settings, ImapClientService $imap, ?Mailbox $mailbox = null)
     {
         $this->settings = $settings;
@@ -64,12 +68,13 @@ class InboundProcessor
     /**
      * Poll the mailbox and process everything unseen.
      *
-     * @return array ['fetched'=>int,'stored'=>int,'matched'=>int,'bounces'=>int,'error'=>?string]
+     * @return array ['fetched'=>int,'stored'=>int,'matched'=>int,'bounces'=>int,'reports'=>int,'error'=>?string]
+     *               reports: DMARC reports, put in the Trash and not counted in the others
      */
     public function run(int $userId, int $limit = 50): array
     {
         // found: the emails in the folder in the window, stored before or not (null: not searched)
-        $result = ['fetched' => 0, 'stored' => 0, 'matched' => 0, 'bounces' => 0, 'error' => null, 'found' => null];
+        $result = ['fetched' => 0, 'stored' => 0, 'matched' => 0, 'bounces' => 0, 'reports' => 0, 'error' => null, 'found' => null];
 
         if ($userId <= 0) {
             $result['error'] = 'No user was given for the inbound run.';
@@ -121,6 +126,12 @@ class InboundProcessor
                     continue;
                 }
 
+                if ($this->wasReport) {
+                    $result['reports']++;
+
+                    continue;
+                }
+
                 $result['stored']++;
 
                 if (!empty($row->leadId)) {
@@ -149,6 +160,7 @@ class InboundProcessor
      */
     public function ingest(int $userId, array $message): ?OutreachInboundMessage
     {
+        $this->wasReport = false;
         $senderEmail = strtolower(trim((string) ($message['from'] ?? '')));
 
         if ($senderEmail === '') {
@@ -172,6 +184,15 @@ class InboundProcessor
         $matchedLog = null;
         $lead = $this->matchLead($userId, $senderEmail, $threadIds, $matchedLog);
 
+        // A DMARC report goes to the Trash, read, under its hidden sender (2026-12-20). Not when
+        // the address is a lead of a search or the email answers one of ours: that is a person.
+        $report = $direction === OutreachInboundMessage::DIRECTION_INBOUND && !$isBounce && !$matchedLog
+            && (!$lead || $lead->emailSource === OutreachLead::SOURCE_INBOX)
+            && DmarcReports::is($senderEmail, (string) ($message['subject'] ?? ''));
+        if ($report) {
+            $lead = DmarcReports::sender($userId, $senderEmail, (string) ($message['fromName'] ?? ''));
+        }
+
         $uid = trim((string) ($message['uid'] ?? ''));
 
         $payload = [
@@ -193,6 +214,7 @@ class InboundProcessor
             'direction' => $direction,
             'isBounce' => $isBounce,
             'isReplied' => false,
+            'readAt' => $report ? Carbon::now('Asia/Manila') : null,
             'receivedAt' => $this->receivedAt($message['date'] ?? null),
             'delete_status' => 'active',
         ];
@@ -225,6 +247,17 @@ class InboundProcessor
             Log::error('[OutreachEngine] Could not store inbound message from ' . $senderEmail . ': ' . $e->getMessage());
 
             return null;
+        }
+
+        if ($report) {
+            $this->wasReport = true;
+            try {
+                DmarcReports::trash($userId, $lead, $this->mailbox->key, $row->companyId, $row->receivedAt ? Carbon::parse($row->receivedAt) : null);
+            } catch (\Throwable $e) {
+                Log::error('[OutreachEngine] Could not put a DMARC report in the Trash: ' . $e->getMessage());
+            }
+
+            return $row;   // no flow and no status hears about it
         }
 
         // Every email that comes into the mailbox shows in the Inbox (2026-12-17, the user: "any
@@ -393,7 +426,8 @@ class InboundProcessor
             $rows = OutreachInboundMessage::query()->active()->forUser($userId)->whereNull('leadId')->inbound()
                 ->where('isBounce', false)->where('mailbox', $this->mailbox->key)
                 ->where('created_at', '>=', Carbon::now('Asia/Manila')->subDays(30)->format('Y-m-d H:i:s'))
-                ->orderBy('id')->limit(300)->get(['id', 'senderEmail', 'senderName', 'companyId', 'receivedAt']);
+                ->orderBy('id')->limit(300)->get(['id', 'usersId', 'senderEmail', 'senderName', 'subject', 'mailbox', 'companyId', 'readAt', 'receivedAt', 'created_at'])
+                ->reject(function ($r) { return DmarcReports::is((string) $r->senderEmail, (string) $r->subject) && DmarcReports::file($r); });
         } catch (\Throwable $e) {
             return 0;
         }

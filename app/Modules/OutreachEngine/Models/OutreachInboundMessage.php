@@ -123,6 +123,18 @@ class OutreachInboundMessage extends BaseModel
     }
 
     /**
+     * Scope: What people wrote: no bounces, no DMARC reports (those sit in the Trash under
+     * a hidden sender). Every number of replies counts these.
+     */
+    public function scopeFromPeople($query, $userId)
+    {
+        return $query->where('isBounce', false)->where(function ($q) use ($userId) {
+            $q->whereNull('leadId')->orWhereNotIn('leadId', OutreachLead::query()->forUser($userId)
+                ->where('emailSource', OutreachLead::SOURCE_DMARC)->select('id'));
+        });
+    }
+
+    /**
      * Scope: Bounce notifications only.
      */
     public function scopeBounces($query)

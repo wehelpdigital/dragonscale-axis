@@ -395,7 +395,7 @@ class FlowController extends Controller
         $live = $flowTables ? OutreachFlowRun::query()->active()->forUser($userId)->live() : null;
 
         $unread = OutreachInboundMessage::query()->active()->forUser($userId)->inbound()->unread()
-            ->where('isBounce', false)->whereNotNull('leadId')->count();
+            ->fromPeople($userId)->whereNotNull('leadId')->count();
 
         $sent = OutreachEmailLog::query()->active()->forUser($userId)
             ->whereIn('status', [OutreachEmailLog::STATUS_SENT, OutreachEmailLog::STATUS_BOUNCED])->whereNotNull('sentAt');
@@ -489,7 +489,7 @@ class FlowController extends Controller
             ->orderByDesc('sentAt')->orderByDesc('id')->limit(12)->get(['id', 'leadId', 'isFollowUp', 'sentAt']);
 
         $replies = OutreachInboundMessage::query()->active()->forUser($userId)->inbound()
-            ->where('isBounce', false)->whereNotNull('leadId')
+            ->fromPeople($userId)->whereNotNull('leadId')
             ->orderByDesc('receivedAt')->orderByDesc('id')->limit(12)->get(['id', 'leadId', 'receivedAt']);
 
         $names = OutreachLead::query()->forUser($userId)

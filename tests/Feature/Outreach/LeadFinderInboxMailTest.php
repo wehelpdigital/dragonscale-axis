@@ -610,7 +610,7 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertSame(['Ana Cruz', OutreachLead::OUTREACH_REPLIED, 'inbox'], [$ana->businessName, $ana->outreachStatus, $ana->emailSource]);
         $this->assertSame(2, OutreachInboundMessage::query()->where('leadId', $ana->id)->count());
         $threads = collect($this->getJson(route('outreach.inbox.threads'))->assertOk()->json('data.threads'));
-        $this->assertSame(['Ana Cruz', 'Google DMARC'], $threads->pluck('businessName')->sort()->values()->all());
+        $this->assertSame(['Ana Cruz'], $threads->pluck('businessName')->all());   // the DMARC report went to the Trash
         $this->assertSame(2, $threads->firstWhere('businessName', 'Ana Cruz')['unreadCount']);
         $this->assertSame(1, OutreachLead::query()->where('email', 'new.client@gmail.test')->count());
 
@@ -637,6 +637,100 @@ class LeadFinderInboxMailTest extends OutreachTestCase
         $this->assertContains('Old Sender', collect($this->getJson(route('outreach.inbox.threads'))->json('data.threads'))->pluck('businessName')->all());
         $this->assertNull($stale->fresh()->leadId);
         $this->assertNull($bounce->fresh()->leadId);
+    }
+
+    public function test_dmarc_reports_go_to_the_trash_and_count_nowhere(): void
+    {
+        // (the user: "all dmarc emails should not be counted and should be auto put to trash")
+        $this->sendingSettings();
+        $ana = $this->incoming('new.client@gmail.test', 'Hi, can you list my homestay?', ['fromName' => 'Ana Cruz', 'subject' => 'Listing']);
+        $google = $this->incoming('noreply-dmarc-support@google.com', 'Attached.', ['fromName' => 'Google DMARC', 'subject' => 'Report domain: johntugare.test Submitter: google.com Report-ID: 123']);
+        $this->incoming('noreply@dmarc.yahoo.com', 'This is an aggregate report', ['fromName' => 'Yahoo', 'subject' => 'Report Domain: johntugare.test Submitter: Yahoo']);
+        $this->incoming('postmaster@amazonses.com', 'Attached.', ['fromName' => 'Amazon SES', 'subject' => 'Dmarc Aggregate Report Domain: {johntugare.test} Submitter: {Amazon SES}']);
+        // a person who writes about DMARC, and a lead of a search, stay
+        $this->incoming('it.guy@office.test', 'Your DMARC reports say p=none.', ['fromName' => 'Ben IT', 'subject' => 'Re: DMARC report settings']);
+        $resort = $this->lead(4);
+        $this->incoming($resort->email, 'See our report', ['subject' => 'DMARC report for you']);
+
+        $data = $this->getJson(route('outreach.inbox.threads'))->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing(['Ana Cruz', 'Ben IT', 'Sunset Resort 4'], array_column($data['threads'], 'businessName'));
+        $this->assertSame(3, $data['unreadTotal']);
+        $this->assertSame(0, $data['unmatchedCount']);
+        $this->assertSame(3, $this->getJson(route('outreach.inbox.waiting'))->json('data.count'));
+
+        // in the Trash, read, and they open
+        $trash = collect($this->getJson(route('outreach.inbox.threads', ['view' => 'trash']))->assertOk()->json('data.threads'));
+        $this->assertEqualsCanonicalizing(['Google DMARC', 'Yahoo', 'Amazon SES'], $trash->pluck('businessName')->all());
+        $this->assertSame([0, 0, 0], $trash->pluck('unreadCount')->all());
+        $open = $this->getJson(route('outreach.inbox.thread', ['conversationId' => $trash->firstWhere('businessName', 'Google DMARC')['id']]))->assertOk()->json('data');
+        $this->assertStringContainsString('Report domain: johntugare.test', json_encode($open['entries']));
+
+        // no lead, no reply, no unread email anywhere
+        $this->assertNotNull($google->fresh()->readAt);
+        $this->assertSame(0, OutreachLead::query()->active()->where('email', 'like', '%dmarc%')->count());
+        $this->assertSame(3, OutreachLead::query()->active()->count());
+        $this->assertSame(3, OutreachInboundMessage::query()->active()->inbound()->fromPeople($this->admin()->id)->count());
+        $this->assertSame(0, OutreachInboundMessage::query()->active()->unread()->where('senderEmail', 'like', '%dmarc%')->count());
+
+        // the next one of the same sender stays there too, also after the Trash was emptied
+        $this->incoming('noreply-dmarc-support@google.com', 'Attached.', ['fromName' => 'Google DMARC', 'subject' => 'Report domain: johntugare.test Submitter: google.com Report-ID: 124']);
+        $this->assertCount(3, $this->ids(['view' => 'trash']));
+        $this->organize($trash->pluck('id')->all(), 'forget')->assertOk();
+        $this->assertCount(0, $this->ids(['view' => 'trash']));
+        $this->incoming('noreply-dmarc-support@google.com', 'Attached.', ['fromName' => 'Google DMARC', 'subject' => 'Report domain: johntugare.test Submitter: google.com Report-ID: 125']);
+        $this->assertCount(1, $this->ids(['view' => 'trash']));
+        $this->assertCount(3, $this->ids([]));
+        $this->assertNotNull($ana->fresh()->leadId);
+    }
+
+    public function test_checking_the_mailbox_does_not_count_dmarc_reports_as_new(): void
+    {
+        $this->sendingSettings();
+        $this->app->bind(ImapClientService::class, function ($app, $params) {
+            return new FakeCheckImap($params['settings']);
+        });
+        FakeCheckImap::$found = 1;
+        FakeCheckImap::$messages = [['uid' => '901', 'uidValidity' => '7', 'from' => 'dmarcreport@microsoft.com', 'fromName' => 'DMARC Aggregate Report', 'messageId' => 'ms1@them.test',
+            'subject' => 'Report Domain: johntugare.test Submitter: enterprise.protection.outlook.com', 'text' => 'Attached.', 'date' => Carbon::now('Asia/Manila')->format('Y-m-d H:i:s')]];
+
+        $res = $this->postJson(route('outreach.inbox.fetch'))->assertOk();
+        $this->assertSame(0, $res->json('data.stored'));
+        $this->assertStringContainsString('nothing new. 1 DMARC report went to the Trash.', $res->json('message'));
+        $this->assertStringContainsString('in the Trash', implode(' ', $res->json('data.lines')));
+        $this->assertCount(0, $this->ids([]));
+    }
+
+    public function test_the_dmarc_reports_that_came_in_before_are_moved_to_the_trash(): void
+    {
+        $this->sendingSettings();
+        $me = $this->admin()->id;
+        // as they were stored until now: a contact each, with an open conversation
+        $old = function ($email, $name, $subject, ?OutreachLead $lead) use ($me) {
+            $lead = $lead ?: \App\Modules\OutreachEngine\Services\Inbox\Contacts::forSender($me, $email, $name);
+            Conversations::open($me, (int) $lead->id, 'main', null, OutreachConversation::SOURCE_REPLY);
+
+            return OutreachInboundMessage::create(['usersId' => $me, 'leadId' => $lead->id, 'mailbox' => 'main', 'senderEmail' => $email, 'senderName' => $name, 'subject' => $subject,
+                'bodyText' => 'x', 'direction' => OutreachInboundMessage::DIRECTION_INBOUND, 'isBounce' => false, 'isReplied' => false, 'receivedAt' => Carbon::now('Asia/Manila')->subDay(), 'delete_status' => 'active']);
+        };
+        $google = $old('noreply-dmarc-support@google.com', 'Google DMARC', 'Report domain: a.test Submitter: google.com', null);
+        $old('noreply-dmarc-support@google.com', 'Google DMARC', 'Report domain: b.test Submitter: google.com', null);
+        // the same address also sent a real email: that stays
+        $mixed = $old('postmaster@host.test', 'Host', 'Report Domain: a.test Submitter: host.test', null);
+        $real = $old('postmaster@host.test', 'Host', 'Your server was moved', null);
+        $person = $old('ana@client.test', 'Ana', 'Listing', null);
+        $oldGoogle = (int) $google->leadId;
+
+        $this->assertSame(3, \App\Modules\OutreachEngine\Services\Inbox\DmarcReports::sweep());
+        $this->assertSame(0, \App\Modules\OutreachEngine\Services\Inbox\DmarcReports::sweep());   // again: nothing left to move
+
+        $this->assertEqualsCanonicalizing(['Host', 'Ana'], array_column($this->getJson(route('outreach.inbox.threads'))->json('data.threads'), 'businessName'));
+        $this->assertCount(2, $this->ids(['view' => 'trash']));
+        $this->assertSame('deleted', OutreachLead::query()->find($oldGoogle)->delete_status);
+        $this->assertNotSame($oldGoogle, (int) $google->fresh()->leadId);
+        $this->assertSame((int) $real->leadId, (int) $real->fresh()->leadId);
+        $this->assertNotSame((int) $real->leadId, (int) $mixed->fresh()->leadId);
+        $this->assertSame((int) $person->leadId, (int) $person->fresh()->leadId);
+        $this->assertSame(5, OutreachInboundMessage::query()->active()->count());   // nothing was deleted
     }
 
     public function test_other_mail_lists_senders_that_match_no_lead_to_answer_or_delete(): void

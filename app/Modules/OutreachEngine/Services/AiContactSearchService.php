@@ -19,10 +19,11 @@ use Illuminate\Support\Facades\Log;
  *
  * Cost per lead: the tokens (search results and fetched pages count as input, the
  * thinking and answer as output) plus $10 per 1,000 web searches. Both go on the
- * usage meter, and the month's AI spending limit is checked before every request.
+ * usage meter as research, and the research budget (or, without one, the month's AI
+ * limit) is checked before every lead.
  *
  * Never throws. search() always returns the same shape; 'paused' means "not now,
- * try this lead again later" (spending limit, or Anthropic busy/rate-limited),
+ * try this lead again later" (budget used up, no credits left at Anthropic, or it is busy),
  * 'error' means this lead's search itself failed.
  */
 class AiContactSearchService
@@ -39,6 +40,10 @@ class AiContactSearchService
 
     /** The server loop can stop with pause_turn; resend at most this many times. */
     const MAX_CONTINUATIONS = 3;
+
+    /** Rough size of one lead's research, for the estimates on the pages. */
+    const EST_INPUT_TOKENS = 45000;
+    const EST_OUTPUT_TOKENS = 1800;
 
     /** Pages the AI may open per lead, on top of its searches. Web fetch has no fee. */
     const MAX_FETCHES = 3;
@@ -127,6 +132,19 @@ PROMPT;
     }
 
     /**
+     * Rough US dollars for researching one lead on the current model, or null when the
+     * model has no price on file. Measured on real leads: 30-60K input tokens (search
+     * results and pages) and 1-2K output; the searches are added on top.
+     */
+    public function perLeadUsd(): ?float
+    {
+        $searches = max(1, min(5, (int) ($this->settings->aiSearchesPerLead ?: 3)));
+        $tokens = ApiPricing::llmCost($this->model(), self::EST_INPUT_TOKENS, self::EST_OUTPUT_TOKENS);
+
+        return $tokens === null ? null : $tokens + $searches * ApiPricing::AI_WEB_SEARCH_PER_1000 / 1000;
+    }
+
+    /**
      * Look this lead up on the web.
      *
      * @return array{email: ?string, phone: ?string, facebookUrl: ?string, website: ?string,
@@ -157,9 +175,9 @@ PROMPT;
         }
 
         $guard = new SpendGuard($this->settings);
-        if ($guard->aiBlocked()) {
+        if ($guard->researchBlocked()) {
             $result['paused'] = true;
-            $result['error'] = $guard->reason(SpendGuard::AI);
+            $result['error'] = $guard->reason(SpendGuard::RESEARCH);
 
             return $result;
         }
@@ -303,12 +321,13 @@ PROMPT;
             (int) ($usage['input_tokens'] ?? 0)
                 + (int) ($usage['cache_creation_input_tokens'] ?? 0)
                 + (int) ($usage['cache_read_input_tokens'] ?? 0),
-            (int) ($usage['output_tokens'] ?? 0)
+            (int) ($usage['output_tokens'] ?? 0),
+            OutreachApiUsage::PURPOSE_RESEARCH
         );
 
         $searches = (int) data_get($usage, 'server_tool_use.web_search_requests', 0);
         if ($searches > 0) {
-            ApiUsageService::record($userId, OutreachApiUsage::API_AI_WEB_SEARCH, $model, $searches);
+            ApiUsageService::record($userId, OutreachApiUsage::API_AI_WEB_SEARCH, $model, $searches, 0, 0, OutreachApiUsage::PURPOSE_RESEARCH);
         }
     }
 
@@ -405,6 +424,16 @@ PROMPT;
         if ($status === 429 || $status === 529 || $status >= 500) {
             $result['paused'] = true;
             $result['error'] = 'Claude is busy right now (HTTP ' . $status . '). This lead is tried again shortly.';
+
+            return $result;
+        }
+
+        // The account, not the lead: no credits left, a spending limit set at Anthropic, or a key
+        // that no longer works. Every lead would be refused the same way, so they wait instead.
+        if (in_array($status, [401, 402, 403], true) || preg_match('/credit balance|usage limit|billing/i', $message)) {
+            $result['paused'] = true;
+            $result['error'] = 'Claude refused the key (HTTP ' . $status . '): ' . mb_substr($message, 0, 200)
+                . ' The leads wait, and the research carries on by itself once the key works again (its credits renew, or a new key is saved in Settings).';
 
             return $result;
         }
