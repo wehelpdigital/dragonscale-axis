@@ -34,37 +34,25 @@ final class PlanResults
 
     // ------------------------------------------------------------------ closing and opening a batch
 
-    /** Mark the batch done. What is still to do moves to the next open batch. Returns how many moved. */
+    /** Mark the batch done. What is still to do stays in it as not done (the next analysis plans it again). Returns how many. */
     public static function close(SeoPlanBatch $b, string $who): int
     {
         $now = Carbon::now();
-        $left = SeoPlanItem::active()->where('batchId', $b->id)->where('status', SeoPlanItem::TODO)->orderBy('itemOrder')->get();
-        if ($left->isNotEmpty()) {
-            $next = SeoPlanBatch::active()->forUser($b->usersId)->where('businessKey', $b->businessKey)->where('status', SeoPlanBatch::OPEN)->where('id', '!=', $b->id)
-                ->orderByRaw('CASE WHEN number > ? THEN 0 ELSE 1 END', [$b->number])->orderBy('number')->first();
-            if (!$next) {
-                $number = (int) SeoPlanBatch::active()->forUser($b->usersId)->where('businessKey', $b->businessKey)->max('number') + 1;
-                $next = SeoPlanBatch::create(['usersId' => $b->usersId, 'businessKey' => $b->businessKey, 'planId' => $b->planId, 'number' => $number, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']);
-            }
-            // in front of what is there: they were due first
-            SeoPlanItem::where('batchId', $next->id)->increment('itemOrder', $left->count());
-            foreach ($left as $n => $i) {
-                $i->update(['batchId' => $next->id, 'itemOrder' => $n + 1]);
-            }
-        }
         $start = $b->startedAt ?: $now;
         $b->update([
             'status' => SeoPlanBatch::DONE, 'doneAt' => $now, 'doneBy' => mb_substr($who, 0, 120), 'startedAt' => $start,
             'baseline' => self::baseline($b, $start), 'records' => [], 'nextRecordAt' => self::due($now, self::DAYS[0]),
         ]);
 
-        return $left->count();
+        return SeoPlanItem::active()->where('batchId', $b->id)->where('status', SeoPlanItem::TODO)->count();
     }
 
-    /** Open it again: its results start over when it is marked done again. */
-    public static function reopen(SeoPlanBatch $b): void
+    /** Open it again: its results start over when it is marked done again. Returns how many things left it, because a newer batch has them. */
+    public static function reopen(SeoPlanBatch $b): int
     {
         $b->update(['status' => SeoPlanBatch::OPEN, 'doneAt' => null, 'doneBy' => null, 'baseline' => null, 'records' => null, 'nextRecordAt' => null]);
+
+        return PlanMaker::dropHeld($b);
     }
 
     /** The day a record can be made: N full days after, plus Search Console's delay. */
@@ -380,7 +368,7 @@ final class PlanResults
                 $ids && $from->lte($to) ? array_values(Reports::daily($ids, $from->copy(), $to->copy())) : []),
             'others' => $others->map(fn ($o) => ['id' => $o->id, 'name' => $o->name(), 'day' => $o->doneAt->timezone('Asia/Manila')->toDateString()])->all(),
             'items' => $items->map(fn (SeoPlanItem $i) => [
-                'id' => $i->id, 'title' => $i->title, 'area' => $i->area, 'site' => optional($sites[$i->siteId] ?? null)->name, 'url' => $i->url, 'resultUrl' => $i->resultUrl, 'status' => $i->status,
+                'id' => $i->id, 'title' => $i->title, 'area' => $i->area, 'group' => TaskGroups::name($i->taskGroup), 'site' => optional($sites[$i->siteId] ?? null)->name, 'url' => $i->url, 'resultUrl' => $i->resultUrl, 'status' => $i->status,
                 'doneAt' => $i->doneAt ? $i->doneAt->timezone('Asia/Manila')->format('Y-m-d') : null, 'state' => $i->checkState, 'note' => $i->checkNote,
             ])->all(),
             'keywords' => self::keywords($b, $items, $sites),

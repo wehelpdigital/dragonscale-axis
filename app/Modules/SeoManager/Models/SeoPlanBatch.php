@@ -6,8 +6,9 @@ use App\Models\BaseModel;
 use App\Modules\OutreachEngine\Support\Businesses;
 
 /**
- * A batch of the action plan: a handful of things to do for one company. Marked done, it keeps
- * the numbers from before it and records what changed after it (Services\Plans\PlanResults).
+ * A batch of the action plan: everything one analysis of a company found to do, in task groups.
+ * Marked done, it keeps the numbers from before it and records what changed after it
+ * (Services\Plans\PlanResults).
  */
 class SeoPlanBatch extends BaseModel
 {
@@ -68,6 +69,7 @@ class SeoPlanBatch extends BaseModel
             'name' => $this->name(),
             'businessKey' => $this->businessKey,
             'status' => $this->status,
+            'madeAt' => $fmt($this->created_at),
             'startedAt' => $fmt($this->startedAt),
             'doneAt' => $fmt($this->doneAt),
             'doneBy' => $this->doneBy,

@@ -13,6 +13,7 @@ use App\Modules\SeoManager\Services\Plans\PlanDrafts;
 use App\Modules\SeoManager\Services\Plans\PlanMaker;
 use App\Modules\SeoManager\Services\Plans\PlanResults;
 use App\Modules\SeoManager\Services\Plans\Plans;
+use App\Modules\SeoManager\Services\Plans\TaskGroups;
 use App\Modules\SeoManager\Services\SeoAi;
 use App\Modules\SeoManager\Support\SeoExport;
 use Carbon\Carbon;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * SEO Manager > Action plan: per company, everything there is to do (found in all the data
- * together), in batches. A thing marked done is looked at on the website again and again
+ * together): one batch per analysis, its things in task groups. A thing marked done is looked at on the website again and again
  * (PlanChecks); a batch marked done goes to Reports > Batches with what changed after it.
  */
 class PlansController extends SeoController
@@ -44,7 +45,7 @@ class PlansController extends SeoController
             'companies' => $companies,
             'business' => isset($companies[$key]) ? $key : $this->first($companies),
             'batchId' => (int) $request->batch ?: null,
-            'sizes' => SeoPlan::SIZES,
+            'groups' => TaskGroups::brief(),
             'aiReady' => (new SeoAi(SeoSetting::for($this->uid())))->ready(),
         ]);
     }
@@ -82,7 +83,7 @@ class PlansController extends SeoController
                     'checkedAt' => $s->lastAnalyzedAt ? Carbon::parse($s->lastAnalyzedAt)->timezone('Asia/Manila')->format('Y-m-d H:i') : null])->values()->all(),
                 'batches' => $mine->where('status', SeoPlanBatch::OPEN)->count(),
                 'doneBatches' => $mine->where('status', SeoPlanBatch::DONE)->count(),
-                'todo' => (int) $rows->where('status', SeoPlanItem::TODO)->sum('n'),
+                'todo' => (int) $mine->where('status', SeoPlanBatch::OPEN)->flatMap(fn ($x) => $items[$x->id] ?? [])->where('status', SeoPlanItem::TODO)->sum('n'),
                 'notSeen' => (int) $rows->where('status', SeoPlanItem::DONE)->whereIn('checkState', [SeoPlanItem::MISSING, SeoPlanItem::BACK])->sum('n'),
                 'busy' => isset($busy[$b['key']]),
             ];
@@ -111,14 +112,14 @@ class PlansController extends SeoController
         $batches = SeoPlanBatch::active()->forUser($this->uid())->where('businessKey', $key)->orderBy('number')->get();
         $items = SeoPlanItem::active()->whereIn('batchId', $batches->pluck('id'))->get(['id', 'batchId', 'status', 'checkState', 'siteId'])->groupBy('batchId');
         $batch = $batches->firstWhere('id', (int) $request->batchId)
-            ?: $batches->first(fn ($b) => $b->status === SeoPlanBatch::OPEN) ?: $batches->last();
+            ?: $batches->last(fn ($b) => $b->status === SeoPlanBatch::OPEN) ?: $batches->last();
 
         return $this->ok('OK', [
             'companies' => array_values($companies),
             'business' => $key,
             'plan' => $plan ? $this->planBrief($plan) : null,
             'last' => $last ? ['id' => $last->id, 'at' => optional($last->finishedAt)->timezone('Asia/Manila')?->format('Y-m-d H:i'), 'ai' => $last->aiSource,
-                'sites' => $last->stats['sites'] ?? [], 'items' => $last->stats['items'] ?? 0, 'batches' => $last->stats['batches'] ?? 0] : null,
+                'sites' => $last->stats['sites'] ?? [], 'items' => $last->stats['items'] ?? 0, 'groups' => $last->stats['groups'] ?? 0, 'batch' => $last->stats['batch'] ?? null] : null,
             'batches' => $batches->map(fn (SeoPlanBatch $b) => $b->toBrief($items[$b->id] ?? []))->values()->all(),
             'batchId' => $batch ? $batch->id : null,
         ] + ($batch ? $this->batchItems($batch) : ['items' => [], 'issues' => new \stdClass()]));
@@ -164,7 +165,7 @@ class PlansController extends SeoController
             return $this->fail('Add a website of this company on Sites first.');
         }
         $old = PlanMaker::running($this->uid(), $key);
-        $plan = $old ?: PlanMaker::start($this->uid(), $key, (int) $request->size);
+        $plan = $old ?: PlanMaker::start($this->uid(), $key);
         $id = $plan->id;
         $this->later([Plans::class, 'push'], $id);
 
@@ -207,6 +208,9 @@ class PlansController extends SeoController
             return $this->fail('Not found. Reload the page.', 404);
         }
         $note = trim(mb_substr((string) $request->note, 0, 1000)) ?: null;
+        if ($batch->status === SeoPlanBatch::DONE && $i->status !== SeoPlanItem::DONE) {
+            return $this->fail('Its batch is marked done. Open the batch again first.');
+        }
         switch ((string) $request->act) {
             case 'done':
                 $url = trim((string) $request->url);
@@ -292,17 +296,19 @@ class PlansController extends SeoController
                 if (!SeoPlanItem::active()->where('batchId', $b->id)->where('status', SeoPlanItem::DONE)->exists()) {
                     return $this->fail('Mark at least one thing in it done first.');
                 }
-                $moved = DB::transaction(fn () => PlanResults::close($b, $this->who()));
+                $left = PlanResults::close($b, $this->who());
                 Plans::forget($this->uid());
 
-                return $this->ok($b->name() . ' is done. ' . ($moved ? $moved . ' thing' . ($moved === 1 ? '' : 's') . ' still to do moved to the next batch. ' : '') . 'Reports > Batches records what changes after it.', ['moved' => $moved]);
+                return $this->ok($b->name() . ' is done. ' . ($left ? $left . ' thing' . ($left === 1 ? ' was' : 's were') . ' not done: the next analysis plans ' . ($left === 1 ? 'it' : 'them') . ' again. ' : '')
+                    . 'Reports > Batches records what changes after it.', ['left' => $left]);
             case 'reopen':
                 if ($b->status !== SeoPlanBatch::DONE) {
                     return $this->fail('This batch is open already.');
                 }
-                PlanResults::reopen($b);
+                $gone = DB::transaction(fn () => PlanResults::reopen($b));
 
-                return $this->ok($b->name() . ' is open again. Its results start over when you mark it done.');
+                return $this->ok($b->name() . ' is open again. Its results start over when you mark it done.'
+                    . ($gone ? ' ' . $gone . ' thing' . ($gone === 1 ? ' it had is' : 's it had are') . ' in a newer batch now, so only that one keeps ' . ($gone === 1 ? 'it' : 'them') . '.' : ''));
             case 'delete':
                 SeoPlanItem::where('batchId', $b->id)->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
                 $b->update(['delete_status' => 'deleted']);

@@ -3,12 +3,13 @@
 namespace App\Modules\SeoManager\Models;
 
 use App\Models\BaseModel;
+use App\Modules\SeoManager\Services\Plans\TaskGroups;
 use Carbon\Carbon;
 
 /**
  * One thing to do in a batch of the action plan. status is what the admin says (todo, done,
  * skipped); checkState is what DS AXIS saw when it looked (Services\Plans\PlanChecks), first
- * right after "Mark done" and then again and again.
+ * right after "Mark done" and then again and again. taskGroup: the kind of work (TaskGroups).
  */
 class SeoPlanItem extends BaseModel
 {
@@ -30,7 +31,7 @@ class SeoPlanItem extends BaseModel
     const EFFORT = ['small' => 0, 'medium' => 1, 'large' => 2];
 
     protected $fillable = [
-        'usersId', 'planId', 'batchId', 'siteId', 'itemOrder', 'title', 'area', 'what', 'why', 'url', 'keyword', 'impact', 'effort',
+        'usersId', 'planId', 'batchId', 'siteId', 'itemOrder', 'taskGroup', 'title', 'area', 'what', 'why', 'url', 'keyword', 'impact', 'effort',
         'issueIds', 'sources', 'writtenBy', 'checkRule', 'before', 'status', 'doneAt', 'doneBy', 'resultUrl', 'note',
         'checkState', 'checkNote', 'checkDetails', 'checks', 'checkedAt', 'confirmedAt', 'nextCheckAt', 'history', 'delete_status',
     ];
@@ -76,6 +77,7 @@ class SeoPlanItem extends BaseModel
             'siteId' => (int) $this->siteId,
             'site' => $site ? $site->name : null,
             'title' => $this->title,
+            'group' => TaskGroups::valid($this->taskGroup) ? $this->taskGroup : TaskGroups::of([], $this->area, $this->checkRule['type'] ?? null),
             'area' => $this->area,
             'what' => $this->what,
             'why' => $this->why,

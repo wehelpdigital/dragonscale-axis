@@ -10,6 +10,7 @@ use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Analyzer;
 use App\Modules\SeoManager\Services\Plans\PlanDrafts;
+use App\Modules\SeoManager\Services\Plans\TaskGroups;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -368,7 +369,7 @@ final class SeoExport
     public static function plan(Builder $q, Collection $batches, Collection $sites, string $filename): StreamedResponse
     {
         $header = [
-            'Item ID', 'Company', 'Batch', 'No.', 'Site', 'Site address', 'What to do', 'How', 'Why', 'Page', 'Search phrase', 'Kind', 'Impact', 'Work',
+            'Item ID', 'Company', 'Batch', 'Task group', 'No.', 'Site', 'Site address', 'What to do', 'How', 'Why', 'Page', 'Search phrase', 'Kind', 'Impact', 'Work',
             'Data it comes from', 'Problems it covers', 'Status', 'Done on', 'Done by', 'Address of the new page or link', 'Note', 'Really done?', 'What was seen',
             'Looked at on', 'Page title (last check)', 'Meta description (last check)', 'H1 (last check)', 'Words on the page', 'Brief for an AI',
         ];
@@ -384,7 +385,7 @@ final class SeoExport
                     $mine = $issues->only($i->issueIds ?: []);
                     $page = $i->url ? ($pages[$i->siteId . '|' . sha1($i->url)] ?? null) : null;
                     $put([
-                        $i->id, $batches[$i->batchId]->business(), $batches[$i->batchId]->name(), $i->itemOrder, $site->name ?? '', $site->url ?? '',
+                        $i->id, $batches[$i->batchId]->business(), $batches[$i->batchId]->name(), TaskGroups::name($i->taskGroup), $i->itemOrder, $site->name ?? '', $site->url ?? '',
                         $i->title, $i->what, $i->why, $i->url, $i->keyword, self::PLAN_AREA[$i->area] ?? $i->area, ucfirst((string) $i->impact), ucfirst((string) $i->effort),
                         implode(', ', array_filter(array_map(fn ($s) => PlanDrafts::SOURCE_LABEL[$s] ?? null, $i->sources ?: []))),
                         $mine->map(fn (SeoIssue $x) => '#' . $x->id . ' ' . rtrim((string) $x->title, '. ') . ($x->url ? ' (' . $x->url . ')' : ''))->implode("\n"),

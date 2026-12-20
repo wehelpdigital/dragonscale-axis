@@ -40,6 +40,10 @@
     .rb-done { list-style: none; margin: 0; padding: 0; }
     .rb-done li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid #eef0f4; overflow-wrap: anywhere; }
     .rb-done li:last-child { border-bottom: 0; }
+    .rb-group { color: #191919; font-size: 13px; font-weight: 600; margin: 14px 0 0; }
+    .rb-group:first-child { margin-top: 0; }
+    #rbItems details { margin-top: 12px; }
+    #rbItems summary { color: #4458b8; font-size: 13px; }
     .rb-done li > i { font-size: 19px; line-height: 1.2; flex: none; }
     .rb-records td, .rb-records th { white-space: nowrap; }
     @media (max-width: 575.98px) {
@@ -254,7 +258,7 @@
                 <div class="row">
                     <div class="col-xl-6"><div class="card"><div class="card-body">
                         <div class="axc-card-head"><div><h5 class="axc-card-title">What was done</h5><span class="axc-card-sub">and whether it is on the website</span></div></div>
-                        <ul class="rb-done" id="rbItems"></ul>
+                        <div id="rbItems"></div>
                     </div></div></div>
                     <div class="col-xl-6"><div class="card"><div class="card-body">
                         <div class="axc-card-head"><div><h5 class="axc-card-title">Keywords: then and now</h5><span class="axc-card-sub">the ones the batch worked on first, then the ones that moved most (1 = top of Google)</span></div></div>
@@ -770,11 +774,15 @@
             ok: ['bx-check-circle text-success', 'Seen on the website'], changed: ['bx-edit text-primary', 'The page changed'], missing: ['bx-x-circle text-danger', 'Not on the website'],
             back: ['bx-revision text-danger', 'It came back'], waiting: ['bx-time-five text-secondary', 'Not seen yet'], unseen: ['bx-check text-secondary', 'Done (cannot be seen from outside)'],
         };
-        $('#rbItems').html(D.items.map((i) => {
-            const w = i.status === 'skipped' ? ['bx-hide text-secondary', 'Skipped'] : (CK[i.state] || CK.waiting);
+        const line = (i) => {
+            const w = i.status === 'skipped' ? ['bx-hide text-secondary', 'Skipped'] : (i.status === 'todo' ? ['bx-circle text-secondary', 'Not done'] : (CK[i.state] || CK.waiting));
             return '<li><i class="bx ' + w[0] + '" aria-hidden="true"></i><div class="min-w-0"><div class="text-dark">' + esc(i.title) + '</div><div class="small text-secondary"><strong>' + w[1] + '</strong>' +
                 (i.doneAt && i.status === 'done' ? ' · done ' + esc(dateFmt(i.doneAt)) : '') + (D.sites.length > 1 && i.site ? ' · ' + esc(i.site) : '') + (i.note && i.status === 'done' ? '<br>' + esc(i.note) : '') + '</div></div></li>';
-        }).join(''));
+        };
+        // by task group, as in the plan; what was not done is folded away
+        const groups = (L) => L.map((i) => i.group).filter((g, n, a) => a.indexOf(g) === n).map((g) => '<h6 class="rb-group">' + esc(g) + '</h6><ul class="rb-done">' + L.filter((i) => i.group === g).map(line).join('') + '</ul>').join('');
+        const was = D.items.filter((i) => i.status === 'done'), not = D.items.filter((i) => i.status !== 'done');
+        $('#rbItems').html(groups(was) + (not.length ? '<details><summary>' + count(not.length, 'thing') + ' not done or skipped</summary><div class="mt-2">' + groups(not) + '</div></details>' : ''));
 
         // keywords
         const mvk = (q) => q.move === 'new' ? '<span class="fi-move up">▲ new on Google</span>' : (q.move === 'lost' ? '<span class="fi-move down">▼ not on Google now</span>' : (q.move === null ? '<span class="fi-move flat">not on Google yet</span>' : move(q.places, 'places')));

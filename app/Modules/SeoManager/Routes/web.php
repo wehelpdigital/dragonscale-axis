@@ -44,7 +44,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/seo-fixes-data', [IssuesController::class, 'fixes'])->name('seo.fixes.data');
     Route::post('/seo-fixes-undo', [IssuesController::class, 'undo'])->name('seo.fixes.undo');
 
-    // action plan: everything there is to do per company, in batches, and whether it was really done
+    // action plan: everything there is to do per company, one batch per analysis, and whether it was really done
     Route::get('/seo-plans', [PlansController::class, 'index'])->name('seo.plans');
     Route::get('/seo-plans-data', [PlansController::class, 'data'])->name('seo.plans.data');
     Route::post('/seo-plans-start', [PlansController::class, 'start'])->name('seo.plans.start');

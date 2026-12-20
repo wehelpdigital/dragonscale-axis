@@ -120,8 +120,11 @@ final class Plans
      */
     public static function sync(?int $userId = null): int
     {
-        $items = SeoPlanItem::active()->whereIn('status', [SeoPlanItem::TODO, SeoPlanItem::DONE])->when($userId, fn ($q) => $q->where('usersId', $userId))
-            ->whereIn('batchId', SeoPlanBatch::active()->when($userId, fn ($q) => $q->where('usersId', $userId))->select('id'))
+        // what was left to do when its batch was marked done stays "not done": the next analysis has it again
+        $mine = fn (?string $status = null) => SeoPlanBatch::active()->when($userId, fn ($q) => $q->where('usersId', $userId))->when($status, fn ($q) => $q->where('status', $status))->select('id');
+        $items = SeoPlanItem::active()->when($userId, fn ($q) => $q->where('usersId', $userId))
+            ->where(fn ($q) => $q->where(fn ($x) => $x->where('status', SeoPlanItem::DONE)->whereIn('batchId', $mine()))
+                ->orWhere(fn ($x) => $x->where('status', SeoPlanItem::TODO)->whereIn('batchId', $mine(SeoPlanBatch::OPEN))))
             ->where('issueIds', 'like', '[%')->where('issueIds', '!=', '[]')->get(['id', 'usersId', 'batchId', 'issueIds', 'status', 'resultUrl', 'note', 'checkState', 'doneAt', 'checkedAt', 'nextCheckAt']);
         $ids = $items->pluck('issueIds')->flatten()->unique()->values();
         $issues = collect();

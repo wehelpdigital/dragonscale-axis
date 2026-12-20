@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * The action plan of a company: everything SEO Manager knows about its websites, read together
- * and written as things to do, in batches.
+ * and written as things to do. One analysis is one batch, its things in task groups (TaskGroups).
  *
  * start() first freshens what is old (a full check of a site not checked for a day, an
  * Ubersuggest research when one is due); tick() waits for those; analyze() then takes the
@@ -30,8 +30,8 @@ use Illuminate\Support\Facades\Schema;
  * all the numbers (page checks, Search Console, Analytics, goals, visitor behaviour, tracked
  * keywords, Ubersuggest, speed) and merges, rewords, orders and adds to it. Anything Claude does
  * not mention stays in as the rules wrote it, and serious problems cannot be dropped. finalize()
- * puts the company's list in batches, best first, after the batches already started; untouched
- * batches of an older plan are replaced by the new ones.
+ * makes the batch of it: group after group, the best first in each. A batch the admin has started
+ * stays, and the new one holds only what is not in it; one nobody started is replaced.
  */
 final class PlanMaker
 {
@@ -50,7 +50,7 @@ final class PlanMaker
     // ------------------------------------------------------------------ start / move on
 
     /** Start the analysis of a company (or return the one already running). */
-    public static function start(int $userId, string $businessKey, int $size = 10): SeoPlan
+    public static function start(int $userId, string $businessKey): SeoPlan
     {
         $open = self::running($userId, $businessKey);
         if ($open) {
@@ -80,7 +80,7 @@ final class PlanMaker
         $plan = SeoPlan::create([
             'usersId' => $userId, 'businessKey' => $businessKey, 'status' => SeoPlan::COLLECTING,
             'siteIds' => $sites->pluck('id')->map(fn ($v) => (int) $v)->values()->all(),
-            'batchSize' => in_array($size, SeoPlan::SIZES, true) ? $size : 10, 'waits' => $waits, 'work' => [], 'stats' => [], 'delete_status' => 'active',
+            'waits' => $waits, 'work' => [], 'stats' => [], 'delete_status' => 'active',
         ]);
 
         return self::tick($plan);
@@ -198,7 +198,7 @@ final class PlanMaker
         $error = null;
         if ($ai->ready() && ($drafts || $data['run'])) {
             try {
-                $out = self::merge($site, $drafts, $ai->json(self::SYSTEM, self::prompt($site, $data, $drafts, $known), self::schema(), self::AI_TOKENS, null, self::AI_TIMEOUT));
+                $out = self::merge($site, $drafts, $ai->json(self::system(), self::prompt($site, $data, $drafts, $known), self::schema(), self::AI_TOKENS, null, self::AI_TIMEOUT));
             } catch (\Throwable $e) {
                 $error = $e->getMessage();
                 Log::warning('SEO action plan AI failed', ['plan' => $plan->id, 'site' => $site->id, 'error' => $error]);
@@ -215,7 +215,9 @@ final class PlanMaker
 
     /**
      * What is in this site's batches already: [skip => PlanDrafts::drafts()'s $skip, planned => titles
-     * of what is under way, done => what was done and what came of it].
+     * of what is under way, done => what was done and what came of it, left => Claude's own ideas that
+     * were still to do when their batch was marked done]. Everything else still to do in a done batch
+     * is found again by the rules.
      */
     private static function known(SeoPlan $plan, SeoSite $site): array
     {
@@ -224,6 +226,7 @@ final class PlanMaker
         $skip = ['issues' => [], 'keys' => []];
         $planned = [];
         $done = [];
+        $left = [];
         $keep = function (SeoPlanItem $i) use (&$skip) {
             array_push($skip['issues'], ...array_map('intval', $i->issueIds ?: []));
             array_push($skip['keys'], ...((array) ($i->checkRule['keys'] ?? [])));
@@ -253,12 +256,52 @@ final class PlanMaker
             if ($b->status === SeoPlanBatch::OPEN && !self::replaceable($b)) {
                 $keep($i);
                 $planned[] = $i->title;
+            } elseif ($b->status === SeoPlanBatch::DONE && !$i->issueIds && empty($i->checkRule['keys']) && $b->doneAt && $b->doneAt->gt(Carbon::now()->subDays(self::REMEMBER_DAYS))) {
+                $left[] = $i->title;
             }
         }
         $skip['issues'] = array_values(array_unique($skip['issues']));
         $skip['keys'] = array_values(array_unique($skip['keys']));
 
-        return ['skip' => $skip, 'planned' => array_slice($planned, 0, 40), 'done' => $done];
+        return ['skip' => $skip, 'planned' => array_slice($planned, 0, 40), 'done' => $done,
+            'left' => array_slice(array_values(array_diff(array_unique($left), $planned, array_column($done, 'did'))), 0, 15)];
+    }
+
+    /** What the open batches of a company hold (but $not): what is in one of them is not put in another. */
+    private static function held(int $userId, string $businessKey, int $not = 0): array
+    {
+        $out = ['issues' => [], 'keys' => [], 'titles' => []];
+        $open = SeoPlanBatch::active()->forUser($userId)->where('businessKey', $businessKey)->where('status', SeoPlanBatch::OPEN)->where('id', '!=', $not)->pluck('id');
+        foreach (SeoPlanItem::active()->whereIn('batchId', $open)->get(['siteId', 'title', 'issueIds', 'checkRule']) as $i) {
+            $out['issues'] += array_fill_keys(array_map('intval', $i->issueIds ?: []), true);
+            $out['keys'] += array_fill_keys(array_map(fn ($k) => $i->siteId . '|' . $k, (array) ($i->checkRule['keys'] ?? [])), true);
+            $out['titles'][$i->siteId . '|' . mb_strtolower((string) $i->title)] = true;
+        }
+
+        return $out;
+    }
+
+    private static function isHeld(array $held, int $siteId, string $title, array $issueIds, array $keys): bool
+    {
+        if ($issueIds) {
+            return !array_diff_key(array_flip($issueIds), $held['issues']);
+        }
+        if ($keys) {
+            return !array_diff_key(array_flip(array_map(fn ($k) => $siteId . '|' . $k, $keys)), $held['keys']);
+        }
+
+        return isset($held['titles'][$siteId . '|' . mb_strtolower($title)]);
+    }
+
+    /** A done batch opened again: what a newer open batch has too leaves it. Returns how many things. */
+    public static function dropHeld(SeoPlanBatch $b): int
+    {
+        $held = self::held((int) $b->usersId, $b->businessKey, (int) $b->id);
+        $out = SeoPlanItem::active()->where('batchId', $b->id)->where('status', SeoPlanItem::TODO)->get()
+            ->filter(fn (SeoPlanItem $i) => self::isHeld($held, (int) $i->siteId, (string) $i->title, $i->issueIds ?: [], (array) ($i->checkRule['keys'] ?? [])));
+        SeoPlanItem::whereIn('id', $out->pluck('id')->all() ?: [0])->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
+
+        return $out->count();
     }
 
     /** An open batch nobody began is replaced by the new plan's. */
@@ -275,7 +318,10 @@ You are the senior SEO consultant of a small Philippine company. You get everyth
 How to write the list:
 - Connect the data. The best items come from two or more sources agreeing: a page many people see on Google but few click, a page that gets visits but no sign-ups, a keyword competitors win while the site has a weak page for it. Say the numbers.
 - Merge drafts that are one job (the title, description and heading of one page; the same fix on many pages in the template) into one item and put every draft's ref in "refs". Reword the rest so a person who is not an SEO expert knows exactly what to change, where, and with which words. When a title, heading or description has to be written, write it.
-- You may add items no draft has (refs empty) when the data clearly shows them. Never repeat what is in "alreadyPlanned" or "alreadyDone".
+- group: the kind of work, so the owner can do one kind in one go. One of:
+{groups}
+  An item that merges drafts of several groups goes where its main work is. Keep the drafts' group unless another one is clearly right.
+- You may add items no draft has (refs empty) when the data clearly shows them. Never repeat what is in "alreadyPlanned" or "alreadyDone". "notDoneYet" are ideas of an earlier plan the owner did not get to: write them again when they still make sense.
 - Order by what brings the most visitors and goals for the least work. Things that stop the site from being found or used come first.
 - A draft you do not mention stays in the plan as it is written, after yours. Drop one (in "drop", with why) only when it would not help this site or another item covers it fully.
 - title: what to do, starting with a verb, under 90 characters. what: the exact change, step by step, short. why: one or two sentences with the numbers it is based on.
@@ -287,6 +333,11 @@ How to write the list:
 
 Rules: plain, easy English, no jargon (explain an SEO word in a few words when it is needed). Use only numbers, pages, keywords and sites that are in the data; never invent any. Nothing that breaks Google's rules (no bought links, hidden text, fake reviews). At most 35 items.
 TXT;
+
+    private static function system(): string
+    {
+        return str_replace('{groups}', implode("\n", array_map(fn ($g) => '  ' . $g['key'] . ': ' . $g['name'] . '. ' . $g['hint'] . '.', TaskGroups::brief())), self::SYSTEM);
+    }
 
     private static function schema(): array
     {
@@ -301,6 +352,7 @@ TXT;
                 'refs' => ['type' => 'array', 'items' => $s],
                 'title' => $s, 'what' => $s, 'why' => $s,
                 'area' => ['type' => 'string', 'enum' => SeoPlanItem::AREAS],
+                'group' => ['type' => 'string', 'enum' => array_keys(TaskGroups::ALL)],
                 'page' => $s, 'keyword' => $s,
                 'impact' => ['type' => 'string', 'enum' => array_keys(SeoPlanItem::IMPACT)],
                 'effort' => ['type' => 'string', 'enum' => array_keys(SeoPlanItem::EFFORT)],
@@ -361,6 +413,7 @@ TXT;
                 array_keys(array_filter((array) ($d['stats']['speed'] ?? []), 'is_array')), array_values(array_filter((array) ($d['stats']['speed'] ?? []), 'is_array'))),
             'alreadyPlanned' => $known['planned'],
             'alreadyDone' => $known['done'],
+            'notDoneYet' => $known['left'],
             'drafts' => array_map(function ($x) use ($cut, $issues, $clean) {
                 $facts = [];
                 foreach (array_slice($x['issueIds'], 0, 3) as $id) {
@@ -370,7 +423,7 @@ TXT;
                 }
                 $one = count($x['issueIds']) === 1 ? ($issues[$x['issueIds'][0]] ?? null) : null;
 
-                return $clean(['ref' => $x['ref'], 'title' => $x['title'], 'area' => $x['area'], 'page' => $x['url'], 'keyword' => $x['keyword'], 'impact' => $x['impact'], 'effort' => $x['effort'],
+                return $clean(['ref' => $x['ref'], 'title' => $x['title'], 'area' => $x['area'], 'group' => $x['taskGroup'], 'page' => $x['url'], 'keyword' => $x['keyword'], 'impact' => $x['impact'], 'effort' => $x['effort'],
                     'what' => $cut($x['what'], 700), 'why' => $cut($x['why'], 400), 'facts' => $facts, 'now' => $one ? $cut($one->currentValue, 200) : null, 'suggested' => $one ? $cut($one->proposedValue, 200) : null,
                     'check' => $x['check']['type']]);
             }, array_slice($drafts, 0, self::MAX_DRAFTS)),
@@ -416,6 +469,7 @@ TXT;
             $url = PlanDrafts::absolute($site, $x['page'] ?? '') ?: (count($urls) === 1 ? $urls[0] : null);
             $keyword = mb_strtolower(trim((string) ($x['keyword'] ?? ''))) ?: (count($from) === 1 ? $from[0]['keyword'] : null);
             $ids = array_values(array_unique(array_merge(...array_column($from, 'issueIds') ?: [[]])));
+            $check = self::check($x, $from, $ids, $url, $keyword);
             $items[] = [
                 'title' => mb_substr($title, 0, 250),
                 'area' => in_array($x['area'] ?? '', SeoPlanItem::AREAS, true) ? $x['area'] : ($from[0]['area'] ?? 'content'),
@@ -426,7 +480,9 @@ TXT;
                 'effort' => isset(SeoPlanItem::EFFORT[$x['effort'] ?? '']) ? $x['effort'] : ($from[0]['effort'] ?? 'medium'),
                 'issueIds' => $ids,
                 'sources' => array_values(array_unique(array_merge(...array_column($from, 'sources') ?: [[]]))),
-                'check' => self::check($x, $from, $ids, $url, $keyword) + ['keys' => array_values(array_filter(array_column($from, 'key')))],
+                // a page to write and a connection to make have their own group, whatever Claude says
+                'taskGroup' => TaskGroups::CHECK[$check['type']] ?? (TaskGroups::valid($x['group'] ?? null) ? $x['group'] : ($from[0]['taskGroup'] ?? TaskGroups::of([], $x['area'] ?? null, $check['type']))),
+                'check' => $check + ['keys' => array_values(array_filter(array_column($from, 'key')))],
                 'writtenBy' => 'ai',
             ];
         }
@@ -482,7 +538,7 @@ TXT;
 
     private static function asItem(array $x): array
     {
-        return array_intersect_key($x, array_flip(['title', 'area', 'what', 'why', 'url', 'keyword', 'impact', 'effort', 'issueIds', 'sources']))
+        return array_intersect_key($x, array_flip(['title', 'area', 'what', 'why', 'url', 'keyword', 'impact', 'effort', 'issueIds', 'sources', 'taskGroup']))
             + ['check' => $x['check'] + ['keys' => array_values(array_filter([$x['key']]))], 'writtenBy' => 'rule'];
     }
 
@@ -499,9 +555,9 @@ TXT;
             . 'First: ' . $drafts[0]['title'] . '.';
     }
 
-    // ------------------------------------------------------------------ batches
+    // ------------------------------------------------------------------ the batch
 
-    /** The company's list, best first, put in batches behind the ones already started. */
+    /** The company's list as one batch: group after group, in each the biggest impact first. Nothing new to do: no batch. */
     private static function finalize(SeoPlan $plan, Collection $sites, array $work): void
     {
         $byId = $sites->keyBy('id');
@@ -514,26 +570,27 @@ TXT;
                 $all[] = $x + ['siteId' => (int) $sid, 'order' => $n];
             }
         }
-        // the biggest impact first; inside it the order each site's list has, the sites taking turns
-        usort($all, fn ($a, $b) => [SeoPlanItem::IMPACT[$a['impact']], $a['order'], $a['siteId']] <=> [SeoPlanItem::IMPACT[$b['impact']], $b['order'], $b['siteId']]);
-
-        $size = max(1, (int) $plan->batchSize);
-        $chunks = array_chunk($all, $size);
-        if (count($chunks) > 1 && count(end($chunks)) < min(3, $size)) {
-            $last = array_pop($chunks);
-            $chunks[count($chunks) - 1] = array_merge(end($chunks), $last);   // no batch of one or two
-        }
+        $group = fn (array $x) => TaskGroups::valid($x['taskGroup'] ?? null) ? $x['taskGroup'] : TaskGroups::of([], $x['area'], $x['check']['type'] ?? null);
+        $place = TaskGroups::order();
+        // inside a group and an impact: the order each site's list has, the sites taking turns
+        $rank = fn (array $x) => [$place[$group($x)], SeoPlanItem::IMPACT[$x['impact']], $x['order'], $x['siteId']];
+        usort($all, fn ($a, $b) => $rank($a) <=> $rank($b));
         $before = self::before($byId, $all);
 
-        DB::transaction(function () use ($plan, $chunks, $before, $work, $all, $byId) {
+        DB::transaction(function () use ($plan, $group, $before, $work, $all, $byId) {
             $old = SeoPlanBatch::active()->forUser($plan->usersId)->where('businessKey', $plan->businessKey)->where('status', SeoPlanBatch::OPEN)->whereNull('startedAt')->lockForUpdate()->get();
             SeoPlanItem::whereIn('batchId', $old->pluck('id')->all() ?: [0])->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
             SeoPlanBatch::whereIn('id', $old->pluck('id')->all() ?: [0])->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
-            $number = (int) SeoPlanBatch::active()->forUser($plan->usersId)->where('businessKey', $plan->businessKey)->max('number');
-            foreach ($chunks as $chunk) {
-                $batch = SeoPlanBatch::create(['usersId' => $plan->usersId, 'businessKey' => $plan->businessKey, 'planId' => $plan->id, 'number' => ++$number, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']);
-                foreach ($chunk as $n => $x) {
+            // a batch started while this one was being written keeps its things
+            $held = self::held((int) $plan->usersId, $plan->businessKey);
+            $all = array_values(array_filter($all, fn ($x) => !self::isHeld($held, $x['siteId'], $x['title'], $x['issueIds'], $x['check']['keys'] ?? [])));
+            $number = null;
+            if ($all) {
+                $number = 1 + (int) SeoPlanBatch::active()->forUser($plan->usersId)->where('businessKey', $plan->businessKey)->max('number');
+                $batch = SeoPlanBatch::create(['usersId' => $plan->usersId, 'businessKey' => $plan->businessKey, 'planId' => $plan->id, 'number' => $number, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']);
+                foreach ($all as $n => $x) {
                     SeoPlanItem::create([
+                        'taskGroup' => $group($x),
                         'usersId' => $plan->usersId, 'planId' => $plan->id, 'batchId' => $batch->id, 'siteId' => $x['siteId'], 'itemOrder' => $n + 1,
                         'title' => mb_substr($x['title'], 0, 255), 'area' => $x['area'], 'what' => $x['what'], 'why' => $x['why'], 'url' => $x['url'], 'keyword' => $x['keyword'],
                         'impact' => $x['impact'], 'effort' => $x['effort'], 'issueIds' => $x['issueIds'], 'sources' => $x['sources'], 'writtenBy' => $x['writtenBy'],
@@ -541,7 +598,7 @@ TXT;
                     ]);
                 }
             }
-            $stats = ['items' => count($all), 'batches' => count($chunks), 'kept' => SeoPlanBatch::active()->forUser($plan->usersId)->where('businessKey', $plan->businessKey)->where('status', SeoPlanBatch::OPEN)->whereNotNull('startedAt')->count(), 'sites' => []];
+            $stats = ['items' => count($all), 'groups' => count(array_unique(array_map($group, $all))), 'batch' => $number, 'sites' => []];
             foreach ($work as $sid => $w) {
                 if (isset($byId[$sid])) {
                     $stats['sites'][] = ['siteId' => (int) $sid, 'name' => $byId[$sid]->name, 'summary' => $w['summary'], 'findings' => $w['findings'], 'sources' => $w['sources'], 'left' => $w['left'],

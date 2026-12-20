@@ -128,8 +128,8 @@ final class PlanDrafts
 
     /**
      * Every thing to do for the site, best first: [ref, key, title, area, what, why, url, keyword,
-     * impact, effort, issueIds, sources, check {type, value}]. key names a draft that comes from
-     * no problem (a Goals idea, a connection to make), so a later plan knows it was given before.
+     * impact, effort, issueIds, sources, check {type, value}, taskGroup]. key names a draft that comes
+     * from no problem (a Goals idea, a connection to make), so a later plan knows it was given before.
      *
      * @param array $skip what is in a batch already, or the admin skipped: [issues => ids, keys => keys]
      */
@@ -190,6 +190,7 @@ final class PlanDrafts
             'issueIds' => $rows->pluck('id')->map(fn ($v) => (int) $v)->all(),
             'sources' => self::sourcesOf($code),
             'check' => $byKeyword && $n === 1 && !$first->url ? ['type' => 'new_page', 'value' => $first->subject] : ['type' => 'problem', 'value' => null],
+            'codes' => [$code],
         ], SeoIssue::SEVERITY_WEIGHT[$worst->severity] ?? 1, $n);
     }
 
@@ -222,6 +223,7 @@ final class PlanDrafts
             'issueIds' => [(int) $i->id],
             'sources' => self::sourcesOf((string) $i->code),
             'check' => $check,
+            'codes' => [(string) $i->code],
         ], $growth ? 4 : (SeoIssue::SEVERITY_WEIGHT[$i->severity] ?? 1), max(1, count($pages)));
     }
 
@@ -287,6 +289,7 @@ final class PlanDrafts
         $d['title'] = mb_substr(trim((string) $d['title']), 0, 250);
         $d['impact'] = isset(SeoPlanItem::IMPACT[$d['impact']]) ? $d['impact'] : 'medium';
         $d['effort'] = isset(SeoPlanItem::EFFORT[$d['effort']]) ? $d['effort'] : 'medium';
+        $d['taskGroup'] = TaskGroups::of($d['codes'] ?? [], $d['area'], $d['check']['type']);
         // high impact first, then the quicker job, then how serious and how many pages
         $d['weight'] = (2 - SeoPlanItem::IMPACT[$d['impact']]) * 100 + (2 - SeoPlanItem::EFFORT[$d['effort']]) * 20 + min(15, $base) + min(4, $n / 3);
 

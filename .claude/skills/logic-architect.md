@@ -1023,11 +1023,12 @@ Undo (seo.fixes.undo) → refused if already undone or the page changed since; b
 Action plan (seo.plans.start, per company; worked by seo:work → Plans::work)
   collecting  sites not checked for 24 h → a check; research due → started; waits ≤ 90 min
   analyzing   per site: PlanDrafts (rules: the complete list) → Claude merges / rewords / orders / adds (nothing serious dropped)
-  done        items in batches of batchSize, best first; untouched batches of the older plan replaced
+  done        one batch: task group after task group, the best first in each (nothing new → no batch)
+              an open batch nobody started is replaced; a started one stays, the new one has only what is not in it
   item done   → checked on the live site now, +1 day, a few days later, weekly (daily while missing), ≤ 180 days
               ok | changed | missing | back | waiting | unseen; its problems follow (and the other way round)
   batch done  → baseline = the 28 days before its first thing was done → records after 7, 14, 28, 56, 84 days (3 days late: Search Console)
-              → Reports > Batches
+              → Reports > Batches; what was left stays "not done" in it, the next analysis plans it again
 
 Extension "DS AXIS SEO Helper" (Bearer seo_..., SeoExtensionToken, 120/min)
   optional since 1.1.0: only keeps what the admin looks at, opens nothing
