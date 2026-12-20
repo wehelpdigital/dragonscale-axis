@@ -1,0 +1,750 @@
+<?php
+
+namespace Tests\Feature\SeoManager;
+
+use App\Modules\SeoManager\Models\SeoDaily;
+use App\Modules\SeoManager\Models\SeoIssue;
+use App\Modules\SeoManager\Models\SeoKeyword;
+use App\Modules\SeoManager\Models\SeoKeywordPosition;
+use App\Modules\SeoManager\Models\SeoPlan;
+use App\Modules\SeoManager\Models\SeoPlanBatch;
+use App\Modules\SeoManager\Models\SeoPlanItem;
+use App\Modules\SeoManager\Models\SeoRun;
+use App\Modules\SeoManager\Models\SeoSite;
+use App\Modules\SeoManager\Models\SeoUbItem;
+use App\Modules\SeoManager\Services\Analyzer;
+use App\Modules\SeoManager\Services\Plans\PlanChecks;
+use App\Modules\SeoManager\Services\Plans\PlanResults;
+use App\Modules\SeoManager\Services\Plans\Plans;
+use Carbon\Carbon;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * SEO Manager > Action plan and Reports > Batches: the analysis of a company writes everything
+ * there is to do in batches (by rules, and with Claude over them), a thing marked done is looked
+ * at on the website again and again, and a batch marked done records what changed after it.
+ * "Today" is 2026-12-18 (SeoTestCase::NOW).
+ */
+class PlansTest extends SeoTestCase
+{
+    private const BASE = 'https://anee.io';
+
+    /** The fake web: address => body, [status, body] or [status, '', headers]. Anything else answers 404. */
+    private array $web = [];
+    /** @var callable|null what Claude answers: fn (array $input) => array */
+    private $claude = null;
+    private array $asked = [];
+    private int $fp = 0;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::fake(function (Request $r) {
+            if (str_contains($r->url(), 'api.anthropic.com')) {
+                $in = json_decode($r['messages'][0]['content'], true);
+                $this->asked[] = $in;
+
+                return $this->claude ? Http::response(self::claudeAnswer(($this->claude)($in))) : Http::response(['error' => ['message' => 'Overloaded']], 529);
+            }
+            $x = $this->web[rtrim($r->url(), '/')] ?? $this->web[$r->url()] ?? [404, 'Not found'];
+            [$status, $body, $headers] = is_array($x) ? $x + [200, '', []] : [200, $x, []];
+
+            return Http::response($body, $status, $headers + ['Content-Type' => str_contains($r->url(), '.xml') ? 'application/xml' : 'text/html']);
+        });
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private function page(string $path, ?string $title = 'Rice farming guide for Filipino farmers today', ?string $desc = null, string $h1 = 'Rice farming', int $words = 500, array $links = []): void
+    {
+        $desc ??= 'How to plant, water and harvest rice in the Philippines: the right season, seeds, fertilizer and pests, step by step for new farmers.';
+        $this->web[self::BASE . rtrim($path, '/')] = str_replace('<h1></h1>', '', self::html($title, $desc, $h1, $words, $links));
+    }
+
+    private function issue(SeoSite $site, string $code, array $over = []): SeoIssue
+    {
+        return SeoIssue::create(array_merge([
+            'usersId' => $site->usersId, 'siteId' => $site->id, 'fingerprint' => 'fp' . ++$this->fp, 'code' => $code, 'category' => 'content', 'severity' => 'medium',
+            'title' => 'A problem: ' . $code, 'detail' => 'Details of it.', 'status' => SeoIssue::OPEN, 'fixType' => 'manual', 'delete_status' => 'active',
+        ], $over));
+    }
+
+    private function checked(SeoSite $site, array $over = []): SeoRun
+    {
+        $run = SeoRun::create(array_merge(['usersId' => $site->usersId, 'siteId' => $site->id, 'trigger' => 'manual', 'status' => SeoRun::DONE, 'score' => 70, 'summary' => 'Fine.',
+            'actions' => [], 'steps' => [], 'stats' => ['ran' => ['crawl', 'site'], 'pages' => 12], 'startedAt' => Carbon::now()->subHours(2), 'finishedAt' => Carbon::now()->subHours(2)], $over));
+        $site->update(['score' => $run->score, 'lastRunId' => $run->id, 'lastAnalyzedAt' => $run->finishedAt]);
+
+        return $run;
+    }
+
+    /** One thing in an open batch, ready to be marked done. */
+    private function thing(SeoSite $site, array $check, array $over = [], ?SeoPlanBatch $batch = null): SeoPlanItem
+    {
+        $batch ??= SeoPlanBatch::where('businessKey', $site->businessKey)->where('status', 'open')->first()
+            ?: SeoPlanBatch::create(['usersId' => $site->usersId, 'businessKey' => $site->businessKey, 'planId' => 1, 'number' => 1, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']);
+
+        return SeoPlanItem::create(array_merge(['usersId' => $site->usersId, 'planId' => 1, 'batchId' => $batch->id, 'siteId' => $site->id, 'itemOrder' => SeoPlanItem::count() + 1,
+            'title' => 'Do a thing', 'area' => 'content', 'what' => 'Change it.', 'checkRule' => $check + ['value' => null], 'status' => SeoPlanItem::TODO, 'delete_status' => 'active'], $over));
+    }
+
+    private function markDone(SeoPlanItem $i, array $more = []): array
+    {
+        return $this->actingAs($this->admin())->postJson('/seo-plans-item', ['id' => $i->id, 'act' => 'done'] + $more)->assertOk()->json();
+    }
+
+    /** The look a minute later. */
+    private function look(SeoPlanItem $i): SeoPlanItem
+    {
+        $i->update(['nextCheckAt' => Carbon::now()]);
+        $this->artisan('seo:work');
+
+        return $i->refresh();
+    }
+
+    private function days(SeoSite $site, string $from, string $to, array $row): void
+    {
+        for ($d = Carbon::parse($from); $d->lte(Carbon::parse($to)); $d->addDay()) {
+            SeoDaily::create(['siteId' => $site->id, 'day' => $d->toDateString()] + $row);
+        }
+    }
+
+    // ------------------------------------------------------------------ the analysis
+
+    public function test_by_rules_every_open_problem_ends_up_in_a_batch(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $this->checked($site);
+        $ids = [];
+        foreach (range(1, 12) as $n) {
+            $ids[] = $this->issue($site, 'title_short', ['url' => self::BASE . '/p' . $n, 'severity' => 'low'])->id;
+        }
+        $ids[] = $this->issue($site, 'noindex', ['url' => self::BASE . '/hidden', 'severity' => 'critical', 'category' => 'technical'])->id;
+        $ids[] = $this->issue($site, 'robots_missing', ['severity' => 'medium', 'category' => 'technical'])->id;
+        $ids[] = $this->issue($site, 'ub_keyword_gap', ['subject' => 'corn farming', 'severity' => 'medium', 'category' => 'growth', 'status' => SeoIssue::MANUAL, 'evidence' => ['keyword' => 'corn farming', 'volume' => 900]])->id;
+        $other = $this->site('meetly', 'https://meetly.example');
+        $this->checked($other);
+        $foreign = $this->issue($other, 'title_short', ['url' => 'https://meetly.example/x']);
+
+        $admin = $this->admin();
+        $r = $this->actingAs($admin)->postJson('/seo-plans-start', ['business' => 'anee', 'size' => 5])->assertOk()->json('data');
+        $this->assertSame('analyzing', $r['status'], 'a site checked two hours ago is not checked again');
+        $this->artisan('seo:work')->assertSuccessful();
+
+        $plan = SeoPlan::first();
+        $this->assertSame(SeoPlan::DONE, $plan->status, (string) $plan->error);
+        $items = SeoPlanItem::orderBy('batchId')->orderBy('itemOrder')->get();
+        $this->assertEqualsCanonicalizing($ids, $items->pluck('issueIds')->flatten()->all(), 'every open problem is in exactly one thing to do');
+        $this->assertNotContains($foreign->id, $items->pluck('issueIds')->flatten()->all(), 'another company has its own plan');
+        $this->assertSame('high', $items[0]->impact);
+        $this->assertStringContainsString('/hidden', $items[0]->title);
+        $gap = $items->first(fn ($i) => ($i->checkRule['type'] ?? '') === 'new_page');
+        $this->assertSame('corn farming', $gap->checkRule['value']);
+        $this->assertGreaterThanOrEqual(2, SeoPlanBatch::count());
+        $this->assertSame([1, 2], SeoPlanBatch::orderBy('number')->limit(2)->pluck('number')->all());
+
+        $d = $this->actingAs($admin)->getJson('/seo-plans-data?business=anee')->assertOk()->json('data');
+        $this->assertCount(5, $d['items']);
+        $this->assertNull($d['last']['ai']);
+        $this->assertSame('Batch 1', $d['batches'][0]['name']);
+        $this->assertNotEmpty($d['last']['sites'][0]['sources']);
+        $this->assertArrayHasKey((string) $d['items'][0]['issueIds'][0], $d['issues']);
+        $this->assertStringContainsString('Do this SEO job on the website', $d['items'][0]['brief']);
+    }
+
+    public function test_claude_reads_everything_together_and_what_it_forgets_stays_in(): void
+    {
+        $this->withClaude();
+        $site = $this->site('anee', self::BASE, ['gscStatus' => 'ok']);
+        $this->checked($site, ['stats' => ['ran' => ['crawl', 'site', 'gsc'], 'pages' => 12, 'gsc' => ['clicks' => 420, 'clicksBefore' => 500, 'impressions' => 9000,
+            'topQueries' => [['query' => 'rice farming', 'clicks' => 100, 'impressions' => 4000, 'position' => 6.2]], 'topPages' => [['page' => self::BASE . '/rice', 'clicks' => 90, 'impressions' => 4000, 'ctr' => 0.02, 'position' => 6.2]]]]]);
+        SeoKeyword::create(['usersId' => $site->usersId, 'siteId' => $site->id, 'keyword' => 'rice farming', 'volume' => 2400, 'position' => 6.2, 'targetUrl' => self::BASE . '/rice', 'delete_status' => 'active']);
+        $a = $this->issue($site, 'title_long', ['url' => self::BASE . '/rice', 'currentValue' => 'A very long title', 'proposedValue' => 'Rice farming guide', 'fixField' => 'title']);
+        $b = $this->issue($site, 'desc_missing', ['url' => self::BASE . '/rice']);
+        $serious = $this->issue($site, 'http_error', ['url' => self::BASE . '/gone', 'severity' => 'critical', 'category' => 'technical']);
+        $small = $this->issue($site, 'images_alt', ['url' => self::BASE . '/corn', 'severity' => 'low']);
+        $this->page('/rice');
+
+        $this->claude = function (array $in) {
+            $ref = fn (string $code) => collect($in['drafts'])->first(fn ($d) => str_contains(mb_strtolower($d['title']), $code))['ref'];
+
+            return [
+                'summary' => 'Many people see the rice page, few click it.',
+                'findings' => [['title' => 'Seen a lot, clicked little', 'text' => '4,000 times seen, 90 clicks.']],
+                'items' => [
+                    ['refs' => [$ref('shorten'), $ref('meta description')], 'title' => 'Rewrite the title and description of the rice page', 'what' => 'Title: "Rice farming guide".', 'why' => 'Seen 4,000 times, 90 clicks.',
+                        'area' => 'search', 'page' => '/rice', 'keyword' => 'rice farming', 'impact' => 'high', 'effort' => 'small', 'check' => '', 'checkValue' => ''],
+                    ['refs' => [], 'title' => 'Answer "when to plant rice" on the rice page', 'what' => 'Add a section.', 'why' => 'People search for it.', 'area' => 'content', 'page' => '/rice', 'keyword' => 'when to plant rice',
+                        'impact' => 'medium', 'effort' => 'medium', 'check' => 'text_has', 'checkValue' => 'when to plant rice'],
+                ],
+                'drop' => [['ref' => $ref('describe the pictures'), 'why' => 'Nobody visits that page.'], ['ref' => $ref('open again'), 'why' => 'Not needed.']],
+            ];
+        };
+        $this->actingAs($this->admin())->postJson('/seo-plans-start', ['business' => 'anee', 'size' => 10])->assertOk();
+        $this->artisan('seo:work');
+
+        // what it was given: everything together
+        $in = $this->asked[0];
+        $this->assertSame(420, $in['searchConsole28Days']['clicks']);
+        $this->assertSame('rice farming', $in['trackedKeywords'][0]['keyword']);
+        $this->assertNotEmpty($in['dataWeHave']);
+        $this->assertSame('no research yet', $in['ubersuggest']);
+
+        $items = SeoPlanItem::orderBy('itemOrder')->get();
+        $merged = $items->firstWhere('title', 'Rewrite the title and description of the rice page');
+        $this->assertEqualsCanonicalizing([$a->id, $b->id], $merged->issueIds);
+        $this->assertSame('problem', $merged->checkRule['type']);
+        $this->assertSame(self::BASE . '/rice', $merged->url);
+        $this->assertSame('ai', $merged->writtenBy);
+        $own = $items->firstWhere('keyword', 'when to plant rice');
+        $this->assertSame(['text_has', 'when to plant rice'], [$own->checkRule['type'], $own->checkRule['value']]);
+        $this->assertSame('Rice farming', $own->before['pages'][self::BASE . '/rice']['h1'], 'the page as it was, read live because no check had it');
+        $this->assertContains($serious->id, $items->pluck('issueIds')->flatten()->all(), 'a serious problem cannot be dropped');
+        $this->assertNotContains($small->id, $items->pluck('issueIds')->flatten()->all());
+
+        $last = $this->actingAs($this->admin())->getJson('/seo-plans-data?business=anee')->json('data.last');
+        $this->assertStringContainsString('Claude', $last['ai']);
+        $this->assertSame('Seen a lot, clicked little', $last['sites'][0]['findings'][0]['title']);
+        $this->assertSame('Nobody visits that page.', $last['sites'][0]['left'][0]['why']);
+    }
+
+    public function test_when_claude_fails_the_rules_write_the_plan_and_it_says_so(): void
+    {
+        $this->withClaude();
+        $site = $this->site('anee', self::BASE);
+        $this->checked($site);
+        $this->issue($site, 'title_short', ['url' => self::BASE . '/a']);
+        $this->actingAs($this->admin())->postJson('/seo-plans-start', ['business' => 'anee']);
+        $this->artisan('seo:work');
+
+        $this->assertSame(SeoPlan::DONE, SeoPlan::first()->status);
+        $this->assertTrue(SeoPlanItem::exists());
+        $this->assertNotEmpty($this->actingAs($this->admin())->getJson('/seo-plans-data?business=anee')->json('data.last.sites.0.aiError'));
+    }
+
+    public function test_an_old_check_is_refreshed_first_and_finish_goes_on_without_it(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $this->checked($site, ['finishedAt' => Carbon::now()->subDays(3), 'startedAt' => Carbon::now()->subDays(3)]);
+        $this->issue($site, 'title_short', ['url' => self::BASE . '/a']);
+        $r = $this->actingAs($this->admin())->postJson('/seo-plans-start', ['business' => 'anee'])->assertOk()->json('data');
+        $this->assertSame('collecting', $r['status']);
+        $this->assertSame('check', $r['waiting'][0]['kind']);
+        $this->assertTrue($r['waiting'][0]['busy']);
+        $this->assertSame(1, SeoRun::where('status', SeoRun::QUEUED)->count());
+
+        // pressed twice: still one analysis
+        $this->actingAs($this->admin())->postJson('/seo-plans-start', ['business' => 'anee'])->assertOk()->assertJsonPath('data.id', $r['id']);
+        $this->assertSame(1, SeoPlan::count());
+
+        $this->actingAs($this->admin())->postJson('/seo-plans-finish', ['id' => $r['id']])->assertOk()->assertJsonPath('data.status', 'analyzing');
+    }
+
+    public function test_a_new_plan_replaces_only_batches_nobody_started(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $this->checked($site);
+        $a = $this->issue($site, 'noindex', ['url' => self::BASE . '/a', 'severity' => 'critical']);
+        foreach (range(1, 6) as $n) {
+            $this->issue($site, ['thin_content', 'h1_missing', 'desc_missing', 'images_alt', 'slow_page', 'broken_links'][$n - 1], ['url' => self::BASE . '/x' . $n]);
+        }
+        $this->page('/a');
+        $start = fn () => [$this->actingAs($this->admin())->postJson('/seo-plans-start', ['business' => 'anee', 'size' => 5])->assertOk(), $this->artisan('seo:work')->run()];
+        $start();
+        $batches = SeoPlanBatch::active()->orderBy('number')->get();
+        $this->assertCount(2, $batches);
+        $first = SeoPlanItem::active()->whereJsonContains('issueIds', $a->id)->first();
+        $this->markDone($first);
+        $skipped = SeoPlanItem::active()->where('batchId', $batches[1]->id)->first();
+        $this->actingAs($this->admin())->postJson('/seo-plans-item', ['id' => $skipped->id, 'act' => 'skip'])->assertOk();
+        $new = $this->issue($site, 'schema_invalid', ['url' => self::BASE . '/new', 'category' => 'schema']);
+        $start();
+
+        $now = SeoPlanBatch::active()->orderBy('number')->get();
+        $this->assertSame($batches[0]->id, $now[0]->id, 'the started batch stays');
+        $this->assertSame('deleted', $batches[1]->refresh()->delete_status);
+        $ids = SeoPlanItem::active()->pluck('issueIds')->flatten();
+        $this->assertSame($ids->count(), $ids->unique()->count(), 'nothing twice');
+        $this->assertContains($new->id, $ids->all());
+        $this->assertNotContains($skipped->issueIds[0], SeoPlanItem::active()->where('batchId', '!=', $batches[0]->id)->pluck('issueIds')->flatten()->all(), 'what was skipped is not brought back');
+    }
+
+    // ------------------------------------------------------------------ was it really done
+
+    public function test_a_problem_marked_done_is_looked_at_again_and_again(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $issue = $this->issue($site, 'title_short', ['url' => self::BASE . '/rice']);
+        $i = $this->thing($site, ['type' => 'problem'], ['issueIds' => [$issue->id], 'url' => self::BASE . '/rice']);
+        $this->page('/rice', 'Rice');
+        $this->markDone($i);
+        $this->assertSame(SeoIssue::DONE, $issue->refresh()->status, 'the problem is done on the Problems page too');
+        $this->assertNotNull(SeoPlanBatch::first()->startedAt);
+
+        $this->artisan('seo:work');
+        $i->refresh();
+        $this->assertSame(SeoPlanItem::MISSING, $i->checkState, (string) $i->checkNote);
+        $this->assertSame('2026-12-19', $i->nextCheckAt->toDateString(), 'not there: looked at every day');
+        $this->assertSame(1, Plans::attention($this->admin()->id));
+
+        // really changed the next day
+        $this->travelTo(Carbon::parse('2026-12-19 10:30:00', 'Asia/Manila'));
+        $this->page('/rice');
+        $this->artisan('seo:work');
+        $i->refresh();
+        $this->assertSame(SeoPlanItem::OK, $i->checkState, (string) $i->checkNote);
+        $this->assertStringContainsString('Rice farming guide for Filipino farmers today', $i->checkNote);
+        $this->assertNotNull($i->confirmedAt);
+        $this->assertSame(2, $i->checks);
+
+        // seen: then after a day, three days, every week
+        $gaps = [];
+        foreach (range(1, 4) as $n) {
+            $at = $i->nextCheckAt->copy();
+            $gaps[] = (int) round(Carbon::now()->diffInDays($at, true));
+            $this->travelTo($at->addMinute());
+            $this->artisan('seo:work');
+            $i->refresh();
+            $this->assertSame(SeoPlanItem::OK, $i->checkState);
+        }
+        $this->assertSame([1, 3, 7, 7], $gaps);
+
+        // it came back
+        $this->page('/rice', 'Rice');
+        $this->travelTo($i->nextCheckAt->copy()->addMinute());
+        $this->artisan('seo:work');
+        $i->refresh();
+        $this->assertSame(SeoPlanItem::BACK, $i->checkState);
+        $this->assertSame(['missing', 'ok', 'back'], array_column($i->history, 'state'));
+
+        // a website that does not answer changes nothing
+        $this->web[self::BASE . '/rice'] = [503, 'Down'];
+        $this->look($i);
+        $this->assertSame(SeoPlanItem::BACK, $i->checkState);
+        $this->assertStringContainsString('answered 503', $i->checkNote);
+    }
+
+    public function test_a_check_that_found_it_again_before_the_change_was_live_is_closed_again(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $issue = $this->issue($site, 'title_short', ['url' => self::BASE . '/rice']);
+        $i = $this->thing($site, ['type' => 'problem'], ['issueIds' => [$issue->id], 'url' => self::BASE . '/rice']);
+        $this->page('/rice');
+        $this->markDone($i);
+        $this->look($i);
+        $this->assertSame(SeoPlanItem::OK, $i->checkState);
+
+        $this->travel(2)->hours();
+        $issue->refresh()->update(['status' => SeoIssue::OPEN, 'doneAt' => null]);
+        $next = $i->nextCheckAt;
+        $this->artisan('seo:work');   // sync sees it open, and looks right away
+        $this->assertSame(SeoIssue::DONE, $issue->refresh()->status);
+        $this->assertSame(2, $i->refresh()->checks);
+        $this->assertTrue($i->nextCheckAt->gte($next->copy()->subMinute()));
+    }
+
+    public static function pageProblems(): array
+    {
+        // code, the page while the problem is there, the page when it is fixed
+        $ok = ['Rice farming guide for Filipino farmers today', null, 'Rice farming', 500];
+
+        return [
+            'title_missing' => ['title_missing', [null, null, 'Rice', 500], $ok],
+            'title cut too short is not fixed' => ['title_long', ['Rice', null, 'Rice', 500], $ok],
+            'desc_missing' => ['desc_missing', ['Rice farming guide for Filipino farmers today', '', 'Rice', 500], $ok],
+            'h1_missing' => ['h1_missing', ['Rice farming guide for Filipino farmers today', null, '', 500], $ok],
+            'thin_content' => ['thin_content', ['Rice farming guide for Filipino farmers today', null, 'Rice', 30], $ok],
+        ];
+    }
+
+    /** @dataProvider pageProblems */
+    #[\PHPUnit\Framework\Attributes\DataProvider('pageProblems')]
+    public function test_page_problems_are_judged_by_the_rules_that_found_them(string $code, array $bad, array $good): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $issue = $this->issue($site, $code, ['url' => self::BASE . '/rice']);
+        $i = $this->thing($site, ['type' => 'problem'], ['issueIds' => [$issue->id], 'url' => self::BASE . '/rice']);
+        $this->page('/rice', ...$bad);
+        $this->markDone($i);
+        $this->assertSame(SeoPlanItem::MISSING, $this->look($i)->checkState, (string) $i->checkNote);
+        $this->page('/rice', ...$good);
+        $this->assertSame(SeoPlanItem::OK, $this->look($i)->checkState, (string) $i->checkNote);
+    }
+
+    public function test_one_job_for_many_pages_says_which_are_left(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $ids = [];
+        foreach (['a', 'b', 'c'] as $p) {
+            $ids[] = $this->issue($site, 'title_short', ['url' => self::BASE . '/' . $p])->id;
+            $this->page('/' . $p);
+        }
+        $this->page('/c', 'Corn');
+        $i = $this->thing($site, ['type' => 'problem'], ['issueIds' => $ids]);
+        $this->markDone($i);
+        $this->look($i);
+        $this->assertSame(SeoPlanItem::MISSING, $i->checkState);
+        $this->assertStringContainsString('2 of 3 are fixed', $i->checkNote);
+        $this->assertStringContainsString('/c', $i->checkNote);
+        $this->assertSame(['ok', 'ok', 'missing'], array_column($i->checkDetails, 'state'));
+
+        $this->page('/c');
+        $this->assertSame('All 3 are fixed.', $this->look($i)->checkNote);
+    }
+
+    public function test_broken_links_errors_and_redirects(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $links = $this->issue($site, 'broken_links', ['url' => self::BASE . '/rice', 'category' => 'links', 'evidence' => ['links' => [['url' => self::BASE . '/dead', 'status' => 404]]]]);
+        $gone = $this->issue($site, 'http_error', ['url' => self::BASE . '/gone', 'category' => 'technical']);
+        $a = $this->thing($site, ['type' => 'problem'], ['issueIds' => [$links->id]]);
+        $b = $this->thing($site, ['type' => 'problem'], ['issueIds' => [$gone->id]]);
+        $this->page('/rice', links: [self::BASE . '/dead']);
+        $this->markDone($a);
+        $this->markDone($b);
+        $this->assertSame(SeoPlanItem::MISSING, $this->look($a)->checkState);
+        $this->assertSame(SeoPlanItem::MISSING, $this->look($b)->checkState);
+
+        $this->page('/rice');
+        $this->web[self::BASE . '/gone'] = [301, '', ['Location' => self::BASE . '/rice']];
+        $this->assertSame(SeoPlanItem::OK, $this->look($a)->checkState, (string) $a->checkNote);
+        $this->look($b);
+        $this->assertSame(SeoPlanItem::OK, $b->checkState, (string) $b->checkNote);
+        $this->assertStringContainsString('/rice', $b->checkNote);
+    }
+
+    public function test_site_wide_and_deeper_problems(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $this->page('', 'anee.io, the farm app for Filipino farmers');
+        $this->page('/rice');
+        $robots = $this->issue($site, 'robots_missing', ['category' => 'technical']);
+        $canon = $this->issue($site, 'canonical_missing', ['category' => 'technical', 'evidence' => ['affected' => [['url' => self::BASE . '/rice', 'note' => null]], 'total' => 1]]);
+        $map = $this->issue($site, 'sitemap_missing', ['category' => 'technical']);
+        $things = array_map(fn ($x) => $this->thing($site, ['type' => 'problem'], ['issueIds' => [$x->id]]), [$robots, $canon, $map]);
+        foreach ($things as $t) {
+            $this->markDone($t);
+            $this->look($t);
+            $this->assertSame(SeoPlanItem::MISSING, $t->checkState, $t->issueIds[0] . ': ' . $t->checkNote);
+        }
+
+        $this->web[self::BASE . '/robots.txt'] = [200, "User-agent: *\nAllow: /\nSitemap: " . self::BASE . "/sitemap.xml\n"];
+        $this->web[self::BASE . '/sitemap.xml'] = self::sitemap([self::BASE . '/', self::BASE . '/rice']);
+        $this->web[self::BASE . '/rice'] = str_replace('</head>', '<link rel="canonical" href="' . self::BASE . '/rice"></head>', $this->web[self::BASE . '/rice']);
+        foreach ($things as $t) {
+            $this->look($t);
+            $this->assertSame(SeoPlanItem::OK, $t->checkState, $t->issueIds[0] . ': ' . $t->checkNote);
+        }
+    }
+
+    public function test_every_kind_of_problem_can_be_looked_at(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $this->page('', 'anee.io, the farm app for Filipino farmers');
+        $this->page('/rice');
+        $this->page('/corn');
+        $this->web[self::BASE . '/robots.txt'] = [200, "User-agent: *\nAllow: /\nSitemap: " . self::BASE . "/sitemap.xml\n"];
+        $this->web[self::BASE . '/sitemap.xml'] = self::sitemap([self::BASE . '/', self::BASE . '/rice']);
+        $this->web['http://anee.io'] = [301, '', ['Location' => self::BASE . '/']];
+        $this->web['https://www.anee.io'] = [301, '', ['Location' => self::BASE . '/']];
+        $run = $this->checked($site);
+        $pages = [['url' => self::BASE . '/rice', 'note' => 'x'], ['url' => self::BASE . '/corn', 'note' => 'y']];
+        $seen = [];
+        foreach (array_keys(Analyzer::HOW) as $code) {
+            foreach ([self::BASE . '/rice', null] as $url) {
+                $x = $this->issue($site, $code, ['url' => $url, 'subject' => 'rice farming', 'lastSeenRunId' => $run->id,
+                    'evidence' => ['affected' => $pages, 'total' => 2, 'pages' => [self::BASE . '/rice', self::BASE . '/corn'], 'links' => [], 'domains' => ['agri.example'], 'domain' => 'agri.example', 'keyword' => 'rice farming']]);
+                $t = $this->thing($site, ['type' => 'problem'], ['issueIds' => [$x->id], 'url' => $url]);
+                $this->markDone($t);
+                $this->look($t);
+                $this->assertStringNotContainsString('could not be checked', (string) $t->checkNote, $code);
+                $this->assertNotSame('', (string) $t->checkNote, $code);
+                $this->assertContains($t->checkState, ['waiting', 'ok', 'changed', 'missing', 'unseen'], $code);
+                $seen[$code . ($url ? ' page' : ' site')] = $t->checkState;
+            }
+        }
+        // what is fine on this website is seen as fixed, not only "not judged"
+        foreach (['robots_missing site', 'robots_blocks_all site', 'robots_no_sitemap site', 'http_no_redirect site', 'host_duplicate site', 'soft_404 site', 'sitemap_missing site', 'sitemap_bad_urls site',
+            'redirect_chain site', 'canonical_multiple page', 'mixed_content site', 'lang_missing page', 'noindex page', 'http_error page', 'slow_page page', 'images_alt page', 'keyword_not_in_title page', 'keyword_not_in_h1 page'] as $k) {
+            $this->assertSame('ok', $seen[$k] ?? null, $k);
+        }
+        $this->assertSame('missing', $seen['title_duplicate page']);
+        $this->assertSame('missing', $seen['favicon_missing site']);
+        $this->assertSame('missing', $seen['viewport_missing site']);
+        $this->assertSame('unseen', $seen['core_web_vitals page'], 'needs the PageSpeed key');
+        $this->assertSame('waiting', $seen['orphan_pages site']);
+    }
+
+    public function test_a_new_page_needs_its_address_and_has_to_say_its_search(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $i = $this->thing($site, ['type' => 'new_page', 'value' => 'corn farming'], ['keyword' => 'corn farming']);
+        $admin = $this->admin();
+        $this->actingAs($admin)->postJson('/seo-plans-item', ['id' => $i->id, 'act' => 'done'])->assertStatus(422);
+        $this->actingAs($admin)->postJson('/seo-plans-item', ['id' => $i->id, 'act' => 'done', 'url' => 'not an address'])->assertStatus(422);
+        $this->markDone($i, ['url' => '/corn', 'note' => 'Published today']);
+        $this->assertSame(self::BASE . '/corn', $i->refresh()->resultUrl);
+
+        $this->assertSame(SeoPlanItem::MISSING, $this->look($i)->checkState);
+        $this->assertStringContainsString('not there yet', $i->checkNote);
+        $this->page('/corn', 'Vegetables to plant this year in the Philippines', h1: 'Vegetables');
+        $this->assertSame(SeoPlanItem::MISSING, $this->look($i)->checkState);
+        $this->page('/corn', 'Corn farming in the Philippines: a guide for 2027', h1: 'Corn farming');
+        $this->assertSame(SeoPlanItem::OK, $this->look($i)->checkState, (string) $i->checkNote);
+    }
+
+    public function test_words_on_a_page_and_changes_a_machine_cannot_judge(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $this->page('/rice');
+        $was = PlanChecks::facts((new PlanChecks())->page(self::BASE . '/rice'));
+        $text = $this->thing($site, ['type' => 'text_has', 'value' => 'When to plant rice?'], ['url' => self::BASE . '/rice']);
+        $any = $this->thing($site, ['type' => 'page_changed'], ['url' => self::BASE . '/rice', 'before' => ['pages' => [self::BASE . '/rice' => $was]]]);
+        $none = $this->thing($site, ['type' => 'none']);
+        foreach ([$text, $any, $none] as $t) {
+            $this->markDone($t);
+            $this->look($t);
+        }
+        $this->assertSame([SeoPlanItem::MISSING, SeoPlanItem::MISSING, SeoPlanItem::UNSEEN], [$text->checkState, $any->checkState, $none->checkState]);
+        $this->assertNull($none->nextCheckAt, 'nothing to look at again');
+
+        $this->web[self::BASE . '/rice'] = str_replace('</body>', '<h2>When to plant rice</h2><p>' . str_repeat('Plant in June. ', 20) . '</p></body>', $this->web[self::BASE . '/rice']);
+        $this->assertSame(SeoPlanItem::OK, $this->look($text)->checkState, (string) $text->checkNote);
+        $this->assertSame(SeoPlanItem::CHANGED, $this->look($any)->checkState, (string) $any->checkNote);
+        $this->assertStringContainsString('words (it had', $any->checkNote);
+    }
+
+    public function test_a_link_from_another_website(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $i = $this->thing($site, ['type' => 'link_from', 'value' => 'farmnews.example'], ['area' => 'links']);
+        $this->markDone($i);
+        $this->assertSame(SeoPlanItem::WAITING, $this->look($i)->checkState);
+
+        $doneAt = $i->doneAt->copy();
+        $this->travel(1)->hours();
+        $this->markDone($i, ['url' => 'farmnews.example/post']);
+        $this->assertTrue($i->refresh()->doneAt->equalTo($doneAt), 'the day it was done stays');
+        $this->web['https://farmnews.example/post'] = '<a href="https://other.example">x</a>';
+        $this->assertSame(SeoPlanItem::MISSING, $this->look($i)->checkState, (string) $i->checkNote);
+        $this->web['https://farmnews.example/post'] = '<a rel="nofollow" href="https://www.anee.io/rice">anee</a>';
+        $this->assertSame(SeoPlanItem::OK, $this->look($i)->checkState);
+        $this->assertStringContainsString('nofollow', $i->checkNote);
+
+        // without an address: when Ubersuggest lists the link
+        $j = $this->thing($site, ['type' => 'link_from', 'value' => 'agri.example']);
+        $this->markDone($j);
+        SeoUbItem::create(['usersId' => $site->usersId, 'siteId' => $site->id, 'captureId' => 1, 'kind' => 'backlink', 'domain' => 'www.agri.example', 'url' => 'https://www.agri.example/a']);
+        $this->assertSame(SeoPlanItem::OK, $this->look($j)->checkState, (string) $j->checkNote);
+    }
+
+    public function test_addresses_inside_our_network_are_never_opened(): void
+    {
+        foreach (['http://127.0.0.1/x', 'http://10.0.0.5/', 'http://localhost/x', 'http://169.254.169.254/latest/meta-data', 'ftp://site.com/x', 'http://intranet/x', 'https://user:pw@site.com/', 'https://site.com:8080/', 'http://[::1]/'] as $u) {
+            $this->assertFalse(PlanChecks::isPublic($u), $u);
+        }
+        $this->assertTrue(PlanChecks::isPublic('https://farmnews.example/post?a=1'));
+        $site = $this->site('anee', self::BASE);
+        $i = $this->thing($site, ['type' => 'link_from', 'value' => 'farmnews.example']);
+        $this->actingAs($this->admin())->postJson('/seo-plans-item', ['id' => $i->id, 'act' => 'done', 'url' => 'http://169.254.169.254/latest'])->assertStatus(422);
+    }
+
+    public function test_problems_from_google_are_settled_by_a_later_full_check_or_by_the_page(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $this->page('/rice');
+        $was = PlanChecks::facts((new PlanChecks())->page(self::BASE . '/rice'));
+        $run = $this->checked($site);
+        $low = $this->issue($site, 'low_ctr', ['url' => self::BASE . '/rice', 'category' => 'search', 'lastSeenRunId' => $run->id]);
+        $strike = $this->issue($site, 'striking_distance', ['url' => self::BASE . '/rice', 'subject' => 'rice farming', 'category' => 'search', 'lastSeenRunId' => $run->id]);
+        SeoKeyword::create(['usersId' => $site->usersId, 'siteId' => $site->id, 'keyword' => 'rice farming', 'position' => 8.4, 'positionAt' => '2026-12-15', 'delete_status' => 'active']);
+        $before = ['pages' => [self::BASE . '/rice' => $was]];
+        $a = $this->thing($site, ['type' => 'problem'], ['issueIds' => [$low->id], 'before' => $before]);
+        $b = $this->thing($site, ['type' => 'problem'], ['issueIds' => [$strike->id], 'before' => $before]);
+        $this->markDone($a);
+        $this->markDone($b);
+        $this->assertSame(SeoPlanItem::MISSING, $this->look($a)->checkState);
+        $this->look($b);
+        $this->assertStringContainsString('"rice farming" is at position 8.4 now.', $b->checkNote);
+
+        $this->page('/rice', 'Rice farming in the Philippines: when, how, how much');
+        $this->assertSame(SeoPlanItem::OK, $this->look($a)->checkState, (string) $a->checkNote);
+        $this->assertSame(SeoPlanItem::CHANGED, $this->look($b)->checkState);
+
+        $this->travel(5)->days();
+        $this->checked($site, ['startedAt' => Carbon::now()->subHour(), 'finishedAt' => Carbon::now(), 'stats' => ['ran' => ['crawl', 'gsc', 'ga', 'keywords']]]);
+        $this->assertSame(SeoPlanItem::OK, $this->look($b)->checkState);
+        $this->assertStringContainsString('did not find it any more', $b->checkNote);
+    }
+
+    // ------------------------------------------------------------------ with Problems
+
+    public function test_what_is_done_on_the_problems_page_is_done_here_too(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $a = $this->issue($site, 'title_short', ['url' => self::BASE . '/a']);
+        $b = $this->issue($site, 'title_short', ['url' => self::BASE . '/b']);
+        $gap = $this->issue($site, 'ub_keyword_gap', ['subject' => 'corn', 'category' => 'growth', 'status' => SeoIssue::GONE]);
+        $one = $this->thing($site, ['type' => 'problem'], ['issueIds' => [$a->id]]);
+        $two = $this->thing($site, ['type' => 'problem'], ['issueIds' => [$b->id]]);
+        $idea = $this->thing($site, ['type' => 'new_page'], ['issueIds' => [$gap->id]]);
+        $admin = $this->admin();
+        $this->actingAs($admin)->postJson('/seo-issues-done', ['id' => $a->id])->assertOk();
+        $this->actingAs($admin)->postJson('/seo-issues-dismiss', ['id' => $b->id])->assertOk();
+        $this->actingAs($admin)->getJson('/seo-plans-data?business=anee')->assertOk()->assertJsonPath('data.batches.0.done', 1)->assertJsonPath('data.batches.0.skipped', 1);
+        $this->assertSame([SeoPlanItem::DONE, 'the Problems page'], [$one->refresh()->status, $one->doneBy]);
+        $this->assertSame(SeoPlanItem::SKIPPED, $two->refresh()->status);
+        $this->assertSame(SeoPlanItem::TODO, $idea->refresh()->status, 'an idea a newer research does not list was not done');
+
+        $this->actingAs($admin)->postJson('/seo-plans-item', ['id' => $one->id, 'act' => 'reopen'])->assertOk();
+        $this->assertSame(SeoIssue::OPEN, $a->refresh()->status);
+        $this->assertNull(SeoPlanBatch::first()->startedAt);
+    }
+
+    // ------------------------------------------------------------------ a batch marked done, and what changed after it
+
+    public function test_a_done_batch_records_what_changed_after_it(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $run = $this->checked($site, ['score' => 60]);
+        $this->page('/rice');
+        $k = SeoKeyword::create(['usersId' => $site->usersId, 'siteId' => $site->id, 'keyword' => 'rice farming', 'volume' => 2400, 'position' => 12, 'positionAt' => '2026-12-16', 'delete_status' => 'active']);
+        SeoKeywordPosition::create(['keywordId' => $k->id, 'siteId' => $site->id, 'day' => '2026-12-10', 'position' => 12]);
+        $this->days($site, '2026-11-01', '2026-12-17', ['gscClicks' => 10, 'gscImpressions' => 1000, 'gscCtr' => 0.01, 'gscPosition' => 12, 'gaSessions' => 20, 'gaUsers' => 18, 'gaEngagedSessions' => 10, 'gaEngagementRate' => 0.5, 'gaAvgEngagementSec' => 30, 'gaKeyEvents' => 2]);
+
+        $issue = $this->issue($site, 'title_short', ['url' => self::BASE . '/rice']);
+        $i = $this->thing($site, ['type' => 'problem'], ['issueIds' => [$issue->id], 'url' => self::BASE . '/rice', 'keyword' => 'rice farming']);
+        $left = $this->thing($site, ['type' => 'none'], ['title' => 'Not done yet']);
+        $b = SeoPlanBatch::first();
+        $admin = $this->admin();
+        $this->actingAs($admin)->postJson('/seo-plans-batch', ['id' => $b->id, 'act' => 'done'])->assertStatus(422);
+        $this->markDone($i);
+        $this->artisan('seo:work');
+        $this->actingAs($admin)->postJson('/seo-plans-batch', ['id' => $b->id, 'act' => 'done'])->assertOk()->assertJsonPath('data.moved', 1);
+
+        $b->refresh();
+        $this->assertSame(SeoPlanBatch::DONE, $b->status);
+        $this->assertNotSame($b->id, $left->refresh()->batchId, 'what is left moves to the next batch');
+        $this->assertSame(['2026-11-20', '2026-12-17'], [$b->baseline['from'], $b->baseline['to']]);
+        $this->assertEquals([10, 1000, 12, 20, 2], [$b->baseline['total']['clicks'], $b->baseline['total']['impressions'], $b->baseline['total']['position'], $b->baseline['total']['sessions'], $b->baseline['total']['keyEvents']]);
+        $this->assertSame(60, $b->baseline['sites'][$site->id]['score']);
+        $this->assertEquals(12, $b->baseline['keywords'][$k->id]);
+
+        $list = $this->actingAs($admin)->getJson('/seo-reports-batches?business=anee')->assertOk()->json('data.batches');
+        $this->assertSame('early', $list[0]['verdict']);
+        $this->assertNotNull($list[0]['readyOn']);
+        $this->assertSame([], $this->actingAs($admin)->getJson('/seo-reports-batches?business=meetly')->json('data.batches'));
+
+        // ten days later, more clicks and a better place
+        $this->days($site, '2026-12-18', '2027-01-20', ['gscClicks' => 15, 'gscImpressions' => 1100, 'gscCtr' => 0.0136, 'gscPosition' => 9, 'gaSessions' => 26, 'gaUsers' => 20, 'gaEngagedSessions' => 16, 'gaEngagementRate' => 0.6, 'gaAvgEngagementSec' => 30, 'gaKeyEvents' => 3]);
+        $k->update(['position' => 7.5, 'positionAt' => '2026-12-28']);
+        $this->travelTo(Carbon::parse('2026-12-27 10:00:00', 'Asia/Manila'));
+        $this->artisan('seo:work');
+        $this->assertSame([], $b->refresh()->records, 'Search Console is three days behind: not yet');
+        $this->travelTo(Carbon::parse('2026-12-29 00:30:00', 'Asia/Manila'));
+        $this->artisan('seo:work');
+        $b->refresh();
+        $this->assertSame([7], array_column($b->records, 'day'));
+        $this->assertSame(['2026-12-19', '2026-12-25'], [$b->records[0]['from'], $b->records[0]['to']]);
+        $this->assertSame('better', $b->records[0]['verdict']);
+        $this->assertEquals(50, $b->records[0]['changes']['clicks']);
+        $this->assertEquals(50, $b->records[0]['changes']['keyEvents']);
+        $this->assertEquals(3, $b->records[0]['changes']['position']);
+        $this->assertSame(1, $b->records[0]['keywords']['up']);
+
+        // a month without the worker: the missed records are made when it runs again
+        $this->travelTo(Carbon::parse('2027-01-20 10:00:00', 'Asia/Manila'));
+        $this->artisan('seo:work');
+        $this->assertSame([7, 14, 28], array_column($b->refresh()->records, 'day'));
+        $this->assertSame('2026-12-19', $b->records[2]['from']);
+        $this->assertSame('2027-01-15', $b->records[2]['to']);
+
+        $d = $this->actingAs($admin)->getJson('/seo-reports-batch?id=' . $b->id)->assertOk()->json('data');
+        $this->assertSame('better', $d['now']['verdict']);
+        $this->assertStringContainsString('clicks from Google went from 10 to 15 a day (up 50%)', $d['summary']);
+        $this->assertSame([56, 84], array_column($d['upcoming'], 'day'));
+        $this->assertSame(['rice farming', 4.5, true], [$d['keywords'][0]['keyword'], $d['keywords'][0]['places'], $d['keywords'][0]['worked']]);
+        $this->assertSame(SeoPlanItem::OK, $d['items'][0]['state']);
+        $this->assertSame('2026-11-20', $d['daily'][0]['day']);
+        $this->actingAs($admin)->getJson('/seo-reports-batch-pages?id=' . $b->id)->assertOk()->assertJsonPath('data.status', 'no-google');
+
+        // open again: its results start over
+        $this->actingAs($admin)->postJson('/seo-plans-batch', ['id' => $b->id, 'act' => 'reopen'])->assertOk();
+        $this->assertNull($b->refresh()->records);
+        $this->actingAs($admin)->getJson('/seo-reports-batch?id=' . $b->id)->assertStatus(404);
+    }
+
+    public function test_without_search_console_the_visits_decide_and_without_both_it_says_so(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $i = $this->thing($site, ['type' => 'none']);
+        $this->days($site, '2026-11-01', '2026-12-17', ['gaSessions' => 20, 'gaUsers' => 18, 'gaEngagedSessions' => 10]);
+        $this->markDone($i);
+        $b = SeoPlanBatch::first();
+        PlanResults::close($b, 'Me');
+        $this->days($site, '2026-12-18', '2027-01-10', ['gaSessions' => 14, 'gaUsers' => 12, 'gaEngagedSessions' => 7]);
+        $this->travelTo(Carbon::parse('2027-01-11 10:00:00', 'Asia/Manila'));
+        $now = PlanResults::now($b->refresh());
+        $this->assertSame('worse', $now['verdict']);
+        $this->assertEquals(-30, $now['changes']['sessions']);
+
+        $bare = $this->site('meetly', 'https://meetly.example');
+        $j = $this->thing($bare, ['type' => 'none']);
+        $this->markDone($j);
+        $c = SeoPlanBatch::find($j->batchId);
+        PlanResults::close($c, 'Me');
+        $d = $this->actingAs($this->admin())->getJson('/seo-reports-batch?id=' . $c->id)->assertOk()->json('data');
+        $this->assertSame('nodata', $d['now']['verdict']);
+        $this->assertStringContainsString('no numbers to compare', $d['summary']);
+    }
+
+    // ------------------------------------------------------------------ the page
+
+    public function test_nobody_reaches_another_admins_plan(): void
+    {
+        $theirs = $this->site('anee', 'https://theirs.example', ['usersId' => $this->admin('someone@example.test')->id]);
+        $i = $this->thing($theirs, ['type' => 'none']);
+        $this->site('anee', self::BASE);
+        $me = $this->admin();
+        $this->actingAs($me)->postJson('/seo-plans-item', ['id' => $i->id, 'act' => 'done'])->assertStatus(404);
+        $this->actingAs($me)->postJson('/seo-plans-check', ['batchId' => $i->batchId])->assertStatus(404);
+        $this->actingAs($me)->postJson('/seo-plans-batch', ['id' => $i->batchId, 'act' => 'delete'])->assertStatus(404);
+        $this->actingAs($me)->get('/seo-plans-export?batchId=' . $i->batchId)->assertStatus(404);
+        $this->assertSame([], $this->actingAs($me)->getJson('/seo-plans-data?business=anee')->json('data.batches'));
+        $this->actingAs($me)->postJson('/seo-plans-start', ['business' => 'streamr'])->assertStatus(422);
+        $this->assertSame(SeoPlanItem::TODO, $i->refresh()->status);
+    }
+
+    public function test_the_batch_as_a_csv_file_for_an_ai(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $issue = $this->issue($site, 'title_long', ['url' => self::BASE . '/rice', 'title' => 'The page title is too long', 'currentValue' => 'Old', 'proposedValue' => 'Rice farming guide', 'fixField' => 'title']);
+        $i = $this->thing($site, ['type' => 'problem'], ['title' => 'Shorten the title of /rice', 'issueIds' => [$issue->id], 'url' => self::BASE . '/rice', 'why' => '=1+1', 'sources' => ['pages', 'gsc']]);
+        $res = $this->actingAs($this->admin())->get('/seo-plans-export?batchId=' . $i->batchId)->assertOk();
+        $this->assertStringContainsString('seo-plan-anee-batch-1-2026-12-18.csv', $res->headers->get('Content-Disposition'));
+        $f = fopen('php://temp', 'r+');
+        fwrite($f, substr($res->streamedContent(), 3));
+        rewind($f);
+        $head = fgetcsv($f, null, ',', '"', '');
+        $row = array_combine($head, fgetcsv($f, null, ',', '"', ''));
+        $this->assertSame('Shorten the title of /rice', $row['What to do']);
+        $this->assertSame("'=1+1", $row['Why']);
+        $this->assertSame('Page checks, Search Console', $row['Data it comes from']);
+        $this->assertStringContainsString('Suggested page title: "Rice farming guide"', $row['Brief for an AI']);
+        $this->assertFalse(fgetcsv($f, null, ',', '"', ''));
+        $this->actingAs($this->admin())->get('/seo-plans-export?business=anee')->assertOk();
+    }
+
+    public function test_the_page_and_the_menu(): void
+    {
+        $site = $this->site('anee', self::BASE);
+        $i = $this->thing($site, ['type' => 'page_changed'], ['status' => SeoPlanItem::DONE, 'checkState' => SeoPlanItem::MISSING]);
+        $html = $this->actingAs($this->admin())->get('/seo-plans?business=anee&batch=' . $i->batchId)->assertOk()->getContent();
+        $this->assertStringContainsString('Analyze everything', $html);
+        $this->assertStringContainsString('Marked done, but not seen on the website', $html);
+        $html = $this->actingAs($this->admin())->get('/seo-reports?tab=batches')->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/class="nav-link active" data-tab="batches"/', $html);
+        $this->assertDoesNotMatchRegularExpression('/id="rp-batches" role="tabpanel"\s+hidden/', $html);
+    }
+}

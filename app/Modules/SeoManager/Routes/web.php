@@ -3,6 +3,7 @@
 use App\Modules\SeoManager\Http\Controllers\DashboardController;
 use App\Modules\SeoManager\Http\Controllers\IssuesController;
 use App\Modules\SeoManager\Http\Controllers\KeywordsController;
+use App\Modules\SeoManager\Http\Controllers\PlansController;
 use App\Modules\SeoManager\Http\Controllers\ReportsController;
 use App\Modules\SeoManager\Http\Controllers\ResearchController;
 use App\Modules\SeoManager\Http\Controllers\SettingsController;
@@ -43,6 +44,16 @@ Route::middleware('auth')->group(function () {
     Route::get('/seo-fixes-data', [IssuesController::class, 'fixes'])->name('seo.fixes.data');
     Route::post('/seo-fixes-undo', [IssuesController::class, 'undo'])->name('seo.fixes.undo');
 
+    // action plan: everything there is to do per company, in batches, and whether it was really done
+    Route::get('/seo-plans', [PlansController::class, 'index'])->name('seo.plans');
+    Route::get('/seo-plans-data', [PlansController::class, 'data'])->name('seo.plans.data');
+    Route::post('/seo-plans-start', [PlansController::class, 'start'])->name('seo.plans.start');
+    Route::post('/seo-plans-finish', [PlansController::class, 'finish'])->name('seo.plans.finish');
+    Route::post('/seo-plans-item', [PlansController::class, 'item'])->name('seo.plans.item');
+    Route::post('/seo-plans-check', [PlansController::class, 'check'])->name('seo.plans.check');
+    Route::post('/seo-plans-batch', [PlansController::class, 'batch'])->name('seo.plans.batch');
+    Route::get('/seo-plans-export', [PlansController::class, 'export'])->name('seo.plans.export');
+
     // tracked keywords
     Route::get('/seo-keywords', [KeywordsController::class, 'index'])->name('seo.keywords');
     Route::get('/seo-keywords-data', [KeywordsController::class, 'data'])->name('seo.keywords.data');
@@ -74,6 +85,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/seo-reports', [ReportsController::class, 'index'])->name('seo.reports');
     Route::get('/seo-reports-data', [ReportsController::class, 'data'])->name('seo.reports.data');
     Route::get('/seo-reports-impact', [ReportsController::class, 'impact'])->name('seo.reports.impact');
+    Route::get('/seo-reports-batches', [ReportsController::class, 'batches'])->name('seo.reports.batches');
+    Route::get('/seo-reports-batch', [ReportsController::class, 'batch'])->name('seo.reports.batch');
+    Route::get('/seo-reports-batch-pages', [ReportsController::class, 'batchPages'])->name('seo.reports.batch-pages');
 
     // settings
     Route::get('/seo-settings', [SettingsController::class, 'index'])->name('seo.settings');

@@ -3,6 +3,7 @@
 namespace App\Modules\SeoManager\Console\Commands;
 
 use App\Modules\SeoManager\Services\Analyzer;
+use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Services\UbResearch;
 use App\Modules\SeoManager\Services\Ubersuggest;
 use Illuminate\Console\Command;
@@ -11,7 +12,8 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Every minute: run the queued site checks (two at most, about four minutes) and fail stuck ones,
  * ask Ubersuggest for the waiting look-ups, move the automatic Ubersuggest researches on (analyze
- * the finished ones, start the next one that is due).
+ * the finished ones, start the next one that is due), and the action plan (write the plans whose
+ * data is in, look at the things marked done that are due, record what the done batches changed).
  */
 class SeoWorkCommand extends Command
 {
@@ -37,6 +39,10 @@ class SeoWorkCommand extends Command
             if ($a) {
                 $this->info($a . ' research(es) analyzed.');
             }
+        }
+        $p = Plans::work();
+        if ($p['plans'] || $p['looked'] || $p['recorded']) {
+            $this->info($p['plans'] . ' action plan(s) written, ' . $p['looked'] . ' done thing(s) looked at, ' . $p['recorded'] . ' batch result(s) recorded.');
         }
 
         return self::SUCCESS;

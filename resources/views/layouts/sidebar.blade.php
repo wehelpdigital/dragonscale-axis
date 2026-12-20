@@ -828,11 +828,13 @@
                 </li>
 
                 <!-- SEO Manager (2026-12-17): each company's websites with Search Console, GA4, tracked keywords and Ubersuggest
-                     (its official connection), AI analysis, problems with Approve to fix -->
+                     (its official connection), AI analysis, problems with Approve to fix, and an action plan per company:
+                     everything to do in batches, each thing marked done looked at again on the website -->
                 @if (Route::has('seo.dashboard'))
                 @php
                     $seoOpen = request()->is('seo-*');
                     $seoProblems = \App\Modules\SeoManager\Support\SeoBadge::count((int) Auth::id());
+                    $seoNotSeen = \App\Modules\SeoManager\Services\Plans\Plans::attention((int) Auth::id());
                 @endphp
                 <li class="{{ $seoOpen ? 'mm-active' : '' }}">
                     <a href="javascript: void(0);" class="has-arrow waves-effect {{ $seoOpen ? 'mm-active' : '' }}">
@@ -851,6 +853,13 @@
                             <a href="{{ route('seo.sites') }}" class="waves-effect {{ request()->is('seo-sites*', 'seo-site') ? 'active' : '' }}">
                                 <i class="bx bx-globe"></i>
                                 <span key="t-seo-sites">Sites</span>
+                            </a>
+                        </li>
+                        <li class="{{ request()->is('seo-plans*') ? 'mm-active' : '' }}">
+                            <a href="{{ route('seo.plans') }}" class="waves-effect {{ request()->is('seo-plans*') ? 'active' : '' }}">
+                                <i class="bx bx-task"></i>
+                                <span key="t-seo-plans">Action plan</span>
+                                @if ($seoNotSeen > 0)<span class="badge rounded-pill bg-danger float-end ms-auto" title="Marked done, but not seen on the website">{{ $seoNotSeen > 99 ? '99+' : $seoNotSeen }}</span>@endif
                             </a>
                         </li>
                         <li class="{{ request()->is('seo-issues*') ? 'mm-active' : '' }}">

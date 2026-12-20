@@ -6,15 +6,17 @@ use App\Modules\SeoManager\Models\SeoIssue;
 use App\Modules\SeoManager\Models\SeoKeyword;
 use App\Modules\SeoManager\Models\SeoKeywordPosition;
 use App\Modules\SeoManager\Models\SeoPage;
+use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Analyzer;
+use App\Modules\SeoManager\Services\Plans\PlanDrafts;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * The Problems list and the Tracked keywords list as CSV files, with everything needed to fix
+ * The Problems list, the Tracked keywords list and the action plan as CSV files, with everything needed to fix
  * each row by hand or to hand the file to an AI: the problem and its evidence, the change to
  * make and how, the page as the last check read it, and a "Brief for an AI" cell that says it
  * all in a few lines. Every page of the list, not only the one on screen.
@@ -350,6 +352,91 @@ final class SeoExport
             $k->created_at ? $k->created_at->format('Y-m-d') : '',
             implode("\n", $brief),
         ];
+    }
+
+    // ------------------------------------------------------------------ the action plan
+
+    const PLAN_AREA = ['technical' => 'Technical', 'content' => 'Content', 'links' => 'Links', 'schema' => 'Structured data', 'social' => 'Social sharing',
+        'search' => 'Google search', 'visitors' => 'Visitors', 'keywords' => 'Keywords', 'goals' => 'Goals'];
+    const PLAN_STATUS = [SeoPlanItem::TODO => 'To do', SeoPlanItem::DONE => 'Done', SeoPlanItem::SKIPPED => 'Skipped'];
+    const PLAN_CHECK = [
+        SeoPlanItem::WAITING => 'Not seen yet, looked at again', SeoPlanItem::OK => 'Yes, seen on the website', SeoPlanItem::CHANGED => 'The page changed',
+        SeoPlanItem::MISSING => 'No, not on the website', SeoPlanItem::BACK => 'It was, then the problem came back', SeoPlanItem::UNSEEN => 'Cannot be seen on the website',
+    ];
+
+    /** The things of a batch (or all that is still to do for a company), each with a brief for an AI. */
+    public static function plan(Builder $q, Collection $batches, Collection $sites, string $filename): StreamedResponse
+    {
+        $header = [
+            'Item ID', 'Company', 'Batch', 'No.', 'Site', 'Site address', 'What to do', 'How', 'Why', 'Page', 'Search phrase', 'Kind', 'Impact', 'Work',
+            'Data it comes from', 'Problems it covers', 'Status', 'Done on', 'Done by', 'Address of the new page or link', 'Note', 'Really done?', 'What was seen',
+            'Looked at on', 'Page title (last check)', 'Meta description (last check)', 'H1 (last check)', 'Words on the page', 'Brief for an AI',
+        ];
+        $items = $q->get()->sortBy(fn (SeoPlanItem $i) => [$batches[$i->batchId]->number, $i->itemOrder, $i->id])->values()->take(self::MAX_ROWS);
+
+        return self::stream($filename, $header, function (callable $put) use ($items, $batches, $sites) {
+            $day = fn ($d) => $d ? $d->copy()->timezone('Asia/Manila')->format('Y-m-d H:i') : '';
+            foreach ($items->chunk(200) as $rows) {
+                $pages = self::planPages($rows);
+                $issues = SeoIssue::whereIn('id', $rows->pluck('issueIds')->flatten()->filter()->unique()->values())->get()->keyBy('id');
+                foreach ($rows as $i) {
+                    $site = $sites[$i->siteId] ?? null;
+                    $mine = $issues->only($i->issueIds ?: []);
+                    $page = $i->url ? ($pages[$i->siteId . '|' . sha1($i->url)] ?? null) : null;
+                    $put([
+                        $i->id, $batches[$i->batchId]->business(), $batches[$i->batchId]->name(), $i->itemOrder, $site->name ?? '', $site->url ?? '',
+                        $i->title, $i->what, $i->why, $i->url, $i->keyword, self::PLAN_AREA[$i->area] ?? $i->area, ucfirst((string) $i->impact), ucfirst((string) $i->effort),
+                        implode(', ', array_filter(array_map(fn ($s) => PlanDrafts::SOURCE_LABEL[$s] ?? null, $i->sources ?: []))),
+                        $mine->map(fn (SeoIssue $x) => '#' . $x->id . ' ' . rtrim((string) $x->title, '. ') . ($x->url ? ' (' . $x->url . ')' : ''))->implode("\n"),
+                        self::PLAN_STATUS[$i->status] ?? $i->status, $day($i->doneAt), $i->doneBy, $i->resultUrl, $i->note,
+                        self::PLAN_CHECK[$i->checkState] ?? '', $i->checkNote, $day($i->checkedAt),
+                        $page->title ?? '', $page->metaDescription ?? '', $page->h1 ?? '', $page->words ?? '',
+                        self::planBrief($i, $site, $mine, $page),
+                    ]);
+                }
+            }
+        });
+    }
+
+    /** One thing to do, said to an AI (or to a person who has never seen this app). */
+    public static function planBrief(SeoPlanItem $i, ?SeoSite $site, Collection $issues, ?SeoPage $page): string
+    {
+        $b = $site ? ($site->business()['name'] ?? '') : '';
+        $out = ['Do this SEO job on the website ' . ($site ? $site->name . ' (' . $site->url . ')' : '') . ($b !== '' ? ', of the business ' . $b : '') . ': ' . rtrim((string) $i->title, '. ') . '.'];
+        if ($i->url) {
+            $out[] = 'Page: ' . $i->url;
+        }
+        if ($i->keyword) {
+            $out[] = 'Search phrase: "' . $i->keyword . '"';
+        }
+        $out[] = 'What to change: ' . $i->what;
+        if (trim((string) $i->why) !== '') {
+            $out[] = 'Why: ' . $i->why;
+        }
+        foreach ($issues->take(12) as $x) {
+            $ev = self::evidence((array) ($x->evidence ?: []));
+            $out[] = '- Problem: ' . rtrim((string) $x->title, '. ') . ($x->url && $x->url !== $i->url ? ' (' . $x->url . ')' : '') . '.'
+                . ($ev !== '' ? ' ' . mb_substr(str_replace("\n", '; ', $ev), 0, 600) . '.' : '')
+                . ($x->fixField && trim((string) $x->currentValue) !== '' ? ' Now: "' . $x->currentValue . '".' : '')
+                . ($x->fixField && trim((string) $x->proposedValue) !== '' ? ' Suggested ' . mb_strtolower(self::FIELD[$x->fixField] ?? 'text') . ': "' . $x->proposedValue . '".' : '');
+        }
+        if ($issues->count() > 12) {
+            $out[] = '- and ' . ($issues->count() - 12) . ' more like these.';
+        }
+        if ($page) {
+            $out[] = 'The page as the last check read it: ' . self::pageFacts($page) . '.';
+        }
+        if ($i->status === SeoPlanItem::DONE && in_array($i->checkState, [SeoPlanItem::MISSING, SeoPlanItem::BACK], true)) {
+            $out[] = 'It was marked done, but the website does not show it: ' . $i->checkNote;
+        }
+
+        return implode("\n", $out);
+    }
+
+    /** The pages of plan items as the last check read them. */
+    public static function planPages(Collection $items): Collection
+    {
+        return self::pagesFor($items->map(fn (SeoPlanItem $i) => [$i->siteId, $i->url]));
     }
 
     // ------------------------------------------------------------------ shared

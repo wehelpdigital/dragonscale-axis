@@ -10,7 +10,7 @@ use ZipArchive;
 /** Every SEO Manager page opens, signed in only, and none uses a browser dialog. */
 class PagesTest extends SeoTestCase
 {
-    private const PAGES = ['/seo-manager', '/seo-sites', '/seo-issues', '/seo-keywords', '/seo-research', '/seo-reports', '/seo-reports?tab=impact', '/seo-goals', '/seo-settings'];
+    private const PAGES = ['/seo-manager', '/seo-sites', '/seo-plans', '/seo-issues', '/seo-keywords', '/seo-research', '/seo-reports', '/seo-reports?tab=impact', '/seo-reports?tab=batches', '/seo-goals', '/seo-settings'];
 
     public function test_guests_are_sent_to_sign_in(): void
     {
@@ -43,7 +43,7 @@ class PagesTest extends SeoTestCase
 
         // the data each page loads
         foreach (['/seo-sites-data', '/seo-issues-data', '/seo-issues-data?view=fixed', '/seo-keywords-data?siteId=' . $site->id,
-            '/seo-research-data', '/seo-research-data?tab=backlink', '/seo-reports-data?range=7', '/seo-pipeline-data', '/seo-fixes-data', '/seo-site-data?id=' . $site->id] as $u) {
+            '/seo-research-data', '/seo-research-data?tab=backlink', '/seo-reports-data?range=7', '/seo-plans-data?business=touristguideph', '/seo-reports-batches', '/seo-pipeline-data', '/seo-fixes-data', '/seo-site-data?id=' . $site->id] as $u) {
             $this->actingAs($admin)->getJson($u)->assertOk()->assertJsonPath('success', true);
         }
         $this->actingAs($admin)->getJson('/seo-reports-data?range=custom&from=2026-12-01&to=2026-12-10')->assertOk();

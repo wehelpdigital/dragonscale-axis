@@ -17,7 +17,7 @@
     #fiKpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     @media (min-width: 1200px) { #fiKpis { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
     @media (max-width: 575.98px) { #fiKpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    #fiMetric, #fiPageMetric { flex-wrap: wrap; }
+    #fiMetric, #fiPageMetric, #rbMetric { flex-wrap: wrap; }
     .fi-strip-title { color: #666; font-size: 12px; margin: 6px 0 -4px; }
     .fi-move { display: block; font-size: 12px; }
     .fi-move.up { color: #006c10; }
@@ -25,7 +25,25 @@
     .fi-move.flat { color: #666; }
     .fi-pages td { vertical-align: top; }
     .fi-arrow { color: #666; padding: 0 2px; }
+    /* Reports > Batches */
+    .rb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+    .rb-card { text-align: left; border: 1px solid rgba(11, 11, 11, .1); border-left: 4px solid var(--biz, #556ee6); border-radius: 8px; background: #fff; padding: 10px 12px; color: #191919; }
+    .rb-card:hover { background: #f9fafc; }
+    .rb-card.is-on { box-shadow: 0 0 0 2px #556ee6; }
+    .rb-card strong { display: block; font-size: 14px; margin-bottom: 4px; }
+    .rb-card small { display: block; color: #555b6d; font-size: 12px; margin-top: 4px; }
+    #rbKpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    @media (max-width: 991.98px) { #rbKpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .rb-facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .rb-facts span { background: #f4f6fb; border-radius: 14px; padding: 4px 12px; font-size: 12.5px; color: #191919; }
+    .rb-facts i { color: #4b5563; }
+    .rb-done { list-style: none; margin: 0; padding: 0; }
+    .rb-done li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid #eef0f4; overflow-wrap: anywhere; }
+    .rb-done li:last-child { border-bottom: 0; }
+    .rb-done li > i { font-size: 19px; line-height: 1.2; flex: none; }
+    .rb-records td, .rb-records th { white-space: nowrap; }
     @media (max-width: 575.98px) {
+        #rbMetric button { flex: 1 1 33%; }
         .fi-verdict { flex-direction: row; min-width: 0; width: 100%; gap: 8px; padding: 8px 12px; }
         .fi-verdict i { font-size: 22px; }
         #fiMetric button, #fiPageMetric button { flex: 1 1 33%; }
@@ -50,7 +68,7 @@
                         <p class="text-secondary small mb-0">By day, in Philippine time, from what each check saved (Search Console is about 3 days behind). Every chart can show its numbers as a table.</p>
                     </div>
                 </div>
-                <div class="axc-filters mt-3 mb-3" role="group" aria-label="What the report shows">
+                <div class="{{ $tab === 'batches' ? 'd-none ' : '' }}axc-filters mt-3 mb-3" id="rpFilters" role="group" aria-label="What the report shows">
                     <label class="visually-hidden" for="rpSite">Site</label>
                     <select class="form-select form-select-sm" id="rpSite">
                         <option value="">All sites</option>
@@ -72,7 +90,7 @@
                     <span class="small text-secondary" id="rpLabel"></span>
                 </div>
                 <ul class="nav nav-tabs seo-tabs" id="rpTabs" role="tablist">
-                    @foreach (['overview' => ['Overview', 'bx-line-chart'], 'impact' => ['Fix impact', 'bx-trending-up']] as $k => [$label, $icon])
+                    @foreach (['overview' => ['Overview', 'bx-line-chart'], 'impact' => ['Fix impact', 'bx-trending-up'], 'batches' => ['Batches', 'bx-task']] as $k => [$label, $icon])
                         <li class="nav-item" role="presentation">
                             <button type="button" class="nav-link{{ $tab === $k ? ' active' : '' }}" data-tab="{{ $k }}" role="tab" aria-selected="{{ $tab === $k ? 'true' : 'false' }}" aria-controls="rp-{{ $k }}">
                                 <i class="bx {{ $icon }} me-1" aria-hidden="true"></i>{{ $label }}
@@ -171,6 +189,86 @@
                 <div class="table-responsive"><table class="table table-sm seo-table axc-table fi-pages mb-0" id="fiPages"></table></div>
             </div></div>
         </div>
+
+        {{-- Batches: what changed after each done batch of the action plan (Services\Plans\PlanResults) --}}
+        <div id="rp-batches" role="tabpanel" @if ($tab !== 'batches') hidden @endif>
+            <div class="card"><div class="card-body">
+                <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+                    <div>
+                        <h5 class="axc-card-title mb-1">Done batches of the action plan</h5>
+                        <span class="axc-card-sub">Pick one to see what changed after it, compared with the 28 days before the batch was started.</span>
+                    </div>
+                    <div>
+                        <label class="visually-hidden" for="rbBusiness">Company</label>
+                        <select class="form-select form-select-sm" id="rbBusiness" style="min-width: 11rem;">
+                            <option value="">All companies</option>
+                            @foreach ($companies as $c)
+                                <option value="{{ $c['key'] }}">{{ $c['name'] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                </div>
+                <div id="rbList"></div>
+            </div></div>
+
+            <div id="rbDetail" hidden>
+                <div class="card"><div class="card-body">
+                    <div class="d-flex flex-wrap align-items-start gap-3">
+                        <div class="fi-verdict fi-verdict-none" id="rbVerdict"></div>
+                        <div class="fi-head-text">
+                            <h5 class="axc-card-title mb-1" id="rbTitle"></h5>
+                            <p class="text-dark fi-summary mb-1" id="rbSummary"></p>
+                            <p class="small text-secondary mb-0" id="rbWindows"></p>
+                        </div>
+                        <a class="btn btn-sm btn-light" id="rbOpen" href="#"><i class="bx bx-task me-1" aria-hidden="true"></i>Open in the action plan</a>
+                    </div>
+                    <div class="axc-kpis mt-3 mb-0" id="rbKpis"></div>
+                    <div class="rb-facts" id="rbFacts"></div>
+                    <p class="small text-secondary mt-2 mb-0" id="rbCaveat"><i class="bx bx-info-circle me-1" aria-hidden="true"></i>Other things move these numbers too: the season, the news, Google's own updates, other batches. Read this as a strong sign, not proof.</p>
+                </div></div>
+
+                <div class="card"><div class="card-body">
+                    <div class="axc-card-head">
+                        <div><h5 class="axc-card-title">Day by day, before and after</h5><span class="axc-card-sub" id="rbChartSub"></span></div>
+                        <button type="button" class="axc-table-toggle" data-chart="rb">Show as table</button>
+                    </div>
+                    <div class="axc-range mb-2" id="rbMetric" role="group" aria-label="What the chart shows">
+                        @foreach (['clicks' => 'Clicks', 'impressions' => 'Times seen', 'ctr' => 'Click rate', 'position' => 'Position', 'sessions' => 'Visits', 'keyEvents' => 'Goals'] as $m => $label)
+                            <button type="button" data-metric="{{ $m }}" class="{{ $m === 'clicks' ? 'active' : '' }}" aria-pressed="{{ $m === 'clicks' ? 'true' : 'false' }}">{{ $label }}</button>
+                        @endforeach
+                    </div>
+                    <div id="xc-rb"></div>
+                    <div id="xt-rb" hidden></div>
+                </div></div>
+
+                <div class="card"><div class="card-body">
+                    <div class="axc-card-head"><div><h5 class="axc-card-title">The record, week after week</h5><span class="axc-card-sub">A daily average of the days up to then (at most the last 28), kept as it was. The change is against before the batch.</span></div></div>
+                    <div class="table-responsive"><table class="table table-sm seo-table axc-table rb-records mb-0" id="rbRecords"></table></div>
+                </div></div>
+
+                <div class="card" id="rbSitesCard"><div class="card-body">
+                    <div class="axc-card-head"><h5 class="axc-card-title">Each website</h5></div>
+                    <div class="table-responsive"><table class="table table-sm seo-table axc-table fi-pages mb-0" id="rbSites"></table></div>
+                </div></div>
+
+                <div class="row">
+                    <div class="col-xl-6"><div class="card"><div class="card-body">
+                        <div class="axc-card-head"><div><h5 class="axc-card-title">What was done</h5><span class="axc-card-sub">and whether it is on the website</span></div></div>
+                        <ul class="rb-done" id="rbItems"></ul>
+                    </div></div></div>
+                    <div class="col-xl-6"><div class="card"><div class="card-body">
+                        <div class="axc-card-head"><div><h5 class="axc-card-title">Keywords: then and now</h5><span class="axc-card-sub">the ones the batch worked on first, then the ones that moved most (1 = top of Google)</span></div></div>
+                        <div class="table-responsive"><table class="table table-sm seo-table axc-table mb-0" id="rbKeywords"></table></div>
+                    </div></div></div>
+                </div>
+
+                <div class="card"><div class="card-body">
+                    <div class="axc-card-head"><div><h5 class="axc-card-title">Each page it changed, on Google</h5><span class="axc-card-sub">Search Console: the 28 days before the change against the days after it (up to 28), per day</span></div></div>
+                    <div id="rbPagesNote"></div>
+                    <div class="table-responsive"><table class="table table-sm seo-table axc-table fi-pages mb-0" id="rbPages"></table></div>
+                </div></div>
+            </div>
+        </div>
     </div>
 
     {{-- one fixed page, day by day --}}
@@ -201,14 +299,15 @@
 <script>
 (function () {
     'use strict';
-    const R = { data: @json(route('seo.reports.data')), impact: @json(route('seo.reports.impact')), settings: @json(route('seo.settings')) };
+    const R = { data: @json(route('seo.reports.data')), impact: @json(route('seo.reports.impact')), settings: @json(route('seo.settings')),
+        batches: @json(route('seo.reports.batches')), batch: @json(route('seo.reports.batch')), batchPages: @json(route('seo.reports.batch-pages')), plans: @json(route('seo.plans')) };
     const SITES = @json(collect($sites)->pluck('name', 'id'));
     const { esc, num, pct, path } = Seo;
     const st = { siteId: $('#rpSite').val(), range: '28', from: '', to: '', tab: @json($tab) };
     const tables = {};
     let D = null;
     let I = null;
-    const stale = { overview: true, impact: true };
+    const stale = { overview: true, impact: true, batches: true };
     const ts = (d) => new Date(d + 'T00:00:00').getTime();
     const dateFmt = (d) => new Date(d + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -347,7 +446,7 @@
     /* The filters changed: the tab on screen loads now, the other one when it is opened. */
     function refresh() {
         stale.overview = stale.impact = true;
-        return st.tab === 'impact' ? loadImpact() : loadOverview();
+        return st.tab === 'batches' ? loadBatches() : (st.tab === 'impact' ? loadImpact() : loadOverview());
     }
 
     // ------------------------------------------------------------------ Fix impact
@@ -423,6 +522,7 @@
         ctr: { label: 'Click rate', key: 'ctr', map: (v) => Math.round(v * 1000) / 10, fmt: (v) => AxisCharts.pct(v), tick: (v) => AxisCharts.pct(v) },
         position: { label: 'Average position', key: 'position', reversed: true, fmt: (v) => num(v, 1), tick: (v) => num(v, 0) },
         sessions: { label: 'Visits', key: 'sessions', fmt: (v) => num(v), why: 'Add the GA4 property id on Sites and run a check.' },
+        keyEvents: { label: 'Goals reached', key: 'keyEvents', fmt: (v) => num(v, 1), why: 'Mark key events in Google Analytics and run a check.' },
     };
     let fiMetric = 'clicks';
     let fiPageMetric = 'clicks';
@@ -499,21 +599,25 @@
         $('#fiPagesNote').html(P.note ? '<div class="alert alert-light border text-dark small d-flex gap-2 align-items-start mb-2"><i class="bx bx-info-circle fs-5" aria-hidden="true"></i><div>' + esc(P.note) +
             (P.status === 'no-google' ? ' <a href="' + esc(R.settings) + '">Open Settings</a>' : '') + '</div></div>' : '');
         if (!P.rows.length) { $('#fiPages').html(P.status === 'ok' ? '<tbody><tr><td class="text-secondary">No fixed page in these dates.</td></tr></tbody>' : ''); return; }
+        $('#fiPages').html(pagesTable(P.rows, !st.siteId, true));
+    }
+    /* Pages with their numbers before and after (Fix impact, and the pages a batch changed). */
+    function pagesTable(rows, sites, how) {
         const arrow = (b, a, d) => '<span class="text-nowrap">' + num(b, d) + '<span class="fi-arrow" aria-label="to">→</span>' + (a === null ? '—' : num(a, d)) + '</span>';
         /* the change in words; a page fixed only days ago shows how many days its "after" has, not a change yet */
         const mv = (r, key, kind) => r.verdict === 'early'
             ? (key === 'clicks' ? '<span class="fi-move flat">' + (r.after.days ? r.after.days + ' day' + (r.after.days === 1 ? '' : 's') + ' so far' : 'no days yet') + '</span>' : '')
             : move(r.after.days ? r.changes[key] : null, kind);
-        $('#fiPages').html('<thead><tr><th>Page</th><th>Fixed</th><th class="text-end">Clicks a day</th><th class="text-end">Times seen a day</th><th class="text-end">Position</th><th>Verdict</th><th><span class="visually-hidden">Chart</span></th></tr></thead><tbody>' +
-            P.rows.map((r, i) => '<tr data-i="' + i + '">' +
-                '<td class="text-dark"><a class="seo-url" style="max-width:240px" href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.url) + '">' + esc(r.path) + '</a>' + (st.siteId ? '' : '<span class="small text-secondary d-block">' + esc(r.site) + '</span>') + '</td>' +
-                '<td><div class="text-dark small">' + esc(r.fixes[0].title) + '</div>' + howBadge(r.fixes[0].how) + ' <span class="small text-secondary text-nowrap">' + esc(dateFmt(r.day)) + '</span>' +
-                    (r.fixes.length > 1 ? '<span class="small text-secondary d-block">+ ' + (r.fixes.length - 1) + ' more fix' + (r.fixes.length > 2 ? 'es' : '') + ' on this page</span>' : '') + '</td>' +
+        return '<thead><tr><th>Page</th><th>' + (how ? 'Fixed' : 'Done') + '</th><th class="text-end">Clicks a day</th><th class="text-end">Times seen a day</th><th class="text-end">Position</th><th>Verdict</th><th><span class="visually-hidden">Chart</span></th></tr></thead><tbody>' +
+            rows.map((r, i) => '<tr data-i="' + i + '">' +
+                '<td class="text-dark"><a class="seo-url" style="max-width:240px" href="' + esc(r.url) + '" target="_blank" rel="noopener" title="' + esc(r.url) + '">' + esc(r.path) + '</a>' + (sites ? '<span class="small text-secondary d-block">' + esc(r.site) + '</span>' : '') + '</td>' +
+                '<td><div class="text-dark small">' + esc(r.fixes[0].title) + '</div>' + (how ? howBadge(r.fixes[0].how) : '') + ' <span class="small text-secondary text-nowrap">' + esc(dateFmt(r.day)) + '</span>' +
+                    (r.fixes.length > 1 ? '<span class="small text-secondary d-block">+ ' + (r.fixes.length - 1) + ' more ' + (how ? 'fix' + (r.fixes.length > 2 ? 'es' : '') : 'thing' + (r.fixes.length > 2 ? 's' : '')) + ' on this page</span>' : '') + '</td>' +
                 '<td class="text-end">' + arrow(r.before.clicks, r.after.days ? r.after.clicks : null, 1) + mv(r, 'clicks', 'pct') + '</td>' +
                 '<td class="text-end">' + arrow(r.before.impressions, r.after.days ? r.after.impressions : null, 1) + mv(r, 'impressions', 'pct') + '</td>' +
                 '<td class="text-end">' + arrow(r.before.position, r.after.days ? r.after.position : null, 1) + mv(r, 'position', 'places') + '</td>' +
                 '<td>' + verdictBadge(r.verdict, r.waitDays) + '</td>' +
-                '<td class="text-end"><button type="button" class="btn btn-sm btn-light fi-chart" title="Day by day on Google"><i class="bx bx-line-chart" aria-hidden="true"></i><span class="visually-hidden">Day by day on Google</span></button></td></tr>').join('') + '</tbody>');
+                '<td class="text-end"><button type="button" class="btn btn-sm btn-light fi-chart" title="Day by day on Google"><i class="bx bx-line-chart" aria-hidden="true"></i><span class="visually-hidden">Day by day on Google</span></button></td></tr>').join('') + '</tbody>';
     }
     function pageChart() {
         if (!fiPage) { return; }
@@ -545,14 +649,183 @@
         pageChart();
     });
     const pageModal = new bootstrap.Modal(document.getElementById('fiPageModal'));
-    $('#fiPages').on('click', '.fi-chart', function () {
-        fiPage = I.pages.rows[Number($(this).closest('tr').data('i'))];
+    $('#fiPages, #rbPages').on('click', '.fi-chart', function () {
+        const batch = $(this).closest('#rbPages').length > 0;
+        fiPage = (batch ? B.pages : I.pages.rows)[Number($(this).closest('tr').data('i'))];
         $('#fiPageTitle').text(fiPage.path + ' on Google');
-        $('#fiPageFixes').html(fiPage.fixes.map((f) => howBadge(f.how) + ' <span class="text-secondary">' + esc(dateFmt(f.day)) + '</span> ' + esc(f.title)).join('<br>'));
+        $('#fiPageFixes').html(fiPage.fixes.map((f) => (batch ? '' : howBadge(f.how)) + ' <span class="text-secondary">' + esc(dateFmt(f.day)) + '</span> ' + esc(f.title)).join('<br>'));
         AxisCharts.clear('#xc-fipage');
         pageModal.show();
     });
     document.getElementById('fiPageModal').addEventListener('shown.bs.modal', pageChart);
+
+    // ------------------------------------------------------------------ Batches
+    const B = { list: [], id: @json($batchId), d: null, pages: [], metric: 'clicks', req: 0 };
+    const count = (n, one, many) => num(n) + ' ' + (n === 1 ? one : (many || one + 's'));
+    const shortDate = (d) => dateFmt(d).replace(/, \d{4}$/, '');
+    const color = @json(collect($companies)->pluck('color', 'key'));
+    const tooEarly = (text) => '<span class="badge bg-warning text-dark"><i class="bx bx-time-five me-1" aria-hidden="true"></i>' + esc(text) + '</span>';
+    function loadBatches() {
+        stale.batches = false;
+        $('#rbList').html('<div class="text-secondary small py-3 text-center"><i class="bx bx-loader-alt bx-spin me-1"></i>Reading the batches…</div>');
+        return Seo.get(R.batches, { business: $('#rbBusiness').val() }).then((res) => {
+            B.list = res.data.batches;
+            if (!B.list.some((b) => b.id === B.id)) { B.id = B.list.length ? B.list[0].id : null; }
+            drawList();
+            if (!B.id) { $('#rbDetail').prop('hidden', true); return null; }
+            return loadBatch();
+        });
+    }
+    function drawList() {
+        if (!B.list.length) {
+            $('#rbList').html('<div class="seo-empty"><i class="bx bx-task"></i><p>No batch is marked done yet.</p><small class="text-secondary">Work through a batch in the action plan and press "Mark the batch done". What changes after it is recorded here.</small>' +
+                '<div class="seo-empty-acts mt-3"><a class="btn btn-primary btn-sm" href="' + esc(R.plans) + '"><i class="bx bx-task"></i>Open the action plan</a></div></div>');
+            return;
+        }
+        $('#rbList').html('<div class="rb-list" role="tablist" aria-label="Done batches">' + B.list.map((b) => {
+            const c = b.changes.clicks !== null ? ['Clicks', b.changes.clicks] : (b.changes.sessions !== null ? ['Visits', b.changes.sessions] : null);
+            return '<button type="button" class="rb-card' + (b.id === B.id ? ' is-on' : '') + '" data-id="' + b.id + '" role="tab" aria-selected="' + (b.id === B.id) + '" style="--biz:' + esc(color[b.businessKey] || '#556ee6') + '">' +
+                '<strong>' + esc(b.business) + ' · ' + esc(b.name) + '</strong>' + (b.verdict === 'early' ? tooEarly('First result ' + shortDate(b.readyOn)) : verdictBadge(b.verdict, 0)) +
+                '<small>Done ' + esc(dateFmt(b.doneAt.slice(0, 10))) + ' · ' + count(b.done, 'thing') + '</small>' +
+                (b.verdict === 'early' || !c ? '' : '<small class="d-flex gap-1">' + c[0] + ' ' + move(c[1], 'pct') + '</small>') + '</button>';
+        }).join('') + '</div>');
+    }
+    function loadBatch() {
+        const id = B.id, req = ++B.req;
+        $('#rbDetail').css('opacity', B.d ? .5 : 1);
+        const u = new URL(window.location.href);
+        u.searchParams.set('batch', id);
+        window.history.replaceState(null, '', u.toString());
+        return Seo.get(R.batch, { id: id }).then((res) => {
+            if (req !== B.req) { return; }
+            B.d = res.data;
+            B.pages = [];
+            $('#rbDetail').prop('hidden', false);
+            drawBatch();
+            $('#rbPagesNote').html('');
+            $('#rbPages').html('<tbody><tr><td class="text-secondary"><i class="bx bx-loader-alt bx-spin me-1"></i>Asking Search Console…</td></tr></tbody>');
+            Seo.get(R.batchPages, { id: id }, { quiet: true }).then((r) => {
+                if (req !== B.req) { return; }
+                B.pages = r.data.rows;
+                $('#rbPagesNote').html(r.data.note ? '<p class="small text-secondary mb-2"><i class="bx bx-info-circle me-1" aria-hidden="true"></i>' + esc(r.data.note) + '</p>' : '');
+                $('#rbPages').html(B.pages.length ? pagesTable(B.pages, B.d.sites.length > 1, false) : '');
+            }, (e) => { if (req === B.req) { $('#rbPages').html('<tbody><tr><td class="text-secondary">' + esc(e.message || 'Search Console did not answer.') + '</td></tr></tbody>'); } });
+        }).finally(() => { if (req === B.req) { $('#rbDetail').css('opacity', 1); } });
+    }
+    const cell = (b, a, d, mv) => '<span class="text-nowrap">' + num(b, d) + '<span class="fi-arrow" aria-label="to">→</span>' + num(a, d) + '</span>' + (mv || '');
+    function drawBatch() {
+        const D = B.d, n = D.now, b = D.before || {}, a = n.now, c = n.changes, done = D.batch;
+        const x = VERDICT[n.verdict] || VERDICT.nodata;
+        $('#rbVerdict').attr('class', 'fi-verdict fi-verdict-' + n.verdict).html('<i class="bx ' + x[0] + '" aria-hidden="true"></i><span>' + esc(x[1]) + '</span>');
+        $('#rbTitle').text(done.business + ' · ' + done.name);
+        $('#rbSummary').text(D.summary);
+        $('#rbWindows').text((D.range.from ? 'Before: ' + span(D.range.from, D.range.to) + '. ' : '') + (n.to ? 'After: ' + span(n.from, n.to) + '. ' : '') + 'Started ' + dateFmt(done.startedAt.slice(0, 10)) +
+            ', marked done ' + dateFmt(done.doneAt.slice(0, 10)) + (done.doneBy ? ' by ' + done.doneBy : '') + '.');
+        $('#rbOpen').attr('href', R.plans + '?business=' + encodeURIComponent(done.businessKey) + '&batch=' + done.id);
+        $('#rbCaveat').prop('hidden', !['better', 'worse', 'same'].includes(n.verdict));
+        const early = n.verdict === 'early';
+        const note = (v, kind) => early ? '<span class="fi-move flat">' + (n.days ? count(n.days, 'day') + ' so far' : 'no days yet') + '</span>' : move(v, kind);
+        const tile = (label, after, before, mv) => '<div class="axc-tile"><div class="axc-tile-label">' + label + '</div><div class="axc-tile-value">' + after + '</div><div class="axc-tile-note">' + mv + 'before: ' + before + '</div></div>';
+        $('#rbKpis').html([
+            tile('Clicks from Google a day', num(a.clicks, 1), num(b.clicks, 1), note(c.clicks, 'pct')),
+            tile('Times seen on Google a day', num(a.impressions, 0), num(b.impressions, 0), note(c.impressions, 'pct')),
+            tile('Click rate', pct(a.ctr), pct(b.ctr), note(c.ctr, 'pts')),
+            tile('Average position', num(a.position, 1), num(b.position, 1), note(c.position, 'places')),
+            tile('Visits a day', num(a.sessions, 1), num(b.sessions, 1), note(c.sessions, 'pct')),
+            tile('Visits where people stayed', pct(a.engagementRate, 0), pct(b.engagementRate, 0), note(c.engagementRate, 'pts')),
+            tile('Goals reached a day', num(a.keyEvents, 1), num(b.keyEvents, 1), note(c.keyEvents, 'pct')),
+            tile('Open problems', num(D.problems.now), num(D.problems.before), '<span class="fi-move flat">on the same websites</span>'),
+        ].join(''));
+        const k = n.keywords;
+        const words = [k.up ? k.up + ' up' : '', k.down ? k.down + ' down' : '', k.new ? k.new + ' new on Google' : '', k.lost ? k.lost + ' gone from Google' : ''].filter(Boolean).join(', ');
+        $('#rbFacts').html([
+            ['bx-check-double', count(done.done, 'thing') + ' done, ' + done.confirmed + ' seen on the website' + (done.notSeen ? ', ' + done.notSeen + ' not on it' : '')],
+            words ? ['bx-key', 'Tracked keywords: ' + words] : null,
+        ].filter(Boolean).map((f) => '<span><i class="bx ' + f[0] + ' me-1" aria-hidden="true"></i>' + esc(f[1]) + '</span>').join(''));
+
+        // each website, when there are several
+        $('#rbSitesCard').prop('hidden', D.sites.length < 2);
+        $('#rbSites').html('<thead><tr><th>Website</th><th class="text-end">Clicks a day</th><th class="text-end">Times seen a day</th><th class="text-end">Position</th><th class="text-end">Visits a day</th><th class="text-end">SEO score</th><th>Verdict</th></tr></thead><tbody>' + D.sites.map((s) => {
+            const p = s.before || {}, q = s.now || {}, g = s.changes || {};
+            const mv = (v, kind) => s.verdict === 'early' ? '' : move(v, kind);
+            return '<tr><td class="text-dark">' + esc(s.name) + '</td>' +
+                '<td class="text-end">' + cell(p.clicks, q.clicks, 1, mv(g.clicks, 'pct')) + '</td><td class="text-end">' + cell(p.impressions, q.impressions, 0, mv(g.impressions, 'pct')) + '</td>' +
+                '<td class="text-end">' + cell(p.position, q.position, 1, mv(g.position, 'places')) + '</td><td class="text-end">' + cell(p.sessions, q.sessions, 1, mv(g.sessions, 'pct')) + '</td>' +
+                '<td class="text-end">' + cell(s.scoreBefore, s.score, 0) + '</td><td>' + (s.verdict === 'early' ? tooEarly('Too early') : verdictBadge(s.verdict, 0)) + '</td></tr>';
+        }).join('') + '</tbody>');
+
+        // the records
+        const when = { 7: 'After 1 week', 14: 'After 2 weeks', 28: 'After 4 weeks', 56: 'After 8 weeks', 84: 'After 12 weeks' };
+        const r = (v, d, mv) => '<td class="text-end">' + num(v, d) + (mv || '') + '</td>';
+        $('#rbRecords').html('<thead><tr><th>When</th><th class="text-end">Clicks a day</th><th class="text-end">Times seen a day</th><th class="text-end">Position</th><th class="text-end">Visits a day</th><th class="text-end">Goals a day</th><th>Keywords</th><th>Verdict</th></tr></thead><tbody>' +
+            '<tr><td class="text-dark"><strong>Before</strong><span class="small text-secondary d-block">' + esc(span(D.range.from, D.range.to)) + '</span></td>' + r(b.clicks, 1) + r(b.impressions, 0) + r(b.position, 1) + r(b.sessions, 1) + r(b.keyEvents, 1) + '<td></td><td></td></tr>' +
+            D.records.map((e) => '<tr><td class="text-dark"><strong>' + when[e.day] + '</strong><span class="small text-secondary d-block">' + esc(span(e.from, e.to)) + '</span></td>' +
+                r(e.now.clicks, 1, move(e.changes.clicks, 'pct')) + r(e.now.impressions, 0, move(e.changes.impressions, 'pct')) + r(e.now.position, 1, move(e.changes.position, 'places')) +
+                r(e.now.sessions, 1, move(e.changes.sessions, 'pct')) + r(e.now.keyEvents, 1, move(e.changes.keyEvents, 'pct')) +
+                '<td class="small text-dark">' + e.keywords.up + ' up, ' + e.keywords.down + ' down' + (e.keywords.new ? ', ' + e.keywords.new + ' new' : '') + '</td><td>' + verdictBadge(e.verdict, 0) + '</td></tr>').join('') +
+            D.upcoming.map((e) => '<tr><td class="text-secondary">' + when[e.day] + '</td><td colspan="7" class="small text-secondary"><i class="bx bx-time-five me-1" aria-hidden="true"></i>recorded on ' + esc(dateFmt(e.on)) + '</td></tr>').join('') + '</tbody>');
+
+        // what was done
+        const CK = {
+            ok: ['bx-check-circle text-success', 'Seen on the website'], changed: ['bx-edit text-primary', 'The page changed'], missing: ['bx-x-circle text-danger', 'Not on the website'],
+            back: ['bx-revision text-danger', 'It came back'], waiting: ['bx-time-five text-secondary', 'Not seen yet'], unseen: ['bx-check text-secondary', 'Done (cannot be seen from outside)'],
+        };
+        $('#rbItems').html(D.items.map((i) => {
+            const w = i.status === 'skipped' ? ['bx-hide text-secondary', 'Skipped'] : (CK[i.state] || CK.waiting);
+            return '<li><i class="bx ' + w[0] + '" aria-hidden="true"></i><div class="min-w-0"><div class="text-dark">' + esc(i.title) + '</div><div class="small text-secondary"><strong>' + w[1] + '</strong>' +
+                (i.doneAt && i.status === 'done' ? ' · done ' + esc(dateFmt(i.doneAt)) : '') + (D.sites.length > 1 && i.site ? ' · ' + esc(i.site) : '') + (i.note && i.status === 'done' ? '<br>' + esc(i.note) : '') + '</div></div></li>';
+        }).join(''));
+
+        // keywords
+        const mvk = (q) => q.move === 'new' ? '<span class="fi-move up">▲ new on Google</span>' : (q.move === 'lost' ? '<span class="fi-move down">▼ not on Google now</span>' : (q.move === null ? '<span class="fi-move flat">not on Google yet</span>' : move(q.places, 'places')));
+        $('#rbKeywords').html(D.keywords.length ? '<thead><tr><th>Keyword</th><th class="text-end">Searches a month</th><th class="text-end">Position</th></tr></thead><tbody>' + D.keywords.map((q) =>
+            '<tr><td class="text-dark">' + esc(q.keyword) + (q.worked ? ' <span class="badge bg-light text-dark">in this batch</span>' : '') + (D.sites.length > 1 ? '<span class="small text-secondary d-block">' + esc(q.site) + '</span>' : '') + '</td>' +
+            '<td class="text-end">' + num(q.volume) + '</td><td class="text-end">' + cell(q.before, q.now, 1, mvk(q)) + '</td></tr>').join('') + '</tbody>'
+            : '<tbody><tr><td class="text-secondary">No tracked keyword moved, and the batch was not about one.</td></tr></tbody>');
+        batchChart();
+    }
+    function batchChart() {
+        const D = B.d, m = METRIC[B.metric], doneDay = D.batch.doneAt.slice(0, 10);
+        const days = D.daily.map((d) => d.day);
+        const vals = D.daily.map((d) => d[m.key] === null ? null : (m.map ? m.map(d[m.key]) : d[m.key]));
+        $('#rbChartSub').text('grey band: the 28 days before · blue band: the days compared after it · dashed line: marked done' +
+            (D.others.length ? ' · dotted: ' + D.others.map((o) => o.name + ' (' + shortDate(o.day) + ')').join(', ') : ''));
+        AxisCharts.clear('#xc-rb');
+        if (!vals.some((v) => v !== null)) {
+            $('#xc-rb').html('<div class="axc-empty"><i class="bx bx-line-chart"></i><p>No numbers yet</p><small>' + esc(m.why || 'Connect Search Console on Sites and run a check.') + '</small></div>');
+        } else {
+            $('#xc-rb').empty();
+            const marks = bands({ from: D.range.from, to: D.range.to }, D.now.to ? { from: D.now.from, to: D.now.to } : null, doneDay)
+                .concat(D.others.map((o) => ({ x: ts(o.day), borderColor: AxisCharts.palette.other, strokeDashArray: 2, opacity: 0.9, label: { text: '' } })));
+            AxisCharts.render('#xc-rb', AxisCharts.base(m.reversed ? 'line' : 'area', {
+                chart: { height: 300 },
+                series: [{ name: m.label, data: days.map((d, i) => [ts(d), vals[i]]) }],
+                colors: [AxisCharts.palette.series[0]],
+                xaxis: { type: 'datetime', labels: { datetimeUTC: false, format: days.length > 120 ? 'MMM yyyy' : 'MMM d' } },
+                yaxis: m.reversed ? { reversed: true, min: 1, labels: yLabels(m) } : { labels: yLabels(m) },
+                annotations: { xaxis: marks },
+                tooltip: { x: { format: 'ddd, MMM d, yyyy' }, y: { formatter: m.fmt } },
+                legend: { show: false },
+            }));
+        }
+        const part = (d) => d < D.pivot ? 'before' : (d > doneDay ? 'after' : 'while it was done');
+        tables.rb = '<table class="table table-sm axc-table"><thead><tr><th>Day</th><th>Part</th><th class="text-end">' + esc(m.label) + '</th></tr></thead><tbody>' +
+            days.map((d, i) => '<tr><td>' + d + '</td><td>' + part(d) + '</td><td class="text-end">' + (vals[i] === null ? '—' : m.fmt(vals[i])) + '</td></tr>').join('') + '</tbody></table>';
+        if (!$('#xt-rb').prop('hidden')) { $('#xt-rb').html(tables.rb); }
+    }
+    $('#rbMetric').on('click', 'button', function () {
+        $('#rbMetric button').removeClass('active').attr('aria-pressed', 'false');
+        $(this).addClass('active').attr('aria-pressed', 'true');
+        B.metric = String($(this).data('metric'));
+        if (B.d) { batchChart(); }
+    });
+    $('#rbList').on('click', '.rb-card', function () {
+        B.id = Number($(this).data('id'));
+        $('.rb-card').removeClass('is-on').attr('aria-selected', 'false');
+        $(this).addClass('is-on').attr('aria-selected', 'true');
+        loadBatch();
+    });
+    $('#rbBusiness').on('change', () => loadBatches());
 
     // ------------------------------------------------------------------ tabs and filters
     $('#rpTabs').on('click', '[data-tab]', function () {
@@ -563,11 +836,14 @@
         $(this).addClass('active').attr('aria-selected', 'true');
         $('#rp-overview, #rpKpis').prop('hidden', t !== 'overview');
         $('#rp-impact').prop('hidden', t !== 'impact');
+        $('#rp-batches').prop('hidden', t !== 'batches');
+        $('#rpFilters').toggleClass('d-none', t === 'batches');
         const u = new URL(window.location.href);
-        if (t === 'impact') { u.searchParams.set('tab', 'impact'); } else { u.searchParams.delete('tab'); }
+        if (t === 'overview') { u.searchParams.delete('tab'); } else { u.searchParams.set('tab', t); }
+        if (t !== 'batches') { u.searchParams.delete('batch'); }
         window.history.replaceState(null, '', u.toString());
-        if (stale[t]) { t === 'impact' ? loadImpact() : loadOverview(); }
-        else { $('#rpLabel').text(t === 'impact' && I ? dateFmt(I.range.from) + ' – ' + dateFmt(I.range.to) : (D ? dateFmt(D.range.from) + ' – ' + dateFmt(D.range.to) : '')); }
+        if (stale[t]) { t === 'batches' ? loadBatches() : (t === 'impact' ? loadImpact() : loadOverview()); }
+        else if (t !== 'batches') { $('#rpLabel').text(t === 'impact' && I ? dateFmt(I.range.from) + ' – ' + dateFmt(I.range.to) : (D ? dateFmt(D.range.from) + ' – ' + dateFmt(D.range.to) : '')); }
     });
     $('#rpRange').on('click', 'button', function () {
         $('#rpRange button').removeClass('active').attr('aria-pressed', 'false');

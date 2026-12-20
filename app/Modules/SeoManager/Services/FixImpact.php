@@ -166,7 +166,7 @@ final class FixImpact
     }
 
     /** Per-day averages of a run of days (from Reports::daily). */
-    private static function window(array $days): array
+    public static function window(array $days): array
     {
         $g = $a = 0;
         $c = $i = $s = $e = 0;
@@ -198,7 +198,7 @@ final class FixImpact
     }
 
     /** How each measure moved: % for counts, points for rates, places for position (+ = better). */
-    private static function changes(array $b, array $a): array
+    public static function changes(array $b, array $a): array
     {
         $pct = fn ($x, $y) => $x !== null && $y !== null && $x > 0 ? round(($y - $x) / $x * 100, 1) : null;
         $pts = fn ($x, $y) => $x !== null && $y !== null ? round(($y - $x) * 100, 2) : null;
@@ -217,7 +217,7 @@ final class FixImpact
      * better | worse | same | early | little | nodata. Clicks a day move by 10% or more, or
      * (when clicks barely move) the average position moves by a place or more.
      */
-    private static function verdict(array $b, array $a, int $afterDays): string
+    public static function verdict(array $b, array $a, int $afterDays): string
     {
         if ($b['impressions'] === null && $a['impressions'] === null) {
             return 'nodata';    // no Search Console numbers on either side: waiting would not help
@@ -245,8 +245,8 @@ final class FixImpact
 
     // ------------------------------------------------------------------ each fixed page
 
-    /** Search Console, page by page: before / after each page's first fix of the range. */
-    private static function pages(int $userId, $sites, array $fixes): array
+    /** Search Console, page by page: before / after each page's first fix of the range (Reports > Batches asks for a batch's pages). */
+    public static function pages(int $userId, $sites, array $fixes): array
     {
         $withUrl = array_values(array_filter($fixes, fn ($f) => !empty($f['url'])));
         if (!$withUrl) {

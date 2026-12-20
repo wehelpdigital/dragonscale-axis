@@ -550,83 +550,25 @@ final class Analyzer
     private function crawlIssues(): void
     {
         $titles = [];
-        $thin = (int) config('seo.crawl.thin_words', 300);
-        $slow = (int) config('seo.crawl.slow_ms', 3000);
         foreach ($this->pages as $u => $p) {
-            $codes = [];
             $s = $p['httpStatus'];
-            if ($s === null || $s >= 400) {
-                $this->add('http_error', 'technical', 'critical', $s ? "Page answers $s" : 'Page could not be opened', $p['error'] ?? ('The page answered HTTP ' . $s . ' when it was read.'), $u, null, ['status' => $s]);
-                $codes[] = 'http_error';
-                $this->setCodes($u, $codes);
+            $broken = $s === null || $s >= 400;
+            if (!$broken && $s >= 300) {
                 continue;
             }
-            if ($s >= 300) {
-                continue;
-            }
-            if ($this->sameAsRead($u, $p)) {
+            if (!$broken && $this->sameAsRead($u, $p)) {
                 continue;   // a redirect to a page read under its own address: that one has its problems
             }
-            if ($p['noindex']) {
-                $this->add('noindex', 'technical', 'high', 'Hidden from Google (noindex)', 'The page tells search engines not to show it, but it is in the sitemap or gets searches.', $u);
-                $codes[] = 'noindex';
-            }
-            $t = trim((string) $p['title']);
-            $len = mb_strlen($t);
-            if ($t === '') {
-                $this->add('title_missing', 'content', 'high', 'No page title', 'Google has no title to show for this page.', $u);
-                $codes[] = 'title_missing';
-            } elseif ($len > 60) {
-                $this->add('title_long', 'content', 'low', 'Title too long (' . $len . ' characters)', 'Google cuts titles at about 60 characters: "' . mb_substr($t, 0, 90) . '"', $u, null, ['length' => $len]);
-                $codes[] = 'title_long';
-            } elseif ($len < 25) {
-                $this->add('title_short', 'content', 'low', 'Title too short (' . $len . ' characters)', '"' . $t . '" says little about the page.', $u, null, ['length' => $len]);
-                $codes[] = 'title_short';
-            }
-            if ($t !== '') {
-                $titles[mb_strtolower($t)][] = $u;
-            }
-            $d = trim((string) $p['metaDescription']);
-            $dl = mb_strlen($d);
-            if ($d === '') {
-                $this->add('desc_missing', 'content', 'medium', 'No meta description', 'Google writes its own snippet, often a poor one.', $u);
-                $codes[] = 'desc_missing';
-            } elseif ($dl > 160) {
-                $this->add('desc_long', 'content', 'low', 'Description too long (' . $dl . ' characters)', 'Google cuts it at about 155-160 characters.', $u, null, ['length' => $dl]);
-                $codes[] = 'desc_long';
-            } elseif ($dl < 70) {
-                $this->add('desc_short', 'content', 'low', 'Description too short (' . $dl . ' characters)', '"' . $d . '"', $u, null, ['length' => $dl]);
-                $codes[] = 'desc_short';
-            }
-            if ((int) $p['h1Count'] === 0) {
-                $this->add('h1_missing', 'content', 'medium', 'No H1 heading', 'The page has no main heading.', $u);
-                $codes[] = 'h1_missing';
-            } elseif ((int) $p['h1Count'] > 1) {
-                $this->add('h1_multiple', 'content', 'low', $p['h1Count'] . ' H1 headings', 'A page should have one main heading.', $u, null, ['count' => $p['h1Count']]);
-                $codes[] = 'h1_multiple';
-            }
-            if (!$p['noindex'] && (int) $p['words'] < $thin) {
-                $this->add('thin_content', 'content', 'medium', 'Thin content (' . (int) $p['words'] . ' words)', 'Pages with little text rarely rank.', $u, null, ['words' => (int) $p['words']]);
-                $codes[] = 'thin_content';
-            }
-            if ((int) $p['imagesNoAlt'] > 0) {
-                $this->add('images_alt', 'content', 'low', $p['imagesNoAlt'] . ' picture(s) without alt text', 'Search engines and screen readers cannot tell what they show.', $u, null, ['count' => (int) $p['imagesNoAlt']]);
-                $codes[] = 'images_alt';
-            }
-            if ((int) $p['loadMs'] > $slow) {
-                $this->add('slow_page', 'technical', 'medium', 'Slow page (' . round($p['loadMs'] / 1000, 1) . ' s)', 'The page took ' . round($p['loadMs'] / 1000, 1) . ' seconds to answer.', $u, null, ['ms' => (int) $p['loadMs']]);
-                $codes[] = 'slow_page';
-            }
-            if (!empty($p['brokenLinks'])) {
-                $this->add('broken_links', 'links', 'high', count($p['brokenLinks']) . ' broken link(s)', 'Links on this page go to pages that do not work.', $u, null, ['links' => $p['brokenLinks']]);
-                $codes[] = 'broken_links';
-            }
-            if ($p['canonical'] && SeoSite::hostOf($p['canonical']) === $this->site->host
-                && rtrim((string) parse_url($p['canonical'], PHP_URL_PATH), '/') !== rtrim((string) parse_url($u, PHP_URL_PATH), '/')) {
-                $this->add('canonical_elsewhere', 'technical', 'medium', 'Canonical points to another page', 'Its canonical tag says ' . $p['canonical'] . ' is the real page.', $u, null, ['canonical' => $p['canonical']]);
-                $codes[] = 'canonical_elsewhere';
+            $codes = [];
+            foreach (self::pageFindings($this->site, $u, $p) as $f) {
+                $this->add($f['code'], $f['category'], $f['severity'], $f['title'], $f['detail'], $u, null, $f['evidence']);
+                $codes[] = $f['code'];
             }
             $this->setCodes($u, $codes);
+            $t = trim((string) $p['title']);
+            if (!$broken && $t !== '') {
+                $titles[mb_strtolower($t)][] = $u;
+            }
         }
         foreach ($titles as $t => $urls) {
             if (count($urls) < 2) {
@@ -636,6 +578,70 @@ final class Analyzer
                 $this->add('title_duplicate', 'content', 'medium', 'Same title as ' . (count($urls) - 1) . ' other page(s)', 'Pages sharing a title compete for the same search.', $u, null, ['pages' => array_slice($urls, 0, 10)]);
             }
         }
+    }
+
+    /**
+     * What is wrong with one page as Crawler::page() read it: [code, category, severity, title,
+     * detail, evidence] each. The check uses it for every page, and the action plan to look at
+     * one page again (Plans\PlanChecks), so both judge a page the same way. What needs other
+     * pages too (shared titles, links in) is not here.
+     */
+    public static function pageFindings(SeoSite $site, string $u, array $p): array
+    {
+        $out = [];
+        $add = function (string $code, string $category, string $severity, string $title, string $detail, array $evidence = []) use (&$out) {
+            $out[] = compact('code', 'category', 'severity', 'title', 'detail', 'evidence');
+        };
+        $s = $p['httpStatus'];
+        if ($s === null || $s >= 400) {
+            $add('http_error', 'technical', 'critical', $s ? "Page answers $s" : 'Page could not be opened', $p['error'] ?? ('The page answered HTTP ' . $s . ' when it was read.'), ['status' => $s]);
+
+            return $out;
+        }
+        if ($p['noindex']) {
+            $add('noindex', 'technical', 'high', 'Hidden from Google (noindex)', 'The page tells search engines not to show it, but it is in the sitemap or gets searches.');
+        }
+        $t = trim((string) $p['title']);
+        $len = mb_strlen($t);
+        if ($t === '') {
+            $add('title_missing', 'content', 'high', 'No page title', 'Google has no title to show for this page.');
+        } elseif ($len > 60) {
+            $add('title_long', 'content', 'low', 'Title too long (' . $len . ' characters)', 'Google cuts titles at about 60 characters: "' . mb_substr($t, 0, 90) . '"', ['length' => $len]);
+        } elseif ($len < 25) {
+            $add('title_short', 'content', 'low', 'Title too short (' . $len . ' characters)', '"' . $t . '" says little about the page.', ['length' => $len]);
+        }
+        $d = trim((string) $p['metaDescription']);
+        $dl = mb_strlen($d);
+        if ($d === '') {
+            $add('desc_missing', 'content', 'medium', 'No meta description', 'Google writes its own snippet, often a poor one.');
+        } elseif ($dl > 160) {
+            $add('desc_long', 'content', 'low', 'Description too long (' . $dl . ' characters)', 'Google cuts it at about 155-160 characters.', ['length' => $dl]);
+        } elseif ($dl < 70) {
+            $add('desc_short', 'content', 'low', 'Description too short (' . $dl . ' characters)', '"' . $d . '"', ['length' => $dl]);
+        }
+        if ((int) $p['h1Count'] === 0) {
+            $add('h1_missing', 'content', 'medium', 'No H1 heading', 'The page has no main heading.');
+        } elseif ((int) $p['h1Count'] > 1) {
+            $add('h1_multiple', 'content', 'low', $p['h1Count'] . ' H1 headings', 'A page should have one main heading.', ['count' => $p['h1Count']]);
+        }
+        if (!$p['noindex'] && (int) $p['words'] < (int) config('seo.crawl.thin_words', 300)) {
+            $add('thin_content', 'content', 'medium', 'Thin content (' . (int) $p['words'] . ' words)', 'Pages with little text rarely rank.', ['words' => (int) $p['words']]);
+        }
+        if ((int) $p['imagesNoAlt'] > 0) {
+            $add('images_alt', 'content', 'low', $p['imagesNoAlt'] . ' picture(s) without alt text', 'Search engines and screen readers cannot tell what they show.', ['count' => (int) $p['imagesNoAlt']]);
+        }
+        if ((int) $p['loadMs'] > (int) config('seo.crawl.slow_ms', 3000)) {
+            $add('slow_page', 'technical', 'medium', 'Slow page (' . round($p['loadMs'] / 1000, 1) . ' s)', 'The page took ' . round($p['loadMs'] / 1000, 1) . ' seconds to answer.', ['ms' => (int) $p['loadMs']]);
+        }
+        if (!empty($p['brokenLinks'])) {
+            $add('broken_links', 'links', 'high', count($p['brokenLinks']) . ' broken link(s)', 'Links on this page go to pages that do not work.', ['links' => $p['brokenLinks']]);
+        }
+        if ($p['canonical'] && SeoSite::hostOf($p['canonical']) === $site->host
+            && rtrim((string) parse_url($p['canonical'], PHP_URL_PATH), '/') !== rtrim((string) parse_url($u, PHP_URL_PATH), '/')) {
+            $add('canonical_elsewhere', 'technical', 'medium', 'Canonical points to another page', 'Its canonical tag says ' . $p['canonical'] . ' is the real page.', ['canonical' => $p['canonical']]);
+        }
+
+        return $out;
     }
 
     /** The deeper checks (Checks\DeepChecks): structured data, technical, links, the site as a whole, speed, keywords on their pages. */

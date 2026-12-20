@@ -28,6 +28,9 @@ final class Crawler
     /** The addresses that came from the sitemap (url => true). */
     public array $fromSitemap = [];
 
+    /** Also give each page's text ('text': everything a visitor reads, menus and footers too). Off for a check: it is not kept. */
+    public bool $keepText = false;
+
     const GENERIC_ANCHORS = ['click here', 'here', 'read more', 'more', 'learn more', 'click', 'this', 'this link', 'link', 'see more', 'more info', 'details', 'go', 'continue'];
 
     /** Up to $limit page addresses: the sitemap's (a sitemap index is followed, three files deep at most). */
@@ -190,6 +193,15 @@ final class Crawler
             }
         }
 
+        $all = null;
+        if ($this->keepText) {
+            $parts = [];
+            foreach ($x->query('//body//text()[not(ancestor::script) and not(ancestor::style) and not(ancestor::noscript)]') as $n) {
+                $parts[] = $n->nodeValue;
+            }
+            $all = mb_substr(trim((string) preg_replace('/\s+/u', ' ', implode(' ', $parts))), 0, 200000);
+        }
+
         // words of the visible text (scripts, styles, navigation and footers left out)
         foreach (['//script', '//style', '//noscript', '//nav', '//footer', '//header', '//svg'] as $q) {
             foreach (iterator_to_array($x->query($q)) as $n) {
@@ -217,7 +229,7 @@ final class Crawler
             'imagesNoAlt' => min(65535, $noAlt),
             'internalLinks' => array_keys($links),
             'facts' => $facts,
-        ];
+        ] + ($all !== null ? ['text' => $all] : []);
     }
 
     /** Structured data, social tags, language, viewport, hreflang, headings, pictures, scripts, mixed content, links. */

@@ -81,7 +81,7 @@ final class SeoAi
      * Ask for a JSON answer that fits $schema (a JSON Schema object). Throws a RuntimeException
      * in plain words when it can't (no key, HTTP error, refusal, cut off, not JSON).
      */
-    public function json(string $system, string $user, array $schema, int $maxTokens = 16000, ?string $effort = null): array
+    public function json(string $system, string $user, array $schema, int $maxTokens = 16000, ?string $effort = null, int $timeout = self::TIMEOUT): array
     {
         if (!$this->ready()) {
             throw new RuntimeException('Add your Claude API key in SEO Manager > Settings first.');
@@ -102,7 +102,7 @@ final class SeoAi
             $body['fallbacks'] = 'default';
         }
 
-        $res = Http::withHeaders($headers)->timeout(self::TIMEOUT)->post(self::API, $body);
+        $res = Http::withHeaders($headers)->timeout($timeout)->post(self::API, $body);
         if (!$res->successful()) {
             $msg = data_get($res->json(), 'error.message') ?: mb_substr(trim($res->body()), 0, 300);
             throw new RuntimeException('Claude answered HTTP ' . $res->status() . ': ' . $msg);

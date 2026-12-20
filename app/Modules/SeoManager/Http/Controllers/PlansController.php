@@ -1,0 +1,357 @@
+<?php
+
+namespace App\Modules\SeoManager\Http\Controllers;
+
+use App\Modules\SeoManager\Models\SeoFixLog;
+use App\Modules\SeoManager\Models\SeoIssue;
+use App\Modules\SeoManager\Models\SeoPlan;
+use App\Modules\SeoManager\Models\SeoPlanBatch;
+use App\Modules\SeoManager\Models\SeoPlanItem;
+use App\Modules\SeoManager\Models\SeoSetting;
+use App\Modules\SeoManager\Services\Plans\PlanChecks;
+use App\Modules\SeoManager\Services\Plans\PlanDrafts;
+use App\Modules\SeoManager\Services\Plans\PlanMaker;
+use App\Modules\SeoManager\Services\Plans\PlanResults;
+use App\Modules\SeoManager\Services\Plans\Plans;
+use App\Modules\SeoManager\Services\SeoAi;
+use App\Modules\SeoManager\Support\SeoExport;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * SEO Manager > Action plan: per company, everything there is to do (found in all the data
+ * together), in batches. A thing marked done is looked at on the website again and again
+ * (PlanChecks); a batch marked done goes to Reports > Batches with what changed after it.
+ */
+class PlansController extends SeoController
+{
+    protected function installed(): bool
+    {
+        return parent::installed() && Plans::installed();
+    }
+
+    public function index(Request $request)
+    {
+        if (!$this->installed()) {
+            return $this->notInstalled();
+        }
+        $companies = $this->companies();
+        $key = (string) $request->business;
+
+        return view('seo::plans', [
+            'companies' => $companies,
+            'business' => isset($companies[$key]) ? $key : $this->first($companies),
+            'batchId' => (int) $request->batch ?: null,
+            'sizes' => SeoPlan::SIZES,
+            'aiReady' => (new SeoAi(SeoSetting::for($this->uid())))->ready(),
+        ]);
+    }
+
+    /** The company to open with: one with something not seen, then one with work to do, then the first. */
+    private function first(array $companies): ?string
+    {
+        foreach (['notSeen', 'todo'] as $k) {
+            foreach ($companies as $c) {
+                if ($c[$k] > 0) {
+                    return $c['key'];
+                }
+            }
+        }
+
+        return array_key_first($companies);
+    }
+
+    /** The companies that have a website here, each with its numbers. Keyed by business key. */
+    private function companies(): array
+    {
+        $sites = $this->sites()->groupBy('businessKey');
+        $open = SeoPlanBatch::active()->forUser($this->uid())->get(['id', 'businessKey', 'status']);
+        $items = SeoPlanItem::active()->whereIn('batchId', $open->pluck('id'))->selectRaw('batchId, status, checkState, COUNT(*) as n')->groupBy('batchId', 'status', 'checkState')->get()->groupBy('batchId');
+        $busy = SeoPlan::active()->forUser($this->uid())->whereIn('status', [SeoPlan::COLLECTING, SeoPlan::ANALYZING])->pluck('businessKey')->flip();
+        $out = [];
+        foreach ($this->businesses() as $b) {
+            if (!isset($sites[$b['key']])) {
+                continue;
+            }
+            $mine = $open->where('businessKey', $b['key']);
+            $rows = $mine->flatMap(fn ($x) => $items[$x->id] ?? []);
+            $out[$b['key']] = $b + [
+                'sites' => $sites[$b['key']]->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'url' => $s->url, 'host' => $s->host, 'score' => $s->score,
+                    'checkedAt' => $s->lastAnalyzedAt ? Carbon::parse($s->lastAnalyzedAt)->timezone('Asia/Manila')->format('Y-m-d H:i') : null])->values()->all(),
+                'batches' => $mine->where('status', SeoPlanBatch::OPEN)->count(),
+                'doneBatches' => $mine->where('status', SeoPlanBatch::DONE)->count(),
+                'todo' => (int) $rows->where('status', SeoPlanItem::TODO)->sum('n'),
+                'notSeen' => (int) $rows->where('status', SeoPlanItem::DONE)->whereIn('checkState', [SeoPlanItem::MISSING, SeoPlanItem::BACK])->sum('n'),
+                'busy' => isset($busy[$b['key']]),
+            ];
+        }
+
+        return $out;
+    }
+
+    /** One company: its analysis, its batches and the things of one batch. */
+    public function data(Request $request)
+    {
+        if (!$this->installed()) {
+            return $this->fail('SEO Manager is not installed yet.', 503);
+        }
+        if (!$request->boolean('poll')) {
+            Plans::sync($this->uid());   // what was done on the Problems page since
+        }
+        $companies = $this->companies();
+        $key = (string) $request->business;
+        if (!isset($companies[$key])) {
+            return $this->fail('This company has no website in SEO Manager.', 404);
+        }
+        $plan = SeoPlan::active()->forUser($this->uid())->where('businessKey', $key)->orderByDesc('id')->first();
+        $last = $plan && $plan->status === SeoPlan::DONE ? $plan
+            : SeoPlan::active()->forUser($this->uid())->where('businessKey', $key)->where('status', SeoPlan::DONE)->orderByDesc('id')->first();
+        $batches = SeoPlanBatch::active()->forUser($this->uid())->where('businessKey', $key)->orderBy('number')->get();
+        $items = SeoPlanItem::active()->whereIn('batchId', $batches->pluck('id'))->get(['id', 'batchId', 'status', 'checkState', 'siteId'])->groupBy('batchId');
+        $batch = $batches->firstWhere('id', (int) $request->batchId)
+            ?: $batches->first(fn ($b) => $b->status === SeoPlanBatch::OPEN) ?: $batches->last();
+
+        return $this->ok('OK', [
+            'companies' => array_values($companies),
+            'business' => $key,
+            'plan' => $plan ? $this->planBrief($plan) : null,
+            'last' => $last ? ['id' => $last->id, 'at' => optional($last->finishedAt)->timezone('Asia/Manila')?->format('Y-m-d H:i'), 'ai' => $last->aiSource,
+                'sites' => $last->stats['sites'] ?? [], 'items' => $last->stats['items'] ?? 0, 'batches' => $last->stats['batches'] ?? 0] : null,
+            'batches' => $batches->map(fn (SeoPlanBatch $b) => $b->toBrief($items[$b->id] ?? []))->values()->all(),
+            'batchId' => $batch ? $batch->id : null,
+        ] + ($batch ? $this->batchItems($batch) : ['items' => [], 'issues' => new \stdClass()]));
+    }
+
+    private function planBrief(SeoPlan $p): array
+    {
+        return [
+            'id' => $p->id, 'status' => $p->status, 'busy' => $p->busy(), 'error' => $p->error,
+            'startedAt' => $p->created_at ? $p->created_at->format('Y-m-d H:i') : null,
+            'minutes' => $p->created_at ? (int) $p->created_at->diffInMinutes(Carbon::now(), true) : 0,
+            'waiting' => $p->status === SeoPlan::COLLECTING ? PlanMaker::waiting($p) : [],
+            'sitesDone' => count($p->work ?: []), 'sitesTotal' => count($p->siteIds ?: []),
+        ];
+    }
+
+    private function batchItems(SeoPlanBatch $batch): array
+    {
+        $sites = $this->sites()->keyBy('id');
+        $items = SeoPlanItem::active()->where('batchId', $batch->id)->orderBy('itemOrder')->orderBy('id')->get();
+        $issues = SeoIssue::whereIn('id', $items->pluck('issueIds')->flatten()->filter()->unique()->values())->get()->keyBy('id');
+        $logs = SeoFixLog::whereIn('issueId', $issues->keys())->whereNull('undoneAt')->orderByDesc('id')->get()->groupBy('issueId');
+        $pages = SeoExport::planPages($items);
+
+        return [
+            'items' => $items->map(fn (SeoPlanItem $i) => $i->toBrief($sites[$i->siteId] ?? null) + [
+                'sourceNames' => array_values(array_filter(array_map(fn ($s) => PlanDrafts::SOURCE_LABEL[$s] ?? null, $i->sources ?: []))),
+                'brief' => SeoExport::planBrief($i, $sites[$i->siteId] ?? null, $issues->only($i->issueIds ?: []), $i->url ? ($pages[$i->siteId . '|' . sha1($i->url)] ?? null) : null),
+            ])->all(),
+            'issues' => (object) $issues->map(fn (SeoIssue $i) => $i->toBrief($sites[$i->siteId] ?? null) + ['logId' => optional(optional($logs[$i->id] ?? null)->first())->id])->all(),
+        ];
+    }
+
+    // ------------------------------------------------------------------ the analysis
+
+    public function start(Request $request)
+    {
+        if (!$this->installed()) {
+            return $this->fail('SEO Manager is not installed yet.', 503);
+        }
+        $key = (string) $request->business;
+        if (PlanMaker::sites($this->uid(), $key)->isEmpty()) {
+            return $this->fail('Add a website of this company on Sites first.');
+        }
+        $old = PlanMaker::running($this->uid(), $key);
+        $plan = $old ?: PlanMaker::start($this->uid(), $key, (int) $request->size);
+        $id = $plan->id;
+        $this->later([Plans::class, 'push'], $id);
+
+        return $this->ok($old ? 'The analysis of this company is already on its way.' : 'Analyzing everything. It takes a few minutes; this page follows it, and you can leave it.', $this->planBrief($plan));
+    }
+
+    /** Do not wait for the checks and the research any longer: write it with what is there. */
+    public function finish(Request $request)
+    {
+        $plan = SeoPlan::active()->forUser($this->uid())->find((int) $request->id);
+        if (!$plan || !$plan->busy()) {
+            return $this->fail('This analysis is finished already.', 404);
+        }
+        PlanMaker::tick($plan, true);
+        $id = $plan->id;
+        $this->later([Plans::class, 'push'], $id);
+
+        return $this->ok('Writing the plan with the data that is there.', $this->planBrief($plan->refresh()));
+    }
+
+    // ------------------------------------------------------------------ one thing to do
+
+    private function find($id): ?SeoPlanItem
+    {
+        $i = SeoPlanItem::active()->forUser($this->uid())->find((int) $id);
+
+        return $i && $this->site($i->siteId) ? $i : null;
+    }
+
+    private function who(): string
+    {
+        return (string) (Auth::user()->name ?? 'you');
+    }
+
+    public function item(Request $request)
+    {
+        $i = $this->find($request->id);
+        $batch = $i ? SeoPlanBatch::active()->find($i->batchId) : null;
+        if (!$i || !$batch) {
+            return $this->fail('Not found. Reload the page.', 404);
+        }
+        $note = trim(mb_substr((string) $request->note, 0, 1000)) ?: null;
+        switch ((string) $request->act) {
+            case 'done':
+                $url = trim((string) $request->url);
+                if ($url !== '') {
+                    $url = self::address($url, $i, $this->site($i->siteId));
+                    if (!$url) {
+                        return $this->fail('That is not a web address. Copy it from the browser, starting with https://');
+                    }
+                }
+                if ($i->asks() === 'page' && $url === '' && !$i->resultUrl) {
+                    return $this->fail('Give the address of the new page, so DS AXIS can look at it.');
+                }
+                // the address of a link given later: it was done when it was done
+                Plans::done($i, $i->doneBy ?: $this->who(), $url ?: null, $note, $i->status === SeoPlanItem::DONE ? $i->doneAt : null);
+                $id = $i->id;
+                $this->later([PlanChecks::class, 'look'], [$id]);
+
+                return $this->ok('Marked done. DS AXIS looks at the website now, and again and again after that.');
+            case 'reopen':
+                if ($batch->status === SeoPlanBatch::DONE) {
+                    return $this->fail('Its batch is marked done. Open the batch again first.');
+                }
+                Plans::reopen($i);
+
+                return $this->ok('It is on the to-do list again.');
+            case 'skip':
+                if ($i->status !== SeoPlanItem::TODO) {
+                    return $this->fail('Only something still to do can be skipped.');
+                }
+                Plans::skip($i, $note);
+
+                return $this->ok('Skipped. Later plans leave it out.');
+        }
+
+        return $this->fail('Nothing to do.');
+    }
+
+    /** "/rooms", "site.com/rooms" or a full address -> a full address, or null. Of the own site for a new page. */
+    private static function address(string $v, SeoPlanItem $i, $site): ?string
+    {
+        if (str_starts_with($v, '/') && !str_starts_with($v, '//')) {
+            $v = $i->asks() === 'link' ? '' : PlanDrafts::absolute($site, $v);
+        } elseif (!preg_match('#^https?://#i', $v)) {
+            $v = 'https://' . $v;
+        }
+        $v = mb_substr((string) $v, 0, 500);
+
+        return filter_var($v, FILTER_VALIDATE_URL) && ($site->owns($v) || PlanChecks::isPublic($v)) ? $v : null;
+    }
+
+    /** Look at the website now: one thing (id), or every done thing of a batch (batchId). */
+    public function check(Request $request)
+    {
+        $q = SeoPlanItem::active()->forUser($this->uid())->where('status', SeoPlanItem::DONE);
+        if ($request->filled('batchId')) {
+            $q->where('batchId', (int) $request->batchId);
+        } else {
+            $q->where('id', (int) $request->id);
+        }
+        $ids = $q->orderBy('itemOrder')->pluck('id')->all();
+        if (!$ids) {
+            return $this->fail('Nothing is marked done here yet.', 404);
+        }
+        SeoPlanItem::whereIn('id', $ids)->update(['nextCheckAt' => Carbon::now(), 'updated_at' => Carbon::now()]);
+        $this->later([PlanChecks::class, 'look'], $ids, 240);
+
+        return $this->ok(count($ids) === 1 ? 'Looking at the website now.' : 'Looking at all ' . count($ids) . ' things on the website now.');
+    }
+
+    // ------------------------------------------------------------------ a batch
+
+    public function batch(Request $request)
+    {
+        $b = SeoPlanBatch::active()->forUser($this->uid())->find((int) $request->id);
+        if (!$b) {
+            return $this->fail('Batch not found. Reload the page.', 404);
+        }
+        switch ((string) $request->act) {
+            case 'done':
+                if ($b->status === SeoPlanBatch::DONE) {
+                    return $this->fail('This batch is marked done already.');
+                }
+                if (!SeoPlanItem::active()->where('batchId', $b->id)->where('status', SeoPlanItem::DONE)->exists()) {
+                    return $this->fail('Mark at least one thing in it done first.');
+                }
+                $moved = DB::transaction(fn () => PlanResults::close($b, $this->who()));
+                Plans::forget($this->uid());
+
+                return $this->ok($b->name() . ' is done. ' . ($moved ? $moved . ' thing' . ($moved === 1 ? '' : 's') . ' still to do moved to the next batch. ' : '') . 'Reports > Batches records what changes after it.', ['moved' => $moved]);
+            case 'reopen':
+                if ($b->status !== SeoPlanBatch::DONE) {
+                    return $this->fail('This batch is open already.');
+                }
+                PlanResults::reopen($b);
+
+                return $this->ok($b->name() . ' is open again. Its results start over when you mark it done.');
+            case 'delete':
+                SeoPlanItem::where('batchId', $b->id)->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
+                $b->update(['delete_status' => 'deleted']);
+                Plans::forget($this->uid());
+
+                return $this->ok($b->name() . ' is deleted. The problems it was about stay in Problems.');
+        }
+
+        return $this->fail('Nothing to do.');
+    }
+
+    /** A batch, or everything still to do for a company, as a CSV file with a brief for an AI on each row. */
+    public function export(Request $request)
+    {
+        if (!$this->installed()) {
+            return $this->fail('SEO Manager is not installed yet.', 503);
+        }
+        $companies = $this->companies();
+        $q = SeoPlanBatch::active()->forUser($this->uid())->orderBy('number');
+        $date = Carbon::now('Asia/Manila')->format('Y-m-d');
+        if ($request->filled('batchId')) {
+            $batches = $q->where('id', (int) $request->batchId)->get();
+            $items = SeoPlanItem::active()->whereIn('batchId', $batches->pluck('id'));
+            $file = $batches->isEmpty() ? '' : 'seo-plan-' . $batches[0]->businessKey . '-batch-' . $batches[0]->number . '-' . $date . '.csv';
+        } else {
+            $key = (string) $request->business;
+            $batches = isset($companies[$key]) ? $q->where('businessKey', $key)->where('status', SeoPlanBatch::OPEN)->get() : collect();
+            $items = SeoPlanItem::active()->whereIn('batchId', $batches->pluck('id'))->where('status', SeoPlanItem::TODO);
+            $file = 'seo-plan-' . $key . '-to-do-' . $date . '.csv';
+        }
+        if ($batches->isEmpty()) {
+            return $this->fail('There is no batch to export.', 404);
+        }
+
+        return SeoExport::plan($items, $batches->keyBy('id'), $this->sites()->keyBy('id'), $file);
+    }
+
+    // ------------------------------------------------------------------
+
+    /** After this answer is sent (seo:work does it too, within a minute). */
+    private function later(array $do, ...$args): void
+    {
+        if (!config('seo.run_after_response', true)) {
+            return;
+        }
+        dispatch(function () use ($do, $args) {
+            @set_time_limit(0);
+            @ignore_user_abort(true);
+            call_user_func_array($do, $args);
+        })->afterResponse();
+    }
+}

@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Modules\SeoManager\Models;
+
+use App\Models\BaseModel;
+use Carbon\Carbon;
+
+/**
+ * One thing to do in a batch of the action plan. status is what the admin says (todo, done,
+ * skipped); checkState is what DS AXIS saw when it looked (Services\Plans\PlanChecks), first
+ * right after "Mark done" and then again and again.
+ */
+class SeoPlanItem extends BaseModel
+{
+    protected $table = 'seo_plan_items';
+
+    const TODO = 'todo';
+    const DONE = 'done';
+    const SKIPPED = 'skipped';
+
+    const WAITING = 'waiting';   // marked done, not looked at yet
+    const OK = 'ok';             // the change is there
+    const CHANGED = 'changed';   // the page did change, but a machine cannot tell if it is exactly this
+    const MISSING = 'missing';   // marked done, but the change is not there (yet)
+    const BACK = 'back';         // it was there and the problem came back
+    const UNSEEN = 'unseen';     // nothing DS AXIS can look at: it counts as the admin says
+
+    const AREAS = ['technical', 'content', 'links', 'schema', 'social', 'search', 'visitors', 'keywords', 'goals'];
+    const IMPACT = ['high' => 0, 'medium' => 1, 'low' => 2];
+    const EFFORT = ['small' => 0, 'medium' => 1, 'large' => 2];
+
+    protected $fillable = [
+        'usersId', 'planId', 'batchId', 'siteId', 'itemOrder', 'title', 'area', 'what', 'why', 'url', 'keyword', 'impact', 'effort',
+        'issueIds', 'sources', 'writtenBy', 'checkRule', 'before', 'status', 'doneAt', 'doneBy', 'resultUrl', 'note',
+        'checkState', 'checkNote', 'checkDetails', 'checks', 'checkedAt', 'confirmedAt', 'nextCheckAt', 'history', 'delete_status',
+    ];
+
+    protected $casts = [
+        'itemOrder' => 'integer',
+        'issueIds' => 'array',
+        'sources' => 'array',
+        'checkRule' => 'array',
+        'before' => 'array',
+        'checkDetails' => 'array',
+        'history' => 'array',
+        'checks' => 'integer',
+        'doneAt' => 'datetime',
+        'checkedAt' => 'datetime',
+        'confirmedAt' => 'datetime',
+        'nextCheckAt' => 'datetime',
+    ];
+
+    public function scopeActive($query)
+    {
+        return $query->where('delete_status', 'active');
+    }
+
+    public function scopeForUser($query, $userId)
+    {
+        return $query->where('usersId', $userId);
+    }
+
+    /** What "Mark done" asks for: the address of the new page, or of the page that links to us. */
+    public function asks(): ?string
+    {
+        return ['new_page' => 'page', 'link_from' => 'link'][$this->checkRule['type'] ?? ''] ?? null;
+    }
+
+    public function toBrief(?SeoSite $site = null): array
+    {
+        $fmt = fn ($d) => $d ? $d->timezone('Asia/Manila')->format('Y-m-d H:i') : null;
+
+        return [
+            'id' => $this->id,
+            'batchId' => (int) $this->batchId,
+            'siteId' => (int) $this->siteId,
+            'site' => $site ? $site->name : null,
+            'title' => $this->title,
+            'area' => $this->area,
+            'what' => $this->what,
+            'why' => $this->why,
+            'url' => $this->url,
+            'keyword' => $this->keyword,
+            'impact' => $this->impact,
+            'effort' => $this->effort,
+            'issueIds' => array_map('intval', $this->issueIds ?: []),
+            'sources' => $this->sources ?: [],
+            'writtenBy' => $this->writtenBy,
+            'asks' => $this->asks(),
+            'status' => $this->status,
+            'doneAt' => $fmt($this->doneAt),
+            'doneBy' => $this->doneBy,
+            'resultUrl' => $this->resultUrl,
+            'note' => $this->note,
+            'check' => [
+                'state' => $this->checkState,
+                'note' => $this->checkNote,
+                'details' => $this->checkDetails ?: [],
+                'times' => (int) $this->checks,
+                'at' => $fmt($this->checkedAt),
+                'confirmedAt' => $fmt($this->confirmedAt),
+                'next' => $this->nextCheckAt ? ($this->nextCheckAt->lte(Carbon::now()) ? 'soon' : $this->nextCheckAt->timezone('Asia/Manila')->format('Y-m-d')) : null,
+                'history' => $this->history ?: [],
+            ],
+        ];
+    }
+}
