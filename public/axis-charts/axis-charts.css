@@ -27,7 +27,7 @@
 .axc-meter { display: grid; grid-template-columns: minmax(120px, 34%) 1fr auto; align-items: center; gap: 12px; }
 .axc-meter-name { color: var(--axc-ink); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .axc-meter-track { height: 8px; background: var(--axc-track); border-radius: 4px; overflow: hidden; }
-.axc-meter-fill { height: 100%; background: var(--axc-accent); border-radius: 4px; }
+.axc-meter-fill { display: block; height: 100%; background: var(--axc-accent); border-radius: 4px; }
 .axc-meter-figure { color: var(--axc-ink); font-size: 13px; font-variant-numeric: tabular-nums; min-width: 64px; text-align: right; }
 @media (max-width: 575.98px) {
     .axc-meter { grid-template-columns: 1fr auto; }

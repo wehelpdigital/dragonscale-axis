@@ -3,6 +3,7 @@
 namespace App\Services\FbFriends;
 
 use App\Models\FbfBatch;
+use App\Models\FbfFriend;
 use App\Models\FbfLog;
 use App\Models\FbfPerson;
 use App\Models\FbfScan;
@@ -20,7 +21,9 @@ use Carbon\CarbonPeriod;
  * paused, the day's requests, what the extension was last told), the groups to pick
  * from, by company, and the Reports tab (requests sent, accepted and cancelled over
  * time, the acceptance rate by batch and by group, the goals, the AI scores and the
- * admin's own followers by day).
+ * admin's own followers by day). Since 2026-12-20 by division too (influencers in groups,
+ * friends of friends): what each runs, its rules, why people were left out, the friends
+ * whose lists were read and who is next in line for a request.
  */
 class FbFriendReports
 {
@@ -31,10 +34,14 @@ class FbFriendReports
 
     private const TZ = 'Asia/Manila';
 
-    /** People of the admin, of one batch when $batchId is given. */
-    private static function people(int $uid, ?int $batchId)
+    /** People shown as next in line for a request on a batch's page. */
+    public const NEXT_SHOWN = 12;
+
+    /** People of the admin, of one batch when $batchId is given, or of one division's batches. */
+    private static function people(int $uid, ?int $batchId, ?string $source = null)
     {
-        return FbfPerson::active()->forUser($uid)->when($batchId, fn ($q) => $q->where('batchId', $batchId));
+        return FbfPerson::active()->forUser($uid)->when($batchId, fn ($q) => $q->where('batchId', $batchId))
+            ->when($source, fn ($q) => $q->whereIn('batchId', FbfBatch::forUser($uid)->where('source', $source)->select('id')));
     }
 
     private static function when(?Carbon $d, string $format = 'M j, g:i A'): ?string
@@ -47,19 +54,28 @@ class FbFriendReports
     {
         $by = self::people($uid, $batchId)->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status')->map(fn ($v) => (int) $v)->all();
         $n = fn (array $keys) => array_sum(array_map(fn ($k) => $by[$k] ?? 0, $keys));
-        $skip = self::people($uid, $batchId)->where('status', 'skipped')->get(['skipReason', 'scoredAt']);
-        $aiLow = $skip->filter(fn ($p) => $p->scoredAt !== null)->count();
-        $scans = FbfScan::active()->forUser($uid)->when($batchId, fn ($q) => $q->where('batchId', $batchId));
+        $skip = self::people($uid, $batchId)->where('status', 'skipped')->selectRaw('skipCode, count(*) as n, sum(case when lookedAt is not null then 1 else 0 end) as readN')
+            ->groupBy('skipCode')->get()->toBase()->keyBy(fn ($r) => (string) $r->skipCode);
+        $code = fn (array $keys, string $what = 'n') => (int) $skip->only($keys)->sum($what);
+        $aiLow = $code(['score']);
+        $scans = FbfScan::active()->forUser($uid)->where('status', 'done')->when($batchId, fn ($q) => $q->where('batchId', $batchId));
+        $read = self::people($uid, $batchId)->whereNotNull('lookedAt')->count();
 
         return [
-            'groupsRead' => (clone $scans)->where('status', 'done')->distinct()->count('groupId'),
-            'scans' => (clone $scans)->where('status', 'done')->count(),
+            'groupsRead' => (clone $scans)->where('kind', 'group')->distinct()->count('groupId'),
+            'listsRead' => (clone $scans)->where('kind', 'friend')->where('peopleSeen', '>', 0)->distinct()->count('friendId'),
+            'listsHidden' => (clone $scans)->where('kind', 'friend')->where('peopleSeen', 0)->distinct()->count('friendId'),
+            'scans' => (clone $scans)->count(),
             'found' => array_sum($by),
             'toRead' => $n(['found', 'looking']),
-            'read' => self::people($uid, $batchId)->whereNotNull('lookedAt')->count(),
-            'skippedBeforeAi' => $skip->count() - $aiLow,
+            'read' => $read,
+            'skippedBeforeAi' => (int) $skip->sum('n') - $aiLow,
+            'passed' => max(0, $read - ((int) $skip->sum('readN') - $code(['score'], 'readN'))),
+            'why' => collect(FbfPerson::SKIP_CODES)->map(fn ($label, $k) => ['code' => $k, 'label' => $label, 'n' => $code([$k])])->where('n', '>', 0)->sortByDesc('n')->values()->all(),
             'toScore' => $n(['looked']),
             'scored' => self::people($uid, $batchId)->whereNotNull('scoredAt')->count(),
+            // left out later (new rules, or by the admin), or being read again: not "scored high enough" any more
+            'high' => self::people($uid, $batchId)->whereNotNull('scoredAt')->whereNotIn('status', ['skipped', 'found', 'looking', 'looked'])->count(),
             'aiLow' => $aiLow,
             'queued' => $n(['queued', 'requesting']),
             'sent' => self::people($uid, $batchId)->whereNotNull('requestedAt')->count(),
@@ -79,14 +95,22 @@ class FbFriendReports
         $s = FbFriends::settings($uid);
         $c = FbFriendPace::cfg($s);
         $ss = StudioShareSetting::where('usersId', $uid)->first();
-        $batch = FbFriends::running($uid);
+        $running = FbFriends::runningAll($uid)->keyBy('source');
+        $sources = FbfBatch::forUser($uid)->pluck('source', 'id');
+        $count = fn (iterable $byBatch, string $source) => (int) collect($byBatch)->filter(fn ($n, $id) => ($sources[$id] ?? 'groups') === $source)->sum();
+        $sentBy = FbFriendPace::todayByBatch($uid, $now, 'sent');
+        $waitingBy = FbfPerson::active()->forUser($uid)->where('status', 'requested')->whereNotNull('batchId')->selectRaw('batchId, count(*) as n')->groupBy('batchId')->pluck('n', 'batchId');
         $paused = $s->pausedUntil && $s->pausedUntil->gt($now);
         $next = $s->nextRequestAt ? $s->nextRequestAt->copy()->timezone(self::TZ) : null;
-        $need = FbFriends::needs($batch, $c);
 
         return [
-            'running' => (bool) $batch,
-            'batch' => $batch ? ['id' => $batch->id, 'name' => $batch->name] : null,
+            'running' => $running->isNotEmpty(),
+            // each division: the batch it runs, and its share of what the account sent today and has waiting
+            'divisions' => collect(FbfBatch::SOURCES)->map(fn ($d, $key) => [
+                'key' => $key, 'label' => $d['label'], 'icon' => $d['icon'],
+                'batch' => isset($running[$key]) ? ['id' => (int) $running[$key]->id, 'name' => $running[$key]->name] : null,
+                'sentToday' => $count($sentBy, $key), 'waiting' => $count($waitingBy, $key),
+            ])->values()->all(),
             'followUps' => FbfPerson::active()->forUser($uid)->whereIn('status', ['requested', 'unsure'])->count(),
             'paused' => $paused,
             'pausedUntil' => $paused ? self::when($s->pausedUntil) : null,
@@ -100,18 +124,16 @@ class FbFriendReports
             'pending' => FbFriendPace::pending($uid),
             'pendingMax' => $c['pendingMax'],
             'nextRequest' => $next && $next->gt($now) ? $next->format('g:i A') : null,
-            'scoreMin' => $need['scoreMin'],
-            'minFollowers' => $need['minFollowers'],
             'cancelAfterDays' => $c['cancelAfterDays'],
             'paceMin' => $c['dailyMin'], 'paceMax' => $c['dailyMax'], 'gapMin' => $c['gapMin'], 'gapMax' => $c['gapMax'],
-            'scansPerDay' => $c['scansPerDay'],
+            'scansPerDay' => $c['scansPerDay'], 'listsPerDay' => $c['listsPerDay'],
             'extension' => [
                 'connected' => (bool) ($ss && $ss->agentTokenHash),
                 'seen' => $ss && $ss->agentSeenAt ? $ss->agentSeenAt->copy()->timezone(self::TZ)->diffForHumans() : null,
                 'online' => (bool) ($ss && $ss->agentSeenAt && $ss->agentSeenAt->gt($now->copy()->subMinutes(5))),
                 'version' => $ss ? $ss->agentVersion : null,
-                'ok' => $ss ? FbFriends::agentCan($ss) : false,
-                'min' => FbFriends::MIN_AGENT,
+                'ok' => $ss ? FbFriends::agentReads($ss) : false,
+                'min' => FbFriends::READ_AGENT,
                 'state' => $ss ? $ss->agentState : null,
                 'said' => $ss ? \App\Services\Studio\StudioGroupShares::heldBecause($ss) : null,
             ],
@@ -142,7 +164,7 @@ class FbFriendReports
     public static function companies(int $uid): array
     {
         $groups = FbFriends::joinedGroups($uid)->orderBy('name')->get(['id', 'brandId', 'name', 'url', 'privacy', 'memberCount', 'postsWeek', 'rankStanding']);
-        $lastRead = FbfScan::active()->forUser($uid)->where('status', 'done')->selectRaw('groupId, max(startedAt) as at')->groupBy('groupId')->pluck('at', 'groupId');
+        $lastRead = FbfScan::active()->forUser($uid)->where('status', 'done')->whereNotNull('groupId')->selectRaw('groupId, max(startedAt) as at')->groupBy('groupId')->pluck('at', 'groupId');
         $found = FbfPerson::active()->forUser($uid)->whereNotNull('groupId')->selectRaw('groupId, count(*) as n, sum(case when status = ? then 1 else 0 end) as friends', ['accepted'])
             ->groupBy('groupId')->get()->keyBy('groupId');
         $usedBy = [];
@@ -206,7 +228,8 @@ class FbFriendReports
         $goal = FbFriends::goalOf($b, ['sent' => $sent, 'accepted' => $accepted, 'reach' => (int) ($n['reach'] ?? 0)]);
         $g = FbfBatch::GOALS[$goal['kind']];
         $companies = collect($b->groupList())->map(fn ($id) => $brandsByGroup[$id] ?? null)->filter()->unique('id')->values()->all();
-        $need = FbFriends::needs($b, $c);
+        $need = FbFriendRules::needs($b, $c);
+        $division = FbfBatch::SOURCES[$need['source']];
         $days = $b->startedAt ? max(1, (int) $b->startedAt->copy()->startOfDay()->diffInDays($now->copy()->startOfDay()) + 1) : 0;
         $eta = null;
         if ($b->status === 'running' && $goal['target'] && ! $goal['reached'] && $days >= 3 && $goal['value'] > 0) {
@@ -215,10 +238,12 @@ class FbFriendReports
 
         return [
             'id' => (int) $b->id, 'name' => $b->name, 'status' => $b->status, 'statusLabel' => FbfBatch::STATUSES[$b->status] ?? ucfirst($b->status),
+            'source' => $need['source'], 'sourceLabel' => $division['label'], 'sourceIcon' => $division['icon'], 'topics' => $b->topicList(),
             'goal' => $goal + ['label' => $g['label'], 'unit' => $g['unit'], 'icon' => $g['icon'], 'eta' => $eta],
             'goalKind' => $b->goalKind, 'goalTarget' => $b->goalTarget,
             'lookFor' => (string) $b->lookFor, 'groupIds' => $b->groupList(), 'groups' => count($b->groupList()),
-            'scoreMin' => $b->scoreMin, 'minFollowers' => $b->minFollowers, 'needs' => $need,
+            'scoreMin' => $b->scoreMin, 'minFollowers' => $b->minFollowers, 'minFriends' => $b->minFriends, 'needPro' => $b->needPro, 'minPostsWeek' => $b->minPostsWeek,
+            'needs' => $need, 'rules' => FbFriendRules::words($need),
             'companies' => $companies,
             'numbers' => [
                 'found' => array_sum($by), 'read' => (int) ($n['read'] ?? 0), 'toSend' => $count(['queued', 'requesting']), 'sent' => $sent,
@@ -305,10 +330,53 @@ class FbFriendReports
             'dates' => $dates,
             'series' => $series,
             'groups' => $groupRows,
+            'lists' => $b->fromFriends() ? self::lists($uid, $b, $now) : null,
+            'next' => self::next($people()),
             'scores' => ['labels' => ['0-9', '10-19', '20-29', '30-39', '40-49', '50-59', '60-69', '70-79', '80-89', '90-100'], 'counts' => $scores],
             'top' => $people()->where('status', 'accepted')->orderByDesc('followers')->limit(5)->get(['id', 'name', 'profileUrl', 'fbKey', 'followers', 'score'])
                 ->map(fn ($p) => ['name' => $p->name ?: 'Someone on Facebook', 'url' => $p->profileUrl ?: FbFriends::profileUrl($p->fbKey), 'followers' => $p->followers, 'score' => $p->score])->all(),
             'log' => self::log($uid, 14, (int) $b->id),
+        ];
+    }
+
+    /** Who is in line for a request: the recommended people, best score first, with the reason. */
+    private static function next($people): array
+    {
+        $rows = (clone $people)->whereIn('status', ['queued', 'requesting']);
+
+        return [
+            'total' => (clone $rows)->count(),
+            'rows' => $rows->with('friend:id,name')->orderByDesc('score')->orderBy('id')->limit(self::NEXT_SHOWN)->get()->map(fn ($p) => [
+                'id' => (int) $p->id, 'name' => $p->name ?: 'Someone on Facebook', 'url' => $p->profileUrl ?: FbFriends::profileUrl($p->fbKey),
+                'followers' => $p->followers, 'friends' => $p->friendsCount, 'pro' => (bool) $p->creator, 'postsWeek' => $p->postsWeek, 'mutual' => $p->mutualFriends,
+                'friendOf' => optional($p->friend)->name, 'topics' => $p->topics ?: [], 'work' => $p->work ?: $p->category, 'score' => $p->score, 'reason' => $p->scoreReason,
+                'now' => $p->status === 'requesting',
+            ])->all(),
+        ];
+    }
+
+    /** Friends of friends: the friends whose lists this batch read (latest first), and how many are left. */
+    private static function lists(int $uid, FbfBatch $b, Carbon $now): array
+    {
+        $scans = FbfScan::active()->forUser($uid)->where('batchId', $b->id)->where('kind', 'friend')->whereIn('status', ['done', 'scanning'])
+            ->orderByDesc('startedAt')->orderByDesc('id')->get(['friendId', 'status', 'startedAt', 'peopleSeen'])->unique('friendId');
+        $friends = FbfFriend::forUser($uid)->whereIn('id', $scans->pluck('friendId')->filter())->get()->keyBy('id');
+        $people = self::people($uid, (int) $b->id)->whereNotNull('friendId')->get(['friendId', 'status', 'requestedAt', 'lookedAt', 'skipCode'])->groupBy('friendId');
+        $known = FbfFriend::active()->forUser($uid);
+
+        return [
+            'known' => (clone $known)->count(), 'hidden' => (clone $known)->where('listState', 'hidden')->count(), 'left' => FbFriendLists::left($uid, $b, $now),
+            'mineReadAt' => self::when(FbFriends::settings($uid)->myFriendsReadAt, 'M j'),
+            'rows' => $scans->take(40)->filter(fn ($r) => isset($friends[$r->friendId]))->map(function ($r) use ($friends, $people) {
+                $f = $friends[$r->friendId];
+                $p = $people[$r->friendId] ?? collect();
+                $sent = $p->whereNotNull('requestedAt')->count();
+                $acc = $p->where('status', 'accepted')->count();
+
+                return ['name' => $f->name ?: 'A friend', 'url' => $f->profileUrl, 'about' => $f->about, 'made' => $f->personId !== null,
+                    'at' => self::when($r->startedAt, 'M j'), 'state' => $r->status === 'scanning' ? 'reading' : ((int) $r->peopleSeen > 0 ? 'open' : 'hidden'),
+                    'people' => (int) $r->peopleSeen, 'found' => $p->count(), 'sent' => $sent, 'accepted' => $acc, 'rate' => $sent ? round(100 * $acc / $sent, 1) : null];
+            })->values()->all(),
         ];
     }
 
@@ -336,12 +404,13 @@ class FbFriendReports
     // The Reports tab
     // ------------------------------------------------------------------
 
-    /** The Reports tab for the last $days days (one batch when given). */
-    public static function reports(int $uid, int $days, ?int $batchId, Carbon $now): array
+    /** The Reports tab for the last $days days (one batch, or one division, when given). */
+    public static function reports(int $uid, int $days, ?int $batchId, Carbon $now, ?string $source = null): array
     {
+        $source = $batchId ? null : $source;
         $days = in_array($days, self::RANGES, true) ? $days : 30;
         $from = $now->copy()->startOfDay()->subDays($days - 1);
-        $people = fn () => self::people($uid, $batchId);
+        $people = fn () => self::people($uid, $batchId, $source);
         $dates = [];
         foreach (CarbonPeriod::create($from, $now->copy()->startOfDay()) as $d) {
             $dates[] = $d->format('Y-m-d');
@@ -351,28 +420,28 @@ class FbFriendReports
         $cancelled = self::perDay($people(), 'cancelledAt', $from, $dates);
         $declined = self::perDay($people()->where('status', 'declined'), 'endedAt', $from, $dates);
 
-        $cohort = $people()->where('requestedAt', '>=', $from)->get(['status', 'batchId', 'groupId', 'followers']);
+        $cohort = $people()->where('requestedAt', '>=', $from)->get(['status', 'batchId', 'groupId', 'friendId', 'followers']);
         $rate = fn ($rows) => $rows->count() ? round(100 * $rows->where('status', 'accepted')->count() / $rows->count(), 1) : null;
+        $row = fn (string $name, $rows) => ['name' => $name, 'sent' => $rows->count(), 'accepted' => $rows->where('status', 'accepted')->count(), 'rate' => $rate($rows)];
 
-        $batches = FbfBatch::active()->forUser($uid)->orderBy('id')->get(['id', 'name']);
-        $byBatch = $batches->map(function ($b) use ($uid, $from) {
-            $rows = FbfPerson::active()->forUser($uid)->where('batchId', $b->id)->where('requestedAt', '>=', $from)->get(['status']);
-            $n = $rows->count();
-
-            return ['name' => $b->name, 'sent' => $n, 'accepted' => $rows->where('status', 'accepted')->count(),
-                'rate' => $n ? round(100 * $rows->where('status', 'accepted')->count() / $n, 1) : null];
-        })->filter(fn ($r) => $r['sent'] > 0)->values()->all();
+        $all = FbfBatch::active()->forUser($uid)->when($source, fn ($q) => $q->where('source', $source))->orderBy('id')->get(['id', 'name', 'source']);
+        $inRange = FbfPerson::active()->forUser($uid)->whereNotNull('batchId')->where('requestedAt', '>=', $from)->get(['status', 'batchId'])->groupBy('batchId');
+        $byBatch = $all->map(fn ($b) => $row($b->name, $inRange[$b->id] ?? collect()))->filter(fn ($r) => $r['sent'] > 0)->values()->all();
+        $sourceOf = FbfBatch::forUser($uid)->pluck('source', 'id');
+        $byDivision = $inRange->flatten(1)->groupBy(fn ($p) => $sourceOf[$p->batchId] ?? 'groups');
+        $byDivision = collect(FbfBatch::SOURCES)->map(fn ($d, $key) => $row($d['label'], $byDivision[$key] ?? collect()))->filter(fn ($r) => $r['sent'] > 0)->values()->all();
 
         $groupNames = StudioFbGroup::forUser($uid)->whereIn('id', $cohort->pluck('groupId')->filter()->unique())->pluck('name', 'id');
-        $byGroup = $cohort->filter(fn ($p) => $p->groupId)->groupBy('groupId')->map(function ($rows, $gid) use ($groupNames) {
-            $n = $rows->count();
-
-            return ['name' => (string) ($groupNames[$gid] ?? 'A Facebook group'), 'sent' => $n, 'accepted' => $rows->where('status', 'accepted')->count(),
-                'rate' => $n ? round(100 * $rows->where('status', 'accepted')->count() / $n, 1) : null];
-        })->sortByDesc('sent')->take(10)->values()->all();
+        $byGroup = $cohort->filter(fn ($p) => $p->groupId)->groupBy('groupId')->map(fn ($rows, $gid) => $row((string) ($groupNames[$gid] ?? 'A Facebook group'), $rows))
+            ->sortByDesc('sent')->take(10)->values()->all();
+        $friendNames = FbfFriend::forUser($uid)->whereIn('id', $cohort->pluck('friendId')->filter()->unique())->pluck('name', 'id');
+        $byFriend = $cohort->filter(fn ($p) => $p->friendId)->groupBy('friendId')->map(fn ($rows, $id) => $row('Friends of ' . ($friendNames[$id] ?? 'a friend'), $rows))
+            ->sortByDesc('sent')->take(10)->values()->all();
+        $why = $people()->where('status', 'skipped')->where('lookedAt', '>=', $from)->selectRaw('skipCode, count(*) as n')->groupBy('skipCode')->pluck('n', 'skipCode');
+        $why = collect(FbfPerson::SKIP_CODES)->map(fn ($label, $k) => ['name' => $label, 'n' => (int) ($why[$k] ?? 0)])->where('n', '>', 0)->sortByDesc('n')->values()->all();
 
         // the goals: every batch with a number, by what it aims for (all time: a goal is the batch's whole life)
-        $all = collect(self::batches($uid, $now))->when($batchId, fn ($c) => $c->where('id', $batchId));
+        $all = collect(self::batches($uid, $now))->when($batchId, fn ($c) => $c->where('id', $batchId))->when($source, fn ($c) => $c->where('source', $source));
         $byGoal = [];
         foreach (FbfBatch::GOALS as $kind => $g) {
             $rows = $all->filter(fn ($b) => $b['goal']['kind'] === $kind && $b['goal']['target'])->values();
@@ -412,6 +481,10 @@ class FbFriendReports
             'byBatch' => $byBatch,
             'byGoal' => $byGoal,
             'byGroup' => $byGroup,
+            'byFriend' => $byFriend,
+            'byDivision' => $byDivision,
+            'why' => $why,
+            'read' => $people()->where('lookedAt', '>=', $from)->count(),
             'scores' => ['labels' => ['0-9', '10-19', '20-29', '30-39', '40-49', '50-59', '60-69', '70-79', '80-89', '90-100'], 'counts' => $scores],
             'self' => [
                 'followers' => array_map(fn ($d) => isset($selfMap[$d]) && $selfMap[$d]->followers !== null ? (int) $selfMap[$d]->followers : null, $dates),

@@ -26,8 +26,22 @@ class FbfPerson extends BaseModel
         'accepted' => 'bg-success', 'cancelled' => 'bg-dark text-white', 'declined' => 'bg-danger', 'failed' => 'bg-danger',
     ];
 
+    /** Why someone gets no request (skipCode): how the pages group them. */
+    public const SKIP_CODES = [
+        'relation' => 'Already connected, or only Follow shows',
+        'pro' => 'Not a professional account',
+        'reach' => 'Too few followers or friends',
+        'posts' => 'Not active enough',
+        'unread' => 'Facebook did not show it',
+        'score' => 'AI score too low',
+        'missing' => 'Profile not available',
+        'admin' => 'Left out by you',
+        'self' => 'Your own profile',
+    ];
+
     protected $fillable = [
-        'usersId', 'industryId', 'batchId', 'groupId', 'fbKey', 'profileUrl', 'name', 'postsSeen', 'commentsSeen', 'seenText', 'seenAt',
+        'usersId', 'industryId', 'batchId', 'groupId', 'friendId', 'mutualFriends', 'hint', 'postsWeek', 'weeksPosted', 'lastPostAt', 'topics',
+        'skipCode', 'adoptedFrom', 'fbKey', 'profileUrl', 'name', 'postsSeen', 'commentsSeen', 'seenText', 'seenAt',
         'followers', 'friendsCount', 'creator', 'category', 'bio', 'work', 'location', 'recentPosts', 'avgEngagement', 'relation',
         'status', 'skipReason', 'score', 'scoreInfluence', 'scoreFit', 'scoreReason', 'scoredAt', 'lookedAt', 'stepAt',
         'requestedAt', 'nextCheckAt', 'checkedAt', 'checks', 'acceptedAt', 'cancelledAt', 'endedAt', 'attempts', 'lastError', 'delete_status',
@@ -37,6 +51,14 @@ class FbfPerson extends BaseModel
         'industryId' => 'integer',
         'batchId' => 'integer',
         'groupId' => 'integer',
+        'friendId' => 'integer',
+        'mutualFriends' => 'integer',
+        'hint' => 'integer',
+        'postsWeek' => 'float',
+        'weeksPosted' => 'integer',
+        'lastPostAt' => 'datetime',
+        'topics' => 'array',
+        'adoptedFrom' => 'integer',
         'postsSeen' => 'integer',
         'commentsSeen' => 'integer',
         'seenAt' => 'datetime',
@@ -84,5 +106,11 @@ class FbfPerson extends BaseModel
     public function group()
     {
         return $this->belongsTo(StudioFbGroup::class, 'groupId');
+    }
+
+    /** The admin's friend whose friends list they were in. */
+    public function friend()
+    {
+        return $this->belongsTo(FbfFriend::class, 'friendId');
     }
 }

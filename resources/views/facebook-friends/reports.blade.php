@@ -23,6 +23,12 @@
                         <button type="button" data-days="{{ $d }}" class="{{ $d === 30 ? 'active' : '' }}" aria-pressed="{{ $d === 30 ? 'true' : 'false' }}">{{ $label }}</button>
                     @endforeach
                 </div>
+                <select class="form-select form-select-sm" id="repSource" aria-label="Division">
+                    <option value="">Both divisions</option>
+                    @foreach ($pageData['sources'] as $key => $d)
+                        <option value="{{ $key }}" @selected($pageData['source'] === $key)>{{ $d['label'] }}</option>
+                    @endforeach
+                </select>
                 <select class="form-select form-select-sm" id="repBatch" aria-label="Batch">
                     <option value="">All batches</option>
                     @foreach ($pageData['batches'] as $b)
@@ -37,8 +43,11 @@
                     @foreach ([
                         ['requests', 'Friend requests', 'Sent, accepted and cancelled each day', 'col-12'],
                         ['goals', 'Goals', 'Each batch with a number to reach, by what it aims for (all its life)', 'col-12'],
+                        ['division', 'Acceptance by division', 'Influencers in groups against friends of friends, requests sent in this time', 'col-xl-6'],
                         ['batch', 'Acceptance by batch', 'Of the requests sent in this time', 'col-xl-6'],
                         ['group', 'Acceptance by group', 'The groups the most requests came from', 'col-xl-6'],
+                        ['friend', 'Acceptance by friend', 'Whose friends lists the most requests came from', 'col-xl-6'],
+                        ['why', 'Why people were left out', 'Of the profiles read in this time', 'col-xl-6'],
                         ['scores', 'AI scores', 'How the people read in this time were scored', 'col-xl-6'],
                         ['self', 'My followers', 'Your Facebook profile, read once a day by the extension', 'col-xl-6'],
                     ] as [$id, $title, $sub, $cls])
@@ -71,7 +80,7 @@
     const PAGE = @json($pageData);
     const U = PAGE.routes;
     const AX = window.AxisCharts;
-    const st = { days: 30, batch: PAGE.batch ? String(PAGE.batch) : '', req: null };
+    const st = { days: 30, batch: PAGE.batch ? String(PAGE.batch) : '', source: PAGE.source || '', req: null };
     /* Fixed key order: each measure keeps its colour in every chart. */
     const KEYS = ['sent', 'accepted', 'cancelled', 'declined'];
     const NAMES = { sent: 'Requests sent', accepted: 'Accepted', cancelled: 'Cancelled (no answer)', declined: 'Declined or gone' };
@@ -149,6 +158,19 @@
         shown(id);
     }
 
+    /* Why people got no request: how many for each reason. */
+    function why(rows, read) {
+        if (!rows.length) { blank('why', 'bx-filter-alt', 'Nobody left out in this time.', 'The reasons show once profiles are read.'); return; }
+        fresh('why');
+        $('#sub-why').text('Of the ' + AX.fmt(read) + ' profile' + (read === 1 ? '' : 's') + ' read in this time');
+        const top = Math.max(1, rows[0].n);
+        $('#chart-why').html('<div class="axc-meters">' + rows.map((r) => '<div class="axc-meter"><span class="axc-meter-name" title="' + esc(r.name) + '">' + esc(r.name) + '</span>'
+            + '<span class="axc-meter-track" role="img" aria-label="' + esc(r.name + ': ' + AX.fmt(r.n)) + '"><span class="axc-meter-fill" style="width:' + (100 * r.n / top).toFixed(1) + '%"></span></span>'
+            + '<span class="axc-meter-figure">' + AX.fmt(r.n) + '</span></div>').join('') + '</div>');
+        table('why', ['Reason', 'People'], rows.map((r) => [r.name, AX.fmt(r.n)]));
+        shown('why');
+    }
+
     /* The goals: a progress bar per batch, grouped by what they aim for (no colour but the one hue; words say reached). */
     function goals(list) {
         if (!list.length) { blank('goals', 'bx-target-lock', 'No batch with a goal number yet.', 'Give a batch a goal (new friends, friend requests or followers reached) and its progress shows here.'); return; }
@@ -198,14 +220,17 @@
     function load() {
         if (st.req) { st.req.abort(); }
         $('#repBox').addClass('fbf-loading');
-        st.req = $.get(U.reportsData, { days: st.days, batch: st.batch }).done(function (res) {
+        st.req = $.get(U.reportsData, { days: st.days, batch: st.batch, source: st.source }).done(function (res) {
             if (!res.success) { toastr.error(res.message); return; }
             const d = res.data;
             kpis(d.kpis, d.self);
             requests(d);
             goals(d.byGoal);
             meters('batch', d.byBatch, 'bx-layer', 'No requests sent in this time yet.');
-            meters('group', d.byGroup, 'bx-group', 'No requests sent in this time yet.');
+            meters('division', d.byDivision, 'bx-git-branch', 'No requests sent in this time yet.');
+            meters('group', d.byGroup, 'bx-group', 'No requests to people from groups in this time.');
+            meters('friend', d.byFriend, 'bx-share-alt', 'No requests to friends of friends in this time.');
+            why(d.why, d.read);
             scores(d.scores);
             self(d);
         }).fail(function (xhr) {
@@ -219,7 +244,8 @@
         $(this).addClass('active').attr('aria-pressed', 'true');
         load();
     });
-    $('#repBatch').on('change', function () { st.batch = $(this).val(); load(); });
+    $('#repBatch').on('change', function () { st.batch = $(this).val(); if (st.batch) { st.source = ''; $('#repSource').val(''); } load(); });
+    $('#repSource').on('change', function () { st.source = $(this).val(); if (st.source) { st.batch = ''; $('#repBatch').val(''); } load(); });
     $(document).on('click', '.axc-table-toggle', function () {
         const id = $(this).data('card');
         const toTable = $('#table-' + id).hasClass('d-none');

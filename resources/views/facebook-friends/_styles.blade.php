@@ -1,6 +1,6 @@
 {{-- Facebook > Friend finder: the look shared by its pages (fbf- classes; the batches' in public/fbf-app/fbf.css), and toastr's. --}}
 <link href="{{ URL::asset('build/libs/toastr/build/toastr.min.css') }}" rel="stylesheet" type="text/css" />
-<link href="{{ asset('fbf-app/fbf.css') }}?v=1.0.1" rel="stylesheet" type="text/css" />
+<link href="{{ asset('fbf-app/fbf.css') }}?v=1.1.0" rel="stylesheet" type="text/css" />
 <style>
     .fbf { --fbf-blue: #1877F2; --fbf-deep: #0B4FB3; --fbf-soft: #eaf2fe; --fbf-ink: #191919; --fbf-ink2: #5b6270; }
     .fbf-nav { gap: 4px; }

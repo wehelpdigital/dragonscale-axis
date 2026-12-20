@@ -168,6 +168,28 @@
 .fbf-top li { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #f0f1f4; font-size: 13px; }
 .fbf-top li:last-child { border-bottom: 0; }
 
+/* ---------- the two divisions, topics, rules, recommended people (2026-12-20) ---------- */
+.fbf-division-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--fbf-soft); color: var(--fbf-blue); font-size: 22px; }
+.fbf-division + .fbf-division { border-top: 1px solid var(--fbf-line); padding-top: 18px; }
+.fbf-goals.is-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 575.98px) { .fbf-goals.is-two { grid-template-columns: 1fr; } }
+.fbf-division-set { border: 1px solid var(--fbf-line); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; background: #fbfcfe; }
+.fbf-topics { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.fbf-topics span { font-size: 12px; line-height: 1.4; border-radius: 999px; padding: 1px 9px; background: var(--fbf-soft); color: var(--fbf-deep); font-weight: 500; }
+.fbf-rules { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 6px; font-size: 12px; color: var(--fbf-ink2); }
+.fbf-rules span { display: inline-flex; align-items: baseline; gap: 3px; }
+.fbf-rules i { color: #0aac23; }
+.fbf-recs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr)); gap: 10px; }
+.fbf-rec { display: grid; grid-template-columns: auto 1fr; grid-template-rows: 1fr auto; gap: 8px 12px; border: 1px solid var(--fbf-line); border-radius: 10px; padding: 12px; background: #fff; align-items: start; }
+.fbf-rec [data-leave] { grid-column: 2; justify-self: start; }
+.fbf-rec-facts { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--fbf-ink2); }
+.fbf-rec-facts b { color: var(--fbf-ink); font-weight: 600; }
+.fbf-rec p { font-size: 13px; color: var(--fbf-ink); margin: 6px 0 0; }
+.fbf-why { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.fbf-why li { font-size: 13px; color: var(--fbf-ink); }
+.fbf-why .fbf-frow-track { display: block; height: 8px; margin-top: 4px; }
+.fbf-why b { float: right; font-variant-numeric: tabular-nums; }
+
 /* ---------- the log ---------- */
 .fbf-log li.is-run i, .fbf-log li.is-batch i { color: var(--fbf-blue); }
 .fbf-log li.is-done i { color: #0aac23; }

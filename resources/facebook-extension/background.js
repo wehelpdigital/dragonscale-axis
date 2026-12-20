@@ -45,6 +45,11 @@
  *     friend_self    your own profile's followers and friends (once a day)
  *     DS AXIS keeps the pace low (a few requests a day, hours apart, days off) and
  *     stops it all for days at any limit message; the tab never stays open for these.
+ *     (1.10.0, 2026-12-20) friend_look also reads whether the account is a professional one, its
+ *                    mutual friends and when it posted over the last weeks; the "..." menu is used
+ *                    where only "Follow" shows; and two steps for the friends of friends:
+ *     friend_mine    your own friends list: whose lists can be read
+ *     friend_list    one friend's friends list: who is in it (or that it is hidden)
  *   (1.9.0, 2026-12-18) link posts (task.link, no file): profile_post pastes the address at
  *                 the bottom and waits for Facebook's link card; reddit_post kind "link" on the
  *                 submit page's "Link" tab (old.reddit's link form as the fallback).
@@ -85,14 +90,17 @@ const TIMEOUTS = {
   reddit_post: 8 * MINUTE,
   // the friend finder (1.8.0): reading a group scrolls a while; the others open one profile
   friend_scan: 4 * MINUTE,
-  friend_look: 3 * MINUTE,
+  // (1.10.0: it scrolls back through some weeks of their posts; your own friends list is long)
+  friend_look: 5 * MINUTE,
   friend_add: 3 * MINUTE,
   friend_check: 2 * MINUTE,
   friend_cancel: 3 * MINUTE,
   friend_self: 2 * MINUTE,
+  friend_mine: 7 * MINUTE,
+  friend_list: 5 * MINUTE,
 };
 /** The friend finder's steps (1.8.0): friends.js, and never a tab left open for the admin. */
-const FRIEND_STEPS = ['friend_scan', 'friend_look', 'friend_add', 'friend_check', 'friend_cancel', 'friend_self'];
+const FRIEND_STEPS = ['friend_scan', 'friend_look', 'friend_add', 'friend_check', 'friend_cancel', 'friend_self', 'friend_mine', 'friend_list'];
 /** Steps that press something that cannot be taken back (Post, Join): a time-out before it is safe to retry, after it is "unsure". */
 const SHARES = ['share', 'group_share', 'group_join', 'profile_post', 'reddit_post', 'friend_add', 'friend_cancel'];
 const PRESS_WORD = { group_join: 'Join', friend_add: 'Add friend', friend_cancel: 'Cancel request' };
@@ -133,6 +141,8 @@ const WHAT = {
   friend_check: 'Checking a friend request',
   friend_cancel: 'Cancelling a friend request',
   friend_self: 'Reading your own profile',
+  friend_mine: 'Reading your friends list',
+  friend_list: 'Reading a friend’s friends list',
 };
 
 // ---------------------------------------------------------------------------
@@ -913,13 +923,17 @@ function doneText(task, outcome, label) {
     case 'friend_scan':
       return label + ' — ' + ((r.people || []).length) + ' active people read';
     case 'friend_look':
-      return label + ' — ' + (typeof r.followers === 'number' ? r.followers + ' followers' : 'followers not shown');
+      return label + ' — ' + (typeof r.followers === 'number' ? r.followers + ' followers' : typeof r.friends === 'number' ? r.friends + ' friends' : 'followers not shown')
+        + (r.creator ? ', professional' : '') + (r.activity && r.activity.dates ? ', ' + r.activity.dates.length + ' post date(s) read' : '');
     case 'friend_add':
       return label + ' — ' + ({ requested: 'request sent', already_friends: 'already friends', already_pending: 'a request already waits', incoming: 'they sent you one', follow_only: 'only Follow shows' }[r.state] || 'done');
     case 'friend_check':
       return label + ' — ' + ({ friends: 'accepted', pending: 'still waiting', none: 'no request any more' }[r.relation] || String(r.relation || 'read'));
     case 'friend_cancel':
       return label + ' — ' + ({ cancelled: 'cancelled', friends: 'they had accepted', not_pending: 'nothing to cancel' }[r.state] || 'done');
+    case 'friend_mine':
+    case 'friend_list':
+      return label + ' — ' + (r.hidden ? 'the list is hidden' : (r.people || []).length + ' people read');
     case 'friend_self':
       return label + ' — ' + (typeof r.followers === 'number' ? r.followers + ' followers' : 'read');
     case 'post_metrics': {

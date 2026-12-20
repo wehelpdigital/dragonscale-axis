@@ -4,12 +4,14 @@ namespace App\Http\Controllers\Facebook;
 
 use App\Http\Controllers\Controller;
 use App\Models\FbfBatch;
+use App\Models\FbfFriend;
 use App\Models\FbfPerson;
 use App\Models\FbfSetting;
 use App\Models\StudioBrand;
 use App\Models\StudioFbGroup;
 use App\Services\FbFriends\FbFriendPace;
 use App\Services\FbFriends\FbFriendReports;
+use App\Services\FbFriends\FbFriendRules;
 use App\Services\FbFriends\FbFriends;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -19,11 +21,12 @@ use Illuminate\Support\Facades\Validator;
 
 /**
  * Facebook > Friend finder (2026-12-17; in batches since 2026-12-18): the batches (make
- * one, pick its groups by company, say who to look for and the goal, run it; one runs at
- * a time), each batch's own page (its moving flow, goal, days, groups and log), the
- * people found, the Reports tab and the Settings (pace, hours, when unanswered requests
- * are cancelled, the numbers new batches start with). The extension's side is FbFriends
- * (through /api/studio-share/v1/*).
+ * one, pick its groups by company, say who to look for and the goal, run it), each batch's
+ * own page (its moving flow, goal, days, groups and log), the people found, the Reports tab
+ * and the Settings (pace, hours, when unanswered requests are cancelled, who gets a
+ * request). Since 2026-12-20 in two divisions, influencers in groups and friends of friends
+ * (topics instead of groups): one batch of each runs at a time, sharing the day's number.
+ * The extension's side is FbFriends (through /api/studio-share/v1/*).
  */
 class FbFriendsController extends Controller
 {
@@ -69,13 +72,14 @@ class FbFriendsController extends Controller
             'tab' => $tab,
             'pageData' => array_merge([
                 'routes' => $this->routes(),
-                'batches' => FbfBatch::active()->forUser($uid)->orderByDesc('id')->get(['id', 'name', 'status'])
-                    ->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'status' => $b->status])->values(),
+                'batches' => FbfBatch::active()->forUser($uid)->orderByDesc('id')->get(['id', 'name', 'status', 'source'])
+                    ->map(fn ($b) => ['id' => $b->id, 'name' => $b->name, 'status' => $b->status, 'source' => $b->source])->values(),
+                'sources' => FbfBatch::SOURCES,
             ], in_array($view, ['index', 'batch'], true) ? $this->formData($uid) : [], $extra),
         ]);
     }
 
-    /** What the batch form needs: the groups by company, the goals, the starting numbers, the words for the AI by company. */
+    /** What the batch form needs: the groups by company, the topics, the goals, each division's numbers, the words for the AI by company. */
     private function formData(int $uid): array
     {
         $companies = FbFriendReports::companies($uid);
@@ -85,9 +89,19 @@ class FbFriendsController extends Controller
         return ['form' => [
             'companies' => $companies,
             'goals' => FbfBatch::GOALS,
-            'defaults' => ['scoreMin' => $c['scoreMin'], 'minFollowers' => $c['minFollowers']],
+            'defaults' => ['groups' => FbFriendRules::needs(null, $c), 'friends' => FbFriendRules::needs(new FbfBatch(['source' => 'friends']), $c)],
             'lookFor' => $brands->map(fn ($b) => FbFriends::lookForBrands([$b]))->all(),
+            'topics' => array_keys(FbFriendRules::TOPICS),
+            'friendsKnown' => FbfFriend::active()->forUser($uid)->count(),
         ]];
+    }
+
+    /** One division, when the request names one. */
+    private function sourceFilter(Request $request): ?string
+    {
+        $source = (string) $request->input('source');
+
+        return array_key_exists($source, FbfBatch::SOURCES) ? $source : null;
     }
 
     private function batchFilter(Request $request): ?int
@@ -157,7 +171,11 @@ class FbFriendsController extends Controller
         ]);
     }
 
-    /** Make a batch or change one: its name, goal, groups (from any company), who to look for, the AI score and followers it needs. Run it too when asked. */
+    /**
+     * Make a batch or change one: its division (set when it is made), name, goal, groups
+     * (from any company) or topics, who to look for, and its own numbers for who gets a
+     * request. Run it too when asked. People already read are judged by the new numbers.
+     */
     public function batchSave(Request $request): JsonResponse
     {
         if (! FbFriends::installed()) {
@@ -165,23 +183,32 @@ class FbFriendsController extends Controller
         }
         $v = Validator::make($request->all(), [
             'id' => 'nullable|integer',
+            'source' => 'nullable|in:' . implode(',', array_keys(FbfBatch::SOURCES)),
             'name' => 'required|string|max:120',
             'goalKind' => 'required|in:' . implode(',', array_keys(FbfBatch::GOALS)),
             'goalTarget' => 'nullable|required_unless:goalKind,none|integer|min:1|max:100000000',
             'lookFor' => 'nullable|string|max:1500',
-            'groupIds' => 'required|array|min:1|max:500',
+            'groupIds' => 'nullable|array|max:500',
             'groupIds.*' => 'integer',
+            'topics' => 'nullable|array|max:12',
+            'topics.*' => 'string|max:60',
             'scoreMin' => 'nullable|integer|min:0|max:100',
             'minFollowers' => 'nullable|integer|min:0|max:10000000',
+            'minFriends' => 'nullable|integer|min:0|max:5000',
+            'needPro' => 'nullable|boolean',
+            'minPostsWeek' => 'nullable|numeric|min:0|max:50',
             'run' => 'nullable|boolean',
             'replace' => 'nullable|boolean',
         ], [
             'name.required' => 'Give the batch a name.',
             'goalTarget.required_unless' => 'Say how many: the goal needs a number.',
             'goalTarget.min' => 'The goal needs a number of at least 1.',
-            'groupIds.required' => 'Tick at least one group to search.',
-            'groupIds.min' => 'Tick at least one group to search.',
             'goalKind.in' => 'Pick a goal.',
+            'source.in' => 'Pick where the people come from.',
+            'topics.max' => 'At most 12 topics.',
+            'topics.*.max' => 'A topic is a word or a few, at most 60 letters.',
+            'minFriends.max' => 'Facebook allows at most 5,000 friends.',
+            'minPostsWeek.max' => 'At most 50 posts a week.',
         ]);
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
@@ -199,12 +226,22 @@ class FbFriendsController extends Controller
         if ($twin) {
             return $this->fail('You have a batch called ' . $name . ' already. Give this one another name.');
         }
-        $groups = FbFriends::joinedGroups($uid)->whereIn('id', (array) $request->input('groupIds'))->get(['id', 'brandId']);
-        if ($groups->isEmpty()) {
-            return $this->fail('Tick at least one group you have joined.');
+        $source = $batch ? $batch->source : ($this->sourceFilter($request) ?? 'groups');
+        $friends = $source === 'friends';
+        $topics = [];
+        foreach ((array) $request->input('topics') as $t) {
+            $t = trim(preg_replace('/\s+/u', ' ', strip_tags((string) $t)));
+            if ($t !== '' && ! in_array(mb_strtolower($t), array_map('mb_strtolower', $topics), true)) {
+                $topics[] = $t;
+            }
+        }
+        $groups = $friends ? collect() : FbFriends::joinedGroups($uid)->whereIn('id', (array) $request->input('groupIds'))->get(['id', 'brandId']);
+        if ($friends ? ! $topics : $groups->isEmpty()) {
+            return $this->fail($friends ? 'Pick at least one topic, or type your own.'
+                : ($request->input('groupIds') ? 'Tick at least one group you have joined.' : 'Tick at least one group to search.'));
         }
         $lookFor = trim((string) $request->input('lookFor'));
-        if ($lookFor === '') {
+        if ($lookFor === '' && ! $friends) {
             $lookFor = FbFriends::lookForBrands(StudioBrand::active()->whereIn('id', $groups->pluck('brandId')->filter()->unique())->ordered()->get());
         }
         $kind = (string) $request->input('goalKind');
@@ -214,16 +251,21 @@ class FbFriendsController extends Controller
             'goalTarget' => $kind === 'none' ? null : (int) $request->input('goalTarget'),
             'lookFor' => $lookFor !== '' ? mb_substr($lookFor, 0, 1500) : null,
             'groupIds' => $groups->pluck('id')->map(fn ($id) => (int) $id)->values()->all(),
+            'topics' => $topics ?: null,
             'scoreMin' => $request->filled('scoreMin') ? (int) $request->input('scoreMin') : null,
             'minFollowers' => $request->filled('minFollowers') ? (int) $request->input('minFollowers') : null,
+            'minFriends' => $friends && $request->filled('minFriends') ? (int) $request->input('minFriends') : null,
+            'needPro' => $request->filled('needPro') ? $request->boolean('needPro') : null,
+            'minPostsWeek' => $request->filled('minPostsWeek') ? round((float) $request->input('minPostsWeek'), 1) : null,
         ];
         if ($batch) {
             $batch->forceFill($fill)->save();
             FbFriends::log($uid, 'batch', 'Changed the batch ' . $batch->name . '.', null, (int) $batch->id);
-            $message = 'Saved ' . $batch->name . '.';
+            $message = 'Saved ' . $batch->name . '.' . FbFriendRules::changed(FbFriendRules::rejudge($uid, FbFriendPace::cfg(FbFriends::settings($uid)), $batch));
         } else {
-            $batch = FbfBatch::create($fill + ['usersId' => $uid, 'status' => 'draft', 'delete_status' => 'active']);
-            FbFriends::log($uid, 'batch', 'Made the batch ' . $batch->name . ' (' . count($fill['groupIds']) . ' group' . (count($fill['groupIds']) === 1 ? '' : 's') . ').', null, (int) $batch->id);
+            $batch = FbfBatch::create($fill + ['usersId' => $uid, 'source' => $source, 'status' => 'draft', 'delete_status' => 'active']);
+            $n = count($fill['groupIds']);
+            FbFriends::log($uid, 'batch', 'Made the batch ' . $batch->name . ' (' . ($friends ? 'friends of friends: ' . implode(', ', $topics) : $n . ' group' . ($n === 1 ? '' : 's')) . ').', null, (int) $batch->id);
             $message = 'Made ' . $batch->name . '.';
         }
         if ($request->boolean('run') && $batch->status !== 'running') {
@@ -290,15 +332,16 @@ class FbFriendsController extends Controller
     }
 
     /**
-     * Runs a batch: one at a time, so another running one is paused, but only when the
-     * admin said so ($replace); otherwise 409 with the batch running, to ask first.
+     * Runs a batch: one of each division at a time, so another running one of the same
+     * division is paused, but only when the admin said so ($replace); otherwise 409 with
+     * the batch running, to ask first. The other division's batch keeps running beside it.
      */
     private function run(FbfBatch $b, bool $replace, string $before = ''): JsonResponse
     {
         $uid = $this->uid();
         $now = FbFriends::now();
-        if (! FbFriends::batchGroups($b)->exists()) {
-            return $this->fail($before . 'None of its groups is joined: edit it and tick the groups to search.');
+        if ($b->fromFriends() ? ! $b->topicList() : ! FbFriends::batchGroups($b)->exists()) {
+            return $this->fail($before . ($b->fromFriends() ? 'It has no topic: edit it and pick some.' : 'None of its groups is joined: edit it and tick the groups to search.'));
         }
         if (FbFriends::goal($b)['reached']) {
             return $this->fail($before . 'Its goal is reached already: raise the goal to run it again.');
@@ -307,12 +350,13 @@ class FbFriendsController extends Controller
         return DB::transaction(function () use ($b, $replace, $uid, $now, $before) {
             $s = FbfSetting::for($uid);
             FbfSetting::whereKey($s->id)->lockForUpdate()->first(); // one run at a time, even from two tabs
-            $others = FbfBatch::active()->forUser($uid)->where('status', 'running')->where('id', '!=', $b->id)->get();
+            $others = FbfBatch::active()->forUser($uid)->where('status', 'running')->where('source', $b->source)->where('id', '!=', $b->id)->get();
+            $division = FbfBatch::SOURCES[$b->source]['label'] ?? 'this division';
             if ($others->isNotEmpty() && ! $replace) {
                 $o = $others->first();
 
-                return $this->fail($before . $o->name . ' is running. Only one batch runs at a time.', 409,
-                    ['id' => $b->id, 'running' => ['id' => $o->id, 'name' => $o->name]]);
+                return $this->fail($before . $o->name . ' is running. One batch of ' . $division . ' runs at a time.', 409,
+                    ['id' => $b->id, 'running' => ['id' => $o->id, 'name' => $o->name, 'division' => $division]]);
             }
             foreach ($others as $o) {
                 $o->forceFill(['status' => 'paused', 'pausedAt' => $now, 'finishReason' => null])->save();
@@ -325,9 +369,11 @@ class FbFriendsController extends Controller
             FbFriends::log($uid, 'run', ($first ? 'Started ' : 'Running again: ') . $b->name . '.', null, (int) $b->id);
             $c = FbFriendPace::cfg($s->fresh());
             $warm = FbFriendPace::warmup($s->fresh(), $c, $now) < 1;
+            $beside = FbFriends::running($uid, $b->fromFriends() ? 'groups' : 'friends');
 
             return $this->ok(['id' => $b->id, 'url' => route('fb-friends.batch', ['id' => $b->id]), 'paused' => $others->pluck('name')->all()],
                 $before . 'Running ' . $b->name . ($others->isNotEmpty() ? ' (' . $others->pluck('name')->implode(', ') . ' paused)' : '') . '.'
+                . ($beside ? ' It runs beside ' . $beside->name . ': they share the day\'s friend requests.' : '')
                 . ($warm ? ' It starts slowly: a few friend requests a day for the first ' . $c['warmupDays'] . ' days.' : ''));
         });
     }
@@ -382,6 +428,8 @@ class FbFriendsController extends Controller
 
         return $this->page('people', 'people', [
             'groups' => $groups,
+            'why' => FbfPerson::SKIP_CODES,
+            'source' => (string) $this->sourceFilter($request),
             'statuses' => FbfPerson::STATUSES,
             'status' => (string) $request->input('status', ''),
             'batch' => (int) $request->input('batch', 0),
@@ -394,9 +442,15 @@ class FbFriendsController extends Controller
             return $this->fail(self::NOT_INSTALLED);
         }
         $uid = $this->uid();
-        $q = FbfPerson::active()->forUser($uid)->with(['batch:id,name', 'group:id,name']);
+        $q = FbfPerson::active()->forUser($uid)->with(['batch:id,name,source', 'group:id,name', 'friend:id,name']);
         if ($id = $this->batchFilter($request)) {
             $q->where('batchId', $id);
+        }
+        if ($source = $this->sourceFilter($request)) {
+            $q->whereIn('batchId', FbfBatch::forUser($uid)->where('source', $source)->select('id'));
+        }
+        if (array_key_exists((string) $request->input('why'), FbfPerson::SKIP_CODES)) {
+            $q->where('status', 'skipped')->where('skipCode', (string) $request->input('why'));
         }
         if ($request->filled('group')) {
             $q->where('groupId', (int) $request->input('group'));
@@ -422,6 +476,7 @@ class FbFriendsController extends Controller
         match ($sort) {
             'score' => $q->orderByRaw('score is null')->orderByDesc('score'),
             'followers' => $q->orderByRaw('followers is null')->orderByDesc('followers'),
+            'posts' => $q->orderByRaw('postsWeek is null')->orderByDesc('postsWeek'),
             'active' => $q->orderByDesc('postsSeen')->orderByDesc('commentsSeen'),
             default => $q->orderByDesc('updated_at'),
         };
@@ -433,7 +488,9 @@ class FbFriendsController extends Controller
         return $this->ok([
             'rows' => collect($page->items())->map(fn (FbfPerson $p) => [
                 'id' => $p->id, 'name' => $p->name ?: 'Someone on Facebook', 'url' => $p->profileUrl ?: FbFriends::profileUrl($p->fbKey),
-                'batch' => optional($p->batch)->name, 'group' => optional($p->group)->name,
+                'batch' => optional($p->batch)->name, 'group' => optional($p->group)->name, 'friendOf' => optional($p->friend)->name,
+                'mutual' => $p->mutualFriends, 'topics' => $p->topics ?: [], 'postsWeek' => $p->postsWeek, 'weeksPosted' => $p->weeksPosted,
+                'lastPost' => $p->lastPostAt ? $p->lastPostAt->copy()->timezone($tz)->format('M j') : null, 'read' => $p->lookedAt !== null,
                 'status' => $p->status, 'statusLabel' => FbfPerson::STATUSES[$p->status] ?? ucfirst($p->status), 'statusClass' => FbfPerson::STATUS_CLASS[$p->status] ?? 'bg-light text-dark',
                 'followers' => $p->followers, 'friends' => $p->friendsCount, 'creator' => (bool) $p->creator, 'category' => $p->category,
                 'bio' => $p->bio ? mb_substr($p->bio, 0, 160) : null, 'work' => $p->work, 'location' => $p->location,
@@ -473,15 +530,16 @@ class FbFriendsController extends Controller
         $done = 0;
         foreach (FbfPerson::active()->forUser($uid)->with('batch')->whereIn('id', $request->input('ids'))->get() as $p) {
             if ($action === 'skip' && in_array($p->status, ['found', 'looked', 'queued', 'failed'], true)) {
-                $p->forceFill(['status' => 'skipped', 'skipReason' => 'Left out by you.', 'stepAt' => null])->save();
+                $p->forceFill(['status' => 'skipped', 'skipCode' => 'admin', 'skipReason' => 'Left out by you.', 'stepAt' => null])->save();
                 $done++;
             } elseif ($action === 'send' && in_array($p->status, ['skipped', 'looked'], true) && $p->lookedAt
                 && ! in_array($p->relation, ['friends', 'pending', 'incoming', 'self'], true)) {
-                $p->forceFill(['status' => 'queued', 'skipReason' => null, 'attempts' => 0, 'lastError' => null,
-                    'score' => $p->score ?? FbFriends::needs($p->batch, $c)['scoreMin']])->save();
+                // (forced: changing the numbers later does not take them out again)
+                $p->forceFill(['status' => 'queued', 'skipCode' => FbFriendRules::FORCED, 'skipReason' => null, 'attempts' => 0, 'lastError' => null,
+                    'score' => $p->score ?? FbFriendRules::needs($p->batch, $c)['scoreMin']])->save();
                 $done++;
             } elseif ($action === 'reread' && in_array($p->status, ['failed', 'skipped'], true)) {
-                $p->forceFill(['status' => 'found', 'skipReason' => null, 'attempts' => 0, 'lastError' => null, 'score' => null, 'scoredAt' => null, 'lookedAt' => null])->save();
+                $p->forceFill(['status' => 'found', 'skipCode' => null, 'skipReason' => null, 'attempts' => 0, 'lastError' => null, 'score' => null, 'scoredAt' => null, 'lookedAt' => null])->save();
                 $done++;
             }
         }
@@ -502,7 +560,7 @@ class FbFriendsController extends Controller
 
     public function reports(Request $request)
     {
-        return $this->page('reports', 'reports', ['ranges' => FbFriendReports::RANGES, 'batch' => (int) $request->input('batch', 0)]);
+        return $this->page('reports', 'reports', ['ranges' => FbFriendReports::RANGES, 'batch' => (int) $request->input('batch', 0), 'source' => (string) $this->sourceFilter($request)]);
     }
 
     public function reportsData(Request $request): JsonResponse
@@ -511,7 +569,7 @@ class FbFriendsController extends Controller
             return $this->fail(self::NOT_INSTALLED);
         }
 
-        return $this->ok(FbFriendReports::reports($this->uid(), (int) $request->input('days', 30), $this->batchFilter($request), FbFriends::now()));
+        return $this->ok(FbFriendReports::reports($this->uid(), (int) $request->input('days', 30), $this->batchFilter($request), FbFriends::now(), $this->sourceFilter($request)));
     }
 
     // ------------------------------------------------------------------
@@ -553,6 +611,15 @@ class FbFriendsController extends Controller
             'pendingMax' => 'required|integer|min:10|max:200',
             'scoreMin' => 'required|integer|min:0|max:100',
             'minFollowers' => 'required|integer|min:0|max:10000000',
+            'needPro' => 'nullable|boolean',
+            'minPostsWeek' => 'required|numeric|min:0|max:50',
+            'activeWeeks' => 'required|integer|min:1|max:12',
+            'fofMinFollowers' => 'required|integer|min:0|max:10000000',
+            'fofMinFriends' => 'required|integer|min:0|max:5000',
+            'fofNeedPro' => 'nullable|boolean',
+            'fofMinPostsWeek' => 'required|numeric|min:0|max:50',
+            'fofScoreMin' => 'required|integer|min:0|max:100',
+            'listsPerDay' => 'required|integer|min:1|max:6',
             'scansPerDay' => 'required|integer|min:1|max:6',
             'looksPerDay' => 'required|integer|min:5|max:60',
             'checksPerDay' => 'required|integer|min:5|max:60',
@@ -560,6 +627,7 @@ class FbFriendsController extends Controller
             'dailyMax.max' => 'At most ' . $max . ' friend requests a day.',
             'dailyMin.max' => 'At most ' . $max . ' friend requests a day.',
             'dayStart.regex' => 'Pick a start time.', 'dayEnd.regex' => 'Pick an end time.',
+            'fofMinFriends.max' => 'Facebook allows at most 5,000 friends.',
         ]);
         if ($v->fails()) {
             return $this->fail($v->errors()->first());
@@ -574,10 +642,14 @@ class FbFriendsController extends Controller
         [$start, $end] = FbFriendPace::hours($d['dayStart'], $d['dayEnd']);
         $d['dayStart'] = $start;
         $d['dayEnd'] = $end;
+        $d['needPro'] = $request->boolean('needPro');
+        $d['fofNeedPro'] = $request->boolean('fofNeedPro');
         $s = FbFriends::settings($this->uid());
         $s->forceFill($d)->save();
-        FbFriends::log($this->uid(), 'settings', 'Settings saved.');
+        $c = FbFriendPace::cfg($s->fresh());
+        $changed = FbFriendRules::changed(FbFriendRules::rejudge($this->uid(), $c));
+        FbFriends::log($this->uid(), 'settings', 'Settings saved.' . $changed);
 
-        return $this->ok(['settings' => FbFriendPace::cfg($s->fresh())], 'Settings saved.');
+        return $this->ok(['settings' => $c], 'Settings saved.' . $changed);
     }
 }

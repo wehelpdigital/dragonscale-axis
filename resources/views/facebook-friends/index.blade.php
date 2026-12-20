@@ -26,20 +26,32 @@
             {{-- What runs now, today's numbers, the extension and the AI --}}
             @include('facebook-friends._status')
 
-            <div class="fbf-head">
-                <div>
-                    <h4>Batches</h4>
-                    <p class="text-secondary small">A batch is a set of groups to search, who to look for and a goal. Make one, run it, and follow it on its own page. One runs at a time.</p>
-                </div>
-                <div class="ms-auto d-flex align-items-center gap-2">
-                    <small class="text-secondary" id="fbfUpdated"></small>
-                    <button type="button" class="btn btn-primary" id="fbfNew"><i class="bx bx-plus me-1"></i>New batch</button>
-                </div>
+            <div class="d-flex flex-wrap flex-lg-nowrap align-items-baseline gap-2 mb-3">
+                <p class="text-secondary small mb-0">Two divisions find people, each in its own way, with its own batches and flow. One batch of each can run at the same time:
+                    they share one daily number of friend requests, the same gaps and days off, and the same cancelling when no answer comes, so together they send no more than one would.</p>
+                <small class="text-secondary ms-auto text-nowrap" id="fbfUpdated"></small>
             </div>
 
-            <div class="row g-3 mb-4" id="fbfBatches" aria-live="polite">
-                <div class="col-12 text-center text-secondary py-5"><i class="bx bx-loader-alt bx-spin me-1"></i>Loading the batches…</div>
-            </div>
+            {{-- A part per division, with its own batches --}}
+            @foreach ($pageData['sources'] as $key => $division)
+                <section class="fbf-division mb-4" aria-labelledby="fbfDivision-{{ $key }}">
+                    <div class="fbf-head">
+                        <div class="d-flex gap-3">
+                            <span class="fbf-division-icon" aria-hidden="true"><i class="bx {{ $division['icon'] }}"></i></span>
+                            <div>
+                                <h4 id="fbfDivision-{{ $key }}">{{ $division['label'] }}</h4>
+                                <p class="text-secondary small">{{ $division['hint'] }}</p>
+                            </div>
+                        </div>
+                        <div class="ms-auto">
+                            <button type="button" class="btn btn-primary" data-act="new" data-source="{{ $key }}"><i class="bx bx-plus me-1"></i>New batch</button>
+                        </div>
+                    </div>
+                    <div class="row g-3" id="fbfBatches-{{ $key }}" aria-live="polite">
+                        <div class="col-12 text-center text-secondary py-5"><i class="bx bx-loader-alt bx-spin me-1"></i>Loading the batches…</div>
+                    </div>
+                </section>
+            @endforeach
 
             <div class="card">
                 <div class="card-body">
@@ -56,8 +68,8 @@
 @section('script')
 @if ($installed)
 <script src="{{ URL::asset('build/libs/toastr/build/toastr.min.js') }}"></script>
-<script src="{{ asset('fbf-app/fbf-common.js') }}?v=1.0.0"></script>
+<script src="{{ asset('fbf-app/fbf-common.js') }}?v=1.1.0"></script>
 <script>window.FBF_PAGE = @json($pageData);</script>
-<script src="{{ asset('fbf-app/fbf-batches.js') }}?v=1.0.1"></script>
+<script src="{{ asset('fbf-app/fbf-batches.js') }}?v=1.1.0"></script>
 @endif
 @endsection

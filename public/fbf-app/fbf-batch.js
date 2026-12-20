@@ -2,8 +2,10 @@
  * Facebook > Friend finder > one batch (2026-12-18): its own picture. The batch (where
  * it is, its companies, who it looks for, its goal ring), numbers that count up, the
  * moving flow (AiFlowBuilder, comets while it runs), from found to friends, each day,
- * its groups, its AI scores, its biggest new friends and its log; run / pause / edit /
- * end / delete. Reloads itself every 30 seconds while the tab is shown.
+ * its groups (or, for friends of friends, the friends whose lists were read), who is next
+ * in line for a request, why people were left out, its AI scores, its biggest new friends
+ * and its log; run / pause / edit / end / delete. Reloads itself every 30 seconds while
+ * the tab is shown.
  * Needs fbf-common.js, ai-flow-builder.js, axis-charts.js (ApexCharts).
  */
 (function (w, $) {
@@ -26,16 +28,25 @@
         find: { label: 'Find people in groups', icon: 'bx bx-group', color: '#1877F2', addable: false,
             title: function () { return 'Find active people in the groups'; },
             summary: function (d) { return 'Recent posts and the people commenting on them, in the batch\'s ' + d.groups + ' group' + (d.groups === 1 ? '' : 's') + '\nUp to ' + d.scans + ' group(s) a day; read again after 5 days while new people turn up'; } },
+        lists: { label: 'Read friends\' lists', icon: 'bx bx-share-alt', color: '#1877F2', addable: false,
+            title: function () { return 'Read the friends lists of your friends'; },
+            summary: function (d) { return 'Who your friends know, the ones closest to the topics first; hidden lists are skipped\nUp to ' + d.lists + ' list(s) a day, slowly, like a person scrolling'; } },
         look: { label: 'Read their profile', icon: 'bx bx-id-card', color: '#556ee6', addable: false,
             title: function () { return 'Read their profile'; },
-            summary: function (d) { return 'Followers, friends, creator mode, bio, work and recent posts\nLeaves out friends, open requests and under ' + num(d.minFollowers) + ' followers'; } },
+            summary: function (d) { return 'Professional or personal, followers, friends, work, bio, and when they posted over the last ' + d.weeks + ' weeks'; } },
+        rules: { label: 'Check the rules', icon: 'bx bx-filter-alt', color: '#0f8a8a', addable: false,
+            title: function () { return 'Check who fits'; },
+            summary: function (d) { return d.rules.join('\n') + (d.rules.length ? '\n' : '') + 'Friends already, open requests and "Follow" only are left out'; },
+            branches: function () { return [{ key: 'pass', label: 'Fits' }, { key: 'out', label: 'Left out' }]; } },
         score: { label: 'AI score', icon: 'bx bx-brain', color: '#6a4ce2', addable: false,
-            title: function () { return 'AI score: influence and fit'; },
-            summary: function () { return 'Claude rates each person 0–100 for reach and for fit with who this batch looks for, with a one-line reason'; },
+            title: function (d) { return d.topics && d.topics.length ? 'AI score: how close to the topics' : 'AI score: influence and fit'; },
+            summary: function (d) { return d.topics && d.topics.length
+                ? 'Claude rates 0–100 how much their work, interests and posts are about ' + d.topics.join(', ') + ', and their circle, with a one-line reason'
+                : 'Claude rates each person 0–100 for reach and for fit with who this batch looks for, with a one-line reason'; },
             branches: function (d) { return [{ key: 'high', label: 'Score ' + d.min + '+' }, { key: 'low', label: 'Below ' + d.min }]; } },
         request: { label: 'Send a friend request', icon: 'bx bx-user-plus', color: '#34c38f', addable: false,
             title: function () { return 'Send a friend request'; },
-            summary: function (d) { return 'Highest score first, ' + d.dailyMin + '–' + d.dailyMax + ' a day, ' + d.gapMin + '–' + d.gapMax + ' minutes apart\n' + d.hours + ', with rest days and a warm-up; no note'; } },
+            summary: function (d) { return 'Highest score first, ' + d.dailyMin + '–' + d.dailyMax + ' a day for both divisions together, ' + d.gapMin + '–' + d.gapMax + ' minutes apart\n' + d.hours + ', with rest days and a warm-up; no note'; } },
         wait: { label: 'Wait for an answer', icon: 'bx bx-time-five', color: '#f1b44c', addable: false,
             title: function () { return 'Wait for an answer'; },
             summary: function (d) { return 'Their profile is checked every few days\nNo answer in ' + d.days + ' days: the request is cancelled'; },
@@ -48,12 +59,12 @@
         gone: { label: 'Ended', icon: 'bx bx-minus-circle', color: grey, addable: false, terminal: true,
             title: function () { return 'Ended'; }, summary: function () { return 'They declined, or the request is gone'; } },
         out: { label: 'Left out', icon: 'bx bx-block', color: grey, addable: false, terminal: true,
-            title: function () { return 'Left out'; }, summary: function () { return 'No friend request goes to them'; } }
+            title: function () { return 'Left out'; }, summary: function (d) { return d.why || 'No friend request goes to them'; } }
     };
 
     function goalLine(b) {
         const g = b.goal;
-        return g.target ? 'Goal: ' + (g.kind === 'reach' ? F.big(g.target) : num(g.target)) + ' ' + g.unit : 'No goal number: it runs until its groups are read through';
+        return g.target ? 'Goal: ' + (g.kind === 'reach' ? F.big(g.target) : num(g.target)) + ' ' + g.unit : 'No goal number: it runs until its ' + (b.source === 'friends' ? 'friends\' lists' : 'groups') + ' are read through';
     }
 
     function graph(d) {
@@ -61,19 +72,26 @@
         const b = d.batch;
         const pace = { dailyMin: c.paceMin, dailyMax: c.paceMax, gapMin: c.gapMin, gapMax: c.gapMax, hours: c.hours };
         const min = b.needs.scoreMin;
+        const friends = b.source === 'friends';
         return { version: 1, steps: [
-            { id: 'find', kind: 'find', data: { scans: c.scansPerDay, groups: b.groups } },
-            { id: 'look', kind: 'look', data: { minFollowers: b.needs.minFollowers } },
-            { id: 'score', kind: 'score', data: { min: min }, branches: [
-                { key: 'high', label: 'Score ' + min + '+', steps: [
-                    { id: 'request', kind: 'request', data: pace },
-                    { id: 'wait', kind: 'wait', data: { days: c.cancelAfterDays }, branches: [
-                        { key: 'accepted', label: 'Accepted', steps: [{ id: 'friend', kind: 'friend', data: { goal: goalLine(b) } }] },
-                        { key: 'cancelled', label: 'No answer', steps: [{ id: 'cancel', kind: 'cancel', data: {} }] },
-                        { key: 'declined', label: 'Declined or removed', steps: [{ id: 'gone', kind: 'gone', data: {} }] }
+            friends ? { id: 'find', kind: 'lists', data: { lists: c.listsPerDay } } : { id: 'find', kind: 'find', data: { scans: c.scansPerDay, groups: b.groups } },
+            { id: 'look', kind: 'look', data: { weeks: b.needs.weeks } },
+            // (the last rule, the AI score, is the next step's)
+            { id: 'rules', kind: 'rules', data: { rules: b.rules.slice(0, -1) }, branches: [
+                { key: 'pass', label: 'Fits', steps: [
+                    { id: 'score', kind: 'score', data: { min: min, topics: friends ? b.topics : [] }, branches: [
+                        { key: 'high', label: 'Score ' + min + '+', steps: [
+                            { id: 'request', kind: 'request', data: pace },
+                            { id: 'wait', kind: 'wait', data: { days: c.cancelAfterDays }, branches: [
+                                { key: 'accepted', label: 'Accepted', steps: [{ id: 'friend', kind: 'friend', data: { goal: goalLine(b) } }] },
+                                { key: 'cancelled', label: 'No answer', steps: [{ id: 'cancel', kind: 'cancel', data: {} }] },
+                                { key: 'declined', label: 'Declined or removed', steps: [{ id: 'gone', kind: 'gone', data: {} }] }
+                            ] }
+                        ] },
+                        { key: 'low', label: 'Below ' + min, steps: [{ id: 'out', kind: 'out', data: {} }] }
                     ] }
                 ] },
-                { key: 'low', label: 'Below ' + min, steps: [{ id: 'out', kind: 'out', data: {} }] }
+                { key: 'out', label: 'Left out', steps: [{ id: 'unfit', kind: 'out', data: { why: 'No request goes to them. When the numbers change they are looked at again' } }] }
             ] }
         ] };
     }
@@ -82,8 +100,10 @@
         const parts = (list) => list.filter(Boolean).join(' · ');
         const g = b.goal;
         return { nodes: {
-            find: { text: parts([num(f.groupsRead) + ' groups read', num(f.found) + ' found']) },
-            look: { text: parts([num(f.read) + ' read', f.toRead ? num(f.toRead) + ' here' : null, f.skippedBeforeAi ? num(f.skippedBeforeAi) + ' left out' : null]) },
+            find: { text: parts(b.source === 'friends' ? [num(f.listsRead) + ' lists read', f.listsHidden ? num(f.listsHidden) + ' hidden' : null, num(f.found) + ' found'] : [num(f.groupsRead) + ' groups read', num(f.found) + ' found']) },
+            look: { text: parts([num(f.read) + ' read', f.toRead ? num(f.toRead) + ' here' : null]) },
+            rules: { text: num(f.passed) + ' fit', branches: { pass: f.passed, out: f.skippedBeforeAi } },
+            unfit: { text: num(f.skippedBeforeAi) + ' left out' },
             score: { text: parts([num(f.scored) + ' scored', f.toScore ? num(f.toScore) + ' here' : null]), branches: { high: f.queued + f.sent, low: f.aiLow } },
             request: { text: parts([num(f.sent) + ' sent', f.queued ? num(f.queued) + ' here' : null]) },
             wait: { text: num(f.waiting) + ' here', branches: { accepted: f.accepted, cancelled: f.cancelled, declined: f.declined } },
@@ -133,7 +153,7 @@
     function hero(d) {
         const b = d.batch;
         const g = b.goal;
-        const sig = JSON.stringify([b.status, b.name, b.lookFor, b.groups, b.note, g.kind, g.target, b.companies.map((c) => c.id)]);
+        const sig = JSON.stringify([b.status, b.name, b.lookFor, b.groups, b.note, g.kind, g.target, b.companies.map((c) => c.id), b.topics, b.rules]);
         if (st.heroSig !== sig) {
             st.heroSig = sig;
             const run = b.status === 'running'
@@ -144,12 +164,14 @@
                     + '<div class="fbf-goal-text">' + esc(g.unit) + '<span data-eta></span></div>'
                 : '<div class="fbf-goal-big"><span data-goal>0</span></div><div class="fbf-goal-text">new friends · no goal number<span data-eta></span></div>';
             $('#fbfHero').html('<div class="fbf-hero">'
-                + '<div>' + F.pill(b.status, b.statusLabel)
+                + '<div>' + F.pill(b.status, b.statusLabel) + ' <span class="fbf-pill"><i class="bx ' + esc(b.sourceIcon) + '" aria-hidden="true"></i>' + esc(b.sourceLabel) + '</span>'
                 + '<h3>' + esc(b.name) + '</h3>'
                 + '<div class="fbf-hero-co">' + b.companies.map((c) => '<span>' + F.logo(c) + esc(c.name) + '</span>').join('')
-                + '<span><i class="bx bx-group"></i>' + num(b.groups) + ' group' + (b.groups === 1 ? '' : 's') + '</span>'
+                + (b.source === 'friends' ? '' : '<span><i class="bx bx-group"></i>' + num(b.groups) + ' group' + (b.groups === 1 ? '' : 's') + '</span>')
                 + (b.startedAt ? '<span><i class="bx bx-calendar"></i>Started ' + esc(b.startedAt) + (b.status !== 'draft' ? ' · day ' + num(b.days) : '') + '</span>' : '<span><i class="bx bx-calendar"></i>Made ' + esc(b.createdAt) + ', not run yet</span>')
                 + '</div>'
+                + (b.source === 'friends' ? '<div class="fbf-topics">' + b.topics.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>' : '')
+                + '<div class="fbf-rules"><strong class="text-dark">Who gets a request:</strong>' + b.rules.map((r) => '<span><i class="bx bx-check" aria-hidden="true"></i>' + esc(r) + '</span>').join('') + '</div>'
                 + (b.lookFor ? '<div class="fbf-lookfor" id="fbfLookForText"><strong class="text-dark">Looks for:</strong> ' + esc(b.lookFor) + '</div>'
                     + '<button type="button" class="btn btn-link btn-sm p-0" id="fbfLookForMore" aria-controls="fbfLookForText" aria-expanded="false">More</button>' : '')
                 + (b.note && b.status !== 'running' ? '<div class="fbf-bcard-note mt-2"><i class="bx bx-info-circle me-1"></i>' + esc(b.note) + '</div>' : '')
@@ -177,7 +199,7 @@
     }
 
     const TILES = [
-        ['found', 'Found', 'bx-search', 'Active in the groups'],
+        ['found', 'Found', 'bx-search', null],
         ['read', 'Profiles read', 'bx-id-card', null],
         ['toSend', 'To send', 'bx-send', 'Scored high enough'],
         ['sent', 'Requests sent', 'bx-user-plus', null],
@@ -199,9 +221,8 @@
     }
 
     function funnel(f) {
-        const passed = f.scored - f.aiLow;
         const rows = [
-            ['Found', 'bx-search', f.found], ['Profiles read', 'bx-id-card', f.read], ['Scored high enough', 'bx-brain', Math.max(0, passed)],
+            ['Found', 'bx-search', f.found], ['Profiles read', 'bx-id-card', f.read], ['Fit the rules', 'bx-filter-alt', f.passed], ['Scored high enough', 'bx-brain', f.high],
             ['Requests sent', 'bx-user-plus', f.sent], ['New friends', 'bx-happy-alt', f.accepted]
         ];
         const top = Math.max(1, f.found);
@@ -261,7 +282,7 @@
         if (sig === st.daysSig) { return; }
         st.daysSig = sig;
         const total = SHOWN.reduce((n, k) => n + d.series[k].reduce((a, b) => a + b, 0), 0);
-        if (!total) { blank('days', 'bx-user-plus', 'No friend requests from this batch yet.', d.batch.status === 'running' ? 'The groups are read and profiles scored first; requests follow, a few a day.' : 'Run the batch and they show here, day by day.'); return; }
+        if (!total) { blank('days', 'bx-user-plus', 'No friend requests from this batch yet.', d.batch.status === 'running' ? 'The ' + (d.batch.source === 'friends' ? 'friends\' lists' : 'groups') + ' are read and profiles scored first; requests follow, a few a day.' : 'Run the batch and they show here, day by day.'); return; }
         const b = buckets(d);
         $('#sub-days').text(b.unit === 'Day' ? 'Friend requests sent, accepted and cancelled each day' : 'Friend requests sent, accepted and cancelled each week');
         fresh('days');
@@ -291,6 +312,57 @@
             plotOptions: { bar: { dataLabels: { position: 'top' } } }
         }));
         table('scores', ['Score', 'People'], s.labels.map((l, i) => [l, AX.fmt(s.counts[i])]));
+    }
+
+    /* Friends of friends: the friends whose lists were read. */
+    function lists(l) {
+        $('#fbfListsSub').text(l.known
+            ? num(l.known) + ' friends known' + (l.mineReadAt ? ' (your list was read ' + l.mineReadAt + ')' : '') + '; ' + num(l.left) + ' list' + (l.left === 1 ? '' : 's') + ' still to read' + (l.hidden ? ', ' + num(l.hidden) + ' hidden' : '') + '.'
+            : 'Your own friends list is read first, then the lists of your friends.');
+        const state = { hidden: 'Hidden', reading: 'Reading now' };
+        $('#fbfLists').html(l.rows.length ? l.rows.map((r) => '<tr>'
+            + '<td><a class="text-dark" href="' + esc(r.url) + '" target="_blank" rel="noopener">' + esc(r.name) + '</a>' + (r.made ? ' <span class="badge bg-success">Made here</span>' : '')
+            + (r.about ? '<small class="d-block text-secondary">' + esc(r.about) + '</small>' : '') + '</td>'
+            + '<td class="text-dark text-nowrap">' + esc(r.at || '') + '</td>'
+            + '<td class="text-end text-dark">' + (r.state === 'open' ? num(r.people) : '<span class="text-secondary">' + esc(state[r.state] || '') + '</span>') + '</td>'
+            + '<td class="text-end text-dark">' + num(r.found) + '</td>'
+            + '<td class="text-end text-dark">' + num(r.sent) + '</td>'
+            + '<td class="text-dark text-nowrap">' + (r.sent ? '<span class="fbf-mini" role="img" aria-label="' + esc(AX.pct(r.rate)) + ' accepted"><span style="width:' + Math.min(100, r.rate || 0) + '%"></span></span>' + num(r.accepted) + ' <small class="text-secondary">' + AX.pct(r.rate) + '</small>' : '<span class="text-secondary">-</span>') + '</td>'
+            + '</tr>').join('') : '<tr><td colspan="6" class="text-secondary">No friends list read yet for this batch.</td></tr>');
+    }
+
+    /* Recommended: who gets a request next, best score first, each with the AI's reason. */
+    function next(n, b) {
+        const sig = JSON.stringify(n);
+        if (sig === st.nextSig) { return; }
+        st.nextSig = sig;
+        $('#fbfNextMore').toggleClass('d-none', n.total <= n.rows.length).attr('href', U.people + '?batch=' + b.id + '&status=toSend').text('All ' + num(n.total));
+        if (!n.rows.length) {
+            $('#fbfNext').html('<li class="text-secondary small">Nobody in line right now. People who fit the rules and score high enough show here, with why, before their request goes out.</li>');
+            return;
+        }
+        const fact = (v, words) => (v === null || v === undefined ? '' : '<span><b>' + v + '</b> ' + words + '</span>');
+        $('#fbfNext').html(n.rows.map((p) => '<li class="fbf-rec" data-person="' + p.id + '">'
+            + '<span class="fbf-score" style="--v:' + Number(p.score || 0) + '" title="AI score"><span>' + Number(p.score || 0) + '</span></span>'
+            + '<div><a class="text-dark fw-semibold" href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.name) + ' <i class="bx bx-link-external small text-secondary" aria-hidden="true"></i></a>'
+            + (p.pro ? ' <span class="badge bg-info text-white">Professional</span>' : '') + (p.now ? ' <span class="badge bg-success">Sending now</span>' : '')
+            + (p.work ? '<small class="d-block text-secondary">' + esc(p.work) + '</small>' : '')
+            + '<div class="fbf-rec-facts">' + fact(p.followers === null ? null : F.big(p.followers), 'followers') + fact(p.friends === null ? null : F.big(p.friends), 'friends')
+            + fact(p.postsWeek === null ? null : Number(p.postsWeek), 'posts a week') + fact(p.mutual || null, 'mutual') + (p.friendOf ? '<span>Friend of <b>' + esc(p.friendOf) + '</b></span>' : '') + '</div>'
+            + (p.topics.length ? '<div class="fbf-topics">' + p.topics.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>' : '')
+            + (p.reason ? '<p>' + esc(p.reason) + '</p>' : '') + '</div>'
+            + (p.now ? '' : '<button type="button" class="btn btn-sm btn-light" data-leave="' + p.id + '" aria-label="Leave out ' + esc(p.name) + '"><i class="bx bx-x me-1"></i>Leave out</button>')
+            + '</li>').join(''));
+    }
+
+    function why(f, b) {
+        if (!f.why.length) {
+            $('#fbfWhy').html('<li class="text-secondary">Nobody left out yet.</li>');
+            return;
+        }
+        const top = Math.max(1, f.why[0].n);
+        $('#fbfWhy').html(f.why.map((r) => '<li><b>' + num(r.n) + '</b><a class="text-dark" href="' + esc(U.people + '?batch=' + b.id + '&why=' + r.code) + '">' + esc(r.label) + '</a>'
+            + '<span class="fbf-frow-track" aria-hidden="true"><span class="fbf-frow-fill" style="width:' + (100 * r.n / top).toFixed(1) + '%;background:' + AX.palette.seq[500] + '"></span></span></li>').join(''));
     }
 
     function groups(list) {
@@ -327,7 +399,11 @@
             flow(d);
             funnel(d.flow);
             days(d);
-            groups(d.groups);
+            $('#fbfGroupsCard').toggleClass('d-none', !!d.lists);
+            $('#fbfListsCard').toggleClass('d-none', !d.lists);
+            if (d.lists) { lists(d.lists); } else { groups(d.groups); }
+            next(d.next, d.batch);
+            why(d.flow, d.batch);
             scores(d.scores);
             top(d.top);
             F.log($('#fbfLog'), d.log, 'Nothing yet for this batch.');
@@ -368,6 +444,14 @@
                 text: 'The batch goes away from the list and its reports. The people it found are kept (People), and their requests are still followed.' })
                 .then((yes) => { if (yes) { act('delete', $b, () => w.location.assign(U.index)); } });
         }
+    });
+    $('#fbfNext').on('click', '[data-leave]', function () {
+        const $b = $(this);
+        F.busy($b, true, 'Leaving out');
+        F.post(U.peopleAction, { action: 'skip', ids: [parseInt(this.dataset.leave, 10)] }).done(function (res) {
+            if (res.success) { w.toastr.success(res.message); } else { w.toastr.error(res.message); }
+            load();
+        }).fail(function (xhr) { F.fail(xhr, 'Could not leave them out.'); }).always(function () { F.busy($b, false); });
     });
     $('#fbfHero').on('click', '#fbfLookForMore', function () {
         const open = $('#fbfLookForText').toggleClass('is-open').hasClass('is-open');

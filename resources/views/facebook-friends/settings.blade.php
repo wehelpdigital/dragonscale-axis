@@ -22,7 +22,7 @@
                     <form class="card fbf-set" id="fbfSettings" novalidate>
                         <div class="card-body">
                             <h5 class="card-title text-dark mb-1">Pace</h5>
-                            <p class="text-secondary small mb-3">How much it does and when. The defaults are slow on purpose.</p>
+                            <p class="text-secondary small mb-3">How much it does and when, for both divisions together: they send from the same account, so they share every number here. The defaults are slow on purpose.</p>
 
                             <div class="fbf-safety mb-4">
                                 <i class="bx bx-shield-quarter me-1"></i>
@@ -111,37 +111,89 @@
                                 </div>
                             </div>
 
-                            <h6>Who gets a request <small class="text-secondary fw-normal">(a new batch starts with these; each batch can have its own)</small></h6>
-                            <div class="row g-3 mb-3">
-                                <div class="col-sm-4">
-                                    <label class="form-label text-dark" for="scoreMin">AI score needed</label>
-                                    <input type="number" class="form-control" id="scoreMin" name="scoreMin" min="0" max="100" value="{{ $s['scoreMin'] }}" required>
+                            <h5 class="card-title text-dark mt-4 mb-1">Who gets a request</h5>
+                            <p class="text-secondary small mb-3">A batch uses these unless it has its own. Saving looks again at everyone already read: who fits now goes in line, who does not is left out.</p>
+
+                            <div class="fbf-division-set">
+                                <h6><i class="bx {{ $pageData['sources']['groups']['icon'] }} text-primary me-1"></i>{{ $pageData['sources']['groups']['label'] }}</h6>
+                                <div class="form-check form-switch mb-3">
+                                    <input type="checkbox" class="form-check-input" id="needPro" name="needPro" value="1" @checked($s['needPro'])>
+                                    <label class="form-check-label text-dark" for="needPro">Professional accounts only</label>
+                                    <small class="form-text d-block">Facebook's professional mode: "Profile · Digital creator", or followers shown under the name.</small>
                                 </div>
-                                <div class="col-sm-4">
-                                    <label class="form-label text-dark" for="minFollowers">Fewest followers</label>
-                                    <input type="number" class="form-control" id="minFollowers" name="minFollowers" min="0" max="10000000" value="{{ $s['minFollowers'] }}" required>
+                                <div class="row g-3">
+                                    <div class="col-sm-4">
+                                        <label class="form-label text-dark" for="minFollowers">Fewest followers</label>
+                                        <input type="number" class="form-control" id="minFollowers" name="minFollowers" min="0" max="10000000" value="{{ $s['minFollowers'] }}" required>
+                                    </div>
+                                    <div class="col-sm-4">
+                                        <label class="form-label text-dark" for="minPostsWeek">Posts a week</label>
+                                        <input type="number" class="form-control" id="minPostsWeek" name="minPostsWeek" min="0" max="50" step="0.5" value="{{ $s['minPostsWeek'] }}" required>
+                                    </div>
+                                    <div class="col-sm-4">
+                                        <label class="form-label text-dark" for="scoreMin">AI score needed</label>
+                                        <input type="number" class="form-control" id="scoreMin" name="scoreMin" min="0" max="100" value="{{ $s['scoreMin'] }}" required>
+                                    </div>
                                 </div>
-                                <div class="col-sm-4 d-flex align-items-end">
-                                    <small class="form-text">Claude scores reach and fit 0–100; the highest scores go first. Friend requests on Facebook carry no note, so none is sent.</small>
+                            </div>
+
+                            <div class="fbf-division-set">
+                                <h6><i class="bx {{ $pageData['sources']['friends']['icon'] }} text-primary me-1"></i>{{ $pageData['sources']['friends']['label'] }}</h6>
+                                <div class="form-check form-switch mb-3">
+                                    <input type="checkbox" class="form-check-input" id="fofNeedPro" name="fofNeedPro" value="1" @checked($s['fofNeedPro'])>
+                                    <label class="form-check-label text-dark" for="fofNeedPro">Professional accounts only</label>
+                                </div>
+                                <div class="row g-3">
+                                    <div class="col-sm-3 col-6">
+                                        <label class="form-label text-dark" for="fofMinFollowers">Fewest followers</label>
+                                        <input type="number" class="form-control" id="fofMinFollowers" name="fofMinFollowers" min="0" max="10000000" value="{{ $s['fofMinFollowers'] }}" required>
+                                    </div>
+                                    <div class="col-sm-3 col-6">
+                                        <label class="form-label text-dark" for="fofMinFriends">or friends</label>
+                                        <input type="number" class="form-control" id="fofMinFriends" name="fofMinFriends" min="0" max="5000" value="{{ $s['fofMinFriends'] }}" required>
+                                    </div>
+                                    <div class="col-sm-3 col-6">
+                                        <label class="form-label text-dark" for="fofMinPostsWeek">Posts a week</label>
+                                        <input type="number" class="form-control" id="fofMinPostsWeek" name="fofMinPostsWeek" min="0" max="50" step="0.5" value="{{ $s['fofMinPostsWeek'] }}" required>
+                                    </div>
+                                    <div class="col-sm-3 col-6">
+                                        <label class="form-label text-dark" for="fofScoreMin">AI score needed</label>
+                                        <input type="number" class="form-control" id="fofScoreMin" name="fofScoreMin" min="0" max="100" value="{{ $s['fofScoreMin'] }}" required>
+                                    </div>
+                                </div>
+                                <small class="form-text d-block mt-2">Followers or friends: having one of the two is enough. The AI score says how close their work, interests and posts are to the batch's topics.</small>
+                            </div>
+
+                            <div class="row g-3 mb-4">
+                                <div class="col-sm-4">
+                                    <label class="form-label text-dark" for="activeWeeks">Posts counted over (weeks)</label>
+                                    <input type="number" class="form-control" id="activeWeeks" name="activeWeeks" min="1" max="12" value="{{ $s['activeWeeks'] }}" required>
+                                </div>
+                                <div class="col-sm-8 d-flex align-items-end">
+                                    <small class="form-text">8 weeks is about two months: "1 post a week" then means 8 posts or more in that time. A number set to 0 is not asked for. Friend requests on Facebook carry no note, so none is sent.</small>
                                 </div>
                             </div>
 
                             <h6>Reading Facebook a day</h6>
                             <div class="row g-3 mb-2">
-                                <div class="col-sm-4">
+                                <div class="col-sm-3 col-6">
                                     <label class="form-label text-dark" for="scansPerDay">Groups read</label>
                                     <input type="number" class="form-control" id="scansPerDay" name="scansPerDay" min="1" max="6" value="{{ $s['scansPerDay'] }}" required>
                                 </div>
-                                <div class="col-sm-4">
+                                <div class="col-sm-3 col-6">
+                                    <label class="form-label text-dark" for="listsPerDay">Friends' lists read</label>
+                                    <input type="number" class="form-control" id="listsPerDay" name="listsPerDay" min="1" max="6" value="{{ $s['listsPerDay'] }}" required>
+                                </div>
+                                <div class="col-sm-3 col-6">
                                     <label class="form-label text-dark" for="looksPerDay">Profiles read</label>
                                     <input type="number" class="form-control" id="looksPerDay" name="looksPerDay" min="5" max="60" value="{{ $s['looksPerDay'] }}" required>
                                 </div>
-                                <div class="col-sm-4">
+                                <div class="col-sm-3 col-6">
                                     <label class="form-label text-dark" for="checksPerDay">Requests checked</label>
                                     <input type="number" class="form-control" id="checksPerDay" name="checksPerDay" min="5" max="60" value="{{ $s['checksPerDay'] }}" required>
                                 </div>
                             </div>
-                            <small class="form-text d-block mb-3">Only as many profiles are read as the requests need; checks include cancelling.</small>
+                            <small class="form-text d-block mb-3">Profiles and checks are shared by both divisions, in turn. Only as many profiles are read as the requests need; checks include cancelling.</small>
 
                             <button type="submit" class="btn btn-primary" id="fbfSave"><i class="bx bx-save me-1"></i>Save</button>
                         </div>
@@ -152,9 +204,9 @@
                     <div class="card">
                         <div class="card-body">
                             <h5 class="card-title text-dark mb-1">Batches</h5>
-                            <p class="text-secondary small mb-3">Which groups to search, who to look for and the goal are set on each batch, not here.
+                            <p class="text-secondary small mb-3">Which groups to search, which topics, who to look for and the goal are set on each batch, not here.
                                 The groups come from the ones each company joined in <a href="{{ route('studio-groups.index') }}">Studio &gt; Groups</a>.
-                                The pace on this page is shared by every batch: Facebook watches the account, not the batch.</p>
+                                The pace on this page is shared by every batch of both divisions: Facebook watches the account, not the batch.</p>
                             <a href="{{ route('fb-friends.index') }}" class="btn btn-sm btn-outline-primary"><i class="bx bx-layer me-1"></i>Go to the batches</a>
                         </div>
                     </div>
@@ -195,7 +247,7 @@
             if (!res.success) { toastr.error(res.message); return; }
             toastr.success(res.message);
             const s = res.data.settings;
-            Object.keys(s).forEach(function (k) { const $f = $('#' + k); if ($f.length && typeof s[k] !== 'boolean') { $f.val(s[k]); } });
+            Object.keys(s).forEach(function (k) { const $f = $('#' + k); if (!$f.length) { return; } if (typeof s[k] === 'boolean') { $f.prop('checked', s[k]); } else { $f.val(s[k]); } });
         }).fail(function (xhr) { fail(xhr, 'Could not save the settings.'); })
             .always(function () { busy($b, false); });
     });

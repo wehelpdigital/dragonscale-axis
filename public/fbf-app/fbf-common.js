@@ -2,12 +2,13 @@
  * Facebook > Friend finder in batches (2026-12-18): what its pages share. Helpers
  * (escape, numbers, errors, busy buttons, POST with the CSRF token), the company logo,
  * the status pill, the goal ring, numbers that count up, a confirm modal (never the
- * browser's own dialogs), running a batch (one at a time: asks before pausing the one
- * running), and the batch form: name and goal, the groups to search in a tab per
- * company, and who to look for.
+ * browser's own dialogs), running a batch (one of each division at a time: asks before
+ * pausing the one running), and the batch form: name and goal, where its people come from
+ * (the groups to search in a tab per company, or for friends of friends the topics), who
+ * to look for and what it takes to get a request.
  *
  *   FBF.form.init(PAGE.form, PAGE.routes, { onSaved(data, ran) })   once per page
- *   FBF.form.open(batch | null)                                        new or edit
+ *   FBF.form.open(batch | null, source)                                new (of a division) or edit
  *   FBF.run(id, name) -> jqXHR-like promise                            run a batch
  */
 (function (w, $) {
@@ -129,8 +130,9 @@
             }).fail((xhr) => {
                 if (xhr.status === 409 && xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.running) {
                     const other = xhr.responseJSON.data.running.name;
+                    const division = xhr.responseJSON.data.running.division;
                     confirm({ title: 'Run ' + (name || 'this batch') + ' instead?', icon: 'bx-play-circle', okText: 'Pause it and run this one',
-                        text: other + ' is running. Only one batch runs at a time.',
+                        text: other + ' is running. One batch of ' + (division || 'each division') + ' runs at a time.',
                         note: other + ' is paused, with everything it found kept; run it again any time.' })
                         .then((yes) => { if (yes) { go(true); } else { resolve(null); } });
                     return;
@@ -144,7 +146,7 @@
 
     // ==================== the batch form ====================
     const form = {
-        cfg: null, opts: {}, batch: null, picked: new Set(), tab: null, touched: false, sort: 'members', q: '',
+        cfg: null, opts: {}, batch: null, source: 'groups', picked: new Set(), topics: [], tab: null, touched: false, sort: 'members', q: '',
         init: function (cfg, routes, opts) {
             this.cfg = cfg || { companies: [], goals: {}, defaults: {}, lookFor: {} };
             this.opts = opts || {};
@@ -152,6 +154,23 @@
             const $m = $('#fbfForm');
             const self = this;
             $m.on('change', 'input[name="goalKind"]', () => self.goalShown());
+            $m.on('change', 'input[name="fbfSource"]', function () { self.source = this.value; self.sourceShown(); });
+            $m.on('click', '[data-topic]', function () {
+                const t = this.dataset.topic;
+                const at = self.topics.findIndex((x) => x.toLowerCase() === t.toLowerCase());
+                if (at >= 0) { self.topics.splice(at, 1); } else if (self.topics.length < 12) { self.topics.push(t); } else { w.toastr.info('At most 12 topics.'); return; }
+                self.renderTopics(t);
+            });
+            const own = () => {
+                const t = $('#fbfTopicOwn').val().trim().replace(/\s+/g, ' ').slice(0, 60);
+                if (!t) { return; }
+                if (self.topics.length >= 12) { w.toastr.info('At most 12 topics.'); return; }
+                if (!self.topics.some((x) => x.toLowerCase() === t.toLowerCase())) { self.topics.push(t); }
+                $('#fbfTopicOwn').val('');
+                self.renderTopics();
+            };
+            $m.on('click', '#fbfTopicAdd', own);
+            $m.on('keydown', '#fbfTopicOwn', (e) => { if (e.key === 'Enter') { e.preventDefault(); own(); } });
             $m.on('click', '[data-ctab]', function () { self.tab = parseInt(this.dataset.ctab, 10); self.renderTabs(); self.renderTiles(); });
             $m.on('keydown', '[data-ctab]', function (e) {
                 if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') { return; }
@@ -186,9 +205,11 @@
         },
         company: function (id) { return this.cfg.companies.find((c) => c.id === id); },
         groupCompany: function (gid) { return this.cfg.companies.find((c) => c.groups.some((g) => g.id === gid)); },
-        open: function (batch) {
+        open: function (batch, source) {
             this.batch = batch || null;
+            this.source = batch ? (batch.source || 'groups') : (source || 'groups');
             this.picked = new Set(batch ? batch.groupIds : []);
+            this.topics = batch ? (batch.topics || []).slice() : [];
             this.touched = !!(batch && batch.lookFor);
             this.q = '';
             const $m = $('#fbfForm');
@@ -199,19 +220,55 @@
             $('#fbfTarget').val(batch && batch.goalTarget ? batch.goalTarget : '');
             $('#fbfLookFor').val(batch ? batch.lookFor : '');
             $('#fbfLookForHint').text('');
-            const d = this.cfg.defaults || {};
-            $('#fbfScoreMin').val(batch && batch.scoreMin !== null && batch.scoreMin !== undefined ? batch.scoreMin : '').attr('placeholder', d.scoreMin);
-            $('#fbfMinFollowers').val(batch && batch.minFollowers !== null && batch.minFollowers !== undefined ? batch.minFollowers : '').attr('placeholder', d.minFollowers);
-            $('#fbfGroupSearch').val('');
+            const own = (k) => (batch && batch[k] !== null && batch[k] !== undefined ? batch[k] : '');
+            $('#fbfScoreMin').val(own('scoreMin'));
+            $('#fbfMinFollowers').val(own('minFollowers'));
+            $('#fbfMinFriends').val(own('minFriends'));
+            $('#fbfMinPostsWeek').val(own('minPostsWeek') === '' ? '' : Number(own('minPostsWeek')));
+            $('#fbfNeedPro').val(own('needPro') === '' ? '' : batch.needPro ? '1' : '0');
+            $('#fbfGroupSearch, #fbfTopicOwn').val('');
+            $m.find('input[name="fbfSource"][value="' + this.source + '"]').prop('checked', true);
+            $('#fbfSourceRow').toggleClass('d-none', !!batch);
             $('#fbfSaveRun').toggleClass('d-none', !!(batch && batch.status === 'running'));
             const first = this.cfg.companies.find((c) => c.groups.some((g) => this.picked.has(g.id))) || this.cfg.companies[0];
             this.tab = first ? first.id : null;
             this.goalShown();
             this.renderTabs();
             this.renderTiles();
-            this.summary();
+            this.sourceShown();
             if (!batch) { this.autoWords(); }
             w.bootstrap.Modal.getOrCreateInstance(document.getElementById('fbfForm')).show();
+        },
+        /* What the division asks for: groups or topics, its own numbers (the Settings' ones greyed), its words. */
+        sourceShown: function () {
+            const friends = this.source === 'friends';
+            const d = (this.cfg.defaults || {})[this.source] || {};
+            $('#fbfForm [data-source]').each(function () { $(this).toggleClass('d-none', this.dataset.source !== (friends ? 'friends' : 'groups')); });
+            $('#fbfScoreMin').attr('placeholder', d.scoreMin);
+            $('#fbfMinFollowers').attr('placeholder', d.minFollowers);
+            $('#fbfMinFriends').attr('placeholder', d.minFriends);
+            $('#fbfMinPostsWeek').attr('placeholder', d.minPostsWeek);
+            $('#fbfNeedPro option[value=""]').text('As in Settings (' + (d.needPro ? 'needed' : 'not needed') + ')');
+            $('#fbfPostsHint').text('Posts a week: on average over the last ' + (d.weeks || 8) + ' weeks; 0 does not ask.');
+            $('#fbfReachHint').text(friends ? 'Followers or friends: having one of the two is enough; 0 turns one off.' : 'Followers: as shown on their profile; 0 does not ask.');
+            $('#fbfLookFor').attr('placeholder', friends
+                ? 'Optional, e.g. Farm owners, agri suppliers and people who teach farming, in Luzon.'
+                : 'e.g. Rice and vegetable farmers with a following in Luzon, agri vloggers, farm supply owners.');
+            const n = this.cfg.friendsKnown || 0;
+            $('#fbfFriendsKnown').text(n ? num(n) + ' friend' + (n === 1 ? '' : 's') + ' known here; your own list is read again every two weeks.' : 'Your own friends list is read first.');
+            this.renderTopics();
+            this.summary();
+        },
+        renderTopics: function (focus) {
+            const self = this;
+            const has = (t) => self.topics.some((x) => x.toLowerCase() === t.toLowerCase());
+            const known = this.cfg.topics || [];
+            const own = this.topics.filter((t) => !known.some((k) => k.toLowerCase() === t.toLowerCase()));
+            $('#fbfTopics').html(known.concat(own).map((t) => '<button type="button" class="fbf-chip' + (has(t) ? ' is-on' : '') + '" data-topic="' + esc(t) + '" aria-pressed="' + has(t) + '">'
+                + (has(t) ? '<i class="bx bx-check me-1" aria-hidden="true"></i>' : '') + esc(t) + '</button>').join(''));
+            if (focus) { $('#fbfTopics [data-topic]').filter(function () { return this.dataset.topic === focus; }).trigger('focus'); }
+            $('#fbfTopicsPicked').toggleClass('is-none', !this.topics.length).html(this.topics.length
+                ? '<i class="bx bx-check-circle"></i>' + this.topics.length + ' topic' + (this.topics.length === 1 ? '' : 's') + ' picked' : '<i class="bx bx-info-circle"></i>No topic picked yet');
         },
         goalShown: function () {
             const kind = $('#fbfForm input[name="goalKind"]:checked').val() || 'friends';
@@ -284,7 +341,7 @@
         },
         /* Who to look for: the companies' words of the groups picked, until the admin writes their own. */
         autoWords: function (force) {
-            if (this.touched && !force) { return; }
+            if (this.source === 'friends' || (this.touched && !force)) { return; }
             const seen = [];
             Array.from(this.picked).forEach((id) => { const c = this.groupCompany(id); if (c && !seen.includes(c.id)) { seen.push(c.id); } });
             const words = seen.map((id) => (this.cfg.lookFor || {})[id]).filter(Boolean).join('\n');
@@ -294,20 +351,28 @@
         save: function ($btn, andRun) {
             const self = this;
             const kind = $('#fbfForm input[name="goalKind"]:checked').val() || 'friends';
+            const friends = this.source === 'friends';
+            if (friends && $('#fbfTopicOwn').val().trim()) { $('#fbfTopicAdd').trigger('click'); } // (typed but not added yet)
             const data = {
                 id: this.batch ? this.batch.id : '',
+                source: this.source,
                 name: $('#fbfName').val().trim(),
                 goalKind: kind,
                 goalTarget: kind === 'none' ? '' : $('#fbfTarget').val(),
                 lookFor: $('#fbfLookFor').val(),
-                groupIds: Array.from(this.picked),
+                groupIds: friends ? [] : Array.from(this.picked),
+                topics: friends ? this.topics : [],
                 scoreMin: $('#fbfScoreMin').val(),
                 minFollowers: $('#fbfMinFollowers').val(),
+                minFriends: friends ? $('#fbfMinFriends').val() : '',
+                minPostsWeek: $('#fbfMinPostsWeek').val(),
+                needPro: $('#fbfNeedPro').val(),
                 run: andRun ? 1 : 0
             };
             if (!data.name) { w.toastr.error('Give the batch a name.'); $('#fbfName').trigger('focus'); return; }
             if (kind !== 'none' && !(parseInt(data.goalTarget, 10) > 0)) { w.toastr.error('Say how many: the goal needs a number.'); $('#fbfTarget').trigger('focus'); return; }
-            if (!data.groupIds.length) { w.toastr.error('Tick at least one group to search.'); return; }
+            if (!friends && !data.groupIds.length) { w.toastr.error('Tick at least one group to search.'); return; }
+            if (friends && !data.topics.length) { w.toastr.error('Pick at least one topic, or type your own.'); $('#fbfTopicOwn').trigger('focus'); return; }
             busy($btn, true, 'Saving');
             const done = (res, ran) => {
                 w.bootstrap.Modal.getOrCreateInstance(document.getElementById('fbfForm')).hide();
@@ -353,7 +418,10 @@
 
     function status(c) {
         const live = c.running && !c.paused;
-        const batchLink = c.batch ? '<a href="' + esc(R.batch + '?id=' + c.batch.id) + '">' + esc(c.batch.name) + '</a>' : '';
+        const divisions = c.divisions || [];
+        const on = divisions.filter((d) => d.batch);
+        const batchLink = on.map((d) => '<a href="' + esc(R.batch + '?id=' + d.batch.id) + '">' + esc(d.batch.name) + '</a>'
+            + (on.length > 1 ? ' <small class="text-secondary fw-normal">(' + esc(d.label) + ')</small>' : '')).join(' and ');
         $('#fbfDot').toggleClass('is-on', live).toggleClass('is-paused', c.paused)
             .html('<i class="bx ' + (c.paused ? 'bx-pause' : 'bx-user-plus') + '"></i>');
         $('#fbfPause').toggleClass('d-none', c.paused || !(c.running || c.followUps));
@@ -376,6 +444,10 @@
         const facts = [];
         const share = c.todayCap ? Math.min(100, Math.round(100 * c.sentToday / c.todayCap)) : 0;
         facts.push('<span>Today <b>' + num(c.sentToday) + ' of ' + num(c.todayCap) + '</b> requests<span class="fbf-meter" aria-hidden="true"><span style="width:' + share + '%"></span></span></span>');
+        // both divisions send from the same account: one number a day, split here by who sent them
+        if (on.length > 1 || divisions.filter((d) => d.sentToday).length > 1) {
+            facts.push('<span>' + divisions.map((d) => esc(d.label) + ' <b>' + num(d.sentToday) + '</b>').join(', ') + ' (one daily number for both)</span>');
+        }
         if (c.warmup < 1) { facts.push('<span>Warm-up: <b>' + Math.round(c.warmup * 100) + '%</b> of the usual number</span>'); }
         facts.push('<span>Waiting for an answer <b>' + num(c.pending) + '</b> (at most ' + num(c.pendingMax) + ')</span>');
         if (c.nextRequest && live) { facts.push('<span>Next request around <b>' + esc(c.nextRequest) + '</b></span>'); }

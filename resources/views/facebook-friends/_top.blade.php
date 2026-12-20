@@ -17,7 +17,7 @@
         <div class="card-body text-center py-5">
             <img src="{{ asset('images/ventures/facebook.svg') }}" alt="" width="56" height="56">
             <h5 class="text-dark mt-3">The friend finder is not installed on this server yet</h5>
-            <p class="text-secondary mb-0">Its tables are made by the migrations <code>2026_12_17_970000_create_fb_friend_finder</code> and <code>2026_12_18_200000_fb_friend_finder_batches</code> (<code>php artisan migrate</code>).</p>
+            <p class="text-secondary mb-0">Its tables are made by the migrations <code>2026_12_17_970000_create_fb_friend_finder</code>, <code>2026_12_18_200000_fb_friend_finder_batches</code> and <code>2026_12_20_500000_fb_friend_finder_influencers_and_friends</code> (<code>php artisan migrate</code>).</p>
         </div>
     </div>
 @endunless

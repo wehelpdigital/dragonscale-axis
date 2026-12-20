@@ -65,12 +65,43 @@
             <div class="row g-3 mb-3">
                 <div class="col-xl-8">
                     <div class="card h-100 mb-0"><div class="card-body">
+                        <div class="d-flex flex-wrap align-items-baseline gap-2 mb-3">
+                            <div><h5 class="card-title text-dark mb-1">Recommended: next in line</h5>
+                                <p class="text-secondary small mb-0">They fit the rules and the AI scored them high enough. Their request goes out by itself, best score first, within the day's number. Leave out anyone you don't want.</p></div>
+                            <a class="btn btn-sm btn-light ms-auto d-none" id="fbfNextMore" href="#">All</a>
+                        </div>
+                        <ul class="fbf-recs" id="fbfNext"></ul>
+                    </div></div>
+                </div>
+                <div class="col-xl-4">
+                    <div class="card h-100 mb-0"><div class="card-body">
+                        <h5 class="card-title text-dark mb-1">Why people were left out</h5>
+                        <p class="text-secondary small mb-3">Too strict, or too loose? Change the numbers on this batch (Edit) or in Settings: everyone already read is looked at again.</p>
+                        <ul class="fbf-why" id="fbfWhy"></ul>
+                    </div></div>
+                </div>
+            </div>
+
+            <div class="row g-3 mb-3">
+                <div class="col-xl-8" id="fbfGroupsCard">
+                    <div class="card h-100 mb-0"><div class="card-body">
                         <h5 class="card-title text-dark mb-1">Groups</h5>
                         <p class="text-secondary small mb-3">The batch's groups: how often each was read, who was found there and who became a friend.</p>
                         <div class="table-responsive"><table class="table table-sm align-middle fbf-gtable mb-0">
                             <thead><tr><th scope="col" class="text-dark">Group</th><th scope="col" class="text-end text-dark">Members</th><th scope="col" class="text-end text-dark">Read</th>
                                 <th scope="col" class="text-end text-dark">Found</th><th scope="col" class="text-end text-dark">Sent</th><th scope="col" class="text-dark">Accepted</th></tr></thead>
                             <tbody id="fbfGroups"></tbody>
+                        </table></div>
+                    </div></div>
+                </div>
+                <div class="col-xl-8 d-none" id="fbfListsCard">
+                    <div class="card h-100 mb-0"><div class="card-body">
+                        <h5 class="card-title text-dark mb-1">Friends' lists</h5>
+                        <p class="text-secondary small mb-3" id="fbfListsSub"></p>
+                        <div class="table-responsive"><table class="table table-sm align-middle fbf-gtable mb-0">
+                            <thead><tr><th scope="col" class="text-dark">Friends of</th><th scope="col" class="text-dark">Read</th><th scope="col" class="text-end text-dark">People</th>
+                                <th scope="col" class="text-end text-dark">Kept</th><th scope="col" class="text-end text-dark">Sent</th><th scope="col" class="text-dark">Accepted</th></tr></thead>
+                            <tbody id="fbfLists"></tbody>
                         </table></div>
                     </div></div>
                 </div>
@@ -115,8 +146,8 @@
 <script src="{{ URL::asset('build/libs/apexcharts/apexcharts.min.js') }}"></script>
 <script src="{{ asset('axis-charts/axis-charts.js') }}"></script>
 <script src="{{ asset('ai-flow/ai-flow-builder.js') }}?v=1.3.1"></script>
-<script src="{{ asset('fbf-app/fbf-common.js') }}?v=1.0.0"></script>
+<script src="{{ asset('fbf-app/fbf-common.js') }}?v=1.1.0"></script>
 <script>window.FBF_PAGE = @json($pageData);</script>
-<script src="{{ asset('fbf-app/fbf-batch.js') }}?v=1.0.0"></script>
+<script src="{{ asset('fbf-app/fbf-batch.js') }}?v=1.1.0"></script>
 @endif
 @endsection

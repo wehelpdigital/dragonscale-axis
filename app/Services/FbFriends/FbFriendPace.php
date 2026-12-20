@@ -22,6 +22,9 @@ use Carbon\Carbon;
  *  - no new requests while pendingMax wait for an answer (old ones are cancelled first);
  *  - after Facebook shows a limit, nothing for 3–5 days and the warm-up starts over.
  *
+ * All of it is counted for the account, whichever division's batch asks (influencers in
+ * groups, friends of friends): two running batches share the day's number, they never add up.
+ *
  * The day's number and its rest day are drawn from the date (crc32), so they stay
  * the same all day however often they are asked for.
  */
@@ -57,10 +60,19 @@ class FbFriendPace
             'gapMax' => max($gapMin, min(480, (int) ($s->gapMax ?? 28))),
             'restDays' => max(0, min(3, (int) ($s->restDays ?? 1))),
             'warmupDays' => max(0, min(30, (int) ($s->warmupDays ?? 14))),
-            'cancelAfterDays' => max(3, min(60, (int) ($s->cancelAfterDays ?? 14))),
+            'cancelAfterDays' => max(3, min(60, (int) ($s->cancelAfterDays ?? 15))),
             'pendingMax' => max(10, min(200, (int) ($s->pendingMax ?? 50))),
             'scoreMin' => max(0, min(100, (int) ($s->scoreMin ?? 70))),
-            'minFollowers' => max(0, min(10000000, (int) ($s->minFollowers ?? 1000))),
+            'minFollowers' => max(0, min(10000000, (int) ($s->minFollowers ?? 15000))),
+            'needPro' => (bool) ($s->needPro ?? true),
+            'minPostsWeek' => max(0.0, min(50.0, round((float) ($s->minPostsWeek ?? 1), 1))),
+            'activeWeeks' => max(1, min(12, (int) ($s->activeWeeks ?? 8))),
+            'fofMinFollowers' => max(0, min(10000000, (int) ($s->fofMinFollowers ?? 5000))),
+            'fofMinFriends' => max(0, min(5000, (int) ($s->fofMinFriends ?? 3000))),
+            'fofNeedPro' => (bool) ($s->fofNeedPro ?? false),
+            'fofMinPostsWeek' => max(0.0, min(50.0, round((float) ($s->fofMinPostsWeek ?? 0), 1))),
+            'fofScoreMin' => max(0, min(100, (int) ($s->fofScoreMin ?? 70))),
+            'listsPerDay' => max(1, min(6, (int) ($s->listsPerDay ?? 2))),
             'scansPerDay' => max(1, min(6, (int) ($s->scansPerDay ?? 3))),
             'looksPerDay' => max(5, min(60, (int) ($s->looksPerDay ?? 30))),
             'checksPerDay' => max(5, min(60, (int) ($s->checksPerDay ?? 25))),
@@ -178,7 +190,18 @@ class FbFriendPace
 
     public static function scansToday(int $uid, Carbon $now): int
     {
-        return FbfScan::active()->forUser($uid)->where('startedAt', '>=', $now->copy()->startOfDay())->count();
+        return FbfScan::active()->forUser($uid)->where('kind', 'group')->where('startedAt', '>=', $now->copy()->startOfDay())->count();
+    }
+
+    /** Today's requests ('sent') or profile reads ('looks') by batch: {batchId: n}. The batch with the fewest goes first. */
+    public static function todayByBatch(int $uid, Carbon $now, string $what): array
+    {
+        $start = $now->copy()->startOfDay();
+        [$col, $going] = $what === 'sent' ? ['requestedAt', 'requesting'] : ['lookedAt', 'looking'];
+
+        return FbfPerson::active()->forUser($uid)->whereNotNull('batchId')
+            ->where(fn ($q) => $q->where($col, '>=', $start)->orWhere(fn ($q) => $q->where('status', $going)->where('stepAt', '>=', $start)))
+            ->selectRaw('batchId, count(*) as n')->groupBy('batchId')->pluck('n', 'batchId')->map(fn ($v) => (int) $v)->all();
     }
 
     /** When the next request may go; the day's first is set a random while into the hours. */

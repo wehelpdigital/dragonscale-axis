@@ -40,7 +40,7 @@
                     <option value="14">Two weeks</option>
                     <option value="30">A month</option>
                 </select>
-                <small class="text-secondary d-block mt-2">Nothing is read, sent or checked until then, whatever batch runs. Requests already sent stay as they are.</small>
+                <small class="text-secondary d-block mt-2">Nothing is read, sent or checked until then, in both divisions. Requests already sent stay as they are.</small>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>

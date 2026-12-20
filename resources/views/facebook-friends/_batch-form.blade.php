@@ -1,4 +1,4 @@
-{{-- Facebook > Friend finder: make or change a batch (FBF.form in public/fbf-app/fbf-common.js fills it). --}}
+{{-- Facebook > Friend finder: make or change a batch (FBF.form in public/fbf-app/fbf-common.js fills it). What only one division asks for has its data-source. --}}
 <div class="modal fade fbf-form" id="fbfForm" tabindex="-1" aria-labelledby="fbfFormTitle" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content">
@@ -10,6 +10,19 @@
                 {{-- 1. name and goal --}}
                 <section class="fbf-step" aria-labelledby="fbfStep1">
                     <div class="fbf-step-head"><span class="fbf-step-n" aria-hidden="true">1</span><h6 id="fbfStep1">Name and goal</h6></div>
+                    <div class="mb-3" id="fbfSourceRow">
+                        <span class="form-label text-dark d-block" id="fbfSourceLabel">Where the people come from</span>
+                        <div class="fbf-goals is-two" role="radiogroup" aria-labelledby="fbfSourceLabel">
+                            @foreach (\App\Models\FbfBatch::SOURCES as $key => $d)
+                                <label class="fbf-goal">
+                                    <input type="radio" name="fbfSource" value="{{ $key }}" @checked($key === 'groups')>
+                                    <i class="bx {{ $d['icon'] }}" aria-hidden="true"></i>
+                                    <b>{{ $d['label'] }}</b>
+                                    <small class="text-secondary d-block">{{ $d['hint'] }}</small>
+                                </label>
+                            @endforeach
+                        </div>
+                    </div>
                     <div class="row g-3">
                         <div class="col-lg-4">
                             <label class="form-label text-dark" for="fbfName">Batch name <span class="text-danger">*</span></label>
@@ -38,7 +51,7 @@
                 </section>
 
                 {{-- 2. the groups, a tab per company --}}
-                <section class="fbf-step" aria-labelledby="fbfStep2">
+                <section class="fbf-step" aria-labelledby="fbfStep2" data-source="groups">
                     <div class="fbf-step-head flex-wrap">
                         <span class="fbf-step-n" aria-hidden="true">2</span><h6 id="fbfStep2">Groups to search</h6>
                         <small>The Facebook groups you joined, by company. Pick from one company or several.</small>
@@ -65,29 +78,63 @@
                     </div>
                 </section>
 
+                {{-- 2. friends of friends: the topics --}}
+                <section class="fbf-step d-none" aria-labelledby="fbfStep2b" data-source="friends">
+                    <div class="fbf-step-head flex-wrap">
+                        <span class="fbf-step-n" aria-hidden="true">2</span><h6 id="fbfStep2b">Topics</h6>
+                        <small>What their work, interests or posts should be about. The AI checks each person against these.</small>
+                        <span class="fbf-picked ms-auto" id="fbfTopicsPicked" aria-live="polite"></span>
+                    </div>
+                    <div class="fbf-chips" id="fbfTopics" role="group" aria-label="Topics"></div>
+                    <div class="input-group input-group-sm mt-3" style="max-width: 420px">
+                        <label class="input-group-text" for="fbfTopicOwn">Your own</label>
+                        <input type="text" class="form-control" id="fbfTopicOwn" maxlength="60" placeholder="e.g. Mango growers">
+                        <button type="button" class="btn btn-light" id="fbfTopicAdd"><i class="bx bx-plus me-1"></i>Add</button>
+                    </div>
+                    <small class="text-secondary d-block mt-3"><i class="bx bx-share-alt me-1"></i>It reads the friends lists of your friends: first the friends this finder made, then friends whose work is about the topics, then the others.
+                        Lists kept hidden are skipped. <span id="fbfFriendsKnown"></span></small>
+                </section>
+
                 {{-- 3. who to look for --}}
                 <section class="fbf-step" aria-labelledby="fbfStep3">
                     <div class="fbf-step-head"><span class="fbf-step-n" aria-hidden="true">3</span><h6 id="fbfStep3">Who to look for</h6>
-                        <button type="button" class="btn btn-link btn-sm p-0 ms-auto" id="fbfLookForFill"><i class="bx bx-revision me-1"></i>Use the companies' words</button></div>
+                        <button type="button" class="btn btn-link btn-sm p-0 ms-auto" id="fbfLookForFill" data-source="groups"><i class="bx bx-revision me-1"></i>Use the companies' words</button></div>
                     <label class="visually-hidden" for="fbfLookFor">Who to look for (the AI reads this)</label>
                     <textarea class="form-control" id="fbfLookFor" rows="3" maxlength="1500" placeholder="e.g. Rice and vegetable farmers with a following in Luzon, agri vloggers, farm supply owners."></textarea>
                     <small class="text-secondary d-block mt-1" id="fbfLookForHint"></small>
-                    <details class="mt-3">
-                        <summary class="text-dark small">Who gets a request in this batch</summary>
-                        <div class="row g-3 mt-1">
-                            <div class="col-sm-4">
-                                <label class="form-label text-dark small" for="fbfScoreMin">AI score needed</label>
-                                <input type="number" class="form-control form-control-sm" id="fbfScoreMin" min="0" max="100" inputmode="numeric">
-                            </div>
-                            <div class="col-sm-4">
-                                <label class="form-label text-dark small" for="fbfMinFollowers">Fewest followers</label>
-                                <input type="number" class="form-control form-control-sm" id="fbfMinFollowers" min="0" max="10000000" inputmode="numeric">
-                            </div>
-                            <div class="col-sm-4 d-flex align-items-end">
-                                <small class="text-secondary">Empty: the numbers in Settings (shown greyed).</small>
-                            </div>
+                </section>
+
+                {{-- 4. what it takes to get a request --}}
+                <section class="fbf-step" aria-labelledby="fbfStep4">
+                    <div class="fbf-step-head flex-wrap"><span class="fbf-step-n" aria-hidden="true">4</span><h6 id="fbfStep4">Who gets a request</h6>
+                        <small>Leave a box empty to use the numbers in <a href="{{ route('fb-friends.settings') }}" target="_blank">Settings</a> (shown greyed).</small></div>
+                    <div class="row g-3">
+                        <div class="col-sm-6 col-lg">
+                            <label class="form-label text-dark small" for="fbfNeedPro">Professional account</label>
+                            <select class="form-select form-select-sm" id="fbfNeedPro">
+                                <option value="">As in Settings</option>
+                                <option value="1">Needed</option>
+                                <option value="0">Not needed</option>
+                            </select>
                         </div>
-                    </details>
+                        <div class="col-sm-6 col-lg">
+                            <label class="form-label text-dark small" for="fbfMinFollowers">Fewest followers</label>
+                            <input type="number" class="form-control form-control-sm" id="fbfMinFollowers" min="0" max="10000000" inputmode="numeric" aria-describedby="fbfReachHint">
+                        </div>
+                        <div class="col-sm-6 col-lg" data-source="friends">
+                            <label class="form-label text-dark small" for="fbfMinFriends">or fewest friends</label>
+                            <input type="number" class="form-control form-control-sm" id="fbfMinFriends" min="0" max="5000" inputmode="numeric" aria-describedby="fbfReachHint">
+                        </div>
+                        <div class="col-sm-6 col-lg">
+                            <label class="form-label text-dark small" for="fbfMinPostsWeek">Posts a week</label>
+                            <input type="number" class="form-control form-control-sm" id="fbfMinPostsWeek" min="0" max="50" step="0.5" inputmode="decimal" aria-describedby="fbfPostsHint">
+                        </div>
+                        <div class="col-sm-6 col-lg">
+                            <label class="form-label text-dark small" for="fbfScoreMin">AI score needed</label>
+                            <input type="number" class="form-control form-control-sm" id="fbfScoreMin" min="0" max="100" inputmode="numeric">
+                        </div>
+                    </div>
+                    <small class="text-secondary d-block mt-2"><span id="fbfReachHint"></span> <span id="fbfPostsHint"></span></small>
                 </section>
             </div>
             <div class="modal-footer">
