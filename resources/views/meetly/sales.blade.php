@@ -66,7 +66,7 @@
                         <div class="sec-title">By {{ $report['group'] }}</div>
                         <div class="table-responsive">
                             <table class="table table-sm align-middle mb-0">
-                                <thead class="table-light"><tr><th>{{ $report['group'] === 'month' ? 'Month' : 'Day' }}</th><th class="text-end">Orders</th><th class="text-end">Sales</th><th class="text-end">Plans</th><th class="text-end">Credits</th><th class="text-end">GCash</th><th class="text-end">PayPal</th><th style="width: 18%"></th></tr></thead>
+                                <thead class="table-light"><tr><th>{{ $report['group'] === 'month' ? 'Month' : 'Day' }}</th><th class="text-end">Orders</th><th class="text-end">Sales</th><th class="text-end">Plans</th><th class="text-end">Webinar &amp; storage</th><th class="text-end">GCash</th><th class="text-end">PayPal</th><th style="width: 18%"></th></tr></thead>
                                 <tbody>
                                     @foreach ($report['rows'] as $row)
                                         <tr class="{{ $row['count'] === 0 ? 'text-secondary' : '' }}">
@@ -74,7 +74,7 @@
                                             <td class="text-end">{{ $row['count'] }}</td>
                                             <td class="text-end text-dark fw-semibold">{{ $peso($row['amount']) }}</td>
                                             <td class="text-end">{{ $peso($row['plans']) }}</td>
-                                            <td class="text-end">{{ $peso($row['credits']) }}</td>
+                                            <td class="text-end">{{ $peso($row['extras']) }}</td>
                                             <td class="text-end">{{ $peso($row['gcash']) }}</td>
                                             <td class="text-end">{{ $peso($row['paypal']) }}</td>
                                             <td>@if ($row['amount'] > 0)<div class="bar" style="width: {{ round(100 * $row['amount'] / $maxRow) }}%"></div>@endif</td>

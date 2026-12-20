@@ -3,9 +3,9 @@
 namespace App\Models;
 
 /**
- * One Meetly checkout (meetly_payments): a plan (1 or 12 months), credits
- * (itemType credits; legacy: large-room hour packs), priced by AXIS from Meetly > Settings (never by Meetly), paid
- * with GCash (a receipt the AI and/or a person checks) or PayPal (an order
+ * One Meetly checkout (meetly_payments): a plan (1 or 12 months), webinar time
+ * (itemType hours) or extra storage (itemType storage; credits are retired),
+ * priced by AXIS from Meetly > Settings (never by Meetly), paid with GCash (a receipt the AI and/or a person checks) or PayPal (an order
  * captured here). Found by its 40-character token. Every change of status to
  * paid, rejected or review is sent to Meetly as a payment.updated event
  * (App\Services\Meetly\MeetlyPayments, MeetlyCallbacks).
@@ -53,7 +53,7 @@ class MeetlyPayment extends BaseModel
     public const NOTIFY = [self::PAID, self::REJECTED, self::REVIEW];
 
     protected $fillable = [
-        'token', 'clientId', 'ref', 'name', 'email', 'itemType', 'plan', 'months', 'packs', 'hours', 'credits', 'validDays', 'title', 'amount',
+        'token', 'clientId', 'ref', 'name', 'email', 'itemType', 'plan', 'months', 'packs', 'hours', 'credits', 'storagePack', 'storageMb', 'validDays', 'title', 'amount',
         'currency', 'status', 'method', 'reference', 'referenceKey', 'senderNumber', 'senderName', 'proofPath', 'proofMime', 'proofSha',
         'aiVerdict', 'aiStatus', 'note', 'adminNote', 'paypalOrderId', 'paypalCaptureId', 'paypalPayer', 'paypalCheckedAt', 'ip',
         'paidAt', 'reviewedAt', 'reviewedBy', 'expiresAt', 'callbackStatus', 'callbackAttempts', 'callbackLastError', 'callbackNextAt',
@@ -66,6 +66,7 @@ class MeetlyPayment extends BaseModel
         'packs' => 'integer',
         'hours' => 'integer',
         'credits' => 'integer',
+        'storageMb' => 'integer',
         'validDays' => 'integer',
         'amount' => 'decimal:2',
         'aiVerdict' => 'array',

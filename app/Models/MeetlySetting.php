@@ -7,7 +7,8 @@ namespace App\Models;
  * Never secrets: those live only in the environment.
  *
  *   plans     overrides of the plan table (prices, limits, active) per plan key
- *   hourPack  the large-room hour pack (hours, price, validDays)
+ *   hourPack  webinar time (enabled, hours per pack, price, validDays)
+ *   storage   the price of each extra storage pack, by its key
  *   pay       GCash account and note, AI receipt check, PayPal on/off, support email
  */
 class MeetlySetting extends BaseModel

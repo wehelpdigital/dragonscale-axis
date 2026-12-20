@@ -6,8 +6,7 @@ use App\Models\MeetlyPayment;
 use App\Services\Meetly\MeetlySettings;
 
 /**
- * Pro and Business are retired for good (config meetly.retired_plans): rooms of
- * more than 10 people use credits. Settings saved before the retirement (or a
+ * Pro and Business are retired for good (config meetly.retired_plans). Settings saved before the retirement (or a
  * form that still posts them) can never put them back on sale, staff can't
  * hand them out, and Settings / the client page don't list them. Clients who
  * already hold one, and checkouts made before, are left alone.
@@ -66,7 +65,7 @@ class MeetlyRetiredPlansTest extends MeetlyTestCase
 
         $this->actingAs($admin)->from($page)->post(route('meetly-clients.action'), [
             'ref' => 'u_123', 'action' => 'plan', 'plan' => 'business', 'endsAt' => now('Asia/Manila')->addMonth()->format('Y-m-d'), 'reason' => 'Big event.',
-        ])->assertRedirect($page)->assertSessionHas('error', 'Choose Free or Starter. Pro and Business are retired; rooms of more than 10 people use credits.');
+        ])->assertRedirect($page)->assertSessionHas('error', 'Choose Free or Starter. Pro and Business are retired.');
         $this->assertSame([], $this->meetlyEvents('client.plan'));
 
         $this->actingAs($admin)->from($page)->post(route('meetly-clients.action'), [

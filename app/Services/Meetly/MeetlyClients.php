@@ -17,8 +17,7 @@ use Illuminate\Support\Carbon;
  *   ensure()      the row for a ref, made from a checkout when Meetly has not sent it yet
  *   setPlan()     an admin sets / extends / comps a plan     → client.plan
  *   setStatus()   an admin suspends or reactivates           → client.status
- *   grantHours()  an admin grants large-room hours (legacy)  → client.hours
- *   addCredits()  an admin adds or takes away credits        → client.credits
+ *   grantHours()  an admin adds or takes away webinar time   → client.hours
  *
  * The local row changes at once; the event goes to Meetly signed, with retries.
  */
@@ -41,7 +40,7 @@ class MeetlyClients
             'stats' => [
                 'meetings' => max(0, (int) ($stats['meetings'] ?? 0)),
                 'meetingMinutes' => max(0, (int) ($stats['meetingMinutes'] ?? 0)),
-                'largeRoomMinutes' => max(0, (int) ($stats['largeRoomMinutes'] ?? 0)),
+                'webinarMinutes' => max(0, (int) ($stats['webinarMinutes'] ?? 0)),
                 'recordings' => max(0, (int) ($stats['recordings'] ?? 0)),
                 'storageBytes' => max(0, (int) ($stats['storageBytes'] ?? 0)),
             ],
@@ -131,15 +130,10 @@ class MeetlyClients
         return $this->callbacks->clientStatus($client->ref, $status, $reason, $by);
     }
 
-    public function grantHours(MeetlyClient $client, int $hours, int $validDays, string $reason, ?int $by = null): ?MeetlyEvent
+    /** $hours > 0 adds webinar time (valid $validDays days); $hours < 0 takes unused time away in Meetly. */
+    public function grantHours(MeetlyClient $client, float $hours, int $validDays, string $reason, ?int $by = null): ?MeetlyEvent
     {
         return $this->callbacks->clientHours($client->ref, $hours, $validDays, $reason, $by);
-    }
-
-    /** $credits > 0 adds them (valid $validDays days); $credits < 0 takes unused ones away in Meetly. */
-    public function addCredits(MeetlyClient $client, int $credits, int $validDays, string $reason, ?int $by = null): ?MeetlyEvent
-    {
-        return $this->callbacks->clientCredits($client->ref, $credits, $validDays, $reason, $by);
     }
 
     /** What a client has paid in total (paid payments). */

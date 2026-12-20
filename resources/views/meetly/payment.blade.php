@@ -164,7 +164,7 @@
                     <div class="card">
                         <div class="card-body">
                             <div class="sec-title">Approve</div>
-                            <p class="text-secondary small">The payment becomes paid, is logged in /ecom-orders, and Meetly applies it (plan or credits).</p>
+                            <p class="text-secondary small">The payment becomes paid, is logged in /ecom-orders, and Meetly applies it (the plan, the webinar time or the storage).</p>
                             <form method="POST" action="{{ route('meetly-payments.approve') }}" onsubmit="return confirm('Approve this payment of ₱{{ number_format((float) $payment->amount, 2) }}?');">
                                 @csrf
                                 <input type="hidden" name="id" value="{{ $payment->id }}">

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
  * This app reading Meetly (the contract's AXIS → Meetly §2 and §3), signed
  * like every call between the two:
  *
- *   health()      GET /api/axis/v1/health         {app, version, time, users, payingUsers, livekit, mother}
+ *   health()      GET /api/axis/v1/health         {app, version, time, users, payingUsers, mother}
  *   client($ref)  GET /api/axis/v1/clients/{ref}  the client's live usage, meetings and recordings
  *
  * Used by the admin pages only, and Meetly being down must never break them:

@@ -34,8 +34,8 @@ class MeetlyEvent extends BaseModel
         'payment.updated' => 'Payment updated',
         'client.plan' => 'Plan set',
         'client.status' => 'Status changed',
-        'client.hours' => 'Hours granted',
-        'client.credits' => 'Credits changed',
+        'client.hours' => 'Webinar time changed',
+        'client.credits' => 'Credits changed (retired)',
         'ticket.message' => 'Support reply',
         'ticket.status' => 'Ticket status',
     ];

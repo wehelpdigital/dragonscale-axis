@@ -10,12 +10,12 @@ use Illuminate\Support\Facades\Storage;
  * The Meetly module's settings (Meetly > Settings), on the meetly_settings shelf:
  *
  *   plans     per plan key, overrides of config('meetly.plans'): name, price, yearlyPrice,
- *             maxParticipants, maxMeetingMinutes, largeRoomMinutes, storageMb,
+ *             maxParticipants, maxMeetingMinutes, monthlyMinutes, storageMb,
  *             transcriptionMinutes, aiClips, watermark, active
- *   credits   enabled, price (per credit), tiers [{from, price}], min, max, validDays
- *             (defaults config('meetly.credits')): what a credits checkout costs
- *   hourPack  hours, price, validDays (defaults config('meetly.hour_pack')); retired,
- *             kept so a legacy "hours" checkout is still priced
+ *   hourPack  webinar time: enabled, hours (per pack), price, validDays
+ *             (defaults config('meetly.hour_pack'))
+ *   storage   extra storage: the price of each pack, by its key
+ *             (defaults config('meetly.storage_packs'))
  *   pay       the GCash account buyers send money to (name, number, the name as
  *             receipts print it, QR on the public disk, a note for the buyer),
  *             the AI receipt check (on, may approve on its own, review hours,
@@ -29,9 +29,12 @@ final class MeetlySettings
 {
     public const PLAN_KEYS = ['free', 'starter', 'pro', 'business'];
 
-    public const PLAN_INTS = ['maxParticipants', 'maxMeetingMinutes', 'largeRoomMinutes', 'storageMb', 'transcriptionMinutes'];
+    public const PLAN_INTS = ['maxParticipants', 'maxMeetingMinutes', 'monthlyMinutes', 'storageMb', 'transcriptionMinutes'];
 
     public const PLAN_BOOLS = ['aiClips', 'watermark', 'active'];
+
+    /** What Settings may change about webinar time. */
+    private const HOUR_PACK_FIELDS = ['enabled' => 1, 'hours' => 1, 'price' => 1, 'validDays' => 1];
 
     public const PAY_DEFAULTS = [
         'gcashEnabled' => true,
@@ -84,7 +87,7 @@ final class MeetlySettings
         return $out;
     }
 
-    /** Plans no longer sold (config meetly.retired_plans): rooms of more than 10 people use credits. */
+    /** Plans no longer sold (config meetly.retired_plans): an audience of more than 10 people uses webinar time. */
     public static function isRetired(string $key): bool
     {
         return in_array($key, (array) config('meetly.retired_plans', []), true);
@@ -124,98 +127,74 @@ final class MeetlySettings
     }
 
     // ------------------------------------------------------------------
-    // Credits
-
-    /** At most this many price tiers. */
-    public const MAX_TIERS = 5;
+    // Webinar time
 
     /**
-     * The credits on sale, defaults merged with the saved overrides: tiers sorted
-     * by "from", each tier with a positive "from" and price.
+     * Webinar time as it is sold: packs of hours an audience may watch inside Meetly.
      *
-     * @return array{enabled: bool, price: float, tiers: list<array{from: int, price: float}>, min: int, max: int, validDays: int}
+     * @return array{enabled: bool, hours: int, price: float, validDays: int, maxPacks: int}
      */
-    public static function credits(): array
-    {
-        $default = (array) config('meetly.credits', []);
-        $c = array_replace($default, array_intersect_key(self::json('credits'), array_flip(['enabled', 'price', 'tiers', 'min', 'max', 'validDays'])));
-
-        $tiers = [];
-        foreach ((array) ($c['tiers'] ?? []) as $tier) {
-            $from = (int) ($tier['from'] ?? 0);
-            $price = round((float) ($tier['price'] ?? 0), 2);
-            if ($from > 1 && $price > 0) {
-                $tiers[$from] = ['from' => $from, 'price' => $price];
-            }
-        }
-        ksort($tiers);
-        $min = max(1, (int) ($c['min'] ?? 20));
-
-        return [
-            'enabled' => filter_var($c['enabled'] ?? true, FILTER_VALIDATE_BOOLEAN),
-            'price' => max(0.01, round((float) ($c['price'] ?? 10), 2)),
-            'tiers' => array_slice(array_values($tiers), 0, self::MAX_TIERS),
-            'min' => $min,
-            'max' => max($min, (int) ($c['max'] ?? 10000)),
-            'validDays' => max(1, (int) ($c['validDays'] ?? 365)),
-        ];
-    }
-
-    public static function saveCredits(array $values, ?int $by = null): void
-    {
-        $keep = array_flip(['enabled', 'price', 'tiers', 'min', 'max', 'validDays']);
-        MeetlySetting::setJson('credits', array_intersect_key(array_replace(self::credits(), $values), $keep), $by);
-    }
-
-    /** The price of one credit when $credits are bought at once (the highest tier reached prices them all). */
-    public static function creditUnitPrice(int $credits, ?array $settings = null): float
-    {
-        $c = $settings ?? self::credits();
-        $price = (float) $c['price'];
-        foreach ($c['tiers'] as $tier) {
-            if ($credits >= $tier['from']) {
-                $price = (float) $tier['price'];
-            }
-        }
-
-        return $price;
-    }
-
-    /** What $credits cost at once. */
-    public static function creditsAmount(int $credits, ?array $settings = null): float
-    {
-        return round(max(0, $credits) * self::creditUnitPrice($credits, $settings), 2);
-    }
-
-    // ------------------------------------------------------------------
-    // Hour pack (retired)
-
     public static function hourPack(): array
     {
         $default = (array) config('meetly.hour_pack', []);
-        $p = array_replace($default, array_intersect_key(self::json('hourPack'), ['hours' => 1, 'price' => 1, 'validDays' => 1]));
+        $p = array_replace($default, array_intersect_key(self::json('hourPack'), self::HOUR_PACK_FIELDS));
 
         return [
-            'hours' => max(1, (int) ($p['hours'] ?? 50)),
+            'enabled' => filter_var($p['enabled'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            'hours' => max(1, (int) ($p['hours'] ?? 2)),
             'price' => max(0, round((float) ($p['price'] ?? 0), 2)),
-            'validDays' => max(1, (int) ($p['validDays'] ?? 90)),
+            'validDays' => max(1, (int) ($p['validDays'] ?? 365)),
+            'maxPacks' => self::maxPacks(),
         ];
     }
 
     public static function saveHourPack(array $values, ?int $by = null): void
     {
-        MeetlySetting::setJson('hourPack', array_intersect_key(array_replace(self::hourPack(), $values), ['hours' => 1, 'price' => 1, 'validDays' => 1]), $by);
-    }
-
-    /** The plans whose clients may buy hour packs. */
-    public static function hourPlans(): array
-    {
-        return array_values(array_map('strval', (array) config('meetly.hour_pack.plans', ['pro', 'business'])));
+        MeetlySetting::setJson('hourPack', array_intersect_key(array_replace(self::hourPack(), $values), self::HOUR_PACK_FIELDS), $by);
     }
 
     public static function maxPacks(): int
     {
-        return max(1, (int) config('meetly.hour_pack.maxPacks', 10));
+        return max(1, (int) config('meetly.hour_pack.maxPacks', 50));
+    }
+
+    // ------------------------------------------------------------------
+    // Extra storage
+
+    /**
+     * The storage packs on sale. One without a price is not sold.
+     *
+     * @return list<array{key: string, label: string, mb: int, price: float, validDays: int}>
+     */
+    public static function storagePacks(): array
+    {
+        $saved = self::json('storage');
+        $days = max(1, (int) config('meetly.storage_packs.validDays', 30));
+        $packs = [];
+        foreach ((array) config('meetly.storage_packs.packs', []) as $key => $pack) {
+            $packs[] = [
+                'key' => (string) $key,
+                'label' => (string) $pack['label'],
+                'mb' => (int) $pack['mb'],
+                'price' => max(0, round((float) ($saved[$key] ?? $pack['price']), 2)),
+                'validDays' => $days,
+            ];
+        }
+
+        return $packs;
+    }
+
+    /** @return array{key: string, label: string, mb: int, price: float, validDays: int}|null */
+    public static function storagePack(string $key): ?array
+    {
+        return collect(self::storagePacks())->firstWhere('key', $key);
+    }
+
+    /** @param  array<string, float>  $prices  by pack key */
+    public static function saveStoragePrices(array $prices, ?int $by = null): void
+    {
+        $known = (array) config('meetly.storage_packs.packs', []);
+        MeetlySetting::setJson('storage', array_replace(self::json('storage'), array_intersect_key($prices, $known)), $by);
     }
 
     // ------------------------------------------------------------------
@@ -341,8 +320,8 @@ final class MeetlySettings
         return [
             'currency' => (string) config('meetly.currency', 'PHP'),
             'plans' => self::plans(),
-            'credits' => self::credits(),
             'hourPack' => self::hourPack(),
+            'storagePacks' => self::storagePacks(),
             'gcash' => [
                 'enabled' => $gcash !== null,
                 'accountName' => $gcash['accountName'] ?? ($s['gcashName'] !== '' ? $s['gcashName'] : null),

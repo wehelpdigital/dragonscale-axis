@@ -25,7 +25,7 @@
         <div class="card">
             <div class="card-body">
                 <h4 class="card-title mb-1 text-dark">Clients</h4>
-                <p class="text-secondary mb-3 small">Every Meetly account as Meetly last described it (it sends each change). Open a client to see their live usage, set a plan, suspend or grant hours. Times are Philippine time.</p>
+                <p class="text-secondary mb-3 small">Every Meetly account as Meetly last described it (it sends each change). Open a client to see their live usage, set a plan, suspend or add webinar time. Times are Philippine time.</p>
 
                 @if ($stats['clients'] === 0)
                     <div class="empty mb-3">No Meetly clients yet — they appear here once Meetly is linked and sends them.</div>

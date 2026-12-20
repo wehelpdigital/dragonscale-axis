@@ -91,15 +91,17 @@ class MeetlyEcomOrderLogger
         $gcash = $payment->method === 'gcash';
         $variant = match ($payment->itemType) {
             'credits' => number_format((int) $payment->credits).' credits (valid '.(int) $payment->validDays.' days)',
-            'hours' => $payment->packs.' × hour pack ('.$payment->hours.' large-room hours)',
+            'hours' => MeetlyPayments::hoursText((int) $payment->hours).' of webinar time (valid '.(int) $payment->validDays.' days)',
+            'storage' => MeetlyPayments::storageText((int) $payment->storageMb).' extra storage ('.(int) $payment->validDays.' days)',
             default => ucfirst((string) $payment->plan).' · '.($payment->months === 12 ? '12 months' : $payment->months.' month'.($payment->months === 1 ? '' : 's')),
         };
         $sku = match ($payment->itemType) {
             'credits' => 'meetly:credits:'.(int) $payment->credits,
-            'hours' => 'meetly:hours:'.$payment->packs,
+            'hours' => 'meetly:webinar:'.(int) $payment->hours.'h',
+            'storage' => 'meetly:storage:'.$payment->storagePack,
             default => 'meetly:plan:'.$payment->plan.':'.$payment->months,
         };
-        $kind = ['credits' => 'credits', 'hours' => 'hour pack'][$payment->itemType] ?? 'subscription';
+        $kind = ['credits' => 'credits', 'hours' => 'webinar time', 'storage' => 'storage'][$payment->itemType] ?? 'subscription';
 
         $id = (int) DB::table('ecom_orders')->insertGetId([
             'usersId' => 0,
@@ -181,7 +183,7 @@ class MeetlyEcomOrderLogger
         $now = now()->format('Y-m-d H:i:s');
         DB::table('ecom_product_stores')->insert([
             'storeName' => $store,
-            'storeDescription' => 'Meetly plans and credits, logged automatically from Meetly > Payments.',
+            'storeDescription' => 'Meetly plans, webinar time and storage, logged automatically from Meetly > Payments.',
             'storeLogo' => null,
             'isActive' => 1,
             'deleteStatus' => 1,

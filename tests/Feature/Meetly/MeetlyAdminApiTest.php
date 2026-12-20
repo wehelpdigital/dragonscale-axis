@@ -25,7 +25,7 @@ class MeetlyAdminApiTest extends MeetlyTestCase
     {
         $this->upsertClient()->assertOk();
         $token = $this->checkoutToken(['type' => 'plan', 'plan' => 'starter', 'months' => 1]);
-        $this->reading = $this->goodReading(200.0, ['referenceNumber' => $reference, 'authenticity' => 50]);
+        $this->reading = $this->goodReading(199.0, ['referenceNumber' => $reference, 'authenticity' => 50]);
         $this->payGcash($token, ['reference' => $reference], $this->receiptBytes($receipt))->assertOk()->assertJsonPath('data.status', 'review');
 
         return MeetlyPayment::where('token', $token)->firstOrFail();
@@ -147,7 +147,7 @@ class MeetlyAdminApiTest extends MeetlyTestCase
         $this->signedJson('POST', '/api/meetly/v1/admin/payments/'.$payment->token.'/reject', ['note' => '', 'by' => self::BY])
             ->assertStatus(422)->assertJsonPath('message', 'Say why, in words the buyer will read.');
 
-        $this->reading = $this->goodReading(200.0);
+        $this->reading = $this->goodReading(199.0);
         $this->signedJson('POST', '/api/meetly/v1/admin/payments/'.$payment->token.'/recheck', ['by' => self::BY])
             ->assertOk()->assertJsonPath('data.status', 'paid');
 
@@ -235,7 +235,7 @@ class MeetlyAdminApiTest extends MeetlyTestCase
         $now = MeetlyTime::now();
         $this->sale(['amount' => 200]);
         $this->sale(['itemType' => 'credits', 'plan' => null, 'months' => null, 'title' => 'Meetly credits — 100', 'amount' => 1000, 'method' => 'paypal', 'paypalCaptureId' => 'CAP1']);
-        $this->sale(['itemType' => 'hours', 'plan' => null, 'months' => null, 'packs' => 1, 'title' => 'Large-room hours', 'amount' => 399]);
+        $this->sale(['itemType' => 'hours', 'plan' => null, 'months' => null, 'packs' => 1, 'title' => 'Meetly webinar time — 2 hours', 'amount' => 399]);
         $this->sale(['status' => 'rejected', 'paidAt' => null, 'reviewedAt' => $now, 'amount' => 200]);
         $this->sale(['status' => 'review', 'paidAt' => null, 'amount' => 200]);
         $this->sale(['amount' => 500, 'paidAt' => $now->copy()->subYears(2)]);
@@ -246,11 +246,11 @@ class MeetlyAdminApiTest extends MeetlyTestCase
         $this->assertEquals(['paidCount' => 3, 'paidAmount' => 1599.0, 'averageOrder' => 533.0, 'rejectedCount' => 1,
             'rejectedAmount' => 200.0, 'refundedCount' => 0, 'refundedAmount' => 0.0], $data['totals']);
         $this->assertCount(1, $data['rows']);
-        $this->assertEquals(['period' => $today, 'count' => 3, 'amount' => 1599.0, 'plans' => 200.0, 'credits' => 1399.0, 'gcash' => 599.0, 'paypal' => 1000.0],
+        $this->assertEquals(['period' => $today, 'count' => 3, 'amount' => 1599.0, 'plans' => 200.0, 'extras' => 1399.0, 'gcash' => 599.0, 'paypal' => 1000.0],
             array_diff_key($data['rows'][0], ['label' => true]));
         $this->assertEquals([
-            ['key' => 'credits', 'label' => 'Credits', 'count' => 1, 'amount' => 1000.0],
-            ['key' => 'hours', 'label' => 'Large-room hours', 'count' => 1, 'amount' => 399.0],
+            ['key' => 'credits', 'label' => 'Credits (retired)', 'count' => 1, 'amount' => 1000.0],
+            ['key' => 'hours', 'label' => 'Webinar time', 'count' => 1, 'amount' => 399.0],
             ['key' => 'plan:starter', 'label' => 'Starter plan', 'count' => 1, 'amount' => 200.0],
         ], $data['byItem']);
         $this->assertEquals([['key' => 'paypal', 'label' => 'PayPal', 'count' => 1, 'amount' => 1000.0], ['key' => 'gcash', 'label' => 'GCash', 'count' => 2, 'amount' => 599.0]], $data['byMethod']);

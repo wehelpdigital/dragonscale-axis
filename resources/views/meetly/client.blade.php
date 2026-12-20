@@ -45,7 +45,7 @@
                             <div><span>Last seen</span><b>{{ MeetlyTime::show($client->lastSeenAt) }}</b></div>
                             <div><span>Meetings</span><b>{{ number_format($client->stat('meetings')) }}</b></div>
                             <div><span>Meeting minutes</span><b>{{ number_format($client->stat('meetingMinutes')) }}</b></div>
-                            <div><span>Large-room minutes</span><b>{{ number_format($client->stat('largeRoomMinutes')) }}</b></div>
+                            <div><span>Webinar minutes</span><b>{{ number_format($client->stat('webinarMinutes')) }}</b></div>
                             <div><span>Recordings</span><b>{{ number_format($client->stat('recordings')) }}</b></div>
                             <div><span>Storage</span><b>{{ number_format($client->stat('storageBytes') / 1048576, 1) }} MB</b></div>
                             <div><span>Last synced</span><b>{{ MeetlyTime::show($client->syncedAt) }}</b></div>
@@ -118,7 +118,7 @@
                                                 <td class="text-secondary small">
                                                     @if ($e->type === 'client.plan') {{ ucfirst((string) ($data['plan'] ?? '')) }} until {{ MeetlyTime::show($data['endsAt'] ?? null, 'no end', 'M j, Y') }}
                                                     @elseif ($e->type === 'client.status') {{ ucfirst((string) ($data['status'] ?? '')) }}
-                                                    @elseif ($e->type === 'client.hours') {{ (int) ($data['hours'] ?? 0) }} h for {{ (int) ($data['validDays'] ?? 0) }} days
+                                                    @elseif ($e->type === 'client.hours') @if ((float) ($data['hours'] ?? 0) > 0)+{{ (float) $data['hours'] }} h of webinar time for {{ (int) ($data['validDays'] ?? 0) }} days @else−{{ abs((float) ($data['hours'] ?? 0)) }} h of webinar time @endif
                                                     @elseif ($e->type === 'client.credits') @if ((int) ($data['credits'] ?? 0) > 0)+{{ number_format((int) $data['credits']) }} credits for {{ (int) ($data['validDays'] ?? 0) }} days @else−{{ number_format(abs((int) ($data['credits'] ?? 0))) }} credits @endif
                                                     @elseif ($e->type === 'payment.updated') {{ $data['title'] ?? '' }} → {{ $data['status'] ?? '' }}
                                                     @endif
@@ -177,36 +177,36 @@
 
                 <div class="card">
                     <div class="card-body">
-                        <div class="sec-title">Add or remove credits</div>
-                        <p class="text-secondary small">1 credit = 1 person for 1 hour in a room of more than 10 people. Added credits are free (no payment); taking credits away only touches unused ones. Meetly keeps the reason. The balance is under “Live from Meetly”.</p>
+                        <div class="sec-title">Add or remove webinar time</div>
+                        <p class="text-secondary small">The hours an audience can watch this client's webinars inside Meetly. Added time is free (no payment); taking time away only touches what is unused. Meetly keeps the reason. The balance is under “Live from Meetly”.</p>
                         <form method="POST" action="{{ route('meetly-clients.action') }}">
                             @csrf
                             <input type="hidden" name="ref" value="{{ $client->ref }}">
-                            <input type="hidden" name="action" value="credits">
+                            <input type="hidden" name="action" value="hours">
                             <div class="row g-2">
                                 <div class="col-12">
-                                    <div class="btn-group w-100" role="group" aria-label="Add or remove credits">
-                                        <input type="radio" class="btn-check" name="direction" id="mlCreditsAdd" value="add" @checked(old('direction', 'add') === 'add')>
-                                        <label class="btn btn-outline-success" for="mlCreditsAdd"><i class="bx bx-plus me-1"></i>Add</label>
-                                        <input type="radio" class="btn-check" name="direction" id="mlCreditsRemove" value="remove" @checked(old('direction') === 'remove')>
-                                        <label class="btn btn-outline-danger" for="mlCreditsRemove"><i class="bx bx-minus me-1"></i>Remove</label>
+                                    <div class="btn-group w-100" role="group" aria-label="Add or remove webinar time">
+                                        <input type="radio" class="btn-check" name="direction" id="mlHoursAdd" value="add" @checked(old('direction', 'add') === 'add')>
+                                        <label class="btn btn-outline-success" for="mlHoursAdd"><i class="bx bx-plus me-1"></i>Add</label>
+                                        <input type="radio" class="btn-check" name="direction" id="mlHoursRemove" value="remove" @checked(old('direction') === 'remove')>
+                                        <label class="btn btn-outline-danger" for="mlHoursRemove"><i class="bx bx-minus me-1"></i>Remove</label>
                                     </div>
                                 </div>
                                 <div class="col-6">
-                                    <label class="form-label text-dark" for="mlCredits">Credits</label>
-                                    <input type="number" class="form-control" id="mlCredits" name="credits" min="1" max="100000" value="{{ old('credits', 10) }}" required>
+                                    <label class="form-label text-dark" for="mlHours">Hours</label>
+                                    <input type="number" class="form-control" id="mlHours" name="hours" min="0.5" max="10000" step="0.5" value="{{ old('hours', $hourPack['hours']) }}" required>
                                 </div>
                                 <div class="col-6">
                                     <label class="form-label text-dark" for="mlDays">Valid for (days)</label>
-                                    <input type="number" class="form-control" id="mlDays" name="validDays" min="1" max="3650" value="{{ old('validDays', $credits['validDays']) }}">
+                                    <input type="number" class="form-control" id="mlDays" name="validDays" min="1" max="3650" value="{{ old('validDays', $hourPack['validDays']) }}">
                                     <div class="form-text">Only when adding.</div>
                                 </div>
                                 <div class="col-12">
-                                    <label class="form-label text-dark" for="mlCreditsReason">Reason <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control" id="mlCreditsReason" name="reason" maxlength="500" placeholder="e.g. Sorry for the dropped webinar" required>
+                                    <label class="form-label text-dark" for="mlHoursReason">Reason <span class="text-danger">*</span></label>
+                                    <input type="text" class="form-control" id="mlHoursReason" name="reason" maxlength="500" placeholder="e.g. Sorry for the dropped webinar" required>
                                 </div>
                             </div>
-                            <button type="submit" class="btn btn-primary mt-3"><i class="bx bx-coin-stack me-1"></i>Save credits</button>
+                            <button type="submit" class="btn btn-primary mt-3"><i class="bx bx-time-five me-1"></i>Save webinar time</button>
                         </form>
                     </div>
                 </div>
@@ -270,6 +270,7 @@ $(function () {
         return '<div class="mb-2"><div class="d-flex justify-content-between small"><span class="text-dark">' + esc(label) + '</span><span class="text-secondary">'
             + num(used) + (cap > 0 ? ' / ' + num(cap) : '') + '</span></div><div class="meter"><div class="' + (cap > 0 && used >= cap ? 'is-over' : '') + '" style="width:' + pct + '%"></div></div></div>';
     };
+    const time = (minutes) => minutes < 60 ? num(minutes) + ' min' : num(Math.floor(minutes / 60)) + ' h' + (minutes % 60 ? ' ' + (minutes % 60) + ' min' : '');
     const load = () => {
         const $b = $('#mlLiveBtn');
         busy($b, true, '');
@@ -280,11 +281,11 @@ $(function () {
                     '<div class="facts mb-3"><div><span>Plan in Meetly</span><b>' + esc(d.plan || '—') + '</b></div><div><span>Ends</span><b>' + esc(d.planEndsAt || '—') + '</b></div>'
                     + '<div><span>Status</span><b>' + esc(d.status || '—') + '</b></div><div><span>Usage period</span><b>' + esc(d.period || '—') + '</b></div>'
                     + '<div><span>Recordings</span><b>' + num(d.recordings) + '</b></div></div>'
-                    + '<div class="facts mb-3"><div><span>Credits left</span><b>' + esc(d.credits.left.toFixed(1)) + '</b></div><div><span>Credits used this period</span><b>' + esc(d.credits.usedThisCycle.toFixed(1)) + '</b></div></div>'
-                    + (d.credits.lots.length ? '<div class="table-responsive mb-3"><table class="table table-sm align-middle mb-0"><thead class="table-light"><tr><th>Credits</th><th class="text-end">Left</th><th>Expires</th><th>From</th></tr></thead><tbody>'
-                        + d.credits.lots.map((l) => '<tr><td class="text-dark">' + esc(l.credits.toFixed(1)) + (l.note ? '<div class="sub">' + esc(l.note) + '</div>' : '') + '</td><td class="text-end text-dark">' + esc(l.left.toFixed(1)) + '</td><td class="text-secondary">' + esc(l.expiresAt) + '</td><td class="text-secondary">' + esc(l.source) + '</td></tr>').join('')
+                    + '<div class="facts mb-3"><div><span>Webinar time left</span><b>' + esc(time(d.webinarTime.left)) + '</b></div><div><span>Used this period</span><b>' + esc(time(d.webinarTime.usedThisCycle)) + '</b></div></div>'
+                    + (d.webinarTime.lots.length ? '<div class="table-responsive mb-3"><table class="table table-sm align-middle mb-0"><thead class="table-light"><tr><th>Webinar time</th><th class="text-end">Left</th><th>Expires</th><th>From</th></tr></thead><tbody>'
+                        + d.webinarTime.lots.map((l) => '<tr><td class="text-dark">' + esc(time(l.minutes)) + (l.note ? '<div class="sub">' + esc(l.note) + '</div>' : '') + '</td><td class="text-end text-dark">' + esc(time(l.left)) + '</td><td class="text-secondary">' + esc(l.expiresAt) + '</td><td class="text-secondary">' + esc(l.source) + '</td></tr>').join('')
                         + '</tbody></table></div>' : '')
-                    + (d.largeRoom.cap > 0 ? meter(d.largeRoom.used, d.largeRoom.cap, 'Large-room minutes (old plan)') : '')
+                    + (d.meetingMinutes.cap > 0 ? meter(d.meetingMinutes.used, d.meetingMinutes.cap, 'Free meeting minutes') : '')
                     + meter(d.transcription.used, d.transcription.cap, 'Transcription minutes')
                     + '<div class="mb-3"><div class="d-flex justify-content-between small"><span class="text-dark">Storage</span><span class="text-secondary">' + esc(d.storage.used) + ' / ' + esc(d.storage.cap) + '</span></div>'
                     + '<div class="meter"><div style="width:' + d.storage.pct + '%"></div></div></div>'

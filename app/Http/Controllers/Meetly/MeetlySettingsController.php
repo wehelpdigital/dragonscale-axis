@@ -11,10 +11,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 /**
- * Meetly > Settings: the plan table (prices, limits, on sale or not) and the
- * credits (on sale, price per credit, price tiers, least and most per
- * checkout, days valid), which GET /site answers and every checkout is priced
- * from (the retired hour pack is still saved when an old form sends it); the
+ * Meetly > Settings: the plan table (prices, limits, on sale or not), webinar
+ * time (on sale, hours and price of a pack, days valid) and the storage packs'
+ * prices, which GET /site answers and every checkout is priced from; the
  * GCash account (name, number, the name as receipts print it, QR, a note for
  * the buyer), the AI receipt check, PayPal on/off (its credentials stay in the
  * environment or Games > Website > Payments), the support email; and the
@@ -33,7 +32,8 @@ class MeetlySettingsController extends MeetlyController
 
         return view('meetly.settings', [
             'plans' => MeetlySettings::plans(),
-            'credits' => MeetlySettings::credits(),
+            'hourPack' => MeetlySettings::hourPack(),
+            'storagePacks' => MeetlySettings::storagePacks(),
             'pay' => MeetlySettings::pay(),
             'qrUrl' => MeetlySettings::qrUrl(),
             'gcashReady' => MeetlySettings::gcashReady(),
@@ -47,22 +47,13 @@ class MeetlySettingsController extends MeetlyController
 
     public function savePlans(Request $request)
     {
-        if (is_array($request->input('credits'))) {
-            $request->merge(['credits' => self::withoutBlankTiers($request->input('credits'))]);
-        }
         $rules = [
             'hourPack' => ['sometimes', 'array'],
             'hourPack.hours' => ['required_with:hourPack', 'integer', 'min:1', 'max:10000'],
-            'hourPack.price' => ['required_with:hourPack', 'numeric', 'min:0', 'max:1000000'],
+            'hourPack.price' => ['required_with:hourPack', 'numeric', 'min:1', 'max:1000000'],
             'hourPack.validDays' => ['required_with:hourPack', 'integer', 'min:1', 'max:3650'],
-            'credits' => ['sometimes', 'array'],
-            'credits.price' => ['required_with:credits', 'numeric', 'min:0.01', 'max:100000'],
-            'credits.min' => ['required_with:credits', 'integer', 'min:1', 'max:1000000'],
-            'credits.max' => ['required_with:credits', 'integer', 'min:1', 'max:1000000', 'gte:credits.min'],
-            'credits.validDays' => ['required_with:credits', 'integer', 'min:1', 'max:3650'],
-            'credits.tiers' => ['nullable', 'array', 'max:'.MeetlySettings::MAX_TIERS],
-            'credits.tiers.*.from' => ['required', 'integer', 'min:2', 'max:1000000', 'distinct'],
-            'credits.tiers.*.price' => ['required', 'numeric', 'min:0.01', 'max:100000'],
+            'storage' => ['sometimes', 'array'],
+            'storage.*' => ['required', 'numeric', 'min:0', 'max:1000000'],
         ];
         foreach (MeetlySettings::PLAN_KEYS as $key) {
             $rules["plans.$key.name"] = ['required', 'string', 'max:40'];
@@ -75,14 +66,10 @@ class MeetlySettingsController extends MeetlyController
             }
         }
         $validator = Validator::make($request->all(), $rules, [
-            'credits.max.gte' => 'The most credits per checkout must be at least the least.',
-            'credits.tiers.*.from.distinct' => 'Two price tiers start at the same number of credits.',
-            'credits.tiers.*.from.required' => 'A price tier needs both “from” and a price.',
-            'credits.tiers.*.price.required' => 'A price tier needs both “from” and a price.',
+            'storage.*.required' => 'Every storage pack needs a price (0 takes it off sale).',
         ], [
-            'hourPack.hours' => 'hours per pack', 'hourPack.price' => 'pack price', 'hourPack.validDays' => 'days valid',
-            'credits.price' => 'price per credit', 'credits.min' => 'least credits per checkout', 'credits.max' => 'most credits per checkout',
-            'credits.validDays' => 'days credits are valid', 'credits.tiers.*.from' => 'tier start', 'credits.tiers.*.price' => 'tier price',
+            'hourPack.hours' => 'hours per pack', 'hourPack.price' => 'webinar time price', 'hourPack.validDays' => 'days valid',
+            'storage.*' => 'storage price',
         ]);
         if ($validator->fails()) {
             return redirect()->route('meetly-settings.index')->withErrors($validator)->withInput()->with('error', $validator->errors()->first());
@@ -107,23 +94,17 @@ class MeetlySettingsController extends MeetlyController
         MeetlySettings::savePlans($plans, (int) Auth::id());
         if ($request->has('hourPack')) {
             MeetlySettings::saveHourPack([
+                'enabled' => $request->boolean('hourPack.enabled'),
                 'hours' => (int) $request->input('hourPack.hours'),
                 'price' => round((float) $request->input('hourPack.price'), 2),
                 'validDays' => (int) $request->input('hourPack.validDays'),
             ], (int) Auth::id());
         }
-        if ($request->has('credits')) {
-            MeetlySettings::saveCredits([
-                'enabled' => $request->boolean('credits.enabled'),
-                'price' => round((float) $request->input('credits.price'), 2),
-                'tiers' => array_map(fn (array $tier) => ['from' => (int) $tier['from'], 'price' => round((float) $tier['price'], 2)], array_values((array) $request->input('credits.tiers', []))),
-                'min' => (int) $request->input('credits.min'),
-                'max' => (int) $request->input('credits.max'),
-                'validDays' => (int) $request->input('credits.validDays'),
-            ], (int) Auth::id());
+        if ($request->has('storage')) {
+            MeetlySettings::saveStoragePrices(array_map(fn ($price) => round((float) $price, 2), (array) $request->input('storage')), (int) Auth::id());
         }
 
-        return redirect()->route('meetly-settings.index')->with('success', 'Plans and credits saved. Meetly reads them from GET /site, and new checkouts are priced from them.');
+        return redirect()->route('meetly-settings.index')->with('success', 'Plans and prices saved. Meetly reads them from GET /site, and new checkouts are priced from them.');
     }
 
     public function savePay(Request $request)
@@ -177,15 +158,6 @@ class MeetlySettingsController extends MeetlyController
         return redirect()->route('meetly-settings.index')->with('success', 'Payment settings saved. Meetly reads them from GET /site.'.$note);
     }
 
-    /** The credits block of the form, without tier rows left empty (the form always shows a few). */
-    private static function withoutBlankTiers(array $credits): array
-    {
-        $credits['tiers'] = array_values(array_filter((array) ($credits['tiers'] ?? []),
-            fn ($tier) => is_array($tier) && (trim((string) ($tier['from'] ?? '')) !== '' || trim((string) ($tier['price'] ?? '')) !== '')));
-
-        return $credits;
-    }
-
     /** Test connection: Meetly's GET /health (also used by the dashboard). */
     public function test(MeetlyApp $app)
     {
@@ -204,7 +176,6 @@ class MeetlySettingsController extends MeetlyController
             'time' => (string) ($d['time'] ?? ''),
             'users' => (int) ($d['users'] ?? 0),
             'payingUsers' => (int) ($d['payingUsers'] ?? 0),
-            'livekit' => (bool) ($d['livekit'] ?? false),
             'mother' => (bool) ($d['mother'] ?? false),
             'eventsLinked' => app(MeetlyCallbacks::class)->configured(),
         ], 'Meetly answered.');

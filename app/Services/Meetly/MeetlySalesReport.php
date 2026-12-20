@@ -12,8 +12,8 @@ use Illuminate\Support\Collection;
  *
  *   totals   paid count and amount, average order, rejected and refunded
  *   rows     one per day or month (empty periods included): count, amount,
- *            plans, credits (hour packs count as credits), GCash, PayPal
- *   byItem   per plan, credits, hours
+ *            plans, extras (webinar time, storage, old credits), GCash, PayPal
+ *   byItem   per plan, hours (webinar time), storage, credits (retired)
  *   byMethod GCash / PayPal
  *   lines    every paid (or refunded) payment, newest first (the CSV)
  *
@@ -137,7 +137,7 @@ class MeetlySalesReport
             $rows[$cursor->format($format)] = [
                 'period' => $cursor->format($format),
                 'label' => $cursor->format($group === 'month' ? 'M Y' : 'M j'),
-                'count' => 0, 'amount' => 0.0, 'plans' => 0.0, 'credits' => 0.0, 'gcash' => 0.0, 'paypal' => 0.0,
+                'count' => 0, 'amount' => 0.0, 'plans' => 0.0, 'extras' => 0.0, 'gcash' => 0.0, 'paypal' => 0.0,
             ];
             $group === 'month' ? $cursor->addMonthNoOverflow() : $cursor->addDay();
         }
@@ -150,14 +150,14 @@ class MeetlySalesReport
             $amount = (float) $payment->amount;
             $rows[$key]['count']++;
             $rows[$key]['amount'] += $amount;
-            $rows[$key][$payment->itemType === 'plan' ? 'plans' : 'credits'] += $amount;
+            $rows[$key][$payment->itemType === 'plan' ? 'plans' : 'extras'] += $amount;
             if (in_array($payment->method, ['gcash', 'paypal'], true)) {
                 $rows[$key][$payment->method] += $amount;
             }
         }
 
         return array_values(array_map(function (array $row) {
-            foreach (['amount', 'plans', 'credits', 'gcash', 'paypal'] as $money) {
+            foreach (['amount', 'plans', 'extras', 'gcash', 'paypal'] as $money) {
                 $row[$money] = round($row[$money], 2);
             }
 
@@ -173,8 +173,9 @@ class MeetlySalesReport
             ->map(function (Collection $items, string $key) use ($plans) {
                 $label = match (true) {
                     str_starts_with($key, 'plan:') => ($plans[substr($key, 5)]['name'] ?? ucfirst(substr($key, 5))).' plan',
-                    $key === 'hours' => 'Large-room hours',
-                    $key === 'credits' => 'Credits',
+                    $key === 'hours' => 'Webinar time',
+                    $key === 'storage' => 'Extra storage',
+                    $key === 'credits' => 'Credits (retired)',
                     default => ucfirst($key),
                 };
 

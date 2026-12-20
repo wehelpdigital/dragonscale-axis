@@ -82,8 +82,8 @@ class MeetlyPagesTest extends MeetlyTestCase
             route('meetly.dashboard') => ['Meetly Dashboard', 'Paying clients by plan', 'Link status', 'Recent payments'],
             route('meetly-clients.index') => ['Meetly Clients', 'Clients'],
             route('meetly-clients.show', ['ref' => 'u_123']) => ['u_123', 'lia@example.ph', 'Meetly Pro — 1 month'],
-            route('meetly-payments.index') => ['Meetly Payments', 'Meetly Pro — 1 month', 'Meetly large-room hours — 50 h (1 pack)'],
-            route('meetly-payments.index', ['status' => 'review']) => ['Meetly large-room hours — 50 h (1 pack)'],
+            route('meetly-payments.index') => ['Meetly Payments', 'Meetly Pro — 1 month', 'Meetly webinar time — 2 hours'],
+            route('meetly-payments.index', ['status' => 'review']) => ['Meetly webinar time — 2 hours'],
             route('meetly-payments.index', ['q' => '0917']) => ['Meetly Pro — 1 month'],
             route('meetly-payments.show', ['id' => $f['paid']->id]) => ['Payment #'.$f['paid']->id, self::REF_NO, 'Delivered'],
             route('meetly-payments.show', ['id' => $f['review']->id]) => ['Payment #'.$f['review']->id, '2023 796 539709'],
@@ -130,7 +130,7 @@ class MeetlyPagesTest extends MeetlyTestCase
         $this->assertSame(['u_456'], array_column($filtered['data'], 'ref'));
 
         $live = $this->actingAs($admin)->getJson(route('meetly-clients.live', ['ref' => 'u_123']))->assertOk()->json('data');
-        $this->assertSame(['used' => 1200, 'cap' => 6000, 'extra' => 0], $live['largeRoom']);
+        $this->assertSame(['used' => 240, 'cap' => 600], $live['meetingMinutes']);
         $this->assertSame(10, $live['storage']['pct']);
         $this->assertSame('Weekly sync', $live['meetings'][0]['title']);
         $request = collect(Http::recorded())->first(fn ($pair) => str_contains($pair[0]->url(), '/api/axis/v1/clients/u_123'))[0];
@@ -145,19 +145,21 @@ class MeetlyPagesTest extends MeetlyTestCase
         $admin = $this->admin();
         $plans = [];
         foreach (MeetlySettings::plans() as $key => $plan) {
-            $plans[$key] = array_intersect_key($plan, array_flip(['name', 'price', 'yearlyPrice', 'maxParticipants', 'maxMeetingMinutes', 'largeRoomMinutes',
+            $plans[$key] = array_intersect_key($plan, array_flip(['name', 'price', 'yearlyPrice', 'maxParticipants', 'maxMeetingMinutes', 'monthlyMinutes',
                 'storageMb', 'transcriptionMinutes'])) + array_filter(['aiClips' => $plan['aiClips'] ? '1' : null, 'watermark' => $plan['watermark'] ? '1' : null, 'active' => '1']);
         }
         $plans['pro']['price'] = 949;
         $plans['pro']['yearlyPrice'] = 9490;
         unset($plans['starter']['active']);
 
-        $this->actingAs($admin)->post(route('meetly-settings.plans'), ['plans' => $plans, 'hourPack' => ['hours' => 60, 'price' => 449, 'validDays' => 120]])
+        $this->actingAs($admin)->post(route('meetly-settings.plans'), ['plans' => $plans, 'hourPack' => ['enabled' => '1', 'hours' => 3, 'price' => 200, 'validDays' => 120],
+            'storage' => ['5gb' => 35, '20gb' => 100, '50gb' => 0]])
             ->assertRedirect(route('meetly-settings.index'))->assertSessionHas('success');
         $site = $this->signedGet('/api/meetly/v1/site')->json('data');
         $this->assertEquals([949, 9490], [$site['plans']['pro']['price'], $site['plans']['pro']['yearlyPrice']]);
         $this->assertFalse($site['plans']['starter']['active']);
-        $this->assertSame(['hours' => 60, 'price' => 449, 'validDays' => 120], array_map(fn ($v) => (int) $v, $site['hourPack']));
+        $this->assertEquals(['enabled' => true, 'hours' => 3, 'price' => 200, 'validDays' => 120, 'maxPacks' => 50], $site['hourPack']);
+        $this->assertEquals([35, 100, 0], array_column($site['storagePacks'], 'price'));
         $this->postCheckout(['type' => 'plan', 'plan' => 'starter', 'months' => 1])->assertStatus(422);
         $this->postCheckout()->assertOk()->assertJsonPath('data.amount', fn ($a) => (float) $a === 949.0);
 
@@ -183,7 +185,7 @@ class MeetlyPagesTest extends MeetlyTestCase
 
         // Test connection: Meetly's /health, signed.
         $this->actingAs($admin)->postJson(route('meetly-settings.test'))->assertOk()
-            ->assertJsonPath('data.app', 'meetly')->assertJsonPath('data.payingUsers', 17)->assertJsonPath('data.livekit', true);
+            ->assertJsonPath('data.app', 'meetly')->assertJsonPath('data.payingUsers', 17);
         $health = collect(Http::recorded())->first(fn ($pair) => str_ends_with($pair[0]->url(), '/api/axis/v1/health'))[0];
         $this->assertSignedForMeetly($health);
 

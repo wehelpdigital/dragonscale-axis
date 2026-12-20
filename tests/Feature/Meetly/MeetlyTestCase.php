@@ -112,7 +112,7 @@ abstract class MeetlyTestCase extends TestCase
         $config->set('meetly.paypal', ['client_id' => self::PAYPAL_CLIENT, 'secret' => self::PAYPAL_SECRET, 'mode' => 'sandbox']);
         $config->set('anisystem.ai_key_secret', 'test-ai-secret');
         // Most tests here sell Pro and Business as two more paid plans; config/meetly.php retires them for good
-        // (MeetlyCreditsTest and MeetlyRetiredPlansTest check the real defaults).
+        // (MeetlyWebinarTimeTest and MeetlyRetiredPlansTest check the real defaults).
         $config->set('meetly.retired_plans', []);
         $config->set('meetly.plans.pro.active', true);
         $config->set('meetly.plans.business.active', true);
@@ -232,7 +232,7 @@ abstract class MeetlyTestCase extends TestCase
             'planEndsAt' => $plan === 'free' ? null : now('Asia/Manila')->addMonth()->toIso8601String(),
             'registeredAt' => now('Asia/Manila')->subMonths(2)->toIso8601String(),
             'lastSeenAt' => now('Asia/Manila')->subHour()->toIso8601String(),
-            'stats' => ['meetings' => 12, 'meetingMinutes' => 640, 'largeRoomMinutes' => 300, 'recordings' => 4, 'storageBytes' => 5368709120],
+            'stats' => ['meetings' => 12, 'meetingMinutes' => 640, 'webinarMinutes' => 300, 'recordings' => 4, 'storageBytes' => 5368709120],
         ], $over));
     }
 
@@ -314,7 +314,7 @@ abstract class MeetlyTestCase extends TestCase
         }
         if ($path === '/api/axis/v1/health') {
             return Http::response(['data' => ['app' => 'meetly', 'version' => '1.0.0', 'time' => now('Asia/Manila')->toIso8601String(),
-                'users' => 120, 'payingUsers' => 17, 'livekit' => true, 'mother' => true]]);
+                'users' => 120, 'payingUsers' => 17, 'mother' => true]]);
         }
         if ($request->method() === 'POST' && preg_match('#^/api/axis/v1/clients/([^/]+)/([a-z-]+)$#', $path, $m)) {
             return $this->accountStatus < 300
@@ -333,11 +333,11 @@ abstract class MeetlyTestCase extends TestCase
                 'planEndsAt' => now('Asia/Manila')->addMonth()->toIso8601String(), 'status' => 'active',
                 'createdAt' => now('Asia/Manila')->subMonths(2)->toIso8601String(), 'lastSeenAt' => now('Asia/Manila')->subHour()->toIso8601String(),
                 'usage' => ['periodStart' => now('Asia/Manila')->startOfMonth()->toIso8601String(), 'periodEnd' => now('Asia/Manila')->endOfMonth()->toIso8601String(),
-                    'largeRoomMinutes' => 1200, 'largeRoomCapMinutes' => 6000, 'extraMinutes' => 0,
+                    'meetingMinutes' => 240, 'meetingCapMinutes' => 600,
                     'storageBytes' => 5368709120, 'storageCapBytes' => 53687091200, 'transcriptionMinutes' => 90, 'transcriptionCapMinutes' => 600],
-                'credits' => ['left' => 42.5, 'usedThisCycle' => 7.5, 'lots' => [['credits' => 50, 'left' => 42.5,
-                    'expiresAt' => now('Asia/Manila')->addYear()->toIso8601String(), 'source' => 'payment', 'note' => 'Meetly credits × 50']]],
-                'meetings' => [['title' => 'Weekly sync', 'startedAt' => now('Asia/Manila')->subDay()->toIso8601String(), 'minutes' => 47, 'peak' => 14, 'engine' => 'livekit']],
+                'webinarTime' => ['minutesLeft' => 85, 'minutesUsedThisCycle' => 35, 'lots' => [['minutes' => 120, 'left' => 85,
+                    'expiresAt' => now('Asia/Manila')->addYear()->toIso8601String(), 'source' => 'payment', 'note' => 'Meetly webinar time — 2 hours']]],
+                'meetings' => [['title' => 'Weekly sync', 'startedAt' => now('Asia/Manila')->subDay()->toIso8601String(), 'minutes' => 47, 'peak' => 14, 'engine' => 'p2p']],
                 'recordings' => 4,
             ]]);
         }
@@ -432,6 +432,7 @@ abstract class MeetlyTestCase extends TestCase
         $migration->up();
         (require base_path('database/migrations/2026_12_08_110500_create_meetly_support_messages_table.php'))->up();
         (require base_path('database/migrations/2026_12_08_120000_add_credits_to_meetly_payments_table.php'))->up();
+        (require base_path('database/migrations/2026_12_22_100000_meetly_webinar_time_and_storage.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

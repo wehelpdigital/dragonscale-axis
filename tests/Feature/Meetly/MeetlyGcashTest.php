@@ -144,7 +144,7 @@ class MeetlyGcashTest extends MeetlyTestCase
         // A cancelled checkout's reference is free again.
         $cancelled = $this->checkoutToken(['type' => 'plan', 'plan' => 'starter', 'months' => 1]);
         MeetlyPayment::where('token', $cancelled)->update(['referenceKey' => '7777888999000', 'status' => 'cancelled']);
-        $this->reading = $this->goodReading(200.0, ['referenceNumber' => '7777 888 999000']);
+        $this->reading = $this->goodReading(199.0, ['referenceNumber' => '7777 888 999000']);
         $this->payGcash($second, ['reference' => '7777 888 999000'], $this->receiptBytes('fourth file'))->assertOk()->assertJsonPath('data.status', 'paid');
     }
 

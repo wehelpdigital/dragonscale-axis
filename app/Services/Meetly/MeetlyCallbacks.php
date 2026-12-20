@@ -15,8 +15,7 @@ use Illuminate\Support\Str;
  *                    payment's status becomes paid, rejected or review
  *   client.plan      {ref, plan, endsAt|null, reason}   an admin set a plan
  *   client.status    {ref, status, reason}              suspended / active again
- *   client.hours     {ref, hours, validDays, reason}    large-room hours granted (legacy)
- *   client.credits   {ref, credits, validDays, reason}  credits added (credits > 0) or taken away (< 0)
+ *   client.hours     {ref, hours, validDays, reason}    webinar time added (hours > 0) or taken away (< 0)
  *
  * Every event is a meetly_events row first (the body kept exactly as sent, so
  * a retry carries the same id: Meetly is idempotent by id), then delivered at
@@ -51,15 +50,10 @@ class MeetlyCallbacks
         return $this->emit('client.status', ['ref' => $ref, 'status' => $status, 'reason' => $reason], null, $ref, false, $by);
     }
 
-    public function clientHours(string $ref, int $hours, int $validDays, string $reason, ?int $by = null): ?MeetlyEvent
+    /** Webinar time added ($hours > 0, valid $validDays days) or taken away ($hours < 0, unused time only). */
+    public function clientHours(string $ref, float $hours, int $validDays, string $reason, ?int $by = null): ?MeetlyEvent
     {
-        return $this->emit('client.hours', ['ref' => $ref, 'hours' => $hours, 'validDays' => $validDays, 'reason' => $reason], null, $ref, false, $by);
-    }
-
-    /** Credits added ($credits > 0, valid $validDays days) or taken away ($credits < 0, unused ones only). */
-    public function clientCredits(string $ref, int $credits, int $validDays, string $reason, ?int $by = null): ?MeetlyEvent
-    {
-        return $this->emit('client.credits', ['ref' => $ref, 'credits' => $credits, 'validDays' => $validDays, 'reason' => $reason], null, $ref, false, $by);
+        return $this->emit('client.hours', ['ref' => $ref, 'hours' => $hours == (int) $hours ? (int) $hours : $hours, 'validDays' => $validDays, 'reason' => $reason], null, $ref, false, $by);
     }
 
     /** Make the event and deliver it (now, or after the response with $defer). */

@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * What a person does in Meetly > Payments and on a client's page: approve or
  * reject a payment (a signed payment.updated to Meetly), resend it, set a
- * plan, suspend / reactivate, grant hours (client.plan / client.status /
+ * plan, suspend / reactivate, add webinar time (client.plan / client.status /
  * client.hours); a delivery Meetly does not take is retried at 1, 5, 30, 120
  * and 720 minutes by meetly:run, then left failed.
  */
@@ -181,7 +181,7 @@ class MeetlyAdminActionsTest extends MeetlyTestCase
         $this->assertSame(['ref' => 'u_123', 'status' => 'active', 'reason' => 'Resolved.'], $this->meetlyEvents('client.status')[1][1]['data']);
         $this->upsertClient('u_123', 'free')->assertJsonPath('data.status', 'active')->assertJsonPath('data.note', null);
 
-        $act(['action' => 'hours', 'hours' => 25, 'validDays' => 30, 'reason' => 'Outage credit.'])->assertSessionHas('success', 'Hours granted. Meetly has it.');
+        $act(['action' => 'hours', 'direction' => 'add', 'hours' => 25, 'validDays' => 30, 'reason' => 'Outage credit.'])->assertSessionHas('success', 'Webinar time added. Meetly has it.');
         $hours = $this->meetlyEvents('client.hours');
         $this->assertSignedForMeetly($hours[0][0]);
         $this->assertSame(['ref' => 'u_123', 'hours' => 25, 'validDays' => 30, 'reason' => 'Outage credit.'], $hours[0][1]['data']);
@@ -192,7 +192,7 @@ class MeetlyAdminActionsTest extends MeetlyTestCase
 
         // Meetly down: saved here, retried later.
         $this->meetlyStatus = 502;
-        $act(['action' => 'hours', 'hours' => 5, 'validDays' => 7, 'reason' => 'Sorry.'])->assertSessionHas('warning');
+        $act(['action' => 'hours', 'direction' => 'add', 'hours' => 5, 'validDays' => 7, 'reason' => 'Sorry.'])->assertSessionHas('warning');
         $this->assertSame(MeetlyEvent::PENDING, MeetlyEvent::orderByDesc('id')->value('status'));
     }
 

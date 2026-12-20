@@ -18,15 +18,15 @@
         <div class="card">
             <div class="card-body">
                 <h4 class="card-title text-dark mb-1">Plans</h4>
-                <p class="text-secondary small mb-3">What Meetly shows and sells (GET /site), and what every checkout is priced from: monthly price × 1, or the yearly price for 12 months. Storage in MB. A plan that is not on sale cannot be bought; Free cannot be switched off. Pro and Business are retired for good and not listed: rooms of more than 10 people use credits (below). Clients who still hold an old plan keep it until it ends.</p>
+                <p class="text-secondary small mb-3">What Meetly shows and sells (GET /site), and what every checkout is priced from: monthly price × 1, or the yearly price for 12 months. Storage in MB. A plan that is not on sale cannot be bought; Free cannot be switched off. “Longest meeting” is in minutes: 1440 (a whole day) shows as “no time limit”. “Minutes / month” only counts while two or more people are in a meeting; 0 = no limit. Pro and Business are retired for good and not listed. Clients who still hold an old plan keep it until it ends.</p>
                 <form method="POST" action="{{ route('meetly-settings.plans') }}">
                     @csrf
                     <div class="table-responsive">
                         <table class="table table-sm align-middle plan-table">
                             <thead class="table-light">
                                 <tr>
-                                    <th>Plan</th><th>Name</th><th>₱ / month</th><th>₱ / year</th><th>Max people</th><th>Max meeting (min)</th>
-                                    <th>Large-room min / month</th><th>Storage (MB)</th><th>Transcription (min)</th><th>AI clips</th><th>Watermark</th><th>On sale</th>
+                                    <th>Plan</th><th>Name</th><th>₱ / month</th><th>₱ / year</th><th>Max people</th><th>Longest meeting</th>
+                                    <th>Minutes / month</th><th>Storage (MB)</th><th>Transcription (min)</th><th>AI clips</th><th>Watermark</th><th>On sale</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -59,54 +59,39 @@
                         </table>
                     </div>
 
-                    @php
-                        $tierRows = old('credits.tiers', $credits['tiers']);
-                        $tierRows = array_values(is_array($tierRows) ? $tierRows : []);
-                        while (count($tierRows) < \App\Services\Meetly\MeetlySettings::MAX_TIERS) {
-                            $tierRows[] = ['from' => '', 'price' => ''];
-                        }
-                    @endphp
-                    <h5 class="text-dark mt-4 mb-1" id="credits">Credits</h5>
-                    <p class="text-secondary small mb-2">1 credit = 1 person for 1 hour in a room of more than 10 people. Clients with a paid plan buy them in Meetly; a checkout is priced at the highest tier it reaches (e.g. 250 credits at the “from 200” price). Credits expire after the days below. Meetly shows these numbers on its pricing page.</p>
+                    <h5 class="text-dark mt-4 mb-1" id="webinar-time">Webinar time</h5>
+                    <p class="text-secondary small mb-2">Needed only while an audience watches a webinar inside Meetly: its length comes off the client's balance, whatever the number of viewers (up to 200). Anyone can buy it, on Free too. What is left over stays until it expires.</p>
                     <div class="form-check form-switch mb-2">
-                        <input type="hidden" name="credits[enabled]" value="0">
-                        <input class="form-check-input" type="checkbox" id="crEnabled" name="credits[enabled]" value="1" @checked(old('credits.enabled', $credits['enabled']))>
-                        <label class="form-check-label text-dark" for="crEnabled">Credits on sale</label>
+                        <input type="hidden" name="hourPack[enabled]" value="0">
+                        <input class="form-check-input" type="checkbox" id="wtEnabled" name="hourPack[enabled]" value="1" @checked(old('hourPack.enabled', $hourPack['enabled']))>
+                        <label class="form-check-label text-dark" for="wtEnabled">Webinar time on sale</label>
                     </div>
                     <div class="row g-2" style="max-width: 48rem;">
                         <div class="col-6 col-md-3">
-                            <label class="form-label text-dark" for="crPrice">₱ per credit</label>
-                            <input type="number" step="0.01" min="0.01" class="form-control @error('credits.price') is-invalid @enderror" id="crPrice" name="credits[price]" value="{{ old('credits.price', $credits['price']) }}" required>
+                            <label class="form-label text-dark" for="wtHours">Hours per pack</label>
+                            <input type="number" min="1" class="form-control @error('hourPack.hours') is-invalid @enderror" id="wtHours" name="hourPack[hours]" value="{{ old('hourPack.hours', $hourPack['hours']) }}" required>
                         </div>
                         <div class="col-6 col-md-3">
-                            <label class="form-label text-dark" for="crMin">Least per checkout</label>
-                            <input type="number" min="1" class="form-control @error('credits.min') is-invalid @enderror" id="crMin" name="credits[min]" value="{{ old('credits.min', $credits['min']) }}" required>
+                            <label class="form-label text-dark" for="wtPrice">₱ per pack</label>
+                            <input type="number" step="0.01" min="1" class="form-control @error('hourPack.price') is-invalid @enderror" id="wtPrice" name="hourPack[price]" value="{{ old('hourPack.price', $hourPack['price']) }}" required>
                         </div>
                         <div class="col-6 col-md-3">
-                            <label class="form-label text-dark" for="crMax">Most per checkout</label>
-                            <input type="number" min="1" class="form-control @error('credits.max') is-invalid @enderror" id="crMax" name="credits[max]" value="{{ old('credits.max', $credits['max']) }}" required>
-                        </div>
-                        <div class="col-6 col-md-3">
-                            <label class="form-label text-dark" for="crDays">Valid (days)</label>
-                            <input type="number" min="1" max="3650" class="form-control @error('credits.validDays') is-invalid @enderror" id="crDays" name="credits[validDays]" value="{{ old('credits.validDays', $credits['validDays']) }}" required>
+                            <label class="form-label text-dark" for="wtDays">Valid (days)</label>
+                            <input type="number" min="1" max="3650" class="form-control @error('hourPack.validDays') is-invalid @enderror" id="wtDays" name="hourPack[validDays]" value="{{ old('hourPack.validDays', $hourPack['validDays']) }}" required>
                         </div>
                     </div>
-                    <div class="table-responsive mt-3" style="max-width: 30rem;">
-                        <table class="table table-sm align-middle mb-1">
-                            <caption class="caption-top text-secondary small pb-1">Price tiers (leave a row empty to drop it)</caption>
-                            <thead class="table-light"><tr><th>From (credits)</th><th>₱ per credit</th></tr></thead>
-                            <tbody>
-                                @foreach ($tierRows as $i => $tier)
-                                    <tr>
-                                        <td><input type="number" min="2" class="form-control form-control-sm @error("credits.tiers.$i.from") is-invalid @enderror" name="credits[tiers][{{ $i }}][from]" value="{{ $tier['from'] ?? '' }}" aria-label="Tier {{ $i + 1 }} starts at"></td>
-                                        <td><input type="number" step="0.01" min="0.01" class="form-control form-control-sm @error("credits.tiers.$i.price") is-invalid @enderror" name="credits[tiers][{{ $i }}][price]" value="{{ $tier['price'] ?? '' }}" aria-label="Tier {{ $i + 1 }} price"></td>
-                                    </tr>
-                                @endforeach
-                            </tbody>
-                        </table>
+
+                    <h5 class="text-dark mt-4 mb-1" id="storage">Extra storage</h5>
+                    <p class="text-secondary small mb-2">More room for logos, slides, pictures and shared files in Meetly, for {{ $storagePacks[0]['validDays'] ?? 30 }} days a pack. A price of 0 takes a pack off sale.</p>
+                    <div class="row g-2" style="max-width: 48rem;">
+                        @foreach ($storagePacks as $pack)
+                            <div class="col-6 col-md-3">
+                                <label class="form-label text-dark" for="st{{ $pack['key'] }}">₱ for {{ $pack['label'] }}</label>
+                                <input type="number" step="0.01" min="0" class="form-control @error('storage.'.$pack['key']) is-invalid @enderror" id="st{{ $pack['key'] }}" name="storage[{{ $pack['key'] }}]" value="{{ old('storage.'.$pack['key'], $pack['price']) }}" required>
+                            </div>
+                        @endforeach
                     </div>
-                    <p class="text-secondary small mb-0">Now: {{ number_format($credits['min']) }} credits cost ₱{{ number_format(\App\Services\Meetly\MeetlySettings::creditsAmount($credits['min'], $credits), 2) }}@foreach ($credits['tiers'] as $tier) · {{ number_format($tier['from']) }} cost ₱{{ number_format(\App\Services\Meetly\MeetlySettings::creditsAmount($tier['from'], $credits), 2) }}@endforeach.</p>
-                    <button type="submit" class="btn btn-primary mt-3"><i class="bx bx-save me-1"></i>Save plans &amp; credits</button>
+                    <button type="submit" class="btn btn-primary mt-3"><i class="bx bx-save me-1"></i>Save plans &amp; prices</button>
                 </form>
             </div>
         </div>
@@ -240,7 +225,7 @@ $(function () {
             .done((r) => {
                 const d = r.data || {};
                 $('#mlTestResult').html('<div class="alert alert-success mb-0"><div class="text-dark"><b>Meetly answered.</b> ' + esc(d.app || 'meetly') + ' ' + esc(d.version || '') + '</div>'
-                    + '<div class="text-dark small">' + num(d.users) + ' users · ' + num(d.payingUsers) + ' paying · LiveKit ' + (d.livekit ? 'on' : 'off')
+                    + '<div class="text-dark small">' + num(d.users) + ' users · ' + num(d.payingUsers) + ' paying'
                     + ' · Meetly sees AXIS: ' + (d.mother ? 'yes' : 'no') + '</div></div>');
                 toastr.success('Meetly answered.');
             })
