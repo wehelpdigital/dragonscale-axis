@@ -498,16 +498,106 @@ class DesktopAppTest extends SeoTestCase
         $this->assertNull($site->sitemapError);
         $this->assertSame('2026-12-18 10:31', $site->sitemapSentAt->timezone('Asia/Manila')->format('Y-m-d H:i'));
 
-        // Restricted on Search Console: says what to change
+        // Full on Search Console and still refused: says so, with Google's words
         $answer = 403;
         $site->update(['sitemapDueAt' => Carbon::now()->subMinute()]);
         SitemapPing::work();
-        $this->assertStringContainsString('Full permission', $site->refresh()->sitemapError);
+        $this->assertStringContainsString('though seo-reader@axis-seo-test.iam.gserviceaccount.com is Full on sc-domain:anee.io', $site->refresh()->sitemapError);
+        $this->assertStringContainsString('Google said: User does not have sufficient permission for site.', $site->sitemapError);
 
         // given up after 4 tries
         $site->update(['sitemapTries' => SitemapPing::TRIES - 1, 'sitemapDueAt' => Carbon::now()->subMinute()]);
         SitemapPing::work();
         $this->assertNull($site->refresh()->sitemapDueAt);
+    }
+
+    /**
+     * The user, 2026-12-22: "Search Console did not take the sitemap: User does not have sufficient permission for site
+     * 'sc-domain:anee.io' ... Give ...-compute@developer.gserviceaccount.com Full permission ... but I already just updated
+     * full access to the search console". The sitemap goes to the property the account is Full on; a refusal says what
+     * Search Console shows for the account; "Send now" sends it at once.
+     */
+    public function test_the_sitemap_goes_where_the_account_is_full_and_a_refusal_says_what_google_shows(): void
+    {
+        $site = $this->site('anee', 'https://anee.io');
+        $this->withGoogle();
+        $entries = [];
+        $put = [];
+        Http::fake(function (Request $r) use (&$entries, &$put) {
+            if (str_contains($r->url(), 'oauth2.googleapis.com/token')) {
+                return Http::response(['access_token' => 'ya29.test', 'expires_in' => 3600]);
+            }
+            if ($r->url() === 'https://anee.io/sitemap.xml') {
+                return Http::response(self::sitemap(['https://anee.io/']), 200);
+            }
+            if ($r->method() === 'GET' && str_contains($r->url(), 'webmasters/v3/sites')) {
+                return Http::response(['siteEntry' => $entries]);
+            }
+            if ($r->method() === 'PUT') {
+                $put[] = urldecode(explode('/sites/', $r->url())[1]);
+                $full = collect($entries)->contains(fn ($e) => str_starts_with(urldecode(explode('/sites/', $r->url())[1]), $e['siteUrl'] . '/') && in_array($e['permissionLevel'], ['siteOwner', 'siteFullUser'], true));
+
+                return $full ? Http::response('', 204) : Http::response(['error' => ['code' => 403, 'message' => "User does not have sufficient permission for site 'x'. See also: https://support.google.com/webmasters/answer/2451999."]], 403);
+            }
+
+            return Http::response('', 404);
+        });
+        $send = function () use ($site) {
+            $site->update(['sitemapDueAt' => Carbon::now()->subMinute(), 'sitemapTries' => 0, 'sitemapError' => null]);
+            SitemapPing::work();
+
+            return (string) $site->refresh()->sitemapError;
+        };
+        $who = 'seo-reader@axis-seo-test.iam.gserviceaccount.com';
+
+        // not on any property of the site
+        $entries = [['siteUrl' => 'sc-domain:other.ph', 'permissionLevel' => 'siteOwner']];
+        $this->assertSame('Not sent: Search Console does not show ' . $who . ' on any property of anee.io. Add exactly this email in Search Console > Settings > Users and permissions > Add user, with Full permission, then press Send now.', $send());
+        $this->assertSame([], $put);
+        $this->assertNull($site->sitemapDueAt);
+
+        // Restricted on the domain property only: Google is asked, says no, and DS AXIS says what to change
+        $entries = [['siteUrl' => 'sc-domain:anee.io', 'permissionLevel' => 'siteRestrictedUser']];
+        $this->assertSame('Search Console said no: ' . $who . ' is Restricted on sc-domain:anee.io. Make it Full in Search Console > Settings > Users and permissions (⋮ beside it > Change permission), then press Send now.', $send());
+        $this->assertSame(['sc-domain:anee.io/sitemaps/https://anee.io/sitemap.xml'], $put);
+        $this->assertNotNull($site->sitemapDueAt);   // tried again in 30 minutes
+
+        // Restricted on the domain, Full on the URL-prefix property (the permission was given there): that one is used
+        $put = [];
+        $entries = [['siteUrl' => 'sc-domain:anee.io', 'permissionLevel' => 'siteRestrictedUser'], ['siteUrl' => 'https://anee.io/', 'permissionLevel' => 'siteFullUser'], ['siteUrl' => 'https://shop.anee.io/', 'permissionLevel' => 'siteOwner']];
+        $this->assertSame('', $send());
+        $this->assertSame(['https://anee.io//sitemaps/https://anee.io/sitemap.xml'], $put);
+        $this->assertNotNull($site->sitemapSentAt);
+
+        // the domain property wins when both are Full
+        $put = [];
+        $entries = [['siteUrl' => 'https://anee.io/', 'permissionLevel' => 'siteFullUser'], ['siteUrl' => 'sc-domain:anee.io', 'permissionLevel' => 'siteOwner']];
+        $this->assertSame('', $send());
+        $this->assertSame(['sc-domain:anee.io/sitemaps/https://anee.io/sitemap.xml'], $put);
+
+        // a property typed in for the site that the account is not on: said so
+        $put = [];
+        $site->update(['gscProperty' => 'https://www.anee.io/']);
+        $entries = [['siteUrl' => 'sc-domain:other.ph', 'permissionLevel' => 'siteOwner']];
+        $this->assertSame('Search Console said no: ' . $who . ' is not a user of https://www.anee.io/. Add exactly this email in Search Console > Settings > Users and permissions > Add user, with Full permission, then press Send now.', $send());
+        $site->update(['gscProperty' => null]);
+
+        // "Send now" in Settings: at once, the result and the card's state back; another admin's site is not known
+        $put = [];
+        $entries = [['siteUrl' => 'sc-domain:anee.io', 'permissionLevel' => 'siteRestrictedUser']];
+        $site->update(['sitemapTries' => SitemapPing::TRIES, 'sitemapDueAt' => null]);
+        $res = $this->actingAs($this->admin())->postJson('/seo-app-sitemap', ['id' => $site->id])->assertStatus(422);
+        $this->assertStringContainsString('is Restricted on sc-domain:anee.io', $res->json('message'));
+        $this->assertStringContainsString('is Restricted on sc-domain:anee.io', $res->json('data.sites.0.sitemap.error'));
+        $this->assertSame(1, $site->refresh()->sitemapTries);   // counted from 0 again: 3 more tries by themselves
+        $this->assertNotNull($site->sitemapDueAt);
+        $entries = [['siteUrl' => 'sc-domain:anee.io', 'permissionLevel' => 'siteFullUser']];   // the admin changed it to Full
+        $res = $this->actingAs($this->admin())->postJson('/seo-app-sitemap', ['id' => $site->id])->assertOk();
+        $this->assertSame('Sent: Search Console has the sitemap of anee.io again. Google reads it soon.', $res->json('message'));
+        $this->assertSame(['2026-12-18 10:00', null, null], [$res->json('data.sites.0.sitemap.sentAt'), $res->json('data.sites.0.sitemap.error'), $res->json('data.sites.0.sitemap.dueAt')]);
+        $this->assertCount(2, $put);
+        $this->actingAs($this->admin('other@example.test'))->postJson('/seo-app-sitemap', ['id' => $site->id])->assertStatus(404);
+        $this->actingAs($this->admin())->get('/seo-settings')->assertOk()->assertSee('seo-app-sitemap', false);
     }
 
     // ------------------------------------------------------------------ before the migration

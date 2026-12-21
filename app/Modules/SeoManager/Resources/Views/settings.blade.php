@@ -459,7 +459,7 @@
     $('#eCopy').on('click', () => Seo.copy($('#eKeyText').text()));
 
     // ------------------------------------------------------------------ the desktop app
-    const D = { status: @json(route('seo.app.status')), key: @json(route('seo.app.key')), save: @json(route('seo.app.save')), now: @json(route('seo.app.now')), run: @json(route('seo.app.run')) };
+    const D = { status: @json(route('seo.app.status')), key: @json(route('seo.app.key')), save: @json(route('seo.app.save')), now: @json(route('seo.app.now')), run: @json(route('seo.app.run')), sitemap: @json(route('seo.app.sitemap')) };
     let A = @json($app ?? null);
     const SHORT = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun' };
     const RUN = { running: ['bg-info text-white', 'Running'], done: ['bg-success', 'Done'], failed: ['bg-danger', 'Failed'], stopped: ['bg-warning text-dark', 'Stopped'] };
@@ -501,7 +501,8 @@
             A.sites.map((x) => '<tr><td class="text-dark">' + esc(x.name) + '<div class="small text-secondary">' + esc(x.business) + '</div></td>' +
                 '<td>' + (x.folder ? '<span class="badge bg-success"><i class="bx bx-check me-1"></i>Picked</span>' : '<span class="badge bg-light text-dark">Not picked</span>') + '</td>' +
                 '<td class="small">' + (x.sitemap.error ? '<span class="text-danger">' + esc(x.sitemap.error) + '</span>' : (x.sitemap.sentAt ? '<span class="text-dark">' + esc(x.sitemap.sentAt) + '</span>' : '<span class="text-secondary">Not yet</span>')) +
-                (x.sitemap.dueAt ? '<div class="text-secondary">Next: ' + esc(x.sitemap.dueAt) + '</div>' : '') + '</td></tr>').join('') +
+                (x.sitemap.dueAt ? '<div class="text-secondary">Next: ' + esc(x.sitemap.dueAt) + '</div>' : '') +
+                '<div class="mt-1"><button type="button" class="btn btn-sm btn-light" data-sitemap="' + x.id + '"><i class="bx bx-send me-1" aria-hidden="true"></i>Send now<span class="visually-hidden">: the sitemap of ' + esc(x.name) + '</span></button></div></td></tr>').join('') +
             '</tbody></table></div><div class="small text-secondary mt-2">Google decides when it reads the pages again; sending the sitemap asks it to look soon. Text changes DS AXIS makes itself (where it keeps the page) need no folder.</div>'
             : '<div class="small text-secondary">No websites in SEO Manager yet.</div>');
         const st = (r) => { const x = r.stats, out = []; if (x.fixed) { out.push(plural(x.fixed, 'thing fixed', 'things fixed')); } if (x.texts) { out.push(plural(x.texts, 'text changed', 'texts changed')); } if (x.pages) { out.push(plural(x.pages, 'page written', 'pages written')); } if (x.pushed) { out.push(plural(x.pushed, 'push to a website', 'pushes to websites')); }
@@ -525,6 +526,11 @@
         $('#dNow').on('click', function () {
             const $b = $(this).prop('disabled', true);
             Seo.post(D.now).then((res) => { toastr.success(res.message, '', { timeOut: 8000 }); A = res.data; app(); }, () => {}).finally(() => $b.prop('disabled', false));
+        });
+        $('#dSites').on('click', '[data-sitemap]', function () {   // the sitemap to Google at once, e.g. after a permission was changed
+            const $b = $(this).prop('disabled', true).html('<i class="bx bx-loader-alt bx-spin me-1" aria-hidden="true"></i>Sending…');
+            Seo.post(D.sitemap, { id: $b.data('sitemap') }, { quiet: true }).then((res) => { toastr.success(res.message, '', { timeOut: 8000 }); A = res.data; app(); },
+                (e) => { toastr.error(e.message, '', { timeOut: 15000 }); if (e.data && e.data.sites) { A = e.data; app(); } else { $b.prop('disabled', false).html('<i class="bx bx-send me-1" aria-hidden="true"></i>Send now'); } });
         });
         $('#dKey').on('click', function () {
             const go = () => Seo.post(D.key).then((res) => { toastr.success(res.message); $('#dKeyText').text(res.data.code); $('#dNewKey').prop('hidden', false); A = res.data.state; app(); }, () => {});

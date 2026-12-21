@@ -14,6 +14,8 @@ use RuntimeException;
  * the site's sitemap is sent to Google Search Console again (sitemaps.submit), so Google reads the
  * pages again soon. Google decides when it indexes; this only asks it to look. The sitemap must
  * open first (the site may still be going live): it is tried again every 30 minutes, 4 times.
+ * It goes to the site's property on which the service account is Full or Owner; when Google says no,
+ * the error says what Search Console shows for the account. "Send now" in Settings sends it at once.
  */
 final class SitemapPing
 {
@@ -44,17 +46,24 @@ final class SitemapPing
         }
         $map = $site->sitemap();
         try {
-            $res = Http::timeout(20)->withHeaders(['User-Agent' => 'DS-AXIS-SEO/1.0 (sitemap check)'])->get($map);
+            $res = Http::timeout(15)->withHeaders(['User-Agent' => 'DS-AXIS-SEO/1.0 (sitemap check)'])->get($map);
             if (!$res->successful()) {
                 throw new RuntimeException('The sitemap ' . $map . ' does not open yet (HTTP ' . $res->status() . ').');
             }
-            $property = $google->gscProperty($site);
+            ['property' => $property, 'seen' => $seen] = $google->sitemapProperty($site, $map);
             if (!$property) {
-                $site->update(['sitemapDueAt' => null, 'sitemapError' => mb_substr('Not sent: Search Console has no property for ' . $site->host . ' that the service account (' . $google->email() . ') can use.', 0, 300)]);
+                $site->update(['sitemapDueAt' => null, 'sitemapError' => mb_substr('Not sent: Search Console does not show ' . $google->email() . ' on any property of ' . $site->host . '. Add exactly this email in Search Console > Settings > Users and permissions > Add user, with Full permission, then press Send now.', 0, 300)]);
 
                 return false;
             }
-            $google->submitSitemap($property, $map);
+            try {
+                $google->submitSitemap($property, $map);
+            } catch (RuntimeException $e) {
+                if ($e->getCode() !== 403) {
+                    throw $e;
+                }
+                throw new RuntimeException($google->refusedSitemap($property, $seen, preg_replace('/^Search Console did not take the sitemap: | Give .*$/s', '', $e->getMessage())), 403);
+            }
         } catch (\Throwable $e) {
             $tries = (int) $site->sitemapTries + 1;
             $site->update([

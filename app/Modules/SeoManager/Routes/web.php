@@ -117,5 +117,6 @@ Route::middleware('auth')->group(function () {
     Route::post('/seo-app-save', [DesktopAppController::class, 'save'])->name('seo.app.save');
     Route::post('/seo-app-now', [DesktopAppController::class, 'now'])->name('seo.app.now');
     Route::get('/seo-app-run', [DesktopAppController::class, 'run'])->name('seo.app.run');
+    Route::post('/seo-app-sitemap', [DesktopAppController::class, 'sitemap'])->name('seo.app.sitemap');
     Route::get('/seo-app-download', [DesktopAppController::class, 'download'])->name('seo.app.download');
 });

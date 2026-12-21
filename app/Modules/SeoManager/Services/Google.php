@@ -60,7 +60,16 @@ final class Google
         return $out;
     }
 
-    /** sitemaps.submit: Google reads the sitemap again soon. The service account needs Full (or Owner) permission on the property. */
+    /** Search Console's permission levels in its own words. */
+    const LEVELS = ['siteOwner' => 'Owner', 'siteFullUser' => 'Full', 'siteRestrictedUser' => 'Restricted'];
+
+    /** May send a sitemap (Google's help: Owner and Full user may, Restricted may not). */
+    const SENDS = ['siteOwner', 'siteFullUser'];
+
+    /**
+     * sitemaps.submit: Google reads the sitemap again soon. The service account needs Full (or Owner) permission on
+     * the property. Google's refusal is a RuntimeException with its HTTP status as the code (403 = not allowed).
+     */
     public function submitSitemap(string $property, string $sitemap): void
     {
         $res = Http::withToken(GoogleAuth::token($this->creds, GoogleAuth::GSC_WRITE))->timeout(20)
@@ -72,16 +81,70 @@ final class Google
         if ($res->status() === 403) {
             $msg .= ' Give ' . $this->email() . ' Full permission (not Restricted) on this property in Search Console > Settings > Users and permissions.';
         }
-        throw new RuntimeException('Search Console did not take the sitemap: ' . $msg);
+        throw new RuntimeException('Search Console did not take the sitemap: ' . $msg, $res->status());
+    }
+
+    /**
+     * Where to send a site's sitemap: its property on which the account is Owner or Full (the one typed in first),
+     * else the one it would read from, so Google answers and DS AXIS can say why. seen = the properties of this site
+     * the account is on, with its permission ('siteFullUser' ...); null when Search Console could not be asked.
+     *
+     * @return array{property: ?string, seen: ?array}
+     */
+    public function sitemapProperty(SeoSite $site, string $sitemap): array
+    {
+        $typed = trim((string) $site->gscProperty);
+        try {
+            $all = $this->gscSites();
+        } catch (RuntimeException $e) {
+            if ($typed === '') {
+                throw $e;
+            }
+
+            return ['property' => $typed, 'seen' => null];
+        }
+        $host = strtolower((string) (parse_url($sitemap, PHP_URL_HOST) ?: $site->host));
+        $seen = [];
+        foreach ($all as $url => $level) {
+            $domain = str_starts_with($url, 'sc-domain:') ? strtolower(substr($url, 10)) : null;
+            if ($url === $typed || ($domain !== null ? ($host === $domain || str_ends_with($host, '.' . $domain)) : str_starts_with($sitemap, $url))) {
+                $seen[$url] = $level;
+            }
+        }
+        $sends = array_keys(array_filter($seen, fn ($l) => in_array($l, self::SENDS, true)));
+        usort($sends, fn ($a, $b) => [$b === $typed, str_starts_with($b, 'sc-domain:'), strlen($b)] <=> [$a === $typed, str_starts_with($a, 'sc-domain:'), strlen($a)]);
+        if ($sends) {
+            return ['property' => $sends[0], 'seen' => $seen];
+        }
+
+        return ['property' => $typed !== '' ? $typed : $this->gscProperty($site, $all), 'seen' => $seen];
+    }
+
+    /** Google said no to a sitemap: what the account is on this property, and what to change, in plain words (≤ 300). */
+    public function refusedSitemap(string $property, ?array $seen, string $said): string
+    {
+        $who = $this->email();
+        $level = $seen === null ? null : ($seen[$property] ?? '');
+        if ($level === '') {
+            $out = 'Search Console said no: ' . $who . ' is not a user of ' . $property . '. Add exactly this email in Search Console > Settings > Users and permissions > Add user, with Full permission, then press Send now.';
+        } elseif ($level === 'siteRestrictedUser') {
+            $out = 'Search Console said no: ' . $who . ' is Restricted on ' . $property . '. Make it Full in Search Console > Settings > Users and permissions (⋮ beside it > Change permission), then press Send now.';
+        } elseif ($level !== null) {
+            $out = 'Search Console said no, though ' . $who . ' is ' . (self::LEVELS[$level] ?? $level) . ' on ' . $property . '. A new permission can take a few minutes to count: press Send now again later. Google said: ' . $said;
+        } else {
+            $out = $said;
+        }
+
+        return mb_substr($out, 0, 300);
     }
 
     /** The site's property: the one typed in, else the domain or URL-prefix property the account can read. */
-    public function gscProperty(SeoSite $site): ?string
+    public function gscProperty(SeoSite $site, ?array $sites = null): ?string
     {
         if (trim((string) $site->gscProperty) !== '') {
             return trim($site->gscProperty);
         }
-        $sites = $this->gscSites();
+        $sites ??= $this->gscSites();
         $h = $site->host;
         foreach (["sc-domain:$h", "https://$h/", "https://www.$h/", "http://$h/", "http://www.$h/"] as $p) {
             if (isset($sites[$p])) {

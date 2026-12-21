@@ -7,6 +7,7 @@ use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use App\Modules\SeoManager\Services\Desktop\Schedule;
+use App\Modules\SeoManager\Services\Desktop\SitemapPing;
 use App\Modules\SeoManager\Support\SeoDesktop;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -124,6 +125,25 @@ class DesktopAppController extends SeoController
 
         return $this->ok(($s->appStatus()['online'] ? 'The desktop app starts within 5 minutes.' : 'The desktop app starts when your computer is on and it is running.')
             . ($ready ? '' : ' No batch is switched to "Ready to be fixed" yet, so it will find nothing to do.'), self::state($s->refresh()));
+    }
+
+    /** "Send now": the site's sitemap to Search Console at once (after a permission was changed, say). */
+    public function sitemap(Request $request)
+    {
+        if (!DesktopApp::ready()) {
+            return $this->notReady();
+        }
+        $site = SeoSite::active()->forUser($this->uid())->find((int) $request->id);
+        if (!$site) {
+            return $this->fail('That website is not known. Reload the page.', 404);
+        }
+        $site->update(['sitemapTries' => 0]);
+        $sent = SitemapPing::send($site);
+        $site->refresh();
+        $state = self::state(SeoSetting::for($this->uid()));
+
+        return $sent ? $this->ok('Sent: Search Console has the sitemap of ' . $site->name . ' again. Google reads it soon.', $state)
+            : $this->fail($site->sitemapError ?: 'The sitemap was not sent.', 422, $state);
     }
 
     public function run(Request $request)
