@@ -30,6 +30,9 @@
 .aif-total small.text-secondary { display: block; font-size: 12px; line-height: 1.25; color: var(--aif-muted) !important; }
 .aif-total strong { display: block; font-size: 18px; line-height: 1.25; font-variant-numeric: tabular-nums; }
 .aif-total.is-hot { background: var(--aif-hot-bg); border-color: transparent; }
+.aif-total-btn { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.aif-total-btn:hover { border-color: var(--aif-icon); }
+.aif-total-btn:focus-visible { outline: 2px solid var(--aif-icon); outline-offset: 2px; }
 .aif-total.is-hot .aif-total-icon { background: rgba(244, 106, 106, .18); color: var(--aif-hot); }
 .aif-total.is-hot strong, .aif-total.is-hot small.text-secondary { color: var(--aif-hot) !important; }
 .aif-total.aif-enter { animation: aif-in .34s cubic-bezier(.2, .7, .3, 1) backwards; animation-delay: var(--aif-delay, 0ms); }
@@ -284,6 +287,7 @@
 <script src="{{ asset('ai-flow/ai-flow-builder.js') }}?v=1.3.1"></script>
 
 @include('outreach::partials._ai-flow-timeline')
+@include('outreach::partials._flow-emails')
 
 <script>
 $(document).ready(function() {
@@ -906,6 +910,9 @@ $(document).ready(function() {
         ['replied', 'Replied', 'bx-conversation']
     ];
     var totalsShown = null;
+    $('#totals').on('click', '[data-emails]', function() {
+        LfEmails.open({ flowId: FLOW_ID, kind: String($(this).data('emails')) });
+    });
 
     function renderTotals(t) {
         if (!t) {
@@ -916,9 +923,13 @@ $(document).ready(function() {
         if (first) {
             totalsShown = {};
             $('#totals').html(TOTALS.map(function(d, i) {
-                return '<div class="aif-total' + (still ? '' : ' aif-enter') + '" data-total="' + d[0] + '" style="--aif-delay: ' + (i * 45) + 'ms">' +
+                // "Emails sent" and "Opened" open the list of those emails (LfEmails, partials/_flow-emails)
+                var list = d[0] === 'sent' || d[0] === 'opened';
+                var tag = list ? 'button' : 'div';
+                return '<' + tag + (list ? ' type="button" data-emails="' + d[0] + '" title="' + (d[0] === 'opened' ? 'See who opened' : 'See the emails sent') + '"' : '') +
+                    ' class="aif-total' + (list ? ' aif-total-btn' : '') + (still ? '' : ' aif-enter') + '" data-total="' + d[0] + '" style="--aif-delay: ' + (i * 45) + 'ms">' +
                     '<span class="aif-total-icon" aria-hidden="true"><i class="bx ' + d[2] + '"></i></span>' +
-                    '<span><small class="text-secondary">' + d[1] + '</small><strong class="text-dark">0</strong></span></div>';
+                    '<span><small class="text-secondary">' + d[1] + (list ? ' <i class="bx bx-chevron-right" aria-hidden="true"></i>' : '') + '</small><strong class="text-dark">0</strong></span></' + tag + '>';
             }).join(''));
         }
         TOTALS.forEach(function(d, i) {

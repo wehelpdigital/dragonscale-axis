@@ -100,7 +100,9 @@ class AiFlowsController extends Controller
 
             $runs = OutreachFlowRun::query()->active()->forUser($userId)
                 ->groupBy('flowId', 'status')->selectRaw('flowId, status, COUNT(*) as n')->get();
-            $sent = OutreachEmailLog::query()->active()->forUser($userId)->whereNotNull('flowId')->sent()
+            // Sent, also the ones that bounced later: what the flow's own page and the list behind the number count.
+            $sent = OutreachEmailLog::query()->active()->forUser($userId)->whereNotNull('flowId')
+                ->whereIn('status', [OutreachEmailLog::STATUS_SENT, OutreachEmailLog::STATUS_BOUNCED])
                 ->groupBy('flowId')->selectRaw('flowId, COUNT(*) as n')->pluck('n', 'flowId');
             $opened = OutreachEmailLog::query()->active()->forUser($userId)->whereNotNull('flowId')->sent()->whereNotNull('openedAt')
                 ->groupBy('flowId')->selectRaw('flowId, COUNT(*) as n')->pluck('n', 'flowId');

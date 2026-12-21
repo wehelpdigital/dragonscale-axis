@@ -5,6 +5,7 @@ use App\Modules\OutreachEngine\Http\Controllers\BatchesController;
 use App\Modules\OutreachEngine\Http\Controllers\CompaniesController;
 use App\Modules\OutreachEngine\Http\Controllers\DashboardController;
 use App\Modules\OutreachEngine\Http\Controllers\FlowController;
+use App\Modules\OutreachEngine\Http\Controllers\FlowEmailsController;
 use App\Modules\OutreachEngine\Http\Controllers\InboxController;
 use App\Modules\OutreachEngine\Http\Controllers\InboxMailController;
 use App\Modules\OutreachEngine\Http\Controllers\LeadsController;
@@ -75,6 +76,11 @@ Route::get('/outreach-ai-flow-template', [AiFlowsController::class, 'templateGet
 Route::post('/outreach-ai-flow-template-save', [AiFlowsController::class, 'templateSave'])->name('outreach.aiflows.templateSave')->middleware('auth');
 Route::get('/outreach-ai-flow-runs', [AiFlowsController::class, 'runs'])->name('outreach.aiflows.runs')->middleware('auth');
 Route::get('/outreach-ai-flow-timeline', [AiFlowsController::class, 'timeline'])->name('outreach.aiflows.timeline')->middleware('auth');
+// The emails behind the "N emails sent" / "N opened" numbers, one email as it went out, and a test copy to
+// an address the admin types (counts nothing, changes nothing; FlowEmailsController).
+Route::get('/outreach-ai-flow-emails', [FlowEmailsController::class, 'index'])->name('outreach.aiflows.emails')->middleware('auth');
+Route::get('/outreach-ai-flow-email', [FlowEmailsController::class, 'show'])->name('outreach.aiflows.email')->middleware('auth');
+Route::post('/outreach-ai-flow-email-test', [FlowEmailsController::class, 'test'])->name('outreach.aiflows.emailTest')->middleware(['auth', 'throttle:10,1,lf-test-send']);
 Route::post('/outreach-ai-flow-run-action', [AiFlowsController::class, 'runAction'])->name('outreach.aiflows.runAction')->middleware('auth');
 Route::get('/outreach-ai-flow-review', [AiFlowsController::class, 'review'])->name('outreach.aiflows.review')->middleware('auth');
 Route::get('/outreach-ai-flow-review-data', [AiFlowsController::class, 'reviewData'])->name('outreach.aiflows.reviewData')->middleware('auth');

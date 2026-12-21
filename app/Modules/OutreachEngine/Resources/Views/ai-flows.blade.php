@@ -160,6 +160,10 @@
 .aifl-stat b { display: block; font-size: 18px; line-height: 1.25; font-weight: 600; color: var(--aifp-count); font-variant-numeric: tabular-nums; }
 .aifl-stat span { display: block; font-size: 12px; color: var(--aifp-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .aifl-stat.is-hot { background: var(--aifp-hot-bg); }
+.aifl-stat-btn { border: 0; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: box-shadow .15s ease, background-color .15s ease; }
+.aifl-stat-btn:hover { box-shadow: inset 0 0 0 1px #556ee6; }
+.aifl-stat-btn:focus-visible { outline: 2px solid #556ee6; outline-offset: 2px; }
+.aifl-stat-btn span i { font-size: 13px; vertical-align: -2px; }
 .aifl-stat.is-hot b, .aifl-stat.is-hot span { color: var(--aifp-hot); }
 .aifl-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-top: 10px; font-size: 12.5px; color: var(--aifp-muted); }
 .aifl-foot i { vertical-align: -2px; margin-right: 3px; }
@@ -862,7 +866,12 @@ $(document).ready(function() {
         return '<b data-from="' + from + '" data-to="' + to + '">' + fmt(from) + '</b>';
     }
 
-    function listTile(key, value, label, hot) {
+    function listTile(key, value, label, hot, emails, flowId) {
+        // "emails sent" and "opened" open the list of those emails (LfEmails, partials/_flow-emails)
+        if (emails) {
+            return '<button type="button" class="aifl-stat aifl-stat-btn" data-emails="' + emails + '" data-flow="' + flowId + '" title="' + (emails === 'opened' ? 'See who opened' : 'See the emails sent') + '">' +
+                listCounted(key, value) + '<span>' + esc(label) + ' <i class="bx bx-chevron-right" aria-hidden="true"></i></span></button>';
+        }
         return '<div class="aifl-stat' + (hot ? ' is-hot' : '') + '">' + listCounted(key, value) + '<span>' + esc(label) + '</span></div>';
     }
 
@@ -918,8 +927,8 @@ $(document).ready(function() {
             var stats = listTile(k('in'), f.inFlow, 'in the flow') +
                 (f.needsYou ? listTile(k('needs'), f.needsYou, 'need you', true) : '') +
                 listTile(k('done'), f.finished, 'finished') +
-                listTile(k('sent'), f.sent, 'emails sent') +
-                listTile(k('opened'), f.opened, 'opened');
+                listTile(k('sent'), f.sent, 'emails sent', false, 'sent', f.id) +
+                listTile(k('opened'), f.opened, 'opened', false, 'opened', f.id);
 
             var total = Number(f.inFlow || 0) + Number(f.finished || 0);
             var share = total ? Math.max(0, Math.min(1, Number(f.finished || 0) / total)) : 0;
@@ -1540,4 +1549,10 @@ $(document).ready(function() {
 </script>
 
 @include('outreach::partials._flow-reports-js')
+@include('outreach::partials._flow-emails')
+<script>
+    $('#flowRows').on('click', '[data-emails]', function () {
+        LfEmails.open({ flowId: Number($(this).data('flow')), kind: String($(this).data('emails')) });
+    });
+</script>
 @endsection
