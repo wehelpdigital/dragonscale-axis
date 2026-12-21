@@ -145,7 +145,6 @@ class MeetlyClientsController extends MeetlyController
             'meetingMinutes' => ['used' => (int) ($u['meetingMinutes'] ?? 0), 'cap' => (int) ($u['meetingCapMinutes'] ?? 0)],
             'storage' => ['used' => self::bytes((int) ($u['storageBytes'] ?? 0)), 'cap' => self::bytes((int) ($u['storageCapBytes'] ?? 0)),
                 'pct' => (int) ($u['storageCapBytes'] ?? 0) > 0 ? min(100, (int) round(100 * (int) ($u['storageBytes'] ?? 0) / (int) $u['storageCapBytes'])) : 0],
-            'transcription' => ['used' => (int) ($u['transcriptionMinutes'] ?? 0), 'cap' => (int) ($u['transcriptionCapMinutes'] ?? 0)],
             'webinarTime' => self::liveWebinarTime(is_array($d['webinarTime'] ?? null) ? $d['webinarTime'] : []),
             'recordings' => is_array($d['recordings'] ?? null) ? count($d['recordings']) : (int) ($d['recordings'] ?? 0),
             'meetings' => array_map(fn ($m) => [

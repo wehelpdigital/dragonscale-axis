@@ -286,7 +286,6 @@ $(function () {
                         + d.webinarTime.lots.map((l) => '<tr><td class="text-dark">' + esc(time(l.minutes)) + (l.note ? '<div class="sub">' + esc(l.note) + '</div>' : '') + '</td><td class="text-end text-dark">' + esc(time(l.left)) + '</td><td class="text-secondary">' + esc(l.expiresAt) + '</td><td class="text-secondary">' + esc(l.source) + '</td></tr>').join('')
                         + '</tbody></table></div>' : '')
                     + (d.meetingMinutes.cap > 0 ? meter(d.meetingMinutes.used, d.meetingMinutes.cap, 'Free meeting minutes') : '')
-                    + meter(d.transcription.used, d.transcription.cap, 'Transcription minutes')
                     + '<div class="mb-3"><div class="d-flex justify-content-between small"><span class="text-dark">Storage</span><span class="text-secondary">' + esc(d.storage.used) + ' / ' + esc(d.storage.cap) + '</span></div>'
                     + '<div class="meter"><div style="width:' + d.storage.pct + '%"></div></div></div>'
                     + (d.meetings.length ? '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead class="table-light"><tr><th>Meeting</th><th>Started</th><th class="text-end">Min</th><th class="text-end">Peak</th><th>Engine</th></tr></thead><tbody>'
