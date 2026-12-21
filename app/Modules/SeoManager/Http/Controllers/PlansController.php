@@ -438,19 +438,4 @@ class PlansController extends SeoController
 
         return response()->download($path, 'seo-plan-' . $b->businessKey . '-batch-' . $b->number . '-' . Carbon::now('Asia/Manila')->format('Y-m-d') . '.zip', ['Content-Type' => 'application/zip', 'Cache-Control' => 'no-store, private'])->deleteFileAfterSend(true);
     }
-
-    // ------------------------------------------------------------------
-
-    /** After this answer is sent (seo:work does it too, within a minute). */
-    private function later(array $do, ...$args): void
-    {
-        if (!config('seo.run_after_response', true)) {
-            return;
-        }
-        dispatch(function () use ($do, $args) {
-            @set_time_limit(0);
-            @ignore_user_abort(true);
-            call_user_func_array($do, $args);
-        })->afterResponse();
-    }
 }

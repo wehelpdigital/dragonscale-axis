@@ -252,26 +252,41 @@ final class PageSpeed
     // ------------------------------------------------------------------ does it work?
 
     /**
-     * Tries it on one page. A wrong or blocked key is refused at once; a test that takes longer than
-     * we wait means Google let us in.
+     * Tries it on one page. A wrong or blocked key is refused at once (well under a second); a test
+     * takes Google up to a minute, and a page must not wait for that (the server stops a request that
+     * takes long, and the admin saw "Something went wrong"). So: no refusal in $seconds = Google let us
+     * in ("pending"), and finish() gets the numbers after the answer.
      *
      * @return array what report() gives
      */
-    public function check(string $url): array
+    public function check(string $url, int $seconds = 8): array
     {
-        $r = $this->tests([$url], 45, false)[$url];
+        $r = $this->tests([$url], $seconds, false)[$url];
         $host = preg_replace('/^www\./', '', (string) parse_url($url, PHP_URL_HOST));
         if (is_array($r)) {
             return $this->report('It works: ' . $host . ' has a speed score of ' . ($r['score'] ?? '?') . ' of 100 on a phone' . ($r['source'] === 'field' ? ', with real visitors\' numbers' : '') . '.');
         }
         if ($r->kind === 'slow') {
-            return $this->report('Google let us in. Its test of ' . $host . ' takes longer than we wait here: the next check shows the numbers.');
+            return $seconds > 30 ? $this->report('Google let us in. Its test of ' . $host . ' takes very long now: the next check shows the numbers.')
+                : $this->report('Google let us in. It tests ' . $host . ' on a phone now: the score is here in about a minute.') + ['pending' => true];
         }
         if ($r->kind === 'page') {
             return $this->report('Google let us in, but could not test ' . $host . ' now. The next check tries again.');
         }
 
         return $this->report($r);
+    }
+
+    /** The rest of a pending check, after the page got its answer. */
+    public static function finish(int $userId, string $url): void
+    {
+        $s = SeoSetting::for($userId);
+        $psi = self::for($s);
+        if (!$psi) {
+            return;   // the key was removed meanwhile
+        }
+        $t = $psi->check($url, 90);
+        self::remember($userId, $t);
     }
 
     /**
@@ -320,6 +335,9 @@ final class PageSpeed
         $account = GoogleAuth::credentials($s)[0];
         $last = $account || $s->psiKey() ? Cache::get('seo:psi:state:' . $s->usersId) : null;
         $last = is_array($last) && isset($last['tries']) ? $last : null;   // else kept by an older release
+        if (!empty($last['pending']) && ($last['at'] ?? '') < Carbon::now('Asia/Manila')->subMinutes(5)->format('Y-m-d H:i')) {
+            $last = ['pending' => false, 'message' => 'Google let us in. The next check shows the numbers.'] + $last;   // the rest of the test never came back
+        }
         $in = !empty($account['project_id']) && preg_match('/^[a-z0-9:.\-]{4,80}$/', (string) $account['project_id']) ? '?project=' . $account['project_id'] : '';
 
         return [

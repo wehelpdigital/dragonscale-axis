@@ -191,6 +191,9 @@ class SettingsController extends SeoController
 
             return $this->ok('The key is removed.', $this->state($s));
         }
+        if ($request->boolean('look')) {   // the page asks how the test in the background went
+            return $this->ok('', $this->state($s));
+        }
         $test = $request->boolean('test');
         $key = $test ? (string) $s->psiKey() : trim((string) $request->input('key'));
         if (!$test && !preg_match('/^[0-9A-Za-z_\-.]{30,200}$/', $key)) {
@@ -201,8 +204,9 @@ class SettingsController extends SeoController
             return $this->fail('Save the Google service account key (Google, above) first, or paste an API key.');
         }
         $site = SeoSite::active()->forUser($this->uid())->orderBy('id')->get()->first(fn ($x) => PlanChecks::isPublic($x->url));
-        @set_time_limit(180);
-        $t = $psi->check($site ? $site->url : 'https://example.com/');
+        @set_time_limit(90);
+        $url = $site ? $site->url : 'https://example.com/';
+        $t = $psi->check($url);
         $refused = collect($t['tries'])->firstWhere('way', 'key');
         $keep = !$test && (!$refused || (!$t['ok'] && !in_array($refused['kind'], ['key', 'type'], true)));
         if ($keep) {
@@ -215,6 +219,9 @@ class SettingsController extends SeoController
         if (!$t['ok']) {
             return $keep || $test ? $this->ok(($test ? '' : 'The key is saved, but it does not work yet. ') . $t['message'], $this->state($s) + ['works' => false])
                 : $this->fail($refused['message'] . ' It is not saved.' . ($refused['said'] ? ' Google said: ' . $refused['said'] : ''), 422, $this->state($s));
+        }
+        if (!empty($t['pending'])) {
+            $this->later([PageSpeed::class, 'finish'], $this->uid(), $url);
         }
         $done = Plans::speedIsOn($this->uid(), Auth::user()->name ?? 'you');
 

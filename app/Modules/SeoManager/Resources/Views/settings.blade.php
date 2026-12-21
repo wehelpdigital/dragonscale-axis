@@ -337,7 +337,7 @@
         const WAY = { key: 'With your API key', account: 'With the Google service account' };
         const tried = (t) => '<div class="mt-1"><strong>' + WAY[t.way] + ':</strong> ' + esc(t.message) + (t.link ? ' <a href="' + esc(t.link) + '" target="_blank" rel="noopener">Open that page in Google Cloud<i class="bx bx-link-external ms-1" aria-hidden="true"></i></a>' : '') +
             (t.said ? '<div class="text-secondary" style="overflow-wrap: anywhere;">Google said: ' + esc(t.said) + '</div>' : '') + '</div>';
-        $('#pState').html(on ? '<span class="badge bg-success"><i class="bx bx-check me-1"></i>On</span> <span class="small text-secondary">' + esc(last.message) + ' ' + (last.way === 'account' ? 'Through the Google service account, no key needed.' : 'With your API key.') + ' (' + esc(last.at) + ')</span>'
+        $('#pState').html(on ? '<span class="badge bg-success"><i class="bx bx-check me-1"></i>On</span> ' + (last.pending ? '<i class="bx bx-loader-alt bx-spin text-dark" aria-hidden="true"></i> ' : '') + '<span class="small text-secondary">' + esc(last.message) + ' ' + (last.way === 'account' ? 'Through the Google service account, no key needed.' : 'With your API key.') + ' (' + esc(last.at) + ')</span>'
             : last ? '<div class="alert alert-warning text-dark mb-0 small"><i class="bx bx-error me-1"></i><strong>It does not work yet.</strong>' + (last.tries || []).map(tried).join('') + '</div>'
             : '<span class="badge bg-light text-dark"><i class="bx bx-minus me-1"></i>' + (sp.own ? 'Key saved, not tried yet' : 'Off') + '</span> <span class="small text-secondary">' + (sp.own ? 'press Test' : 'speed on phones is not tested yet') + '</span>');
         $('#pAccount').prop('hidden', on || !sp.account);
@@ -416,13 +416,21 @@
     });
     // the PageSpeed key: Google's own test of a page takes up to a minute
     $('#pHow').on('click', () => keyBox($('#pKeyBox').prop('hidden')));
+    // Google let us in and still tests the page: its score comes by itself
+    let looking = null;
+    function look(n) {
+        clearTimeout(looking);
+        if (!S.speed.last || !S.speed.last.pending || n > 12) { return; }
+        looking = setTimeout(() => Seo.post(R.psi, { look: 1 }, { quiet: true }).then((res) => { S = res.data; render(); look(n + 1); }, () => look(n + 1)), 10000);
+    }
+    look(0);
     function tryKey(data, $b) {
         const html = $b.html(), $all = $('#pSave, #pTest, #pClear, #pKey').prop('disabled', true);
-        $b.html('<i class="bx bx-loader-alt bx-spin me-1"></i>Testing with Google…');
-        $('#pState').html('<span class="small text-dark">Google tests one of your websites on a phone now. This can take up to a minute.</span>');
+        $b.html('<i class="bx bx-loader-alt bx-spin me-1"></i>Asking Google…');
+        $('#pState').html('<span class="small text-dark">Asking Google…</span>');
         return Seo.post(R.psi, data).then((res) => {
             (res.data.works ? toastr.success : toastr.warning)(res.message, '', { timeOut: 10000 });
-            $('#pKey').val(''); S = res.data; if (res.data.works) { keyBox(false); }
+            $('#pKey').val(''); S = res.data; if (res.data.works) { keyBox(false); } look(0);
         }, () => {}).finally(() => { $all.prop('disabled', false); $b.html(html); render(); });
     }
     $('#pForm').on('submit', function (e) {

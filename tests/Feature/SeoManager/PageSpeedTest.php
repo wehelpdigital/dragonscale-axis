@@ -9,6 +9,7 @@ use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Services\Analyzer;
 use App\Modules\SeoManager\Services\PageSpeed;
 use App\Modules\SeoManager\Services\PageSpeedError;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Http;
 
 /**
@@ -186,10 +187,11 @@ class PageSpeedTest extends SeoTestCase
     public function test_settings_try_the_key_and_the_plans_item_is_done(): void
     {
         $now = Http::response(self::refused(400, 'API_KEY_INVALID', 'API key not valid. Please pass a valid API key.'), 400);
-        $asked = [];
+        $asked = $waits = [];
         Http::fake([
-            'www.googleapis.com/pagespeedonline/*' => function ($r) use (&$now, &$asked) {
+            'www.googleapis.com/pagespeedonline/*' => function ($r, $options) use (&$now, &$asked, &$waits) {
                 $asked[] = $r['url'];
+                $waits[] = $options['timeout'];
 
                 return $now;
             },
@@ -234,8 +236,26 @@ class PageSpeedTest extends SeoTestCase
         $this->assertSame(self::KEY, SeoSetting::for($site->usersId)->psiKey());
 
         // slower than we wait: Google took it (a wrong key is refused at once)
-        $now = Http::failedConnection('cURL error 28: Operation timed out after 45000 milliseconds');
-        $save(['test' => 1])->assertOk()->assertJsonPath('data.works', true);
+        // and the page does not wait for its test: the server stops a request that takes long
+        $now = Http::failedConnection('cURL error 28: Operation timed out after 8000 milliseconds');
+        $r = $save(['test' => 1])->assertOk()->assertJsonPath('data.works', true)->assertJsonPath('data.speed.last.pending', true);
+        $this->assertStringContainsString('the score is here in about a minute', $r->json('message'));
+        $this->assertLessThanOrEqual(8, max($waits), 'the page never waits longer');
+        $now = Http::response(self::answer(0.71));   // the rest, after the answer
+        PageSpeed::finish($site->usersId, 'https://anee.io');
+        $r = $save(['look' => 1])->assertOk();
+        $this->assertStringStartsWith('It works: anee.io has a speed score of 71', $r->json('data.speed.last.message'));
+        $this->assertNull($r->json('data.speed.last.pending'));
+        $this->assertSame(90, end($waits));
+
+        // it never came back: no "in a minute" for ever; and refused after all: told
+        $now = Http::failedConnection('cURL error 28: Operation timed out after 8000 milliseconds');
+        $save(['test' => 1])->assertOk();
+        Carbon::setTestNow(Carbon::now()->addMinutes(7));
+        $this->assertSame([false, 'Google let us in. The next check shows the numbers.'], array_values(\Illuminate\Support\Arr::only($save(['look' => 1])->json('data.speed.last'), ['pending', 'message'])));
+        $now = Http::response(self::refused(403, 'API_KEY_SERVICE_BLOCKED', 'Requests to this API are blocked.'), 403);
+        PageSpeed::finish($site->usersId, 'https://anee.io');
+        $save(['look' => 1])->assertJsonPath('data.speed.last.ok', false)->assertJsonPath('data.speed.last.tries.0.kind', 'limited');
 
         $page = $this->actingAs($this->admin())->get('/seo-settings')->assertOk();
         foreach ([PageSpeed::LIBRARY, PageSpeed::LIBRARY_CRUX, PageSpeed::CREDENTIALS] as $u) {   // the way with a key

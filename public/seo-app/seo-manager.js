@@ -54,7 +54,9 @@
                 resolve(res);
             }).fail(function (xhr) {
                 var res = xhr.responseJSON || {};
-                var msg = res.message || (xhr.status === 419 ? 'The page was open too long. Reload it and try again.' : 'Something went wrong (' + (xhr.status || 'no answer') + ').');
+                var msg = res.message || (xhr.status === 419 ? 'The page was open too long. Reload it and try again.'
+                    : [0, 408, 502, 503, 504, 520, 522, 524].indexOf(xhr.status) > -1 ? 'The server took too long, or could not be reached (' + (xhr.status || 'no answer') + '). Reload the page to see if it went through.'
+                    : 'Something went wrong (' + xhr.status + ').');
                 if (!opts.quiet) { w.toastr && w.toastr.error(msg); }
                 reject({ success: false, message: msg, data: res.data || null, status: xhr.status });
             });
