@@ -19,7 +19,7 @@ class SeoPlanBatch extends BaseModel
 
     protected $fillable = [
         'usersId', 'businessKey', 'planId', 'number', 'status', 'startedAt', 'doneAt', 'doneBy',
-        'baseline', 'records', 'nextRecordAt', 'delete_status',
+        'baseline', 'records', 'nextRecordAt', 'readyToFix', 'readyAt', 'readyBy', 'delete_status',
     ];
 
     protected $casts = [
@@ -29,6 +29,8 @@ class SeoPlanBatch extends BaseModel
         'startedAt' => 'datetime',
         'doneAt' => 'datetime',
         'nextRecordAt' => 'datetime',
+        'readyToFix' => 'boolean',
+        'readyAt' => 'datetime',
     ];
 
     public function scopeActive($query)
@@ -81,6 +83,9 @@ class SeoPlanBatch extends BaseModel
             'confirmed' => $done->where('checkState', SeoPlanItem::OK)->count(),
             'notSeen' => $done->whereIn('checkState', [SeoPlanItem::MISSING, SeoPlanItem::BACK])->count(),
             'waiting' => $done->where('checkState', SeoPlanItem::WAITING)->count(),
+            'ready' => (bool) $this->readyToFix,   // the desktop app may fix it (Services\Desktop)
+            'readyAt' => $fmt($this->readyAt),
+            'readyBy' => $this->readyBy,
         ];
     }
 }

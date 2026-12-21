@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\SeoManager\Http\Controllers\DashboardController;
+use App\Modules\SeoManager\Http\Controllers\DesktopAppController;
 use App\Modules\SeoManager\Http\Controllers\IssuesController;
 use App\Modules\SeoManager\Http\Controllers\KeywordsController;
 use App\Modules\SeoManager\Http\Controllers\PlansController;
@@ -106,4 +107,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/seo-settings-ext-key', [SettingsController::class, 'extKey'])->name('seo.settings.ext-key');
     Route::get('/seo-settings-ext-status', [SettingsController::class, 'extStatus'])->name('seo.settings.ext-status');
     Route::get('/seo-settings-ext-download', [SettingsController::class, 'extDownload'])->name('seo.settings.ext-download');
+
+    // the desktop app (Settings > Desktop app; Services\Desktop)
+    Route::get('/seo-app-status', [DesktopAppController::class, 'status'])->name('seo.app.status');
+    Route::post('/seo-app-key', [DesktopAppController::class, 'key'])->name('seo.app.key');
+    Route::post('/seo-app-save', [DesktopAppController::class, 'save'])->name('seo.app.save');
+    Route::post('/seo-app-now', [DesktopAppController::class, 'now'])->name('seo.app.now');
+    Route::get('/seo-app-run', [DesktopAppController::class, 'run'])->name('seo.app.run');
+    Route::get('/seo-app-download', [DesktopAppController::class, 'download'])->name('seo.app.download');
 });

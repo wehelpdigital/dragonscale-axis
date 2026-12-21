@@ -4,6 +4,13 @@
 
 @section('css')
 @include('seo::_css')
+<style>
+    #app .seo-app-when { border: 1px solid #e3e7f0; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+    #app .seo-app-days { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    #app .seo-app-days .btn { min-width: 46px; }
+    #app .seo-app-when :disabled + .btn { opacity: .5; }
+    .seo-app-log { white-space: pre-wrap; word-break: break-word; font-size: 12px; color: #191919; background: #f8f9fa; border-radius: 8px; padding: 12px; max-height: 60vh; margin: 0; }
+</style>
 @endsection
 
 @section('content')
@@ -85,12 +92,21 @@
                         <hr>
                         <form id="pForm" novalidate>
                             <h6 class="text-dark mb-1"><i class="bx bx-mobile-alt me-1"></i>Speed on phones (Core Web Vitals)</h6>
-                            <p class="small text-secondary mb-2">With a free Google API key, each check tests the home page and the busiest pages in PageSpeed Insights on a phone: real visitors' loading, tapping and layout-shift numbers, and what to fix first. Make it in Google Cloud &gt; APIs &amp; Services &gt; Credentials &gt; Create credentials &gt; API key, with the PageSpeed Insights API turned on.</p>
-                            <div id="pState" class="mb-2"></div>
+                            <p class="small text-secondary mb-2">With a free Google key, every check and analysis tests each website's home page and busiest pages on a phone in PageSpeed Insights: how fast they load for real visitors, and what to fix first. What it finds goes into the <a href="{{ route('seo.plans') }}">Action plan</a>.</p>
+                            <div id="pState" class="mb-2" aria-live="polite"></div>
+                            <button type="button" class="btn btn-link btn-sm p-0 mb-2" id="pHow" aria-expanded="false" aria-controls="pSteps">How to get the key</button>
+                            <ol class="seo-steps-list small" id="pSteps" hidden>
+                                <li>Open <a href="{{ \App\Modules\SeoManager\Services\PageSpeed::LIBRARY }}" target="_blank" rel="noopener">PageSpeed Insights API<i class="bx bx-link-external ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a> in Google Cloud. At the top of the page pick a project (the one of your service account is fine), then press <strong>Enable</strong>. If it says <strong>Manage</strong>, it is on already.</li>
+                                <li>Do the same for the <a href="{{ \App\Modules\SeoManager\Services\PageSpeed::LIBRARY_CRUX }}" target="_blank" rel="noopener">Chrome UX Report API<i class="bx bx-link-external ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>. It has the real visitors' numbers, which Google plans to take out of the first one.</li>
+                                <li>Open <a href="{{ \App\Modules\SeoManager\Services\PageSpeed::CREDENTIALS }}" target="_blank" rel="noopener">Credentials<i class="bx bx-link-external ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a> in the same project. Press <strong>Create credentials</strong>, then <strong>API key</strong>.</li>
+                                <li>Name it "DS AXIS speed". Under <strong>Application restrictions</strong> leave <strong>None</strong>. Under <strong>API restrictions</strong> choose <strong>Restrict key</strong> and tick the two APIs above, so the key is useless for anything else. Press <strong>Create</strong>.</li>
+                                <li>Copy the key, paste it here and press <strong>Save and test</strong>. A new key can take a few minutes to start working.</li>
+                            </ol>
                             <label for="pKey" class="visually-hidden">PageSpeed Insights API key</label>
                             <div class="d-flex flex-wrap gap-2">
                                 <input type="password" class="form-control w-auto flex-grow-1" id="pKey" autocomplete="off" placeholder="AIza…">
-                                <button type="submit" class="btn btn-primary btn-sm"><i class="bx bx-save me-1"></i>Save</button>
+                                <button type="submit" class="btn btn-primary btn-sm" id="pSave"><i class="bx bx-save me-1"></i>Save and test</button>
+                                <button type="button" class="btn btn-light btn-sm" id="pTest"><i class="bx bx-check-shield me-1"></i>Test</button>
                                 <button type="button" class="btn btn-light btn-sm" id="pClear"><i class="bx bx-trash text-danger me-1"></i>Remove</button>
                             </div>
                         </form>
@@ -176,6 +192,100 @@
                 </div>
             </div>
         </div>
+
+        {{-- the desktop app: fixes the batches switched "Ready to be fixed", analyzes by itself (Services\Desktop) --}}
+        @if (!empty($app))
+        <div class="card" id="app">
+            <div class="card-body">
+                <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+                    <div class="flex-grow-1" style="min-width: 260px; max-width: 900px;">
+                        <h4 class="card-title text-dark mb-1"><i class="bx bx-desktop me-1"></i>Desktop app: fixes the websites by itself</h4>
+                        <p class="small text-secondary mb-0">A small Windows app that stays in the taskbar. On the days below it takes the batches you switched to
+                            <strong class="text-dark">Ready to be fixed</strong> in the <a href="{{ route('seo.plans') }}">Action plan</a>, fixes them with Claude Code on that computer
+                            (in each website's own git folder, following your notes for the AI), pushes the changes and sends the sitemap to Google. DS AXIS analyzes every website by itself too.</p>
+                    </div>
+                    <div id="dState"></div>
+                </div>
+                <div class="row g-4">
+                    <div class="col-lg-6">
+                        <h5 class="font-size-14 text-dark mb-2">Set it up once</h5>
+                        <ol class="seo-steps-list small">
+                            <li><strong>Download the app</strong> and open it. Windows may say "Windows protected your PC": press <strong>More info</strong>, then <strong>Run anyway</strong>. It goes to the taskbar, by the clock.</li>
+                            <li>The computer needs <strong>Claude Code</strong>, signed in (the one in VS Code is enough), and <strong>Git</strong> that can push to the websites' GitHub.</li>
+                            <li>Press <strong>Make a connection code</strong> below. Right-click the app's icon in the taskbar, open <strong>Settings</strong> and paste it.</li>
+                            <li>In the app's <strong>Websites</strong> tab, pick each website's folder on the computer (the git clone of its GitHub).</li>
+                            <li>For the sitemap: in each website's Search Console give the Google service account <strong>Full</strong> permission (Restricted can read, not send a sitemap).</li>
+                        </ol>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a href="{{ route('seo.app.download') }}" class="btn btn-primary btn-sm" id="dDownload"><i class="bx bx-download me-1"></i>Download the app</a>
+                            <button type="button" class="btn btn-light btn-sm" id="dKey"><i class="bx bx-key me-1"></i>Make a connection code</button>
+                        </div>
+                        <div class="mt-3" id="dNewKey" hidden>
+                            <div class="small text-dark mb-1">The connection code (shown only now; it works like a password):</div>
+                            <div class="seo-keybox" id="dKeyText"></div>
+                            <button type="button" class="btn btn-sm btn-light mt-2" id="dCopy"><i class="bx bx-copy me-1"></i>Copy</button>
+                        </div>
+                        <h5 class="font-size-14 text-dark mt-4 mb-2">Websites</h5>
+                        <div id="dSites"></div>
+                    </div>
+                    <div class="col-lg-6">
+                        <form id="dForm" novalidate>
+                            <fieldset class="seo-app-when">
+                                <div class="form-check form-switch mb-1">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="dFix">
+                                    <label class="form-check-label text-dark fw-semibold" for="dFix">Fix the batches that are ready, by itself</label>
+                                </div>
+                                <div class="seo-app-days" id="dFixDays" role="group" aria-label="Days to fix"></div>
+                                <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                    <label for="dFixTime" class="small text-dark mb-0">at</label>
+                                    <input type="time" class="form-control form-control-sm w-auto" id="dFixTime" step="300">
+                                    <span class="small text-secondary" id="dFixNext"></span>
+                                </div>
+                                <div class="small text-secondary mt-1">Missed because the computer was off? It runs as soon as the computer and the app are on.</div>
+                            </fieldset>
+                            <fieldset class="seo-app-when">
+                                <div class="form-check form-switch mb-1">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="dAnalyze">
+                                    <label class="form-check-label text-dark fw-semibold" for="dAnalyze">Analyze every website by itself</label>
+                                </div>
+                                <div class="seo-app-days" id="dAnalyzeDays" role="group" aria-label="Days to analyze"></div>
+                                <div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+                                    <label for="dAnalyzeTime" class="small text-dark mb-0">at</label>
+                                    <input type="time" class="form-control form-control-sm w-auto" id="dAnalyzeTime" step="300">
+                                    <span class="small text-secondary" id="dAnalyzeNext"></span>
+                                </div>
+                                <div class="small text-secondary mt-1">The complete analysis of each company, as "Analyze again" in the Action plan does: a new batch of things to do. DS AXIS does it, the computer can be off.</div>
+                            </fieldset>
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" role="switch" id="dReadyNew">
+                                <label class="form-check-label text-dark" for="dReadyNew">New batches are <strong>Ready to be fixed</strong> by themselves</label>
+                                <div class="small text-secondary">Off: you look at each new batch first and switch it on in the Action plan.</div>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2">
+                                <button type="submit" class="btn btn-primary btn-sm"><i class="bx bx-save me-1"></i>Save</button>
+                                <button type="button" class="btn btn-light btn-sm" id="dNow"><i class="bx bx-play me-1"></i>Fix now</button>
+                            </div>
+                        </form>
+                        <h5 class="font-size-14 text-dark mt-4 mb-2">Its last runs</h5>
+                        <div id="dRuns"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="dRunModal" tabindex="-1" aria-labelledby="dRunTitle" aria-hidden="true">
+            <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title text-dark" id="dRunTitle">What the run did</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body"><div id="dRunHead" class="small text-dark mb-2"></div><pre class="seo-app-log" id="dRunLog"></pre></div>
+                    <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button></div>
+                </div>
+            </div>
+        </div>
+        @endif
     </div>
 @endsection
 
@@ -191,7 +301,8 @@
         key: @json(route('seo.settings.ext-key')), status: @json(route('seo.settings.ext-status')),
     };
     const { esc } = Seo;
-    let S = @json($state);
+    let S = @json($state), stepsSet = false;
+    const steps = (show) => { $('#pSteps').prop('hidden', !show); $('#pHow').text(show ? 'Hide the steps' : 'How to get the key').attr('aria-expanded', show ? 'true' : 'false'); };
     const MODEL_NAMES = { 'claude-opus-5-5': 'Claude Opus 5.5 (best, the default)', 'claude-sonnet-5-5': 'Claude Sonnet 5.5 (faster)', 'claude-fable-5-2': 'Claude Fable 5.2 (most capable, costs more)', 'claude-haiku-5-5': 'Claude Haiku 5.5 (fastest, cheapest)' };
 
     function render() {
@@ -213,10 +324,13 @@
         const o = S.options;
         $('#oDaily').prop('checked', o.dailyAnalyze); $('#oCrawl').val(o.crawlLimit);
         $('#oResearch').prop('checked', o.autoResearch); $('#oResearchDays').val(o.researchDays);
-        $('#pState').html(S.speed.own
-            ? '<span class="badge bg-success"><i class="bx bx-check me-1"></i>Key saved</span> <span class="small text-secondary">each check tests speed on phones</span>'
-            : '<span class="badge bg-light text-dark"><i class="bx bx-minus me-1"></i>No key</span> <span class="small text-secondary">speed on phones is not tested</span>');
-        $('#pClear').toggle(!!S.speed.own);
+        const sp = S.speed, last = sp.last;
+        const fix = last && !last.ok && last.link ? ' <a href="' + esc(last.link) + '" target="_blank" rel="noopener">Open that page in Google Cloud<i class="bx bx-link-external ms-1" aria-hidden="true"></i></a>' : '';
+        $('#pState').html(!sp.own ? '<span class="badge bg-light text-dark"><i class="bx bx-minus me-1"></i>No key</span> <span class="small text-secondary">speed on phones is not tested</span>'
+            : last && !last.ok ? '<div class="alert alert-warning text-dark mb-0 small"><i class="bx bx-error me-1"></i><strong>The key does not work yet.</strong> ' + esc(last.message) + fix + '</div>'
+            : '<span class="badge bg-success"><i class="bx bx-check me-1"></i>' + (last ? 'On' : 'Key saved') + '</span> <span class="small text-secondary">' + (last ? esc(last.message) + ' (' + esc(last.at) + ')' : 'each check tests speed on phones') + '</span>');
+        $('#pClear, #pTest').toggle(!!sp.own);
+        if (!stepsSet) { stepsSet = true; steps(!sp.own); }
 
         const u = S.ub;
         $('#uState').html(u.connected
@@ -286,12 +400,24 @@
             autoResearch: $('#oResearch').is(':checked') ? 1 : 0, researchDays: $('#oResearchDays').val() })
             .then((res) => { toastr.success(res.message); S = res.data; render(); });
     });
+    // the PageSpeed key: Google's own test of a page takes up to a minute
+    $('#pHow').on('click', () => steps($('#pSteps').prop('hidden')));
+    function tryKey(data, $b) {
+        const html = $b.html(), $all = $('#pSave, #pTest, #pClear, #pKey').prop('disabled', true);
+        $b.html('<i class="bx bx-loader-alt bx-spin me-1"></i>Testing with Google…');
+        $('#pState').html('<span class="small text-dark">Google tests one of your websites on a phone now. This can take up to a minute.</span>');
+        return Seo.post(R.psi, data).then((res) => {
+            (res.data.works ? toastr.success : toastr.warning)(res.message, '', { timeOut: 10000 });
+            $('#pKey').val(''); S = res.data; if (res.data.works) { steps(false); }
+        }, () => {}).finally(() => { $all.prop('disabled', false); $b.html(html); render(); });
+    }
     $('#pForm').on('submit', function (e) {
         e.preventDefault();
         const key = $('#pKey').val().trim();
         if (!key) { toastr.warning('Paste the API key first.'); return; }
-        Seo.post(R.psi, { key }).then((res) => { toastr.success(res.message); $('#pKey').val(''); S = res.data; render(); });
+        tryKey({ key }, $('#pSave'));
     });
+    $('#pTest').on('click', function () { tryKey({ test: 1 }, $(this)); });
     $('#pClear').on('click', function () {
         Seo.confirm({ title: 'Remove the PageSpeed key?', text: 'Checks stop testing speed on phones.', okText: 'Remove', danger: true }).then((yes) => {
             if (yes) { Seo.post(R.psi, { clear: 1 }).then((res) => { toastr.success(res.message); S = res.data; render(); }); }
@@ -309,6 +435,94 @@
         } else { go(); }
     });
     $('#eCopy').on('click', () => Seo.copy($('#eKeyText').text()));
+
+    // ------------------------------------------------------------------ the desktop app
+    const D = { status: @json(route('seo.app.status')), key: @json(route('seo.app.key')), save: @json(route('seo.app.save')), now: @json(route('seo.app.now')), run: @json(route('seo.app.run')) };
+    let A = @json($app ?? null);
+    const SHORT = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 7: 'Sun' };
+    const RUN = { running: ['bg-info text-white', 'Running'], done: ['bg-success', 'Done'], failed: ['bg-danger', 'Failed'], stopped: ['bg-warning text-dark', 'Stopped'] };
+    const TRIG = { schedule: 'On its days', now: 'Fix now', missed: 'Missed day', manual: 'Started in the app' };
+    const plural = (n, one, many) => n + ' ' + (n === 1 ? one : (many || one + 's'));
+    function days(el, name, on) {
+        $(el).html(Object.keys(A.days).map((d) => '<input type="checkbox" class="btn-check" id="' + name + d + '" value="' + d + '"' + (on.includes(Number(d)) ? ' checked' : '') + ' autocomplete="off">' +
+            '<label class="btn btn-sm btn-outline-primary" for="' + name + d + '" title="' + esc(A.days[d]) + '">' + SHORT[d] + '</label>').join(''));
+    }
+    const picked = (el) => $(el).find('input:checked').map(function () { return Number(this.value); }).get();
+    function appForm() {
+        if (!A) { return; }
+        $('#dFix').prop('checked', A.fix.on); days('#dFixDays', 'dfd', A.fix.days); $('#dFixTime').val(A.fix.time);
+        $('#dAnalyze').prop('checked', A.analyze.on); days('#dAnalyzeDays', 'dad', A.analyze.days); $('#dAnalyzeTime').val(A.analyze.time);
+        $('#dReadyNew').prop('checked', A.readyNew);
+        whenOn();
+    }
+    function whenOn() {
+        $('#dFixDays input, #dFixTime').prop('disabled', !$('#dFix').is(':checked'));
+        $('#dAnalyzeDays input, #dAnalyzeTime').prop('disabled', !$('#dAnalyze').is(':checked'));
+    }
+    function app() {
+        if (!A) { return; }
+        const a = A.app;
+        let h;
+        if (!a.paired) { h = '<span class="badge bg-light text-dark"><i class="bx bx-minus me-1"></i>Not set up yet</span>'; }
+        else if (a.online) { h = '<span class="badge bg-success"><i class="bx bx-check me-1"></i>Running' + (a.machine ? ' on ' + esc(a.machine) : '') + '</span>'; }
+        else { h = '<span class="badge bg-warning text-dark"><i class="bx bx-power-off me-1"></i>' + (a.seenAt ? 'Off since ' + esc(a.seenAt) : 'Code made, the app has not connected yet') + '</span>'; }
+        if (a.paired && a.seenAt) { h += '<div class="small text-secondary mt-1">Version ' + esc(a.version || '?') + (a.online ? ', last seen ' + esc(a.seenAt) : '') + '</div>'; }
+        const newer = (x, y) => { const p = String(x).split('.').map(Number), q = String(y).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((p[i] || 0) !== (q[i] || 0)) { return (p[i] || 0) > (q[i] || 0); } } return false; };
+        if (a.version && A.latest && newer(A.latest, a.version)) { h += '<div class="mt-1"><span class="badge bg-info text-white">Version ' + esc(A.latest) + ' is out: download it again</span></div>'; }
+        if (A.running) { h += '<div class="small text-dark mt-1"><i class="bx bx-loader-alt bx-spin me-1"></i>Fixing now, since ' + esc(A.running.startedAt) + '</div>'; }
+        $('#dState').html(h);
+        $('#dDownload').toggleClass('disabled', !A.available).attr('aria-disabled', A.available ? null : 'true').attr('title', A.available ? null : 'Not on this server yet');
+        $('#dKey').html('<i class="bx bx-key me-1"></i>' + (a.paired ? 'Make a new connection code' : 'Make a connection code'));
+        $('#dFixNext').html(A.fix.on ? 'Next: ' + esc(A.fix.next) + '. ' + (A.ready ? '<a href="{{ route('seo.plans') }}">' + plural(A.ready, 'thing') + ' ready to be fixed</a>' : 'Nothing is switched ready to be fixed yet.') : 'Off: only Fix now runs it.');
+        $('#dAnalyzeNext').text(A.analyze.on ? 'Next: ' + A.analyze.next + (A.analyze.last ? ', last ' + A.analyze.last : '') : 'Off');
+        $('#dSites').html(A.sites.length ? '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th class="text-dark">Website</th><th class="text-dark">Folder in the app</th><th class="text-dark">Sitemap sent to Google</th></tr></thead><tbody>' +
+            A.sites.map((x) => '<tr><td class="text-dark">' + esc(x.name) + '<div class="small text-secondary">' + esc(x.business) + '</div></td>' +
+                '<td>' + (x.folder ? '<span class="badge bg-success"><i class="bx bx-check me-1"></i>Picked</span>' : '<span class="badge bg-light text-dark">Not picked</span>') + '</td>' +
+                '<td class="small">' + (x.sitemap.error ? '<span class="text-danger">' + esc(x.sitemap.error) + '</span>' : (x.sitemap.sentAt ? '<span class="text-dark">' + esc(x.sitemap.sentAt) + '</span>' : '<span class="text-secondary">Not yet</span>')) +
+                (x.sitemap.dueAt ? '<div class="text-secondary">Next: ' + esc(x.sitemap.dueAt) + '</div>' : '') + '</td></tr>').join('') +
+            '</tbody></table></div><div class="small text-secondary mt-2">Google decides when it reads the pages again; sending the sitemap asks it to look soon. Text changes DS AXIS makes itself (where it keeps the page) need no folder.</div>'
+            : '<div class="small text-secondary">No websites in SEO Manager yet.</div>');
+        const st = (r) => { const x = r.stats, out = []; if (x.fixed) { out.push(plural(x.fixed, 'thing fixed', 'things fixed')); } if (x.texts) { out.push(plural(x.texts, 'text changed', 'texts changed')); } if (x.pushed) { out.push(plural(x.pushed, 'website pushed', 'websites pushed')); }
+            if (x.notPossible) { out.push(x.notPossible + ' not possible'); } if (x.failed) { out.push(x.failed + ' failed'); } if (x.held) { out.push(x.held + ' left for later'); } if (x.person) { out.push(plural(x.person, 'needs', 'need') + ' you'); } return out.join(', ') || 'Nothing to do'; };
+        $('#dRuns').html(A.runs.length ? '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th class="text-dark">Started</th><th class="text-dark">Status</th><th class="text-dark">What it did</th><th></th></tr></thead><tbody>' +
+            A.runs.map((r) => { const b = RUN[r.status] || RUN.done; return '<tr><td class="text-dark small">' + esc(r.startedAt) + '<div class="text-secondary">' + esc(TRIG[r.trigger] || r.trigger) + (r.minutes ? ', ' + r.minutes + ' min' : '') + '</div></td>' +
+                '<td><span class="badge ' + b[0] + '">' + b[1] + '</span></td><td class="small text-dark">' + esc(st(r)) + (r.error ? '<div class="text-danger">' + esc(r.error) + '</div>' : '') + '</td>' +
+                '<td class="text-end"><button type="button" class="btn btn-sm btn-light" data-run="' + r.id + '"><i class="bx bx-detail me-1"></i>Log</button></td></tr>'; }).join('') + '</tbody></table></div>'
+            : '<div class="small text-secondary">No run yet.</div>');
+    }
+    if (A) {
+        appForm(); app();
+        $('#dFix, #dAnalyze').on('change', whenOn);
+        $('#dForm').on('submit', function (e) {
+            e.preventDefault();
+            const $b = $(this).find('[type=submit]').prop('disabled', true);
+            Seo.post(D.save, { autoFix: $('#dFix').is(':checked') ? 1 : 0, fixDays: picked('#dFixDays'), fixTime: $('#dFixTime').val(),
+                autoAnalyze: $('#dAnalyze').is(':checked') ? 1 : 0, analyzeDays: picked('#dAnalyzeDays'), analyzeTime: $('#dAnalyzeTime').val(), readyNew: $('#dReadyNew').is(':checked') ? 1 : 0 })
+                .then((res) => { toastr.success(res.message); A = res.data; appForm(); app(); }, () => {}).finally(() => $b.prop('disabled', false));
+        });
+        $('#dNow').on('click', function () {
+            const $b = $(this).prop('disabled', true);
+            Seo.post(D.now).then((res) => { toastr.success(res.message, '', { timeOut: 8000 }); A = res.data; app(); }, () => {}).finally(() => $b.prop('disabled', false));
+        });
+        $('#dKey').on('click', function () {
+            const go = () => Seo.post(D.key).then((res) => { toastr.success(res.message); $('#dKeyText').text(res.data.code); $('#dNewKey').prop('hidden', false); A = res.data.state; app(); }, () => {});
+            if (A.app.paired) {
+                Seo.confirm({ title: 'Make a new connection code?', text: 'The desktop app\'s current code stops working: paste the new one in the app.', okText: 'Make a new code' }).then((yes) => { if (yes) { go(); } });
+            } else { go(); }
+        });
+        $('#dCopy').on('click', () => Seo.copy($('#dKeyText').text()));
+        const runModal = new bootstrap.Modal(document.getElementById('dRunModal'));
+        $('#dRuns').on('click', '[data-run]', function () {
+            const $b = $(this).prop('disabled', true);
+            Seo.get(D.run, { id: $(this).data('run') }).then((res) => {
+                const r = res.data;
+                $('#dRunHead').text('Started ' + r.startedAt + (r.finishedAt ? ', finished ' + r.finishedAt : '') + (r.machine ? ', on ' + r.machine : '') + (r.version ? ', app ' + r.version : ''));
+                $('#dRunLog').text(r.log || 'Nothing written.');
+                runModal.show();
+            }, () => {}).finally(() => $b.prop('disabled', false));
+        });
+        setInterval(() => { if (!document.hidden) { Seo.get(D.status, {}, { quiet: true }).then((res) => { A = res.data; app(); }, () => {}); } }, 15000);
+    }
 
     render();
     setInterval(() => { if (!document.hidden) { Seo.get(R.status, {}, { quiet: true }).then((res) => { S.ext = Object.assign(S.ext, res.data); ext(S.ext); }, () => {}); } }, 15000);

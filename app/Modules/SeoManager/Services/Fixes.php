@@ -27,7 +27,7 @@ final class Fixes
     /**
      * @return array{applied: bool, message: string, logId?: int}
      */
-    public static function approve(SeoIssue $issue, ?string $value, int $userId): array
+    public static function approve(SeoIssue $issue, ?string $value, int $userId, ?string $by = null): array
     {
         if (!in_array($issue->status, [SeoIssue::OPEN, SeoIssue::MANUAL], true)) {
             throw new RuntimeException('This problem is not open any more.');
@@ -68,7 +68,7 @@ final class Fixes
         }
 
         $before = $fixer->read($target);
-        $who = Analyzer::who($userId);
+        $who = $by ?: Analyzer::who($userId);
         $fixer->write($target, $value, $who);
         $after = $fixer->read($target);
         if (trim((string) $after) !== $value) {

@@ -3,6 +3,7 @@
 namespace App\Modules\SeoManager\Models;
 
 use App\Models\BaseModel;
+use App\Modules\SeoManager\Services\Desktop\Schedule;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
@@ -23,9 +24,17 @@ class SeoSetting extends BaseModel
     protected $fillable = [
         'usersId', 'googleEmail', 'aiModel', 'aiEffort', 'extTokenHint', 'extSeenAt', 'extVersion',
         'extJobsOn', 'dailyAnalyze', 'crawlLimit', 'autoResearch', 'researchDays', 'delete_status',
+        'appTokenHint', 'appPairedAt', 'appSeenAt', 'appVersion', 'appMachine', 'appSites', 'autoFix', 'fixDays', 'fixTime', 'fixRequestedAt',
+        'readyNew', 'autoAnalyze', 'analyzeDays', 'analyzeTime', 'lastAutoAnalyzeAt',
     ];
 
-    protected $hidden = ['googleCredentials', 'aiKey', 'extTokenHash', 'psiKey', 'ubAuth'];
+    protected $hidden = ['googleCredentials', 'aiKey', 'extTokenHash', 'psiKey', 'ubAuth', 'appTokenHash'];
+
+    /** The desktop app fixes on Tuesday and Friday at 10:00, DS AXIS analyzes on Monday and Thursday at 6:00, unless Settings say otherwise. */
+    const FIX_DAYS = [2, 5];
+    const FIX_TIME = '10:00';
+    const ANALYZE_DAYS = [1, 4];
+    const ANALYZE_TIME = '06:00';
 
     protected $casts = [
         'extSeenAt' => 'datetime',
@@ -35,6 +44,14 @@ class SeoSetting extends BaseModel
         'crawlLimit' => 'integer',
         'autoResearch' => 'boolean',
         'researchDays' => 'integer',
+        'appPairedAt' => 'datetime',
+        'appSeenAt' => 'datetime',
+        'appSites' => 'array',
+        'autoFix' => 'boolean',
+        'fixRequestedAt' => 'datetime',
+        'readyNew' => 'boolean',
+        'autoAnalyze' => 'boolean',
+        'lastAutoAnalyzeAt' => 'datetime',
         'created_at' => 'datetime:Y-m-d H:i:s',
         'updated_at' => 'datetime:Y-m-d H:i:s',
     ];
@@ -140,6 +157,62 @@ class SeoSetting extends BaseModel
         $d = (int) ($this->researchDays ?: 7);
 
         return max(3, min(60, $d));
+    }
+
+    // ---- the desktop app (Services\Desktop) ----
+    // These read the stored value itself: $this->fixDays would look for a relation called like the method.
+
+    public function fixDays(): array
+    {
+        return Schedule::days($this->attributes['fixDays'] ?? null, self::FIX_DAYS);
+    }
+
+    public function fixTime(): string
+    {
+        return Schedule::time($this->attributes['fixTime'] ?? null, self::FIX_TIME);
+    }
+
+    public function analyzeDays(): array
+    {
+        return Schedule::days($this->attributes['analyzeDays'] ?? null, self::ANALYZE_DAYS);
+    }
+
+    public function analyzeTime(): string
+    {
+        return Schedule::time($this->attributes['analyzeTime'] ?? null, self::ANALYZE_TIME);
+    }
+
+    /** A new key for the app (the old one stops working). Only its sha256 is kept. */
+    public function issueAppToken(): string
+    {
+        $token = 'seoapp_' . Str::random(40);
+        $this->forceFill(['appTokenHash' => hash('sha256', $token), 'appTokenHint' => substr($token, 0, 11), 'appPairedAt' => Carbon::now()])->save();
+
+        return $token;
+    }
+
+    public static function findByAppToken(string $token): ?self
+    {
+        if (!preg_match('/^seoapp_[A-Za-z0-9]{20,}$/', $token)) {
+            return null;
+        }
+
+        return static::active()->where('appTokenHash', hash('sha256', $token))->first();
+    }
+
+    public function appStatus(): array
+    {
+        $seen = $this->appSeenAt;
+
+        return [
+            'paired' => !empty($this->attributes['appTokenHash']),
+            'hint' => $this->appTokenHint ? $this->appTokenHint . '…' : null,
+            'seenAt' => $seen ? $seen->timezone('Asia/Manila')->format('Y-m-d H:i') : null,
+            'online' => $seen && $seen->gt(Carbon::now()->subMinutes(12)),   // it asks every 5 minutes
+            'version' => $this->appVersion,
+            'machine' => $this->appMachine,
+            'folders' => array_values(array_map('intval', (array) ($this->appSites ?: []))),
+        ];
     }
 
     // ---- the extension key ----

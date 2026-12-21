@@ -294,56 +294,57 @@ final class Analyzer
         }
     }
 
-    /** PageSpeed Insights on a phone for the home page and the busiest pages (needs a key in Settings). */
+    /** PageSpeed Insights on a phone for the home page, the busiest pages and the next ones read (needs a key in Settings). */
     private function stepSpeed(): void
     {
         $key = $this->settings->psiKey();
         if (!$key) {
-            $this->run->step('speed', 'skipped', 'Add a free PageSpeed Insights key in SEO Manager > Settings to check speed on phones (Core Web Vitals).');
+            $this->run->step('speed', 'skipped', 'Add a free PageSpeed Insights key in SEO Manager > Settings > Speed on phones: the steps are there.');
 
             return;
         }
         $home = rtrim(SeoSite::normalUrl($this->site->url), '/');
-        $urls = [];
-        foreach ($this->pages as $u => $p) {
-            if (rtrim(SeoSite::normalUrl($u), '/') === $home && ($p['httpStatus'] ?? 0) >= 200 && ($p['httpStatus'] ?? 0) < 300) {
-                $urls[$u] = true;
-            }
-        }
-        foreach ($this->topPages as $u) {
-            if (isset($this->pages[$u]) && ($this->pages[$u]['httpStatus'] ?? 0) >= 200 && ($this->pages[$u]['httpStatus'] ?? 0) < 300) {
-                $urls[$u] = true;
-            }
-        }
-        $urls = array_slice(array_keys($urls), 0, max(1, (int) config('seo.speed.pages', 3)));
+        $opens = fn ($u) => ($this->pages[$u]['httpStatus'] ?? 0) >= 200 && ($this->pages[$u]['httpStatus'] ?? 0) < 300;
+        $read = array_keys($this->pages);
+        $urls = array_filter(array_unique(array_merge(
+            array_filter($read, fn ($u) => rtrim(SeoSite::normalUrl($u), '/') === $home),
+            array_filter($this->topPages, fn ($u) => isset($this->pages[$u])),
+            $read,
+        )), $opens);
+        $urls = array_slice(array_values($urls), 0, max(1, (int) config('seo.speed.pages', 5)));
         if (!$urls) {
             $this->run->step('speed', 'skipped', 'No page could be read.');
 
             return;
         }
         $this->run->step('speed', 'running');
-        $psi = new PageSpeed($key);
-        $errors = [];
-        foreach ($urls as $u) {
-            try {
-                $m = $psi->test($u);
+        $error = null;
+        try {
+            foreach ((new PageSpeed($key))->tests($urls) as $u => $m) {
+                if ($m instanceof PageSpeedError) {
+                    $error = $error && $error->aboutKey() ? $error : $m;   // what is wrong with the key says more than one page's trouble
+                    continue;
+                }
                 $this->speed[$u] = $m;
                 $facts = ($this->pages[$u]['facts'] ?? []) + [];
                 $facts['speed'] = $m;
                 $this->pages[$u]['facts'] = $facts;
                 SeoPage::where('siteId', $this->site->id)->where('urlHash', sha1($u))->update(['facts' => json_encode($facts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
-            } catch (\Throwable $e) {
-                $errors[] = $e->getMessage();
-                if (count($errors) >= 2 && !$this->speed) {
-                    break;   // the key or the quota: no use trying the rest
-                }
             }
+        } catch (\Throwable $e) {
+            Log::error('SEO speed test failed', ['site' => $this->site->id, 'error' => $e->getMessage()]);
         }
+        $uid = (int) $this->site->usersId;
         if (!$this->speed) {
-            $this->run->step('speed', 'failed', 'PageSpeed Insights: ' . ($errors[0] ?? 'no answer'));
+            $why = $error ? $error->getMessage() : 'no answer';
+            if ($error && $error->aboutKey()) {
+                PageSpeed::remember($uid, false, $why, $error->link, $error->kind);
+            }
+            $this->run->step('speed', 'failed', 'PageSpeed Insights: ' . $why);
 
             return;
         }
+        PageSpeed::remember($uid, true, 'It works: the last check tested ' . count($this->speed) . ' page' . (count($this->speed) === 1 ? '' : 's') . ' of ' . $this->site->name . ' on a phone.');
         $this->ok['speed'] = true;
         $slow = count(array_filter($this->speed, fn ($m) => $m['verdict'] !== 'good'));
         $this->run->step('speed', 'done', count($this->speed) . ' page(s) tested on a phone, ' . $slow . ' slow');

@@ -2,8 +2,15 @@
 
 namespace App\Modules\SeoManager\Http\Controllers;
 
+use App\Modules\SeoManager\Models\SeoPlanBatch;
+use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSetting;
+use App\Modules\SeoManager\Models\SeoSite;
+use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use App\Modules\SeoManager\Services\Google;
+use App\Modules\SeoManager\Services\PageSpeed;
+use App\Modules\SeoManager\Services\Plans\PlanChecks;
+use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Services\SeoAi;
 use App\Modules\SeoManager\Services\UbConnect;
 use App\Modules\SeoManager\Services\UbResearch;
@@ -11,6 +18,7 @@ use App\Modules\SeoManager\Support\GoogleAuth;
 use App\Modules\SeoManager\Support\SeoExtension;
 use App\Modules\SeoManager\Support\UbError;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Validator;
 
@@ -28,7 +36,7 @@ class SettingsController extends SeoController
         }
         $s = SeoSetting::for($this->uid());
 
-        return view('seo::settings', ['state' => $this->state($s)]);
+        return view('seo::settings', ['state' => $this->state($s), 'app' => DesktopApp::ready() ? DesktopAppController::state($s) : null]);
     }
 
     private function state(SeoSetting $s): array
@@ -58,7 +66,7 @@ class SettingsController extends SeoController
                 'researchDays' => $s->researchEvery(),
             ],
             'ub' => $s->ubStatus(),
-            'speed' => ['own' => (bool) $s->psiKey()],
+            'speed' => PageSpeed::state($s),
             'ext' => $s->extStatus() + ['latest' => SeoExtension::version(), 'serverUrl' => url('/')],
         ];
     }
@@ -169,7 +177,10 @@ class SettingsController extends SeoController
         return $this->ok('Saved.', $this->state($s));
     }
 
-    /** The PageSpeed Insights key (speed on phones, Core Web Vitals), or clear=1 to remove it. */
+    /**
+     * The PageSpeed Insights key (speed on phones, Core Web Vitals): tried on one of the admin's
+     * websites before it is kept. test=1 tries the saved one again, clear=1 removes it.
+     */
     public function savePsi(Request $request)
     {
         $s = SeoSetting::for($this->uid());
@@ -179,14 +190,44 @@ class SettingsController extends SeoController
 
             return $this->ok('Removed. Checks no longer test speed on phones.', $this->state($s));
         }
-        $key = trim((string) $request->input('key'));
-        if (!preg_match('/^AIza[0-9A-Za-z_\-]{30,60}$/', $key)) {
-            return $this->fail('That does not look like a Google API key (it starts with AIza). Make one in Google Cloud > APIs & Services > Credentials, with the PageSpeed Insights API turned on.');
+        $test = $request->boolean('test');
+        $key = $test ? (string) $s->psiKey() : trim((string) $request->input('key'));
+        if ($test && $key === '') {
+            return $this->fail('There is no key yet. Paste it and press Save and test.');
         }
-        $s->setPsiKey($key);
-        $s->save();
+        if (!preg_match('/^[0-9A-Za-z_\-.]{30,200}$/', $key)) {
+            return $this->fail('That does not look like a Google API key: most start with AIza and have 39 letters and numbers. The steps are above the box.');
+        }
+        $site = SeoSite::active()->forUser($this->uid())->orderBy('id')->get()->first(fn ($x) => PlanChecks::isPublic($x->url));
+        @set_time_limit(150);
+        $t = (new PageSpeed($key))->check($site ? $site->url : 'https://example.com/');
+        if (!$test && ($t['kind'] ?? null) === 'key') {
+            return $this->fail($t['message'], 422, $this->state($s));   // Google does not know it: what was saved stays
+        }
+        if (!$test) {
+            $s->setPsiKey($key);
+            $s->save();
+        }
+        PageSpeed::remember($this->uid(), $t['ok'], $t['message'], $t['link'], $t['kind']);
+        if (!$t['ok']) {
+            return $this->ok(($test ? '' : 'The key is saved, but it does not work yet. ') . $t['message'], $this->state($s) + ['works' => false]);
+        }
+        $done = $this->speedCheckIsOn();
 
-        return $this->ok('Saved. The next check tests the home page and the busiest pages on a phone.', $this->state($s));
+        return $this->ok($t['message'] . ' Every check and analysis now tests the home page and the busiest pages of each website.' . ($done ? ' It is marked done in the Action plan.' : ''), $this->state($s) + ['works' => true]);
+    }
+
+    /** "Turn on the phone speed check" in the action plan is done. Returns how many. */
+    private function speedCheckIsOn(): int
+    {
+        if (!Plans::installed()) {
+            return 0;
+        }
+        $open = SeoPlanBatch::active()->forUser($this->uid())->where('status', SeoPlanBatch::OPEN)->pluck('id');
+        $items = SeoPlanItem::active()->whereIn('batchId', $open)->where('status', SeoPlanItem::TODO)->get()->filter(fn ($i) => ($i->checkRule['type'] ?? '') === 'psi_key');
+        $items->each(fn ($i) => Plans::done($i, Auth::user()->name ?? 'you'));
+
+        return $items->count();
     }
 
     // ------------------------------------------------------------------ the Ubersuggest connection

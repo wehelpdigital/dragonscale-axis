@@ -16,6 +16,7 @@ use RuntimeException;
 final class GoogleAuth
 {
     const GSC = 'https://www.googleapis.com/auth/webmasters.readonly';
+    const GSC_WRITE = 'https://www.googleapis.com/auth/webmasters';   // only to send a sitemap again (Services\Desktop\SitemapPing)
     const GA = 'https://www.googleapis.com/auth/analytics.readonly';
 
     /** Read and check a pasted key: the JSON itself or base64 of it. */

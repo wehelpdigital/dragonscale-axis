@@ -10,6 +10,8 @@ use App\Modules\SeoManager\Models\SeoRun;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Analyzer;
+use App\Modules\SeoManager\Services\Desktop\DesktopApp;
+use App\Modules\SeoManager\Services\PageSpeed;
 use App\Modules\SeoManager\Services\SeoAi;
 use App\Modules\SeoManager\Services\UbResearch;
 use App\Modules\SeoManager\Support\SeoExport;
@@ -311,7 +313,7 @@ final class PlanMaker
     /** An open batch nobody began is replaced by the new plan's. */
     public static function replaceable(SeoPlanBatch $b): bool
     {
-        return $b->status === SeoPlanBatch::OPEN && !$b->startedAt;
+        return $b->status === SeoPlanBatch::OPEN && !$b->startedAt && !$b->readyToFix;   // switched ready to be fixed: the desktop app works on it, so it stays
     }
 
     // ------------------------------------------------------------------ Claude
@@ -414,7 +416,7 @@ TXT;
                 'competitors' => array_slice((array) ($r['competitors'] ?? []), 0, 8), 'missingKeywords' => array_slice((array) ($r['keywordGaps'] ?? []), 0, 12),
                 'contentIdeas' => array_slice((array) ($r['contentPlan'] ?? []), 0, 8),
             ]) : 'no research yet',
-            'speedOnPhones' => array_map(fn ($u, $m) => $clean(['page' => Analyzer::pathOf((string) $u), 'verdict' => $m['verdict'] ?? null, 'score' => $m['score'] ?? null, 'biggestSavings' => array_slice((array) ($m['fixes'] ?? []), 0, 3)]),
+            'speedOnPhones' => array_map(fn ($u, $m) => $clean(['page' => Analyzer::pathOf((string) $u), 'verdict' => $m['verdict'] ?? null, 'score' => $m['score'] ?? null, 'now' => PageSpeed::describe($m), 'measuredBy' => PageSpeed::whose($m), 'fixFirst' => array_slice((array) ($m['fixes'] ?? []), 0, 5)]),
                 array_keys(array_filter((array) ($d['stats']['speed'] ?? []), 'is_array')), array_values(array_filter((array) ($d['stats']['speed'] ?? []), 'is_array'))),
             'alreadyPlanned' => $known['planned'],
             'alreadyDone' => $known['done'],
@@ -580,7 +582,8 @@ TXT;
         $before = self::before($byId, $all);
 
         DB::transaction(function () use ($plan, $before, $work, $all, $byId) {
-            $old = SeoPlanBatch::active()->forUser($plan->usersId)->where('businessKey', $plan->businessKey)->where('status', SeoPlanBatch::OPEN)->whereNull('startedAt')->lockForUpdate()->get();
+            $old = SeoPlanBatch::active()->forUser($plan->usersId)->where('businessKey', $plan->businessKey)->where('status', SeoPlanBatch::OPEN)->whereNull('startedAt')
+                ->when(DesktopApp::ready(), fn ($q) => $q->where('readyToFix', false))->lockForUpdate()->get();
             $ideas = PlanNotes::ideas((int) $plan->usersId, $byId->keys()->all());   // read before they are replaced
             SeoPlanItem::whereIn('batchId', $old->pluck('id')->all() ?: [0])->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
             SeoPlanBatch::whereIn('id', $old->pluck('id')->all() ?: [0])->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
@@ -640,8 +643,11 @@ TXT;
     public static function newBatch(int $userId, string $businessKey, int $planId): SeoPlanBatch
     {
         $number = 1 + (int) SeoPlanBatch::active()->forUser($userId)->where('businessKey', $businessKey)->max('number');
+        // Settings > Desktop app: "New batches are ready to be fixed by themselves"
+        $ready = DesktopApp::ready() && (bool) SeoSetting::active()->forUser($userId)->value('readyNew');
 
-        return SeoPlanBatch::create(['usersId' => $userId, 'businessKey' => $businessKey, 'planId' => $planId, 'number' => $number, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']);
+        return SeoPlanBatch::create(['usersId' => $userId, 'businessKey' => $businessKey, 'planId' => $planId, 'number' => $number, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']
+            + ($ready ? ['readyToFix' => true, 'readyAt' => Carbon::now(), 'readyBy' => 'automatic (Settings)'] : []));
     }
 
     /** Things at the end of a batch: what is in it keeps its number. Each takes over the admin's note for the AI from the one before it. */

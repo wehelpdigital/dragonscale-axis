@@ -1,6 +1,8 @@
 <?php
 
+use App\Modules\SeoManager\Http\Controllers\Api\DesktopController;
 use App\Modules\SeoManager\Http\Controllers\Api\ExtensionController;
+use App\Modules\SeoManager\Http\Middleware\SeoAppToken;
 use App\Modules\SeoManager\Http\Middleware\SeoExtensionToken;
 use Illuminate\Support\Facades\Route;
 
@@ -18,4 +20,21 @@ Route::middleware([SeoExtensionToken::class, 'throttle:120,1,seo-ext'])
         Route::post('/capture', [ExtensionController::class, 'capture'])->name('capture');
         Route::get('/next', [ExtensionController::class, 'next'])->name('next');
         Route::post('/done', [ExtensionController::class, 'done'])->name('done');
+    });
+
+/*
+| The "DS AXIS Desktop" app (2026-12-21): fixes the batches switched "ready to be fixed" with the
+| local Claude and the sites' own git folders (Services\Desktop\DesktopApp).
+| Authorization: Bearer seoapp_... (in the connection code from SEO Manager > Settings).
+*/
+Route::middleware([SeoAppToken::class, 'throttle:240,1,seo-app'])
+    ->withoutMiddleware('throttle:api')
+    ->prefix('seo-app/v1')->name('seo-app-api.')->group(function () {
+        Route::post('/hello', [DesktopController::class, 'hello'])->name('hello');
+        Route::post('/start', [DesktopController::class, 'start'])->name('start');
+        Route::post('/beat', [DesktopController::class, 'beat'])->name('beat');
+        Route::post('/approve', [DesktopController::class, 'approve'])->name('approve');
+        Route::post('/result', [DesktopController::class, 'result'])->name('result');
+        Route::post('/pushed', [DesktopController::class, 'pushed'])->name('pushed');
+        Route::post('/finish', [DesktopController::class, 'finish'])->name('finish');
     });

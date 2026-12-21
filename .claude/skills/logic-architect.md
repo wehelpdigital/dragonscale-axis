@@ -794,6 +794,8 @@ outreach:process-queue (every minute) → window check → no ON flow: nothing �
 IMAP reader → InboundProcessor::ingest → FlowEngine::onInbound(lead, row, reply|bounce|unsubscribe)
 ```
 
+**What "sent" and "opened" count** (2026-12-21): a flow's "sent" = `outreach_email_logs` with status sent or bounced and a `sentAt`, the same on the Flows list, the flow's page and the sent list. "Opened" = status sent with `openedAt`. A test send is outside the counting: it writes no log row, so the daily limit and the slow start never see it, and its unsubscribe link and tracker picture carry an id no log has.
+
 **Safety rules (always, whatever the flow says)**: a reply that asks to stop (`FlowText::looksLikeOptOut`, checked before any AI) or that the AI marks `optOut` → address suppressed, lead unsubscribed, run stopped, waiting drafts cancelled. Bounces stop the run. One live run per lead (unique `activeLeadId`); a lead enters flows once. A reply that lands at a step that is not waiting for one follows the flow's rule: `stop` (default: cancel drafts, notify, stop) or `goto` a step. AI replies wait for the owner's OK unless the step says "send on its own". AI calls go through `LlmService` (spend limits; no temperature for Claude); when the AI spend cap is hit the step retries in 30 min. Draft claim (`ready → sending`) and a per-run cache lock stop double sends.
 
 **The old Email Flow, moved (migration 160020, `EmailFlowConversion`)**: each account's switched-on templates in send order became the flow "Email Flow": Send T1 → Wait for a reply (T2.waitDays) → Send T2 → … → Wait for a reply (noReplyAfterDays) → End, weekdays not skipped, ON when sending was on. Each lead the old sequence emailed (k sent / bounced emails) carries on after its k-th Send, its wait counted from its last email, so the next email goes when the old sequence would have sent it (overdue → at once), as "Re: first subject" in the same thread (its old logs joined the run). Replied → done; unsubscribed / bounced / failed / do-not-email → stopped. Same rules as before: stop on reply / bounce / unsubscribe, a status set by hand on the Leads page stops the run (`LeadsController::stopFlowFor`), Settings decide whether only checked emails get mail. Not kept: the old "failed after 3 failures in a row" status (a flow draft goes to needs_you after its tries).
@@ -1045,6 +1047,16 @@ Extension "DS AXIS SEO Helper" (Bearer seo_..., SeoExtensionToken, 120/min)
       → Ubersuggest::capture: kind + query from the URLs or the posted request, raw JSON kept, rows of the biggest SEO-looking list;
         lists of one page within 15 min add up, an older capture of the same look-up is replaced
 
+Desktop app (2026-12-21; resources/seo-desktop, runs on the admin's Windows PC)
+  hello every few minutes → due? (a planned day and time passed since the last run, or Fix now) → start → per site {texts, code}
+  texts: the local Claude writes → approve → Fixes::approve (read back) → the thing done
+  code:  git worktree of the newest origin/<branch> → the local Claude edits (no commands, no web) → dates in sitemap*.xml
+         → Guard (forbidden files put back, secrets, syntax) → a second, read-only Claude → commit (8 things each)
+         → push (never forced; moved meanwhile = rebased) → result fixed + commit → pushed → sitemapDueAt = +10 min
+         → 10 min watch: a page that opened before answers 5xx five times → git revert + push → result failed → to do again
+  no internet / Claude's limit → again in 3 hours, 4 times at most; no folder picked → held
+seo:work: AutoAnalyze (each company, Mon + Thu 06:00) | SitemapPing | DesktopApp::expire (no beat for 30 min = stopped) | closeFinished
+
 Ubersuggest look-ups (2026-12-20; its MCP server, no Chrome)
   Connect (Settings) → UbConnect::begin → Ubersuggest's sign-in (OAuth, PKCE) → callback → finish → ubAuth encrypted
   UbResearch::start / look-up by hand → seo_ext_jobs queued → UbLookups::run (lock per admin; after the response, else seo:work)
@@ -1284,7 +1296,7 @@ Log::info(DB::getQueryLog());
 |----------|----------|---------|
 | ~~Every 5 min~~ | ~~`/api/check-process?token=xxx`~~ | Removed 2026-12-15 with the Crypto Checker: switch off the outside cron that called it |
 | Every 5 min | `studio:fb-friends` (App\Console\Kernel, withoutOverlapping(10)) | Facebook > Friend finder: steps the extension never reported are given back; Claude scores the profiles read (Section 8i) |
-| Every minute | `seo:work` (App\Console\Kernel, withoutOverlapping(30), background) | SEO Manager: queued site checks (2 a minute), stuck checks failed, the automatic Ubersuggest research started when due, its look-ups asked, the reports written; the action plans written, new problems put in them, the things marked done looked at, the done batches' results recorded (Section 8j) |
+| Every minute | `seo:work` (App\Console\Kernel, withoutOverlapping(30), background) | SEO Manager: queued site checks (2 a minute), stuck checks failed, the automatic Ubersuggest research started when due, its look-ups asked, the reports written; the action plans written, new problems put in them, the things marked done looked at, the done batches' results recorded; the automatic analyses on their days, changed sites' sitemaps sent to Search Console, the desktop app's lost runs closed and its finished batches marked done (Section 8j) |
 | Daily 05:30 | `seo:daily` (App\Console\Kernel, withoutOverlapping(120), background) | SEO Manager: a check of every site whose admin has "Check every day" on |
 | Every 15 min | `games:sync salpakan --seconds=720 --by=scheduler` (App\Console\Kernel) | Salpakan Tactics! players, activity, orders → AXIS; sales → /ecom-orders; players → Acumbamail; analytics codes read back |
 

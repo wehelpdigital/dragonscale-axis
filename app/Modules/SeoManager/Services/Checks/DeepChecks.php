@@ -457,8 +457,8 @@ final class DeepChecks
             $work += $m['verdict'] === 'needs_work' ? 1 : 0;
             $this->add('core_web_vitals', 'technical', $m['verdict'] === 'poor' ? 'high' : 'medium',
                 ($m['verdict'] === 'poor' ? 'Slow on phones' : 'Could be faster on phones') . ($m['score'] !== null ? ' (speed score ' . $m['score'] . ')' : ''),
-                'On a phone this page ' . PageSpeed::describe($m) . ($m['source'] === 'field' ? ' (real visitors, last 28 days).' : ' (Google\'s test; not enough real visitors for their numbers).')
-                    . ($m['fixes'] ? ' Biggest savings: ' . implode('; ', array_slice($m['fixes'], 0, 3)) . '.' : ''),
+                'On a phone this page ' . PageSpeed::describe($m) . ' (' . PageSpeed::whose($m) . ').'
+                    . ($m['fixes'] ? ' What to fix first: ' . implode('; ', array_slice($m['fixes'], 0, 3)) . '.' : ''),
                 $u, null, array_filter(['score' => $m['score'], 'lcp' => $m['lcp'], 'inp' => $m['inp'], 'cls' => $m['cls'], 'tbt' => $m['tbt'], 'source' => $m['source'], 'fixes' => $m['fixes']], fn ($v) => $v !== null && $v !== []));
         }
         if ($speed) {

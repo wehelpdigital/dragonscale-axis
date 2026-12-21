@@ -191,7 +191,7 @@ class DeepChecksTest extends SeoTestCase
             'www.googleapis.com/pagespeedonline/*' => function ($r) use ($psi, &$sent) {
                 $sent[] = $r['url'];
                 $this->assertSame('mobile', $r['strategy']);
-                $this->assertSame('AIzaSyTestKey0123456789abcdefghijklmnopq', $r['key']);
+                $this->assertSame(['AIzaSyTestKey0123456789abcdefghijklmnopq'], $r->header('X-Goog-Api-Key'));
 
                 return Http::response($psi(5200, 0.31));
             },
@@ -233,6 +233,7 @@ class DeepChecksTest extends SeoTestCase
     public function test_settings_keep_the_pagespeed_key_secret_and_the_research_options(): void
     {
         $admin = $this->admin();
+        Http::fake(['www.googleapis.com/pagespeedonline/*' => Http::response(['lighthouseResult' => ['categories' => ['performance' => ['score' => 0.9]]]]), 'chromeuxreport.googleapis.com/*' => Http::response([], 404)]);
         $this->actingAs($admin)->postJson('/seo-settings-psi', ['key' => 'not-a-key'])->assertStatus(422);
         $res = $this->actingAs($admin)->postJson('/seo-settings-psi', ['key' => 'AIzaSyTestKey0123456789abcdefghijklmnopq'])->assertOk();
         $this->assertTrue($res->json('data.speed.own'));

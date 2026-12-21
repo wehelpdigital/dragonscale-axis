@@ -8,6 +8,7 @@ use App\Modules\SeoManager\Models\SeoPlan;
 use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSetting;
+use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use App\Modules\SeoManager\Services\Plans\PlanChecks;
 use App\Modules\SeoManager\Services\Plans\PlanDrafts;
 use App\Modules\SeoManager\Services\Plans\PlanMaker;
@@ -55,7 +56,21 @@ class PlansController extends SeoController
             'page' => max(1, (int) $request->page),
             'groups' => TaskGroups::brief(),
             'aiReady' => (new SeoAi(SeoSetting::for($this->uid())))->ready(),
+            'app' => $this->app(),
         ]);
+    }
+
+    /** The desktop app, for the "Ready to be fixed" switch: is it set up, and when does it run next. */
+    private function app(): ?array
+    {
+        if (!DesktopApp::ready()) {
+            return null;
+        }
+        $s = SeoSetting::for($this->uid());
+        $when = DesktopApp::schedule($s);
+
+        return ['paired' => $s->appStatus()['paired'], 'online' => $s->appStatus()['online'], 'on' => $when['on'], 'label' => $when['label'], 'next' => $when['next'],
+            'settings' => route('seo.settings') . '#app', 'maxTries' => DesktopApp::MAX_TRIES];
     }
 
     /** The company to open with: one with something not seen, then one with work to do, then the first. */
@@ -229,6 +244,15 @@ class PlansController extends SeoController
         if ($request->act === 'note') {   // for the AI, in any batch: the next analysis takes it over
             return $this->note($i, (string) $request->aiNote);
         }
+        if ($request->act === 'agent-retry') {   // the desktop app gave up on it: let it try again on its next run
+            if (!DesktopApp::ready() || !$i->agentState) {
+                return $this->fail('The desktop app has nothing written on this one.');
+            }
+            DesktopApp::retry($i);
+            Plans::forget($this->uid());
+
+            return $this->ok('The desktop app tries this again on its next run.', ['item' => $i->fresh()->toBrief()]);
+        }
         $note = trim(mb_substr((string) $request->note, 0, 1000)) ?: null;
         if ($batch->status === SeoPlanBatch::DONE && $i->status !== SeoPlanItem::DONE) {
             return $this->fail('Its batch is marked done. Open the batch again first.');
@@ -346,6 +370,22 @@ class PlansController extends SeoController
 
                 return $this->ok($b->name() . ' is open again. Its results start over when you mark it done.'
                     . ($gone ? ' ' . $gone . ' thing' . ($gone === 1 ? ' it had is' : 's it had are') . ' in a newer batch now, so only that one keeps ' . ($gone === 1 ? 'it' : 'them') . '.' : ''));
+            case 'ready':
+                if (!DesktopApp::ready()) {
+                    return $this->fail('The desktop app is not installed on the server yet.', 503);
+                }
+                if ($b->status !== SeoPlanBatch::OPEN) {
+                    return $this->fail('Only an open batch can be fixed.');
+                }
+                $on = $request->boolean('on');
+                $b->update($on ? ['readyToFix' => true, 'readyAt' => Carbon::now(), 'readyBy' => mb_substr($this->who(), 0, 120)] : ['readyToFix' => false, 'readyAt' => null, 'readyBy' => null]);
+                Plans::forget($this->uid());
+                $s = SeoSetting::for($this->uid());
+                $when = DesktopApp::schedule($s);
+
+                return $this->ok($on ? $b->name() . ' is ready to be fixed. ' . (!$s->appStatus()['paired'] ? 'Set up the desktop app in Settings, then it fixes it.'
+                        : ($when['on'] ? 'The desktop app fixes it on its next run (' . $when['next'] . ').' : 'Automatic fixing is off in Settings: press Fix now there, or switch it on.'))
+                    : $b->name() . ' is not ready to be fixed any more: the desktop app leaves it alone.', ['batch' => $b->fresh()->toBrief()]);
             case 'delete':
                 SeoPlanItem::where('batchId', $b->id)->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
                 $b->update(['delete_status' => 'deleted']);

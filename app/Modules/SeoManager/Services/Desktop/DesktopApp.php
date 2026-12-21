@@ -1,0 +1,432 @@
+<?php
+
+namespace App\Modules\SeoManager\Services\Desktop;
+
+use App\Modules\SeoManager\Models\SeoAppRun;
+use App\Modules\SeoManager\Models\SeoIssue;
+use App\Modules\SeoManager\Models\SeoPage;
+use App\Modules\SeoManager\Models\SeoPlanBatch;
+use App\Modules\SeoManager\Models\SeoPlanItem;
+use App\Modules\SeoManager\Models\SeoSetting;
+use App\Modules\SeoManager\Models\SeoSite;
+use App\Modules\SeoManager\Services\Analyzer;
+use App\Modules\SeoManager\Services\Fixers\Fixer;
+use App\Modules\SeoManager\Services\Fixes;
+use App\Modules\SeoManager\Services\Plans\PlanResults;
+use App\Modules\SeoManager\Services\Plans\Plans;
+use App\Modules\SeoManager\Support\SeoExport;
+use Carbon\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Schema;
+use RuntimeException;
+
+/**
+ * The "DS AXIS Desktop" app (2026-12-21; the user: "twice a week ... it fixes the problems as long as
+ * the batch is already switched to be ready to be fixed using the local Claude but taking note of
+ * course the ai comment for the tasks ... each company sites being fixed has GitHub links locally in
+ * the pc ... push it once done ... also update the sitemap always and resubmit automatically").
+ *
+ * The app asks (hello) every few minutes whether a run is due: a planned day and time passed since
+ * its last run (a day the computer was off runs when it is on again), or "Fix now" was pressed. A run
+ * (start) gets, per website, what is to do in the batches switched "ready to be fixed":
+ *   texts  a page title or description DS AXIS changes itself (TouristGuide.ph, anee.io website
+ *          pages): the local Claude writes it, approve() changes the page as Approve does (read back,
+ *          logged, Undo);
+ *   code   the rest the site's own code can fix: the local Claude changes the site's git folder on the
+ *          computer, the app commits and pushes, result() marks it done, pushed() sends the sitemap
+ *          to Google again once the site has had time to go live (SitemapPing);
+ *   person what needs a person (an account to connect, another website to ask for a link) is marked
+ *          so, and left.
+ * Every AI step gets the admin's note for the AI on the thing (aiNote) and must follow it.
+ */
+final class DesktopApp
+{
+    const MAX_TRIES = 3;            // a thing that failed this often waits for "Try again"
+    const CODE_PER_SITE = 40;       // things for the site's code per run (the app gives Claude 8 at a time)
+    const TEXTS_PER_SITE = 60;
+    const STALE_MINUTES = 30;       // a run the app stopped telling about is over
+    const CLOSE_HOURS = 24;         // a finished batch closes itself this long after its last fix
+    const DEPLOY_MINUTES = 10;      // after a push, the sitemap is sent when the site has had time to go live
+    const WHO = 'DS AXIS desktop app';
+
+    /** Things that need a person: a connection to make, another website to ask. */
+    const PERSON_CHECKS = ['link_from', 'gsc_connected', 'ga_connected', 'ub_connected', 'has_keywords', 'psi_key'];
+    const PERSON_CODES = ['ub_link_target', 'link_opportunities'];
+
+    private static ?bool $ready = null;
+
+    /** The tables and columns are there (the code can be live a moment before its migration). */
+    public static function ready(): bool
+    {
+        return self::$ready ??= Schema::hasTable('seo_app_runs') && Schema::hasColumn('seo_plan_batches', 'readyToFix')
+            && Schema::hasColumn('seo_plan_items', 'agentState') && Schema::hasColumn('seo_settings', 'appTokenHash') && Schema::hasColumn('seo_sites', 'sitemapDueAt');
+    }
+
+    /** Look at the tables again (a migration ran since). */
+    public static function forget(): void
+    {
+        self::$ready = null;
+    }
+
+    // ------------------------------------------------------------------ is a run due?
+
+    public static function lastRun(int $userId): ?SeoAppRun
+    {
+        return SeoAppRun::active()->forUser($userId)->orderByDesc('id')->first();
+    }
+
+    public static function running(int $userId): ?SeoAppRun
+    {
+        self::expire($userId);
+
+        return SeoAppRun::active()->forUser($userId)->where('status', SeoAppRun::RUNNING)->orderByDesc('id')->first();
+    }
+
+    /** Runs the app stopped telling about (the computer slept or was turned off) are over. */
+    public static function expire(?int $userId = null): int
+    {
+        $q = SeoAppRun::active()->where('status', SeoAppRun::RUNNING)
+            ->where(fn ($w) => $w->where('beatAt', '<', Carbon::now()->subMinutes(self::STALE_MINUTES))->orWhere(fn ($x) => $x->whereNull('beatAt')->where('startedAt', '<', Carbon::now()->subMinutes(self::STALE_MINUTES))));
+        if ($userId) {
+            $q->forUser($userId);
+        }
+        $n = 0;
+        foreach ($q->get() as $run) {
+            $run->update(['status' => SeoAppRun::STOPPED, 'finishedAt' => $run->beatAt ?: $run->startedAt, 'error' => 'The desktop app stopped telling how it went (the computer slept, was turned off or lost the internet). What it finished is kept.']);
+            $n++;
+        }
+
+        return $n;
+    }
+
+    /** What the schedule says now: due, the next time, the last run. */
+    public static function schedule(SeoSetting $s): array
+    {
+        $last = self::lastRun((int) $s->usersId);
+        $since = collect([$last ? $last->startedAt : null, $s->appPairedAt])->filter()->max();
+        $days = $s->fixDays();
+        $time = $s->fixTime();
+        $asked = $s->fixRequestedAt && (!$last || !$last->startedAt || $s->fixRequestedAt->gt($last->startedAt));
+
+        return [
+            'on' => (bool) $s->autoFix,
+            'days' => $days,
+            'time' => $time,
+            'label' => Schedule::label($days, $time),
+            'due' => (bool) $s->autoFix && Schedule::due($days, $time, $since),
+            'now' => (bool) $asked,
+            'next' => $s->autoFix ? Schedule::when(Schedule::next($days, $time)) : null,
+            'last' => $last ? $last->toBrief() : null,
+        ];
+    }
+
+    /** What the app reads each time it asks. $folders: the admin's sites it has a git folder for. */
+    public static function hello(SeoSetting $s, array $folders): array
+    {
+        $uid = (int) $s->usersId;
+        $sites = SeoSite::active()->forUser($uid)->orderBy('businessKey')->orderBy('name')->get();
+        $mine = array_values(array_intersect(array_map('intval', $folders), $sites->pluck('id')->map(fn ($v) => (int) $v)->all()));
+        if ($mine !== array_values(array_map('intval', (array) ($s->appSites ?: [])))) {
+            $s->forceFill(['appSites' => $mine])->save();
+        }
+        self::expire($uid);
+
+        return [
+            'account' => optional(\App\Models\User::find($uid))->name,
+            'latest' => \App\Modules\SeoManager\Support\SeoDesktop::version(),
+            'download' => route('seo.app.download'),
+            'settings' => route('seo.settings') . '#app',
+            'fix' => self::schedule($s),
+            'running' => optional(self::running($uid))->toBrief(),
+            'ready' => self::readyCount($uid),
+            'sites' => $sites->map(fn (SeoSite $x) => ['id' => $x->id, 'name' => $x->name, 'url' => $x->url, 'business' => $x->business()['name'] ?? $x->businessKey])->values()->all(),
+        ];
+    }
+
+    /** Things still to do in the batches switched ready (what a run would look at). */
+    public static function readyCount(int $userId): int
+    {
+        $ids = SeoPlanBatch::active()->forUser($userId)->where('status', SeoPlanBatch::OPEN)->where('readyToFix', true)->pluck('id');
+
+        return $ids->isEmpty() ? 0 : SeoPlanItem::active()->whereIn('batchId', $ids)->where('status', SeoPlanItem::TODO)->count();
+    }
+
+    // ------------------------------------------------------------------ a run
+
+    /** A run begins: the work, per website. Throws when one is going on already. */
+    public static function start(SeoSetting $s, string $trigger, ?string $machine, ?string $version): array
+    {
+        $uid = (int) $s->usersId;
+        $busy = self::running($uid);
+        if ($busy && $machine && $busy->machine === $machine) {
+            // the app runs once per computer: its old run ended when it was closed
+            $busy->update(['status' => SeoAppRun::STOPPED, 'finishedAt' => $busy->beatAt ?: $busy->startedAt, 'error' => 'The desktop app was closed during this run. What it finished is kept.']);
+            $busy = null;
+        }
+        if ($busy) {
+            throw new RuntimeException('A run is going on already (begun ' . Schedule::when($busy->startedAt) . ($busy->machine ? ' on ' . $busy->machine : '') . ').');
+        }
+        $now = Carbon::now();
+        $run = SeoAppRun::create([
+            'usersId' => $uid, 'trigger' => in_array($trigger, ['schedule', 'now'], true) ? $trigger : 'now', 'status' => SeoAppRun::RUNNING,
+            'machine' => $machine ? mb_substr($machine, 0, 80) : null, 'appVersion' => $version ? mb_substr($version, 0, 20) : null,
+            'startedAt' => $now, 'beatAt' => $now, 'stats' => SeoAppRun::STATS, 'delete_status' => 'active',
+        ]);
+        $work = self::work($uid, $run);
+        if (!$work) {
+            $run->addLines(['Nothing was ready to fix: switch a batch of the action plan to "Ready to be fixed".']);
+            $run->forceFill(['status' => SeoAppRun::DONE, 'finishedAt' => Carbon::now()])->save();
+        }
+
+        return ['runId' => $run->id, 'status' => $run->status, 'sites' => $work, 'person' => (int) ($run->fresh()->stats['person'] ?? 0)];
+    }
+
+    /** What to do, per website: texts, code. What needs a person is marked so and left out. */
+    public static function work(int $userId, ?SeoAppRun $run = null): array
+    {
+        $batches = SeoPlanBatch::active()->forUser($userId)->where('status', SeoPlanBatch::OPEN)->where('readyToFix', true)->orderBy('number')->get()->keyBy('id');
+        if ($batches->isEmpty()) {
+            return [];
+        }
+        $items = SeoPlanItem::active()->whereIn('batchId', $batches->keys())->where('status', SeoPlanItem::TODO)->orderBy('batchId')->orderBy('itemOrder')->orderBy('id')->get()
+            ->filter(fn (SeoPlanItem $i) => self::wanted($i))->values();
+        if ($items->isEmpty()) {
+            return [];
+        }
+        $issues = SeoIssue::whereIn('id', $items->pluck('issueIds')->flatten()->unique()->values()->all() ?: [0])->get()->keyBy('id');
+        $sites = SeoSite::active()->whereIn('id', $items->pluck('siteId')->unique())->get()->keyBy('id');
+        $pages = SeoExport::planPages($items);
+        $out = [];
+        foreach ($items as $i) {
+            $site = $sites[$i->siteId] ?? null;
+            if (!$site) {
+                continue;
+            }
+            $mine = $issues->only($i->issueIds ?: []);
+            $kind = self::kind($i, $mine);
+            if ($kind === 'none') {
+                continue;   // its problems are closed: Plans::sync marks it
+            }
+            if ($kind === 'person') {
+                $i->update(['agentState' => 'person', 'agentNote' => self::personWhy($i, $mine), 'agentAt' => Carbon::now()]);
+                if ($run) {
+                    $run->count('person');
+                }
+                continue;
+            }
+            $out[$site->id] ??= [
+                'id' => $site->id, 'name' => $site->name, 'url' => $site->url, 'sitemap' => $site->sitemap(),
+                'business' => $site->business()['name'] ?? $site->businessKey, 'texts' => [], 'code' => [],
+            ];
+            $batch = $batches[$i->batchId];
+            if ($kind === 'texts') {
+                if (count($out[$site->id]['texts']) < self::TEXTS_PER_SITE) {
+                    $out[$site->id]['texts'][] = self::textJob($i, $batch, $mine->filter(fn (SeoIssue $x) => $x->isOpenish())->values());
+                }
+            } elseif (count($out[$site->id]['code']) < self::CODE_PER_SITE) {
+                $page = $i->url ? ($pages[$i->siteId . '|' . sha1($i->url)] ?? null) : null;
+                $out[$site->id]['code'][] = self::codeJob($i, $batch, $mine, $site, $page);
+            }
+        }
+
+        return array_values(array_filter($out, fn ($x) => $x['texts'] || $x['code']));
+    }
+
+    /** Not looked at again: what cannot be done here, or failed too often (until "Try again"). */
+    public static function wanted(SeoPlanItem $i): bool
+    {
+        return !in_array($i->agentState, ['not_possible', 'person'], true) && !($i->agentState === 'failed' && (int) $i->agentTries >= self::MAX_TRIES);
+    }
+
+    /** texts | code | person | none (its problems are closed already). */
+    public static function kind(SeoPlanItem $i, Collection $issues): string
+    {
+        if ($i->group() === 'setup' || in_array($i->checkRule['type'] ?? '', self::PERSON_CHECKS, true)) {
+            return 'person';
+        }
+        $open = $issues->filter(fn (SeoIssue $x) => $x->isOpenish());
+        if ($i->issueIds && $open->isEmpty()) {
+            return 'none';
+        }
+        if ($open->isNotEmpty() && $open->every(fn (SeoIssue $x) => in_array($x->code, self::PERSON_CODES, true))) {
+            return 'person';
+        }
+        if ($open->isNotEmpty() && $open->every(fn (SeoIssue $x) => $x->fixType === 'auto' && in_array($x->fixField, ['title', 'description'], true))) {
+            return 'texts';
+        }
+
+        return 'code';
+    }
+
+    private static function personWhy(SeoPlanItem $i, Collection $issues): string
+    {
+        $type = $i->checkRule['type'] ?? '';
+        if ($i->group() === 'setup' || in_array($type, ['gsc_connected', 'ga_connected', 'ub_connected', 'has_keywords', 'psi_key'], true)) {
+            return 'This needs you: something to connect or set up once. The desktop app does not do it.';
+        }
+
+        return 'This needs you: another website has to link to yours. The desktop app does not ask other websites.';
+    }
+
+    private static function textJob(SeoPlanItem $i, SeoPlanBatch $b, Collection $open): array
+    {
+        $pages = SeoPage::whereIn('siteId', [$i->siteId])->whereIn('urlHash', $open->pluck('url')->filter()->map(fn ($u) => sha1($u))->values()->all() ?: ['-'])->get()->keyBy('urlHash');
+
+        return [
+            'itemId' => $i->id, 'batch' => $b->name(), 'title' => $i->title, 'ownerNote' => $i->aiNote,
+            'issues' => $open->map(function (SeoIssue $x) use ($pages) {
+                $p = $x->url ? ($pages[sha1($x->url)] ?? null) : null;
+                $fixer = $x->fixer ? Fixer::byKey($x->fixer) : null;
+
+                return array_filter([
+                    'id' => $x->id, 'field' => $x->fixField, 'page' => $x->url, 'problem' => $x->title, 'detail' => $x->detail,
+                    'now' => $x->currentValue, 'suggested' => $x->proposedValue, 'search' => $x->subject,
+                    'pageTitle' => $p->title ?? null, 'pageH1' => $p->h1 ?? null, 'pageDescription' => $p->metaDescription ?? null,
+                    'aim' => SeoExport::AIM[$x->fixField] ?? null, 'max' => $fixer ? $fixer->maxLength($x->fixField) : ($x->fixField === 'title' ? 60 : 155),
+                    'rule' => Analyzer::HOW[$x->code] ?? null,
+                ], fn ($v) => $v !== null && $v !== '');
+            })->values()->all(),
+        ];
+    }
+
+    private static function codeJob(SeoPlanItem $i, SeoPlanBatch $b, Collection $issues, SeoSite $site, ?SeoPage $page): array
+    {
+        return array_filter([
+            'itemId' => $i->id, 'batch' => $b->name(), 'group' => $i->group(), 'title' => $i->title, 'what' => $i->what, 'why' => $i->why,
+            'page' => $i->url, 'keyword' => $i->keyword, 'ownerNote' => $i->aiNote,
+            'check' => ($i->checkRule['type'] ?? 'none') !== 'none' ? $i->checkRule : null,
+            'problems' => $issues->map(fn (SeoIssue $x) => array_filter([
+                'id' => $x->id, 'code' => $x->code, 'problem' => $x->title, 'detail' => $x->detail, 'page' => $x->url, 'search' => $x->subject,
+                'field' => $x->fixField, 'now' => $x->fixField ? $x->currentValue : null, 'suggested' => $x->proposedValue, 'open' => $x->isOpenish(),
+                'rule' => Analyzer::HOW[$x->code] ?? null,
+            ], fn ($v) => $v !== null && $v !== ''))->values()->all(),
+            'brief' => SeoExport::planBrief($i, $site, $issues, $page),
+        ], fn ($v) => $v !== null && $v !== '' && $v !== []);
+    }
+
+    // ------------------------------------------------------------------ what the app tells
+
+    public static function run(int $userId, $runId): SeoAppRun
+    {
+        $run = SeoAppRun::active()->forUser($userId)->find((int) $runId);
+        if (!$run) {
+            throw new RuntimeException('That run is not known. Start a new one.');
+        }
+
+        return $run;
+    }
+
+    /** One of the admin's things, in a batch that is open. */
+    public static function item(int $userId, $itemId): SeoPlanItem
+    {
+        $i = SeoPlanItem::active()->forUser($userId)->find((int) $itemId);
+        if (!$i || !SeoPlanBatch::active()->where('id', $i->batchId)->exists()) {
+            throw new RuntimeException('That thing to do is not in the plan any more.');
+        }
+
+        return $i;
+    }
+
+    /** A title or description the local Claude wrote: DS AXIS changes the page, as Approve does. */
+    public static function approve(SeoAppRun $run, SeoIssue $issue, string $value): array
+    {
+        $r = Fixes::approve($issue, $value, (int) $run->usersId, mb_substr(self::WHO . ($run->machine ? ' (' . $run->machine . ')' : ''), 0, 80));
+        if (!$r['applied']) {
+            return $r;
+        }
+        $run->count('texts');
+        SeoSite::where('id', $issue->siteId)->update(['sitemapDueAt' => Carbon::now()->addMinutes(3), 'sitemapTries' => 0]);
+        // a thing whose problems are all changed now is done
+        $items = SeoPlanItem::active()->where('siteId', $issue->siteId)->where('status', SeoPlanItem::TODO)->get()
+            ->filter(fn (SeoPlanItem $i) => in_array($issue->id, $i->issueIds ?: [], true));
+        foreach ($items as $i) {
+            if (!SeoIssue::whereIn('id', $i->issueIds)->whereIn('status', [SeoIssue::OPEN, SeoIssue::MANUAL])->exists()) {
+                Plans::done($i, self::WHO, null, 'Written by Claude on ' . ($run->machine ?: 'the computer') . ' and changed on the page by DS AXIS.');
+                $i->update(['agentState' => 'fixed', 'agentNote' => null, 'agentAt' => Carbon::now()]);
+                $run->count('fixed');
+            }
+        }
+
+        return $r;
+    }
+
+    /** What the app did with a thing: fixed (pushed), not_possible, failed, held. */
+    public static function result(SeoAppRun $run, SeoPlanItem $i, string $state, ?string $note, ?string $commit): string
+    {
+        $note = $note !== null ? mb_substr(trim($note), 0, 2000) : null;
+        $now = Carbon::now();
+        switch ($state) {
+            case 'fixed':
+                if (!$commit || !preg_match('/^[0-9a-f]{7,64}$/i', $commit)) {
+                    throw new RuntimeException('A fixed thing needs the commit that was pushed.');
+                }
+                if ($i->status === SeoPlanItem::TODO) {
+                    Plans::done($i, self::WHO, null, mb_substr($note ? 'Fixed by the desktop app: ' . $note : 'Fixed by the desktop app.', 0, 1000));
+                }
+                // the site goes live in a few minutes: the first look waits for it
+                $i->update(['agentState' => 'fixed', 'agentNote' => $note, 'agentAt' => $now, 'agentCommit' => strtolower($commit), 'nextCheckAt' => $now->copy()->addMinutes(self::DEPLOY_MINUTES + 5)]);
+                $run->count('fixed');
+
+                return 'Marked done. DS AXIS looks at the live website in about ' . (self::DEPLOY_MINUTES + 5) . ' minutes.';
+            case 'not_possible':
+                $i->update(['agentState' => 'not_possible', 'agentNote' => $note ?: 'It cannot be done in the site\'s code.', 'agentAt' => $now]);
+                $run->count('notPossible');
+
+                return 'Kept as not possible here. "Try again" on it in the action plan asks again.';
+            case 'failed':
+                if ($i->status === SeoPlanItem::DONE && $i->agentState === 'fixed') {
+                    Plans::reopen($i);   // the site did not open after the push: the app took its change back
+                    $i->update(['note' => null, 'agentCommit' => null]);
+                }
+                $i->update(['agentState' => 'failed', 'agentNote' => $note ?: 'It did not work.', 'agentAt' => $now, 'agentTries' => (int) $i->agentTries + 1]);
+                $run->count('failed');
+
+                return (int) $i->agentTries >= self::MAX_TRIES ? 'Failed ' . self::MAX_TRIES . ' times: it waits for "Try again".' : 'Tried again next run.';
+            case 'held':
+                $i->update(['agentState' => 'held', 'agentNote' => $note ?: 'Waiting.', 'agentAt' => $now]);
+                $run->count('held');
+
+                return 'Waiting. It is looked at again next run.';
+        }
+        throw new RuntimeException('Unknown state.');
+    }
+
+    /** A site's code went to its git host: its sitemap goes to Google once it is live. */
+    public static function pushed(SeoAppRun $run, SeoSite $site): void
+    {
+        $site->update(['sitemapDueAt' => Carbon::now()->addMinutes(self::DEPLOY_MINUTES), 'sitemapTries' => 0]);
+        $run->count('pushed');
+    }
+
+    /**
+     * seo:work: a batch switched ready in which nothing is left to do is done, as if the admin marked
+     * it so, and Reports > Batches records what changes after it. A day after its last fix: until then
+     * the looks at the live website and a change taken back can still put something on the list again.
+     * One with things that need a person stays open for them.
+     */
+    public static function closeFinished(): int
+    {
+        if (!self::ready()) {
+            return 0;
+        }
+        $n = 0;
+        foreach (SeoPlanBatch::active()->where('status', SeoPlanBatch::OPEN)->where('readyToFix', true)->orderBy('id')->get() as $b) {
+            $items = SeoPlanItem::active()->where('batchId', $b->id)->get(['id', 'status', 'doneAt']);
+            $last = $items->where('status', SeoPlanItem::DONE)->max('doneAt');
+            if (!$last || $items->contains('status', SeoPlanItem::TODO) || $last->gt(Carbon::now()->subHours(self::CLOSE_HOURS))) {
+                continue;
+            }
+            PlanResults::close($b, self::WHO);
+            Plans::forget((int) $b->usersId);
+            $n++;
+        }
+
+        return $n;
+    }
+
+    /** "Try again": the app looks at it again next run. */
+    public static function retry(SeoPlanItem $i): void
+    {
+        $i->update(['agentState' => null, 'agentNote' => null, 'agentAt' => null, 'agentTries' => 0]);
+    }
+}

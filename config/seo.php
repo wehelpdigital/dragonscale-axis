@@ -51,9 +51,9 @@ return [
     ],
 
     // PageSpeed Insights (with the key in Settings): pages tested on a phone per check (the
-    // home page and the busiest ones), seconds to wait for each.
+    // home page, the busiest ones, then the next ones read), at the same time; seconds to wait.
     'speed' => [
-        'pages' => (int) env('SEO_SPEED_PAGES', 3),
+        'pages' => (int) env('SEO_SPEED_PAGES', 5),
         'timeout' => 90,
     ],
 

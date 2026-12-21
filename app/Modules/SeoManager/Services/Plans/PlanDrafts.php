@@ -294,7 +294,7 @@ final class PlanDrafts
                 $add('Connect Ubersuggest', 'keywords', 'SEO Manager > Settings > Connect Ubersuggest, and sign in once.', 'Competitors, missing keywords and link-building ideas come from it; this analysis had none of that new.', 'medium', 'ub_connected', ['ubersuggest']);
             }
             if (!$s->psiKey()) {
-                $add('Turn on the phone speed check', 'technical', 'Get a free PageSpeed Insights key (Google Cloud > APIs & Services > Credentials) and save it in SEO Manager > Settings.',
+                $add('Turn on the phone speed check', 'technical', 'Get a free PageSpeed Insights key from Google and save it in SEO Manager > Settings > Speed on phones. The steps and the links to Google\'s pages are there. Once the key works, this is marked done by itself and every check tests the speed.',
                     'Google ranks by how fast pages are on phones, and nothing measures that yet.', 'low', 'psi_key', ['speed']);
             }
         }

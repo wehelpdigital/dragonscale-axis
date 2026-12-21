@@ -83,6 +83,17 @@
     .ap-note strong { color: #191919; font-size: 13.5px; }
     .ap-note p { color: #191919; font-size: 13px; margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
     .ap-note small { color: #555b6d; display: block; margin-top: 4px; }
+    .ap-ready.form-switch { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 0 8px 0 0; min-height: 31px; white-space: nowrap; }
+    .ap-ready.form-switch .form-check-input { float: none; margin: 0; width: 2.2em; height: 1.2em; cursor: pointer; }
+    .ap-ready .form-check-label { font-size: 13px; color: #191919; cursor: pointer; }
+    .ap-agent { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; border-radius: 8px; padding: 10px 12px; margin-top: 10px; background: #eef3ff; border: 1px solid #cfdcff; }
+    .ap-agent > i { font-size: 20px; line-height: 1.2; flex: none; color: #3456b8; }
+    .ap-agent.is-bad { background: #fdf1f0; border-color: #f2cbc7; }
+    .ap-agent.is-bad > i { color: #b42318; }
+    .ap-agent-text { flex: 1 1 200px; min-width: 0; }
+    .ap-agent strong { color: #191919; font-size: 13.5px; }
+    .ap-agent p { color: #191919; font-size: 13px; margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+    .ap-agent small { color: #555b6d; display: block; margin-top: 4px; }
     .ap-more { background: none; border: 0; padding: 0; color: #4458b8; font-size: 12.5px; }
     .ap-more:hover { text-decoration: underline; }
     .ap-sub { border-top: 1px solid #eef0f4; margin-top: 12px; padding-top: 12px; }
@@ -109,7 +120,9 @@
         .ap-panel-toggle { flex-wrap: wrap; gap: 8px 10px; padding: 12px 0; }
         .ap-panel-text { flex: 1 1 calc(100% - 40px); max-width: calc(100% - 40px); }
         .ap-panel-acts { flex: 1 1 100%; }
+        .ap-panel-acts { flex-wrap: wrap; }
         .ap-panel-acts > .btn { flex: 1 1 auto; }
+        .ap-panel-acts > .ap-ready { flex: 1 1 100%; }
         .ap-panel-body { padding: 10px 8px 0; }
         .ap-head-acts { width: 100%; }
         .ap-find > input, .ap-find > select { flex: 1 1 100%; max-width: none; }
@@ -150,6 +163,9 @@
                     </div>
                     <div class="d-flex flex-wrap align-items-center gap-2 ap-head-acts">
                         <button type="button" class="btn btn-primary" id="apStart"><i class="bx bx-search-alt me-1" aria-hidden="true"></i><span>Analyze everything</span></button>
+                        @if (!empty($app) && \App\Modules\SeoManager\Support\SeoDesktop::available())
+                            <a href="{{ route('seo.app.download') }}" class="btn btn-light" id="apApp" title="For Windows: it fixes the batches switched Ready to be fixed. The set-up steps are in Settings > Desktop app"><i class="bx bx-download me-1" aria-hidden="true"></i>Download the desktop app</a>
+                        @endif
                     </div>
                 </div>
                 <div class="ap-companies mt-3" id="apCompanies" role="tablist" aria-label="Company"></div>
@@ -256,6 +272,8 @@
     };
     const GROUPS = @json($groups);
     const AI_READY = @json($aiReady);
+    // the desktop app (Settings > Desktop app): null = not on this server yet; paired, on (fixes by itself), next run
+    const APP = @json($app ?? null);
     // batchId: the open batch; null = the newest with work in it, 0 = all closed (then page counts)
     // q and siteId narrow the open batch; itemId: the thing a link points at; stale: an answer that came while somebody was writing
     // ai: the things whose texts the AI is writing again now, itemId => 'Writing 2 of 5…'
@@ -347,13 +365,25 @@
             '<span class="ap-group-hint">' + (b.analysis ? 'analyzed ' : 'found by the checks, ') + esc(day(b.madeAt)) + (done ? ', marked done ' + esc(day(b.doneAt)) : '') + (b.done ? ' · ' + b.confirmed + ' seen on the website' : '') + '</span></span>' +
             '<span class="ap-group-side"><span class="ap-group-count">' + b.done + ' of ' + b.total + ' done' + (b.skipped ? ', ' + b.skipped + ' skipped' : '') + '</span>' +
             '<span class="ap-bar d-block"><span style="width:' + Math.round((b.done + b.skipped) / (b.total || 1) * 100) + '%"></span></span></span></button></h5>' +
-            '<div class="ap-panel-acts">' + (b.total ? '<button type="button" class="btn btn-sm btn-light" data-zip title="A .zip file with one CSV per task group"><i class="bx bx-download me-1" aria-hidden="true"></i>Download ZIP<span class="visually-hidden"> of ' + esc(b.name) + ', one CSV per task group</span></button>' : '') +
+            '<div class="ap-panel-acts">' + (APP && !done ? readySwitch(b) : '') + (b.total ? '<button type="button" class="btn btn-sm btn-light" data-zip title="A .zip file with one CSV per task group"><i class="bx bx-download me-1" aria-hidden="true"></i>Download ZIP<span class="visually-hidden"> of ' + esc(b.name) + ', one CSV per task group</span></button>' : '') +
             '<div class="dropdown"><button type="button" class="btn btn-sm btn-light" data-bs-toggle="dropdown" aria-expanded="false" aria-label="More for ' + esc(b.name) + '"><i class="bx bx-dots-horizontal-rounded" aria-hidden="true"></i></button><div class="dropdown-menu dropdown-menu-end">' +
             (b.total ? '<button type="button" class="dropdown-item" data-csv><i class="bx bx-file me-2" aria-hidden="true"></i>One CSV with everything</button>' : '') +
             (done ? '<a class="dropdown-item" href="' + esc(R.reports) + '?tab=batches&batch=' + b.id + '"><i class="bx bx-line-chart me-2" aria-hidden="true"></i>What changed after it</a>' +
                 '<button type="button" class="dropdown-item" data-batch="reopen"><i class="bx bx-revision me-2" aria-hidden="true"></i>Open the batch again</button>' : '') +
             '<div class="dropdown-divider"></div><button type="button" class="dropdown-item text-danger" data-batch="delete"><i class="bx bx-trash me-2" aria-hidden="true"></i>Delete the batch</button></div></div></div></div>' +
             (on ? '<div class="ap-panel-body" id="apb-' + b.id + '"><div id="apHead"></div><div id="apItems"></div></div>' : '') + '</section>';
+    }
+
+    /* The desktop app fixes an open batch only when this is on. */
+    const readySwitch = (b) => '<div class="form-check form-switch ap-ready" title="The desktop app on your computer fixes what is in it, in the websites\' code, and pushes it">' +
+        '<input class="form-check-input" type="checkbox" role="switch" id="apr-' + b.id + '" data-ready' + (b.ready ? ' checked' : '') + '>' +
+        '<label class="form-check-label" for="apr-' + b.id + '">Ready to be fixed<span class="visually-hidden">: ' + esc(b.name) + '</span></label></div>';
+    function readyText(b) {
+        const by = b.readyBy ? ' <span class="text-secondary">(switched on by ' + esc(b.readyBy) + ', ' + esc(day(b.readyAt)) + ')</span>' : '';
+        const where = '<a href="' + esc(APP.settings) + '">Settings &gt; Desktop app</a>';
+        if (!APP.paired) { return '<strong>Ready to be fixed</strong>' + by + '. The desktop app is not set up yet: ' + where + ' has the download and the steps.'; }
+        if (!APP.on) { return '<strong>Ready to be fixed</strong>' + by + '. Automatic fixing is off: press Fix now in ' + where + ', or switch it on there.'; }
+        return '<strong>Ready to be fixed</strong>' + by + '. The desktop app fixes it on its next run, ' + esc(APP.next) + (APP.online ? '' : ', or as soon as your computer is on after that') + '. It follows your notes for the AI.';
     }
 
     /* 1 … 4 5 6 … 30 */
@@ -385,6 +415,7 @@
             (b.done ? '<button type="button" class="btn btn-sm btn-light" id="apCheckAll"><i class="bx bx-search me-1" aria-hidden="true"></i>Check the website now</button>' : '') +
             (done ? '<a class="btn btn-sm btn-primary" href="' + esc(R.reports) + '?tab=batches&batch=' + b.id + '"><i class="bx bx-line-chart me-1" aria-hidden="true"></i>What changed after it</a>'
                 : '<button type="button" class="btn btn-sm btn-success" id="apBatchDone"' + (b.done ? '' : ' disabled title="Mark at least one thing done first"') + '><i class="bx bx-check-double me-1" aria-hidden="true"></i>Mark the batch done</button>') + '</div></div>' +
+            (APP && !done && b.ready ? '<div class="ap-hint"><i class="bx bx-bot" aria-hidden="true"></i><div>' + readyText(b) + '</div></div>' : '') +
             (b.analysis || done || (st.D.plan && st.D.plan.busy) ? '' : '<div class="ap-hint"><i class="bx bx-info-circle" aria-hidden="true"></i><div>This batch has what the checks of the pages found. Press ' + (st.D.last ? 'Analyze again' : 'Analyze everything') + ' to read it together with all the other data, for the full plan.</div></div>') +
             (b.total > 5 || st.q || st.siteId || here.length > 1 ? '<div class="ap-find"><input type="search" class="form-control form-control-sm" id="apQ" placeholder="Search this batch: words, a page, a keyword" aria-label="Search this batch" maxlength="100" value="' + esc(st.q) + '">' +
                 (here.length > 1 || st.siteId ? '<select class="form-select form-select-sm" id="apSite" aria-label="Website"><option value="">All its websites</option>' +
@@ -422,6 +453,21 @@
             '<small role="status" class="ap-writing">' + writingNow(i.id) + '</small></div>' +
             '<button type="button" class="btn btn-sm btn-light" data-act="note"><i class="bx bx-pencil me-1" aria-hidden="true"></i>Edit<span class="visually-hidden"> your note for the AI</span></button></div>';
     }
+    /* What the desktop app did with it: why it is still to do, or the commit that fixed it. */
+    const AGENT = { not_possible: ['is-bad', 'bx-block', 'The desktop app could not do this one'], failed: ['is-bad', 'bx-error', 'The desktop app tried, and it did not work'],
+        held: ['', 'bx-time-five', 'The desktop app left this one for its next run'], person: ['', 'bx-user', 'This one needs you'] };
+    function agentBox(i) {
+        const a = i.agent;
+        if (!a) { return ''; }
+        if (a.state === 'fixed') { return i.status === 'done' && a.commit ? '<div class="ap-from">Fixed by the desktop app in commit <code>' + esc(a.commit.slice(0, 10)) + '</code>, ' + esc(day(a.at)) + '</div>' : ''; }
+        const x = AGENT[a.state];
+        if (!x || i.status !== 'todo') { return ''; }
+        const stopped = a.state === 'failed' && a.tries >= (APP ? APP.maxTries : 3);
+        const title = a.state === 'failed' ? (stopped ? 'The desktop app tried ' + s(a.tries, 'time') + ' and stopped' : 'The desktop app tried ' + s(a.tries, 'time') + ': it tries again on its next run') : x[2];
+        return '<div class="ap-agent ' + x[0] + '"><i class="bx ' + x[1] + '" aria-hidden="true"></i><div class="ap-agent-text"><strong>' + esc(title) + '</strong>' + (a.note ? '<p>' + esc(a.note) + '</p>' : '') +
+            '<small>' + esc(day(a.at)) + '</small></div>' +
+            (a.state === 'not_possible' || stopped ? '<button type="button" class="btn btn-sm btn-light" data-act="agent-retry"><i class="bx bx-revision me-1" aria-hidden="true"></i>Try again<span class="visually-hidden"> with the desktop app</span></button>' : '') + '</div>';
+    }
     const writingNow = (id) => st.ai[id] ? '<i class="bx bx-loader-alt bx-spin me-1" aria-hidden="true"></i>' + esc(st.ai[id]) : '';
     function itemCard(i, n) {
         const imp = IMPACT[i.impact] || IMPACT.medium;
@@ -444,7 +490,7 @@
             (i.keyword ? '<span class="small text-secondary' + (i.url ? ' ms-2' : '') + '">for the search "' + esc(i.keyword) + '"</span>' : '') +
             (i.status === 'done' && !st.more['w' + i.id] ? '' : '<p class="ap-what">' + esc(i.what) + '</p>' + (i.why ? '<p class="ap-why"><strong>Why:</strong> ' + esc(i.why) + '</p>' : '') +
                 (i.sourceNames.length ? '<div class="ap-from">From: ' + esc(i.sourceNames.join(', ')) + '</div>' : '')) +
-            (i.status === 'skipped' && i.note ? '<div class="ap-from">' + esc(i.note) + '</div>' : '') + checkBox(i) + noteBox(i) +
+            (i.status === 'skipped' && i.note ? '<div class="ap-from">' + esc(i.note) + '</div>' : '') + checkBox(i) + noteBox(i) + agentBox(i) +
             '<div class="ap-acts">' +
             (auto ? '<button type="button" class="btn btn-sm btn-success" data-more="issues" aria-expanded="' + !!st.open[i.id] + '"><i class="bx bx-check-shield me-1" aria-hidden="true"></i>' + (st.open[i.id] ? 'Hide ' : 'See ') + (auto === 1 ? 'the change' : 'the ' + auto + ' changes') + (st.open[i.id] ? '' : ' and approve') + '</button>' : '') +
             (todo ? '<button type="button" class="btn btn-sm ' + (auto ? 'btn-light' : 'btn-success') + '" data-act="done"><i class="bx bx-check me-1" aria-hidden="true"></i>Mark done</button>' : '') +
@@ -609,6 +655,19 @@
             load().then(() => { const h = document.querySelector('.ap-list-head'); if (h) { h.focus({ preventScroll: true }); h.scrollIntoView({ block: 'nearest' }); } }, () => {});
         })
         .on('click', '[data-zip]', function () { Seo.download(R.zip, { batchId: panelOf(this).id }, 'ZIP file'); })
+        .on('change', '[data-ready]', function () {
+            const b = panelOf(this), el = this, on = el.checked;
+            const go = () => {
+                el.disabled = true;
+                Seo.post(R.batch, { id: b.id, act: 'ready', on: on ? 1 : 0 }).then((res) => { toastr.success(res.message); return load(); }, () => { el.checked = !on; }).finally(() => { el.disabled = false; });
+            };
+            if (!on) { go(); return; }
+            el.checked = false;   // until the answer
+            Seo.confirm({ title: 'Let the desktop app fix ' + b.name + '?', okText: 'Ready to be fixed',
+                html: 'On its next run the desktop app on your computer changes the websites for the ' + s(b.todo, 'thing') + ' still to do in it: new titles and descriptions where DS AXIS keeps the page, the rest in each website\'s code, which it pushes to its git host. ' +
+                    'Each one it fixes is marked done, and DS AXIS checks it on the live website.<span class="d-block mt-2">It follows your notes for the AI. What only you can do (a setup, a link from another website) stays to do.</span>' })
+                .then((y) => { if (y) { el.checked = true; go(); } });
+        })
         .on('click', '[data-csv]', function () { Seo.download(R.csv, { batchId: panelOf(this).id }); })
         .on('click', '#apCsvAll', function () { Seo.download(R.csv, { business: st.business }); })
         .on('click', '#apCsvProblems', function () { Seo.download(R.problems, { business: st.business }); })
@@ -654,6 +713,7 @@
         if (a === 'note') { askNote(i); return; }
         if (a === 'check') { act(R.check, { id: i.id }, $b); return; }
         if (a === 'reopen') { act(R.item, { id: i.id, act: 'reopen' }, $b); return; }
+        if (a === 'agent-retry') { act(R.item, { id: i.id, act: 'agent-retry' }, $b); return; }
         if (a === 'skip') {
             Seo.confirm({ title: 'Skip this one?', html: '<strong>' + esc(i.title) + '</strong><span class="d-block mt-2">Later plans leave it out. You can put it back with "To do again".</span>', okText: 'Skip' }).then((y) => { if (y) { act(R.item, { id: i.id, act: 'skip' }, $b); } });
             return;

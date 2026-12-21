@@ -3,17 +3,23 @@
 namespace App\Modules\SeoManager\Console\Commands;
 
 use App\Modules\SeoManager\Services\Analyzer;
+use App\Modules\SeoManager\Services\Desktop\AutoAnalyze;
+use App\Modules\SeoManager\Services\Desktop\DesktopApp;
+use App\Modules\SeoManager\Services\Desktop\SitemapPing;
 use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Services\UbResearch;
 use App\Modules\SeoManager\Services\Ubersuggest;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
  * Every minute: run the queued site checks (two at most, about four minutes) and fail stuck ones,
  * ask Ubersuggest for the waiting look-ups, move the automatic Ubersuggest researches on (analyze
  * the finished ones, start the next one that is due), and the action plan (write the plans whose
- * data is in, look at the things marked done that are due, record what the done batches changed).
+ * data is in, look at the things marked done that are due, record what the done batches changed),
+ * the automatic analyses on their days, the sitemaps of changed sites sent to Google again, and
+ * the desktop app's runs it stopped telling about closed, and the batches it finished marked done.
  */
 class SeoWorkCommand extends Command
 {
@@ -38,6 +44,16 @@ class SeoWorkCommand extends Command
             $a = UbResearch::work();
             if ($a) {
                 $this->info($a . ' research(es) analyzed.');
+            }
+        }
+        foreach (['analyses begun' => fn () => AutoAnalyze::work(), 'sitemap(s) sent to Google' => fn () => SitemapPing::work(), 'desktop run(s) closed' => fn () => DesktopApp::ready() ? DesktopApp::expire() : 0,
+            'finished batch(es) marked done' => fn () => DesktopApp::closeFinished()] as $what => $do) {
+            try {
+                if ($k = $do()) {
+                    $this->info($k . ' ' . $what . '.');
+                }
+            } catch (\Throwable $e) {
+                Log::error('SEO work failed', ['step' => $what, 'error' => $e->getMessage()]);
             }
         }
         $p = Plans::work();

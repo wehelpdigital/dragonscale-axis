@@ -60,6 +60,21 @@ final class Google
         return $out;
     }
 
+    /** sitemaps.submit: Google reads the sitemap again soon. The service account needs Full (or Owner) permission on the property. */
+    public function submitSitemap(string $property, string $sitemap): void
+    {
+        $res = Http::withToken(GoogleAuth::token($this->creds, GoogleAuth::GSC_WRITE))->timeout(20)
+            ->send('PUT', self::GSC_API . '/sites/' . rawurlencode($property) . '/sitemaps/' . rawurlencode($sitemap));
+        if ($res->successful()) {
+            return;
+        }
+        $msg = $res->json('error.message') ?: 'HTTP ' . $res->status();
+        if ($res->status() === 403) {
+            $msg .= ' Give ' . $this->email() . ' Full permission (not Restricted) on this property in Search Console > Settings > Users and permissions.';
+        }
+        throw new RuntimeException('Search Console did not take the sitemap: ' . $msg);
+    }
+
     /** The site's property: the one typed in, else the domain or URL-prefix property the account can read. */
     public function gscProperty(SeoSite $site): ?string
     {
