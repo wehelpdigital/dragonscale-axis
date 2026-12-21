@@ -15,6 +15,7 @@ use App\Modules\SeoManager\Services\Plans\PlanChecks;
 use App\Modules\SeoManager\Services\Plans\PlanDrafts;
 use App\Modules\SeoManager\Services\Plans\PlanMaker;
 use App\Modules\SeoManager\Services\Plans\PlanNotes;
+use App\Modules\SeoManager\Services\Plans\PlanOwn;
 use App\Modules\SeoManager\Services\Plans\PlanResults;
 use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Services\Plans\TaskGroups;
@@ -25,6 +26,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * SEO Manager > Action plan: per company, the one list of what there is to do (found in all the
@@ -60,6 +62,7 @@ class PlansController extends SeoController
             'groups' => TaskGroups::brief(),
             'aiReady' => (new SeoAi(SeoSetting::for($this->uid())))->ready(),
             'app' => $this->app(),
+            'own' => PlanOwn::ready() ? ['groups' => PlanOwn::GROUPS, 'ready' => DesktopApp::ready() && (bool) SeoSetting::for($this->uid())->readyNew] : null,
         ]);
     }
 
@@ -147,7 +150,7 @@ class PlansController extends SeoController
         $plan = SeoPlan::active()->forUser($this->uid())->where('businessKey', $key)->orderByDesc('id')->first();
         $last = $plan && $plan->status === SeoPlan::DONE ? $plan
             : SeoPlan::active()->forUser($this->uid())->where('businessKey', $key)->where('status', SeoPlan::DONE)->orderByDesc('id')->first();
-        $all = SeoPlanBatch::active()->forUser($this->uid())->where('businessKey', $key)->orderByDesc('number')->orderByDesc('id')->get(['id', 'planId', 'number', 'status', 'startedAt']);
+        $all = SeoPlanBatch::active()->forUser($this->uid())->where('businessKey', $key)->orderByDesc('number')->orderByDesc('id')->get(array_merge(['id', 'planId', 'number', 'status', 'startedAt'], PlanOwn::ready() ? ['label'] : []));
         $batch = (string) $request->batchId === '0' ? null
             : ($all->firstWhere('id', (int) $request->batchId) ?: $all->first(fn ($b) => $b->status === SeoPlanBatch::OPEN) ?: $all->first());
         $pages = max(1, (int) ceil($all->count() / self::BATCHES_A_PAGE));
@@ -310,6 +313,18 @@ class PlansController extends SeoController
 
             return $this->ok('The desktop app tries this again on its next run.', ['item' => $i->fresh()->toBrief()]);
         }
+        if ($request->act === 'remove') {
+            if (!PlanOwn::ready() || !PlanOwn::isOwn($i)) {
+                return $this->fail('Only a thing you wrote yourself can be removed. Skip this one instead.');
+            }
+            if ($i->status !== SeoPlanItem::TODO) {
+                return $this->fail('Only something still to do can be removed.');
+            }
+            $gone = DB::transaction(fn () => PlanOwn::remove($i));
+            Plans::forget($this->uid());
+
+            return $this->ok($gone ? 'Removed, and the batch with it: nothing was left in it.' : 'Removed.', ['batchGone' => $gone]);
+        }
         $note = trim(mb_substr((string) $request->note, 0, 1000)) ?: null;
         if ($batch->status === SeoPlanBatch::DONE && $i->status !== SeoPlanItem::DONE) {
             return $this->fail('Its batch is marked done. Open the batch again first.');
@@ -349,6 +364,90 @@ class PlansController extends SeoController
         }
 
         return $this->fail('Nothing to do.');
+    }
+
+    /**
+     * The admin's own thing to do: a new one in an open batch (batchId) or in a new batch (batchId 0,
+     * with a name and "ready to be fixed"), or one they wrote before, written differently (id).
+     */
+    public function own(Request $request)
+    {
+        if (!$this->installed() || !PlanOwn::ready()) {
+            return $this->fail('This needs the newest update of the database. Try again in a minute.', 503);
+        }
+        $v = Validator::make($request->all(), [
+            'title' => 'required|string|max:255',
+            'what' => 'nullable|string|max:' . PlanOwn::MAX_WHAT,
+            'siteId' => 'required|integer',
+            'url' => 'nullable|string|max:500',
+            'keyword' => 'nullable|string|max:255',
+            'group' => 'required|in:' . implode(',', PlanOwn::GROUPS),
+            'impact' => 'required|in:' . implode(',', array_keys(SeoPlanItem::IMPACT)),
+            'label' => 'nullable|string|max:120',
+        ], [
+            'title.required' => 'Write what has to be done.', 'title.max' => 'Keep the first line under 255 characters. The rest goes in the details.',
+            'what.max' => 'The details are too long: ' . number_format(PlanOwn::MAX_WHAT) . ' characters at most.', 'siteId.required' => 'Pick the website.',
+            'label.max' => 'The name of the batch is too long: 120 characters at most.',
+        ]);
+        if ($v->fails()) {
+            return $this->fail($v->errors()->first(), 422, ['field' => array_key_first($v->errors()->toArray())]);
+        }
+        $site = $this->site($request->siteId);
+        if (!$site) {
+            return $this->fail('That website is not known. Reload the page.', 404);
+        }
+        $in = $v->validated();
+        $in['url'] = null;
+        if (trim((string) $request->url) !== '') {
+            $in['url'] = self::pageOf(trim((string) $request->url), $site);
+            if (!$in['url']) {
+                return $this->fail('That is not a page of ' . $site->name . '. Copy its address from the browser, or write it like /page.', 422, ['field' => 'url']);
+            }
+        }
+        if ($request->filled('id')) {
+            $i = $this->find($request->id);
+            $b = $i ? SeoPlanBatch::active()->find($i->batchId) : null;
+            if (!$i || !$b || !PlanOwn::isOwn($i)) {
+                return $this->fail('Only a thing you wrote yourself can be edited.', 404);
+            }
+            if ($i->status !== SeoPlanItem::TODO || $b->status !== SeoPlanBatch::OPEN) {
+                return $this->fail('It is not on the to-do list any more. Press "To do again" on it first.');
+            }
+            if ($site->businessKey !== $b->businessKey) {
+                return $this->fail('That website is of another company.');
+            }
+            PlanOwn::edit($i, $site, $in);
+
+            return $this->ok('Saved.', ['itemId' => $i->id, 'batchId' => $b->id]);
+        }
+        $batch = null;
+        if ((int) $request->batchId) {
+            $batch = SeoPlanBatch::active()->forUser($this->uid())->where('status', SeoPlanBatch::OPEN)->find((int) $request->batchId);
+            if (!$batch || $batch->businessKey !== $site->businessKey) {
+                return $this->fail('That batch is not open any more. Reload the page.', 404);
+            }
+        }
+        try {
+            $i = PlanOwn::add($site, $batch, $in, $this->who(), ['label' => $request->label, 'ready' => $request->boolean('ready')]);
+        } catch (\RuntimeException $e) {
+            return $this->fail($e->getMessage());
+        }
+        Plans::forget($this->uid());
+        $b = $batch ?: SeoPlanBatch::find($i->batchId);
+
+        return $this->ok($batch ? 'Added to ' . $b->name() . '.' : $b->name() . ' is made, with this in it.', ['itemId' => $i->id, 'batchId' => $b->id, 'batch' => $b->name()]);
+    }
+
+    /** "/rooms", "site.com/rooms" or a full address -> the address of a page of this website, or null. */
+    private static function pageOf(string $v, $site): ?string
+    {
+        if (str_starts_with($v, '/') && !str_starts_with($v, '//')) {
+            $v = (string) PlanDrafts::absolute($site, $v);
+        } elseif (!preg_match('#^https?://#i', $v)) {
+            $v = 'https://' . $v;
+        }
+
+        return mb_strlen($v) <= 500 && filter_var($v, FILTER_VALIDATE_URL) && $site->owns($v) ? $v : null;
     }
 
     /** The admin's own instruction for the AI on this one thing. Empty takes it away. */

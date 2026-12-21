@@ -276,12 +276,13 @@ final class PlanMaker
     /** What the open batches of a company hold (but $not): what is in one of them is not put in another. */
     private static function held(int $userId, string $businessKey, int $not = 0): array
     {
-        $out = ['issues' => [], 'keys' => [], 'titles' => []];
+        $out = ['issues' => [], 'keys' => [], 'titles' => [], 'pages' => []];
         $open = SeoPlanBatch::active()->forUser($userId)->where('businessKey', $businessKey)->where('status', SeoPlanBatch::OPEN)->where('id', '!=', $not)->pluck('id');
-        foreach (SeoPlanItem::active()->whereIn('batchId', $open)->get(['siteId', 'title', 'issueIds', 'checkRule']) as $i) {
+        foreach (SeoPlanItem::active()->whereIn('batchId', $open)->get(['siteId', 'title', 'url', 'issueIds', 'checkRule']) as $i) {
             $out['issues'] += array_fill_keys(array_map('intval', $i->issueIds ?: []), true);
             $out['keys'] += array_fill_keys(array_map(fn ($k) => $i->siteId . '|' . $k, (array) ($i->checkRule['keys'] ?? [])), true);
             $out['titles'][$i->siteId . '|' . mb_strtolower((string) $i->title)] = true;
+            $out['pages'][$i->siteId . '|' . mb_strtolower((string) $i->title) . '|' . $i->url] = true;
         }
 
         return $out;
@@ -313,7 +314,8 @@ final class PlanMaker
     /** An open batch nobody began is replaced by the new plan's. */
     public static function replaceable(SeoPlanBatch $b): bool
     {
-        return $b->status === SeoPlanBatch::OPEN && !$b->startedAt && !$b->readyToFix;   // switched ready to be fixed: the desktop app works on it, so it stays
+        // switched ready to be fixed: the desktop app works on it, so it stays; made by the admin (PlanOwn): theirs
+        return $b->status === SeoPlanBatch::OPEN && !$b->startedAt && !$b->readyToFix && $b->madeBy === null;
     }
 
     // ------------------------------------------------------------------ Claude
@@ -583,7 +585,7 @@ TXT;
 
         DB::transaction(function () use ($plan, $before, $work, $all, $byId) {
             $old = SeoPlanBatch::active()->forUser($plan->usersId)->where('businessKey', $plan->businessKey)->where('status', SeoPlanBatch::OPEN)->whereNull('startedAt')
-                ->when(DesktopApp::ready(), fn ($q) => $q->where('readyToFix', false))->lockForUpdate()->get();
+                ->when(DesktopApp::ready(), fn ($q) => $q->where('readyToFix', false))->when(PlanOwn::ready(), fn ($q) => $q->whereNull('madeBy'))->lockForUpdate()->get();
             $ideas = PlanNotes::ideas((int) $plan->usersId, $byId->keys()->all());   // read before they are replaced
             SeoPlanItem::whereIn('batchId', $old->pluck('id')->all() ?: [0])->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
             SeoPlanBatch::whereIn('id', $old->pluck('id')->all() ?: [0])->update(['delete_status' => 'deleted', 'updated_at' => Carbon::now()]);
@@ -591,8 +593,10 @@ TXT;
             $held = self::held((int) $plan->usersId, $plan->businessKey);
             $all = array_values(array_filter($all, fn ($x) => !self::isHeld($held, $x['siteId'], $x['title'], $x['issueIds'], $x['check']['keys'] ?? [])));
             foreach ($ideas as $n => $i) {
-                $same = fn ($x) => $x['siteId'] === (int) $i->siteId && mb_strtolower($x['title']) === mb_strtolower((string) $i->title);
-                if (!self::isHeld($held, (int) $i->siteId, (string) $i->title, [], []) && !array_filter($all, $same)) {
+                $own = PlanOwn::isOwn($i);   // the admin's: the same title for another page is another thing
+                $same = fn ($x) => $x['siteId'] === (int) $i->siteId && mb_strtolower($x['title']) === mb_strtolower((string) $i->title) && (!$own || (string) $x['url'] === (string) $i->url);
+                $there = $own ? isset($held['pages'][$i->siteId . '|' . mb_strtolower((string) $i->title) . '|' . $i->url]) : self::isHeld($held, (int) $i->siteId, (string) $i->title, [], []);
+                if (!$there && !array_filter($all, $same)) {
                     $x = ['siteId' => (int) $i->siteId, 'order' => 1000 + $n, 'issueIds' => [], 'check' => $i->checkRule ?: ['type' => 'none', 'value' => null]]
                         + $i->only(['title', 'area', 'what', 'why', 'url', 'keyword', 'impact', 'effort', 'sources', 'taskGroup', 'writtenBy']);
                     $all[] = $x;

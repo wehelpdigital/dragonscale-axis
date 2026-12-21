@@ -20,6 +20,7 @@ use RuntimeException;
  */
 final class AneePages extends ContentStore
 {
+    const LIVE = 'https://anee.io';
     const FIELDS = ['section', 'slug', 'lang', 'category', 'title', 'metaTitle', 'metaDescription', 'focusKeyword', 'keywords', 'excerpt', 'heroImage', 'blocks'];
     const JSON = ['keywords', 'heroImage', 'blocks'];
     const MAX = ['title' => 200, 'metaTitle' => 120, 'metaDescription' => 320, 'focusKeyword' => 120, 'category' => 60];
@@ -337,7 +338,7 @@ final class AneePages extends ContentStore
         foreach (array_diff(self::linked($p), $old ? self::linked($old) : []) as $u) {
             [, $section, $slug] = explode('/', $u);
             $known = isset(Editor::SECTIONS[$section === 'question' ? 'questions' : $section]);
-            if ($known && $u !== '/' . $p['section'] . '/' . $p['slug'] && !$this->find($u) && !$this->opens(rtrim((string) config('anisystem.url'), '/') . $u)) {
+            if ($known && $u !== '/' . $p['section'] . '/' . $p['slug'] && !$this->find($u) && !$this->opens($u)) {
                 $missing[] = $u;   // (the varieties' hubs are drawn by anee.io's own code: no row here, but they open)
             }
         }
@@ -360,7 +361,7 @@ final class AneePages extends ContentStore
         foreach (array_diff($of($p), $of($old)) as $src) {
             $own = preg_match('#^/images/[A-Za-z0-9/_.-]+\.(?:webp|jpe?g|png|gif|svg)$#', $src) && !str_contains($src, '..');
             $like = '%' . addcslashes(str_replace('"', '', $src), '%_\\') . '%';
-            $ok = $own ? $this->opens(rtrim((string) config('anisystem.url'), '/') . $src)
+            $ok = $own ? $this->opens($src)
                 : $this->live()->where(fn ($q) => $q->where('blocks', 'like', $like)->orWhere('heroImage', 'like', $like))->exists();
             if (!$ok) {
                 $bad[] = 'The picture ' . mb_substr($src, 0, 120) . ' is not on the website. Use only pictures that other pages here show, or none.';
@@ -373,13 +374,21 @@ final class AneePages extends ContentStore
         }
     }
 
-    private function opens(string $url): bool
+    /** Does this path open on the live website? anee.io's public address first: ANISYSTEM_URL can be empty or a developer's copy. */
+    private function opens(string $path): bool
     {
-        try {
-            return Http::timeout(12)->withHeaders(['User-Agent' => 'DS-AXIS-SEO/1.0 (link check)'])->head($url)->successful();
-        } catch (\Throwable) {
-            return false;
+        $set = rtrim(trim((string) config('anisystem.url')), '/');
+        foreach (array_unique([self::LIVE, preg_match('#^https?://#i', $set) ? $set : self::LIVE]) as $base) {
+            try {
+                if (Http::timeout(12)->withHeaders(['User-Agent' => 'DS-AXIS-SEO/1.0 (link check)'])->head($base . $path)->successful()) {
+                    return true;
+                }
+            } catch (\Throwable) {
+                // (this address cannot be reached: the next one)
+            }
         }
+
+        return false;
     }
 
     // ------------------------------------------------------------------ undo, and what changed

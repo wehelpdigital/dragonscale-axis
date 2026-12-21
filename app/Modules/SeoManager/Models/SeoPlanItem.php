@@ -99,6 +99,7 @@ class SeoPlanItem extends BaseModel
             'issueIds' => array_map('intval', $this->issueIds ?: []),
             'sources' => $this->sources ?: [],
             'writtenBy' => $this->writtenBy,
+            'own' => $this->writtenBy === 'you',   // the admin's own thing (PlanOwn): it can be edited and removed
             'addedAt' => $this->planId ? null : $fmt($this->created_at),   // found after the analysis (PlanIntake)
             'asks' => $this->asks(),
             'status' => $this->status,

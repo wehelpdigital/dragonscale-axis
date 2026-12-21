@@ -19,7 +19,7 @@ class SeoPlanBatch extends BaseModel
 
     protected $fillable = [
         'usersId', 'businessKey', 'planId', 'number', 'status', 'startedAt', 'doneAt', 'doneBy',
-        'baseline', 'records', 'nextRecordAt', 'readyToFix', 'readyAt', 'readyBy', 'delete_status',
+        'baseline', 'records', 'nextRecordAt', 'readyToFix', 'readyAt', 'readyBy', 'madeBy', 'label', 'delete_status',
     ];
 
     protected $casts = [
@@ -55,7 +55,7 @@ class SeoPlanBatch extends BaseModel
 
     public function name(): string
     {
-        return 'Batch ' . $this->number;
+        return 'Batch ' . $this->number . ($this->label ? ': ' . $this->label : '');
     }
 
     /** @param iterable|null $items its items, when already read */
@@ -72,7 +72,8 @@ class SeoPlanBatch extends BaseModel
             'businessKey' => $this->businessKey,
             'status' => $this->status,
             'madeAt' => $fmt($this->created_at),
-            'analysis' => (bool) $this->planId,   // false: what checks found with no batch open (PlanIntake)
+            'analysis' => (bool) $this->planId,   // false: what checks found with no batch open (PlanIntake), or the admin's own
+            'own' => $this->madeBy !== null,       // made by the admin (PlanOwn)
             'startedAt' => $fmt($this->startedAt),
             'doneAt' => $fmt($this->doneAt),
             'doneBy' => $this->doneBy,

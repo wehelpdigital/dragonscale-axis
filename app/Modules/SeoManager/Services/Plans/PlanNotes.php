@@ -81,18 +81,20 @@ final class PlanNotes
     }
 
     /**
-     * Claude's own ideas with a note: no problem and no draft is behind them, so nothing would find
-     * them again. Still to do in a batch the next analysis replaces, or left in one marked done.
+     * The admin's own things (PlanOwn), and Claude's own ideas with a note: no problem and no draft is
+     * behind them, so nothing would find them again. Still to do in a batch the next analysis
+     * replaces, or left in one marked done.
      */
     public static function ideas(int $userId, array $siteIds): Collection
     {
-        if (!$siteIds || !self::ready() || !SeoPlanItem::active()->forUser($userId)->whereIn('siteId', $siteIds)->whereNotNull('aiNote')->exists()) {
+        if (!$siteIds || !self::ready() || !SeoPlanItem::active()->forUser($userId)->whereIn('siteId', $siteIds)->where(fn ($q) => $q->whereNotNull('aiNote')->orWhere('writtenBy', PlanOwn::BY))->exists()) {
             return collect();
         }
         $newest = SeoPlanItem::forUser($userId)->whereIn('siteId', $siteIds)->orderBy('id')->get()
             ->filter(fn (SeoPlanItem $i) => !$i->issueIds && empty($i->checkRule['keys']))
-            ->keyBy(fn (SeoPlanItem $i) => self::names((int) $i->siteId, (string) $i->title, [], [])[0]);
-        $mine = $newest->filter(fn (SeoPlanItem $i) => $i->aiNote !== null && $i->status === SeoPlanItem::TODO && $i->delete_status === 'active');
+            // the admin can write the same words for two pages: those are two things
+            ->keyBy(fn (SeoPlanItem $i) => self::names((int) $i->siteId, (string) $i->title, [], [])[0] . (PlanOwn::isOwn($i) ? '|' . $i->url : ''));
+        $mine = $newest->filter(fn (SeoPlanItem $i) => ($i->aiNote !== null || PlanOwn::isOwn($i)) && $i->status === SeoPlanItem::TODO && $i->delete_status === 'active');
         $batches = SeoPlanBatch::active()->whereIn('id', $mine->pluck('batchId')->unique()->values())->get()->keyBy('id');
         $since = Carbon::now()->subDays(PlanMaker::REMEMBER_DAYS);
 

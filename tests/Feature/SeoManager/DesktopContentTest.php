@@ -239,6 +239,29 @@ class DesktopContentTest extends SeoTestCase
         }) + ['runId' => $run, 'siteId' => $this->anee->id, 'items' => [$t->id]])->assertOk();
     }
 
+    /** Seen live on 2026-12-22: every new picture was refused, because the server's ANISYSTEM_URL was not anee.io's address. */
+    public function test_a_new_picture_is_looked_up_on_anee_io_whatever_the_setting_says(): void
+    {
+        Http::swap(new \Illuminate\Http\Client\Factory());
+        Http::fake(fn ($r) => parse_url($r->url(), PHP_URL_HOST) === 'anee.io'
+            ? Http::response('', preg_match('#^/images/site/new-\d\.webp$|^/crop-varieties/rice$#', (string) parse_url($r->url(), PHP_URL_PATH)) ? 200 : 404)
+            : throw new \Illuminate\Http\Client\ConnectionException('no such place'));
+        $id = $this->page('crops', 'palay');
+        $this->page('pests', 'rice-bug');
+        $to = ['runId' => $this->api('start')->json('data.runId'), 'siteId' => $this->anee->id, 'items' => [$this->thing()->id]];
+        foreach (['', 'http://anisystem.test', 'anee.io', 'https://anee.io/'] as $n => $set) {
+            config(['anisystem.url' => $set]);
+            $with = fn (string $src, string $link) => $this->api('page', $to + $this->change($id, function ($p) use ($src, $link, $n) {
+                $p['blocks'][] = ['type' => 'image', 'src' => $src, 'alt' => "A field, $n", 'caption' => ''];
+                $p['blocks'][] = ['type' => 'text', 'text' => "Look $n at [the varieties]($link)."];
+
+                return $p;
+            }));
+            $this->assertStringContainsString('is not on the website', implode(' ', $with('/images/site/none.webp', '/crop-varieties/rice')->assertStatus(422)->json('error.problems')), $set);
+            $with("/images/site/new-$n.webp", '/crop-varieties/rice')->assertOk();
+        }
+    }
+
     public function test_half_a_page_may_not_go(): void
     {
         $many = array_map(fn ($n) => ['type' => 'text', 'text' => 'Paragraph ' . $n], range(1, 12));

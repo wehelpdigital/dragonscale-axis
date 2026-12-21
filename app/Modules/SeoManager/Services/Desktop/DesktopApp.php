@@ -14,6 +14,7 @@ use App\Modules\SeoManager\Services\Analyzer;
 use App\Modules\SeoManager\Services\Desktop\Content\ContentStore;
 use App\Modules\SeoManager\Services\Fixers\Fixer;
 use App\Modules\SeoManager\Services\Fixes;
+use App\Modules\SeoManager\Services\Plans\PlanOwn;
 use App\Modules\SeoManager\Services\Plans\PlanResults;
 use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Support\SeoExport;
@@ -351,9 +352,12 @@ final class DesktopApp
 
     private static function codeJob(SeoPlanItem $i, SeoPlanBatch $b, Collection $issues, SeoSite $site, ?SeoPage $page): array
     {
+        // what the admin wrote themselves is an instruction, like their note (the app treats everything else as information)
+        $note = PlanOwn::isOwn($i) ? trim('The owner wrote this thing to do: ' . $i->title . ($i->what !== $i->title ? "\n" . $i->what : '') . ($i->aiNote ? "\n" . $i->aiNote : '')) : $i->aiNote;
+
         return array_filter([
             'itemId' => $i->id, 'batch' => $b->name(), 'group' => $i->group(), 'title' => $i->title, 'what' => $i->what, 'why' => $i->why,
-            'page' => $i->url, 'keyword' => $i->keyword, 'ownerNote' => $i->aiNote,
+            'page' => $i->url, 'keyword' => $i->keyword, 'ownerNote' => $note,
             'check' => ($i->checkRule['type'] ?? 'none') !== 'none' ? $i->checkRule : null,
             'problems' => $issues->map(fn (SeoIssue $x) => array_filter([
                 'id' => $x->id, 'code' => $x->code, 'problem' => $x->title, 'detail' => $x->detail, 'page' => $x->url, 'search' => $x->subject,

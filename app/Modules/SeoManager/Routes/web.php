@@ -51,6 +51,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/seo-plans-start', [PlansController::class, 'start'])->name('seo.plans.start');
     Route::post('/seo-plans-finish', [PlansController::class, 'finish'])->name('seo.plans.finish');
     Route::post('/seo-plans-item', [PlansController::class, 'item'])->name('seo.plans.item');
+    Route::post('/seo-plans-own', [PlansController::class, 'own'])->name('seo.plans.own');
     Route::post('/seo-plans-check', [PlansController::class, 'check'])->name('seo.plans.check');
     Route::post('/seo-plans-batch', [PlansController::class, 'batch'])->name('seo.plans.batch');
     Route::match(['get', 'post'], '/seo-plans-page', [PlansController::class, 'page'])->name('seo.plans.page');

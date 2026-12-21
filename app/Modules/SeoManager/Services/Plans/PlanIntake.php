@@ -102,7 +102,8 @@ final class PlanIntake
                 $items = PlanMaker::inOrder($items);
                 $before = PlanMaker::before($sites, $items, $asked ? 0 : 8);   // asked = the admin waits for the answer: no page is opened
                 $batch = DB::transaction(function () use ($userId, $businessKey, $items, $before) {
-                    $b = SeoPlanBatch::active()->forUser($userId)->where('businessKey', $businessKey)->where('status', SeoPlanBatch::OPEN)->orderByDesc('number')->lockForUpdate()->first()
+                    $b = SeoPlanBatch::active()->forUser($userId)->where('businessKey', $businessKey)->where('status', SeoPlanBatch::OPEN)
+                        ->when(PlanOwn::ready(), fn ($q) => $q->whereNull('madeBy'))->orderByDesc('number')->lockForUpdate()->first()   // a batch the admin made is theirs
                         ?: PlanMaker::newBatch($userId, $businessKey, 0);
                     PlanMaker::write($b, $items, $before, 0);
 

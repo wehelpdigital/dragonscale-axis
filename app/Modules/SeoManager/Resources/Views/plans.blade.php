@@ -77,6 +77,10 @@
     .ap-check li { padding: 3px 0; overflow-wrap: anywhere; }
     .ap-note { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-start; border-radius: 8px; padding: 10px 12px; margin-top: 10px; background: #fff8e6; border: 1px solid #f3dfa8; }
     #apNoteModal { --bs-modal-width: 600px; }
+    #apOwnModal { --bs-modal-width: 680px; }
+    #apOwnModal .modal-footer .btn { white-space: nowrap; }
+    @media (max-width: 575.98px) { #apOwnModal .modal-footer .btn { flex: 1 1 100%; margin-left: 0; margin-right: 0; } #apOwnModal .modal-footer { flex-direction: column-reverse; align-items: stretch; } }
+    .ap-list-head .ap-list-acts { display: flex; flex-wrap: wrap; gap: 8px; }
     #apNoteModal .modal-footer .btn { white-space: nowrap; }
     .ap-note > i { font-size: 20px; line-height: 1.2; flex: none; color: #8a5a00; }
     .ap-note-text { flex: 1 1 200px; min-width: 0; }
@@ -231,6 +235,77 @@
         </div>
     </div>
 
+    {{-- The admin's own thing to do, in an open batch or in a new one (PlanOwn) --}}
+    @if (!empty($own))
+    <div class="modal fade" id="apOwnModal" tabindex="-1" aria-labelledby="apOwnTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+            <form class="modal-content" id="apOwnForm" novalidate>
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark" id="apOwnTitle">Add a thing to do</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3" id="apOwnBatchRow">
+                        <label class="form-label text-dark" for="apOwnBatch">Put it in</label>
+                        <select class="form-select" id="apOwnBatch"></select>
+                    </div>
+                    <div class="border rounded p-3 mb-3" id="apOwnNew" hidden>
+                        <label class="form-label text-dark" for="apOwnLabel">Name of the batch <span class="text-secondary">(optional)</span></label>
+                        <input type="text" class="form-control" id="apOwnLabel" maxlength="120" placeholder="For example: Christmas pages" autocomplete="off">
+                        @if (!empty($app))
+                            <div class="form-check form-switch mt-3 mb-0">
+                                <input class="form-check-input" type="checkbox" role="switch" id="apOwnReady">
+                                <label class="form-check-label text-dark" for="apOwnReady">Ready to be fixed: the desktop app may do it on its next run</label>
+                            </div>
+                        @endif
+                        <div class="form-text text-secondary">Write its first thing to do below. You can add more after it.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-dark" for="apOwnWhat">What has to be done? <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" id="apOwnWhat" maxlength="255" placeholder="For example: Add our new opening hours to the Contact page" autocomplete="off">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-dark" for="apOwnDetails">Details <span class="text-secondary">(optional)</span></label>
+                        <textarea class="form-control" id="apOwnDetails" rows="4" maxlength="{{ \App\Modules\SeoManager\Services\Plans\PlanOwn::MAX_WHAT }}" aria-describedby="apOwnDetailsHelp" placeholder="The exact words, facts and numbers to use, and what to leave as it is."></textarea>
+                        <div class="form-text text-secondary" id="apOwnDetailsHelp">The desktop app's AI follows this as your instruction. The more exact, the better.</div>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-12" id="apOwnSiteRow">
+                            <label class="form-label text-dark" for="apOwnSite">Website</label>
+                            <select class="form-select" id="apOwnSite"></select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label text-dark" for="apOwnUrl">Page <span class="text-secondary">(optional)</span></label>
+                            <input type="text" inputmode="url" class="form-control" id="apOwnUrl" maxlength="500" placeholder="/contact" autocomplete="off">
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label text-dark" for="apOwnKeyword">For the search <span class="text-secondary">(optional)</span></label>
+                            <input type="text" class="form-control" id="apOwnKeyword" maxlength="255" placeholder="What people type in Google" autocomplete="off">
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label text-dark" for="apOwnGroup">Kind of work</label>
+                            <select class="form-select" id="apOwnGroup"></select>
+                        </div>
+                        <div class="col-sm-6">
+                            <label class="form-label text-dark" for="apOwnImpact">How important</label>
+                            <select class="form-select" id="apOwnImpact">
+                                <option value="high">High</option>
+                                <option value="medium">Medium</option>
+                                <option value="low">Low</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-light" id="apOwnAgain"><i class="bx bx-list-plus me-1" aria-hidden="true"></i>Add and write another</button>
+                    <button type="submit" class="btn btn-primary" id="apOwnOk"><i class="bx bx-plus me-1" aria-hidden="true"></i>Add</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    @endif
+
     {{-- What the desktop app changed on a page whose text DS AXIS keeps (Services\Desktop\Content) --}}
     <div class="modal fade" id="apPageModal" tabindex="-1" aria-labelledby="apPageTitle" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
@@ -284,7 +359,7 @@
     const R = {
         data: @json(route('seo.plans.data')), start: @json(route('seo.plans.start')), finish: @json(route('seo.plans.finish')), item: @json(route('seo.plans.item')),
         check: @json(route('seo.plans.check')), batch: @json(route('seo.plans.batch')), csv: @json(route('seo.plans.export')), zip: @json(route('seo.plans.zip')), reports: @json(route('seo.reports')),
-        problems: @json(route('seo.issues.export')), changes: @json(route('seo.fixes.data')), page: @json(route('seo.plans.page')),
+        problems: @json(route('seo.issues.export')), changes: @json(route('seo.fixes.data')), page: @json(route('seo.plans.page')), own: @json(route('seo.plans.own')),
     };
     const ISSUE = {
         approve: @json(route('seo.issues.approve')), done: @json(route('seo.issues.done')), dismiss: @json(route('seo.issues.dismiss')),
@@ -302,6 +377,8 @@
     const AI_READY = @json($aiReady);
     // the desktop app (Settings > Desktop app): null = not on this server yet; paired, on (fixes by itself), next run
     const APP = @json($app ?? null);
+    // the admin's own things (PlanOwn): the kinds of work to pick from; null = the database is not updated yet
+    const OWN = @json($own ?? null);
     // batchId: the open batch; null = the newest with work in it, 0 = all closed (then page counts)
     // q and siteId narrow the open batch; itemId: the thing a link points at; stale: an answer that came while somebody was writing
     // ai: the things whose texts the AI is writing again now, itemId => 'Writing 2 of 5…'
@@ -370,14 +447,16 @@
         if (!B.length) {
             const busy = st.D.plan && st.D.plan.busy;
             $('#apBatches').html('<div class="seo-empty"><i class="bx bx-task"></i><p>' + (busy ? 'The things to do come here when the analysis is finished.' : (st.D.last ? 'Nothing to do: the analysis found nothing new.' : 'No plan for ' + esc(company().name) + ' yet.')) + '</p>' +
-                (busy || st.D.last ? '' : '<small class="text-secondary">Press Analyze everything. DS AXIS reads all the data of its ' + s(company().sites.length, 'website') + ' and writes what there is to do, sorted into task groups. What a check finds comes here by itself.</small>') + '</div>');
+                (busy || st.D.last ? '' : '<small class="text-secondary">Press Analyze everything. DS AXIS reads all the data of its ' + s(company().sites.length, 'website') + ' and writes what there is to do, sorted into task groups. What a check finds comes here by itself.</small>') +
+                (OWN ? '<div class="seo-empty-acts mt-3"><button type="button" class="btn btn-light btn-sm" data-own="batch"><i class="bx bx-plus" aria-hidden="true"></i>Make a batch yourself</button></div>' : '') + '</div>');
             return;
         }
         const p = st.D.pager;
         $('#apBatches').html('<div class="ap-list-head" tabindex="-1"><h5>' + s(p.total, 'batch', 'batches') + '</h5>' +
+            '<div class="ap-list-acts">' + (OWN ? '<button type="button" class="btn btn-sm btn-primary" data-own="batch"><i class="bx bx-plus me-1" aria-hidden="true"></i>New batch</button>' : '') +
             '<div class="dropdown"><button type="button" class="btn btn-sm btn-light dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false"><i class="bx bx-download me-1" aria-hidden="true"></i>Download as CSV</button><div class="dropdown-menu dropdown-menu-end seo-export-menu">' +
             (st.D.openBatches.length ? '<button type="button" class="dropdown-item" id="apCsvAll"><span class="text-dark">Everything still to do</span><small class="d-block text-secondary">One row for each thing to do, of every open batch</small></button>' : '') +
-            '<button type="button" class="dropdown-item" id="apCsvProblems"><span class="text-dark">Every open problem</span><small class="d-block text-secondary">One row for each problem on a page, with its evidence, how to fix it and a brief for an AI</small></button></div></div></div>' +
+            '<button type="button" class="dropdown-item" id="apCsvProblems"><span class="text-dark">Every open problem</span><small class="d-block text-secondary">One row for each problem on a page, with its evidence, how to fix it and a brief for an AI</small></button></div></div></div></div>' +
             B.map(panel).join('') + pager(p));
         drawHead();
     }
@@ -390,7 +469,7 @@
             '<i class="bx bx-chevron-down ap-group-arrow" aria-hidden="true"></i><span class="ap-panel-text"><span class="ap-panel-name">' + esc(b.name) +
             (done ? '<span class="badge bg-success"><i class="bx bx-check" aria-hidden="true"></i> Done</span>' : (b.startedAt ? '<span class="badge bg-info text-white">Started</span>' : '<span class="badge bg-light text-dark">Not started</span>')) +
             (b.notSeen ? '<span class="badge bg-danger">' + b.notSeen + ' not on the website</span>' : '') + '</span>' +
-            '<span class="ap-group-hint">' + (b.analysis ? 'analyzed ' : 'found by the checks, ') + esc(day(b.madeAt)) + (done ? ', marked done ' + esc(day(b.doneAt)) : '') + (b.done ? ' · ' + b.confirmed + ' seen on the website' : '') + '</span></span>' +
+            '<span class="ap-group-hint">' + (b.own ? 'made by you, ' : b.analysis ? 'analyzed ' : 'found by the checks, ') + esc(day(b.madeAt)) + (done ? ', marked done ' + esc(day(b.doneAt)) : '') + (b.done ? ' · ' + b.confirmed + ' seen on the website' : '') + '</span></span>' +
             '<span class="ap-group-side"><span class="ap-group-count">' + b.done + ' of ' + b.total + ' done' + (b.skipped ? ', ' + b.skipped + ' skipped' : '') + '</span>' +
             '<span class="ap-bar d-block"><span style="width:' + Math.round((b.done + b.skipped) / (b.total || 1) * 100) + '%"></span></span></span></button></h5>' +
             '<div class="ap-panel-acts">' + (APP && !done ? readySwitch(b) : '') + (b.total ? '<button type="button" class="btn btn-sm btn-light" data-zip title="A .zip file with one CSV per task group"><i class="bx bx-download me-1" aria-hidden="true"></i>Download ZIP<span class="visually-hidden"> of ' + esc(b.name) + ', one CSV per task group</span></button>' : '') +
@@ -443,11 +522,13 @@
         $('#apHead').html('<div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3"><div class="ap-filters" role="group" aria-label="Show">' +
             F.map((f) => '<button type="button" class="btn btn-sm ' + (st.filter === f[0] ? 'btn-primary' : 'btn-light') + '" data-filter="' + f[0] + '" aria-pressed="' + (st.filter === f[0]) + '">' + f[1] + ' (' + f[2] + ')</button>').join('') + '</div>' +
             '<div class="d-flex flex-wrap gap-2 ap-head-acts">' +
+            (OWN && !done ? '<button type="button" class="btn btn-sm btn-primary" data-own="item"><i class="bx bx-plus me-1" aria-hidden="true"></i>Add a thing to do</button>' : '') +
             (b.done ? '<button type="button" class="btn btn-sm btn-light" id="apCheckAll"><i class="bx bx-search me-1" aria-hidden="true"></i>Check the website now</button>' : '') +
             (done ? '<a class="btn btn-sm btn-primary" href="' + esc(R.reports) + '?tab=batches&batch=' + b.id + '"><i class="bx bx-line-chart me-1" aria-hidden="true"></i>What changed after it</a>'
                 : '<button type="button" class="btn btn-sm btn-success" id="apBatchDone"' + (b.done ? '' : ' disabled title="Mark at least one thing done first"') + '><i class="bx bx-check-double me-1" aria-hidden="true"></i>Mark the batch done</button>') + '</div></div>' +
             (APP && !done && b.ready ? '<div class="ap-hint"><i class="bx bx-bot" aria-hidden="true"></i><div>' + readyText(b) + '</div></div>' : '') +
-            (b.analysis || done || (st.D.plan && st.D.plan.busy) ? '' : '<div class="ap-hint"><i class="bx bx-info-circle" aria-hidden="true"></i><div>This batch has what the checks of the pages found. Press ' + (st.D.last ? 'Analyze again' : 'Analyze everything') + ' to read it together with all the other data, for the full plan.</div></div>') +
+            (b.own && !done ? '<div class="ap-hint"><i class="bx bx-user" aria-hidden="true"></i><div>This batch is yours: an analysis does not change it, and the checks put nothing in it.</div></div>' : '') +
+            (b.analysis || b.own || done || (st.D.plan && st.D.plan.busy) ? '' : '<div class="ap-hint"><i class="bx bx-info-circle" aria-hidden="true"></i><div>This batch has what the checks of the pages found. Press ' + (st.D.last ? 'Analyze again' : 'Analyze everything') + ' to read it together with all the other data, for the full plan.</div></div>') +
             (b.total > 5 || st.q || st.siteId || here.length > 1 ? '<div class="ap-find"><input type="search" class="form-control form-control-sm" id="apQ" placeholder="Search this batch: words, a page, a keyword" aria-label="Search this batch" maxlength="100" value="' + esc(st.q) + '">' +
                 (here.length > 1 || st.siteId ? '<select class="form-select form-select-sm" id="apSite" aria-label="Website"><option value="">All its websites</option>' +
                     here.map((x) => '<option value="' + x.id + '"' + (x.id === st.siteId ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '') + '</div>' : ''));
@@ -524,13 +605,14 @@
         return '<article class="ap-item is-' + i.status + '" data-id="' + i.id + '" data-impact="' + esc(i.impact) + '">' +
             '<div class="ap-meta"><span class="text-secondary">' + n + '</span><span class="badge ' + imp[0] + '"><i class="bx ' + imp[1] + ' me-1" aria-hidden="true"></i>' + imp[2] + '</span><span class="badge bg-light text-dark">' + esc(EFFORT[i.effort] || EFFORT.medium) + '</span><span class="badge bg-light text-dark">' + esc(AREA[i.area] || i.area) + '</span>' +
             (auto ? '<span class="badge bg-success-subtle text-success"><i class="bx bx-check-shield me-1" aria-hidden="true"></i>DS AXIS can change it</span>' : '') +
-            (i.addedAt && b && b.analysis ? '<span class="badge bg-light text-dark" title="Found after the analysis"><i class="bx bx-plus me-1" aria-hidden="true"></i>Added ' + esc(day(i.addedAt)) + '</span>' : '') +
+            (i.own ? '<span class="badge bg-info text-white"><i class="bx bx-user me-1" aria-hidden="true"></i>Yours</span>' : '') +
+            (i.addedAt && !i.own && b && b.analysis ? '<span class="badge bg-light text-dark" title="Found after the analysis"><i class="bx bx-plus me-1" aria-hidden="true"></i>Added ' + esc(day(i.addedAt)) + '</span>' : '') +
             (many && i.site ? '<span class="badge bg-light text-dark"><i class="bx bx-globe me-1" aria-hidden="true"></i>' + esc(i.site) + '</span>' : '') +
             (i.status === 'done' ? '<span class="badge bg-success"><i class="bx bx-check me-1" aria-hidden="true"></i>Marked done</span>' : (i.status === 'skipped' ? '<span class="badge bg-secondary">Skipped</span>' : (left ? '<span class="badge bg-secondary">Not done</span>' : ''))) + '</div>' +
             '<h6 class="ap-title">' + esc(i.title) + '</h6>' +
             (i.url ? '<a class="small text-primary text-break" href="' + href + '" target="_blank" rel="noopener">' + esc(path(i.url)) + ' <i class="bx bx-link-external" aria-hidden="true"></i></a>' : '') +
             (i.keyword ? '<span class="small text-secondary' + (i.url ? ' ms-2' : '') + '">for the search "' + esc(i.keyword) + '"</span>' : '') +
-            (i.status === 'done' && !st.more['w' + i.id] ? '' : '<p class="ap-what">' + esc(i.what) + '</p>' + (i.why ? '<p class="ap-why"><strong>Why:</strong> ' + esc(i.why) + '</p>' : '') +
+            (i.status === 'done' && !st.more['w' + i.id] ? '' : (i.what === i.title ? '' : '<p class="ap-what">' + esc(i.what) + '</p>') + (i.why ? '<p class="ap-why"><strong>Why:</strong> ' + esc(i.why) + '</p>' : '') +
                 (i.sourceNames.length ? '<div class="ap-from">From: ' + esc(i.sourceNames.join(', ')) + '</div>' : '')) +
             (i.status === 'skipped' && i.note ? '<div class="ap-from">' + esc(i.note) + '</div>' : '') + checkBox(i) + noteBox(i) + agentBox(i) + wroteBox(i) +
             '<div class="ap-acts">' +
@@ -542,7 +624,8 @@
             (issues.length && others ? '<button type="button" class="btn btn-sm btn-light" data-more="issues" aria-expanded="' + !!st.open[i.id] + '"><i class="bx bx-error-circle me-1" aria-hidden="true"></i>' + (st.open[i.id] ? 'Hide the ' : '') + s(issues.length, 'problem') + (st.open[i.id] ? '' : ' it covers') + '</button>' : '') +
             (i.aiNote || i.status === 'skipped' ? '' : '<button type="button" class="btn btn-sm btn-light" data-act="note"><i class="bx bx-message-square-edit me-1" aria-hidden="true"></i>Add a note for the AI</button>') +
             '<button type="button" class="btn btn-sm btn-light" data-act="brief"><i class="bx bx-copy me-1" aria-hidden="true"></i>Copy for an AI</button>' +
-            (todo ? '<button type="button" class="btn btn-sm btn-light" data-act="skip"><i class="bx bx-hide me-1" aria-hidden="true"></i>Skip</button>' : '') +
+            (todo && i.own && OWN ? '<button type="button" class="btn btn-sm btn-light" data-act="edit"><i class="bx bx-pencil me-1" aria-hidden="true"></i>Edit</button><button type="button" class="btn btn-sm btn-light" data-act="remove"><i class="bx bx-trash text-danger me-1" aria-hidden="true"></i>Remove</button>' : '') +
+            (todo && !i.own ? '<button type="button" class="btn btn-sm btn-light" data-act="skip"><i class="bx bx-hide me-1" aria-hidden="true"></i>Skip</button>' : '') +
             (!todo && !left && b && b.status === 'open' ? '<button type="button" class="btn btn-sm btn-light" data-act="reopen"><i class="bx bx-revision me-1" aria-hidden="true"></i>To do again</button>' : '') +
             '</div>' + (st.open[i.id] && issues.length ? '<div class="ap-sub">' + issues.map((x) => Seo.issueCard(x, { only: issues.length === 1 })).join('') + '</div>' : '') + '</article>';
     }
@@ -759,6 +842,13 @@
         if (a === 'note') { askNote(i); return; }
         if (a === 'check') { act(R.check, { id: i.id }, $b); return; }
         if (a === 'reopen') { act(R.item, { id: i.id, act: 'reopen' }, $b); return; }
+        if (a === 'edit') { askOwn(i.batchId, i); return; }
+        if (a === 'remove') {
+            Seo.confirm({ title: 'Remove this?', text: '"' + i.title + '" goes away for good. An analysis does not bring it back.', okText: 'Remove', danger: true }).then((y) => {
+                if (y) { act(R.item, { id: i.id, act: 'remove' }, $b).catch(() => {}); }
+            });
+            return;
+        }
         if (a === 'agent-retry') { act(R.item, { id: i.id, act: 'agent-retry' }, $b); return; }
         if (a === 'skip') {
             Seo.confirm({ title: 'Skip this one?', html: '<strong>' + esc(i.title) + '</strong><span class="d-block mt-2">Later plans leave it out. You can put it back with "To do again".</span>', okText: 'Skip' }).then((y) => { if (y) { act(R.item, { id: i.id, act: 'skip' }, $b); } });
@@ -781,6 +871,63 @@
         const $b = $('#apDoneOk').prop('disabled', true);
         act(R.item, { id: doing.id, act: 'done', url: url, note: $('#apDoneNote').val() }).then(() => doneModal.hide(), () => {}).finally(() => $b.prop('disabled', false));
     });
+    // ------------------------------------------------------------------ the admin's own things
+    const ownModal = OWN ? new bootstrap.Modal(document.getElementById('apOwnModal')) : null;
+    let owning = null;   // the thing being edited, or null for a new one
+    let ownMore = false;   // "Add and write another": the list is drawn when the window closes
+    const ownBatch = () => Number($('#apOwnBatch').val());
+    function ownBatches(id) {
+        $('#apOwnBatch').html('<option value="0">A new batch</option>' + st.D.openBatches.map((b) => '<option value="' + b.id + '">' + esc(b.name) + '</option>').join('')).val(String(id || 0));
+        if ($('#apOwnBatch').val() === null) { $('#apOwnBatch').val('0'); }
+        ownNew();
+    }
+    function ownNew() {
+        const fresh = !owning && !ownBatch();
+        $('#apOwnNew').prop('hidden', !fresh);
+        $('#apOwnTitle').text(owning ? 'Edit your thing to do' : (fresh ? 'New batch' : 'Add a thing to do'));
+        $('#apOwnOk').html('<i class="bx ' + (owning ? 'bx-save' : 'bx-plus') + ' me-1" aria-hidden="true"></i>' + (owning ? 'Save' : (fresh ? 'Make the batch' : 'Add')));
+    }
+    function askOwn(batchId, i) {
+        owning = i || null; ownMore = false;
+        const sites = company().sites;
+        $('#apOwnForm .is-invalid').removeClass('is-invalid');
+        $('#apOwnSite').html(sites.map((x) => '<option value="' + x.id + '">' + esc(x.name) + ' (' + esc(x.host) + ')</option>').join('')).val(String(i ? i.siteId : (st.siteId || sites[0].id)));
+        $('#apOwnSiteRow').prop('hidden', sites.length < 2);
+        $('#apOwnBatchRow').prop('hidden', !!i);
+        $('#apOwnGroup').html(OWN.groups.map((k) => { const g = GROUPS.find((x) => x.key === k); return '<option value="' + k + '">' + esc(g.name) + '</option>'; }).join('')).val(i ? i.group : 'pages');
+        $('#apOwnWhat').val(i ? i.title : ''); $('#apOwnDetails').val(i && i.what !== i.title ? i.what : ''); $('#apOwnUrl').val(i && i.url ? i.url : ''); $('#apOwnKeyword').val(i && i.keyword ? i.keyword : '');
+        $('#apOwnImpact').val(i ? i.impact : 'medium'); $('#apOwnLabel').val(''); $('#apOwnReady').prop('checked', OWN.ready);
+        $('#apOwnAgain').prop('hidden', !!i);
+        ownBatches(batchId);
+        ownModal.show();
+    }
+    $('#apBatches').on('click', '[data-own]', function () { askOwn($(this).data('own') === 'batch' ? 0 : st.batchId); });
+    $('#apOwnBatch').on('change', ownNew);
+    $('#apOwnModal').on('shown.bs.modal', () => $(owning || ownBatch() ? '#apOwnWhat' : '#apOwnLabel').trigger('focus'));
+    $('#apOwnModal').on('hidden.bs.modal', () => { if (ownMore) { ownMore = false; load(); } });
+    const OWN_FIELD = { title: '#apOwnWhat', what: '#apOwnDetails', url: '#apOwnUrl', keyword: '#apOwnKeyword', label: '#apOwnLabel', siteId: '#apOwnSite' };
+    function saveOwn(another) {
+        $('#apOwnForm .is-invalid').removeClass('is-invalid');
+        const title = $('#apOwnWhat').val().trim();
+        if (!title) { $('#apOwnWhat').addClass('is-invalid').trigger('focus'); toastr.warning('Write what has to be done.'); return; }
+        const $b = $('#apOwnForm .modal-footer button').prop('disabled', true);
+        const data = { title: title, what: $('#apOwnDetails').val().trim(), siteId: $('#apOwnSite').val(), url: $('#apOwnUrl').val().trim(), keyword: $('#apOwnKeyword').val().trim(), group: $('#apOwnGroup').val(), impact: $('#apOwnImpact').val() };
+        if (owning) { data.id = owning.id; } else { data.batchId = ownBatch(); if (!data.batchId) { data.label = $('#apOwnLabel').val().trim(); data.ready = $('#apOwnReady').is(':checked') ? 1 : 0; } }
+        Seo.post(R.own, data).then((res) => {
+            toastr.success(res.message);
+            if (st.batchId !== res.data.batchId) { other(res.data.batchId); }
+            if (!another) { ownMore = false; st.itemId = res.data.itemId; ownModal.hide(); return load(); }
+            // the next one goes into the same batch
+            ownMore = true;
+            if (!st.D.openBatches.some((x) => x.id === res.data.batchId)) { st.D.openBatches.unshift({ id: res.data.batchId, name: res.data.batch, started: false }); }
+            ownBatches(res.data.batchId);
+            $('#apOwnWhat, #apOwnDetails, #apOwnUrl, #apOwnKeyword').val('');
+            $('#apOwnImpact').val('medium');
+            $('#apOwnWhat').trigger('focus');
+        }, (e) => { const f = OWN_FIELD[(e && e.data && e.data.field) || '']; if (f) { $(f).addClass('is-invalid').trigger('focus'); } }).finally(() => $b.prop('disabled', false));
+    }
+    $('#apOwnForm').on('submit', (e) => { e.preventDefault(); saveOwn(false); });
+    $('#apOwnAgain').on('click', () => saveOwn(true));
     // ------------------------------------------------------------------ a note for the AI
     const noteModal = new bootstrap.Modal(document.getElementById('apNoteModal'));
     let noting = null;
