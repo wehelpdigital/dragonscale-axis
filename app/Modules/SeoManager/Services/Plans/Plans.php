@@ -112,6 +112,19 @@ final class Plans
         self::forget((int) $i->usersId);
     }
 
+    /** Google tests the speed now: "Turn on the phone speed check" in the open batches is done. Returns how many. */
+    public static function speedIsOn(int $userId, string $who): int
+    {
+        if (!self::installed()) {
+            return 0;
+        }
+        $open = SeoPlanBatch::active()->forUser($userId)->where('status', SeoPlanBatch::OPEN)->pluck('id');
+        $items = SeoPlanItem::active()->whereIn('batchId', $open)->where('status', SeoPlanItem::TODO)->get()->filter(fn ($i) => ($i->checkRule['type'] ?? '') === 'psi_key');
+        $items->each(fn ($i) => self::done($i, $who));
+
+        return $items->count();
+    }
+
     /** Not doing it: later plans leave it out. Its problem stays on the site's page, and in its score. */
     public static function skip(SeoPlanItem $i, ?string $note = null): void
     {

@@ -216,7 +216,7 @@ final class PlanChecks
             case 'ub_connected':
                 return SeoSetting::for((int) $item->usersId)->ub() ? self::is(SeoPlanItem::OK, 'Ubersuggest is connected.') : self::is(SeoPlanItem::MISSING, 'Ubersuggest is not connected yet (Settings).');
             case 'psi_key':
-                return SeoSetting::for((int) $item->usersId)->psiKey() ? self::is(SeoPlanItem::OK, 'The speed check has its key.') : self::is(SeoPlanItem::MISSING, 'There is no PageSpeed Insights key in Settings yet.');
+                return PageSpeed::works(SeoSetting::for((int) $item->usersId)) ? self::is(SeoPlanItem::OK, 'Google tests the speed on phones.') : self::is(SeoPlanItem::MISSING, 'Google does not let us test the speed yet: Settings > Speed on phones says why.');
             case 'has_keywords':
                 $n = SeoKeyword::active()->where('siteId', $site->id)->count();
 
@@ -522,12 +522,12 @@ final class PlanChecks
 
     private function speed(SeoPlanItem $item, SeoIssue $i): array
     {
-        $key = SeoSetting::for((int) $item->usersId)->psiKey();
-        if (!$key || !$i->url) {
-            return self::is(SeoPlanItem::UNSEEN, 'Measuring this needs the PageSpeed Insights key (Settings).');
+        $psi = PageSpeed::for(SeoSetting::for((int) $item->usersId));
+        if (!$psi || !$i->url) {
+            return self::is(SeoPlanItem::UNSEEN, 'Measuring this needs the speed check (Settings > Speed on phones).');
         }
         try {
-            $m = Cache::remember('seo:plan:psi:' . sha1($i->url), 6 * 3600, fn () => (new PageSpeed($key))->test($i->url));
+            $m = Cache::remember('seo:plan:psi:' . sha1($i->url), 6 * 3600, fn () => $psi->test($i->url));
         } catch (\Throwable $e) {
             return self::is('error', 'PageSpeed Insights did not answer: ' . mb_substr($e->getMessage(), 0, 150) . '.');
         }

@@ -2,8 +2,6 @@
 
 namespace App\Modules\SeoManager\Http\Controllers;
 
-use App\Modules\SeoManager\Models\SeoPlanBatch;
-use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
@@ -178,8 +176,9 @@ class SettingsController extends SeoController
     }
 
     /**
-     * The PageSpeed Insights key (speed on phones, Core Web Vitals): tried on one of the admin's
-     * websites before it is kept. test=1 tries the saved one again, clear=1 removes it.
+     * Speed on phones (PageSpeed Insights). test=1 tries what is saved: the key, else the Google service
+     * account, which needs no key, only the API turned on in its project. key = a new key, tried on one
+     * of the admin's websites before it is kept; clear=1 removes it.
      */
     public function savePsi(Request $request)
     {
@@ -188,46 +187,39 @@ class SettingsController extends SeoController
             $s->setPsiKey(null);
             $s->save();
 
-            return $this->ok('Removed. Checks no longer test speed on phones.', $this->state($s));
+            PageSpeed::forget($this->uid());
+
+            return $this->ok('The key is removed.', $this->state($s));
         }
         $test = $request->boolean('test');
         $key = $test ? (string) $s->psiKey() : trim((string) $request->input('key'));
-        if ($test && $key === '') {
-            return $this->fail('There is no key yet. Paste it and press Save and test.');
-        }
-        if (!preg_match('/^[0-9A-Za-z_\-.]{30,200}$/', $key)) {
+        if (!$test && !preg_match('/^[0-9A-Za-z_\-.]{30,200}$/', $key)) {
             return $this->fail('That does not look like a Google API key: most start with AIza and have 39 letters and numbers. The steps are above the box.');
         }
-        $site = SeoSite::active()->forUser($this->uid())->orderBy('id')->get()->first(fn ($x) => PlanChecks::isPublic($x->url));
-        @set_time_limit(150);
-        $t = (new PageSpeed($key))->check($site ? $site->url : 'https://example.com/');
-        if (!$test && ($t['kind'] ?? null) === 'key') {
-            return $this->fail($t['message'], 422, $this->state($s));   // Google does not know it: what was saved stays
+        $psi = $test ? PageSpeed::for($s) : new PageSpeed($key, GoogleAuth::credentials($s)[0]);
+        if (!$psi) {
+            return $this->fail('Save the Google service account key (Google, above) first, or paste an API key.');
         }
-        if (!$test) {
+        $site = SeoSite::active()->forUser($this->uid())->orderBy('id')->get()->first(fn ($x) => PlanChecks::isPublic($x->url));
+        @set_time_limit(180);
+        $t = $psi->check($site ? $site->url : 'https://example.com/');
+        $refused = collect($t['tries'])->firstWhere('way', 'key');
+        $keep = !$test && (!$refused || (!$t['ok'] && !in_array($refused['kind'], ['key', 'type'], true)));
+        if ($keep) {
             $s->setPsiKey($key);
             $s->save();
         }
-        PageSpeed::remember($this->uid(), $t['ok'], $t['message'], $t['link'], $t['kind']);
+        if ($t['ok'] || $test || $keep) {
+            PageSpeed::remember($this->uid(), $t);
+        }
         if (!$t['ok']) {
-            return $this->ok(($test ? '' : 'The key is saved, but it does not work yet. ') . $t['message'], $this->state($s) + ['works' => false]);
+            return $keep || $test ? $this->ok(($test ? '' : 'The key is saved, but it does not work yet. ') . $t['message'], $this->state($s) + ['works' => false])
+                : $this->fail($refused['message'] . ' It is not saved.' . ($refused['said'] ? ' Google said: ' . $refused['said'] : ''), 422, $this->state($s));
         }
-        $done = $this->speedCheckIsOn();
+        $done = Plans::speedIsOn($this->uid(), Auth::user()->name ?? 'you');
 
-        return $this->ok($t['message'] . ' Every check and analysis now tests the home page and the busiest pages of each website.' . ($done ? ' It is marked done in the Action plan.' : ''), $this->state($s) + ['works' => true]);
-    }
-
-    /** "Turn on the phone speed check" in the action plan is done. Returns how many. */
-    private function speedCheckIsOn(): int
-    {
-        if (!Plans::installed()) {
-            return 0;
-        }
-        $open = SeoPlanBatch::active()->forUser($this->uid())->where('status', SeoPlanBatch::OPEN)->pluck('id');
-        $items = SeoPlanItem::active()->whereIn('batchId', $open)->where('status', SeoPlanItem::TODO)->get()->filter(fn ($i) => ($i->checkRule['type'] ?? '') === 'psi_key');
-        $items->each(fn ($i) => Plans::done($i, Auth::user()->name ?? 'you'));
-
-        return $items->count();
+        return $this->ok(($refused && !$test ? 'Google refuses this key, but it works without one, through your Google service account. The key is not saved. ' : '') . $t['message']
+            . ' Every check and analysis now tests the home page and the busiest pages of each website.' . ($done ? ' It is marked done in the Action plan.' : ''), $this->state($s) + ['works' => true]);
     }
 
     // ------------------------------------------------------------------ the Ubersuggest connection

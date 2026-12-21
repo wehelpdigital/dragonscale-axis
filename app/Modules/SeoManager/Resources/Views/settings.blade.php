@@ -92,22 +92,31 @@
                         <hr>
                         <form id="pForm" novalidate>
                             <h6 class="text-dark mb-1"><i class="bx bx-mobile-alt me-1"></i>Speed on phones (Core Web Vitals)</h6>
-                            <p class="small text-secondary mb-2">With a free Google key, every check and analysis tests each website's home page and busiest pages on a phone in PageSpeed Insights: how fast they load for real visitors, and what to fix first. What it finds goes into the <a href="{{ route('seo.plans') }}">Action plan</a>.</p>
+                            <p class="small text-secondary mb-2">Every check and analysis tests each website's home page and busiest pages on a phone in Google's PageSpeed Insights (free): how fast they load for real visitors, and what to fix first. What it finds goes into the <a href="{{ route('seo.plans') }}">Action plan</a>.</p>
                             <div id="pState" class="mb-2" aria-live="polite"></div>
-                            <button type="button" class="btn btn-link btn-sm p-0 mb-2" id="pHow" aria-expanded="false" aria-controls="pSteps">How to get the key</button>
-                            <ol class="seo-steps-list small" id="pSteps" hidden>
-                                <li>Open <a href="{{ \App\Modules\SeoManager\Services\PageSpeed::LIBRARY }}" target="_blank" rel="noopener">PageSpeed Insights API<i class="bx bx-link-external ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a> in Google Cloud. At the top of the page pick a project (the one of your service account is fine), then press <strong>Enable</strong>. If it says <strong>Manage</strong>, it is on already.</li>
-                                <li>Do the same for the <a href="{{ \App\Modules\SeoManager\Services\PageSpeed::LIBRARY_CRUX }}" target="_blank" rel="noopener">Chrome UX Report API<i class="bx bx-link-external ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>. It has the real visitors' numbers, which Google plans to take out of the first one.</li>
-                                <li>Open <a href="{{ \App\Modules\SeoManager\Services\PageSpeed::CREDENTIALS }}" target="_blank" rel="noopener">Credentials<i class="bx bx-link-external ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a> in the same project. Press <strong>Create credentials</strong>, then <strong>API key</strong>.</li>
-                                <li>Name it "DS AXIS speed". Under <strong>Application restrictions</strong> leave <strong>None</strong>. Under <strong>API restrictions</strong> choose <strong>Restrict key</strong> and tick the two APIs above, so the key is useless for anything else. Press <strong>Create</strong>.</li>
-                                <li>Copy the key, paste it here and press <strong>Save and test</strong>. A new key can take a few minutes to start working.</li>
-                            </ol>
-                            <label for="pKey" class="visually-hidden">PageSpeed Insights API key</label>
-                            <div class="d-flex flex-wrap gap-2">
-                                <input type="password" class="form-control w-auto flex-grow-1" id="pKey" autocomplete="off" placeholder="AIza…">
-                                <button type="submit" class="btn btn-primary btn-sm" id="pSave"><i class="bx bx-save me-1"></i>Save and test</button>
-                                <button type="button" class="btn btn-light btn-sm" id="pTest"><i class="bx bx-check-shield me-1"></i>Test</button>
-                                <button type="button" class="btn btn-light btn-sm" id="pClear"><i class="bx bx-trash text-danger me-1"></i>Remove</button>
+                            <div id="pAccount" hidden>
+                                <div class="small text-dark fw-semibold mb-1">Turn it on (no key needed)</div>
+                                <ol class="seo-steps-list small mb-2">
+                                    <li>Open <a href="#" id="pLib" target="_blank" rel="noopener">PageSpeed Insights API<i class="bx bx-link-external ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a> in Google Cloud. Look at the top that the project is <strong id="pProject"></strong> (the one of your service account), then press <strong>Enable</strong>. If it says <strong>Manage</strong>, it is on already.</li>
+                                    <li>Do the same for the <a href="#" id="pLibVisitors" target="_blank" rel="noopener">Chrome UX Report API<i class="bx bx-link-external ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>: it has the real visitors' numbers, which Google plans to take out of the first one.</li>
+                                    <li>Wait two minutes and press <strong>Test</strong>. DS AXIS signs in with the service account it uses for Search Console.</li>
+                                </ol>
+                            </div>
+                            <button type="button" class="btn btn-primary btn-sm" id="pTest"><i class="bx bx-check-shield me-1"></i>Test</button>
+                            <button type="button" class="btn btn-link btn-sm" id="pHow" aria-expanded="false" aria-controls="pKeyBox">Use an API key instead</button>
+                            <div id="pKeyBox" class="mt-2" hidden>
+                                <ol class="seo-steps-list small">
+                                    <li>Press <strong>Enable</strong> on these two pages, in one Google Cloud project: <a href="{{ \App\Modules\SeoManager\Services\PageSpeed::LIBRARY }}" target="_blank" rel="noopener">PageSpeed Insights API<i class="bx bx-link-external ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a> and <a href="{{ \App\Modules\SeoManager\Services\PageSpeed::LIBRARY_CRUX }}" target="_blank" rel="noopener">Chrome UX Report API<i class="bx bx-link-external ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>.</li>
+                                    <li>Open <a href="{{ \App\Modules\SeoManager\Services\PageSpeed::CREDENTIALS }}" target="_blank" rel="noopener">Credentials<i class="bx bx-link-external ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a> in the same project. Press <strong>Create credentials</strong>, then <strong>API key</strong>.</li>
+                                    <li>Under <strong>API restrictions</strong> tick these two APIs and no other. Leave <strong>Authenticate API calls through a service account</strong> unticked, and leave the <strong>Application restrictions</strong> on <strong>None</strong>. Press <strong>Create</strong>.</li>
+                                    <li>Copy the key (it starts with AIza), paste it here and press <strong>Save and test</strong>. A new key can take up to five minutes to start working.</li>
+                                </ol>
+                                <label for="pKey" class="visually-hidden">PageSpeed Insights API key</label>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <input type="password" class="form-control w-auto flex-grow-1" id="pKey" autocomplete="off" placeholder="AIza…">
+                                    <button type="submit" class="btn btn-primary btn-sm" id="pSave"><i class="bx bx-save me-1"></i>Save and test</button>
+                                    <button type="button" class="btn btn-light btn-sm" id="pClear"><i class="bx bx-trash text-danger me-1"></i>Remove the key</button>
+                                </div>
                             </div>
                         </form>
                     </div>
@@ -302,7 +311,7 @@
     };
     const { esc } = Seo;
     let S = @json($state), stepsSet = false;
-    const steps = (show) => { $('#pSteps').prop('hidden', !show); $('#pHow').text(show ? 'Hide the steps' : 'How to get the key').attr('aria-expanded', show ? 'true' : 'false'); };
+    const keyBox = (show) => { $('#pKeyBox').prop('hidden', !show); $('#pHow').text(show ? 'Hide the API key' : 'Use an API key instead').attr('aria-expanded', show ? 'true' : 'false'); };
     const MODEL_NAMES = { 'claude-opus-5-5': 'Claude Opus 5.5 (best, the default)', 'claude-sonnet-5-5': 'Claude Sonnet 5.5 (faster)', 'claude-fable-5-2': 'Claude Fable 5.2 (most capable, costs more)', 'claude-haiku-5-5': 'Claude Haiku 5.5 (fastest, cheapest)' };
 
     function render() {
@@ -324,13 +333,18 @@
         const o = S.options;
         $('#oDaily').prop('checked', o.dailyAnalyze); $('#oCrawl').val(o.crawlLimit);
         $('#oResearch').prop('checked', o.autoResearch); $('#oResearchDays').val(o.researchDays);
-        const sp = S.speed, last = sp.last;
-        const fix = last && !last.ok && last.link ? ' <a href="' + esc(last.link) + '" target="_blank" rel="noopener">Open that page in Google Cloud<i class="bx bx-link-external ms-1" aria-hidden="true"></i></a>' : '';
-        $('#pState').html(!sp.own ? '<span class="badge bg-light text-dark"><i class="bx bx-minus me-1"></i>No key</span> <span class="small text-secondary">speed on phones is not tested</span>'
-            : last && !last.ok ? '<div class="alert alert-warning text-dark mb-0 small"><i class="bx bx-error me-1"></i><strong>The key does not work yet.</strong> ' + esc(last.message) + fix + '</div>'
-            : '<span class="badge bg-success"><i class="bx bx-check me-1"></i>' + (last ? 'On' : 'Key saved') + '</span> <span class="small text-secondary">' + (last ? esc(last.message) + ' (' + esc(last.at) + ')' : 'each check tests speed on phones') + '</span>');
-        $('#pClear, #pTest').toggle(!!sp.own);
-        if (!stepsSet) { stepsSet = true; steps(!sp.own); }
+        const sp = S.speed, last = sp.last, on = !!(last && last.ok);
+        const WAY = { key: 'With your API key', account: 'With the Google service account' };
+        const tried = (t) => '<div class="mt-1"><strong>' + WAY[t.way] + ':</strong> ' + esc(t.message) + (t.link ? ' <a href="' + esc(t.link) + '" target="_blank" rel="noopener">Open that page in Google Cloud<i class="bx bx-link-external ms-1" aria-hidden="true"></i></a>' : '') +
+            (t.said ? '<div class="text-secondary" style="overflow-wrap: anywhere;">Google said: ' + esc(t.said) + '</div>' : '') + '</div>';
+        $('#pState').html(on ? '<span class="badge bg-success"><i class="bx bx-check me-1"></i>On</span> <span class="small text-secondary">' + esc(last.message) + ' ' + (last.way === 'account' ? 'Through the Google service account, no key needed.' : 'With your API key.') + ' (' + esc(last.at) + ')</span>'
+            : last ? '<div class="alert alert-warning text-dark mb-0 small"><i class="bx bx-error me-1"></i><strong>It does not work yet.</strong>' + (last.tries || []).map(tried).join('') + '</div>'
+            : '<span class="badge bg-light text-dark"><i class="bx bx-minus me-1"></i>' + (sp.own ? 'Key saved, not tried yet' : 'Off') + '</span> <span class="small text-secondary">' + (sp.own ? 'press Test' : 'speed on phones is not tested yet') + '</span>');
+        $('#pAccount').prop('hidden', on || !sp.account);
+        if (sp.account) { $('#pProject').text(sp.account.project || 'the one of your service account'); $('#pLib').attr('href', sp.links.library); $('#pLibVisitors').attr('href', sp.links.visitors); }
+        $('#pTest').toggle(!!(sp.own || sp.account));
+        $('#pClear').toggle(!!sp.own);
+        if (!stepsSet) { stepsSet = true; keyBox(!sp.account && !on); }
 
         const u = S.ub;
         $('#uState').html(u.connected
@@ -401,14 +415,14 @@
             .then((res) => { toastr.success(res.message); S = res.data; render(); });
     });
     // the PageSpeed key: Google's own test of a page takes up to a minute
-    $('#pHow').on('click', () => steps($('#pSteps').prop('hidden')));
+    $('#pHow').on('click', () => keyBox($('#pKeyBox').prop('hidden')));
     function tryKey(data, $b) {
         const html = $b.html(), $all = $('#pSave, #pTest, #pClear, #pKey').prop('disabled', true);
         $b.html('<i class="bx bx-loader-alt bx-spin me-1"></i>Testing with Google…');
         $('#pState').html('<span class="small text-dark">Google tests one of your websites on a phone now. This can take up to a minute.</span>');
         return Seo.post(R.psi, data).then((res) => {
             (res.data.works ? toastr.success : toastr.warning)(res.message, '', { timeOut: 10000 });
-            $('#pKey').val(''); S = res.data; if (res.data.works) { steps(false); }
+            $('#pKey').val(''); S = res.data; if (res.data.works) { keyBox(false); }
         }, () => {}).finally(() => { $all.prop('disabled', false); $b.html(html); render(); });
     }
     $('#pForm').on('submit', function (e) {
@@ -419,7 +433,7 @@
     });
     $('#pTest').on('click', function () { tryKey({ test: 1 }, $(this)); });
     $('#pClear').on('click', function () {
-        Seo.confirm({ title: 'Remove the PageSpeed key?', text: 'Checks stop testing speed on phones.', okText: 'Remove', danger: true }).then((yes) => {
+        Seo.confirm({ title: 'Remove the PageSpeed key?', text: S.speed.account ? 'Checks then use the Google service account.' : 'Checks stop testing speed on phones.', okText: 'Remove', danger: true }).then((yes) => {
             if (yes) { Seo.post(R.psi, { clear: 1 }).then((res) => { toastr.success(res.message); S = res.data; render(); }); }
         });
     });

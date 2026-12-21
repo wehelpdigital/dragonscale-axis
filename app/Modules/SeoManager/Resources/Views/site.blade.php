@@ -263,7 +263,7 @@
         const speedStep = ((last && last.steps) || []).find((s) => s.key === 'speed');
         if (!h.speed) {
             rows.push({ key: 'speed', label: 'Speed on phones (Core Web Vitals)', state: 'unknown',
-                note: speedStep && speedStep.state === 'failed' ? (speedStep.note || 'PageSpeed Insights did not answer') : 'Not tested: add a free PageSpeed Insights key in Settings', link: speedStep && speedStep.state === 'failed' ? null : @json(route('seo.settings')) });
+                note: speedStep && (speedStep.state === 'failed' || speedStep.state === 'skipped') && speedStep.note ? speedStep.note : 'Not tested: turn it on in Settings > Speed on phones', link: @json(route('seo.settings')) });
         }
         const S = { fail: ['bx-x-circle', 'Failing'], warn: ['bx-error', 'To look at'], pass: ['bx-check-circle', 'Fine'], unknown: ['bx-help-circle', 'Not known'] };
         const order = { fail: 0, warn: 1, unknown: 2, pass: 3 };

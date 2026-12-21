@@ -19,6 +19,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use App\Modules\SeoManager\Services\Plans\PlanIntake;
 use App\Modules\SeoManager\Services\Plans\PlanNotes;
+use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Support\SeoBadge;
 
 /**
@@ -294,12 +295,12 @@ final class Analyzer
         }
     }
 
-    /** PageSpeed Insights on a phone for the home page, the busiest pages and the next ones read (needs a key in Settings). */
+    /** PageSpeed Insights on a phone for the home page, the busiest pages and the next ones read (signed in with the key or the service account in Settings). */
     private function stepSpeed(): void
     {
-        $key = $this->settings->psiKey();
-        if (!$key) {
-            $this->run->step('speed', 'skipped', 'Add a free PageSpeed Insights key in SEO Manager > Settings > Speed on phones: the steps are there.');
+        $psi = PageSpeed::for($this->settings);
+        if (!$psi) {
+            $this->run->step('speed', 'skipped', 'Not turned on: SEO Manager > Settings > Speed on phones has the steps.');
 
             return;
         }
@@ -320,7 +321,7 @@ final class Analyzer
         $this->run->step('speed', 'running');
         $error = null;
         try {
-            foreach ((new PageSpeed($key))->tests($urls) as $u => $m) {
+            foreach ($psi->tests($urls) as $u => $m) {
                 if ($m instanceof PageSpeedError) {
                     $error = $error && $error->aboutKey() ? $error : $m;   // what is wrong with the key says more than one page's trouble
                     continue;
@@ -338,13 +339,15 @@ final class Analyzer
         if (!$this->speed) {
             $why = $error ? $error->getMessage() : 'no answer';
             if ($error && $error->aboutKey()) {
-                PageSpeed::remember($uid, false, $why, $error->link, $error->kind);
+                PageSpeed::remember($uid, $psi->report($error));
             }
-            $this->run->step('speed', 'failed', 'PageSpeed Insights: ' . $why);
+            // only the service account, and the API was never turned on for it: not set up, not a failure
+            $this->run->step('speed', $error && $error->kind === 'off' && !$this->settings->psiKey() ? 'skipped' : 'failed', 'PageSpeed Insights: ' . $why . ' (SEO Manager > Settings > Speed on phones)');
 
             return;
         }
-        PageSpeed::remember($uid, true, 'It works: the last check tested ' . count($this->speed) . ' page' . (count($this->speed) === 1 ? '' : 's') . ' of ' . $this->site->name . ' on a phone.');
+        PageSpeed::remember($uid, $psi->report('It works: the last check tested ' . count($this->speed) . ' page' . (count($this->speed) === 1 ? '' : 's') . ' of ' . $this->site->name . ' on a phone.'));
+        Plans::speedIsOn($uid, 'DS AXIS');
         $this->ok['speed'] = true;
         $slow = count(array_filter($this->speed, fn ($m) => $m['verdict'] !== 'good'));
         $this->run->step('speed', 'done', count($this->speed) . ' page(s) tested on a phone, ' . $slow . ' slow');

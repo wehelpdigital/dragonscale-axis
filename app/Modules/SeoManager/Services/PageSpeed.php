@@ -3,18 +3,23 @@
 namespace App\Modules\SeoManager\Services;
 
 use App\Modules\SeoManager\Models\SeoSetting;
+use App\Modules\SeoManager\Support\GoogleAuth;
 use Carbon\Carbon;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use RuntimeException;
 
 /**
  * Google PageSpeed Insights (v5) on a phone: Core Web Vitals from real Chrome users when Google
  * has them (the field data, 28 days), else the lab test's numbers, the performance score, and what
- * it says to fix first. Needs a free API key (Settings has the steps): without one Google allows
- * zero tests a day.
+ * it says to fix first. Google wants to know who asks (without that it allows zero tests a day):
+ *  - an API key (free, Settings has the steps), or
+ *  - the Google service account DS AXIS has for Search Console anyway (2026-12-21; "key: required
+ *    unless you provide an OAuth 2.0 token", scope openid): nothing to paste, only the API to turn
+ *    on in its project. Tried when there is no key, and when the key is refused.
  *
  * What it says to fix comes in two shapes: since Lighthouse 13 (PageSpeed Insights: October 2025)
  * the "...-insight" audits with metricSavings; a few older ones (unused JavaScript and CSS) are
@@ -30,6 +35,7 @@ final class PageSpeed
     const LIBRARY = 'https://console.cloud.google.com/apis/library/pagespeedonline.googleapis.com';
     const LIBRARY_CRUX = 'https://console.cloud.google.com/apis/library/chromeuxreport.googleapis.com';
     const CREDENTIALS = 'https://console.cloud.google.com/apis/credentials';
+    const SCOPE = 'openid';
 
     /** Google's thresholds: [good up to, poor from]. */
     const LIMITS = ['lcp' => [2500, 4000], 'inp' => [200, 500], 'cls' => [0.1, 0.25], 'tbt' => [200, 600]];
@@ -58,8 +64,35 @@ final class PageSpeed
 
     private bool $askCrux = true;
 
-    public function __construct(private string $key)
+    /** How it signs in, in the order tried: key, account. The one that works is kept for the rest. */
+    private array $ways = [];
+
+    /** Why each way was refused, the last time: ['key' => PageSpeedError, 'account' => PageSpeedError]. */
+    public array $refused = [];
+
+    /** @param ?array $account a service account key (GoogleAuth::credentials) */
+    public function __construct(?string $key, private ?array $account = null)
     {
+        if ($key) {
+            $this->ways['key'] = fn () => ['X-Goog-Api-Key' => $key];
+        }
+        if ($account) {
+            $this->ways['account'] = fn () => ['Authorization' => 'Bearer ' . GoogleAuth::token($account, self::SCOPE)];
+        }
+    }
+
+    /** With what this admin has saved; null = neither a key nor a service account. */
+    public static function for(SeoSetting $s): ?self
+    {
+        $account = GoogleAuth::credentials($s)[0];
+
+        return $s->psiKey() || $account ? new self($s->psiKey(), $account) : null;
+    }
+
+    /** key | account: what the last answer came through. */
+    public function way(): ?string
+    {
+        return array_key_first($this->ways);
     }
 
     // ------------------------------------------------------------------ asking Google
@@ -84,13 +117,36 @@ final class PageSpeed
     public function tests(array $urls, int $seconds = 0, bool $again = true): array
     {
         $urls = array_values(array_unique($urls));
+        $first = null;
+        foreach ($this->ways as $way => $sign) {
+            try {
+                $out = $this->ask($urls, $sign(), $seconds, $again);
+            } catch (RuntimeException $e) {   // the service account could not sign in
+                $out = array_fill_keys($urls, new PageSpeedError('account', 'The Google service account could not sign in.', null, mb_substr($e->getMessage(), 0, 200)));
+            }
+            $no = collect($out)->first(fn ($m) => $m instanceof PageSpeedError && $m->aboutKey());
+            if (!$no || collect($out)->contains(fn ($m) => is_array($m))) {
+                $this->ways = [$way => $sign];   // this one works: the other is not asked any more
+
+                return $out;
+            }
+            $this->refused[$way] = $no;
+            $first ??= $out;
+        }
+
+        return $first ?? array_fill_keys($urls, new PageSpeedError('key', 'There is no Google key and no service account in Settings.'));
+    }
+
+    /** One way of signing in. */
+    private function ask(array $urls, array $headers, int $seconds, bool $again): array
+    {
         $out = array_fill_keys($urls, null);
         for ($round = 0; $round < ($again ? 2 : 1); $round++) {
             $ask = array_values(array_filter($urls, fn ($u) => $out[$u] === null || ($out[$u] instanceof PageSpeedError && $out[$u]->kind === 'page')));
             if (!$ask) {
                 break;
             }
-            $res = Http::pool(fn (Pool $p) => array_map(fn ($i) => $p->as((string) $i)->withHeaders(['X-Goog-Api-Key' => $this->key])->acceptJson()
+            $res = Http::pool(fn (Pool $p) => array_map(fn ($i) => $p->as((string) $i)->withHeaders($headers)->acceptJson()
                 ->timeout($seconds ?: (int) config('seo.speed.timeout', 90))
                 ->get(self::API, ['url' => $ask[$i], 'strategy' => 'mobile', 'category' => 'performance']), array_keys($ask)));
             foreach ($ask as $i => $u) {
@@ -99,7 +155,7 @@ final class PageSpeed
         }
         foreach ($out as $u => $m) {
             if (is_array($m) && $m['source'] === 'lab') {
-                $out[$u] = $this->withVisitors($u, $m);
+                $out[$u] = $this->withVisitors($u, $m, $headers);
             }
         }
 
@@ -128,32 +184,36 @@ final class PageSpeed
         $said = (string) $res->json('error.message');
         $info = collect((array) $res->json('error.details'))->first(fn ($d) => is_array($d) && !empty($d['reason'])) ?: [];
         $reason = (string) ($info['reason'] ?? '');
+        $own = mb_substr(trim('HTTP ' . $res->status() . ($reason !== '' ? ' ' . $reason : '') . ($said !== '' ? ': ' . $said : '')), 0, 300);
         $project = preg_match('/^projects\/(\d+)$/', (string) ($info['metadata']['consumer'] ?? ''), $m) || preg_match('/project (\d{6,})/', $said, $m) ? '?project=' . $m[1] : '';
 
         if ($reason === 'API_KEY_INVALID' || stripos($said, 'API key not valid') !== false || stripos($said, 'API key expired') !== false) {
-            return new PageSpeedError('key', 'Google does not know this key. Copy it again: Google Cloud > APIs & Services > Credentials > your key > Show key.', self::CREDENTIALS);
+            return new PageSpeedError('key', 'Google does not know this key. Copy it again: Google Cloud > APIs & Services > Credentials > your key > Show key.', self::CREDENTIALS, $own);
+        }
+        if ($reason === 'CREDENTIALS_MISSING' || stripos($said, 'API keys are not supported by this API') !== false) {
+            return new PageSpeedError('type', 'PageSpeed does not take this kind of key: it is tied to a service account. Make a new one and leave "Authenticate API calls through a service account" unticked.', self::CREDENTIALS, $own);
         }
         if ($reason === 'SERVICE_DISABLED' || stripos($said, 'has not been used in project') !== false || stripos($said, 'it is disabled') !== false) {
-            return new PageSpeedError('off', 'The key is right, but the PageSpeed Insights API is not turned on in its project. Open that page, press Enable, wait two minutes and press Test.', self::LIBRARY . $project);
+            return new PageSpeedError('off', 'The PageSpeed Insights API is not turned on in the Google Cloud project. Open that page, press Enable, wait two minutes and press Test.', self::LIBRARY . $project, $own);
         }
         if ($reason === 'API_KEY_SERVICE_BLOCKED') {
-            return new PageSpeedError('limited', 'The key may only be used for other APIs. Open it in Credentials and add PageSpeed Insights API under "API restrictions".', self::CREDENTIALS . $project);
+            return new PageSpeedError('limited', 'The key may only be used for other APIs. Open it in Credentials and add PageSpeed Insights API under "API restrictions". A change takes up to five minutes.', self::CREDENTIALS . $project, $own);
         }
         if (in_array($reason, ['API_KEY_HTTP_REFERRER_BLOCKED', 'API_KEY_IP_ADDRESS_BLOCKED', 'API_KEY_ANDROID_APP_BLOCKED', 'API_KEY_IOS_APP_BLOCKED'], true)) {
-            return new PageSpeedError('limited', 'The key only works from certain websites, addresses or apps, and DS AXIS is not one of them. Open it in Credentials and choose None under "Application restrictions".', self::CREDENTIALS . $project);
+            return new PageSpeedError('limited', 'The key only works from certain websites, addresses or apps, and DS AXIS is not one of them. Open it in Credentials and choose None under "Application restrictions". A change takes up to five minutes.', self::CREDENTIALS . $project, $own);
         }
         if ($res->status() === 429 || $reason === 'RATE_LIMIT_EXCEEDED') {
-            return new PageSpeedError('quota', 'Google\'s number of tests for this key is used up for now. The next check tries again.');
+            return new PageSpeedError('quota', 'Google\'s number of tests is used up for now. The next check tries again.', null, $own);
         }
-        if ($res->status() === 403) {
-            return new PageSpeedError('limited', 'Google refuses this key: ' . mb_substr($said ?: 'no permission', 0, 160), self::CREDENTIALS . $project);
+        if ($res->status() === 403 || $res->status() === 401) {
+            return new PageSpeedError('limited', 'Google refuses it.', self::CREDENTIALS . $project, $own);
         }
 
-        return new PageSpeedError($res->status() >= 500 || $res->status() === 400 ? 'page' : 'down', 'Google could not test this page' . ($said !== '' ? ': ' . mb_substr($said, 0, 160) : ' (HTTP ' . $res->status() . ').'));
+        return new PageSpeedError($res->status() >= 500 ? 'page' : 'down', 'Google could not test this page.', null, $own);
     }
 
     /** The real visitors' numbers of the page (else of the whole site) from the Chrome UX Report, over a lab answer. */
-    private function withVisitors(string $url, array $m): array
+    private function withVisitors(string $url, array $m, array $headers): array
     {
         $p = parse_url($url);
         $origin = ($p['scheme'] ?? 'https') . '://' . ($p['host'] ?? '') . (isset($p['port']) ? ':' . $p['port'] : '');
@@ -162,7 +222,7 @@ final class PageSpeed
                 break;
             }
             try {
-                $res = Http::withHeaders(['X-Goog-Api-Key' => $this->key])->acceptJson()->timeout(15)->post(self::CRUX, $ask + [
+                $res = Http::withHeaders($headers)->acceptJson()->timeout(15)->post(self::CRUX, $ask + [
                     'formFactor' => 'PHONE', 'metrics' => ['largest_contentful_paint', 'interaction_to_next_paint', 'cumulative_layout_shift'],
                 ]);
             } catch (ConnectionException) {
@@ -189,44 +249,85 @@ final class PageSpeed
         return $m;
     }
 
-    // ------------------------------------------------------------------ is the key working?
+    // ------------------------------------------------------------------ does it work?
 
     /**
-     * Tries the key on one page. A wrong or blocked key is refused at once; a test that takes longer
-     * than we wait means Google took the key.
+     * Tries it on one page. A wrong or blocked key is refused at once; a test that takes longer than
+     * we wait means Google let us in.
      *
-     * @return array{ok: bool, kind: ?string, message: string, link: ?string}
+     * @return array what report() gives
      */
     public function check(string $url): array
     {
-        $is = fn (bool $ok, string $message, ?string $link = null, ?string $kind = null) => compact('ok', 'kind', 'message', 'link');
         $r = $this->tests([$url], 45, false)[$url];
         $host = preg_replace('/^www\./', '', (string) parse_url($url, PHP_URL_HOST));
         if (is_array($r)) {
-            return $is(true, 'It works: ' . $host . ' has a speed score of ' . ($r['score'] ?? '?') . ' of 100 on a phone' . ($r['source'] === 'field' ? ', with real visitors\' numbers' : '') . '.');
+            return $this->report('It works: ' . $host . ' has a speed score of ' . ($r['score'] ?? '?') . ' of 100 on a phone' . ($r['source'] === 'field' ? ', with real visitors\' numbers' : '') . '.');
         }
         if ($r->kind === 'slow') {
-            return $is(true, 'Google took the key. Its test of ' . $host . ' takes longer than we wait here: the next check shows the numbers.');
+            return $this->report('Google let us in. Its test of ' . $host . ' takes longer than we wait here: the next check shows the numbers.');
         }
         if ($r->kind === 'page') {
-            return $is(true, 'Google took the key, but could not test ' . $host . ' now. The next check tries again.');
+            return $this->report('Google let us in, but could not test ' . $host . ' now. The next check tries again.');
         }
 
-        return $is(false, $r->getMessage(), $r->link, $r->kind);
+        return $this->report($r);
     }
 
-    /** How the key did last, for Settings (its test there, and each check). */
-    public static function remember(int $userId, bool $ok, string $message, ?string $link = null, ?string $kind = null): void
+    /**
+     * How it went, for Settings: ok with the way that worked, or every way that was tried with why
+     * Google refused it.
+     *
+     * @return array{ok: bool, way: ?string, message: string, kind: ?string, tries: array<int, array{way: string, kind: string, message: string, link: ?string, said: ?string}>}
+     */
+    public function report(string|PageSpeedError $result): array
     {
-        Cache::put('seo:psi:state:' . $userId, ['ok' => $ok, 'kind' => $kind, 'message' => $message, 'link' => $link, 'at' => Carbon::now('Asia/Manila')->format('Y-m-d H:i')], Carbon::now()->addDays(120));
+        $tries = [];
+        foreach ($this->refused as $way => $e) {
+            $tries[] = ['way' => $way, 'kind' => $e->kind, 'message' => $e->getMessage(), 'link' => $e->link, 'said' => $e->said];
+        }
+        if (is_string($result)) {
+            return ['ok' => true, 'way' => $this->way(), 'message' => $result, 'kind' => null, 'tries' => $tries];
+        }
+        if (!$tries) {
+            $tries[] = ['way' => $this->way() ?: 'key', 'kind' => $result->kind, 'message' => $result->getMessage(), 'link' => $result->link, 'said' => $result->said];
+        }
+
+        return ['ok' => false, 'way' => null, 'message' => $result->getMessage(), 'kind' => $result->kind, 'tries' => $tries];
+    }
+
+    /** Keeps how it went last, for Settings (its test there, and each check). */
+    public static function remember(int $userId, array $report): void
+    {
+        Cache::put('seo:psi:state:' . $userId, $report + ['at' => Carbon::now('Asia/Manila')->format('Y-m-d H:i')], Carbon::now()->addDays(120));
+    }
+
+    public static function forget(int $userId): void
+    {
+        Cache::forget('seo:psi:state:' . $userId);
+    }
+
+    /** Speed is tested: it worked last time, or there is a key that was not tried yet. */
+    public static function works(SeoSetting $s): bool
+    {
+        $last = Cache::get('seo:psi:state:' . $s->usersId);
+
+        return is_array($last) ? !empty($last['ok']) : (bool) $s->psiKey();
     }
 
     public static function state(SeoSetting $s): array
     {
-        $last = $s->psiKey() ? Cache::get('seo:psi:state:' . $s->usersId) : null;
+        $account = GoogleAuth::credentials($s)[0];
+        $last = $account || $s->psiKey() ? Cache::get('seo:psi:state:' . $s->usersId) : null;
+        $last = is_array($last) && isset($last['tries']) ? $last : null;   // else kept by an older release
+        $in = !empty($account['project_id']) && preg_match('/^[a-z0-9:.\-]{4,80}$/', (string) $account['project_id']) ? '?project=' . $account['project_id'] : '';
 
-        return ['own' => (bool) $s->psiKey(), 'last' => is_array($last) ? $last : null,
-            'links' => ['library' => self::LIBRARY, 'visitors' => self::LIBRARY_CRUX, 'credentials' => self::CREDENTIALS]];
+        return [
+            'own' => (bool) $s->psiKey(),
+            'account' => $account ? ['email' => $account['client_email'], 'project' => $account['project_id'] ?? null] : null,
+            'last' => $last,
+            'links' => ['library' => self::LIBRARY . $in, 'visitors' => self::LIBRARY_CRUX . $in, 'credentials' => self::CREDENTIALS . $in],
+        ];
     }
 
     // ------------------------------------------------------------------ reading an answer

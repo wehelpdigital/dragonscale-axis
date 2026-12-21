@@ -12,6 +12,7 @@ use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Analyzer;
 use App\Modules\SeoManager\Services\GoalAdvisor;
+use App\Modules\SeoManager\Services\PageSpeed;
 use App\Modules\SeoManager\Support\SeoExport;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -293,8 +294,8 @@ final class PlanDrafts
             if (!$s->ub()) {
                 $add('Connect Ubersuggest', 'keywords', 'SEO Manager > Settings > Connect Ubersuggest, and sign in once.', 'Competitors, missing keywords and link-building ideas come from it; this analysis had none of that new.', 'medium', 'ub_connected', ['ubersuggest']);
             }
-            if (!$s->psiKey()) {
-                $add('Turn on the phone speed check', 'technical', 'Get a free PageSpeed Insights key from Google and save it in SEO Manager > Settings > Speed on phones. The steps and the links to Google\'s pages are there. Once the key works, this is marked done by itself and every check tests the speed.',
+            if (!PageSpeed::works($s)) {
+                $add('Turn on the phone speed check', 'technical', 'SEO Manager > Settings > Speed on phones has the steps: turn on Google\'s PageSpeed Insights API (free) in the project of your Google service account, then press Test. No key is needed. Once it works, this is marked done by itself and every check tests the speed.',
                     'Google ranks by how fast pages are on phones, and nothing measures that yet.', 'low', 'psi_key', ['speed']);
             }
         }

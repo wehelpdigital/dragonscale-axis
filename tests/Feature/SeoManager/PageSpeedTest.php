@@ -201,7 +201,7 @@ class PageSpeedTest extends SeoTestCase
             'checkRule' => ['type' => 'psi_key', 'value' => null], 'taskGroup' => 'setup', 'impact' => 'low', 'effort' => 'small', 'writtenBy' => 'rule', 'status' => SeoPlanItem::TODO, 'delete_status' => 'active']);
         $save = fn (array $d) => $this->actingAs($this->admin())->postJson('/seo-settings-psi', $d);
 
-        $save(['test' => 1])->assertStatus(422);
+        $this->assertStringContainsString('Save the Google service account key', $save(['test' => 1])->assertStatus(422)->json('message'));
         $save(['key' => 'too short'])->assertStatus(422);
         $this->assertSame([], $asked);
         $r = $save(['key' => self::KEY])->assertStatus(422);
@@ -209,7 +209,7 @@ class PageSpeedTest extends SeoTestCase
         $this->assertFalse($r->json('data.speed.own'), 'a wrong key is not kept');
 
         $now = Http::response(self::refused(403, 'SERVICE_DISABLED', 'It is disabled.', ['consumer' => 'projects/123456789']), 403);
-        $r = $save(['key' => self::KEY])->assertOk()->assertJsonPath('data.works', false)->assertJsonPath('data.speed.own', true)->assertJsonPath('data.speed.last.link', PageSpeed::LIBRARY . '?project=123456789');
+        $r = $save(['key' => self::KEY])->assertOk()->assertJsonPath('data.works', false)->assertJsonPath('data.speed.own', true)->assertJsonPath('data.speed.last.tries.0.link', PageSpeed::LIBRARY . '?project=123456789');
         $this->assertStringStartsWith('The key is saved, but it does not work yet.', $r->json('message'));
         $this->assertSame(SeoPlanItem::TODO, $i->refresh()->status);
 
@@ -226,14 +226,114 @@ class PageSpeedTest extends SeoTestCase
         $this->assertSame(SeoPlanItem::DONE, $i->refresh()->status);
         $this->assertSame('https://anee.io', rtrim(end($asked), '/'));
 
+        // the newer kind of key, tied to a service account: PageSpeed does not take it (Google's real answer)
+        $now = Http::response(['error' => ['code' => 401, 'message' => 'API keys are not supported by this API. Expected OAuth2 access token or other authentication credentials that assert a principal.', 'status' => 'UNAUTHENTICATED',
+            'details' => [['@type' => 'type.googleapis.com/google.rpc.ErrorInfo', 'reason' => 'CREDENTIALS_MISSING']]]], 401);
+        $r = $save(['key' => 'AQ.not-a-real-key-only-for-this-test-000000000'])->assertStatus(422);
+        $this->assertStringContainsString('leave "Authenticate API calls through a service account" unticked. It is not saved. Google said: HTTP 401 CREDENTIALS_MISSING', $r->json('message'));
+        $this->assertSame(self::KEY, SeoSetting::for($site->usersId)->psiKey());
+
         // slower than we wait: Google took it (a wrong key is refused at once)
         $now = Http::failedConnection('cURL error 28: Operation timed out after 45000 milliseconds');
         $save(['test' => 1])->assertOk()->assertJsonPath('data.works', true);
 
         $page = $this->actingAs($this->admin())->get('/seo-settings')->assertOk();
-        foreach ([PageSpeed::LIBRARY, PageSpeed::LIBRARY_CRUX, PageSpeed::CREDENTIALS] as $u) {
+        foreach ([PageSpeed::LIBRARY, PageSpeed::LIBRARY_CRUX, PageSpeed::CREDENTIALS] as $u) {   // the way with a key
             $page->assertSee('href="' . $u . '"', false);
         }
         $save(['clear' => 1])->assertOk()->assertJsonPath('data.speed.own', false)->assertJsonPath('data.speed.last', null);
+    }
+
+    /** Google's own words: "key: required unless you provide an OAuth 2.0 token". */
+    public function test_the_service_account_signs_in_when_there_is_no_key_or_google_refuses_it(): void
+    {
+        $on = false;
+        $key = fn () => Http::response(self::refused(403, 'API_KEY_SERVICE_BLOCKED', 'Requests to this API pagespeedonline method runPagespeed are blocked.'), 403);
+        $via = [];
+        Http::fake([
+            'oauth2.googleapis.com/token' => function ($r) {
+                $claims = json_decode(base64_decode(strtr(explode('.', $r['assertion'])[1], '-_', '+/')), true);
+
+                return $claims['scope'] === 'openid' ? Http::response(['access_token' => 'ya29.speed', 'expires_in' => 3600]) : Http::response(['error' => 'invalid_scope'], 400);
+            },
+            'www.googleapis.com/pagespeedonline/*' => function ($r) use (&$on, &$via, $key) {
+                if ($r->hasHeader('X-Goog-Api-Key')) {
+                    $via[] = 'key';
+
+                    return $key();
+                }
+                $via[] = 'account';
+                $this->assertSame(['Bearer ya29.speed'], $r->header('Authorization'));
+
+                return $on ? Http::response(self::answer(0.55)) : Http::response(self::refused(403, 'SERVICE_DISABLED', 'PageSpeed Insights API has not been used in project 987654321 before or it is disabled.', ['consumer' => 'projects/987654321']), 403);
+            },
+            'chromeuxreport.googleapis.com/*' => Http::response(['error' => ['code' => 404]], 404),
+        ]);
+        $site = $this->site('anee', 'https://anee.io');
+        $b = SeoPlanBatch::create(['usersId' => $site->usersId, 'businessKey' => 'anee', 'planId' => 1, 'number' => 1, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']);
+        $i = SeoPlanItem::create(['usersId' => $site->usersId, 'planId' => 1, 'batchId' => $b->id, 'siteId' => $site->id, 'itemOrder' => 1, 'title' => 'Turn on the phone speed check', 'area' => 'technical', 'what' => 'x', 'issueIds' => [],
+            'checkRule' => ['type' => 'psi_key', 'value' => null], 'taskGroup' => 'setup', 'impact' => 'low', 'effort' => 'small', 'writtenBy' => 'rule', 'status' => SeoPlanItem::TODO, 'delete_status' => 'active']);
+        $s = SeoSetting::for($site->usersId);
+        $s->setGoogle($this->serviceAccount());
+        $s->save();
+        $post = fn (array $d) => $this->actingAs($this->admin())->postJson('/seo-settings-psi', $d);
+        $this->assertFalse(PageSpeed::works($s));
+
+        // no key: only the API to turn on, with the link to the right project
+        $r = $post(['test' => 1])->assertOk()->assertJsonPath('data.works', false)->assertJsonPath('data.speed.last.tries.0.way', 'account')->assertJsonPath('data.speed.last.tries.0.link', PageSpeed::LIBRARY . '?project=987654321');
+        $this->assertCount(1, $r->json('data.speed.last.tries'));
+        $this->assertSame('HTTP 403 SERVICE_DISABLED: PageSpeed Insights API has not been used in project 987654321 before or it is disabled.', $r->json('data.speed.last.tries.0.said'));
+        $this->assertStringNotContainsString('ya29', $r->getContent());
+
+        // a key Google refuses too: both reasons are told
+        $r = $post(['key' => self::KEY])->assertOk()->assertJsonPath('data.works', false);
+        $this->assertSame(['key', 'account'], array_column($r->json('data.speed.last.tries'), 'way'));
+        $this->assertStringContainsString('API restrictions', $r->json('data.speed.last.tries.0.message'));
+        $this->assertSame(self::KEY, $s->fresh()->psiKey(), 'it can start working: it is kept');
+
+        // turned on: the refused key does not matter
+        [$on, $via] = [true, []];
+        $r = $post(['test' => 1])->assertOk()->assertJsonPath('data.works', true)->assertJsonPath('data.speed.last.way', 'account');
+        $this->assertStringStartsWith('It works: anee.io has a speed score of 55', $r->json('message'));
+        $this->assertSame(['key', 'account'], $via);
+        $this->assertTrue(PageSpeed::works($s));
+        $this->assertSame(SeoPlanItem::DONE, $i->refresh()->status);
+
+        // several pages: the way that works is found once
+        $via = [];
+        $psi = PageSpeed::for($s->fresh());
+        $psi->tests(['https://anee.io/a', 'https://anee.io/b']);
+        $psi->tests(['https://anee.io/c']);
+        $this->assertSame(['key', 'key', 'account', 'account', 'account'], $via);
+
+        // a new key that is refused is not kept when it works without one
+        $post(['clear' => 1])->assertOk()->assertJsonPath('data.speed.last', null);
+        $r = $post(['key' => self::KEY])->assertOk()->assertJsonPath('data.works', true)->assertJsonPath('data.speed.own', false);
+        $this->assertStringStartsWith('Google refuses this key, but it works without one', $r->json('message'));
+
+        // kept by the release before: asked again, not shown without its reason
+        \Illuminate\Support\Facades\Cache::put('seo:psi:state:' . $site->usersId, ['ok' => false, 'kind' => 'limited', 'message' => 'x', 'link' => null, 'at' => '2026-12-21 21:00'], 60);
+        $this->assertNull(PageSpeed::state($s)['last']);
+    }
+
+    public function test_a_check_without_a_key_says_what_to_turn_on(): void
+    {
+        Http::fake([
+            'oauth2.googleapis.com/token' => Http::response(['access_token' => 'ya29.speed', 'expires_in' => 3600]),
+            'www.googleapis.com/pagespeedonline/*' => Http::response(self::refused(403, 'SERVICE_DISABLED', 'It is disabled.', ['consumer' => 'projects/987654321']), 403),
+            self::BASE . '/sitemap.xml' => Http::response(self::sitemap([self::BASE . '/'])),
+            self::BASE . '/' => Http::response(self::html('Beach guide', str_repeat('Beaches near Manila. ', 8))),
+            '*' => Http::response('', 404),
+        ]);
+        $site = $this->site('touristguideph', self::BASE);
+        $s = SeoSetting::for($site->usersId);
+        $s->setGoogle($this->serviceAccount());
+        $s->save();
+        $run = Analyzer::queue($site, 'manual');
+        (new Analyzer($run))->handle();
+        $step = $run->refresh()->steps['speed'];
+        $this->assertSame('skipped', $step['state'], 'not set up is not a failure');
+        $this->assertStringContainsString('press Enable', $step['note']);
+        $this->assertStringContainsString('Settings > Speed on phones', $step['note']);
     }
 }
