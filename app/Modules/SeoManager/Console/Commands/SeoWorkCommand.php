@@ -4,6 +4,7 @@ namespace App\Modules\SeoManager\Console\Commands;
 
 use App\Modules\SeoManager\Services\Analyzer;
 use App\Modules\SeoManager\Services\Desktop\AutoAnalyze;
+use App\Modules\SeoManager\Services\Accounts\AccountWork;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use App\Modules\SeoManager\Services\Desktop\SitemapPing;
 use App\Modules\SeoManager\Services\Plans\Plans;
@@ -47,7 +48,8 @@ class SeoWorkCommand extends Command
             }
         }
         foreach (['analyses begun' => fn () => AutoAnalyze::work(), 'sitemap(s) sent to Google' => fn () => SitemapPing::work(), 'desktop run(s) closed' => fn () => DesktopApp::ready() ? DesktopApp::expire() : 0,
-            'finished batch(es) marked done' => fn () => DesktopApp::closeFinished()] as $what => $do) {
+            'finished batch(es) marked done' => fn () => DesktopApp::closeFinished(),
+            'thing(s) done in the accounts' => fn () => AccountWork::work()] as $what => $do) {
             try {
                 if ($k = $do()) {
                     $this->info($k . ' ' . $what . '.');

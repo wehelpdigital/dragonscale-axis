@@ -208,7 +208,7 @@
                 h += row(d.gsc, 'Search Console') + row(d.ga, 'Google Analytics 4');
                 if (d.properties && d.properties.length) { h += '<div class="small text-secondary mt-2">Search Console properties ' + esc(d.email) + ' can read: ' + d.properties.map((p) => '<code>' + esc(p) + '</code>').join(', ') + '</div>'; }
                 if (d.gsc && !d.gsc.ok || d.ga && !d.ga.ok) {
-                    h += '<div class="alert alert-light text-dark small mt-3 mb-0"><strong>To connect:</strong> add <code>' + esc(d.email) + '</code> in Search Console &gt; Settings &gt; Users and permissions (Restricted is enough), and in GA4 &gt; Admin &gt; Property access management as Viewer. Then Test again.</div>';
+                    h += '<div class="alert alert-light text-dark small mt-3 mb-0"><strong>To connect:</strong> add <code>' + esc(d.email) + '</code> in Search Console &gt; Settings &gt; Users and permissions (Restricted is enough), and in GA4 &gt; Admin &gt; Property access management as Editor (Viewer only reads; Editor lets DS AXIS change GA4 settings from the Action plan). Then Test again.</div>';
                 }
                 if (d.site) { const i = sites.findIndex((s) => s.id === d.site.id); if (i >= 0) { sites[i] = Object.assign(sites[i], d.site); render(); } }
             }

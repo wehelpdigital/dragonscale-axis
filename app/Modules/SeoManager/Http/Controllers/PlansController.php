@@ -2,6 +2,7 @@
 
 namespace App\Modules\SeoManager\Http\Controllers;
 
+use App\Modules\SeoManager\Models\SeoAccountChange;
 use App\Modules\SeoManager\Models\SeoFixLog;
 use App\Modules\SeoManager\Models\SeoIssue;
 use App\Modules\SeoManager\Models\SeoPageChange;
@@ -9,6 +10,7 @@ use App\Modules\SeoManager\Models\SeoPlan;
 use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSetting;
+use App\Modules\SeoManager\Services\Accounts\AccountWork;
 use App\Modules\SeoManager\Services\Desktop\Content\ContentStore;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use App\Modules\SeoManager\Services\Plans\PlanChecks;
@@ -193,10 +195,12 @@ class PlansController extends SeoController
         $logs = SeoFixLog::whereIn('issueId', $issues->keys())->whereNull('undoneAt')->orderByDesc('id')->get()->groupBy('issueId');
         $pages = SeoExport::planPages($items);
         $wrote = $this->wrote($items);
+        $changed = $this->changed($items);
 
         return [
             'items' => $items->map(fn (SeoPlanItem $i) => $i->toBrief($sites[$i->siteId] ?? null) + [
                 'pages' => $wrote[$i->id] ?? [],
+                'acctChanges' => $changed[$i->id] ?? [],
                 'sourceNames' => array_values(array_filter(array_map(fn ($s) => PlanDrafts::SOURCE_LABEL[$s] ?? null, $i->sources ?: []))),
                 'brief' => SeoExport::planBrief($i, $sites[$i->siteId] ?? null, $issues->only($i->issueIds ?: []), $i->url ? ($pages[$i->siteId . '|' . sha1($i->url)] ?? null) : null),
             ])->all(),
@@ -223,6 +227,34 @@ class PlansController extends SeoController
         }
 
         return $out;
+    }
+
+    /** What DS AXIS changed in the admin's accounts for the things shown: [itemId => [change]]. */
+    private function changed($items): array
+    {
+        if ($items->isEmpty() || !AccountWork::ready()) {
+            return [];
+        }
+
+        return SeoAccountChange::active()->forUser($this->uid())->whereIn('itemId', $items->pluck('id'))->orderBy('id')->limit(2000)->get()
+            ->groupBy('itemId')->map(fn ($g) => $g->map(fn (SeoAccountChange $c) => $c->toBrief())->values()->all())->all();
+    }
+
+    /** Puts a change DS AXIS made in the admin's accounts back (Undo). */
+    public function account(Request $request)
+    {
+        $c = AccountWork::ready() ? SeoAccountChange::active()->forUser($this->uid())->find((int) $request->id) : null;
+        if (!$c || !$this->site($c->siteId)) {
+            return $this->fail('That change is not known. Reload the page.', 404);
+        }
+        try {
+            $msg = AccountWork::undo($c, $this->who());
+        } catch (\RuntimeException $e) {
+            return $this->fail($e->getMessage());
+        }
+        Plans::forget($this->uid());
+
+        return $this->ok($msg);
     }
 
     /** What the desktop app changed on a page (GET), or put it back (POST). */
@@ -303,6 +335,23 @@ class PlansController extends SeoController
         }
         if ($request->act === 'note') {   // for the AI, in any batch: the next analysis takes it over
             return $this->note($i, (string) $request->aiNote);
+        }
+        if ($request->act === 'acct-do') {   // DS AXIS does it in Google Analytics / the tracked keywords, now
+            if (!AccountWork::ready() || $i->status !== SeoPlanItem::TODO || $batch->status !== SeoPlanBatch::OPEN) {
+                return $this->fail('Only something still to do in an open batch can be done.');
+            }
+            if (!AccountWork::canAsk($this->uid())) {
+                return $this->fail('Add your Claude API key in SEO Manager > Settings first: the AI reads what to change.');
+            }
+            if (in_array($i->acctState, ['asked', 'working'], true)) {
+                return $this->ok('DS AXIS is on it already.', ['item' => $i->toBrief()]);
+            }
+            AccountWork::ask($i);
+            $uid = $this->uid();
+            $this->later([AccountWork::class, 'work'], 1, 100, $uid);
+            Plans::forget($uid);
+
+            return $this->ok('DS AXIS is doing it now. This page shows what it did in a minute or two.', ['item' => $i->fresh()->toBrief()]);
         }
         if ($request->act === 'agent-retry') {   // the desktop app gave up on it: let it try again on its next run
             if (!DesktopApp::ready() || !$i->agentState) {

@@ -55,6 +55,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/seo-plans-check', [PlansController::class, 'check'])->name('seo.plans.check');
     Route::post('/seo-plans-batch', [PlansController::class, 'batch'])->name('seo.plans.batch');
     Route::match(['get', 'post'], '/seo-plans-page', [PlansController::class, 'page'])->name('seo.plans.page');
+    Route::post('/seo-plans-account', [PlansController::class, 'account'])->name('seo.plans.account');
     Route::get('/seo-plans-export', [PlansController::class, 'export'])->name('seo.plans.export');
     Route::get('/seo-plans-zip', [PlansController::class, 'zip'])->name('seo.plans.zip');
 

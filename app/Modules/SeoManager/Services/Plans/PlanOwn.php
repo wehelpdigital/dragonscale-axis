@@ -5,6 +5,7 @@ namespace App\Modules\SeoManager\Services\Plans;
 use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSite;
+use App\Modules\SeoManager\Services\Accounts\AccountWork;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -80,6 +81,7 @@ final class PlanOwn
         $before = $moved ? PlanMaker::before(collect([$site->id => $site]), [$x + ['siteId' => (int) $site->id, 'order' => 0]], 1) : null;
         $i->update(self::columns($x) + ['siteId' => $site->id] + ($moved ? ['before' => $before[$site->id . '|0'] ?? null] : [])
             + (DesktopApp::ready() ? ['agentState' => null, 'agentNote' => null, 'agentAt' => null, 'agentTries' => 0] : []));
+        AccountWork::reset($i);
     }
 
     /** Gone, and not brought back by an analysis. An own batch with nothing left in it goes with it. Returns true then. */

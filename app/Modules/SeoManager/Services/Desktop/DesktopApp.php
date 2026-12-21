@@ -11,6 +11,7 @@ use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Analyzer;
+use App\Modules\SeoManager\Services\Accounts\AccountWork;
 use App\Modules\SeoManager\Services\Desktop\Content\ContentStore;
 use App\Modules\SeoManager\Services\Fixers\Fixer;
 use App\Modules\SeoManager\Services\Fixes;
@@ -218,7 +219,7 @@ final class DesktopApp
             return [];
         }
         $items = SeoPlanItem::active()->whereIn('batchId', $batches->keys())->where('status', SeoPlanItem::TODO)->orderBy('batchId')->orderBy('itemOrder')->orderBy('id')->get()
-            ->filter(fn (SeoPlanItem $i) => self::wanted($i))->values();
+            ->filter(fn (SeoPlanItem $i) => self::wanted($i) && !AccountWork::holds($i))->values();   // settings in the admin's accounts: DS AXIS does them itself
         if ($items->isEmpty()) {
             return [];
         }

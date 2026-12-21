@@ -42,13 +42,13 @@
                 <div class="card">
                     <div class="card-body">
                         <h4 class="card-title text-dark mb-1"><i class="bx bxl-google me-1"></i>Google: Search Console and Analytics</h4>
-                        <p class="small text-secondary">One Google service account reads every site's Search Console and GA4. Its key is kept encrypted and never shown again.</p>
+                        <p class="small text-secondary">One Google service account reads every site's Search Console and GA4, and changes GA4's settings when a thing in the Action plan asks for it (key events, how long data is kept, what it measures). Its key is kept encrypted and never shown again.</p>
                         <div id="gState"></div>
                         <ol class="seo-steps-list small mt-3">
-                            <li>In <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud</a>: make a project, turn on the <strong>Google Search Console API</strong> and the <strong>Google Analytics Data API</strong>.</li>
+                            <li>In <a href="https://console.cloud.google.com/" target="_blank" rel="noopener">Google Cloud</a>: make a project, turn on the <strong>Google Search Console API</strong>, the <strong>Google Analytics Data API</strong> and the <strong>Google Analytics Admin API</strong> (the last one lets DS AXIS change GA4's settings).</li>
                             <li>IAM &amp; Admin &gt; Service accounts &gt; Create. Then Keys &gt; Add key &gt; JSON. A .json file downloads.</li>
                             <li>Paste that file below (or pick it) and Save.</li>
-                            <li>Add the account's email (shown above once saved) <strong>to each site's Search Console</strong> (Settings &gt; Users and permissions, Restricted is enough) <strong>and to its GA4 property as Viewer</strong> (Admin &gt; Property access management).</li>
+                            <li>Add the account's email (shown above once saved) <strong>to each site's Search Console</strong> (Settings &gt; Users and permissions, Restricted is enough) <strong>and to its GA4 property as Editor</strong> (Admin &gt; Property access management). Viewer is enough to read; Editor lets DS AXIS do the Google Analytics things in the Action plan, each with Undo.</li>
                             <li>On Sites, type each site's GA4 property id and press Test.</li>
                         </ol>
                         <form id="gForm" class="mt-2" novalidate>

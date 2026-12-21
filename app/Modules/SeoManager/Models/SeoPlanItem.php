@@ -3,6 +3,7 @@
 namespace App\Modules\SeoManager\Models;
 
 use App\Models\BaseModel;
+use App\Modules\SeoManager\Services\Accounts\AccountWork;
 use App\Modules\SeoManager\Services\Plans\TaskGroups;
 use Carbon\Carbon;
 
@@ -12,6 +13,7 @@ use Carbon\Carbon;
  * right after "Mark done" and then again and again. taskGroup: the kind of work (TaskGroups).
  * aiNote: the admin's own instruction for the AI on this one (PlanNotes); note: what they said when they marked it done or skipped it.
  * agentState / agentNote: what the desktop app did with it (fixed | not_possible | failed | held | person).
+ * acctState / acctNote / acctSteps: what DS AXIS did with it in the admin's accounts (Services\Accounts\AccountWork).
  */
 class SeoPlanItem extends BaseModel
 {
@@ -35,7 +37,7 @@ class SeoPlanItem extends BaseModel
     protected $fillable = [
         'usersId', 'planId', 'batchId', 'siteId', 'itemOrder', 'taskGroup', 'title', 'area', 'what', 'why', 'url', 'keyword', 'impact', 'effort',
         'issueIds', 'sources', 'writtenBy', 'checkRule', 'before', 'status', 'doneAt', 'doneBy', 'resultUrl', 'note', 'aiNote',
-        'agentState', 'agentNote', 'agentAt', 'agentTries', 'agentCommit',
+        'agentState', 'agentNote', 'agentAt', 'agentTries', 'agentCommit', 'acctState', 'acctNote', 'acctSteps', 'acctAt', 'acctTries',
         'checkState', 'checkNote', 'checkDetails', 'checks', 'checkedAt', 'confirmedAt', 'nextCheckAt', 'history', 'delete_status',
     ];
 
@@ -54,6 +56,9 @@ class SeoPlanItem extends BaseModel
         'nextCheckAt' => 'datetime',
         'agentAt' => 'datetime',
         'agentTries' => 'integer',
+        'acctSteps' => 'array',
+        'acctAt' => 'datetime',
+        'acctTries' => 'integer',
     ];
 
     public function scopeActive($query)
@@ -111,6 +116,11 @@ class SeoPlanItem extends BaseModel
             'agent' => $this->agentState ? [   // what the desktop app did with it (Services\Desktop\DesktopApp)
                 'state' => $this->agentState, 'note' => $this->agentNote, 'at' => $fmt($this->agentAt), 'tries' => (int) $this->agentTries, 'commit' => $this->agentCommit,
             ] : null,
+            'acct' => $this->acctState ? [   // what DS AXIS did in the admin's accounts (Services\Accounts\AccountWork)
+                'state' => $this->acctState, 'note' => $this->acctNote, 'steps' => (array) ($this->acctSteps['steps'] ?? []), 'open' => (array) ($this->acctSteps['open'] ?? []),
+                'at' => $fmt($this->acctAt), 'tries' => (int) $this->acctTries,
+            ] : null,
+            'acctAbout' => AccountWork::ready() && $this->status === self::TODO ? AccountWork::about($this) : [],
             'check' => [
                 'state' => $this->checkState,
                 'note' => $this->checkNote,

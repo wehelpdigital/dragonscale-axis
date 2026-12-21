@@ -107,6 +107,13 @@
     .ap-diff .is-new { background: #eaf7ee; }
     .ap-diff .is-old { background: #fdf1f0; }
     .ap-agent small { color: #555b6d; display: block; margin-top: 4px; }
+    .ap-agent-text .ap-acct-steps { color: #191919; font-size: 13px; margin: 6px 0 0; padding-left: 20px; }
+    .ap-agent-text .ap-acct-steps li { margin: 2px 0; overflow-wrap: anywhere; }
+    .ap-acct-list { list-style: none; margin: 6px 0 0; padding: 0; }
+    .ap-acct-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 5px 0; border-top: 1px solid #dfe6f7; font-size: 13px; color: #191919; }
+    .ap-acct-list li:first-child { border-top: 0; }
+    .ap-acct-list li > span { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+    .ap-acct-open { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .ap-more { background: none; border: 0; padding: 0; color: #4458b8; font-size: 12.5px; }
     .ap-more:hover { text-decoration: underline; }
     .ap-sub { border-top: 1px solid #eef0f4; margin-top: 12px; padding-top: 12px; }
@@ -360,6 +367,7 @@
         data: @json(route('seo.plans.data')), start: @json(route('seo.plans.start')), finish: @json(route('seo.plans.finish')), item: @json(route('seo.plans.item')),
         check: @json(route('seo.plans.check')), batch: @json(route('seo.plans.batch')), csv: @json(route('seo.plans.export')), zip: @json(route('seo.plans.zip')), reports: @json(route('seo.reports')),
         problems: @json(route('seo.issues.export')), changes: @json(route('seo.fixes.data')), page: @json(route('seo.plans.page')), own: @json(route('seo.plans.own')),
+        account: @json(route('seo.plans.account')),
     };
     const ISSUE = {
         approve: @json(route('seo.issues.approve')), done: @json(route('seo.issues.done')), dismiss: @json(route('seo.issues.dismiss')),
@@ -591,6 +599,31 @@
             '<small>' + esc(day(a.at)) + '</small></div>' +
             (a.state === 'not_possible' || stopped ? '<button type="button" class="btn btn-sm btn-light" data-act="agent-retry"><i class="bx bx-revision me-1" aria-hidden="true"></i>Try again<span class="visually-hidden"> with the desktop app</span></button>' : '') + '</div>';
     }
+    /* What DS AXIS did in the admin's accounts: Google Analytics, the tracked keywords (Services\Accounts\AccountWork). */
+    const WHERE = { ga: 'Google Analytics', keywords: 'the tracked keywords' };
+    const acctWhere = (i) => ((i.acctAbout || []).length ? i.acctAbout : ['ga', 'keywords']).map((k) => WHERE[k]).join(' and ');
+    const acctLabel = (i) => i.acctAbout.length === 1 ? (i.acctAbout[0] === 'ga' ? 'Do it in Google Analytics' : 'Change the tracked keywords') : 'Let DS AXIS do it';
+    function acctBox(i) {
+        const a = i.acct, ch = i.acctChanges || [];
+        if (!a && !ch.length) { return ''; }
+        const list = ch.length ? '<ul class="ap-acct-list">' + ch.map((c) => '<li><span>' + esc(c.label) + (c.undone ? ' <span class="badge bg-light text-dark">Undone</span>' : '') + '</span>' +
+            (c.undone ? '' : '<button type="button" class="btn btn-sm btn-light" data-acct-undo="' + c.id + '"><i class="bx bx-undo me-1" aria-hidden="true"></i>Undo<span class="visually-hidden">: ' + esc(c.label) + '</span></button>') + '</li>').join('') + '</ul>' : '';
+        const state = a ? a.state : 'not_mine';
+        let cls = '', icon = 'bx-cog', title = 'What DS AXIS changed in your accounts', again = '';
+        if (state === 'asked' || state === 'working') { icon = 'bx-loader-alt bx-spin'; title = 'DS AXIS is doing this in ' + acctWhere(i) + '…'; }
+        else if (state === 'done') { icon = 'bx-check-circle'; title = 'Done by DS AXIS in your accounts'; }
+        else if (state === 'person') { icon = 'bx-user'; title = ch.some((c) => !c.undone) ? 'DS AXIS did its part. The rest needs you' : 'This needs you'; again = 'Try again'; }
+        else if (state === 'failed') { cls = 'is-bad'; icon = 'bx-error'; title = 'DS AXIS could not do this in ' + acctWhere(i); again = 'Try again'; }
+        else if (state === 'undone') { icon = 'bx-undo'; title = 'You undid what DS AXIS changed'; again = 'Do it again'; }
+        else if (!list) { return ''; }
+        const note = a && state !== 'not_mine' && a.note ? a.note.split('\n').filter((l) => l && !ch.some((c) => c.label === l)).join('\n') : '';
+        const steps = a && a.steps.length ? '<ol class="ap-acct-steps">' + a.steps.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol>' : '';
+        const open = a && a.open.length ? '<div class="ap-acct-open">' + a.open.map((o) => '<a class="btn btn-sm btn-light" href="' + esc(o.url) + '" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external me-1" aria-hidden="true"></i>' + esc(o.label) + '<span class="visually-hidden"> (opens in a new tab)</span></a>').join('') + '</div>' : '';
+        const can = again && i.status === 'todo';
+        return '<div class="ap-agent ' + cls + '"><i class="bx ' + icon + '" aria-hidden="true"></i><div class="ap-agent-text"><strong>' + esc(title) + '</strong>' + list + (note ? '<p>' + esc(note) + '</p>' : '') + steps + open +
+            (a && a.at && state !== 'not_mine' ? '<small>' + esc(day(a.at)) + '</small>' : '') + '</div>' +
+            (can ? '<button type="button" class="btn btn-sm btn-light" data-act="acct-do"><i class="bx bx-revision me-1" aria-hidden="true"></i>' + again + '<span class="visually-hidden"> in ' + esc(acctWhere(i)) + '</span></button>' : '') + '</div>';
+    }
     const writingNow = (id) => st.ai[id] ? '<i class="bx bx-loader-alt bx-spin me-1" aria-hidden="true"></i>' + esc(st.ai[id]) : '';
     function itemCard(i, n) {
         const imp = IMPACT[i.impact] || IMPACT.medium;
@@ -614,9 +647,10 @@
             (i.keyword ? '<span class="small text-secondary' + (i.url ? ' ms-2' : '') + '">for the search "' + esc(i.keyword) + '"</span>' : '') +
             (i.status === 'done' && !st.more['w' + i.id] ? '' : (i.what === i.title ? '' : '<p class="ap-what">' + esc(i.what) + '</p>') + (i.why ? '<p class="ap-why"><strong>Why:</strong> ' + esc(i.why) + '</p>' : '') +
                 (i.sourceNames.length ? '<div class="ap-from">From: ' + esc(i.sourceNames.join(', ')) + '</div>' : '')) +
-            (i.status === 'skipped' && i.note ? '<div class="ap-from">' + esc(i.note) + '</div>' : '') + checkBox(i) + noteBox(i) + agentBox(i) + wroteBox(i) +
+            (i.status === 'skipped' && i.note ? '<div class="ap-from">' + esc(i.note) + '</div>' : '') + checkBox(i) + noteBox(i) + (i.acct && i.acct.state !== 'not_mine' ? '' : agentBox(i)) + acctBox(i) + wroteBox(i) +
             '<div class="ap-acts">' +
             (auto ? '<button type="button" class="btn btn-sm btn-success" data-more="issues" aria-expanded="' + !!st.open[i.id] + '"><i class="bx bx-check-shield me-1" aria-hidden="true"></i>' + (st.open[i.id] ? 'Hide ' : 'See ') + (auto === 1 ? 'the change' : 'the ' + auto + ' changes') + (st.open[i.id] ? '' : ' and approve') + '</button>' : '') +
+            (todo && i.acctAbout.length && !i.acct ? '<button type="button" class="btn btn-sm btn-primary" data-act="acct-do"><i class="bx bx-cog me-1" aria-hidden="true"></i>' + acctLabel(i) + '</button>' : '') +
             (todo ? '<button type="button" class="btn btn-sm ' + (auto ? 'btn-light' : 'btn-success') + '" data-act="done"><i class="bx bx-check me-1" aria-hidden="true"></i>Mark done</button>' : '') +
             (i.status === 'done' ? '<button type="button" class="btn btn-sm btn-light" data-act="check"' + (i.check.next === 'soon' ? ' disabled' : '') + '><i class="bx bx-search me-1" aria-hidden="true"></i>Check now</button>' +
                 (i.asks === 'link' && !i.resultUrl ? '<button type="button" class="btn btn-sm btn-light" data-act="done"><i class="bx bx-link me-1" aria-hidden="true"></i>Give the address of the link</button>' : '') +
@@ -726,7 +760,7 @@
     function again() {
         clearTimeout(st.timer);
         const D = st.D;
-        const busy = D && ((D.plan && D.plan.busy) || D.items.some((i) => i.status === 'done' && i.check.next === 'soon'));
+        const busy = D && ((D.plan && D.plan.busy) || D.items.some((i) => (i.status === 'done' && i.check.next === 'soon') || (i.acct && ['asked', 'working'].includes(i.acct.state))));
         // the desktop app is at work, was a moment ago, or can begin any moment (a batch is switched on): what it finishes is marked done here by itself
         const may = D && APP && APP.paired && D.batches.some((b) => b.ready && b.status !== 'done');
         if (!D || !(busy || D.fixing || st.watch || may)) { return; }
@@ -850,6 +884,7 @@
             return;
         }
         if (a === 'agent-retry') { act(R.item, { id: i.id, act: 'agent-retry' }, $b); return; }
+        if (a === 'acct-do') { act(R.item, { id: i.id, act: 'acct-do' }, $b).catch(() => {}); return; }
         if (a === 'skip') {
             Seo.confirm({ title: 'Skip this one?', html: '<strong>' + esc(i.title) + '</strong><span class="d-block mt-2">Later plans leave it out. You can put it back with "To do again".</span>', okText: 'Skip' }).then((y) => { if (y) { act(R.item, { id: i.id, act: 'skip' }, $b); } });
             return;
@@ -1039,6 +1074,14 @@
             if (!y) { return; }
             $b.prop('disabled', true);
             Seo.post(R.page, { id }).then((res) => { toastr.success(res.message); return load(); }, () => {}).finally(() => $b.prop('disabled', false));
+        });
+    });
+    $('#apBatches').on('click', '[data-acct-undo]', function () {
+        const $b = $(this), id = $b.data('acct-undo'), what = $b.closest('li').children('span').first().text();
+        Seo.confirm({ title: 'Undo this change?', html: '<strong>' + esc(what) + '</strong><span class="d-block mt-2">DS AXIS puts it back as it was. The thing to do is open again; DS AXIS does not do it again by itself.</span>', okText: 'Undo', danger: true }).then((y) => {
+            if (!y) { return; }
+            $b.prop('disabled', true);
+            Seo.post(R.account, { id }).then((res) => { toastr.success(res.message); return load(); }, () => {}).finally(() => $b.prop('disabled', false));
         });
     });
     $('#apChangesToggle').on('click', function () {
