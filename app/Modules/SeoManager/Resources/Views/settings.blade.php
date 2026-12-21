@@ -210,9 +210,9 @@
                     <div class="col-lg-6">
                         <h5 class="font-size-14 text-dark mb-2">Set it up once</h5>
                         <ol class="seo-steps-list small">
-                            <li><strong>Download the app</strong> and open it. Windows may say "Windows protected your PC": press <strong>More info</strong>, then <strong>Run anyway</strong>. It goes to the taskbar, by the clock.</li>
+                            <li><strong>Download the app</strong>, put the file in a folder where it can stay (not Downloads) and open it. Windows may say "Windows protected your PC": press <strong>More info</strong>, then <strong>Run anyway</strong>. It goes to the taskbar, by the clock: click its icon to open it. An older version closes by itself.</li>
                             <li>The computer needs <strong>Claude Code</strong>, signed in (the one in VS Code is enough), and <strong>Git</strong> that can push to the websites' GitHub.</li>
-                            <li>Press <strong>Make a connection code</strong> below. Right-click the app's icon in the taskbar, open <strong>Settings</strong> and paste it.</li>
+                            <li>Press <strong>Make a connection code</strong> below and paste it in the app's <strong>Settings</strong> tab. There, also tick <strong>Start with Windows</strong>, so it is on when a day comes.</li>
                             <li>In the app's <strong>Websites</strong> tab, pick each website's folder on the computer (the git clone of its GitHub).</li>
                             <li>For the sitemap: in each website's Search Console give the Google service account <strong>Full</strong> permission (Restricted can read, not send a sitemap).</li>
                         </ol>

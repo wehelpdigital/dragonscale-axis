@@ -67,7 +67,7 @@ namespace DsAxis.Desktop
         readonly TabPage status = new TabPage("Status"), sites = new TabPage("Websites"), settings = new TabPage("Settings");
 
         readonly Label head = Look.Text("", null, true), sub = Look.Text("", Look.Soft);
-        readonly Label next = Look.Text(""), ready = Look.Text(""), last = Look.Text(""), tools = Look.Text("", Look.Soft), update = Look.Text("", Look.Blue, true);
+        readonly Label next = Look.Text(""), ready = Look.Text(""), last = Look.Text(""), tools = Look.Text("", Look.Soft), update = Look.Text("", Look.Blue, true), boot = Look.Text("", Look.Blue);
         readonly TextBox log = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, WordWrap = true, Dock = DockStyle.Fill, BackColor = Look.Pale, ForeColor = Look.Ink, BorderStyle = BorderStyle.FixedSingle, Font = new Font("Consolas", 9f), MinimumSize = new Size(0, 120) };
         readonly Button fix, halt;
 
@@ -75,10 +75,10 @@ namespace DsAxis.Desktop
         string drawn;
 
         readonly TextBox code = new TextBox { Dock = DockStyle.Top, UseSystemPasswordChar = true, Margin = new Padding(0, 0, 0, 6) };
-        readonly Label codeState = Look.Text("", Look.Soft), claudeState = Look.Text("", Look.Soft);
+        readonly Label codeState = Look.Text("", Look.Soft), claudeState = Look.Text("", Look.Soft), autoState = Look.Text("", Look.Soft);
         readonly TextBox claude = new TextBox { Width = 420, Margin = new Padding(0, 3, 8, 0) };
         readonly ComboBox model = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 330, Margin = new Padding(0, 0, 0, 10) };
-        readonly CheckBox auto = new CheckBox { Text = "Start with Windows (it waits by the clock and fixes on the days set in DS AXIS)", AutoSize = true, Margin = new Padding(0, 4, 0, 10) };
+        readonly CheckBox auto = new CheckBox { Text = "Start with Windows (it waits by the clock and fixes on the days set in DS AXIS)", UseMnemonic = false, AutoSize = true, Margin = new Padding(0, 4, 0, 10) };
         static readonly string[] Models = { "opus", "sonnet", "" };
 
         public MainForm(TrayApp a)
@@ -112,10 +112,12 @@ namespace DsAxis.Desktop
             col.AutoScroll = false;
             update.Cursor = Cursors.Hand;
             update.Click += (s, e) => app.Web("/seo-settings#app");
-            foreach (var c in new Control[] { update, next, ready, last, tools }) { col.Controls.Add(c); }
+            boot.Cursor = Cursors.Hand;
+            boot.Click += (s, e) => Boot(true);
+            foreach (var c in new Control[] { update, next, ready, last, tools, boot }) { col.Controls.Add(c); }
             col.Controls.Add(Look.Row(fix, halt, Look.Button("Open the action plan", false, (s, e) => app.Web("/seo-plans")), Look.Button("Open the log", false, (s, e) => app.OpenLog())));
             col.Controls.Add(log);
-            for (int i = 0; i < 6; i++) { col.RowStyles.Add(new RowStyle(SizeType.AutoSize)); }
+            for (int i = 0; i < 7; i++) { col.RowStyles.Add(new RowStyle(SizeType.AutoSize)); }
             col.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             status.Controls.Add(col);
 
@@ -139,16 +141,17 @@ namespace DsAxis.Desktop
             model.Items.AddRange(new object[] { "Claude Opus (best at code, uses more of your plan)", "Claude Sonnet (good, uses less)", "What Claude Code uses by itself" });
             set.Controls.Add(model);
             set.Controls.Add(auto);
+            set.Controls.Add(autoState);
             set.Controls.Add(Look.Text("The days and times are in DS AXIS > SEO Manager > Settings > Desktop app. Version " + BuildInfo.Version + ".", Look.Soft));
             settings.Controls.Add(set);
             foreach (var t in new[] { status, sites, settings }) { t.BackColor = Color.White; t.UseVisualStyleBackColor = false; tabs.TabPages.Add(t); }
 
             claude.Text = config.ClaudePath;
             model.SelectedIndex = Math.Max(0, Array.IndexOf(Models, config.Model));
-            auto.Checked = config.AutoStart;
+            auto.Checked = Startup.On;
             claude.Leave += (s, e) => { if (claude.Text.Trim() != config.ClaudePath) { config.ClaudePath = claude.Text.Trim(); config.Save(); Tools(); } };
             model.SelectedIndexChanged += (s, e) => { config.Model = Models[model.SelectedIndex]; config.Save(); };
-            auto.CheckedChanged += (s, e) => { config.AutoStart = auto.Checked; config.Save(); if (config.Paired) { Startup.Set(auto.Checked); } };
+            auto.Click += (s, e) => Boot(auto.Checked);
 
             Controls.Add(tabs);
             Controls.Add(top);
@@ -221,6 +224,11 @@ namespace DsAxis.Desktop
             var latest = J.S(h, "latest");
             update.Text = Program.Newer(latest, BuildInfo.Version) ? "Version " + latest + " is out: click to download it in DS AXIS, then open it." : "";
             foreach (var l in new[] { update, next, ready, last }) { l.Visible = l.Text != ""; }
+            var starts = Startup.On;
+            boot.Text = config.Paired && !starts ? "It does not start with Windows yet, so it only fixes while you have it open. Click here to start it with Windows." : "";
+            boot.Visible = boot.Text != "";
+            if (auto.Checked != starts) { auto.Checked = starts; }
+            if (autoState.ForeColor != Look.Bad) { autoState.Text = starts ? "It starts from " + Application.ExecutablePath + ". Keep the file there; after moving it, open it once." : "Put the app's file in a folder where it can stay (not Downloads) and open it there first."; }
             fix.Enabled = config.Paired && !app.Busy;
             halt.Visible = app.Busy;
             codeState.Text = config.Paired ? "Connected to " + config.Server + ". Paste a new code to change it." : "No code yet.";
@@ -321,13 +329,22 @@ namespace DsAxis.Desktop
 
         // ------------------------------------------------------------------ Settings
 
+        /// <summary>Start with Windows, or not: only ever because the person clicked it.</summary>
+        void Boot(bool on)
+        {
+            var error = Startup.Set(on);
+            autoState.ForeColor = error == null ? Look.Soft : Look.Bad;
+            if (error != null) { autoState.Text = "Windows did not allow it: " + error; Go("settings"); }
+            else { Log.Line(on ? "It starts with Windows now." : "It does not start with Windows any more."); }
+            Draw();
+        }
+
         void Connect()
         {
             try { config.Connect(code.Text); }
             catch (UserError e) { codeState.ForeColor = Look.Bad; codeState.Text = e.Message; return; }
             code.Text = "";
             config.Save();
-            Startup.Set(config.AutoStart);
             app.Hello = null;
             app.Problem = "";
             Log.Line("Connected to " + config.Server + ".");

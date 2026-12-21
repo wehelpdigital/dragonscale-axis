@@ -26,7 +26,7 @@ What it cannot do it says on the thing in the action plan, in plain words. No in
 | `src/Outside.cs` | DS AXIS's API, git, Claude Code |
 | `src/Runner.cs` | a run, from `start` to `finish` |
 | `src/Rules.cs` | `Guard` (what a change may touch), `Sitemaps` (the dates), `Prompts` (what Claude is asked) |
-| `src/Tray.cs` | the start, the icon by the clock, when a run begins, starting with Windows |
+| `src/Tray.cs` | the start, the icon by the clock, when a run begins, starting with Windows (a shortcut, only when the person asks) |
 | `src/Window.cs` | the window: Status, Websites, Settings |
 | `dist/DSAxisDesktop.exe` | what DS AXIS gives to download |
 
@@ -39,6 +39,14 @@ powershell -ExecutionPolicy Bypass -File resources\seo-desktop\build.ps1
 ```
 
 It needs the C# compiler of Visual Studio or its Build Tools. For a new version raise `version.txt` first, then build and commit the `.exe` too: the app compares the numbers and tells the admin to download it. Opening a newer `.exe` closes the older one and takes its place.
+
+## Antivirus
+
+The file is not signed, so an antivirus judges it by what it does. Version 1.0.0 copied itself to another folder and wrote itself into Windows' start-up as soon as it was connected; Kaspersky's System Watcher took that for malware (`PDM:Trojan.Win32.Generic`) and froze it: the icon was there, a click did nothing. So:
+
+- the app never copies itself, and never puts itself into Windows' start-up by itself. "Start with Windows" is a shortcut in the person's Startup folder, made when they click it;
+- before a new version goes out, run it on a computer with an antivirus, click its icon, and turn "Start with Windows" on and off;
+- a code-signing certificate would let Windows and antivirus programs know who made it. There is none yet.
 
 ## Try it without touching the real one
 

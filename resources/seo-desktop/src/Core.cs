@@ -21,8 +21,8 @@ namespace DsAxis.Desktop
         public static string LogFile { get { return Path.Combine(Data, "log.txt"); } }
         public static string ConfigFile { get { return Path.Combine(Data, "config.json"); } }
 
-        /// <summary>Where the app lives once it starts with Windows (so it does not depend on the Downloads folder).</summary>
-        public static string Installed
+        /// <summary>Where 1.0.0 copied itself to. Later versions stay where the person put them, and delete it.</summary>
+        public static string OldCopy
         {
             get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "DS AXIS Desktop", "DSAxisDesktop.exe"); }
         }
@@ -124,7 +124,6 @@ namespace DsAxis.Desktop
     sealed class Config
     {
         public string Server = "", Account = "", ClaudePath = "", Model = "opus", RunningVersion = "";
-        public bool AutoStart = true;
         public DateTime? RetryAt;
         public int Retries;
         public int WatchMinutes = 10, LookMinutes = 5;
@@ -186,7 +185,6 @@ namespace DsAxis.Desktop
             c.ClaudePath = J.S(d, "claude") ?? "";
             c.Model = J.S(d, "model") ?? "opus";
             c.RunningVersion = J.S(d, "version") ?? "";
-            c.AutoStart = J.Get(d, "autoStart") == null || J.B(d, "autoStart");
             DateTime at;
             if (DateTime.TryParse(J.S(d, "retryAt"), null, System.Globalization.DateTimeStyles.RoundtripKind, out at)) { c.RetryAt = at; }
             c.Retries = J.I(d, "retries");
@@ -209,7 +207,7 @@ namespace DsAxis.Desktop
             lock (SaveLock)
             {
                 Directory.CreateDirectory(Dirs.Data);
-                var d = J.Obj("server", Server, "key", keyEnc, "account", Account, "claude", ClaudePath, "model", Model, "version", RunningVersion, "autoStart", AutoStart,
+                var d = J.Obj("server", Server, "key", keyEnc, "account", Account, "claude", ClaudePath, "model", Model, "version", RunningVersion,
                     "retryAt", RetryAt.HasValue ? RetryAt.Value.ToString("o") : null, "retries", Retries, "watchMinutes", WatchMinutes,
                     "sites", Sites.Select(s => J.Obj("id", s.Id, "name", s.Name, "url", s.Url, "business", s.Business, "folder", s.Folder, "branch", s.Branch, "remote", s.Remote)).ToArray());
                 var tmp = Dirs.ConfigFile + ".new";

@@ -6,6 +6,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -49,7 +50,7 @@ namespace DsAxis.Desktop
                     if (!got)
                     {
                         quit.Reset();
-                        MessageBox.Show("The app is fixing websites right now. Open this new version again when it is finished.", "DS AXIS Desktop", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        MessageBox.Show("The older version is still open: it is fixing websites right now, or it does not answer. Wait until it is finished, or quit it (right-click its icon by the clock, else Task Manager), then open this new version again.", "DS AXIS Desktop", MessageBoxButtons.OK, MessageBoxIcon.Information);
                         return 1;
                     }
                 }
@@ -95,29 +96,87 @@ namespace DsAxis.Desktop
         }
     }
 
-    /// <summary>Starting with Windows, from the app's own folder (the download can then be deleted).</summary>
+    /// <summary>
+    /// Starting with Windows: a shortcut in the person's own Startup folder to where this file is. It is made and taken
+    /// away only when the person asks for it (Status or Settings), never by itself: 1.0.0 copied itself to another folder
+    /// and wrote itself into Windows' start-up on its first start, which is what malware does, and Kaspersky froze it.
+    /// </summary>
     static class Startup
     {
-        const string Run = @"Software\Microsoft\Windows\CurrentVersion\Run", Name = "DS AXIS Desktop";
+        /// <summary>With --data (tests) it goes in that folder, and nothing starts with Windows.</summary>
+        static string Link { get { return Path.Combine(Program.Portable ? Dirs.Data : Environment.GetFolderPath(Environment.SpecialFolder.Startup), "DS AXIS Desktop.lnk"); } }
 
-        public static void Set(bool on)
+        public static bool On { get { return File.Exists(Link); } }
+
+        /// <summary>null = done, else why not.</summary>
+        public static string Set(bool on)
         {
-            if (Program.Portable) { return; }
             try
             {
-                using (var k = Registry.CurrentUser.CreateSubKey(Run))
+                if (!on) { File.Delete(Link); return null; }
+                var l = (IShellLinkW)new ShellLink();
+                l.SetPath(Application.ExecutablePath);
+                l.SetArguments("--background");
+                l.SetWorkingDirectory(Path.GetDirectoryName(Application.ExecutablePath));
+                l.SetDescription("DS AXIS Desktop: fixes the websites on the days set in DS AXIS");
+                ((System.Runtime.InteropServices.ComTypes.IPersistFile)l).Save(Link, true);
+                return null;
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is COMException) { Log.Line("Starting with Windows could not be changed: " + e.Message); return e.Message; }
+        }
+
+        /// <summary>After an update: the person's shortcut follows to the new file. And what 1.0.0 left behind goes.</summary>
+        public static void Tidy()
+        {
+            try
+            {
+                if (On)
                 {
-                    if (!on) { k.DeleteValue(Name, false); return; }
-                    var me = Application.ExecutablePath;
-                    if (!string.Equals(me, Dirs.Installed, StringComparison.OrdinalIgnoreCase))
-                    {
-                        Directory.CreateDirectory(Path.GetDirectoryName(Dirs.Installed));
-                        File.Copy(me, Dirs.Installed, true);
-                    }
-                    k.SetValue(Name, "\"" + Dirs.Installed + "\" --background");
+                    var l = (IShellLinkW)new ShellLink();
+                    ((System.Runtime.InteropServices.ComTypes.IPersistFile)l).Load(Link, 0);
+                    var to = new StringBuilder(1024);
+                    l.GetPath(to, to.Capacity, IntPtr.Zero, 0);
+                    if (!string.Equals(to.ToString(), Application.ExecutablePath, StringComparison.OrdinalIgnoreCase)) { Set(true); }
+                }
+                if (Program.Portable) { return; }
+                using (var k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true))
+                {
+                    if (k != null && k.GetValue("DS AXIS Desktop") != null) { k.DeleteValue("DS AXIS Desktop", false); Log.Line("The start-up entry of version 1.0.0 is removed."); }
+                }
+                if (File.Exists(Dirs.OldCopy) && !string.Equals(Dirs.OldCopy, Application.ExecutablePath, StringComparison.OrdinalIgnoreCase))
+                {
+                    File.Delete(Dirs.OldCopy);
+                    var dir = Path.GetDirectoryName(Dirs.OldCopy);
+                    if (!Directory.EnumerateFileSystemEntries(dir).Any()) { Directory.Delete(dir); }
                 }
             }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.Security.SecurityException) { Log.Line("Starting with Windows could not be set: " + e.Message); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.Security.SecurityException || e is COMException) { Log.Line("Tidying up after an older version: " + e.Message); }
+        }
+
+        [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+        class ShellLink { }
+
+        [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown), Guid("000214F9-0000-0000-C000-000000000046")]
+        interface IShellLinkW
+        {
+            void GetPath([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder file, int max, IntPtr data, uint flags);
+            void GetIDList(out IntPtr list);
+            void SetIDList(IntPtr list);
+            void GetDescription([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder name, int max);
+            void SetDescription([MarshalAs(UnmanagedType.LPWStr)] string name);
+            void GetWorkingDirectory([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder dir, int max);
+            void SetWorkingDirectory([MarshalAs(UnmanagedType.LPWStr)] string dir);
+            void GetArguments([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder args, int max);
+            void SetArguments([MarshalAs(UnmanagedType.LPWStr)] string args);
+            void GetHotkey(out short key);
+            void SetHotkey(short key);
+            void GetShowCmd(out int show);
+            void SetShowCmd(int show);
+            void GetIconLocation([Out, MarshalAs(UnmanagedType.LPWStr)] StringBuilder icon, int max, out int index);
+            void SetIconLocation([MarshalAs(UnmanagedType.LPWStr)] string icon, int index);
+            void SetRelativePath([MarshalAs(UnmanagedType.LPWStr)] string path, uint reserved);
+            void Resolve(IntPtr window, uint flags);
+            void SetPath([MarshalAs(UnmanagedType.LPWStr)] string file);
         }
     }
 
@@ -163,6 +222,7 @@ namespace DsAxis.Desktop
             });
             icon = new NotifyIcon { Icon = Art.Icon(SystemInformation.SmallIconSize), Text = "DS AXIS Desktop", ContextMenuStrip = menu, Visible = true };
             icon.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) { Window(null); } };
+            icon.MouseDoubleClick += (s, e) => { if (e.Button == MouseButtons.Left) { Window(null); } };
             icon.BalloonTipClicked += (s, e) => Window("status");
             showWait = ThreadPool.RegisterWaitForSingleObject(show, (o, t) => Post(() => Window(null)), null, -1, false);
             quitWait = ThreadPool.RegisterWaitForSingleObject(quit, (o, t) => Post(() => { if (!Busy) { Quit(false); } }), null, -1, false);
@@ -172,10 +232,10 @@ namespace DsAxis.Desktop
             Config.RunningVersion = BuildInfo.Version;
             Config.Save();
             Log.Line("DS AXIS Desktop " + BuildInfo.Version + " started.");
-            if (Config.Paired) { Startup.Set(Config.AutoStart); }
             clock.Tick += (s, e) => Tick();
             clock.Start();
-            if (!Config.Paired) { Window("settings"); } else { Look(); if (!background) { Window(null); } }
+            if (!Config.Paired) { Window("settings"); } else { if (!background) { Window(null); } Look(); }
+            ThreadPool.QueueUserWorkItem(x => Startup.Tidy());   // never before the window: a file or the registry can take its time
         }
 
         void Post(Action a)
@@ -323,7 +383,11 @@ namespace DsAxis.Desktop
             if (tab != null) { window.Go(tab); }
             window.Show();
             if (window.WindowState == FormWindowState.Minimized) { window.WindowState = FormWindowState.Normal; }
+            // to the front, also when another program has it (Windows only blinks the taskbar for Activate alone)
+            window.TopMost = true;
+            window.BringToFront();
             window.Activate();
+            window.TopMost = false;
             Tell();
         }
 
