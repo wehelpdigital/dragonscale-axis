@@ -34,6 +34,8 @@ Route::middleware([SeoAppToken::class, 'throttle:240,1,seo-app'])
         Route::post('/start', [DesktopController::class, 'start'])->name('start');
         Route::post('/beat', [DesktopController::class, 'beat'])->name('beat');
         Route::post('/approve', [DesktopController::class, 'approve'])->name('approve');
+        Route::post('/pages', [DesktopController::class, 'pages'])->name('pages');
+        Route::post('/page', [DesktopController::class, 'page'])->name('page');
         Route::post('/result', [DesktopController::class, 'result'])->name('result');
         Route::post('/pushed', [DesktopController::class, 'pushed'])->name('pushed');
         Route::post('/finish', [DesktopController::class, 'finish'])->name('finish');

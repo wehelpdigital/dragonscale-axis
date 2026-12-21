@@ -211,7 +211,7 @@
                         <h4 class="card-title text-dark mb-1"><i class="bx bx-desktop me-1"></i>Desktop app: fixes the websites by itself</h4>
                         <p class="small text-secondary mb-0">A small Windows app that stays in the taskbar. On the days below it takes the batches you switched to
                             <strong class="text-dark">Ready to be fixed</strong> in the <a href="{{ route('seo.plans') }}">Action plan</a>, fixes them with Claude Code on that computer
-                            (in each website's own git folder, following your notes for the AI), pushes the changes and sends the sitemap to Google. DS AXIS analyzes every website by itself too.</p>
+                            (in each website's own git folder, and on anee.io in the page texts too, looking things up online and following your notes for the AI), puts the changes online, marks each thing done and sends the sitemap to Google. DS AXIS analyzes every website by itself too.</p>
                     </div>
                     <div id="dState"></div>
                 </div>
@@ -504,7 +504,7 @@
                 (x.sitemap.dueAt ? '<div class="text-secondary">Next: ' + esc(x.sitemap.dueAt) + '</div>' : '') + '</td></tr>').join('') +
             '</tbody></table></div><div class="small text-secondary mt-2">Google decides when it reads the pages again; sending the sitemap asks it to look soon. Text changes DS AXIS makes itself (where it keeps the page) need no folder.</div>'
             : '<div class="small text-secondary">No websites in SEO Manager yet.</div>');
-        const st = (r) => { const x = r.stats, out = []; if (x.fixed) { out.push(plural(x.fixed, 'thing fixed', 'things fixed')); } if (x.texts) { out.push(plural(x.texts, 'text changed', 'texts changed')); } if (x.pushed) { out.push(plural(x.pushed, 'website pushed', 'websites pushed')); }
+        const st = (r) => { const x = r.stats, out = []; if (x.fixed) { out.push(plural(x.fixed, 'thing fixed', 'things fixed')); } if (x.texts) { out.push(plural(x.texts, 'text changed', 'texts changed')); } if (x.pages) { out.push(plural(x.pages, 'page written', 'pages written')); } if (x.pushed) { out.push(plural(x.pushed, 'push to a website', 'pushes to websites')); }
             if (x.notPossible) { out.push(x.notPossible + ' not possible'); } if (x.failed) { out.push(x.failed + ' failed'); } if (x.held) { out.push(x.held + ' left for later'); } if (x.person) { out.push(plural(x.person, 'needs', 'need') + ' you'); } return out.join(', ') || 'Nothing to do'; };
         $('#dRuns').html(A.runs.length ? '<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th class="text-dark">Started</th><th class="text-dark">Status</th><th class="text-dark">What it did</th><th></th></tr></thead><tbody>' +
             A.runs.map((r) => { const b = RUN[r.status] || RUN.done; return '<tr><td class="text-dark small">' + esc(r.startedAt) + '<div class="text-secondary">' + esc(TRIG[r.trigger] || r.trigger) + (r.minutes ? ', ' + r.minutes + ' min' : '') + '</div></td>' +

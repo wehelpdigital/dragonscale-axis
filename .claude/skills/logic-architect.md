@@ -1050,8 +1050,10 @@ Extension "DS AXIS SEO Helper" (Bearer seo_..., SeoExtensionToken, 120/min)
 Desktop app (2026-12-21; resources/seo-desktop, runs on the admin's Windows PC)
   hello every few minutes → due? (a planned day and time passed since the last run, or Fix now) → start → per site {texts, code}
   texts: the local Claude writes → approve → Fixes::approve (read back) → the thing done
+  content (anee.io: texts in as_site_pages): POST pages → files → the local Claude researches online and edits them → DS AXIS's checks
+         + the site's check.py + a second Claude that looks the facts up → POST page (live at once, seo_page_changes) → result fixed + changes
   code:  git worktree of the newest origin/<branch> → the local Claude edits (no commands, no web) → dates in sitemap*.xml
-         → Guard (forbidden files put back, secrets, syntax) → a second, read-only Claude → commit (8 things each)
+         → Guard (forbidden files put back, secrets, syntax) → a second, read-only Claude → commit (8 things each, pushed and marked done group by group)
          → push (never forced; moved meanwhile = rebased) → result fixed + commit → pushed → sitemapDueAt = +10 min
          → 10 min watch: a page that opened before answers 5xx five times → git revert + push → result failed → to do again
   no internet / Claude's limit → again in 3 hours, 4 times at most; no folder picked → held

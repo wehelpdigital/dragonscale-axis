@@ -5,11 +5,13 @@ namespace App\Modules\SeoManager\Services\Desktop;
 use App\Modules\SeoManager\Models\SeoAppRun;
 use App\Modules\SeoManager\Models\SeoIssue;
 use App\Modules\SeoManager\Models\SeoPage;
+use App\Modules\SeoManager\Models\SeoPageChange;
 use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Analyzer;
+use App\Modules\SeoManager\Services\Desktop\Content\ContentStore;
 use App\Modules\SeoManager\Services\Fixers\Fixer;
 use App\Modules\SeoManager\Services\Fixes;
 use App\Modules\SeoManager\Services\Plans\PlanResults;
@@ -32,6 +34,10 @@ use RuntimeException;
  *   texts  a page title or description DS AXIS changes itself (TouristGuide.ph, anee.io website
  *          pages): the local Claude writes it, approve() changes the page as Approve does (read back,
  *          logged, Undo);
+ *   content (2026-12-22, app 1.1.0) what is in a page's text, on a website whose page texts are in a
+ *          database DS AXIS writes to (Content\ContentStore: anee.io): the app has every live page as
+ *          a file, the local Claude looks up what it needs online and edits the files, savePage()
+ *          checks and writes each changed page (with Undo);
  *   code   the rest the site's own code can fix: the local Claude changes the site's git folder on the
  *          computer, the app commits and pushes, result() marks it done, pushed() sends the sitemap
  *          to Google again once the site has had time to go live (SitemapPing);
@@ -43,6 +49,8 @@ final class DesktopApp
 {
     const MAX_TRIES = 3;            // a thing that failed this often waits for "Try again"
     const CODE_PER_SITE = 40;       // things for the site's code per run (the app gives Claude 8 at a time)
+    const CONTENT_PER_SITE = 40;    // things in the page texts per run (3 at a time: they take research)
+    const CONTENT_APP = '1.1.0';    // the first app that writes page texts
     const TEXTS_PER_SITE = 60;
     const STALE_MINUTES = 30;       // a run the app stopped telling about is over
     const CLOSE_HOURS = 24;         // a finished batch closes itself this long after its last fix
@@ -174,14 +182,34 @@ final class DesktopApp
         ]);
         $work = self::work($uid, $run);
         if (!$work) {
-            $run->addLines(['Nothing was ready to fix: switch a batch of the action plan to "Ready to be fixed".']);
+            $why = self::whyNothing($uid);
+            $run->addLines([$why]);
             $run->forceFill(['status' => SeoAppRun::DONE, 'finishedAt' => Carbon::now()])->save();
         }
 
-        return ['runId' => $run->id, 'status' => $run->status, 'sites' => $work, 'person' => (int) ($run->fresh()->stats['person'] ?? 0)];
+        return ['runId' => $run->id, 'status' => $run->status, 'sites' => $work, 'person' => (int) ($run->fresh()->stats['person'] ?? 0), 'why' => $why ?? null];
     }
 
-    /** What to do, per website: texts, code. What needs a person is marked so and left out. */
+    /** Why a run has nothing to do, and what to press. */
+    public static function whyNothing(int $userId): string
+    {
+        $open = SeoPlanBatch::active()->forUser($userId)->where('status', SeoPlanBatch::OPEN)->get(['id', 'readyToFix']);
+        if ($open->isEmpty()) {
+            return 'There is no open batch. In DS AXIS > SEO Manager > Action plan press "Analyze everything": it makes one.';
+        }
+        $ready = $open->where('readyToFix', true);
+        if ($ready->isEmpty()) {
+            return 'No batch is switched on yet. In DS AXIS > SEO Manager > Action plan each open batch has a switch "Ready to be fixed", at the right end of its line: switch one on.';
+        }
+        $left = SeoPlanItem::active()->whereIn('batchId', $ready->pluck('id'))->where('status', SeoPlanItem::TODO)->get(['agentState', 'agentTries']);
+        if ($left->isEmpty()) {
+            return 'Everything in the batches that are switched on is done. Switch on another batch in the Action plan.';
+        }
+
+        return 'What is left in the batches that are switched on (' . $left->count() . ') needs you, or could not be done: each says why in the Action plan. "Try again" there lets the app try once more.';
+    }
+
+    /** What to do, per website: texts, content, code. What needs a person is marked so and left out. */
     public static function work(int $userId, ?SeoAppRun $run = null): array
     {
         $batches = SeoPlanBatch::active()->forUser($userId)->where('status', SeoPlanBatch::OPEN)->where('readyToFix', true)->orderBy('number')->get()->keyBy('id');
@@ -196,6 +224,7 @@ final class DesktopApp
         $issues = SeoIssue::whereIn('id', $items->pluck('issueIds')->flatten()->unique()->values()->all() ?: [0])->get()->keyBy('id');
         $sites = SeoSite::active()->whereIn('id', $items->pluck('siteId')->unique())->get()->keyBy('id');
         $pages = SeoExport::planPages($items);
+        $writes = !$run || version_compare((string) $run->appVersion, self::CONTENT_APP, '>=');
         $out = [];
         foreach ($items as $i) {
             $site = $sites[$i->siteId] ?? null;
@@ -216,20 +245,51 @@ final class DesktopApp
             }
             $out[$site->id] ??= [
                 'id' => $site->id, 'name' => $site->name, 'url' => $site->url, 'sitemap' => $site->sitemap(),
-                'business' => $site->business()['name'] ?? $site->businessKey, 'texts' => [], 'code' => [],
+                'business' => $site->business()['name'] ?? $site->businessKey, 'texts' => [], 'content' => [], 'code' => [],
             ];
+            $store = $writes ? ContentStore::for($site) : null;
+            if ($store) {
+                $out[$site->id]['store'] ??= ['key' => $store->key(), 'folder' => $store->repoFolder()];
+            }
             $batch = $batches[$i->batchId];
             if ($kind === 'texts') {
                 if (count($out[$site->id]['texts']) < self::TEXTS_PER_SITE) {
                     $out[$site->id]['texts'][] = self::textJob($i, $batch, $mine->filter(fn (SeoIssue $x) => $x->isOpenish())->values());
                 }
-            } elseif (count($out[$site->id]['code']) < self::CODE_PER_SITE) {
+            } else {
                 $page = $i->url ? ($pages[$i->siteId . '|' . sha1($i->url)] ?? null) : null;
-                $out[$site->id]['code'][] = self::codeJob($i, $batch, $mine, $site, $page);
+                $files = $store ? self::files($store, $i, $mine) : [];
+                $to = $store && self::inTheText($i, $files) ? 'content' : 'code';
+                if (count($out[$site->id][$to]) < ($to === 'content' ? self::CONTENT_PER_SITE : self::CODE_PER_SITE)) {
+                    $out[$site->id][$to][] = self::codeJob($i, $batch, $mine, $site, $page) + ($files ? ['files' => $files] : []);
+                }
             }
         }
 
-        return array_values(array_filter($out, fn ($x) => $x['texts'] || $x['code']));
+        return array_values(array_filter($out, fn ($x) => $x['texts'] || $x['content'] || $x['code']));
+    }
+
+    /** The files of the live pages a thing is about: its own page, its problems' pages, and the addresses its words name. */
+    private static function files(ContentStore $store, SeoPlanItem $i, Collection $issues): array
+    {
+        preg_match_all('#(?<![\w/])/[a-z0-9-]+/[a-z0-9-]+#', $i->title . ' ' . $i->what . ' ' . $i->why . ' ' . $i->aiNote, $m);
+        $urls = collect([$i->url])->merge($issues->pluck('url'))->merge($m[0])->filter()->unique()->take(40);
+
+        return $urls->map(fn ($u) => ($id = $store->find((string) $u)) ? $store->file($id) : null)->filter()->unique()->values()->all();
+    }
+
+    /**
+     * Is a thing about what a page says (its text is in the database), or about the website's code? A
+     * first guess: the Claude that gets it hands it over when it is the other one.
+     */
+    private static function inTheText(SeoPlanItem $i, array $files): bool
+    {
+        $group = $i->group();
+        if ($group === 'technical') {
+            return false;
+        }
+
+        return $files || $group === 'new' || !$i->url;
     }
 
     /** Not looked at again: what cannot be done here, or failed too often (until "Try again"). */
@@ -350,21 +410,89 @@ final class DesktopApp
         return $r;
     }
 
-    /** What the app did with a thing: fixed (pushed), not_possible, failed, held. */
-    public static function result(SeoAppRun $run, SeoPlanItem $i, string $state, ?string $note, ?string $commit): string
+    // ------------------------------------------------------------------ page texts
+
+    /** The website of a run whose page texts the app writes, with its store. */
+    public static function store(int $userId, $siteId): array
+    {
+        $site = SeoSite::active()->forUser($userId)->find((int) $siteId);
+        $store = ContentStore::for($site);
+        if (!$store) {
+            throw new RuntimeException('DS AXIS does not keep the page texts of this website.');
+        }
+
+        return [$site, $store];
+    }
+
+    /**
+     * A page the local Claude changed or made ($dry: only checked). $things: the things to do it is for.
+     *
+     * @throws Content\ContentError
+     */
+    public static function savePage(SeoAppRun $run, SeoSite $site, ContentStore $store, array $in, bool $dry): array
+    {
+        $things = SeoPlanItem::active()->forUser((int) $run->usersId)->where('siteId', $site->id)->whereIn('id', array_map('intval', (array) ($in['items'] ?? [])))->pluck('id')->map(fn ($x) => (int) $x)->all();
+        if (!$things) {
+            throw new RuntimeException('Say which things to do this page is for.');
+        }
+        $who = mb_substr(self::WHO . ($run->machine ? ' (' . $run->machine . ')' : ''), 0, 80);
+        $r = $store->save((string) ($in['file'] ?? ''), (string) ($in['json'] ?? ''), !empty($in['id']) ? (int) $in['id'] : null, isset($in['v']) ? (string) $in['v'] : null, $who, $dry);
+        if ($dry) {
+            return ['ok' => true, 'url' => $r['url']];
+        }
+        $sources = array_values(array_unique(array_filter(array_map(fn ($u) => is_string($u) && preg_match('#^https?://#i', $u) ? mb_substr($u, 0, 500) : null, (array) ($in['sources'] ?? [])))));
+        $c = SeoPageChange::create([
+            'usersId' => $run->usersId, 'siteId' => $site->id, 'runId' => $run->id, 'itemIds' => $things, 'store' => $store->key(), 'pageId' => $r['id'],
+            'url' => mb_substr($r['url'], 0, 500), 'title' => mb_substr($r['title'], 0, 255), 'isNew' => $r['isNew'], 'before' => $r['before'], 'after' => $r['after'],
+            'sources' => array_slice($sources, 0, 30), 'appliedBy' => $who, 'appliedAt' => Carbon::now(), 'delete_status' => 'active',
+        ]);
+        $site->update(['sitemapDueAt' => Carbon::now()->addMinutes(3), 'sitemapTries' => 0]);
+        $run->count('pages');
+
+        return ['ok' => true, 'changeId' => $c->id, 'id' => $r['id'], 'url' => $r['url'], 'v' => $r['v'], 'isNew' => $r['isNew']];
+    }
+
+    /** Undo, in the action plan: the page is as it was, and its things wait for the admin (the app does not do them again by itself). */
+    public static function undoPage(SeoPageChange $c, string $who): void
+    {
+        if ($c->undoneAt) {
+            throw new RuntimeException('This change was already undone.');
+        }
+        $store = ContentStore::byKey((string) $c->store);
+        if (!$store) {
+            throw new RuntimeException('DS AXIS cannot change this page any more.');
+        }
+        $store->undo($c, $who);
+        $c->update(['undoneAt' => Carbon::now(), 'undoneBy' => mb_substr($who, 0, 80)]);
+        SeoSite::where('id', $c->siteId)->update(['sitemapDueAt' => Carbon::now()->addMinutes(3), 'sitemapTries' => 0]);
+        foreach (SeoPlanItem::active()->whereIn('id', $c->itemIds ?: [0])->get() as $i) {
+            if ($i->status === SeoPlanItem::DONE && SeoPlanBatch::active()->where('id', $i->batchId)->where('status', SeoPlanBatch::OPEN)->exists()) {
+                Plans::reopen($i);
+                $i->update(['note' => null]);
+            }
+            if ($i->status === SeoPlanItem::TODO) {
+                $i->update(['agentState' => 'not_possible', 'agentNote' => 'You undid the change to ' . $c->url . '. Write in the note for the AI what should be different and press Try again, or skip this one.', 'agentAt' => Carbon::now()]);
+            }
+        }
+    }
+
+    /** What the app did with a thing: fixed (pushed, or $changes: the pages saved), not_possible, failed, held. */
+    public static function result(SeoAppRun $run, SeoPlanItem $i, string $state, ?string $note, ?string $commit, array $changes = []): string
     {
         $note = $note !== null ? mb_substr(trim($note), 0, 2000) : null;
         $now = Carbon::now();
         switch ($state) {
+            case 'already':   // nothing had to change: done, and looked at on the live website like the rest
             case 'fixed':
-                if (!$commit || !preg_match('/^[0-9a-f]{7,64}$/i', $commit)) {
-                    throw new RuntimeException('A fixed thing needs the commit that was pushed.');
+                $pages = $changes ? SeoPageChange::active()->where('runId', $run->id)->whereIn('id', array_map('intval', $changes))->get()->filter(fn ($c) => in_array($i->id, $c->itemIds ?: [], true)) : collect();
+                if ($state === 'fixed' && $pages->isEmpty() && (!$commit || !preg_match('/^[0-9a-f]{7,64}$/i', $commit))) {
+                    throw new RuntimeException('A fixed thing needs the commit that was pushed, or the pages that were saved.');
                 }
                 if ($i->status === SeoPlanItem::TODO) {
-                    Plans::done($i, self::WHO, null, mb_substr($note ? 'Fixed by the desktop app: ' . $note : 'Fixed by the desktop app.', 0, 1000));
+                    Plans::done($i, self::WHO, optional($pages->firstWhere('isNew', true))->url, mb_substr($state === 'already' ? 'It was so already. ' . $note : ($note ? 'Fixed by the desktop app: ' . $note : 'Fixed by the desktop app.'), 0, 1000));
                 }
                 // the site goes live in a few minutes: the first look waits for it
-                $i->update(['agentState' => 'fixed', 'agentNote' => $note, 'agentAt' => $now, 'agentCommit' => strtolower($commit), 'nextCheckAt' => $now->copy()->addMinutes(self::DEPLOY_MINUTES + 5)]);
+                $i->update(['agentState' => 'fixed', 'agentNote' => $note, 'agentAt' => $now, 'agentCommit' => $commit ? strtolower($commit) : null, 'nextCheckAt' => $now->copy()->addMinutes($pages->isEmpty() ? self::DEPLOY_MINUTES + 5 : 12)]);
                 $run->count('fixed');
 
                 return 'Marked done. DS AXIS looks at the live website in about ' . (self::DEPLOY_MINUTES + 5) . ' minutes.';

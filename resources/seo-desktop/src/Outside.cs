@@ -223,8 +223,8 @@ namespace DsAxis.Desktop
         static readonly Regex Wait = new Regex(@"usage limit|limit reached|hit your .{0,20}limit|out of .{0,12}usage|rate.?limit|too many requests|overloaded|credit balance|/login|log ?in again|not logged in|sign in|oauth|authentication|invalid api key|unable to connect|connection error|fetch failed|ENOTFOUND|ECONN|ETIMEDOUT|\b(401|429|500|502|503|529)\b", RegexOptions.IgnoreCase);
 
         /// <summary>
-        /// tools: "" = none, else the file tools it may use. It has no command line, no internet and no settings of its own
-        /// (--restricted), it stays inside cwd, and what would need a person's OK is refused.
+        /// tools: "" = none, else the file tools it may use, and WebSearch / WebFetch to look things up. It has no command line
+        /// and no settings of its own (--restricted), it stays inside cwd, and what would need a person's OK is refused.
         /// </summary>
         public static Dictionary<string, object> Ask(Config c, string cwd, string prompt, string schema, string tools, int minutes, CancellationToken stop)
         {
@@ -232,6 +232,8 @@ namespace DsAxis.Desktop
             if (exe == null) { throw new WaitError("Claude Code was not found on this computer. Install it (claude.com/claude-code) and sign in, or give its place in Settings."); }
             var args = new List<string> { "-p", "--output-format", "json", "--tools", tools, "--permission-mode", tools.Contains("Edit") ? "acceptEdits" : "dontAsk", "--permission-prompts", "none",
                 "--restricted", "--strict-mcp-config", "--no-session-persistence", "--json-schema", schema };
+            var web = tools.Split(',').Where(t => t.StartsWith("Web", StringComparison.Ordinal)).ToArray();
+            if (web.Length > 0) { args.Add("--allowedTools"); args.AddRange(web); }   // nobody is there to say yes to each page
             if (!string.IsNullOrWhiteSpace(c.Model)) { args.Add("--model"); args.Add(c.Model); }
             var r = Proc.Run(exe, args.ToArray(), cwd, prompt, minutes * 60, null, stop);
             if (r.TimedOut) { throw new UserError("Claude did not finish in " + minutes + " minutes."); }

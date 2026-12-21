@@ -1,5 +1,6 @@
 // DS AXIS Desktop: one run. It gets the batches switched "Ready to be fixed" from DS AXIS and, per website:
 //   texts  the local Claude writes the titles / descriptions, DS AXIS changes the pages;
+//   content  what the pages say, on a website that keeps it in a database (Content.cs);
 //   code   the local Claude changes the site's code in a separate working copy (git worktree) of the newest
 //          code on the git host, so the folder a person works in is never touched. What it changed is checked
 //          (Guard), read by a second Claude, committed, pushed (never forced) and reported;
@@ -19,24 +20,25 @@ namespace DsAxis.Desktop
     sealed class RunReport
     {
         public string Status = "done", Error = "";
-        public int Texts, Fixed, NotPossible, Failed, Held, Person, Pushed;
+        public int Texts, Pages, Fixed, NotPossible, Failed, Held, Person, Pushed;
         public bool Wait;      // try again in some hours
-        public string TakenBack = "";
+        public string TakenBack = "", Why = "";
 
         public string Words()
         {
             var l = new List<string>();
             if (Fixed > 0) { l.Add(Fixed + (Fixed == 1 ? " thing fixed" : " things fixed")); }
-            if (Pushed > 0) { l.Add(Pushed + (Pushed == 1 ? " website pushed" : " websites pushed")); }
+            if (Pages > 0) { l.Add(Pages + (Pages == 1 ? " page written" : " pages written")); }
+            if (Pushed > 0) { l.Add(Pushed + (Pushed == 1 ? " push" : " pushes")); }
             if (NotPossible > 0) { l.Add(NotPossible + " not possible"); }
             if (Failed > 0) { l.Add(Failed + " did not work"); }
             if (Held > 0) { l.Add(Held + " waiting"); }
             if (Person > 0) { l.Add(Person + (Person == 1 ? " needs you" : " need you")); }
-            return l.Count == 0 ? "Nothing was ready to be fixed." : string.Join(", ", l) + ".";
+            return l.Count == 0 ? (Why != "" ? Why : "Nothing was ready to be fixed.") : string.Join(", ", l) + ".";
         }
     }
 
-    sealed class Runner
+    sealed partial class Runner
     {
         const int Chunk = 8, TextChunk = 12, CodeMinutes = 40, ReviewMinutes = 15, TextMinutes = 10;
 
@@ -74,7 +76,8 @@ namespace DsAxis.Desktop
                 Log.Line("Run " + runId + " began (" + (trigger == "now" ? "Fix now" : "on its days") + ").");
                 if (J.S(d, "status") != "running")
                 {
-                    Log.Line("Nothing to fix. Switch a batch of the action plan to \"Ready to be fixed\".");
+                    report.Why = J.S(d, "why") ?? "Nothing to fix. Switch a batch of the action plan to \"Ready to be fixed\".";
+                    Log.Line(report.Why);
                     return report;
                 }
                 beat = new Timer(x => Beat(), null, 45000, 45000);
@@ -126,16 +129,17 @@ namespace DsAxis.Desktop
             finally { Interlocked.Exchange(ref beating, 0); }
         }
 
-        void Tell(int item, string state, string note, string commit = null)
+        void Tell(int item, string state, string note, string commit = null, List<int> changes = null)
         {
             switch (state)
             {
+                case "already":
                 case "fixed": report.Fixed++; break;
                 case "not_possible": report.NotPossible++; break;
                 case "failed": report.Failed++; break;
                 default: report.Held++; break;
             }
-            try { api.Sure("result", J.Obj("runId", runId, "itemId", item, "state", state, "note", note, "commit", commit), stop); }
+            try { api.Sure("result", J.Obj("runId", runId, "itemId", item, "state", state, "note", note, "commit", commit, "changes", (changes ?? new List<int>()).ToArray()), late ? CancellationToken.None : stop); }
             catch (ApiError e) when (!e.Passing && e.Status != 401) { Log.Line("DS AXIS did not take the result of a thing: " + e.Message); }   // deleted meanwhile
         }
 
@@ -150,7 +154,9 @@ namespace DsAxis.Desktop
             var name = J.S(site, "name");
             var texts = J.L(site, "texts");
             var code = J.L(site, "code");
-            Log.Line(name + ": " + (texts.Count > 0 ? texts.Count + " with texts to write" : "") + (texts.Count > 0 && code.Count > 0 ? ", " : "") + (code.Count > 0 ? code.Count + " to change in its code" : "") + ".");
+            var content = J.L(site, "content");
+            var stored = J.S(J.D(site, "store"), "key") != null;   // its page texts are in a database DS AXIS writes to
+            Log.Line(name + ": " + string.Join(", ", new[] { texts.Count > 0 ? texts.Count + " with a title or description to write" : "", content.Count > 0 ? content.Count + " in its page texts" : "", code.Count > 0 ? code.Count + " in its code" : "" }.Where(x => x != "")) + ".");
             for (int n = 0; n < texts.Count; )
             {
                 // whole things together, about TextChunk problems at a time
@@ -165,7 +171,10 @@ namespace DsAxis.Desktop
                     foreach (var t in part) { Tell(J.I(t, "itemId"), "failed", e.Message); }
                 }
             }
-            if (code.Count > 0) { Code(site, code); }
+            // a thing goes to the other side once, when the Claude that got it says it belongs there
+            var over = content.Count > 0 ? Content(site, content, true) : new List<Dictionary<string, object>>();
+            var back = code.Count + over.Count > 0 ? Code(site, code.Concat(over).ToList(), stored ? code : new List<Dictionary<string, object>>()) : new List<Dictionary<string, object>>();
+            if (back.Count > 0) { Content(site, back, false); }
         }
 
         // ------------------------------------------------------------------ texts DS AXIS changes itself
@@ -225,29 +234,33 @@ namespace DsAxis.Desktop
 
         // ------------------------------------------------------------------ the site's code
 
-        const string CodeSchema = "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"wrongRepository\",\"things\"],\"properties\":{\"wrongRepository\":{\"type\":\"boolean\"},\"things\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"itemId\",\"state\",\"note\"],\"properties\":{\"itemId\":{\"type\":\"integer\"},\"state\":{\"type\":\"string\",\"enum\":[\"fixed\",\"already\",\"not_possible\"]},\"note\":{\"type\":\"string\"}}}}}}";
+        const string CodeSchema = "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"wrongRepository\",\"things\"],\"properties\":{\"wrongRepository\":{\"type\":\"boolean\"},\"things\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"itemId\",\"state\",\"note\"],\"properties\":{\"itemId\":{\"type\":\"integer\"},\"state\":{\"type\":\"string\",\"enum\":[\"fixed\",\"already\",\"content\",\"not_possible\"]},\"note\":{\"type\":\"string\"}}}}}}";
         const string ReviewSchema = "{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"safe\",\"problems\",\"notDone\"],\"properties\":{\"safe\":{\"type\":\"boolean\"},\"problems\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"notDone\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"additionalProperties\":false,\"required\":[\"itemId\",\"why\"],\"properties\":{\"itemId\":{\"type\":\"integer\"},\"why\":{\"type\":\"string\"}}}}}}";
 
         /// <summary>A pushed website: what to look at, and what to take back when it stops opening.</summary>
         sealed class Live
         {
-            public string Name, Repo, Work, Branch, From, To;
+            public int Id;
+            public string Name, Repo, Work, Branch;
+            public List<KeyValuePair<string, string>> Ranges = new List<KeyValuePair<string, string>>();   // this app's commits, a range per push
             public Git Git;
             public List<string> Pages = new List<string>();
             public List<int> Items = new List<int>();
             public int Down;
         }
 
-        void Code(Dictionary<string, object> site, List<Dictionary<string, object>> things)
+        /// <summary>Gives back the ones of mayHandOver that are about a page's text in the database.</summary>
+        List<Dictionary<string, object>> Code(Dictionary<string, object> site, List<Dictionary<string, object>> things, List<Dictionary<string, object>> mayHandOver)
         {
             var name = J.S(site, "name");
+            var over = new List<Dictionary<string, object>>();
             var f = config.Site(J.I(site, "id"));
             if (f == null || !f.Ready || !Directory.Exists(f.Folder))
             {
                 var why = f != null && f.Ready ? "Its folder is not there any more: " + f.Folder + ". Pick it again in the desktop app > Websites." : "Pick this website's folder in the desktop app > Websites first.";
                 Log.Line(name + ": " + why);
                 foreach (var t in things) { Tell(J.I(t, "itemId"), "held", why); }
-                return;
+                return over;
             }
             var work = Path.Combine(Dirs.Work, J.I(site, "id") + "-" + runId);
             var repo = new Git(f.Folder, stop);
@@ -263,7 +276,7 @@ namespace DsAxis.Desktop
             {
                 Log.Line(name + ": " + e.Message);
                 foreach (var t in things) { Tell(J.I(t, "itemId"), "held", e.Message); }
-                return;
+                return over;
             }
             var kept = false;
             try
@@ -272,39 +285,65 @@ namespace DsAxis.Desktop
                 var from = head;
                 var done = new List<KeyValuePair<int, string>>();   // committed here, not pushed yet
                 WaitError wait = null;
+                var stopped = false;
                 for (int n = 0; n < things.Count; n += Chunk)
                 {
                     var part = things.Skip(n).Take(Chunk).ToList();
-                    Say(name + ": fixing " + (n + 1) + " to " + (n + part.Count) + " of " + things.Count);
                     try
                     {
-                        if (!Part(site, f, git, work, part, done))
+                        if (!StillOpens(f.Id))
+                        {
+                            foreach (var t in things.Skip(n)) { Tell(J.I(t, "itemId"), "held", "The website did not open after the last change, which was taken back. It goes on with the next run."); }
+                            break;
+                        }
+                        Say(name + ": fixing " + (n + 1) + " to " + (n + part.Count) + " of " + things.Count);
+                        if (!Part(site, f, git, work, part, done, mayHandOver, over))
                         {
                             foreach (var t in things.Skip(n + part.Count)) { Tell(J.I(t, "itemId"), "held", Wrong(f)); }
                             break;
                         }
                     }
                     catch (WaitError e) { wait = e; Clean(git, work); break; }   // what is committed is still pushed
+                    catch (OperationCanceledException) { stopped = true; break; }   // Stop: the same
                     catch (Exception e) when ((e is UserError && !(e is ApiError)) || e is IOException || e is UnauthorizedAccessException)
                     {
                         Clean(git, work);
                         Log.Line(name + ": " + e.Message);
                         foreach (var t in part) { Tell(J.I(t, "itemId"), "failed", e.Message); }
                     }
+                    // each group goes online, and is marked done in DS AXIS, as soon as it is finished
+                    if (done.Count > 0)
+                    {
+                        var sent = Push(site, f, git, work, from, done, things);
+                        done.Clear();
+                        if (!sent)
+                        {
+                            foreach (var t in things.Skip(n + part.Count)) { Tell(J.I(t, "itemId"), "held", "The change before it could not be pushed. It goes on with the next run."); }
+                            break;
+                        }
+                        kept = true;
+                        from = git.Do("rev-parse", "HEAD");
+                    }
                 }
-                if (done.Count > 0) { kept = Push(site, f, git, work, from, done, things); }
+                late = stopped;
+                if (stopped) { git = new Git(work); if (done.Count > 0) { Clean(git, work); Log.Line(name + ": stopped by you. What was finished goes online first."); } }
+                if (done.Count > 0) { kept |= Push(site, f, git, work, from, done, things); }
+                if (stopped) { throw new OperationCanceledException(); }
                 if (wait != null) { throw wait; }
             }
             finally { if (!kept) { Drop(f.Folder, work); } }
+            return over;
         }
+
+        bool late;   // Stop was pressed: what is finished is still told
 
         static string Wrong(SiteFolder f) { return "The folder picked for this website (" + f.Folder + ") does not look like its code. Pick the right one in the desktop app > Websites."; }
 
         /// <summary>Some things in one go, as one commit. False: this is not the website's code.</summary>
-        bool Part(Dictionary<string, object> site, SiteFolder f, Git git, string work, List<Dictionary<string, object>> things, List<KeyValuePair<int, string>> done)
+        bool Part(Dictionary<string, object> site, SiteFolder f, Git git, string work, List<Dictionary<string, object>> things, List<KeyValuePair<int, string>> done, List<Dictionary<string, object>> mayHandOver, List<Dictionary<string, object>> over)
         {
             var before = git.Do("rev-parse", "HEAD");
-            var a = Claude.Ask(config, work, Prompts.Code(site, things), CodeSchema, "Read,Edit,Write,Glob,Grep", CodeMinutes, stop);
+            var a = Claude.Ask(config, work, Prompts.Code(site, things), CodeSchema, FileTools + ",WebSearch", CodeMinutes, stop);
             if (J.B(a, "wrongRepository"))
             {
                 Clean(git, work);
@@ -338,7 +377,7 @@ namespace DsAxis.Desktop
                     foreach (var b in bad) { Log.Line("  To correct: " + One(b, 300)); }
                     foreach (var b in notDone) { Log.Line("  Not done yet: " + One(b.Value, 300)); }
                     Say(f.Name + ": correcting the change");
-                    a = Claude.Ask(config, work, Prompts.Correct(site, things, answers, bad, notDone), CodeSchema, "Read,Edit,Write,Glob,Grep", CodeMinutes, stop);
+                    a = Claude.Ask(config, work, Prompts.Correct(site, things, answers, bad, notDone), CodeSchema, FileTools + ",WebSearch", CodeMinutes, stop);
                     foreach (var x in J.L(a, "things")) { answers[J.I(x, "itemId")] = x; }
                     claimed = things.Where(t => answers.ContainsKey(J.I(t, "itemId")) && J.S(answers[J.I(t, "itemId")], "state") == "fixed").ToList();
                     changed = Guard.Changed(git);
@@ -352,7 +391,7 @@ namespace DsAxis.Desktop
                     {
                         var id = J.I(t, "itemId");
                         var x = answers.ContainsKey(id) ? answers[id] : null;
-                        if (J.S(x, "state") == "not_possible") { Not(t, x); } else { Tell(id, "failed", "Claude's change was not safe to put online, so nothing was changed: " + One(string.Join(" ", bad), 900)); }
+                        if (J.S(x, "state") == "content" && mayHandOver.Contains(t)) { over.Add(t); } else if (J.S(x, "state") == "not_possible" || J.S(x, "state") == "content") { Not(t, x); } else { Tell(id, "failed", "Claude's change was not safe to put online, so nothing was changed: " + One(string.Join(" ", bad), 900)); }
                     }
                     return true;
                 }
@@ -376,7 +415,8 @@ namespace DsAxis.Desktop
                 if (!answers.TryGetValue(id, out x)) { Tell(id, "failed", "Claude gave no answer about this one."); continue; }
                 var state = J.S(x, "state");
                 var note = One(J.S(x, "note"), 1500);
-                if (state == "not_possible") { Not(t, x); }
+                if (state == "content" && mayHandOver.Contains(t)) { over.Add(t); }
+                else if (state == "not_possible" || state == "content") { Not(t, x); }
                 else if (state == "already") { Log.Line("  Already so: " + One(J.S(t, "title"))); Tell(id, "fixed", "It was in the code already. " + note, before); }
                 else if (good.Contains(t)) { Log.Line("  Fixed: " + One(J.S(t, "title")) + ". " + One(note)); done.Add(new KeyValuePair<int, string>(id, note)); }
                 else { Tell(id, "failed", notDone.ContainsKey(id) ? "Not done: " + notDone[id] : "Claude said it was fixed, but changed nothing."); }
@@ -414,8 +454,12 @@ namespace DsAxis.Desktop
             report.Pushed++;
             Log.Line(f.Name + ": pushed to " + f.Branch + " (" + to.Substring(0, 10) + "). Its git host puts it online.");
             foreach (var x in done) { Tell(x.Key, "fixed", x.Value, to); }
-            api.Sure("pushed", J.Obj("runId", runId, "siteId", f.Id, "commit", to), stop);
-            live.Add(new Live { Name = f.Name, Repo = f.Folder, Work = work, Branch = f.Branch, From = from, To = to, Git = git, Pages = pages, Items = done.Select(x => x.Key).ToList() });
+            api.Sure("pushed", J.Obj("runId", runId, "siteId", f.Id, "commit", to), late ? CancellationToken.None : stop);
+            var l = live.FirstOrDefault(x => x.Id == f.Id && x.Work == work);
+            if (l == null) { live.Add(l = new Live { Id = f.Id, Name = f.Name, Repo = f.Folder, Work = work, Branch = f.Branch, Git = git }); }
+            l.Ranges.Add(new KeyValuePair<string, string>(from, to));
+            l.Pages = l.Pages.Union(pages).Take(12).ToList();
+            l.Items.AddRange(done.Select(x => x.Key));
             return true;
         }
 
@@ -449,6 +493,24 @@ namespace DsAxis.Desktop
             foreach (var l in watched) { Log.Line(l.Name + " opens as before."); }
         }
 
+        /// <summary>Before the next group: did the last push break the website? Then it is taken back now, not at the end.</summary>
+        bool StillOpens(int siteId)
+        {
+            var l = live.FirstOrDefault(x => x.Id == siteId);
+            if (l == null || config.WatchMinutes < 1) { return true; }
+            string down = null;
+            for (int n = 0; n < 5; n++)
+            {
+                down = l.Pages.FirstOrDefault(u => Web.Status(u) >= 500);
+                if (down == null) { return true; }
+                if (stop.WaitHandle.WaitOne(TimeSpan.FromSeconds(12))) { stop.ThrowIfCancellationRequested(); }
+            }
+            live.Remove(l);
+            TakeBack(l, down);
+            Drop(l.Repo, l.Work);
+            return false;
+        }
+
         void TakeBack(Live l, string page)
         {
             Say(l.Name + ": taking the change back");
@@ -456,8 +518,9 @@ namespace DsAxis.Desktop
             var note = "Taken back: " + page + " answered with an error after it went online.";
             try
             {
-                l.Git.Do("revert", "--no-edit", l.From + ".." + l.To);
-                var from = l.To;
+                // the newest push first, and only this app's own commits: somebody else's between them stay
+                foreach (var r in l.Ranges.AsEnumerable().Reverse()) { l.Git.Do("revert", "--no-edit", r.Key + ".." + r.Value); }
+                var from = l.Ranges.Last().Value;
                 l.Git.Push(l.Branch, ref from);
                 Log.Line(l.Name + ": the change was taken back (" + l.Git.Do("rev-parse", "HEAD").Substring(0, 10) + ").");
                 report.TakenBack = l.Name + " did not open after the change, so the app took the change back.";
@@ -486,7 +549,7 @@ namespace DsAxis.Desktop
         {
             var root = Path.GetFullPath(Dirs.Work).TrimEnd('\\') + "\\";
             var d = Path.GetFullPath(dir);
-            return d.Length > root.Length && d.StartsWith(root, StringComparison.OrdinalIgnoreCase) && Regex.IsMatch(d.Substring(root.Length), @"^\d+-\d+$");
+            return d.Length > root.Length && d.StartsWith(root, StringComparison.OrdinalIgnoreCase) && Regex.IsMatch(d.Substring(root.Length), @"^(\d+-\d+|pages-\d+)$");
         }
 
         static void Drop(string repo, string work)
@@ -500,7 +563,7 @@ namespace DsAxis.Desktop
         void Clear()
         {
             if (!Directory.Exists(Dirs.Work)) { return; }
-            foreach (var d in Directory.GetDirectories(Dirs.Work).Where(Inside))
+            foreach (var d in Directory.GetDirectories(Dirs.Work).Where(x => Inside(x) && Regex.IsMatch(Path.GetFileName(x), @"^\d")))
             {
                 var id = Regex.Match(Path.GetFileName(d), @"^\d+");
                 var f = config.Site(int.Parse(id.Value));

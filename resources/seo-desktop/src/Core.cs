@@ -176,8 +176,13 @@ namespace DsAxis.Desktop
         {
             var c = new Config();
             Dictionary<string, object> d = null;
-            try { if (File.Exists(Dirs.ConfigFile)) { d = J.Read(File.ReadAllText(Dirs.ConfigFile, Encoding.UTF8)); } }
-            catch (Exception e) when (e is IOException || e is ArgumentException || e is InvalidOperationException) { Log.Line("config.json could not be read: " + e.Message); }
+            // the one before is kept: a computer that goes off while a file is written can leave it there with nothing in it
+            foreach (var file in new[] { Dirs.ConfigFile, Dirs.ConfigFile + ".old" })
+            {
+                try { if (File.Exists(file)) { d = J.Read(File.ReadAllText(file, Encoding.UTF8)); } }
+                catch (Exception e) when (e is IOException || e is ArgumentException || e is InvalidOperationException) { Log.Line(Path.GetFileName(file) + " could not be read: " + e.Message); }
+                if (d != null) { break; }
+            }
             if (d == null) { return c; }
             c.Server = J.S(d, "server") ?? "";
             c.keyEnc = J.S(d, "key") ?? "";
@@ -211,8 +216,9 @@ namespace DsAxis.Desktop
                     "retryAt", RetryAt.HasValue ? RetryAt.Value.ToString("o") : null, "retries", Retries, "watchMinutes", WatchMinutes,
                     "sites", Sites.Select(s => J.Obj("id", s.Id, "name", s.Name, "url", s.Url, "business", s.Business, "folder", s.Folder, "branch", s.Branch, "remote", s.Remote)).ToArray());
                 var tmp = Dirs.ConfigFile + ".new";
-                File.WriteAllText(tmp, J.Write(d), new UTF8Encoding(false));
-                if (File.Exists(Dirs.ConfigFile)) { File.Replace(tmp, Dirs.ConfigFile, null); } else { File.Move(tmp, Dirs.ConfigFile); }
+                var bytes = new UTF8Encoding(false).GetBytes(J.Write(d));
+                using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write)) { f.Write(bytes, 0, bytes.Length); f.Flush(true); }   // on the disk, not only in memory
+                if (File.Exists(Dirs.ConfigFile)) { File.Replace(tmp, Dirs.ConfigFile, Dirs.ConfigFile + ".old"); } else { File.Move(tmp, Dirs.ConfigFile); }
             }
         }
 

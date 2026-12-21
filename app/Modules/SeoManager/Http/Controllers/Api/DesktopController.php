@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\SeoManager\Models\SeoIssue;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
+use App\Modules\SeoManager\Services\Desktop\Content\ContentError;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -21,7 +22,9 @@ use RuntimeException;
  *   POST start    {trigger: schedule|now}                   -> {runId, status, sites: [{id, name, url, sitemap, texts, code}], person}
  *   POST beat     {runId, lines?: []}                       -> the run is alive; its log lines
  *   POST approve  {runId, issueId, value}                   -> a title / description Claude wrote, changed on the page
- *   POST result   {runId, itemId, state, note?, commit?}    -> fixed | not_possible | failed | held
+ *   POST pages    {siteId, after?, since?}                  -> the live pages kept in a database, as files (a part at a time)
+ *   POST page     {runId, siteId, items, file, json, id?, v?, sources?, check?} -> a changed or new page: checked, and saved unless check
+ *   POST result   {runId, itemId, state, note?, commit?, changes?} -> fixed (commit, or the saved pages) | not_possible | failed | held
  *   POST pushed   {runId, siteId, commit}                   -> the site's code went out: its sitemap follows
  *   POST finish   {runId, status: done|failed, error?, lines?}
  */
@@ -105,18 +108,53 @@ class DesktopController extends Controller
     {
         $uid = (int) $this->setting($request)->usersId;
         $state = (string) $request->input('state');
-        if (!in_array($state, ['fixed', 'not_possible', 'failed', 'held'], true)) {
-            return self::error('state: fixed, not_possible, failed or held.');
+        if (!in_array($state, ['fixed', 'already', 'not_possible', 'failed', 'held'], true)) {
+            return self::error('state: fixed, already, not_possible, failed or held.');
         }
         try {
             $run = DesktopApp::run($uid, $request->input('runId'));
             $item = DesktopApp::item($uid, $request->input('itemId'));
-            $message = DB::transaction(fn () => DesktopApp::result($run, $item, $state, $request->input('note'), $request->input('commit')));
+            $changes = array_filter((array) $request->input('changes', []), 'is_numeric');
+            $message = DB::transaction(fn () => DesktopApp::result($run, $item, $state, $request->input('note'), $request->input('commit'), $changes));
         } catch (RuntimeException $e) {
             return self::error($e->getMessage());
         }
 
         return self::ok(['message' => $message]);
+    }
+
+    public function pages(Request $request)
+    {
+        try {
+            [, $store] = DesktopApp::store((int) $this->setting($request)->usersId, $request->input('siteId'));
+        } catch (RuntimeException $e) {
+            return self::error($e->getMessage(), 404, 'not_found');
+        }
+        $since = (string) $request->input('since', '');
+        $since = preg_match('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $since) ? $since : null;
+        // five minutes back: a page saved while the last answer was being made
+        $at = Carbon::now()->subMinutes(5)->format('Y-m-d H:i:s');
+
+        return self::ok($store->pages(max(0, (int) $request->input('after')), $since, 60) + ['at' => $at]);
+    }
+
+    public function page(Request $request)
+    {
+        $uid = (int) $this->setting($request)->usersId;
+        if (strlen((string) $request->input('json')) > 600000) {
+            return self::error('That page is too big.');
+        }
+        try {
+            $run = DesktopApp::run($uid, $request->input('runId'));
+            [$site, $store] = DesktopApp::store($uid, $request->input('siteId'));
+            $in = $request->only(['items', 'file', 'json', 'id', 'v', 'sources']);
+
+            return self::ok(DB::transaction(fn () => DesktopApp::savePage($run, $site, $store, $in, $request->boolean('check'))));
+        } catch (ContentError $e) {
+            return response()->json(['success' => false, 'error' => ['code' => $e->kind, 'message' => $e->getMessage(), 'problems' => $e->problems]], $e->kind === 'conflict' ? 409 : 422);
+        } catch (RuntimeException $e) {
+            return self::error($e->getMessage());
+        }
     }
 
     public function pushed(Request $request)

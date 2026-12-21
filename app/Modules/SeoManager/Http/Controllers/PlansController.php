@@ -4,10 +4,12 @@ namespace App\Modules\SeoManager\Http\Controllers;
 
 use App\Modules\SeoManager\Models\SeoFixLog;
 use App\Modules\SeoManager\Models\SeoIssue;
+use App\Modules\SeoManager\Models\SeoPageChange;
 use App\Modules\SeoManager\Models\SeoPlan;
 use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSetting;
+use App\Modules\SeoManager\Services\Desktop\Content\ContentStore;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use App\Modules\SeoManager\Services\Plans\PlanChecks;
 use App\Modules\SeoManager\Services\Plans\PlanDrafts;
@@ -22,6 +24,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * SEO Manager > Action plan: per company, the one list of what there is to do (found in all the
@@ -71,6 +74,14 @@ class PlansController extends SeoController
 
         return ['paired' => $s->appStatus()['paired'], 'online' => $s->appStatus()['online'], 'on' => $when['on'], 'label' => $when['label'], 'next' => $when['next'],
             'settings' => route('seo.settings') . '#app', 'maxTries' => DesktopApp::MAX_TRIES];
+    }
+
+    /** The desktop app's run that is going on now, so the page follows it: {since, fixed}. */
+    private function fixing(): ?array
+    {
+        $run = DesktopApp::ready() ? DesktopApp::running($this->uid()) : null;
+
+        return $run ? ['since' => $run->toBrief()['startedAt'], 'fixed' => (int) ($run->stats['fixed'] ?? 0), 'machine' => $run->machine] : null;
     }
 
     /** The company to open with: one with something not seen, then one with work to do, then the first. */
@@ -155,6 +166,7 @@ class PlansController extends SeoController
             'pager' => ['page' => $page, 'pages' => $pages, 'total' => $all->count(), 'perPage' => self::BATCHES_A_PAGE],
             'openBatches' => $all->where('status', SeoPlanBatch::OPEN)->map(fn (SeoPlanBatch $b) => ['id' => $b->id, 'name' => $b->name(), 'started' => (bool) $b->startedAt])->values()->all(),
             'batchId' => $batch ? $batch->id : null,
+            'fixing' => $this->fixing(),
             'changes' => SeoFixLog::forUser($this->uid())->whereIn('siteId', array_column($companies[$key]['sites'], 'id'))->count(),
         ] + ($batch ? $this->batchItems($batch) : ['items' => [], 'issues' => new \stdClass()]));
     }
@@ -177,14 +189,59 @@ class PlansController extends SeoController
         $issues = SeoIssue::whereIn('id', $items->pluck('issueIds')->flatten()->filter()->unique()->values())->get()->keyBy('id');
         $logs = SeoFixLog::whereIn('issueId', $issues->keys())->whereNull('undoneAt')->orderByDesc('id')->get()->groupBy('issueId');
         $pages = SeoExport::planPages($items);
+        $wrote = $this->wrote($items);
 
         return [
             'items' => $items->map(fn (SeoPlanItem $i) => $i->toBrief($sites[$i->siteId] ?? null) + [
+                'pages' => $wrote[$i->id] ?? [],
                 'sourceNames' => array_values(array_filter(array_map(fn ($s) => PlanDrafts::SOURCE_LABEL[$s] ?? null, $i->sources ?: []))),
                 'brief' => SeoExport::planBrief($i, $sites[$i->siteId] ?? null, $issues->only($i->issueIds ?: []), $i->url ? ($pages[$i->siteId . '|' . sha1($i->url)] ?? null) : null),
             ])->all(),
             'issues' => (object) $issues->map(fn (SeoIssue $i) => $i->toBrief($sites[$i->siteId] ?? null) + ['logId' => optional(optional($logs[$i->id] ?? null)->first())->id])->all(),
         ];
+    }
+
+    /** The pages the desktop app wrote for the things of a batch: [itemId => [page]]. */
+    private function wrote($items): array
+    {
+        if ($items->isEmpty() || !Schema::hasTable('seo_page_changes')) {
+            return [];
+        }
+        $out = [];
+        $mine = $items->pluck('id')->flip();
+        $rows = SeoPageChange::active()->forUser($this->uid())->whereIn('siteId', $items->pluck('siteId')->unique())
+            ->orderByDesc('id')->limit(2000)->get(['id', 'itemIds', 'url', 'title', 'isNew', 'sources', 'appliedAt', 'undoneAt']);
+        foreach ($rows->reverse() as $c) {
+            foreach ($c->itemIds ?: [] as $id) {
+                if (isset($mine[(int) $id])) {
+                    $out[(int) $id][] = $c->toBrief();
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /** What the desktop app changed on a page (GET), or put it back (POST). */
+    public function page(Request $request)
+    {
+        $c = Schema::hasTable('seo_page_changes') ? SeoPageChange::active()->forUser($this->uid())->find((int) $request->id) : null;
+        if (!$c) {
+            return $this->fail('That change is not known. Reload the page.', 404);
+        }
+        if ($request->isMethod('post')) {
+            try {
+                DB::transaction(fn () => DesktopApp::undoPage($c, $this->who()));
+            } catch (\RuntimeException $e) {
+                return $this->fail($e->getMessage());
+            }
+            Plans::forget($this->uid());
+
+            return $this->ok($c->isNew ? 'The new page is taken down: it is a draft in anee.io > Website pages now.' : 'The page is as it was before.');
+        }
+        $store = ContentStore::byKey((string) $c->store);
+
+        return $this->ok('OK', $c->toBrief() + ['changes' => $store ? array_slice($store->diff($c), 0, 200) : [], 'by' => $c->appliedBy]);
     }
 
     // ------------------------------------------------------------------ the analysis

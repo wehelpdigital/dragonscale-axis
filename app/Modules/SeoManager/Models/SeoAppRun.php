@@ -18,7 +18,7 @@ class SeoAppRun extends BaseModel
     const FAILED = 'failed';
     const STOPPED = 'stopped';
 
-    const STATS = ['texts' => 0, 'fixed' => 0, 'notPossible' => 0, 'failed' => 0, 'held' => 0, 'person' => 0, 'pushed' => 0];
+    const STATS = ['texts' => 0, 'pages' => 0, 'fixed' => 0, 'notPossible' => 0, 'failed' => 0, 'held' => 0, 'person' => 0, 'pushed' => 0];
 
     protected $fillable = [
         'usersId', 'trigger', 'status', 'machine', 'appVersion', 'startedAt', 'beatAt', 'finishedAt', 'stats', 'log', 'error', 'delete_status',

@@ -93,6 +93,15 @@
     .ap-agent-text { flex: 1 1 200px; min-width: 0; }
     .ap-agent strong { color: #191919; font-size: 13.5px; }
     .ap-agent p { color: #191919; font-size: 13px; margin: 2px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
+    .ap-wrote { margin-top: 10px; border: 1px solid #e3e7f0; border-radius: 8px; padding: 8px 12px; }
+    .ap-wrote li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 5px 0; border-top: 1px solid #eef1f6; }
+    .ap-wrote li:first-child { border-top: 0; }
+    .ap-wrote li > a { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+    .ap-diff { border-top: 1px solid #eef1f6; padding: 10px 0; }
+    .ap-diff:first-child { border-top: 0; }
+    .ap-diff p { margin: 4px 0 0; padding: 6px 10px; border-radius: 6px; font-size: 13px; color: #191919; overflow-wrap: anywhere; white-space: pre-line; }
+    .ap-diff .is-new { background: #eaf7ee; }
+    .ap-diff .is-old { background: #fdf1f0; }
     .ap-agent small { color: #555b6d; display: block; margin-top: 4px; }
     .ap-more { background: none; border: 0; padding: 0; color: #4458b8; font-size: 12.5px; }
     .ap-more:hover { text-decoration: underline; }
@@ -222,6 +231,25 @@
         </div>
     </div>
 
+    {{-- What the desktop app changed on a page whose text DS AXIS keeps (Services\Desktop\Content) --}}
+    <div class="modal fade" id="apPageModal" tabindex="-1" aria-labelledby="apPageTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title text-dark" id="apPageTitle">What changed on the page</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <a id="apPageUrl" href="#" target="_blank" rel="noopener" style="overflow-wrap: anywhere;"></a>
+                    <p class="small text-secondary mb-2" id="apPageWhen"></p>
+                    <div id="apPageDiff"></div>
+                    <div class="mt-3" id="apPageSources" hidden><h6 class="text-dark mb-1">Where the facts were looked up</h6><ul class="small mb-0 ps-3" style="overflow-wrap: anywhere;"></ul></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Close</button></div>
+            </div>
+        </div>
+    </div>
+
     {{-- The admin's own instruction for the AI on one thing (PlanNotes) --}}
     <div class="modal fade" id="apNoteModal" tabindex="-1" aria-labelledby="apNoteTitle" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
@@ -256,7 +284,7 @@
     const R = {
         data: @json(route('seo.plans.data')), start: @json(route('seo.plans.start')), finish: @json(route('seo.plans.finish')), item: @json(route('seo.plans.item')),
         check: @json(route('seo.plans.check')), batch: @json(route('seo.plans.batch')), csv: @json(route('seo.plans.export')), zip: @json(route('seo.plans.zip')), reports: @json(route('seo.reports')),
-        problems: @json(route('seo.issues.export')), changes: @json(route('seo.fixes.data')),
+        problems: @json(route('seo.issues.export')), changes: @json(route('seo.fixes.data')), page: @json(route('seo.plans.page')),
     };
     const ISSUE = {
         approve: @json(route('seo.issues.approve')), done: @json(route('seo.issues.done')), dismiss: @json(route('seo.issues.dismiss')),
@@ -379,6 +407,9 @@
         '<input class="form-check-input" type="checkbox" role="switch" id="apr-' + b.id + '" data-ready' + (b.ready ? ' checked' : '') + '>' +
         '<label class="form-check-label" for="apr-' + b.id + '">Ready to be fixed<span class="visually-hidden">: ' + esc(b.name) + '</span></label></div>';
     function readyText(b) {
+        if (st.D.fixing && b.ready) {
+            return '<strong>The desktop app is working now</strong> <span class="text-secondary">(since ' + esc(st.D.fixing.since) + (st.D.fixing.machine ? ' on ' + esc(st.D.fixing.machine) : '') + ')</span>. Each thing is marked done here as soon as it is finished; this page follows by itself.';
+        }
         const by = b.readyBy ? ' <span class="text-secondary">(switched on by ' + esc(b.readyBy) + ', ' + esc(day(b.readyAt)) + ')</span>' : '';
         const where = '<a href="' + esc(APP.settings) + '">Settings &gt; Desktop app</a>';
         if (!APP.paired) { return '<strong>Ready to be fixed</strong>' + by + '. The desktop app is not set up yet: ' + where + ' has the download and the steps.'; }
@@ -453,6 +484,17 @@
             '<small role="status" class="ap-writing">' + writingNow(i.id) + '</small></div>' +
             '<button type="button" class="btn btn-sm btn-light" data-act="note"><i class="bx bx-pencil me-1" aria-hidden="true"></i>Edit<span class="visually-hidden"> your note for the AI</span></button></div>';
     }
+    /* The page texts the desktop app wrote for it, with what changed and Undo. */
+    function wroteBox(i) {
+        const L = i.pages || [];
+        if (!L.length) { return ''; }
+        return '<div class="ap-wrote"><strong class="text-dark" style="font-size:13px">' + (L.length === 1 ? 'The page' : 'The ' + L.length + ' pages') + ' the desktop app wrote</strong><ul class="list-unstyled mb-0 mt-1">' + L.map((p) =>
+            '<li><a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(Seo.path(p.url)) + '<i class="bx bx-link-external ms-1" aria-hidden="true"></i><span class="visually-hidden"> (opens in a new tab)</span></a>' +
+            (p.isNew ? '<span class="badge bg-info text-white">New page</span>' : '') + (p.undone ? '<span class="badge bg-light text-dark">Undone</span>' : '') +
+            '<button type="button" class="btn btn-sm btn-light" data-page-see="' + p.id + '">What changed</button>' +
+            (p.undone ? '' : '<button type="button" class="btn btn-sm btn-light" data-page-undo="' + p.id + '" data-new="' + (p.isNew ? 1 : 0) + '"><i class="bx bx-undo me-1" aria-hidden="true"></i>Undo</button>') + '</li>').join('') + '</ul></div>';
+    }
+
     /* What the desktop app did with it: why it is still to do, or the commit that fixed it. */
     const AGENT = { not_possible: ['is-bad', 'bx-block', 'The desktop app could not do this one'], failed: ['is-bad', 'bx-error', 'The desktop app tried, and it did not work'],
         held: ['', 'bx-time-five', 'The desktop app left this one for its next run'], person: ['', 'bx-user', 'This one needs you'] };
@@ -490,7 +532,7 @@
             (i.keyword ? '<span class="small text-secondary' + (i.url ? ' ms-2' : '') + '">for the search "' + esc(i.keyword) + '"</span>' : '') +
             (i.status === 'done' && !st.more['w' + i.id] ? '' : '<p class="ap-what">' + esc(i.what) + '</p>' + (i.why ? '<p class="ap-why"><strong>Why:</strong> ' + esc(i.why) + '</p>' : '') +
                 (i.sourceNames.length ? '<div class="ap-from">From: ' + esc(i.sourceNames.join(', ')) + '</div>' : '')) +
-            (i.status === 'skipped' && i.note ? '<div class="ap-from">' + esc(i.note) + '</div>' : '') + checkBox(i) + noteBox(i) + agentBox(i) +
+            (i.status === 'skipped' && i.note ? '<div class="ap-from">' + esc(i.note) + '</div>' : '') + checkBox(i) + noteBox(i) + agentBox(i) + wroteBox(i) +
             '<div class="ap-acts">' +
             (auto ? '<button type="button" class="btn btn-sm btn-success" data-more="issues" aria-expanded="' + !!st.open[i.id] + '"><i class="bx bx-check-shield me-1" aria-hidden="true"></i>' + (st.open[i.id] ? 'Hide ' : 'See ') + (auto === 1 ? 'the change' : 'the ' + auto + ' changes') + (st.open[i.id] ? '' : ' and approve') + '</button>' : '') +
             (todo ? '<button type="button" class="btn btn-sm ' + (auto ? 'btn-light' : 'btn-success') + '" data-act="done"><i class="bx bx-check me-1" aria-hidden="true"></i>Mark done</button>' : '') +
@@ -601,8 +643,12 @@
     function again() {
         clearTimeout(st.timer);
         const D = st.D;
-        if (!D || !((D.plan && D.plan.busy) || D.items.some((i) => i.status === 'done' && i.check.next === 'soon'))) { return; }
-        st.timer = setTimeout(() => { if (document.hidden) { again(); } else { load(true); } }, ++st.polls > 40 ? 20000 : 5000);
+        const busy = D && ((D.plan && D.plan.busy) || D.items.some((i) => i.status === 'done' && i.check.next === 'soon'));
+        // the desktop app is at work, was a moment ago, or can begin any moment (a batch is switched on): what it finishes is marked done here by itself
+        const may = D && APP && APP.paired && D.batches.some((b) => b.ready && b.status !== 'done');
+        if (!D || !(busy || D.fixing || st.watch || may)) { return; }
+        st.watch = D.fixing ? 3 : Math.max(0, (st.watch || 0) - 1);
+        st.timer = setTimeout(() => { if (document.hidden) { again(); } else { load(true); } }, busy && ++st.polls <= 40 ? 5000 : (D.fixing || st.watch ? 10000 : 20000));
     }
     const act = (url, data, $b) => {
         if ($b) { $b.prop('disabled', true); }
@@ -827,6 +873,27 @@
                 '</tbody></table></div>' + (st.D.changes > res.data.length ? '<p class="small text-secondary mb-0 mt-2">The newest ' + res.data.length + ' of ' + num(st.D.changes) + '.</p>' : ''));
         }, () => { $('#apChanges').html('<p class="text-dark mb-0">The changes could not be read. Press Hide and Show to try again.</p>'); });
     }
+    const pageModal = new bootstrap.Modal(document.getElementById('apPageModal'));
+    $('#apBatches').on('click', '[data-page-see]', function () {
+        const $b = $(this).prop('disabled', true);
+        Seo.get(R.page, { id: $(this).data('page-see') }).then((res) => {
+            const d = res.data;
+            $('#apPageUrl').attr('href', d.url).text(d.url);
+            $('#apPageWhen').text((d.isNew ? 'Made ' : 'Changed ') + d.at + (d.by ? ' by ' + d.by : '') + (d.undone ? ', undone since' : ''));
+            $('#apPageDiff').html(d.changes.map((c) => '<div class="ap-diff"><strong class="text-dark">' + esc(c.what) + '</strong>' + (c.before ? '<p class="is-old"><span class="visually-hidden">Before: </span>' + esc(c.before) + '</p>' : '') + (c.after ? '<p class="is-new"><span class="visually-hidden">Now: </span>' + esc(c.after) + '</p>' : '') + '</div>').join('') ||
+                '<p class="text-dark mb-0">Nothing a visitor reads is different.</p>');
+            $('#apPageSources').prop('hidden', !d.sources.length).find('ul').html(d.sources.map((u) => '<li><a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(u) + '</a></li>').join(''));
+            pageModal.show();
+        }, () => {}).finally(() => $b.prop('disabled', false));
+    }).on('click', '[data-page-undo]', function () {
+        const $b = $(this), id = $b.data('page-undo'), made = Number($b.data('new')) === 1;
+        Seo.confirm({ title: made ? 'Take the new page down?' : 'Undo this change?', okText: made ? 'Take it down' : 'Undo', danger: true,
+            text: made ? 'It becomes a draft in anee.io > Website pages. The thing to do is open again; the app does not do it again by itself.' : 'The page gets its old text back. The thing to do is open again; the app does not do it again by itself.' }).then((y) => {
+            if (!y) { return; }
+            $b.prop('disabled', true);
+            Seo.post(R.page, { id }).then((res) => { toastr.success(res.message); return load(); }, () => {}).finally(() => $b.prop('disabled', false));
+        });
+    });
     $('#apChangesToggle').on('click', function () {
         st.changes = !st.changes;
         if (st.changes && !$('#apChanges table').length) { $('#apChanges').html('<div class="ap-loading"><i class="bx bx-loader-alt bx-spin me-1"></i>Reading the changes…</div>'); }

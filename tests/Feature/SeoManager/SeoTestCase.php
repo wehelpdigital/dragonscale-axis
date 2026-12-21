@@ -243,6 +243,17 @@ abstract class SeoTestCase extends TestCase
             $table->string('title')->nullable();
             $table->string('metaTitle', 120)->nullable();
             $table->string('metaDescription', 320)->nullable();
+            $table->string('lang', 5)->default('en');
+            $table->string('category', 60)->nullable();
+            $table->string('focusKeyword', 120)->nullable();
+            $table->text('keywords')->nullable();
+            $table->text('excerpt')->nullable();
+            $table->text('heroImage')->nullable();
+            $table->longText('blocks')->nullable();
+            $table->string('status', 20)->default('published');
+            $table->integer('sortOrder')->default(0);
+            $table->dateTime('publishedAt')->nullable();
+            $table->string('showIn', 10)->nullable();
             $table->dateTime('editedAt')->nullable();
             $table->string('editedBy', 80)->nullable();
             $table->tinyInteger('deleteStatus')->default(1);
