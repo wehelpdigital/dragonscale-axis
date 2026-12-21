@@ -22,6 +22,43 @@
     border-radius: .22em;
 }
 
+/* Sidebar counters (the red / yellow numbers beside a menu name): on the name's line at the right end,
+   centred with it, never over the name. A long name wraps instead. Not in the collapsed sidebar, where
+   the counters hide and a hovered name opens on its own. */
+body:not(.vertical-collpsed) #sidebar-menu ul li a:has(> .badge:not(.d-none), > span > .badge:not(.d-none)) {
+    display: flex;
+    align-items: center;
+}
+body:not(.vertical-collpsed) #sidebar-menu ul li a:has(> .badge:not(.d-none), > span > .badge:not(.d-none)) > span[key] {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-right: 6px;
+    line-height: 1.3;
+}
+body:not(.vertical-collpsed) #sidebar-menu ul li a:has(> .badge:not(.d-none), > span > .badge:not(.d-none)) > i {
+    flex: 0 0 auto;
+}
+body:not(.vertical-collpsed) #sidebar-menu ul li a > .badge,
+body:not(.vertical-collpsed) #sidebar-menu ul li a > span.float-end:has(> .badge) {
+    float: none !important;
+    flex: 0 0 auto;
+    margin: 0 0 0 auto !important;
+}
+body:not(.vertical-collpsed) #sidebar-menu ul li a > span.float-end:has(> .badge) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+body:not(.vertical-collpsed) #sidebar-menu ul li a > span.float-end > .badge {
+    margin: 0 !important;
+}
+/* a menu that opens: the arrow stays last, a little apart from its counter */
+body:not(.vertical-collpsed) #sidebar-menu ul li a.has-arrow:has(> .badge:not(.d-none))::after {
+    float: none;
+    flex: 0 0 auto;
+    margin-left: 6px;
+}
+
 /* Sidebar sections (2026-12-17): the modules are grouped under small names (Businesses, Marketing,
    Sales, Tools), each section after the first with one plain hairline above it. Collapsed, the names
    hide and only the hairline stays between the sections. */
