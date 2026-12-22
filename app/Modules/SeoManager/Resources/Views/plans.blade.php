@@ -114,6 +114,9 @@
     .ap-acct-list li:first-child { border-top: 0; }
     .ap-acct-list li > span { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
     .ap-acct-open { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .ap-acct-found { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #fff; border: 1px solid #dfe6f7; color: #191919; font-size: 13px; }
+    .ap-acct-found ul { margin: 4px 0 0; padding-left: 18px; }
+    .ap-acct-found li { margin: 2px 0; overflow-wrap: anywhere; }
     .ap-more { background: none; border: 0; padding: 0; color: #4458b8; font-size: 12.5px; }
     .ap-more:hover { text-decoration: underline; }
     .ap-sub { border-top: 1px solid #eef0f4; margin-top: 12px; padding-top: 12px; }
@@ -612,15 +615,16 @@
         let cls = '', icon = 'bx-cog', title = 'What DS AXIS changed in your accounts', again = '';
         if (state === 'asked' || state === 'working') { icon = 'bx-loader-alt bx-spin'; title = 'DS AXIS is doing this in ' + acctWhere(i) + '…'; }
         else if (state === 'done') { icon = 'bx-check-circle'; title = 'Done by DS AXIS in your accounts'; }
-        else if (state === 'person') { icon = 'bx-user'; title = ch.some((c) => !c.undone) ? 'DS AXIS did its part. The rest needs you' : 'This needs you'; again = 'Try again'; }
+        else if (state === 'person') { icon = 'bx-user'; title = ch.some((c) => !c.undone) || (a.found || []).length ? 'DS AXIS did its part. The rest needs you' : 'This needs you'; again = 'Try again'; }
         else if (state === 'failed') { cls = 'is-bad'; icon = 'bx-error'; title = 'DS AXIS could not do this in ' + acctWhere(i); again = 'Try again'; }
         else if (state === 'undone') { icon = 'bx-undo'; title = 'You undid what DS AXIS changed'; again = 'Do it again'; }
         else if (!list) { return ''; }
         const note = a && state !== 'not_mine' && a.note ? a.note.split('\n').filter((l) => l && !ch.some((c) => c.label === l)).join('\n') : '';
+        const found = a && (a.found || []).length && state !== 'not_mine' ? '<div class="ap-acct-found"><strong>What DS AXIS found</strong><ul>' + a.found.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ul></div>' : '';
         const steps = a && a.steps.length ? '<ol class="ap-acct-steps">' + a.steps.map((x) => '<li>' + esc(x) + '</li>').join('') + '</ol>' : '';
         const open = a && a.open.length ? '<div class="ap-acct-open">' + a.open.map((o) => '<a class="btn btn-sm btn-light" href="' + esc(o.url) + '" target="_blank" rel="noopener noreferrer"><i class="bx bx-link-external me-1" aria-hidden="true"></i>' + esc(o.label) + '<span class="visually-hidden"> (opens in a new tab)</span></a>').join('') + '</div>' : '';
         const can = again && i.status === 'todo';
-        return '<div class="ap-agent ' + cls + '"><i class="bx ' + icon + '" aria-hidden="true"></i><div class="ap-agent-text"><strong>' + esc(title) + '</strong>' + list + (note ? '<p>' + esc(note) + '</p>' : '') + steps + open +
+        return '<div class="ap-agent ' + cls + '"><i class="bx ' + icon + '" aria-hidden="true"></i><div class="ap-agent-text"><strong>' + esc(title) + '</strong>' + list + (note ? '<p>' + esc(note) + '</p>' : '') + found + steps + open +
             (a && a.at && state !== 'not_mine' ? '<small>' + esc(day(a.at)) + '</small>' : '') + '</div>' +
             (can ? '<button type="button" class="btn btn-sm btn-light" data-act="acct-do"><i class="bx bx-revision me-1" aria-hidden="true"></i>' + again + '<span class="visually-hidden"> in ' + esc(acctWhere(i)) + '</span></button>' : '') + '</div>';
     }

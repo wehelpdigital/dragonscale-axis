@@ -16,6 +16,7 @@ use App\Modules\SeoManager\Services\UbConnect;
 use App\Modules\SeoManager\Support\GoogleAuth;
 use App\Modules\SeoManager\Support\UbError;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use RuntimeException;
@@ -31,6 +32,10 @@ use RuntimeException;
  * was there before (seo_account_changes) and can be undone. What Google keeps to its own screens
  * (internal traffic, unwanted referrals, cross-domain, the Search Console link) becomes steps for the
  * admin, with a button to the right screen.
+ * The looking a thing asks for is done too, read only (LOOKS): Google Analytics reports (ga_look, from
+ * a fixed list of dimensions and metrics) and whether the Google tag is in the site's pages
+ * (site_tag_check, only that website's pages); a second Claude pass (REPORT) writes what they show and
+ * what is still left for the admin.
  *
  * When: every minute (seo:work) for the batches switched "Ready to be fixed", and at once when the admin
  * presses the button on a thing. The desktop app leaves these things alone (holds()); one that turns out
@@ -43,7 +48,15 @@ final class AccountWork
     const RETRY_MINUTES = 30;
     const STUCK_MINUTES = 15;
     const MAX_OPS = 12;
-    const OPS = ['ga_key_event_add', 'ga_key_event_remove', 'ga_retention_14_months', 'ga_enhanced_on', 'ga_event_rule_add', 'ga_custom_dimension_add', 'kw_track_add', 'kw_track_remove'];
+    const OPS = ['ga_key_event_add', 'ga_key_event_remove', 'ga_retention_14_months', 'ga_enhanced_on', 'ga_event_rule_add', 'ga_custom_dimension_add', 'kw_track_add', 'kw_track_remove', 'ga_look', 'site_tag_check'];
+    /** Read only: nothing changes, nothing to undo. */
+    const LOOKS = ['ga_look', 'site_tag_check'];
+    const MAX_LOOKS = 5;
+    const LOOK_DIMS = ['landingPage', 'landingPagePlusQueryString', 'pagePath', 'sessionDefaultChannelGroup', 'sessionSource', 'sessionMedium', 'sessionSourceMedium', 'country', 'city',
+        'deviceCategory', 'browser', 'operatingSystem', 'screenResolution', 'hostName', 'eventName', 'newVsReturning', 'date', 'hour'];
+    const LOOK_METRICS = ['sessions', 'totalUsers', 'newUsers', 'engagedSessions', 'engagementRate', 'averageSessionDuration', 'userEngagementDuration', 'screenPageViews', 'eventCount', 'keyEvents', 'bounceRate'];
+    const LOOK_MATCH = ['equals' => 'EXACT', 'contains' => 'CONTAINS', 'starts_with' => 'BEGINS_WITH'];
+    const LOOK_DAYS = ['7', '28', '90'];
     /** States in which the desktop app leaves a thing alone. */
     const HELD = ['asked', 'working', 'done', 'person', 'failed', 'undone'];
     const GA_WORDS = '/google analytics|analytics (?:property|account|settings?)|key events?|conversion events?|mark .{1,60} as (?:a |an )?(?:goal|conversion|key event)|data retention|enhanced measurement|internal traffic|data streams?|custom dimensions?|event create rules?|google signals/i';
@@ -212,23 +225,33 @@ final class AccountWork
             return 'not_mine';
         }
         $r = self::apply($i, $site, $state, $plan['ops']);
-        $steps = array_values(array_unique(array_merge($r['left'], $plan['forYou'])));
+        $forYou = $plan['forYou'];
+        $found = [];
+        if ($r['looks']) {   // what DS AXIS read: written up, and the steps without the looking it did
+            try {
+                $rep = self::report($ai, $i, $site, $plan, $r);
+                [$found, $forYou] = [$rep['found'], $rep['forYou']];
+            } catch (\Throwable $e) {
+                $found = ['DS AXIS looked at ' . implode('; ', array_column($r['looks'], 'label')) . ', but could not write up what it found: ' . mb_substr($e->getMessage(), 0, 200)];
+            }
+        }
+        $steps = array_values(array_unique(array_merge($r['left'], $forYou)));
         $lines = array_merge($r['done'], $r['skipped'] ? ['Already so: ' . implode('; ', $r['skipped'])] : [], $r['notes'], $r['failed']);
-        $note = mb_substr(implode("\n", $lines) ?: $plan['summary'], 0, 4000);
+        $note = mb_substr(implode("\n", $lines) ?: ($r['looks'] ? 'DS AXIS looked at ' . implode('; ', array_column($r['looks'], 'label')) . '.' : $plan['summary']), 0, 4000);
         $open = self::links($about, $state, $r, $steps);
         $now = Carbon::now();
         if ($r['changed']) {
             SeoPlanBatch::where('id', $i->batchId)->whereNull('startedAt')->update(['startedAt' => $now, 'updated_at' => $now]);   // an analysis does not replace it now
         }
         if ($r['failed']) {
-            $i->update(['acctState' => 'failed', 'acctNote' => $note, 'acctSteps' => $steps || $open ? ['steps' => $steps, 'open' => $open] : null, 'acctAt' => $now, 'acctTries' => (int) $i->acctTries + 1]);
+            $i->update(['acctState' => 'failed', 'acctNote' => $note, 'acctSteps' => $steps || $open || $found ? ['steps' => $steps, 'open' => $open, 'found' => $found] : null, 'acctAt' => $now, 'acctTries' => (int) $i->acctTries + 1]);
             $out = 'failed';
         } elseif ($steps) {
-            $i->update(['acctState' => 'person', 'acctNote' => $note, 'acctSteps' => ['steps' => $steps, 'open' => $open], 'acctAt' => $now]);
+            $i->update(['acctState' => 'person', 'acctNote' => $note, 'acctSteps' => ['steps' => $steps, 'open' => $open, 'found' => $found], 'acctAt' => $now]);
             $out = 'person';
         } else {
-            Plans::done($i, self::WHO, null, mb_substr('Done by DS AXIS in your accounts. ' . implode(' ', $r['done'] ?: $r['skipped']), 0, 1000));
-            $i->update(['acctState' => 'done', 'acctNote' => $note, 'acctSteps' => null, 'acctAt' => $now]);
+            Plans::done($i, self::WHO, null, mb_substr('Done by DS AXIS in your accounts. ' . implode(' ', $r['done'] ?: ($r['skipped'] ?: $found)), 0, 1000));
+            $i->update(['acctState' => 'done', 'acctNote' => $note, 'acctSteps' => $found ? ['steps' => [], 'open' => [], 'found' => $found] : null, 'acctAt' => $now]);
             $out = 'done';
         }
         Plans::forget((int) $i->usersId);
@@ -355,14 +378,18 @@ You help the owner of a small Philippine company with one thing to do from their
 - ga_custom_dimension_add (param, name, scope): report an event parameter as a custom dimension.
 - kw_track_add (keywords): track search phrases for the site, in DS AXIS's list and, when it is connected, in the site's Ubersuggest project.
 - kw_track_remove (keywords): stop tracking search phrases, in both.
+It can also look, read only (nothing changes), at most 5 looks:
+- ga_look (label, dimensions, metrics, filter, days): a Google Analytics report of the last 7, 28 or 90 days, up to 3 dimensions and 5 metrics from the lists the schema allows, the 25 biggest rows, optionally only rows whose filter field equals / contains / starts with a value (e.g. sessionDefaultChannelGroup equals Direct). '(not set)' is a value like any other. label: what it is for, in a few words.
+- site_tag_check (label, urls): opens up to 5 pages of this website (full addresses or paths like /blog/x) and says whether the Google tag with the stream's measurement id is in them.
 
 Decide what to do for this one thing:
 - Do only what the thing asks. The owner's note for the AI, when there is one, comes first and wins over the thing's text.
 - Use the accounts as they are now (given below): exact event names (topEventsLast28Days, keyEvents), keywords exactly as tracked. Leave out an operation that would change nothing.
+- When the thing asks to look at reports or pages (find odd or robot visits, check a page, compare sources), do that looking yourself with ga_look and site_tag_check instead of steps for the owner; after the looks you write up what they show.
 - What the thing asks that none of the operations can do goes into forYou: short steps the owner follows, with the exact values to type and where to click. Google keeps these to its own screens: internal traffic (Admin > Data streams > the stream > Configure tag settings > Show more > Define internal traffic, then Admin > Data filters), unwanted referrals, cross-domain measurement, the Search Console link (Admin > Product links > Search Console links). In Ubersuggest only the tracked keywords can be changed.
 - When the thing is about the website itself (its code, its pages, putting the Google tag on pages), with nothing to change in the accounts: handles none, no ops, no forYou, and why says so; the desktop app does it.
 - When an account cannot be read (connected false), still list the operations the thing needs: DS AXIS tells the owner why they could not be done.
-- Fields an operation does not use: empty string or empty list; counting once_per_event; scope event.
+- Fields an operation does not use: empty string or empty list; counting once_per_event; scope event; days 28; filter field empty.
 - summary: one or two plain sentences on what DS AXIS changes. why: one sentence when handles is part or none. Write simply, for someone who is not an SEO expert.
 TXT;
 
@@ -398,6 +425,12 @@ TXT;
                 'name' => $str,
                 'scope' => ['type' => 'string', 'enum' => ['event', 'user']],
                 'keywords' => $list($str),
+                'label' => $str,
+                'dimensions' => $list(['type' => 'string', 'enum' => self::LOOK_DIMS]),
+                'metrics' => $list(['type' => 'string', 'enum' => self::LOOK_METRICS]),
+                'filter' => $obj(['field' => ['type' => 'string', 'enum' => array_merge([''], self::LOOK_DIMS)], 'match' => ['type' => 'string', 'enum' => array_keys(self::LOOK_MATCH)], 'value' => $str]),
+                'days' => ['type' => 'string', 'enum' => self::LOOK_DAYS],
+                'urls' => $list($str),
             ])),
             'forYou' => $list($str),
             'summary' => $str,
@@ -428,7 +461,7 @@ TXT;
     /** @return array{done: string[], skipped: string[], failed: string[], notes: string[], left: string[], changed: int} */
     private static function apply(SeoPlanItem $i, SeoSite $site, array $state, array $ops): array
     {
-        $r = ['done' => [], 'skipped' => [], 'failed' => [], 'notes' => [], 'left' => [], 'changed' => 0];
+        $r = ['done' => [], 'skipped' => [], 'failed' => [], 'notes' => [], 'left' => [], 'changed' => 0, 'looks' => []];
         $log = function (string $service, string $op, ?string $target, string $label, $before, $after) use ($i, $site, &$r) {
             SeoAccountChange::create(['usersId' => $i->usersId, 'siteId' => $site->id, 'itemId' => $i->id, 'service' => $service, 'op' => $op, 'target' => $target ? mb_substr($target, 0, 255) : null,
                 'label' => mb_substr($label, 0, 255), 'before' => $before, 'after' => $after, 'appliedBy' => self::WHO, 'appliedAt' => Carbon::now(), 'delete_status' => 'active']);
@@ -438,6 +471,11 @@ TXT;
         $ga = $state['ga'] ?? null;
         $kwAdd = [];
         $kwRemove = [];
+        $looks = array_slice(array_values(array_filter($ops, fn ($o) => in_array($o['op'], self::LOOKS, true))), 0, self::MAX_LOOKS);
+        $ops = array_values(array_filter($ops, fn ($o) => !in_array($o['op'], self::LOOKS, true)));
+        foreach ($looks as $o) {
+            $r['looks'][] = self::look($site, $ga, $o);
+        }
         foreach ($ops as $o) {
             if (str_starts_with($o['op'], 'kw_')) {
                 $o['op'] === 'kw_track_add' ? array_push($kwAdd, ...(array) ($o['keywords'] ?? [])) : array_push($kwRemove, ...(array) ($o['keywords'] ?? []));
@@ -463,6 +501,105 @@ TXT;
         }
 
         return $r;
+    }
+
+    // ------------------------------------------------------------------ looking (read only)
+
+    /** @return array{label: string, op: string, result?: array, error?: string} */
+    private static function look(SeoSite $site, ?array $ga, array $o): array
+    {
+        $label = mb_substr(trim((string) ($o['label'] ?? '')), 0, 120);
+        try {
+            if ($o['op'] === 'site_tag_check') {
+                return ['label' => $label ?: 'the Google tag on the pages', 'op' => $o['op'], 'result' => self::tagCheck($site, $ga, (array) ($o['urls'] ?? []))];
+            }
+            if (!$ga || empty($ga['connected'])) {
+                throw new RuntimeException($ga['why'] ?? 'Google Analytics could not be read.');
+            }
+            $dims = array_values(array_unique((array) ($o['dimensions'] ?? [])));
+            $mets = array_values(array_unique((array) ($o['metrics'] ?? [])));
+            if (array_diff($dims, self::LOOK_DIMS) || array_diff($mets, self::LOOK_METRICS) || !$mets || count($dims) > 3 || count($mets) > 5) {
+                throw new RuntimeException('That report is not one DS AXIS asks for (at most 3 dimensions and 1 to 5 metrics from its list).');
+            }
+            $days = in_array((string) ($o['days'] ?? ''), self::LOOK_DAYS, true) ? (int) $o['days'] : 28;
+            $filter = null;
+            $f = (array) ($o['filter'] ?? []);
+            if (($f['field'] ?? '') !== '') {
+                $value = trim((string) ($f['value'] ?? ''));
+                if (!in_array($f['field'], self::LOOK_DIMS, true) || !isset(self::LOOK_MATCH[$f['match'] ?? '']) || $value === '' || mb_strlen($value) > 100) {
+                    throw new RuntimeException('That report\'s filter is not one DS AXIS asks for.');
+                }
+                $filter = ['fieldName' => $f['field'], 'stringFilter' => ['matchType' => self::LOOK_MATCH[$f['match']], 'value' => $value]];
+            }
+            $creds = GoogleAuth::credentials(SeoSetting::for((int) $site->usersId))[0];
+            $rows = (new Google($creds))->gaReport((string) $ga['property'], $days . 'daysAgo', 'yesterday', $dims, $mets, 25, ['metric' => ['metricName' => $mets[0]], 'desc' => true], $filter);
+            $rows = array_map(fn ($row) => array_map(fn ($v) => is_float($v) ? round($v, 3) : mb_substr((string) $v, 0, 200), $row), $rows);
+
+            return ['label' => $label ?: implode(', ', $dims ?: ['the totals']), 'op' => $o['op'], 'result' => ['days' => $days, 'filter' => $filter ? $f['field'] . ' ' . $f['match'] . ' ' . $filter['stringFilter']['value'] : null, 'rows' => $rows]];
+        } catch (\Throwable $e) {
+            return ['label' => $label ?: $o['op'], 'op' => $o['op'], 'error' => mb_substr($e->getMessage(), 0, 300)];
+        }
+    }
+
+    /** Opens up to 5 pages of the site itself (never another address) and looks for the Google tag. */
+    private static function tagCheck(SeoSite $site, ?array $ga, array $urls): array
+    {
+        $mid = null;
+        foreach ((array) ($ga['streams'] ?? []) as $x) {
+            if (($x['name'] ?? '') === ($ga['stream'] ?? '-')) {
+                $mid = $x['measurementId'] ?? null;
+            }
+        }
+        $base = rtrim((string) $site->url, '/');
+        $host = SeoSite::hostOf((string) $site->url);
+        $out = [];
+        foreach (array_slice(array_values(array_unique(array_map(fn ($u) => trim((string) $u), $urls))), 0, 5) as $u) {
+            $url = str_starts_with($u, '/') ? $base . $u : $u;
+            if (!preg_match('#^https?://#i', $url) || SeoSite::hostOf($url) !== $host) {
+                $out[] = ['url' => mb_substr($u, 0, 200), 'result' => 'not a page of ' . $host . ', not opened'];
+                continue;
+            }
+            try {
+                $res = Http::timeout(15)->withHeaders(['User-Agent' => 'Mozilla/5.0 (compatible; DS-AXIS-SEO/1.0; tag check)'])->get($url);
+            } catch (\Throwable $e) {
+                $out[] = ['url' => $url, 'result' => 'did not open: ' . mb_substr($e->getMessage(), 0, 120)];
+                continue;
+            }
+            $html = (string) $res->body();
+            preg_match_all('/\bG-[A-Z0-9]{6,12}\b/', $html, $m);
+            $ids = array_values(array_unique($m[0]));
+            $out[] = ['url' => $url, 'httpStatus' => $res->status(), 'streamMeasurementId' => $mid, 'thatIdInThePage' => $mid ? in_array($mid, $ids, true) : null,
+                'otherMeasurementIds' => array_values(array_diff($ids, [$mid])), 'gtagScript' => str_contains($html, 'googletagmanager.com/gtag/js'), 'tagManager' => (bool) preg_match('/\bGTM-[A-Z0-9]{4,}\b/', $html)];
+        }
+
+        return $out;
+    }
+
+    const REPORT = <<<'TXT'
+You planned one thing from a website's SEO action plan for the owner of a small Philippine company, and DS AXIS has done it: the changes below are made, and the looks below are what DS AXIS read in Google Analytics (reports) and on the website's pages. Write for the owner, who is not an SEO expert:
+- found: up to 6 short sentences on what the looks show, with the numbers that matter and what they mean (for example which visits look like robots and why, or whether the Google tag is on the pages). Only what the data shows; say plainly when it shows nothing unusual, and when a look could not be read.
+- forYou: only the steps still left for the owner, with the exact values to type and where to click (Google keeps some settings to its own screens, such as internal traffic). Leave out the looking DS AXIS did already. Empty when nothing is left.
+Write simply. The owner's note for the AI, when there is one, comes first.
+TXT;
+
+    private static function report(SeoAi $ai, SeoPlanItem $i, SeoSite $site, array $plan, array $r): array
+    {
+        $in = [
+            'website' => ['name' => $site->name, 'url' => $site->url],
+            'thing' => array_filter(['title' => $i->title, 'what' => $i->what, 'why' => $i->why, 'page' => $i->url]),
+            'ownerNoteForTheAi' => $i->aiNote ?: null,
+            'changed' => $r['done'], 'alreadySo' => $r['skipped'], 'couldNotDo' => $r['failed'],
+            'looks' => $r['looks'],
+            'stepsYouPlannedForTheOwner' => $plan['forYou'],
+        ];
+        $str = ['type' => 'string'];
+        $a = $ai->json(self::REPORT, json_encode($in, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), [
+            'type' => 'object', 'additionalProperties' => false, 'required' => ['found', 'forYou'],
+            'properties' => ['found' => ['type' => 'array', 'items' => $str], 'forYou' => ['type' => 'array', 'items' => $str]],
+        ], 3000, 'medium', 90);
+        $clean = fn ($l, int $n) => array_slice(array_values(array_filter(array_map(fn ($x) => mb_substr(trim((string) $x), 0, 600), (array) $l))), 0, $n);
+
+        return ['found' => $clean($a['found'] ?? [], 6), 'forYou' => $clean($a['forYou'] ?? [], 12)];
     }
 
     private static function gaOp(array &$ga, array $o, array &$r, callable $log): void

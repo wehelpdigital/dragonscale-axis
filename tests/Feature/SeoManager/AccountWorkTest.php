@@ -44,6 +44,12 @@ class AccountWorkTest extends SeoTestCase
     private array $ubMap = [];
     private int $ubLimit = 150;
     private string $ubWrites = 'replace';   // replace | merge (it does not take phrases out) | drops (it loses one by itself)
+    /** The Data API reports asked for (other than the top events), and their rows by dimensions ("country,deviceCategory"). */
+    private array $gaReports = [];
+    private array $lookRows = [];
+    /** The website's pages (url => html), and every address opened. */
+    private array $pages = [];
+    private array $opened = [];
 
     protected function setUp(): void
     {
@@ -67,6 +73,16 @@ class AccountWorkTest extends SeoTestCase
             if (str_contains($url, 'analyticsadmin.googleapis.com')) {
                 return $this->ga($r);
             }
+            if (str_contains($url, 'analyticsdata.googleapis.com') && array_column($r->data()['dimensions'] ?? [], 'name') !== ['eventName']) {
+                $body = $r->data();
+                $this->gaReports[] = $body;
+                $dims = array_column($body['dimensions'] ?? [], 'name');
+                $mets = array_column($body['metrics'] ?? [], 'name');
+
+                return Http::response(['dimensionHeaders' => array_map(fn ($d) => ['name' => $d], $dims), 'metricHeaders' => array_map(fn ($m) => ['name' => $m, 'type' => 'TYPE_FLOAT'], $mets),
+                    'rows' => array_map(fn ($row) => ['dimensionValues' => array_map(fn ($v) => ['value' => (string) $v], array_slice($row, 0, count($dims))),
+                        'metricValues' => array_map(fn ($v) => ['value' => (string) $v], array_slice($row, count($dims)))], $this->lookRows[implode(',', $dims)] ?? [])]);
+            }
             if (str_contains($url, 'analyticsdata.googleapis.com')) {
                 $rows = ['page_view' => 9000, 'session_start' => 3100, 'form_start' => 120, 'form_submit' => 40, 'sign_up' => 3];
 
@@ -78,6 +94,11 @@ class AccountWorkTest extends SeoTestCase
                 $this->asked[] = [$r['system'], $in, $r['output_config']['format']['schema'] ?? null];
 
                 return Http::response(self::claudeAnswer(($this->claude)($in)));
+            }
+
+            $this->opened[] = $url;
+            if (isset($this->pages[$url])) {
+                return Http::response($this->pages[$url], 200, ['Content-Type' => 'text/html']);
             }
 
             return Http::response('Not found', 404);
@@ -99,7 +120,8 @@ class AccountWorkTest extends SeoTestCase
 
     private static function op(string $op, array $over = []): array
     {
-        return $over + ['op' => $op, 'event' => '', 'counting' => 'once_per_event', 'features' => [], 'conditions' => [], 'param' => '', 'name' => '', 'scope' => 'event', 'keywords' => []];
+        return $over + ['op' => $op, 'event' => '', 'counting' => 'once_per_event', 'features' => [], 'conditions' => [], 'param' => '', 'name' => '', 'scope' => 'event', 'keywords' => [],
+            'label' => '', 'dimensions' => [], 'metrics' => [], 'filter' => ['field' => '', 'match' => 'equals', 'value' => ''], 'days' => '28', 'urls' => []];
     }
 
     private function answer(array $ops, array $forYou = [], string $handles = 'all'): void
@@ -483,6 +505,110 @@ class AccountWorkTest extends SeoTestCase
         $this->assertArrayHasKey('corn flakes', $this->ubMap, 'put back');
         $this->assertArrayHasKey('atangya', $this->ubMap);
         $this->assertSame('Ubersuggest tracks "atangya" now.', SeoAccountChange::where('service', 'ubersuggest')->value('label'), 'what it did change can be undone');
+    }
+
+    /**
+     * The user, 2026-12-22, about "Find and remove robot or broken visits from Google Analytics" (steps: look at the landing
+     * pages, check the tag loads, define internal traffic, look at Direct by country and device): "can't my ai setup do
+     * this". DS AXIS does the looking itself (reports, the tag on the pages), Claude writes up what it shows, and only
+     * what Google keeps to its own screens is left for the admin. Nothing is changed, so nothing to undo.
+     */
+    public function test_the_looking_a_thing_asks_for_is_done_by_ds_axis_and_written_up(): void
+    {
+        $i = $this->thing(['title' => 'Find and remove robot or broken visits from Google Analytics', 'area' => 'analytics',
+            'what' => "1. In GA4, open Reports > Engagement > Landing page. Look at '(not set)', /blog/palay-drawing and /nutrient-deficiencies/celery-nutrient-deficiency. 2. Check that the GA tag loads on those pages. 3. Add your own office or team IP address under Admin > Data streams > Define internal traffic. 4. Look at the Direct visits by country and device to spot robot traffic.",
+            'why' => "There are 30 '(not set)' visits at 1.7 seconds, 15 palay-drawing visits at 0 seconds and 10 celery visits at 0.1 seconds."]);
+        $this->assertSame(['ga'], AccountWork::about($i));
+        $this->lookRows = [
+            'landingPage' => [['(not set)', 30, 1.7, 0.03], ['/blog/palay-drawing', 15, 0, 0], ['/nutrient-deficiencies/celery-nutrient-deficiency', 10, 0.1, 0], ['/', 400, 62.5, 0.71]],
+            'country,deviceCategory' => [['United States', 'desktop', 310, 0.4], ['Philippines', 'mobile', 150, 48.2]],
+        ];
+        $this->pages = [
+            'https://anee.io/blog/palay-drawing' => '<html><head><script async src="https://www.googletagmanager.com/gtag/js?id=G-TEST123"></script></head><body>Palay</body></html>',
+            'https://anee.io/nutrient-deficiencies/celery-nutrient-deficiency' => '<html><head><title>Celery</title></head><body>No tag here</body></html>',
+        ];
+        $look = fn (array $o) => self::op($o['op'] ?? 'ga_look', $o);
+        $internal = ['In Google Analytics open Admin > Data streams > anee.io > Configure tag settings > Show more > Define internal traffic > Create: name "Office", IP address equals your office address.', 'Then Admin > Data filters > Internal Traffic: set it to Testing, and to Active after a few days.'];
+        $this->claude = function ($in) use ($look, $internal) {
+            if (isset($in['looks'])) {   // the second pass: what the looks show
+                return ['found' => ['The 30 "(not set)" visits last 1.7 seconds: those are hits without a page, typical of robots.', '/blog/palay-drawing has the Google tag; the celery page does not, so its visits are not measured properly.', 'Direct visits from the United States on desktop (310) stay 0.4 seconds: robot traffic.'], 'forYou' => $internal];
+            }
+
+            return ['handles' => 'part', 'summary' => 'DS AXIS looks at the reports and the pages.', 'why' => 'Internal traffic is only on Google\'s screens.', 'forYou' => array_merge(['Open Reports > Engagement > Landing page and look at (not set).'], $internal), 'ops' => [
+                $look(['label' => 'landing pages: visits and time', 'dimensions' => ['landingPage'], 'metrics' => ['sessions', 'averageSessionDuration', 'engagementRate']]),
+                $look(['label' => 'Direct visits by country and device', 'dimensions' => ['country', 'deviceCategory'], 'metrics' => ['sessions', 'averageSessionDuration'], 'filter' => ['field' => 'sessionDefaultChannelGroup', 'match' => 'equals', 'value' => 'Direct'], 'days' => '90']),
+                $look(['label' => 'who signed in', 'dimensions' => ['userId'], 'metrics' => ['sessions']]),   // not on the list: never asked
+                $look(['op' => 'site_tag_check', 'label' => 'the tag on the two pages', 'urls' => ['/blog/palay-drawing', 'https://anee.io/nutrient-deficiencies/celery-nutrient-deficiency', 'https://evil.example/x', 'http://169.254.169.254/latest']]),
+            ]];
+        };
+
+        $this->assertSame(1, AccountWork::work());
+        $i->refresh();
+        $this->assertSame('person', $i->acctState);
+        $this->assertSame($internal, $i->acctSteps['steps']);   // the looking step is gone: DS AXIS did it
+        $this->assertCount(3, $i->acctSteps['found']);
+        $this->assertSame('Open Google Analytics', $i->acctSteps['open'][0]['label']);
+        $this->assertSame(0, SeoAccountChange::count());
+        $this->assertSame([], $this->writes());
+
+        // the two reports, as asked; the one with a dimension that is not on the list never reached Google
+        $this->assertCount(2, $this->gaReports);
+        [$a, $b] = $this->gaReports;
+        $this->assertSame([['startDate' => '28daysAgo', 'endDate' => 'yesterday']], $a['dateRanges']);
+        $this->assertSame([['name' => 'landingPage']], $a['dimensions']);
+        $this->assertSame(['sessions', 'averageSessionDuration', 'engagementRate'], array_column($a['metrics'], 'name'));
+        $this->assertSame(['25', [['metric' => ['metricName' => 'sessions'], 'desc' => true]]], [$a['limit'], $a['orderBys']]);
+        $this->assertArrayNotHasKey('dimensionFilter', $a);
+        $this->assertSame('90daysAgo', $b['dateRanges'][0]['startDate']);
+        $this->assertSame(['filter' => ['fieldName' => 'sessionDefaultChannelGroup', 'stringFilter' => ['matchType' => 'EXACT', 'value' => 'Direct']]], $b['dimensionFilter']);
+
+        // only the website's own pages were opened
+        $this->assertSame(['https://anee.io/blog/palay-drawing', 'https://anee.io/nutrient-deficiencies/celery-nutrient-deficiency'], $this->opened);
+
+        // what the second pass read
+        [$system, $in] = end($this->asked);
+        $this->assertStringContainsString('only the steps still left for the owner', $system);
+        $looks = collect($in['looks'])->keyBy('label');
+        $this->assertSame(['(not set)', 30, 1.7, 0.03], array_values($looks['landing pages: visits and time']['result']['rows'][0]));
+        $this->assertSame('sessionDefaultChannelGroup equals Direct', $looks['Direct visits by country and device']['result']['filter']);
+        $this->assertStringContainsString('not one DS AXIS asks for', $looks['who signed in']['error']);
+        $tag = collect($looks['the tag on the two pages']['result'])->keyBy('url');
+        $this->assertSame([200, 'G-TEST123', true, true], [$tag['https://anee.io/blog/palay-drawing']['httpStatus'], $tag['https://anee.io/blog/palay-drawing']['streamMeasurementId'], $tag['https://anee.io/blog/palay-drawing']['thatIdInThePage'], $tag['https://anee.io/blog/palay-drawing']['gtagScript']]);
+        $this->assertFalse($tag['https://anee.io/nutrient-deficiencies/celery-nutrient-deficiency']['thatIdInThePage']);
+        $this->assertSame('not a page of anee.io, not opened', $tag['https://evil.example/x']['result']);
+        $this->assertSame('not a page of anee.io, not opened', $tag['http://169.254.169.254/latest']['result']);
+
+        // the page shows it
+        $acct = $this->data()[$i->id]['acct'];
+        $this->assertSame(['person', 3, 2], [$acct['state'], count($acct['found']), count($acct['steps'])]);
+        $this->actingAs($this->admin())->get('/seo-plans?business=anee')->assertOk()->assertSee('What DS AXIS found', false);
+
+        // a thing that is only looking: done by DS AXIS, the findings kept
+        $j = $this->thing(['title' => 'Check that the Google Analytics tag is on the palay drawing page']);
+        $this->claude = fn ($in) => isset($in['looks']) ? ['found' => ['The Google tag G-TEST123 is on /blog/palay-drawing.'], 'forYou' => []]
+            : ['handles' => 'all', 'summary' => '', 'why' => '', 'forYou' => [], 'ops' => [$look(['op' => 'site_tag_check', 'urls' => ['/blog/palay-drawing']])]];
+        AccountWork::ask($j);
+        AccountWork::work();
+        $j->refresh();
+        $this->assertSame(['done', SeoPlanItem::DONE, 'DS AXIS'], [$j->acctState, $j->status, $j->doneBy]);
+        $this->assertSame(['The Google tag G-TEST123 is on /blog/palay-drawing.'], $j->acctSteps['found']);
+        $this->assertStringContainsString('The Google tag G-TEST123 is on /blog/palay-drawing.', $j->note);
+
+        // the write-up fails: the looks are still said, and the steps Claude planned stay
+        $k = $this->thing(['title' => 'Look at the Direct visits in Google Analytics', 'what' => 'Then define internal traffic.']);
+        $this->claude = function ($in) use ($look) {
+            if (isset($in['looks'])) {
+                throw new \RuntimeException('Claude is overloaded.');
+            }
+
+            return ['handles' => 'part', 'summary' => '', 'why' => '', 'forYou' => ['Define internal traffic in Admin > Data streams.'], 'ops' => [$look(['label' => 'Direct visits', 'dimensions' => ['country'], 'metrics' => ['sessions']])]];
+        };
+        AccountWork::ask($k);
+        AccountWork::work();
+        $k->refresh();
+        $this->assertSame('person', $k->acctState);
+        $this->assertSame(['Define internal traffic in Admin > Data streams.'], $k->acctSteps['steps']);
+        $this->assertStringContainsString('DS AXIS looked at Direct visits, but could not write up what it found', $k->acctSteps['found'][0]);
     }
 
     public function test_website_work_goes_back_to_the_desktop_app_and_other_things_cost_no_question(): void

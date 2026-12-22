@@ -118,7 +118,7 @@ class SeoPlanItem extends BaseModel
             ] : null,
             'acct' => $this->acctState ? [   // what DS AXIS did in the admin's accounts (Services\Accounts\AccountWork)
                 'state' => $this->acctState, 'note' => $this->acctNote, 'steps' => (array) ($this->acctSteps['steps'] ?? []), 'open' => (array) ($this->acctSteps['open'] ?? []),
-                'at' => $fmt($this->acctAt), 'tries' => (int) $this->acctTries,
+                'found' => (array) ($this->acctSteps['found'] ?? []), 'at' => $fmt($this->acctAt), 'tries' => (int) $this->acctTries,
             ] : null,
             'acctAbout' => AccountWork::ready() && $this->status === self::TODO ? AccountWork::about($this) : [],
             'check' => [

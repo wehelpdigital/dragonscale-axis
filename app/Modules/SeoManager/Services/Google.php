@@ -195,8 +195,9 @@ final class Google
      * properties/{id}:runReport. Returns rows as [dimension => value, metric => number].
      * $dims / $metrics are GA4 API names (date, landingPage, sessionDefaultChannelGroup;
      * sessions, totalUsers, engagedSessions, engagementRate, userEngagementDuration, screenPageViews, keyEvents).
+     * $filter: one dimension filter, ['fieldName' => 'sessionDefaultChannelGroup', 'stringFilter' => ['matchType' => 'EXACT', 'value' => 'Direct']].
      */
-    public function gaReport(string $propertyId, string $from, string $to, array $dims, array $metrics, int $limit = 1000, ?array $orderBy = null): array
+    public function gaReport(string $propertyId, string $from, string $to, array $dims, array $metrics, int $limit = 1000, ?array $orderBy = null, ?array $filter = null): array
     {
         $id = preg_replace('/\D/', '', $propertyId);
         if ($id === '') {
@@ -210,6 +211,9 @@ final class Google
         ];
         if ($orderBy) {
             $body['orderBys'] = [$orderBy];
+        }
+        if ($filter) {
+            $body['dimensionFilter'] = ['filter' => $filter];
         }
         $res = Http::withToken(GoogleAuth::token($this->creds, GoogleAuth::GA))->timeout(30)
             ->post(self::GA_API . '/properties/' . $id . ':runReport', $body);
