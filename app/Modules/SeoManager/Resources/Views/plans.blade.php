@@ -654,7 +654,7 @@
             (i.status === 'skipped' && i.note ? '<div class="ap-from">' + esc(i.note) + '</div>' : '') + checkBox(i) + noteBox(i) + (i.acct && i.acct.state !== 'not_mine' ? '' : agentBox(i)) + acctBox(i) + wroteBox(i) +
             '<div class="ap-acts">' +
             (auto ? '<button type="button" class="btn btn-sm btn-success" data-more="issues" aria-expanded="' + !!st.open[i.id] + '"><i class="bx bx-check-shield me-1" aria-hidden="true"></i>' + (st.open[i.id] ? 'Hide ' : 'See ') + (auto === 1 ? 'the change' : 'the ' + auto + ' changes') + (st.open[i.id] ? '' : ' and approve') + '</button>' : '') +
-            (todo && i.acctAbout.length && !i.acct ? '<button type="button" class="btn btn-sm btn-primary" data-act="acct-do"><i class="bx bx-cog me-1" aria-hidden="true"></i>' + acctLabel(i) + '</button>' : '') +
+            (todo && i.acctAbout.length && (!i.acct || (i.acct.state === 'not_mine' && i.agent && i.agent.state === 'not_possible')) ? '<button type="button" class="btn btn-sm btn-primary" data-act="acct-do"><i class="bx bx-cog me-1" aria-hidden="true"></i>' + acctLabel(i) + '</button>' : '') +
             (todo ? '<button type="button" class="btn btn-sm ' + (auto ? 'btn-light' : 'btn-success') + '" data-act="done"><i class="bx bx-check me-1" aria-hidden="true"></i>Mark done</button>' : '') +
             (i.status === 'done' ? '<button type="button" class="btn btn-sm btn-light" data-act="check"' + (i.check.next === 'soon' ? ' disabled' : '') + '><i class="bx bx-search me-1" aria-hidden="true"></i>Check now</button>' +
                 (i.asks === 'link' && !i.resultUrl ? '<button type="button" class="btn btn-sm btn-light" data-act="done"><i class="bx bx-link me-1" aria-hidden="true"></i>Give the address of the link</button>' : '') +

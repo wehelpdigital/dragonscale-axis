@@ -39,7 +39,9 @@ use RuntimeException;
  *
  * When: every minute (seo:work) for the batches switched "Ready to be fixed", and at once when the admin
  * presses the button on a thing. The desktop app leaves these things alone (holds()); one that turns out
- * to be work on the website (not_mine) goes back to it.
+ * to be work on the website (not_mine) goes back to it, and when the desktop app then says it is a
+ * setting in the accounts after all (not_possible, later), DS AXIS takes it once more with what the app
+ * said, so it never stops between the two (2026-12-22: "purchase" as the key event).
  */
 final class AccountWork
 {
@@ -167,11 +169,13 @@ final class AccountWork
             ->where(function ($q) use ($ready, $now) {
                 $q->where('acctState', 'asked')
                     ->orWhere(fn ($w) => $w->whereNull('acctState')->whereIn('batchId', $ready))
+                    // gave it to the desktop app, which then said it is a setting in the accounts: once more
+                    ->orWhere(fn ($w) => $w->where('acctState', 'not_mine')->where('agentState', 'not_possible')->whereColumn('agentAt', '>', 'acctAt')->whereIn('batchId', $ready))
                     ->orWhere(fn ($w) => $w->where('acctState', 'failed')->where('acctTries', '<', self::MAX_TRIES)->where('acctAt', '<', $now->copy()->subMinutes(self::RETRY_MINUTES))->whereIn('batchId', $ready))
                     ->orWhere(fn ($w) => $w->where('acctState', 'working')->where('acctAt', '<', $now->copy()->subMinutes(self::STUCK_MINUTES)));
             })
             ->orderByRaw("CASE WHEN acctState = 'asked' THEN 0 ELSE 1 END")->orderBy('id')->limit(300)->get()
-            ->filter(fn (SeoPlanItem $i) => $i->acctState !== null || (self::about($i) && self::canAsk((int) $i->usersId)))->values();
+            ->filter(fn (SeoPlanItem $i) => !in_array($i->acctState, [null, 'not_mine'], true) || (self::about($i) && self::canAsk((int) $i->usersId)))->values();
     }
 
     /** Taken by this worker only (two at once would change things twice). */
@@ -385,9 +389,10 @@ It can also look, read only (nothing changes), at most 5 looks:
 Decide what to do for this one thing:
 - Do only what the thing asks. The owner's note for the AI, when there is one, comes first and wins over the thing's text.
 - Use the accounts as they are now (given below): exact event names (topEventsLast28Days, keyEvents), keywords exactly as tracked. Leave out an operation that would change nothing.
-- When the thing asks to look at reports or pages (find odd or robot visits, check a page, compare sources), do that looking yourself with ga_look and site_tag_check instead of steps for the owner; after the looks you write up what they show.
+- When the thing asks to look at reports or pages (find odd or robot visits, check a page, check that the tag loads, compare sources, countries or devices), do that looking yourself with ga_look and site_tag_check instead of steps for the owner; after the looks you write up what they show. Never give the owner a step that only opens a report or a page to look at it.
 - What the thing asks that none of the operations can do goes into forYou: short steps the owner follows, with the exact values to type and where to click. Google keeps these to its own screens: internal traffic (Admin > Data streams > the stream > Configure tag settings > Show more > Define internal traffic, then Admin > Data filters), unwanted referrals, cross-domain measurement, the Search Console link (Admin > Product links > Search Console links). In Ubersuggest only the tracked keywords can be changed.
 - When the thing is about the website itself (its code, its pages, putting the Google tag on pages), with nothing to change in the accounts: handles none, no ops, no forYou, and why says so; the desktop app does it.
+- desktopAppSaid, when given: the desktop app (it changes the website's code) tried this thing and could not, saying why. Do the part in the accounts it names with the operations (e.g. ga_key_event_add when it says an event has to be a key event), and put what is left for a person (e.g. a setting on the website's server) into forYou; do not answer handles none then.
 - When an account cannot be read (connected false), still list the operations the thing needs: DS AXIS tells the owner why they could not be done.
 - Fields an operation does not use: empty string or empty list; counting once_per_event; scope event; days 28; filter field empty.
 - summary: one or two plain sentences on what DS AXIS changes. why: one sentence when handles is part or none. Write simply, for someone who is not an SEO expert.

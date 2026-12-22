@@ -10,6 +10,7 @@ use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Services\Accounts\AccountWork;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Schema;
 
@@ -626,6 +627,54 @@ class AccountWorkTest extends SeoTestCase
         $this->assertContains($plain->id, $this->appItems());
         $this->assertNull($plain->fresh()->acctState);
         $this->assertSame(0, AccountWork::work(), 'asked once');
+    }
+
+    public function test_what_it_gave_the_desktop_app_comes_back_when_the_app_says_it_is_a_setting_in_the_accounts(): void
+    {
+        // 2026-12-22: DS AXIS said "website work", the desktop app said "a setting in Google Analytics": nobody did it
+        $this->gaKeyEvents = [['name' => 'properties/' . self::PID . '/keyEvents/3', 'eventName' => 'form_submit', 'countingMethod' => 'ONCE_PER_EVENT']];
+        $t = $this->thing(['title' => 'Report purchases to Google Analytics when an order is approved', 'what' => 'Send a purchase event and make purchases the goal instead of form submits.']);
+        AccountWork::work();
+        $this->assertSame('not_mine', $t->fresh()->acctState);
+        $this->assertContains($t->id, $this->appItems());
+        $this->travel(5)->minutes();
+        $t->update(['agentState' => 'not_possible', 'agentAt' => Carbon::now(), 'agentNote' => 'This is a setting in Google Analytics, not in the website\'s code. Make sure "purchase" is marked as a key event; leave form_submit unmarked. '
+            . 'The website sends a purchase only if ANALYTICS_API_SECRET is set on the live server.']);
+        $brief = $this->data()[$t->id];
+        $this->assertSame(['not_mine', 'not_possible', ['ga']], [$brief['acct']['state'], $brief['agent']['state'], $brief['acctAbout']], 'the page shows the button again');
+
+        $this->claude = function ($in) {
+            $this->assertStringContainsString('ANALYTICS_API_SECRET', $in['desktopAppSaid']);
+
+            return ['handles' => 'part', 'ops' => [self::op('ga_key_event_add', ['event' => 'purchase']), self::op('ga_key_event_remove', ['event' => 'form_submit'])],
+                'forYou' => ['Ask whoever runs the anee.io server to set ANALYTICS_API_SECRET, so the website sends each approved order to Google Analytics.'], 'summary' => 'Purchases count as the goal now.', 'why' => 'The secret is on the server.'];
+        };
+        $this->assertSame(1, AccountWork::work(), 'taken once more, in the next minute');
+        $this->assertStringContainsString('desktopAppSaid, when given', $this->asked[1][0]);
+        $this->assertSame([['POST', 'v1beta/properties/' . self::PID . '/keyEvents'], ['DELETE', 'v1beta/properties/' . self::PID . '/keyEvents/3']],
+            array_map(fn ($w) => [$w[0], $w[1]], $this->writes()));
+        $t->refresh();
+        $this->assertSame('person', $t->acctState);
+        $this->assertStringContainsString('ANALYTICS_API_SECRET', $t->acctSteps['steps'][0]);
+        $this->assertSame(['purchase'], array_column($this->gaKeyEvents, 'eventName'));
+        $this->assertSame(0, AccountWork::work(), 'once: no going back and forth');
+        $this->assertCount(2, $this->asked);
+    }
+
+    public function test_things_left_to_the_admin_before_ds_axis_could_look_are_asked_again(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-22 07:40:00', 'Asia/Manila'));
+        $old = $this->thing(['title' => 'Find and remove robot or broken visits from Google Analytics', 'acctState' => 'person', 'acctAt' => Carbon::now(), 'acctSteps' => ['steps' => ['Open Reports > Engagement > Landing page.'], 'open' => []]]);
+        $found = $this->thing(['title' => 'Look at Direct visits in Google Analytics', 'acctState' => 'person', 'acctAt' => Carbon::now(), 'acctSteps' => ['steps' => ['x'], 'open' => [], 'found' => ['1 robot']]]);
+        $done = $this->thing(['title' => 'Mark sign_up as a key event in Google Analytics', 'acctState' => 'person', 'acctAt' => Carbon::now(), 'status' => SeoPlanItem::DONE]);
+        $this->travelTo(Carbon::parse('2026-12-22 09:00:00', 'Asia/Manila'));
+        $new = $this->thing(['title' => 'Define internal traffic in Google Analytics', 'acctState' => 'person', 'acctAt' => Carbon::now(), 'acctSteps' => ['steps' => ['x'], 'open' => []]]);
+
+        $m = require base_path('app/Modules/SeoManager/Database/Migrations/2026_12_22_600000_seo_manager_accounts_look_again.php');
+        $m->up();
+        $this->assertSame(['asked', 'person', 'person', 'person'], [$old->fresh()->acctState, $found->fresh()->acctState, $done->fresh()->acctState, $new->fresh()->acctState]);
+        $m->down();
+        $this->assertSame('asked', $old->fresh()->acctState);
     }
 
     public function test_only_the_listed_changes_with_sound_values_reach_google(): void
