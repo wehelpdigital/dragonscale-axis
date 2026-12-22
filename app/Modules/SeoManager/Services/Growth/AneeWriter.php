@@ -39,7 +39,7 @@ final class AneeWriter
         if (empty($job['id'])) {
             try {
                 $d = $this->call('post', '/mother-api/writer', [
-                    'section' => 'blog', 'topic' => mb_substr($c->title ?: $c->focusKeyword, 0, 300), 'focusKeyword' => mb_substr($c->focusKeyword, 0, 120),
+                    'section' => ArticleWriter::aneeSection($c), 'topic' => mb_substr($c->title ?: $c->focusKeyword, 0, 300), 'focusKeyword' => mb_substr($c->focusKeyword, 0, 120),
                     'keywords' => array_slice(array_values(array_unique(array_merge([$c->focusKeyword], array_column((array) $c->keywords, 'keyword')))), 0, 20),
                     'lang' => 'en', 'notes' => $this->notes($c), 'research' => true, 'admin' => self::WHO,
                 ], 60);
@@ -79,7 +79,9 @@ final class AneeWriter
     {
         $qs = (array) $c->questions;
         $more = array_column((array) $c->keywords, 'keyword');
-        $n = trim(($c->angle ? $c->angle . "\n" : '')
+        $n = trim(($c->kind === 'answer' ? 'This is a page of Farmers\' questions: it answers "' . ($qs[0] ?? $c->title) . '" fully and to the point, in ' . ContentRules::ANSWER_WORDS . ' to 800 words. '
+                . 'The title is the question as farmers ask it; the first paragraph is the answer itself; then the details a farmer needs to act on it, and the close questions.' . "\n" : '')
+            . ($c->angle ? $c->angle . "\n" : '')
             . ($qs ? "Answer these questions people ask, as subheadings or in the FAQ:\n- " . implode("\n- ", array_slice($qs, 0, 8)) . "\n" : '')
             . ($more ? 'Also use: ' . implode(', ', array_slice($more, 0, 8)) . ".\n" : '')
             . 'For AI answers: the first paragraph answers the main question directly in 25 to 80 words with the focus keyword; at least 2 subheadings are questions, each answered in its first sentence; '
@@ -91,9 +93,10 @@ final class AneeWriter
     /** anee.io's page in as_site_pages' shape, with a picture anee.io already shows; checked. */
     private function ready(SeoContent $c, array $job, array $p): bool
     {
+        $section = ArticleWriter::aneeSection($c);
         $slug = Str::slug((string) ($p['slug'] ?? '') ?: (string) ($p['title'] ?? $c->focusKeyword));
         $base = mb_substr($slug, 0, 110);
-        for ($i = 2; DB::table('as_site_pages')->where('section', 'blog')->where('slug', $slug)->exists() && $i < 50; $i++) {
+        for ($i = 2; DB::table('as_site_pages')->where('section', $section)->where('slug', $slug)->exists() && $i < 50; $i++) {
             $slug = $base . '-' . $i;
         }
         $paths = array_flip(array_map(fn ($x) => $x['url'], GrowthContext::pages($this->site, 400)));
@@ -111,7 +114,7 @@ final class AneeWriter
         $focus = trim((string) ($p['focusKeyword'] ?? '')) ?: $c->focusKeyword;
         $pic = GrowthContext::pictures($this->site, $focus . ' ' . ($p['title'] ?? ''), 1)[0] ?? null;
         $page = [
-            'section' => 'blog', 'slug' => $slug, 'lang' => in_array($p['lang'] ?? 'en', ['en', 'tl'], true) ? ($p['lang'] ?? 'en') : 'en',
+            'section' => $section, 'slug' => $slug, 'lang' => in_array($p['lang'] ?? 'en', ['en', 'tl'], true) ? ($p['lang'] ?? 'en') : 'en',
             'category' => mb_substr((string) ($p['category'] ?? ''), 0, 60) ?: null, 'title' => mb_substr((string) ($p['title'] ?? $c->title), 0, 200),
             'metaTitle' => mb_substr((string) ($p['metaTitle'] ?? ''), 0, 120), 'metaDescription' => mb_substr((string) ($p['metaDescription'] ?? ''), 0, 320),
             'focusKeyword' => mb_substr($focus, 0, 120),
@@ -120,7 +123,7 @@ final class AneeWriter
             'heroImage' => $pic ? ['src' => $pic['src'], 'alt' => $pic['alt'] ?: mb_substr((string) ($p['title'] ?? $focus), 0, 200), 'credit' => $pic['credit'] ?? ''] : null,
             'blocks' => $blocks,
         ];
-        $checks = ContentRules::check(ContentRules::fromAnee($page));
+        $checks = ContentRules::check(ContentRules::fromAnee($page) + ['kind' => $c->kind]);
         unset($job['error']);
         $c->update([
             'job' => $job + ['doneAt' => Carbon::now()->toIso8601String()], 'page' => ['anee' => $page], 'checks' => $checks, 'score' => ContentRules::score($checks),

@@ -4,6 +4,17 @@
 
 @section('css')
 @include('seo::_css', ['charts' => true, 'flow' => true])
+<style>
+    .seo-auto-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+    .seo-auto-job { display: flex; gap: 10px; align-items: flex-start; border: 1px solid #e9ebf0; border-radius: 8px; padding: 10px 12px; background: #fff; }
+    .seo-auto-job > i { font-size: 20px; color: #556ee6; margin-top: 2px; flex: none; }
+    .seo-auto-job.is-needs { border-color: #f1b44c; background: #fffaf0; }
+    .seo-auto-job.is-needs > i { color: #b7791f; }
+    .seo-auto-job.is-off > i { color: #74788d; }
+    .seo-auto-main { flex: 1; min-width: 0; }
+    .seo-auto-main .badge { font-size: 11px; vertical-align: 1px; }
+    .seo-auto-when { font-size: 12px; }
+</style>
 @endsection
 
 @section('content')
@@ -30,6 +41,56 @@
         @else
             {{-- the numbers --}}
             <div class="axc-kpis" id="seoKpis" aria-live="polite"></div>
+
+            {{-- the autopilot: every job that runs by itself, when, and what stops it --}}
+            @if (!empty($autopilot['jobs']))
+                <div class="card" id="seoAutopilot">
+                    <div class="card-body">
+                        <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-3">
+                            <div>
+                                <h4 class="card-title mb-1 text-dark"><i class="bx bx-rocket me-1 text-primary" aria-hidden="true"></i>What DS AXIS does by itself</h4>
+                                <p class="text-secondary small mb-0">These run on their own, day and night, so the websites get better week after week. What each one finds or changes is in the <a href="{{ route('seo.plans') }}">Action plan</a>, with Undo.</p>
+                            </div>
+                            @if ($autopilot['needs'])
+                                <span class="badge bg-warning text-dark fs-6"><i class="bx bx-error me-1" aria-hidden="true"></i>{{ $autopilot['needs'] }} {{ $autopilot['needs'] === 1 ? 'needs' : 'need' }} you</span>
+                            @else
+                                <span class="badge bg-success fs-6"><i class="bx bx-check me-1" aria-hidden="true"></i>All running</span>
+                            @endif
+                        </div>
+                        <ul class="seo-auto-list list-unstyled mb-0">
+                            @foreach ($autopilot['jobs'] as $j)
+                                <li class="seo-auto-job is-{{ $j['state'] }}">
+                                    <i class="bx {{ $j['icon'] }}" aria-hidden="true"></i>
+                                    <div class="seo-auto-main">
+                                        <strong class="text-dark">{{ $j['name'] }}</strong>
+                                        @if ($j['state'] === 'on')
+                                            <span class="badge bg-success">On</span>
+                                        @elseif ($j['state'] === 'needs')
+                                            <span class="badge bg-warning text-dark">Needs you</span>
+                                        @else
+                                            <span class="badge bg-light text-dark">Off</span>
+                                        @endif
+                                        <small class="text-secondary d-block">{{ $j['what'] }}</small>
+                                        @if ($j['last'] || $j['next'])
+                                            <div class="seo-auto-when text-dark">
+                                                @if ($j['last'])<span>Last: {{ $j['last'] }}</span>@endif
+                                                @if ($j['last'] && $j['next']) · @endif
+                                                @if ($j['next'])<span>Next: {{ $j['next'] }}</span>@endif
+                                            </div>
+                                        @endif
+                                        @if ($j['note'])
+                                            <small class="d-block {{ $j['state'] === 'needs' ? 'text-danger' : 'text-secondary' }}">{{ $j['note'] }}</small>
+                                        @endif
+                                        @if ($j['fix'])
+                                            <a href="{{ $j['fix']['url'] }}" class="btn btn-sm btn-light mt-1">{{ $j['fix']['label'] }}</a>
+                                        @endif
+                                    </div>
+                                </li>
+                            @endforeach
+                        </ul>
+                    </div>
+                </div>
+            @endif
 
             {{-- the pipeline: where the data comes from, what the AI makes of it, what gets fixed --}}
             <div class="card seo-flow-card">

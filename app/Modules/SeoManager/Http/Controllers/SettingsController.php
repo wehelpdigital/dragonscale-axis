@@ -62,6 +62,7 @@ class SettingsController extends SeoController
                 'crawlLimit' => (int) ($s->crawlLimit ?: 30),
                 'autoResearch' => (bool) $s->autoResearch,
                 'researchDays' => $s->researchEvery(),
+                'autoApprove' => \App\Modules\SeoManager\Services\AutoApprove::ready() ? (bool) $s->autoApprove : false,
             ],
             'ub' => $s->ubStatus(),
             'speed' => PageSpeed::state($s),
@@ -170,7 +171,7 @@ class SettingsController extends SeoController
             'crawlLimit' => (int) $request->crawlLimit,
             'autoResearch' => $request->boolean('autoResearch'),
             'researchDays' => $request->filled('researchDays') ? (int) $request->researchDays : $s->researchEvery(),
-        ]);
+        ] + (\App\Modules\SeoManager\Services\AutoApprove::ready() && $request->has('autoApprove') ? ['autoApprove' => $request->boolean('autoApprove')] : []));
 
         return $this->ok('Saved.', $this->state($s));
     }

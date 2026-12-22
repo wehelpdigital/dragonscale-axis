@@ -82,6 +82,11 @@
                                 <input type="number" class="form-control form-control-sm w-auto" id="oResearchDays" name="researchDays" min="3" max="60" step="1">
                                 <span class="small text-secondary">days (each research uses about 10 of the day's Ubersuggest searches)</span>
                             </div>
+                            <div class="form-check form-switch mb-1">
+                                <input class="form-check-input" type="checkbox" role="switch" id="oAutoApprove" name="autoApprove" value="1" aria-describedby="oAutoApproveHelp">
+                                <label class="form-check-label text-dark" for="oAutoApprove">Put the AI's new page titles and descriptions on the pages DS AXIS keeps (TouristGuide.ph, anee.io) by itself, with Undo</label>
+                            </div>
+                            <div class="small text-secondary mb-3 ms-4 ps-1" id="oAutoApproveHelp">At most 10 pages of a site a day, never the same title twice within 4 weeks, never one whose change you undid. Each one is in the Action plan with Undo.</div>
                             <label for="oCrawl" class="form-label">Pages to read in each check</label>
                             <div class="d-flex gap-2 align-items-center">
                                 <input type="number" class="form-control w-auto" id="oCrawl" name="crawlLimit" min="5" max="200" step="1">
@@ -142,7 +147,7 @@
                 </div>
 
                 {{-- Claude --}}
-                <div class="card">
+                <div class="card" id="ai">
                     <div class="card-body">
                         <h4 class="card-title text-dark mb-1"><i class="bx bx-bot me-1"></i>AI: Claude</h4>
                         <p class="small text-secondary">Writes the findings, the "what to do" list and the new titles and descriptions. Your own key from
@@ -333,6 +338,7 @@
         const o = S.options;
         $('#oDaily').prop('checked', o.dailyAnalyze); $('#oCrawl').val(o.crawlLimit);
         $('#oResearch').prop('checked', o.autoResearch); $('#oResearchDays').val(o.researchDays);
+        $('#oAutoApprove').prop('checked', o.autoApprove !== false);
         const sp = S.speed, last = sp.last, on = !!(last && last.ok);
         const WAY = { key: 'With your API key', account: 'With the Google service account' };
         const tried = (t) => '<div class="mt-1"><strong>' + WAY[t.way] + ':</strong> ' + esc(t.message) + (t.link ? ' <a href="' + esc(t.link) + '" target="_blank" rel="noopener">Open that page in Google Cloud<i class="bx bx-link-external ms-1" aria-hidden="true"></i></a>' : '') +
@@ -411,7 +417,7 @@
     $('#oForm').on('submit', function (e) {
         e.preventDefault();
         Seo.post(R.options, { dailyAnalyze: $('#oDaily').is(':checked') ? 1 : 0, crawlLimit: $('#oCrawl').val(),
-            autoResearch: $('#oResearch').is(':checked') ? 1 : 0, researchDays: $('#oResearchDays').val() })
+            autoResearch: $('#oResearch').is(':checked') ? 1 : 0, researchDays: $('#oResearchDays').val(), autoApprove: $('#oAutoApprove').is(':checked') ? 1 : 0 })
             .then((res) => { toastr.success(res.message); S = res.data; render(); });
     });
     // the PageSpeed key: Google's own test of a page takes up to a minute

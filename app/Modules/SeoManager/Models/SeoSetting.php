@@ -25,7 +25,7 @@ class SeoSetting extends BaseModel
         'usersId', 'googleEmail', 'aiModel', 'aiEffort', 'extTokenHint', 'extSeenAt', 'extVersion',
         'extJobsOn', 'dailyAnalyze', 'crawlLimit', 'autoResearch', 'researchDays', 'delete_status',
         'appTokenHint', 'appPairedAt', 'appSeenAt', 'appVersion', 'appMachine', 'appSites', 'autoFix', 'fixDays', 'fixTime', 'fixRequestedAt',
-        'readyNew', 'autoAnalyze', 'analyzeDays', 'analyzeTime', 'lastAutoAnalyzeAt', 'growth',
+        'readyNew', 'autoAnalyze', 'analyzeDays', 'analyzeTime', 'lastAutoAnalyzeAt', 'growth', 'autoApprove',
     ];
 
     protected $hidden = ['googleCredentials', 'aiKey', 'extTokenHash', 'psiKey', 'ubAuth', 'appTokenHash'];
@@ -41,7 +41,7 @@ class SeoSetting extends BaseModel
      * keywords to collect, the articles to write, the least searches a month and the most SEO difficulty a
      * keyword may have, the Ubersuggest searches and research rounds one week may spend.
      */
-    const GROWTH = ['on' => true, 'day' => 1, 'time' => '07:00', 'keywords' => 30, 'articles' => 2, 'minVolume' => 50, 'maxSd' => 40, 'lookups' => 12, 'rounds' => 4];
+    const GROWTH = ['on' => true, 'day' => 1, 'time' => '07:00', 'keywords' => 30, 'articles' => 2, 'answers' => 3, 'minVolume' => 50, 'maxSd' => 40, 'lookups' => 12, 'rounds' => 4];
 
     protected $casts = [
         'extSeenAt' => 'datetime',
@@ -57,6 +57,7 @@ class SeoSetting extends BaseModel
         'autoFix' => 'boolean',
         'fixRequestedAt' => 'datetime',
         'readyNew' => 'boolean',
+        'autoApprove' => 'boolean',   // the autopilot puts Claude's titles / descriptions on the pages DS AXIS keeps (Services\AutoApprove)
         'autoAnalyze' => 'boolean',
         'lastAutoAnalyzeAt' => 'datetime',
         'growth' => 'array',
@@ -82,7 +83,7 @@ class SeoSetting extends BaseModel
 
         return [
             'on' => (bool) $g['on'], 'day' => $int($g['day'], 1, 7, 1), 'time' => preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', (string) $g['time']) ? $g['time'] : '07:00',
-            'keywords' => $int($g['keywords'], 5, 100, 30), 'articles' => $int($g['articles'], 0, 10, 2), 'minVolume' => $int($g['minVolume'], 0, 100000, 50),
+            'keywords' => $int($g['keywords'], 5, 100, 30), 'articles' => $int($g['articles'], 0, 10, 2), 'answers' => $int($g['answers'], 0, 10, 3), 'minVolume' => $int($g['minVolume'], 0, 100000, 50),
             'maxSd' => $int($g['maxSd'], 1, 100, 40), 'lookups' => $int($g['lookups'], 1, 60, 12), 'rounds' => $int($g['rounds'], 1, 8, 4),
         ];
     }
@@ -90,7 +91,7 @@ class SeoSetting extends BaseModel
     public static function for(int $userId): self
     {
         return static::active()->forUser($userId)->first()
-            ?? static::create(['usersId' => $userId, 'aiEffort' => 'medium', 'extJobsOn' => true, 'dailyAnalyze' => true, 'crawlLimit' => 30, 'autoResearch' => true, 'researchDays' => 7, 'delete_status' => 'active']);
+            ?? static::create(['usersId' => $userId, 'aiEffort' => 'medium', 'extJobsOn' => true, 'dailyAnalyze' => true, 'crawlLimit' => 30, 'autoResearch' => true, 'researchDays' => 7, 'readyNew' => true, 'delete_status' => 'active'])->refresh();   // refresh: the columns' own defaults (autoApprove, …) read back
     }
 
     // ---- Google service account ----

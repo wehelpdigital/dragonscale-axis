@@ -8,6 +8,8 @@ use App\Modules\SeoManager\Models\SeoGrowthQuestion;
 use App\Modules\SeoManager\Models\SeoGrowthRun;
 use App\Modules\SeoManager\Models\SeoPageChange;
 use App\Modules\SeoManager\Models\SeoSetting;
+use App\Modules\SeoManager\Models\SeoSite;
+use App\Modules\SeoManager\Services\Analyzer;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use App\Modules\SeoManager\Services\Growth\ContentRules;
 use App\Modules\SeoManager\Services\Growth\Growth;
@@ -76,10 +78,33 @@ class GrowthController extends SeoController
             ],
             'keywords' => (clone $kw)->orderByRaw("CASE status WHEN 'good' THEN 0 WHEN 'used' THEN 1 WHEN 'weak' THEN 2 ELSE 3 END")->orderByDesc('score')->limit(300)
                 ->get(['keyword', 'volume', 'sd', 'cpc', 'intent', 'place', 'status', 'why', 'seed', 'round', 'contentId'])->all(),
-            'questions' => SeoGrowthQuestion::active()->where('siteId', $site->id)->orderByDesc('id')->limit(200)->get(['id', 'text', 'kind', 'source', 'keyword', 'contentId'])->all(),
+            'questions' => $this->questions($site, $contents),
             'contents' => $contents->map(fn (SeoContent $c) => $this->brief($c))->values()->all(),
             'open' => (bool) $runs->first(fn ($r) => $r->open()),
         ]);
+    }
+
+    /** What people ask, each with where it is answered: an article or answer page (and how far it is), a page of the site, or left out. */
+    private function questions(SeoSite $site, $contents): array
+    {
+        $cols = ['id', 'text', 'kind', 'source', 'keyword', 'contentId'];
+        $more = \Illuminate\Support\Facades\Schema::hasColumn('seo_growth_questions', 'useAs');
+        $list = SeoGrowthQuestion::active()->where('siteId', $site->id)->orderByDesc('id')->limit(200)->get($more ? array_merge($cols, ['useAs', 'pageUrl', 'itemId']) : $cols);
+        $byId = $contents->keyBy('id');
+        $missing = $list->pluck('contentId')->filter()->unique()->reject(fn ($id) => isset($byId[$id]));
+        if ($missing->isNotEmpty()) {
+            $byId = $byId->union(SeoContent::whereIn('id', $missing)->get(['id', 'status', 'kind', 'title', 'focusKeyword'])->keyBy('id'));
+        }
+
+        return $list->map(function ($q) use ($byId) {
+            $c = $q->contentId ? ($byId[$q->contentId] ?? null) : null;
+
+            return [
+                'id' => $q->id, 'text' => $q->text, 'kind' => $q->kind, 'source' => $q->source, 'keyword' => $q->keyword, 'contentId' => $q->contentId,
+                'useAs' => $q->useAs ?? ($q->contentId ? 'article' : null), 'page' => $q->pageUrl ? Analyzer::pathOf($q->pageUrl) : null, 'itemId' => $q->itemId ?? null,
+                'content' => $c ? ['status' => $c->status, 'kind' => $c->kind, 'title' => $c->title ?: $c->focusKeyword] : null,
+            ];
+        })->values()->all();
     }
 
     private function brief(SeoContent $c): array
@@ -140,12 +165,13 @@ class GrowthController extends SeoController
     {
         $v = Validator::make($request->all(), [
             'on' => 'required|boolean', 'day' => 'required|integer|between:1,7', 'time' => ['required', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
-            'keywords' => 'required|integer|between:5,100', 'articles' => 'required|integer|between:0,10', 'minVolume' => 'required|integer|between:0,100000',
+            'keywords' => 'required|integer|between:5,100', 'articles' => 'required|integer|between:0,10', 'answers' => 'nullable|integer|between:0,10', 'minVolume' => 'required|integer|between:0,100000',
             'maxSd' => 'required|integer|between:1,100', 'lookups' => 'required|integer|between:1,60', 'rounds' => 'required|integer|between:1,8',
             'sites' => 'nullable|array', 'sites.*' => 'integer',
         ], [
             'time.regex' => 'Give the time as HH:MM, for example 07:00.',
             'articles.between' => 'From 0 to 10 articles a week per website.',
+            'answers.between' => 'From 0 to 10 answer pages a week per website.',
             'keywords.between' => 'From 5 to 100 good keywords a week.',
         ]);
         if ($v->fails()) {
@@ -153,7 +179,8 @@ class GrowthController extends SeoController
         }
         $d = $v->validated();
         $s = SeoSetting::for($this->uid());
-        $s->forceFill(['growth' => ['on' => (bool) $d['on']] + array_map('intval', array_intersect_key($d, array_flip(['day', 'keywords', 'articles', 'minVolume', 'maxSd', 'lookups', 'rounds']))) + ['time' => $d['time']]])->save();
+        $d['answers'] ??= $s->growth()['answers'];
+        $s->forceFill(['growth' => ['on' => (bool) $d['on']] + array_map('intval', array_intersect_key($d, array_flip(['day', 'keywords', 'articles', 'answers', 'minVolume', 'maxSd', 'lookups', 'rounds']))) + ['time' => $d['time']]])->save();
         $on = array_map('intval', $d['sites'] ?? []);
         foreach ($this->sites() as $site) {
             $site->update(['growthOn' => in_array((int) $site->id, $on, true)]);

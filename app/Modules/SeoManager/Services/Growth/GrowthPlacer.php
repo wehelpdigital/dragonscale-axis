@@ -4,12 +4,14 @@ namespace App\Modules\SeoManager\Services\Growth;
 
 use App\Modules\SeoManager\Models\SeoContent;
 use App\Modules\SeoManager\Models\SeoGrowthKeyword;
+use App\Modules\SeoManager\Models\SeoGrowthQuestion;
 use App\Modules\SeoManager\Models\SeoGrowthRun;
 use App\Modules\SeoManager\Models\SeoKeyword;
 use App\Modules\SeoManager\Models\SeoPageChange;
 use App\Modules\SeoManager\Models\SeoPlanBatch;
 use App\Modules\SeoManager\Models\SeoPlanItem;
 use App\Modules\SeoManager\Models\SeoSite;
+use App\Modules\SeoManager\Services\Analyzer;
 use App\Modules\SeoManager\Services\Desktop\Content\AneePages;
 use App\Modules\SeoManager\Services\Desktop\Content\ContentError;
 use App\Modules\SeoManager\Services\Desktop\Content\TgBlogPosts;
@@ -22,7 +24,9 @@ use RuntimeException;
 
 /**
  * The week's articles go into the action plan as one batch of their own ("Content growth, week of ..."),
- * a "New page" thing each, checked on the live website like every other thing once it is done. anee.io's
+ * a "New page" thing each (answer pages too: "New answer"), checked on the live website like every other
+ * thing once it is done; with them, for each page of the site that gets a section of answers to what people
+ * ask (GrowthAnswers), an "Answer what people ask on ..." thing for the desktop app (check: answers). anee.io's
  * and TouristGuide.ph's articles DS AXIS publishes itself (when the batch is switched "Ready to be fixed",
  * or with Publish on the Content growth page), with Undo; every other site's go to the desktop app,
  * which adds them in the site's code (DesktopApp::codeJob hands it the whole article).
@@ -35,26 +39,40 @@ final class GrowthPlacer
     public static function place(SeoGrowthRun $run, SeoSite $site): int
     {
         $contents = SeoContent::active()->where('runId', $run->id)->where('status', SeoContent::WRITTEN)->whereNull('itemId')->orderByDesc('priority')->get();
-        if ($contents->isEmpty() || !PlanOwn::ready()) {
+        $onPages = self::pageQuestions($site);
+        if (($contents->isEmpty() && $onPages->isEmpty()) || !PlanOwn::ready()) {
             return 0;
         }
         $label = mb_substr('Content growth: ' . $site->name . ', week of ' . Carbon::parse($run->week)->format('j M Y'), 0, 120);
-        $batch = DB::transaction(function () use ($run, $site, $contents, $label) {
+        $batch = DB::transaction(function () use ($run, $site, $contents, $onPages, $label) {
             $batch = $run->batchId ? SeoPlanBatch::active()->where('status', SeoPlanBatch::OPEN)->find($run->batchId) : null;
             if (!$batch) {
-                $batch = PlanMaker::newBatch((int) $run->usersId, $site->businessKey, 0);
+                $batch = PlanMaker::newBatch((int) $run->usersId, $site->businessKey, 0, in_array(GrowthContext::format($site), ['anee', 'tg'], true));
                 $batch->update(['madeBy' => Growth::WHO, 'label' => $label]);
             }
             $order = (int) SeoPlanItem::where('batchId', $batch->id)->max('itemOrder');
             foreach ($contents as $c) {
                 $i = SeoPlanItem::create([
                     'usersId' => $run->usersId, 'planId' => 0, 'batchId' => $batch->id, 'siteId' => $site->id, 'itemOrder' => ++$order, 'taskGroup' => 'new', 'area' => 'content',
-                    'title' => mb_substr('New article: ' . ($c->title ?: $c->focusKeyword), 0, 255), 'what' => self::what($c, $site), 'why' => $c->angle,
+                    'title' => mb_substr(($c->kind === 'answer' ? 'New answer: ' : 'New article: ') . ($c->title ?: $c->focusKeyword), 0, 255), 'what' => self::what($c, $site), 'why' => $c->angle,
                     'url' => null, 'keyword' => $c->focusKeyword, 'impact' => $c->priority >= 7 ? 'high' : 'medium', 'effort' => 'low',
                     'issueIds' => [], 'sources' => ['ubersuggest', 'claude'], 'writtenBy' => Growth::BY, 'checkRule' => ['type' => 'new_page', 'value' => mb_substr($c->focusKeyword, 0, 190)],
                     'status' => SeoPlanItem::TODO, 'delete_status' => 'active',
                 ]);
                 $c->update(['itemId' => $i->id, 'batchId' => $batch->id]);
+            }
+            // the pages of the site that answer what people ask, a section each
+            foreach ($onPages as $url => $qs) {
+                $texts = $qs->pluck('text')->map(fn ($t) => (string) $t)->values()->all();
+                $i = SeoPlanItem::create([
+                    'usersId' => $run->usersId, 'planId' => 0, 'batchId' => $batch->id, 'siteId' => $site->id, 'itemOrder' => ++$order, 'taskGroup' => 'pages', 'area' => 'content',
+                    'title' => mb_substr('Answer what people ask on ' . Analyzer::pathOf($url), 0, 255), 'what' => self::onPageWhat($url, $texts),
+                    'why' => 'People ask these on Google and AI assistants, and this page is where the answer belongs. A page that answers them in a few direct sentences is the one Google\'s answers and AI assistants quote.',
+                    'url' => mb_substr($url, 0, 500), 'keyword' => null, 'impact' => 'medium', 'effort' => 'low', 'issueIds' => [], 'sources' => ['claude'], 'writtenBy' => Growth::BY,
+                    'checkRule' => ['type' => 'answers', 'value' => count($texts) . ' question' . (count($texts) === 1 ? '' : 's'), 'questions' => $texts],
+                    'status' => SeoPlanItem::TODO, 'delete_status' => 'active',
+                ]);
+                SeoGrowthQuestion::whereIn('id', $qs->pluck('id'))->update(['itemId' => $i->id]);
             }
             // TouristGuide.ph's blog page does not send FAQ data yet: once, a thing for the desktop app
             if ($contents->contains('format', 'tg') && !SeoPlanItem::where('siteId', $site->id)->where('title', self::TG_FAQ)->where('delete_status', 'active')->exists()) {
@@ -81,20 +99,45 @@ final class GrowthPlacer
         }
         Plans::forget((int) $run->usersId);
 
-        return $contents->count();
+        return $contents->count() + $onPages->count();
+    }
+
+    /** The questions GrowthAnswers gave to pages of the site and no thing has yet: url => questions. */
+    private static function pageQuestions(SeoSite $site)
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasColumn('seo_growth_questions', 'useAs')) {
+            return collect();
+        }
+
+        return SeoGrowthQuestion::active()->where('siteId', $site->id)->where('useAs', SeoGrowthQuestion::PAGE)->whereNull('itemId')->whereNotNull('pageUrl')
+            ->orderBy('id')->get(['id', 'text', 'pageUrl'])->groupBy('pageUrl')->map(fn ($g) => $g->take(GrowthAnswers::PER_PAGE));
+    }
+
+    private static function onPageWhat(string $url, array $questions): string
+    {
+        return 'Add answers to what people ask to ' . $url . '. Under a heading "Frequently asked questions" near the end of the page (or in the one it has), put each question below as a subheading (H3), '
+            . 'written as people ask it (fix only its spelling and grammar), and answer it in its first sentence, in 2 to 4 short sentences in the page\'s own voice. Research what you do not know; numbers, '
+            . 'dates and prices only when you found them in a trusted source. Where the page already has a part about a question, answer it there and keep the question as that part\'s subheading. '
+            . 'Send the questions and answers as FAQPage structured data too, when the page does not have it. Change nothing else on the page.' . "\nThe questions:\n- " . implode("\n- ", $questions);
     }
 
     private static function what(SeoContent $c, SeoSite $site): string
     {
+        return self::whatPage($c, $site) . ((array) $c->questions ? "\nIt answers what people ask:\n- " . implode("\n- ", array_slice((array) $c->questions, 0, 10)) : '');
+    }
+
+    private static function whatPage(SeoContent $c, SeoSite $site): string
+    {
         $searches = $c->volume ? ' (' . number_format($c->volume) . ' searches a month)' : '';
         if ($c->format === 'article') {
-            return 'Add this new article to ' . $site->name . ' for the search "' . $c->focusKeyword . '"' . $searches . '. Everything is ready in "article": the text as HTML, the title, the description, '
+            return 'Add this new ' . ($c->kind === 'answer' ? 'answer page' : 'article') . ' to ' . $site->name . ' for the search "' . $c->focusKeyword . '"' . $searches . '. Everything is ready in "article": the text as HTML, the title, the description, '
                 . 'the address to use (path), the JSON-LD, the meta / Open Graph / Twitter tags, and the pictures to use (with their alt, title and caption; "shows" says what each should show: '
                 . 'use a picture the site already has that shows it, or leave that picture out). Put it where the site keeps its articles or guides, in its own layout, with a link to it from the list of articles, '
                 . 'and add it to the sitemap. Change no words of the text.';
         }
 
-        return 'DS AXIS wrote this article for the search "' . $c->focusKeyword . '"' . $searches . ' and puts it on ' . GrowthContext::where($c->format)
+        return 'DS AXIS wrote this ' . ($c->kind === 'answer' ? 'answer page' : 'article') . ' for the search "' . $c->focusKeyword . '"' . $searches . ' and puts it on '
+            . ($c->format === 'anee' && $c->kind === 'answer' ? 'anee.io\'s Farmers\' questions' : GrowthContext::where($c->format))
             . ' when this batch is switched "Ready to be fixed", or at once with Publish in SEO Manager > Content growth. Read it there first; Undo takes it down again.';
     }
 
@@ -116,7 +159,7 @@ final class GrowthPlacer
                 if ($c->format === 'anee') {
                     $store = new AneePages();
                     $page = $c->page['anee'] ?? null;
-                    $file = 'blog/' . ($page['slug'] ?? '') . '.json';
+                    $file = ($page['section'] ?? 'blog') . '/' . ($page['slug'] ?? '') . '.json';   // an answer page: questions/...
                 } else {
                     $store = new TgBlogPosts();
                     $page = ($c->page['post'] ?? null) ? $c->page['post'] + ['authorId' => (int) $c->usersId] : null;

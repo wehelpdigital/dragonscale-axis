@@ -104,6 +104,32 @@ final class Google
         throw new RuntimeException('Search Console did not take the sitemap: ' . $msg, $res->status());
     }
 
+    const INSPECT_API = 'https://searchconsole.googleapis.com/v1/urlInspection/index:inspect';
+
+    /**
+     * URL Inspection (read-only, 2,000 a day per property): is the page on Google? Returns [indexed, verdict
+     * (PASS / NEUTRAL / FAIL / PARTIAL), coverage ("Submitted and indexed", "Crawled - currently not indexed",
+     * "URL is unknown to Google" ...), lastCrawl (ISO time or null), link (the page's inspection in Search Console)].
+     * Google's refusal is a RuntimeException with its HTTP status as the code.
+     */
+    public function inspect(string $property, string $url): array
+    {
+        $res = Http::withToken(GoogleAuth::token($this->creds, GoogleAuth::GSC))->timeout(30)
+            ->post(self::INSPECT_API, ['inspectionUrl' => $url, 'siteUrl' => $property, 'languageCode' => 'en-US']);
+        if (!$res->successful()) {
+            throw new RuntimeException('Search Console\'s URL inspection: ' . ($res->json('error.message') ?: 'HTTP ' . $res->status()), $res->status());
+        }
+        $r = (array) $res->json('inspectionResult.indexStatusResult', []);
+        $verdict = strtoupper((string) ($r['verdict'] ?? ''));
+        $coverage = trim((string) ($r['coverageState'] ?? ''));
+        $indexed = $verdict === 'PASS' || ($coverage !== '' && preg_match('/\bindexed\b/i', $coverage) && !preg_match('/not indexed|unknown/i', $coverage));
+
+        return [
+            'indexed' => (bool) $indexed, 'verdict' => $verdict ?: null, 'coverage' => $coverage ?: null,
+            'lastCrawl' => ($r['lastCrawlTime'] ?? null) ?: null, 'link' => (string) $res->json('inspectionResult.inspectionResultLink', '') ?: null,
+        ];
+    }
+
     /**
      * Where to send a site's sitemap: its property on which the account is Owner or Full (the one typed in first),
      * else the one it would read from, so Google answers and DS AXIS can say why. seen = the properties of this site

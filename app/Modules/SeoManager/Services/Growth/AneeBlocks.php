@@ -11,7 +11,7 @@ use App\Modules\SeoManager\Models\SeoSite;
  */
 final class AneeBlocks
 {
-    public static function fromArticle(array $a, SeoSite $site): array
+    public static function fromArticle(array $a, SeoSite $site, string $section = 'blog'): array
     {
         $blocks = [];
         if ($a['takeaways']) {
@@ -48,7 +48,7 @@ final class AneeBlocks
         }
 
         return [
-            'section' => 'blog', 'slug' => $a['slug'], 'lang' => 'en', 'category' => mb_substr($a['category'], 0, 60) ?: null, 'title' => mb_substr($a['title'], 0, 200),
+            'section' => $section, 'slug' => $a['slug'], 'lang' => 'en', 'category' => mb_substr($a['category'], 0, 60) ?: null, 'title' => mb_substr($a['title'], 0, 200),
             'metaTitle' => mb_substr($a['metaTitle'], 0, 120), 'metaDescription' => mb_substr($a['metaDescription'], 0, 320), 'focusKeyword' => mb_substr($a['focusKeyword'], 0, 120),
             'keywords' => array_values(array_unique(array_merge([$a['focusKeyword']], $a['synonyms']))), 'excerpt' => $a['excerpt'], 'heroImage' => $hero, 'blocks' => $blocks,
         ];

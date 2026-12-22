@@ -17,7 +17,7 @@ class SeoGrowthRun extends BaseModel
     const DONE = 'done';
     const FAILED = 'failed';
 
-    const STEPS = ['research' => 'Keyword research', 'questions' => 'What people ask', 'plan' => 'Article ideas', 'write' => 'Writing', 'place' => 'Into the action plan'];
+    const STEPS = ['research' => 'Keyword research', 'questions' => 'What people ask', 'plan' => 'Article ideas', 'answers' => 'Answers to what people ask', 'write' => 'Writing', 'place' => 'Into the action plan'];
 
     protected $fillable = [
         'usersId', 'siteId', 'week', 'trigger', 'status', 'step', 'steps', 'rounds', 'lookups', 'found', 'picked', 'questions', 'ideas', 'written',

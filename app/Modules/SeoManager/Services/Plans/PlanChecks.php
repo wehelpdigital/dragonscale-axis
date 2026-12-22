@@ -16,6 +16,7 @@ use App\Modules\SeoManager\Services\Checks\DeepChecks;
 use App\Modules\SeoManager\Services\Checks\SiteProbe;
 use App\Modules\SeoManager\Services\Crawler;
 use App\Modules\SeoManager\Services\GoalAdvisor;
+use App\Modules\SeoManager\Services\IndexWatch;
 use App\Modules\SeoManager\Services\PageSpeed;
 use App\Modules\SeoManager\Support\SeoBadge;
 use Carbon\Carbon;
@@ -184,6 +185,20 @@ final class PlanChecks
 
     // ------------------------------------------------------------------ one item
 
+    /** Is the page on Google now? IndexWatch asks Google's URL Inspection every few days. */
+    private static function onGoogle(SeoIssue $i): array
+    {
+        $c = $i->url ? IndexWatch::of((int) $i->siteId, $i->url) : null;
+        if (!$c) {
+            return self::is(SeoPlanItem::UNSEEN, 'DS AXIS does not ask Google about this page, so it counts as you say.');
+        }
+        if ($c->state === \App\Modules\SeoManager\Models\SeoIndexCheck::INDEXED) {
+            return self::is(SeoPlanItem::OK, 'Google has it now' . ($c->indexedAt ? ' (seen on ' . $c->indexedAt->timezone('Asia/Manila')->format('Y-m-d') . ')' : '') . '.');
+        }
+
+        return self::is(SeoPlanItem::WAITING, 'Google does not have it yet' . ($c->coverage ? ' ("' . $c->coverage . '")' : '') . '. DS AXIS asks Google again every few days.');
+    }
+
     private static function is(string $state, string $note, array $details = []): array
     {
         return ['state' => $state, 'note' => $note, 'details' => $details];
@@ -200,6 +215,8 @@ final class PlanChecks
             case 'h1_has':
             case 'text_has':
                 return $this->has($item, $site, $type, $value);
+            case 'answers':
+                return $this->answers($item);
             case 'page_changed':
                 return $item->url ? $this->changed($item, $item->url) : self::is(SeoPlanItem::UNSEEN, 'There is no page to look at for this one; it counts as you say.');
             case 'new_page':
@@ -301,6 +318,7 @@ final class PlanChecks
             'ub_keyword_gap', 'ub_content_idea' => $this->newPage($item, $site, $item->resultUrl ?: $i->url, (string) ($i->evidence['keyword'] ?? $i->subject), (bool) $i->url),
             'ub_link_target' => $this->linkFrom($item, $site, (string) ($i->evidence['domain'] ?? $i->subject)),
             'link_opportunities' => $this->anyLink($site, (array) ($i->evidence['domains'] ?? [])),
+            'not_indexed' => self::onGoogle($i),
             default => $i->url ? $this->changed($item, $i->url) : self::is(SeoPlanItem::UNSEEN, 'Nothing on the website shows this one, so it counts as you say.'),
         };
     }
@@ -684,6 +702,46 @@ final class PlanChecks
 
         return $found ? self::is(SeoPlanItem::OK, 'The ' . $label . ' of the page says "' . self::cut($words) . '" now.')
             : self::is(SeoPlanItem::MISSING, '"' . self::cut($words) . '" is not in the ' . $label . ' of the page yet' . ($type === 'text_has' ? '' : ': "' . self::cut($text) . '"') . '.');
+    }
+
+    /**
+     * A page given answers to what people ask (content growth): at least half of the questions are on it, as
+     * they were given or with their words in the same order (a word or two more between them is fine).
+     */
+    private function answers(SeoPlanItem $item): array
+    {
+        $qs = array_values(array_filter(array_map(fn ($q) => trim((string) $q), (array) ($item->checkRule['questions'] ?? []))));
+        if (!$item->url || !$qs) {
+            return self::is(SeoPlanItem::UNSEEN, 'There is nothing to look for; it counts as you say.');
+        }
+        $p = $this->page($item->url);
+        if ($no = $this->notReadable($p, $item->url)) {
+            return $no;
+        }
+        $text = self::plain((string) ($p['text'] ?? ''));
+        $missing = array_values(array_filter($qs, fn ($q) => !self::asked($text, $q)));
+        $have = count($qs) - count($missing);
+        $details = ['questions' => count($qs), 'found' => $have, 'notFound' => $missing];
+
+        return $have * 2 >= count($qs)
+            ? self::is(SeoPlanItem::OK, 'The page answers ' . $have . ' of the ' . count($qs) . ' questions now.', $details)
+            : self::is(SeoPlanItem::MISSING, 'The page has ' . $have . ' of the ' . count($qs) . ' questions yet; not found: "' . self::cut($missing[0]) . '"' . (count($missing) > 1 ? ' and ' . (count($missing) - 1) . ' more' : '') . '.', $details);
+    }
+
+    /** Is the question on the page ($text: plain): as it is, or its words in the same order with at most two more between them. */
+    private static function asked(string $text, string $question): bool
+    {
+        $q = self::plain($question);
+        if ($q === '' || str_contains($text, $q)) {
+            return $q !== '';
+        }
+        $words = preg_split('/\s+/u', $q, -1, PREG_SPLIT_NO_EMPTY);
+        if (count($words) < 3) {
+            return false;
+        }
+        $re = '/\b' . implode('(?:\s+\S+){0,2}?\s+', array_map(fn ($w) => preg_quote($w, '/') . '(?:s|es)?', $words)) . '\b/u';
+
+        return (bool) @preg_match($re, $text);
     }
 
     /** The page for a keyword: it opens, Google may show it, and its title or main heading says the keyword. */

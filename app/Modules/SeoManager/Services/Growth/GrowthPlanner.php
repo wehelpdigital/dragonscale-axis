@@ -7,6 +7,7 @@ use App\Modules\SeoManager\Models\SeoGrowthKeyword;
 use App\Modules\SeoManager\Models\SeoGrowthQuestion;
 use App\Modules\SeoManager\Models\SeoGrowthRun;
 use App\Modules\SeoManager\Models\SeoSite;
+use App\Modules\SeoManager\Services\Plans\Learned;
 use App\Modules\SeoManager\Services\SeoAi;
 
 /**
@@ -29,7 +30,7 @@ final class GrowthPlanner
     public function plan(): array
     {
         $keywords = SeoGrowthKeyword::active()->where('siteId', $this->site->id)->where('status', SeoGrowthKeyword::GOOD)->orderByDesc('score')->limit(self::KEYWORDS)->get();
-        $questions = SeoGrowthQuestion::active()->where('siteId', $this->site->id)->whereNull('contentId')->orderByDesc('id')->limit(self::QUESTIONS)->get();
+        $questions = SeoGrowthQuestion::active()->where('siteId', $this->site->id)->whereNull('contentId')->whereNull('useAs')->orderByDesc('id')->limit(self::QUESTIONS)->get();
         $ideas = SeoContent::active()->where('siteId', $this->site->id)->get(['focusKeyword', 'title', 'status']);
         $made = 0;
         if ($keywords->isNotEmpty()) {
@@ -57,6 +58,7 @@ final class GrowthPlanner
             'questions' => $questions->map(fn ($q) => [$q->id, $q->text, $q->kind])->values()->all(),
             'pagesItHas' => array_map(fn ($p) => array_filter([$p['url'], $p['title'], $p['keyword']]), $pages),
             'ideasAlready' => $ideas->map(fn ($i) => $i->title ?: $i->focusKeyword)->values()->all(),
+            'howOurArticlesDo' => Learned::articles($this->site),
             'keywordsTaken' => array_values(array_unique($taken)),
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), [
             'type' => 'object', 'additionalProperties' => false, 'required' => ['ideas'],
@@ -102,7 +104,7 @@ final class GrowthPlanner
                 'keywords' => array_values($more), 'questions' => array_values($qs), 'angle' => mb_substr(trim((string) ($x['angle'] ?? '')), 0, 1500),
                 'priority' => max(1, min(10, (int) ($x['priority'] ?? 5))), 'title' => mb_substr(trim((string) ($x['title'] ?? '')), 0, 255) ?: null, 'delete_status' => 'active',
             ]);
-            SeoGrowthQuestion::whereIn('id', array_keys($qs))->update(['contentId' => $c->id]);
+            SeoGrowthQuestion::whereIn('id', array_keys($qs))->update(['contentId' => $c->id, 'useAs' => $c->kind === 'answer' ? SeoGrowthQuestion::ANSWER : SeoGrowthQuestion::ARTICLE]);
             SeoGrowthKeyword::where('siteId', $this->site->id)->whereIn('keyword', array_merge([$focus], array_keys($more)))->update(['status' => SeoGrowthKeyword::USED, 'contentId' => $c->id]);
             $made++;
         }
@@ -122,16 +124,17 @@ Make up to ideasWanted article ideas:
 - kind: guide, howto (steps), list, comparison, answer (one question answered fully) or local (a place).
 - priority: 1 to 10, 10 = write first (most reachable searches, closest to what the business sells).
 Never an idea that repeats a page the site has or an idea already there.
+howOurArticlesDo are the articles written before and what Google does with them (the last 28 days: times seen, clicks, place; onGoogle). Next to the topics whose articles are seen and clicked, give more ideas (the questions they leave open, the next step a reader takes) and a higher priority. A topic whose article Google does not show after weeks needs another angle or an easier keyword, never the same article again.
 TXT;
 
-    /** The week's articles: the best ideas waiting (older ones too), so many a week as the settings say. */
+    /** The week's articles: the best ideas waiting (older ones too), so many a week as the settings say. Answer pages are GrowthAnswers' (their own number a week). */
     private function pick(): int
     {
-        $n = $this->set['articles'] - SeoContent::where('runId', $this->run->id)->whereIn('status', [SeoContent::WRITING, SeoContent::WRITTEN])->count();
+        $n = $this->set['articles'] - SeoContent::where('runId', $this->run->id)->where('kind', '!=', 'answer')->whereIn('status', [SeoContent::WRITING, SeoContent::WRITTEN])->count();
         if ($n <= 0) {
             return 0;
         }
-        $ideas = SeoContent::active()->where('siteId', $this->site->id)->where('status', SeoContent::IDEA)
+        $ideas = SeoContent::active()->where('siteId', $this->site->id)->where('status', SeoContent::IDEA)->where('kind', '!=', 'answer')
             ->orderByDesc('priority')->orderByDesc('volume')->orderBy('id')->limit($n)->get();
         foreach ($ideas as $c) {
             $c->update(['status' => SeoContent::WRITING, 'runId' => $this->run->id, 'format' => $this->format, 'tries' => 0, 'error' => null]);

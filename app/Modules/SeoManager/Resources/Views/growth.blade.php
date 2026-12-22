@@ -34,6 +34,7 @@
     .gr-scroll { max-height: 420px; overflow: auto; }
     .gr-q { display: flex; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eef0f4; font-size: 13px; color: #191919; }
     .gr-q:last-child { border-bottom: 0; }
+    .gr-q-where { display: block; font-size: 12px; color: #495057; margin-top: 2px; }
     .gr-q .badge { flex: 0 0 auto; align-self: flex-start; font-weight: 500; }
     .gr-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
     .gr-check { display: flex; gap: 6px; font-size: 13px; color: #191919; padding: 3px 0; }
@@ -125,12 +126,17 @@
                                 <input type="time" class="form-control form-control-sm" id="grTime" name="time" value="{{ $set['time'] }}">
                             </div>
                             <div class="col-sm-6 col-lg-3">
-                                <label class="form-label" for="grArticles">Articles a week, per website</label>
-                                <input type="number" min="0" max="10" class="form-control form-control-sm" id="grArticles" name="articles" value="{{ $set['articles'] }}">
+                                <label class="form-label" for="grSetArticles">Articles a week, per website</label>
+                                <input type="number" min="0" max="10" class="form-control form-control-sm" id="grSetArticles" name="articles" value="{{ $set['articles'] }}">
                             </div>
                             <div class="col-sm-6 col-lg-3">
-                                <label class="form-label" for="grKeywords">Good keywords to find a week</label>
-                                <input type="number" min="5" max="100" class="form-control form-control-sm" id="grKeywords" name="keywords" value="{{ $set['keywords'] }}">
+                                <label class="form-label" for="grSetAnswers">Answer pages a week, per website</label>
+                                <input type="number" min="0" max="10" class="form-control form-control-sm" id="grSetAnswers" name="answers" value="{{ $set['answers'] }}" aria-describedby="grSetAnswersHelp">
+                                <div class="form-text" id="grSetAnswersHelp">Short pages that each answer one question people ask.</div>
+                            </div>
+                            <div class="col-sm-6 col-lg-3">
+                                <label class="form-label" for="grSetKeywords">Good keywords to find a week</label>
+                                <input type="number" min="5" max="100" class="form-control form-control-sm" id="grSetKeywords" name="keywords" value="{{ $set['keywords'] }}">
                             </div>
                             <div class="col-sm-6 col-lg-3">
                                 <label class="form-label" for="grMinVolume">A good keyword has at least … searches a month</label>
@@ -216,7 +222,7 @@
                 <div class="card h-100 mb-0">
                     <div class="card-body">
                         <h5 class="axc-card-title mb-1">What people ask</h5>
-                        <p class="small text-secondary mb-2">From Google's suggestions, Search Console, and what people ask AI assistants. The articles answer them.</p>
+                        <p class="small text-secondary mb-2">From Google's suggestions, Search Console, and what people ask AI assistants. Each week they are answered: in an article, on a short answer page of their own, or in a section added to a page the website has. Each one says where.</p>
                         <div class="gr-scroll" id="grQuestions"></div>
                     </div>
                 </div>
@@ -281,6 +287,7 @@
     };
     const KW = { good: ['bg-success', 'Good'], used: ['bg-info text-white', 'In an article'], weak: ['bg-warning text-dark', 'Too hard or small'], off: ['bg-light text-dark', 'Not about the site'] };
     const SRC = { google: 'Google', search_console: 'Search Console', ai: 'AI assistants' };
+    const DONE = ['published', 'placed'];
     const badge = (pair) => '<span class="badge ' + pair[0] + '">' + esc(pair[1]) + '</span>';
 
     function load(quiet) {
@@ -351,7 +358,7 @@
         if (c.target) { acts.push('<a class="btn btn-sm btn-light" href="' + esc(c.target) + '" target="_blank" rel="noopener"><i class="bx bx-link-external me-1" aria-hidden="true"></i>Open the page</a>'); }
         return '<div class="gr-art" data-id="' + c.id + '" data-status="' + esc(c.status) + '">' +
             '<p class="gr-art-title">' + esc(c.title || c.focusKeyword) + '</p>' +
-            '<div class="gr-art-meta">' + badge(s) +
+            '<div class="gr-art-meta">' + badge(s) + (c.kind === 'answer' ? '<span class="badge bg-info text-white" title="A short page that answers one question people ask">Answer page</span>' : '') +
                 (c.score !== null ? '<span class="badge bg-light text-dark" title="The checks it passes">Checks ' + c.score + '/100' + (c.fails ? ', ' + c.fails + ' to fix' : '') + '</span>' : '') +
                 '<span>for "' + esc(c.focusKeyword) + '"' + (c.volume ? ', ' + num(c.volume) + ' searches a month' : '') + '</span>' +
                 (c.keywords.length ? '<span>+ ' + c.keywords.length + ' more keyword' + (c.keywords.length === 1 ? '' : 's') + '</span>' : '') +
@@ -377,7 +384,22 @@
         const q = st.d.questions;
         if (!q.length) { $('#grQuestions').html('<p class="text-secondary small mb-0">None yet.</p>'); return; }
         $('#grQuestions').html(q.map((x) => '<div class="gr-q"><span class="badge bg-light text-dark">' + esc(SRC[x.source] || x.source) + '</span><span>' + esc(x.text) +
-            (x.contentId ? ' <i class="bx bx-check text-success" title="An article answers it" aria-label="An article answers it"></i>' : '') + '</span></div>').join(''));
+            '<span class="gr-q-where">' + where(x) + '</span></span></div>').join(''));
+    }
+
+    /** Where a question is answered, in a few words. */
+    function where(x) {
+        const c = x.content;
+        if (x.useAs === 'page') {
+            return '<i class="bx bx-edit-alt me-1" aria-hidden="true"></i>A section of answers on ' + esc(x.page || 'a page') + (x.itemId ? ', in the action plan' : ', in this week\'s batch');
+        }
+        if (x.useAs === 'skip') { return '<i class="bx bx-minus-circle me-1" aria-hidden="true"></i>Left out: not for this website'; }
+        if (c) {
+            const what = c.kind === 'answer' ? 'Its own answer page' : 'An article';
+            const how = DONE.includes(c.status) ? ', on the website' : c.status === 'idea' ? ' (an idea, written in a coming week)' : c.status === 'writing' ? ', being written' : c.status === 'written' ? ', written' : ' (' + esc((STATUS[c.status] || [0, c.status])[1]) + ')';
+            return '<i class="bx ' + (DONE.includes(c.status) ? 'bx-check-circle text-success' : 'bx-file') + ' me-1" aria-hidden="true"></i>' + what + how + ': ' + esc(c.title);
+        }
+        return '<i class="bx bx-time-five me-1" aria-hidden="true"></i>Answered in the next weekly run';
     }
 
     /* ---------------------------------------------------------------- reading one article */
@@ -509,7 +531,7 @@
     $('#grSetForm').on('submit', function (e) {
         e.preventDefault();
         const f = this;
-        const data = { on: f.on.checked ? 1 : 0, day: f.day.value, time: f.time.value, articles: f.articles.value, keywords: f.keywords.value, minVolume: f.minVolume.value,
+        const data = { on: f.on.checked ? 1 : 0, day: f.day.value, time: f.time.value, articles: f.articles.value, answers: f.answers.value, keywords: f.keywords.value, minVolume: f.minVolume.value,
             maxSd: f.maxSd.value, lookups: f.lookups.value, rounds: f.rounds.value, sites: $(f).find('[name="sites[]"]:checked').map(function () { return this.value; }).get() };
         const $b = $(f).find('[type=submit]').prop('disabled', true);
         Seo.post(R.settings, data).then((res) => { toastr.success(res.message); return load(true); }).finally(() => $b.prop('disabled', false));

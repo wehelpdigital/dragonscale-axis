@@ -42,7 +42,7 @@ final class ArticleWriter
         $revise = $job['revise'] ?? null;
         $a = $this->write($c, $job, $revise ? ($c->page['article'] ?? null) : null, $revise);
         $built = $this->build($c, $a);
-        $checks = ContentRules::check($built['facts']);
+        $checks = ContentRules::check($built['facts'] + ['kind' => $c->kind]);
         $job['revised'] = (bool) $revise || !empty($job['revised']);
         if (!$job['revised'] && ContentRules::failures($checks) >= self::REVISE_AT) {
             $job['revise'] = ContentRules::problems($checks, false);
@@ -94,16 +94,19 @@ TXT;
             $user .= "\n\nYour article before, as JSON:\n" . json_encode($was, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)
                 . "\n\nThe checks found this. Fix each, keep everything else as it is:\n- " . implode("\n- ", $problems ?: []);
         }
-        $a = $this->ai->json(self::system($format), $user, self::schema(), 20000, 'medium', 300);
+        $a = $this->ai->json(self::system($format, $c->kind), $user, self::schema(), 20000, 'medium', 300);
 
         return $this->clean($a, $pages, $pictures, $c);
     }
 
-    private static function system(string $format): string
+    private static function system(string $format, ?string $kind = null): string
     {
         return "You write one article for a website of a small Philippine business. It has to rank on Google and be the page AI assistants and Google's AI overviews quote. "
             . "Write in plain, warm, easy English for Filipino readers (Taglish words only where people really use them), in the active voice, with short sentences and short words.\n\n"
-            . "The rules every article is checked against:\n" . ContentRules::rules() . "\n\n"
+            . ($kind === 'answer' ? "This one is an answer page: it answers one question people ask (the first of \"questions\") fully and to the point, in " . ContentRules::ANSWER_WORDS . " to 800 words. "
+                . "The title is the question as people ask it; the excerpt is the answer itself, so it can be quoted as it is; the sections give the details a reader needs to act on it (numbers, dates, steps, prices, where), "
+                . "then the close questions given; end by leading the reader to the page of the site that helps them next.\n\n" : '')
+            . "The rules every article is checked against:\n" . ContentRules::rules($kind) . "\n\n"
             . "How to fill the fields:\n"
             . "- title: the headline (the page's only H1), natural, with the focus keyword. metaTitle: the title Google shows. slug: the focus keyword's words with hyphens, small letters.\n"
             . "- excerpt: the first paragraph, the direct answer (25 to 80 words, with the focus keyword). takeaways: 3 to 5 key points, one sentence each.\n"
@@ -202,9 +205,10 @@ TXT;
     public function build(SeoContent $c, array $a): array
     {
         $format = $c->format ?: 'article';
-        $a['slug'] = self::freeSlug($format, $a['slug']);
+        $section = self::aneeSection($c);
+        $a['slug'] = self::freeSlug($format, $a['slug'], $section);
         if ($format === 'anee') {
-            $page = AneeBlocks::fromArticle($a, $this->site);
+            $page = AneeBlocks::fromArticle($a, $this->site, $section);
 
             return ['page' => ['anee' => $page, 'article' => $a], 'facts' => ContentRules::fromAnee($page)];
         }
@@ -231,11 +235,17 @@ TXT;
         return ['page' => $page, 'facts' => ContentRules::fromArticle($a + ['schemaTypes' => $types])];
     }
 
+    /** Where an anee.io piece goes: an answer page in its Farmers' questions (/question/...), an article in its blog. */
+    public static function aneeSection(SeoContent $c): string
+    {
+        return $c->kind === 'answer' ? 'questions' : 'blog';
+    }
+
     /** An address no page has yet (drafts and taken-down articles too): -2, -3 ... after it when it is taken. */
-    public static function freeSlug(string $format, string $slug): string
+    public static function freeSlug(string $format, string $slug, string $section = 'blog'): string
     {
         $taken = match ($format) {
-            'anee' => fn (string $s) => DB::table('as_site_pages')->where('section', 'blog')->where('slug', $s)->exists(),
+            'anee' => fn (string $s) => DB::table('as_site_pages')->where('section', $section)->where('slug', $s)->exists(),
             'tg' => fn (string $s) => TgBlogPosts::ready() && RgDb::table('rg_blog_posts')->where('slug', $s)->exists(),
             default => fn (string $s) => false,
         };

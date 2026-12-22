@@ -60,6 +60,7 @@ final class PlanDrafts
         'keyword_not_in_title' => 'Put the tracked keyword in the page title of {on}',
         'keyword_not_in_h1' => 'Put the tracked keyword in the main heading of {on}',
         'keyword_not_ranking' => 'Get the site on Google for {on}',
+        'not_indexed' => 'Get {on} on Google',
     ];
 
     const SMALL = ['title_missing', 'title_long', 'title_short', 'title_duplicate', 'desc_missing', 'desc_long', 'desc_short', 'h1_missing', 'h1_multiple',
@@ -358,7 +359,7 @@ final class PlanDrafts
             return ['gsc', 'ga'];
         }
 
-        return [['crawl' => 'pages', 'site' => 'site', 'speed' => 'speed', 'gsc' => 'gsc', 'ga' => 'ga', 'keywords' => 'keywords', 'ubersuggest' => 'ubersuggest'][Analyzer::SOURCE[$code] ?? 'crawl']];
+        return [['crawl' => 'pages', 'site' => 'site', 'speed' => 'speed', 'gsc' => 'gsc', 'index' => 'gsc', 'ga' => 'ga', 'keywords' => 'keywords', 'ubersuggest' => 'ubersuggest'][Analyzer::SOURCE[$code] ?? 'crawl'] ?? 'pages'];
     }
 
     private static function keywordOf(SeoIssue $i): ?string

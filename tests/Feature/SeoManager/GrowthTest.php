@@ -46,6 +46,8 @@ class GrowthTest extends SeoTestCase
     /** anee.io's writer: [method, path, body]. */
     private array $anee = [];
     private array $aneeAnswers = [];
+    /** anee.io's live pages: path => html. */
+    private array $aneeHtml = [];
 
     protected function setUp(): void
     {
@@ -86,6 +88,10 @@ class GrowthTest extends SeoTestCase
             $a = array_shift($this->aneeAnswers) ?? [500, ['success' => false, 'message' => 'Nothing more in this test.']];
 
             return Http::response($a[1], $a[0]);
+        }
+
+        if ($r->method() === 'GET' && isset($this->aneeHtml[$path])) {
+            return Http::response($this->aneeHtml[$path], 200, ['Content-Type' => 'text/html; charset=utf-8']);
         }
 
         return Http::response('', $r->method() === 'HEAD' && in_array($path, ['/images/site/rice-field.jpg'], true) ? 200 : 404);
@@ -194,7 +200,7 @@ class GrowthTest extends SeoTestCase
     public function test_a_week_researches_keywords_in_rounds_finds_questions_plans_writes_and_puts_the_article_in_the_plan(): void
     {
         $this->withClaude();
-        $this->settings(['keywords' => 5, 'articles' => 1, 'rounds' => 3, 'lookups' => 10, 'minVolume' => 50, 'maxSd' => 40]);
+        $this->settings(['keywords' => 5, 'articles' => 1, 'answers' => 0, 'rounds' => 3, 'lookups' => 10, 'minVolume' => 50, 'maxSd' => 40]);   // answer pages: their own test
         $site = $this->site('johntugare', 'https://johntugare.com');
         SeoPage::create(['siteId' => $site->id, 'url' => 'https://johntugare.com/services', 'urlHash' => sha1('services'), 'httpStatus' => 200, 'title' => 'Services', 'checkedAt' => now()]);
         SeoKeyword::create(['usersId' => $site->usersId, 'siteId' => $site->id, 'keyword' => 'hire web developer', 'source' => 'manual', 'delete_status' => 'active']);
@@ -315,7 +321,8 @@ class GrowthTest extends SeoTestCase
         $this->assertStringContainsString('Everything is ready in "article"', $i->what);
         $this->assertSame([$i->id, $b->id], [$c->fresh()->itemId, $c->fresh()->batchId]);
         $this->assertSame(['growth', 20], [SeoKeyword::where('keyword', 'freelance web developer philippines')->value('source'), (int) SeoKeyword::where('keyword', 'freelance web developer philippines')->value('difficulty')]);
-        $this->assertSame(['done', 'done', 'done', 'done', 'done'], array_column($run->steps, 'state'));
+        $this->assertSame(['done', 'done', 'done', 'done', 'done', 'done'], array_column($run->steps, 'state'));
+        $this->assertSame('No new questions to answer.', $run->steps['answers']['note'], 'the article took every question');
 
         // the plan page shows it as a growth batch, with the article to read
         $d = $this->actingAs($this->admin())->getJson('/seo-plans-data?business=johntugare')->assertOk()->json('data');
@@ -556,6 +563,96 @@ class GrowthTest extends SeoTestCase
         $this->assertSame('published', DB::table('as_site_pages')->where('slug', 'rice-farming-tips-2')->value('status'));
     }
 
+    // ------------------------------------------------------------------ what people ask, answered
+
+    public function test_what_people_ask_becomes_answer_pages_and_sections_on_the_sites_pages_in_the_weeks_batch(): void
+    {
+        $this->withClaude();
+        $this->settings(['articles' => 1, 'answers' => 1]);
+        $site = $this->aneeSite();
+        $run = $this->run_($site, 'answers');
+        $idea = SeoContent::create(['usersId' => $site->usersId, 'siteId' => $site->id, 'status' => SeoContent::IDEA, 'format' => 'anee', 'kind' => 'guide', 'focusKeyword' => 'rice farming tips',
+            'questions' => ['What are rice farming tips?'], 'title' => 'Rice farming tips', 'priority' => 5, 'delete_status' => 'active']);
+        $texts = ['when to plant palay in nueva ecija', 'best time to plant rice in the philippines', 'how much fertilizer per hectare of palay', 'how to water palay',
+            'what are good rice farming tips', 'minecraft rice farm', 'palay price today'];
+        $q = [];
+        foreach ($texts as $t) {
+            $q[] = SeoGrowthQuestion::create(['usersId' => $site->usersId, 'siteId' => $site->id, 'runId' => $run->id, 'hash' => SeoGrowthQuestion::hashOf($t), 'text' => $t,
+                'kind' => 'question', 'source' => 'google', 'delete_status' => 'active'])->id;
+        }
+        $this->claude['You decide where'] = ['answers' => [
+            ['questionIds' => [$q[0], $q[1]], 'focusKeyword' => 'When to plant palay?', 'title' => 'When should you plant palay?', 'angle' => 'Farmers who plant by the rains.', 'priority' => 8],
+            ['questionIds' => [$q[2]], 'focusKeyword' => 'rice farming tips', 'title' => 'Taken', 'angle' => '', 'priority' => 9],   // an idea has that search already
+        ], 'pages' => [['path' => '/crops/palay/', 'questionIds' => [$q[2], $q[3]]], ['path' => '/made-up', 'questionIds' => [$q[6]]]],
+            'ideas' => [['id' => $idea->id, 'questionIds' => [$q[4]]]], 'skip' => [$q[5]]];
+        $this->aneeAnswers = [[200, ['success' => true, 'data' => ['id' => 51, 'status' => 'ready', 'page' => [
+            'title' => 'When Should You Plant Palay?', 'slug' => 'when-to-plant-palay', 'metaTitle' => 'When to plant palay: the best months in the Philippines',
+            'metaDescription' => 'When to plant palay in the Philippines: at the start of the rains, June to July in Luzon, with PhilRice\'s planting calendar for each region this year.',
+            'focusKeyword' => 'when to plant palay', 'mainKeywords' => ['when to plant palay'], 'excerpt' => 'Plant palay when the rains start, June to July in Luzon. See [palay](/crops/palay).',
+            'category' => 'Rice', 'lang' => 'en', 'blocks' => [
+                ['type' => 'text', 'text' => 'Plant 25 days after the rains start.'], ['type' => 'heading', 'level' => 2, 'text' => 'Is it the same in Nueva Ecija?'],
+                ['type' => 'faq', 'items' => [['q' => 'Can I plant in the dry season?', 'a' => 'Yes, with water from an irrigation canal.']]],
+                ['type' => 'sources', 'items' => [['label' => 'PhilRice', 'url' => 'https://www.philrice.gov.ph/']]],
+            ],
+        ]]]]];
+
+        $run = $this->tick($run);
+
+        // Claude saw every open question, the site's pages, the ideas and the searches taken
+        $in = json_decode($this->asks('You decide where')[0]['messages'][0]['content'], true);
+        $this->assertSame([7, 3, 2], [count($in['questions']), $in['pagesWanted'], $in['answerPagesWanted']]);
+        $this->assertContains(['/crops/palay', 'Palay'], $in['pagesItHas']);
+        $this->assertContains('rice farming tips', $in['keywordsTaken']);
+        $this->assertSame([SeoGrowthRun::DONE, 'done'], [$run->status, $run->steps['answers']['state']], (string) $run->error);
+        $this->assertStringContainsString('1 new answer page (1 written this week); 1 page of the site gets a section of answers; 1 question goes with article ideas; 1 left out; 1 for next week', $run->steps['answers']['note']);
+
+        // where each one went
+        $use = SeoGrowthQuestion::whereIn('id', $q)->orderBy('id')->get();
+        $this->assertSame(['answer', 'answer', 'page', 'page', 'article', 'skip', null], $use->pluck('useAs')->all());
+        $this->assertSame('https://anee.io/crops/palay', $use[2]->pageUrl);
+        $this->assertSame(['What are rice farming tips?', 'what are good rice farming tips'], $idea->fresh()->questions);
+        $this->assertSame($idea->id, $use[4]->contentId);
+
+        // the answer page: written by anee.io's writer for its Farmers' questions
+        $a = SeoContent::where('kind', 'answer')->sole();
+        $this->assertSame(['when to plant palay', [$texts[0], $texts[1]], $a->id, $a->id], [$a->focusKeyword, $a->questions, $use[0]->contentId, $use[1]->contentId]);
+        $sent = $this->anee[0][2];
+        $this->assertSame('questions', $sent['section']);
+        $this->assertStringContainsString('This is a page of Farmers\' questions: it answers "when to plant palay in nueva ecija"', $sent['notes']);
+        $this->assertSame([SeoContent::WRITTEN, 'questions', 'when-to-plant-palay'], [$a->fresh()->status, $a->fresh()->page['anee']['section'], $a->fresh()->slug]);
+        $this->assertSame(SeoContent::IDEA, $idea->fresh()->status, 'no article this week: the idea stays one (articles are picked by the planner)');
+
+        // the week's batch: the answer page, and the section of answers for /crops/palay
+        $items = SeoPlanItem::where('batchId', $run->batchId)->orderBy('itemOrder')->get();
+        $this->assertSame(['New answer: When Should You Plant Palay?', 'Answer what people ask on /crops/palay'], $items->pluck('title')->all());
+        $this->assertStringContainsString("It answers what people ask:\n- when to plant palay in nueva ecija", $items[0]->what);
+        $this->assertStringContainsString('anee.io\'s Farmers\' questions', $items[0]->what);
+        $sec = $items[1];
+        $this->assertSame(['pages', 'https://anee.io/crops/palay', 'answers', [$texts[2], $texts[3]]], [$sec->taskGroup, $sec->url, $sec->checkRule['type'], $sec->checkRule['questions']]);
+        $this->assertStringContainsString("The questions:\n- how much fertilizer per hectare of palay\n- how to water palay", $sec->what);
+        $this->assertSame([$sec->id, $sec->id], [$use[2]->fresh()->itemId, $use[3]->fresh()->itemId]);
+        $this->assertSame([], Growth::held(SeoPlanItem::where('id', $sec->id)->get()), 'the section is the desktop app\'s');
+
+        // the batch is ready by itself (DS AXIS publishes anee.io's pages): the answer goes live in its section
+        $this->assertTrue((bool) SeoPlanBatch::find($run->batchId)->readyToFix);
+        $this->assertSame(1, GrowthPlacer::publishReady(), (string) $a->fresh()->error);
+        $this->assertSame(['questions', 'published'], [DB::table('as_site_pages')->where('slug', 'when-to-plant-palay')->value('section'), DB::table('as_site_pages')->where('slug', 'when-to-plant-palay')->value('status')]);
+        $this->assertSame('https://anee.io/question/when-to-plant-palay', $a->fresh()->target);
+
+        // the section is looked at on the live page: done once half the questions are there
+        $this->aneeHtml['/crops/palay'] = '<html><head><title>Palay</title></head><body><h1>Palay</h1><p>Palay grows well in Nueva Ecija.</p></body></html>';
+        $this->assertSame(SeoPlanItem::MISSING, (new \App\Modules\SeoManager\Services\Plans\PlanChecks())->judge($sec, $site)['state']);
+        $this->aneeHtml['/crops/palay'] = '<html><head><title>Palay</title></head><body><h1>Palay</h1><h2>Frequently asked questions</h2><h3>How to water your palay?</h3><p>Keep 5 cm of water.</p></body></html>';
+        $r = (new \App\Modules\SeoManager\Services\Plans\PlanChecks())->judge($sec, $site);
+        $this->assertSame([SeoPlanItem::OK, 'The page answers 1 of the 2 questions now.'], [$r['state'], $r['note']]);
+
+        // the page says where each question is answered
+        $d = collect($this->actingAs($this->admin())->getJson('/seo-growth-data?siteId=' . $site->id)->assertOk()->json('data.questions'))->keyBy('id');
+        $this->assertSame(['answer', 'published', 'answer'], [$d[$q[0]]['useAs'], $d[$q[0]]['content']['status'], $d[$q[0]]['content']['kind']]);
+        $this->assertSame(['page', '/crops/palay', $sec->id], [$d[$q[3]]['useAs'], $d[$q[3]]['page'], $d[$q[3]]['itemId']]);
+        $this->assertSame(['skip', null], [$d[$q[5]]['useAs'], $d[$q[6]]['useAs']]);
+    }
+
     // ------------------------------------------------------------------ TouristGuide.ph
 
     private function tgTables(): void
@@ -694,9 +791,9 @@ class GrowthTest extends SeoTestCase
         // settings
         $this->actingAs($admin)->postJson('/seo-growth-settings', ['on' => 1, 'day' => 3, 'time' => '7:00', 'keywords' => 30, 'articles' => 2, 'minVolume' => 50, 'maxSd' => 40, 'lookups' => 12, 'rounds' => 4])
             ->assertStatus(422)->assertJsonPath('message', 'Give the time as HH:MM, for example 07:00.');
-        $this->actingAs($admin)->postJson('/seo-growth-settings', ['on' => 1, 'day' => 3, 'time' => '06:30', 'keywords' => 40, 'articles' => 3, 'minVolume' => 100, 'maxSd' => 30, 'lookups' => 20, 'rounds' => 5, 'sites' => [$site->id]])
+        $this->actingAs($admin)->postJson('/seo-growth-settings', ['on' => 1, 'day' => 3, 'time' => '06:30', 'keywords' => 40, 'articles' => 3, 'answers' => 4, 'minVolume' => 100, 'maxSd' => 30, 'lookups' => 20, 'rounds' => 5, 'sites' => [$site->id]])
             ->assertOk();
-        $this->assertSame(['on' => true, 'day' => 3, 'time' => '06:30', 'keywords' => 40, 'articles' => 3, 'minVolume' => 100, 'maxSd' => 30, 'lookups' => 20, 'rounds' => 5], SeoSetting::for($admin->id)->growth());
+        $this->assertSame(['on' => true, 'day' => 3, 'time' => '06:30', 'keywords' => 40, 'articles' => 3, 'answers' => 4, 'minVolume' => 100, 'maxSd' => 30, 'lookups' => 20, 'rounds' => 5], SeoSetting::for($admin->id)->growth());
         $this->assertSame([true, false], [$site->fresh()->growthOn, $other->fresh()->growthOn]);
 
         // Grow now needs Claude

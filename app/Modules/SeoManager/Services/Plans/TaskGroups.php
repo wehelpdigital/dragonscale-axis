@@ -25,7 +25,7 @@ final class TaskGroups
     const CODE = [
         'http_error' => 'technical', 'noindex' => 'technical', 'soft_404' => 'technical', 'https_missing' => 'technical', 'host_duplicate' => 'technical', 'lang_missing' => 'technical',
         'viewport_missing' => 'technical', 'mixed_content' => 'technical', 'html_heavy' => 'technical', 'render_blocking' => 'technical', 'images_size' => 'technical', 'slow_page' => 'technical',
-        'core_web_vitals' => 'technical', 'url_format' => 'technical', 'hreflang_invalid' => 'technical',
+        'core_web_vitals' => 'technical', 'url_format' => 'technical', 'hreflang_invalid' => 'technical', 'not_indexed' => 'technical',
         'low_ctr' => 'titles', 'keyword_not_in_title' => 'titles', 'keyword_not_in_h1' => 'titles', 'headings_order' => 'titles',
         'thin_content' => 'pages', 'images_alt' => 'pages', 'striking_distance' => 'pages', 'losing_clicks' => 'pages', 'keyword_dropped' => 'pages', 'keyword_wrong_page' => 'pages',
         'keyword_not_ranking' => 'pages', 'ub_quick_win' => 'pages', 'ub_keyword_gap' => 'pages', 'ub_content_idea' => 'pages',
@@ -39,6 +39,7 @@ final class TaskGroups
     const CHECK = [
         'new_page' => 'new', 'link_from' => 'links', 'gsc_connected' => 'setup', 'ga_connected' => 'setup', 'ub_connected' => 'setup', 'has_keywords' => 'setup', 'psi_key' => 'setup',
         'bh_recording' => 'technical',   // one line in the site's layout: the desktop app does it
+        'answers' => 'pages',            // answers to what people ask added to a page (content growth)
     ];
 
     const AREA = ['technical' => 'technical', 'content' => 'pages', 'links' => 'links', 'schema' => 'looks', 'social' => 'looks', 'search' => 'titles', 'visitors' => 'goals', 'keywords' => 'pages', 'goals' => 'goals'];

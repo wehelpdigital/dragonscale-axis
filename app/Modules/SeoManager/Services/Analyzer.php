@@ -114,6 +114,7 @@ final class Analyzer
         'core_web_vitals' => 'Make the page faster on phones: start with the biggest savings listed (smaller pictures in WebP, fewer and deferred scripts, fixed sizes for pictures and ads), then test again in PageSpeed Insights.',
         'keyword_not_in_title' => 'Put the keyword (or very close words) at the start of this page\'s title, written naturally.',
         'keyword_not_in_h1' => 'Put the keyword (or very close words) in the page\'s main heading (H1).',
+        'not_indexed' => 'Open the page in Search Console\'s URL inspection (the link below) and press Request indexing. Link to it from two or three related pages of the site and keep it in the sitemap, so Google finds it sooner. When Google says "Crawled - currently not indexed", make the page more useful than the pages Google shows for its search (answers, pictures, a clear next step).',
     ];
 
     /** Which step's success means an issue of that code can be marked "gone" when not found again. */
@@ -132,7 +133,7 @@ final class Analyzer
         'redirect_chain' => 'crawl', 'keyword_not_in_title' => 'crawl', 'keyword_not_in_h1' => 'crawl',
         'robots_missing' => 'site', 'robots_blocks_all' => 'site', 'robots_blocked_pages' => 'site', 'robots_no_sitemap' => 'site',
         'https_missing' => 'site', 'http_no_redirect' => 'site', 'http_temp_redirect' => 'site', 'host_duplicate' => 'site', 'soft_404' => 'site',
-        'favicon_missing' => 'site', 'core_web_vitals' => 'speed',
+        'favicon_missing' => 'site', 'core_web_vitals' => 'speed', 'not_indexed' => 'index',
     ];
 
     const FIXABLE = ['title_missing' => 'title', 'title_long' => 'title', 'title_short' => 'title', 'title_duplicate' => 'title', 'low_ctr' => 'title', 'keyword_not_in_title' => 'title',
@@ -549,6 +550,7 @@ final class Analyzer
         $this->gaIssues();
         $this->keywordIssues();
         $this->ubersuggestIssues();
+        $this->indexIssues();
         $this->syncIssues();
         $open = SeoIssue::active()->where('siteId', $this->site->id)->whereIn('status', [SeoIssue::OPEN, SeoIssue::MANUAL])->count();
         $this->run->step('issues', 'done', count($this->found) . ' found this time, ' . $open . ' open');
@@ -738,6 +740,25 @@ final class Analyzer
             $this->add('striking_distance', 'search', $r['position'] <= 10 ? 'high' : 'medium', 'Close to the top for "' . $r['query'] . '" (position ' . $r['position'] . ')',
                 number_format($r['impressions']) . ' searches a month see it; a few places higher would bring many more clicks.',
                 $r['page'], $r['query'], ['impressions' => $r['impressions'], 'clicks' => $r['clicks'], 'position' => $r['position']]);
+        }
+    }
+
+    /** Pages Google does not have (IndexWatch asks its URL Inspection): a new one after some days, a busy one at once. */
+    private function indexIssues(): void
+    {
+        if (!IndexWatch::ready()) {
+            return;
+        }
+        IndexWatch::watchTop($this->site, $this->topPages);
+        $this->ok['index'] = true;
+        foreach (IndexWatch::problems($this->site) as $c) {
+            $busy = $c->source === 'top';
+            $days = $c->firstAt ? (int) $c->firstAt->diffInDays(Carbon::now()) : null;
+            $this->add('not_indexed', 'technical', $busy ? 'critical' : 'high', $busy ? 'Google dropped one of the busiest pages' : 'Not on Google yet' . ($days ? ' (' . $days . ' days after it went up)' : ''),
+                ($busy ? 'This page brought searches before, but Google does not show it now' : 'DS AXIS put this page on the website, but Google has not taken it in yet')
+                . ($c->coverage ? ': Google says "' . $c->coverage . '".' : '.'),
+                $c->url, null, array_filter(['coverage' => $c->coverage, 'lastCrawl' => $c->lastCrawlAt?->timezone('Asia/Manila')->format('Y-m-d'),
+                    'upSince' => $c->firstAt?->timezone('Asia/Manila')->format('Y-m-d'), 'inspection' => $c->link]));
         }
     }
 

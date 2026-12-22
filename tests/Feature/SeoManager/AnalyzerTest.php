@@ -123,6 +123,7 @@ class AnalyzerTest extends SeoTestCase
     {
         $admin = $this->admin();
         $site = $this->tgSite();
+        \App\Modules\SeoManager\Models\SeoSetting::for($admin->id)->update(['autoApprove' => false]);   // Approve by hand here; the autopilot's own: AutopilotTest
         $pageId = RgDb::table('rg_seo_pages')->insertGetId(['slug' => 'batangas-resorts', 'meta_title' => 'Resorts']);
         SeoKeyword::create(['usersId' => $admin->id, 'siteId' => $site->id, 'keyword' => 'resorts in batangas', 'volume' => 9900, 'targetUrl' => self::BASE . '/batangas-resorts', 'delete_status' => 'active']);
         SeoKeyword::create(['usersId' => $admin->id, 'siteId' => $site->id, 'keyword' => 'hotels in baguio', 'volume' => 4400, 'delete_status' => 'active']);

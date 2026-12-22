@@ -325,7 +325,8 @@ class DesktopAppTest extends SeoTestCase
         $b->update(['status' => SeoPlanBatch::DONE, 'doneAt' => Carbon::now()]);
         $this->actingAs($this->admin())->postJson('/seo-plans-batch', ['id' => $b->id, 'act' => 'ready', 'on' => 1])->assertStatus(422);
 
-        // "New batches are ready to be fixed by themselves"
+        // "New batches are ready to be fixed by themselves" (on since the autopilot)
+        SeoSetting::for($this->admin()->id)->update(['readyNew' => false]);
         $this->assertFalse(PlanMaker::newBatch($this->admin()->id, 'anee', 0)->fresh()->readyToFix);
         SeoSetting::for($this->admin()->id)->update(['readyNew' => true]);
         $new = PlanMaker::newBatch($this->admin()->id, 'anee', 0);

@@ -212,6 +212,10 @@ final class SeoExport
                 'host' => 'Other address: ' . $v,
                 'tested' => 'Address tested: ' . $v,
                 'sitemap' => 'Sitemap: ' . $v,
+                'coverage' => 'Google says: ' . $v,
+                'lastCrawl' => 'Google last read it on: ' . $v,
+                'upSince' => 'On the website since: ' . $v,
+                'inspection' => 'Open it in Search Console: ' . $v,
                 default => $k . ': ' . (is_scalar($v) ? (string) $v : json_encode($v, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)),
             };
             $out[] = $line;

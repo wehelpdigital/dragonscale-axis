@@ -3,6 +3,7 @@
 namespace App\Modules\SeoManager\Http\Controllers;
 
 use App\Modules\SeoManager\Models\SeoRun;
+use App\Modules\SeoManager\Services\Autopilot;
 use App\Modules\SeoManager\Services\Plans\Plans;
 use App\Modules\SeoManager\Services\Reports;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class DashboardController extends SeoController
             'businesses' => $this->businesses(),
             'pipeline' => Reports::pipeline($this->uid()),
             'actions' => Plans::first($sites->pluck('id')->all()),
+            'autopilot' => $sites->isNotEmpty() ? Autopilot::status($this->uid()) : null,
         ]);
     }
 

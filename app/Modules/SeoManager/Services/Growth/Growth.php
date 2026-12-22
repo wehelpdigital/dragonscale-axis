@@ -18,9 +18,10 @@ use RuntimeException;
 /**
  * Content growth (2026-12-23). Once a week (Settings: the day and time, Manila), for every website whose
  * growth is on, a run goes through its steps a minute at a time (seo:grow): keyword research in rounds
- * (GrowthResearch), what people ask (GrowthQuestions), article ideas (GrowthPlanner), the articles written
- * (AneeWriter for anee.io, ArticleWriter for the others), and one batch of "New article" things in the
- * action plan (GrowthPlacer). Ideas not written this week wait for the next weeks, and every keyword
+ * (GrowthResearch), what people ask (GrowthQuestions), article ideas (GrowthPlanner), the questions no article
+ * took answered (GrowthAnswers: answer pages of their own, sections added to pages the site has), the articles
+ * and answers written (AneeWriter for anee.io, ArticleWriter for the others), and one batch of "New article",
+ * "New answer" and "Answer what people ask on ..." things in the action plan (GrowthPlacer). Ideas not written this week wait for the next weeks, and every keyword
  * judged is kept, so each week starts where the last one ended: the site grows week by week.
  */
 final class Growth
@@ -180,9 +181,30 @@ final class Growth
                 return;
             case 'plan':
                 $run->mark('plan', 'running');
-                [, $picked] = (new GrowthPlanner($run, $site, $set, $ai, $format))->plan();
-                $run->forceFill(['step' => $picked ? 'write' : 'place'])->save();
-                if (!$picked) {
+                (new GrowthPlanner($run, $site, $set, $ai, $format))->plan();
+                $run->forceFill(['step' => 'answers'])->save();
+
+                return;
+            case 'answers':
+                $run->mark('answers', 'running');
+                try {
+                    $run->mark('answers', 'done', (new GrowthAnswers($run, $site, $set, $ai, $format))->sort());
+                } catch (\Throwable $e) {
+                    // the answers are not worth stopping the week's articles for: tried again twice, then next week
+                    $log = $run->log ?: [];
+                    $log['answerFails'] = (int) ($log['answerFails'] ?? 0) + 1;
+                    $run->forceFill(['log' => $log])->save();
+                    if ($log['answerFails'] < self::TRIES) {
+                        $run->mark('answers', 'running', 'Trying again in a minute: ' . mb_substr($e->getMessage(), 0, 300));
+
+                        return;
+                    }
+                    report($e);
+                    $run->mark('answers', 'skipped', 'Not sorted this week (' . mb_substr($e->getMessage(), 0, 300) . '). The questions wait for next week.');
+                }
+                $writing = SeoContent::active()->where('runId', $run->id)->where('status', SeoContent::WRITING)->exists();
+                $run->forceFill(['step' => $writing ? 'write' : 'place'])->save();
+                if (!$writing) {
                     $run->mark('write', 'skipped', 'Nothing to write this week.');
                 }
 
@@ -192,7 +214,7 @@ final class Growth
                 if (!$c) {
                     $written = SeoContent::where('runId', $run->id)->whereIn('status', [SeoContent::WRITTEN, SeoContent::PUBLISHED, SeoContent::PLACED])->count();
                     $run->forceFill(['step' => 'place', 'written' => $written])->save();
-                    $run->mark('write', 'done', $written . ' article' . ($written === 1 ? '' : 's') . ' written.');
+                    $run->mark('write', 'done', $written . ' written (articles and answer pages).');
 
                     return;
                 }

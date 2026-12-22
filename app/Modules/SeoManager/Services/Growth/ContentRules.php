@@ -22,6 +22,13 @@ namespace App\Modules\SeoManager\Services\Growth;
 final class ContentRules
 {
     const MIN_WORDS = 900;
+    const ANSWER_WORDS = 400;   // an answer page (one question answered fully): shorter, to the point
+
+    /** The words a piece needs: an answer page fewer than an article. */
+    public static function minWords(?string $kind): int
+    {
+        return $kind === 'answer' ? self::ANSWER_WORDS : self::MIN_WORDS;
+    }
 
     const FUNCTION_WORDS = ['a', 'an', 'the', 'of', 'in', 'on', 'for', 'to', 'and', 'or', 'with', 'at', 'by', 'from', 'is', 'are', 'be', 'it', 'its', 'as', 'how', 'what',
         'ng', 'sa', 'ang', 'mga', 'na', 'at', 'ay', 'si', 'ni', 'kay'];
@@ -245,8 +252,9 @@ final class ContentRules
             $heads ? $withKey . ' of ' . count($heads) . ' subheadings have the keyphrase or a synonym (' . round($share) . ' %); 30 to 75 % is right.' : 'There are no subheadings.');
         $h1 = count(array_filter($x['headings'], fn ($h) => $h[0] === 1));
         $put('single_h1', 'seo', 'One H1', $h1 === 0 ? 'pass' : 'fail', $h1 === 0 ? 'The title is the only H1.' : 'Only the title may be an H1: make the other ones H2.');
-        $put('length', 'seo', 'Text length', $count >= self::MIN_WORDS ? 'pass' : ($count >= 300 ? 'warn' : 'fail'),
-            'The text has ' . $count . ' words; at least ' . self::MIN_WORDS . ' for an article meant to rank (Yoast: 300 at the least).');
+        $min = self::minWords($x['kind'] ?? null);
+        $put('length', 'seo', 'Text length', $count >= $min ? 'pass' : ($count >= 300 ? 'warn' : 'fail'),
+            'The text has ' . $count . ' words; at least ' . $min . ' for ' . ($min === self::MIN_WORDS ? 'an article' : 'an answer page') . ' meant to rank (Yoast: 300 at the least).');
         $put('internal_links', 'seo', 'Internal links', $x['internal'] >= 2 ? 'pass' : ($x['internal'] ? 'warn' : 'fail'),
             $x['internal'] . ' link' . ($x['internal'] === 1 ? '' : 's') . ' to other pages of the site; at least 2.');
         $put('outbound_links', 'seo', 'Outbound links', $x['outbound'] >= 1 ? 'pass' : 'warn',
@@ -354,11 +362,11 @@ final class ContentRules
     }
 
     /** The rules in words, for the writer's instructions (the same numbers the checks use). */
-    public static function rules(): string
+    public static function rules(?string $kind = null): string
     {
         return "SEO (Yoast): one focus keyphrase of 1 to 4 content words. The SEO title (metaTitle) starts with it and has 35 to 60 characters. The meta description has 120 to 156 characters and the keyphrase once. "
             . "The slug is the keyphrase's words joined by hyphens. The keyphrase is in the first paragraph, in 30 to 75 percent of the H2 and H3 subheadings (or a synonym), and makes 0.5 to 3 percent of the words. "
-            . "The title is the only H1: sections are H2, with H3 only inside an H2. At least " . self::MIN_WORDS . " words. At least 2 links to other pages of the site (only from the list given), at least 2 links to trusted sources. "
+            . "The title is the only H1: sections are H2, with H3 only inside an H2. At least " . self::minWords($kind) . " words. At least 2 links to other pages of the site (only from the list given), at least 2 links to trusted sources. "
             . "A link's words are never exactly the keyphrase.\n"
             . "Readability (Yoast): at most a quarter of sentences over 20 words, paragraphs of 2 to 4 sentences and never over 150 words, a subheading at least every 300 words, passive voice in under 10 percent of sentences, "
             . "transition words (also, but, so, because, for example, first, then, after that, finally, however, as a result) in at least 30 percent of sentences, never three sentences in a row starting with the same word, short common words (Flesch reading ease 60 or more).\n"

@@ -184,6 +184,11 @@ class PlansTest extends SeoTestCase
         $serious = $this->issue($site, 'http_error', ['url' => self::BASE . '/gone', 'severity' => 'critical', 'category' => 'technical']);
         $small = $this->issue($site, 'images_alt', ['url' => self::BASE . '/corn', 'severity' => 'low']);
         $this->page('/rice');
+        // an earlier batch, done: Claude is told what it did (the autopilot learns from its own work)
+        $earlier = SeoPlanBatch::create(['usersId' => $site->usersId, 'businessKey' => 'anee', 'planId' => 0, 'number' => 7, 'status' => SeoPlanBatch::DONE,
+            'doneAt' => Carbon::now()->subDays(20), 'delete_status' => 'active']);
+        SeoPlanItem::create(['usersId' => $site->usersId, 'planId' => 0, 'batchId' => $earlier->id, 'siteId' => $site->id, 'itemOrder' => 1, 'title' => 'Add a rice planting calendar',
+            'area' => 'content', 'what' => 'x', 'checkRule' => ['type' => 'none', 'value' => null], 'status' => SeoPlanItem::DONE, 'doneAt' => Carbon::now()->subDays(21), 'delete_status' => 'active']);
 
         $this->claude = function (array $in) {
             $ref = fn (string $code) => collect($in['drafts'])->first(fn ($d) => str_contains(mb_strtolower($d['title']), $code))['ref'];
@@ -212,6 +217,8 @@ class PlansTest extends SeoTestCase
         $this->assertNotEmpty($in['dataWeHave']);
         $this->assertSame('no research yet', $in['ubersuggest']);
         $this->assertSame('technical', collect($in['drafts'])->first(fn ($d) => str_contains($d['title'], '/gone'))['group']);
+        $this->assertSame([7, ['Add a rice planting calendar'], 'not measured yet'], [$in['whatEarlierWorkDid']['earlierBatches'][0]['batch'],
+            $in['whatEarlierWorkDid']['earlierBatches'][0]['some'], $in['whatEarlierWorkDid']['earlierBatches'][0]['after']]);
 
         $items = SeoPlanItem::orderBy('itemOrder')->get();
         $merged = $items->firstWhere('title', 'Rewrite the title and description of the rice page');

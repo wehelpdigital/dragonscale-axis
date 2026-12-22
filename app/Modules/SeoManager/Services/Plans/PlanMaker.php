@@ -330,6 +330,7 @@ How to write the list:
 {groups}
   An item that merges drafts of several groups goes where its main work is. Keep the drafts' group unless another one is clearly right.
 - You may add items no draft has (refs empty) when the data clearly shows them. Never repeat what is in "alreadyPlanned" or "alreadyDone". "notDoneYet" are ideas of an earlier plan the owner did not get to: write them again when they still make sense.
+- whatEarlierWorkDid: what the changes made before did on Google (each changed page's clicks and place before and after, and the numbers after each earlier batch). Do more of the kinds of change that made pages better. For a page a change did not help, try another way and say so in why; never write the same change for it again.
 - Order by what brings the most visitors and goals for the least work. Things that stop the site from being found or used come first.
 - A draft you do not mention stays in the plan as it is written, after yours. Drop one (in "drop", with why) only when it would not help this site or another item covers it fully.
 - ownerNote on a draft is the owner's own instruction for it: follow it in what you write for it, also where it goes against this guidance, and never drop that draft. Do not repeat the note, the owner sees it beside the item.
@@ -423,6 +424,7 @@ TXT;
             'alreadyPlanned' => $known['planned'],
             'alreadyDone' => $known['done'],
             'notDoneYet' => $known['left'],
+            'whatEarlierWorkDid' => Learned::forPlan($site),
             'drafts' => array_map(function ($x) use ($cut, $issues, $clean) {
                 $facts = [];
                 foreach (array_slice($x['issueIds'], 0, 3) as $id) {
@@ -643,12 +645,17 @@ TXT;
         return $all;
     }
 
-    /** The company's next batch, empty. $planId 0 = made by PlanIntake, not by an analysis. */
-    public static function newBatch(int $userId, string $businessKey, int $planId): SeoPlanBatch
+    /**
+     * The company's next batch, empty. $planId 0 = made by PlanIntake, not by an analysis. $byDsAxis: what is in it
+     * DS AXIS does itself (the content growth's anee.io and TouristGuide.ph articles), so it needs no desktop app.
+     */
+    public static function newBatch(int $userId, string $businessKey, int $planId, bool $byDsAxis = false): SeoPlanBatch
     {
         $number = 1 + (int) SeoPlanBatch::active()->forUser($userId)->where('businessKey', $businessKey)->max('number');
-        // Settings > Desktop app: "New batches are ready to be fixed by themselves"
-        $ready = DesktopApp::ready() && (bool) SeoSetting::active()->forUser($userId)->value('readyNew');
+        // Settings > Desktop app: "New batches are ready to be fixed by themselves" (on since the autopilot, 2026-12-23).
+        // Only when something takes it: a ready batch is never replaced by the next analysis, so without the app it would only pile up.
+        $s = SeoSetting::active()->forUser($userId)->first();
+        $ready = DesktopApp::ready() && $s && $s->readyNew && ($byDsAxis || $s->appStatus()['paired']);
 
         return SeoPlanBatch::create(['usersId' => $userId, 'businessKey' => $businessKey, 'planId' => $planId, 'number' => $number, 'status' => SeoPlanBatch::OPEN, 'delete_status' => 'active']
             + ($ready ? ['readyToFix' => true, 'readyAt' => Carbon::now(), 'readyBy' => 'automatic (Settings)'] : []));
