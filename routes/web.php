@@ -885,23 +885,25 @@ Route::get('/resort-guru-inquiries-show', [App\Http\Controllers\resortGuruAdmin\
 Route::post('/resort-guru-inquiries-update', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'update'])->name('resort-guru-inquiries.update')->middleware('auth');
 Route::delete('/resort-guru-inquiries-delete', [App\Http\Controllers\resortGuruAdmin\RgBusinessInquiriesController::class, 'destroy'])->name('resort-guru-inquiries.destroy')->middleware('auth');
 
-// TouristGuidePh visitor behavior (read from the public site's /bh/api, App\Support\RgInsights)
-Route::middleware('auth')->prefix('resort-guru-behavior')->name('resort-guru-behavior.')->group(function () {
+// TouristGuidePh visitor behavior (read from the public site's /bh/api, App\Support\RgInsights).
+// One-part addresses only, with what changes in the query (/resort-guru-behavior-page?path=/x), never
+// /resort-guru-behavior/page or a trailing slash: nested addresses break the pages' layout.
+Route::middleware('auth')->name('resort-guru-behavior.')->group(function () {
     $c = App\Http\Controllers\resortGuruAdmin\RgBehaviorController::class;
-    Route::get('/', [$c, 'overview'])->name('index');
-    Route::get('/pages', [$c, 'pages'])->name('pages');
-    Route::get('/page', [$c, 'page'])->name('page');
-    Route::get('/heatmap', [$c, 'heatmap'])->name('heatmap');
-    Route::get('/heatmap-data', [$c, 'heatmapData'])->name('heatmap-data');
-    Route::get('/journeys', [$c, 'journeys'])->name('journeys');
-    Route::get('/visits', [$c, 'visits'])->name('visits');
-    Route::get('/visit', [$c, 'visit'])->name('visit');
-    Route::get('/actions', [$c, 'actions'])->name('actions');
-    Route::get('/live', [$c, 'live'])->name('live');
-    Route::get('/live-data', [$c, 'liveData'])->name('live-data');
-    Route::get('/search', [$c, 'search'])->name('search');
-    Route::get('/setup', [$c, 'setup'])->name('setup');
-    Route::post('/source', [$c, 'source'])->name('source');
+    Route::get('/resort-guru-behavior', [$c, 'overview'])->name('index');
+    Route::get('/resort-guru-behavior-pages', [$c, 'pages'])->name('pages');
+    Route::get('/resort-guru-behavior-page', [$c, 'page'])->name('page');
+    Route::get('/resort-guru-behavior-heatmap', [$c, 'heatmap'])->name('heatmap');
+    Route::get('/resort-guru-behavior-heatmap-data', [$c, 'heatmapData'])->name('heatmap-data');
+    Route::get('/resort-guru-behavior-journeys', [$c, 'journeys'])->name('journeys');
+    Route::get('/resort-guru-behavior-visits', [$c, 'visits'])->name('visits');
+    Route::get('/resort-guru-behavior-visit', [$c, 'visit'])->name('visit');
+    Route::get('/resort-guru-behavior-actions', [$c, 'actions'])->name('actions');
+    Route::get('/resort-guru-behavior-live', [$c, 'live'])->name('live');
+    Route::get('/resort-guru-behavior-live-data', [$c, 'liveData'])->name('live-data');
+    Route::get('/resort-guru-behavior-search', [$c, 'search'])->name('search');
+    Route::get('/resort-guru-behavior-setup', [$c, 'setup'])->name('setup');
+    Route::post('/resort-guru-behavior-source', [$c, 'source'])->name('source');
 });
 
 // Blog
@@ -920,12 +922,12 @@ Route::get('/resort-guru-adventures', [App\Http\Controllers\resortGuruAdmin\RgAd
 
 // Fiestas (Activities > Fiestas vertical — full CRUD + content block builder)
 Route::get('/resort-guru-fiestas',                    [App\Http\Controllers\resortGuruAdmin\RgFiestasController::class, 'index'])->name('resort-guru-fiestas.index')->middleware('auth');
-Route::get('/resort-guru-fiestas/create',             [App\Http\Controllers\resortGuruAdmin\RgFiestasController::class, 'create'])->name('resort-guru-fiestas.create')->middleware('auth');
-Route::post('/resort-guru-fiestas',                   [App\Http\Controllers\resortGuruAdmin\RgFiestasController::class, 'store'])->name('resort-guru-fiestas.store')->middleware('auth');
-Route::get('/resort-guru-fiestas/{id}/edit',          [App\Http\Controllers\resortGuruAdmin\RgFiestasController::class, 'edit'])->name('resort-guru-fiestas.edit')->middleware('auth');
-Route::put('/resort-guru-fiestas/{id}',               [App\Http\Controllers\resortGuruAdmin\RgFiestasController::class, 'update'])->name('resort-guru-fiestas.update')->middleware('auth');
-Route::delete('/resort-guru-fiestas/{id}',            [App\Http\Controllers\resortGuruAdmin\RgFiestasController::class, 'destroy'])->name('resort-guru-fiestas.destroy')->middleware('auth');
-Route::get('/resort-guru-fiestas/{id}/blocks',        [App\Http\Controllers\resortGuruAdmin\RgFiestasController::class, 'blocks'])->name('resort-guru-fiestas.blocks')->middleware('auth');
+Route::get('/resort-guru-fiestas-create',             [App\Http\Controllers\resortGuruAdmin\RgFiestasController::class, 'create'])->name('resort-guru-fiestas.create')->middleware('auth');
+Route::post('/resort-guru-fiestas-store',              [App\Http\Controllers\resortGuruAdmin\RgFiestasController::class, 'store'])->name('resort-guru-fiestas.store')->middleware('auth');
+Route::get('/resort-guru-fiestas-edit',               [App\Http\Controllers\resortGuruAdmin\RgFiestasController::class, 'edit'])->name('resort-guru-fiestas.edit')->middleware('auth');       // ?id=
+Route::put('/resort-guru-fiestas-update',             [App\Http\Controllers\resortGuruAdmin\RgFiestasController::class, 'update'])->name('resort-guru-fiestas.update')->middleware('auth');   // ?id=
+Route::delete('/resort-guru-fiestas-delete',          [App\Http\Controllers\resortGuruAdmin\RgFiestasController::class, 'destroy'])->name('resort-guru-fiestas.destroy')->middleware('auth'); // ?id=
+Route::get('/resort-guru-fiestas-blocks',             [App\Http\Controllers\resortGuruAdmin\RgFiestasController::class, 'blocks'])->name('resort-guru-fiestas.blocks')->middleware('auth');   // ?id=
 
 // Food Trip (separate keyword + page modules — different bid pool from resorts)
 // Food keywords/pages now live inside the unified Keywords screen (Food tab / SEO Pages view); old URLs redirect there.

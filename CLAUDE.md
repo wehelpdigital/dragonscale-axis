@@ -456,14 +456,16 @@ Route::get('/resource', [Controller::class, 'index'])->name('resource')->middlew
 Route::get('/resource-add', [Controller::class, 'create'])->name('resource.create')->middleware('auth');
 Route::post('/resource-add', [Controller::class, 'store'])->name('resource.store')->middleware('auth');
 Route::get('/resource-edit', [Controller::class, 'edit'])->name('resource.edit')->middleware('auth');
-Route::put('/resource/{id}', [Controller::class, 'update'])->name('resource.update')->middleware('auth');
-Route::delete('/resource/{id}', [Controller::class, 'destroy'])->name('resource.destroy')->middleware('auth');
+Route::put('/resource-update', [Controller::class, 'update'])->name('resource.update')->middleware('auth');
+Route::delete('/resource-delete', [Controller::class, 'destroy'])->name('resource.destroy')->middleware('auth');
 ```
 
 **DataTables Data Endpoint:**
 ```php
-Route::get('/resource/data', [Controller::class, 'getData'])->name('resource.data')->middleware('auth');
+Route::get('/resource-data', [Controller::class, 'getData'])->name('resource.data')->middleware('auth');
 ```
+
+**Addresses are ONE part, never nested, never with a slash at the end** (nested addresses break the pages' layout): `/resource-edit?id=5`, never `/resource/5/edit`, `/resource/data`, `{id}` in the path, a `Route::prefix()` group of sub-pages or `/resource/`. Pass ids as `route('resource.edit', ['id' => $id])` (a bare `route('x', $id)` gives `?5`), read them with `$request->query('id')` (or a `$id` argument, which `QueryRouteParams` fills from the query). Never name a `public/` folder like a page address. Only `/api/...` addresses other servers call may have more parts. Older modules (E-commerce, users, password, RSS feeds) still have nested addresses; TouristGuide was flattened on 2026-12-22, where `NoTrailingSlash` also sends `/resort-guru-x/` to `/resort-guru-x` (302; not app-wide, because some browsers remember old `/studio` → `/studio/` and `/seo-manager` → `/seo-manager/` 301s and would loop).
 
 ---
 

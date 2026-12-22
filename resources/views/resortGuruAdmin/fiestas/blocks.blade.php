@@ -19,10 +19,10 @@
             </div>
         </div>
         <div>
-            <a href="{{ route('resort-guru-fiestas.edit', $fiesta->id) }}" class="btn btn-outline-secondary">
+            <a href="{{ route('resort-guru-fiestas.edit', ['id' => $fiesta->id]) }}" class="btn btn-outline-secondary">
                 <i class="bx bx-edit"></i> Edit metadata
             </a>
-            <a href="{{ url('/fiestas/' . $fiesta->slug) }}" target="_blank" class="btn btn-outline-info">
+            <a href="{{ \App\Support\RgFrontend::urlFor('fiestas/' . $fiesta->slug) }}" target="_blank" class="btn btn-outline-info">
                 <i class="bx bx-link-external"></i> View public page
             </a>
         </div>

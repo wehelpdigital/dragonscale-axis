@@ -12,7 +12,7 @@ use App\Support\RgDb;
 
 class RgBlocksController extends Controller
 {
-    private const ALLOWED_OWNERS = ['seo_page', 'blog_post', 'static_page', 'homepage'];
+    private const ALLOWED_OWNERS = ['seo_page', 'blog_post', 'static_page', 'homepage', 'fiesta'];
 
     /**
      * Focused single-block editor used by the Live Editor modal.

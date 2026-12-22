@@ -29,9 +29,9 @@ class RgFiestasController extends Controller
                         : '<span class="badge bg-secondary">Draft</span>';
                 })
                 ->addColumn('actions', function ($row) {
-                    $editUrl = route('resort-guru-fiestas.edit', $row->id);
-                    $blocksUrl = route('resort-guru-fiestas.blocks', $row->id);
-                    $deleteUrl = route('resort-guru-fiestas.destroy', $row->id);
+                    $editUrl = route('resort-guru-fiestas.edit', ['id' => $row->id]);
+                    $blocksUrl = route('resort-guru-fiestas.blocks', ['id' => $row->id]);
+                    $deleteUrl = route('resort-guru-fiestas.destroy', ['id' => $row->id]);
                     return '<div class="btn-group">'
                         . '<a href="' . $editUrl . '" class="btn btn-sm btn-outline-primary"><i class="bx bx-edit"></i> Edit</a>'
                         . '<a href="' . $blocksUrl . '" class="btn btn-sm btn-outline-success"><i class="bx bx-cube"></i> Blocks</a>'
@@ -60,42 +60,45 @@ class RgFiestasController extends Controller
         $data = $this->validateInput($request);
         $data['slug'] = $data['slug'] ?: Str::slug($data['name']);
         $fiesta = RgFiesta::create($data);
-        return redirect()->route('resort-guru-fiestas.edit', $fiesta->id)
+        return redirect()->route('resort-guru-fiestas.edit', ['id' => $fiesta->id])
             ->with('success', 'Fiesta created.');
     }
 
-    public function edit($id)
+    /** ?id= (one-part addresses: the fiesta is in the query, not in the path) */
+    public function edit(Request $request)
     {
-        $fiesta = RgFiesta::findOrFail($id);
+        $fiesta = RgFiesta::findOrFail((int) $request->query('id'));
         return view('resortGuruAdmin.fiestas.form', [
             'fiesta' => $fiesta,
-            'action' => route('resort-guru-fiestas.update', $fiesta->id),
+            'action' => route('resort-guru-fiestas.update', ['id' => $fiesta->id]),
             'method' => 'PUT',
         ]);
     }
 
-    public function update(Request $request, $id)
+    public function update(Request $request)
     {
-        $fiesta = RgFiesta::findOrFail($id);
+        $fiesta = RgFiesta::findOrFail((int) $request->query('id'));
+        $id = $fiesta->id;
         $data = $this->validateInput($request, $id);
         $data['slug'] = $data['slug'] ?: Str::slug($data['name']);
         $fiesta->update($data);
-        return redirect()->route('resort-guru-fiestas.edit', $fiesta->id)
+        return redirect()->route('resort-guru-fiestas.edit', ['id' => $fiesta->id])
             ->with('success', 'Fiesta updated.');
     }
 
-    public function destroy($id)
+    public function destroy(Request $request)
     {
-        $fiesta = RgFiesta::findOrFail($id);
+        $fiesta = RgFiesta::findOrFail((int) $request->query('id'));
+        $id = $fiesta->id;
         RgDb::table('rg_content_blocks')
             ->where('owner_type', 'fiesta')->where('owner_id', $id)->delete();
         $fiesta->delete();
         return response()->json(['ok' => true]);
     }
 
-    public function blocks($id)
+    public function blocks(Request $request)
     {
-        $fiesta = RgFiesta::findOrFail($id);
+        $fiesta = RgFiesta::findOrFail((int) $request->query('id'));
         return view('resortGuruAdmin.fiestas.blocks', [
             'fiesta' => $fiesta,
             'ownerType' => 'fiesta',

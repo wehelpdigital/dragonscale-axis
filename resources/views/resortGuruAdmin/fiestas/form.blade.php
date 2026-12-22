@@ -111,7 +111,7 @@
                         <a href="{{ route('resort-guru-fiestas.index') }}" class="btn btn-outline-secondary">Back to list</a>
                         <div>
                             @if($fiesta->exists)
-                                <a href="{{ route('resort-guru-fiestas.blocks', $fiesta->id) }}" class="btn btn-success me-2">
+                                <a href="{{ route('resort-guru-fiestas.blocks', ['id' => $fiesta->id]) }}" class="btn btn-success me-2">
                                     <i class="bx bx-cube"></i> Edit content blocks
                                 </a>
                             @endif

@@ -202,7 +202,7 @@ class GoalsTest extends SeoTestCase
         $this->assertArrayNotHasKey('secret', $bh['kpis'], 'only the numbers the page uses are kept');
         $this->assertCount(4, $bh['funnel']);
         $this->assertSame('Clicked sign up', $bh['events'][0]['label']);
-        $this->assertStringContainsString('/resort-guru-behavior/heatmap', $bh['rage'][0]['heatmap']);
+        $this->assertStringContainsString('/resort-guru-behavior-heatmap', $bh['rage'][0]['heatmap']);
         $this->assertStringContainsString('path=%2Fbeaches', $bh['rage'][0]['heatmap']);
 
         $titles = array_column($d['rules'], 'title');

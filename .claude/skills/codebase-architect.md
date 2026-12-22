@@ -694,21 +694,25 @@ Route::get('/features-edit', [FeaturesController::class, 'edit'])
     ->name('features.edit')
     ->middleware('auth');
 
-// Update
-Route::put('/features/{id}', [FeaturesController::class, 'update'])
+// Update (?id=)
+Route::put('/features-update', [FeaturesController::class, 'update'])
     ->name('features.update')
     ->middleware('auth');
 
-// Delete
-Route::delete('/features/{id}', [FeaturesController::class, 'destroy'])
+// Delete (?id=)
+Route::delete('/features-delete', [FeaturesController::class, 'destroy'])
     ->name('features.destroy')
     ->middleware('auth');
 
 // AJAX data endpoint
-Route::get('/features/data', [FeaturesController::class, 'getData'])
+Route::get('/features-data', [FeaturesController::class, 'getData'])
     ->name('features.data')
     ->middleware('auth');
 ```
+
+**One-part addresses only** (the user's rule; nested addresses break the pages' layout): what changes goes in the query, `/features-edit?id=5`, never `/features/5`, `/features/data`, a `Route::prefix('features')` group of sub-pages or a slash at the end. `route('features.edit', ['id' => $id])` builds it (a bare scalar gives `?5`); the controller reads `$request->query('id')`, or keeps a `$id` argument that `App\Http\Middleware\QueryRouteParams` (web group) fills from the query. Never name a `public/` folder like a page address (the server serves the folder first: `/x` → `/x/` → 403, and browsers remember that 301). Only `/api/...` addresses other servers call may have more parts (e.g. `POST /api/resort-guru/inquiries`, called by the TouristGuide site). Still nested and not yet flattened: E-commerce (`ecom-*`), `users`, `password`, `rss-feeds-*`, `test`.
+
+TouristGuide (`resortGuruAdmin`, flattened 2026-12-22): Visitor behavior is `/resort-guru-behavior` plus `-pages`, `-page?path=`, `-heatmap?path=`, `-heatmap-data`, `-journeys`, `-visits`, `-visit?id=`, `-actions`, `-live`, `-live-data`, `-search`, `-setup`, POST `-source`; Fiestas are `/resort-guru-fiestas` (its list JSON; the page itself is Spots > Fiestas) plus `-create`, POST `-store`, `-edit?id=`, PUT `-update?id=`, DELETE `-delete?id=`, `-blocks?id=` (fiesta content blocks: `owner_type` `fiesta` in `RgBlocksController::ALLOWED_OWNERS`, shown on the site's `/fiestas/{slug}`). Route names did not change. The global `App\Http\Middleware\NoTrailingSlash` sends a GET/HEAD for `/resort-guru-x/` to `/resort-guru-x` with a 302; it is limited to `/resort-guru` because browsers that kept the old 301s `/studio` → `/studio/` and `/seo-manager` → `/seo-manager/` would loop if those were sent back. Tests: `tests/Feature/Dashboard/TouristGuideAddressesTest.php` (`-c phpunit.dashboard.xml`).
 
 ### 7.2 Naming Conventions
 
