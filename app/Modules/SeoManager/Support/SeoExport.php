@@ -178,6 +178,9 @@ final class SeoExport
                 'links' => 'Broken links: ' . implode('; ', array_map(fn ($l) => is_array($l)
                     ? ($l['url'] ?? '') . ' (' . (!empty($l['status']) ? 'answers ' . $l['status'] : 'no answer') . ')'
                     : (string) $l, (array) $v)),
+                'files' => 'Files that do not load: ' . implode('; ', array_map(fn ($f) => is_array($f)
+                    ? ($f['url'] ?? '') . ' (' . ($f['where'] ?? $f['kind'] ?? 'file') . ', ' . ($f['why'] ?? (!empty($f['status']) ? 'answers ' . $f['status'] : 'no answer')) . ')'
+                    : (string) $f, (array) $v)),
                 'pages' => 'Pages with the same title: ' . $list($v, '; '),
                 'domains' => 'Sites to ask for a link: ' . $list($v, ', '),
                 'status' => 'HTTP status: ' . $v,

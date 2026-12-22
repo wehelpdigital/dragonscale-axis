@@ -145,6 +145,15 @@
                 return '<code>' + esc(path(l.url)) + '</code> (' + (l.status || 'no answer') + ')';
             }).join(', ') + (ev.links.length > 6 ? '…' : '') + '</div>');
         }
+        // pictures and files that do not load: each with where it is on the page and what it answers
+        if (ev.files && ev.files.length) {
+            parts.push('<ul class="small text-secondary mt-1 mb-0 ps-3 seo-files">' + ev.files.slice(0, 8).map(function (f) {
+                var name = f.url;
+                try { var u = new URL(f.url); name = (u.host + u.pathname).replace(/^www\./, '') + (u.search || ''); } catch (e) { /* as it is */ }
+                return '<li><a class="text-primary text-break" href="' + esc(f.url) + '" target="_blank" rel="noopener">' + esc(name.length > 90 ? name.slice(0, 89) + '…' : name) + '</a>' +
+                    ' <span class="text-secondary">— ' + esc(f.where || f.kind || 'file') + ', ' + esc(f.why || (f.status ? 'answers ' + f.status : 'no answer')) + '</span></li>';
+            }).join('') + (ev.files.length > 8 ? '<li>and ' + (ev.files.length - 8) + ' more (in the CSV export)</li>' : '') + '</ul>');
+        }
         if (ev.pages && ev.pages.length) {
             parts.push('<div class="small text-secondary mt-1">Same title: ' + ev.pages.slice(0, 5).map(function (u) { return '<code>' + esc(path(u)) + '</code>'; }).join(', ') + '</div>');
         }

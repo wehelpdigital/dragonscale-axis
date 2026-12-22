@@ -34,6 +34,7 @@ final class DeepChecks
     {
         $c = new self();
         $c->pages($site, $pages);
+        $c->files($site, $pages);
         $c->sitemapAndRedirects($pages, $fromSitemap, $sitemap);
         if ($probe) {
             $c->probe($probe, $pages);
@@ -307,6 +308,85 @@ final class DeepChecks
         $this->health('headings', 'Heading order', $headings ? 'warn' : 'pass', $headings ? self::n(count($headings), 'page skips', 'pages skip') . ' a heading level' : 'Headings are in order');
         $this->health('mixed', 'No insecure files', $mixed ? 'fail' : 'pass', $mixed ? self::n(count($mixed), 'page loads', 'pages load') . ' http:// files' : 'Nothing loads over http://');
         $this->health('links', 'Links between pages', $orphans || $deadEnd ? 'warn' : 'pass', $orphans || $deadEnd ? self::n(count($orphans), 'page', 'pages') . ' nobody links to, ' . self::n(count($deadEnd), 'dead end', 'dead ends') : 'Every page read is linked and links on');
+    }
+
+    // ------------------------------------------------------------------ pictures and files that do not load
+
+    /** A broken file on this many pages or more is the template's: one problem listing the pages. */
+    const TEMPLATE_PAGES = 3;
+
+    /** Where a picture is something a visitor sees (not a share picture, an icon or structured data). */
+    private static function seen(array $f): bool
+    {
+        return !preg_match('/^(share picture|site icon|picture in the structured data)/', (string) ($f['where'] ?? ''));
+    }
+
+    /**
+     * What Checks\PageFiles found broken (facts.broken; only pages whose files were asked for). A file on
+     * TEMPLATE_PAGES pages or more is one problem (the layout's logo, a style file every page loads);
+     * the others are one problem per page, its pictures in one and its other files in another.
+     */
+    private function files(SeoSite $site, array $pages): void
+    {
+        $direct = [];
+        foreach ($pages as $u => $p) {
+            if (empty($p['facts']['redirects'])) {
+                $direct[self::norm($u)] = true;
+            }
+        }
+        $read = array_filter($pages, fn ($p) => self::ok($p) && isset($p['facts']['broken'])
+            && (empty($p['facts']['redirects']) || !isset($direct[self::norm((string) ($p['facts']['finalUrl'] ?? ''))])));
+        if (!$read) {
+            return;
+        }
+        $on = [];   // file => [page => what PageFiles said]
+        $partial = 0;
+        foreach ($read as $u => $p) {
+            foreach ((array) $p['facts']['broken'] as $b) {
+                $on[(string) $b['url']][$u] = $b;
+            }
+            $partial += !empty($p['facts']['filesPartial']) ? 1 : 0;
+        }
+        $byPage = [];
+        foreach ($on as $file => $pagesOf) {
+            $b = reset($pagesOf);
+            $pic = $b['kind'] === 'image';
+            $code = $pic ? 'broken_images' : 'broken_files';
+            if (count($pagesOf) < self::TEMPLATE_PAGES) {
+                foreach ($pagesOf as $u => $e) {
+                    $byPage[$u][$code][] = $e;
+                }
+                continue;
+            }
+            $n = count($pagesOf);
+            $noun = PageFiles::NOUN[$b['kind']] ?? 'file';
+            $what = ['url' => $file, 'kind' => $b['kind'], 'where' => $b['where'], 'status' => $b['status'], 'why' => $b['why']];
+            $this->add($code, 'technical', $pic ? (self::seen($b) ? 'high' : 'medium') : (in_array($b['kind'], ['style', 'script'], true) ? 'high' : 'medium'),
+                'A ' . $noun . ' on ' . $n . ' pages does not load: ' . PageFiles::name($file, $site, 70),
+                ucfirst($noun) . ' ' . $file . ' ' . $b['why'] . '. Every page that has it (the ' . $b['where'] . ') ' . ($pic ? 'shows an empty space or a broken-picture sign there.' : 'may look or work wrong.')
+                . ' It is likely in the site\'s layout, so one change mends all of them.',
+                null, $file, ['files' => [$what], 'affected' => array_map(fn ($u, $e) => ['url' => $u, 'note' => $e['where']], array_keys(array_slice($pagesOf, 0, 40, true)), array_slice($pagesOf, 0, 40, true)), 'total' => $n]);
+        }
+        foreach ($byPage as $u => $codes) {
+            foreach ($codes as $code => $list) {
+                $n = count($list);
+                $pic = $code === 'broken_images';
+                $kinds = array_values(array_unique(array_map(fn ($e) => PageFiles::NOUN[$e['kind']] ?? 'file', $list)));
+                $title = $pic ? $n . ' picture' . ($n === 1 ? ' does' : 's do') . ' not load'
+                    : $n . ' file' . ($n === 1 ? ' does' : 's do') . ' not load (' . implode(', ', array_slice($kinds, 0, 3)) . ')';
+                $visible = $pic && count(array_filter($list, fn ($e) => self::seen($e)));
+                $detail = $pic
+                    ? ($visible ? 'Visitors see an empty space or a broken-picture sign where ' . ($n === 1 ? 'it' : 'they') . ' should be.' : 'The picture shown when the page is shared, or the site icon, is missing.')
+                    : 'Without ' . ($n === 1 ? 'it' : 'them') . ' the page may look or work wrong.';
+                $detail .= ' ' . implode('; ', array_map(fn ($e) => PageFiles::name($e['url'], $site, 70) . ' ' . $e['why'], array_slice($list, 0, 3))) . ($n > 3 ? '; and ' . ($n - 3) . ' more' : '') . '.';
+                $sev = $pic ? ($visible ? 'high' : 'medium') : (count(array_filter($list, fn ($e) => in_array($e['kind'], ['style', 'script'], true))) ? 'high' : 'medium');
+                $this->add($code, 'technical', $sev, $title, $detail, $u, null, ['files' => array_slice($list, 0, 20), 'count' => $n]);
+            }
+        }
+        $pagesWith = count(array_unique(array_merge(...array_values(array_map('array_keys', $on)) ?: [[]])));
+        $this->health('files', 'Pictures and files load', $on ? 'fail' : ($partial ? 'warn' : 'pass'),
+            ($on ? self::n(count($on), 'picture or file does', 'pictures and files do') . ' not load, on ' . self::n($pagesWith, 'page', 'pages') : 'Every picture and file asked for loads')
+            . ($partial ? ' (' . self::n($partial, 'page was', 'pages were') . ' not asked about in full: the most a check asks is ' . (int) config('seo.crawl.max_files_checked', 300) . ')' : ''));
     }
 
     // ------------------------------------------------------------------ sitemap, redirects

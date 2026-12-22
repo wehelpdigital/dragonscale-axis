@@ -10,6 +10,7 @@ use App\Modules\SeoManager\Models\SeoResearch;
 use App\Modules\SeoManager\Models\SeoRun;
 use App\Modules\SeoManager\Models\SeoSetting;
 use App\Modules\SeoManager\Models\SeoSite;
+use App\Modules\SeoManager\Services\Desktop\Content\AneePages;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
 use App\Modules\SeoManager\Services\Desktop\Schedule;
 use App\Modules\SeoManager\Services\Fixers\Fixer;
@@ -92,6 +93,13 @@ final class Autopilot
             $n = AutoApprove::since($ids, $week);
             $job('titles', 'bx-text', 'Titles and descriptions', 'The AI\'s new titles and descriptions put on the pages DS AXIS keeps (TouristGuide.ph, anee.io), with Undo.',
                 $s->autoApprove ? 'on' : 'off', $n ? $n . ' page' . ($n === 1 ? '' : 's') . ' this week' : 'none this week', $s->autoApprove ? 'every minute, at most 10 a site a day' : null);
+        }
+
+        // pictures and files that do not load: asked for in every check; mended by DS AXIS on anee.io's pages
+        if (PictureMend::ready() && $sites->contains(fn ($x) => AneePages::owns($x))) {
+            $n = PictureMend::since($ids, $week);
+            $job('pictures', 'bx-image-alt', 'Pictures that do not load', 'Every check asks for each picture, style file, script and font of the pages. On anee.io\'s pages DS AXIS mends a broken picture by itself (where the same picture loads, or off the page when it is gone), with Undo; the rest go into the action plan.',
+                $s->autoApprove ? 'on' : 'off', $n ? $n . ' page change' . ($n === 1 ? '' : 's') . ' this week' : 'none this week', $s->autoApprove ? 'every minute, after a check finds one' : null);
         }
 
         // Google Analytics settings and tracked keywords

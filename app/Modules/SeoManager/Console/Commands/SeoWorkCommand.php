@@ -5,6 +5,7 @@ namespace App\Modules\SeoManager\Console\Commands;
 use App\Modules\SeoManager\Services\Analyzer;
 use App\Modules\SeoManager\Services\AutoApprove;
 use App\Modules\SeoManager\Services\IndexWatch;
+use App\Modules\SeoManager\Services\PictureMend;
 use App\Modules\SeoManager\Services\Desktop\AutoAnalyze;
 use App\Modules\SeoManager\Services\Accounts\AccountWork;
 use App\Modules\SeoManager\Services\Desktop\DesktopApp;
@@ -23,8 +24,8 @@ use Illuminate\Support\Facades\Schema;
  * data is in, look at the things marked done that are due, record what the done batches changed),
  * the automatic analyses on their days, the sitemaps of changed sites sent to Google again, and
  * the desktop app's runs it stopped telling about closed, and the batches it finished marked done; the
- * autopilot's own Approve (the AI's titles and descriptions on the pages DS AXIS keeps) and the pages it asks
- * Google about (IndexWatch: is what DS AXIS put up on Google yet, are the busiest pages still there).
+ * autopilot's own Approve (the AI's titles and descriptions on the pages DS AXIS keeps), the broken pictures it
+ * mends on anee.io's pages (PictureMend), and the pages it asks Google about (IndexWatch: is what DS AXIS put up on Google yet, are the busiest pages still there).
  */
 class SeoWorkCommand extends Command
 {
@@ -55,6 +56,7 @@ class SeoWorkCommand extends Command
             'finished batch(es) marked done' => fn () => DesktopApp::closeFinished(),
             'thing(s) done in the accounts' => fn () => AccountWork::work(),
             'title(s) and description(s) put on their pages by the autopilot' => fn () => AutoApprove::work(),
+            'page(s) whose broken pictures the autopilot mended' => fn () => PictureMend::work(),
             'page(s) asked of Google' => fn () => IndexWatch::work()] as $what => $do) {
             try {
                 if ($k = $do()) {

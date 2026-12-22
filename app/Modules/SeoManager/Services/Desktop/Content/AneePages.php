@@ -26,6 +26,9 @@ final class AneePages extends ContentStore
     const MAX = ['title' => 200, 'metaTitle' => 120, 'metaDescription' => 320, 'focusKeyword' => 120, 'category' => 60];
     const FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES;
 
+    /** Picture addresses DS AXIS has just seen load (PictureMend): accepted though no other page shows them. */
+    public array $verified = [];
+
     /** The site whose pages these are (the company can have others: the shop). */
     public static function owns(SeoSite $site): bool
     {
@@ -71,6 +74,18 @@ final class AneePages extends ContentStore
         $r = $this->live()->where('id', $id)->first(['section', 'slug']);
 
         return $r ? $r->section . '/' . $r->slug . '.json' : null;
+    }
+
+    /** One live page as pages() gives it, with the page itself: [id, file, url, v, page], or null. */
+    public function one(int $id): ?array
+    {
+        $r = $this->live()->where('id', $id)->first(array_merge(['id'], self::FIELDS));
+        if (!$r) {
+            return null;
+        }
+        $p = self::shape($r);
+
+        return ['id' => (int) $r->id, 'file' => self::name($p), 'url' => Editor::liveUrl($p['section'], $p['slug']), 'v' => self::version($p), 'page' => $p];
     }
 
     /** A row as its file. */
@@ -359,6 +374,9 @@ final class AneePages extends ContentStore
             return array_values(array_unique(array_filter($src, 'strlen')));
         };
         foreach (array_diff($of($p), $of($old)) as $src) {
+            if (in_array($src, $this->verified, true)) {
+                continue;
+            }
             $own = preg_match('#^/images/[A-Za-z0-9/_.-]+\.(?:webp|jpe?g|png|gif|svg)$#', $src) && !str_contains($src, '..');
             $like = '%' . addcslashes(str_replace('"', '', $src), '%_\\') . '%';
             $ok = $own ? $this->opens($src)

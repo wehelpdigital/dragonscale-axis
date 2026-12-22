@@ -49,6 +49,8 @@ final class PlanDrafts
         'images_alt' => 'Describe the pictures (alt text) on {on}',
         'slow_page' => 'Make {on} open faster',
         'broken_links' => 'Fix the broken links on {on}',
+        'broken_images' => 'Make the pictures on {on} load again',
+        'broken_files' => 'Make the files of {on} load again',
         'canonical_elsewhere' => 'Check the canonical tag of {on}',
         'canonical_multiple' => 'Keep one canonical tag on {on}',
         'canonical_broken' => 'Correct the canonical tag of {on}',
@@ -175,17 +177,23 @@ final class PlanDrafts
     private static function jobs(Collection $issues, array $seen): array
     {
         $out = [];
-        foreach ($issues->filter(fn ($i) => isset(self::GROUPS[$i->code]))->groupBy('code') as $code => $rows) {
+        foreach ($issues->filter(fn ($i) => self::grouped($i))->groupBy('code') as $code => $rows) {
             $rows = $rows->sortByDesc(fn ($i) => $seen[Analyzer::pathOf((string) $i->url)] ?? (int) ($i->evidence['volume'] ?? 0))->values();
             foreach ($rows->chunk(self::PAGES_PER_JOB) as $chunk) {
                 $out[] = self::fromGroup((string) $code, $chunk->values());
             }
         }
-        foreach ($issues->reject(fn ($i) => isset(self::GROUPS[$i->code])) as $i) {
+        foreach ($issues->reject(fn ($i) => self::grouped($i)) as $i) {
             $out[] = self::fromIssue($i);
         }
 
         return $out;
+    }
+
+    /** Done together with the same problem of other pages. A picture or file on many pages (the layout's) is a job of its own. */
+    private static function grouped(SeoIssue $i): bool
+    {
+        return isset(self::GROUPS[$i->code]) && !(in_array($i->code, ['broken_images', 'broken_files'], true) && !$i->url);
     }
 
     private static function fromGroup(string $code, Collection $rows): array

@@ -13,6 +13,7 @@ use App\Modules\SeoManager\Models\SeoUbItem;
 use App\Modules\SeoManager\Services\Analyzer;
 use App\Modules\SeoManager\Services\Behavior\SiteBehavior;
 use App\Modules\SeoManager\Services\Checks\DeepChecks;
+use App\Modules\SeoManager\Services\Checks\PageFiles;
 use App\Modules\SeoManager\Services\Checks\SiteProbe;
 use App\Modules\SeoManager\Services\Crawler;
 use App\Modules\SeoManager\Services\GoalAdvisor;
@@ -319,6 +320,7 @@ final class PlanChecks
             'ub_link_target' => $this->linkFrom($item, $site, (string) ($i->evidence['domain'] ?? $i->subject)),
             'link_opportunities' => $this->anyLink($site, (array) ($i->evidence['domains'] ?? [])),
             'not_indexed' => self::onGoogle($i),
+            'broken_images', 'broken_files' => $this->files($i),
             default => $i->url ? $this->changed($item, $i->url) : self::is(SeoPlanItem::UNSEEN, 'Nothing on the website shows this one, so it counts as you say.'),
         };
     }
@@ -386,6 +388,52 @@ final class PlanChecks
             $code === 'noindex' => 'Google may show the page now.',
             default => 'The problem is not there any more.',
         });
+    }
+
+    /** Pictures and files that did not load: the ones listed that the pages still load, asked for again (Checks\PageFiles). */
+    private function files(SeoIssue $i): array
+    {
+        $listed = array_values(array_unique(array_filter(array_column((array) ($i->evidence['files'] ?? []), 'url'))));
+        $urls = $i->url ? [$i->url] : array_slice(array_values(array_filter(array_column((array) ($i->evidence['affected'] ?? []), 'url'))), 0, 5);
+        if (!$listed || !$urls) {
+            return self::is(SeoPlanItem::WAITING, 'The next full check of the site asks for its pictures and files again.');
+        }
+        $still = [];
+        $read = 0;
+        foreach ($urls as $u) {
+            $p = $this->page($u);
+            if ($no = $this->notReadable($p, $u)) {
+                if ($i->url) {
+                    return $no;
+                }
+                continue;
+            }
+            $read++;
+            $on = array_column((array) ($p['facts']['resources'] ?? []), null, 'url');
+            foreach ($listed as $f) {
+                if (isset($on[$f])) {
+                    $still[$f] ??= ['kind' => $on[$f]['kind'], 'referer' => $u];
+                }
+            }
+        }
+        if (!$read) {
+            return self::is('error', 'The pages did not answer. They are looked at again tomorrow.');
+        }
+        if (!$still) {
+            return self::is(SeoPlanItem::OK, count($listed) === 1 ? 'The page does not load it any more.' : 'The pages do not load them any more.');
+        }
+        $seen = PageFiles::look($still, 60);
+        $bad = array_filter($seen, fn ($r) => $r['broken']);
+        if (!$bad && count($seen) < count($still)) {
+            return self::is('error', 'The files did not all answer in time. They are looked at again tomorrow.');
+        }
+        if ($bad) {
+            $names = array_map(fn ($u) => PageFiles::name($u) . ' (' . $bad[$u]['why'] . ')', array_slice(array_keys($bad), 0, 3));
+
+            return self::is(SeoPlanItem::MISSING, (count($bad) === 1 ? 'Still does not load: ' : count($bad) . ' still do not load: ') . implode(', ', $names) . (count($bad) > 3 ? '…' : '.'));
+        }
+
+        return self::is(SeoPlanItem::OK, count($still) === 1 ? 'It loads now.' : 'All ' . count($still) . ' load now.');
     }
 
     /** Several pages had one title: the page's own title has to be its own now. */

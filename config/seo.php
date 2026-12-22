@@ -39,10 +39,12 @@ return [
         'max_payload' => 2 * 1024 * 1024,
     ],
 
-    // Reading pages: seconds per page, links checked per check, slow page, thin page (words).
+    // Reading pages: seconds per page, links checked per check, slow page, thin page (words),
+    // pictures and files (style files, scripts, fonts, share pictures) asked for per check.
     'crawl' => [
         'timeout' => 15,
         'max_links_checked' => 60,
+        'max_files_checked' => (int) env('SEO_MAX_FILES_CHECKED', 300),
         'slow_ms' => 3000,
         'thin_words' => 300,
         // HTML bigger than this (bytes) is "very heavy".

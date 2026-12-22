@@ -26,6 +26,7 @@ final class TaskGroups
         'http_error' => 'technical', 'noindex' => 'technical', 'soft_404' => 'technical', 'https_missing' => 'technical', 'host_duplicate' => 'technical', 'lang_missing' => 'technical',
         'viewport_missing' => 'technical', 'mixed_content' => 'technical', 'html_heavy' => 'technical', 'render_blocking' => 'technical', 'images_size' => 'technical', 'slow_page' => 'technical',
         'core_web_vitals' => 'technical', 'url_format' => 'technical', 'hreflang_invalid' => 'technical', 'not_indexed' => 'technical',
+        'broken_images' => 'technical', 'broken_files' => 'technical',
         'low_ctr' => 'titles', 'keyword_not_in_title' => 'titles', 'keyword_not_in_h1' => 'titles', 'headings_order' => 'titles',
         'thin_content' => 'pages', 'images_alt' => 'pages', 'striking_distance' => 'pages', 'losing_clicks' => 'pages', 'keyword_dropped' => 'pages', 'keyword_wrong_page' => 'pages',
         'keyword_not_ranking' => 'pages', 'ub_quick_win' => 'pages', 'ub_keyword_gap' => 'pages', 'ub_content_idea' => 'pages',

@@ -17,6 +17,7 @@ class SeoRun extends BaseModel
     /** The steps, in order, as the page shows them. */
     const STEPS = [
         'crawl' => 'Read the pages',
+        'files' => 'Pictures and files',
         'site' => 'Site-wide checks',
         'speed' => 'Speed on phones',
         'gsc' => 'Search Console',

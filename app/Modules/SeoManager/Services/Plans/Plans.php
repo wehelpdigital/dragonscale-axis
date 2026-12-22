@@ -255,9 +255,10 @@ final class Plans
             } else {
                 $at = $done->map(fn ($x) => $x->appliedAt ?: $x->doneAt)->filter()->max();
                 $applied = $done->filter(fn ($x) => $x->status === SeoIssue::APPLIED)->pluck('id');
-                $who = $applied->isNotEmpty() ? (\App\Modules\SeoManager\Models\SeoFixLog::whereIn('issueId', $applied)->whereNull('undoneAt')->where('appliedBy', '!=', \App\Modules\SeoManager\Services\AutoApprove::WHO)->exists()
+                $who = $applied->isNotEmpty() && $done->contains(fn ($x) => $x->status === SeoIssue::APPLIED && $x->code === 'broken_images') ? \App\Modules\SeoManager\Services\PictureMend::DONE_BY
+                    : ($applied->isNotEmpty() ? (\App\Modules\SeoManager\Models\SeoFixLog::whereIn('issueId', $applied)->whereNull('undoneAt')->where('appliedBy', '!=', \App\Modules\SeoManager\Services\AutoApprove::WHO)->exists()
                     ? 'DS AXIS, as you approved' : 'DS AXIS by itself (Settings > Checks: titles and descriptions)')
-                    : ($done->contains(fn ($x) => $x->status === SeoIssue::DONE) ? 'you, problem by problem' : 'a check that did not find it any more');
+                    : ($done->contains(fn ($x) => $x->status === SeoIssue::DONE) ? 'you, problem by problem' : 'a check that did not find it any more'));
                 self::done($i, $who, null, null, $at ? Carbon::parse($at) : null);
             }
             $n++;

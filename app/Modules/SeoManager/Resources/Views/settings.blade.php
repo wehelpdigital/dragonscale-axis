@@ -84,9 +84,9 @@
                             </div>
                             <div class="form-check form-switch mb-1">
                                 <input class="form-check-input" type="checkbox" role="switch" id="oAutoApprove" name="autoApprove" value="1" aria-describedby="oAutoApproveHelp">
-                                <label class="form-check-label text-dark" for="oAutoApprove">Put the AI's new page titles and descriptions on the pages DS AXIS keeps (TouristGuide.ph, anee.io) by itself, with Undo</label>
+                                <label class="form-check-label text-dark" for="oAutoApprove">Change the pages DS AXIS keeps by itself, with Undo: the AI's new page titles and descriptions (TouristGuide.ph, anee.io), and pictures that do not load on anee.io's pages</label>
                             </div>
-                            <div class="small text-secondary mb-3 ms-4 ps-1" id="oAutoApproveHelp">At most 10 pages of a site a day, never the same title twice within 4 weeks, never one whose change you undid. Each one is in the Action plan with Undo.</div>
+                            <div class="small text-secondary mb-3 ms-4 ps-1" id="oAutoApproveHelp">Titles: at most 10 pages of a site a day, never the same title twice within 4 weeks, never one whose change you undid. Pictures: a broken one gets the address where the same picture loads, or is taken off the page when two checks found it broken. Each change is in the Action plan with Undo.</div>
                             <label for="oCrawl" class="form-label">Pages to read in each check</label>
                             <div class="d-flex gap-2 align-items-center">
                                 <input type="number" class="form-control w-auto" id="oCrawl" name="crawlLimit" min="5" max="200" step="1">

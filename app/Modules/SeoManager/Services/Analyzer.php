@@ -14,6 +14,7 @@ use App\Modules\SeoManager\Models\SeoSite;
 use App\Modules\SeoManager\Models\SeoUbItem;
 use App\Modules\SeoManager\Services\Accounts\LeaveOut;
 use App\Modules\SeoManager\Services\Checks\DeepChecks;
+use App\Modules\SeoManager\Services\Checks\PageFiles;
 use App\Modules\SeoManager\Services\Checks\SiteProbe;
 use App\Modules\SeoManager\Services\Fixers\Fixer;
 use Carbon\Carbon;
@@ -114,6 +115,8 @@ final class Analyzer
         'core_web_vitals' => 'Make the page faster on phones: start with the biggest savings listed (smaller pictures in WebP, fewer and deferred scripts, fixed sizes for pictures and ads), then test again in PageSpeed Insights.',
         'keyword_not_in_title' => 'Put the keyword (or very close words) at the start of this page\'s title, written naturally.',
         'keyword_not_in_h1' => 'Put the keyword (or very close words) in the page\'s main heading (H1).',
+        'broken_images' => 'Make each picture listed load again. Moved or renamed: point the page (or the layout, when it is on many pages) at its new address. Deleted or never uploaded: put the file back (from a backup or the site\'s git history) or choose another picture. From another website (hotlinked, often from Facebook or Google, whose links expire): save a copy on the site and use that. Not needed any more: take it off the page. Then open the page and check that every picture shows.',
+        'broken_files' => 'Make each file listed load again: point the page or the layout at the file\'s right address, put the file back (it may have been deleted, or not uploaded with the last change), or remove the line that loads it when the site no longer uses it. A file from another website that is gone (an old CDN version, a removed font): load a current version, or a copy kept on the site. Then open the page and check that it looks and works right.',
         'not_indexed' => 'Open the page in Search Console\'s URL inspection (the link below) and press Request indexing. Link to it from two or three related pages of the site and keep it in the sitemap, so Google finds it sooner. When Google says "Crawled - currently not indexed", make the page more useful than the pages Google shows for its search (answers, pictures, a clear next step).',
     ];
 
@@ -134,6 +137,7 @@ final class Analyzer
         'robots_missing' => 'site', 'robots_blocks_all' => 'site', 'robots_blocked_pages' => 'site', 'robots_no_sitemap' => 'site',
         'https_missing' => 'site', 'http_no_redirect' => 'site', 'http_temp_redirect' => 'site', 'host_duplicate' => 'site', 'soft_404' => 'site',
         'favicon_missing' => 'site', 'core_web_vitals' => 'speed', 'not_indexed' => 'index',
+        'broken_images' => 'files', 'broken_files' => 'files',
     ];
 
     const FIXABLE = ['title_missing' => 'title', 'title_long' => 'title', 'title_short' => 'title', 'title_duplicate' => 'title', 'low_ctr' => 'title', 'keyword_not_in_title' => 'title',
@@ -158,6 +162,9 @@ final class Analyzer
     private array $speed = [];       // url => PageSpeed numbers
     private array $pageCodes = [];   // url => the problem codes the Pages tab shows
     private array $health = [];      // the deeper checks, each pass / warn / fail / unknown
+    private array $filesAll = [];    // url => true: every picture and file of the page was asked for (Checks\PageFiles)
+    private array $filesUsed = [];   // file => true: a page read loads it
+    private array $filesAsked = [];  // file => true: asked for this time
 
     public function __construct(SeoRun $run)
     {
@@ -220,6 +227,8 @@ final class Analyzer
 
         try {
             $this->stepCrawl();
+            $this->stepFiles();
+            $this->savePages();
             $this->stepSite();
             $this->stepSpeed();
             $this->stepGsc();
@@ -257,19 +266,66 @@ final class Analyzer
             $p['brokenLinks'] = $p['internalLinks'] ? $crawler->brokenLinks($p['internalLinks'], $good) : [];
         }
         unset($p);
+        $this->ok['crawl'] = count($this->pages) > 0;
+        $this->run->step('crawl', 'done', count($this->pages) . ' page(s) read');
+    }
 
+    /** Every picture, style file, script, font and share picture of the pages read: does it load? (Checks\PageFiles) */
+    private function stepFiles(): void
+    {
+        if (empty($this->ok['crawl'])) {
+            $this->run->step('files', 'skipped', 'No page could be read.');
+
+            return;
+        }
+        $this->run->step('files', 'running');
+        // the ones broken last time are asked for first, so the most a check asks never hides whether they were mended
+        $before = [];
+        foreach (SeoIssue::active()->where('siteId', $this->site->id)->whereIn('code', ['broken_images', 'broken_files'])->whereIn('status', [SeoIssue::OPEN, SeoIssue::MANUAL])->get(['evidence']) as $i) {
+            foreach ((array) ($i->evidence['files'] ?? []) as $f) {
+                if (!empty($f['url'])) {
+                    $before[] = (string) $f['url'];
+                }
+            }
+        }
+        try {
+            $r = PageFiles::check($this->site, $this->pages, array_values(array_unique($before)));
+        } catch (\Throwable $e) {
+            $this->run->step('files', 'failed', $e->getMessage());
+
+            return;
+        }
+        foreach ($r['pages'] as $u => $x) {
+            $this->pages[$u]['facts']['broken'] = $x['broken'];
+            $this->pages[$u]['facts']['files'] = $x['files'];
+            if ($x['all']) {
+                $this->filesAll[$u] = true;
+            } else {
+                $this->pages[$u]['facts']['filesPartial'] = true;
+            }
+        }
+        $this->filesUsed = $r['used'];
+        $this->filesAsked = $r['asked'];
+        $this->ok['files'] = true;
+        $this->run->step('files', 'done', number_format($r['count']) . ' picture(s) and file(s) asked for' . ($r['broken'] ? ', ' . $r['broken'] . ' do not load' : ', all load')
+            . (count($r['asked']) < count($r['used']) ? ' (' . (count($r['used']) - count($r['asked'])) . ' more not asked this time)' : ''));
+    }
+
+    /** The pages read, for the Pages tab (their list of files is not kept: only the ones that do not load). */
+    private function savePages(): void
+    {
         $now = Carbon::now();
         foreach ($this->pages as $u => $p) {
+            $facts = $p['facts'] ?? null;
+            unset($facts['resources']);
             SeoPage::updateOrCreate(['siteId' => $this->site->id, 'urlHash' => sha1($u)], [
                 'runId' => $this->run->id, 'url' => mb_substr($u, 0, 500), 'httpStatus' => $p['httpStatus'],
                 'title' => $p['title'], 'metaDescription' => $p['metaDescription'], 'h1' => $p['h1'], 'h1Count' => $p['h1Count'],
                 'canonical' => $p['canonical'] ? mb_substr($p['canonical'], 0, 500) : null, 'noindex' => (bool) $p['noindex'],
                 'words' => $p['words'], 'imagesNoAlt' => $p['imagesNoAlt'], 'brokenLinks' => $p['brokenLinks'],
-                'loadMs' => $p['loadMs'], 'bytes' => $p['bytes'], 'codes' => [], 'facts' => $p['facts'] ?? null, 'checkedAt' => $now,
+                'loadMs' => $p['loadMs'], 'bytes' => $p['bytes'], 'codes' => [], 'facts' => $facts, 'checkedAt' => $now,
             ]);
         }
-        $this->ok['crawl'] = count($this->pages) > 0;
-        $this->run->step('crawl', 'done', count($this->pages) . ' page(s) read');
     }
 
     /** robots.txt, https, one address, 404s, the icon. */
@@ -912,6 +968,12 @@ final class Analyzer
             }
             if ($src === 'speed' && $issue->url && !isset($this->speed[$issue->url])) {
                 continue;   // not tested this time
+            }
+            if ($src === 'files') {
+                $file = (string) ($issue->evidence['files'][0]['url'] ?? $issue->subject);
+                if ($issue->url ? !isset($this->filesAll[$issue->url]) : (isset($this->filesUsed[$file]) && !isset($this->filesAsked[$file]))) {
+                    continue;   // its page's files (or the file) were not all asked for this time
+                }
             }
             $issue->update(['status' => SeoIssue::GONE, 'doneAt' => $now]);
         }

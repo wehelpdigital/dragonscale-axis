@@ -14,8 +14,9 @@ use Illuminate\Support\Facades\Http;
  * H1s, canonical, robots noindex, words, pictures without alt text, how long it took, whether
  * the links to the site's own pages work, and the "facts" the deeper checks use: structured
  * data, Open Graph, language, viewport, hreflang, heading order, picture sizes, scripts that
- * hold up the page, mixed content and the links' kinds. Never throws for one page: a page
- * that fails is a result.
+ * hold up the page, mixed content, the links' kinds and every picture and file the page loads
+ * (for Checks\PageFiles, which asks whether they load). Never throws for one page: a page that
+ * fails is a result.
  */
 final class Crawler
 {
@@ -30,6 +31,13 @@ final class Crawler
 
     /** Also give each page's text ('text': everything a visitor reads, menus and footers too). Off for a check: it is not kept. */
     public bool $keepText = false;
+
+    /** The pictures and files of one page that are asked for, at most (Checks\PageFiles). */
+    const FILES_PER_PAGE = 80;
+
+    /** Trackers' and ads' scripts and pixels: not the site's pictures or files, and they answer robots oddly. */
+    const TRACKERS = ['google-analytics.com', 'googletagmanager.com', 'doubleclick.net', 'googlesyndication.com', 'googleadservices.com', 'facebook.net', 'facebook.com',
+        'hotjar.com', 'clarity.ms', 'bat.bing.com', 'analytics.tiktok.com', 'cloudflareinsights.com'];
 
     const GENERIC_ANCHORS = ['click here', 'here', 'read more', 'more', 'learn more', 'click', 'this', 'this link', 'link', 'see more', 'more info', 'details', 'go', 'continue'];
 
@@ -355,7 +363,176 @@ final class Crawler
             'mixed' => array_keys($mixed),
             'links' => ['internal' => count($internal), 'nofollow' => $nofollow, 'generic' => array_slice(array_keys($generic), 0, 6), 'genericCount' => $genericCount],
             'favicon' => $icon,
+            'resources' => $this->files($x, $url, $jsonLd),
         ];
+    }
+
+    /**
+     * The pictures and files the page loads: [url, kind (image | style | script | font | media), where
+     * (in words)], at most FILES_PER_PAGE, the pictures people see first. A lazy-loaded picture counts by
+     * its data-src; trackers' scripts and pixels, and pictures inside <noscript>, are left out.
+     */
+    private function files(DOMXPath $x, string $url, array $jsonLd): array
+    {
+        $base = $url;
+        $b = $x->query('//base[@href]')->item(0);
+        if ($b && ($abs = self::absolute(trim((string) $b->getAttribute('href')), $url))) {
+            $base = $abs;
+        }
+        $out = [];
+        $add = function (?string $raw, string $kind, string $where) use (&$out, $base) {
+            $raw = trim(html_entity_decode((string) $raw, ENT_QUOTES | ENT_HTML5));
+            if ($raw === '' || count($out) >= self::FILES_PER_PAGE || preg_match('#^(data:|blob:|about:|javascript:|\#|\{\{|\$\{|<)#i', $raw)) {
+                return;
+            }
+            $abs = self::absolute($raw, $base);
+            if (!$abs || !preg_match('#^https?://[^/?\#\s]+#i', $abs)) {
+                return;
+            }
+            $abs = self::tidy($abs);
+            $host = SeoSite::hostOf($abs);
+            foreach (self::TRACKERS as $t) {
+                if ($host === $t || str_ends_with($host, '.' . $t)) {
+                    return;
+                }
+            }
+            $out[$abs] ??= ['url' => $abs, 'kind' => $kind, 'where' => $where];
+        };
+        $attr = fn (\DOMElement $n, string ...$names) => array_reduce($names, fn ($v, $a) => $v !== '' ? $v : trim((string) $n->getAttribute($a)), '');
+
+        // the pictures people see
+        foreach ($x->query('//img[not(ancestor::noscript)]') as $img) {
+            $src = trim((string) $img->getAttribute('src'));
+            if ($src !== '' && !str_starts_with(strtolower($src), 'data:')) {
+                $add($src, 'image', 'picture');
+            }
+            $add($attr($img, 'data-src', 'data-lazy-src', 'data-original'), 'image', 'picture');
+            foreach (self::srcset($attr($img, 'srcset', 'data-srcset')) as $u) {
+                $add($u, 'image', 'picture (one of its sizes)');
+            }
+        }
+        foreach ($x->query('//picture/source') as $s) {
+            foreach (self::srcset($attr($s, 'srcset', 'data-srcset')) as $u) {
+                $add($u, 'image', 'picture (one of its sizes)');
+            }
+        }
+        foreach ($x->query('//video[@poster]') as $v) {
+            $add($v->getAttribute('poster'), 'image', 'video poster');
+        }
+        foreach ($x->query('//*[@style]') as $n) {
+            if (preg_match_all('/url\(\s*([\'"]?)([^\'")]+)\1\s*\)/i', (string) $n->getAttribute('style'), $m)) {
+                foreach ($m[2] as $u) {
+                    $add($u, 'image', 'background picture');
+                }
+            }
+        }
+
+        // what makes the page look and work
+        foreach ($x->query('//link[@href]') as $l) {
+            $rel = preg_split('/\s+/', strtolower(trim((string) $l->getAttribute('rel'))));
+            $href = (string) $l->getAttribute('href');
+            if (in_array('stylesheet', $rel, true)) {
+                $add($href, 'style', 'style file');
+            } elseif (array_intersect(['icon', 'apple-touch-icon', 'apple-touch-icon-precomposed'], $rel)) {
+                $add($href, 'image', 'site icon');
+            } elseif (in_array('preload', $rel, true)) {
+                $as = strtolower(trim((string) $l->getAttribute('as')));
+                $kind = ['style' => 'style', 'script' => 'script', 'font' => 'font', 'image' => 'image'][$as] ?? null;
+                if ($kind) {
+                    $add($href, $kind, $kind === 'font' ? 'font' : 'file loaded early (preload)');
+                }
+            }
+        }
+        foreach ($x->query('//script[@src]') as $s) {
+            $add($s->getAttribute('src'), 'script', 'script');
+        }
+        foreach ($x->query('//style') as $s) {
+            if (preg_match_all('/url\(\s*([\'"]?)([^\'")]+)\1\s*\)/i', (string) $s->textContent, $m)) {
+                foreach (array_slice($m[2], 0, 10) as $u) {
+                    $font = (bool) preg_match('/\.(woff2?|ttf|otf|eot)(\?|#|$)/i', $u);
+                    $add($u, $font ? 'font' : 'image', $font ? 'font' : 'background picture');
+                }
+            }
+        }
+        foreach ($x->query('//video[@src]|//video/source[@src]|//audio[@src]|//audio/source[@src]') as $m) {
+            $add($m->getAttribute('src'), 'media', str_contains($m->getNodePath() ?? '', 'audio') ? 'audio' : 'video');
+        }
+
+        // what shows when the page is shared, and on Google
+        $lower = 'translate(%s,"ABCDEFGHIJKLMNOPQRSTUVWXYZ","abcdefghijklmnopqrstuvwxyz")';
+        foreach (['og:image' => 'property', 'og:image:secure_url' => 'property', 'twitter:image' => 'name'] as $tag => $by) {
+            foreach ($x->query('//meta[' . sprintf($lower, '@' . $by) . '="' . $tag . '"]') as $n) {
+                $add($n->getAttribute('content'), 'image', 'share picture (' . ($tag === 'twitter:image' ? 'twitter:image' : 'og:image') . ')');
+            }
+        }
+        foreach ($jsonLd as $j) {
+            preg_match_all('/"(?:image|logo|thumbnailUrl)"\s*:\s*\[?\s*"((?:\\\\.|[^"\\\\])+)"/', $j, $m);
+            foreach (array_slice($m[1], 0, 5) as $u) {
+                $u = json_decode('"' . $u . '"');
+                if (is_string($u)) {
+                    $add($u, 'image', 'picture in the structured data');
+                }
+            }
+        }
+
+        return array_values($out);
+    }
+
+    /** The addresses of a srcset ("a.jpg 1x, b.jpg 2x"), the way a browser reads it (an address may hold commas). */
+    public static function srcset(string $v): array
+    {
+        $out = [];
+        $n = strlen($v);
+        $i = 0;
+        while ($i < $n && count($out) < 8) {
+            while ($i < $n && (ctype_space($v[$i]) || $v[$i] === ',')) {
+                $i++;
+            }
+            $start = $i;
+            while ($i < $n && !ctype_space($v[$i])) {
+                $i++;
+            }
+            $u = substr($v, $start, $i - $start);
+            if ($u === '') {
+                break;
+            }
+            if (str_ends_with($u, ',')) {
+                $out[] = rtrim($u, ',');
+                continue;
+            }
+            $out[] = $u;
+            while ($i < $n && $v[$i] !== ',') {   // its width or density
+                $i++;
+            }
+        }
+
+        return array_values(array_filter($out, 'strlen'));
+    }
+
+    /** An address as a browser asks for it: no #part, spaces as %20, "/a/../b" as "/b". */
+    public static function tidy(string $abs): string
+    {
+        $abs = str_replace(' ', '%20', (string) preg_replace('/#.*$/s', '', trim($abs)));
+        $p = parse_url($abs);
+        if (!$p || empty($p['host']) || empty($p['path']) || !preg_match('#/\.\.?(/|$)#', $p['path'])) {
+            return $abs;
+        }
+        $segs = [];
+        foreach (explode('/', $p['path']) as $s) {
+            if ($s === '.') {
+                continue;
+            }
+            if ($s === '..') {
+                if (count($segs) > 1) {
+                    array_pop($segs);
+                }
+                continue;
+            }
+            $segs[] = $s;
+        }
+        $path = implode('/', $segs);
+
+        return ($p['scheme'] ?? 'https') . '://' . $p['host'] . (!empty($p['port']) ? ':' . $p['port'] : '') . ($path === '' ? '/' : $path) . (isset($p['query']) ? '?' . $p['query'] : '');
     }
 
     /** Check up to config seo.crawl.max_links_checked of a page's links to the site's own pages. */
