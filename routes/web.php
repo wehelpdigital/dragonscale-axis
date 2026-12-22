@@ -854,9 +854,8 @@ Route::get('/resort-guru-owners-create', [App\Http\Controllers\resortGuruAdmin\R
 Route::post('/resort-guru-owners-store', [App\Http\Controllers\resortGuruAdmin\RgOwnersController::class, 'store'])->name('resort-guru-owners.store')->middleware('auth');
 Route::get('/resort-guru-owners-show', [App\Http\Controllers\resortGuruAdmin\RgOwnersController::class, 'show'])->name('resort-guru-owners.show')->middleware('auth');
 Route::post('/resort-guru-owners-update', [App\Http\Controllers\resortGuruAdmin\RgOwnersController::class, 'update'])->name('resort-guru-owners.update')->middleware('auth');
-Route::post('/resort-guru-owners-toggle-status', [App\Http\Controllers\resortGuruAdmin\RgOwnersController::class, 'toggleStatus'])->name('resort-guru-owners.toggle-status')->middleware('auth');
+Route::post('/resort-guru-owners-role', [App\Http\Controllers\resortGuruAdmin\RgOwnersController::class, 'role'])->name('resort-guru-owners.role')->middleware('auth');
 Route::post('/resort-guru-owners-reset-password', [App\Http\Controllers\resortGuruAdmin\RgOwnersController::class, 'resetPassword'])->name('resort-guru-owners.reset-password')->middleware('auth');
-Route::post('/resort-guru-owners-credit-gp', [App\Http\Controllers\resortGuruAdmin\RgOwnersController::class, 'creditGp'])->name('resort-guru-owners.credit-gp')->middleware('auth');
 
 // Resorts
 Route::get('/resort-guru-resorts', [App\Http\Controllers\resortGuruAdmin\RgResortsController::class, 'index'])->name('resort-guru-resorts.index')->middleware('auth');

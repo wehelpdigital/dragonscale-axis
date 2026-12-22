@@ -61,8 +61,8 @@
                     </li>
                     <li class="mb-3">
                         <strong>Admin can credit/debit GP manually (so clients can bid without real GCash):</strong><br>
-                        Open any client's profile and use the "Credit / Debit GP" form.
-                        <a href="{{ route('resort-guru-owners.index') }}" class="btn btn-sm btn-outline-info mt-1"><i class="bx bx-user"></i> Open Clients</a>
+                        Use the adjustment form on the Gold Points page.
+                        <a href="{{ route('resort-guru-gp.index') }}" class="btn btn-sm btn-outline-info mt-1"><i class="bx bx-coin-stack"></i> Open Gold Points</a>
                     </li>
                     <li class="mb-3">
                         <strong>Admin can approve real GCash top-ups:</strong><br>
@@ -114,7 +114,7 @@
                             @foreach($dummyClients as $c)
                                 <tr>
                                     <td>
-                                        <a href="{{ route('resort-guru-owners.show', ['id' => $c->id]) }}">{{ $c->name }}</a>
+                                        <a href="{{ route('resort-guru-owners.index', ['q' => $c->email]) }}">{{ $c->name }}</a>
                                     </td>
                                     <td><code class="small">{{ $c->email }}</code></td>
                                     <td>

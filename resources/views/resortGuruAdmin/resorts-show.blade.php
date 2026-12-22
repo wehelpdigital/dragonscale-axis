@@ -61,7 +61,7 @@
                 @php $sc = ['draft'=>'secondary','pending_review'=>'warning','published'=>'success','suspended'=>'danger'][$resort->status] ?? 'secondary'; @endphp
                 <p>Current status: <span class="badge bg-{{ $sc }}">{{ ucwords(str_replace('_',' ',$resort->status)) }}</span></p>
                 @if($owner)
-                    <p><strong>Owner:</strong> <a href="{{ route('resort-guru-owners.show', ['id' => $owner->id]) }}">{{ $owner->name }}</a><br>
+                    <p><strong>Owner:</strong> <a href="{{ route('resort-guru-owners.index', ['q' => $owner->email]) }}" title="Find this owner among the site's clients">{{ $owner->name }}</a><br>
                     <small>{{ $owner->email }}</small></p>
                 @endif
 
