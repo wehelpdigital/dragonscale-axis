@@ -106,6 +106,11 @@ return [
     'store_name' => env('MEETLY_STORE_NAME', 'Meetly'),
     'order_prefix' => 'MLY',
 
+    // Resend, for the e-mails before a client's plan ends (Meetly > Settings > Reminder e-mails). The sender is set there.
+    'resend' => [
+        'key' => env('MEETLY_RESEND_KEY') ?: env('RESEND_KEY') ?: env('RESEND_API_KEY'),
+    ],
+
     // PayPal: the company account. Leave these empty to use the account saved in Games > Website > Payments.
     'paypal' => [
         'client_id' => env('MEETLY_PAYPAL_CLIENT_ID'),

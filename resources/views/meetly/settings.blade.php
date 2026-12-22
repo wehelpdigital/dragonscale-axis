@@ -212,6 +212,111 @@
                 </div>
             </div>
         </div>
+
+        @php
+            $rmForm = session()->hasOldInput('beforeSubject');
+            $rmDays = array_map('intval', $rmForm ? (array) old('days', []) : $reminders['days']);
+            $rmReady = $resendKeySet && $reminders['from'] !== '';
+        @endphp
+        <div class="card mt-4" id="reminders">
+            <div class="card-body">
+                <h4 class="card-title text-dark mb-1">Reminder e-mails</h4>
+                <p class="text-secondary small mb-3">E-mails to clients before their paid plan ends, and after it ended (plans don't renew by themselves). Sent through Resend by <span class="mono">meetly:run</span> every minute: each one once per plan period, and only the closest day (a plan first seen with half a day left gets the 1-day e-mail only, not the 7-day one too). Free, suspended and deleted clients get none.</p>
+                <div class="row g-4">
+                    <div class="col-xl-8">
+                        <form method="POST" action="{{ route('meetly-settings.reminders') }}">
+                            @csrf
+                            <div class="form-check form-switch mb-3">
+                                <input class="form-check-input" type="checkbox" id="rmEnabled" name="enabled" value="1" @checked($rmForm ? old('enabled') : $reminders['enabled'])>
+                                <label class="form-check-label text-dark" for="rmEnabled">Send reminder e-mails
+                                    @if ($reminders['enabled'] && $rmReady)<span class="badge bg-success ms-1">on</span>@elseif ($reminders['enabled'])<span class="badge bg-warning text-dark ms-1">waiting for {{ $resendKeySet ? 'a sender' : 'the Resend key' }}</span>@else<span class="badge bg-secondary ms-1">off</span>@endif
+                                </label>
+                            </div>
+
+                            <div class="mb-3">
+                                <div class="text-dark mb-1">When</div>
+                                @foreach ($reminderDays as $day)
+                                    <div class="form-check form-check-inline">
+                                        <input class="form-check-input" type="checkbox" id="rmDay{{ $day }}" name="days[]" value="{{ $day }}" @checked(in_array($day, $rmDays, true))>
+                                        <label class="form-check-label" for="rmDay{{ $day }}">{{ $day }} {{ $day === 1 ? 'day' : 'days' }} before</label>
+                                    </div>
+                                @endforeach
+                                <div class="form-check form-check-inline">
+                                    <input class="form-check-input" type="checkbox" id="rmEnded" name="ended" value="1" @checked($rmForm ? old('ended') : $reminders['ended'])>
+                                    <label class="form-check-label" for="rmEnded">When it has ended</label>
+                                </div>
+                                @error('days')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                            </div>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-md-7">
+                                    <label class="form-label text-dark" for="rmFrom">Sender</label>
+                                    <input type="text" class="form-control @error('from') is-invalid @enderror" id="rmFrom" name="from" value="{{ $rmForm ? old('from') : $reminders['from'] }}" maxlength="191" placeholder="Meetly <billing@your-domain.com>">
+                                    @error('from')<div class="invalid-feedback">{{ $message }}</div>@enderror
+                                    <div class="form-text">An address on a domain your Resend account has verified. Replies go to the support email above.</div>
+                                </div>
+                                <div class="col-md-5">
+                                    <div class="form-label text-dark">Resend key</div>
+                                    @if ($resendKeySet)<span class="badge bg-success">configured</span>@else<span class="badge bg-danger">not set</span>@endif
+                                    <div class="form-text">MEETLY_RESEND_KEY in the environment (else RESEND_KEY).</div>
+                                </div>
+                            </div>
+
+                            <div class="mb-2">
+                                <label class="form-label text-dark" for="rmBeforeSubject">Before it ends: subject</label>
+                                <input type="text" class="form-control @error('beforeSubject') is-invalid @enderror" id="rmBeforeSubject" name="beforeSubject" value="{{ $rmForm ? old('beforeSubject') : $reminders['beforeSubject'] }}" maxlength="200" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label text-dark" for="rmBeforeBody">Before it ends: text</label>
+                                <textarea class="form-control @error('beforeBody') is-invalid @enderror" id="rmBeforeBody" name="beforeBody" rows="5" maxlength="4000" required>{{ $rmForm ? old('beforeBody') : $reminders['beforeBody'] }}</textarea>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label text-dark" for="rmEndedSubject">When it has ended: subject</label>
+                                <input type="text" class="form-control @error('endedSubject') is-invalid @enderror" id="rmEndedSubject" name="endedSubject" value="{{ $rmForm ? old('endedSubject') : $reminders['endedSubject'] }}" maxlength="200" required>
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label text-dark" for="rmEndedBody">When it has ended: text</label>
+                                <textarea class="form-control @error('endedBody') is-invalid @enderror" id="rmEndedBody" name="endedBody" rows="4" maxlength="4000" required>{{ $rmForm ? old('endedBody') : $reminders['endedBody'] }}</textarea>
+                            </div>
+                            <p class="text-secondary small mb-0">Plain text; a blank line starts a new paragraph, and a Renew button is added under it. Fill-ins: @foreach ($reminderFields as $field)<span class="mono">{{ $field }}</span>@if (! $loop->last), @endif @endforeach &mdash; {days} reads "7 days", and {renew_link} opens the client's Billing page.</p>
+
+                            <button type="submit" class="btn btn-primary mt-3"><i class="bx bx-save me-1"></i>Save reminder e-mails</button>
+                        </form>
+                    </div>
+
+                    <div class="col-xl-4">
+                        <form method="POST" action="{{ route('meetly-settings.reminders-test') }}" class="mb-4">
+                            @csrf
+                            <div class="text-dark mb-1">Send a test</div>
+                            <p class="text-secondary small mb-2">Uses the saved sender and texts, with made-up details.</p>
+                            <input type="email" class="form-control mb-2 @error('to') is-invalid @enderror" name="to" value="{{ old('to', auth()->user()->email ?? '') }}" maxlength="191" placeholder="you@example.com" required aria-label="Send the test to">
+                            <select class="form-select mb-2" name="which" aria-label="Which e-mail">
+                                <option value="before" @selected(old('which') !== 'ended')>Before it ends</option>
+                                <option value="ended" @selected(old('which') === 'ended')>When it has ended</option>
+                            </select>
+                            <button type="submit" class="btn btn-outline-primary" @disabled(! $rmReady)><i class="bx bx-envelope me-1"></i>Send test</button>
+                        </form>
+
+                        <div class="text-dark mb-1">Latest sent</div>
+                        @forelse ($recentReminders as $reminder)
+                            <div class="d-flex justify-content-between align-items-start border-bottom py-2 small">
+                                <div class="me-2 text-break">
+                                    <div class="text-dark">{{ $reminder->client->name ?? $reminder->ref }}</div>
+                                    <div class="text-secondary">{{ $reminder->toEmail }} · {{ $reminder->kindLabel() }}</div>
+                                    @if ($reminder->status === \App\Models\MeetlyPlanReminder::FAILED && $reminder->lastError)<div class="text-danger">{{ \Illuminate\Support\Str::limit($reminder->lastError, 140) }}</div>@endif
+                                </div>
+                                <div class="text-end text-nowrap">
+                                    @if ($reminder->status === \App\Models\MeetlyPlanReminder::SENT)<span class="badge bg-success">sent</span>@elseif ($reminder->status === \App\Models\MeetlyPlanReminder::FAILED)<span class="badge bg-danger">failed</span>@else<span class="badge bg-secondary">sending</span>@endif
+                                    <div class="text-secondary">{{ \App\Services\Meetly\MeetlyTime::show($reminder->sentAt ?? $reminder->created_at, '—', 'M j, g:i A') }}</div>
+                                </div>
+                            </div>
+                        @empty
+                            <p class="text-secondary small mb-0">None yet.</p>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 @endsection
 

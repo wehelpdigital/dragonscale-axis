@@ -10,6 +10,7 @@ namespace App\Models;
  *   hourPack  webinar time (enabled, hours per pack, price, validDays)
  *   storage   the price of each extra storage pack, by its key
  *   pay       GCash account and note, AI receipt check, PayPal on/off, support email
+ *   reminders the e-mails before a plan ends (MeetlyPlanReminders): on/off, days, sender, subjects and texts
  */
 class MeetlySetting extends BaseModel
 {

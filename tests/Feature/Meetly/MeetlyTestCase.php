@@ -433,6 +433,7 @@ abstract class MeetlyTestCase extends TestCase
         (require base_path('database/migrations/2026_12_08_110500_create_meetly_support_messages_table.php'))->up();
         (require base_path('database/migrations/2026_12_08_120000_add_credits_to_meetly_payments_table.php'))->up();
         (require base_path('database/migrations/2026_12_22_100000_meetly_webinar_time_and_storage.php'))->up();
+        (require base_path('database/migrations/2026_12_22_230000_create_meetly_plan_reminders_table.php'))->up();
 
         Schema::create('users', function (Blueprint $table) {
             $table->id();

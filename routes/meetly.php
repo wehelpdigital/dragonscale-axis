@@ -44,6 +44,9 @@ Route::get('/saas-meetly-settings', [MeetlySettingsController::class, 'index'])-
 Route::post('/saas-meetly-settings-plans', [MeetlySettingsController::class, 'savePlans'])->name('meetly-settings.plans')->middleware('auth');
 Route::post('/saas-meetly-settings-pay', [MeetlySettingsController::class, 'savePay'])->name('meetly-settings.pay')->middleware('auth');
 Route::post('/saas-meetly-settings-test', [MeetlySettingsController::class, 'test'])->name('meetly-settings.test')->middleware('auth');
+// The e-mails before a client's plan ends (2026-12-22): their settings, and a test send to one address.
+Route::post('/saas-meetly-settings-reminders', [MeetlySettingsController::class, 'saveReminders'])->name('meetly-settings.reminders')->middleware('auth');
+Route::post('/saas-meetly-settings-reminders-test', [MeetlySettingsController::class, 'testReminder'])->name('meetly-settings.reminders-test')->middleware(['auth', 'throttle:10,1']);
 
 // Support
 Route::get('/saas-meetly-support', [MeetlySupportController::class, 'index'])->name('meetly-support.index')->middleware('auth');

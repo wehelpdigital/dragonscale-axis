@@ -2,13 +2,17 @@
 
 namespace App\Http\Controllers\Meetly;
 
+use App\Models\MeetlyPlanReminder;
 use App\Services\Meetly\MeetlyApp;
 use App\Services\Meetly\MeetlyCallbacks;
+use App\Services\Meetly\MeetlyPlanReminders;
 use App\Services\Meetly\MeetlySettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 
 /**
  * Meetly > Settings: the plan table (prices, limits, on sale or not), webinar
@@ -18,7 +22,9 @@ use Illuminate\Support\Facades\Validator;
  * the buyer), the AI receipt check, PayPal on/off (its credentials stay in the
  * environment or Games > Website > Payments), the support email; and the
  * connection to Meetly (MEETLY_APP_URL, whether MEETLY_API_TOKEN is set, and
- * a Test connection that asks Meetly's /health).
+ * a Test connection that asks Meetly's /health); and the reminder e-mails
+ * before a plan ends (MeetlyPlanReminders: on/off, the days, the sender, the
+ * texts, a test send and the latest ones sent).
  */
 class MeetlySettingsController extends MeetlyController
 {
@@ -42,6 +48,13 @@ class MeetlySettingsController extends MeetlyController
             'tokenSet' => trim((string) config('meetly.api_token', '')) !== '',
             'lastHealth' => MeetlyApp::lastHealth(),
             'apiBase' => rtrim((string) config('app.url', ''), '/').'/api/meetly/v1',
+            'reminders' => MeetlyPlanReminders::settings(),
+            'reminderDays' => MeetlyPlanReminders::DAY_CHOICES,
+            'reminderFields' => MeetlyPlanReminders::FIELDS,
+            'resendKeySet' => MeetlyPlanReminders::key() !== '',
+            'recentReminders' => Schema::hasTable('meetly_plan_reminders')
+                ? MeetlyPlanReminder::query()->with('client')->latest('id')->limit(15)->get()
+                : collect(),
         ]);
     }
 
@@ -156,6 +169,80 @@ class MeetlySettingsController extends MeetlyController
         $note = $values['paypalEnabled'] && ! MeetlySettings::paypalReady() ? ' PayPal stays off in Meetly until a PayPal account is set (MEETLY_PAYPAL_* or Games > Website > Payments).' : '';
 
         return redirect()->route('meetly-settings.index')->with('success', 'Payment settings saved. Meetly reads them from GET /site.'.$note);
+    }
+
+    /** Reminder e-mails: on/off, which days before the end, the day it ended, the sender, the subjects and texts. */
+    public function saveReminders(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'days' => ['nullable', 'array'],
+            'days.*' => ['integer', Rule::in(MeetlyPlanReminders::DAY_CHOICES)],
+            'from' => ['nullable', 'required_if:enabled,1', 'string', 'max:191', function (string $attribute, $value, \Closure $fail) {
+                if (! MeetlyPlanReminders::validSender((string) $value)) {
+                    $fail('The sender looks like "Meetly <billing@your-domain.com>" or just the e-mail address.');
+                }
+            }],
+            'beforeSubject' => ['required', 'string', 'max:200'],
+            'beforeBody' => ['required', 'string', 'max:4000'],
+            'endedSubject' => ['required', 'string', 'max:200'],
+            'endedBody' => ['required', 'string', 'max:4000'],
+        ], [
+            'from.required_if' => 'Reminders need a sender: an address on a domain your Resend account has verified.',
+        ], [
+            'beforeSubject' => 'subject before the end', 'beforeBody' => 'text before the end',
+            'endedSubject' => 'subject when it ended', 'endedBody' => 'text when it ended',
+        ]);
+        $validator->after(function ($v) use ($request) {
+            if ($request->boolean('enabled') && empty($request->input('days')) && ! $request->boolean('ended')) {
+                $v->errors()->add('days', 'Pick at least one day before the end, or the day it ended.');
+            }
+        });
+        if ($validator->fails()) {
+            return redirect()->to(route('meetly-settings.index').'#reminders')->withErrors($validator)->withInput()->with('error', $validator->errors()->first());
+        }
+
+        MeetlyPlanReminders::save([
+            'enabled' => $request->boolean('enabled'),
+            'days' => array_map('intval', (array) $request->input('days', [])),
+            'ended' => $request->boolean('ended'),
+            'from' => trim((string) $request->input('from', '')),
+            'beforeSubject' => trim((string) $request->input('beforeSubject')),
+            'beforeBody' => trim((string) $request->input('beforeBody')),
+            'endedSubject' => trim((string) $request->input('endedSubject')),
+            'endedBody' => trim((string) $request->input('endedBody')),
+        ], (int) Auth::id());
+
+        $note = $request->boolean('enabled') && MeetlyPlanReminders::key() === '' ? ' They stay off until MEETLY_RESEND_KEY (or RESEND_KEY) is set in the environment.' : '';
+
+        return redirect()->to(route('meetly-settings.index').'#reminders')->with('success', 'Reminder e-mails saved.'.$note);
+    }
+
+    /** Sends one reminder, with made-up details, to an address, using the saved sender and texts. */
+    public function testReminder(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'to' => ['required', 'email', 'max:191'],
+            'which' => ['required', Rule::in(['before', 'ended'])],
+        ], [], ['to' => 'address']);
+        $back = redirect()->to(route('meetly-settings.index').'#reminders');
+        if ($validator->fails()) {
+            return $back->withErrors($validator)->withInput()->with('error', $validator->errors()->first());
+        }
+        if (MeetlyPlanReminders::key() === '') {
+            return $back->withInput()->with('error', 'Set MEETLY_RESEND_KEY (or RESEND_KEY) in the environment first.');
+        }
+        $s = MeetlyPlanReminders::settings();
+        if ($s['from'] === '') {
+            return $back->withInput()->with('error', 'Save a sender first.');
+        }
+
+        $to = trim((string) $request->input('to'));
+        $result = MeetlyPlanReminders::deliver($s['from'], $to, MeetlyPlanReminders::preview($s, (string) $request->input('which')));
+        if (! $result['ok']) {
+            return $back->withInput()->with('error', 'Resend did not send it: '.$result['error']);
+        }
+
+        return $back->withInput()->with('success', 'Test e-mail sent to '.$to.'.');
     }
 
     /** Test connection: Meetly's GET /health (also used by the dashboard). */
